@@ -65,6 +65,36 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio — 2026‑12‑07 · seven station-system part kinds, and Genesis pass 22 that places them</h2>
+  <p class="sub">Class B for the kinds (constant tables in the builder), Class C for the Genesis content. Operator: “add new part kinds and keep going genesis building”. The first Mac was told on the stack (#568, #575, #576).</p>
+  <ul>
+    <li><b>Kinds</b> (builder PR 135, main <code>95a354c</code>; written by a helper agent from my brief, reviewed by me): interior <code>power_panel</code> (0 W), <code>network_switch</code> (300 W), <code>air_monitor</code> (10 W) in every zone; <code>data_vault</code> (500 W) in offices, markets, plant rooms, the Civic Center, the Archive and the Treasury; hull <code>star_tracker</code> (10 W), <code>laser_link</code> (200 W), <code>power_coupling</code> (0 W) on every slot, no light. No zone lost a kind; the required and shell lists are unchanged. Same published shape: new values of <code>kind</code> only.</li>
+    <li><b>Verification (V‑11)</b>: P‑SPACEPARTS‑03 and P‑HULLKINDS‑02.
+      <table><tr><th>Leg</th><th>What was checked</th></tr>
+      <tr><td>TLA+</td><td>N/A — V‑9 reason 2: constant tables with no state (as P‑SPACEPARTS‑02)</td></tr>
+      <tr><td>Lean</td><td>N/A — the same reason</td></tr>
+      <tr><td>Property tests</td><td>fast-check on the real checker, 2,000 cases per property per seed, seeds 20261207, 424242, 178276902, 65590815, 166923997 (helper) and 20261207, 99887766 (my own re-run, 20 of 20 tests each); exhaustive zone × kind and slot × kind tables</td></tr>
+      <tr><td>Shown able to fail</td><td><code>data_vault</code> added to residential: 5 tests failed; <code>laser_link</code> max 2 → 2.1 m: 2; <code>star_tracker</code> given a light: 3; <code>air_monitor</code> made a border obstacle: 1. Each reverted.</td></tr>
+      <tr><td>Whole suite</td><td>839 of 839, three full runs (helper’s report); CI green on the PR</td></tr></table>
+      The tests run the checker’s code; nothing here is a proof.</li>
+    <li><b>Built</b>: crew run <code>hzwtr0wo6zaj</code>, 8 lands, last <code>ba3bda2</code>; 471 parts, append only in 130 files. Rooms, on the entry door’s wall: 126 power panels, 120 network switches, 128 air monitors, 49 data vaults. Hull: 40 power couplings (the spine’s 28 berths, the hub’s 12 freight and service craft berths), 4 star trackers by the control gyros, 4 laser links. Placed by a script on the files read from the run; the checker’s dry run decided (21 homes failed the walkway rule on the first try and were re-placed).</li>
+    <li><b>Lead audit</b> (once, on the files read back): every earlier part unchanged and in order; only the seven kinds added; every part labelled; no colour set; no new solid through another solid; hull files spine 577, hub 792 (limit 800).</li>
+    <li><b>Checked</b>: checker dry run passed on all 130 files; <code>crew verify</code> OK twice (8 commits); live <code>genesis.json</code> twice at <code>ba3bda2</code>, 0 failed of 2,481; inside file 401; draw 20.25 of 32 MW, heat 57.85 of 84.02 MW.</li>
+    <li><b>Not built / known</b>: no network switch in seven wing D deck‑1 homes and the Immigration Center, no power panel in D‑05‑d1 and D‑09‑d1 (no free wall a walkway reaches in the lobby); no data vault in the Civic Center, the Archive and the Treasury; no power coupling at the hub’s 14 taxi berths (the file limit); the 1 m walkway test was not run; the audit ran once, not twice; the dashboard’s outside view skips the three hull kinds.</li>
+    <li><b>Helper’s slips</b>: it linked the builder’s <code>.env</code> into its scratch worktree to run the database tests, against the brief (it reports it never opened the file; the link is gone); it reverted one file too broadly during a break test, restored it and redid every break.</li>
+    <li><b>Docs</b>: builder <code>docs/build-queue.md</code> (builder PR 136); wiki <code>2-concepts/city/parcel-definitions.md</code>; the crew’s 3D page <code>docs/grids/index.html</code> regenerated.</li>
+  </ul>
+
+  <h2>studio — 2026‑12‑07 · Genesis passes 20 and 21: the Court and the Treasury halls</h2>
+  <p class="sub">Class C — no logic changed (Genesis content only, landed through the crew’s checker). Operator: “keep going genesis building”. The first Mac was told on the stack (#561–#564). Before that, the same session answered the first Mac’s three points on <code>plant:&lt;n&gt;</code> (#539).</p>
+  <ul>
+    <li><b>Measured first</b>: parts per room from the crew’s object index. The Court was the thinnest hall (57 parts), the Treasury next (89). Wing D’s deck‑1 homes are thinner on purpose (serviced apartments, D‑NH‑16) and were left.</li>
+    <li><b>Pass 20, the Court</b> (run <code>8532briu6six</code>, 1 land, Genesis <code>df0d83d</code>): 57 → 97 parts, append only. A table for the accused Nous and one for the charge, a stand, four waiting seats, two sealed-vote booths behind screens, a record console, a case archive for decided cases, a second suppression unit, three wall sheets, lights, trays, markings. Labels follow D‑POL‑03 (5 jurors for a trial, 7 for an appeal, sealed votes, the draw’s hash and nonce).</li>
+    <li><b>Pass 21, the Treasury</b> (run <code>chuol1zcwta9</code>, 1 land, Genesis <code>fd318ee</code>): 89 → 111 parts, append only. Two self-check consoles, a public accounts table with six seats, two sheets, a second suppression unit, lights, trays, markings.</li>
+    <li><b>Lead audit</b> (twice per file): every earlier part unchanged and in order; no new solid through another solid; every new part inside the 26 × 14 × 4.5 m hall and labelled.</li>
+    <li><b>Checked</b>: checker dry run twice before each land; <code>crew verify</code> OK twice per run; live <code>genesis.json</code> twice at each commit, 0 failed of 2,479; inside file 401; draw 20.18 of 32 MW.</li>
+    <li><b>Not done</b>: the lead’s 1 m walkway test was not run on the two halls (the checker’s 0.6 m reach rule passed); 30 older Treasury seats keep an empty label; no helper was used (one file per pass).</li>
+    <li><b>Docs</b>: builder <code>docs/build-queue.md</code> (builder PR 133, stacked on PR 131); wiki <code>2-concepts/city/grid.md</code> (the Court line).</li>
   <h2>studio — 2026‑12‑07 · plant modules: debris plating and radiator trusses</h2>
   <p class="sub">Class C — no logic changed (Genesis model content landed through the builder’s checker). Operator: “keep going building ( but other session building others - checking before doing )”.</p>
   <ul>
