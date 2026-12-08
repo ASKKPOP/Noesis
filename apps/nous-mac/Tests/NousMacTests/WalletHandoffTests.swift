@@ -74,7 +74,11 @@ final class WalletHandoffTests: XCTestCase {
         await connect(account)
         XCTAssertEqual(account.state, .signedIn(did: "did:noesis:human:e"))
         XCTAssertNil(account.wallet)
+        XCTAssertTrue(account.signedInWithoutWallet, "the footer says the sign-in arrived without a wallet")
         XCTAssertEqual(account.handoff, .idle)
+        StubGrid.answer = { _ in Self.json(200, #"{"ok":true}"#) }
+        await account.signOut(email: "", grid: grid)
+        XCTAssertFalse(account.signedInWithoutWallet, "sign-out forgets the hand-off")
     }
 
     func testAHandoffThatRanOutSaysSoAndKeepsNothing() async {
@@ -152,6 +156,7 @@ final class WalletHandoffTests: XCTestCase {
         let account = account()
         await connect(account)
         XCTAssertEqual(account.wallet, address)
+        XCTAssertFalse(account.signedInWithoutWallet)
         StubGrid.answer = { _ in Self.json(200, #"{"ok":true}"#) }
         await account.signOut(email: "", grid: grid)
         XCTAssertNil(account.wallet)

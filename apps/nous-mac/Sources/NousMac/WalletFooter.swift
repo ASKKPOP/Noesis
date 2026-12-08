@@ -70,6 +70,9 @@ struct WalletFooter: View {
             .help("Sign in with a wallet on the Portal, in your browser; the sign-in comes back to this app.")
             if case .failed(let why) = account.handoff {
                 Text(why).font(.caption).foregroundStyle(coral).fixedSize(horizontal: false, vertical: true)
+            } else if account.signedInWithoutWallet {
+                Text("Signed in from the browser, no wallet linked. Sign in there with a wallet to link one.")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
     }
