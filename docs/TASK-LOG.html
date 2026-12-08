@@ -65,6 +65,17 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio — 2026‑12‑08 · plant modules: coolant pumps, coolant tanks, tool cabinets</h2>
+  <p class="sub">Class C — no logic changed (Genesis model content landed through the builder’s checker). Operator: “keep going building ( but other session building others - checking before doing )”.</p>
+  <ul>
+    <li><b>Checked first</b>: studio (B) added the kinds (builder PR 138, main <code>0023377</code>) and restarted crewd; it asked before the restart and left the plant files to me. I waited for its “crewd is up” and posted start and end on the stack (#585, #587).</li>
+    <li><b>Built</b>: crew run <code>2ou37l0i5lem</code>, lead only, one land, Genesis <code>c7015ea</code>, 16 files, append only, 37 parts. Hull: 4 coolant pumps on each module’s outer face, between a radiator truss and the coolant main (101 parts per module). Rooms: a coolant tank beside a heat exchanger in 11 rooms (<code>P‑04‑d3</code> has no heat exchanger) and a tool cabinet beside a workbench in 10 rooms (<code>P‑01‑d1</code> and <code>P‑03‑d1</code> have no workbench).</li>
+    <li><b>How placed</b>: a script on the files read from the run. A tank or cabinet stands with its back to the part it serves, 0.15 m from it, at least 0.6 m from every other part that comes below 2.3 m, with 1.2 m free in front of it; then the checker.</li>
+    <li><b>Checked</b>: every older part unchanged in all 16 files; dry-run check twice; <code>crew verify</code> twice (1 commit, 0 problems); live <code>genesis.json</code> read twice: 0 failed of 2,509; 5,615 hull parts, 1,560 name a parcel; 11 tanks and 10 cabinets in the 12 plant rooms; the inside file answers 401 and <code>/grids/map</code> 200.</li>
+    <li><b>Not done</b>: one tank and one cabinet per room, not one per heat exchanger or bench. The crew’s 3D page in <code>docs/grids</code> was not regenerated for builder PR 138’s kinds, and I did not look at any room’s picture.</li>
+    <li><b>Docs</b>: wiki <code>2-concepts/city/parcel-definitions.md</code>, <code>2-concepts/city/grid.md</code>, <code>1-design/decisions.md</code> (D‑V3‑53 count); the space-definitions report (HTML and Markdown); builder <code>docs/build-queue.md</code>.</li>
+  </ul>
+
   <h2>studio — 2026‑12‑07 · seven station-system part kinds, and Genesis pass 22 that places them</h2>
   <p class="sub">Class B for the kinds (constant tables in the builder), Class C for the Genesis content. Operator: “add new part kinds and keep going genesis building”. The first Mac was told on the stack (#568, #575, #576).</p>
   <ul>

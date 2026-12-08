@@ -52,6 +52,9 @@ struct World {
     model: BTreeMap<String, Vec<String>>,
     paid: Vec<(String, String)>,
     reads: Vec<String>,
+    /// How long a reflection's answer is held (`REFLECTION_HELD_S`): the count of refusals is then
+    /// reset after the economic cycle's own refusal of the same tick, as when Python recorded it.
+    held_ms: u64,
 }
 
 impl World {
@@ -110,16 +113,17 @@ fn kind(body: &str) -> &'static str {
 async fn model(State(world): State<Arc<Mutex<World>>>, request: Request) -> Response {
     let (parts, body) = request.into_parts();
     let body = String::from_utf8(body.collect().await.unwrap().to_bytes().to_vec()).unwrap();
-    let reply = {
+    let (reply, held) = {
         let mut w = world.lock().unwrap();
         if parts.uri.path() == "/api/tags" {
-            w.next("tags")
+            (w.next("tags"), 0)
         } else {
             let kind = kind(&body);
             w.model.entry(kind.to_string()).or_default().push(body);
-            w.next(kind)
+            (w.next(kind), if kind == "reflection" { w.held_ms } else { 0 })
         }
     };
+    tokio::time::sleep(std::time::Duration::from_millis(held)).await;
     match reply {
         Some(r) => answer(r["status"].as_u64().unwrap_or(200) as u16, r["body"].as_str().unwrap_or("").to_string()),
         None => answer(404, "no script".into()),
@@ -168,6 +172,7 @@ async fn the_economic_life_on_a_grid_is_what_python_does() {
             replies: scenario["model"].as_object().unwrap().iter().map(|(k, v)| (k.clone(), v.as_array().unwrap().clone()))
                 .chain([("tags".to_string(), scenario["tags"].as_array().unwrap().clone())])
                 .collect(),
+            held_ms: (doc["reflection_held_s"].as_f64().unwrap() * 1000.0) as u64,
             ..World::default()
         }));
         let (grid_url, s1) = listen(axum::Router::new().fallback(grid).with_state(world.clone())).await;
