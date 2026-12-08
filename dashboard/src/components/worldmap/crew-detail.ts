@@ -3,7 +3,8 @@
  * detail/<area>.json: ribs, plating, window rows, antennas, dishes, radiators, docking ports,
  * thrusters, trusses, beacons, conduits, hatches, vent grilles, edge lights, status lights, gyro
  * housings, address plates, hull cameras, grapple fixtures, robot rails, star trackers, laser
- * links, power couplings: all 23 kinds the crew publishes, P-CREWDETAIL-02), placed for the Bevy outside view exactly as the
+ * links, power couplings, manipulator arms, propellant tanks, coolant pumps: all 26 kinds the crew
+ * publishes, P-CREWDETAIL-02), placed for the Bevy outside view exactly as the
  * crew's three.js viewer places it (scene.js "structure detail"): every part is built in its own
  * surface frame — e1 along (the wing / the spine axis), e2 across, e3 out of the hull, origin on the
  * hull — from a few shared primitives; each (primitive, finish) is one instanced draw.
@@ -22,6 +23,8 @@ export const DETAIL_KINDS = [
     'vent_grille', 'edge_light', 'status_light', 'gyro_housing', 'address_plate', 'hull_camera', 'grapple_fixture', 'robot_rail',
     // pass 22's hull kinds (builder model/src/detail.ts; operator, 2026-12-07: "Yes, add them")
     'star_tracker', 'laser_link', 'power_coupling',
+    // pass 23's hull work kinds (builder PR 138)
+    'manipulator_arm', 'propellant_tank', 'coolant_pump',
 ] as const;
 export type DetailKind = (typeof DETAIL_KINDS)[number];
 /** At most this many parts of one detail file are read (the crew's MAX_DETAIL_PARTS; the viewer slices too). */
@@ -299,6 +302,33 @@ function builders(emit: Emit) {
             box(F, 'plate', [0, 0, c * 0.45], [a * 0.8, b * 0.8, c * 0.5]);
             cyl(F, 'cyl', 'nozzle', [0, 0, c * 0.8], 'out', s * 0.28, c * 0.2);
             for (const e of [-1, 1]) cyl(F, 'cyl', 'frame', [e * a * 0.3, 0, c * 0.85], 'out', s * 0.05, c * 0.3);
+        },
+        manipulator_arm(F: M4, _p: DetailPart, [a, b, c]: V3): void { // a dark base plate, a turret, two booms standing out with an elbow joint between them, and the end effector
+            const s = Math.min(a, b);
+            box(F, 'dark', [0, 0, c * 0.03], [a, b, c * 0.06]);
+            cyl(F, 'cyl', 'frame', [0, 0, c * 0.1], 'out', s * 0.3, c * 0.08);
+            box(F, 'plate', [0, 0, c * 0.32], [s * 0.25, s * 0.25, c * 0.36]);
+            cyl(F, 'cyl', 'frame', [0, 0, c * 0.52], 'across', s * 0.18, b * 0.4);
+            box(F, 'plate', [a * 0.1, 0, c * 0.72], [s * 0.2, s * 0.2, c * 0.36]);
+            cyl(F, 'cyl', 'nozzle', [a * 0.1, 0, c * 0.95], 'out', s * 0.15, c * 0.1);
+        },
+        propellant_tank(F: M4, _p: DetailPart, [a, b, c]: V3): void { // two cradle saddles, a tank lying along the hull with domed ends, straps over the saddles and a valve head on top
+            const r = Math.min(b * 0.45, c * 0.4), oz = c * 0.95 - r;
+            for (const e of [-1, 1]) box(F, 'dark', [e * a * 0.3, 0, oz / 2], [a * 0.12, b, oz]);
+            cyl(F, 'cyl', 'plate', [0, 0, oz], 'along', r, a * 0.7);
+            for (const e of [-1, 1]) cyl(F, 'sphere', 'plate', [e * a * 0.35, 0, oz], 'along', r, a * 0.3);
+            for (const e of [-1, 1]) cyl(F, 'tube', 'frame', [e * a * 0.3, 0, oz], 'along', r * 1.04, a * 0.04);
+            cyl(F, 'cyl', 'nozzle', [0, 0, oz + r + c * 0.025], 'out', Math.min(a * 0.05, b * 0.08), c * 0.05);
+        },
+        coolant_pump(F: M4, _p: DetailPart, [a, b, c]: V3): void { // a skid, a motor drum lying along the hull, the pump casing at its +along end, and its two pipes standing out with flanges
+            const r = Math.min(b * 0.35, c * 0.3), oz = c * 0.15 + r, top = c * 0.15 + 2 * r, pr = Math.min(a * 0.05, b * 0.08);
+            box(F, 'dark', [0, 0, c * 0.075], [a, b, c * 0.15]);
+            cyl(F, 'cyl', 'plate', [-a * 0.15, 0, oz], 'along', r, a * 0.6);
+            box(F, 'frame', [a * 0.32, 0, oz], [a * 0.3, b * 0.8, 2 * r]);
+            for (const e of [-1, 1]) {
+                cyl(F, 'cyl', 'frame', [a * 0.32, e * b * 0.25, (top + c * 0.9) / 2], 'out', pr, c * 0.9 - top);
+                cyl(F, 'cyl', 'nozzle', [a * 0.32, e * b * 0.25, c * 0.95], 'out', pr * 1.5, c * 0.1);
+            }
         },
     } satisfies Record<DetailKind, (F: M4, p: DetailPart, s: V3, lit: number, seg: number) => void>;
 }

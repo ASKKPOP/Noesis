@@ -36,12 +36,12 @@ each kind's builder draws whatever its sizes (counted from the builders; the pro
 that every generated part reaches its minimum: dashboard/test/crew-detail.property.test.ts,
 viz-rs/src/crew_detail.rs `props`). -/
 
-/-- The 23 hull part kinds the crew publishes (builder packages/model/src/detail.ts, 2026-12-07). -/
+/-- The 26 hull part kinds the crew publishes (builder packages/model/src/detail.ts, 2026-12-07). -/
 inductive Kind
   | hull_rib | plating_band | window_row | antenna | sensor_dish | radiator_fin | docking_port | thruster
   | truss | beacon | conduit | hatch | vent_grille | edge_light | status_light | gyro_housing
   | address_plate | hull_camera | grapple_fixture | robot_rail
-  | star_tracker | laser_link | power_coupling
+  | star_tracker | laser_link | power_coupling | manipulator_arm | propellant_tank | coolant_pump
   deriving DecidableEq, Repr
 
 open Kind in
@@ -49,14 +49,16 @@ open Kind in
 def crewKinds : List Kind :=
   [hull_rib, plating_band, window_row, antenna, sensor_dish, radiator_fin, docking_port, thruster, truss, beacon,
    conduit, hatch, vent_grille, edge_light, status_light, gyro_housing, address_plate, hull_camera,
-   grapple_fixture, robot_rail, star_tracker, laser_link, power_coupling]
+   grapple_fixture, robot_rail, star_tracker, laser_link, power_coupling,
+   manipulator_arm, propellant_tank, coolant_pump]
 
 open Kind in
 /-- The kinds the station view draws. -/
 def drawnKinds : List Kind :=
   [hull_rib, plating_band, window_row, antenna, sensor_dish, radiator_fin, docking_port, thruster, truss, beacon,
    conduit, hatch, vent_grille, edge_light, status_light, gyro_housing, address_plate, hull_camera,
-   grapple_fixture, robot_rail, star_tracker, laser_link, power_coupling]
+   grapple_fixture, robot_rail, star_tracker, laser_link, power_coupling,
+   manipulator_arm, propellant_tank, coolant_pump]
 
 /-- The fewest pieces a kind's builder draws, whatever its sizes. -/
 def minPieces : Kind → Nat
@@ -65,6 +67,7 @@ def minPieces : Kind → Nat
   | .conduit => 3 | .hatch => 6 | .vent_grille => 6 | .edge_light => 2 | .status_light => 2
   | .gyro_housing => 7 | .address_plate => 4 | .hull_camera => 4 | .grapple_fixture => 7 | .robot_rail => 4
   | .star_tracker => 4 | .laser_link => 6 | .power_coupling => 5
+  | .manipulator_arm => 6 | .propellant_tank => 8 | .coolant_pump => 7
 
 /-- P-CREWDETAIL-02: the view draws every kind the crew publishes. -/
 theorem crew_kinds_drawn : ∀ k ∈ crewKinds, k ∈ drawnKinds := by decide

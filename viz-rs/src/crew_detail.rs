@@ -4,7 +4,7 @@
 //! The layout is one definition: `tests/parity.rs` (mod crew) replays the TypeScript's answers.
 //! A plant module's parts (area `plant:<n>`) are placed like a wing face's on a straight box ([`plant_frame`]).
 //! Pure (no Bevy). Property P-CREWDETAIL-01 (verification/PROPERTIES.md) is about the TS parse;
-//! P-CREWDETAIL-02: all 23 kinds the crew publishes are drawn.
+//! P-CREWDETAIL-02: all 26 kinds the crew publishes are drawn.
 
 use crate::crew_layout::{plant_point, radial, CrewLayout, PlantLayout, PlantModuleLayout, WingLayout, DEG, V3};
 use serde::{Deserialize, Serialize};
@@ -166,6 +166,7 @@ fn ax_along() -> Q {
 enum Axis {
     Out,
     Along,
+    Across,
 }
 
 struct Out<'a>(&'a mut Vec<DetailInstance>);
@@ -181,6 +182,7 @@ impl Out<'_> {
         let q = match axis {
             Axis::Out => ax_out(),
             Axis::Along => ax_along(),
+            Axis::Across => QI,
         };
         self.emit(f, prim, fin, at, Some(q), [2.0 * r, len, 2.0 * r], color);
     }
@@ -395,6 +397,41 @@ fn build_kind(o: &mut Out, f: &M4, p: &DetailPart, s: V3, lit: f64, seg: usize) 
                 o.cyl(f, Prim::Cyl, Finish::Frame, [e * a * 0.3, 0.0, c * 0.85], Axis::Out, s * 0.05, c * 0.3, None);
             }
         }
+        "manipulator_arm" => {
+            let s = a.min(b);
+            o.bx(f, Finish::Dark, [0.0, 0.0, c * 0.03], [a, b, c * 0.06], None);
+            o.cyl(f, Prim::Cyl, Finish::Frame, [0.0, 0.0, c * 0.1], Axis::Out, s * 0.3, c * 0.08, None);
+            o.bx(f, Finish::Plate, [0.0, 0.0, c * 0.32], [s * 0.25, s * 0.25, c * 0.36], None);
+            o.cyl(f, Prim::Cyl, Finish::Frame, [0.0, 0.0, c * 0.52], Axis::Across, s * 0.18, b * 0.4, None);
+            o.bx(f, Finish::Plate, [a * 0.1, 0.0, c * 0.72], [s * 0.2, s * 0.2, c * 0.36], None);
+            o.cyl(f, Prim::Cyl, Finish::Nozzle, [a * 0.1, 0.0, c * 0.95], Axis::Out, s * 0.15, c * 0.1, None);
+        }
+        "propellant_tank" => {
+            let r = (b * 0.45).min(c * 0.4);
+            let oz = c * 0.95 - r;
+            for e in [-1.0, 1.0] {
+                o.bx(f, Finish::Dark, [e * a * 0.3, 0.0, oz / 2.0], [a * 0.12, b, oz], None);
+            }
+            o.cyl(f, Prim::Cyl, Finish::Plate, [0.0, 0.0, oz], Axis::Along, r, a * 0.7, None);
+            for e in [-1.0, 1.0] {
+                o.cyl(f, Prim::Sphere, Finish::Plate, [e * a * 0.35, 0.0, oz], Axis::Along, r, a * 0.3, None);
+            }
+            for e in [-1.0, 1.0] {
+                o.cyl(f, Prim::Tube, Finish::Frame, [e * a * 0.3, 0.0, oz], Axis::Along, r * 1.04, a * 0.04, None);
+            }
+            o.cyl(f, Prim::Cyl, Finish::Nozzle, [0.0, 0.0, oz + r + c * 0.025], Axis::Out, (a * 0.05).min(b * 0.08), c * 0.05, None);
+        }
+        "coolant_pump" => {
+            let r = (b * 0.35).min(c * 0.3);
+            let (oz, top, pr) = (c * 0.15 + r, c * 0.15 + 2.0 * r, (a * 0.05).min(b * 0.08));
+            o.bx(f, Finish::Dark, [0.0, 0.0, c * 0.075], [a, b, c * 0.15], None);
+            o.cyl(f, Prim::Cyl, Finish::Plate, [-a * 0.15, 0.0, oz], Axis::Along, r, a * 0.6, None);
+            o.bx(f, Finish::Frame, [a * 0.32, 0.0, oz], [a * 0.3, b * 0.8, 2.0 * r], None);
+            for e in [-1.0, 1.0] {
+                o.cyl(f, Prim::Cyl, Finish::Frame, [a * 0.32, e * b * 0.25, (top + c * 0.9) / 2.0], Axis::Out, pr, c * 0.9 - top, None);
+                o.cyl(f, Prim::Cyl, Finish::Nozzle, [a * 0.32, e * b * 0.25, c * 0.95], Axis::Out, pr * 1.5, c * 0.1, None);
+            }
+        }
         _ => {}
     }
 }
@@ -461,11 +498,11 @@ pub fn axis_frame(r: f64, ang_deg: f64, x: f64) -> M4 {
     basis(XAX, [0.0, ang.cos(), ang.sin()], radial(r, ang, x))
 }
 
-/// The 23 kinds the crew publishes (builder model/src/detail.ts), all drawn (P-CREWDETAIL-02).
-pub const KINDS: [&str; 23] = [
+/// The 26 kinds the crew publishes (builder model/src/detail.ts), all drawn (P-CREWDETAIL-02).
+pub const KINDS: [&str; 26] = [
     "hull_rib", "plating_band", "window_row", "antenna", "sensor_dish", "radiator_fin", "docking_port", "thruster", "truss", "beacon", "conduit", "hatch",
     "vent_grille", "edge_light", "status_light", "gyro_housing", "address_plate", "hull_camera", "grapple_fixture", "robot_rail",
-    "star_tracker", "laser_link", "power_coupling",
+    "star_tracker", "laser_link", "power_coupling", "manipulator_arm", "propellant_tank", "coolant_pump",
 ];
 
 /// Every part of every file, placed and built (crew-detail.ts `layoutDetails`). Pure.
@@ -560,10 +597,11 @@ mod props {
     use proptest::prelude::*;
     use proptest::test_runner::RngSeed;
 
-    const MIN_PIECES: [(&str, usize); 23] = [
+    const MIN_PIECES: [(&str, usize); 26] = [
         ("hull_rib", 2), ("plating_band", 1), ("window_row", 2), ("antenna", 6), ("sensor_dish", 5), ("radiator_fin", 3), ("docking_port", 5), ("thruster", 5), ("truss", 9), ("beacon", 2), ("conduit", 3), ("hatch", 6),
         ("vent_grille", 6), ("edge_light", 2), ("status_light", 2), ("gyro_housing", 7), ("address_plate", 4), ("hull_camera", 4), ("grapple_fixture", 7), ("robot_rail", 4),
         ("star_tracker", 4), ("laser_link", 6), ("power_coupling", 5),
+        ("manipulator_arm", 6), ("propellant_tank", 8), ("coolant_pump", 7),
     ];
     const ID: M4 = [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0];
 
@@ -587,7 +625,7 @@ mod props {
     proptest! {
         #![proptest_config(ProptestConfig { cases: cases(), rng_seed: RngSeed::Fixed(seed()), ..ProptestConfig::default() })]
 
-        /// P-CREWDETAIL-02: a part of any of the 23 kinds, any size the layout passes (0.05..200 m), any
+        /// P-CREWDETAIL-02: a part of any of the 26 kinds, any size the layout passes (0.05..200 m), any
         /// light, any label, is drawn with at least its fewest pieces, all finite.
         #[test]
         fn every_kind_is_drawn(k in 0usize..KINDS.len(), a in 0.05f64..200.0, b in 0.05f64..200.0, c in 0.05f64..200.0, lit in 0.0f64..1.0, seg in 0usize..40, mark in ".{0,40}") {
