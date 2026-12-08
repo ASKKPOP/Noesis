@@ -4,7 +4,8 @@
 //! Served: the read routes (`GET /local/state`, `/local/memory/recent`, `/local/wiki/pages`),
 //! the chat (`POST /local/chat`) and the local-AI routes (`GET /local-ai/models`,
 //! `/local-ai/status`). The Python Brain's Grid-facing routes answer 501 until their piece of
-//! the port lands.
+//! the port lands. Rust only: `POST /local/transcribe` turns the owner's spoken chat message into
+//! text with Cohere Transcribe 2.0 (D-APP-14, `transcribe.rs`).
 
 use std::sync::Arc;
 
@@ -20,6 +21,7 @@ use crate::brain::{Brain, ChatAnswer};
 use crate::chat::{read_request, BODY_MAX};
 use crate::llm::Failure;
 use crate::store::{self, Fault, WIKI_CATEGORIES};
+use crate::transcribe::{check_wav, pick_language, Cohere, Outcome, TRANSCRIBE_MAX};
 
 /// One page of memories at most; the inspector pages, it never dumps.
 pub const MEMORY_LIMIT_MAX: i64 = 200;
@@ -39,6 +41,8 @@ pub const CHAT_STOP_ROUTE: &str = "/local/chat/stop";
 pub const GRID_ROUTE: &str = "/local/grid";
 /// The tools a streamed chat turn would offer right now.
 pub const TOOLS_ROUTE: &str = "/local/tools";
+/// The owner's spoken chat message as text (D-APP-14).
+pub const TRANSCRIBE_ROUTE: &str = "/local/transcribe";
 
 /// The Python Brain's other routes, not in the Rust Brain yet: (prefix of a path with one
 /// more segment, the method aiohttp registered). Both serve a Nous on a Grid.
@@ -49,6 +53,8 @@ pub struct App {
     pub secret: String,
     /// Chat streams running now (`/local/chat/stop` says whether one is).
     pub streaming: std::sync::atomic::AtomicUsize,
+    /// Cohere's transcription API, for `/local/transcribe`.
+    pub cohere: Cohere,
 }
 
 pub fn router(app: Arc<App>) -> Router {
@@ -180,11 +186,16 @@ fn unauthorized() -> Response {
 /// answer. aiohttp reports how much it had read when it stopped; that figure depends on how
 /// the body arrived, so the declared length (or what was read) is reported here.
 async fn read_body(request: Request) -> Result<Vec<u8>, Response> {
+    read_body_up_to(request, BODY_MAX).await
+}
+
+/// [`read_body`] with another limit.
+async fn read_body_up_to(request: Request, max: usize) -> Result<Vec<u8>, Response> {
     let declared = request.headers().get(header::CONTENT_LENGTH).and_then(|v| v.to_str().ok()?.parse::<usize>().ok());
     let too_large = |size: usize| {
-        text(StatusCode::PAYLOAD_TOO_LARGE, format!("Maximum request body size {BODY_MAX} exceeded, actual body size {size}"))
+        text(StatusCode::PAYLOAD_TOO_LARGE, format!("Maximum request body size {max} exceeded, actual body size {size}"))
     };
-    if let Some(size) = declared.filter(|n| *n > BODY_MAX) {
+    if let Some(size) = declared.filter(|n| *n > max) {
         return Err(too_large(size));
     }
     let mut body = request.into_body();
@@ -193,7 +204,7 @@ async fn read_body(request: Request) -> Result<Vec<u8>, Response> {
         let Ok(frame) = frame else { return Err(internal_error()) };
         if let Ok(data) = frame.into_data() {
             out.extend_from_slice(&data);
-            if out.len() > BODY_MAX {
+            if out.len() > max {
                 return Err(too_large(out.len()));
             }
         }
@@ -270,6 +281,35 @@ impl futures_core::Stream for Lines {
     }
 }
 
+/// `POST /local/transcribe?language=<xx>` after the method and the secret: the body (25 MiB at most),
+/// the `X-Cohere-Key`, the language and the WAV are checked in that order, then Cohere is asked.
+async fn transcribe(app: &App, request: Request) -> Response {
+    let key = request.headers().get("X-Cohere-Key").map(|v| String::from_utf8_lossy(v.as_bytes()).trim().to_string()).unwrap_or_default();
+    let language = query_get(request.uri().query(), "language");
+    let body = match read_body_up_to(request, TRANSCRIBE_MAX).await {
+        Ok(body) => body,
+        Err(answer) => return answer,
+    };
+    if key.is_empty() {
+        return text(StatusCode::BAD_REQUEST, "cohere key is required".into());
+    }
+    let language = match pick_language(language.as_deref()) {
+        Ok(language) => language,
+        Err(why) => return text(StatusCode::BAD_REQUEST, why),
+    };
+    if let Err(why) = check_wav(&body) {
+        return text(StatusCode::BAD_REQUEST, why.into());
+    }
+    let error = match app.cohere.transcribe(&key, language, &body).await {
+        Outcome::Text(said) => return json(&obj(vec![("text", Value::Str(said))])),
+        Outcome::Failed(why) => format!("Cohere could not transcribe: {why}"),
+        Outcome::Unreachable(why) => format!("Cohere could not be reached: {why}"),
+    };
+    let mut answer = json(&obj(vec![("error", Value::Str(error))]));
+    *answer.status_mut() = StatusCode::SERVICE_UNAVAILABLE;
+    answer
+}
+
 /// `GET /local-ai/models` and `GET /local-ai/status`.
 async fn local_ai(app: &App, path: &str) -> Response {
     let llm = &app.brain.llm;
@@ -317,6 +357,15 @@ async fn handle(State(app): State<Arc<App>>, request: Request) -> Response {
             return json(&obj(vec![("stopping", Value::Bool(running))]));
         }
         return chat_stream(&app, request).await;
+    }
+    if path == TRANSCRIBE_ROUTE {
+        if method != Method::POST {
+            return method_not_allowed("POST");
+        }
+        if !secret_ok {
+            return unauthorized();
+        }
+        return transcribe(&app, request).await;
     }
     if LOCAL_AI_ROUTES.contains(&path.as_str()) {
         if method != Method::GET && method != Method::HEAD {

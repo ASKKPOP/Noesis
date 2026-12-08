@@ -168,6 +168,45 @@ struct BrainAPI {
         return true
     }
 
+    /// Voice input (D-APP-14, P-VOICE-03): a 16 kHz mono 16-bit WAV to `POST /local/transcribe`; the Brain sends
+    /// it to Cohere Transcribe 2.0 with `key` and answers the text. The key travels on 127.0.0.1 only.
+    func transcribe(wav: Data, language: String, key: String) async throws -> String {
+        guard let url = URL(string: "http://127.0.0.1:\(port)/local/transcribe?language=\(language)") else {
+            throw BrainAPIError(message: "Bad address for the Brain.")
+        }
+        var request = URLRequest(url: url, timeoutInterval: 120)
+        request.httpMethod = "POST"
+        request.setValue(secret, forHTTPHeaderField: "X-Brain-Secret")
+        request.setValue(key, forHTTPHeaderField: "X-Cohere-Key")
+        request.setValue("audio/wav", forHTTPHeaderField: "Content-Type")
+        request.httpBody = wav
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await URLSession.shared.data(for: request)
+        } catch let error as URLError where error.code == .timedOut {
+            throw BrainAPIError(message: "The Brain took too long to transcribe.")
+        } catch {
+            throw BrainAPIError(message: "The Brain is not answering on port \(port). Is it running?", notAnswering: true)
+        }
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        let body = String(decoding: data.prefix(300), as: UTF8.self)
+        switch status {
+        case 200:
+            guard let text = (try? JSONDecoder().decode(JSON.self, from: data))?["text"].text else {
+                throw BrainAPIError(message: "The Brain answered without a transcript.")
+            }
+            return text
+        case 400, 413: throw BrainAPIError(message: body)
+        case 401: throw BrainAPIError(message: "The Brain refused this app's secret. It was probably started outside this app; stop it and start it here.")
+        case 404, 405: throw BrainAPIError(message: "This Brain is too old for voice input. Update the app.")
+        case 503:
+            let reason = (try? JSONDecoder().decode(JSON.self, from: data))?["error"].text ?? ""
+            throw BrainAPIError(message: reason.isEmpty ? "Cohere could not transcribe." : reason)
+        default: throw BrainAPIError(message: "The Brain answered with an error (\(status)): \(body)")
+        }
+    }
+
     /// Stop the running turn after its current tool (D-MIND-16).
     func stopChat() async {
         _ = try? await request("/local/chat/stop", body: Data("{}".utf8), timeout: 5)

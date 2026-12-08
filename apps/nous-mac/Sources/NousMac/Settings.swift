@@ -47,6 +47,9 @@ struct AppSettings: Codable, Equatable {
     var fontDesign: FontChoice = .system
     /// How large the text of every window is.
     var textSize: TextSize = .standard
+    /// Voice input in the chat (D-APP-14): a microphone button whose recording Cohere Transcribe 2.0 turns into
+    /// text through the Brain, with the owner's own Cohere key. Off: the chat has no microphone.
+    var voiceInput = false
 
     init() {}
 
@@ -78,6 +81,7 @@ struct AppSettings: Codable, Equatable {
         alerts = try c.decodeIfPresent(Bool.self, forKey: .alerts) ?? d.alerts
         fontDesign = try c.decodeIfPresent(FontChoice.self, forKey: .fontDesign) ?? d.fontDesign
         textSize = try c.decodeIfPresent(TextSize.self, forKey: .textSize) ?? d.textSize
+        voiceInput = try c.decodeIfPresent(Bool.self, forKey: .voiceInput) ?? d.voiceInput
     }
 
     /// Where this configuration's Nous keeps its memory, knowledge and Grid key, across restarts.
