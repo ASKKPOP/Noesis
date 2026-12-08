@@ -9,12 +9,34 @@ fn cases() -> u32 {
 fn dist(a: [f64; 3], b: [f64; 3]) -> f64 {
     ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt()
 }
+/// How near, in degrees, the neighbouring place may come to the station before the "nothing else is
+/// beneath it" half of P-EARTH-01 is skipped. That half needs a distance above 1e-6, which is 5.73e-5°
+/// of longitude, so the guard has to be wider than that: 1e-6° let through places it cannot hold for.
+const BESIDE_GUARD_DEG: f64 = 1e-4;
+/// How far from straight beneath the station the place 1° east of `lon_deg` lies.
+fn beside(lon_deg: f64) -> f64 {
+    dist(rot_z(earth_turn(GEO_LON_DEG), geo_local(0.0, (lon_deg + 1.0).to_radians())), [0.0, 1.0, 0.0])
+}
 fn wrap(a: f64) -> f64 {
     let mut x = (a + PI).rem_euclid(2.0 * PI) - PI;
     if x <= -PI {
         x += 2.0 * PI;
     }
     x
+}
+
+/// Regression for P-EARTH-01 (tests run 47935443625 on main): this longitude is 5.18e-5° from the place
+/// beneath the station. The old guard (1e-6°) let it through and the property failed at a distance of
+/// 9.0e-7. The guard now skips it, and the nearest places it still lets through are clear of the bound.
+#[test]
+fn p_earth_01_a_hair_from_the_station_is_skipped() {
+    let lon_deg = -98.99994819963347f64;
+    assert!(beside(lon_deg) < 1e-6, "the input that failed: {}", beside(lon_deg));
+    assert!((lon_deg + 1.0 - GEO_LON_DEG).abs() <= BESIDE_GUARD_DEG, "the guard lets the failing input through");
+    for side in [-1.0, 1.0] {
+        let edge = GEO_LON_DEG - 1.0 + side * BESIDE_GUARD_DEG;
+        assert!(beside(edge) > 1e-6, "at the guard's edge ({edge}): {}", beside(edge));
+    }
 }
 
 proptest! {
@@ -27,9 +49,8 @@ proptest! {
         let below = rot_z(earth_turn(lon_deg), geo_local(0.0, lon_deg.to_radians()));
         prop_assert!(dist(below, [0.0, 1.0, 0.0]) < 1e-9, "{lon_deg}: {below:?}");
         // nothing else on the equator is beneath it
-        let other = rot_z(earth_turn(GEO_LON_DEG), geo_local(0.0, (lon_deg + 1.0).to_radians()));
-        prop_assume!((lon_deg + 1.0 - GEO_LON_DEG).abs() > 1e-6);
-        prop_assert!(dist(other, [0.0, 1.0, 0.0]) > 1e-6);
+        prop_assume!((lon_deg + 1.0 - GEO_LON_DEG).abs() > BESIDE_GUARD_DEG);
+        prop_assert!(beside(lon_deg) > 1e-6);
     }
 
     /// P-EARTH-02: a place's point converts back to the same (lat, lon); a texel's place lies on its point.
