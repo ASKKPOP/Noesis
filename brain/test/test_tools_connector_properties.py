@@ -3,12 +3,14 @@ Rust Brain's tool cycle what the Python Brain's own registry gives (P-TOOLCONN-0
 exercise P-TOOLCONN-01, 02).
 
 Hypothesis generates the model's tool-loop turns: ``web_fetch`` of URLs the fetcher refuses or cannot
-reach (local and private addresses, other schemes, credentials in the URL, no host, malformed), calls to
-tools that do not exist, and answers in text. The Python Brain runs its tool cycle with its real tool
+reach (local and private addresses, other schemes, no host, malformed) and of a public URL with
+credentials in it, which it fetches; calls to tools that do not exist, and answers in text. The Python Brain runs its tool cycle with its real tool
 registry in-process; the Rust program ``noesis-brain-replay`` runs it with the tools served by
 ``python -m noesis_brain.connectors.tools_server`` as a separate process. Every request each sent to the
 model (each kind in order, the tool results included) must match, after every tick the state and its
-hashes, and in the end the memories. No request reaches the internet: ``web_search`` is not called.
+hashes, and in the end the memories. No request reaches the internet: ``web_search`` is not called, and
+both processes are given the fixed web of ``scripts/offline_web.py`` (the public URL went to the real
+example.org on each side until 2026-12-07, and the two answers could differ).
 
 Needs NOESIS_BRAIN_RS_REPLAY_BIN (else skipped; CI builds it). Seed: PBT_SEED (printed).
 Cases: PBT_CASES (default 1000).
@@ -19,6 +21,7 @@ import asyncio
 import json
 import os
 import random
+import socket
 import sqlite3
 import sys
 import tempfile
@@ -31,9 +34,12 @@ from hypothesis import HealthCheck, event, given, seed, settings
 from hypothesis import strategies as st
 
 from noesis_brain.__main__ import create_brain_app
+from noesis_brain.aau.config import AAUConfig
 from noesis_brain.connectors.tools_server import handle
 from noesis_brain.sandbox.executor import docker_available
 from noesis_brain.state_hash import compute_pre_deletion_state_hash
+from noesis_brain.tools.research import build_research_tools
+from scripts.offline_web import MARK, install as install_offline_web
 from scripts.parity_chat import _env
 from scripts.parity_mind import NOW, NOW_FORM, _settle
 from scripts.parity_tool_cycle import ToolStub
@@ -52,6 +58,8 @@ pbt = settings(max_examples=CASES, deadline=None, database=None,
 # connector is told the answer this process got, so both list the same tools.
 DOCKER = docker_available()
 SERVER = [sys.executable, "-c",
+          f"import sys; sys.path.insert(0, {str(Path(__file__).resolve().parents[1])!r}); "
+          "from scripts.offline_web import install; install(); "
           "import noesis_brain.sandbox.executor as e; "
           f"e._docker_available = {DOCKER}; "
           "from noesis_brain.connectors.tools_server import main; main()"]
@@ -105,11 +113,40 @@ def test_p_toolconn_01_the_server_answers(msg, want) -> None:
 
 # ── both Brains (P-TOOLCONN-03) ───────────────────────────────────────────────
 
-URLS = st.sampled_from([
+
+@pytest.fixture
+def offline_web():
+    restore = install_offline_web()
+    yield
+    restore()
+
+
+URL_LIST = [
     "http://127.0.0.1:1/x", "http://localhost/a", "http://10.0.0.1/", "http://192.168.1.1/admin", "http://[::1]/",
     "ftp://example.org/f", "file:///etc/passwd", "http://user:pass@example.org/", "http:///nohost", "not a url",
     "http://169.254.169.254/latest/meta-data", "", "http://0.0.0.0/",
-])
+]
+PUBLIC_URL = "http://user:pass@example.org/"
+URLS = st.sampled_from(URL_LIST)
+
+
+def test_p_toolconn_03_no_url_opens_a_connection_off_the_machine(offline_web, monkeypatch) -> None:
+    """Every URL the property draws, through the real ``web_fetch``: only ``PUBLIC_URL`` is fetched (from the
+    fixed web), and no socket is opened to anything but this machine."""
+    away: list[Any] = []
+    real_connect = socket.socket.connect
+
+    def connect(sock: socket.socket, address: Any) -> None:
+        if isinstance(address, tuple) and address[0] not in ("127.0.0.1", "::1", "localhost"):
+            away.append(address)
+            raise OSError("this test opens no connection off the machine")
+        real_connect(sock, address)
+
+    monkeypatch.setattr(socket.socket, "connect", connect)
+    fetch = next(t.handler for t in build_research_tools(AAUConfig()) if t.spec.name == "web_fetch")
+    got = {url: asyncio.run(fetch({"url": url})) for url in URL_LIST}
+    assert [url for url, answer in got.items() if MARK in answer] == [PUBLIC_URL]
+    assert away == []
 
 
 @st.composite
@@ -197,8 +234,13 @@ async def _rust(did: str, turns: list[str], data_dir: Path, request: Path):
 @given(turns=st.lists(turn(), min_size=1, max_size=6))
 def test_p_toolconn_03_the_connectors_tools_answer_as_the_registry_does(turns) -> None:
     with tempfile.TemporaryDirectory() as tmp:
-        python, py_sent, did = asyncio.run(_python(turns, Path(tmp) / "py"))
+        restore = install_offline_web()  # the connector's process installs its own (SERVER)
+        try:
+            python, py_sent, did = asyncio.run(_python(turns, Path(tmp) / "py"))
+        finally:
+            restore()
         rust, rs_sent = asyncio.run(_rust(did, turns, Path(tmp) / "rs", Path(tmp) / "request.json"))
+        event(f"the public page was read: {any(MARK in r['body'] for r in py_sent)}")
         event(f"tool-loop turns: {min(sum(1 for r in py_sent if _kind(r) == 'tools'), 6)}")
         for k in ("tools", "probe", "other"):
             assert [r for r in rs_sent if _kind(r) == k] == [r for r in py_sent if _kind(r) == k], f"{k} requests"
