@@ -240,6 +240,17 @@ fn act(verb: &'static str, key: &str, id: &Value, path: (&str, &str), body: Obje
     Act { verb, path: format!("{}{target}{}", path.0, path.1), target, body, metadata }
 }
 
+/// `_dropped_reply_line`: the log line for a model reply the cycle could not read (no JSON object
+/// with a known action), so nothing was sent and nothing remembered. On one line, at most 300
+/// characters of the reply, so an owner can see why a cycle did nothing.
+/// The same bytes as Python's: split on `str.isspace` characters, JSON-quoted without escaping
+/// non-ASCII.
+pub fn dropped_reply_line(reply: &str) -> String {
+    let flat = reply.split(is_space).filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" ");
+    let quoted = crate::json::dumps_canonical(&Value::Str(flat.chars().take(300).collect()), false);
+    format!("[Brain] economic reply not understood, nothing sent: {quoted}")
+}
+
 /// `_biddable`: a notice that is not a build job, so names no parcel (`parcel_id` absent or
 /// `null`, the Grid's own test). The Grid refuses every bid on a build job (`build_job_use_take`):
 /// it is taken, never bid on, so it is not put to the model (P-ECON-06).

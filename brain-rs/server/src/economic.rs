@@ -9,7 +9,7 @@
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
-use noesis_brain::economic_logic::{biddable, choose, offered_debts, text_of, whole_or_zero, Act};
+use noesis_brain::economic_logic::{biddable, choose, dropped_reply_line, offered_debts, text_of, whole_or_zero, Act};
 use noesis_brain::json::{get, Object, Value};
 use noesis_brain::parsing::parse_economic_decision;
 use noesis_brain::prompts::build_economic_decision_prompt;
@@ -145,7 +145,14 @@ impl Brain {
         let system = self.economic_system(&balance.to_string(), due.as_ref(), &open, &owed, &objects(grids)?);
         let prompt = build_economic_decision_prompt(&account, due.as_ref(), &open, &debts);
         let options = Options { system_prompt: Some(self.with_home(&system)), temperature: 0.7, max_tokens: 256, json_mode: true, ..Options::default() };
-        let decision = parse_economic_decision(&self.ask(&prompt, &options).await?)?;
+        let Some(reply) = self.ask(&prompt, &options).await else {
+            eprintln!("[Brain] economic cycle: the model did not answer");
+            return None;
+        };
+        let Some(decision) = parse_economic_decision(&reply) else {
+            eprintln!("{}", dropped_reply_line(&reply));
+            return None;
+        };
         let Some(act) = choose(&decision, due.as_ref(), &open, &balance, &debts).ok()? else {
             let reason = get(&decision, "reason").filter(|v| truthy(Some(v)));
             let reason = reason.map_or_else(String::new, |v| text_of(Some(v)));

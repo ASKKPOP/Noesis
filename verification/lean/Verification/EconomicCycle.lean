@@ -1,6 +1,7 @@
 /-
 The economic cycle of a Brain on a Grid (port piece P4 PR 8a, 2026-12-05). P-ECON-01, P-ECON-02, P-ECON-03, P-ECON-04, P-ECON-05,
-P-ECON-06 (2026-12-08: a build job is never put to the model).
+P-ECON-06 (2026-12-08: a build job is never put to the model), P-ECON-07 (2026-12-08: a reply the cycle
+cannot read is logged once; nothing is sent or remembered).
 
   brain/src/noesis_brain/rpc/handler.py   `_run_economic_cycle`, `_payable`,
                                           `_economic_action_from_decision`
@@ -204,6 +205,34 @@ theorem bid_never_on_build_job (opened : List Notice) (bid : List Nat) (due : Op
   simp only [Bool.and_eq_true, Option.isNone_iff_eq_none] at kept
   exact ⟨n, both.1, same, kept.2⟩
 
+/-- What one model reply leaves: whether something was sent, whether a memory was kept, how many
+"reply not understood" log lines were written. `none` is a reply with no JSON object holding a
+known action; what that text is, the property tests check. -/
+structure Outcome where
+  sent : Bool
+  remembered : Bool
+  logs : Nat
+
+/-- The end of a cycle, given the parsed reply: an unread reply logs once and stops; a read one
+sends what `choose` allows and is remembered either way (a payment or a bid, or "chose to wait"). -/
+def finish (o : Offer) : Option Answer → Outcome
+  | none => ⟨false, false, 1⟩
+  | some a => ⟨(choose o a).isSome, true, 0⟩
+
+/-- P-ECON-07: a reply the cycle cannot read is logged exactly once, and nothing is sent or kept. -/
+theorem unread_reply_logged_once (o : Offer) :
+    finish o none = ⟨false, false, 1⟩ := rfl
+
+/-- P-ECON-07: a reply that was read writes no such line. -/
+theorem read_reply_not_logged (o : Offer) (a : Answer) : (finish o (some a)).logs = 0 := rfl
+
+/-- P-ECON-07: whatever the reply, a send happens only for a reply that was read. -/
+theorem sent_only_when_read (o : Offer) (r : Option Answer) (h : (finish o r).sent = true) :
+    ∃ a, r = some a ∧ (choose o a).isSome = true := by
+  cases r with
+  | none => simp [finish] at h
+  | some a => exact ⟨a, rfl, h⟩
+
 /-- A tick starts a cycle only when none runs. -/
 def start (running : Nat) (due : Bool) : Nat :=
   if running = 0 ∧ due = true then running + 1 else running
@@ -281,6 +310,9 @@ end EconomicCycle
 #print axioms EconomicCycle.bid_notice_not_offered
 #print axioms EconomicCycle.build_job_not_offered
 #print axioms EconomicCycle.bid_never_on_build_job
+#print axioms EconomicCycle.unread_reply_logged_once
+#print axioms EconomicCycle.read_reply_not_logged
+#print axioms EconomicCycle.sent_only_when_read
 #print axioms EconomicCycle.never_two
 #print axioms EconomicCycle.refused_debt_waits
 #print axioms EconomicCycle.restart_ends_the_wait

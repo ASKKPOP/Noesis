@@ -1,4 +1,4 @@
-"""Property test for the economic cycle: P-ECON-01, P-ECON-02, P-ECON-03, P-ECON-04, P-ECON-05, P-ECON-06.
+"""Property test for the economic cycle: P-ECON-01 to P-ECON-07.
 
 Generated sequences of ticks, changes at the Grid (balance, due, notices, debts), slow model
 answers, refused payments, build jobs (notices naming a parcel) and Grid restarts, run through the real on_tick and
@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import os
 import random
 from collections import Counter
@@ -60,7 +61,9 @@ said = st.one_of(
     st.tuples(st.just("pay_iou"), st.sampled_from(DEBTS + ["zz"])),
     st.tuples(st.just("bid_rfp"), st.sampled_from(NOTICES + ["zz"]), prices),
     st.tuples(st.just("none")),
-    st.tuples(st.just("garbage")),
+    # replies the cycle cannot read (P-ECON-07): no JSON object with a known action
+    st.tuples(st.just("garbage"), st.sampled_from(["no idea", "", "  \n ", '{"action": "take_job", "notice_id": "n2"}',
+                                                    '{"action": "pay_due", "method": "labor"', "[1, 2]", '{"method": "wei"}'])),
     st.tuples(st.just("model down")),
 )
 # answers that usually name something listed, so payments and bids really happen
@@ -188,6 +191,8 @@ def _text(said):
         return json.dumps({"action": "pay_iou", "iou_id": said[1]})
     if said[0] == "bid_rfp":
         return json.dumps({"action": "bid_rfp", "notice_id": said[1], "price_wei": said[2]})
+    if said[0] == "garbage":
+        return said[1]
     return json.dumps({"action": "none"}) if said[0] == "none" else "no idea"
 
 
@@ -196,9 +201,22 @@ async def _settle():
         await asyncio.sleep(0)
 
 
+class _Lines(logging.Handler):
+    def __init__(self):
+        super().__init__()
+        self.lines: list[str] = []
+
+    def emit(self, record):
+        self.lines.append(record.getMessage())
+
+
 async def _run(steps):
     world = _World()
     h = world.h
+    lines = _Lines()
+    logger = logging.getLogger("noesis_brain.rpc.handler")
+    logger.addHandler(lines)
+    logger.setLevel(logging.INFO)
     try:
         flat = []
         for step in steps:  # a "cycle" is a tick and then its answer
@@ -225,6 +243,7 @@ async def _run(steps):
                 answer_said, ok = step[1], step[2]
                 snap, world.post_ok = world.snapshot, ok
                 count = len(world.posts)
+                logged, remembered = len(lines.lines), h.memory.record_event.call_count
                 future = world.waiting.pop()
                 if answer_said[0] == "model down":
                     future.set_exception(RuntimeError("model down"))
@@ -234,6 +253,13 @@ async def _run(steps):
                 assert h._econ_inflight is False
                 new = world.posts[count:]
                 assert len(new) <= 1, "P-ECON-04: more than one payment in a cycle"
+                dropped = [x for x in lines.lines[logged:] if x.startswith("[Brain] economic reply not understood")]
+                if answer_said[0] == "garbage":
+                    assert dropped == [BrainHandler._dropped_reply_line(answer_said[1])], "P-ECON-07: the line"
+                    assert not new and h.memory.record_event.call_count == remembered, "P-ECON-07: sent or kept"
+                    SEEN["dropped_logged"] += 1
+                else:
+                    assert dropped == [], "P-ECON-07: a line for a reply that was read"
                 want = _expected(answer_said, snap)
                 got = (new[0].action_type, new[0].metadata) if new else None
                 if new and got[0] == ActionType.BID_RFP:
@@ -272,6 +298,7 @@ async def _run(steps):
                 h.reset_tick_markers()
                 SEEN["restarts"] += 1
     finally:
+        logger.removeHandler(lines)
         for future in world.waiting:
             future.cancel()
         await _settle()
@@ -285,3 +312,15 @@ def test_p_econ_01_to_06_one_cycle_that_sends_only_what_was_offered(steps):
     what the offer allows; one cycle and one send at a time; a refused debt waits; a build job
     is never put to the model, so never bid on."""
     asyncio.run(_run(steps))
+
+
+@seed(SEED)
+@settings(max_examples=CASES, deadline=None, database=None)
+@given(reply=st.one_of(st.text(), st.text(alphabet=" \t\n\r\x1c\x85\u3000ab{}\"\\", max_size=600)))
+def test_p_econ_07_the_line_is_one_line_with_the_reply(reply):
+    """P-ECON-07: the log line is one line holding at most 300 characters of the reply, spacing collapsed."""
+    line = BrainHandler._dropped_reply_line(reply)
+    prefix = "[Brain] economic reply not understood, nothing sent: "
+    assert line.startswith(prefix) and "\n" not in line and "\r" not in line
+    shown = json.loads(line[len(prefix):])
+    assert shown == " ".join(reply.split())[:300]
