@@ -170,7 +170,11 @@ private struct SettingsRowView: View {
                 .labelsHidden().fixedSize()
             }
         case .anthropicKey:
-            line(below: true) { AnthropicKeyControl() }
+            line(below: true) { KeychainKeyControl(placeholder: "sk-ant-…", read: AnthropicKey.read, save: AnthropicKey.save, forget: AnthropicKey.forget) }
+        case .voiceInput:
+            line { Toggle("", isOn: $app.settings.voiceInput).labelsHidden().toggleStyle(.switch) }
+        case .cohereKey:
+            line(below: true) { KeychainKeyControl(placeholder: "Cohere API key", read: CohereKey.read, save: CohereKey.save, forget: CohereKey.forget) }
         case .mapAddress:
             line(below: true) {
                 TextField("Map address", text: $app.settings.mapURL, prompt: Text("https://noesiis.com/worldmap/orbital")).labelsHidden()
@@ -309,11 +313,23 @@ private struct BrainStatusControl: View {
     }
 }
 
-/// The Anthropic key: saved in the Keychain (Forget), or a field to save one.
-private struct AnthropicKeyControl: View {
+/// An API key in the Keychain (the Anthropic key, the Cohere key): saved (Forget), or a field to save one.
+private struct KeychainKeyControl: View {
+    let placeholder: String
+    let read: () -> String?
+    let save: (String) -> Bool
+    let forget: () -> Void
     @State private var newKey = ""
-    @State private var keySaved = AnthropicKey.read() != nil
+    @State private var keySaved: Bool
     @State private var keyNote: String?
+
+    init(placeholder: String, read: @escaping () -> String?, save: @escaping (String) -> Bool, forget: @escaping () -> Void) {
+        self.placeholder = placeholder
+        self.read = read
+        self.save = save
+        self.forget = forget
+        _keySaved = State(initialValue: read() != nil)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -321,13 +337,13 @@ private struct AnthropicKeyControl: View {
                 if keySaved {
                     Text("Saved in this Mac's Keychain").foregroundStyle(.secondary)
                     Spacer()
-                    Button("Forget") { AnthropicKey.forget(); keySaved = false; keyNote = nil }
+                    Button("Forget") { forget(); keySaved = false; keyNote = nil }
                 } else {
-                    SecureField("sk-ant-…", text: $newKey).labelsHidden()
+                    SecureField(placeholder, text: $newKey).labelsHidden()
                     Button("Save") {
                         let k = newKey.trimmingCharacters(in: .whitespacesAndNewlines)
                         guard !k.isEmpty else { return }
-                        if AnthropicKey.save(k) { keySaved = true; keyNote = nil } else { keyNote = "The key could not be saved in the Keychain." }
+                        if save(k) { keySaved = true; keyNote = nil } else { keyNote = "The key could not be saved in the Keychain." }
                         newKey = ""
                     }
                     .disabled(newKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)

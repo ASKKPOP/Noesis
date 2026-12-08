@@ -11,6 +11,7 @@ use http_body_util::BodyExt;
 use noesis_brain::identity::nous_did;
 use noesis_brain_server::brain::{Brain, Settings};
 use noesis_brain_server::http::{router, App};
+use noesis_brain_server::transcribe::Cohere;
 use noesis_brain_server::store::paths;
 use rusqlite::types::Value as Sql;
 use rusqlite::Connection;
@@ -80,7 +81,7 @@ async fn every_recorded_request_is_answered_as_python_answered_it() {
         if let Some(dir) = &settings.data_dir {
             restore(dir, &scenario["data"]);
         }
-        let app = router(Arc::new(App { brain: Arc::new(brain), secret: secret.to_string(), streaming: Default::default() }));
+        let app = router(Arc::new(App { brain: Arc::new(brain), secret: secret.to_string(), streaming: Default::default(), cohere: Cohere::from_env(&|_| None) }));
         for req in scenario["requests"].as_array().unwrap() {
             let query = req["query"].as_str().map(|q| format!("?{q}")).unwrap_or_default();
             let uri = format!("{}{query}", req["path"].as_str().unwrap());

@@ -13,6 +13,7 @@ use noesis_brain::identity::nous_did;
 use noesis_brain_server::brain::{Brain, Settings};
 use noesis_brain_server::env::llm_settings;
 use noesis_brain_server::http::{router, App};
+use noesis_brain_server::transcribe::Cohere;
 use noesis_brain_server::llm::{Adapter, Claude, Failure, Ollama, Options, Outcome, Reply, Router};
 use rusqlite::Connection;
 use serde_json::{json, Value as J};
@@ -201,7 +202,7 @@ async fn every_chat_and_local_ai_request_is_answered_as_python_answered_it() {
         };
         assert_eq!(settings.did, scenario["did"].as_str().unwrap(), "{name}: the Nous ID");
         let brain = Brain::open(&settings).unwrap_or_else(|e| panic!("{name}: {e}"));
-        let app = router(Arc::new(App { brain: Arc::new(brain), secret: secret.to_string(), streaming: Default::default() }));
+        let app = router(Arc::new(App { brain: Arc::new(brain), secret: secret.to_string(), streaming: Default::default(), cohere: Cohere::from_env(&|_| None) }));
         for req in scenario["requests"].as_array().unwrap() {
             let what = format!("{name}: {} {} {}", req["method"], req["path"], req["body"].as_str().map_or("", |b| &b[..b.len().min(60)]));
             let response = app.clone().oneshot(request(req)).await.unwrap();
