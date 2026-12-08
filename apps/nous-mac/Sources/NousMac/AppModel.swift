@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 
 enum Pane: String, CaseIterable, Identifiable {
     case dashboard, chat, map, grid, works, profile, overview, memory, wiki, skills, connectors, localAI, logs, config
+    case helpCenter, guide, faq, glossary, support
 
     var id: String { rawValue }
 
@@ -23,6 +24,11 @@ enum Pane: String, CaseIterable, Identifiable {
         case .localAI: return "Local AI"
         case .logs: return "Brain Process"
         case .config: return "Configuration"
+        case .helpCenter: return "Help Center"
+        case .guide: return "Getting Started"
+        case .faq: return "FAQ"
+        case .glossary: return "Glossary"
+        case .support: return "Support"
         }
     }
 
@@ -42,6 +48,26 @@ enum Pane: String, CaseIterable, Identifiable {
         case .localAI: return "cpu"
         case .logs: return "terminal"
         case .config: return "doc.text"
+        case .helpCenter: return "questionmark.circle"
+        case .guide: return "flag"
+        case .faq: return "text.bubble"
+        case .glossary: return "character.book.closed"
+        case .support: return "lifepreserver"
+        }
+    }
+
+    /// The Help rows of the sidebar, in order: each shows one of the Portal's own help pages.
+    static let help: [Pane] = [.helpCenter, .guide, .faq, .glossary, .support]
+
+    /// The Portal page a Help row shows, as a path on the Portal (the site of the map address).
+    var portalPath: String? {
+        switch self {
+        case .helpCenter: return "/portal/help"
+        case .guide: return "/portal/help/guide"
+        case .faq: return "/portal/help/faq"
+        case .glossary: return "/portal/help/glossary"
+        case .support: return "/portal/help/contact"
+        default: return nil
         }
     }
 }
@@ -91,6 +117,8 @@ final class AppModel: ObservableObject {
     let viewer = ViewerModel()
     let brain = BrainProcess()
     let map = MapBrowser()
+    /// The Portal's help pages, kept apart from the map so a Help row never loses the map's place.
+    let help = MapBrowser()
     let account = GridAccount()
     let localAI = LocalAIMonitor()
     let installer = BrainInstaller()
@@ -164,6 +192,21 @@ final class AppModel: ObservableObject {
 
     /// The Nous's name from its configuration, via the Rust core.
     var nousName: String { viewer.view?.name ?? "Nous" }
+
+    /// The Portal: the site of the map address in Settings. Nil until that address is a web address.
+    var portal: URL? {
+        guard let url = URL(string: settings.mapURL.trimmingCharacters(in: .whitespaces)),
+              let scheme = url.scheme, ["http", "https"].contains(scheme), url.host != nil else { return nil }
+        return url
+    }
+
+    /// The Portal's wallet page, where a wallet is connected. It opens in the Mac's own browser:
+    /// a wallet lives there as a browser extension, which this app's web view cannot reach.
+    static let walletPath = "/portal/wallet"
+    func connectWallet() {
+        guard let portal else { return }
+        NSWorkspace.shared.open(MapBrowser.page(Self.walletPath, on: portal))
+    }
 
     // MARK: Configuration
 
