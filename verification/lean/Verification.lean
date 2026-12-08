@@ -135,6 +135,7 @@ import Verification.BrainWait
 import Verification.ToolNote
 import Verification.ChatResearch
 import Verification.WebSearch
+import Verification.AppLife
 import Verification.OperatorServices
 import Verification.SystemOps
 import Verification.WikiTables
