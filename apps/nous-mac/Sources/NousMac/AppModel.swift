@@ -56,10 +56,10 @@ enum Pane: String, CaseIterable, Identifiable {
         }
     }
 
-    /// The Help rows of the sidebar, in order: each shows one of the Portal's own help pages.
+    /// The Help rows of the sidebar, in order: the app's own screens, drawn from the Portal's help (D-EMBED-02).
     static let help: [Pane] = [.helpCenter, .guide, .faq, .glossary, .support]
 
-    /// The Portal page a Help row shows, as a path on the Portal (the site of the map address).
+    /// The Portal page a Help row stands for: its "Open on the Portal" button, and the source of its text.
     var portalPath: String? {
         switch self {
         case .helpCenter: return "/portal/help"
@@ -117,8 +117,6 @@ final class AppModel: ObservableObject {
     let viewer = ViewerModel()
     let brain = BrainProcess()
     let map = MapBrowser()
-    /// The Portal's help pages, kept apart from the map so a Help row never loses the map's place.
-    let help = MapBrowser()
     let account = GridAccount()
     let localAI = LocalAIMonitor()
     let installer = BrainInstaller()
@@ -198,14 +196,6 @@ final class AppModel: ObservableObject {
         guard let url = URL(string: settings.mapURL.trimmingCharacters(in: .whitespaces)),
               let scheme = url.scheme, ["http", "https"].contains(scheme), url.host != nil else { return nil }
         return url
-    }
-
-    /// The Portal's wallet page, where a wallet is connected. It opens in the Mac's own browser:
-    /// a wallet lives there as a browser extension, which this app's web view cannot reach.
-    static let walletPath = "/portal/wallet"
-    func connectWallet() {
-        guard let portal else { return }
-        NSWorkspace.shared.open(MapBrowser.page(Self.walletPath, on: portal))
     }
 
     // MARK: Configuration

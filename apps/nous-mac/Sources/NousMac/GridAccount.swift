@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Security
 import WebKit
@@ -223,8 +224,170 @@ final class GridAccount: ObservableObject {
         return nil
     }
 
+    // MARK: - Sign in from the browser (a wallet lives there, as a browser extension)
+
+    /// Where a sign-in handed over from the browser stands. Success is `state == .signedIn`;
+    /// the hand-off then goes back to `.idle`, as it does when cancelled.
+    enum Handoff: Equatable {
+        case idle
+        case starting
+        case waiting(id: String, since: Date)
+        case failed(String)
+    }
+
+    @Published private(set) var handoff = Handoff.idle
+    /// The wallet the Portal named for an account at its last hand-off.
+    @Published private var linked: (did: String, address: String)?
+    private var handoffTask: Task<Void, Never>?
+
+    /// The 0x address of the signed-in account, when a hand-off from the browser named one.
+    var wallet: String? {
+        guard case .signedIn(let did) = state, let linked, linked.did == did else { return nil }
+        return linked.address
+    }
+
+    /// The Portal's wallet page: where the browser goes on to once signed in, and what it
+    /// opens instead on a Grid from before hand-offs.
+    static let walletPage = "/portal/wallet"
+
+    /// The Portal page the browser opens to sign in for a hand-off.
+    static func handoffPage(_ id: String, on portal: URL) -> URL {
+        var parts = URLComponents(url: MapBrowser.page("/portal/auth", on: portal), resolvingAgainstBaseURL: false) ?? URLComponents()
+        parts.queryItems = [URLQueryItem(name: "handoff", value: id), URLQueryItem(name: "next", value: walletPage)]
+        // URLComponents leaves "/" bare in a query value; the Portal reads it either way, but encode it.
+        parts.percentEncodedQuery = parts.percentEncodedQuery?.replacingOccurrences(of: "/", with: "%2F")
+        return parts.url ?? portal
+    }
+
+    /// Sign in through the Portal in the Mac's browser (wallet or email) and take the session
+    /// it hands back: ask the Grid for a hand-off, open the Portal's sign-in page with it, and
+    /// ask the Grid every `every` until the sign-in arrives, runs out, or `timeout` passes.
+    func connectWallet(grid: URL, portal: URL,
+                       open: @escaping @MainActor (URL) -> Void = { _ = NSWorkspace.shared.open($0) },
+                       every: Duration = .seconds(2), timeout: Duration = .seconds(300)) async {
+        handoffTask?.cancel()
+        let task = Task { await runHandoff(grid: grid, portal: portal, open: open, every: every, timeout: timeout) }
+        handoffTask = task
+        await task.value
+        if handoffTask == task { handoffTask = nil }
+    }
+
+    /// Stop waiting for the browser.
+    func cancelConnectWallet() {
+        handoffTask?.cancel()
+        handoffTask = nil
+        handoff = .idle
+    }
+
+    /// What the Grid answered about a hand-off (grid/src/api/portal/auth.ts).
+    private enum HandoffAnswer {
+        case started(id: String)
+        case pending
+        case ready(token: String, did: String, wallet: String?)
+        /// It ran out or was taken already.
+        case expired
+        /// A Grid from before hand-offs: Fastify's own 404.
+        case unsupported
+        case failed(String)
+    }
+
+    private func runHandoff(grid: URL, portal: URL, open: @MainActor (URL) -> Void,
+                            every: Duration, timeout: Duration) async {
+        handoff = .starting
+        var start = URLRequest(url: grid.appendingPathComponent("api/v1/portal/auth/handoff/start"))
+        start.httpMethod = "POST"
+        start.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        start.httpBody = Data("{}".utf8)
+        let id: String
+        switch await ask(start) {
+        case .started(let started): id = started
+        case nil: return
+        case let other?: return await finish(other, grid: grid, portal: portal, open: open)
+        }
+        open(Self.handoffPage(id, on: portal))
+        handoff = .waiting(id: id, since: Date())
+        let deadline = ContinuousClock.now + timeout
+        let poll = URLRequest(url: grid.appendingPathComponent("api/v1/portal/auth/handoff/\(id)"))
+        while true {
+            guard let answer = await ask(poll) else { return }
+            guard case .pending = answer else { return await finish(answer, grid: grid, portal: portal, open: open) }
+            guard ContinuousClock.now < deadline else {
+                handoff = .failed("No sign-in arrived from the browser in five minutes.")
+                return
+            }
+            guard (try? await Task.sleep(for: every)) != nil else { return }
+        }
+    }
+
+    /// One request about a hand-off and what it meant; nil once the hand-off was cancelled.
+    private func ask(_ request: URLRequest) async -> HandoffAnswer? {
+        do {
+            let (data, response) = try await session.data(for: request)
+            guard !Task.isCancelled else { return nil }
+            guard let http = response as? HTTPURLResponse else { return .failed("The Grid gave no answer.") }
+            return Self.judgeHandoff(status: http.statusCode, body: data)
+        } catch {
+            return Task.isCancelled ? nil : .failed(error.localizedDescription)
+        }
+    }
+
+    private static func judgeHandoff(status: Int, body: Data) -> HandoffAnswer {
+        let json = (try? JSONSerialization.jsonObject(with: body) as? [String: Any]) ?? [:]
+        switch (status, json["status"] as? String) {
+        case (201, _):
+            guard let id = json["handoff"] as? String, !id.isEmpty else { return .failed("The Grid's answer could not be read.") }
+            return .started(id: id)
+        case (200, "pending"):
+            return .pending
+        case (200, "ready"):
+            guard let token = json["token"] as? String, !token.isEmpty, let did = json["did"] as? String else {
+                return .failed("The Grid's answer could not be read.")
+            }
+            let wallet = (json["eth_address"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+            return .ready(token: token, did: did, wallet: wallet)
+        case (404, _):
+            return json["error"] as? String == "handoff_unknown" ? .expired : .unsupported
+        case (200, _):
+            return .failed("The Grid's answer could not be read.")
+        default:
+            return .failed(reason(status))
+        }
+    }
+
+    /// Settle a hand-off on an answer other than "started" or "pending".
+    private func finish(_ answer: HandoffAnswer, grid: URL, portal: URL, open: @MainActor (URL) -> Void) async {
+        switch answer {
+        case .ready(let token, let did, let address):
+            guard let host = grid.host, let cookie = HTTPCookie(properties: [
+                .domain: host, .path: "/", .name: Self.cookieName, .value: token, .secure: "TRUE",
+                .expires: Date().addingTimeInterval(24 * 60 * 60),
+            ]) else {
+                handoff = .failed("The Grid's session could not be kept.")
+                return
+            }
+            // The Grid hands a session over once, so it is kept even if the wait was cancelled meanwhile.
+            await install(cookie)
+            sessionCookie = cookie
+            signedInAt = Date()
+            if let address { linked = (did, address) }
+            state = .signedIn(did: did)
+            handoff = .idle
+        case .expired:
+            handoff = .failed("The sign-in in the browser ran out. Try again.")
+        case .unsupported:
+            open(MapBrowser.page(Self.walletPage, on: portal))
+            handoff = .failed("This Grid does not hand a sign-in to the app yet; the wallet page was opened in your browser instead.")
+        case .failed(let why):
+            handoff = .failed(why)
+        case .started, .pending:
+            handoff = .failed("The Grid's answer could not be read.")
+        }
+    }
+
     /// Forget the stored password or Google token and end the session.
     func signOut(email: String, grid: URL) async {
+        cancelConnectWallet()
+        linked = nil
         Keychain.delete(account: Self.key(email, grid), service: service)
         if let kept = keptGoogle(email, grid) {
             _ = try? await session.data(for: GoogleOAuth.revokeRequest(token: kept.refresh))

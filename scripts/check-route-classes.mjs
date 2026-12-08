@@ -37,6 +37,9 @@ const ALLOWED_OUTSIDE = new Set([
     'GET /api/v1/portal/auth/me', 'POST /api/v1/portal/auth/email/signup', 'POST /api/v1/portal/auth/email/signin',
     'POST /portal/auth/siwe', 'POST /portal/auth/email/signup', 'POST /portal/auth/email/signin',
     'POST /portal/auth/oauth/google', 'POST /portal/auth/oauth/apple',
+    // Sign-in hand-off to the Nous app (complete uses the Portal session cookie).
+    'POST /api/v1/portal/auth/handoff/start', 'POST /api/v1/portal/auth/handoff/complete',
+    'GET /api/v1/portal/auth/handoff/:handoff',
     'POST /api/v1/brain/token/register', 'POST /api/v1/brain/token/register-pq', 'POST /api/v1/registry/civic-did/request',
     // D-PQC-09: a registered Brain binds its ML-KEM-768 key (signed by its bound keys).
     'POST /api/v1/brain/token/register-kem',

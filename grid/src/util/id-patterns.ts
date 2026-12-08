@@ -38,3 +38,6 @@ export const NOESIS_OR_CIVIC_DID_RE = /^did:(?:civic:)?noesis:[a-z0-9_:\-]+$/i;
 export const NOESIS_OR_CIVIC_KIND_DID_RE = /^did:(?:noesis|civic):[a-z0-9_:\-]+$/i;
 export const BIZ_DID_RE = /^did:biz:noesis:[a-z0-9_:\-]+$/i;
 export const ANY_KIND_NOESIS_DID_RE = /^did:[a-z0-9]+:noesis:[a-z0-9_:\-]+$/i;
+
+/** A sign-in hand-off id for the Nous app: 32 random bytes in base64url, 43 characters. */
+export const HANDOFF_ID_RE = /^[A-Za-z0-9_-]{43}$/;

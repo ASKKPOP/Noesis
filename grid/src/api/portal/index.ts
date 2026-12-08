@@ -7,6 +7,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { GridServices } from '../server.js';
 import { registerPortalAuthRoutes } from './auth.js';
+import { registerHandoffRoutes } from './handoff.js';
 import { registerPortalWalletRoutes } from './wallet.js';
 import { registerFrozenCheck } from './check-frozen.js';
 import { registerPortalChatRoutes } from './chat.js';
@@ -29,6 +30,8 @@ export function registerPortalRoutes(
 ): void {
     // Auth routes first — SIWE populates session.humanDid which check-frozen reads.
     registerPortalAuthRoutes(app, services);
+    // Sign-in hand-off to the Nous app.
+    registerHandoffRoutes(app);
     // Frozen/banned check — registered after auth so session is available.
     registerFrozenCheck(app, services);
     registerPortalWalletRoutes(app, services);
