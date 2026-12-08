@@ -1078,3 +1078,6 @@ No research page changed.
 2026-12-08 (studio) Grid Station View: three module forms and a set of hull finishes per wing, plate texture, wing
 deck skins; wing E's box hall removed (D-V3-55). Class C (drawing). Page changed:
 genesis-space-definitions/EXTERIOR.md (new section with the table of forms and finishes).
+
+2026-12-08 (studio) Report genesis-space-definitions-2026-12-03 (HTML, Markdown, report.py, demo.js) updated for
+D-V3-55: status row, new section on module forms and hull finishes by wing, drawings show the new look.
