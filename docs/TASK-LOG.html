@@ -65,6 +65,14 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio (CI) — 2026‑12‑08 · the P‑EARTH‑01 test skipped too little near the station</h2>
+  <p class="sub">Test code only: the property P‑EARTH‑01 and <code>viz-rs/src/geo.rs</code> are unchanged. Taken over from the session that fixed the <code>brain-rs</code> time-out on <code>main</code> (PRs 420, 421).</p>
+  <ul>
+    <li><b>Found</b>: <code>p_earth_01_the_place_beneath</code> failed once on <code>main</code> (tests run 47935443625, <code>lon_deg = -98.99994819963347</code>). The test skipped places within 1e‑6 <b>degrees</b> of the station, but its assertion needs a distance above 1e‑6, which is 5.73e‑5 degrees. That input is 5.18e‑5 degrees off: let through, distance 9.0e‑7.</li>
+    <li><b>Fixed</b>: the guard is 1e‑4 degrees (<code>BESIDE_GUARD_DEG</code>); the failing input is kept as a plain regression test, which also checks that both edges of the guard are clear of the bound.</li>
+    <li><b>Checked</b>: with the old guard the regression test fails (shown once, then put back); with the fix, <code>geo_props</code> passes on 10 seeds × 10,000 cases. TLA+ N/A (V‑9.2, as registered); the Lean file is untouched.</li>
+    <li><b>The other failure in the take-over note</b> (<code>grid_economic_parity</code>, refusals since a reflection) was already fixed by PR 436 (<code>d87f6df6</code>); no <code>tests</code> run on <code>main</code> has failed since it merged.</li>
+  </ul>
   <h2>studio — 2026‑12‑08 · plant rooms: the service parts their peer rooms have</h2>
   <p class="sub">Class C — no logic changed (Genesis model content landed through the builder’s checker). Operator: “keep going building ( but other session building others - checking before doing )”.</p>
   <ul>
