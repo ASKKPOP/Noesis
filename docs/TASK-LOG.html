@@ -65,6 +65,16 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio (C) — 2026‑12‑08 · Genesis fleet: four more maintenance pods; a false alarm in <code>crew verify</code></h2>
+  <p class="sub">Class C — no logic changed (Genesis content only). Operator: “keep going genesis building ( but do not work duplicate other session task )”. Checked first what the other Studio sessions held (stack #579–#587): B the wing rooms, halls, wing hulls and spine (pass 23), D the plant files. Told on the stack (#588, #589).</p>
+  <ul>
+    <li><b>Built</b>: run <code>tni2jitjt8xn</code>, 1 land, Genesis <code>80bc33c</code>: <code>craft/fleet.json</code> 10 → 14 craft, append only, existing kind <code>maintenance_pod</code>. Pod 5 looks after the plant modules, pod 6 the berths and their power couplings, pod 7 the optics (star trackers, laser links, hull cameras), pod 8 the radiators; homes: the hub’s Service craft berths 2, 4, 6, 8, which were free.</li>
+    <li><b>Checked</b>: checker dry run twice; live <code>genesis.json</code> twice: 14 craft, 0 failed of 2,501 (at <code>f49302f</code>, which includes this land).</li>
+    <li><b>Found, not fixed</b>: <code>crew verify</code> said NOT OK for another run’s land <code>f49302f</code>. The commit and the land record hold the same 12 files; only their order differs (<code>packages/crewd/src/manager.ts</code> compares the lists as joined strings; a land that mixes parcel rooms and halls trips it). A false alarm. Left to session B so that two sessions do not fix it at once.</li>
+    <li><b>Measured, nothing built</b>: the six <code>exterior/</code> files (2,291 blocks). A block has no kind and no label, so one more would have no stated job; none added.</li>
+    <li><b>Docs</b>: builder <code>docs/build-queue.md</code> (builder PR 140). Wiki <code>2-concepts/city/grid.md</code>: the craft count (ten → fourteen).</li>
+  </ul>
+
   <h2>studio — 2026‑12‑07 · seven station-system part kinds, and Genesis pass 22 that places them</h2>
   <p class="sub">Class B for the kinds (constant tables in the builder), Class C for the Genesis content. Operator: “add new part kinds and keep going genesis building”. The first Mac was told on the stack (#568, #575, #576).</p>
   <ul>
