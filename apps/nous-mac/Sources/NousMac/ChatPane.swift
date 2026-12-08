@@ -7,6 +7,9 @@ struct ChatPane: View {
     @EnvironmentObject private var app: AppModel
     @EnvironmentObject private var brain: BrainProcess
     @State private var draft = ""
+    /// Voice input (D-APP-14): the phases, and the microphone while it records.
+    @State private var voice = ChatVoice.State()
+    @State private var recorder = VoiceRecorder()
     @FocusState private var composing: Bool
     @AppStorage("detailsPanelShown") private var panelShown = true
 
@@ -94,13 +97,17 @@ struct ChatPane: View {
     }
 
     private var composer: some View {
+        VStack(alignment: .leading, spacing: 6) {
         HStack(alignment: .bottom, spacing: 10) {
-            TextField("Message \(app.nousName)", text: $draft, axis: .vertical)
+            TextField(voicePlaceholder, text: $draft, axis: .vertical)
                 .textFieldStyle(.plain)
                 .lineLimit(1...6)
                 .focused($composing)
                 .onSubmit(send)
                 .accessibilityLabel("Message")
+            if app.settings.voiceInput {
+                microphone
+            }
             if app.waitingForReply {
                 // D-MIND-16: Stop ends the Nous's work after its current step.
                 Button { app.stopReply() } label: {
@@ -123,6 +130,10 @@ struct ChatPane: View {
                 .accessibilityLabel("Send")
             }
         }
+        if let note = voice.note, app.settings.voiceInput {
+            Text(note).font(.caption).foregroundStyle(coral).padding(.horizontal, 4)
+        }
+        }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
         .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 16))
@@ -141,6 +152,84 @@ struct ChatPane: View {
         guard canSend else { return }
         app.send(draft)
         draft = ""
+    }
+
+    // MARK: Voice input (D-APP-14)
+
+    private var voicePlaceholder: String {
+        switch voice.phase {
+        case .recording: return "Listening…"
+        case .transcribing: return "Writing down what you said…"
+        case .idle: return "Message \(app.nousName)"
+        }
+    }
+
+    private var hasCohereKey: Bool { CohereKey.read() != nil }
+
+    /// The microphone button: press to record, press again to stop; then the words appear in the message box.
+    private var microphone: some View {
+        Button { voiceEvent(.press) } label: {
+            switch voice.phase {
+            case .idle:
+                Image(systemName: "mic.fill").font(.system(size: 20))
+            case .recording:
+                Image(systemName: "stop.circle.fill").font(.system(size: 24)).symbolEffect(.pulse)
+            case .transcribing:
+                ProgressView().controlSize(.small).frame(width: 24, height: 24)
+            }
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(voice.phase == .idle ? Color.secondary : coral)
+        .disabled(!hasCohereKey || transcribing)
+        .help(hasCohereKey ? (voice.phase == .idle ? "Speak a message (Cohere Transcribe 2.0)" : "Stop and write it down")
+                           : "Save a Cohere API key under Settings → Chat to speak a message.")
+        .accessibilityLabel(voice.phase == .idle ? "Speak a message" : "Stop recording")
+    }
+
+    private var transcribing: Bool {
+        if case .transcribing = voice.phase { return true }
+        return false
+    }
+
+    /// One step of the voice phases (P-VOICE-04), then its effect: start the microphone, or stop it and
+    /// send the recording to the Brain. Every result comes back through here with its recording number.
+    private func voiceEvent(_ event: ChatVoice.Event) {
+        let outcome = ChatVoice.step(voice, event)
+        voice = outcome.state
+        if let words = outcome.append {
+            draft = ChatVoice.appended(draft, words)
+            composing = true
+        }
+        switch outcome.effect {
+        case .startRecording(let id):
+            Task { @MainActor in
+                do {
+                    try await recorder.start { [self] in voiceEvent(.press) }
+                } catch let p as VoiceRecorder.Problem {
+                    voiceEvent(.recordingFailed(id, p.why))
+                } catch {
+                    voiceEvent(.recordingFailed(id, error.localizedDescription))
+                }
+            }
+        case .stopAndTranscribe(let id):
+            let wav = recorder.stop()
+            guard let key = CohereKey.read() else {
+                voiceEvent(.transcribed(id, .failure(ChatVoice.Failure(why: "Save a Cohere API key under Settings → Chat first."))))
+                return
+            }
+            let api = app.api
+            let language = VoiceLanguage.current
+            Task { @MainActor in
+                do {
+                    let text = try await api.transcribe(wav: wav, language: language, key: key)
+                    voiceEvent(.transcribed(id, .success(text)))
+                } catch {
+                    voiceEvent(.transcribed(id, .failure(ChatVoice.Failure(why: error.localizedDescription))))
+                }
+            }
+        case nil:
+            break
+        }
     }
 }
 

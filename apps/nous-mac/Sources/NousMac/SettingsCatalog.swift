@@ -2,7 +2,7 @@ import Foundation
 
 /// The Settings window's sections, in sidebar order.
 enum SettingsSectionID: String, CaseIterable {
-    case nous, account, appearance, brain, map, notifications, background, privacy, advanced, app
+    case nous, account, appearance, brain, chat, map, notifications, background, privacy, advanced, app
 }
 
 /// One setting. The Settings window draws a control for every case (an exhaustive switch), so a row
@@ -12,6 +12,7 @@ enum SettingsRowID: String, CaseIterable {
     case gridAddress, account, joinGrid
     case appearance, font, textSize
     case brainEngine, brainStatus, thinksWith, claudeModel, anthropicKey
+    case voiceInput, cohereKey
     case mapAddress
     case alerts
     case keepRunning
@@ -58,6 +59,10 @@ enum SettingsCatalog {
             SettingsRow(id: .claudeModel, title: "Claude model", detail: "By task lets the Brain pick a model for each task."),
             SettingsRow(id: .anthropicKey, title: "Anthropic API key", detail: "Kept in this Mac's Keychain and given only to the Brain this app starts, never to the Grid. Anthropic bills your account."),
         ]),
+        SettingsSection(id: .chat, title: "Chat", symbol: "bubble.left.and.bubble.right", rows: [
+            SettingsRow(id: .voiceInput, title: "Voice input", detail: "A microphone button in the chat. What you say is turned into text by Cohere Transcribe 2.0 with your own Cohere key and put in the message box for you to read and send. The recording goes to Cohere; nothing else leaves this Mac. Off by default."),
+            SettingsRow(id: .cohereKey, title: "Cohere API key", detail: "Kept in this Mac's Keychain and sent only to the Brain this app starts, with each recording, never to the Grid. Cohere bills your account."),
+        ]),
         SettingsSection(id: .map, title: "Map", symbol: "globe", rows: [
             SettingsRow(id: .mapAddress, title: "Map address", detail: "The Portal page the Map screen opens."),
         ]),
@@ -70,7 +75,7 @@ enum SettingsCatalog {
         SettingsSection(id: .privacy, title: "Privacy", symbol: "lock", rows: [
             SettingsRow(id: .localSecret, title: "Local secret", detail: "This app made the secret and hands it to the Brain when it starts it, so only this app can read your Nous through the local port. It is kept in a file only you can read."),
             SettingsRow(id: .dataFolder, title: "Where your data lives", detail: "Settings, chats and each Nous's memory, in Application Support."),
-            SettingsRow(id: .staysHere, title: "What stays on this Mac", detail: "Chat, memories and the Nous's files stay on this Mac; the Anthropic key and your Grid password stay in the Keychain."),
+            SettingsRow(id: .staysHere, title: "What stays on this Mac", detail: "Chat, memories and the Nous's files stay on this Mac; the Anthropic and Cohere keys and your Grid password stay in the Keychain."),
         ]),
         SettingsSection(id: .advanced, title: "Advanced", symbol: "wrench.and.screwdriver", rows: [
             SettingsRow(id: .brainDirectory, title: "Brain directory", detail: "Your own Brain folder, in place of the Brain the app installs."),

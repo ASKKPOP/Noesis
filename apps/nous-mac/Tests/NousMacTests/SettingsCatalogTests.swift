@@ -123,7 +123,7 @@ final class SettingsCatalogTests: XCTestCase {
     /// P-SETTINGS-02: the catalog lists each row once, every row the window draws, and no section is empty.
     func testP02Catalog() {
         let s = SettingsCatalog.sections
-        XCTAssertEqual(s.map(\.id), [.nous, .account, .appearance, .brain, .map, .notifications, .background, .privacy, .advanced, .app])
+        XCTAssertEqual(s.map(\.id), [.nous, .account, .appearance, .brain, .chat, .map, .notifications, .background, .privacy, .advanced, .app])
         XCTAssertEqual(s.map(\.id), SettingsSectionID.allCases)
         let ids = s.flatMap(\.rows).map(\.id)
         XCTAssertEqual(ids.count, Set(ids).count, "a row is listed twice")
@@ -160,7 +160,7 @@ final class SettingsCatalogTests: XCTestCase {
         let all = SettingsCatalog.sections
         XCTAssertEqual(SettingsCatalog.search("", in: all), all)
         XCTAssertEqual(SettingsCatalog.search(" \n ", in: all), all)
-        XCTAssertEqual(SettingsCatalog.search("  KEYCHAIN ", in: all).flatMap(\.rows).map(\.id), [.anthropicKey, .staysHere])
+        XCTAssertEqual(SettingsCatalog.search("  KEYCHAIN ", in: all).flatMap(\.rows).map(\.id), [.anthropicKey, .cohereKey, .staysHere])
         XCTAssertEqual(SettingsCatalog.search("privacy", in: all).map(\.id), [.privacy])
         XCTAssertEqual(SettingsCatalog.search("privacy", in: all).first?.rows.count, 3)
         XCTAssertEqual(SettingsCatalog.search("zzzz", in: all), [])
