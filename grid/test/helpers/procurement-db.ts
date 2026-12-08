@@ -76,7 +76,7 @@ export function makeProcurementDb(): ProcurementDb {
             const n = notices.get(String(p[0]));
             return rows(n && n.grid_name === p[1] ? [n] : []);
         }
-        if (q.startsWith("SELECT contract_id FROM procurement_contracts WHERE grid_name = ? AND winner_did = ? AND status IN ('active','built')")) {
+        if (q.startsWith("SELECT contract_id, notice_id FROM procurement_contracts WHERE grid_name = ? AND winner_did = ? AND status IN ('active','built')")) {
             return rows([...contracts.values()].filter((c) => c.grid_name === p[0] && c.winner_did === p[1] && (c.status === 'active' || c.status === 'built')));
         }
         // Matched exactly: the bar is "fired from ANY build job" — a narrowed statement must fail here.
@@ -93,7 +93,7 @@ export function makeProcurementDb(): ProcurementDb {
             return done(1);
         }
         if (q.startsWith('INSERT INTO procurement_contracts')) {
-            contracts.set(String(p[0]), { contract_id: p[0], notice_id: p[1], grid_name: p[2], winner_did: p[3], award_wei: String(p[4]), escrow_id: p[5], status: 'active', taken_at_s: p[6], built_at_s: null, settled_count: 0 });
+            contracts.set(String(p[0]), { contract_id: p[0], notice_id: p[1], grid_name: p[2], winner_did: p[3], award_wei: String(p[4]), escrow_id: p[5], status: 'active', taken_at_s: p[6], built_at_s: null, paid_wei: null, inspection_note: null, created_at: p[7], settled_count: 0 });
             return done(1);
         }
         if (q === "UPDATE procurement_notices SET status = 'awarded', updated_at = ? WHERE notice_id = ?") {
@@ -172,6 +172,14 @@ export function makeProcurementDb(): ProcurementDb {
             const c = contracts.get(String(p[0]));
             if (!c || c.grid_name !== p[1]) return rows([]);
             return rows([{ ...c, parcel_id: notices.get(String(c.notice_id))!.parcel_id }]);
+        }
+        // listMine, matched exactly: the caller's rows only, its live job first, then newest first.
+        if (q === "SELECT c.contract_id, c.notice_id, n.title, n.parcel_id, c.status, c.award_wei, c.paid_wei, c.taken_at_s, c.built_at_s, c.inspection_note FROM procurement_contracts c JOIN procurement_notices n ON n.notice_id = c.notice_id WHERE c.grid_name = ? AND c.winner_did = ? ORDER BY (c.status IN ('active','built')) DESC, c.created_at DESC, c.contract_id DESC LIMIT 200") {
+            const live = (c: Row) => (c.status === 'active' || c.status === 'built' ? 1 : 0);
+            return rows([...contracts.values()].filter((c) => c.grid_name === p[0] && c.winner_did === p[1])
+                .sort((x, y) => live(y) - live(x) || Number(y.created_at) - Number(x.created_at) || (String(y.contract_id) < String(x.contract_id) ? -1 : String(y.contract_id) > String(x.contract_id) ? 1 : 0))
+                .slice(0, 200)
+                .map((c) => { const n = notices.get(String(c.notice_id))!; return { contract_id: c.contract_id, notice_id: c.notice_id, title: n.title, parcel_id: n.parcel_id, status: c.status, award_wei: c.award_wei, paid_wei: c.paid_wei ?? null, taken_at_s: c.taken_at_s, built_at_s: c.built_at_s, inspection_note: c.inspection_note ?? null }; }));
         }
         if (q.startsWith('SELECT c.contract_id, n.parcel_id, n.structure_name, CASE c.status')) {
             return rows([...contracts.values()].filter((c) => c.grid_name === p[0] && (c.status === 'settled' || c.status === 'fired'))

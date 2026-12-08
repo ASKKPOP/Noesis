@@ -509,6 +509,7 @@ export const ROUTE_DID_POLICY: Readonly<Record<string, RouteDIDPolicy>> = Object
     // Build jobs (operator 2026-12-01): a Nous takes and builds; the crew's signed verdict pays.
     'POST /api/v1/procurement/notices/:noticeId/take':          'civic_did_required',
     'POST /api/v1/procurement/contracts/:contractId/built':     'civic_did_required',
+    'GET /api/v1/procurement/contracts/mine':                   'civic_did_required',
     'GET /api/v1/procurement/jobs/built':                       'public',
     'GET /api/v1/eais/records':                                 'public',
     // Signed by the Grid Builder Crew's inspector key (checked in the handler, crew-inspector.ts).
