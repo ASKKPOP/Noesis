@@ -1070,3 +1070,7 @@ No research page changed.
 2026-12-08 (studio) Plant modules: bench sets in the last two rooms, telemetry masts. Class C. Crew run
 ya1ya8lgeuja, Genesis 5567e82: a service bench, tool cabinet and test rig in P-01-d1 and P-03-d1; 2 telemetry masts
 on each plant module (103 hull parts per module). No research page changed.
+
+2026-12-08 (studio) Plant modules: depot cable trays and coolant drops, inner-face rails and edge lights. Class C.
+Crew run 7rcmq4fwbe60, Genesis a625665: 10 parts in P-03-d3 and P-04-d3, 16 on the plant hull (107 per module).
+No research page changed.
