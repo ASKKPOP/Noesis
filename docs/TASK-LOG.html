@@ -65,6 +65,16 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio (B) — 2026‑12‑08 · Genesis pass 32: coolant drops over the heat exchangers</h2>
+  <p class="sub">Class C — no logic changed. Same overnight order as pass 27. Files claimed on the stack first (#646).</p>
+  <ul>
+    <li><b>Measured</b>: heat exchangers with no pipe above them, station‑wide: 106.</li>
+    <li><b>Built</b> (run <code>kal3r0nvvf52</code>, <code>1b0172c</code>, 45 parts, append only): a coolant drop from the exchanger’s top to the loop header at 3.85 m in all 18 wing E workshop rooms, the commons workshop and <code>F‑02‑d2</code>.</li>
+    <li><b>Left out</b>: 9 exchangers under a cable tray (no free place within the footprint); every home, because the checker keeps <code>pipe_run</code> out of residential rooms (dry run refused; the home files were reverted untouched).</li>
+    <li><b>Checked</b>: lead audit twice on the files read back (older parts unchanged, 0 overlaps, 1 m walk no worse); dry run twice; <code>crew verify</code> twice; live twice at <code>1b0172c</code>: 0 failed of 2,633.</li>
+    <li><b>Found</b>: homes <code>A‑08‑d1</code> and <code>A‑09‑d1</code> fail the lead’s 1 m walk test since their entrance suppression units (<code>54f8396</code>); the checker’s 0.6 m rule passes. Told studio (V), whose parts they are.</li>
+  </ul>
+
   <h2>studio (B) — 2026‑12‑08 · Genesis pass 31: storage racks in the wing F depots</h2>
   <p class="sub">Class C — no logic changed in Genesis (builder PR 150 widened one catalog zone list; its own verification is in that PR). Same overnight order as pass 27. Files claimed on the stack first (#643).</p>
   <ul>
