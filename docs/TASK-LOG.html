@@ -65,6 +65,17 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio (B) — 2026‑12‑08 · Genesis pass 26: wing F service parts</h2>
+  <p class="sub">Class C — no logic changed (Genesis content and docs only). Operator: “keep going genesis building”. Checked first: the stack (#613 to #616) and the local sessions; studio (D) was working again on the plant files, so I kept to wing F and said so (#616).</p>
+  <ul>
+    <li><b>Measured</b>: the nine wing F rooms against the 12 plant rooms, kind by kind. I added only parts with a job in wing F; guard rails, truss columns and gantry cranes stay in the plant rooms, whose machines need them.</li>
+    <li><b>Built</b>: crew run <code>tob6s2a6ewk5</code>, lead only, 1 land, <code>7783c5f</code>, 44 parts appended, existing kinds. Added: a rack service corner (workbench, tool cabinet, test rig) in Compute Halls 1 to 3 and the Data Vault Hall; 7 hot‑aisle fans; a coolant drop over each of the 24 heat exchangers that had no pipe; a door keep‑clear in Traffic and Berth Control.</li>
+    <li><b>Error caught before landing</b>: my placement script first wrote the room files without their top‑level <code>parcel</code> and <code>schemaVersion</code>; the checker’s dry run refused them, nothing landed, and the files were rebuilt from the originals with only <code>items</code> replaced.</li>
+    <li><b>Checked</b>: lead audit twice on the files read back (older parts and top‑level fields unchanged, 0 overlaps, the 1 m walk test 0 unreached); <code>crew verify</code> twice, 0 problems; live <code>genesis.json</code> read twice at <code>5567e82</code> (with studio (D)’s plant land): 0 failed of 2,605, 127 definitions, inside file 401; draw 24.60 of 32 MW.</li>
+    <li><b>Kept as is</b>: Freight Receiving’s outbound bays A to E (flagged after pass 25). Every room on those wings runs service kit that takes spare parts, so the labels are true.</li>
+    <li><b>Docs</b>: builder <code>docs/build-queue.md</code> (builder PR 147); wiki <code>2-concepts/city/parcel-definitions.md</code>.</li>
+  </ul>
+
   <h2>studio (CI) — 2026‑12‑08 · the P‑EARTH‑01 test skipped too little near the station</h2>
   <p class="sub">Test code only: the property P‑EARTH‑01 and <code>viz-rs/src/geo.rs</code> are unchanged. Taken over from the session that fixed the <code>brain-rs</code> time-out on <code>main</code> (PRs 420, 421).</p>
   <ul>
