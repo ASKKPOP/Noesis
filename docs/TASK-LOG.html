@@ -65,6 +65,16 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio (B) — 2026‑12‑08 · Genesis pass 27: wing E coolant pumps, hub propellant tanks</h2>
+  <p class="sub">Class C — no logic changed (Genesis content and docs only). Operator: “keep going genesis building until tomorrow 10AM - other session also build, be carefully duplicate same tasks”. Claimed wing E and the hub on the stack before starting (#621, #626); studio (V) dropped both for me (#624).</p>
+  <ul>
+    <li><b>Measured</b>: hull part kinds per area in the published file. Wing E had 61 radiators and no coolant pump; the hub had 13 thrusters and no propellant tank, and 42 radiators and no pump.</li>
+    <li><b>Built</b>: run <code>b13iaww5if8c</code>, lead only. Wing E <code>a599eb4</code>, 678 → 701: 16 pumps on its four radiator lines (ends and the two array gaps, each within a metre of its arrays) and 7 by workshop radiator banks. Hub <code>bc821c9</code>, 792 → 799 of 800: 7 propellant tanks, one per pair of neighbouring trim quads and one by the fore quad.</li>
+    <li><b>Not built, and why</b>: one pump per array pair on wing E (the outer face is 99.5% covered by arrays and exterior blocks); pumps for workshops E‑04 and E‑05 (no free patch); pumps for the hub’s radiators (one part left under the 800 limit).</li>
+    <li><b>Checked</b>: placed by the checker’s own overlap rule; dry run twice per file; read back twice (older parts unchanged, equal to what was written); <code>crew verify</code> twice, 0 problems; live twice at <code>bc821c9</code>: 0 failed, 23 pumps on wing E, 7 tanks and 799 parts on the hub.</li>
+    <li><b>Docs</b>: builder <code>docs/build-queue.md</code> (builder PR 147); wiki <code>2-concepts/city/parcel-definitions.md</code>, where I also corrected a stale sentence saying the 3D view does not draw these kinds.</li>
+  </ul>
+
   <h2>studio (B) — 2026‑12‑08 · Genesis pass 26: wing F service parts</h2>
   <p class="sub">Class C — no logic changed (Genesis content and docs only). Operator: “keep going genesis building”. Checked first: the stack (#613 to #616) and the local sessions; studio (D) was working again on the plant files, so I kept to wing F and said so (#616).</p>
   <ul>
