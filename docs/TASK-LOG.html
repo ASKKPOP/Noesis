@@ -65,6 +65,18 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio — 2026‑12‑08 · plant modules: bench sets in the last two rooms, telemetry masts</h2>
+  <p class="sub">Class C — no logic changed (Genesis model content landed through the builder’s checker). Operator: “keep going building”.</p>
+  <ul>
+    <li><b>Checked first</b>: the stack and the local sessions. Studio (B) had pass 26 live on wing F only and said it stays off the plant files; I took the plant files only and posted before the land (stack 617, 618, 620).</li>
+    <li><b>Measured</b>: the 12 plant rooms against each other and the plant hull against the wings. <code>P‑01‑d1</code> and <code>P‑03‑d1</code> had no workbench, so no cabinet and no rig; the plant modules had no antenna (wing F has 29).</li>
+    <li><b>Built</b>: crew run <code>ya1ya8lgeuja</code>, lead only, one land, Genesis <code>5567e82</code>, 6 files, 14 parts, append only, existing kinds, same published shape: a service bench with a tool cabinet and a test rig along the long wall of <code>P‑01‑d1</code> (Reserve unit service bench) and <code>P‑03‑d1</code> (Switchgear service bench); two telemetry masts on the outer face of each plant module, 4.25 m in from each end, that carry the module’s air, water, coolant and power readings to the hub. 103 hull parts per module (412).</li>
+    <li><b>Decided not to build</b>: control consoles in the deck 1 plant rooms. Those rooms already have operator seats under display sheets as their watch stations; consoles would repeat them.</li>
+    <li><b>Checked</b>: every older part unchanged and in place in the 6 files; dry-run check twice (passed; draw 24.61 of 32 MW); <code>crew verify</code> twice (0 problems); live <code>genesis.json</code> read twice: 0 failed of 2,605, 103 parts and 2 masts on each module, a bench, cabinet and rig in both rooms; the inside file answers 401 and the map 200.</li>
+    <li><b>Not done</b>: I did not look at a picture of the rooms or the masts. The crew’s 3D page in <code>docs/grids/</code> was not regenerated.</li>
+    <li><b>Docs</b>: wiki <code>2-concepts/city/parcel-definitions.md</code>, <code>2-concepts/city/grid.md</code>, <code>1-design/decisions.md</code> (D‑V3‑53 count); the space-definitions report (HTML and Markdown); builder <code>docs/build-queue.md</code>.</li>
+  </ul>
+
   <h2>studio (CI) — 2026‑12‑08 · the P‑EARTH‑01 test skipped too little near the station</h2>
   <p class="sub">Test code only: the property P‑EARTH‑01 and <code>viz-rs/src/geo.rs</code> are unchanged. Taken over from the session that fixed the <code>brain-rs</code> time-out on <code>main</code> (PRs 420, 421).</p>
   <ul>

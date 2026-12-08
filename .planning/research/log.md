@@ -1066,3 +1066,7 @@ the plant rooms. Kinds from builder PR 138 (studio B). No research page changed.
 2026-12-08 (studio) Plant rooms: the service parts their peer rooms have. Class C. Crew run e8g3zdbxw1xx, Genesis
 5645754: 10 test rigs, the third suppression unit in P-04-d1, a heat exchanger and a coolant tank in P-04-d3.
 No research page changed.
+
+2026-12-08 (studio) Plant modules: bench sets in the last two rooms, telemetry masts. Class C. Crew run
+ya1ya8lgeuja, Genesis 5567e82: a service bench, tool cabinet and test rig in P-01-d1 and P-03-d1; 2 telemetry masts
+on each plant module (103 hull parts per module). No research page changed.
