@@ -80,7 +80,7 @@ async function seed(): Promise<GridServices> {
     ins(`INSERT INTO portal_sanction_register VALUES (?,?,?,?)`, [`did:noesis:${LEAK}`, GRID, 'exile', 500]);
     ins(`INSERT INTO procurement_notices (notice_id, grid_name, polis_authorization_ref, title, spec, budget_wei, zone, function_type, parcel_id, structure_name, importance, status, deadline_tick) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
         ['n1', GRID, 'law-1', 'Well', 'spec', 1000, 'residential', 'water', 'parcel-1', 'Well', 'important', 'open', 50]);
-    ins(`INSERT INTO procurement_contracts VALUES (?,?,?,?,?,?,?,?,?)`, ['c1', 'n1', GRID, NOUS_B, 900, 'built', null, 10, 20]);
+    ins(`INSERT INTO procurement_contracts (contract_id, notice_id, grid_name, winner_did, award_wei, status, attested_tick, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)`, ['c1', 'n1', GRID, NOUS_B, 900, 'built', null, 10, 20]);
     ins(`INSERT INTO civic_treasury VALUES (?,?,?)`, [GRID, 12345, 7]);
     ins(`INSERT INTO police_officers VALUES (?,?,?,?,?)`, [GRID, 'did:noesis:civic:a', 'law-1', 8, 'active']);
 

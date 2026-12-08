@@ -34,6 +34,9 @@ import { appendProcurementAwarded } from '../audit/append-procurement-awarded.js
 import { appendProcurementAttested } from '../audit/append-procurement-attested.js';
 import { appendProcurementSettled } from '../audit/append-procurement-settled.js';
 import { appendProcurementCancelled } from '../audit/append-procurement-cancelled.js';
+import { appendProcurementDesignSent } from '../audit/append-procurement-design-sent.js';
+import { appendProcurementDesignReturned } from '../audit/append-procurement-design-returned.js';
+import { designBriefFor, type BASE_HALL_BRIEF, type DesignItem } from './hall-design.js';
 
 const sha256Hex = (s: string): string => createHash('sha256').update(s).digest('hex');
 
@@ -59,14 +62,23 @@ export interface MyContract {
     taken_at_s: number | null;
     built_at_s: number | null;
     inspection_note: string | null;
+    /** D-MONEY-14: the hall design sent on this contract (sha256 of its canonical text), when, the
+     *  crew's reasons from its last return, and how often it was returned. */
+    design_sha256: string | null;
+    design_at_s: number | null;
+    design_note: string | null;
+    returned_count: number;
+    /** What a Nous needs to design this hall; null when the parcel is not a base hall. */
+    design_brief: typeof BASE_HALL_BRIEF | null;
 }
 
 /** How many of its contracts a Nous reads at once; its live job always comes first. */
 export const MY_CONTRACTS_LIMIT = 200;
 
 export interface InspectPayment { iouId: string; creditorDid: string; amountWei: bigint; full: boolean; after: IouEntry }
+export type InspectVerdict = 'pass' | 'fail' | 'return';
 export interface InspectResult {
-    verdict: 'pass' | 'fail';
+    verdict: InspectVerdict;
     winnerDid: string;
     payments: InspectPayment[];
     toWorkerWei: bigint;
@@ -77,6 +89,8 @@ export interface InspectResult {
     hallBuilt: boolean;
     parcelId: string | null;
     structureName: string | null;
+    /** D-MONEY-14: on a return, how often this contract has now been returned; 0 otherwise. */
+    returnedCount: number;
 }
 
 export class ProcurementStore {
@@ -389,18 +403,55 @@ export class ProcurementStore {
         return { awardWei: award };
     }
 
-    /** The taker says the work is done: the contract waits for the crew (`built`). */
+    /**
+     * D-MONEY-14: the Nous holding an active build job sends its hall design (canonical text and its
+     * sha256, from hall-design.ts). It may send it again at any time while the job is active; the
+     * last one sent is the one the crew checks. P-DESIGN-01: nobody else, in no other status.
+     */
+    async setDesign(p: { gridName: string; contractId: string; holderDid: string; designText: string; designSha256: string; items: number; currentTick: number; nowS: number }): Promise<void> {
+        const [rows] = await this.pool.query<RowDataPacket[]>(
+            `SELECT c.status, c.winner_did, n.parcel_id FROM procurement_contracts c JOIN procurement_notices n ON n.notice_id = c.notice_id WHERE c.contract_id = ? AND c.grid_name = ?`,
+            [p.contractId, p.gridName],
+        );
+        const c = rows[0];
+        if (!c) throw new Error('contract_not_found');
+        if (String(c.winner_did) !== p.holderDid) throw new Error('not_winner');
+        if (c.parcel_id === null || c.parcel_id === undefined) throw new Error('not_a_build_job');
+        if (c.status !== 'active') throw new Error('contract_not_active');
+        const [res] = await this.pool.query<ResultSetHeader>(
+            `UPDATE procurement_contracts SET design_json = ?, design_sha256 = ?, design_at_s = ?, updated_at = ? WHERE contract_id = ? AND grid_name = ? AND winner_did = ? AND status = 'active'`,
+            [p.designText, p.designSha256, p.nowS, p.currentTick, p.contractId, p.gridName, p.holderDid],
+        );
+        if (res.affectedRows !== 1) throw new Error('contract_not_active');
+        if (this.audit) {
+            try {
+                appendProcurementDesignSent(this.audit, {
+                    actor_did_hash: sha256Hex(p.holderDid), contract_id: p.contractId,
+                    design_sha256: p.designSha256, items: p.items, tick: p.currentTick,
+                });
+            } catch (err) {
+                console.error('[procurement] design saved; audit append failed', err);
+            }
+        }
+    }
+
+    /**
+     * The taker says the work is done: the contract waits for the crew (`built`). A build job needs
+     * its design first (P-DESIGN-02); a design is never cleared, so the row check stands.
+     */
     async markBuilt(p: { gridName: string; contractId: string; builderDid: string; currentTick: number; nowS: number }): Promise<void> {
         const [rows] = await this.pool.query<RowDataPacket[]>(
-            `SELECT status, winner_did FROM procurement_contracts WHERE contract_id = ? AND grid_name = ?`,
+            `SELECT c.status, c.winner_did, c.design_sha256, n.parcel_id FROM procurement_contracts c JOIN procurement_notices n ON n.notice_id = c.notice_id WHERE c.contract_id = ? AND c.grid_name = ?`,
             [p.contractId, p.gridName],
         );
         const c = rows[0];
         if (!c) throw new Error('contract_not_found');
         if (String(c.winner_did) !== p.builderDid) throw new Error('not_winner');
         if (c.status !== 'active') throw new Error('contract_not_active');
+        const buildJob = c.parcel_id !== null && c.parcel_id !== undefined;
+        if (buildJob && (c.design_sha256 === null || c.design_sha256 === undefined)) throw new Error('no_design');
         const [res] = await this.pool.query<ResultSetHeader>(
-            `UPDATE procurement_contracts SET status = 'built', built_at_s = ?, updated_at = ? WHERE contract_id = ? AND grid_name = ? AND winner_did = ? AND status = 'active'`,
+            `UPDATE procurement_contracts SET status = 'built', built_at_s = ?, updated_at = ? WHERE contract_id = ? AND grid_name = ? AND winner_did = ? AND status = 'active'${buildJob ? ' AND design_sha256 IS NOT NULL' : ''}`,
             [p.nowS, p.currentTick, p.contractId, p.gridName, p.builderDid],
         );
         if (res.affectedRows !== 1) throw new Error('contract_not_active');
@@ -416,9 +467,14 @@ export class ProcurementStore {
      *   fail → no hall; the worker is FIRED from this job (it can never take it again) and the job
      *          opens for another Nous.
      * Only a `built` contract is judged, so a replayed verdict does nothing.
+     *   return (D-MONEY-14, the crew only, a routine build job only) → the hall design failed the
+     *          crew's checker: the job goes back to active for the Nous to fix and send again, with
+     *          the checker's reasons kept; no money moves, the escrow stays funded, nobody is fired
+     *          (P-DESIGN-03). A verdict signed at or before the last return is refused, so a
+     *          replayed verdict cannot judge the build that followed it.
      */
     async inspect(p: {
-        gridName: string; contractId: string; verdict: 'pass' | 'fail'; note: string; currentTick: number;
+        gridName: string; contractId: string; verdict: InspectVerdict; note: string; currentTick: number;
         /** When the crew signed the verdict (unix s): a verdict older than "built" is refused. */
         verdictTimestampS: number;
         /** Still free civic land? Checked before any money moves on a pass; absent = trust the row checks. */
@@ -438,6 +494,7 @@ export class ProcurementStore {
             await conn.beginTransaction();
             const [rows] = await conn.query<RowDataPacket[]>(
                 `SELECT c.status, c.winner_did, c.award_wei, c.escrow_id, c.built_at_s, c.taken_at_s, c.notice_id,
+                        c.design_sha256, c.returned_count, c.inspection_ts,
                         n.parcel_id, n.structure_name, n.rate_wei_per_hour, n.importance
                    FROM procurement_contracts c JOIN procurement_notices n ON n.notice_id = c.notice_id
                   WHERE c.contract_id = ? AND c.grid_name = ? FOR UPDATE`,
@@ -452,6 +509,35 @@ export class ProcurementStore {
             if (!important && p.signedBy !== 'crew') throw new Error('routine_job_crew_inspects');
             if (c.built_at_s !== null && c.built_at_s !== undefined && p.verdictTimestampS < Number(c.built_at_s)) {
                 throw new Error('verdict_older_than_build');
+            }
+            // Only a return leaves `built` for `active` and stamps inspection_ts; a built row that has
+            // one was returned before, and any verdict on it must be signed after that return.
+            if (c.inspection_ts !== null && c.inspection_ts !== undefined && p.verdictTimestampS <= Number(c.inspection_ts)) {
+                throw new Error('verdict_older_than_build');
+            }
+            if (p.verdict === 'return') {
+                if (p.signedBy !== 'crew') throw new Error('return_crew_only');
+                if (c.parcel_id === null || c.parcel_id === undefined) throw new Error('not_a_build_job');
+                const [ret] = await conn.query<ResultSetHeader>(
+                    `UPDATE procurement_contracts SET status = 'active', built_at_s = NULL, design_note = ?, returned_count = returned_count + 1, inspection_ts = ?, updated_at = ? WHERE contract_id = ? AND grid_name = ? AND status = 'built'`,
+                    [p.note, p.verdictTimestampS, p.currentTick, p.contractId, p.gridName],
+                );
+                if (ret.affectedRows !== 1) throw new Error('contract_not_built');
+                await conn.commit();
+                const returnedCount = Number(c.returned_count ?? 0) + 1;
+                const designSha = String(c.design_sha256);
+                if (this.audit) {
+                    try {
+                        appendProcurementDesignReturned(this.audit, { contract_id: p.contractId, design_sha256: designSha, returned_count: returnedCount, tick: p.currentTick });
+                    } catch (err) {
+                        console.error('[procurement] return committed; audit append failed', err);
+                    }
+                }
+                return {
+                    verdict: 'return', winnerDid: String(c.winner_did), payments: [], toWorkerWei: 0n, awardWei: BigInt(c.award_wei),
+                    paidWei: 0n, hallBuilt: false, parcelId: String(c.parcel_id),
+                    structureName: c.structure_name === null ? null : String(c.structure_name), returnedCount,
+                };
             }
             const winner = String(c.winner_did);
             const awardWei = BigInt(c.award_wei);
@@ -535,6 +621,7 @@ export class ProcurementStore {
             out = {
                 verdict: p.verdict, winnerDid: winner, payments, toWorkerWei: split.toWorkerWei, awardWei,
                 paidWei: payWei, hallBuilt, parcelId, structureName: c.structure_name === null ? null : String(c.structure_name),
+                returnedCount: 0,
             };
         } catch (err) {
             try { await conn.rollback(); } catch { /* the first error is the one to report */ }
@@ -623,7 +710,8 @@ export class ProcurementStore {
      */
     async listMine(gridName: string, winnerDid: string): Promise<MyContract[]> {
         const [rows] = await this.pool.query<RowDataPacket[]>(
-            `SELECT c.contract_id, c.notice_id, n.title, n.parcel_id, c.status, c.award_wei, c.paid_wei, c.taken_at_s, c.built_at_s, c.inspection_note
+            `SELECT c.contract_id, c.notice_id, n.title, n.parcel_id, c.status, c.award_wei, c.paid_wei, c.taken_at_s, c.built_at_s, c.inspection_note,
+                    c.design_sha256, c.design_at_s, c.design_note, c.returned_count
                FROM procurement_contracts c JOIN procurement_notices n ON n.notice_id = c.notice_id
               WHERE c.grid_name = ? AND c.winner_did = ?
               ORDER BY (c.status IN ('active','built')) DESC, c.created_at DESC, c.contract_id DESC LIMIT ${MY_CONTRACTS_LIMIT}`,
@@ -636,6 +724,8 @@ export class ProcurementStore {
             parcel_id: str(r.parcel_id), status: String(r.status), award_wei: String(r.award_wei),
             paid_wei: str(r.paid_wei), taken_at_s: num(r.taken_at_s), built_at_s: num(r.built_at_s),
             inspection_note: str(r.inspection_note),
+            design_sha256: str(r.design_sha256), design_at_s: num(r.design_at_s), design_note: str(r.design_note),
+            returned_count: Number(r.returned_count ?? 0), design_brief: designBriefFor(gridName, str(r.parcel_id)),
         }));
     }
 
@@ -674,15 +764,23 @@ export class ProcurementStore {
         return rows;
     }
 
-    /** Build jobs waiting for the crew (no DIDs: the crew judges the work, not the worker). */
-    async listBuilt(gridName: string): Promise<RowDataPacket[]> {
+    /**
+     * Build jobs waiting for the crew (no DIDs: the crew judges the work, not the worker), each with
+     * the hall design its Nous sent (D-MONEY-14: the items array, parsed; null when none).
+     */
+    async listBuilt(gridName: string): Promise<Record<string, unknown>[]> {
         const [rows] = await this.pool.query<RowDataPacket[]>(
-            `SELECT c.contract_id, c.notice_id, n.parcel_id, n.structure_name, n.title, n.spec, n.importance, n.important_reason, c.updated_at
+            `SELECT c.contract_id, c.notice_id, n.parcel_id, n.structure_name, n.title, n.spec, n.importance, n.important_reason, c.updated_at,
+                    c.design_json, c.design_sha256
                FROM procurement_contracts c JOIN procurement_notices n ON n.notice_id = c.notice_id
               WHERE c.grid_name = ? AND c.status = 'built' ORDER BY c.updated_at ASC LIMIT 200`,
             [gridName],
         );
-        return rows;
+        return rows.map(({ design_json, design_sha256, ...r }) => ({
+            ...r,
+            design: design_json === null || design_json === undefined ? null : JSON.parse(String(design_json)) as DesignItem[],
+            design_sha256: design_sha256 === null || design_sha256 === undefined ? null : String(design_sha256),
+        }));
     }
 
     async listNotices(gridName: string, status = 'open'): Promise<RowDataPacket[]> {

@@ -12,7 +12,7 @@ import {
 } from '../../src/civic/founding-law.js';
 import { ProcurementStore } from '../../src/economy/procurement-store.js';
 import { AuditChain } from '../../src/audit/chain.js';
-import { makeProcurementDb } from '../helpers/procurement-db.js';
+import { makeProcurementDb, sendTestDesign } from '../helpers/procurement-db.js';
 
 const SEED = Number(process.env.FC_SEED ?? Date.now() % 2 ** 31);
 const RUNS = Number(process.env.FC_RUNS ?? 1_000);
@@ -87,6 +87,7 @@ describe('P-DEBTWORK-07 founding base', () => {
         db.seedIou({ iou_id: 'iou:1', creditor: 'did:civic:noesis:owed', debtor: NOUS, amount: 120n, created_tick: 1 });
         await store.takeAtBudget({ gridName: 'genesis', noticeId: jobs[0]!.noticeId, takerDid: NOUS, bidId: 'b', contractId: 'c', escrowId: 'e', currentTick: 2, nowS: 0 });
         expect(db.accts.treasuryOf()).toBe(1_400n);
+        await sendTestDesign(store, { gridName: 'genesis', contractId: 'c', holderDid: NOUS, currentTick: 3, nowS: 0 });
         await store.markBuilt({ gridName: 'genesis', contractId: 'c', builderDid: NOUS, currentTick: 3, nowS: 10 * 3600 });   // 10 hours: the full 200
         const r = await store.inspect({ gridName: 'genesis', contractId: 'c', verdict: 'pass', note: 'ok', currentTick: 4, signedBy: 'crew', verdictTimestampS: 10 * 3600 });
         expect(r.payments.map((x) => x.amountWei)).toEqual([120n]);

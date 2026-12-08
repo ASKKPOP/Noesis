@@ -247,9 +247,9 @@ function checkAllowlistCount() {
   }
   const arrayBody = arrayMatch[1];
   const members = arrayBody.match(/^\s+'[a-z][a-z0-9_.]+'/gm) ?? [];
-  if (members.length !== 181) {
+  if (members.length !== 183) {
     failures.push(
-      `ALLOWLIST_MEMBERS count mismatch: expected 181 entries, found ${members.length}.\n` +
+      `ALLOWLIST_MEMBERS count mismatch: expected 183 entries, found ${members.length}.\n` +
       `  Phase 48b reached 86; the Economic Reality Loop / Organs / Loop-Wiring programs grew it\n` +
       `  to 120 (due.* / procurement.* / orbital.* / human.approval.*); W4 adds\n` +
       `  portal.account_endowed (121, D-MONEY-09); W-C3 adds orbital.object_upgraded (158);\n` +
@@ -265,10 +265,15 @@ function checkAllowlistCount() {
       `  D-SEC-13 first Brain key adds portal.brain_first_key_allowed (174).\n` +
       `  D-SITE-02 system users adds operator.system_operator_added/removed (175-176).\n` +
       `  D-SITE-03 admin services adds operator.session_revoked, system_settings_changed, support_replied/closed/reopened (177-181).\n` +
+      `  D-MONEY-14 hall design adds procurement.design_sent + procurement.design_returned (182-183).\n` +
       `  Bump this literal + append below when extending.`,
     );
   }
 
+  // D-MONEY-14: the two hall-design events at positions 182-183.
+  for (const name of ['procurement.design_sent', 'procurement.design_returned']) {
+    if (!text.includes(`'${name}'`)) failures.push(`ALLOWLIST_MEMBERS missing ${name} (D-MONEY-14, positions 182-183).`);
+  }
   // D-SITE-03: the five admin-service events at positions 177-181.
   for (const name of ['operator.session_revoked', 'operator.system_settings_changed', 'operator.support_replied', 'operator.support_closed', 'operator.support_reopened']) {
     if (!text.includes(`'${name}'`)) failures.push(`ALLOWLIST_MEMBERS missing ${name} (D-SITE-03, positions 177-181).`);
