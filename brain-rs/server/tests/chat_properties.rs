@@ -19,6 +19,7 @@ use noesis_brain::thymos::ThymosTracker;
 use noesis_brain_server::brain::{Brain, LlmSettings, Provider, Settings};
 use noesis_brain_server::chat::{self, read_request, Role, CHAT_HISTORY_MAX, CHAT_TEXT_MAX, TRIGGER_INTENSITY};
 use noesis_brain_server::http::{router, App};
+use noesis_brain_server::transcribe::Cohere;
 use noesis_brain_server::llm::{Adapter, Claude, Failure, Ollama, Options, Router};
 use proptest::prelude::*;
 use proptest::test_runner::{Config, RngAlgorithm, TestRng, TestRunner};
@@ -77,7 +78,7 @@ fn brain(dir: &std::path::Path, stub: &Stub) -> Arc<App> {
         llm: LlmSettings { provider: Provider::Ollama { host: stub.url.clone() }, model: "qwen3:4b".into() },
     })
     .unwrap();
-    Arc::new(App { brain: Arc::new(brain), secret: SECRET.into(), streaming: Default::default() })
+    Arc::new(App { brain: Arc::new(brain), secret: SECRET.into(), streaming: Default::default(), cohere: Cohere::from_env(&|_| None) })
 }
 
 async fn ask(app: &Arc<App>, method: &str, path: &str, secret: Option<&str>, body: Option<Vec<u8>>) -> (u16, Option<String>, String) {

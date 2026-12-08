@@ -41,4 +41,5 @@ pub mod store;
 pub mod tick;
 pub mod tls;
 pub mod tool_loop;
+pub mod transcribe;
 pub mod work;
