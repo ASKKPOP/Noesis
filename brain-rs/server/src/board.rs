@@ -2,7 +2,8 @@
 //! `<BRAIN_DATA_DIR>/board.jsonl` (one entry per line, written and synced before an operation answers), and the
 //! board's tools for a tool loop. The rules are `noesis_brain::board` and `noesis_brain::agents` (pure).
 //!
-//! Entry points for the Rust tool loop (port piece P4): `Team::open`, `Team::tools_for(member)`,
+//! The running Brain opens the team at start when `NOUS_HOME/agents/` has a valid helper (`main.rs`,
+//! `Team::open_with_helpers`) and the owner's chat turn uses it (`helpers.rs`): `Team::tools_for(member)`,
 //! `Team::call(member, tool, input)`, `Team::view()`, `Team::helpers()`.
 
 use std::io::Write;
@@ -14,8 +15,8 @@ use noesis_brain::json::{self, dumps_compact, Value};
 
 /// The board's tools: (name, description, JSON input schema, lead only).
 pub const TOOLS: [(&str, &str, &str, bool); 7] = [
-    ("board_read", "Read the team board.", r#"{"type":"object","properties":{}}"#, false),
-    ("board_post", "Post on the board: area 'announce' or 'notes'.",
+    ("team_board_read", "Read your team's board.", r#"{"type":"object","properties":{}}"#, false),
+    ("team_board_post", "Post on your team's board: area 'announce' or 'notes'.",
      r#"{"type":"object","properties":{"area":{"type":"string"},"text":{"type":"string"}},"required":["area","text"]}"#, false),
     ("subtask_add", "Add a subtask to the shared to-do list.",
      r#"{"type":"object","properties":{"text":{"type":"string"}},"required":["text"]}"#, false),
@@ -28,6 +29,17 @@ pub const TOOLS: [(&str, &str, &str, bool); 7] = [
     ("assign", "Assign work to a helper (the lead only).",
      r#"{"type":"object","properties":{"helper":{"type":"string"},"what":{"type":"string"}},"required":["helper","what"]}"#, true),
 ];
+
+/// Whether `name` is one of the board's tools.
+pub fn is_tool(name: &str) -> bool {
+    TOOLS.iter().any(|t| t.0 == name)
+}
+
+/// A board tool as a tool loop offers it.
+pub fn spec(name: &str) -> Option<crate::llm::ToolSpec> {
+    let (name, description, schema, _) = TOOLS.iter().find(|t| t.0 == name)?;
+    Some(crate::llm::ToolSpec { name: (*name).into(), description: (*description).into(), input_schema: json::parse(schema)? })
+}
 
 fn entry_json(e: &Entry) -> String {
     let mut o = vec![
@@ -95,7 +107,8 @@ pub struct Team {
 
 impl Team {
     /// The team: helpers from `home`, the board from `<data_dir>/board.jsonl`. A saved board that breaks the
-    /// rules is set aside as `board.jsonl.bad` and the team starts with an empty one.
+    /// rules is set aside as `board.jsonl.bad` and the team starts with an empty one. A helper the owner removed or
+    /// renamed keeps its entries (`Board::reload`, P-HELPERS-07).
     pub fn open(home: Option<&Path>, data_dir: Option<&Path>) -> Team {
         let agents = home.map(load_agents).unwrap_or_default();
         let names: Vec<String> = agents.iter().map(|a| a.name.clone()).collect();
@@ -104,7 +117,7 @@ impl Team {
             None => Board::new(names.clone()),
             Some(text) => {
                 let entries: Option<Vec<Entry>> = text.lines().filter(|l| !l.trim().is_empty()).map(entry_from).collect();
-                match entries.and_then(|es| Board::replay(names.clone(), &es).ok()) {
+                match entries.and_then(|es| Board::reload(names.clone(), &es).ok()) {
                     Some(b) => b,
                     None => {
                         if let Some(p) = &path {
@@ -116,6 +129,15 @@ impl Team {
             }
         };
         Team { agents, board, path }
+    }
+
+    /// The team when `home` has at least one valid helper; otherwise None, and nothing in `data_dir` is read or
+    /// touched (P-HELPERS-04).
+    pub fn open_with_helpers(home: &Path, data_dir: Option<&Path>) -> Option<Team> {
+        if load_agents(home).is_empty() {
+            return None;
+        }
+        Some(Team::open(Some(home), data_dir))
     }
 
     pub fn helpers(&self) -> &[Agent] {
@@ -158,8 +180,8 @@ impl Team {
         let id = || match json::get(&o, "id") { Some(Value::Int(i)) if *i > 0 => Ok(*i as u64), _ => Err("'id' must be a subtask number".to_string()) };
         let by = member.clone();
         match tool {
-            "board_read" => Ok(self.view()),
-            "board_post" => match s("area")?.as_str() {
+            "team_board_read" => Ok(self.view()),
+            "team_board_post" => match s("area")?.as_str() {
                 "announce" => self.write(by, Kind::Announce, &s("text")?),
                 "notes" => self.write(by, Kind::Note, &s("text")?),
                 other => Err(format!("post on 'announce' or 'notes', not {other:?}")),

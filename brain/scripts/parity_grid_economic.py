@@ -33,7 +33,7 @@ from noesis_brain.wire.clock_follower import follow_once
 from noesis_brain.wire.token_manager import TokenManager
 
 from scripts.parity_chat import TAGS_OK, _env, _ollama_reply, _t
-from scripts.parity_grid_mind import _World as _MindWorld
+from scripts.parity_grid_mind import REFLECTION_HELD_S, _World as _MindWorld
 from scripts.parity_grid_ticks import CIVIC, OBJECTS, PARCELS, SEED, _brain_settle, _tick
 from scripts.parity_local import _rows
 from scripts.parity_mind import KAI, NOW, NOW_FORM, _mask
@@ -253,6 +253,11 @@ class _World(_MindWorld):
             self.model.setdefault(kind, []).append(body)
             replies = self.spec["model"].get(kind)
             reply = self._next(kind, replies) if replies else _t(404, f"no script for {kind}")
+            if kind == "reflection":
+                # held, so that the count of refusals is reset after the economic cycle's own refusal
+                # of the same tick, as in the mind's and the property cycle's fixtures: the two tasks
+                # would otherwise race, and a Brain on threads (Rust) can end them in either order
+                await asyncio.sleep(REFLECTION_HELD_S)
         return web.Response(status=reply.get("status", 200), headers=reply.get("headers", {}),
                             body=reply.get("body", "").encode("utf-8"))
 
@@ -326,7 +331,8 @@ def ticks_grid_economic_fixture() -> dict[str, Any]:
         for spec in SCENARIOS:
             with tempfile.TemporaryDirectory() as tmp, _env({"NOUS_DID": None, "NOUS_HOME": None}):
                 out.append(asyncio.run(_run(spec, Path(tmp) / "brain-data")))
-        return {"now_form": NOW_FORM.pattern, "now": NOW, "seed_hex": SEED.hex(), "scenarios": out}
+        return {"now_form": NOW_FORM.pattern, "now": NOW, "seed_hex": SEED.hex(),
+                "reflection_held_s": REFLECTION_HELD_S, "scenarios": out}
     finally:
         for logger in quiet:
             logger.disabled = False
