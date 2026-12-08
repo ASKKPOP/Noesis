@@ -104,8 +104,12 @@ final class MapBrowser: NSObject, ObservableObject, WKNavigationDelegate {
     /// The site the app opened; only its pages may send the panel (MapBridge.accepts).
     private(set) var site: String?
 
+    /// The Portal knows this app by its user agent and shows a page as content only (D-EMBED-01).
+    static let userAgentName = "NousMac"
+
     override init() {
         let config = WKWebViewConfiguration()
+        config.applicationNameForUserAgent = Self.userAgentName
         let relay = MessageRelay()
         config.userContentController.add(relay, name: MapBridge.handler)
         web = WKWebView(frame: .zero, configuration: config)
@@ -171,7 +175,7 @@ private final class MessageRelay: NSObject, WKScriptMessageHandler {
     }
 }
 
-private struct WebView: NSViewRepresentable {
+struct WebView: NSViewRepresentable {
     let web: WKWebView
 
     func makeNSView(context: Context) -> WKWebView { web }
