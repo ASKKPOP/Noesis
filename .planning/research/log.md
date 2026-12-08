@@ -1074,3 +1074,9 @@ on each plant module (103 hull parts per module). No research page changed.
 2026-12-08 (studio) Plant modules: depot cable trays and coolant drops, inner-face rails and edge lights. Class C.
 Crew run 7rcmq4fwbe60, Genesis a625665: 10 parts in P-03-d3 and P-04-d3, 16 on the plant hull (107 per module).
 No research page changed.
+
+2026-12-08 (studio) The Genesis Building Act, base law (D-V3-55). Class C. 41 articles in 7 parts, each stating a
+rule the parcel registry or the crew checker holds (Noesis main 52c2896c, crew d5925c8) and who may change it
+(3 by a Polis bill today, 32 the Polis's with no path yet, 6 not by a building bill). Source
+`genesis-space-definitions/building-act.py`; outputs: the space-definitions report (HTML and Markdown) and wiki
+`2-concepts/city/building-act.md`. Not built: the Grid holding the Act as a law; a path from a bill to the checker.
