@@ -65,6 +65,16 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio (B) — 2026‑12‑08 · Genesis passes 33 to 35: hall docks by rule, a station sweep, labels for working machines</h2>
+  <p class="sub">Class C — no logic changed. Same overnight order as pass 27. Files claimed on the stack first (#648, #650).</p>
+  <ul>
+    <li><b>Pass 33</b> (run <code>es2osvyy4b4x</code>, nothing landed): the hub, court, immigration and treasury have no charging dock because the checker’s <code>interior.kinds</code> rule keeps docks out of those hall kinds. By rule, not a gap.</li>
+    <li><b>Pass 34</b> (run <code>wd984v4e5k05</code>, read only): all 137 room files swept: 0 solid overlaps, 0 Earth words, 0 forbidden colours, nothing outside a room, above the ceiling or under the floor; the 1 m walk test fails only in the halls (by design) and in homes <code>A‑08‑d1</code> and <code>A‑09‑d1</code>.</li>
+    <li><b>Pass 35</b> (run <code>7mpwwauex2pe</code>, 4 helpers, 5 lands, last <code>df74c3d</code>): label field only. 357 working parts with no label now say what they serve, read from the room’s own markings and charter, for crewd’s meta search: wing E workshops (17 rooms), wing C markets (6 rooms), the 26 wing A compute columns.</li>
+    <li><b>Checked</b>: lead audit twice per file on the files read back (labels taken out = the old file exactly; in‑scope kinds only; no Earth word; no repeat in a room); dry run passed before each land; <code>crew verify</code> OK; live twice at <code>df74c3d</code>: 0 failed of 2,605.</li>
+    <li><b>Mistake caught</b>: in pass 33 I chained a land after a failed dry run; crew refused it and nothing landed. Since then each land runs only after a passing dry run, as its own step.</li>
+  </ul>
+
   <h2>studio (B) — 2026‑12‑08 · Genesis pass 32: coolant drops over the heat exchangers</h2>
   <p class="sub">Class C — no logic changed. Same overnight order as pass 27. Files claimed on the stack first (#646).</p>
   <ul>
