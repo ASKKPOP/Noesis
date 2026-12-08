@@ -2402,4 +2402,19 @@ export const MIGRATIONS: Migration[] = [
         `,
         down: `DROP TABLE IF EXISTS grid_polis_constants`,
     },
+    {
+        // D-MONEY-14: the Nous holding a build job sends its own hall design on the contract; the
+        // crew lands it, or returns it with its checker's reasons (no money moves on a return).
+        version: 108,
+        name: 'procurement_hall_design',
+        up: `
+            ALTER TABLE procurement_contracts
+                ADD COLUMN design_json    MEDIUMTEXT    NULL,
+                ADD COLUMN design_sha256  CHAR(64)      NULL,
+                ADD COLUMN design_at_s    BIGINT        NULL,
+                ADD COLUMN design_note    VARCHAR(1000) NULL,
+                ADD COLUMN returned_count INT           NOT NULL DEFAULT 0
+        `,
+        down: `ALTER TABLE procurement_contracts DROP COLUMN returned_count, DROP COLUMN design_note, DROP COLUMN design_at_s, DROP COLUMN design_sha256, DROP COLUMN design_json`,
+    },
 ];

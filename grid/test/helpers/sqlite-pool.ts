@@ -31,7 +31,7 @@ CREATE TABLE procurement_notices (notice_id TEXT, grid_name TEXT, polis_authoriz
   budget_wei INTEGER, zone TEXT, function_type TEXT, parcel_id TEXT, structure_name TEXT, importance TEXT DEFAULT 'routine',
   important_reason TEXT, status TEXT, deadline_tick INTEGER);
 CREATE TABLE procurement_contracts (contract_id TEXT, notice_id TEXT, grid_name TEXT, winner_did TEXT, award_wei INTEGER,
-  status TEXT, attested_tick INTEGER, created_at INTEGER, updated_at INTEGER);
+  status TEXT, attested_tick INTEGER, created_at INTEGER, updated_at INTEGER, design_json TEXT, design_sha256 TEXT);
 CREATE TABLE civic_treasury (grid_name TEXT, balance_wei INTEGER, last_updated_tick INTEGER);
 CREATE TABLE grid_config (grid_name TEXT, config_key TEXT, config_value TEXT);
 CREATE TABLE police_officers (grid_name TEXT, officer_civic_did TEXT, law_id TEXT, appointed_at_tick INTEGER, status TEXT);

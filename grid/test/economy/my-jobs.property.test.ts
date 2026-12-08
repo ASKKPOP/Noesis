@@ -17,7 +17,7 @@ import Fastify from 'fastify';
 import { AuditChain } from '../../src/audit/chain.js';
 import { registerProcurementRoutes } from '../../src/api/routes/procurement.js';
 import { ProcurementStore } from '../../src/economy/procurement-store.js';
-import { makeProcurementDb } from '../helpers/procurement-db.js';
+import { makeProcurementDb, TEST_HALL_ITEMS } from '../helpers/procurement-db.js';
 import type { GridServices } from '../../src/api/server.js';
 import type { DIDContext } from '../../src/api/preHandlers/types.js';
 import '../../src/api/preHandlers/types.js';
@@ -74,7 +74,7 @@ function harness() {
         db, app, store: new ProcurementStore(db.pool),
         tick: () => tick, advance: () => { tick++; },
         mine: (did: string | null, tier = 'civic_member') => app.inject({ method: 'GET', url: '/api/v1/procurement/contracts/mine', headers: headers(did, tier) }),
-        post: (did: string, url: string) => app.inject({ method: 'POST', url, payload: {}, headers: headers(did) }),
+        post: (did: string, url: string, payload: Record<string, unknown> = {}) => app.inject({ method: 'POST', url, payload, headers: headers(did) }),
     };
 }
 
@@ -148,6 +148,8 @@ async function run(steps: Step[]): Promise<void> {
             const n = NOUS[s.nous]!;
             const first = (await h.mine(n)).json().contracts[0] as { contract_id: string; status: string } | undefined;
             if (first && first.status === 'active') {
+                // D-MONEY-14: it sends its hall design on that id first, then says built.
+                expect((await h.post(n, `/api/v1/procurement/contracts/${first.contract_id}/design`, { items: TEST_HALL_ITEMS })).statusCode).toBe(200);
                 const r = await h.post(n, `/api/v1/procurement/contracts/${first.contract_id}/built`);
                 expect(r.statusCode).toBe(200);
                 expect(h.db.contracts.get(first.contract_id)!.status).toBe('built');

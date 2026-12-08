@@ -9,6 +9,21 @@
  */
 import { makeAccountsPool, type AccountsPool } from './accounts-pool.js';
 import type { Pool, PoolConnection } from 'mysql2/promise';
+import { parseHallDesign } from '../../src/economy/hall-design.js';
+import type { ProcurementStore } from '../../src/economy/procurement-store.js';
+
+/** A small well-formed hall design (D-MONEY-14): a build job needs one before it can be built. */
+export const TEST_HALL_ITEMS = [
+    { kind: 'door', pos: [-19.85, 1.1, 0], size: [0.3, 2.2, 1.2], label: 'Main door' },
+    { kind: 'service_desk', pos: [0, 0.55, 0], size: [2, 1.1, 0.8], label: 'Service desk' },
+];
+
+/** The taker sends TEST_HALL_ITEMS on its contract through the real store. */
+export async function sendTestDesign(store: ProcurementStore, p: { gridName: string; contractId: string; holderDid: string; currentTick: number; nowS: number }): Promise<void> {
+    const d = parseHallDesign(TEST_HALL_ITEMS);
+    if (!d.ok) throw new Error(d.reason);
+    await store.setDesign({ ...p, designText: d.text, designSha256: d.sha256, items: d.items.length });
+}
 
 type Row = Record<string, unknown>;
 
@@ -93,23 +108,39 @@ export function makeProcurementDb(): ProcurementDb {
             return done(1);
         }
         if (q.startsWith('INSERT INTO procurement_contracts')) {
-            contracts.set(String(p[0]), { contract_id: p[0], notice_id: p[1], grid_name: p[2], winner_did: p[3], award_wei: String(p[4]), escrow_id: p[5], status: 'active', taken_at_s: p[6], built_at_s: null, paid_wei: null, inspection_note: null, created_at: p[7], settled_count: 0 });
+            contracts.set(String(p[0]), { contract_id: p[0], notice_id: p[1], grid_name: p[2], winner_did: p[3], award_wei: String(p[4]), escrow_id: p[5], status: 'active', taken_at_s: p[6], built_at_s: null, paid_wei: null, inspection_note: null, created_at: p[7], updated_at: p[8], settled_count: 0,
+                design_json: null, design_sha256: null, design_at_s: null, design_note: null, returned_count: 0, inspection_ts: null });
             return done(1);
         }
         if (q === "UPDATE procurement_notices SET status = 'awarded', updated_at = ? WHERE notice_id = ?") {
             const n = notices.get(String(p[1])); if (n) n.status = 'awarded';
             return done(n ? 1 : 0);
         }
-        if (q.startsWith('SELECT status, winner_did FROM procurement_contracts WHERE contract_id = ?')) {
+        // D-MONEY-14 setDesign / markBuilt reads, matched exactly.
+        if (q === 'SELECT c.status, c.winner_did, n.parcel_id FROM procurement_contracts c JOIN procurement_notices n ON n.notice_id = c.notice_id WHERE c.contract_id = ? AND c.grid_name = ?'
+            || q === 'SELECT c.status, c.winner_did, c.design_sha256, n.parcel_id FROM procurement_contracts c JOIN procurement_notices n ON n.notice_id = c.notice_id WHERE c.contract_id = ? AND c.grid_name = ?') {
             const c = contracts.get(String(p[0]));
-            return rows(c && c.grid_name === p[1] ? [c] : []);
+            if (!c || c.grid_name !== p[1]) return rows([]);
+            return rows([{ status: c.status, winner_did: c.winner_did, design_sha256: c.design_sha256, parcel_id: notices.get(String(c.notice_id))!.parcel_id }]);
+        }
+        if (q === "UPDATE procurement_contracts SET design_json = ?, design_sha256 = ?, design_at_s = ?, updated_at = ? WHERE contract_id = ? AND grid_name = ? AND winner_did = ? AND status = 'active'") {
+            const c = contracts.get(String(p[4]));
+            if (!c || c.grid_name !== p[5] || c.winner_did !== p[6] || c.status !== 'active') return done(0);
+            c.design_json = p[0]; c.design_sha256 = p[1]; c.design_at_s = p[2]; c.updated_at = p[3]; return done(1);
         }
         if (q.startsWith("UPDATE procurement_contracts SET status = 'built', built_at_s = ?")) {
             const c = contracts.get(String(p[2]));
             if (!c || c.grid_name !== p[3] || c.winner_did !== p[4] || c.status !== 'active') return done(0);
-            c.status = 'built'; c.built_at_s = p[0]; return done(1);
+            if (q.endsWith('AND design_sha256 IS NOT NULL') && c.design_sha256 === null) return done(0);
+            c.status = 'built'; c.built_at_s = p[0]; c.updated_at = p[1]; return done(1);
         }
-        if (q.startsWith('SELECT c.status, c.winner_did, c.award_wei, c.escrow_id, c.built_at_s, c.taken_at_s, c.notice_id, n.parcel_id, n.structure_name, n.rate_wei_per_hour, n.importance')) {
+        if (q === "UPDATE procurement_contracts SET status = 'active', built_at_s = NULL, design_note = ?, returned_count = returned_count + 1, inspection_ts = ?, updated_at = ? WHERE contract_id = ? AND grid_name = ? AND status = 'built'") {
+            const c = contracts.get(String(p[3]));
+            if (!c || c.grid_name !== p[4] || c.status !== 'built') return done(0);
+            c.status = 'active'; c.built_at_s = null; c.design_note = p[0]; c.returned_count = Number(c.returned_count) + 1; c.inspection_ts = p[1]; c.updated_at = p[2];
+            return done(1);
+        }
+        if (q.startsWith('SELECT c.status, c.winner_did, c.award_wei, c.escrow_id, c.built_at_s, c.taken_at_s, c.notice_id, c.design_sha256, c.returned_count, c.inspection_ts, n.parcel_id, n.structure_name, n.rate_wei_per_hour, n.importance')) {
             const c = contracts.get(String(p[0]));
             if (!c || c.grid_name !== p[1]) return rows([]);
             const n = notices.get(String(c.notice_id))!;
@@ -174,12 +205,19 @@ export function makeProcurementDb(): ProcurementDb {
             return rows([{ ...c, parcel_id: notices.get(String(c.notice_id))!.parcel_id }]);
         }
         // listMine, matched exactly: the caller's rows only, its live job first, then newest first.
-        if (q === "SELECT c.contract_id, c.notice_id, n.title, n.parcel_id, c.status, c.award_wei, c.paid_wei, c.taken_at_s, c.built_at_s, c.inspection_note FROM procurement_contracts c JOIN procurement_notices n ON n.notice_id = c.notice_id WHERE c.grid_name = ? AND c.winner_did = ? ORDER BY (c.status IN ('active','built')) DESC, c.created_at DESC, c.contract_id DESC LIMIT 200") {
+        if (q === "SELECT c.contract_id, c.notice_id, n.title, n.parcel_id, c.status, c.award_wei, c.paid_wei, c.taken_at_s, c.built_at_s, c.inspection_note, c.design_sha256, c.design_at_s, c.design_note, c.returned_count FROM procurement_contracts c JOIN procurement_notices n ON n.notice_id = c.notice_id WHERE c.grid_name = ? AND c.winner_did = ? ORDER BY (c.status IN ('active','built')) DESC, c.created_at DESC, c.contract_id DESC LIMIT 200") {
             const live = (c: Row) => (c.status === 'active' || c.status === 'built' ? 1 : 0);
             return rows([...contracts.values()].filter((c) => c.grid_name === p[0] && c.winner_did === p[1])
                 .sort((x, y) => live(y) - live(x) || Number(y.created_at) - Number(x.created_at) || (String(y.contract_id) < String(x.contract_id) ? -1 : String(y.contract_id) > String(x.contract_id) ? 1 : 0))
                 .slice(0, 200)
-                .map((c) => { const n = notices.get(String(c.notice_id))!; return { contract_id: c.contract_id, notice_id: c.notice_id, title: n.title, parcel_id: n.parcel_id, status: c.status, award_wei: c.award_wei, paid_wei: c.paid_wei ?? null, taken_at_s: c.taken_at_s, built_at_s: c.built_at_s, inspection_note: c.inspection_note ?? null }; }));
+                .map((c) => { const n = notices.get(String(c.notice_id))!; return { contract_id: c.contract_id, notice_id: c.notice_id, title: n.title, parcel_id: n.parcel_id, status: c.status, award_wei: c.award_wei, paid_wei: c.paid_wei ?? null, taken_at_s: c.taken_at_s, built_at_s: c.built_at_s, inspection_note: c.inspection_note ?? null,
+                    design_sha256: c.design_sha256 ?? null, design_at_s: c.design_at_s ?? null, design_note: c.design_note ?? null, returned_count: c.returned_count ?? 0 }; }));
+        }
+        // listBuilt (D-MONEY-14: with the design), matched exactly; oldest change first.
+        if (q === "SELECT c.contract_id, c.notice_id, n.parcel_id, n.structure_name, n.title, n.spec, n.importance, n.important_reason, c.updated_at, c.design_json, c.design_sha256 FROM procurement_contracts c JOIN procurement_notices n ON n.notice_id = c.notice_id WHERE c.grid_name = ? AND c.status = 'built' ORDER BY c.updated_at ASC LIMIT 200") {
+            return rows([...contracts.values()].filter((c) => c.grid_name === p[0] && c.status === 'built')
+                .sort((x, y) => Number(x.updated_at) - Number(y.updated_at)).slice(0, 200)
+                .map((c) => { const n = notices.get(String(c.notice_id))!; return { contract_id: c.contract_id, notice_id: c.notice_id, parcel_id: n.parcel_id, structure_name: n.structure_name, title: n.title, spec: n.spec, importance: n.importance ?? 'routine', important_reason: n.important_reason ?? null, updated_at: c.updated_at, design_json: c.design_json ?? null, design_sha256: c.design_sha256 ?? null }; }));
         }
         if (q.startsWith('SELECT c.contract_id, n.parcel_id, n.structure_name, CASE c.status')) {
             return rows([...contracts.values()].filter((c) => c.grid_name === p[0] && (c.status === 'settled' || c.status === 'fired'))

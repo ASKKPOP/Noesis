@@ -7,7 +7,7 @@
  *   noesis-crew-inspection-v<1|2>
  *   <grid name>
  *   <contract id>
- *   <pass|fail>
+ *   <pass|fail|return>
  *   <unix seconds>
  *   <note>
  * The timestamp must be within ±300 s of the Grid's clock. A verdict only applies to a contract
@@ -22,7 +22,8 @@
  * signature and a post-quantum (ML-DSA-65) signature over the v2 text, both required
  * (P-HYBRID-01). The checker decides which: with an ML-DSA key configured only a v2 verdict with
  * both signatures counts, and a v1 verdict is refused (P-HYBRID-02: the sender cannot choose the
- * weaker rule). The Portal always signs v2. The crew signs v1 (Ed25519 only) until the operator
+ * weaker rule). D-MONEY-14: `return` (the hall design goes back to its Nous, no money moves) is a
+ * crew verdict only; a Portal claim of `return` is never valid. The Portal always signs v2. The crew signs v1 (Ed25519 only) until the operator
  * sets GRID_CREW_INSPECTOR_PQ_PUBKEY, which the crew's own release goes with.
  */
 import { createPublicKey, type KeyObject } from 'node:crypto';
@@ -33,7 +34,7 @@ export const INSPECTION_MAX_SKEW_S = 300;
 export interface InspectionClaim {
     gridName: string;
     contractId: string;
-    verdict: 'pass' | 'fail';
+    verdict: 'pass' | 'fail' | 'return';
     timestamp: number;
     note: string;
 }
@@ -90,6 +91,7 @@ export function checkInspection(
         return { ok: false, reason: 'stale_timestamp' };
     }
     if (typeof sigs.signature !== 'string') return { ok: false, reason: 'bad_signature' };
+    if (c.verdict === 'return' && inspector !== 'crew') return { ok: false, reason: 'bad_signature' };
     const classical = Buffer.from(sigs.signature, 'base64');
     if (keys.pq) {
         if (typeof sigs.signaturePq !== 'string' || sigs.signaturePq.length === 0) return { ok: false, reason: 'pq_signature_required' };
