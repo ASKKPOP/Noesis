@@ -65,6 +65,18 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio — 2026‑12‑08 · plant rooms: the service parts their peer rooms have</h2>
+  <p class="sub">Class C — no logic changed (Genesis model content landed through the builder’s checker). Operator: “keep going building ( but other session building others - checking before doing )”.</p>
+  <ul>
+    <li><b>Checked first</b>: the stack and the other sessions’ areas (B: wings A–E and the halls; C: the fleet; the viz session: the outside view). I kept to the 12 plant room files and held the land until a sibling’s dashboard deploy said “deployed” (stack #599 to #604).</li>
+    <li><b>Measured</b>: the 12 plant rooms against each other. <code>P‑04‑d1</code> had 2 suppression units where the others have 3; <code>P‑04‑d3</code> had spare racks on burn-in and no heat exchanger, so no coolant tank; no plant room had a test rig.</li>
+    <li><b>Built</b>: crew run <code>e8g3zdbxw1xx</code>, lead only, one land, Genesis <code>5645754</code>, 10 files, 13 parts, append only, existing kinds: a test rig by a workbench in the 10 rooms that have one; the third suppression unit on the long wall of <code>P‑04‑d1</code>, 38 m from the entry; in <code>P‑04‑d3</code> a heat exchanger 4.75 m from the burn-in racks (the nearest free place) and a coolant tank 2 m from it.</li>
+    <li><b>How placed</b>: a script on the files read from the run: beside the part it serves where that fits, else the nearest place with 0.6 m to every other part that comes below 2.3 m and 1.2 m free in front; then the checker. Two rigs stand 2.5 m from their bench for that reason.</li>
+    <li><b>Checked</b>: every older part unchanged in the 10 files; dry-run check three times (once more against the live head right before the land); <code>crew verify</code> twice (0 problems); live <code>genesis.json</code> read twice: 0 failed of 2,497; 10 test rigs and 12 coolant tanks in the plant rooms, 3 suppression units in <code>P‑04‑d1</code>, a heat exchanger in <code>P‑04‑d3</code>; the inside file answers 401 and <code>/grids/map</code> 200.</li>
+    <li><b>Not done</b>: <code>P‑01‑d1</code> and <code>P‑03‑d1</code> have no workbench, so no cabinet and no rig. I did not look at any room’s picture.</li>
+    <li><b>Docs</b>: wiki <code>2-concepts/city/parcel-definitions.md</code>; the space-definitions report (HTML and Markdown); builder <code>docs/build-queue.md</code>.</li>
+  </ul>
+
   <h2>studio (C) — 2026‑12‑08 · Genesis fleet: four more maintenance pods; a false alarm in <code>crew verify</code></h2>
   <p class="sub">Class C — no logic changed (Genesis content only). Operator: “keep going genesis building ( but do not work duplicate other session task )”. Checked first what the other Studio sessions held (stack #579–#587): B the wing rooms, halls, wing hulls and spine (pass 23), D the plant files. Told on the stack (#588, #589).</p>
   <ul>
