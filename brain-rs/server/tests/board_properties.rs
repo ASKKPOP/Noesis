@@ -58,7 +58,7 @@ fn p_board_04_saved_and_reloaded_exactly() {
         let data = tempfile::tempdir().unwrap();
         let members = [Member::Lead, Member::Helper("researcher".into()), Member::Helper("writer".into()),
                        Member::Helper("checker".into()), Member::Helper("planner".into()), Member::Helper("x".into())];
-        let tools = ["board_post", "subtask_add", "subtask_take", "subtask_finish", "land", "assign", "board_read"];
+        let tools = ["team_board_post", "subtask_add", "subtask_take", "subtask_finish", "land", "assign", "team_board_read"];
         let mut team = Team::open(Some(&sophia()), Some(data.path()));
         let mut accepted = 0;
         for (m, t, id, passed, text) in &steps {
@@ -72,8 +72,8 @@ fn p_board_04_saved_and_reloaded_exactly() {
             let r = team.call(&members[*m], tools[*t], &input);
             let after = team.board().entries().len();
             // a refused call writes nothing; an accepted write adds exactly one entry
-            prop_assert_eq!(after - before, usize::from(r.is_ok() && tools[*t] != "board_read"));
-            if r.is_ok() && tools[*t] != "board_read" {
+            prop_assert_eq!(after - before, usize::from(r.is_ok() && tools[*t] != "team_board_read"));
+            if r.is_ok() && tools[*t] != "team_board_read" {
                 accepted += 1;
             }
         }
@@ -104,7 +104,7 @@ fn a_whole_round_through_the_tools() {
     let r = Member::Helper("researcher".into());
     let c = Member::Helper("checker".into());
     let s = |t: &str| Value::Str(t.into());
-    team.call(&lead, "board_post", &obj(&[("area", s("announce")), ("text", s("Learn how tides work"))])).unwrap();
+    team.call(&lead, "team_board_post", &obj(&[("area", s("announce")), ("text", s("Learn how tides work"))])).unwrap();
     team.call(&lead, "subtask_add", &obj(&[("text", s("find two sources on tides"))])).unwrap();
     team.call(&lead, "assign", &obj(&[("helper", s("researcher")), ("what", s("subtask #2"))])).unwrap();
     team.call(&r, "subtask_take", &obj(&[("id", Value::Int(2))])).unwrap();
