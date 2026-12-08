@@ -79,8 +79,8 @@ Each leg broken once.
   `max_tokens` 3,072 — half the window when that is smaller — and a request that fits the rest of the window (the
   oldest text of the older turns is left out behind `[…]`, the instruction kept). Timeout 120 s; a failure, a
   blank reply or a timeout drops the older turns behind the marker.
-- **Not wired:** the helpers' work (D-MIND-14) has no running loop of its own yet, so nothing of theirs is
-  compacted. The estimate stays characters ÷ 4: text in Korean or code can be more tokens than that, and a single
+- **Helpers** (D-MIND-14, wired 2026-12-07): a helper's work is one `run_tools_with` loop, so it is compacted
+  like any other. The estimate stays characters ÷ 4: text in Korean or code can be more tokens than that, and a single
   tool result larger than the window is kept whole (the newest two messages always are).
 
 Properties P-COMPACT-05…10; TLA+ `CompactLoop.tla`, Lean `CompactWired.lean`, property tests

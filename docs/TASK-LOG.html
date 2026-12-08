@@ -358,6 +358,45 @@ Not verified: nothing. Lean built clean twice; the app’s 114 tests passed twic
   <ul>
     <li><b>Updated</b>: <code>docs/reports/genesis-space-definitions-2026-12-03.{html,md}</code> — the header names the Genesis commit it was designed from (c64f46a) and the one live now (e311922); “Where it stands” gains the live exterior style (plan A, builder PRs 105–106), the guide stats panel (Noesis PR 334) and plan C (waiting on stack #387); the exteriors are marked live, the interiors still demo; plan A is marked done with the hatch answer.</li>
     <li><b>Checked</b>: the page rebuilt twice from <code>report.py</code>, both builds the same bytes; the only differences from the live page are these sections (the 156 parcels, A-01-d3 included, are unchanged).</li>
+  <h2>Session 114 — 2026‑12‑07 · helpers at work in the owner’s chat (D‑MIND‑14 wired into the Rust Brain)</h2>
+  <p class="sub">Class A (behaviour over time: a chat turn that runs helper loops, one at a time, across two chats at once, under Stop). Parent session: wire the helpers into the Rust Brain.</p>
+  <ul>
+    <li><b>What the owner sees</b>: with a valid helper in <code>NOUS_HOME/agents/</code>, the Nous can hand a helper a task in chat (<code>helper_run</code>). The stream shows the helper’s working lines led by its name (<code>researcher: …</code>) and its tool calls; the reply’s actions list them with a <code>"helper"</code> key; the board (<code>board.jsonl</code>, the app’s board panel) gets the assignment and whatever the helper posts. Without a helper nothing changes.</li>
+    <li><b>Where</b>: only the owner’s chat (<code>chat_turn_with</code>: on and off a Grid, streamed or not). Mind cycles, Work, the tool cycle and the research cycle run no helpers.</li>
+    <li><b>A helper’s tools</b>: of its lead’s tools in that turn, only those that change nothing outside the board — research tools, Grid <code>read</code> tools, the own tools that only read, <code>Skill</code> — plus its board tools, each only if its file lists it. Never a Grid <code>act</code> tool, a connector tool or <code>ToolSearch</code>, an own tool that changes the owner’s state or asks the owner, <code>assign</code> or <code>helper_run</code>. Sophia: checker = <code>web_fetch</code> + board; planner = <code>Skill</code> + board; researcher = <code>web_search</code>, <code>web_fetch</code>, <code>Skill</code> + board (its <code>ToolSearch, mcp__*</code> entries give it nothing); writer = <code>Skill</code> + board.</li>
+    <li><b>Bounds</b>: one helper at a time in the whole Brain (refused at once, not queued); at most 4 runs per message; 6 model turns per run; the chat’s Stop stops a running helper; a helper whose model fails is an error result for the lead, never a failed chat.</li>
+    <li><b>Board</b>: the team tools are now <code>team_board_read</code> / <code>team_board_post</code> (the Grid’s catalog has its own <code>board_post</code>; the same name would have been offered twice). A board that names a helper the owner removed or renamed was set aside whole as <code>board.jsonl.bad</code>; it is now kept (<code>Board::reload</code>). The view is computed in one pass (it summed every line again for each line dropped).</li>
+    <li><b>Binary run</b>: the built <code>noesis-brain</code> with Sophia’s home and a fake Ollama: <code>/local/tools</code> lists the board tools and <code>helper_run</code> (kind <code>own</code>); a streamed chat ran the researcher (offered <code>Skill</code> and its six board tools only), which posted a note; the reply carried both actions, the journal both calls (<code>helper:researcher</code>, <code>chat</code>), the board the assignment and the note; <code>/local/chat</code> (not streamed) the same.</li>
+    <li><b>Mistakes on the way</b>: the first property run counted the Brain’s second-tier retry of a failed model request as a new helper run, and attributed a lead’s Grid call to the helper whose request came last; both were test errors, fixed (the fake answers a retry alike; who made a call is read from the journal). The first TLC bounds (3 lead turns, limit 4) ran over 7 minutes without finishing.</li>
+    <li><b>Left</b>: connector tools are never a helper’s (a later step could allow those a connector marks read-only); <code>board.jsonl</code> is never trimmed and is replayed whole at start; a helper can read the web and the Grid and so faces the same injected text as the lead; with helpers on a local model a message takes several times longer, and <code>/local/chat</code> (not streamed) must still finish within the app’s 300 s; the cost with Claude was estimated, not measured; the Python Brain runs no helpers.</li>
+  </ul>
+<pre>Class: A
+Property       TLA+ HelperTurn.tla                     Lean Helpers.lean                                          PBT (cases x seeds)  Mutation caught
+P-HELPERS-01   N/A (V-9.2, a pure rule)                helpers_01_never_these, _no_run_no_assign,                 1,000 x 2 (+1,000 x 2 PBT (helper_may lets a helper have Grid act tools:
+                                                       _own_reads_only, _no_owner_change, _listed,                pure helper_may)     pure test and the wired offer check both fail);
+                                                       _subset_of_lead                                                                 Lean (classOk gridAct = true: never_these fails)
+P-HELPERS-02   OneHelper, RunsBound, HelperTurnsBound  helpers_02_at_most_four, _one_at_a_time                    1,000 x 2 (one turn; TLA+ (lock check dropped: OneHelper violated after
+                                                                                                                  two turns at once)   1,941 states); PBT (try_lock dropped: two runs overlap)
+P-HELPERS-03   Contained                               helpers_03_failure_is_a_result, _capped_length,            1,000 x 2
+                                                       _short_whole
+P-HELPERS-04   OffUnchanged                            helpers_04_off_unchanged, _chat_first, _no_run             1,000 x 2
+P-HELPERS-05   AssignedFirst, Recorded                 N/A (V-9.2, order over time)                               1,000 x 2
+P-HELPERS-06   StopBound                               N/A (V-9.2, order over time)                               1,000 x 2
+P-HELPERS-07   N/A (V-9.2, pure functions)             helpers_07_monotone, _removed_writes_nothing, _view_fits,  1,000 x 2 (pure) +    PBT (Team::open back to the old replay: the stateful
+                                                       _view_maximal                                              1,000 x 2 stateful   test finds board.jsonl.bad after a rename)
+TLC bounds: two chat turns at once, 2 lead model turns of 1-2 calls (up to 4 runs asked, limit 2), 2 helper model turns of 1-2 calls, Stop or not,
+with and without helpers: 19,605,878 generated, 8,239,322 distinct, depth 73, safety + Ends + LockFreed, 2 clean runs (run.sh twice), 3 min each.
+Lean: lake build clean twice from an empty build folder (run.sh, 957 headline theorems); Helpers.lean 18 theorems, axioms propext and Quot.sound only.
+PBT: brain-rs/tests/helpers_properties.rs (helper_may vs a written-out rule; reload under any later team: 700 of 1,000 boards the old reload set
+aside; render equal to the old loop; 20,000 entries in 4 ms) and brain-rs/server/tests/helpers_wired_properties.rs (the real chat_turn_with with a
+fake Ollama and Grid). Seeds 20261207 and 4242, 1,000 cases each, all green; one-turn runs per seed: 598 / 555 helper runs, 148 / 129 helper model
+failures, 772 / 661 refused helper calls, 49 / 63 helper Grid reads, 24 / 25 Stops inside a helper, 23 / 25 turns over the 4-run limit; two turns at
+once: 1,926 / 1,942 runs refused because another helper was working.
+Gates: cargo test --workspace twice (97 suites, 264 passed, 0 failed, 1 ignored), clippy -D warnings clean; differential tests with the release binary
+twice (25 passed, no fixture re-recorded); verification/run.sh twice (96 TLC specs); check-verification.mjs OK (515 properties); check-wiki.mjs clean;
+the rig-invariants node gates twice, all pass; grid vitest test/rig twice (27 passed, 6 skipped).
+Not verified: a real Ollama or Claude model (a fake served every request); the Mac app showing helper events; cost and time with real models;
+production (nothing pushed or deployed).</pre>
   <h2>Session 113 — 2026‑12‑07 · the running Rust Brain sets the model’s window and compacts (D‑MIND‑15)</h2>
   <p class="sub">Class A (behaviour over time: a tool loop and a chat history that grow and are compacted). Parent session: wire <code>compact.rs</code> into the running Brain.</p>
   <ul>
