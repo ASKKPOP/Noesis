@@ -65,6 +65,14 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio (V) — 2026‑12‑08 · Genesis pass 36 (V): entrance suppression units out of the 1 m walkway</h2>
+  <p class="sub">Class C — no logic changed. Operator: “keep going genesis building”. Files claimed on the stack first (#652).</p>
+  <ul>
+    <li><b>Why</b>: B’s pass 34 sweep found homes <code>A‑08‑d1</code> and <code>A‑09‑d1</code> fail the 1 m walk test since my entrance suppression units (<code>54f8396</code>): 0.83 m between the unit and the visitor seats, so a 1 m walker could not reach the second seat, the network switch or the reception desk. The checker’s 0.6 m rule passed.</li>
+    <li><b>Built</b> (run <code>cahehgiqfanm</code>, <code>49a32df</code>, position only): each unit moves 1.25 m south along the reception wall, to the reception’s mouth opposite the power panel (1.6 m clear between them). No part added or removed; the diff is one number per file.</li>
+    <li><b>Checked</b>: the reach rule run at 1 m and at 0.6 m on the files read back from main (0 unreached, both widths, both rooms); dry run passed before the land; <code>crew verify</code> OK twice; live twice at <code>49a32df</code>: 0 failed of 2,597.</li>
+  </ul>
+
   <h2>studio (B) — 2026‑12‑08 · Genesis passes 33 to 35: hall docks by rule, a station sweep, labels for working machines</h2>
   <p class="sub">Class C — no logic changed. Same overnight order as pass 27. Files claimed on the stack first (#648, #650).</p>
   <ul>
