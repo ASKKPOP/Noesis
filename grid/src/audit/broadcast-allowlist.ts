@@ -818,6 +818,13 @@ export const ALLOWLIST_MEMBERS: readonly string[] = [
     'operator.support_replied',            // (179)
     'operator.support_closed',             // (180)
     'operator.support_reopened',           // (181)
+    // D-MONEY-14: a Nous designs the hall it builds; the crew lands it or returns it — Allowlist 181 → 183.
+    // procurement.design_sent (182): closed 5-key {actor_did_hash, contract_id, design_sha256, items, tick};
+    //   actorDid = actor_did_hash; sole producer grid/src/audit/append-procurement-design-sent.ts
+    // procurement.design_returned (183): closed 4-key {contract_id, design_sha256, returned_count, tick};
+    //   actorDid = contract_id; sole producer grid/src/audit/append-procurement-design-returned.ts
+    'procurement.design_sent',             // (182)
+    'procurement.design_returned',         // (183)
 ] as const;
 
 /**

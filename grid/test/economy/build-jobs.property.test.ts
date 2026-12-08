@@ -13,7 +13,7 @@
 import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
 import { ProcurementStore } from '../../src/economy/procurement-store.js';
-import { makeProcurementDb } from '../helpers/procurement-db.js';
+import { makeProcurementDb, sendTestDesign } from '../helpers/procurement-db.js';
 import { workingTimePay } from '../../src/economy/working-time.js';
 
 const SEED = Number(process.env.FC_SEED ?? Date.now() % 2 ** 31);
@@ -79,6 +79,8 @@ async function run(steps: Step[]): Promise<void> {
                 if (contractIds.length === 0) continue;
                 const c = contractIds[s.contract % contractIds.length]!;
                 const builder = s.byWinner ? String(db.contracts.get(c)!.winner_did) : NOUS[s.nous]!;
+                // D-MONEY-14: a build job needs its design first; only its holder, while active, can send one.
+                await sendTestDesign(store, { gridName: G, contractId: c, holderDid: builder, currentTick: tick, nowS: tick * SECS_PER_STEP }).catch(() => undefined);
                 await store.markBuilt({ gridName: G, contractId: c, builderDid: builder, currentTick: tick, nowS: tick * SECS_PER_STEP });
             } else if (s.k === 'inspect') {
                 if (contractIds.length === 0) continue;
@@ -196,6 +198,7 @@ describe('build jobs pay debts — stateful', () => {
         await store.takeAtBudget({ gridName: G, noticeId: 'n1', takerDid: NOUS[0]!, bidId: 'b', contractId: 'c', escrowId: 'e', currentTick: 6, nowS: 0 });
         expect(db.accts.treasuryOf()).toBe(700n);
         await expect(store.inspect({ gridName: G, contractId: 'c', verdict: 'pass', note: '', currentTick: 7, signedBy: 'crew', verdictTimestampS: 7 })).rejects.toThrow('contract_not_built');
+        await sendTestDesign(store, { gridName: G, contractId: 'c', holderDid: NOUS[0]!, currentTick: 9, nowS: 0 });
         await store.markBuilt({ gridName: G, contractId: 'c', builderDid: NOUS[0]!, currentTick: 9, nowS: 9 });
         const r = await store.inspect({ gridName: G, contractId: 'c', verdict: 'pass', note: 'ok', currentTick: 10, signedBy: 'crew', verdictTimestampS: 10 });
         expect(r.payments.map((p) => [p.iouId, p.amountWei, p.full])).toEqual([['iou:1', 100n, true], ['iou:2', 120n, true]]);
@@ -216,6 +219,7 @@ describe('build jobs pay debts — stateful', () => {
         const store = new ProcurementStore(db.pool);
         await store.issueNotice({ gridName: G, noticeId: 'n1', polisAuthorizationRef: 'pps:1', title: 'Hall', spec: 's', budgetWei: 200n, zone: 'infrastructure', functionType: 'hall', deadlineTick: 5, currentTick: 1, parcelId: PARCELS[0]!, structureName: 'Hall' });
         await store.takeAtBudget({ gridName: G, noticeId: 'n1', takerDid: NOUS[0]!, bidId: 'b', contractId: 'c', escrowId: 'e', currentTick: 2, nowS: 0 });
+        await sendTestDesign(store, { gridName: G, contractId: 'c', holderDid: NOUS[0]!, currentTick: 9, nowS: 0 });
         await store.markBuilt({ gridName: G, contractId: 'c', builderDid: NOUS[0]!, currentTick: 9, nowS: 10 });
         await store.inspect({ gridName: G, contractId: 'c', verdict: 'fail', note: 'x', currentTick: 9, signedBy: 'crew', verdictTimestampS: 10 });
         expect(db.notices.get('n1')!.status).toBe('cancelled');
@@ -228,6 +232,7 @@ describe('build jobs pay debts — stateful', () => {
         const store = new ProcurementStore(db.pool);
         await store.issueNotice({ gridName: G, noticeId: 'n1', polisAuthorizationRef: 'pps:1', title: 'Hall', spec: 's', budgetWei: 200n, zone: 'infrastructure', functionType: 'hall', deadlineTick: 99, currentTick: 1, parcelId: PARCELS[0]!, structureName: 'Hall', rateWeiPerHour: 20n });
         await store.takeAtBudget({ gridName: G, noticeId: 'n1', takerDid: NOUS[0]!, bidId: 'b', contractId: 'c', escrowId: 'e', currentTick: 2, nowS: 1_000 });
+        await sendTestDesign(store, { gridName: G, contractId: 'c', holderDid: NOUS[0]!, currentTick: 3, nowS: 0 });
         await store.markBuilt({ gridName: G, contractId: 'c', builderDid: NOUS[0]!, currentTick: 3, nowS: 1_000 + 3 * 3600 });
         const r = await store.inspect({ gridName: G, contractId: 'c', verdict: 'fail', note: 'wall missing', currentTick: 4, signedBy: 'crew', verdictTimestampS: 1_000 + 3 * 3600 });
         expect(r.paidWei).toBe(60n);
@@ -253,6 +258,7 @@ describe('build jobs pay debts — stateful', () => {
         db.seedIou({ iou_id: 'iou:1', creditor: NOUS[1]!, debtor: NOUS[0]!, amount: 100n, created_tick: 1 });
         db.seedIou({ iou_id: 'iou:2', creditor: NOUS[2]!, debtor: NOUS[0]!, amount: 100n, created_tick: 2 });
         await store.takeAtBudget({ gridName: G, noticeId: 'n1', takerDid: NOUS[0]!, bidId: 'b', contractId: 'c', escrowId: 'e', currentTick: 3, nowS: 0 });
+        await sendTestDesign(store, { gridName: G, contractId: 'c', holderDid: NOUS[0]!, currentTick: 4, nowS: 0 });
         await store.markBuilt({ gridName: G, contractId: 'c', builderDid: NOUS[0]!, currentTick: 4, nowS: 4 });
         const r = await store.inspect({ gridName: G, contractId: 'c', verdict: 'pass', note: '', currentTick: 5, signedBy: 'crew', verdictTimestampS: 5 });
         expect(r.toWorkerWei).toBe(0n);

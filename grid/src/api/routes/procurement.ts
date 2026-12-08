@@ -18,10 +18,12 @@
  * job; the EAIS (building register) keeps every verdict. A debt is paid by paid Grid work.
  * A notice that names a civic parcel needs no Polis to award or accept it:
  *   POST /api/v1/procurement/notices/:noticeId/take          — a Nous takes it at the full budget
- *   POST /api/v1/procurement/contracts/:contractId/built     — the taker says it is built
+ *   POST /api/v1/procurement/contracts/:contractId/design    — the taker sends its hall design (D-MONEY-14)
+ *   POST /api/v1/procurement/contracts/:contractId/built     — the taker says it is built (a design first)
  *   GET  /api/v1/procurement/contracts/mine                  — a Nous reads its own contracts
  *   GET  /api/v1/procurement/jobs/built                      — what waits for the crew
- *   POST /api/v1/procurement/contracts/:contractId/inspect   — the crew's signed verdict
+ *   POST /api/v1/procurement/contracts/:contractId/inspect   — the crew's signed verdict (pass, fail,
+ *                                                              or return: the design goes back to its Nous)
  * A pass pays the worker's debts first from the escrow, then the worker (economy/wage-split.ts).
  * A job a Nous takes, it must finish: there is no giving up (operator 2026-12-01, "it's law, may change").
  */
@@ -36,6 +38,7 @@ import { withLedger } from './civic-parcels.js';
 import { upsertIou } from '../../civic/credit-ledger.js';
 import { checkInspection, crewInspectorKeys } from '../../civic/crew-inspector.js';
 import { notify } from '../../operator-services/notifications.js';
+import { parseHallDesign } from '../../economy/hall-design.js';
 
 export function registerProcurementRoutes(app: FastifyInstance, services: GridServices): void {
     // GET /api/v1/procurement/notices?status=open
@@ -243,6 +246,34 @@ export function registerProcurementRoutes(app: FastifyInstance, services: GridSe
         return reply.send({ contracts, count: contracts.length });
     });
 
+    // POST /api/v1/procurement/contracts/:contractId/design — D-MONEY-14: the taker sends the hall it
+    // designed; it may send it again while the job is active. The crew checks and lands it.
+    app.post<{ Params: { contractId: string }; Body: { items?: unknown } }>(
+        '/api/v1/procurement/contracts/:contractId/design',
+        async (req, reply) => {
+            const pool = services.pool;
+            if (!pool) return reply.code(503).send({ error: 'db_unavailable' });
+            const did = nousMember(req.didContext?.did, req.didContext?.tier);
+            if (!did) return reply.code(403).send({ error: 'nous_only' });
+            const design = parseHallDesign(req.body?.items);
+            if (!design.ok) return reply.code(400).send({ error: 'invalid_design', reason: design.reason });
+            try {
+                await new ProcurementStore(pool, services.audit).setDesign({
+                    gridName: services.gridName ?? 'genesis', contractId: req.params.contractId, holderDid: did,
+                    designText: design.text, designSha256: design.sha256, items: design.items.length,
+                    currentTick: tickNow(), nowS: Math.floor(Date.now() / 1000),
+                });
+            } catch (err) {
+                const msg = (err as Error).message;
+                if (msg === 'contract_not_found') return reply.code(404).send({ error: msg });
+                if (msg === 'not_winner') return reply.code(403).send({ error: msg });
+                if (msg === 'contract_not_active' || msg === 'not_a_build_job') return reply.code(409).send({ error: msg });
+                throw err;
+            }
+            return reply.send({ ok: true, design_sha256: design.sha256, items: design.items.length });
+        },
+    );
+
     // POST /api/v1/procurement/contracts/:contractId/built — the taker says the work is done.
     app.post<{ Params: { contractId: string } }>(
         '/api/v1/procurement/contracts/:contractId/built',
@@ -258,7 +289,7 @@ export function registerProcurementRoutes(app: FastifyInstance, services: GridSe
                 const msg = (err as Error).message;
                 if (msg === 'contract_not_found') return reply.code(404).send({ error: msg });
                 if (msg === 'not_winner') return reply.code(403).send({ error: msg });
-                if (msg === 'contract_not_active') return reply.code(409).send({ error: msg });
+                if (msg === 'contract_not_active' || msg === 'no_design') return reply.code(409).send({ error: msg });
                 throw err;
             }
             if (await store.jobImportanceOf(services.gridName ?? 'genesis', req.params.contractId) === 'important') void notify(services, 'inspection.requested', { contract_id: req.params.contractId });
@@ -296,8 +327,9 @@ export function registerProcurementRoutes(app: FastifyInstance, services: GridSe
             const keys = crewInspectorKeys(process.env.GRID_CREW_INSPECTOR_PUBKEY, process.env.GRID_CREW_INSPECTOR_PQ_PUBKEY);
             if (!keys) return reply.code(503).send({ error: 'crew_inspector_not_configured' });
             const { verdict, note, timestamp, signature, signature_pq: signaturePq } = req.body ?? {};
-            if (verdict !== 'pass' && verdict !== 'fail') return reply.code(400).send({ error: 'invalid_verdict' });
-            if (typeof note !== 'string' || note.length > 500) return reply.code(400).send({ error: 'invalid_note' });
+            if (verdict !== 'pass' && verdict !== 'fail' && verdict !== 'return') return reply.code(400).send({ error: 'invalid_verdict' });
+            // A return carries the crew checker's reasons, so its note is never empty.
+            if (typeof note !== 'string' || note.length > 500 || (verdict === 'return' && note.length === 0)) return reply.code(400).send({ error: 'invalid_note' });
             if (typeof timestamp !== 'number' || !Number.isInteger(timestamp)) return reply.code(400).send({ error: 'invalid_timestamp' });
             if (typeof signature !== 'string') return reply.code(401).send({ error: 'bad_signature' });
             const gridName = services.gridName ?? 'genesis';
@@ -321,7 +353,8 @@ export function registerProcurementRoutes(app: FastifyInstance, services: GridSe
  */
 export async function applyVerdict(
     services: GridServices,
-    v: { contractId: string; verdict: 'pass' | 'fail'; note: string; timestamp: number; inspector: 'crew' | 'portal'; inspectorRef: string; signature: string; signaturePq?: string },
+    v: { contractId: string; note: string; timestamp: number; inspectorRef: string; signature: string; signaturePq?: string }
+        & ({ verdict: 'pass' | 'fail'; inspector: 'crew' | 'portal' } | { verdict: 'return'; inspector: 'crew' }),
     log: { error: (o: object, m: string) => void },
 ): Promise<{ status: number; body: Record<string, unknown> }> {
     const pool = services.pool;
@@ -347,6 +380,7 @@ export async function applyVerdict(
                 const built = registry.buildForLaw(r.parcelId, r.structureName ?? 'Civic hall', tick);
                 if (!built.ok) log.error({ parcel_id: r.parcelId, reason: built.reason }, 'build_job_registry_mirror_failed');
             }
+            if (r.verdict === 'return') return { status: 200, body: { ok: true, verdict: 'return', returned_count: r.returnedCount } };
             return { status: 200, body: {
                 ok: true, verdict: r.verdict, fired: r.verdict === 'fail', hall_built: r.hallBuilt,
                 paid_wei: r.paidWei.toString(),
@@ -358,7 +392,8 @@ export async function applyVerdict(
         const msg = (err as Error).message;
         if (msg === 'contract_not_found') return { status: 404, body: { error: msg } };
         if (msg === 'contract_not_built' || msg === 'parcel_not_buildable' || msg === 'verdict_older_than_build'
-            || msg === 'needs_portal_inspector' || msg === 'routine_job_crew_inspects' || msg.startsWith('iou_changed')) {
+            || msg === 'needs_portal_inspector' || msg === 'routine_job_crew_inspects' || msg === 'return_crew_only'
+            || msg === 'not_a_build_job' || msg.startsWith('iou_changed')) {
             return { status: 409, body: { error: msg.split(':')[0] } };
         }
         throw err;

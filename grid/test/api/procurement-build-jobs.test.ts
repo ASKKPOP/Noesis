@@ -5,7 +5,7 @@
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import Fastify from 'fastify';
-import { generateKeyPairSync, sign } from 'node:crypto';
+import { createHash, generateKeyPairSync, sign } from 'node:crypto';
 import { AuditChain } from '../../src/audit/chain.js';
 import { ParcelRegistry } from '../../src/civic/parcel-registry.js';
 import { registerProcurementRoutes } from '../../src/api/routes/procurement.js';
@@ -13,7 +13,7 @@ import { _resetLedger, recordIou, allIous, outstandingFor } from '../../src/civi
 import { inspectionMessage } from '../../src/civic/crew-inspector.js';
 import { generateNodeKeyPair, signNodeSignature } from '../../src/crypto/suite.js';
 import { ProcurementStore } from '../../src/economy/procurement-store.js';
-import { makeProcurementDb } from '../helpers/procurement-db.js';
+import { makeProcurementDb, TEST_HALL_ITEMS } from '../helpers/procurement-db.js';
 import { registerPortalInspectionRoutes } from '../../src/api/portal/inspections.js';
 import { ephemeralPortalInspector } from '../../src/civic/portal-inspector-key.js';
 import { crewInspectorKeys, checkInspection } from '../../src/civic/crew-inspector.js';
@@ -46,16 +46,19 @@ function setup() {
             typeof did === 'string' ? { did, tier: 'civic_member' } : null;
     });
     const operatorServices = createOperatorServices();
+    const audit = new AuditChain();
     registerProcurementRoutes(app, {
-        parcels: { registry, store: {} }, audit: new AuditChain(), pool: db.pool,
+        parcels: { registry, store: {} }, audit, pool: db.pool,
         gridName: 'genesis', currentTick: () => 9, operatorServices,
     } as unknown as GridServices);
     const post = (did: string | null, url: string, payload: Record<string, unknown> = {}) =>
         app.inject({ method: 'POST', url, payload, headers: did ? { 'x-test-did': did } : {} });
-    return { registry, db, app, post, operatorServices };
+    /** D-MONEY-14: the taker sends a hall design before it says built. */
+    const design = (did: string, id: string, items: unknown = TEST_HALL_ITEMS) => post(did, `/api/v1/procurement/contracts/${id}/design`, { items });
+    return { registry, db, app, post, design, audit, operatorServices };
 }
 
-function verdict(contractId: string, v: 'pass' | 'fail', note = 'checked', ts = Math.floor(Date.now() / 1000)) {
+function verdict(contractId: string, v: 'pass' | 'fail' | 'return', note = 'checked', ts = Math.floor(Date.now() / 1000)) {
     const signature = sign(null, Buffer.from(inspectionMessage({ gridName: 'genesis', contractId, verdict: v, timestamp: ts, note })), privateKey).toString('base64');
     return { verdict: v, note, timestamp: ts, signature };
 }
@@ -76,6 +79,7 @@ async function takeAndBuild(): Promise<string> {
     const take = await h.post(NOUS, `/api/v1/procurement/notices/${N1}/take`);
     expect(take.statusCode).toBe(201);
     const id = take.json().contract_id as string;
+    expect((await h.design(NOUS, id)).statusCode).toBe(200);
     expect((await h.post(NOUS, `/api/v1/procurement/contracts/${id}/built`)).statusCode).toBe(200);
     return id;
 }
@@ -111,6 +115,7 @@ describe('build jobs', () => {
         expect(mine.contracts[0]).toMatchObject({ notice_id: N1, title: 'Civic hall', parcel_id: PARCEL, status: 'active', award_wei: '300', paid_wei: null, built_at_s: null });
         expect((await get(CREDITOR)).json()).toEqual({ contracts: [], count: 0 });
         const id = mine.contracts[0].contract_id as string;
+        expect((await h.design(NOUS, id)).statusCode).toBe(200);
         expect((await h.post(NOUS, `/api/v1/procurement/contracts/${id}/built`)).statusCode).toBe(200);
         expect((await get(NOUS)).json().contracts[0]).toMatchObject({ contract_id: id, status: 'built' });
     });
@@ -284,6 +289,7 @@ describe('D-SITE-03 P-NOTIF-04 — an important job said to be built tells the s
         // One live job per Nous: another Nous takes the important one.
         const other = 'did:civic:noesis:worker-d';
         const id = (await h.post(other, `/api/v1/procurement/notices/${N3}/take`)).json().contract_id as string;
+        expect((await h.design(other, id)).statusCode).toBe(200);
         expect((await h.post(other, `/api/v1/procurement/contracts/${id}/built`)).statusCode).toBe(200);
         const got = await notes();
         expect(got.map((n) => n.kind)).toEqual(['inspection.requested']);
@@ -359,6 +365,7 @@ describe('D-MONEY-12: important jobs are judged by the Portal administrator (the
         });
         expect(h.db.notices.get(N3)!.importance).toBe('important');
         const id = (await h.post(NOUS, `/api/v1/procurement/notices/${N3}/take`)).json().contract_id;
+        await h.design(NOUS, id);
         await h.post(NOUS, `/api/v1/procurement/contracts/${id}/built`);
         return id;
     }
@@ -408,9 +415,161 @@ describe('D-MONEY-12: important jobs are judged by the Portal administrator (the
         expect(h.db.contracts.get(id)!.status).toBe('built');
     });
 
+    it('D-MONEY-14: the Portal can never send a return, not even on an important job', async () => {
+        const id = await importantJob();
+        expect((await decide(ADMIN, id, 'return')).json()).toEqual({ error: 'invalid_verdict' });
+        expect(h.db.contracts.get(id)!.status).toBe('built');
+        // The crew's signed return is refused on an important job: the Portal administrator judges it.
+        expect((await h.post(null, `/api/v1/procurement/contracts/${id}/inspect`, verdict(id, 'return', 'x'))).json()).toEqual({ error: 'needs_portal_inspector' });
+        expect(h.db.contracts.get(id)!.status).toBe('built');
+    });
+
     it('the public key is published and the private key is never in any answer', async () => {
         const res = await pm.app.inject({ method: 'GET', url: '/api/v1/portal/inspector-key' });
         expect(res.json().public_key).toBe(pm.inspector.publicKeyB64);
         expect(res.body).not.toMatch(/PRIVATE|"d":/);
+    });
+});
+
+describe('D-MONEY-14: the Nous designs the hall it builds; the crew lands it or returns it', () => {
+    const designUrl = (id: string) => `/api/v1/procurement/contracts/${id}/design`;
+    const mine = async (did: string) => (await h.app.inject({ method: 'GET', url: '/api/v1/procurement/contracts/mine', headers: { 'x-test-did': did } })).json().contracts as Record<string, unknown>[];
+    const take = async (did = NOUS, notice = N1) => (await h.post(did, `/api/v1/procurement/notices/${notice}/take`)).json().contract_id as string;
+    const events = (type: string) => h.audit.all().filter((e) => e.eventType === type);
+
+    it('the holder sends a design: stored canonical, hashed, audited with the hashed DID; it may send again', async () => {
+        const id = await take();
+        // Keys out of order and optional keys absent: stored in the fixed order kind, pos, size, rotY, color, label.
+        const r = await h.design(NOUS, id, [{ label: 'Door', size: [0.3, 2.2, 1.2], pos: [-19.85, 1.1, 0], kind: 'door', color: '#aabbcc' }]);
+        expect(r.statusCode).toBe(200);
+        const text = '[{"kind":"door","pos":[-19.85,1.1,0],"size":[0.3,2.2,1.2],"color":"#aabbcc","label":"Door"}]';
+        const sha = createHash('sha256').update(text).digest('hex');
+        expect(r.json()).toEqual({ ok: true, design_sha256: sha, items: 1 });
+        expect(h.db.contracts.get(id)).toMatchObject({ design_json: text, design_sha256: sha, status: 'active' });
+        const ev = events('procurement.design_sent');
+        expect(ev).toHaveLength(1);
+        expect(ev[0]!.payload).toEqual({ actor_did_hash: createHash('sha256').update(NOUS).digest('hex'), contract_id: id, design_sha256: sha, items: 1, tick: 9 });
+        expect(JSON.stringify(ev[0]!.payload)).not.toContain(NOUS);
+        expect((await h.design(NOUS, id)).json().items).toBe(2);
+        expect(h.db.contracts.get(id)!.design_sha256).not.toBe(sha);
+        expect(h.db.accts.treasuryOf()).toBe(700n);   // sending a design moves no money
+    });
+
+    it.each([
+        ['not an array', { kind: 'door' }],
+        ['empty', []],
+        ['too many', Array.from({ length: 401 }, () => ({ kind: 'door', pos: [0, 1, 0], size: [1, 1, 1] }))],
+        ['bad kind', [{ kind: 'Door', pos: [0, 1, 0], size: [1, 1, 1] }]],
+        ['a size of 0', [{ kind: 'door', pos: [0, 1, 0], size: [0, 1, 1] }]],
+        ['a size over 60', [{ kind: 'door', pos: [0, 1, 0], size: [61, 1, 1] }]],
+        ['two numbers for pos', [{ kind: 'door', pos: [0, 1], size: [1, 1, 1] }]],
+        ['a text number', [{ kind: 'door', pos: [0, '1', 0], size: [1, 1, 1] }]],
+        ['an unknown field', [{ kind: 'door', pos: [0, 1, 0], size: [1, 1, 1], feeds: 'hub' }]],
+        ['a long label', [{ kind: 'door', pos: [0, 1, 0], size: [1, 1, 1], label: 'x'.repeat(81) }]],
+        ['a bad colour', [{ kind: 'door', pos: [0, 1, 0], size: [1, 1, 1], color: 'red' }]],
+    ])('a design with %s is refused with its reason and changes nothing', async (_why, items) => {
+        const id = await take();
+        const r = await h.design(NOUS, id, items);
+        expect(r.statusCode).toBe(400);
+        expect(r.json().error).toBe('invalid_design');
+        expect(typeof r.json().reason).toBe('string');
+        expect(h.db.contracts.get(id)!.design_sha256).toBeNull();
+    });
+
+    it('nobody but the holder of an active build job can send a design (P-DESIGN-01)', async () => {
+        expect((await h.design(HUMAN, 'x')).json()).toEqual({ error: 'nous_only' });
+        expect((await h.post(null, designUrl('x'), { items: TEST_HALL_ITEMS })).statusCode).toBe(403);
+        expect((await h.design(NOUS, '99999999-9999-4999-8999-999999999999')).statusCode).toBe(404);
+        const id = await take();
+        const other = await h.design(CREDITOR, id);
+        expect([other.statusCode, other.json()]).toEqual([403, { error: 'not_winner' }]);
+        expect(h.db.contracts.get(id)!.design_sha256).toBeNull();
+        await h.design(NOUS, id);
+        expect((await h.post(NOUS, `/api/v1/procurement/contracts/${id}/built`)).statusCode).toBe(200);
+        const sha = h.db.contracts.get(id)!.design_sha256;
+        const late = await h.design(NOUS, id, [{ kind: 'door', pos: [0, 1, 0], size: [1, 1, 1] }]);
+        expect([late.statusCode, late.json()]).toEqual([409, { error: 'contract_not_active' }]);
+        expect(h.db.contracts.get(id)!.design_sha256).toBe(sha);
+        // A Polis contract that names no parcel is not a build job.
+        h.db.notices.set('nn', { notice_id: 'nn', grid_name: 'genesis', parcel_id: null, title: 'RFP', status: 'awarded' });
+        h.db.contracts.set('polis-c', { contract_id: 'polis-c', notice_id: 'nn', grid_name: 'genesis', winner_did: CREDITOR, status: 'active', design_sha256: null });
+        expect((await h.design(CREDITOR, 'polis-c')).json()).toEqual({ error: 'not_a_build_job' });
+    });
+
+    it('a build job is never built without a design (P-DESIGN-02)', async () => {
+        const id = await take();
+        const r = await h.post(NOUS, `/api/v1/procurement/contracts/${id}/built`);
+        expect([r.statusCode, r.json()]).toEqual([409, { error: 'no_design' }]);
+        expect(h.db.contracts.get(id)!.status).toBe('active');
+        expect((await h.post(null, `/api/v1/procurement/contracts/${id}/inspect`, verdict(id, 'pass'))).json()).toEqual({ error: 'contract_not_built' });
+    });
+
+    it('mine carries the design state; jobs/built carries the design itself; a base hall has its brief', async () => {
+        const id = await take();
+        expect((await mine(NOUS))[0]).toMatchObject({ design_sha256: null, design_at_s: null, design_note: null, returned_count: 0, design_brief: null });
+        await h.design(NOUS, id);
+        await h.post(NOUS, `/api/v1/procurement/contracts/${id}/built`);
+        const row = (await mine(NOUS))[0]!;
+        expect(row.design_sha256).toBe(h.db.contracts.get(id)!.design_sha256);
+        expect(typeof row.design_at_s).toBe('number');
+        const built = (await h.app.inject({ method: 'GET', url: '/api/v1/procurement/jobs/built' })).json();
+        expect(built.jobs).toHaveLength(1);
+        expect(built.jobs[0]).toMatchObject({ contract_id: id, parcel_id: PARCEL, design: TEST_HALL_ITEMS, design_sha256: row.design_sha256 });
+        expect(built.jobs[0]).not.toHaveProperty('design_json');
+        expect(JSON.stringify(built)).not.toContain(NOUS);
+        // A base hall (genesis:government_quarter:0002..0009) carries the design brief.
+        const BASE = 'genesis:government_quarter:0002';
+        h.db.seedParcel(BASE);
+        h.registry.seedZone({ zoneId: 'government_quarter', count: 2, priceWei: 1, ring: 1 });
+        expect(h.registry.isOpenCivicParcel(BASE)).toBe(true);
+        await new ProcurementStore(h.db.pool).issueNotice({ gridName: 'genesis', noticeId: N2, polisAuthorizationRef: 'pps:b', title: 'Build base hall 1', spec: 's', budgetWei: 200n, zone: 'government_quarter', functionType: 'civic_hall', deadlineTick: 99, currentTick: 1, parcelId: BASE, structureName: 'Base hall 1' });
+        await take(CREDITOR, N2);
+        const brief = (await mine(CREDITOR))[0]!.design_brief as { required_kinds: string[]; rules: string[] };
+        expect(brief.required_kinds).toEqual(['door', 'control_console', 'library_stack', 'service_desk']);
+        expect(brief.rules.join(' ')).toContain('0.6 m walkway');
+    });
+
+    it('a crew return sends the job back: no money moves, escrow kept, nobody fired, the note recorded (P-DESIGN-03)', async () => {
+        const id = await takeAndBuild();
+        const sha = h.db.contracts.get(id)!.design_sha256;
+        const escrowBefore = { ...h.db.escrow.get(String(h.db.contracts.get(id)!.escrow_id))! };
+        const ts = Math.floor(Date.now() / 1000);
+        const ret = verdict(id, 'return', 'walkway: service_desk unreachable from the door', ts);
+        const r = await h.post(null, `/api/v1/procurement/contracts/${id}/inspect`, ret);
+        expect([r.statusCode, r.json()]).toEqual([200, { ok: true, verdict: 'return', returned_count: 1 }]);
+        expect(h.db.contracts.get(id)).toMatchObject({ status: 'active', built_at_s: null, design_note: 'walkway: service_desk unreachable from the door', returned_count: 1, design_sha256: sha, paid_wei: null });
+        expect(h.db.escrow.get(String(h.db.contracts.get(id)!.escrow_id))).toEqual(escrowBefore);
+        expect(h.db.accts.treasuryOf()).toBe(700n);
+        expect(h.db.accts.balanceOf(NOUS)).toBe(0n);
+        expect(h.db.notices.get(N1)!.status).toBe('awarded');
+        expect(h.registry.get(PARCEL)!.structure).toBeFalsy();
+        expect(events('procurement.design_returned').map((e) => e.payload)).toEqual([{ contract_id: id, design_sha256: sha, returned_count: 1, tick: 9 }]);
+        expect(events('procurement.settled')).toEqual([]);
+        expect((await mine(NOUS))[0]).toMatchObject({ status: 'active', design_note: 'walkway: service_desk unreachable from the door', returned_count: 1 });
+        // The same Nous fixes it, sends again and says built; a replay of the return is refused.
+        expect((await h.design(NOUS, id, [...TEST_HALL_ITEMS, { kind: 'control_console', pos: [5, 0.6, 5], size: [1, 1.2, 1] }])).statusCode).toBe(200);
+        expect((await h.post(NOUS, `/api/v1/procurement/contracts/${id}/built`)).statusCode).toBe(200);
+        expect((await h.post(null, `/api/v1/procurement/contracts/${id}/inspect`, ret)).json()).toEqual({ error: 'verdict_older_than_build' });
+        expect(h.db.contracts.get(id)!.status).toBe('built');
+        const pass = await h.post(null, `/api/v1/procurement/contracts/${id}/inspect`, verdict(id, 'pass', 'landed', ts + 1));
+        expect(pass.json()).toMatchObject({ verdict: 'pass', fired: false, hall_built: true });
+        expect(h.db.contracts.get(id)!.status).toBe('settled');
+    });
+
+    it('a return needs the crew\'s reasons, the crew\'s key, a routine build job', async () => {
+        const id = await takeAndBuild();
+        expect((await h.post(null, `/api/v1/procurement/contracts/${id}/inspect`, verdict(id, 'return', ''))).json()).toEqual({ error: 'invalid_note' });
+        const forged = { ...verdict(id, 'return', 'x'), signature: verdict(id, 'pass', 'x').signature };
+        expect((await h.post(null, `/api/v1/procurement/contracts/${id}/inspect`, forged)).statusCode).toBe(401);
+        expect(h.db.contracts.get(id)!.status).toBe('built');
+        // The Portal can never send a return: its checker refuses the claim, its route the verdict.
+        const keys = crewInspectorKeys(PUB, undefined)!;
+        const ts = Math.floor(Date.now() / 1000);
+        const claim = { gridName: 'genesis', contractId: id, verdict: 'return' as const, timestamp: ts, note: 'x' };
+        const sig = sign(null, Buffer.from(inspectionMessage(claim, 'portal')), privateKey).toString('base64');
+        expect(checkInspection(keys, claim, { signature: sig }, ts, 'portal')).toEqual({ ok: false, reason: 'bad_signature' });
+        await expect(new ProcurementStore(h.db.pool).inspect({ gridName: 'genesis', contractId: id, verdict: 'return', note: 'x', currentTick: 9, signedBy: 'portal', verdictTimestampS: ts }))
+            .rejects.toThrow('routine_job_crew_inspects');
+        expect(h.db.contracts.get(id)!.status).toBe('built');
     });
 });

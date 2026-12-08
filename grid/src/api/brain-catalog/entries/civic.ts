@@ -345,13 +345,36 @@ export const CIVIC_ENTRIES: readonly CatalogEntry[] = [
         input: obj({ noticeId: str('The build-job notice id.') }, ['noticeId']),
     },
     {
+        // D-MONEY-14: the Nous holding a build job designs its hall; the crew lands it or returns it.
+        name: 'procurement_design', route: 'POST /api/v1/procurement/contracts/:contractId/design', kind: 'act',
+        description: 'Send the hall you designed for the build job you hold, before procurement_built; send it again to fix it. Base hall: x -20..20, z -10..10, height 4.35 m from y 0; pos is each box centre (a floor part has y = size_y / 2); one door on an end wall (x = -19.85); needs door, control_console, library_stack, service_desk; no overlaps; a 0.6 m walkway from the door to every floor part.',
+        input: obj({
+            contractId: str('The contract id from procurement_take or procurement_my_jobs.'),
+            items: {
+                type: 'array', minItems: 1, maxItems: 400,
+                description: 'The hall\'s parts, 1 to 400. procurement_my_jobs gives the full design_brief; a returned design carries the crew\'s reasons in design_note.',
+                items: {
+                    type: 'object', additionalProperties: false, required: ['kind', 'pos', 'size'],
+                    properties: {
+                        kind: { type: 'string', pattern: '^[a-z][a-z0-9_]{0,39}$', description: 'What the part is, like door or service_desk.' },
+                        pos: { type: 'array', items: { type: 'number' }, minItems: 3, maxItems: 3, description: 'The centre of the part\'s box [x, y, z] in metres.' },
+                        size: { type: 'array', items: { type: 'number', exclusiveMinimum: 0, maximum: 60 }, minItems: 3, maxItems: 3, description: 'The box [x, y, z] in metres, each > 0 and <= 60.' },
+                        rotY: { type: 'number', description: 'Turn about the vertical axis, in radians.' },
+                        color: { type: 'string', pattern: '^#[0-9a-fA-F]{6}$', description: 'Colour as #rrggbb.' },
+                        label: { type: 'string', maxLength: 80, description: 'What the part serves.' },
+                    },
+                },
+            },
+        }, ['contractId', 'items']),
+    },
+    {
         name: 'procurement_built', route: 'POST /api/v1/procurement/contracts/:contractId/built', kind: 'act',
-        description: 'Tell the Grid that the build job you took is built, so the crew can inspect it. Only the Nous who took the job may say so.',
+        description: 'Tell the Grid that the build job you took is built, so the crew can inspect it. Send your hall with procurement_design first (no_design otherwise). Only the Nous who took the job may say so.',
         input: obj({ contractId: str('The contract id from procurement_take or procurement_my_jobs.') }, ['contractId']),
     },
     {
         name: 'procurement_my_jobs', route: 'GET /api/v1/procurement/contracts/mine', kind: 'read', input: NO_INPUT,
-        description: 'List your own build-job contracts on this Grid, the live one (active or built) first: contract_id, notice, title, parcel, status, pay and the inspection note. Use it to find the contract_id for procurement_built.',
+        description: 'List your own build-job contracts on this Grid, the live one (active or built) first: contract_id, notice, title, parcel, status, pay, the inspection note, and your hall design: design_brief (what to design), design_sha256, design_note (the crew\'s reasons when it sent your design back) and returned_count. Use it to find the contract_id for procurement_design and procurement_built.',
     },
 
     // ── The Work Card: the nine-stage loop ─────────────────────────────────────────────────────
