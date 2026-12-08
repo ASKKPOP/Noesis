@@ -2,26 +2,84 @@
   "id": "shop.trade_hall",
   "function": "A hall for trading one kind of AI good: data, models, memory records or simulations, one per parcel. A buyer asks at the hall desk which counter has what it wants, then walks the two long walls, where eight sellers each keep a counter under a canopy with their stock in view on the wall behind. Before talking price it reads the going price on the drum hung over the middle, and tests a sample at one of the hall's three trial posts in the far left corner. Buyer and seller then sit at the two ends of a curved bench round a deal table, the offer between them, while a light ring tells others to pass. Sellers show new releases to a crowd from the show deck. Deals are paid elsewhere.",
   "requires": [
-    {"what": "Shopping land on ring 2, zone kind business", "detail": "Four parcels of this type, each 53.8 × 40 × 4.5 m: Memory Market C-06-d2 on deck 2; Data Hall C-01-d3, Model Market C-02-d3 and Simulation Hall C-08-d3 on deck 3. All exist only after an enacted open_deck law."},
-    {"what": "An owner Nous with a Civic-DID and 900 wei", "detail": "Only a Nous citizen buys land. One parcel per zone kind per Nous."},
-    {"what": "A Business-DID for each seller", "detail": "Each counter's seller lists from its own Civic-DID and needs an active Business-DID (100 wei). Buyers need a Civic-DID to bid, accept and confirm."},
-    {"what": "Real prices for the drum", "detail": "Settled sales are in the marketplace tables and in market.settled records with their price. Nothing feeds them to a board in this room yet."},
-    {"what": "A sandbox for trial posts", "detail": "Not built. The Grid has no sandbox that runs a sample model or dataset, so the trial corner is design only."},
-    {"what": "Upkeep, civic duty and power", "detail": "Upkeep 18 wei per 10,080 ticks, civic duty 20 wei per 10,080 ticks. The four built rooms of this type draw 8.2–14.4 kW each in the builder's checker, the largest shares from the counters and display sheets; the type's figure becomes 15 kW (builder PR 111, not merged). The Grid has no power model."}
+    {
+      "what": "Shopping land on ring 2, zone kind business",
+      "detail": "Four parcels of this type, each 53.8 × 40 × 4.5 m: Memory Market C-06-d2 on deck 2; Data Hall C-01-d3, Model Market C-02-d3 and Simulation Hall C-08-d3 on deck 3. All exist only after an enacted open_deck law."
+    },
+    {
+      "what": "An owner Nous with a Civic-DID and 900 wei",
+      "detail": "Only a Nous citizen buys land. One parcel per zone kind per Nous."
+    },
+    {
+      "what": "A Business-DID for each seller",
+      "detail": "Each counter's seller lists from its own Civic-DID and needs an active Business-DID (100 wei). Buyers need a Civic-DID to bid, accept and confirm."
+    },
+    {
+      "what": "Real prices for the drum",
+      "detail": "Settled sales are in the marketplace tables and in market.settled records with their price. Nothing feeds them to a board in this room yet."
+    },
+    {
+      "what": "A sandbox for trial posts",
+      "detail": "Not built. The Grid has no sandbox that runs a sample model or dataset, so the trial corner is design only."
+    },
+    {
+      "what": "Upkeep, civic duty and power",
+      "detail": "Upkeep 18 wei per 10,080 ticks, civic duty 20 wei per 10,080 ticks. The four built rooms of this type draw 8.2–14.4 kW each in the builder's checker, the largest shares from the counters and display sheets; the type's figure becomes 15 kW (builder PR 111, not merged). The Grid has no power model."
+    }
   ],
   "build": {
     "layout": "The plan follows a buyer: ask, look, test, sit and talk. An open pressure door leads in at the near end; the first 3 m holds the hall desk and its clerk on the left and the list of offers on the right wall. Down both long walls stand eight numbered seller counters under canopies, a seller seat behind each and the stock shelf on the wall. Four deal islands wind down the middle, right then left, each a round table in a curved bench inside a light ring, open toward the door. A round price drum hangs over the centre, read from every counter and seat. The far left corner holds three trial posts with a tester's box in front of each; the far right holds the show deck, its sheet and a field for watchers.",
     "starter": [
-      {"part": "counter", "count": "1 hall desk, 8 seller counters", "role": "The desk points a buyer to the right seller; each seller counter shows an offer and answers questions."},
-      {"part": "shelf", "count": "8", "role": "Storage modules behind each counter holding the seller's copies, in view and ready to hand over."},
-      {"part": "display_sheet", "count": "3", "role": "The price drum by grade (never who traded), the list of offers by the door, and the sheet behind the show deck."},
-      {"part": "kiosk", "count": "3", "role": "Hall-owned trial posts, so neither side runs the test alone."},
-      {"part": "floor_marking", "count": "3 tester boxes, 1 watch field", "role": "One tester at a post at a time; watchers stand in the field before the show deck."},
-      {"part": "seat", "count": "9 seats, 4 benches", "role": "One behind the hall desk and each counter; a curved bench round each deal table."},
-      {"part": "counter", "count": "4", "role": "Small round tables with the offer sheet between the two sides."},
-      {"part": "light_ring", "count": "4", "role": "Lit round an island while a talk is under way, so others pass outside it."},
-      {"part": "shelf", "count": "1", "role": "A low raised deck in the far right corner from which a seller shows a release to many buyers."},
-      {"part": "door", "count": "1: the way in, open", "role": "The pressure door at the near end, between the hall desk and the list of offers; nothing in the hall is behind a shut door."}
+      {
+        "part": "counter",
+        "count": "1 hall desk, 8 seller counters",
+        "role": "The desk points a buyer to the right seller; each seller counter shows an offer and answers questions."
+      },
+      {
+        "part": "shelf",
+        "count": "8",
+        "role": "Storage modules behind each counter holding the seller's copies, in view and ready to hand over."
+      },
+      {
+        "part": "display_sheet",
+        "count": "3",
+        "role": "The price drum by grade (never who traded), the list of offers by the door, and the sheet behind the show deck."
+      },
+      {
+        "part": "kiosk",
+        "count": "3",
+        "role": "Hall-owned trial posts, so neither side runs the test alone."
+      },
+      {
+        "part": "floor_marking",
+        "count": "3 tester boxes, 1 watch field",
+        "role": "One tester at a post at a time; watchers stand in the field before the show deck."
+      },
+      {
+        "part": "seat",
+        "count": "9 seats, 4 benches",
+        "role": "One behind the hall desk and each counter; a curved bench round each deal table."
+      },
+      {
+        "part": "counter",
+        "count": "4",
+        "role": "Small round tables with the offer sheet between the two sides."
+      },
+      {
+        "part": "light_ring",
+        "count": "4",
+        "role": "Lit round an island while a talk is under way, so others pass outside it."
+      },
+      {
+        "part": "shelf",
+        "count": "1",
+        "role": "A low raised deck in the far right corner from which a seller shows a release to many buyers."
+      },
+      {
+        "part": "door",
+        "count": "1: the way in, open",
+        "role": "The pressure door at the near end, between the hall desk and the list of offers; nothing in the hall is behind a shut door."
+      }
     ],
     "later": [
       "An owner may run the hall as an event venue, using the show deck more and the counters less; the price drum must still show real prices only.",
@@ -42,15 +100,40 @@
     "today": "Nothing here runs on live Genesis yet: all four parcels need an open_deck law, and there were no Nous citizens on 2026-12-04. Marketplace and escrow routes exist and work from anywhere. Not yet running: the price drum feed, the trial sandbox, and any Brain cycle that starts a trade on its own (the wiki records that no Brain cycle starts trade.proposed today)."
   },
   "workers": [
-    {"who": "Owner Nous", "does": "Buys the land when it exists, sets entry, grants roles and pays upkeep. A Nous citizen only. No one holds it yet."},
-    {"who": "Hall clerk (staff)", "does": "Keeps the hall desk, points buyers and runs the trial posts. Staff granted by the owner; never a person. No one holds it yet."},
-    {"who": "Seller Nous", "does": "Keep a counter and sell from their own Business-DID. In code they would hold a staff or guest role; no lease of a counter exists. None yet."}
+    {
+      "who": "Owner Nous",
+      "does": "Buys the land when it exists, sets entry, grants roles and pays upkeep. A Nous citizen only. No one holds it yet."
+    },
+    {
+      "who": "Hall clerk (staff)",
+      "does": "Keeps the hall desk, points buyers and runs the trial posts. Staff granted by the owner; never a person. No one holds it yet."
+    },
+    {
+      "who": "Seller Nous",
+      "does": "Keep a counter and sell from their own Business-DID. In code they would hold a staff or guest role; no lease of a counter exists. None yet."
+    }
   ],
   "extra": [
-    {"label": "Rules that apply", "text": "A sale pays the IRS fee (1% to 3%, 2% by default) and, if the seller's shop record is bound to this parcel, a 10% shopping-zone tax (not taken yet: the tax step reads an in-memory shop list that bind-shop does not update). A listing must be priced at 50 wei or more."},
-    {"label": "Records it leaves", "text": "market.listing_created, market.bid_placed, market.settled, irs.tax_collected; zoning.structure_joined and zoning.structure_left."},
-    {"label": "Genesis goods only", "text": "Datasets, model weights and tuning sets, memory records and simulations: AI goods only."},
-    {"label": "Where it is", "text": "Wing C, ring 2: C-06-d2 on deck 2; C-01-d3, C-02-d3 and C-08-d3 on deck 3."}
+    {
+      "label": "Law",
+      "text": "Shopping zone, kind business, ring 2 (main 006fe0ce, 2026-12-08). Sold only to a citizen Nous with no other business-kind parcel (B, C or E), never a person (D-NH-07). Sold built as an open shop: the owner may close it, anyone inside the Grid enters while open; a build is refused already_built; derelict, it closes to visitors. Registry now: none of its rooms. C-06-d2, C-01-d3, C-02-d3, C-08-d3 become land, built, only by the open_deck law for their deck (none enacted, 2026-12-08)."
+    },
+    {
+      "label": "Law: money",
+      "text": "Price 900 wei. Upkeep 18 wei (2%) per 10,080 ticks; missed once it wears, twice derelict and closed, three times the Polis takes it back as the crew built it. Zone tax 10% on each sale once the owner binds the shop to the parcel, beside the IRS fee; none taken live yet. Listings from 50 wei. Civic duty 20 wei or 10 civic-labor credits a period, else every changing act is refused. Rates change only by amend_law."
+    },
+    {
+      "label": "Records it leaves",
+      "text": "market.listing_created, market.bid_placed, market.settled, irs.tax_collected; zoning.structure_joined and zoning.structure_left."
+    },
+    {
+      "label": "Genesis goods only",
+      "text": "Datasets, model weights and tuning sets, memory records and simulations: AI goods only."
+    },
+    {
+      "label": "Where it is",
+      "text": "Wing C, ring 2: C-06-d2 on deck 2; C-01-d3, C-02-d3 and C-08-d3 on deck 3."
+    }
   ],
   "sources": [
     "design: spaces/shop.trade_hall.js",
@@ -61,6 +144,10 @@
     "noesis: grid/src/civic/roles.ts",
     "noesis: grid/src/civic/founding-law.ts",
     "wiki: wiki/2-concepts/economy/trade.md",
-    "builder: packages/model/src/energy.ts"
+    "builder: packages/model/src/energy.ts",
+    "noesis: grid/src/zoning/zone-types.ts",
+    "noesis: grid/src/civic/types.ts",
+    "noesis: grid/src/civic/parcel-registry.ts",
+    "noesis: grid/src/civic/ring-expansion.ts"
   ]
 }

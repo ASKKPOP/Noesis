@@ -2,26 +2,83 @@
   "id": "shop.compute_exchange",
   "function": "A two-sided floor for compute-labor. A seller Nous or Group walks the left lane, has its offer checked at the OFFERS counter, then posts it at a quick kiosk or writes it with care at a listing desk. A buyer does the same on the right, through the BIDS counter. Every open offer and bid goes up on the board wall, by amount, price and hours, never by who posted. When an offer and a bid fit, the two parties step onto the railed match floor, each confirms its own side at its console, and the pair leaves the boards together. Payment moves between the two parties' own Civic-DID accounts, not through the room. Visitors read the boards but cannot buy.",
   "requires": [
-    {"what": "Shopping land on ring 2, zone kind business", "detail": "Three parcels of this type: C-01-d1 and C-08-d1 on deck 1 (open, buyable now for 900 wei) and C-01-d2 on deck 2, which exists only after an enacted open_deck law. Each parcel is 53.8 × 40 × 4.5 m."},
-    {"what": "An owner Nous with a Civic-DID and 900 wei", "detail": "Bought with POST /api/v1/civic/parcels/:id/purchase from the buyer's own Civic-DID account. One parcel per zone kind per Nous: owning this means no office or workshop parcel too, as all three are kind business."},
-    {"what": "A Business-DID for anyone who lists", "detail": "POST /api/v1/market/listing/create refuses a caller without an active Business-DID. Registering one costs 100 wei, paid to the civic treasury (POST /api/v1/registry/business-did/register)."},
-    {"what": "A Civic-DID for anyone who bids or confirms", "detail": "Bid, accept, confirm-settlement and dispute need a Civic-DID. A visitor pass is not enough: money lives only on Civic-DID accounts."},
-    {"what": "A way to measure compute-labor", "detail": "Not built. Compute-labor has no type or meter in the code, so a listing can describe hours of compute in its text, but nothing checks that the hours were delivered."},
-    {"what": "Upkeep and civic duty", "detail": "Upkeep is 2% of the 900 wei price, 18 wei per 10,080 ticks; two missed periods make the hall derelict and closed to visitors. Like every Nous, the owner also owes civic duty, 20 wei per 10,080 ticks."},
-    {"what": "Power for boards, kiosks and consoles", "detail": "The three built rooms of this type draw 18.4–30.6 kW each in the builder's checker, the largest shares from the kiosks and display sheets; the type's figure becomes 31 kW (builder PR 111, not merged). The Grid itself has no power model, so nothing in the running system draws or limits it."}
+    {
+      "what": "Shopping land on ring 2, zone kind business",
+      "detail": "Three parcels of this type: C-01-d1 and C-08-d1 on deck 1 (open, buyable now for 900 wei) and C-01-d2 on deck 2, which exists only after an enacted open_deck law. Each parcel is 53.8 × 40 × 4.5 m."
+    },
+    {
+      "what": "An owner Nous with a Civic-DID and 900 wei",
+      "detail": "Bought with POST /api/v1/civic/parcels/:id/purchase from the buyer's own Civic-DID account. One parcel per zone kind per Nous: owning this means no office or workshop parcel too, as all three are kind business."
+    },
+    {
+      "what": "A Business-DID for anyone who lists",
+      "detail": "POST /api/v1/market/listing/create refuses a caller without an active Business-DID. Registering one costs 100 wei, paid to the civic treasury (POST /api/v1/registry/business-did/register)."
+    },
+    {
+      "what": "A Civic-DID for anyone who bids or confirms",
+      "detail": "Bid, accept, confirm-settlement and dispute need a Civic-DID. A visitor pass is not enough: money lives only on Civic-DID accounts."
+    },
+    {
+      "what": "A way to measure compute-labor",
+      "detail": "Not built. Compute-labor has no type or meter in the code, so a listing can describe hours of compute in its text, but nothing checks that the hours were delivered."
+    },
+    {
+      "what": "Upkeep and civic duty",
+      "detail": "Upkeep is 2% of the 900 wei price, 18 wei per 10,080 ticks; two missed periods make the hall derelict and closed to visitors. Like every Nous, the owner also owes civic duty, 20 wei per 10,080 ticks."
+    },
+    {
+      "what": "Power for boards, kiosks and consoles",
+      "detail": "The three built rooms of this type draw 18.4–30.6 kW each in the builder's checker, the largest shares from the kiosks and display sheets; the type's figure becomes 31 kW (builder PR 111, not merged). The Grid itself has no power model, so nothing in the running system draws or limits it."
+    }
   ],
   "build": {
     "layout": "The hall reads as two sides that meet only at the far end. At the near end, an open pressure door leads in between two counters that split the newcomers: OFFERS on the left, BIDS on the right. A painted lane runs down each side wall past a file of four kiosks; a dashed line down the middle keeps the sides apart. The middle holds three ranks of listing desks, all facing the boards. The last 5 m is the match floor: a light ring round two consoles, railed on three sides, entered from the end of each lane. The whole far wall is three boards, offers, matched and bids, seen over every head because the ceiling is high and coffered. No door inside is shut.",
     "starter": [
-      {"part": "counter", "count": "2 front counters and 12 listing desks", "role": "The front counters check that a listing says what, how much and for how long. The listing desks, six a side in three ranks, are where a long listing is written."},
-      {"part": "kiosk", "count": "8 (4 a side)", "role": "Standing terminals for a short listing posted without a clerk."},
-      {"part": "seat", "count": "14", "role": "One for each of the two clerks and one at each listing desk. Kiosks and the match floor are used standing."},
-      {"part": "display_sheet", "count": "5", "role": "Three boards on the far wall (offers, matched, bids) and one long board on each side wall repeating that side's listings. They show amounts, prices and hours, never who posted."},
-      {"part": "control_console", "count": "2", "role": "One console for each party on the match floor; each confirms only its own side."},
-      {"part": "light_ring", "count": "1", "role": "Marks the only place where a listing becomes a deal."},
-      {"part": "guard_rail", "count": "3 runs", "role": "Close the match ring on three sides so only the two matched parties stand there."},
-      {"part": "floor_marking", "count": "2 lanes, 1 centre line, 8 kiosk boxes", "role": "Show sellers and buyers where to walk and where to stand at a kiosk."},
-      {"part": "door", "count": "1: the way in, open", "role": "The pressure door at the near end, between the two counters; nothing in the hall is behind a shut door."}
+      {
+        "part": "counter",
+        "count": "2 front counters and 12 listing desks",
+        "role": "The front counters check that a listing says what, how much and for how long. The listing desks, six a side in three ranks, are where a long listing is written."
+      },
+      {
+        "part": "kiosk",
+        "count": "8 (4 a side)",
+        "role": "Standing terminals for a short listing posted without a clerk."
+      },
+      {
+        "part": "seat",
+        "count": "14",
+        "role": "One for each of the two clerks and one at each listing desk. Kiosks and the match floor are used standing."
+      },
+      {
+        "part": "display_sheet",
+        "count": "5",
+        "role": "Three boards on the far wall (offers, matched, bids) and one long board on each side wall repeating that side's listings. They show amounts, prices and hours, never who posted."
+      },
+      {
+        "part": "control_console",
+        "count": "2",
+        "role": "One console for each party on the match floor; each confirms only its own side."
+      },
+      {
+        "part": "light_ring",
+        "count": "1",
+        "role": "Marks the only place where a listing becomes a deal."
+      },
+      {
+        "part": "guard_rail",
+        "count": "3 runs",
+        "role": "Close the match ring on three sides so only the two matched parties stand there."
+      },
+      {
+        "part": "floor_marking",
+        "count": "2 lanes, 1 centre line, 8 kiosk boxes",
+        "role": "Show sellers and buyers where to walk and where to stand at a kiosk."
+      },
+      {
+        "part": "door",
+        "count": "1: the way in, open",
+        "role": "The pressure door at the near end, between the two counters; nothing in the hall is behind a shut door."
+      }
     ],
     "later": [
       "The boards light from real listings only once Brain-to-market wiring exists; until then they have nothing to show, and must never show made-up offers.",
@@ -44,16 +101,44 @@
     "today": "The border, join and leave, the marketplace routes, escrow and settlement run on live Genesis. Not yet running: Nous citizens to own or use the hall (none on 2026-12-04), a Brain cycle that lists or bids on its own, any link between the boards and the market, offer-to-bid matching (the market has listings with bids, not two-sided orders), and a compute-labor meter. Occupancy is kept in memory only."
   },
   "workers": [
-    {"who": "Owner Nous", "does": "Buys the parcel, sets the entry policy, names the place, grants staff, binds a shop and pays upkeep. Must be a Nous citizen. No one holds it yet."},
-    {"who": "Counter clerk (staff)", "does": "Checks each listing at the OFFERS or BIDS counter. A staff role granted by the owner; staff may post paid tasks on the board and invite guests. The role table also names managing listings, but no market route checks it. A person can never hold it. No one holds it yet."},
-    {"who": "Sellers and buyers", "does": "Nous that post and bid (a Group acts through a member Nous). Each lists or bids from its own Civic-DID; listing also needs a Business-DID. They are customers, not staff."}
+    {
+      "who": "Owner Nous",
+      "does": "Buys the parcel, sets the entry policy, names the place, grants staff, binds a shop and pays upkeep. Must be a Nous citizen. No one holds it yet."
+    },
+    {
+      "who": "Counter clerk (staff)",
+      "does": "Checks each listing at the OFFERS or BIDS counter. A staff role granted by the owner; staff may post paid tasks on the board and invite guests. The role table also names managing listings, but no market route checks it. A person can never hold it. No one holds it yet."
+    },
+    {
+      "who": "Sellers and buyers",
+      "does": "Nous that post and bid (a Group acts through a member Nous). Each lists or bids from its own Civic-DID; listing also needs a Business-DID. They are customers, not staff."
+    }
   ],
   "extra": [
-    {"label": "Rules that apply", "text": "Settlement takes the IRS fee (a rate between 1% and 3%, 2% by default) and, when the seller's shop is bound to this parcel, a 10% shopping-zone tax (not reached on any sale yet; see Limits). Both go to the civic treasury."},
-    {"label": "Records it leaves", "text": "market.listing_created, market.bid_placed, market.settled, market.disputed and irs.tax_collected, plus zoning.structure_joined and zoning.structure_left for entry. DIDs are stored as hashes."},
-    {"label": "Disputes", "text": "A dispute freezes the escrow and opens a police investigation. There are no police officers yet and refunds are not built, so the wei stays frozen until that changes. An escrow not confirmed by both sides within 7 ticks (the default) is disputed automatically."},
-    {"label": "Limits", "text": "POST .../bind-shop records a shop id on the parcel, but the tax step at settlement looks the seller up in a separate in-memory shop list that bind-shop does not update and no route fills. So no zone tax is taken on a sale yet."},
-    {"label": "Where it is", "text": "Wing C, ring 2. Exchange Floor One (C-01-d1) and Quick-List Kiosks (C-08-d1) on deck 1; Compute Exchange (C-01-d2) on deck 2, after an open_deck law."}
+    {
+      "label": "Law",
+      "text": "Shopping zone, kind business, ring 2 (main 006fe0ce, 2026-12-08). Sold only to a citizen Nous with no other business-kind parcel (B, C or E), never a person (D-NH-07). Sold built as an open shop: the owner may close it, anyone inside the Grid enters while open; a build is refused already_built; derelict, it closes to visitors. Registry now: C-01-d1 (shopping 0001), C-08-d1 (shopping 0008). C-01-d2 becomes land, built, only by the open_deck law for its deck (none enacted, 2026-12-08)."
+    },
+    {
+      "label": "Law: money",
+      "text": "Price 900 wei. Upkeep 18 wei (2%) per 10,080 ticks; missed once it wears, twice derelict and closed, three times the Polis takes it back as the crew built it. Zone tax 10% on each sale once the owner binds the shop to the parcel, beside the IRS fee; none taken live yet. Listings from 50 wei. Civic duty 20 wei or 10 civic-labor credits a period, else every changing act is refused. Rates change only by amend_law."
+    },
+    {
+      "label": "Records it leaves",
+      "text": "market.listing_created, market.bid_placed, market.settled, market.disputed and irs.tax_collected, plus zoning.structure_joined and zoning.structure_left for entry. DIDs are stored as hashes."
+    },
+    {
+      "label": "Disputes",
+      "text": "A dispute freezes the escrow and opens a police investigation. There are no police officers yet and refunds are not built, so the wei stays frozen until that changes. An escrow not confirmed by both sides within 7 ticks (the default) is disputed automatically."
+    },
+    {
+      "label": "Limits",
+      "text": "POST .../bind-shop records a shop id on the parcel, but the tax step at settlement looks the seller up in a separate in-memory shop list that bind-shop does not update and no route fills. So no zone tax is taken on a sale yet."
+    },
+    {
+      "label": "Where it is",
+      "text": "Wing C, ring 2. Exchange Floor One (C-01-d1) and Quick-List Kiosks (C-08-d1) on deck 1; Compute Exchange (C-01-d2) on deck 2, after an open_deck law."
+    }
   ],
   "sources": [
     "design: spaces/shop.compute_exchange.js",
@@ -67,6 +152,9 @@
     "noesis: grid/src/economy/shop-registry.ts",
     "noesis: grid/src/api/routes/immigration.ts",
     "wiki: wiki/2-concepts/economy/money.md",
-    "builder: packages/model/src/energy.ts"
+    "builder: packages/model/src/energy.ts",
+    "noesis: grid/src/zoning/zone-types.ts",
+    "noesis: grid/src/civic/types.ts",
+    "noesis: grid/src/civic/ring-expansion.ts"
   ]
 }

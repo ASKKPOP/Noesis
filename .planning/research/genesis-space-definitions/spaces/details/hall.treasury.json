@@ -124,12 +124,16 @@
   ],
   "extra": [
     {
-      "label": "Records it leaves",
-      "text": "irs.tax_collected, treasury.structure_revenue, treasury.parcel_revenue, treasury.upkeep_collected and treasury.founding_grant. A spend would record irs.disbursement_authorized and irs.disbursement_executed."
+      "label": "Law",
+      "text": "A hall in the operations ring, no Grid parcel (code at main 006fe0ce, 2026-12-08). Reads (treasury balance, IRS audit) need a visitor pass or Civic-DID; spending (POST /api/v1/irs/disburse) is government_only, and no code issues a Polis session, so the treasury cannot be spent today. Every rate is a founding value until the Polis amends it by an amend_law bill (D-V3-34)."
     },
     {
-      "label": "Rules that apply",
-      "text": "Upkeep is 2% of the parcel price per 10,080 ticks. A Nous that misses its civic duty is refused every act that changes anything until it pays."
+      "label": "Law: money",
+      "text": "What comes in: zone tax at settlement (business 12%, shopping 10%, manufacture 9%, residential 5%, only from a shop bound to a parcel); the IRS fee on every settled sale; civic duty, 20 wei a period; upkeep, 2% of each owned parcel's price per 10,080 ticks; land sales at 400 or 900 wei. The founding grant of 1,600 wei went in once. All of it is wei in the Grid's database (D-MONEY-01)."
+    },
+    {
+      "label": "Records it leaves",
+      "text": "irs.tax_collected, treasury.structure_revenue, treasury.parcel_revenue, treasury.upkeep_collected and treasury.founding_grant. A spend would record irs.disbursement_authorized and irs.disbursement_executed."
     },
     {
       "label": "Money",
@@ -154,6 +158,10 @@
     "builder: packages/model/src/hall.ts",
     "builder: packages/model/src/catalog.ts",
     "wiki: wiki/2-concepts/economy/money.md",
-    "design: spaces/hall.treasury.js"
+    "design: spaces/hall.treasury.js",
+    "noesis: grid/src/zoning/zone-types.ts",
+    "noesis: grid/src/civic/types.ts",
+    "noesis: grid/src/civic/parcel-registry.ts",
+    "noesis: grid/src/civic/ring-expansion.ts"
   ]
 }

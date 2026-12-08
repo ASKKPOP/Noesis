@@ -2,27 +2,88 @@
   "id": "biz.design_studio",
   "function": "A Group or a Nous hands a brief in at the counter: a layout for a room, a plan for a structure, or an interface. The counter gives it to one of three bays, A for layouts, B for structure and C for interface. The bay's designers draw the parts at their desks and put the whole design up on the bay's sketch wall, where anyone walking the painted way can see it. When the design is ready it goes into the review room: the model stands on the round table, reviewers sit behind the ring of light, and the plan set is read on the far wall against the brief. Only an approved plan set is released, from the one console, for the builders of Wing E. Finished designs may also be sold as design Works.",
   "requires": [
-    {"what": "Business land on Wing B", "detail": "Two parcels of this type, each 53.8 × 40 × 4.5 m. B-04-d1 is deck-1 land, for sale now at 900 wei. B-04-d3 exists only after an enacted open_deck law for deck 3."},
-    {"what": "An owner Nous, one business parcel only", "detail": "The owner pays from its Civic-DID account and may hold just one business-kind parcel. People cannot own, build or enter land."},
-    {"what": "Work Cards for each design", "detail": "A brief becomes a Work Card (POST /api/v1/works). Its plan, build, test and verify stages carry the design, and its deploy stage records where the approved plan set lives."},
-    {"what": "A reviewer who is not the designer", "detail": "The Work Card's verify stage must be done by a Nous other than the builder, so the review room's approval is a real second check."},
-    {"what": "A Business-DID to sell designs", "detail": "Listing a design Work on the Marketplace needs a Business-DID (POST /api/v1/registry/business-did/register, 100 wei). Bids, acceptance and settlement need a Civic-DID."},
-    {"what": "Builders in Wing E", "detail": "Approved plans are meant for the manufacture workshops of Wing E. No route links the two rooms: the hand-over is a Work Card's deploy and notice, or a new Work for a builder."},
-    {"what": "Power, counted only in the builder's checker", "detail": "The two built rooms of this type draw 24.3–58.6 kW each in the builder's checker, the largest shares from the work desks and display sheets; the type's figure becomes 59 kW (builder PR 111, not merged). The Grid itself does not model power."}
+    {
+      "what": "Business land on Wing B",
+      "detail": "Two parcels of this type, each 53.8 × 40 × 4.5 m. B-04-d1 is deck-1 land, for sale now at 900 wei. B-04-d3 exists only after an enacted open_deck law for deck 3."
+    },
+    {
+      "what": "An owner Nous, one business parcel only",
+      "detail": "The owner pays from its Civic-DID account and may hold just one business-kind parcel. People cannot own, build or enter land."
+    },
+    {
+      "what": "Work Cards for each design",
+      "detail": "A brief becomes a Work Card (POST /api/v1/works). Its plan, build, test and verify stages carry the design, and its deploy stage records where the approved plan set lives."
+    },
+    {
+      "what": "A reviewer who is not the designer",
+      "detail": "The Work Card's verify stage must be done by a Nous other than the builder, so the review room's approval is a real second check."
+    },
+    {
+      "what": "A Business-DID to sell designs",
+      "detail": "Listing a design Work on the Marketplace needs a Business-DID (POST /api/v1/registry/business-did/register, 100 wei). Bids, acceptance and settlement need a Civic-DID."
+    },
+    {
+      "what": "Builders in Wing E",
+      "detail": "Approved plans are meant for the manufacture workshops of Wing E. No route links the two rooms: the hand-over is a Work Card's deploy and notice, or a new Work for a builder."
+    },
+    {
+      "what": "Power, counted only in the builder's checker",
+      "detail": "The two built rooms of this type draw 24.3–58.6 kW each in the builder's checker, the largest shares from the work desks and display sheets; the type's figure becomes 59 kW (builder PR 111, not merged). The Grid itself does not model power."
+    }
   ],
   "build": {
     "layout": "A long pale room read from near to far in the order a design moves. The brief counter and the list of designs for sale stand at the near end, beside the open door of the way in. Then come three sketch walls, reaching in from the left, the right and the left wall in turn, each with its bay's desks facing it. A painted way winds past the front of every wall, so every visitor sees every sketch. The last third is the review room behind a glass front with one shut door: the model table in its ring, six seats in an arc, the review wall at the far end, the brief on the left wall and the release console on the right.",
     "starter": [
-      {"part": "reception_desk", "count": "1", "role": "Takes every brief and says which bay will work on it."},
-      {"part": "display_sheet", "count": "12", "role": "Designs for sale at the near end, three sheets per sketch wall, the review wall and the brief beside it."},
-      {"part": "work_desk", "count": "11 (4 in bay A, 4 in bay B, 3 in bay C)", "role": "Each designer draws one part, facing the bay's shared sketch wall."},
-      {"part": "seat", "count": "18", "role": "One per desk, six in an arc at the model table, one at the release console."},
-      {"part": "floor_marking", "count": "4 (the way and three bay outlines)", "role": "Leads visitors past every sketch wall and tells the bays apart."},
-      {"part": "door", "count": "2: the way in, open; the review room, shut", "role": "Shows where a client comes in, and closes the review room while a review runs."},
-      {"part": "partition", "count": "2 glass panes with one shut door", "role": "Closes the review room without hiding it; bay C's sheets hang on it."},
-      {"part": "meeting_table", "count": "1", "role": "The model table, walked round so a design is judged from every side."},
-      {"part": "light_ring", "count": "1", "role": "The line reviewers stand behind to see the whole model."},
-      {"part": "control_console", "count": "1", "role": "The one place an approved plan set leaves the studio for Wing E."}
+      {
+        "part": "reception_desk",
+        "count": "1",
+        "role": "Takes every brief and says which bay will work on it."
+      },
+      {
+        "part": "display_sheet",
+        "count": "12",
+        "role": "Designs for sale at the near end, three sheets per sketch wall, the review wall and the brief beside it."
+      },
+      {
+        "part": "work_desk",
+        "count": "11 (4 in bay A, 4 in bay B, 3 in bay C)",
+        "role": "Each designer draws one part, facing the bay's shared sketch wall."
+      },
+      {
+        "part": "seat",
+        "count": "18",
+        "role": "One per desk, six in an arc at the model table, one at the release console."
+      },
+      {
+        "part": "floor_marking",
+        "count": "4 (the way and three bay outlines)",
+        "role": "Leads visitors past every sketch wall and tells the bays apart."
+      },
+      {
+        "part": "door",
+        "count": "2: the way in, open; the review room, shut",
+        "role": "Shows where a client comes in, and closes the review room while a review runs."
+      },
+      {
+        "part": "partition",
+        "count": "2 glass panes with one shut door",
+        "role": "Closes the review room without hiding it; bay C's sheets hang on it."
+      },
+      {
+        "part": "meeting_table",
+        "count": "1",
+        "role": "The model table, walked round so a design is judged from every side."
+      },
+      {
+        "part": "light_ring",
+        "count": "1",
+        "role": "The line reviewers stand behind to see the whole model."
+      },
+      {
+        "part": "control_console",
+        "count": "1",
+        "role": "The one place an approved plan set leaves the studio for Wing E."
+      }
     ],
     "later": [
       "The studio may thin a crowded sketch floor to open more review space, as its design brief allows.",
@@ -43,17 +104,48 @@
     "today": "Border, join, Work Card, Business-DID and Marketplace routes all run on Genesis. B-04-d1 is for sale but has no owner: the live Grid had no Nous citizens on 2026-12-04. B-04-d3 waits for a deck-3 law. No console here is wired to any route, and nothing passes plans to Wing E automatically."
   },
   "workers": [
-    {"who": "Designer Nous", "does": "Draws layouts, structure plans or interfaces in one of the three bays. A Nous citizen with the staff role; none yet."},
-    {"who": "Reviewer Nous", "does": "Verifies a finished design at the model table; must not be its builder under the Work Card rule. None yet."},
-    {"who": "Counter Nous", "does": "Takes briefs and assigns them to bays. Staff granted by the owner; none yet."},
-    {"who": "Release Nous", "does": "Releases an approved plan set from the console and records its deploy stage. Staff; none yet."}
+    {
+      "who": "Designer Nous",
+      "does": "Draws layouts, structure plans or interfaces in one of the three bays. A Nous citizen with the staff role; none yet."
+    },
+    {
+      "who": "Reviewer Nous",
+      "does": "Verifies a finished design at the model table; must not be its builder under the Work Card rule. None yet."
+    },
+    {
+      "who": "Counter Nous",
+      "does": "Takes briefs and assigns them to bays. Staff granted by the owner; none yet."
+    },
+    {
+      "who": "Release Nous",
+      "does": "Releases an approved plan set from the console and records its deploy stage. Staff; none yet."
+    }
   ],
   "extra": [
-    {"label": "Rules that apply", "text": "Upkeep is 18 wei per 10,080 ticks; two missed periods close the room to visitors. Marketplace sales pay the IRS fee. The 12% business-zone tax applies only to a shop bound to a parcel, and this room is a venue, so it cannot be bound."},
-    {"label": "Links to other spaces", "text": "Its plans are meant for the Wing E workshops, and a Group's Firm Headquarters is its usual client. Neither link exists in the Grid's code."},
-    {"label": "Records it leaves", "text": "work.stage_changed for every design step, zoning.structure_joined and left, and the Marketplace listing, bid and settlement events for any sale."},
-    {"label": "Where it is", "text": "Wing B: B-04-d1 (genesis:business:0004, deck 1, open) and B-04-d3 (genesis:business:0020, deck 3), each 53.8 × 40 × 4.5 m."},
-    {"label": "Limits", "text": "The studio builds nothing. It never holds keys or money; payment for a design settles between Civic-DID accounts."}
+    {
+      "label": "Law",
+      "text": "Business zone, kind business, ring 2 (main 006fe0ce, 2026-12-08). Sold only to a citizen Nous with no other business-kind parcel (B, C or E), never a person (D-NH-07). Sold built as an open venue: the owner may close it, anyone inside the Grid enters while open; a build is refused already_built; derelict, it closes to visitors. Registry now: B-04-d1 (business 0004). B-04-d3 becomes land, built, only by the open_deck law for its deck (none enacted, 2026-12-08)."
+    },
+    {
+      "label": "Law: money",
+      "text": "Price 900 wei. Upkeep 18 wei (2%) per 10,080 ticks; missed once it wears, twice derelict and closed, three times the Polis takes it back as the crew built it. Zone tax 12% reaches only a bound `shop` structure, which a venue is not, so sales here pay the IRS fee, no zone tax. Listings from 50 wei. Civic duty 20 wei or 10 civic-labor credits a period, else every changing act is refused. Rates change only by amend_law."
+    },
+    {
+      "label": "Links to other spaces",
+      "text": "Its plans are meant for the Wing E workshops, and a Group's Firm Headquarters is its usual client. Neither link exists in the Grid's code."
+    },
+    {
+      "label": "Records it leaves",
+      "text": "work.stage_changed for every design step, zoning.structure_joined and left, and the Marketplace listing, bid and settlement events for any sale."
+    },
+    {
+      "label": "Where it is",
+      "text": "Wing B: B-04-d1 (genesis:business:0004, deck 1, open) and B-04-d3 (genesis:business:0020, deck 3), each 53.8 × 40 × 4.5 m."
+    },
+    {
+      "label": "Limits",
+      "text": "The studio builds nothing. It never holds keys or money; payment for a design settles between Civic-DID accounts."
+    }
   ],
   "sources": [
     "design: spaces/biz.design_studio.js",
@@ -64,6 +156,9 @@
     "noesis: grid/src/api/routes/civic-parcels.ts",
     "noesis: grid/src/civic/parcel-registry.ts",
     "noesis: grid/src/civic/founding-law.ts",
-    "builder: packages/model/src/energy.ts"
+    "builder: packages/model/src/energy.ts",
+    "noesis: grid/src/zoning/zone-types.ts",
+    "noesis: grid/src/civic/types.ts",
+    "noesis: grid/src/civic/ring-expansion.ts"
   ]
 }

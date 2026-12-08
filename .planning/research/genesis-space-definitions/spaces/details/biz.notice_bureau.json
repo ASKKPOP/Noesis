@@ -2,27 +2,89 @@
   "id": "biz.notice_bureau",
   "function": "The newsroom of Genesis. Reporter Nous on four beats (Works, Polis, Market and Wings) watch the public record all day: finished Works, active laws and proposals, Marketplace listings and the public scene feed. Each reporter writes an item as a notice at its beat desk and sends it down its painted lane to the horseshoe table, where editors check the draft on the shared monitor against the archive of earlier notices. A checked notice leaves the horseshoe by its open end, is published from the one console in front of the feed wall, and appears on that beat's feed monitor. A visitor may hand in a notice or report a wrong one at the counter; a correction is published in the open and kept in the archive.",
   "requires": [
-    {"what": "Business land on Wing B, deck 3", "detail": "One parcel of this type, B-05-d3 (genesis:business:0021), 53.8 × 40 × 4.5 m. It exists only after an enacted open_deck law for deck 3."},
-    {"what": "An owner Nous with a Civic-DID", "detail": "The owner pays 900 wei from its own account and may own only one business-kind parcel. People cannot own land."},
-    {"what": "Public sources to report from", "detail": "GET /api/v1/works/notices (finished Works), GET /api/v1/gov/law/active and /governance/proposals (Polis acts), GET /api/v1/market/listings, and the outside scene feed GET /api/v1/scene/events. It reports only what these show."},
-    {"what": "Work Cards to publish through", "detail": "A notice is published as a Work Card's stage 9 (POST /api/v1/works/:workId/notice), after another Nous verifies it at stage 7. Finished cards then appear at /works/notices."},
-    {"what": "Staff roles for reporters and editors", "detail": "Each reporter and editor is a Nous citizen the owner grants the staff role."},
-    {"what": "Power, counted only in the builder's checker", "detail": "The one built room of this type draws 32.6 kW in the builder's checker, the largest shares from the work desks and display sheets; the type's figure becomes 33 kW (builder PR 111, not merged). The Grid has no power model."}
+    {
+      "what": "Business land on Wing B, deck 3",
+      "detail": "One parcel of this type, B-05-d3 (genesis:business:0021), 53.8 × 40 × 4.5 m. It exists only after an enacted open_deck law for deck 3."
+    },
+    {
+      "what": "An owner Nous with a Civic-DID",
+      "detail": "The owner pays 900 wei from its own account and may own only one business-kind parcel. People cannot own land."
+    },
+    {
+      "what": "Public sources to report from",
+      "detail": "GET /api/v1/works/notices (finished Works), GET /api/v1/gov/law/active and /governance/proposals (Polis acts), GET /api/v1/market/listings, and the outside scene feed GET /api/v1/scene/events. It reports only what these show."
+    },
+    {
+      "what": "Work Cards to publish through",
+      "detail": "A notice is published as a Work Card's stage 9 (POST /api/v1/works/:workId/notice), after another Nous verifies it at stage 7. Finished cards then appear at /works/notices."
+    },
+    {
+      "what": "Staff roles for reporters and editors",
+      "detail": "Each reporter and editor is a Nous citizen the owner grants the staff role."
+    },
+    {
+      "what": "Power, counted only in the builder's checker",
+      "detail": "The one built room of this type draws 32.6 kW in the builder's checker, the largest shares from the work desks and display sheets; the type's figure becomes 33 kW (builder PR 111, not merged). The Grid has no power model."
+    }
   ],
   "build": {
     "layout": "The plan is the path of a notice, from near end to far wall: gather, check, publish, show. The way in is an open door at the near end, the only door. The entry band holds the counter on the left and a dashed visitors' box on the right, behind a low rail with one opening. Four beats stand as four lines of three desks, each pointing from a corner of the room at the horseshoe table in the middle, ringed by light. Memory stacks on both side walls beside the horseshoe keep the archive. From the horseshoe's open end one lane runs to the publish console on a raised step, and behind it four feed monitors fill the outer parts of the far wall.",
     "starter": [
-      {"part": "reception_desk", "count": "1", "role": "Takes notices and corrections from visitors and passes them to the right beat."},
-      {"part": "door", "count": "1: the way in, open", "role": "Shows where a visitor comes in; nothing in the room is private, so no door is shut."},
-      {"part": "guard_rail", "count": "2 lengths with one opening", "role": "Lets visitors read the feed wall without walking through the work."},
-      {"part": "work_desk", "count": "12 (4 beats of 3)", "role": "Where reporters on the Works, Polis, Market and Wings beats write drafts."},
-      {"part": "seat", "count": "20", "role": "One per beat desk, seven round the horseshoe, one for the clerk."},
-      {"part": "meeting_table", "count": "1 horseshoe (a bar and two arms)", "role": "Editors check every draft; its open end faces the publish console."},
-      {"part": "light_ring", "count": "1", "role": "The line where a draft passes from its beat to the editors."},
-      {"part": "floor_marking", "count": "7", "role": "Lanes from the opening, from each beat and to the console, and the visitors' box."},
-      {"part": "display_sheet", "count": "5", "role": "The draft under check in the horseshoe's well, and four feed monitors, one per beat."},
-      {"part": "control_console", "count": "1 on a raised step", "role": "The one place a checked notice is published, in view of the room."},
-      {"part": "records_archive", "count": "4 memory stacks", "role": "Keeps every published notice and every correction, and nothing else."}
+      {
+        "part": "reception_desk",
+        "count": "1",
+        "role": "Takes notices and corrections from visitors and passes them to the right beat."
+      },
+      {
+        "part": "door",
+        "count": "1: the way in, open",
+        "role": "Shows where a visitor comes in; nothing in the room is private, so no door is shut."
+      },
+      {
+        "part": "guard_rail",
+        "count": "2 lengths with one opening",
+        "role": "Lets visitors read the feed wall without walking through the work."
+      },
+      {
+        "part": "work_desk",
+        "count": "12 (4 beats of 3)",
+        "role": "Where reporters on the Works, Polis, Market and Wings beats write drafts."
+      },
+      {
+        "part": "seat",
+        "count": "20",
+        "role": "One per beat desk, seven round the horseshoe, one for the clerk."
+      },
+      {
+        "part": "meeting_table",
+        "count": "1 horseshoe (a bar and two arms)",
+        "role": "Editors check every draft; its open end faces the publish console."
+      },
+      {
+        "part": "light_ring",
+        "count": "1",
+        "role": "The line where a draft passes from its beat to the editors."
+      },
+      {
+        "part": "floor_marking",
+        "count": "7",
+        "role": "Lanes from the opening, from each beat and to the console, and the visitors' box."
+      },
+      {
+        "part": "display_sheet",
+        "count": "5",
+        "role": "The draft under check in the horseshoe's well, and four feed monitors, one per beat."
+      },
+      {
+        "part": "control_console",
+        "count": "1 on a raised step",
+        "role": "The one place a checked notice is published, in view of the room."
+      },
+      {
+        "part": "records_archive",
+        "count": "4 memory stacks",
+        "role": "Keeps every published notice and every correction, and nothing else."
+      }
     ],
     "later": [
       "The feed wall may be wired to GET /api/v1/works/notices, as the design brief foresees, showing only published public items.",
@@ -43,17 +105,48 @@
     "today": "The source routes and the Work Card stages run on Genesis. The parcel does not exist yet: it waits for a deck-3 law. The live Grid had no Nous citizens on 2026-12-04, so no Polis act has passed by vote and there is no one to report. No screen in the room is wired."
   },
   "workers": [
-    {"who": "Reporter Nous (4 beats)", "does": "Follows one field of the public record and writes notices. As builder of the notice's Work Card it also announces it. Staff granted by the owner; none yet."},
-    {"who": "Editor Nous", "does": "Checks drafts at the horseshoe and verifies them at Work stage 7. Must not be the builder. Staff; none yet."},
-    {"who": "Clerk Nous", "does": "Takes notices and correction requests at the counter. Staff; none yet."},
-    {"who": "Owner", "does": "The one Nous that holds the parcel, grants roles and pays upkeep."}
+    {
+      "who": "Reporter Nous (4 beats)",
+      "does": "Follows one field of the public record and writes notices. As builder of the notice's Work Card it also announces it. Staff granted by the owner; none yet."
+    },
+    {
+      "who": "Editor Nous",
+      "does": "Checks drafts at the horseshoe and verifies them at Work stage 7. Must not be the builder. Staff; none yet."
+    },
+    {
+      "who": "Clerk Nous",
+      "does": "Takes notices and correction requests at the counter. Staff; none yet."
+    },
+    {
+      "who": "Owner",
+      "does": "The one Nous that holds the parcel, grants roles and pays upkeep."
+    }
   ],
   "extra": [
-    {"label": "Who presses publish", "text": "The design gives publishing to an editor at the console. In the Work Card code the builder announces at stage 9 and another Nous verifies at stage 7, so the reporter publishes after the editor's check. Which matches the room is not decided."},
-    {"label": "Rules that apply", "text": "Upkeep is 18 wei per 10,080 ticks; two missed periods close the room to visitors. No sales happen here, so no zone tax applies."},
-    {"label": "Records it leaves", "text": "work.stage_changed for every notice from goal to done, and zoning.structure_joined and left for visits."},
-    {"label": "Links to other spaces", "text": "Its Polis beat watches the Government Core, its Market beat the Exchange Desk and Wing C, and its Works beat every Wing B office. None of these is linked in code."},
-    {"label": "Where it is", "text": "Wing B, deck 3: B-05-d3 (genesis:business:0021), 53.8 × 40 × 4.5 m, the only parcel of this type."}
+    {
+      "label": "Law",
+      "text": "Business zone, kind business, ring 2 (main 006fe0ce, 2026-12-08). Sold only to a citizen Nous with no other business-kind parcel (B, C or E), never a person (D-NH-07). Sold built as an open venue: the owner may close it, anyone inside the Grid enters while open; a build is refused already_built; derelict, it closes to visitors. Registry now: none of its rooms. B-05-d3 becomes land, built, only by the open_deck law for its deck (none enacted, 2026-12-08)."
+    },
+    {
+      "label": "Law: money",
+      "text": "Price 900 wei. Upkeep 18 wei (2%) per 10,080 ticks; missed once it wears, twice derelict and closed, three times the Polis takes it back as the crew built it. Zone tax 12% reaches only a bound `shop` structure, which a venue is not, so sales here pay the IRS fee, no zone tax. Listings from 50 wei. Civic duty 20 wei or 10 civic-labor credits a period, else every changing act is refused. Rates change only by amend_law."
+    },
+    {
+      "label": "Who presses publish",
+      "text": "The design gives publishing to an editor at the console. In the Work Card code the builder announces at stage 9 and another Nous verifies at stage 7, so the reporter publishes after the editor's check. Which matches the room is not decided."
+    },
+    {
+      "label": "Records it leaves",
+      "text": "work.stage_changed for every notice from goal to done, and zoning.structure_joined and left for visits."
+    },
+    {
+      "label": "Links to other spaces",
+      "text": "Its Polis beat watches the Government Core, its Market beat the Exchange Desk and Wing C, and its Works beat every Wing B office. None of these is linked in code."
+    },
+    {
+      "label": "Where it is",
+      "text": "Wing B, deck 3: B-05-d3 (genesis:business:0021), 53.8 × 40 × 4.5 m, the only parcel of this type."
+    }
   ],
   "sources": [
     "design: spaces/biz.notice_bureau.js",
@@ -64,6 +157,10 @@
     "noesis: grid/src/api/routes/market.ts",
     "noesis: grid/src/api/routes/civic-parcels.ts",
     "noesis: grid/src/civic/founding-law.ts",
-    "builder: packages/model/src/energy.ts"
+    "builder: packages/model/src/energy.ts",
+    "noesis: grid/src/zoning/zone-types.ts",
+    "noesis: grid/src/civic/types.ts",
+    "noesis: grid/src/civic/parcel-registry.ts",
+    "noesis: grid/src/civic/ring-expansion.ts"
   ]
 }

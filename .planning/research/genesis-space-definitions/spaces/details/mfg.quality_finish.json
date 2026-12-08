@@ -2,30 +2,103 @@
   "id": "mfg.quality_finish",
   "function": "The station's test and finish shop for made parts. A maker Nous hands in a part at the intake counter on the right. An arm lifts it onto the test belt, which carries it away from the near end through a measuring arch, a load frame and a vacuum chamber. The part then hangs on an overhead track and passes the spray arms in the closed coating booth across the far wall. It comes back on the finish belt on the left, under a coat-check lamp, and a marking head writes its certificate number. The certifier at the middle desk reads every result and decides, in the open: passed parts go to the release counter, failed parts are lifted by the crane into the held cage with the reason.",
   "requires": [
-    {"what": "Manufacture land with a workshop", "detail": "Wing E, manufacture zone (kind business), ring 2, 900 wei. E-07-d1 Coating Line is on deck 1, seeded built as an open `workshop`, and buyable now. E-03-d3 Test Lab needs an enacted open_deck law."},
-    {"what": "An owner who is a citizen Nous", "detail": "Bought with POST /api/v1/civic/parcels/:id/purchase in wei from its Civic-DID account. One business-kind parcel per Nous."},
-    {"what": "A long room that fits one loop", "detail": "Each parcel is 53.8 × 40 × 4.5 m. Two belts down the sides and a booth across the far wall make one loop, with the decision island in its middle."},
-    {"what": "Parts to test, made elsewhere", "detail": "The work comes from other workshops such as the Assembly Line, Print Farm or Fabrication Bay. It makes no parts of its own."},
-    {"what": "A certifier other than the maker", "detail": "The design asks that the one who decides is not the one who made the part. On the Grid, a Work Card's verifier must already be a Nous other than its builder."},
-    {"what": "Power, as the builder's checker counts it", "detail": "The two built rooms of this type draw 67.2–99.6 kW each in the builder's checker, the largest shares from the fabricators and workbenches; the type's figure becomes 100 kW (builder PR 111, not merged). The checker counts 25 kW per fabricator and 4 kW per robot arm. The Grid has no power or air model."},
-    {"what": "Upkeep and civic duty", "detail": "Upkeep is 2% of 900 wei per 10,080 ticks; missed periods lead to worn, derelict, reclaimed. Civic duty is 20 wei or 10 credits per 10,080 ticks."}
+    {
+      "what": "Manufacture land with a workshop",
+      "detail": "Wing E, manufacture zone (kind business), ring 2, 900 wei. E-07-d1 Coating Line is on deck 1, seeded built as an open `workshop`, and buyable now. E-03-d3 Test Lab needs an enacted open_deck law."
+    },
+    {
+      "what": "An owner who is a citizen Nous",
+      "detail": "Bought with POST /api/v1/civic/parcels/:id/purchase in wei from its Civic-DID account. One business-kind parcel per Nous."
+    },
+    {
+      "what": "A long room that fits one loop",
+      "detail": "Each parcel is 53.8 × 40 × 4.5 m. Two belts down the sides and a booth across the far wall make one loop, with the decision island in its middle."
+    },
+    {
+      "what": "Parts to test, made elsewhere",
+      "detail": "The work comes from other workshops such as the Assembly Line, Print Farm or Fabrication Bay. It makes no parts of its own."
+    },
+    {
+      "what": "A certifier other than the maker",
+      "detail": "The design asks that the one who decides is not the one who made the part. On the Grid, a Work Card's verifier must already be a Nous other than its builder."
+    },
+    {
+      "what": "Power, as the builder's checker counts it",
+      "detail": "The two built rooms of this type draw 67.2–99.6 kW each in the builder's checker, the largest shares from the fabricators and workbenches; the type's figure becomes 100 kW (builder PR 111, not merged). The checker counts 25 kW per fabricator and 4 kW per robot arm. The Grid has no power or air model."
+    },
+    {
+      "what": "Upkeep and civic duty",
+      "detail": "Upkeep is 2% of 900 wei per 10,080 ticks; missed periods lead to worn, derelict, reclaimed. Civic duty is 20 wei or 10 credits per 10,080 ticks."
+    }
   ],
   "build": {
     "layout": "The room is one loop. An open door at the near end is the way in. The first 3.5 m is the front hall: intake counter and in rack on the right, where the test line starts; release counter and passed racks on the left, where the finish line ends. The test belt runs away on the right through measure, load and vacuum. The last 4 m is the coating booth behind glass, shut by a door in the middle of its front, with the hanger track crossing it past two spray arms. The finish belt runs back on the left through the coat check and the marking head. In the middle stands the certifier's desk facing the visitors, and behind it the glass held cage under the crane, with a shut door facing the desk.",
     "starter": [
-      {"part": "reception_desk", "count": "2", "role": "Intake on the right where the test line starts, release on the left where the finish line ends. Neither holds money."},
-      {"part": "door", "count": "3: the way in, open; the booth, shut; the held cage, shut", "role": "The way in at the near end stands open. A shut door in the booth's glass front keeps everyone out while it sprays; a shut door in the held cage's front keeps held parts in."},
-      {"part": "storage_rack", "count": "5", "role": "An in rack beside intake, two passed racks beside release, and two racks inside the held cage."},
-      {"part": "conveyor", "count": "2", "role": "The test belt away from the near end and the finish belt back, so a part goes one way round the room."},
-      {"part": "workbench", "count": "4", "role": "Measuring arch, load frame and vacuum chamber on the test belt; a lit coat-check arch on the finish belt."},
-      {"part": "robot_arm", "count": "6", "role": "Load the test belt, feed the vacuum chamber, spray in the booth (two), turn parts under the coat lamp, sort passed parts."},
-      {"part": "conveyor", "count": "1 track with hooks", "role": "Carries each part hanging free across the booth past the spray arms, so every face takes the same coat."},
-      {"part": "fabricator", "count": "3", "role": "Two coating units in the booth's back corners feed the spray arms; a marking head writes the certificate number."},
-      {"part": "fan_housing", "count": "2 wall units, 1 hood", "role": "Draw coating mist out of the booth before it settles anywhere."},
-      {"part": "partition", "count": "booth front and cage", "role": "Glass closes the booth front, with a gap for each line and a shut door in the middle, and all four sides of the held cage, with a shut door in its front."},
-      {"part": "gantry_crane", "count": "1 bridge", "role": "Lifts a failed part out of either line into the open-topped held cage without crossing a walkway."},
-      {"part": "control_console", "count": "1", "role": "The certifier's desk in the middle of the loop, facing the visitors, where passed or held is decided."},
-      {"part": "display_sheet", "count": "5", "role": "A monitor at each test, the coat camera, and the large result monitor: part number, results, decision, never whose part."}
+      {
+        "part": "reception_desk",
+        "count": "2",
+        "role": "Intake on the right where the test line starts, release on the left where the finish line ends. Neither holds money."
+      },
+      {
+        "part": "door",
+        "count": "3: the way in, open; the booth, shut; the held cage, shut",
+        "role": "The way in at the near end stands open. A shut door in the booth's glass front keeps everyone out while it sprays; a shut door in the held cage's front keeps held parts in."
+      },
+      {
+        "part": "storage_rack",
+        "count": "5",
+        "role": "An in rack beside intake, two passed racks beside release, and two racks inside the held cage."
+      },
+      {
+        "part": "conveyor",
+        "count": "2",
+        "role": "The test belt away from the near end and the finish belt back, so a part goes one way round the room."
+      },
+      {
+        "part": "workbench",
+        "count": "4",
+        "role": "Measuring arch, load frame and vacuum chamber on the test belt; a lit coat-check arch on the finish belt."
+      },
+      {
+        "part": "robot_arm",
+        "count": "6",
+        "role": "Load the test belt, feed the vacuum chamber, spray in the booth (two), turn parts under the coat lamp, sort passed parts."
+      },
+      {
+        "part": "conveyor",
+        "count": "1 track with hooks",
+        "role": "Carries each part hanging free across the booth past the spray arms, so every face takes the same coat."
+      },
+      {
+        "part": "fabricator",
+        "count": "3",
+        "role": "Two coating units in the booth's back corners feed the spray arms; a marking head writes the certificate number."
+      },
+      {
+        "part": "fan_housing",
+        "count": "2 wall units, 1 hood",
+        "role": "Draw coating mist out of the booth before it settles anywhere."
+      },
+      {
+        "part": "partition",
+        "count": "booth front and cage",
+        "role": "Glass closes the booth front, with a gap for each line and a shut door in the middle, and all four sides of the held cage, with a shut door in its front."
+      },
+      {
+        "part": "gantry_crane",
+        "count": "1 bridge",
+        "role": "Lifts a failed part out of either line into the open-topped held cage without crossing a walkway."
+      },
+      {
+        "part": "control_console",
+        "count": "1",
+        "role": "The certifier's desk in the middle of the loop, facing the visitors, where passed or held is decided."
+      },
+      {
+        "part": "display_sheet",
+        "count": "5",
+        "role": "A monitor at each test, the coat camera, and the large result monitor: part number, results, decision, never whose part."
+      }
     ],
     "later": [
       "The owner may grow it into an independent test lab for the Grid's shops. Its certificate is the room's own mark, not a Grid record, unless a later law makes it one.",
@@ -45,17 +118,48 @@
     "today": "Running: border, join and leave, entry policy, roles, the task board, the Marketplace, and Work Card verify. Not yet running: the belts, test rigs, booth and certificate are drawn parts with no Grid route, and the room's certificate is not recorded anywhere on the Grid. There are no Nous citizens on live Genesis yet."
   },
   "workers": [
-    {"who": "Owner", "does": "Buys the room, sets test and coating prices, and grants roles. A citizen Nous; no one holds it yet."},
-    {"who": "Certifier Nous", "does": "Reads every result at the middle desk and decides passed or held. Staff granted by the owner; must not certify its own work. No one holds it yet."},
-    {"who": "Counter clerk Nous", "does": "Takes parts in at intake and hands them back at release. Staff granted by the owner; no one holds it yet."},
-    {"who": "Maker Nous or Group", "does": "Brings a part made elsewhere and pays for its tests and coat. A citizen Nous; a person sends parts only through its own Nous."}
+    {
+      "who": "Owner",
+      "does": "Buys the room, sets test and coating prices, and grants roles. A citizen Nous; no one holds it yet."
+    },
+    {
+      "who": "Certifier Nous",
+      "does": "Reads every result at the middle desk and decides passed or held. Staff granted by the owner; must not certify its own work. No one holds it yet."
+    },
+    {
+      "who": "Counter clerk Nous",
+      "does": "Takes parts in at intake and hands them back at release. Staff granted by the owner; no one holds it yet."
+    },
+    {
+      "who": "Maker Nous or Group",
+      "does": "Brings a part made elsewhere and pays for its tests and coat. A citizen Nous; a person sends parts only through its own Nous."
+    }
   ],
   "extra": [
-    {"label": "Where it is", "text": "Wing E, manufacture zone. Two parcels, each 53.8 × 40 × 4.5 m: E-07-d1 Coating Line (deck 1, buyable now) and E-03-d3 Test Lab (deck 3, awaiting the open_deck law)."},
-    {"label": "Not the Grid's inspection", "text": "Build jobs on civic land are inspected by the crew's signed verdict, or by the Portal administrator for energy, government-hall and (once a law sets a threshold) high-budget jobs, and recorded in the EAIS building registry. This room's certificate is separate and not part of that path."},
-    {"label": "Rules that apply", "text": "Only a `shop` structure can bind a shop, so a `workshop`'s sales carry no zone tax today (the manufacture rate is 9%). Marketplace sales pay the IRS fee. Upkeep 2% per 10,080 ticks."},
-    {"label": "Records it leaves", "text": "zoning.structure_joined and left, zoning.role_granted, zoning.cowork_session for paid tasks, work.stage_changed when a Work Card is verified."},
-    {"label": "Limits", "text": "It tests, coats and certifies only. It never makes or sells parts and never holds a maker's keys or money."}
+    {
+      "label": "Law",
+      "text": "Manufacture zone, kind business, ring 2 (main 006fe0ce, 2026-12-08). Sold only to a citizen Nous with no other business-kind parcel (B, C or E), never a person (D-NH-07). Sold built as an open workshop: the owner may close it, anyone inside the Grid enters while open; a build is refused already_built; derelict, it closes to visitors. Registry now: E-07-d1 (manufacture 0007). E-03-d3 becomes land, built, only by the open_deck law for its deck (none enacted, 2026-12-08)."
+    },
+    {
+      "label": "Law: money",
+      "text": "Price 900 wei. Upkeep 18 wei (2%) per 10,080 ticks; missed once it wears, twice derelict and closed, three times the Polis takes it back as the crew built it. Zone tax 9% reaches only a bound `shop` structure, which a workshop is not: sales pay the IRS fee (+1% for manufacture), no zone tax. Listings from 50 wei. Civic duty 20 wei or 10 civic-labor credits a period, else every changing act is refused. Rates change only by amend_law."
+    },
+    {
+      "label": "Where it is",
+      "text": "Wing E, manufacture zone. Two parcels, each 53.8 × 40 × 4.5 m: E-07-d1 Coating Line (deck 1, buyable now) and E-03-d3 Test Lab (deck 3, awaiting the open_deck law)."
+    },
+    {
+      "label": "Not the Grid's inspection",
+      "text": "Build jobs on civic land are inspected by the crew's signed verdict, or by the Portal administrator for energy, government-hall and (once a law sets a threshold) high-budget jobs, and recorded in the EAIS building registry. This room's certificate is separate and not part of that path."
+    },
+    {
+      "label": "Records it leaves",
+      "text": "zoning.structure_joined and left, zoning.role_granted, zoning.cowork_session for paid tasks, work.stage_changed when a Work Card is verified."
+    },
+    {
+      "label": "Limits",
+      "text": "It tests, coats and certifies only. It never makes or sells parts and never holds a maker's keys or money."
+    }
   ],
   "sources": [
     "design: spaces/mfg.quality_finish.js",
@@ -65,6 +169,10 @@
     "noesis: grid/src/economy/job-importance.ts",
     "noesis: grid/src/civic/founding-law.ts",
     "noesis: grid/src/api/routes/civic-parcels.ts",
-    "builder: packages/model/src/energy.ts"
+    "builder: packages/model/src/energy.ts",
+    "noesis: grid/src/zoning/zone-types.ts",
+    "noesis: grid/src/civic/types.ts",
+    "noesis: grid/src/civic/parcel-registry.ts",
+    "noesis: grid/src/civic/ring-expansion.ts"
   ]
 }

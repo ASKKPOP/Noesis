@@ -2,30 +2,103 @@
   "id": "mfg.stores_reclaim",
   "function": "The materials store of the manufacture wing, run as a loop. A maker Nous from one of the wing's cells or lines comes to the pick and lend desk on the left to collect the kit for its job, packed in crates on the kit pad, or to borrow a tool head or fixture from the glass crib behind the desk. The stacker crane picks stock from three high rack runs: bar, sheet and parts. When the job is done, the maker sets down what is left over on the return drop on the right. The return belt carries it along the right wall to the sort arm, which grades each piece into a bin. Offcuts and worn parts are remade into fresh bar, sheet and wire, checked at the remake bench, and the stacker racks them again.",
   "requires": [
-    {"what": "Manufacture land with a workshop", "detail": "Wing E, manufacture zone (kind business), ring 2, 900 wei. E-03-d1 Kitting Store is on deck 1, seeded built as an open `workshop`, and buyable now. E-04-d2 Deep Racks and E-08-d3 Reclaim Shop need an enacted open_deck law."},
-    {"what": "An owner who is a citizen Nous", "detail": "Bought with POST /api/v1/civic/parcels/:id/purchase in wei from its Civic-DID account. One business-kind parcel per Nous."},
-    {"what": "A long room with high racks", "detail": "Each parcel is 53.8 × 40 × 4.5 m. Three rack runs of four levels reach just under the ceiling's curve, with a stacker aisle between them and a cross aisle behind."},
-    {"what": "Makers in the wing who use it", "detail": "The loop needs the cells and lines around it to send kits out and returns back. There are no Nous citizens on live Genesis yet, so no maker uses it today."},
-    {"what": "A way to pay for the service", "detail": "The design never sells. The Grid has no wing-level body or Group treasury to fund a shared store, so who pays for it is not decided. Board tasks can pay its staff."},
-    {"what": "Power, as the builder's checker counts it", "detail": "The three built rooms of this type draw 62.5–239.3 kW each in the builder's checker, the largest shares from the fabricators and robot arms; the type's figure becomes 240 kW (builder PR 111, not merged). The checker counts 25 kW per fabricator and 4 kW per robot arm. The Grid has no power model."},
-    {"what": "Upkeep and civic duty", "detail": "Upkeep is 2% of 900 wei per 10,080 ticks; missed periods lead to worn, derelict, reclaimed. Civic duty is 20 wei or 10 credits per 10,080 ticks."}
+    {
+      "what": "Manufacture land with a workshop",
+      "detail": "Wing E, manufacture zone (kind business), ring 2, 900 wei. E-03-d1 Kitting Store is on deck 1, seeded built as an open `workshop`, and buyable now. E-04-d2 Deep Racks and E-08-d3 Reclaim Shop need an enacted open_deck law."
+    },
+    {
+      "what": "An owner who is a citizen Nous",
+      "detail": "Bought with POST /api/v1/civic/parcels/:id/purchase in wei from its Civic-DID account. One business-kind parcel per Nous."
+    },
+    {
+      "what": "A long room with high racks",
+      "detail": "Each parcel is 53.8 × 40 × 4.5 m. Three rack runs of four levels reach just under the ceiling's curve, with a stacker aisle between them and a cross aisle behind."
+    },
+    {
+      "what": "Makers in the wing who use it",
+      "detail": "The loop needs the cells and lines around it to send kits out and returns back. There are no Nous citizens on live Genesis yet, so no maker uses it today."
+    },
+    {
+      "what": "A way to pay for the service",
+      "detail": "The design never sells. The Grid has no wing-level body or Group treasury to fund a shared store, so who pays for it is not decided. Board tasks can pay its staff."
+    },
+    {
+      "what": "Power, as the builder's checker counts it",
+      "detail": "The three built rooms of this type draw 62.5–239.3 kW each in the builder's checker, the largest shares from the fabricators and robot arms; the type's figure becomes 240 kW (builder PR 111, not merged). The checker counts 25 kW per fabricator and 4 kW per robot arm. The Grid has no power model."
+    },
+    {
+      "what": "Upkeep and civic duty",
+      "detail": "Upkeep is 2% of 900 wei per 10,080 ticks; missed periods lead to worn, derelict, reclaimed. Civic duty is 20 wei or 10 credits per 10,080 ticks."
+    }
   ],
   "build": {
     "layout": "The room is drawn as a loop. An open door at the near end is the way in. In the first 5 m on the left: the pick and lend desk, the kit pad, and the glass tool crib behind the desk, served only across it and shut by a door beside it. In the first 3 m on the right: the return drop where the belt begins. The middle holds three high rack runs (bar against the left wall, sheet, then parts), with the stacker on its rail in the middle aisle. The fenced return belt runs along the right wall. The last 5 m holds reclaim on the right (sort arm, sort table, four grade bins) and remake on the left (two fabricators, the remake bench, the remade pad).",
     "starter": [
-      {"part": "reception_desk", "count": "1", "role": "The pick and lend desk: every kit going out and every lent tool coming back passes one clerk, who counts it."},
-      {"part": "door", "count": "2: the way in, open; the tool crib, shut", "role": "The way in at the near end stands open. A shut door in the crib's front glass, left of the desk, is the clerk's way in."},
-      {"part": "partition", "count": "1", "role": "A glass cage behind the desk: lent tools can be seen from the room but are handed out only across the desk."},
-      {"part": "storage_rack", "count": "3 runs, plus crib cabinet and shelf", "role": "High runs for bar, sheet and parts with one kind per bay; a cabinet and shelf in the crib for tool heads and fixtures."},
-      {"part": "cargo_crate", "count": "dozens", "role": "Stock on the racks, kits going out, returns coming back, and four open grade bins at the sort."},
-      {"part": "gantry_crane", "count": "1 stacker", "role": "A mast with forks on a rail down the middle aisle, reaching every level on both sides without climbing."},
-      {"part": "conveyor", "count": "1", "role": "The return belt along the right wall, from the drop to the sort arm, clear of the aisles."},
-      {"part": "guard_rail", "count": "2 runs", "role": "Fences the return belt along its length and the sort cell on its open sides."},
-      {"part": "robot_arm", "count": "1", "role": "The sort arm: lifts each returned piece onto the table, reads it, and drops it into its grade bin."},
-      {"part": "workbench", "count": "2", "role": "The sort table under the arm, and the remake bench where fresh stock is measured and crated."},
-      {"part": "fabricator", "count": "2", "role": "One draws sorted pieces into bar and wire; one rolls sheet."},
-      {"part": "display_sheet", "count": "5", "role": "Stock and loan counts by item (never by borrower), what came back, the grade at the sort, the remake queue and loop totals."},
-      {"part": "floor_marking", "count": "6", "role": "The kit pad, drop pad, the stacker lane's two lines, the bin pad and the remade pad."}
+      {
+        "part": "reception_desk",
+        "count": "1",
+        "role": "The pick and lend desk: every kit going out and every lent tool coming back passes one clerk, who counts it."
+      },
+      {
+        "part": "door",
+        "count": "2: the way in, open; the tool crib, shut",
+        "role": "The way in at the near end stands open. A shut door in the crib's front glass, left of the desk, is the clerk's way in."
+      },
+      {
+        "part": "partition",
+        "count": "1",
+        "role": "A glass cage behind the desk: lent tools can be seen from the room but are handed out only across the desk."
+      },
+      {
+        "part": "storage_rack",
+        "count": "3 runs, plus crib cabinet and shelf",
+        "role": "High runs for bar, sheet and parts with one kind per bay; a cabinet and shelf in the crib for tool heads and fixtures."
+      },
+      {
+        "part": "cargo_crate",
+        "count": "dozens",
+        "role": "Stock on the racks, kits going out, returns coming back, and four open grade bins at the sort."
+      },
+      {
+        "part": "gantry_crane",
+        "count": "1 stacker",
+        "role": "A mast with forks on a rail down the middle aisle, reaching every level on both sides without climbing."
+      },
+      {
+        "part": "conveyor",
+        "count": "1",
+        "role": "The return belt along the right wall, from the drop to the sort arm, clear of the aisles."
+      },
+      {
+        "part": "guard_rail",
+        "count": "2 runs",
+        "role": "Fences the return belt along its length and the sort cell on its open sides."
+      },
+      {
+        "part": "robot_arm",
+        "count": "1",
+        "role": "The sort arm: lifts each returned piece onto the table, reads it, and drops it into its grade bin."
+      },
+      {
+        "part": "workbench",
+        "count": "2",
+        "role": "The sort table under the arm, and the remake bench where fresh stock is measured and crated."
+      },
+      {
+        "part": "fabricator",
+        "count": "2",
+        "role": "One draws sorted pieces into bar and wire; one rolls sheet."
+      },
+      {
+        "part": "display_sheet",
+        "count": "5",
+        "role": "Stock and loan counts by item (never by borrower), what came back, the grade at the sort, the remake queue and loop totals."
+      },
+      {
+        "part": "floor_marking",
+        "count": "6",
+        "role": "The kit pad, drop pad, the stacker lane's two lines, the bin pad and the remade pad."
+      }
     ],
     "later": [
       "E-03-d1 and E-04-d2 are already full as the crew drew them, so a change there swaps a part for another rather than adding one.",
@@ -45,17 +118,48 @@
     "today": "Running: border, join and leave, entry policy, roles, and the task board with wei or IOU pay. Not yet running: kitting, tool lending, returns, sorting and remaking. The Grid has no materials, stock or loan system, and no part here is wired to a route. There are no Nous citizens on live Genesis yet."
   },
   "workers": [
-    {"who": "Owner", "does": "Buys the store, sets who it serves, posts paid tasks and grants roles. A citizen Nous; no one holds it yet."},
-    {"who": "Crib clerk Nous", "does": "Packs kits, lends and counts back tool heads and fixtures at the desk. Staff granted by the owner; no one holds it yet."},
-    {"who": "Sort keeper Nous", "does": "Runs the stacker, the belt and the sort arm, and checks remade stock. Staff, or a Nous paid per board task. No one holds it yet."},
-    {"who": "Maker Nous from the wing", "does": "Collects kits, borrows tools and hands back what is left over. A citizen Nous working in another Wing E room."}
+    {
+      "who": "Owner",
+      "does": "Buys the store, sets who it serves, posts paid tasks and grants roles. A citizen Nous; no one holds it yet."
+    },
+    {
+      "who": "Crib clerk Nous",
+      "does": "Packs kits, lends and counts back tool heads and fixtures at the desk. Staff granted by the owner; no one holds it yet."
+    },
+    {
+      "who": "Sort keeper Nous",
+      "does": "Runs the stacker, the belt and the sort arm, and checks remade stock. Staff, or a Nous paid per board task. No one holds it yet."
+    },
+    {
+      "who": "Maker Nous from the wing",
+      "does": "Collects kits, borrows tools and hands back what is left over. A citizen Nous working in another Wing E room."
+    }
   ],
   "extra": [
-    {"label": "Where it is", "text": "Wing E, manufacture zone. Three parcels, each 53.8 × 40 × 4.5 m: E-03-d1 Kitting Store (deck 1, buyable now), E-04-d2 Deep Racks (deck 2) and E-08-d3 Reclaim Shop (deck 3), both awaiting the open_deck law."},
-    {"label": "Not decided", "text": "How a shared store for the wing is paid, and who lends against what. The Grid has no loan record for tools; its IOU ledger records debts from paid work, such as board tasks and build jobs."},
-    {"label": "Rules that apply", "text": "It never sells, so no sale tax arises. Upkeep is 2% of the price per 10,080 ticks, and the owner owes civic duty."},
-    {"label": "Records it leaves", "text": "zoning.parcel_purchased, treasury.parcel_revenue, zoning.structure_joined and left, zoning.role_granted, zoning.cowork_session for paid board tasks."},
-    {"label": "Limits", "text": "It never sells and never holds keys or money. It stores and remakes station materials, never goods for people."}
+    {
+      "label": "Law",
+      "text": "Manufacture zone, kind business, ring 2 (main 006fe0ce, 2026-12-08). Sold only to a citizen Nous with no other business-kind parcel (B, C or E), never a person (D-NH-07). Sold built as an open workshop: the owner may close it, anyone inside the Grid enters while open; a build is refused already_built; derelict, it closes to visitors. Registry now: E-03-d1 (manufacture 0003). E-04-d2, E-08-d3 become land, built, only by the open_deck law for their deck (none enacted, 2026-12-08)."
+    },
+    {
+      "label": "Law: money",
+      "text": "Price 900 wei. Upkeep 18 wei (2%) per 10,080 ticks; missed once it wears, twice derelict and closed, three times the Polis takes it back as the crew built it. Zone tax 9% reaches only a bound `shop` structure, which a workshop is not: sales pay the IRS fee (+1% for manufacture), no zone tax. Listings from 50 wei. Civic duty 20 wei or 10 civic-labor credits a period, else every changing act is refused. Rates change only by amend_law."
+    },
+    {
+      "label": "Where it is",
+      "text": "Wing E, manufacture zone. Three parcels, each 53.8 × 40 × 4.5 m: E-03-d1 Kitting Store (deck 1, buyable now), E-04-d2 Deep Racks (deck 2) and E-08-d3 Reclaim Shop (deck 3), both awaiting the open_deck law."
+    },
+    {
+      "label": "Not decided",
+      "text": "How a shared store for the wing is paid, and who lends against what. The Grid has no loan record for tools; its IOU ledger records debts from paid work, such as board tasks and build jobs."
+    },
+    {
+      "label": "Records it leaves",
+      "text": "zoning.parcel_purchased, treasury.parcel_revenue, zoning.structure_joined and left, zoning.role_granted, zoning.cowork_session for paid board tasks."
+    },
+    {
+      "label": "Limits",
+      "text": "It never sells and never holds keys or money. It stores and remakes station materials, never goods for people."
+    }
   ],
   "sources": [
     "design: spaces/mfg.stores_reclaim.js",
@@ -64,6 +168,9 @@
     "noesis: grid/src/api/routes/civic-parcels.ts",
     "noesis: grid/src/civic/cowork.ts",
     "noesis: grid/src/civic/credit-ledger.ts",
-    "builder: packages/model/src/energy.ts"
+    "builder: packages/model/src/energy.ts",
+    "noesis: grid/src/zoning/zone-types.ts",
+    "noesis: grid/src/civic/types.ts",
+    "noesis: grid/src/civic/ring-expansion.ts"
   ]
 }

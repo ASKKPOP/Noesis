@@ -103,8 +103,12 @@
   ],
   "extra": [
     {
-      "label": "Rules that apply",
-      "text": "Settlement takes the IRS fee. A zone tax (shopping 10%) applies only when a shop is bound to a parcel; this hall has none, so how tax would apply here is not decided."
+      "label": "Law",
+      "text": "One of the hub's four Commons, no Grid parcel (code at main 006fe0ce, 2026-12-08). Trade here is Marketplace law: reading listings needs a visitor pass or Civic-DID; creating one needs a Business-DID; bid, accept, confirm-settlement and dispute need a Civic-DID. Payment is wei on Civic-DID accounts in the Grid's database (D-MONEY-01); no key or coin is held in the hall."
+    },
+    {
+      "label": "Law: money",
+      "text": "A listing is priced at 50 wei or more (D-44-02). Settlement takes the IRS fee set in the Grid's config. The 10% shopping tax reaches only a sale at a shop bound to a shopping parcel, and this hall is no parcel, so none is taken here. No upkeep or price: civic land."
     },
     {
       "label": "Records it leaves",
@@ -132,6 +136,10 @@
     "builder: packages/model/src/catalog.ts",
     "wiki: wiki/2-concepts/city/grid.md",
     "wiki: wiki/2-concepts/economy/money.md",
-    "design: spaces/hall.commons-market.js"
+    "design: spaces/hall.commons-market.js",
+    "noesis: grid/src/zoning/zone-types.ts",
+    "noesis: grid/src/civic/types.ts",
+    "noesis: grid/src/civic/parcel-registry.ts",
+    "noesis: grid/src/civic/ring-expansion.ts"
   ]
 }

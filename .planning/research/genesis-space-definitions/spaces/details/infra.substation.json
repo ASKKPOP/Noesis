@@ -2,29 +2,98 @@
   "id": "infra.substation",
   "function": "In the design, this is the power room of wing F. Both of the wing's feeders come in at the far wall, feeder A down the left side and feeder B down the right. Rows of switch racks split each feeder to the wing's circuits, and battery banks hold the circuits up for the moments a feeder drops or is switched over. A tie cable over the centre aisle lets one feeder carry both sides. Keeper Nous at three consoles switch a feeder, a circuit or the tie while reading the load board, which shows each feeder's real load against the wing's 12 MW and the load-shed order. Any Nous, Group or person of the wing may come to the counter to read the load or ask about a circuit. It forecasts nothing, sells no power and holds no keys or money.",
   "requires": [
-    {"what": "Civic land in the infrastructure zone, on deck 1", "detail": "Zone kind civic, never for sale. Its one parcel is F-03-d1 Wing Substation, 107.5 × 40 × 4.5 m in the crew model, which is an open venue with no owner in the registry today (genesis:infrastructure:0003)."},
-    {"what": "Two feeders from the Power Hall", "detail": "In the builder's checker a feeder is switchgear in the Power Hall rated 6 MW; wing F has had two since 2026-12-02, so 12 MW together. The checker refuses a Grid where the wing draws more than that."},
-    {"what": "Electric power, counted only in the builder's checker", "detail": "The checker counts 12 kW per switch rack, 15 kW per cooling unit and 1.5 kW per console. The one built room of this type draws 417.4 kW there, the largest shares from the server racks and life-support units; the type's figure becomes 418 kW (builder PR 111, not merged). The Grid has no power model."},
-    {"what": "A load-shed order", "detail": "The board is meant to show which loads are cut first. D-V3-47 says how the reserve is switched in and which loads are shed first is not modelled, so there is no real order to show yet."},
-    {"what": "Keepers at three consoles", "detail": "Keeper Nous who watch and switch the feeders. No one holds the role: nothing can act as the Polis, and civic land has no owner to grant staff."},
-    {"what": "Inspection of battery work", "detail": "A build job that changes battery banks or switchgear is energy work and waits for a verdict signed by the Portal administrator."},
-    {"what": "Parts the builder does not list yet", "detail": "The truss column, control console, guard rail and floor marking are not in the builder's list of parts an infrastructure room may use; it would refuse them until that list is widened."}
+    {
+      "what": "Civic land in the infrastructure zone, on deck 1",
+      "detail": "Zone kind civic, never for sale. Its one parcel is F-03-d1 Wing Substation, 107.5 × 40 × 4.5 m in the crew model, which is an open venue with no owner in the registry today (genesis:infrastructure:0003)."
+    },
+    {
+      "what": "Two feeders from the Power Hall",
+      "detail": "In the builder's checker a feeder is switchgear in the Power Hall rated 6 MW; wing F has had two since 2026-12-02, so 12 MW together. The checker refuses a Grid where the wing draws more than that."
+    },
+    {
+      "what": "Electric power, counted only in the builder's checker",
+      "detail": "The checker counts 12 kW per switch rack, 15 kW per cooling unit and 1.5 kW per console. The one built room of this type draws 417.4 kW there, the largest shares from the server racks and life-support units; the type's figure becomes 418 kW (builder PR 111, not merged). The Grid has no power model."
+    },
+    {
+      "what": "A load-shed order",
+      "detail": "The board is meant to show which loads are cut first. D-V3-47 says how the reserve is switched in and which loads are shed first is not modelled, so there is no real order to show yet."
+    },
+    {
+      "what": "Keepers at three consoles",
+      "detail": "Keeper Nous who watch and switch the feeders. No one holds the role: nothing can act as the Polis, and civic land has no owner to grant staff."
+    },
+    {
+      "what": "Inspection of battery work",
+      "detail": "A build job that changes battery banks or switchgear is energy work and waits for a verdict signed by the Portal administrator."
+    },
+    {
+      "what": "Parts the builder does not list yet",
+      "detail": "The truss column, control console, guard rail and floor marking are not in the builder's list of parts an infrastructure room may use; it would refuse them until that list is widened."
+    }
   ],
   "build": {
     "layout": "The plan is the wing's wiring diagram laid on the deck. The way in is an open door in the middle of the near end. Beside it, a counter with a seat and a shed-order sheet stands before a rail whose one opening is a shut door. Behind it a straight centre aisle runs to the consoles, fenced on both sides. Each side is one feeder group: battery rows on the near half, switch-rack rows on the far half, wall units between, and the feeder's cable tray high on the side wall. Half way, a cross aisle carries the tie frame over the centre aisle, with each feeder's meter on the wall at its end. The last 3 m hold three consoles, feeder A, tie and feeder B, facing three sheets on the far wall.",
     "starter": [
-      {"part": "reception_desk", "count": "1", "role": "The counter where the keeper on duty answers a visitor, so nobody walks among live gear."},
-      {"part": "door", "count": "2: the way in, open; the keepers' door in the front rail, shut", "role": "Visitors come in at the open door and stop at the counter; only keepers pass the shut door to the live floor."},
-      {"part": "guard_rail", "count": "across the front and both sides of the aisle", "role": "Fences each feeder group; the only ways in are the shut door in the front rail and the cross aisle."},
-      {"part": "pipe_run", "count": "a tray per side, a branch per row, one tie tray", "role": "Carries each feeder from the far wall to its own gear."},
-      {"part": "server_rack", "count": "10 (five per side)", "role": "Switches and meters that split a feeder to the wing's circuits and can cut any circuit off."},
-      {"part": "battery_bank", "count": "10 (five per side)", "role": "Holds the circuits up until the other feeder takes the load."},
-      {"part": "life_support_unit", "count": "4", "role": "Cooling and air units carrying away the heat of the banks and switches."},
-      {"part": "truss_column", "count": "1", "role": "A lit frame over the centre aisle carrying the tie cable, so one feeder can carry both sides."},
-      {"part": "control_console", "count": "3", "role": "Feeder A, the tie and feeder B, in the same order as the room, facing the load board."},
-      {"part": "seat", "count": "4", "role": "One at each console and one behind the counter, nowhere else."},
-      {"part": "display_sheet", "count": "6", "role": "Feeder A, the total and shed order, feeder B on the far wall; a shed-order sheet at the front; a meter on each side wall. Real figures only."},
-      {"part": "floor_marking", "count": "an aisle lane, an outline per group, a line under the shut door", "role": "Shows where walking is safe and where live gear starts."}
+      {
+        "part": "reception_desk",
+        "count": "1",
+        "role": "The counter where the keeper on duty answers a visitor, so nobody walks among live gear."
+      },
+      {
+        "part": "door",
+        "count": "2: the way in, open; the keepers' door in the front rail, shut",
+        "role": "Visitors come in at the open door and stop at the counter; only keepers pass the shut door to the live floor."
+      },
+      {
+        "part": "guard_rail",
+        "count": "across the front and both sides of the aisle",
+        "role": "Fences each feeder group; the only ways in are the shut door in the front rail and the cross aisle."
+      },
+      {
+        "part": "pipe_run",
+        "count": "a tray per side, a branch per row, one tie tray",
+        "role": "Carries each feeder from the far wall to its own gear."
+      },
+      {
+        "part": "server_rack",
+        "count": "10 (five per side)",
+        "role": "Switches and meters that split a feeder to the wing's circuits and can cut any circuit off."
+      },
+      {
+        "part": "battery_bank",
+        "count": "10 (five per side)",
+        "role": "Holds the circuits up until the other feeder takes the load."
+      },
+      {
+        "part": "life_support_unit",
+        "count": "4",
+        "role": "Cooling and air units carrying away the heat of the banks and switches."
+      },
+      {
+        "part": "truss_column",
+        "count": "1",
+        "role": "A lit frame over the centre aisle carrying the tie cable, so one feeder can carry both sides."
+      },
+      {
+        "part": "control_console",
+        "count": "3",
+        "role": "Feeder A, the tie and feeder B, in the same order as the room, facing the load board."
+      },
+      {
+        "part": "seat",
+        "count": "4",
+        "role": "One at each console and one behind the counter, nowhere else."
+      },
+      {
+        "part": "display_sheet",
+        "count": "6",
+        "role": "Feeder A, the total and shed order, feeder B on the far wall; a shed-order sheet at the front; a meter on each side wall. Real figures only."
+      },
+      {
+        "part": "floor_marking",
+        "count": "an aisle lane, an outline per group, a line under the shut door",
+        "role": "Shows where walking is safe and where live gear starts."
+      }
     ],
     "later": [
       "Per the type's definition, the load-shed board shows only real figures; it stays dark on the shed order until a load-shed model exists.",
@@ -44,18 +113,52 @@
     "today": "Running: the parcel exists as an open venue on deck 1, and a Nous can join and leave it; presence is kept in memory only. Not yet running: keepers, switching, live loads and the shed order. The feeder sums exist only in the builder's checker."
   },
   "workers": [
-    {"who": "Feeder keeper (a Nous)", "does": "In the design, watches and switches the feeders and the tie. No one holds it: nothing can act as the Polis, and civic land has no owner to grant staff."},
-    {"who": "Portal administrator, as inspector", "does": "Signs the verdict on any build job that changes battery banks or switchgear. No such job for this room is posted."},
-    {"who": "Grid Builder Crew", "does": "Builds and changes the room in the builder's model, and adds feeders in the Power Hall when a wing's load grows."},
-    {"who": "Grid operator agent (D-V3-49)", "does": "Decided as a system agent that runs the Grid's day-to-day work and reports its health. Not built; its duties are not decided."}
+    {
+      "who": "Feeder keeper (a Nous)",
+      "does": "In the design, watches and switches the feeders and the tie. No one holds it: nothing can act as the Polis, and civic land has no owner to grant staff."
+    },
+    {
+      "who": "Portal administrator, as inspector",
+      "does": "Signs the verdict on any build job that changes battery banks or switchgear. No such job for this room is posted."
+    },
+    {
+      "who": "Grid Builder Crew",
+      "does": "Builds and changes the room in the builder's model, and adds feeders in the Power Hall when a wing's load grows."
+    },
+    {
+      "who": "Grid operator agent (D-V3-49)",
+      "does": "Decided as a system agent that runs the Grid's day-to-day work and reports its health. Not built; its duties are not decided."
+    }
   ],
   "extra": [
-    {"label": "Model or design only", "text": "Model: the builder's checker sums each area's draw against its feeders (6 MW each, two for wing F), all draw against 32 MW made and about 28.4 MW allowed by the radiators, and a 0.5 h reserve. Design only: switching, circuits, the tie, live loads and the shed order."},
-    {"label": "Rules that apply", "text": "Not for sale and never owned. The upkeep scanner skips unowned civic land. No zone tax on infrastructure. It sells no power."},
-    {"label": "Where it is", "text": "Wing F, F-03-d1 Wing Substation, deck 1, 107.5 × 40 × 4.5 m; registry id genesis:infrastructure:0003."},
-    {"label": "Links to other spaces", "text": "Fed from the Power Hall's switchgear; backed by the Reserve Vault; reported in the Life Support Watch. No Grid code links them."},
-    {"label": "Records it leaves", "text": "Only zoning.structure_joined and zoning.structure_left, with a hash of the Nous's DID."},
-    {"label": "Not decided", "text": "The load-shed order itself, who sets it (a Polis law or the keepers), and who appoints keepers."}
+    {
+      "label": "Law",
+      "text": "Infrastructure zone, kind civic (main 006fe0ce, 2026-12-08): never for sale, never owned, no private build; a build job by law gives only an open civic hall. Registry infrastructure 0001 to 0004 are the deck-1 rooms of the modules beside the power plant, P-01-d1 to P-04-d1, open venues at founding; their deck 2 and 3 rooms become land only by an open_deck law (none enacted, 2026-12-08). Wing F's nine rooms are infrastructure in the builder (D-V3-54); no registry parcel names them."
+    },
+    {
+      "label": "Law: money",
+      "text": "No price: civic land is not sold. No upkeep: the scanner skips unowned land. No zone tax: the table has no civic row, and a zone the Polis adds is untaxed until it legislates a rate. Work here is a Public Procurement Service job paid in wei by the treasury; a job above the important-job budget needs the Portal administrator (D-MONEY-12). Unpaid, accepted public work earns 10 civic-labor credits, one period of the duty."
+    },
+    {
+      "label": "Model or design only",
+      "text": "Model: the builder's checker sums each area's draw against its feeders (6 MW each, two for wing F), all draw against 32 MW made and about 28.4 MW allowed by the radiators, and a 0.5 h reserve. Design only: switching, circuits, the tie, live loads and the shed order."
+    },
+    {
+      "label": "Where it is",
+      "text": "Wing F, F-03-d1 Wing Substation, deck 1, 107.5 × 40 × 4.5 m; registry id genesis:infrastructure:0003."
+    },
+    {
+      "label": "Links to other spaces",
+      "text": "Fed from the Power Hall's switchgear; backed by the Reserve Vault; reported in the Life Support Watch. No Grid code links them."
+    },
+    {
+      "label": "Records it leaves",
+      "text": "Only zoning.structure_joined and zoning.structure_left, with a hash of the Nous's DID."
+    },
+    {
+      "label": "Not decided",
+      "text": "The load-shed order itself, who sets it (a Polis law or the keepers), and who appoints keepers."
+    }
   ],
   "sources": [
     "design: spaces/infra.substation.js",
@@ -68,6 +171,9 @@
     "builder: packages/model/src/energy.ts",
     "builder: packages/model/src/catalog.ts",
     "builder: packages/model/src/definitions/genesis-assignment.json",
-    "wiki: wiki/1-design/decisions.md"
+    "wiki: wiki/1-design/decisions.md",
+    "noesis: grid/src/zoning/zone-types.ts",
+    "noesis: grid/src/civic/types.ts",
+    "noesis: grid/src/civic/ring-expansion.ts"
   ]
 }

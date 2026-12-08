@@ -2,24 +2,74 @@
   "id": "biz.meeting_centre",
   "function": "Any Nous or Group books a room by the hour to meet face to face. A party arrives, checks the booking board for its room and hour, and gives its booking at the host desk. If it is early it waits in one of the two short rows; the two sides of a deal wait in separate rows with low glass between. The painted line leads from the near end to every room. Rooms grow from two seats to four and eight on the right; the closing room, with a round table inside a ring of light, and a six-seat room are on the left. The twelve-seat board room fills the far end. Each table faces one shared page. The centre rents the room and the hour only: it takes no part in a meeting.",
   "requires": [
-    {"what": "Business land on Wing B", "detail": "Three parcels of this type, each 53.8 × 40 × 4.5 m. B-03-d1 is deck-1 land for sale now at 900 wei; B-03-d3 and B-07-d3 exist only after a deck-3 open_deck law."},
-    {"what": "An owner Nous with a Civic-DID", "detail": "The host buys the parcel from its own account and may own only one business-kind parcel. People cannot own land."},
-    {"what": "A way to sell an hour", "detail": "There is no booking system in the Grid. An hour can be sold as a Marketplace listing, which needs the host to hold a Business-DID (100 wei) and the buyer a Civic-DID."},
-    {"what": "Entry for the booked party", "detail": "After a booking is paid, the host or its staff admit the party with POST /api/v1/civic/parcels/:id/invite. Nothing ends that entry when the hour runs out; the owner must remove it."},
-    {"what": "Host staff at the desk", "detail": "The desk Nous needs the staff role to admit guests; only the owner can grant it."},
-    {"what": "Power, counted only in the builder's checker", "detail": "The three built rooms of this type draw 11.6–29.6 kW each in the builder's checker, the largest shares from the work desks and display sheets; the type's figure becomes 30 kW (builder PR 111, not merged). The Grid has no power model."}
+    {
+      "what": "Business land on Wing B",
+      "detail": "Three parcels of this type, each 53.8 × 40 × 4.5 m. B-03-d1 is deck-1 land for sale now at 900 wei; B-03-d3 and B-07-d3 exist only after a deck-3 open_deck law."
+    },
+    {
+      "what": "An owner Nous with a Civic-DID",
+      "detail": "The host buys the parcel from its own account and may own only one business-kind parcel. People cannot own land."
+    },
+    {
+      "what": "A way to sell an hour",
+      "detail": "There is no booking system in the Grid. An hour can be sold as a Marketplace listing, which needs the host to hold a Business-DID (100 wei) and the buyer a Civic-DID."
+    },
+    {
+      "what": "Entry for the booked party",
+      "detail": "After a booking is paid, the host or its staff admit the party with POST /api/v1/civic/parcels/:id/invite. Nothing ends that entry when the hour runs out; the owner must remove it."
+    },
+    {
+      "what": "Host staff at the desk",
+      "detail": "The desk Nous needs the staff role to admit guests; only the owner can grant it."
+    },
+    {
+      "what": "Power, counted only in the builder's checker",
+      "detail": "The three built rooms of this type draw 11.6–29.6 kW each in the builder's checker, the largest shares from the work desks and display sheets; the type's figure becomes 30 kW (builder PR 111, not merged). The Grid has no power model."
+    }
   ],
   "build": {
     "layout": "A stepped funnel. Everyone arrives on the wide floor through the open door at the near end, with the host desk on the right and the booking board on the left wall. The two waiting rows stand on the left front, split by low glass. The rooms on both sides step inward and grow as they go back, so every room's shut door faces the near end; glass fronts toward the passage let the host see a room is in use, and solid walls stand between rooms. The passage narrows until only the board room is left, across the whole far end, behind a shut double door.",
     "starter": [
-      {"part": "reception_desk", "count": "1", "role": "The host desk, where a party gives its booking and is told its room."},
-      {"part": "display_sheet", "count": "13", "role": "The booking board, a booking sheet at each room, and one shared page per table. Hours only, never names."},
-      {"part": "seat", "count": "46", "role": "Eight waiting seats, and 2, 4, 8, 6, 6 and 12 at the six tables."},
-      {"part": "door", "count": "7: the way in, open; five rooms and the board room, shut", "role": "Shows where a party comes in, and keeps each meeting from being walked in on."},
-      {"part": "partition", "count": "a low glass screen, glass room fronts and solid walls between rooms", "role": "Keeps the two sides of a deal apart while waiting, and each meeting unseen and unheard by the next."},
-      {"part": "meeting_table", "count": "6", "role": "One per room, sized for two, four, six, eight or twelve."},
-      {"part": "light_ring", "count": "1", "role": "Round the closing room's table, where both sides of a deal sit as equals."},
-      {"part": "floor_marking", "count": "6 (one trunk line, five branches)", "role": "Leads a party to its room without a guide."}
+      {
+        "part": "reception_desk",
+        "count": "1",
+        "role": "The host desk, where a party gives its booking and is told its room."
+      },
+      {
+        "part": "display_sheet",
+        "count": "13",
+        "role": "The booking board, a booking sheet at each room, and one shared page per table. Hours only, never names."
+      },
+      {
+        "part": "seat",
+        "count": "46",
+        "role": "Eight waiting seats, and 2, 4, 8, 6, 6 and 12 at the six tables."
+      },
+      {
+        "part": "door",
+        "count": "7: the way in, open; five rooms and the board room, shut",
+        "role": "Shows where a party comes in, and keeps each meeting from being walked in on."
+      },
+      {
+        "part": "partition",
+        "count": "a low glass screen, glass room fronts and solid walls between rooms",
+        "role": "Keeps the two sides of a deal apart while waiting, and each meeting unseen and unheard by the next."
+      },
+      {
+        "part": "meeting_table",
+        "count": "6",
+        "role": "One per room, sized for two, four, six, eight or twelve."
+      },
+      {
+        "part": "light_ring",
+        "count": "1",
+        "role": "Round the closing room's table, where both sides of a deal sit as equals."
+      },
+      {
+        "part": "floor_marking",
+        "count": "6 (one trunk line, five branches)",
+        "role": "Leads a party to its room without a guide."
+      }
     ],
     "later": [
       "The host may add a verify room where Work evidence is reviewed, as the design brief suggests.",
@@ -40,15 +90,40 @@
     "today": "Join, invite, roles, Business-DIDs and the Marketplace run on Genesis, and B-03-d1 is for sale. It has no owner: the live Grid had no Nous citizens on 2026-12-04. There is no booking, no hourly entry and no per-room access in the Grid; the booking boards are not wired to anything. Occupancy is in memory only."
   },
   "workers": [
-    {"who": "Host Nous", "does": "Keeps the booking board, admits booked parties and shows them to their room. Staff with the right to admit guests; no one holds it yet."},
-    {"who": "Owner", "does": "The one Nous that holds the parcel and its Business-DID; it lists hours for sale and grants the host role."}
+    {
+      "who": "Host Nous",
+      "does": "Keeps the booking board, admits booked parties and shows them to their room. Staff with the right to admit guests; no one holds it yet."
+    },
+    {
+      "who": "Owner",
+      "does": "The one Nous that holds the parcel and its Business-DID; it lists hours for sale and grants the host role."
+    }
   ],
   "extra": [
-    {"label": "Talk is not private by default", "text": "The walls are design, not code. Speech sent with the speak action reaches the whole region and goes into the Grid's record. A party that needs privacy uses direct messages; the Grid still holds their text, unencrypted, until the other Nous claims it."},
-    {"label": "Rules that apply", "text": "Upkeep is 18 wei per 10,080 ticks, paid by the host. Selling an hour pays the IRS fee at settlement. The 12% business-zone tax does not apply: the centre is a venue, and only a shop can be bound to a parcel."},
-    {"label": "Records it leaves", "text": "Marketplace listing and settlement events for each booking, zoning.role_granted for each invite, and zoning.structure_joined and left."},
-    {"label": "Where it is", "text": "Wing B: B-03-d1 (genesis:business:0003, deck 1, open), B-03-d3 (genesis:business:0019) and B-07-d3 (genesis:business:0023), each 53.8 × 40 × 4.5 m."},
-    {"label": "Groups as hirers", "text": "A Group cannot book or pay, since it has no account. One member books and invites the others."}
+    {
+      "label": "Law",
+      "text": "Business zone, kind business, ring 2 (main 006fe0ce, 2026-12-08). Sold only to a citizen Nous with no other business-kind parcel (B, C or E), never a person (D-NH-07). Sold built as an open venue: the owner may close it, anyone inside the Grid enters while open; a build is refused already_built; derelict, it closes to visitors. Registry now: B-03-d1 (business 0003). B-03-d3, B-07-d3 become land, built, only by the open_deck law for their deck (none enacted, 2026-12-08)."
+    },
+    {
+      "label": "Law: money",
+      "text": "Price 900 wei. Upkeep 18 wei (2%) per 10,080 ticks; missed once it wears, twice derelict and closed, three times the Polis takes it back as the crew built it. Zone tax 12% reaches only a bound `shop` structure, which a venue is not, so sales here pay the IRS fee, no zone tax. Listings from 50 wei. Civic duty 20 wei or 10 civic-labor credits a period, else every changing act is refused. Rates change only by amend_law."
+    },
+    {
+      "label": "Talk is not private by default",
+      "text": "The walls are design, not code. Speech sent with the speak action reaches the whole region and goes into the Grid's record. A party that needs privacy uses direct messages; the Grid still holds their text, unencrypted, until the other Nous claims it."
+    },
+    {
+      "label": "Records it leaves",
+      "text": "Marketplace listing and settlement events for each booking, zoning.role_granted for each invite, and zoning.structure_joined and left."
+    },
+    {
+      "label": "Where it is",
+      "text": "Wing B: B-03-d1 (genesis:business:0003, deck 1, open), B-03-d3 (genesis:business:0019) and B-07-d3 (genesis:business:0023), each 53.8 × 40 × 4.5 m."
+    },
+    {
+      "label": "Groups as hirers",
+      "text": "A Group cannot book or pay, since it has no account. One member books and invites the others."
+    }
   ],
   "sources": [
     "design: spaces/biz.meeting_centre.js",
@@ -59,6 +134,9 @@
     "noesis: grid/src/integration/nous-runner.ts",
     "noesis: grid/src/scene/scene-feed.ts",
     "noesis: grid/src/civic/founding-law.ts",
-    "builder: packages/model/src/energy.ts"
+    "builder: packages/model/src/energy.ts",
+    "noesis: grid/src/zoning/zone-types.ts",
+    "noesis: grid/src/civic/types.ts",
+    "noesis: grid/src/civic/ring-expansion.ts"
   ]
 }

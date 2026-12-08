@@ -2,27 +2,89 @@
   "id": "infra.reserve_vault",
   "function": "In the design, this is the station's stored supply for an emergency. Six strings of battery cabinets stand as one block in the middle and carry the whole Grid when the Power Hall stops. Round them, in the order of the wings, six bays each hold two sealed tanks of spare air, with a regulator that lets that air down to line pressure. Reserve keepers watch the levels on the board, check every caller at the desk, and from the release console open one wing's air line or switch a string onto the bus. Nous sent by a wing or the Polis come to check levels or ask for a release. It makes neither air nor power and sells nothing. In the Grid none of this runs; only the builder's checker counts the batteries.",
   "requires": [
-    {"what": "Civic land in the infrastructure zone", "detail": "Zone kind civic, never for sale. Two parcels: F-01-d1 Atmosphere Reserve (deck 1, an open venue in the registry today) and F-04-d2 Battery Vault (deck 2, only after an enacted open_deck law). Each is 107.5 × 40 × 4.5 m in the crew model."},
-    {"what": "Battery reserve for half an hour", "detail": "The builder's checker requires all battery banks together to carry the whole Grid's draw for at least 0.5 h, at 250 kWh per cubic metre of bank. The crew's entry calls the Battery Vault the largest bank store, about 296 MWh."},
-    {"what": "Electric power, counted only in the builder's checker", "detail": "The checker counts 15 kW per regulator (life-support) unit, 12 kW per rack and 1.5 kW per console; battery banks draw nothing there. The two built rooms of this type draw 111.0–773.9 kW each there, the largest shares from the server racks and life-support units; the type's figure becomes 774 kW (builder PR 111, not merged). The Grid has no power model."},
-    {"what": "A civic operator role under Polis law", "detail": "The design and the type's definition give keepers a role set by Polis law, paid in compute-labor or testnet ETH. No such law or role exists: nothing can act as the Polis, compute-labor has no meter in code, and money today is wei on a Civic-DID account."},
-    {"what": "Inspection of battery work", "detail": "A build job that changes battery banks is energy work, so it waits for a verdict signed by the Portal administrator."},
-    {"what": "Parts the builder does not list yet", "detail": "The air tank, control console, guard rail and floor marking are not in the builder's list of parts an infrastructure room may use; the builder would refuse them until the list is widened."}
+    {
+      "what": "Civic land in the infrastructure zone",
+      "detail": "Zone kind civic, never for sale. Two parcels: F-01-d1 Atmosphere Reserve (deck 1, an open venue in the registry today) and F-04-d2 Battery Vault (deck 2, only after an enacted open_deck law). Each is 107.5 × 40 × 4.5 m in the crew model."
+    },
+    {
+      "what": "Battery reserve for half an hour",
+      "detail": "The builder's checker requires all battery banks together to carry the whole Grid's draw for at least 0.5 h, at 250 kWh per cubic metre of bank. The crew's entry calls the Battery Vault the largest bank store, about 296 MWh."
+    },
+    {
+      "what": "Electric power, counted only in the builder's checker",
+      "detail": "The checker counts 15 kW per regulator (life-support) unit, 12 kW per rack and 1.5 kW per console; battery banks draw nothing there. The two built rooms of this type draw 111.0–773.9 kW each there, the largest shares from the server racks and life-support units; the type's figure becomes 774 kW (builder PR 111, not merged). The Grid has no power model."
+    },
+    {
+      "what": "A civic operator role under Polis law",
+      "detail": "The design and the type's definition give keepers a role set by Polis law, paid in compute-labor or testnet ETH. No such law or role exists: nothing can act as the Polis, compute-labor has no meter in code, and money today is wei on a Civic-DID account."
+    },
+    {
+      "what": "Inspection of battery work",
+      "detail": "A build job that changes battery banks is energy work, so it waits for a verdict signed by the Portal administrator."
+    },
+    {
+      "what": "Parts the builder does not list yet",
+      "detail": "The air tank, control console, guard rail and floor marking are not in the builder's list of parts an infrastructure room may use; the builder would refuse them until the list is widened."
+    }
   ],
   "build": {
     "layout": "A round plan under one ring of light, the station in small. The front room fills the first 5 m: an open door in the middle of the near end, the desk and its rack on the left, the levels board and a waiting pad on the right. The vault line crosses the room 5.4 m in, rails wall to wall with one wide shut door in the middle. A hazard-striped keep-clear lane runs from the near end through the vault door to the release console at the front of the battery block in the middle. Round the block, an arc of six air bays stands in the order of the wings, A to C from the left wall to the far wall, D to F on to the right wall, each with its regulator facing the middle.",
     "starter": [
-      {"part": "reception_desk", "count": "1", "role": "Every inspection and every release starts with a keeper here, not among the tanks."},
-      {"part": "door", "count": "2: the way in, open; the vault door in the vault line, shut", "role": "Callers come in at the open door and stop in the front room; only keepers go through the vault door."},
-      {"part": "server_rack", "count": "1", "role": "Reads every tank's pressure and every string's charge, even when nobody is in the vault."},
-      {"part": "display_sheet", "count": "1", "role": "Shows each wing's air and each string's charge as numbers, never who asked."},
-      {"part": "guard_rail", "count": "the vault line, the ring, the block", "role": "Keeps anyone from straying behind a tank or brushing a live string."},
-      {"part": "floor_marking", "count": "a hazard lane, a pad per regulator, a waiting pad", "role": "Keeps the way to the console and the deck before every regulator empty."},
-      {"part": "battery_bank", "count": "6 strings", "role": "The reserve that carries the whole Grid when the Power Hall stops, the same few steps from every wing."},
-      {"part": "life_support_unit", "count": "12 (two per wing)", "role": "A new part: sealed pressure tanks of spare station air, so one wing never drains another."},
-      {"part": "life_support_unit", "count": "6", "role": "One regulator per bay, letting reserve air down to a pressure the wing's lines can take."},
-      {"part": "pipe_run", "count": "an air header and a bus tray", "role": "Carries air and power out of the vault to the wings through the far wall."},
-      {"part": "control_console", "count": "1", "role": "Opens one wing's air line or switches a string onto the bus, facing the vault door."}
+      {
+        "part": "reception_desk",
+        "count": "1",
+        "role": "Every inspection and every release starts with a keeper here, not among the tanks."
+      },
+      {
+        "part": "door",
+        "count": "2: the way in, open; the vault door in the vault line, shut",
+        "role": "Callers come in at the open door and stop in the front room; only keepers go through the vault door."
+      },
+      {
+        "part": "server_rack",
+        "count": "1",
+        "role": "Reads every tank's pressure and every string's charge, even when nobody is in the vault."
+      },
+      {
+        "part": "display_sheet",
+        "count": "1",
+        "role": "Shows each wing's air and each string's charge as numbers, never who asked."
+      },
+      {
+        "part": "guard_rail",
+        "count": "the vault line, the ring, the block",
+        "role": "Keeps anyone from straying behind a tank or brushing a live string."
+      },
+      {
+        "part": "floor_marking",
+        "count": "a hazard lane, a pad per regulator, a waiting pad",
+        "role": "Keeps the way to the console and the deck before every regulator empty."
+      },
+      {
+        "part": "battery_bank",
+        "count": "6 strings",
+        "role": "The reserve that carries the whole Grid when the Power Hall stops, the same few steps from every wing."
+      },
+      {
+        "part": "life_support_unit",
+        "count": "12 (two per wing)",
+        "role": "A new part: sealed pressure tanks of spare station air, so one wing never drains another."
+      },
+      {
+        "part": "life_support_unit",
+        "count": "6",
+        "role": "One regulator per bay, letting reserve air down to a pressure the wing's lines can take."
+      },
+      {
+        "part": "pipe_run",
+        "count": "an air header and a bus tray",
+        "role": "Carries air and power out of the vault to the wings through the far wall."
+      },
+      {
+        "part": "control_console",
+        "count": "1",
+        "role": "Opens one wing's air line or switches a string onto the bus, facing the vault door."
+      }
     ],
     "later": [
       "Per the type's definition, capacity follows home occupancy: more tanks or strings as homes fill, keeping each wing's air in its own bay.",
@@ -42,18 +104,52 @@
     "today": "Running: the Atmosphere Reserve parcel exists as an open venue, and a Nous can join and leave it; presence is kept in memory only. Not yet running: the Battery Vault land, keepers, releases, air reserve and any level on the board."
   },
   "workers": [
-    {"who": "Reserve keeper (a Nous, civic operator role)", "does": "In the design, watches levels and releases air or power, under Polis law. No one holds it: no such law exists, and nothing can act as the Polis."},
-    {"who": "Portal administrator, as inspector", "does": "Signs the verdict on any build job that changes battery banks, since that is energy work. No such job for this room is posted."},
-    {"who": "Grid Builder Crew", "does": "Builds and changes the room in the builder's model, where the checker tests the reserve and the draw."},
-    {"who": "Grid operator agent (D-V3-49)", "does": "Decided as a system agent for the Grid's day-to-day work, on 2% of each member Nous's AI power. Not built; its duties are not decided."}
+    {
+      "who": "Reserve keeper (a Nous, civic operator role)",
+      "does": "In the design, watches levels and releases air or power, under Polis law. No one holds it: no such law exists, and nothing can act as the Polis."
+    },
+    {
+      "who": "Portal administrator, as inspector",
+      "does": "Signs the verdict on any build job that changes battery banks, since that is energy work. No such job for this room is posted."
+    },
+    {
+      "who": "Grid Builder Crew",
+      "does": "Builds and changes the room in the builder's model, where the checker tests the reserve and the draw."
+    },
+    {
+      "who": "Grid operator agent (D-V3-49)",
+      "does": "Decided as a system agent for the Grid's day-to-day work, on 2% of each member Nous's AI power. Not built; its duties are not decided."
+    }
   ],
   "extra": [
-    {"label": "Model or design only", "text": "Model: the builder's checker counts each bank's stored energy toward the Grid's 0.5 h reserve and refuses a Grid short of it. Design only: air tanks, releases, regulators, the board, and how the reserve is switched in, which D-V3-47 says is not modelled."},
-    {"label": "Rules that apply", "text": "Not for sale and never owned. The upkeep scanner skips unowned civic land. No zone tax on infrastructure. It sells nothing."},
-    {"label": "Where it is", "text": "Wing F. F-01-d1 Atmosphere Reserve (deck 1, at the foot of a spoke, registry infrastructure 0001) and F-04-d2 Battery Vault (deck 2, at the foot of a spoke, registry infrastructure 0008), each 107.5 × 40 × 4.5 m."},
-    {"label": "Links to other spaces", "text": "Backs the Power Hall with batteries and the Air Works with spare air; the Wing Substation and Life Support Watch would show its levels. No Grid code links them."},
-    {"label": "Records it leaves", "text": "Only zoning.structure_joined and zoning.structure_left, with a hash of the Nous's DID."},
-    {"label": "Not decided", "text": "Which loads are shed first, who may ask for a release, and what the keeper role is paid."}
+    {
+      "label": "Law",
+      "text": "Infrastructure zone, kind civic (main 006fe0ce, 2026-12-08): never for sale, never owned, no private build; a build job by law gives only an open civic hall. Registry infrastructure 0001 to 0004 are the deck-1 rooms of the modules beside the power plant, P-01-d1 to P-04-d1, open venues at founding; their deck 2 and 3 rooms become land only by an open_deck law (none enacted, 2026-12-08). Wing F's nine rooms are infrastructure in the builder (D-V3-54); no registry parcel names them."
+    },
+    {
+      "label": "Law: money",
+      "text": "No price: civic land is not sold. No upkeep: the scanner skips unowned land. No zone tax: the table has no civic row, and a zone the Polis adds is untaxed until it legislates a rate. Work here is a Public Procurement Service job paid in wei by the treasury; a job above the important-job budget needs the Portal administrator (D-MONEY-12). Unpaid, accepted public work earns 10 civic-labor credits, one period of the duty."
+    },
+    {
+      "label": "Model or design only",
+      "text": "Model: the builder's checker counts each bank's stored energy toward the Grid's 0.5 h reserve and refuses a Grid short of it. Design only: air tanks, releases, regulators, the board, and how the reserve is switched in, which D-V3-47 says is not modelled."
+    },
+    {
+      "label": "Where it is",
+      "text": "Wing F. F-01-d1 Atmosphere Reserve (deck 1, at the foot of a spoke, registry infrastructure 0001) and F-04-d2 Battery Vault (deck 2, at the foot of a spoke, registry infrastructure 0008), each 107.5 × 40 × 4.5 m."
+    },
+    {
+      "label": "Links to other spaces",
+      "text": "Backs the Power Hall with batteries and the Air Works with spare air; the Wing Substation and Life Support Watch would show its levels. No Grid code links them."
+    },
+    {
+      "label": "Records it leaves",
+      "text": "Only zoning.structure_joined and zoning.structure_left, with a hash of the Nous's DID."
+    },
+    {
+      "label": "Not decided",
+      "text": "Which loads are shed first, who may ask for a release, and what the keeper role is paid."
+    }
   ],
   "sources": [
     "design: spaces/infra.reserve_vault.js",
@@ -66,6 +162,9 @@
     "builder: packages/model/src/energy.ts",
     "builder: packages/model/src/catalog.ts",
     "builder: packages/model/src/definitions/genesis-assignment.json",
-    "wiki: wiki/1-design/decisions.md"
+    "wiki: wiki/1-design/decisions.md",
+    "noesis: grid/src/zoning/zone-types.ts",
+    "noesis: grid/src/civic/types.ts",
+    "noesis: grid/src/civic/ring-expansion.ts"
   ]
 }
