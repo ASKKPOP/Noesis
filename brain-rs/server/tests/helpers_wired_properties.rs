@@ -409,7 +409,9 @@ fn cases() -> impl Strategy<Value = Case> {
         any::<bool>(),
         replies(lead_call(), 1, 8),
         replies(helper_call(), 1, 16),
-        prop_oneof![3 => Just(None), 1 => (0usize..14).prop_map(Some)],
+        // Stop is aimed mostly at the early model calls, where a helper is likely to be the one asking: spread evenly
+        // over 0..14 alone, the `stopped_in_helper` floor was missed by about one seed in six.
+        prop_oneof![4 => Just(None), 1 => (1usize..6).prop_map(Some), 1 => (0usize..14).prop_map(Some)],
     )
         .prop_map(|(helpers, on_grid, streamed, lead, helper, stop_at)| Case { helpers, on_grid, streamed, lead, helper, stop_at })
 }
