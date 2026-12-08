@@ -1074,3 +1074,7 @@ on each plant module (103 hull parts per module). No research page changed.
 2026-12-08 (studio) Plant modules: depot cable trays and coolant drops, inner-face rails and edge lights. Class C.
 Crew run 7rcmq4fwbe60, Genesis a625665: 10 parts in P-03-d3 and P-04-d3, 16 on the plant hull (107 per module).
 No research page changed.
+
+2026-12-08 (studio) Grid Station View: three module forms and a set of hull finishes per wing, plate texture, wing
+deck skins; wing E's box hall removed (D-V3-55). Class C (drawing). Page changed:
+genesis-space-definitions/EXTERIOR.md (new section with the table of forms and finishes).
