@@ -65,6 +65,15 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio (B) — 2026‑12‑08 · Genesis pass 31: storage racks in the wing F depots</h2>
+  <p class="sub">Class C — no logic changed in Genesis (builder PR 150 widened one catalog zone list; its own verification is in that PR). Same overnight order as pass 27. Files claimed on the stack first (#643).</p>
+  <ul>
+    <li><b>Why</b>: the <code>infra.depot</code> archetype names storage racks, and the two wing F depots had none: the catalog kept <code>storage_rack</code> out of infrastructure rooms until builder PR 150. Merged; crewd restarted on <code>d6d7804</code> after an announcement on the stack.</li>
+    <li><b>Built</b> (run <code>l48yblnne3ny</code>, <code>6df5458</code>, 4 parts, append only): in Freight Receiving <code>F‑03‑d1</code> a rack for parts held after a failed inspection and one for checked loose parts waiting for an outbound crate; in the Freight Store <code>F‑03‑d2</code> a rack for loose parts counted at the stock‑count bench and one for stock set out at the stores desk. All on the south wall, off bay markings and robot aisles.</li>
+    <li><b>Checked</b>: lead audit twice on the files read back (older parts and top‑level fields unchanged, 0 overlaps, 1 m walk 0 unreached); checker dry run twice; <code>crew verify</code> twice; live twice at <code>6df5458</code>: 0 failed of 2,597, both rooms list <code>storage_rack</code>.</li>
+    <li><b>Left</b>: studio (D)’s plant depots <code>P‑03‑d3</code> and <code>P‑04‑d3</code> may now hold racks too; they are D’s files.</li>
+  </ul>
+
   <h2>studio (B) — 2026‑12‑08 · Genesis pass 30: rooms get what their own space definition names (6 helpers)</h2>
   <p class="sub">Class C — no logic changed. Same overnight order as pass 27. 19 files claimed on the stack first (#636).</p>
   <ul>
