@@ -1532,6 +1532,34 @@ const DETAIL = (() => {
       cyl(F, 'cyl', 'nozzle', [0, 0, c * 0.8], 'out', s * 0.28, c * 0.2);
       for (const e of [-1, 1]) cyl(F, 'cyl', 'frame', [e * a * 0.3, 0, c * 0.85], 'out', s * 0.05, c * 0.3);
     },
+    // hull work kinds (operator, 2026-12-07)
+    manipulator_arm(F, p, [a, b, c]) { // a dark base plate, a bare-metal turret, two light-grey booms standing out of the hull with a bare-metal elbow joint between them and a dark end effector at the tip
+      const s = Math.min(a, b);
+      box(F, 'dark', [0, 0, c * 0.03], [a, b, c * 0.06]);
+      cyl(F, 'cyl', 'frame', [0, 0, c * 0.1], 'out', s * 0.3, c * 0.08);
+      box(F, 'plate', [0, 0, c * 0.32], [s * 0.25, s * 0.25, c * 0.36]);
+      cyl(F, 'cyl', 'frame', [0, 0, c * 0.52], 'across', s * 0.18, b * 0.4);
+      box(F, 'plate', [a * 0.1, 0, c * 0.72], [s * 0.2, s * 0.2, c * 0.36]);
+      cyl(F, 'cyl', 'nozzle', [a * 0.1, 0, c * 0.95], 'out', s * 0.15, c * 0.1);
+    },
+    propellant_tank(F, p, [a, b, c]) { // two dark cradle saddles, a light-grey tank lying along the hull with domed ends, bare-metal straps over the saddles and a dark valve head on top
+      const r = Math.min(b * 0.45, c * 0.4), oz = c * 0.95 - r;
+      for (const e of [-1, 1]) box(F, 'dark', [e * a * 0.3, 0, oz / 2], [a * 0.12, b, oz]);
+      cyl(F, 'cyl', 'plate', [0, 0, oz], 'along', r, a * 0.7);
+      for (const e of [-1, 1]) cyl(F, 'sphere', 'plate', [e * a * 0.35, 0, oz], 'along', r, a * 0.3);
+      for (const e of [-1, 1]) cyl(F, 'tube', 'frame', [e * a * 0.3, 0, oz], 'along', r * 1.04, a * 0.04);
+      cyl(F, 'cyl', 'nozzle', [0, 0, oz + r + c * 0.025], 'out', Math.min(a * 0.05, b * 0.08), c * 0.05);
+    },
+    coolant_pump(F, p, [a, b, c]) { // a dark skid, a light-grey motor drum lying along the hull, a bare-metal pump casing at its +along end, its inlet and outlet pipes standing out with dark flanges on their ends
+      const r = Math.min(b * 0.35, c * 0.3), oz = c * 0.15 + r, top = c * 0.15 + 2 * r, pr = Math.min(a * 0.05, b * 0.08);
+      box(F, 'dark', [0, 0, c * 0.075], [a, b, c * 0.15]);
+      cyl(F, 'cyl', 'plate', [-a * 0.15, 0, oz], 'along', r, a * 0.6);
+      box(F, 'frame', [a * 0.32, 0, oz], [a * 0.3, b * 0.8, 2 * r]);
+      for (const e of [-1, 1]) {
+        cyl(F, 'cyl', 'frame', [a * 0.32, e * b * 0.25, (top + c * 0.9) / 2], 'out', pr, c * 0.9 - top);
+        cyl(F, 'cyl', 'nozzle', [a * 0.32, e * b * 0.25, c * 0.95], 'out', pr * 1.5, c * 0.1);
+      }
+    },
   };
   // --- frames ---
   const basis = (e1, e3, at) => { const e2 = new T.Vector3().crossVectors(e3, e1).normalize(), e1o = new T.Vector3().crossVectors(e2, e3).normalize(); return new T.Matrix4().makeBasis(e1o, e2, e3).setPosition(at); };
@@ -2369,6 +2397,57 @@ const BUILD = {
     mesh(new T.BoxGeometry(lw * 0.6, 0.03, d * 0.2), it.color ? LAB.emis(new T.Color(it.color), 1.8) : LAB.cyan, k, lx, cy + lh / 2 + 0.04, fz - d * 0.6); // the status light
     const pr = Math.min(0.08, sx * 0.08, sz * 0.2);
     for (const e of [-1, 1]) mesh(new T.CylinderGeometry(pr, pr, hc, 16), LAB.steel, k, e * sx * 0.3, sy / 2 - hc / 2, d / 2); // the coolant pipes
+  },
+  // ---- station work kinds (operator, 2026-12-07). Fronts face −z; turn with rotY. ----
+  tool_cabinet(k, it, [sx, sy, sz]) { // a white cabinet on a black plinth; on its −z face two steel doors with a black seam between them, a black handle on each and a black lock plate; a steel top rail
+    const pb = Math.min(0.06, sy / 12), ht = Math.min(0.04, sy * 0.03), hy = sy - pb - ht, d = Math.min(0.04, sz * 0.1), cy = -sy / 2 + pb + hy / 2, fz = -sz / 2 + d;
+    mesh(new T.BoxGeometry(sx, pb, sz), LAB.black, k, 0, -sy / 2 + pb / 2, 0);                                        // the plinth
+    mesh(new T.BoxGeometry(sx, hy, sz - d), tint(LAB.white, it.color), k, 0, cy, d / 2);                               // the cabinet
+    const dw = sx * 0.47, dh = hy * 0.92;
+    for (const e of [-1, 1]) mesh(new T.BoxGeometry(dw, dh, d * 0.4), LAB.steel, k, e * sx * 0.24, cy, fz - d * 0.5);  // the doors
+    mesh(new T.BoxGeometry(Math.min(0.02, sx * 0.03), dh, d * 0.5), LAB.black, k, 0, cy, fz - d * 0.45);               // the seam
+    for (const e of [-1, 1]) mesh(new T.BoxGeometry(Math.min(0.03, sx * 0.04), Math.min(0.3, dh * 0.25), d * 0.2), LAB.black, k, e * sx * 0.05, cy, fz - d * 0.8); // the handles
+    mesh(new T.BoxGeometry(Math.min(0.08, sx * 0.1), Math.min(0.1, dh * 0.08), d * 0.2), LAB.black, k, sx * 0.1, cy + dh * 0.15, fz - d * 0.8); // the lock plate
+    mesh(new T.BoxGeometry(sx, ht, sz), LAB.steel, k, 0, sy / 2 - ht / 2, 0);                                          // the top rail
+  },
+  test_rig(k, it, [sx, sy, sz]) { // a white bench top on four steel legs over a black lower shelf; on the top a black fixture plate with a row of steel probe heads; at its +z edge a white instrument tower with a black screen facing −z and a cyan readout under it
+    const bh = Math.min(0.95, sy * 0.6), th = Math.min(0.05, bh * 0.08), lw = Math.min(0.06, sx * 0.05, sz * 0.05), top = -sy / 2 + bh, uh = sy - bh;
+    for (const ex of [-1, 1]) for (const ez of [-1, 1]) mesh(new T.BoxGeometry(lw, bh - th, lw), LAB.steel, k, ex * (sx / 2 - lw / 2), -sy / 2 + (bh - th) / 2, ez * (sz / 2 - lw / 2)); // the legs
+    mesh(new T.BoxGeometry(sx - 2 * lw, Math.min(0.03, bh * 0.05), sz - 2 * lw), LAB.black, k, 0, -sy / 2 + bh * 0.2, 0); // the lower shelf
+    mesh(new T.BoxGeometry(sx, th, sz), LAB.white, k, 0, top - th / 2, 0);                                            // the bench top
+    const td = Math.min(0.25, sz * 0.25), tz = sz / 2 - td / 2, fw = sx * 0.7, fd = (sz - td) * 0.7, fh = Math.min(0.03, uh * 0.1), fzc = -td / 2;
+    mesh(new T.BoxGeometry(fw, fh, fd), LAB.black, k, 0, top + fh / 2, fzc);                                          // the fixture plate
+    const n = Math.max(2, Math.min(8, Math.round(fw / 0.2))), ph = Math.min(0.12, uh * 0.3), pr = Math.min(0.03, fw / n * 0.25, fd * 0.2);
+    for (let i = 0; i < n; i++) mesh(new T.CylinderGeometry(pr, pr, ph, 12), LAB.steel, k, -fw / 2 + (i + 0.5) * fw / n, top + fh + ph / 2, fzc); // the probe heads
+    mesh(new T.BoxGeometry(sx * 0.6, uh, td), LAB.white, k, 0, top + uh / 2, tz);                                     // the instrument tower
+    mesh(new T.BoxGeometry(sx * 0.5, uh * 0.5, 0.012), LAB.black, k, 0, top + uh * 0.6, tz - td / 2 - 0.007);         // the screen
+    mesh(new T.BoxGeometry(sx * 0.4, 0.03, 0.012), it.color ? LAB.emis(new T.Color(it.color), 1.8) : LAB.cyan, k, 0, top + uh * 0.25, tz - td / 2 - 0.007); // the readout
+  },
+  pickup_locker(k, it, [sx, sy, sz]) { // a white body on a black plinth; on its −z face a grid of steel compartment doors on a black back, each with a small black lock, and a black access panel in the middle
+    const pb = Math.min(0.06, sy / 12), hy = sy - pb, d = Math.min(0.04, sz * 0.1), cy = -sy / 2 + pb + hy / 2, fz = -sz / 2 + d;
+    mesh(new T.BoxGeometry(sx, pb, sz), LAB.black, k, 0, -sy / 2 + pb / 2, 0);                                        // the plinth
+    mesh(new T.BoxGeometry(sx, hy, sz - d), tint(LAB.white, it.color), k, 0, cy, d / 2);                               // the body
+    const bw = sx * 0.96, bh = hy * 0.94;
+    mesh(new T.BoxGeometry(bw, bh, d * 0.3), LAB.black, k, 0, cy, fz - d * 0.15);                                      // the back
+    const nc = Math.max(2, Math.min(10, Math.round(bw / 0.4))), nr = Math.max(2, Math.min(8, Math.round(bh / 0.4))), cw = bw / nc, ch = bh / nr, pc = Math.floor(nc / 2), pr = Math.floor(nr / 2);
+    for (let r = 0; r < nr; r++) for (let c = 0; c < nc; c++) {
+      const x = -bw / 2 + (c + 0.5) * cw, y = cy - bh / 2 + (r + 0.5) * ch;
+      if (r === pr && c === pc) { mesh(new T.BoxGeometry(cw * 0.9, ch * 0.9, d * 0.5), LAB.black, k, x, y, fz - d * 0.55); continue; } // the access panel
+      mesh(new T.BoxGeometry(cw * 0.92, ch * 0.92, d * 0.4), LAB.steel, k, x, y, fz - d * 0.5);                        // a compartment door
+      mesh(new T.BoxGeometry(Math.min(0.04, cw * 0.15), Math.min(0.04, ch * 0.15), d * 0.2), LAB.black, k, x + cw * 0.3, y, fz - d * 0.8); // its lock
+    }
+  },
+  coolant_tank(k, it, [sx, sy, sz]) { // a white upright tank on a black skid, two steel bands round it, a steel fill neck and two steel loop pipes on top; a black gauge on its −z side with a cyan level strip
+    const pb = Math.min(0.08, sy / 12), hc = Math.min(0.2, sy * 0.1), hy = sy - pb - hc, r = Math.min(sx, sz) / 2 * 0.94, cy = -sy / 2 + pb + hy / 2;
+    mesh(new T.BoxGeometry(sx, pb, sz), LAB.black, k, 0, -sy / 2 + pb / 2, 0);                                        // the skid
+    mesh(new T.CylinderGeometry(r, r, hy, 32), LAB.white, k, 0, cy, 0);                                               // the tank
+    for (const f of [0.25, 0.75]) mesh(new T.CylinderGeometry(r * 1.03, r * 1.03, Math.min(0.05, hy * 0.04), 32), LAB.steel, k, 0, cy - hy / 2 + hy * f, 0); // the bands
+    mesh(new T.CylinderGeometry(r * 0.25, r * 0.25, hc, 16), LAB.steel, k, 0, sy / 2 - hc / 2, 0);                     // the fill neck
+    const pr = Math.min(0.05, r * 0.12);
+    for (const e of [-1, 1]) mesh(new T.CylinderGeometry(pr, pr, hc, 12), LAB.steel, k, e * r * 0.6, sy / 2 - hc / 2, 0); // the loop pipes
+    const gw = Math.min(0.12, sx * 0.12), gh = hy * 0.6;
+    mesh(new T.BoxGeometry(gw, gh, 0.02), LAB.black, k, 0, cy, -r * 1.03 - 0.012);                                     // the gauge
+    mesh(new T.BoxGeometry(gw * 0.4, gh * 0.9, 0.012), it.color ? LAB.emis(new T.Color(it.color), 1.8) : LAB.cyan, k, 0, cy, -r * 1.03 - 0.028); // the level strip
   },
   light(k, it, [sx, sy, sz], ctx) { // a light fitting; the first few also light the room
     // a brass-rimmed fitting with a warm glowing pane (deco interiors, operator 2026-11-28)
