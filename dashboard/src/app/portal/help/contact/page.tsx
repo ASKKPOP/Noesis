@@ -1,9 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-
-const SUBJECTS = ['Bug Report', 'Feature Request', 'Account Issue', 'Payment Issue', 'Other'] as const;
-type Subject = typeof SUBJECTS[number];
+import { supportSubjects, type SupportSubject } from '@/lib/help-content';
 
 interface Ticket {
   id: string;
@@ -13,7 +11,7 @@ interface Ticket {
 }
 
 export default function ContactPage() {
-  const [subject, setSubject] = useState<Subject>('Bug Report');
+  const [subject, setSubject] = useState<SupportSubject>('Bug Report');
   const [message, setMessage] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -99,14 +97,14 @@ export default function ContactPage() {
           </label>
           <select
             value={subject}
-            onChange={e => setSubject(e.target.value as Subject)}
+            onChange={e => setSubject(e.target.value as SupportSubject)}
             style={{
               width: '100%', padding: '9px 12px', borderRadius: 4,
               border: '1px solid var(--rule)', background: 'var(--parchment)',
               color: 'var(--ink)', fontFamily: 'var(--sans-portal)', fontSize: 13,
             }}
           >
-            {SUBJECTS.map(s => <option key={s} value={s}>{s}</option>)}
+            {supportSubjects.map(s => <option key={s} value={s}>{s}</option>)}
           </select>
         </div>
 

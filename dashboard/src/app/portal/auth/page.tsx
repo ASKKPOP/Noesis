@@ -11,7 +11,7 @@
  */
 
 import dynamic from 'next/dynamic';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { afterSignIn, authOptions } from '@/lib/auth-site';
 
 // ── CyberGrid background (the live isometric city) ───────────────────────────
@@ -20,9 +20,11 @@ import { useRouter } from 'next/navigation';
 import { useAccount, useSignMessage, useConnect, useDisconnect } from 'wagmi';
 import { injected } from 'wagmi/connectors';
 import { signIn } from 'next-auth/react';
-import { signInWithEthereum } from '@/lib/web3/siwe-auth';
+import { signInWithEthereum, type HumanUser } from '@/lib/web3/siwe-auth';
 import { signInWithEmail, signUpWithEmail } from '@/lib/web3/email-auth';
 import { useHumanAuthStore } from '@/lib/stores/human-auth-store';
+import { completeHandoff, handoffReturn, parseHandoff } from '@/lib/handoff';
+import { createHandoffStore, type HandoffView } from '@/lib/stores/handoff-store';
 
 // ParticleCanvas removed — replaced by live CyberGrid background.
 
@@ -56,6 +58,22 @@ function WalletIcon() {
 }
 
 // ── Main ─────────────────────────────────────────────────────────────────────
+
+const GRID = process.env.NEXT_PUBLIC_GRID_ORIGIN ?? 'http://localhost:8080';
+
+/** What the page says while it hands a sign-in to the Nous app; null shows nothing. */
+const HANDOFF_NOTICE: Record<HandoffView, string | null> = {
+    none: null,
+    checking: 'Checking your sign-in for the Nous app…',
+    signin: 'Sign in to connect the Nous app.',
+    completing: 'Handing your sign-in to the Nous app…',
+    done: 'Signed in. You can return to the Nous app.',
+    already: 'Signed in. You can return to the Nous app.',
+    unknown: 'This sign-in link from the Nous app has expired. Press Connect Wallet in the app again.',
+    unauthorized: 'The Nous app could not be signed in. Press Connect Wallet in the app again.',
+    error: 'The Nous app could not be signed in. Press Connect Wallet in the app again.',
+};
+const HANDOFF_SETTLED: ReadonlySet<HandoffView> = new Set(['done', 'already', 'unknown', 'unauthorized', 'error']);
 
 type Tab = 'signin' | 'join';
 
@@ -106,15 +124,38 @@ function PortalAuthPage() {
     const [confirmPasswordInput, setConfirmPasswordInput] = useState('');
     const [emailPending, setEmailPending] = useState(false);
 
-    // Already signed in — redirect based on onboarding status.
+    // Sign-in hand-off to the Nous app (D-EMBED-02): the app's Connect Wallet opens this page with
+    // ?handoff=<id>. Someone already signed in completes it at once; otherwise a sign-in below does.
+    const [handoffStore] = useState(() => createHandoffStore({
+        handoff: parseHandoff(window.location.search),
+        signedIn: async () => {
+            const res = await fetch(`${GRID}/api/v1/portal/auth/me`, { credentials: 'include' });
+            if (!res.ok) return false;
+            const me = await res.json().catch(() => null) as HumanUser | null;
+            if (me) setUser(me);
+            return true;
+        },
+        complete: (id) => completeHandoff(GRID, id),
+    }));
+    const handoff = useSyncExternalStore(handoffStore.subscribe, handoffStore.getSnapshot, handoffStore.getServerSnapshot);
+    const showForm = handoff === 'none' || handoff === 'signin';
+
+    // After a sign-in: hand it to the Nous app when the app asked (the page then says so and
+    // offers the way on), else go straight on.
+    function moveOn(dest: string) {
+        if (handoffStore.afterSignIn()) return;
+        router.push(dest);
+    }
+
+    // Already signed in — redirect based on onboarding status (not while handing off to the app).
     useEffect(() => {
-        if (!currentUser) return;
+        if (!currentUser || handoffStore.handoff) return;
         if (currentUser.onboarded === false) {
             router.push('/portal/onboard');
         } else {
             router.push(nextDest());
         }
-    }, [currentUser, router]);
+    }, [currentUser, router, handoffStore]);
 
     // Auto SIWE once wallet connects.
     useEffect(() => {
@@ -151,18 +192,14 @@ function PortalAuthPage() {
                     };
                     setUser(meData);  // overwrite with full profile
                     // Conditional redirect based on onboarding status (per D-12)
-                    if (!meData.onboarded) {
-                        router.push('/portal/onboard');
-                    } else {
-                        router.push(nextDest());
-                    }
+                    moveOn(meData.onboarded ? nextDest() : '/portal/onboard');
                 } else {
                     // /me failed but sign-in succeeded — go to portal
-                    router.push(nextDest());
+                    moveOn(nextDest());
                 }
             } catch {
                 // /me failed — store retains the partial user from /verify; non-fatal
-                router.push(nextDest());
+                moveOn(nextDest());
             }
         } catch (err) {
             setError(err instanceof Error ? err.message : 'sign_in_failed');
@@ -177,8 +214,10 @@ function PortalAuthPage() {
         try {
             // Google: the Grid must open the Portal session itself, so return through the page
             // that hands Google's ID token to the Grid. (Apple is not wired to the Grid yet.)
+            // A hand-off to the Nous app comes back here, where the signed-in person completes it.
+            const back = handoffStore.handoff ? handoffReturn(handoffStore.handoff, nextDest()) : nextDest();
             const callbackUrl = provider === 'google'
-                ? `/portal/auth/google?next=${encodeURIComponent(nextDest())}`
+                ? `/portal/auth/google?next=${encodeURIComponent(back)}`
                 : '/portal';
             await signIn(provider, { callbackUrl });
         } catch {
@@ -225,16 +264,12 @@ function PortalAuthPage() {
                         onboarded: boolean;
                     };
                     setUser(meData);
-                    if (!meData.onboarded) {
-                        router.push('/portal/onboard');
-                    } else {
-                        router.push(nextDest());
-                    }
+                    moveOn(meData.onboarded ? nextDest() : '/portal/onboard');
                 } else {
-                    router.push(nextDest());
+                    moveOn(nextDest());
                 }
             } catch {
-                router.push(nextDest());
+                moveOn(nextDest());
             }
         } catch (err) {
             setError(err instanceof Error ? err.message : (isJoinTab ? 'sign_up_failed' : 'sign_in_failed'));
@@ -381,8 +416,35 @@ function PortalAuthPage() {
                         </p>
                     </div>
 
+                    {/* Hand-off to the Nous app */}
+                    {HANDOFF_NOTICE[handoff] && (
+                        <div role="status" style={{
+                            marginBottom: 20,
+                            padding: '12px 14px',
+                            background: 'rgba(218,122,78,0.08)',
+                            border: '1px solid rgba(218,122,78,0.30)',
+                            borderRadius: 8,
+                            fontSize: 13,
+                            color: '#f5f0ea',
+                            textAlign: 'center',
+                            lineHeight: 1.5,
+                        }}>
+                            {HANDOFF_NOTICE[handoff]}
+                            {HANDOFF_SETTLED.has(handoff) && (
+                                <div style={{ marginTop: 8 }}>
+                                    <a
+                                        href={currentUser?.onboarded === false ? '/portal/onboard' : nextDest()}
+                                        style={{ color: '#da7a4e', fontWeight: 600, textDecoration: 'none' }}
+                                    >
+                                        Continue to the Portal →
+                                    </a>
+                                </div>
+                            )}
+                        </div>
+                    )}
+
                     {/* Tab switcher */}
-                    {site.join && <div style={{
+                    {showForm && site.join && <div style={{
                         display: 'flex',
                         background: 'rgba(255,255,255,0.05)',
                         borderRadius: 8,
@@ -414,7 +476,7 @@ function PortalAuthPage() {
                     </div>}
 
                     {/* ── Social buttons ── */}
-                    {(site.google || site.apple) && <>
+                    {showForm && (site.google || site.apple) && <>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 20 }}>
                         {/* Google */}
                         {site.google && <button
@@ -468,7 +530,7 @@ function PortalAuthPage() {
                     </>}
 
                     {/* ── Email form ── */}
-                    <form onSubmit={handleEmailSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 20 }}>
+                    {showForm && <form onSubmit={handleEmailSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 20 }}>
                         <input
                             type="email"
                             placeholder="Email address"
@@ -519,10 +581,10 @@ function PortalAuthPage() {
                                 ? (isJoin ? 'Creating account…' : 'Signing in…')
                                 : (isJoin ? 'Create account' : 'Sign in with email')}
                         </button>
-                    </form>
+                    </form>}
 
                     {/* ── Divider: email → wallet ── */}
-                    {site.wallet && <>
+                    {showForm && site.wallet && <>
                     <div style={{
                         display: 'flex',
                         alignItems: 'center',

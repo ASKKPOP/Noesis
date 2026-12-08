@@ -96,6 +96,9 @@ describe('route classes (B3)', () => {
             'POST /portal/api/v1/cross-grid/identity/confirm',
             'POST /portal/auth/email/signin', 'POST /portal/auth/email/signup', 'POST /portal/auth/oauth/apple',
             'POST /portal/auth/oauth/google', 'POST /portal/auth/siwe',
+            // Sign-in hand-off to the Nous app.
+            'POST /api/v1/portal/auth/handoff/start', 'POST /api/v1/portal/auth/handoff/complete',
+            'GET /api/v1/portal/auth/handoff/:handoff',
             'PATCH /api/v1/portal/auth/me', 'GET /api/v1/portal/me/overview', 'GET /api/v1/portal/human/me/progress',
             'GET /api/v1/portal/human/me/nous', 'GET /portal/api/v1/notifications', 'POST /portal/api/v1/notifications/:id/read',
             'GET /api/v1/portal/support/tickets', 'POST /api/v1/portal/support/tickets',

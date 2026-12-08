@@ -51,7 +51,7 @@ final class HelpMenuTests: XCTestCase {
                 XCTAssertNil(page.query, "\(pane) on \(portal)")
                 XCTAssertNil(page.fragment, "\(pane) on \(portal)")
             }
-            let wallet = MapBrowser.page(AppModel.walletPath, on: portal)
+            let wallet = MapBrowser.page(GridAccount.walletPage, on: portal)
             XCTAssertEqual(wallet.host, portal.host, "wallet on \(portal)")
             XCTAssertEqual(wallet.path, "/portal/wallet", "wallet on \(portal)")
         }

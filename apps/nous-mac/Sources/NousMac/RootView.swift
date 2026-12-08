@@ -37,16 +37,7 @@ struct RootView: View {
                 }
                 .listStyle(.sidebar)
                 Divider()
-                Button { app.connectWallet() } label: {
-                    Text("Connect Wallet").fontWeight(.semibold).frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(coral)
-                .controlSize(.large)
-                .disabled(app.portal == nil)
-                .help("Connect a wallet on the Portal, in your browser")
-                .padding(.horizontal, 16)
-                .padding(.top, 10)
+                WalletFooter().padding(.top, 10)
                 SettingsLink {
                     Label("Settings", systemImage: "gearshape")
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -84,7 +75,11 @@ struct RootView: View {
         case .localAI: LocalAIPane()
         case .logs: LogsPane()
         case .config: ConfigPane()
-        case .helpCenter, .guide, .faq, .glossary, .support: HelpPane(pane: app.pane, browser: app.help)
+        case .helpCenter: HelpCenterPane()
+        case .guide: GuidePane()
+        case .faq: FAQPane()
+        case .glossary: GlossaryPane()
+        case .support: SupportPane()
         }
     }
 }

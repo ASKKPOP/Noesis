@@ -183,6 +183,10 @@ export const ROUTE_DID_POLICY: Readonly<Record<string, RouteDIDPolicy>> = Object
     'PATCH /api/v1/portal/auth/me': 'public', // portal PATCH /me uses its own cookie check
     'POST /api/v1/portal/auth/email/signup': 'public',
     'POST /api/v1/portal/auth/email/signin': 'public',
+    // Sign-in hand-off to the Nous app (complete uses its own cookie check)
+    'POST /api/v1/portal/auth/handoff/start': 'public',
+    'POST /api/v1/portal/auth/handoff/complete': 'public',
+    'GET /api/v1/portal/auth/handoff/:handoff': 'public',
 
     // Portal wallet — uses portal session auth internally
     'POST /api/v1/portal/wallet/transfer': 'public',
