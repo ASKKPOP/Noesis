@@ -94,8 +94,25 @@ describe('build jobs', () => {
             parcelId: 'genesis:infrastructure:0002', structureName: 'Hall 2',
         });
         h.db.seedParcel('genesis:infrastructure:0002');
+        const held = (await h.post(NOUS, `/api/v1/procurement/notices/${N1}/take`)).json().contract_id;
+        // The refusal names the job it holds (P-MYJOB-03).
+        expect((await h.post(NOUS, `/api/v1/procurement/notices/${N2}/take`)).json()).toEqual({ error: 'already_has_job', contract_id: held, notice_id: N1 });
+    });
+
+    it('a Nous that lost its contract id reads it from mine and finishes the job (the Sophia loop)', async () => {
+        const get = (did: string | null) => h.app.inject({ method: 'GET', url: '/api/v1/procurement/contracts/mine', headers: did ? { 'x-test-did': did } : {} });
+        expect((await get(HUMAN)).statusCode).toBe(403);
+        expect((await get(null)).statusCode).toBe(403);
+        expect((await get(NOUS)).json()).toEqual({ contracts: [], count: 0 });
         expect((await h.post(NOUS, `/api/v1/procurement/notices/${N1}/take`)).statusCode).toBe(201);
-        expect((await h.post(NOUS, `/api/v1/procurement/notices/${N2}/take`)).json()).toEqual({ error: 'already_has_job' });
+        // The id is forgotten; the default notice list no longer shows the awarded job.
+        const mine = (await get(NOUS)).json();
+        expect(mine.count).toBe(1);
+        expect(mine.contracts[0]).toMatchObject({ notice_id: N1, title: 'Civic hall', parcel_id: PARCEL, status: 'active', award_wei: '300', paid_wei: null, built_at_s: null });
+        expect((await get(CREDITOR)).json()).toEqual({ contracts: [], count: 0 });
+        const id = mine.contracts[0].contract_id as string;
+        expect((await h.post(NOUS, `/api/v1/procurement/contracts/${id}/built`)).statusCode).toBe(200);
+        expect((await get(NOUS)).json().contracts[0]).toMatchObject({ contract_id: id, status: 'built' });
     });
 
     it('only the taker can say it is built', async () => {

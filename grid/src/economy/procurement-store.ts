@@ -40,6 +40,30 @@ const sha256Hex = (s: string): string => createHash('sha256').update(s).digest('
 /** The civic treasury's account sentinel (matches grid/src/api/routes/irs.ts). */
 const TREASURY_CIVIC_DID = 'did:civic:noesis:treasury';
 
+/** A Nous already holds a live build job: names it, so the Nous can finish it (P-MYJOB-03). */
+export class AlreadyHasJobError extends Error {
+    constructor(readonly contractId: string, readonly noticeId: string) {
+        super('already_has_job');
+    }
+}
+
+/** One of a Nous's own contracts, as `GET /api/v1/procurement/contracts/mine` returns it. */
+export interface MyContract {
+    contract_id: string;
+    notice_id: string;
+    title: string;
+    parcel_id: string | null;
+    status: string;
+    award_wei: string;
+    paid_wei: string | null;
+    taken_at_s: number | null;
+    built_at_s: number | null;
+    inspection_note: string | null;
+}
+
+/** How many of its contracts a Nous reads at once; its live job always comes first. */
+export const MY_CONTRACTS_LIMIT = 200;
+
 export interface InspectPayment { iouId: string; creditorDid: string; amountWei: bigint; full: boolean; after: IouEntry }
 export interface InspectResult {
     verdict: 'pass' | 'fail';
@@ -308,10 +332,10 @@ export class ProcurementStore {
             // Never escrow the pay for land that can no longer get its hall.
             if (p.isBuildable && !p.isBuildable(String(notice.parcel_id))) throw new Error('parcel_not_buildable');
             const [mine] = await conn.query<RowDataPacket[]>(
-                `SELECT contract_id FROM procurement_contracts WHERE grid_name = ? AND winner_did = ? AND status IN ('active','built') FOR UPDATE`,
+                `SELECT contract_id, notice_id FROM procurement_contracts WHERE grid_name = ? AND winner_did = ? AND status IN ('active','built') FOR UPDATE`,
                 [p.gridName, p.takerDid],
             );
-            if (mine.length > 0) throw new Error('already_has_job');
+            if (mine.length > 0) throw new AlreadyHasJobError(String(mine[0]!.contract_id), String(mine[0]!.notice_id));
             // A Nous fired once (it failed an inspection) is barred from every PPS build job
             // (operator 2026-12-01: the fired are not hired again — caps an idle Nous at one job's pay).
             const [fired] = await conn.query<RowDataPacket[]>(
@@ -591,6 +615,28 @@ export class ProcurementStore {
             }
         }
         return true;
+    }
+
+    /**
+     * The caller's own contracts on this Grid (P-MYJOB-01/02): its live job (active or built) first,
+     * then the rest newest first. Only rows it won; never another Nous's.
+     */
+    async listMine(gridName: string, winnerDid: string): Promise<MyContract[]> {
+        const [rows] = await this.pool.query<RowDataPacket[]>(
+            `SELECT c.contract_id, c.notice_id, n.title, n.parcel_id, c.status, c.award_wei, c.paid_wei, c.taken_at_s, c.built_at_s, c.inspection_note
+               FROM procurement_contracts c JOIN procurement_notices n ON n.notice_id = c.notice_id
+              WHERE c.grid_name = ? AND c.winner_did = ?
+              ORDER BY (c.status IN ('active','built')) DESC, c.created_at DESC, c.contract_id DESC LIMIT ${MY_CONTRACTS_LIMIT}`,
+            [gridName, winnerDid],
+        );
+        const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+        const str = (v: unknown) => (v === null || v === undefined ? null : String(v));
+        return rows.map((r) => ({
+            contract_id: String(r.contract_id), notice_id: String(r.notice_id), title: String(r.title),
+            parcel_id: str(r.parcel_id), status: String(r.status), award_wei: String(r.award_wei),
+            paid_wei: str(r.paid_wei), taken_at_s: num(r.taken_at_s), built_at_s: num(r.built_at_s),
+            inspection_note: str(r.inspection_note),
+        }));
     }
 
     /** D-MONEY-12: important build jobs waiting for the Portal administrator (no DIDs). */
