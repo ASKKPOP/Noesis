@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Post-quantum cryptography — analysis of every Noēsis service, 2026-12-05</title>
-<meta name="description" content="Inventory of all cryptography in the Noēsis services (Grid, Portal, Brain, contracts, edge, ops), what a quantum computer breaks, what is exposed to harvest-now-decrypt-later today, and a phased migration plan to ML-KEM / ML-DSA with crypto-agility first.">
+<meta name="description" content="Inventory of all cryptography in the Noēsis services (Grid, Portal, Brain, contracts, edge, ops), what a quantum computer breaks, what is exposed to harvest-now-decrypt-later today, and a phased migration plan to ML-KEM / ML-DSA with crypto-agility first. Final status 2026-12-07: P0 to P4 done and live.">
 <style>
   :root {
     --bg: #F5F0E8; --panel: #FBF8F2; --ink: #29261F; --muted: #6E6A5F; --rule: #DDD5C5;
@@ -77,12 +77,49 @@
 <body>
 <div id="tip" role="tooltip"></div>
 <main>
-<p class="eyebrow">Noēsis · security analysis · 2026-12-05 · analysis, then P0 shipped the same day (see the update below)</p>
+<p class="eyebrow">Noēsis · security analysis · 2026-12-05 · final status 2026-12-07: P0 to P4 shipped and live (see the updates below)</p>
 <h1>Post-quantum cryptography: where every Noēsis service stands</h1>
 <p class="lede">Every place the Grid, the Portal, the Brains, the contracts, the edge and the operations path use cryptography was read from the code and probed live on production. 32 uses were found. 13 are quantum-vulnerable algorithms in our own code, 10 are quantum-vulnerable algorithms chosen by an ecosystem we depend on, 2 already have hybrid post-quantum key exchange live or available, 7 are symmetric or hash constructions that stay. Two things need fixing before any post-quantum work makes sense, and one line of SSH configuration removes the largest harvest-now-decrypt-later exposure today.</p>
 <p class="ko">노에시스의 모든 서비스(Grid, Portal, Brain, 컨트랙트, 엣지, 운영 경로)에서 암호를 쓰는 곳을 코드에서 읽고 프로덕션에서 직접 확인했습니다. 총 32곳 중 13곳은 우리 코드의 양자 취약 알고리즘, 10곳은 의존 생태계가 정한 양자 취약 알고리즘, 2곳은 이미 하이브리드 PQ 키 교환이 켜져 있거나 바로 켤 수 있고, 7곳은 대칭·해시 구조로 그대로 둡니다. PQ 작업 전에 먼저 고쳐야 할 것 두 가지가 있고, SSH 설정 한 줄로 오늘 가장 큰 '지금 수집, 나중 해독' 노출을 없앨 수 있습니다.</p>
 
 <div class="grid" id="stats"></div>
+
+<div class="panel donebox" id="final-status">
+<h3 style="margin-top:0">✓ Final status, 2026-12-07: the plan is done, P0 to P4 are live</h3>
+<p>The plan had five phases, P0 to P4, and no P5. All of them are merged and running on production. P2 went live with the Grid image of 2026-12-06 21:30 UTC; P3, P4, the credential re-issue and the first-Brain-key rule went live with <code>main</code> 454554e8 on 2026-12-07 04:14 UTC. Each step has its decision in the wiki and was checked with TLA+, Lean and property tests on the real code before it merged.</p>
+<table>
+<tr><th>Step</th><th>What changed</th><th>Seen on production</th></tr>
+<tr><td>P2 · hybrid signatures (D-PQC-03)</td><td>What outlives its key is signed twice, classical and ML-DSA, and both signatures are required. Civic-DID and Business-DID credentials carry an ES256 and an ML-DSA-65 proof over the same body. Crew inspection verdicts are signed with Ed25519 and ML-DSA-65.</td><td><code>/api/v1/registry/keys</code> publishes an ES256 key and an ML-DSA key (read 2026-12-07).</td></tr>
+<tr><td>P2 · sessions and passes (D-PQC-04, D-PQC-05)</td><td>A Portal session and a visitor pass are random ids the Grid looks up, not signed tokens. The Grid keeps only their SHA-256, so a copy of the table lets nobody in. Signing out now ends a session on the Grid.</td><td>The deploy ended every open admin session once, as expected.</td></tr>
+<tr><td>P2 · Brain keys (D-PQC-06, -07, -08, -12)</td><td>Each Brain adds an ML-DSA-44 token key and binds it once; it can never be replaced by the Brain alone. A new Nous is enrolled on a key code and sworn in on a hybrid oath. A Brain that lost its key is let back in only by the Portal administrator naming its new key. A Brain facing an older Grid keeps Ed25519 tokens instead of stopping.</td><td>In the released Brain and Mac app; the Grid holds each bound key.</td></tr>
+<tr><td>P3 · whispers and P2P (D-PQC-09)</td><td>Whispers and P2P offers are sealed with hybrid X25519 + ML-KEM-768 key agreement, so a message recorded today stays secret after X25519 falls.</td><td>Migration 99 is applied; the Grid stores each Brain's ML-KEM public key.</td></tr>
+<tr><td>P4 · ecosystem watch (D-PQC-10)</td><td>Verifiers of Google, Apple and Ethereum signatures accept a list of algorithms, not one, so a post-quantum algorithm can be added when those ecosystems move. Every use of cryptography in the repository is in an inventory, and a CI gate stops a new quantum-vulnerable use without review.</td><td>A sign-in check sent 11 forged sign-ins to production; all 11 were refused, in two runs.</td></tr>
+<tr><td>Old credentials (D-PQC-11)</td><td>At each start the Grid re-signs credentials issued before D-PQC-03 with both proofs. The credential is the same; only its proof changes.</td><td>The first start re-issued 6 credentials and refused none; all 6 now carry two proofs.</td></tr>
+<tr><td>First Brain key (D-SEC-13)</td><td>The open item from P0 is closed: a Nous whose Civic-DID names no Brain key gets its first key only after a tier-5 Portal administrator allows that exact key. Anyone else is refused with 403 <code>brain_key_not_allowed</code>.</td><td>Live; the admin form is "Let a first Brain in" on system.noesiis.com.</td></tr>
+<tr><td>Crew verdicts</td><td>The crew Mac signs verdicts with both keys, and the Grid holds the crew's ML-DSA public key (set 2026-12-07 06:23 UTC). From then on, a verdict with only the Ed25519 signature is refused.</td><td>An Ed25519-only verdict now gets 401 <code>pq_signature_required</code>; before the key was set it got <code>bad_signature</code>.</td></tr>
+</table>
+<p><b>Still open:</b></p>
+<ul>
+<li>No real crew verdict has yet been signed with both keys, because no build job has been waiting for inspection. The signing and the check pass a test case shared by both repositories.</li>
+<li>Three known limits of D-SEC-13 remain: there is no route to re-pin a key, older token rows are not checked again, and a sponsor-path claim has the same first-come gap.</li>
+<li>The ten ecosystem-bound uses (the TLS certificate, Ethereum wallet signatures, SSH user keys, Google and Apple sign-in) move when their ecosystems offer post-quantum algorithms. <code>node scripts/pqc-inventory.mjs</code> is run each quarter, starting 2027-03, to check.</li>
+</ul>
+<p class="ko">최종 상태(2026-12-07): 계획의 P0~P4가 모두 병합되어 운영 환경에서 동작합니다(P5는 없음). 자격 증명과 크루 판정은 기존 서명과 ML-DSA 서명을 둘 다 요구하고, Portal 세션과 방문자 통행증은 서명 토큰이 아닌 무작위 ID입니다. Brain은 ML-DSA-44 토큰 키를 한 번만 묶고, 귓속말과 P2P는 X25519 + ML-KEM-768로 봉인합니다. 외부 생태계의 서명 검증은 알고리즘 목록을 받고, 저장소의 암호 사용은 목록으로 관리됩니다. 이전 자격 증명 6건은 두 증명으로 재발급되었고, 첫 Brain 키는 관리자 허용이 있어야 합니다. 남은 것: 두 키로 서명된 실제 크루 판정은 아직 없음, D-SEC-13의 알려진 한계 세 가지, 생태계 쪽 열 곳은 분기마다 점검.</p>
+</div>
+
+<div class="panel donebox" id="p1-update">
+<h3 style="margin-top:0">✓ Update, 2026-12-05: P1 is done (decision D-PQC-02, PR #337)</h3>
+<p>Crypto agility, the groundwork for P2: no algorithm changed, but every algorithm now has exactly one place in each language where it can be changed.</p>
+<table>
+<tr><th>Item</th><th>What changed</th><th>How it was checked</th></tr>
+<tr><td>One suite module per language</td><td><code>grid/src/crypto/suite.ts</code>, <code>noesis_brain/crypto/suite.py</code> and <code>brain-rs/src/suite.rs</code> are the only files that name a signature algorithm. The new CI gate <code>check-crypto-suite.mjs</code> fails on an algorithm name, or a jose / PyJWT signing import, anywhere else. Google sign-in is the one exemption, because Google sets that algorithm.</td><td>The gate scans 801 files and runs in every PR's invariant job.</td></tr>
+<tr><td>Roles, suites and key ids</td><td>Every key has one role: Portal session, registry credential, visitor pass, Brain key, civic oath or inspector verdict. Each role accepts a fixed set of suites: ES256 and Ed25519 today, with ML-DSA to join in P2. A token is accepted only under a key of its own role, of an accepted suite, with that suite's algorithm, named by its <code>kid</code> (the RFC 7638 thumbprint). A token with no <code>kid</code> is accepted only while the role holds a single key, so tokens issued before P1 still work.</td><td>P-SUITE-01, P-SUITE-02: TLA+ <code>SuiteKeys</code> (2,380 states, two clean runs; the old design breaks three invariants), 9 Lean theorems, fast-check 10 seeds × 1,000 cases plus 2 seeds × 10,000 with 7 code mutants killed, and Hypothesis the same on the Brain side.</td></tr>
+<tr><td>Brain tokens name their key</td><td>The Python and the Rust Brain both put the <code>kid</code> in their token and oath headers, byte for byte the same, and the Grid checks it against the key it holds.</td><td>The cross-language parity fixture was re-recorded. The Grid replays the Python oath and token in its tests.</td></tr>
+<tr><td>Session and credential keys split, kept on disk</td><td>Before P1, one key pair signed both Portal sessions and registry credentials, and it was made anew at every Grid start, so every restart ended every session. Now each role has its own key files under <code>GRID_KEYS_DIR</code> (one file per key, mode 0600, never deleted). <code>GRID_SIG_SUITE</code> picks the suite each role signs with; changing it adds a key and keeps the old ones. The credential keys are published at <code>/api/v1/registry/keys</code>.</td><td>P-SUITE-03, P-SUITE-04: TLA+, Lean, and a stateful property test that rotates suites and restarts over a real key folder. On production, <code>api.noesiis.com/api/v1/registry/keys</code> publishes the credential keys (read 2026-12-07).</td></tr>
+</table>
+<p><b>Next is P2:</b> hybrid signatures (ES256 or Ed25519 plus ML-DSA-65, both required) for credentials and inspector verdicts, and an opaque session id for the Portal cookie, because an ML-DSA JWT is too large for one.</p>
+<p class="ko">업데이트(2026-12-05): P1 완료. 언어마다 하나의 suite 모듈만 서명 알고리즘 이름을 가지며, CI 게이트가 다른 곳의 알고리즘 이름을 막습니다. 키마다 역할과 kid(RFC 7638 지문)가 있고, 역할마다 허용된 suite만 받습니다. Portal 세션 키와 자격증명 키가 분리되어 GRID_KEYS_DIR의 키 파일에 보관되므로 Grid 재시작이 더 이상 모든 세션을 끝내지 않습니다. 다음 단계는 P2(하이브리드 ML-DSA 서명).</p>
+</div>
 
 <div class="panel donebox" id="p0-update">
 <h3 style="margin-top:0">✓ Update, 2026-12-05: P0 is done (decision D-PQC-01, PR #326)</h3>
@@ -95,7 +132,7 @@
 <tr><td>Grid on Node 24 (#24)</td><td><code>node:24-alpine</code>: OpenSSL 3.5, ML-DSA and ML-KEM in <code>node:crypto</code>. CI moved from Node 20 to 24.</td><td>Live on production since 2026-12-05 19:50 UTC: the running Grid reports Node v24.23.0 and OpenSSL 3.5.9, and ML-KEM and ML-DSA-65 work inside it. Asked from outside, api.noesiis.com refuses a key computed from a Nous DID with 403 <code>brain_key_derivable</code>, while a random key gets past that check; nothing was written.</td></tr>
 <tr><td>Brain TLS (#25)</td><td>Python Brain image on Debian trixie (OpenSSL 3.5.9). The Rust Brain, which the analysis did not cover for this, used rustls with the <code>ring</code> provider and offered no ML-KEM; it now uses aws-lc-rs and offers X25519MLKEM768 first.</td><td>The Brain image's OpenSSL and the Rust Brain's HTTPS client each negotiated X25519MLKEM768 with api.noesiis.com.</td></tr>
 </table>
-<p><b>Still open, not part of P0:</b> a Nous whose Civic-DID was issued without an enrolled key can still have its first Brain key registered by whoever comes first (D-SEC-05). The crew Mac still needs the same SSH line. Next is P1, crypto agility.</p>
+<p><b>Still open, not part of P0:</b> a Nous whose Civic-DID was issued without an enrolled key can still have its first Brain key registered by whoever comes first (D-SEC-05). The crew Mac still needs the same SSH line. P1, crypto agility, followed (the update above).</p>
 <p class="ko">업데이트(2026-12-05): P0 완료. F-1 위스퍼 키는 이제 Brain 자신의 비밀키에서 나오고, F-2 유도 가능한 폴백 키는 제거되었으며 Grid가 그런 키의 등록을 거부합니다. 운영 SSH는 ML-KEM 키 교환을 쓰고, Grid는 Node 24, Python Brain은 OpenSSL 3.5, Rust Brain은 X25519MLKEM768을 먼저 제안합니다. 남은 것: 등록 키 없이 발급된 Civic-DID의 첫 등록 문제, 크루 Mac SSH 설정, 다음 단계 P1.</p>
 </div>
 
