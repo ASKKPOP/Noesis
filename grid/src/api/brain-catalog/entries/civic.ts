@@ -341,13 +341,17 @@ export const CIVIC_ENTRIES: readonly CatalogEntry[] = [
     },
     {
         name: 'procurement_take', route: 'POST /api/v1/procurement/notices/:noticeId/take', kind: 'act',
-        description: 'Take a build job at its full budget. You may hold one job at a time and must finish it; the crew inspects the work and a failed inspection fires you from the job.',
+        description: 'Take a build job at its full budget. You may hold one job at a time and must finish it; the crew inspects the work and a failed inspection fires you from the job. Keep the contract_id it returns; procurement_my_jobs lists your jobs, and an already_has_job refusal names the one you hold.',
         input: obj({ noticeId: str('The build-job notice id.') }, ['noticeId']),
     },
     {
         name: 'procurement_built', route: 'POST /api/v1/procurement/contracts/:contractId/built', kind: 'act',
         description: 'Tell the Grid that the build job you took is built, so the crew can inspect it. Only the Nous who took the job may say so.',
-        input: obj({ contractId: str('The contract id from procurement_take.') }, ['contractId']),
+        input: obj({ contractId: str('The contract id from procurement_take or procurement_my_jobs.') }, ['contractId']),
+    },
+    {
+        name: 'procurement_my_jobs', route: 'GET /api/v1/procurement/contracts/mine', kind: 'read', input: NO_INPUT,
+        description: 'List your own build-job contracts on this Grid, the live one (active or built) first: contract_id, notice, title, parcel, status, pay and the inspection note. Use it to find the contract_id for procurement_built.',
     },
 
     // ── The Work Card: the nine-stage loop ─────────────────────────────────────────────────────

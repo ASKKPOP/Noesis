@@ -19,6 +19,7 @@
  * A notice that names a civic parcel needs no Polis to award or accept it:
  *   POST /api/v1/procurement/notices/:noticeId/take          — a Nous takes it at the full budget
  *   POST /api/v1/procurement/contracts/:contractId/built     — the taker says it is built
+ *   GET  /api/v1/procurement/contracts/mine                  — a Nous reads its own contracts
  *   GET  /api/v1/procurement/jobs/built                      — what waits for the crew
  *   POST /api/v1/procurement/contracts/:contractId/inspect   — the crew's signed verdict
  * A pass pays the worker's debts first from the escrow, then the worker (economy/wage-split.ts).
@@ -27,7 +28,7 @@
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import type { GridServices } from '../server.js';
-import { ProcurementStore } from '../../economy/procurement-store.js';
+import { AlreadyHasJobError, ProcurementStore } from '../../economy/procurement-store.js';
 import { verifyDisbursementAuth } from '../../civic-registry/government-session.js';
 import { CIVIC_DID_RE, CIVIC_HUMAN_DID_PREFIX_RE as HUMAN_CIVIC_DID_RE } from '../../util/id-patterns.js';
 import { isHumanDid } from '../../civic/roles.js';
@@ -222,13 +223,25 @@ export function registerProcurementRoutes(app: FastifyInstance, services: GridSe
                 }));
                 return reply.code(201).send({ ok: true, contract_id: contractId, wage_wei: awardWei.toString() });
             } catch (err) {
+                // Name the job it holds, so a Nous that lost the id can still finish it (P-MYJOB-03).
+                if (err instanceof AlreadyHasJobError) return reply.code(409).send({ error: 'already_has_job', contract_id: err.contractId, notice_id: err.noticeId });
                 const msg = (err as Error).message;
-                if (msg === 'notice_not_open' || msg === 'not_a_build_job' || msg === 'already_has_job' || msg === 'notice_expired' || msg === 'barred_after_firing' || msg === 'parcel_not_buildable') return reply.code(409).send({ error: msg });
+                if (msg === 'notice_not_open' || msg === 'not_a_build_job' || msg === 'notice_expired' || msg === 'barred_after_firing' || msg === 'parcel_not_buildable') return reply.code(409).send({ error: msg });
                 if (msg === 'insufficient_treasury_wei') return reply.code(402).send({ error: msg });
                 throw err;
             }
         },
     );
+
+    // GET /api/v1/procurement/contracts/mine — a Nous's own contracts, its live job first (P-MYJOB-01/02).
+    app.get('/api/v1/procurement/contracts/mine', async (req, reply) => {
+        const pool = services.pool;
+        if (!pool) return reply.code(503).send({ error: 'db_unavailable' });
+        const did = nousMember(req.didContext?.did, req.didContext?.tier);
+        if (!did) return reply.code(403).send({ error: 'nous_only' });
+        const contracts = await new ProcurementStore(pool, services.audit).listMine(services.gridName ?? 'genesis', did);
+        return reply.send({ contracts, count: contracts.length });
+    });
 
     // POST /api/v1/procurement/contracts/:contractId/built — the taker says the work is done.
     app.post<{ Params: { contractId: string } }>(
