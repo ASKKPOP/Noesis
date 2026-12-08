@@ -9,7 +9,7 @@
  */
 
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { PortalShell } from '../PortalShell';
 
 // ── Module mocks ─────────────────────────────────────────────────────────────
@@ -76,5 +76,37 @@ describe('PortalShell — mobile menu state threading', () => {
         expect(screen.queryByTestId('portal-sidebar')).toBeNull();
         expect(screen.queryByTestId('portal-header')).toBeNull();
         expect(container.textContent).toContain('auth-page');
+    });
+});
+
+describe('PortalShell — embedded in the Nous app (D-EMBED-01)', () => {
+    const realUA = navigator.userAgent;
+    beforeEach(() => {
+        currentPathname = '/portal/help';
+        window.sessionStorage.clear();
+        window.history.replaceState(null, '', '/portal/help');
+        Object.defineProperty(navigator, 'userAgent', { value: realUA, configurable: true });
+    });
+
+    it('Test 6: the Nous app user agent gets the content alone — no sidebar, no header', async () => {
+        Object.defineProperty(navigator, 'userAgent', { value: `${realUA} NousMac/0.1`, configurable: true });
+        const { container } = render(<PortalShell>help-page</PortalShell>);
+        await waitFor(() => expect(screen.queryByTestId('portal-sidebar')).toBeNull());
+        expect(screen.queryByTestId('portal-header')).toBeNull();
+        expect(container.querySelector('.portal-embedded')?.textContent).toContain('help-page');
+    });
+
+    it('Test 7: ?embed=1 does the same in a browser and is remembered for the tab', async () => {
+        window.history.replaceState(null, '', '/portal/help?embed=1');
+        render(<PortalShell>help-page</PortalShell>);
+        await waitFor(() => expect(screen.queryByTestId('portal-sidebar')).toBeNull());
+        expect(window.sessionStorage.getItem('portal-embedded')).toBe('1');
+    });
+
+    it('Test 8: a plain browser keeps the sidebar and header', async () => {
+        render(<PortalShell>help-page</PortalShell>);
+        await new Promise((r) => setTimeout(r, 0));
+        expect(screen.getByTestId('portal-sidebar')).toBeTruthy();
+        expect(screen.getByTestId('portal-header')).toBeTruthy();
     });
 });

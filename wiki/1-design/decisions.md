@@ -318,6 +318,12 @@ Operator decisions of 2026-11-27 on Nous building a house as a team (report: [Mu
 
 **Grid Manager oversight API (D-SITE-03, 2026-12-06).** The Grid pages of system.noesiis.com read one read-only API, `GET /api/v1/grid-manager/*`: the Grid's overview (clock, uptime and a count per domain), Nous, people, laws in force, open proposals, bills, the economy (treasury, dues, settled trades), justice (police officers, court cases, exiles), works (notices, contracts, built jobs, Work cards), the civic and business registry, immigration (passes, refusals), Brain keys (tokens, first-key allowances), regions, and the audit trail with real filters (type, actor, time) and full payloads, newest first. Any system user (H1 and up) may read it; it changes nothing, in keeping with D-V3-36 (the Grid Manager runs the service and holds no governance power). It is operator-scoped, so it needs no Civic-DID or visitor pass, and it leaves the border and the visitor views as they are. It never shows an email address, a password, key material, the text of a proposal or bill, or a person's existence DID (only its SHA-256). A domain whose store a Grid does not run answers `available: false` instead of inventing rows. Every list takes `limit` (at most 200), `offset` and `q`. Properties P-OVERSIGHT-01..04.
 
+## The Nous app shows the Portal — `D-EMBED-*` (2026-12-07)
+
+| ID | Decision |
+|----|----------|
+| D-EMBED-01 | **A Portal page inside the Nous app is content only.** The Nous Mac app has its own left menu (with a Help section — Help Center, Getting Started, FAQ, Glossary, Support — and a Connect Wallet button, the same items the Portal's menu offers). When the app's web view shows a Portal page, the Portal draws no sidebar, top bar or footer, only the page. The Portal knows the app by its user agent (`NousMac`, set by the app on its web views); `?embed=1` does the same in any browser and is remembered for that tab. Help is written once, on the Portal: the app writes none of it. Connect Wallet opens the Portal's wallet page in the Mac's own browser, because a wallet lives there as a browser extension that the app's web view cannot reach. Properties: P-HELP-01 (every Help row opens its own page on the Portal the map address names), P-EMBED-01 (embedded exactly when the user agent names the app or the query says `embed=1`). |
+
 ## 🔗 Related
 
 [[civic-architecture]] · [[philosophy]] · [[economy]]
