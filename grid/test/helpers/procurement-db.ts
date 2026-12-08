@@ -65,6 +65,11 @@ export function makeProcurementDb(): ProcurementDb {
         if (q.startsWith('SELECT notice_id FROM procurement_notices WHERE grid_name = ? AND polis_authorization_ref = ?')) {
             return rows([...notices.values()].filter((n) => n.grid_name === p[0] && n.polis_authorization_ref === p[1]).slice(0, 1));
         }
+        if (q.startsWith('SELECT notice_id, title, spec, budget_wei, zone, function_type, status, deadline_tick, polis_authorization_ref, parcel_id FROM procurement_notices WHERE grid_name = ? AND status = ?')) {
+            const cols = ['notice_id', 'title', 'spec', 'budget_wei', 'zone', 'function_type', 'status', 'deadline_tick', 'polis_authorization_ref', 'parcel_id'] as const;
+            return rows([...notices.values()].filter((n) => n.grid_name === p[0] && n.status === p[1])
+                .map((n) => Object.fromEntries(cols.map((c) => [c, n[c] ?? null]))));
+        }
         if (q.startsWith('SELECT notice_id FROM procurement_notices WHERE grid_name = ? AND parcel_id = ?')) {
             return rows([...notices.values()].filter((n) => n.grid_name === p[0] && n.parcel_id === p[1] && (n.status === 'open' || n.status === 'awarded')));
         }
