@@ -8,7 +8,7 @@
  * an embedded page stays embedded.
  */
 
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 
 export const EMBED_TOKEN = 'NousMac';
 export const EMBED_PARAM = 'embed';
@@ -20,15 +20,21 @@ export function isEmbeddedPortal(userAgent: string, search: string): boolean {
     return new URLSearchParams(search).get(EMBED_PARAM) === '1';
 }
 
-/** Whether this page is embedded in the Nous app (false until the client knows). */
+/** Client snapshot: remembered for the tab, or read from the user agent and the query string. */
+function readEmbedded(): boolean {
+    let remembered = false;
+    try { remembered = window.sessionStorage.getItem(EMBED_KEY) === '1'; } catch { /* storage off */ }
+    if (remembered) return true;
+    const now = isEmbeddedPortal(navigator.userAgent, window.location.search);
+    if (now) { try { window.sessionStorage.setItem(EMBED_KEY, '1'); } catch { /* storage off */ } }
+    return now;
+}
+
+/** The answer never changes while a page is open, so there is nothing to subscribe to. */
+const never = () => () => {};
+const onServer = () => false;
+
+/** Whether this page is embedded in the Nous app (false on the server; known on the first client render). */
 export function useEmbeddedPortal(): boolean {
-    const [embedded, setEmbedded] = useState(false);
-    useEffect(() => {
-        let remembered = false;
-        try { remembered = window.sessionStorage.getItem(EMBED_KEY) === '1'; } catch { /* storage off */ }
-        const now = remembered || isEmbeddedPortal(navigator.userAgent, window.location.search);
-        if (now && !remembered) { try { window.sessionStorage.setItem(EMBED_KEY, '1'); } catch { /* storage off */ } }
-        setEmbedded(now);
-    }, []);
-    return embedded;
+    return useSyncExternalStore(never, readEmbedded, onServer);
 }
