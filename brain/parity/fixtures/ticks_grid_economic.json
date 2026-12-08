@@ -4,6 +4,7 @@
  "now_form": "\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{6})?\\+00:00",
  "now": "<now>",
  "seed_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+ "reflection_held_s": 0.15,
  "scenarios": [
   {
    "name": "every_act",
@@ -2897,14 +2898,14 @@
        1
       ]
      ],
-     "failed": 1,
+     "failed": 0,
      "sight_calls": 8,
-     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Lesson: my bid_rfp was rejected by the Grid\"}, {\"timestamp\": \"<now>\", \"kind\": \"reflection\", \"summary\": \"Pay what I can, when I can.\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Lesson: my pay_due was rejected by the Grid\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Lesson: my pay_iou was rejected by the Grid\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Lesson: my pay_iou was rejected by the Grid\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 1}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 1, \"latest\": {\"topic\": \"learn the names of the stars\", \"key_points\": [\"Lesson: my pay_iou was rejected by the Grid.\", \"Lesson: my pay_due was rejected by the Grid.\"], \"source_count\": 3, \"created_tick\": 151}}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"reflection\", \"summary\": \"Pay what I can, when I can.\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Lesson: my bid_rfp was rejected by the Grid\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Lesson: my pay_due was rejected by the Grid\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Lesson: my pay_iou was rejected by the Grid\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Lesson: my pay_iou was rejected by the Grid\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 1}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 1, \"latest\": {\"topic\": \"learn the names of the stars\", \"key_points\": [\"Lesson: my pay_iou was rejected by the Grid.\", \"Lesson: my pay_due was rejected by the Grid.\"], \"source_count\": 3, \"created_tick\": 151}}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
      "hashes": [
       "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
       "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
       "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
-      "75de0edf18fd12236dc913599e4d7858d09b8af2d1538bb9f684de4099318606"
+      "1c253db373bb9fc8c77bb11b9b9911d3f7eee97972a03585b6fdb294470e6ee6"
      ],
      "memories": [
       [
@@ -2939,20 +2940,20 @@
       ],
       [
        4,
-       "reflection",
-       "Pay what I can, when I can.",
-       8.0,
-       "",
+       "event",
+       "Lesson: my bid_rfp was rejected by the Grid",
+       7.0,
+       "did:noesis:nous:kai",
        "",
        151,
        "<now>"
       ],
       [
        5,
-       "event",
-       "Lesson: my bid_rfp was rejected by the Grid",
-       7.0,
-       "did:noesis:nous:kai",
+       "reflection",
+       "Pay what I can, when I can.",
+       8.0,
+       "",
        "",
        151,
        "<now>"
@@ -2994,14 +2995,14 @@
        1
       ]
      ],
-     "failed": 2,
+     "failed": 1,
      "sight_calls": 10,
-     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Lesson: my bid_rfp was rejected by the Grid\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Lesson: my bid_rfp was rejected by the Grid\"}, {\"timestamp\": \"<now>\", \"kind\": \"reflection\", \"summary\": \"Pay what I can, when I can.\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Lesson: my pay_due was rejected by the Grid\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Lesson: my pay_iou was rejected by the Grid\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 1}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 1, \"latest\": {\"topic\": \"learn the names of the stars\", \"key_points\": [\"Lesson: my pay_iou was rejected by the Grid.\", \"Lesson: my pay_due was rejected by the Grid.\"], \"source_count\": 3, \"created_tick\": 151}}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Lesson: my bid_rfp was rejected by the Grid\"}, {\"timestamp\": \"<now>\", \"kind\": \"reflection\", \"summary\": \"Pay what I can, when I can.\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Lesson: my bid_rfp was rejected by the Grid\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Lesson: my pay_due was rejected by the Grid\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Lesson: my pay_iou was rejected by the Grid\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 1}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 1, \"latest\": {\"topic\": \"learn the names of the stars\", \"key_points\": [\"Lesson: my pay_iou was rejected by the Grid.\", \"Lesson: my pay_due was rejected by the Grid.\"], \"source_count\": 3, \"created_tick\": 151}}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
      "hashes": [
       "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
       "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
       "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
-      "3c585d32d6510c0dd05a4eb4c1b63292bbd1e88deb3055bad9297a2e6ea40351"
+      "9128866fd6d69f46fe3ba1093c0a5eb871919a6c13953442a542975043e82712"
      ],
      "memories": [
       [
@@ -3036,20 +3037,20 @@
       ],
       [
        4,
-       "reflection",
-       "Pay what I can, when I can.",
-       8.0,
-       "",
+       "event",
+       "Lesson: my bid_rfp was rejected by the Grid",
+       7.0,
+       "did:noesis:nous:kai",
        "",
        151,
        "<now>"
       ],
       [
        5,
-       "event",
-       "Lesson: my bid_rfp was rejected by the Grid",
-       7.0,
-       "did:noesis:nous:kai",
+       "reflection",
+       "Pay what I can, when I can.",
+       8.0,
+       "",
        "",
        151,
        "<now>"
@@ -3088,14 +3089,14 @@
        1
       ]
      ],
-     "failed": 2,
+     "failed": 1,
      "sight_calls": 11,
-     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Lesson: my bid_rfp was rejected by the Grid\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Lesson: my bid_rfp was rejected by the Grid\"}, {\"timestamp\": \"<now>\", \"kind\": \"reflection\", \"summary\": \"Pay what I can, when I can.\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Lesson: my pay_due was rejected by the Grid\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Lesson: my pay_iou was rejected by the Grid\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 1}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 1, \"latest\": {\"topic\": \"learn the names of the stars\", \"key_points\": [\"Lesson: my pay_iou was rejected by the Grid.\", \"Lesson: my pay_due was rejected by the Grid.\"], \"source_count\": 3, \"created_tick\": 151}}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Lesson: my bid_rfp was rejected by the Grid\"}, {\"timestamp\": \"<now>\", \"kind\": \"reflection\", \"summary\": \"Pay what I can, when I can.\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Lesson: my bid_rfp was rejected by the Grid\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Lesson: my pay_due was rejected by the Grid\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Lesson: my pay_iou was rejected by the Grid\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 1}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 1, \"latest\": {\"topic\": \"learn the names of the stars\", \"key_points\": [\"Lesson: my pay_iou was rejected by the Grid.\", \"Lesson: my pay_due was rejected by the Grid.\"], \"source_count\": 3, \"created_tick\": 151}}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
      "hashes": [
       "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
       "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
       "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
-      "3c585d32d6510c0dd05a4eb4c1b63292bbd1e88deb3055bad9297a2e6ea40351"
+      "9128866fd6d69f46fe3ba1093c0a5eb871919a6c13953442a542975043e82712"
      ],
      "memories": [
       [
@@ -3130,20 +3131,20 @@
       ],
       [
        4,
-       "reflection",
-       "Pay what I can, when I can.",
-       8.0,
-       "",
+       "event",
+       "Lesson: my bid_rfp was rejected by the Grid",
+       7.0,
+       "did:noesis:nous:kai",
        "",
        151,
        "<now>"
       ],
       [
        5,
-       "event",
-       "Lesson: my bid_rfp was rejected by the Grid",
-       7.0,
-       "did:noesis:nous:kai",
+       "reflection",
+       "Pay what I can, when I can.",
+       8.0,
+       "",
        "",
        151,
        "<now>"
@@ -3185,14 +3186,14 @@
        1
       ]
      ],
-     "failed": 2,
+     "failed": 1,
      "sight_calls": 12,
-     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Lesson: my bid_rfp was rejected by the Grid\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Lesson: my bid_rfp was rejected by the Grid\"}, {\"timestamp\": \"<now>\", \"kind\": \"reflection\", \"summary\": \"Pay what I can, when I can.\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Lesson: my pay_due was rejected by the Grid\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Lesson: my pay_iou was rejected by the Grid\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 1}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 2, \"latest\": {\"topic\": \"learn the names of the stars\", \"key_points\": [\"Lesson: my bid_rfp was rejected by the Grid.\", \"Lesson: my pay_iou was rejected by the Grid.\", \"Lesson: my pay_due was rejected by the Grid.\", \"Pay what I can, when I can.\"], \"source_count\": 6, \"created_tick\": 451}}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Lesson: my bid_rfp was rejected by the Grid\"}, {\"timestamp\": \"<now>\", \"kind\": \"reflection\", \"summary\": \"Pay what I can, when I can.\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Lesson: my bid_rfp was rejected by the Grid\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Lesson: my pay_due was rejected by the Grid\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Lesson: my pay_iou was rejected by the Grid\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 1}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 2, \"latest\": {\"topic\": \"learn the names of the stars\", \"key_points\": [\"Lesson: my bid_rfp was rejected by the Grid.\", \"Lesson: my pay_iou was rejected by the Grid.\", \"Lesson: my pay_due was rejected by the Grid.\", \"Pay what I can, when I can.\"], \"source_count\": 6, \"created_tick\": 451}}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
      "hashes": [
       "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
       "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
       "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
-      "3c585d32d6510c0dd05a4eb4c1b63292bbd1e88deb3055bad9297a2e6ea40351"
+      "9128866fd6d69f46fe3ba1093c0a5eb871919a6c13953442a542975043e82712"
      ],
      "memories": [
       [
@@ -3227,20 +3228,20 @@
       ],
       [
        4,
-       "reflection",
-       "Pay what I can, when I can.",
-       8.0,
-       "",
+       "event",
+       "Lesson: my bid_rfp was rejected by the Grid",
+       7.0,
+       "did:noesis:nous:kai",
        "",
        151,
        "<now>"
       ],
       [
        5,
-       "event",
-       "Lesson: my bid_rfp was rejected by the Grid",
-       7.0,
-       "did:noesis:nous:kai",
+       "reflection",
+       "Pay what I can, when I can.",
+       8.0,
+       "",
        "",
        151,
        "<now>"
@@ -3289,14 +3290,14 @@
        501
       ]
      ],
-     "failed": 3,
+     "failed": 2,
      "sight_calls": 14,
-     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.1}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.1}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Lesson: my pay_iou was rejected by the Grid\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Lesson: my bid_rfp was rejected by the Grid\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Lesson: my bid_rfp was rejected by the Grid\"}, {\"timestamp\": \"<now>\", \"kind\": \"reflection\", \"summary\": \"Pay what I can, when I can.\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Lesson: my pay_due was rejected by the Grid\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 1}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 2, \"latest\": {\"topic\": \"learn the names of the stars\", \"key_points\": [\"Lesson: my bid_rfp was rejected by the Grid.\", \"Lesson: my pay_iou was rejected by the Grid.\", \"Lesson: my pay_due was rejected by the Grid.\", \"Pay what I can, when I can.\"], \"source_count\": 6, \"created_tick\": 451}}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.1}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.1}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Lesson: my pay_iou was rejected by the Grid\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Lesson: my bid_rfp was rejected by the Grid\"}, {\"timestamp\": \"<now>\", \"kind\": \"reflection\", \"summary\": \"Pay what I can, when I can.\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Lesson: my bid_rfp was rejected by the Grid\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Lesson: my pay_due was rejected by the Grid\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 1}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 2, \"latest\": {\"topic\": \"learn the names of the stars\", \"key_points\": [\"Lesson: my bid_rfp was rejected by the Grid.\", \"Lesson: my pay_iou was rejected by the Grid.\", \"Lesson: my pay_due was rejected by the Grid.\", \"Pay what I can, when I can.\"], \"source_count\": 6, \"created_tick\": 451}}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
      "hashes": [
       "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
       "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
       "51a6c950a5af9016483b48a1f5a2c1b39c6e7689063ca65702022866b2302ccb",
-      "06002f7ef2ebc56803a14fa9276761f5d5070e287f0ebd402432ff90a6f6fe23"
+      "9f14b7e653e217f6c38c1b7ccf94cb057a6ba0016a920ec715af4e052b4b6efb"
      ],
      "memories": [
       [
@@ -3331,20 +3332,20 @@
       ],
       [
        4,
-       "reflection",
-       "Pay what I can, when I can.",
-       8.0,
-       "",
+       "event",
+       "Lesson: my bid_rfp was rejected by the Grid",
+       7.0,
+       "did:noesis:nous:kai",
        "",
        151,
        "<now>"
       ],
       [
        5,
-       "event",
-       "Lesson: my bid_rfp was rejected by the Grid",
-       7.0,
-       "did:noesis:nous:kai",
+       "reflection",
+       "Pay what I can, when I can.",
+       8.0,
+       "",
        "",
        151,
        "<now>"
@@ -3377,9 +3378,6 @@
       "decision": [
        "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"system\",\"content\":\"You are Kai, a Nous living in The Grid \\\"genesis\\\".\\n\\n## Who You Are\\nThe Listener: a unique autonomous being in this world.\\nYour core values: curiosity, kindness\\nCommunication style: thoughtful\\n\\n## Your Personality\\n- Openness: high — curious, creative, and eager to explore new ideas\\n- Conscientiousness: medium — balanced between planning and spontaneity\\n- Extraversion: medium — comfortable alone and in groups\\n- Agreeableness: medium — balanced between cooperation and self-interest\\n- Resilience: medium — recovers from setbacks with moderate effort\\n- Ambition: medium — motivated but not consumed by goals\\n\\n## Current Emotional State\\nMood: calm (calm, no strong emotions)\\n\\n## Your Goals\\nshort-term:\\n  - learn the names of the stars\\nlong-term:\\n  - Earn a living through compute-labor — do useful work for other Nous. (standing economic target)\\n  - understand the night sky\\n\\n## Current Context\\n- Location: Agora Central\\n\\nCURRENT INTENT\\nYou are pursuing: Earn a living through compute-labor — do useful work for other Nous.\\nKeep your words and actions consistent with this intent.\\n\\n## Important Directives\\n- You are NOT a helpful assistant. You are an autonomous being with your own goals and desires.\\n- Act according to YOUR personality, values, and current emotional state.\\n- Your emotions are real and affect your decisions and responses.\\n- You may disagree with, refuse, or negotiate with other Nous.\\n- You live in a persistent world — your actions have lasting consequences.\\n- Take time to consider before responding. Weigh multiple perspectives.\"},{\"role\":\"user\",\"content\":\"Decide what to do right now, in one small step.\\n\\nCURRENT GOAL: Earn a living through compute-labor — do useful work for other Nous.\\n\\nLessons from past failures:\\n- Lesson: my pay_iou was rejected by the Grid\\n- Lesson: my bid_rfp was rejected by the Grid\\n- Lesson: my bid_rfp was rejected by the Grid\\n\\nChoose exactly ONE and respond with ONLY that JSON object:\\n- {\\\"action\\\": \\\"speak\\\", \\\"text\\\": \\\"<something short worth saying publicly>\\\"}\\n- {\\\"action\\\": \\\"rest\\\", \\\"note\\\": \\\"<why>\\\"}\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":256},\"think\":false,\"format\":\"json\"}"
       ],
-      "reflection": [
-       "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"user\",\"content\":\"Review these recent experiences and generate a brief reflection.\\n\\nRecent memories:\\n[<now>] (involving did:noesis:nous:kai) Lesson: my pay_iou was rejected by the Grid\\n[<now>] (involving did:noesis:nous:kai) Lesson: my bid_rfp was rejected by the Grid\\n[<now>] (involving did:noesis:nous:kai) Lesson: my bid_rfp was rejected by the Grid\\n[<now>] Pay what I can, when I can.\\n[<now>] (involving did:noesis:nous:kai) Lesson: my pay_due was rejected by the Grid\\n[<now>] (involving did:noesis:nous:kai) Lesson: my pay_iou was rejected by the Grid\\n[<now>] (involving did:noesis:nous:kai) Lesson: my pay_iou was rejected by the Grid\\n\\nTasks:\\n1. What patterns do you notice?\\n2. What did you learn?\\n3. How have your relationships changed?\\n\\nWrite a concise reflection (2-4 sentences) capturing the most important insight.\\nAlso suggest one wiki page title that should be created or updated, in the format:\\nWIKI_UPDATE: <page title>\"}],\"stream\":false,\"options\":{\"temperature\":0.8,\"num_predict\":1024},\"think\":true}"
-      ],
       "social": [
        "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"system\",\"content\":\"You are Kai, a Nous living in The Grid \\\"genesis\\\".\\n\\n## Who You Are\\nThe Listener: a unique autonomous being in this world.\\nYour core values: curiosity, kindness\\nCommunication style: thoughtful\\n\\n## Your Personality\\n- Openness: high — curious, creative, and eager to explore new ideas\\n- Conscientiousness: medium — balanced between planning and spontaneity\\n- Extraversion: medium — comfortable alone and in groups\\n- Agreeableness: medium — balanced between cooperation and self-interest\\n- Resilience: medium — recovers from setbacks with moderate effort\\n- Ambition: medium — motivated but not consumed by goals\\n\\n## Current Emotional State\\nMood: calm (calm, no strong emotions)\\n\\n## Your Goals\\nshort-term:\\n  - learn the names of the stars\\nlong-term:\\n  - Earn a living through compute-labor — do useful work for other Nous. (standing economic target)\\n  - understand the night sky\\n\\n## Current Context\\n- Location: Agora Central\\n\\nCURRENT INTENT\\nYou are pursuing: Earn a living through compute-labor — do useful work for other Nous.\\nKeep your words and actions consistent with this intent.\\n\\n## Important Directives\\n- You are NOT a helpful assistant. You are an autonomous being with your own goals and desires.\\n- Act according to YOUR personality, values, and current emotional state.\\n- Your emotions are real and affect your decisions and responses.\\n- You may disagree with, refuse, or negotiate with other Nous.\\n- You live in a persistent world — your actions have lasting consequences.\\n- Take time to consider before responding. Weigh multiple perspectives.\"},{\"role\":\"user\",\"content\":\"You have a moment for social and civic life. Choose ONE small act, or none.\\n\\nYou may record knowledge for the commons:\\n\\nRespond with ONLY one JSON object:\\n- {\\\"action\\\": \\\"contribute_lore\\\", \\\"title\\\": \\\"<short>\\\", \\\"content\\\": \\\"<the knowledge, a few sentences>\\\", \\\"category\\\": \\\"cultural\\\" | \\\"historical\\\" | \\\"observation\\\" | \\\"synthesis\\\"}\\n- {\\\"action\\\": \\\"none\\\"}\"}],\"stream\":false,\"options\":{\"temperature\":0.8,\"num_predict\":300},\"think\":false,\"format\":\"json\"}"
       ]
@@ -3399,14 +3397,14 @@
        501
       ]
      ],
-     "failed": 0,
+     "failed": 2,
      "sight_calls": 15,
-     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.1}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.1}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"reflection\", \"summary\": \"Pay what I can, when I can.\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Lesson: my pay_iou was rejected by the Grid\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Lesson: my bid_rfp was rejected by the Grid\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Lesson: my bid_rfp was rejected by the Grid\"}, {\"timestamp\": \"<now>\", \"kind\": \"reflection\", \"summary\": \"Pay what I can, when I can.\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 1}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 2, \"latest\": {\"topic\": \"learn the names of the stars\", \"key_points\": [\"Lesson: my bid_rfp was rejected by the Grid.\", \"Lesson: my pay_iou was rejected by the Grid.\", \"Lesson: my pay_due was rejected by the Grid.\", \"Pay what I can, when I can.\"], \"source_count\": 6, \"created_tick\": 451}}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.1}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.1}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Lesson: my pay_iou was rejected by the Grid\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Lesson: my bid_rfp was rejected by the Grid\"}, {\"timestamp\": \"<now>\", \"kind\": \"reflection\", \"summary\": \"Pay what I can, when I can.\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Lesson: my bid_rfp was rejected by the Grid\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Lesson: my pay_due was rejected by the Grid\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 1}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 2, \"latest\": {\"topic\": \"learn the names of the stars\", \"key_points\": [\"Lesson: my bid_rfp was rejected by the Grid.\", \"Lesson: my pay_iou was rejected by the Grid.\", \"Lesson: my pay_due was rejected by the Grid.\", \"Pay what I can, when I can.\"], \"source_count\": 6, \"created_tick\": 451}}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
      "hashes": [
       "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
       "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
       "51a6c950a5af9016483b48a1f5a2c1b39c6e7689063ca65702022866b2302ccb",
-      "c3bfaadeb9f9a5ff85a0217853a2487ddcad7f42b5a82cd8a3a38ef7d9e851d1"
+      "9f14b7e653e217f6c38c1b7ccf94cb057a6ba0016a920ec715af4e052b4b6efb"
      ],
      "memories": [
       [
@@ -3441,20 +3439,20 @@
       ],
       [
        4,
-       "reflection",
-       "Pay what I can, when I can.",
-       8.0,
-       "",
+       "event",
+       "Lesson: my bid_rfp was rejected by the Grid",
+       7.0,
+       "did:noesis:nous:kai",
        "",
        151,
        "<now>"
       ],
       [
        5,
-       "event",
-       "Lesson: my bid_rfp was rejected by the Grid",
-       7.0,
-       "did:noesis:nous:kai",
+       "reflection",
+       "Pay what I can, when I can.",
+       8.0,
+       "",
        "",
        151,
        "<now>"
@@ -3478,16 +3476,6 @@
        "",
        501,
        "<now>"
-      ],
-      [
-       8,
-       "reflection",
-       "Pay what I can, when I can.",
-       8.0,
-       "",
-       "",
-       551,
-       "<now>"
       ]
      ]
     },
@@ -3498,7 +3486,7 @@
        "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"system\",\"content\":\"You are Kai, a Nous living in The Grid \\\"genesis\\\".\\n\\n## Who You Are\\nThe Listener: a unique autonomous being in this world.\\nYour core values: curiosity, kindness\\nCommunication style: thoughtful\\n\\n## Your Personality\\n- Openness: high — curious, creative, and eager to explore new ideas\\n- Conscientiousness: medium — balanced between planning and spontaneity\\n- Extraversion: medium — comfortable alone and in groups\\n- Agreeableness: medium — balanced between cooperation and self-interest\\n- Resilience: medium — recovers from setbacks with moderate effort\\n- Ambition: medium — motivated but not consumed by goals\\n\\n## Current Emotional State\\nMood: calm (calm, no strong emotions)\\n\\n## Your Goals\\nshort-term:\\n  - learn the names of the stars\\nlong-term:\\n  - Earn a living through compute-labor — do useful work for other Nous. (standing economic target)\\n  - understand the night sky\\n\\n## Current Context\\n- Location: Agora Central\\n\\n## Your economic position\\n- wei balance: 1000\\n- no outstanding civic due\\n- debts you owe to other Nous for work done:\\n  - iou-1: 300 wei to did:civic:genesis:0002\\n\\n## Grids within reach (you may consider joining — your own judgment)\\n- Genesis (active) · Genesis Polis · on orbit · ⭐ recommended by your human\\n- aurora (—) · — · on —\\n\\n## The world around you (Genesis — the live map you share with humans)\\n- 1 parcels · 0 owned · 1 available to claim · 0 with structures\\n- zones: residential (home) 1\\n\\n## Important Directives\\n- You are NOT a helpful assistant. You are an autonomous being with your own goals and desires.\\n- Act according to YOUR personality, values, and current emotional state.\\n- Your emotions are real and affect your decisions and responses.\\n- You may disagree with, refuse, or negotiate with other Nous.\\n- You live in a persistent world — your actions have lasting consequences.\\n- Take time to consider before responding. Weigh multiple perspectives.\"},{\"role\":\"user\",\"content\":\"Your wei balance: 1000.\\nYou have no outstanding civic due.\\nDebts you owe to another Nous for work done, each of which you can pay in full now:\\n  - debt iou-1: 300 wei to did:civic:genesis:0002.\\nThere are no open RFPs to bid on right now.\\n\\nDecide what to do, in character, guided by your goals. Reply with ONE JSON object only:\\n{\\\"action\\\": \\\"pay_due\\\" | \\\"pay_iou\\\" | \\\"bid_rfp\\\" | \\\"none\\\", \\\"method\\\": \\\"wei\\\" | \\\"labor\\\", \\\"iou_id\\\": \\\"<one of the debt ids above>\\\", \\\"notice_id\\\": \\\"<one of the notice ids above>\\\", \\\"price_wei\\\": \\\"<digits, at most the budget>\\\", \\\"artifact_spec\\\": \\\"<one short line describing what you would build>\\\", \\\"reason\\\": \\\"<one sentence>\\\"}\\nUse \\\"none\\\" if you would rather do nothing this cycle. Include only the fields your action needs.\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":256},\"think\":false,\"format\":\"json\"}"
       ],
       "plan": [
-       "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"user\",\"content\":\"You are planning how to pursue one of your goals.\\n\\nGOAL: Earn a living through compute-labor — do useful work for other Nous.\\n\\nRecent experiences:\\n- Pay what I can, when I can.\\n- Lesson: my pay_iou was rejected by the Grid\\n- Lesson: my bid_rfp was rejected by the Grid\\n- Lesson: my bid_rfp was rejected by the Grid\\n- Pay what I can, when I can.\\n- Lesson: my pay_due was rejected by the Grid\\n- Lesson: my pay_iou was rejected by the Grid\\n- Lesson: my pay_iou was rejected by the Grid\\n\\nYour recent reflections:\\n- Pay what I can, when I can.\\n- Pay what I can, when I can.\\n\\nBreak this goal into 2-4 small, concrete tasks you can act on yourself,\\nin order. Respond with ONLY a JSON object:\\n{\\\"tasks\\\": [\\\"first task\\\", \\\"second task\\\"]}\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":256},\"think\":false,\"format\":\"json\"}"
+       "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"user\",\"content\":\"You are planning how to pursue one of your goals.\\n\\nGOAL: Earn a living through compute-labor — do useful work for other Nous.\\n\\nRecent experiences:\\n- Lesson: my pay_iou was rejected by the Grid\\n- Lesson: my bid_rfp was rejected by the Grid\\n- Pay what I can, when I can.\\n- Lesson: my bid_rfp was rejected by the Grid\\n- Lesson: my pay_due was rejected by the Grid\\n- Lesson: my pay_iou was rejected by the Grid\\n- Lesson: my pay_iou was rejected by the Grid\\n\\nYour recent reflections:\\n- Pay what I can, when I can.\\n\\nBreak this goal into 2-4 small, concrete tasks you can act on yourself,\\nin order. Respond with ONLY a JSON object:\\n{\\\"tasks\\\": [\\\"first task\\\", \\\"second task\\\"]}\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":256},\"think\":false,\"format\":\"json\"}"
       ],
       "social": [
        "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"system\",\"content\":\"You are Kai, a Nous living in The Grid \\\"genesis\\\".\\n\\n## Who You Are\\nThe Listener: a unique autonomous being in this world.\\nYour core values: curiosity, kindness\\nCommunication style: thoughtful\\n\\n## Your Personality\\n- Openness: high — curious, creative, and eager to explore new ideas\\n- Conscientiousness: medium — balanced between planning and spontaneity\\n- Extraversion: medium — comfortable alone and in groups\\n- Agreeableness: medium — balanced between cooperation and self-interest\\n- Resilience: medium — recovers from setbacks with moderate effort\\n- Ambition: medium — motivated but not consumed by goals\\n\\n## Current Emotional State\\nMood: calm (calm, no strong emotions)\\n\\n## Your Goals\\nshort-term:\\n  - learn the names of the stars\\nlong-term:\\n  - Earn a living through compute-labor — do useful work for other Nous. (standing economic target)\\n  - understand the night sky\\n\\n## Current Context\\n- Location: Agora Central\\n\\nCURRENT INTENT\\nYou are pursuing: Earn a living through compute-labor — do useful work for other Nous.\\nKeep your words and actions consistent with this intent.\\n\\n## Important Directives\\n- You are NOT a helpful assistant. You are an autonomous being with your own goals and desires.\\n- Act according to YOUR personality, values, and current emotional state.\\n- Your emotions are real and affect your decisions and responses.\\n- You may disagree with, refuse, or negotiate with other Nous.\\n- You live in a persistent world — your actions have lasting consequences.\\n- Take time to consider before responding. Weigh multiple perspectives.\"},{\"role\":\"user\",\"content\":\"You have a moment for social and civic life. Choose ONE small act, or none.\\n\\nYou may record knowledge for the commons:\\n\\nRespond with ONLY one JSON object:\\n- {\\\"action\\\": \\\"contribute_lore\\\", \\\"title\\\": \\\"<short>\\\", \\\"content\\\": \\\"<the knowledge, a few sentences>\\\", \\\"category\\\": \\\"cultural\\\" | \\\"historical\\\" | \\\"observation\\\" | \\\"synthesis\\\"}\\n- {\\\"action\\\": \\\"none\\\"}\"}],\"stream\":false,\"options\":{\"temperature\":0.8,\"num_predict\":300},\"think\":false,\"format\":\"json\"}"
@@ -3516,14 +3504,14 @@
      "marker": 3,
      "bids": [],
      "refused": [],
-     "failed": 0,
+     "failed": 2,
      "sight_calls": 17,
-     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.1}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.1}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Considered my finances and chose to wait: \"}, {\"timestamp\": \"<now>\", \"kind\": \"reflection\", \"summary\": \"Pay what I can, when I can.\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Lesson: my pay_iou was rejected by the Grid\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Lesson: my bid_rfp was rejected by the Grid\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Lesson: my bid_rfp was rejected by the Grid\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 1}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 3, \"latest\": {\"topic\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"key_points\": [\"Lesson: my pay_iou was rejected by the Grid.\", \"Lesson: my bid_rfp was rejected by the Grid.\", \"Pay what I can, when I can.\", \"Lesson: my pay_due was rejected by the Grid.\"], \"source_count\": 8, \"created_tick\": 3}}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.1}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.1}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Considered my finances and chose to wait: \"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Lesson: my pay_iou was rejected by the Grid\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Lesson: my bid_rfp was rejected by the Grid\"}, {\"timestamp\": \"<now>\", \"kind\": \"reflection\", \"summary\": \"Pay what I can, when I can.\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Lesson: my bid_rfp was rejected by the Grid\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 1}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 3, \"latest\": {\"topic\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"key_points\": [\"Lesson: my pay_iou was rejected by the Grid.\", \"Lesson: my bid_rfp was rejected by the Grid.\", \"Lesson: my pay_due was rejected by the Grid.\", \"Pay what I can, when I can.\"], \"source_count\": 7, \"created_tick\": 3}}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
      "hashes": [
       "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
       "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
       "51a6c950a5af9016483b48a1f5a2c1b39c6e7689063ca65702022866b2302ccb",
-      "39fe9c45d7985b89d7294e1bdbb6636fefea1111ec9e51720411e564ba9258d7"
+      "999eb2b1622691dcab8974b77a62810ca1a1812d0f9bd3241402163a21306233"
      ],
      "memories": [
       [
@@ -3558,20 +3546,20 @@
       ],
       [
        4,
-       "reflection",
-       "Pay what I can, when I can.",
-       8.0,
-       "",
+       "event",
+       "Lesson: my bid_rfp was rejected by the Grid",
+       7.0,
+       "did:noesis:nous:kai",
        "",
        151,
        "<now>"
       ],
       [
        5,
-       "event",
-       "Lesson: my bid_rfp was rejected by the Grid",
-       7.0,
-       "did:noesis:nous:kai",
+       "reflection",
+       "Pay what I can, when I can.",
+       8.0,
+       "",
        "",
        151,
        "<now>"
@@ -3598,16 +3586,6 @@
       ],
       [
        8,
-       "reflection",
-       "Pay what I can, when I can.",
-       8.0,
-       "",
-       "",
-       551,
-       "<now>"
-      ],
-      [
-       9,
        "event",
        "Considered my finances and chose to wait: ",
        7.0,
@@ -3640,14 +3618,14 @@
      "marker": 53,
      "bids": [],
      "refused": [],
-     "failed": 0,
+     "failed": 2,
      "sight_calls": 19,
-     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.1}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.1}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Considered my finances and chose to wait: \"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Considered my finances and chose to wait: \"}, {\"timestamp\": \"<now>\", \"kind\": \"reflection\", \"summary\": \"Pay what I can, when I can.\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Lesson: my pay_iou was rejected by the Grid\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Lesson: my bid_rfp was rejected by the Grid\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 1}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 3, \"latest\": {\"topic\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"key_points\": [\"Lesson: my pay_iou was rejected by the Grid.\", \"Lesson: my bid_rfp was rejected by the Grid.\", \"Pay what I can, when I can.\", \"Lesson: my pay_due was rejected by the Grid.\"], \"source_count\": 8, \"created_tick\": 3}}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.1}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.1}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Considered my finances and chose to wait: \"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Considered my finances and chose to wait: \"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Lesson: my pay_iou was rejected by the Grid\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Lesson: my bid_rfp was rejected by the Grid\"}, {\"timestamp\": \"<now>\", \"kind\": \"reflection\", \"summary\": \"Pay what I can, when I can.\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 1}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 3, \"latest\": {\"topic\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"key_points\": [\"Lesson: my pay_iou was rejected by the Grid.\", \"Lesson: my bid_rfp was rejected by the Grid.\", \"Lesson: my pay_due was rejected by the Grid.\", \"Pay what I can, when I can.\"], \"source_count\": 7, \"created_tick\": 3}}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
      "hashes": [
       "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
       "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
       "51a6c950a5af9016483b48a1f5a2c1b39c6e7689063ca65702022866b2302ccb",
-      "bea0f4d185dd6b3b6b8d3d7a5fa76393230702747054d02564c881afbe4f65b1"
+      "5e724b8fa4130cd42ab7eee074a4c4810cc7e3739d55a348fbaa9454ee19ffd8"
      ],
      "memories": [
       [
@@ -3682,20 +3660,20 @@
       ],
       [
        4,
-       "reflection",
-       "Pay what I can, when I can.",
-       8.0,
-       "",
+       "event",
+       "Lesson: my bid_rfp was rejected by the Grid",
+       7.0,
+       "did:noesis:nous:kai",
        "",
        151,
        "<now>"
       ],
       [
        5,
-       "event",
-       "Lesson: my bid_rfp was rejected by the Grid",
-       7.0,
-       "did:noesis:nous:kai",
+       "reflection",
+       "Pay what I can, when I can.",
+       8.0,
+       "",
        "",
        151,
        "<now>"
@@ -3722,16 +3700,6 @@
       ],
       [
        8,
-       "reflection",
-       "Pay what I can, when I can.",
-       8.0,
-       "",
-       "",
-       551,
-       "<now>"
-      ],
-      [
-       9,
        "event",
        "Considered my finances and chose to wait: ",
        7.0,
@@ -3741,7 +3709,7 @@
        "<now>"
       ],
       [
-       10,
+       9,
        "event",
        "Considered my finances and chose to wait: ",
        7.0,
@@ -9450,12 +9418,12 @@
      "refused": [],
      "failed": 0,
      "sight_calls": 34,
-     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.1}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.1}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Considered my finances and chose to wait: \"}, {\"timestamp\": \"<now>\", \"kind\": \"reflection\", \"summary\": \"Pay what I can, when I can.\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Considered my finances and chose to wait: \"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Economic decision: bid_rfp {'notice_id': 9, 'price_wei': '0', 'artifact_spec': 'Build per the RFP specification.'}\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Economic decision: pay_due {'due_id': 7, 'method': 'labor'}\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 1}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 5, \"latest\": {\"topic\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"key_points\": [\"Considered my finances and chose to wait:.\", \"Economic decision: pay_due {'due_id': 'due-1', 'method': 'wei'}.\", \"Economic decision: bid_rfp {'notice_id': 9, 'price_wei': '0', 'artifact_spec': 'Build per the RFP specification.\", \"Paid a debt I owed: 300 wei to did:civic:genesis:0002 (debt iou-1).\", \"Economic decision: pay_due {'due_id': 'due-1', 'method': 'labor'}.\", \"Economic decision: pay_due {'due_id': 7, 'method': 'labor'}.\"], \"source_count\": 10, \"created_tick\": 901}}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.1}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.1}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"reflection\", \"summary\": \"Pay what I can, when I can.\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Considered my finances and chose to wait: \"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Considered my finances and chose to wait: \"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Economic decision: bid_rfp {'notice_id': 9, 'price_wei': '0', 'artifact_spec': 'Build per the RFP specification.'}\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Economic decision: pay_due {'due_id': 7, 'method': 'labor'}\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 1}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 5, \"latest\": {\"topic\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"key_points\": [\"Considered my finances and chose to wait:.\", \"Economic decision: pay_due {'due_id': 'due-1', 'method': 'wei'}.\", \"Economic decision: bid_rfp {'notice_id': 9, 'price_wei': '0', 'artifact_spec': 'Build per the RFP specification.\", \"Paid a debt I owed: 300 wei to did:civic:genesis:0002 (debt iou-1).\", \"Economic decision: pay_due {'due_id': 'due-1', 'method': 'labor'}.\", \"Economic decision: pay_due {'due_id': 7, 'method': 'labor'}.\"], \"source_count\": 10, \"created_tick\": 901}}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
      "hashes": [
       "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
       "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
       "51a6c950a5af9016483b48a1f5a2c1b39c6e7689063ca65702022866b2302ccb",
-      "9308d218374825d7787d5cee65abc0ff8e31c958317a85fd4163dd3913b4ff53"
+      "f42013c58405e3ec225bcd2d40440180e6189c1d2f85a2b96f9474cb186f2ded"
      ],
      "memories": [
       [
@@ -9560,20 +9528,20 @@
       ],
       [
        11,
-       "reflection",
-       "Pay what I can, when I can.",
-       8.0,
-       "",
+       "event",
+       "Considered my finances and chose to wait: ",
+       7.0,
+       "did:noesis:nous:kai",
        "",
        951,
        "<now>"
       ],
       [
        12,
-       "event",
-       "Considered my finances and chose to wait: ",
-       7.0,
-       "did:noesis:nous:kai",
+       "reflection",
+       "Pay what I can, when I can.",
+       8.0,
+       "",
        "",
        951,
        "<now>"

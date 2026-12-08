@@ -41,7 +41,7 @@ are language-neutral. A Rust module is correct when it reproduces every case exa
 | `ticks_grid_work.json` | a Nous on a Grid working on its Works (port piece P4, PR 6b): every step, refused writes and the wait after them, odd cards, ids and answers, and a model that is down and comes back; the requests to the Grid and to the model, and the memories left |
 | `ticks_grid_reveal.json` | a Nous on a Grid holding committed ballots (port piece P4, PR 7a): the ballot file read and rewritten, damaged files and entries, every answer to the proposals read and to a reveal, the ten-tick cadence and a Grid restart |
 | `ticks_grid_social.json` | a Nous on a Grid in its social cycle (port piece P4, PR 7b): the reads, the prompt, each act (message, lore, vote with its commit hash, join) and each refusal, odd feeds, a model that is down, and the cooldown |
-| `ticks_grid_economic.json` | a Nous on a Grid in its economic cycle (port piece P4, PR 8a): the reads (dues, notices, debts, account, Grids), the prompt, each act (pay a due, pay a debt, bid) and each refusal, a debt left alone after a refusal, odd feeds, amounts beyond 64 bits, a model that is down, and the cooldown |
+| `ticks_grid_economic.json` | a Nous on a Grid in its economic cycle (port piece P4, PR 8a): the reads (dues, notices, debts, account, Grids), the prompt, each act (pay a due, pay a debt, bid) and each refusal, a debt left alone after a refusal, odd feeds, amounts beyond 64 bits, a model that is down, and the cooldown. A reflection's answer is held `reflection_held_s` (as in `ticks_grid_mind.json`), so the count of refusals is reset after the economic cycle's own refusal of the same tick in both Brains; without the hold the two tasks race, and the Rust Brain's threads ended them in either order (CI, 2026-12-07) |
 | `wire_queue.json` | the offline action queue (port piece P4, PR 9): idempotency keys, the SQLite queue at small caps and at the real 10,000 cap (oldest evicted first, kept across a reopen), and posts answered 2xx, 3xx, 4xx, 5xx or not at all with the replay through the batch route |
 | `ticks_grid_property.json` | a Nous on a Grid in its property cycle (port piece P4, PR 8c): land, build and furnish, a balance too low, odd feeds, cooldown and a restart, lessons in memory, a model that is down then up or silent, a refused and a lost write |
 | `ticks_grid_tools.json` | a Nous on a Grid using the Grid's tools in its cycles (port piece P4, PR 3b): the Nous API catalog read, the `use_grid` option offered only when the catalog offers tools, a decision that chooses it (a refused call, a call through the wire, an unknown tool, a model that fails after a call, no call at all), the research cycle with the built-in tools first and a Grid tool of the same name not offered, and a Grid whose catalog is missing or empty |
@@ -178,6 +178,12 @@ are language-neutral. A Rust module is correct when it reproduces every case exa
   sends. A Claude model is sent nothing new. With `NOUS_CONTEXT_TOKENS=0` both Brains send the same bytes;
   the differential tests launch the Rust Brain with it (`test_local_http_properties.py`), and the replay
   binary builds the Brain with no window.
+- **Helpers in the owner's chat** (D-MIND-14) run only in the Rust Brain, since 2026-12-07 (P-HELPERS-01…07). With
+  a home whose `agents/` holds a valid helper, a chat turn also offers the board's tools (`team_board_read`,
+  `team_board_post`, `subtask_*`, `land`, `assign`) and `helper_run` (also in `GET /local/tools`, kind `own`),
+  writes `BRAIN_DATA_DIR/board.jsonl`, sends each helper's own model requests, journals a helper's calls with
+  `who` = `helper:<name>` and adds a `"helper"` key to its actions and stream events; the Python Brain does
+  none of this. Without a valid helper both Brains send the same bytes and the board file is never touched.
 - **`LLM_PROVIDER=hermes`** stops the Rust Brain at start (that provider stays on Python);
   `ANTHROPIC_BASE_URL` set to an empty value is used as given by Python and refused by Rust.
 
@@ -189,7 +195,8 @@ Tick, ReminderFired, TaskCompleted and ChatReceived where Python fires them). Th
 tool callbacks wait for the tool cycle. NOUS.md and skill files (D-MIND-12)
 exist only in Rust (`brain-rs/src/skills.rs`, `server/src/home.rs`, wired into every prompt and tool loop
 since 2026-12-07, see Known differences); their spec is the contract, so there is no fixture. MCP connectors (D-MIND-13) and the team board (D-MIND-14) likewise exist only in
-Rust (`brain-rs/src/mcp.rs`, `server/src/mcp.rs`; `src/board.rs`, `src/agents.rs`, `server/src/board.rs`), and so does
+Rust (`brain-rs/src/mcp.rs`, `server/src/mcp.rs`; `src/board.rs`, `src/agents.rs`, `server/src/board.rs`,
+`server/src/helpers.rs`, the helpers wired into the chat since 2026-12-07, see Known differences), and so does
 compaction (D-MIND-15, `src/compact.rs`, `server/src/compact.rs`, wired into the tool loop and chat since
 2026-12-07, see Known differences).
 
