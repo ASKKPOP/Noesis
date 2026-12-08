@@ -1,4 +1,4 @@
-//! Property tests for the rules of the economic cycle (P-ECON-02, P-ECON-03, P-ECON-05), generated
+//! Property tests for the rules of the economic cycle (P-ECON-02, P-ECON-03, P-ECON-05, P-ECON-06), generated
 //! inputs only. The same IDs mark verification/tla/EconomicCycle.tla and
 //! verification/lean/Verification/EconomicCycle.lean; the whole cycle on the real Brain is
 //! server/tests/grid_economic_properties.rs.
@@ -8,7 +8,7 @@
 use std::collections::BTreeMap;
 use std::sync::Mutex;
 
-use noesis_brain::economic_logic::{choose, offered_debts, Big, DEBTS_OFFERED, RETRY_TICKS};
+use noesis_brain::economic_logic::{biddable, choose, offered_debts, Big, DEBTS_OFFERED, RETRY_TICKS};
 use noesis_brain::json::{self, Object, Value};
 use proptest::prelude::*;
 use proptest::test_runner::{Config, RngAlgorithm, TestRng, TestRunner};
@@ -219,4 +219,55 @@ fn p_econ_02_03_what_is_sent_names_only_what_was_listed_and_covered() {
         .unwrap();
     let n = seen.lock().unwrap();
     assert!(n.iter().all(|c| *c > 0), "{n:?}");
+}
+
+/// Any JSON value, a few levels deep.
+fn any_json() -> impl Strategy<Value = J> {
+    let leaf = prop_oneof![
+        Just(J::Null),
+        any::<bool>().prop_map(J::Bool),
+        any::<i64>().prop_map(|n| json!(n)),
+        any::<f64>().prop_filter("finite", |f| f.is_finite()).prop_map(|f| json!(f)),
+        prop::sample::select(vec!["", "genesis:infrastructure:0001", "null", "0"]).prop_map(|s| json!(s)),
+        ".{0,8}".prop_map(J::String),
+    ];
+    leaf.prop_recursive(2, 8, 3, |inner| {
+        prop_oneof![
+            prop::collection::vec(inner.clone(), 0..3).prop_map(J::Array),
+            prop::collection::btree_map("[a-z_]{1,9}", inner, 0..3).prop_map(|m| J::Object(m.into_iter().collect())),
+        ]
+    })
+}
+
+#[test]
+fn p_econ_06_a_notice_naming_a_parcel_is_never_biddable() {
+    // The Grid's own test (procurement-store.ts placeBid): a parcel_id that is not null makes a
+    // build job, which is taken, never bid on. The oracle reads the notice with serde_json.
+    runner("P-ECON-06 build jobs")
+        .run(&(any_json(), prop::option::of(any_json()), any::<bool>()), |(mut notice, parcel, at_front)| {
+            if !notice.is_object() {
+                notice = json!({"notice_id": "n", "status": "open", "budget_wei": "300", "extra": notice});
+            }
+            let fields = notice.as_object_mut().unwrap();
+            fields.remove("parcel_id");
+            if let Some(parcel) = &parcel {
+                if at_front {
+                    let rest = std::mem::take(fields);
+                    fields.insert("parcel_id".into(), parcel.clone());
+                    fields.extend(rest);
+                } else {
+                    fields.insert("parcel_id".into(), parcel.clone());
+                }
+            }
+            let want = notice.get("parcel_id").is_none_or(J::is_null);
+            prop_assert_eq!(biddable(&object(&notice.to_string())), want);
+            // a build job never reaches the bid: an offer without it has nothing to choose
+            if !want {
+                let decision = object(r#"{"action": "bid_rfp", "notice_id": "n", "price_wei": "1"}"#);
+                let offered: Vec<Object> = [object(&notice.to_string())].into_iter().filter(biddable).collect();
+                prop_assert!(choose(&decision, None, &offered, &Big::parse("1000").unwrap(), &[]).unwrap().is_none());
+            }
+            Ok(())
+        })
+        .unwrap();
 }

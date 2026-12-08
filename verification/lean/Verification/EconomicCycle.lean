@@ -1,5 +1,6 @@
 /-
-The economic cycle of a Brain on a Grid (port piece P4 PR 8a, 2026-12-05). P-ECON-01, P-ECON-02, P-ECON-03, P-ECON-04, P-ECON-05.
+The economic cycle of a Brain on a Grid (port piece P4 PR 8a, 2026-12-05). P-ECON-01, P-ECON-02, P-ECON-03, P-ECON-04, P-ECON-05,
+P-ECON-06 (2026-12-08: a build job is never put to the model).
 
   brain/src/noesis_brain/rpc/handler.py   `_run_economic_cycle`, `_payable`,
                                           `_economic_action_from_decision`
@@ -25,6 +26,8 @@ structure Debt where
 structure Notice where
   id : Nat
   budget : Nat
+  /-- The parcel a build job names; `none` for a request for proposals (`parcel_id` absent or null). -/
+  parcel : Option Nat
 
 /-- A refusal the Brain holds: the debt and the tick it was refused at. -/
 abbrev Refusals := List (Nat × Int)
@@ -43,9 +46,9 @@ def offeredDebts (owed : List Debt) (balance : Nat) (tick : Int) (refused : Refu
   ((owed.filter (payable balance)).filter
     (fun d => !(forget owed balance tick refused).any (fun r => r.1 == d.id))).take 20
 
-/-- The notices put to the model: the open ones not yet bid on. -/
+/-- The notices put to the model: the open ones not yet bid on that are not build jobs. -/
 def offeredNotices (opened : List Notice) (bid : List Nat) : List Notice :=
-  opened.filter (fun n => decide (n.id ∉ bid))
+  opened.filter (fun n => decide (n.id ∉ bid) && n.parcel.isNone)
 
 structure Offer where
   /-- The amount of the assessed due, if one is listed. -/
@@ -176,8 +179,30 @@ theorem bid_only_listed_within_budget (o : Offer) (a : Answer) (notice price : N
 theorem bid_notice_not_offered (opened : List Notice) (bid : List Nat) (n : Notice)
     (h : n.id ∈ bid) : n ∉ offeredNotices opened bid := by
   intro member
-  have : n.id ∉ bid := by simpa [offeredNotices] using (List.mem_filter.mp member).2
-  exact this h
+  have kept := (List.mem_filter.mp member).2
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at kept
+  exact kept.1 h
+
+/-- P-ECON-06: a build job (a notice naming a parcel) is never put to the model. -/
+theorem build_job_not_offered (opened : List Notice) (bid : List Nat) (n : Notice)
+    (h : n.parcel.isSome = true) : n ∉ offeredNotices opened bid := by
+  intro member
+  have kept := (List.mem_filter.mp member).2
+  simp only [Bool.and_eq_true] at kept
+  cases hp : n.parcel with
+  | none => simp [hp] at h
+  | some _ => simp [hp] at kept
+
+/-- P-ECON-06: so a bid, whatever the model answers, names a listed notice that is not a build job. -/
+theorem bid_never_on_build_job (opened : List Notice) (bid : List Nat) (due : Option Nat)
+    (debts : List Debt) (balance : Nat) (a : Answer) (notice price : Nat)
+    (h : choose ⟨due, offeredNotices opened bid, debts, balance⟩ a = some (.bid notice price)) :
+    ∃ n ∈ opened, n.id = notice ∧ n.parcel = none := by
+  obtain ⟨n, member, same, _⟩ := bid_only_listed_within_budget _ a notice price h
+  have both := List.mem_filter.mp member
+  have kept := both.2
+  simp only [Bool.and_eq_true, Option.isNone_iff_eq_none] at kept
+  exact ⟨n, both.1, same, kept.2⟩
 
 /-- A tick starts a cycle only when none runs. -/
 def start (running : Nat) (due : Bool) : Nat :=
@@ -254,6 +279,8 @@ end EconomicCycle
 #print axioms EconomicCycle.offered_debt_is_payable
 #print axioms EconomicCycle.bid_only_listed_within_budget
 #print axioms EconomicCycle.bid_notice_not_offered
+#print axioms EconomicCycle.build_job_not_offered
+#print axioms EconomicCycle.bid_never_on_build_job
 #print axioms EconomicCycle.never_two
 #print axioms EconomicCycle.refused_debt_waits
 #print axioms EconomicCycle.restart_ends_the_wait

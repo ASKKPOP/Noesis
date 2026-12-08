@@ -59,8 +59,13 @@ def _due(due_id: Any = "due-1", status: Any = "assessed", wei: Any = "500") -> d
     return {"due_id": due_id, "status": status, "amount_wei": wei, "amount_credit": "5"}
 
 
-def _rfp(notice_id: Any = "n-1", budget: Any = "5000", status: Any = "open") -> dict[str, Any]:
-    return {"notice_id": notice_id, "function_type": "energy", "budget_wei": budget, "status": status}
+def _rfp(notice_id: Any = "n-1", budget: Any = "5000", status: Any = "open", **parcel: Any) -> dict[str, Any]:
+    """A notice; ``parcel_id=…`` adds the key (a build job unless it is ``None``)."""
+    return {"notice_id": notice_id, "function_type": "energy", "budget_wei": budget, "status": status, **parcel}
+
+
+def _job(notice_id: Any = "n-job", parcel: Any = "genesis:infrastructure:0001") -> dict[str, Any]:
+    return _rfp(notice_id, "300", parcel_id=parcel)
 
 
 def _debt(iou_id: Any = "iou-1", wei: Any = 300) -> dict[str, Any]:
@@ -213,6 +218,22 @@ SCENARIOS: list[dict[str, Any]] = [
          _said(action="bid_rfp", notice_id=9, price_wei="0"),
          _said(action="pay_iou", iou_id="iou-24"),
          NONE, NONE]}},
+    # P-ECON-06: a build job (a notice naming a parcel) is taken, never bid on: it is not put to the model.
+    {"name": "build_jobs", "yaml": KAI, "tags": [TAGS_OK],
+     "ticks": _every(
+         (_feeds([], [_job()], []), TAKEN),                                               # only a build job: no model call
+         (_feeds([], [_job(), _job("n-job2", "")], []), TAKEN),                           # "" and 0 name a parcel too
+         (_feeds([], [_job("n-zero", 0), _job("n-list", [])], []), TAKEN),
+         (_feeds([], [_job(), _rfp()], []), TAKEN),                                       # the job is hidden, n-1 offered
+         (_feeds([], [_job(), _rfp()], []), TAKEN),
+         (_feeds([], [_rfp("n-null", "300", parcel_id=None), _job()], []), TAKEN),        # parcel_id null: an RFP
+         (_feeds([_due()], [_job()], []), TAKEN)),                                         # asked for the due only
+     "model": {**QUIET, "economic": [
+         _said(action="bid_rfp", notice_id="n-job", price_wei="300"),
+         _said(action="bid_rfp", notice_id="n-1", price_wei="10"),
+         _said(action="bid_rfp", notice_id="n-null", price_wei="300"),
+         _said(action="bid_rfp", notice_id="n-job", price_wei="1"),
+         NONE]}},
     {"name": "model_down_then_up", "yaml": KAI, "tags": [_t(500, ""), _t(500, ""), _t(500, ""), TAGS_OK],
      "ticks": _ticks(1, 2, 3, 4, 5, 6), "model": {**QUIET, "economic": [NONE]}},
 ]

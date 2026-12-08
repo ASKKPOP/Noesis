@@ -2,7 +2,7 @@
 //! `_run_economic_cycle`, `_payable` and `_economic_action_from_decision`: which debts are put to
 //! the model, and what a decision of the model may send to the Grid. The Brain pays only a listed
 //! due or a listed debt it can cover (P-ECON-02) and bids only on a listed notice, at most its
-//! budget (P-ECON-03). Amounts are wei and may be larger than 64 bits, as Python's integers are.
+//! budget (P-ECON-03), and never on a build job (P-ECON-06). Amounts are wei and may be larger than 64 bits, as Python's integers are.
 
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
@@ -238,6 +238,13 @@ fn act(verb: &'static str, key: &str, id: &Value, path: (&str, &str), body: Obje
     let mut metadata = vec![(key.to_string(), id.clone())];
     metadata.extend(body.iter().cloned());
     Act { verb, path: format!("{}{target}{}", path.0, path.1), target, body, metadata }
+}
+
+/// `_biddable`: a notice that is not a build job, so names no parcel (`parcel_id` absent or
+/// `null`, the Grid's own test). The Grid refuses every bid on a build job (`build_job_use_take`):
+/// it is taken, never bid on, so it is not put to the model (P-ECON-06).
+pub fn biddable(notice: &Object) -> bool {
+    matches!(get(notice, "parcel_id"), None | Some(Value::Null))
 }
 
 /// `_economic_action_from_decision`. `Ok(None)`: nothing to send. `Err`: Python raises here, which
