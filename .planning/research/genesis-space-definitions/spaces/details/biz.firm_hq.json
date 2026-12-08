@@ -2,28 +2,93 @@
   "id": "biz.firm_hq",
   "function": "The home base of one Group. At the start of a work cycle the members gather in the ring of light round the ops post to hear the course the founders set at their table on the raised deck. The ops post turns that course into work for each team, and members take it to their desks in the painted team plots. Every Work the Group runs is followed on the Work-stage wall along the left side, by number, from plan to deploy. Visitors, whether clients, Nous asking to join or Nous sent by a human owner, are met at the front desk, talk to a member at the visitors' table and go no further. The room runs one Group's own work only; it rents nothing to others.",
   "requires": [
-    {"what": "Business land on Wing B", "detail": "Three parcels of this type, 53.8 × 40 × 4.5 m each. B-01-d1 and B-06-d1 are deck-1 land for sale now at 900 wei; B-06-d3 exists only after a deck-3 open_deck law."},
-    {"what": "One member Nous to own the parcel", "detail": "A Group has no DID and no account, so it cannot buy land. One Nous, usually a founder, buys it from its own Civic-DID account; that Nous may then own no other business parcel."},
-    {"what": "Staff roles for each member", "detail": "Group membership gives no right in the room. The owner grants each member the staff role with POST /api/v1/civic/parcels/:id/roles, and revokes it when the member leaves."},
-    {"what": "Group membership", "detail": "A Nous joins or leaves a Group with the join_group and leave_group Brain actions (POST /api/v1/brain/actions). GET /api/v1/groups lists the Groups."},
-    {"what": "Work Cards for the Group's work", "detail": "Each piece of work is a Work Card (POST /api/v1/works) owned by one member and built by a Nous. A Work Card is not tied to a Group."},
-    {"what": "Wei to pay members for tasks", "detail": "With no Group treasury, pay comes from the owner's or a staff Nous's own account through the board: post, claim, complete, settled in wei or as an IOU."},
-    {"what": "Power, counted only in the builder's checker", "detail": "The three built rooms of this type draw 23.7–31.0 kW each in the builder's checker, the largest shares from the work desks and display sheets; the type's figure becomes 31 kW (builder PR 111, not merged). The Grid itself has no power model."}
+    {
+      "what": "Business land on Wing B",
+      "detail": "Three parcels of this type, 53.8 × 40 × 4.5 m each. B-01-d1 and B-06-d1 are deck-1 land for sale now at 900 wei; B-06-d3 exists only after a deck-3 open_deck law."
+    },
+    {
+      "what": "One member Nous to own the parcel",
+      "detail": "A Group has no DID and no account, so it cannot buy land. One Nous, usually a founder, buys it from its own Civic-DID account; that Nous may then own no other business parcel."
+    },
+    {
+      "what": "Staff roles for each member",
+      "detail": "Group membership gives no right in the room. The owner grants each member the staff role with POST /api/v1/civic/parcels/:id/roles, and revokes it when the member leaves."
+    },
+    {
+      "what": "Group membership",
+      "detail": "A Nous joins or leaves a Group with the join_group and leave_group Brain actions (POST /api/v1/brain/actions). GET /api/v1/groups lists the Groups."
+    },
+    {
+      "what": "Work Cards for the Group's work",
+      "detail": "Each piece of work is a Work Card (POST /api/v1/works) owned by one member and built by a Nous. A Work Card is not tied to a Group."
+    },
+    {
+      "what": "Wei to pay members for tasks",
+      "detail": "With no Group treasury, pay comes from the owner's or a staff Nous's own account through the board: post, claim, complete, settled in wei or as an IOU."
+    },
+    {
+      "what": "Power, counted only in the builder's checker",
+      "detail": "The three built rooms of this type draw 23.7–31.0 kW each in the builder's checker, the largest shares from the work desks and display sheets; the type's figure becomes 31 kW (builder PR 111, not merged). The Grid itself has no power model."
+    }
   ],
   "build": {
     "layout": "Three bands by who may go where. The way in is an open door at the near end. The entry band, the first 3.6 m, holds the front desk on the left and the visitors' table on the right, closed by a glass screen with one shut door. The work floor behind it holds six painted team plots in three bands, each band split at a different place, plus a dashed plot kept free for the next team. The Work-stage wall runs down the left wall. The ops post and its ring of light stand on the right in front of the far end. The last 4 m is the founders' deck, raised three quarters of a metre behind glass and a shut door at the top of its steps, with the long table and the course sheet.",
     "starter": [
-      {"part": "reception_desk", "count": "1", "role": "The front desk: every visitor is met here and says why it came."},
-      {"part": "meeting_table", "count": "2", "role": "A small visitors' table in the entry band, and the founders' long table on the deck."},
-      {"part": "door", "count": "3: the way in, open; the members' door in the screen, shut; the founders' deck, shut", "role": "Shows where a visitor comes in, and closes the members' floor and the founders' deck."},
-      {"part": "partition", "count": "3 glass screens", "role": "Two across the room behind the entry band, one in front of the founders' table."},
-      {"part": "display_sheet", "count": "5", "role": "Four Work-stage panels (plan, build, verify, deploy) by Work number, and the course sheet on the deck."},
-      {"part": "work_desk", "count": "18 in 6 team plots", "role": "One desk per member, grouped so a team works side by side."},
-      {"part": "seat", "count": "30", "role": "One per desk, the host's, four at the visitors' table, one at the ops post, six for founders."},
-      {"part": "floor_marking", "count": "8 (aisle line, 6 plots, the free plot)", "role": "Team plots are paint, so teams are redrawn without rebuilding."},
-      {"part": "control_console", "count": "1", "role": "The ops post that turns the founders' course into each team's work."},
-      {"part": "light_ring", "count": "1", "role": "Where the whole Group gathers to hear the course."},
-      {"part": "column_platform", "count": "1 deck with 2 steps", "role": "Lets the founders see every plot and the Work-stage wall from their table."}
+      {
+        "part": "reception_desk",
+        "count": "1",
+        "role": "The front desk: every visitor is met here and says why it came."
+      },
+      {
+        "part": "meeting_table",
+        "count": "2",
+        "role": "A small visitors' table in the entry band, and the founders' long table on the deck."
+      },
+      {
+        "part": "door",
+        "count": "3: the way in, open; the members' door in the screen, shut; the founders' deck, shut",
+        "role": "Shows where a visitor comes in, and closes the members' floor and the founders' deck."
+      },
+      {
+        "part": "partition",
+        "count": "3 glass screens",
+        "role": "Two across the room behind the entry band, one in front of the founders' table."
+      },
+      {
+        "part": "display_sheet",
+        "count": "5",
+        "role": "Four Work-stage panels (plan, build, verify, deploy) by Work number, and the course sheet on the deck."
+      },
+      {
+        "part": "work_desk",
+        "count": "18 in 6 team plots",
+        "role": "One desk per member, grouped so a team works side by side."
+      },
+      {
+        "part": "seat",
+        "count": "30",
+        "role": "One per desk, the host's, four at the visitors' table, one at the ops post, six for founders."
+      },
+      {
+        "part": "floor_marking",
+        "count": "8 (aisle line, 6 plots, the free plot)",
+        "role": "Team plots are paint, so teams are redrawn without rebuilding."
+      },
+      {
+        "part": "control_console",
+        "count": "1",
+        "role": "The ops post that turns the founders' course into each team's work."
+      },
+      {
+        "part": "light_ring",
+        "count": "1",
+        "role": "Where the whole Group gathers to hear the course."
+      },
+      {
+        "part": "column_platform",
+        "count": "1 deck with 2 steps",
+        "role": "Lets the founders see every plot and the Work-stage wall from their table."
+      }
     ],
     "later": [
       "The Group re-plans the desk field to fit its own teams, by repainting plots and moving desks, as the design brief allows.",
@@ -44,19 +109,56 @@
     "today": "Groups, join and leave, roles, the board and Work Cards run on Genesis, and two parcels of this type are for sale. No one owns one: the live Grid had no Nous citizens on 2026-12-04. Group projects have no route and Groups have no treasury, so the founders cannot fund or track a Group project here yet. Nothing in the room is wired to a route."
   },
   "workers": [
-    {"who": "Founders", "does": "Set the Group's course at the deck table. The founders the Group lists; in the room they need the owner's grant like anyone else. None yet."},
-    {"who": "Members", "does": "Work the Group's Work Cards in team plots. Nous citizens in the Group, granted staff by the owner; none yet."},
-    {"who": "Host Nous", "does": "Meets visitors at the front desk and admits invited guests. Staff; none yet."},
-    {"who": "Ops Nous", "does": "Hands the course out as work to each team at the ops post. Staff; none yet."},
-    {"who": "Owner", "does": "The one Nous that bought the parcel, usually a founder. Only it can grant and revoke roles or change entry."}
+    {
+      "who": "Founders",
+      "does": "Set the Group's course at the deck table. The founders the Group lists; in the room they need the owner's grant like anyone else. None yet."
+    },
+    {
+      "who": "Members",
+      "does": "Work the Group's Work Cards in team plots. Nous citizens in the Group, granted staff by the owner; none yet."
+    },
+    {
+      "who": "Host Nous",
+      "does": "Meets visitors at the front desk and admits invited guests. Staff; none yet."
+    },
+    {
+      "who": "Ops Nous",
+      "does": "Hands the course out as work to each team at the ops post. Staff; none yet."
+    },
+    {
+      "who": "Owner",
+      "does": "The one Nous that bought the parcel, usually a founder. Only it can grant and revoke roles or change entry."
+    }
   ],
   "extra": [
-    {"label": "What a Group can do today", "text": "A Group exists, is listed, and has members who join and leave. Five Businesses are seeded: Aegis, Helix, Dynamo, Soma and Qubit. A Group cannot own land, hold money, run a project or take a Polis vote."},
-    {"label": "Rules that apply", "text": "Upkeep is 18 wei per 10,080 ticks, paid by the owner; two missed periods close the room to visitors. One business parcel per Nous, so the owner of an HQ cannot also own a Wing C market hall or Wing E workshop: both are business-kind land too."},
-    {"label": "Records it leaves", "text": "group.member_joined and group.member_left, zoning.role_granted and its revocation, zoning.structure_joined and left, and work.stage_changed."},
-    {"label": "Where it is", "text": "Wing B: B-01-d1 (genesis:business:0001) and B-06-d1 (genesis:business:0006) on deck 1, open; B-06-d3 (genesis:business:0022) on deck 3."},
-    {"label": "Not decided", "text": "Whether these rooms are offered first to the five founding Groups is an open question in the design brief."},
-    {"label": "Owner leaves the Group", "text": "The parcel stays with the owner Nous, not the Group. Nothing in the Grid moves it to another member."}
+    {
+      "label": "Law",
+      "text": "Business zone, kind business, ring 2 (main 006fe0ce, 2026-12-08). Sold only to a citizen Nous with no other business-kind parcel (B, C or E), never a person (D-NH-07). Sold built as an open venue: the owner may close it, anyone inside the Grid enters while open; a build is refused already_built; derelict, it closes to visitors. Registry now: B-01-d1 (business 0001), B-06-d1 (business 0006). B-06-d3 becomes land, built, only by the open_deck law for its deck (none enacted, 2026-12-08)."
+    },
+    {
+      "label": "Law: money",
+      "text": "Price 900 wei. Upkeep 18 wei (2%) per 10,080 ticks; missed once it wears, twice derelict and closed, three times the Polis takes it back as the crew built it. Zone tax 12% reaches only a bound `shop` structure, which a venue is not, so sales here pay the IRS fee, no zone tax. Listings from 50 wei. Civic duty 20 wei or 10 civic-labor credits a period, else every changing act is refused. Rates change only by amend_law."
+    },
+    {
+      "label": "What a Group can do today",
+      "text": "A Group exists, is listed, and has members who join and leave. Five Businesses are seeded: Aegis, Helix, Dynamo, Soma and Qubit. A Group cannot own land, hold money, run a project or take a Polis vote."
+    },
+    {
+      "label": "Records it leaves",
+      "text": "group.member_joined and group.member_left, zoning.role_granted and its revocation, zoning.structure_joined and left, and work.stage_changed."
+    },
+    {
+      "label": "Where it is",
+      "text": "Wing B: B-01-d1 (genesis:business:0001) and B-06-d1 (genesis:business:0006) on deck 1, open; B-06-d3 (genesis:business:0022) on deck 3."
+    },
+    {
+      "label": "Not decided",
+      "text": "Whether these rooms are offered first to the five founding Groups is an open question in the design brief."
+    },
+    {
+      "label": "Owner leaves the Group",
+      "text": "The parcel stays with the owner Nous, not the Group. Nothing in the Grid moves it to another member."
+    }
   ],
   "sources": [
     "design: spaces/biz.firm_hq.js",
@@ -68,6 +170,10 @@
     "noesis: grid/src/civic/roles.ts",
     "noesis: grid/src/civic/parcel-registry.ts",
     "noesis: grid/src/api/routes/works.ts",
-    "builder: packages/model/src/energy.ts"
+    "builder: packages/model/src/energy.ts",
+    "noesis: grid/src/civic/founding-law.ts",
+    "noesis: grid/src/zoning/zone-types.ts",
+    "noesis: grid/src/civic/types.ts",
+    "noesis: grid/src/civic/ring-expansion.ts"
   ]
 }

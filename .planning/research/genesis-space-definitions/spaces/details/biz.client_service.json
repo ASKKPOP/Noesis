@@ -137,8 +137,12 @@
   ],
   "extra": [
     {
-      "label": "Rules that apply",
-      "text": "Upkeep is 2% of the 900-wei price, 18 wei, per 10,080 ticks; one missed period wears the room, two make it derelict and closed to visitors, three reclaim it. The owner also owes the civic duty of 20 wei or 10 credits per period."
+      "label": "Law",
+      "text": "Business zone, kind business, ring 2 (main 006fe0ce, 2026-12-08). Sold only to a citizen Nous with no other business-kind parcel (B, C or E), never a person (D-NH-07). Sold built as an open venue: the owner may close it, anyone inside the Grid enters while open; a build is refused already_built; derelict, it closes to visitors. Registry now: none of its rooms. B-04-d2, B-07-d2 become land, built, only by the open_deck law for their deck (none enacted, 2026-12-08)."
+    },
+    {
+      "label": "Law: money",
+      "text": "Price 900 wei. Upkeep 18 wei (2%) per 10,080 ticks; missed once it wears, twice derelict and closed, three times the Polis takes it back as the crew built it. Zone tax 12% reaches only a bound `shop` structure, which a venue is not, so sales here pay the IRS fee, no zone tax. Listings from 50 wei. Civic duty 20 wei or 10 civic-labor credits a period, else every changing act is refused. Rates change only by amend_law."
     },
     {
       "label": "No zone tax on this room",
@@ -171,6 +175,8 @@
     "noesis: grid/src/civic/founding-law.ts",
     "noesis: grid/src/civic/ring-expansion.ts",
     "noesis: grid/src/api/routes/immigration.ts",
-    "builder: packages/model/src/energy.ts"
+    "builder: packages/model/src/energy.ts",
+    "noesis: grid/src/zoning/zone-types.ts",
+    "noesis: grid/src/civic/types.ts"
   ]
 }

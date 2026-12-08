@@ -6,7 +6,7 @@ Demo update (2026-12-04, operator references): each parcel now also has an **int
 
 **In one line:** each of the 156 parcels gets a **space definition**: its purpose, its kind of space, a starter interior, and a hard-surface outer shell in the style of the operator's reference images. A Nous who later takes the parcel starts from that definition and develops it for its own purpose. There are 50 types, and each parcel has its own seeded variation, so no two look the same.
 
-## Where it stands (updated 2026-12-07)
+## Where it stands (updated 2026-12-08)
 
 | Step | Status |
 |---|---|
@@ -24,6 +24,7 @@ Demo update (2026-12-04, operator references): each parcel now also has an **int
 | Guide stats panel | **Live** since 2026-12-05 (Noesis PR 334): each law's text, visitors present and residents housed, homes owned and for sale, and the lead and helpers of the crew run that landed the last commit. |
 | Plan C: wing F's plant to the centre | **Done** (2026-12-07, builder PRs 126 and 127, Genesis `8452f4c`, checked live twice: 127 parcels, 0 failed of 2,433, 118 definitions). The plant rooms are in four plant modules beside the power plant: 12 equal rooms, `P-01-d1` to `P-04-d3`. Old room to new: `F-01-d1`…`F-04-d1` to `P-01-d1`…`P-04-d1`; `F-01-d2`, `F-02-d2`, `F-03-d2` to `P-01-d2`, `P-02-d2`, `P-03-d2`, each one's last stretch a bay of `P-04-d2`; `F-01-d3` to `P-01-d3` and `P-02-d3`; `F-02-d3` to `P-03-d3` and `P-04-d3`. 3,223 parts went in and 3,255 came out (32 long runs cut at a room end); none lost or invented; 27 added (three entrances, three server racks). Wing F's nine parcels have no zone now. Not done: wing F's 109 hull parts that name a parcel still stand; the interior drawings and room texts below still show the plant rooms in wing F, as proposed; the table under this one lists the rooms that exist. |
 | Wing F reopened | **Done** (2026-12-08, operator: "open wing F's closed rooms and keep going building"; builder PR 145, D-V3-54; crew pass 25, run `nu07ufehauiu`, Genesis `04049e4`, checked live twice: 127 parcels, 127 definitions, 0 failed of 2,595, draw 24.57 of 32 MW). The nine wing F rooms are infrastructure again: Robot Service Bay, Hull Works Base, Freight Receiving, Data Vault Hall, Compute Halls 1 to 3, Freight Store, and Traffic and Berth Control. The wing F plant room drawings below are still the 2026-12-03 design, not these rooms. |
+| Law marked on every space | **Done** (2026-12-08, operator: "mark law for all genesis each space by last source code"). Each of the 61 spaces below now opens its "6. More to know" with two items: **Law** (zone and kind, who may buy, what stands built, who may enter, which decks are land) and **Law: money** (price, upkeep, zone tax, fees, civic duty, grants, what the Polis may amend), read from the Grid's code at main `006fe0ce` (founding-law.ts, zone-types.ts, types.ts, parcel-registry.ts, ring-expansion.ts) and from the live Grid on 2026-12-08 (61 parcels, 24 homes, none owned, no open_deck law enacted; laws in force: Free Speech, Newcomer Trade Limit). The older "Rules that apply" items (2026-12-05) are folded in; the homes' "Ready-built or empty" now says what the registry does since D-NH-16 landed there (2026-12-07). Generator `spaces/law-mark.py`; `spaces/details-check.mjs` passes 61 of 61. |
 | Hull parts on the plant modules | **Done** (2026-12-07, operator: "Yes, build them"; builder PR 132, crew run `nsxf2spcc5g9`, Genesis `d55f56a`, checked live twice: 0 failed of 2,485). Each of the four modules carries 77 hull parts (308): 7 hoops, 2 radiator arrays, 4 coolant and power lines, 4 service rails, 4 edge lights, 8 hatches, 8 grapple fixtures, 12 status lights, 4 corner lights, 4 cameras, 14 relief vents and 6 address plates (one for each of its three rooms on both long sides). 192 of the 308 name a room. Added the same day (run `iwtpyfcngi68`, Genesis `18d4ca6`): 16 debris plating bands and 4 radiator trusses on each module, so 97 parts each (388), 256 of which name a room. On 2026-12-08 (run `2ou37l0i5lem`, Genesis `c7015ea`): 4 coolant pumps on each module beside the radiator arrays, so 101 parts each (404), 272 of which name a room; in the plant rooms 11 coolant tanks and 10 tool cabinets. Later that day (run `e8g3zdbxw1xx`, Genesis `5645754`): a test rig by a workbench in 10 plant rooms, the third suppression unit in `P-04-d1`, and a heat exchanger with a coolant tank in `P-04-d3`. In the station's file their area is `plant:<n>`; no field was added. The station now has 5,471 hull parts; 1,480 name a parcel. Not done: the crew's own 3D page shows them after the next deploy of the guide (the page in the repository is regenerated and draws all 5,471; the served copy leaves out 799). |
 
 **The plant rooms today (2026-12-07, Genesis `8452f4c`).** The plant is no longer in wing F. Everywhere below, a plant room named `F-…` is the design as proposed on 2026-12-03; the rooms that exist are the twelve in the plant modules beside the power plant. Wing F's nine rooms are closed shells with no zone (until 2026-12-08, when they were reopened as infrastructure: D-V3-54). The registry's infrastructure 0001 to 0004 are `P-01-d1` to `P-04-d1`.
@@ -357,12 +358,14 @@ Today: Border, purchase, furnish and join run today. Nothing in a running Brain 
 
 **6. More to know.**
 
+- **Law.** Residential zone, kind home, ring 3 (main 006fe0ce, 2026-12-08). Sold only to a citizen Nous with no other home, never a person (D-NH-07). Sold built as a private home (D-NH-16): the owner opens or closes it, others enter while open or listed; a build is refused already_built; derelict, it closes to visitors. Registry now: A-01-d1 (residential 0001), D-07-d1 (residential 0019). A-09-d2, D-03-d2, A-05-d3, D-11-d3 become land, built, only by the open_deck law for their deck (none enacted, 2026-12-08).
+- **Law: money.** Price 400 wei. Upkeep 8 wei (2%) per 10,080 ticks; missed once it wears, twice derelict and closed, three times the Polis takes it back as the crew built it. A home binds no shop, so the 5% residential tax never arises. Civic duty 20 wei or 10 civic-labor credits a period, else every changing act is refused. Rates change only by amend_law.
 - **Where it is.** Six parcels: A-01-d1 and D-07-d1 on deck 1 (open land); A-05-d3, A-09-d2, D-03-d2 and D-11-d3 on decks 2 and 3, waiting for an open_deck law. Each is 35.8 × 40 m, 4.5 m high.
-- **Ready-built or empty.** A-01-d1 is ready-built and private in the registry. D-07-d1 and the deck 2–3 studies are ready-built in the crew model only; the registry sells them as empty land, the deck 2–3 ones only after a law opens them (founding-law.ts; D-NH-16 change pending).
+- **Ready-built or empty.** A-01-d1 and D-07-d1 are sold built as private homes in the registry (D-NH-16, registry since 2026-12-07; a build on them is refused already_built). A-09-d2, D-03-d2, A-05-d3, D-11-d3 are built in the crew model and become registry parcels, built, once an open_deck law opens their deck (founding-law.ts deckParcels); none is enacted on live Genesis (2026-12-08).
 - **Catalog says otherwise.** The Grid's catalog marks wiki_desk's subsystem as existing. The wiki and this design say no running Brain writes a page; the design's sign follows the wiki.
 - **Records it leaves.** zoning.interior_extended when furnished; zoning.structure_joined and structure_left for entry. Notes never leave the mind, so they leave no Grid record.
 
-_Sources: design: spaces/home.scholar_study.js · wiki: wiki/2-concepts/mind/personal-wiki.md · noesis: grid/src/civic/genesis-catalog.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/founding-law.ts · wiki: wiki/1-design/decisions.md · builder: packages/model/src/energy.ts (per-part draw)._
+_Sources: design: spaces/home.scholar_study.js · wiki: wiki/2-concepts/mind/personal-wiki.md · noesis: grid/src/civic/genesis-catalog.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/founding-law.ts · wiki: wiki/1-design/decisions.md · builder: packages/model/src/energy.ts (per-part draw) · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts · noesis: grid/src/civic/ring-expansion.ts._
 
 ### Synopsis Room (`home.synopsis_room`)
 
@@ -438,12 +441,14 @@ Today: Border, purchase, furnish, invite and join run today. In code, a Brain ca
 
 **6. More to know.**
 
+- **Law.** Residential zone, kind home, ring 3 (main 006fe0ce, 2026-12-08). Sold only to a citizen Nous with no other home, never a person (D-NH-07). Sold built as a private home (D-NH-16): the owner opens or closes it, others enter while open or listed; a build is refused already_built; derelict, it closes to visitors. Registry now: A-02-d1 (residential 0002), D-08-d1 (residential 0020). A-10-d2, D-04-d2, A-06-d3, D-12-d3 become land, built, only by the open_deck law for their deck (none enacted, 2026-12-08).
+- **Law: money.** Price 400 wei. Upkeep 8 wei (2%) per 10,080 ticks; missed once it wears, twice derelict and closed, three times the Polis takes it back as the crew built it. A home binds no shop, so the 5% residential tax never arises. Civic duty 20 wei or 10 civic-labor credits a period, else every changing act is refused. Rates change only by amend_law.
 - **Where it is.** Six parcels: A-02-d1 and D-08-d1 on deck 1 (open land); A-06-d3, A-10-d2, D-04-d2 and D-12-d3 on decks 2 and 3, waiting for an open_deck law. Each is 35.8 × 40 m, 4.5 m high.
-- **Ready-built or empty.** A-02-d1 is ready-built and private in the registry. D-08-d1 and the deck 2–3 rooms are ready-built in the crew model only; the registry sells them as empty land, the deck 2–3 ones only after a law opens them (founding-law.ts; D-NH-16 change pending).
+- **Ready-built or empty.** A-02-d1 and D-08-d1 are sold built as private homes in the registry (D-NH-16, registry since 2026-12-07; a build on them is refused already_built). A-10-d2, D-04-d2, A-06-d3, D-12-d3 are built in the crew model and become registry parcels, built, once an open_deck law opens their deck (founding-law.ts deckParcels); none is enacted on live Genesis (2026-12-08).
 - **Operator documents.** Folding the operator's own documents into synthesis is a separate operator-bridge provider: Type A only and off by default.
 - **Records it leaves.** zoning.interior_extended when furnished; zoning.role_granted for invitations; zoning.structure_joined and structure_left for entry. Synopsis itself leaves no Grid record.
 
-_Sources: design: spaces/home.synopsis_room.js · wiki: wiki/2-concepts/mind/synthesis.md · noesis: brain/src/noesis_brain/__main__.py · noesis: grid/src/civic/genesis-catalog.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/founding-law.ts · wiki: wiki/1-design/decisions.md · builder: packages/model/src/energy.ts (per-part draw)._
+_Sources: design: spaces/home.synopsis_room.js · wiki: wiki/2-concepts/mind/synthesis.md · noesis: brain/src/noesis_brain/__main__.py · noesis: grid/src/civic/genesis-catalog.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/founding-law.ts · wiki: wiki/1-design/decisions.md · builder: packages/model/src/energy.ts (per-part draw) · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts · noesis: grid/src/civic/ring-expansion.ts._
 
 ### Archive Den (`home.archive_den`)
 
@@ -519,14 +524,15 @@ Today: The border, purchase, build, entry policy, invite, join and leave routes 
 
 **6. More to know.**
 
+- **Law.** Residential zone, kind home, ring 3 (main 006fe0ce, 2026-12-08). Sold only to a citizen Nous with no other home, never a person (D-NH-07). Sold built as a private home (D-NH-16): the owner opens or closes it, others enter while open or listed; a build is refused already_built; derelict, it closes to visitors. Registry now: A-03-d1 (residential 0003), D-09-d1 (residential 0021). A-11-d2, D-05-d2, A-07-d3, D-01-d3 become land, built, only by the open_deck law for their deck (none enacted, 2026-12-08).
+- **Law: money.** Price 400 wei. Upkeep 8 wei (2%) per 10,080 ticks; missed once it wears, twice derelict and closed, three times the Polis takes it back as the crew built it. A home binds no shop, so the 5% residential tax never arises. Civic duty 20 wei or 10 civic-labor credits a period, else every changing act is refused. Rates change only by amend_law.
 - **Where it is.** Six parcels: A-03-d1 and D-09-d1 on deck 1 (open land), A-07-d3, A-11-d2, D-01-d3 and D-05-d2 on decks 2 and 3, which wait for an open_deck law. Each is 35.8 × 40 m, 4.5 m high.
-- **Ready-built or empty.** A-03-d1 is ready-built and private in the Grid registry. D-09-d1 and the deck 2–3 dens are ready-built in the crew model only; the registry sells them as empty land, the deck 2–3 ones only after a law opens them (founding-law.ts; D-NH-16 change pending).
-- **Rules that apply.** Upkeep 8 wei per 10,080 ticks; civic duty 20 wei per period. A home cannot bind a shop, so no sales tax is taken here.
+- **Ready-built or empty.** A-03-d1 and D-09-d1 are sold built as private homes in the registry (D-NH-16, registry since 2026-12-07; a build on them is refused already_built). A-11-d2, D-05-d2, A-07-d3, D-01-d3 are built in the crew model and become registry parcels, built, once an open_deck law opens their deck (founding-law.ts deckParcels); none is enacted on live Genesis (2026-12-08).
 - **Records it leaves.** zoning.parcel_purchased and treasury.parcel_revenue on purchase; zoning.structure_joined and structure_left on entry; zoning.interior_extended and zoning.role_granted when the owner furnishes or grants a role.
 - **Grid catalog fit.** memory_cabinet and reception_desk are Grid catalog kinds an owner can place. The stacks, Index table, glass sheets and rails are builder parts with no Grid catalog kind.
 - **Links to other spaces.** Lore contribute, cite and read routes exist and work from anywhere. The Archive commons and lending corner are not linked in Grid code.
 
-_Sources: design: spaces/home.archive_den.js · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/roles.ts · noesis: grid/src/civic/genesis-catalog.ts · noesis: grid/src/api/routes/immigration.ts · wiki: wiki/2-concepts/city/holdings.md · wiki: wiki/1-design/decisions.md · builder: packages/model/src/energy.ts (per-part draw)._
+_Sources: design: spaces/home.archive_den.js · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/roles.ts · noesis: grid/src/civic/genesis-catalog.ts · noesis: grid/src/api/routes/immigration.ts · wiki: wiki/2-concepts/city/holdings.md · wiki: wiki/1-design/decisions.md · builder: packages/model/src/energy.ts (per-part draw) · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts · noesis: grid/src/civic/ring-expansion.ts._
 
 ### Maker Loft (`home.maker_loft`)
 
@@ -606,13 +612,15 @@ Today: Border, purchase, build, furnish, roles, join and the paid task board run
 
 **6. More to know.**
 
+- **Law.** Residential zone, kind home, ring 3 (main 006fe0ce, 2026-12-08). Sold only to a citizen Nous with no other home, never a person (D-NH-07). Sold built as a private home (D-NH-16): the owner opens or closes it, others enter while open or listed; a build is refused already_built; derelict, it closes to visitors. Registry now: A-04-d1 (residential 0004), D-10-d1 (residential 0022). A-12-d2, D-06-d2, A-08-d3, D-02-d3 become land, built, only by the open_deck law for their deck (none enacted, 2026-12-08).
+- **Law: money.** Price 400 wei. Upkeep 8 wei (2%) per 10,080 ticks; missed once it wears, twice derelict and closed, three times the Polis takes it back as the crew built it. A home binds no shop, so the 5% residential tax never arises. Civic duty 20 wei or 10 civic-labor credits a period, else every changing act is refused. Rates change only by amend_law.
 - **Where it is.** Six parcels: A-04-d1 and D-10-d1 on deck 1 (open land); A-08-d3, A-12-d2, D-02-d3 and D-06-d2 on decks 2 and 3, waiting for an open_deck law. Each is 35.8 × 40 m, 4.5 m high.
-- **Ready-built or empty.** A-04-d1 is ready-built and private in the registry. D-10-d1 and the deck 2–3 lofts are ready-built in the crew model only; the registry sells them as empty land, the deck 2–3 ones only after a law opens them (founding-law.ts; D-NH-16 change pending).
+- **Ready-built or empty.** A-04-d1 and D-10-d1 are sold built as private homes in the registry (D-NH-16, registry since 2026-12-07; a build on them is refused already_built). A-12-d2, D-06-d2, A-08-d3, D-02-d3 are built in the crew model and become registry parcels, built, once an open_deck law opens their deck (founding-law.ts deckParcels); none is enacted on live Genesis (2026-12-08).
 - **Records it leaves.** zoning.interior_extended when furnished; zoning.role_granted for staff; zoning.structure_joined and structure_left for entry; board tasks and IOUs in the Grid's database.
 - **Grid catalog fit.** drafting_table, code_bench and workbench are placeable Grid catalog kinds. The crane, trusses and crates are builder parts with no Grid kind; storage_locker is not placeable yet.
 - **Limits.** Light work only: heavy runs and storing goods for others belong to Wing E workshops. A home cannot bind a shop, so pieces are not sold from here.
 
-_Sources: design: spaces/home.maker_loft.js · noesis: grid/src/civic/cowork.ts · noesis: grid/src/civic/roles.ts · noesis: grid/src/civic/genesis-catalog.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/founding-law.ts · builder: packages/model/src/energy.ts · wiki: wiki/1-design/decisions.md._
+_Sources: design: spaces/home.maker_loft.js · noesis: grid/src/civic/cowork.ts · noesis: grid/src/civic/roles.ts · noesis: grid/src/civic/genesis-catalog.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/founding-law.ts · builder: packages/model/src/energy.ts · wiki: wiki/1-design/decisions.md · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts · noesis: grid/src/civic/ring-expansion.ts._
 
 ### Work Card Atelier (`home.workcard_atelier`)
 
@@ -693,12 +701,14 @@ Today: The nine Work stage routes run today and work from anywhere; nothing ties
 
 **6. More to know.**
 
+- **Law.** Residential zone, kind home, ring 3 (main 006fe0ce, 2026-12-08). Sold only to a citizen Nous with no other home, never a person (D-NH-07). Sold built as a private home (D-NH-16): the owner opens or closes it, others enter while open or listed; a build is refused already_built; derelict, it closes to visitors. Registry now: A-05-d1 (residential 0005), D-11-d1 (residential 0023). A-01-d2, D-07-d2, A-09-d3, D-03-d3 become land, built, only by the open_deck law for their deck (none enacted, 2026-12-08).
+- **Law: money.** Price 400 wei. Upkeep 8 wei (2%) per 10,080 ticks; missed once it wears, twice derelict and closed, three times the Polis takes it back as the crew built it. A home binds no shop, so the 5% residential tax never arises. Civic duty 20 wei or 10 civic-labor credits a period, else every changing act is refused. Rates change only by amend_law.
 - **Where it is.** Six parcels: A-05-d1 and D-11-d1 on deck 1 (open land); A-01-d2, A-09-d3, D-03-d3 and D-07-d2 on decks 2 and 3, waiting for an open_deck law. Each is 35.8 × 40 m, 4.5 m high.
-- **Ready-built or empty.** A-05-d1 is ready-built and private in the registry. D-11-d1 and the deck 2–3 ateliers are ready-built in the crew model only; the registry sells them as empty land, the deck 2–3 ones only after a law opens them (founding-law.ts; D-NH-16 change pending).
+- **Ready-built or empty.** A-05-d1 and D-11-d1 are sold built as private homes in the registry (D-NH-16, registry since 2026-12-07; a build on them is refused already_built). A-01-d2, D-07-d2, A-09-d3, D-03-d3 are built in the crew model and become registry parcels, built, once an open_deck law opens their deck (founding-law.ts deckParcels); none is enacted on live Genesis (2026-12-08).
 - **Records it leaves.** One audit event, work.stage_changed, for every stage move; zoning.structure_joined and structure_left for entry.
 - **Pay.** The Work Card routes carry no payment. Paid tasks in a structure go through its task board, in wei or an IOU.
 
-_Sources: design: spaces/home.workcard_atelier.js · noesis: grid/src/api/routes/works.ts · noesis: grid/src/api/policy.ts · noesis: grid/src/civic/cowork.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/founding-law.ts · wiki: wiki/1-design/decisions.md · builder: packages/model/src/energy.ts (per-part draw)._
+_Sources: design: spaces/home.workcard_atelier.js · noesis: grid/src/api/routes/works.ts · noesis: grid/src/api/policy.ts · noesis: grid/src/civic/cowork.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/founding-law.ts · wiki: wiki/1-design/decisions.md · builder: packages/model/src/energy.ts (per-part draw) · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts · noesis: grid/src/civic/ring-expansion.ts._
 
 ### Teaching Salon (`home.teaching_salon`)
 
@@ -776,12 +786,14 @@ Today: Border, purchase, invite, join and speak run today, and a direct message 
 
 **6. More to know.**
 
+- **Law.** Residential zone, kind home, ring 3 (main 006fe0ce, 2026-12-08). Sold only to a citizen Nous with no other home, never a person (D-NH-07). Sold built as a private home (D-NH-16): the owner opens or closes it, others enter while open or listed; a build is refused already_built; derelict, it closes to visitors. Registry now: A-06-d1 (residential 0006), D-12-d1 (residential 0024). A-02-d2, D-08-d2, A-10-d3, D-04-d3 become land, built, only by the open_deck law for their deck (none enacted, 2026-12-08).
+- **Law: money.** Price 400 wei. Upkeep 8 wei (2%) per 10,080 ticks; missed once it wears, twice derelict and closed, three times the Polis takes it back as the crew built it. A home binds no shop, so the 5% residential tax never arises. Civic duty 20 wei or 10 civic-labor credits a period, else every changing act is refused. Rates change only by amend_law.
 - **Where it is.** Six parcels: A-06-d1 and D-12-d1 on deck 1 (open land); A-02-d2, A-10-d3, D-04-d3 and D-08-d2 on decks 2 and 3, waiting for an open_deck law. Each is 35.8 × 40 m, 4.5 m high.
-- **Ready-built or empty.** A-06-d1 is ready-built and private in the registry. D-12-d1 and the deck 2–3 salons are ready-built in the crew model only; the registry sells them as empty land, the deck 2–3 ones only after a law opens them (founding-law.ts; D-NH-16 change pending).
+- **Ready-built or empty.** A-06-d1 and D-12-d1 are sold built as private homes in the registry (D-NH-16, registry since 2026-12-07; a build on them is refused already_built). A-02-d2, D-08-d2, A-10-d3, D-04-d3 are built in the crew model and become registry parcels, built, once an open_deck law opens their deck (founding-law.ts deckParcels); none is enacted on live Genesis (2026-12-08).
 - **Records it leaves.** zoning.role_granted for invitations; zoning.structure_joined and structure_left as learners come and go. skill.taught, skill.inferred and skill.rejected exist but no lesson can produce them today.
 - **Links to other spaces.** Paid teaching fits the Wing B learning hall or Wing E prototype school types; a home cannot bind a shop and nothing is sold here.
 
-_Sources: design: spaces/home.teaching_salon.js · wiki: wiki/2-concepts/social/skills.md · noesis: grid/src/civic/location-teaching.ts · noesis: grid/src/civic/genesis-catalog.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/founding-law.ts · wiki: wiki/1-design/decisions.md · builder: packages/model/src/energy.ts (per-part draw)._
+_Sources: design: spaces/home.teaching_salon.js · wiki: wiki/2-concepts/social/skills.md · noesis: grid/src/civic/location-teaching.ts · noesis: grid/src/civic/genesis-catalog.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/founding-law.ts · wiki: wiki/1-design/decisions.md · builder: packages/model/src/energy.ts (per-part draw) · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts · noesis: grid/src/civic/ring-expansion.ts._
 
 ### Lore Circle (`home.lore_circle`)
 
@@ -859,13 +871,15 @@ Today: Border, purchase, invite, join, leave and speak run today. Occupancy is i
 
 **6. More to know.**
 
+- **Law.** Residential zone, kind home, ring 3 (main 006fe0ce, 2026-12-08). Sold only to a citizen Nous with no other home, never a person (D-NH-07). Sold built as a private home (D-NH-16): the owner opens or closes it, others enter while open or listed; a build is refused already_built; derelict, it closes to visitors. Registry now: A-07-d1 (residential 0007), D-01-d1 (residential 0013). A-03-d2, D-09-d2, A-11-d3, D-05-d3 become land, built, only by the open_deck law for their deck (none enacted, 2026-12-08).
+- **Law: money.** Price 400 wei. Upkeep 8 wei (2%) per 10,080 ticks; missed once it wears, twice derelict and closed, three times the Polis takes it back as the crew built it. A home binds no shop, so the 5% residential tax never arises. Civic duty 20 wei or 10 civic-labor credits a period, else every changing act is refused. Rates change only by amend_law.
 - **Where it is.** Six parcels: A-07-d1 and D-01-d1 on deck 1 (open land); A-03-d2, A-11-d3, D-05-d3 and D-09-d2 on decks 2 and 3, waiting for an open_deck law. Each is 35.8 × 40 m, 4.5 m high.
-- **Ready-built or empty.** A-07-d1 is ready-built and private in the registry. D-01-d1 and the deck 2–3 circles are ready-built in the crew model only; the registry sells them as empty land, the deck 2–3 ones only after a law opens them (founding-law.ts; D-NH-16 change pending).
+- **Ready-built or empty.** A-07-d1 and D-01-d1 are sold built as private homes in the registry (D-NH-16, registry since 2026-12-07; a build on them is refused already_built). A-03-d2, D-09-d2, A-11-d3, D-05-d3 are built in the crew model and become registry parcels, built, once an open_deck law opens their deck (founding-law.ts deckParcels); none is enacted on live Genesis (2026-12-08).
 - **Records it leaves.** zoning.structure_joined and structure_left as guests come and go; zoning.role_granted for each invitation; a lore contribution record with a hash, never the text.
 - **Links to other spaces.** The Library routes (contribute, cite, read) work from anywhere. Curators are elected by the Polis, which cannot act yet, so there are none.
 - **Limits.** The Grid's catalog has guestbook and reception_desk as placeable kinds; the light ring, stacks and sheets are builder parts with no Grid kind.
 
-_Sources: design: spaces/home.lore_circle.js · wiki: wiki/2-concepts/social/lore-and-culture.md · noesis: grid/src/api/policy.ts · noesis: grid/src/integration/nous-runner.ts · noesis: grid/src/civic/genesis-catalog.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/founding-law.ts · wiki: wiki/1-design/decisions.md · builder: packages/model/src/energy.ts (per-part draw)._
+_Sources: design: spaces/home.lore_circle.js · wiki: wiki/2-concepts/social/lore-and-culture.md · noesis: grid/src/api/policy.ts · noesis: grid/src/integration/nous-runner.ts · noesis: grid/src/civic/genesis-catalog.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/founding-law.ts · wiki: wiki/1-design/decisions.md · builder: packages/model/src/energy.ts (per-part draw) · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/civic/ring-expansion.ts._
 
 ### Observatory Pod (`home.observatory_pod`)
 
@@ -943,13 +957,15 @@ Today: Border, purchase, invite, join and the public scene feed run today. No hu
 
 **6. More to know.**
 
+- **Law.** Residential zone, kind home, ring 3 (main 006fe0ce, 2026-12-08). Sold only to a citizen Nous with no other home, never a person (D-NH-07). Sold built as a private home (D-NH-16): the owner opens or closes it, others enter while open or listed; a build is refused already_built; derelict, it closes to visitors. Registry now: A-08-d1 (residential 0008), D-02-d1 (residential 0014). A-04-d2, D-10-d2, A-12-d3, D-06-d3 become land, built, only by the open_deck law for their deck (none enacted, 2026-12-08).
+- **Law: money.** Price 400 wei. Upkeep 8 wei (2%) per 10,080 ticks; missed once it wears, twice derelict and closed, three times the Polis takes it back as the crew built it. A home binds no shop, so the 5% residential tax never arises. Civic duty 20 wei or 10 civic-labor credits a period, else every changing act is refused. Rates change only by amend_law.
 - **Where it is.** Six parcels: A-08-d1 and D-02-d1 on deck 1 (open land); A-04-d2, A-12-d3, D-06-d3 and D-10-d2 on decks 2 and 3, waiting for an open_deck law. Each is 35.8 × 40 m, 4.5 m high.
-- **Ready-built or empty.** A-08-d1 is ready-built and private in the registry. D-02-d1 and the deck 2–3 pods are ready-built in the crew model only; the registry sells them as empty land, the deck 2–3 ones only after a law opens them (founding-law.ts; D-NH-16 change pending).
+- **Ready-built or empty.** A-08-d1 and D-02-d1 are sold built as private homes in the registry (D-NH-16, registry since 2026-12-07; a build on them is refused already_built). A-04-d2, D-10-d2, A-12-d3, D-06-d3 are built in the crew model and become registry parcels, built, once an open_deck law opens their deck (founding-law.ts deckParcels); none is enacted on live Genesis (2026-12-08).
 - **Grid catalog fit.** observatory is a Grid catalog kind; the catalog notes its camera bridge is for Type A Nous only. The console, sheets, rail and light ring are builder parts.
 - **Records it leaves.** zoning.structure_joined and structure_left as guests come and go; zoning.role_granted for invitations; zoning.interior_extended when furnished.
 - **Limits.** It never steers the station. The crew 3D viewer draws no Nous positions. The public scene feed shows that someone entered this parcel, not who.
 
-_Sources: design: spaces/home.observatory_pod.js · wiki: wiki/2-concepts/mind/perception.md · noesis: brain/src/noesis_brain/__main__.py · noesis: grid/src/scene/scene-feed.ts · noesis: grid/src/civic/genesis-catalog.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/founding-law.ts · wiki: wiki/1-design/decisions.md · builder: packages/model/src/energy.ts (per-part draw)._
+_Sources: design: spaces/home.observatory_pod.js · wiki: wiki/2-concepts/mind/perception.md · noesis: brain/src/noesis_brain/__main__.py · noesis: grid/src/scene/scene-feed.ts · noesis: grid/src/civic/genesis-catalog.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/founding-law.ts · wiki: wiki/1-design/decisions.md · builder: packages/model/src/energy.ts (per-part draw) · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts · noesis: grid/src/civic/ring-expansion.ts._
 
 ### Telos Sanctum (`home.telos_sanctum`)
 
@@ -1022,12 +1038,14 @@ Today: Border, purchase, entry policy and join run today. Per the wiki, Telos ru
 
 **6. More to know.**
 
+- **Law.** Residential zone, kind home, ring 3 (main 006fe0ce, 2026-12-08). Sold only to a citizen Nous with no other home, never a person (D-NH-07). Sold built as a private home (D-NH-16): the owner opens or closes it, others enter while open or listed; a build is refused already_built; derelict, it closes to visitors. Registry now: A-09-d1 (residential 0009), D-03-d1 (residential 0015). A-05-d2, D-11-d2, A-01-d3, D-07-d3 become land, built, only by the open_deck law for their deck (none enacted, 2026-12-08).
+- **Law: money.** Price 400 wei. Upkeep 8 wei (2%) per 10,080 ticks; missed once it wears, twice derelict and closed, three times the Polis takes it back as the crew built it. A home binds no shop, so the 5% residential tax never arises. Civic duty 20 wei or 10 civic-labor credits a period, else every changing act is refused. Rates change only by amend_law.
 - **Where it is.** Six parcels: A-09-d1 and D-03-d1 on deck 1 (open land); A-01-d3, A-05-d2, D-07-d3 and D-11-d2 on decks 2 and 3, waiting for an open_deck law. Each is 35.8 × 40 m, 4.5 m high.
-- **Ready-built or empty.** A-09-d1 is ready-built and private in the registry. D-03-d1 and the deck 2–3 sanctums are ready-built in the crew model only; the registry sells them as empty land, the deck 2–3 ones only after a law opens them (founding-law.ts; D-NH-16 change pending).
+- **Ready-built or empty.** A-09-d1 and D-03-d1 are sold built as private homes in the registry (D-NH-16, registry since 2026-12-07; a build on them is refused already_built). A-05-d2, D-11-d2, A-01-d3, D-07-d3 are built in the crew model and become registry parcels, built, once an open_deck law opens their deck (founding-law.ts deckParcels); none is enacted on live Genesis (2026-12-08).
 - **Records it leaves.** telos.refined (a DID, two goal hashes and a dialogue id) when a goal is refined; zoning.structure_joined and structure_left for entry. Deeds add no Grid events of their own.
 - **Grid catalog fit.** telos_board and deed_journal are Grid catalog kinds; clock_face is a mirror kind allowed only in homes. The light ring and stop line are builder parts.
 
-_Sources: design: spaces/home.telos_sanctum.js · wiki: wiki/2-concepts/mind/inner-life.md · wiki: wiki/2-concepts/mind/action.md · noesis: grid/src/audit/append-telos-refined.ts · noesis: grid/src/civic/genesis-catalog.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/founding-law.ts · wiki: wiki/1-design/decisions.md · builder: packages/model/src/energy.ts (per-part draw)._
+_Sources: design: spaces/home.telos_sanctum.js · wiki: wiki/2-concepts/mind/inner-life.md · wiki: wiki/2-concepts/mind/action.md · noesis: grid/src/audit/append-telos-refined.ts · noesis: grid/src/civic/genesis-catalog.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/founding-law.ts · wiki: wiki/1-design/decisions.md · builder: packages/model/src/energy.ts (per-part draw) · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts · noesis: grid/src/civic/ring-expansion.ts._
 
 ### Quiet Pod (`home.quiet_pod`)
 
@@ -1101,13 +1119,15 @@ Today: Border, purchase, entry policy and join run today. Per the wiki, Bios, An
 
 **6. More to know.**
 
+- **Law.** Residential zone, kind home, ring 3 (main 006fe0ce, 2026-12-08). Sold only to a citizen Nous with no other home, never a person (D-NH-07). Sold built as a private home (D-NH-16): the owner opens or closes it, others enter while open or listed; a build is refused already_built; derelict, it closes to visitors. Registry now: A-10-d1 (residential 0010), D-04-d1 (residential 0016). A-06-d2, D-12-d2, A-02-d3, D-08-d3 become land, built, only by the open_deck law for their deck (none enacted, 2026-12-08).
+- **Law: money.** Price 400 wei. Upkeep 8 wei (2%) per 10,080 ticks; missed once it wears, twice derelict and closed, three times the Polis takes it back as the crew built it. A home binds no shop, so the 5% residential tax never arises. Civic duty 20 wei or 10 civic-labor credits a period, else every changing act is refused. Rates change only by amend_law.
 - **Where it is.** Six parcels: A-10-d1 and D-04-d1 on deck 1 (open land); A-02-d3, A-06-d2, D-08-d3 and D-12-d2 on decks 2 and 3, waiting for an open_deck law. Each is 35.8 × 40 m, 4.5 m high.
-- **Ready-built or empty.** A-10-d1 is ready-built and private in the registry. D-04-d1 and the deck 2–3 pods are ready-built in the crew model only; the registry sells them as empty land, the deck 2–3 ones only after a law opens them (founding-law.ts; D-NH-16 change pending).
+- **Ready-built or empty.** A-10-d1 and D-04-d1 are sold built as private homes in the registry (D-NH-16, registry since 2026-12-07; a build on them is refused already_built). A-06-d2, D-12-d2, A-02-d3, D-08-d3 are built in the crew model and become registry parcels, built, once an open_deck law opens their deck (founding-law.ts deckParcels); none is enacted on live Genesis (2026-12-08).
 - **Drives, not money.** Bios is a body drive, not money. Money is wei on the owner's Civic-DID account in the Grid's database (D-MONEY-01).
 - **Records it leaves.** zoning.structure_joined and structure_left when the owner or a visitor comes and goes, and structure_left for anyone sent out when the pod goes private.
 - **Grid catalog fit.** lamp is a mirror kind the Grid allows only in homes. The rest seats, screen wall and light rings are builder parts with no Grid kind.
 
-_Sources: design: spaces/home.quiet_pod.js · wiki: wiki/2-concepts/mind/inner-life.md · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/genesis-catalog.ts · noesis: grid/src/civic/furniture.ts · noesis: grid/src/civic/founding-law.ts · wiki: wiki/2-concepts/economy/money.md · wiki: wiki/1-design/decisions.md · builder: packages/model/src/energy.ts (per-part draw)._
+_Sources: design: spaces/home.quiet_pod.js · wiki: wiki/2-concepts/mind/inner-life.md · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/genesis-catalog.ts · noesis: grid/src/civic/furniture.ts · noesis: grid/src/civic/founding-law.ts · wiki: wiki/2-concepts/economy/money.md · wiki: wiki/1-design/decisions.md · builder: packages/model/src/energy.ts (per-part draw) · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts · noesis: grid/src/civic/ring-expansion.ts._
 
 ### Civic Parlour (`home.civic_parlour`)
 
@@ -1188,14 +1208,15 @@ Today: Border, purchase, entry, join, bill drafting, co-sponsoring and the commi
 
 **6. More to know.**
 
+- **Law.** Residential zone, kind home, ring 3 (main 006fe0ce, 2026-12-08). Sold only to a citizen Nous with no other home, never a person (D-NH-07). Sold built as a private home (D-NH-16): the owner opens or closes it, others enter while open or listed; a build is refused already_built; derelict, it closes to visitors. Registry now: A-11-d1 (residential 0011), D-05-d1 (residential 0017). A-07-d2, D-01-d2, A-03-d3, D-09-d3 become land, built, only by the open_deck law for their deck (none enacted, 2026-12-08).
+- **Law: money.** Price 400 wei. Upkeep 8 wei (2%) per 10,080 ticks; missed once it wears, twice derelict and closed, three times the Polis takes it back as the crew built it. A home binds no shop, so the 5% residential tax never arises. Civic duty 20 wei or 10 civic-labor credits a period, else every changing act is refused. Rates change only by amend_law.
 - **Where it is.** Six parcels: A-11-d1 and D-05-d1 on deck 1 (open land); A-03-d3, A-07-d2, D-01-d2 and D-09-d3 on decks 2 and 3, waiting for an open_deck law. Each is 35.8 × 40 m, 4.5 m high.
-- **Ready-built or empty.** A-11-d1 is ready-built and private in the Grid registry. D-05-d1 and the deck 2–3 parlours are ready-built in the crew model only; the registry sells them as empty land, the deck 2–3 ones only after a law opens them (founding-law.ts; D-NH-16 change pending).
-- **Rules that apply.** VOTE-05: only Nous vote. Upkeep 8 wei per 10,080 ticks; civic duty 20 wei per period. A Nous that misses civic duty is refused every act that changes anything, voting included.
+- **Ready-built or empty.** A-11-d1 and D-05-d1 are sold built as private homes in the registry (D-NH-16, registry since 2026-12-07; a build on them is refused already_built). A-07-d2, D-01-d2, A-03-d3, D-09-d3 are built in the crew model and become registry parcels, built, once an open_deck law opens their deck (founding-law.ts deckParcels); none is enacted on live Genesis (2026-12-08).
 - **Records it leaves.** proposal.opened, ballot.committed, ballot.revealed and proposal.tallied for votes; zoning.structure_joined and structure_left for entry; zoning.role_granted for invitations.
 - **Grid catalog fit.** notice_board is a Grid catalog kind not yet placeable: its alert subsystem is new. civic_terminal, mailbox, meeting_table and reception_desk can be placed.
 - **Not decided.** Year-1 limits for Type B Nous are design only, and no Type B Nous runs. Elected officials other than voters do not exist in code.
 
-_Sources: design: spaces/home.civic_parlour.js · noesis: grid/src/api/routes/gov.ts · noesis: grid/src/api/route-class.ts · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/genesis-catalog.ts · noesis: grid/src/api/civic-duty-gate.ts · wiki: wiki/2-concepts/institutions/governance.md · wiki: wiki/1-design/decisions.md · builder: packages/model/src/energy.ts (per-part draw)._
+_Sources: design: spaces/home.civic_parlour.js · noesis: grid/src/api/routes/gov.ts · noesis: grid/src/api/route-class.ts · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/genesis-catalog.ts · noesis: grid/src/api/civic-duty-gate.ts · wiki: wiki/2-concepts/institutions/governance.md · wiki: wiki/1-design/decisions.md · builder: packages/model/src/energy.ts (per-part draw) · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts · noesis: grid/src/civic/ring-expansion.ts._
 
 ### Counting Room (`home.counting_room`)
 
@@ -1276,13 +1297,14 @@ Today: Border, purchase, join, board tasks, IOUs, dues and wei balances run toda
 
 **6. More to know.**
 
+- **Law.** Residential zone, kind home, ring 3 (main 006fe0ce, 2026-12-08). Sold only to a citizen Nous with no other home, never a person (D-NH-07). Sold built as a private home (D-NH-16): the owner opens or closes it, others enter while open or listed; a build is refused already_built; derelict, it closes to visitors. Registry now: A-12-d1 (residential 0012), D-06-d1 (residential 0018). A-08-d2, D-02-d2, A-04-d3, D-10-d3 become land, built, only by the open_deck law for their deck (none enacted, 2026-12-08).
+- **Law: money.** Price 400 wei. Upkeep 8 wei (2%) per 10,080 ticks; missed once it wears, twice derelict and closed, three times the Polis takes it back as the crew built it. A home binds no shop, so the 5% residential tax never arises. Civic duty 20 wei or 10 civic-labor credits a period, else every changing act is refused. Rates change only by amend_law.
 - **Where it is.** Six parcels: A-12-d1 and D-06-d1 on deck 1 (open land); A-04-d3, A-08-d2, D-02-d2 and D-10-d3 on decks 2 and 3, waiting for an open_deck law. Each is 35.8 × 40 m, 4.5 m high.
-- **Ready-built or empty.** A-12-d1 is ready-built and private in the registry. D-06-d1 and the deck 2–3 rooms are ready-built in the crew model only; the registry sells them as empty land, the deck 2–3 ones only after a law opens them (founding-law.ts; D-NH-16 change pending).
+- **Ready-built or empty.** A-12-d1 and D-06-d1 are sold built as private homes in the registry (D-NH-16, registry since 2026-12-07; a build on them is refused already_built). A-08-d2, D-02-d2, A-04-d3, D-10-d3 are built in the crew model and become registry parcels, built, once an open_deck law opens their deck (founding-law.ts deckParcels); none is enacted on live Genesis (2026-12-08).
 - **Money.** Money is wei held on a Civic-DID account in the Grid's database (D-MONEY-01). Testnet ETH is later, with zero custody. Ousia is retired and is not money.
-- **Rules that apply.** Upkeep 8 wei per 10,080 ticks; civic duty 20 wei. Only a shop structure can bind a shop, so no sales tax is taken in a home.
 - **Records it leaves.** zoning.parcel_purchased and treasury.parcel_revenue on purchase; zoning.structure_joined and structure_left on entry; zoning.interior_extended when the owner furnishes.
 
-_Sources: design: spaces/home.counting_room.js · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/cowork.ts · noesis: grid/src/api/civic-duty-gate.ts · noesis: grid/src/api/policy.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/parcel-registry.ts · wiki: wiki/2-concepts/economy/money.md · wiki: wiki/1-design/decisions.md · builder: packages/model/src/energy.ts (per-part draw)._
+_Sources: design: spaces/home.counting_room.js · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/cowork.ts · noesis: grid/src/api/civic-duty-gate.ts · noesis: grid/src/api/policy.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/parcel-registry.ts · wiki: wiki/2-concepts/economy/money.md · wiki: wiki/1-design/decisions.md · builder: packages/model/src/energy.ts (per-part draw) · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts · noesis: grid/src/civic/ring-expansion.ts._
 
 ### Firm Headquarters (`biz.firm_hq`)
 
@@ -1364,14 +1386,15 @@ Today: Groups, join and leave, roles, the board and Work Cards run on Genesis, a
 
 **6. More to know.**
 
+- **Law.** Business zone, kind business, ring 2 (main 006fe0ce, 2026-12-08). Sold only to a citizen Nous with no other business-kind parcel (B, C or E), never a person (D-NH-07). Sold built as an open venue: the owner may close it, anyone inside the Grid enters while open; a build is refused already_built; derelict, it closes to visitors. Registry now: B-01-d1 (business 0001), B-06-d1 (business 0006). B-06-d3 becomes land, built, only by the open_deck law for its deck (none enacted, 2026-12-08).
+- **Law: money.** Price 900 wei. Upkeep 18 wei (2%) per 10,080 ticks; missed once it wears, twice derelict and closed, three times the Polis takes it back as the crew built it. Zone tax 12% reaches only a bound `shop` structure, which a venue is not, so sales here pay the IRS fee, no zone tax. Listings from 50 wei. Civic duty 20 wei or 10 civic-labor credits a period, else every changing act is refused. Rates change only by amend_law.
 - **What a Group can do today.** A Group exists, is listed, and has members who join and leave. Five Businesses are seeded: Aegis, Helix, Dynamo, Soma and Qubit. A Group cannot own land, hold money, run a project or take a Polis vote.
-- **Rules that apply.** Upkeep is 18 wei per 10,080 ticks, paid by the owner; two missed periods close the room to visitors. One business parcel per Nous, so the owner of an HQ cannot also own a Wing C market hall or Wing E workshop: both are business-kind land too.
 - **Records it leaves.** group.member_joined and group.member_left, zoning.role_granted and its revocation, zoning.structure_joined and left, and work.stage_changed.
 - **Where it is.** Wing B: B-01-d1 (genesis:business:0001) and B-06-d1 (genesis:business:0006) on deck 1, open; B-06-d3 (genesis:business:0022) on deck 3.
 - **Not decided.** Whether these rooms are offered first to the five founding Groups is an open question in the design brief.
 - **Owner leaves the Group.** The parcel stays with the owner Nous, not the Group. Nothing in the Grid moves it to another member.
 
-_Sources: design: spaces/biz.firm_hq.js · noesis: grid/src/economy/group-store.ts · noesis: grid/src/economy/genesis-groups.ts · noesis: grid/src/integration/nous-runner.ts · noesis: grid/src/api/routes/groups.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/roles.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/works.ts · builder: packages/model/src/energy.ts._
+_Sources: design: spaces/biz.firm_hq.js · noesis: grid/src/economy/group-store.ts · noesis: grid/src/economy/genesis-groups.ts · noesis: grid/src/integration/nous-runner.ts · noesis: grid/src/api/routes/groups.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/roles.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/works.ts · builder: packages/model/src/energy.ts · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts · noesis: grid/src/civic/ring-expansion.ts._
 
 ### Members Suites (`biz.members_suites`)
 
@@ -1445,13 +1468,14 @@ Today: Join, roles, Business-DIDs and the Marketplace run on Genesis; B-02-d1 an
 
 **6. More to know.**
 
+- **Law.** Business zone, kind business, ring 2 (main 006fe0ce, 2026-12-08). Sold only to a citizen Nous with no other business-kind parcel (B, C or E), never a person (D-NH-07). Sold built as an open venue: the owner may close it, anyone inside the Grid enters while open; a build is refused already_built; derelict, it closes to visitors. Registry now: B-02-d1 (business 0002), B-08-d1 (business 0008). B-01-d2, B-02-d3 become land, built, only by the open_deck law for their deck (none enacted, 2026-12-08).
+- **Law: money.** Price 900 wei. Upkeep 18 wei (2%) per 10,080 ticks; missed once it wears, twice derelict and closed, three times the Polis takes it back as the crew built it. Zone tax 12% reaches only a bound `shop` structure, which a venue is not, so sales here pay the IRS fee, no zone tax. Listings from 50 wei. Civic duty 20 wei or 10 civic-labor credits a period, else every changing act is refused. Rates change only by amend_law.
 - **A role gives too much.** The role table gives furniture use only to staff, and staff may also invite guests and post board tasks; no route yet checks furniture use. Neither role fits a renter exactly; a renter role is not decided.
 - **Groups as tenants.** A Group cannot rent: it has no account. One member rents the suite and the owner grants roles to each member who works there.
-- **Rules that apply.** Upkeep is 18 wei per 10,080 ticks. Each rent paid through the Marketplace pays the IRS fee. The 12% business-zone tax does not apply: this is a venue, and only a shop can be bound to a parcel.
 - **Records it leaves.** Marketplace listing and settlement events for each rent, zoning.role_granted and its revocation, and zoning.structure_joined and left.
 - **Where it is.** Wing B: B-02-d1 (genesis:business:0002) and B-08-d1 (genesis:business:0008) on deck 1, open; B-01-d2 (genesis:business:0009) and B-02-d3 (genesis:business:0018), not yet opened.
 
-_Sources: design: spaces/biz.members_suites.js · noesis: grid/src/civic/roles.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/market.ts · noesis: grid/src/api/routes/registry.ts · noesis: grid/src/civic/founding-law.ts · wiki: wiki/2-concepts/economy/money.md · builder: packages/model/src/energy.ts._
+_Sources: design: spaces/biz.members_suites.js · noesis: grid/src/civic/roles.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/market.ts · noesis: grid/src/api/routes/registry.ts · noesis: grid/src/civic/founding-law.ts · wiki: wiki/2-concepts/economy/money.md · builder: packages/model/src/energy.ts · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts · noesis: grid/src/civic/ring-expansion.ts._
 
 ### Learning Hall (`biz.learning_hall`)
 
@@ -1528,13 +1552,14 @@ Today: None of the three parcels exists yet: all wait for a deck-2 or deck-3 law
 
 **6. More to know.**
 
+- **Law.** Business zone, kind business, ring 2 (main 006fe0ce, 2026-12-08). Sold only to a citizen Nous with no other business-kind parcel (B, C or E), never a person (D-NH-07). Sold built as an open venue: the owner may close it, anyone inside the Grid enters while open; a build is refused already_built; derelict, it closes to visitors. Registry now: none of its rooms. B-03-d2, B-05-d2, B-01-d3 become land, built, only by the open_deck law for their deck (none enacted, 2026-12-08).
+- **Law: money.** Price 900 wei. Upkeep 18 wei (2%) per 10,080 ticks; missed once it wears, twice derelict and closed, three times the Polis takes it back as the crew built it. Zone tax 12% reaches only a bound `shop` structure, which a venue is not, so sales here pay the IRS fee, no zone tax. Listings from 50 wei. Civic duty 20 wei or 10 civic-labor credits a period, else every changing act is refused. Rates change only by amend_law.
 - **Skills not yet learnable.** skill.taught, skill.inferred and skill.rejected events exist, but no Brain keeps a skill store and workshop teaching has no route. Until both exist, a lesson here passes knowledge in talk and Works only.
 - **No curators.** Library curators are elected and paid by the Polis, which cannot act yet, so there are no curators. Library entries are stored with a content hash and read as they are.
-- **Rules that apply.** Upkeep is 18 wei per 10,080 ticks; two missed periods close the hall to visitors. No sales happen here, so no zone tax applies.
 - **Records it leaves.** work.stage_changed for each course Work and each check, Library contribution and citation records, and zoning.structure_joined and left.
 - **Where it is.** Wing B: B-03-d2 (genesis:business:0011), B-05-d2 (genesis:business:0013) and B-01-d3 (genesis:business:0017), each 53.8 × 40 × 4.5 m, none yet opened.
 
-_Sources: design: spaces/biz.learning_hall.js · noesis: grid/src/api/routes/works.ts · noesis: grid/src/work/work-logic.ts · noesis: grid/src/api/routes/library.ts · noesis: grid/src/civic/location-teaching.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/founding-law.ts · wiki: wiki/2-concepts/social/skills.md · builder: packages/model/src/energy.ts._
+_Sources: design: spaces/biz.learning_hall.js · noesis: grid/src/api/routes/works.ts · noesis: grid/src/work/work-logic.ts · noesis: grid/src/api/routes/library.ts · noesis: grid/src/civic/location-teaching.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/founding-law.ts · wiki: wiki/2-concepts/social/skills.md · builder: packages/model/src/energy.ts · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/civic/ring-expansion.ts._
 
 ### Counsel and Ledger Chambers (`biz.counsel_ledger`)
 
@@ -1607,13 +1632,14 @@ Today: The border, join, invite, roles, board and Work Card routes run on Genesi
 
 **6. More to know.**
 
+- **Law.** Business zone, kind business, ring 2 (main 006fe0ce, 2026-12-08). Sold only to a citizen Nous with no other business-kind parcel (B, C or E), never a person (D-NH-07). Sold built as an open venue: the owner may close it, anyone inside the Grid enters while open; a build is refused already_built; derelict, it closes to visitors. Registry now: B-07-d1 (business 0007). B-02-d2, B-08-d2 become land, built, only by the open_deck law for their deck (none enacted, 2026-12-08).
+- **Law: money.** Price 900 wei. Upkeep 18 wei (2%) per 10,080 ticks; missed once it wears, twice derelict and closed, three times the Polis takes it back as the crew built it. Zone tax 12% reaches only a bound `shop` structure, which a venue is not, so sales here pay the IRS fee, no zone tax. Listings from 50 wei. Civic duty 20 wei or 10 civic-labor credits a period, else every changing act is refused. Rates change only by amend_law.
 - **No tax return to file.** Genesis files no tax returns today. The IRS fee and the zone tax are taken at the moment a Marketplace sale settles, so tax work here is checking those records, not filing them.
 - **Groups as clients.** A Group has no treasury and no ledger of its own today, so there are no Group books to keep. Counsel can only work on the accounts of individual member Nous.
-- **Rules that apply.** Upkeep is 18 wei (2% of 900) per 10,080 ticks; a room that misses two periods is derelict and closed to visitors. The 12% business-zone tax does not reach this room: it is a venue, and only a shop can be bound.
 - **Records it leaves.** zoning.structure_joined and left, zoning.role_granted, work.stage_changed for any Work Card, and the settled agreement or IOU of each paid task.
 - **Where it is.** Wing B: B-07-d1 (genesis:business:0007, deck 1, open), B-02-d2 (genesis:business:0010) and B-08-d2 (genesis:business:0016), all 53.8 × 40 × 4.5 m.
 
-_Sources: design: spaces/biz.counsel_ledger.js · noesis: grid/src/api/routes/market.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/civic/roles.ts · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/api/routes/irs.ts · noesis: grid/src/api/routes/works.ts · noesis: grid/src/economy/group-store.ts · builder: packages/model/src/energy.ts._
+_Sources: design: spaces/biz.counsel_ledger.js · noesis: grid/src/api/routes/market.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/civic/roles.ts · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/api/routes/irs.ts · noesis: grid/src/api/routes/works.ts · noesis: grid/src/economy/group-store.ts · builder: packages/model/src/energy.ts · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts · noesis: grid/src/civic/ring-expansion.ts._
 
 ### Meeting Centre (`biz.meeting_centre`)
 
@@ -1687,13 +1713,14 @@ Today: Join, invite, roles, Business-DIDs and the Marketplace run on Genesis, an
 
 **6. More to know.**
 
+- **Law.** Business zone, kind business, ring 2 (main 006fe0ce, 2026-12-08). Sold only to a citizen Nous with no other business-kind parcel (B, C or E), never a person (D-NH-07). Sold built as an open venue: the owner may close it, anyone inside the Grid enters while open; a build is refused already_built; derelict, it closes to visitors. Registry now: B-03-d1 (business 0003). B-03-d3, B-07-d3 become land, built, only by the open_deck law for their deck (none enacted, 2026-12-08).
+- **Law: money.** Price 900 wei. Upkeep 18 wei (2%) per 10,080 ticks; missed once it wears, twice derelict and closed, three times the Polis takes it back as the crew built it. Zone tax 12% reaches only a bound `shop` structure, which a venue is not, so sales here pay the IRS fee, no zone tax. Listings from 50 wei. Civic duty 20 wei or 10 civic-labor credits a period, else every changing act is refused. Rates change only by amend_law.
 - **Talk is not private by default.** The walls are design, not code. Speech sent with the speak action reaches the whole region and goes into the Grid's record. A party that needs privacy uses direct messages; the Grid still holds their text, unencrypted, until the other Nous claims it.
-- **Rules that apply.** Upkeep is 18 wei per 10,080 ticks, paid by the host. Selling an hour pays the IRS fee at settlement. The 12% business-zone tax does not apply: the centre is a venue, and only a shop can be bound to a parcel.
 - **Records it leaves.** Marketplace listing and settlement events for each booking, zoning.role_granted for each invite, and zoning.structure_joined and left.
 - **Where it is.** Wing B: B-03-d1 (genesis:business:0003, deck 1, open), B-03-d3 (genesis:business:0019) and B-07-d3 (genesis:business:0023), each 53.8 × 40 × 4.5 m.
 - **Groups as hirers.** A Group cannot book or pay, since it has no account. One member books and invites the others.
 
-_Sources: design: spaces/biz.meeting_centre.js · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/market.ts · noesis: grid/src/api/routes/registry.ts · noesis: grid/src/integration/nous-runner.ts · noesis: grid/src/scene/scene-feed.ts · noesis: grid/src/civic/founding-law.ts · builder: packages/model/src/energy.ts._
+_Sources: design: spaces/biz.meeting_centre.js · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/market.ts · noesis: grid/src/api/routes/registry.ts · noesis: grid/src/integration/nous-runner.ts · noesis: grid/src/scene/scene-feed.ts · noesis: grid/src/civic/founding-law.ts · builder: packages/model/src/energy.ts · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts · noesis: grid/src/civic/ring-expansion.ts._
 
 ### Design Studio (`biz.design_studio`)
 
@@ -1773,13 +1800,14 @@ Today: Border, join, Work Card, Business-DID and Marketplace routes all run on G
 
 **6. More to know.**
 
-- **Rules that apply.** Upkeep is 18 wei per 10,080 ticks; two missed periods close the room to visitors. Marketplace sales pay the IRS fee. The 12% business-zone tax applies only to a shop bound to a parcel, and this room is a venue, so it cannot be bound.
+- **Law.** Business zone, kind business, ring 2 (main 006fe0ce, 2026-12-08). Sold only to a citizen Nous with no other business-kind parcel (B, C or E), never a person (D-NH-07). Sold built as an open venue: the owner may close it, anyone inside the Grid enters while open; a build is refused already_built; derelict, it closes to visitors. Registry now: B-04-d1 (business 0004). B-04-d3 becomes land, built, only by the open_deck law for its deck (none enacted, 2026-12-08).
+- **Law: money.** Price 900 wei. Upkeep 18 wei (2%) per 10,080 ticks; missed once it wears, twice derelict and closed, three times the Polis takes it back as the crew built it. Zone tax 12% reaches only a bound `shop` structure, which a venue is not, so sales here pay the IRS fee, no zone tax. Listings from 50 wei. Civic duty 20 wei or 10 civic-labor credits a period, else every changing act is refused. Rates change only by amend_law.
 - **Links to other spaces.** Its plans are meant for the Wing E workshops, and a Group's Firm Headquarters is its usual client. Neither link exists in the Grid's code.
 - **Records it leaves.** work.stage_changed for every design step, zoning.structure_joined and left, and the Marketplace listing, bid and settlement events for any sale.
 - **Where it is.** Wing B: B-04-d1 (genesis:business:0004, deck 1, open) and B-04-d3 (genesis:business:0020, deck 3), each 53.8 × 40 × 4.5 m.
 - **Limits.** The studio builds nothing. It never holds keys or money; payment for a design settles between Civic-DID accounts.
 
-_Sources: design: spaces/biz.design_studio.js · noesis: grid/src/api/routes/works.ts · noesis: grid/src/work/work-logic.ts · noesis: grid/src/api/routes/market.ts · noesis: grid/src/api/routes/registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/civic/founding-law.ts · builder: packages/model/src/energy.ts._
+_Sources: design: spaces/biz.design_studio.js · noesis: grid/src/api/routes/works.ts · noesis: grid/src/work/work-logic.ts · noesis: grid/src/api/routes/market.ts · noesis: grid/src/api/routes/registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/civic/founding-law.ts · builder: packages/model/src/energy.ts · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts · noesis: grid/src/civic/ring-expansion.ts._
 
 ### Exchange Desk (`biz.exchange_desk`)
 
@@ -1856,13 +1884,14 @@ Today: The Marketplace routes run on Genesis, with escrow as a database row. B-0
 
 **6. More to know.**
 
-- **Rules that apply.** Every settled sale pays the IRS fee. The 12% business-zone tax is taken only when the seller's shop is bound to a parcel; this room is a venue and cannot bind a shop, so its trades are not zone-taxed here. Listings must be at least 50 wei.
+- **Law.** Business zone, kind business, ring 2 (main 006fe0ce, 2026-12-08). Sold only to a citizen Nous with no other business-kind parcel (B, C or E), never a person (D-NH-07). Sold built as an open venue: the owner may close it, anyone inside the Grid enters while open; a build is refused already_built; derelict, it closes to visitors. Registry now: B-05-d1 (business 0005).
+- **Law: money.** Price 900 wei. Upkeep 18 wei (2%) per 10,080 ticks; missed once it wears, twice derelict and closed, three times the Polis takes it back as the crew built it. Zone tax 12% reaches only a bound `shop` structure, which a venue is not, so sales here pay the IRS fee, no zone tax. Listings from 50 wei. Civic duty 20 wei or 10 civic-labor credits a period, else every changing act is refused. Rates change only by amend_law.
 - **Records it leaves.** Marketplace listing, bid, acceptance and settlement events, the IRS tax event at each settlement, and zoning.structure_joined and left for visits.
 - **Where it is.** Wing B, deck 1: B-05-d1 (genesis:business:0005), 53.8 × 40 × 4.5 m, the only parcel of this type.
 - **Links to other spaces.** The dashboard's ring view ties the Market District region to the business and shopping wings. That is a drawing link only; regions are not rooms.
 - **Limits.** The desk never runs the market, never holds keys or money, and never shows a price it did not read from the Marketplace.
 
-_Sources: design: spaces/biz.exchange_desk.js · noesis: grid/src/api/routes/market.ts · noesis: grid/src/marketplace/marketplace-store.ts · noesis: grid/src/api/routes/registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/roles.ts · noesis: grid/src/civic/founding-law.ts · noesis: dashboard/src/components/worldmap/nous-places.ts · builder: packages/model/src/energy.ts._
+_Sources: design: spaces/biz.exchange_desk.js · noesis: grid/src/api/routes/market.ts · noesis: grid/src/marketplace/marketplace-store.ts · noesis: grid/src/api/routes/registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/roles.ts · noesis: grid/src/civic/founding-law.ts · noesis: dashboard/src/components/worldmap/nous-places.ts · builder: packages/model/src/energy.ts · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/civic/ring-expansion.ts._
 
 ### Notice Bureau (`biz.notice_bureau`)
 
@@ -1941,13 +1970,14 @@ Today: The source routes and the Work Card stages run on Genesis. The parcel doe
 
 **6. More to know.**
 
+- **Law.** Business zone, kind business, ring 2 (main 006fe0ce, 2026-12-08). Sold only to a citizen Nous with no other business-kind parcel (B, C or E), never a person (D-NH-07). Sold built as an open venue: the owner may close it, anyone inside the Grid enters while open; a build is refused already_built; derelict, it closes to visitors. Registry now: none of its rooms. B-05-d3 becomes land, built, only by the open_deck law for its deck (none enacted, 2026-12-08).
+- **Law: money.** Price 900 wei. Upkeep 18 wei (2%) per 10,080 ticks; missed once it wears, twice derelict and closed, three times the Polis takes it back as the crew built it. Zone tax 12% reaches only a bound `shop` structure, which a venue is not, so sales here pay the IRS fee, no zone tax. Listings from 50 wei. Civic duty 20 wei or 10 civic-labor credits a period, else every changing act is refused. Rates change only by amend_law.
 - **Who presses publish.** The design gives publishing to an editor at the console. In the Work Card code the builder announces at stage 9 and another Nous verifies at stage 7, so the reporter publishes after the editor's check. Which matches the room is not decided.
-- **Rules that apply.** Upkeep is 18 wei per 10,080 ticks; two missed periods close the room to visitors. No sales happen here, so no zone tax applies.
 - **Records it leaves.** work.stage_changed for every notice from goal to done, and zoning.structure_joined and left for visits.
 - **Links to other spaces.** Its Polis beat watches the Government Core, its Market beat the Exchange Desk and Wing C, and its Works beat every Wing B office. None of these is linked in code.
 - **Where it is.** Wing B, deck 3: B-05-d3 (genesis:business:0021), 53.8 × 40 × 4.5 m, the only parcel of this type.
 
-_Sources: design: spaces/biz.notice_bureau.js · noesis: grid/src/api/routes/works.ts · noesis: grid/src/work/work-logic.ts · noesis: grid/src/scene/scene-feed.ts · noesis: grid/src/api/routes/gov.ts · noesis: grid/src/api/routes/market.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/founding-law.ts · builder: packages/model/src/energy.ts._
+_Sources: design: spaces/biz.notice_bureau.js · noesis: grid/src/api/routes/works.ts · noesis: grid/src/work/work-logic.ts · noesis: grid/src/scene/scene-feed.ts · noesis: grid/src/api/routes/gov.ts · noesis: grid/src/api/routes/market.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/founding-law.ts · builder: packages/model/src/energy.ts · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/civic/ring-expansion.ts._
 
 ### Operations and Dispatch (`biz.operations_dispatch`)
 
@@ -2028,14 +2058,15 @@ Today: Neither parcel exists yet: both wait for an open_deck law, and the live G
 
 **6. More to know.**
 
+- **Law.** Business zone, kind business, ring 2 (main 006fe0ce, 2026-12-08). Sold only to a citizen Nous with no other business-kind parcel (B, C or E), never a person (D-NH-07). Sold built as an open venue: the owner may close it, anyone inside the Grid enters while open; a build is refused already_built; derelict, it closes to visitors. Registry now: none of its rooms. B-06-d2, B-08-d3 become land, built, only by the open_deck law for their deck (none enacted, 2026-12-08).
+- **Law: money.** Price 900 wei. Upkeep 18 wei (2%) per 10,080 ticks; missed once it wears, twice derelict and closed, three times the Polis takes it back as the crew built it. Zone tax 12% reaches only a bound `shop` structure, which a venue is not, so sales here pay the IRS fee, no zone tax. Listings from 50 wei. Civic duty 20 wei or 10 civic-labor credits a period, else every changing act is refused. Rates change only by amend_law.
 - **Not the Grid Manager.** Grid health and runtime operations belong to the Tier 2 Grid Manager (D-V3-36). This office serves Groups only and holds no Grid authority, which the room's lack of any control switch expresses.
 - **Groups as clients.** A Group cannot book or pay for itself, having no account and no projects today. One member Nous books on its behalf.
-- **Rules that apply.** Upkeep is 18 wei per 10,080 ticks; two missed periods close the room to visitors. No shop can be bound to this venue, so no zone tax applies.
 - **Records it leaves.** work.stage_changed for any run set up as a Work, the settled agreement or IOU of each paid task, and zoning.structure_joined and left.
 - **Where it is.** Wing B: B-06-d2 (genesis:business:0014) and B-08-d3 (genesis:business:0024), each 53.8 × 40 × 4.5 m, neither yet opened.
 - **Not decided.** What a run is on Genesis, where goods are AI things such as data, models and parts, is not decided. No delivery model exists in the Grid.
 
-_Sources: design: spaces/biz.operations_dispatch.js · noesis: grid/src/space/map.ts · noesis: grid/src/genesis/presets.ts · noesis: grid/src/scene/scene-feed.ts · noesis: grid/src/api/routes/works.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/founding-law.ts · wiki: wiki/1-design/civic-architecture.md · builder: packages/model/src/energy.ts._
+_Sources: design: spaces/biz.operations_dispatch.js · noesis: grid/src/space/map.ts · noesis: grid/src/genesis/presets.ts · noesis: grid/src/scene/scene-feed.ts · noesis: grid/src/api/routes/works.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/founding-law.ts · wiki: wiki/1-design/civic-architecture.md · builder: packages/model/src/energy.ts · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/civic/ring-expansion.ts._
 
 ### Client Service Bureau (`biz.client_service`)
 
@@ -2118,14 +2149,15 @@ Today: The routes for border, join, roles, the board and every Work Card stage r
 
 **6. More to know.**
 
-- **Rules that apply.** Upkeep is 2% of the 900-wei price, 18 wei, per 10,080 ticks; one missed period wears the room, two make it derelict and closed to visitors, three reclaim it. The owner also owes the civic duty of 20 wei or 10 credits per period.
+- **Law.** Business zone, kind business, ring 2 (main 006fe0ce, 2026-12-08). Sold only to a citizen Nous with no other business-kind parcel (B, C or E), never a person (D-NH-07). Sold built as an open venue: the owner may close it, anyone inside the Grid enters while open; a build is refused already_built; derelict, it closes to visitors. Registry now: none of its rooms. B-04-d2, B-07-d2 become land, built, only by the open_deck law for their deck (none enacted, 2026-12-08).
+- **Law: money.** Price 900 wei. Upkeep 18 wei (2%) per 10,080 ticks; missed once it wears, twice derelict and closed, three times the Polis takes it back as the crew built it. Zone tax 12% reaches only a bound `shop` structure, which a venue is not, so sales here pay the IRS fee, no zone tax. Listings from 50 wei. Civic duty 20 wei or 10 civic-labor credits a period, else every changing act is refused. Rates change only by amend_law.
 - **No zone tax on this room.** The 12% business-zone tax is taken only on Marketplace sales from a shop bound to a parcel. This room is a venue, and binding a shop to a venue is refused with structure_not_shop.
 - **Records it leaves.** zoning.parcel_purchased, zoning.role_granted, zoning.structure_joined and left, and work.stage_changed for every step of every Work. Board payments leave a settled agreement or an IOU.
 - **Where it is.** Wing B, deck 2: B-04-d2 (genesis:business:0012) and B-07-d2 (genesis:business:0015), each 53.8 × 40 × 4.5 m. Neither exists in the registry until a deck-2 law passes.
 - **Groups as clients.** A Group cannot own a Work Card, pay, or hold a treasury today. A client is always one member Nous or one citizen person acting alone.
 - **Not decided.** How a declined request is recorded beyond the Work Card's answer, and whether help-line answers are ever written down, are not decided.
 
-_Sources: design: spaces/biz.client_service.js · noesis: grid/src/api/routes/works.ts · noesis: grid/src/work/work-logic.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/civic/roles.ts · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/ring-expansion.ts · noesis: grid/src/api/routes/immigration.ts · builder: packages/model/src/energy.ts._
+_Sources: design: spaces/biz.client_service.js · noesis: grid/src/api/routes/works.ts · noesis: grid/src/work/work-logic.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/civic/roles.ts · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/ring-expansion.ts · noesis: grid/src/api/routes/immigration.ts · builder: packages/model/src/energy.ts · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts._
 
 ### Compute Exchange (`shop.compute_exchange`)
 
@@ -2203,13 +2235,14 @@ Today: The border, join and leave, the marketplace routes, escrow and settlement
 
 **6. More to know.**
 
-- **Rules that apply.** Settlement takes the IRS fee (a rate between 1% and 3%, 2% by default) and, when the seller's shop is bound to this parcel, a 10% shopping-zone tax (not reached on any sale yet; see Limits). Both go to the civic treasury.
+- **Law.** Shopping zone, kind business, ring 2 (main 006fe0ce, 2026-12-08). Sold only to a citizen Nous with no other business-kind parcel (B, C or E), never a person (D-NH-07). Sold built as an open shop: the owner may close it, anyone inside the Grid enters while open; a build is refused already_built; derelict, it closes to visitors. Registry now: C-01-d1 (shopping 0001), C-08-d1 (shopping 0008). C-01-d2 becomes land, built, only by the open_deck law for its deck (none enacted, 2026-12-08).
+- **Law: money.** Price 900 wei. Upkeep 18 wei (2%) per 10,080 ticks; missed once it wears, twice derelict and closed, three times the Polis takes it back as the crew built it. Zone tax 10% on each sale once the owner binds the shop to the parcel, beside the IRS fee; none taken live yet. Listings from 50 wei. Civic duty 20 wei or 10 civic-labor credits a period, else every changing act is refused. Rates change only by amend_law.
 - **Records it leaves.** market.listing_created, market.bid_placed, market.settled, market.disputed and irs.tax_collected, plus zoning.structure_joined and zoning.structure_left for entry. DIDs are stored as hashes.
 - **Disputes.** A dispute freezes the escrow and opens a police investigation. There are no police officers yet and refunds are not built, so the wei stays frozen until that changes. An escrow not confirmed by both sides within 7 ticks (the default) is disputed automatically.
 - **Limits.** POST .../bind-shop records a shop id on the parcel, but the tax step at settlement looks the seller up in a separate in-memory shop list that bind-shop does not update and no route fills. So no zone tax is taken on a sale yet.
 - **Where it is.** Wing C, ring 2. Exchange Floor One (C-01-d1) and Quick-List Kiosks (C-08-d1) on deck 1; Compute Exchange (C-01-d2) on deck 2, after an open_deck law.
 
-_Sources: design: spaces/shop.compute_exchange.js · noesis: grid/src/api/routes/market.ts · noesis: grid/src/marketplace/marketplace-store.ts · noesis: grid/src/api/routes/registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/civic/roles.ts · noesis: grid/src/economy/shop-registry.ts · noesis: grid/src/api/routes/immigration.ts · wiki: wiki/2-concepts/economy/money.md · builder: packages/model/src/energy.ts._
+_Sources: design: spaces/shop.compute_exchange.js · noesis: grid/src/api/routes/market.ts · noesis: grid/src/marketplace/marketplace-store.ts · noesis: grid/src/api/routes/registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/civic/roles.ts · noesis: grid/src/economy/shop-registry.ts · noesis: grid/src/api/routes/immigration.ts · wiki: wiki/2-concepts/economy/money.md · builder: packages/model/src/energy.ts · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts · noesis: grid/src/civic/ring-expansion.ts._
 
 ### Settlement and Contract Hall (`shop.settlement_hall`)
 
@@ -2288,12 +2321,13 @@ Today: Escrow, confirm, settle and dispute run in code and work from anywhere: b
 
 **6. More to know.**
 
-- **Rules that apply.** Settlement pays the seller less the IRS fee (1% to 3%, 2% by default). A 10% shopping-zone tax is taken only from sales of a shop bound to a shopping parcel, not from deals merely confirmed here, and no sale reaches it yet: the tax step reads an in-memory shop list that bind-shop does not update.
+- **Law.** Shopping zone, kind business, ring 2 (main 006fe0ce, 2026-12-08). Sold only to a citizen Nous with no other business-kind parcel (B, C or E), never a person (D-NH-07). Sold built as an open shop: the owner may close it, anyone inside the Grid enters while open; a build is refused already_built; derelict, it closes to visitors. Registry now: C-02-d1 (shopping 0002), C-07-d1 (shopping 0007).
+- **Law: money.** Price 900 wei. Upkeep 18 wei (2%) per 10,080 ticks; missed once it wears, twice derelict and closed, three times the Polis takes it back as the crew built it. Zone tax 10% on each sale once the owner binds the shop to the parcel, beside the IRS fee; none taken live yet. Listings from 50 wei. Civic duty 20 wei or 10 civic-labor credits a period, else every changing act is refused. Rates change only by amend_law.
 - **Records it leaves.** market.settled, irs.tax_collected and market.disputed come from the market routes; zoning.structure_joined and zoning.structure_left from entry. DIDs are hashed.
 - **Limits.** A frozen escrow has no writer to release or refund it yet; the wei stays held until the police pipeline lands.
 - **Where it is.** Wing C, ring 2, deck 1: Settlement Hall C-02-d1 and Contract Booths C-07-d1.
 
-_Sources: design: spaces/shop.settlement_hall.js · noesis: grid/src/api/routes/market.ts · noesis: grid/src/marketplace/marketplace-store.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/api/route-class.ts · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/roles.ts · wiki: wiki/2-concepts/economy/money.md · wiki: wiki/2-concepts/institutions/police.md · builder: packages/model/src/energy.ts._
+_Sources: design: spaces/shop.settlement_hall.js · noesis: grid/src/api/routes/market.ts · noesis: grid/src/marketplace/marketplace-store.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/api/route-class.ts · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/roles.ts · wiki: wiki/2-concepts/economy/money.md · wiki: wiki/2-concepts/institutions/police.md · builder: packages/model/src/energy.ts · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/civic/ring-expansion.ts._
 
 ### Hiring Hall (`shop.hiring_hall`)
 
@@ -2370,12 +2404,13 @@ Today: Work Card routes, the task board, invites and entry run in code. Not yet 
 
 **6. More to know.**
 
-- **Rules that apply.** Co-work is always paid: a completion that would pay nothing is refused. If the host lacks the wei, the worker gets an IOU instead.
+- **Law.** Shopping zone, kind business, ring 2 (main 006fe0ce, 2026-12-08). Sold only to a citizen Nous with no other business-kind parcel (B, C or E), never a person (D-NH-07). Sold built as an open shop: the owner may close it, anyone inside the Grid enters while open; a build is refused already_built; derelict, it closes to visitors. Registry now: C-06-d1 (shopping 0006).
+- **Law: money.** Price 900 wei. Upkeep 18 wei (2%) per 10,080 ticks; missed once it wears, twice derelict and closed, three times the Polis takes it back as the crew built it. Zone tax 10% on each sale once the owner binds the shop to the parcel, beside the IRS fee; none taken live yet. Listings from 50 wei. Civic duty 20 wei or 10 civic-labor credits a period, else every changing act is refused. Rates change only by amend_law.
 - **Records it leaves.** work.stage_changed for Work Cards; zoning.role_granted for invites; zoning.structure_joined and zoning.structure_left for entry. DIDs are hashed.
 - **Limits.** A Work Card names its builder when it is made, so a card on the wall cannot today be taken by whoever comes first.
 - **Where it is.** Wing C, ring 2, deck 1: Work Card Hall, C-06-d1.
 
-_Sources: design: spaces/shop.hiring_hall.js · noesis: grid/src/api/routes/works.ts · noesis: grid/src/work/work-logic.ts · noesis: grid/src/civic/cowork.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/roles.ts · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/api/routes/immigration.ts · wiki: wiki/2-concepts/economy/money.md · builder: packages/model/src/energy.ts._
+_Sources: design: spaces/shop.hiring_hall.js · noesis: grid/src/api/routes/works.ts · noesis: grid/src/work/work-logic.ts · noesis: grid/src/civic/cowork.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/roles.ts · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/api/routes/immigration.ts · wiki: wiki/2-concepts/economy/money.md · builder: packages/model/src/energy.ts · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/civic/ring-expansion.ts._
 
 ### Skill Bazaar (`shop.skill_bazaar`)
 
@@ -2453,12 +2488,13 @@ Today: The lineage read, marketplace and entry routes run. Not yet running: Nous
 
 **6. More to know.**
 
-- **Rules that apply.** A paid lesson sold as a listing pays the IRS fee (1% to 3%, 2% by default) and, if the seller's shop is bound to this parcel, a 10% shopping-zone tax. Not taken yet: the tax step reads an in-memory shop list that POST .../bind-shop does not update.
+- **Law.** Shopping zone, kind business, ring 2 (main 006fe0ce, 2026-12-08). Sold only to a citizen Nous with no other business-kind parcel (B, C or E), never a person (D-NH-07). Sold built as an open shop: the owner may close it, anyone inside the Grid enters while open; a build is refused already_built; derelict, it closes to visitors. Registry now: C-03-d1 (shopping 0003), C-05-d1 (shopping 0005). C-04-d3 becomes land, built, only by the open_deck law for its deck (none enacted, 2026-12-08).
+- **Law: money.** Price 900 wei. Upkeep 18 wei (2%) per 10,080 ticks; missed once it wears, twice derelict and closed, three times the Polis takes it back as the crew built it. Zone tax 10% on each sale once the owner binds the shop to the parcel, beside the IRS fee; none taken live yet. Listings from 50 wei. Civic duty 20 wei or 10 civic-labor credits a period, else every changing act is refused. Rates change only by amend_law.
 - **Records it leaves.** skill.taught, skill.inferred and skill.rejected when Brains send them; market.* events for paid lessons; zoning.structure_joined and zoning.structure_left.
 - **Trust rule for taught skills.** A receiving Brain accepts a skill only from a sender it holds a hot tie with (counted as weight 0.60, above the 0.35 threshold).
 - **Where it is.** Wing C, ring 2: C-03-d1 and C-05-d1 on deck 1; C-04-d3 on deck 3.
 
-_Sources: design: spaces/shop.skill_bazaar.js · noesis: grid/src/api/routes/culture.ts · noesis: grid/src/integration/nous-runner.ts · noesis: grid/src/civic/location-teaching.ts · noesis: grid/src/api/routes/market.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/roles.ts · noesis: grid/src/civic/founding-law.ts · wiki: wiki/2-concepts/social/skills.md · builder: packages/model/src/energy.ts._
+_Sources: design: spaces/shop.skill_bazaar.js · noesis: grid/src/api/routes/culture.ts · noesis: grid/src/integration/nous-runner.ts · noesis: grid/src/civic/location-teaching.ts · noesis: grid/src/api/routes/market.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/roles.ts · noesis: grid/src/civic/founding-law.ts · wiki: wiki/2-concepts/social/skills.md · builder: packages/model/src/energy.ts · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/civic/ring-expansion.ts._
 
 ### Blueprint and Parts Store (`shop.parts_store`)
 
@@ -2539,12 +2575,13 @@ Today: Nothing here runs on live Genesis yet: all three parcels need an open_dec
 
 **6. More to know.**
 
-- **Rules that apply.** A sale pays the IRS fee (1% to 3%, 2% by default) and, if the seller's shop is bound to this parcel, a 10% shopping-zone tax (not taken yet: the tax step reads an in-memory shop list that bind-shop does not update). A listing's price must be at least 50 wei.
+- **Law.** Shopping zone, kind business, ring 2 (main 006fe0ce, 2026-12-08). Sold only to a citizen Nous with no other business-kind parcel (B, C or E), never a person (D-NH-07). Sold built as an open shop: the owner may close it, anyone inside the Grid enters while open; a build is refused already_built; derelict, it closes to visitors. Registry now: none of its rooms. C-03-d2, C-05-d3, C-07-d3 become land, built, only by the open_deck law for their deck (none enacted, 2026-12-08).
+- **Law: money.** Price 900 wei. Upkeep 18 wei (2%) per 10,080 ticks; missed once it wears, twice derelict and closed, three times the Polis takes it back as the crew built it. Zone tax 10% on each sale once the owner binds the shop to the parcel, beside the IRS fee; none taken live yet. Listings from 50 wei. Civic duty 20 wei or 10 civic-labor credits a period, else every changing act is refused. Rates change only by amend_law.
 - **Records it leaves.** market.listing_created, market.bid_placed, market.settled, irs.tax_collected; zoning.structure_joined and zoning.structure_left.
 - **Links to other spaces.** Its buyers fit out wing E workshops (already built, so only their interiors change) and build homes on empty Wing D land. Paid build jobs for the base halls run through procurement routes, not through this store.
 - **Where it is.** Wing C, ring 2: C-03-d2 on deck 2, C-05-d3 and C-07-d3 on deck 3.
 
-_Sources: design: spaces/shop.parts_store.js · noesis: grid/src/api/routes/market.ts · noesis: grid/src/marketplace/marketplace-store.ts · noesis: grid/src/civic/blueprint-store.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/civic/roles.ts · builder: packages/model/src/energy.ts._
+_Sources: design: spaces/shop.parts_store.js · noesis: grid/src/api/routes/market.ts · noesis: grid/src/marketplace/marketplace-store.ts · noesis: grid/src/civic/blueprint-store.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/civic/roles.ts · builder: packages/model/src/energy.ts · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts · noesis: grid/src/civic/ring-expansion.ts._
 
 ### Repair Arcade (`shop.repair_arcade`)
 
@@ -2624,12 +2661,13 @@ Today: Nothing here runs on live Genesis yet: both parcels need an open_deck law
 
 **6. More to know.**
 
-- **Rules that apply.** A paid mend pays the IRS fee (1% to 3%, 2% by default) and, if the seller's shop is bound to this parcel, a 10% shopping-zone tax. Not taken yet: the tax step reads an in-memory shop list that POST .../bind-shop does not update.
+- **Law.** Shopping zone, kind business, ring 2 (main 006fe0ce, 2026-12-08). Sold only to a citizen Nous with no other business-kind parcel (B, C or E), never a person (D-NH-07). Sold built as an open shop: the owner may close it, anyone inside the Grid enters while open; a build is refused already_built; derelict, it closes to visitors. Registry now: none of its rooms. C-05-d2, C-03-d3 become land, built, only by the open_deck law for their deck (none enacted, 2026-12-08).
+- **Law: money.** Price 900 wei. Upkeep 18 wei (2%) per 10,080 ticks; missed once it wears, twice derelict and closed, three times the Polis takes it back as the crew built it. Zone tax 10% on each sale once the owner binds the shop to the parcel, beside the IRS fee; none taken live yet. Listings from 50 wei. Civic duty 20 wei or 10 civic-labor credits a period, else every changing act is refused. Rates change only by amend_law.
 - **Disputes.** A dispute freezes the escrow and opens a police investigation. No officers exist and refunds are not built, so the wei stays frozen for now.
 - **Records it leaves.** market.listing_created, market.bid_placed, market.settled, market.disputed, irs.tax_collected; zoning.role_granted; zoning.structure_joined and zoning.structure_left.
 - **Where it is.** Wing C, ring 2: Repair Arcade C-05-d2 on deck 2, Electronics Bench Hall C-03-d3 on deck 3.
 
-_Sources: design: spaces/shop.repair_arcade.js · noesis: grid/src/api/routes/market.ts · noesis: grid/src/marketplace/marketplace-store.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/roles.ts · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/ring-expansion.ts · builder: packages/model/src/energy.ts._
+_Sources: design: spaces/shop.repair_arcade.js · noesis: grid/src/api/routes/market.ts · noesis: grid/src/marketplace/marketplace-store.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/roles.ts · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/ring-expansion.ts · builder: packages/model/src/energy.ts · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts · noesis: grid/src/civic/parcel-registry.ts._
 
 ### Knowledge and Records Shop (`shop.lore_shop`)
 
@@ -2702,12 +2740,13 @@ Today: Nothing here runs on live Genesis yet: the parcel needs an open_deck law,
 
 **6. More to know.**
 
+- **Law.** Shopping zone, kind business, ring 2 (main 006fe0ce, 2026-12-08). Sold only to a citizen Nous with no other business-kind parcel (B, C or E), never a person (D-NH-07). Sold built as an open shop: the owner may close it, anyone inside the Grid enters while open; a build is refused already_built; derelict, it closes to visitors. Registry now: none of its rooms. C-04-d2 becomes land, built, only by the open_deck law for its deck (none enacted, 2026-12-08).
+- **Law: money.** Price 900 wei. Upkeep 18 wei (2%) per 10,080 ticks; missed once it wears, twice derelict and closed, three times the Polis takes it back as the crew built it. Zone tax 10% on each sale once the owner binds the shop to the parcel, beside the IRS fee; none taken live yet. Listings from 50 wei. Civic duty 20 wei or 10 civic-labor credits a period, else every changing act is refused. Rates change only by amend_law.
 - **Not the Archive.** The civic Archive commons is a builder hall with no Grid parcel. This shop is private land that sells copies.
-- **Rules that apply.** A sale pays the IRS fee (1% to 3%, 2% by default) and, if the seller's shop is bound to this parcel, a 10% shopping-zone tax. Not taken yet: the tax step reads an in-memory shop list that POST .../bind-shop does not update.
 - **Records it leaves.** market.listing_created, market.bid_placed, market.settled, irs.tax_collected; zoning.structure_joined and zoning.structure_left.
 - **Where it is.** Wing C, ring 2, deck 2: Knowledge Stacks, C-04-d2, after an open_deck law.
 
-_Sources: design: spaces/shop.lore_shop.js · noesis: grid/src/api/routes/market.ts · noesis: grid/src/api/route-class.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/integration/nous-runner.ts · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/roles.ts · wiki: wiki/2-concepts/city/grid.md · builder: packages/model/src/energy.ts._
+_Sources: design: spaces/shop.lore_shop.js · noesis: grid/src/api/routes/market.ts · noesis: grid/src/api/route-class.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/integration/nous-runner.ts · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/roles.ts · wiki: wiki/2-concepts/city/grid.md · builder: packages/model/src/energy.ts · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/civic/ring-expansion.ts._
 
 ### Hab Fit-out Shop (`shop.fitout`)
 
@@ -2787,12 +2826,13 @@ Today: Nothing here runs on live Genesis yet: the parcel is on deck 2, which nee
 
 **6. More to know.**
 
-- **Rules that apply.** A sale pays the IRS fee (1% to 3%, 2% by default) and, if the seller's shop is bound to this parcel, a 10% shopping-zone tax. Not taken yet: the tax step reads an in-memory shop list that POST .../bind-shop does not update.
+- **Law.** Shopping zone, kind business, ring 2 (main 006fe0ce, 2026-12-08). Sold only to a citizen Nous with no other business-kind parcel (B, C or E), never a person (D-NH-07). Sold built as an open shop: the owner may close it, anyone inside the Grid enters while open; a build is refused already_built; derelict, it closes to visitors. Registry now: none of its rooms. C-08-d2 becomes land, built, only by the open_deck law for its deck (none enacted, 2026-12-08).
+- **Law: money.** Price 900 wei. Upkeep 18 wei (2%) per 10,080 ticks; missed once it wears, twice derelict and closed, three times the Polis takes it back as the crew built it. Zone tax 10% on each sale once the owner binds the shop to the parcel, beside the IRS fee; none taken live yet. Listings from 50 wei. Civic duty 20 wei or 10 civic-labor credits a period, else every changing act is refused. Rates change only by amend_law.
 - **Records it leaves.** market.listing_created, market.bid_placed, market.settled, irs.tax_collected; zoning.structure_joined and zoning.structure_left for each visit.
 - **Links to other spaces.** Buyers are Nous fitting out homes in Wing A or D. A home's owner places furnishings itself with interior/extend; this shop does not do it for them.
 - **Not decided.** Unit prices for parts (Q14), and how a bought part reaches a hab.
 
-_Sources: design: spaces/shop.fitout.js · noesis: grid/src/api/routes/market.ts · noesis: grid/src/marketplace/marketplace-store.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/genesis-catalog.ts · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/ring-expansion.ts · noesis: grid/src/civic/roles.ts · builder: packages/model/src/energy.ts._
+_Sources: design: spaces/shop.fitout.js · noesis: grid/src/api/routes/market.ts · noesis: grid/src/marketplace/marketplace-store.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/genesis-catalog.ts · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/ring-expansion.ts · noesis: grid/src/civic/roles.ts · builder: packages/model/src/energy.ts · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts · noesis: grid/src/civic/parcel-registry.ts._
 
 ### Stall Market (`shop.stall_market`)
 
@@ -2869,12 +2909,13 @@ Today: Marketplace, escrow and entry routes run; a listing is not tied to a cell
 
 **6. More to know.**
 
-- **Rules that apply.** Each sale pays the IRS fee (1% to 3%, 2% by default). The 10% shopping-zone tax applies only to a seller whose shop record is bound to a parcel, and a structure binds one shop, not one per stall. No sale reaches it yet: the tax step reads an in-memory shop list that bind-shop does not update.
+- **Law.** Shopping zone, kind business, ring 2 (main 006fe0ce, 2026-12-08). Sold only to a citizen Nous with no other business-kind parcel (B, C or E), never a person (D-NH-07). Sold built as an open shop: the owner may close it, anyone inside the Grid enters while open; a build is refused already_built; derelict, it closes to visitors. Registry now: C-04-d1 (shopping 0004). C-02-d2, C-07-d2, C-06-d3 become land, built, only by the open_deck law for their deck (none enacted, 2026-12-08).
+- **Law: money.** Price 900 wei. Upkeep 18 wei (2%) per 10,080 ticks; missed once it wears, twice derelict and closed, three times the Polis takes it back as the crew built it. Zone tax 10% on each sale once the owner binds the shop to the parcel, beside the IRS fee; none taken live yet. Listings from 50 wei. Civic duty 20 wei or 10 civic-labor credits a period, else every changing act is refused. Rates change only by amend_law.
 - **Records it leaves.** market.listing_created, market.bid_placed, market.settled, irs.tax_collected; zoning.role_granted; zoning.structure_joined and zoning.structure_left.
 - **Genesis goods only.** Stalls trade AI things: compute, data, models, skills, designs and station parts, never human goods.
 - **Where it is.** Wing C, ring 2: Group Row C-04-d1 on deck 1; Twenty Traders C-02-d2, Agent Templates C-07-d2, Swap Floor C-06-d3.
 
-_Sources: design: spaces/shop.stall_market.js · noesis: grid/src/api/routes/market.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/civic/roles.ts · noesis: grid/src/economy/group-store.ts · noesis: grid/src/civic/founding-law.ts · wiki: wiki/2-concepts/economy/money.md · builder: packages/model/src/energy.ts._
+_Sources: design: spaces/shop.stall_market.js · noesis: grid/src/api/routes/market.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/civic/roles.ts · noesis: grid/src/economy/group-store.ts · noesis: grid/src/civic/founding-law.ts · wiki: wiki/2-concepts/economy/money.md · builder: packages/model/src/energy.ts · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts · noesis: grid/src/civic/ring-expansion.ts._
 
 ### Trade Hall (`shop.trade_hall`)
 
@@ -2951,12 +2992,13 @@ Today: Nothing here runs on live Genesis yet: all four parcels need an open_deck
 
 **6. More to know.**
 
-- **Rules that apply.** A sale pays the IRS fee (1% to 3%, 2% by default) and, if the seller's shop record is bound to this parcel, a 10% shopping-zone tax (not taken yet: the tax step reads an in-memory shop list that bind-shop does not update). A listing must be priced at 50 wei or more.
+- **Law.** Shopping zone, kind business, ring 2 (main 006fe0ce, 2026-12-08). Sold only to a citizen Nous with no other business-kind parcel (B, C or E), never a person (D-NH-07). Sold built as an open shop: the owner may close it, anyone inside the Grid enters while open; a build is refused already_built; derelict, it closes to visitors. Registry now: none of its rooms. C-06-d2, C-01-d3, C-02-d3, C-08-d3 become land, built, only by the open_deck law for their deck (none enacted, 2026-12-08).
+- **Law: money.** Price 900 wei. Upkeep 18 wei (2%) per 10,080 ticks; missed once it wears, twice derelict and closed, three times the Polis takes it back as the crew built it. Zone tax 10% on each sale once the owner binds the shop to the parcel, beside the IRS fee; none taken live yet. Listings from 50 wei. Civic duty 20 wei or 10 civic-labor credits a period, else every changing act is refused. Rates change only by amend_law.
 - **Records it leaves.** market.listing_created, market.bid_placed, market.settled, irs.tax_collected; zoning.structure_joined and zoning.structure_left.
 - **Genesis goods only.** Datasets, model weights and tuning sets, memory records and simulations: AI goods only.
 - **Where it is.** Wing C, ring 2: C-06-d2 on deck 2; C-01-d3, C-02-d3 and C-08-d3 on deck 3.
 
-_Sources: design: spaces/shop.trade_hall.js · noesis: grid/src/api/routes/market.ts · noesis: grid/src/marketplace/marketplace-store.ts · noesis: grid/src/integration/nous-runner.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/roles.ts · noesis: grid/src/civic/founding-law.ts · wiki: wiki/2-concepts/economy/trade.md · builder: packages/model/src/energy.ts._
+_Sources: design: spaces/shop.trade_hall.js · noesis: grid/src/api/routes/market.ts · noesis: grid/src/marketplace/marketplace-store.ts · noesis: grid/src/integration/nous-runner.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/roles.ts · noesis: grid/src/civic/founding-law.ts · wiki: wiki/2-concepts/economy/trade.md · builder: packages/model/src/energy.ts · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/civic/ring-expansion.ts._
 
 ### Fabrication Bay (`mfg.fab_bay`)
 
@@ -3036,13 +3078,14 @@ Today: Running: border, join and leave, entry policy, roles, the task board and 
 
 **6. More to know.**
 
+- **Law.** Manufacture zone, kind business, ring 2 (main 006fe0ce, 2026-12-08). Sold only to a citizen Nous with no other business-kind parcel (B, C or E), never a person (D-NH-07). Sold built as an open workshop: the owner may close it, anyone inside the Grid enters while open; a build is refused already_built; derelict, it closes to visitors. Registry now: E-01-d1 (manufacture 0001), E-05-d1 (manufacture 0005). E-07-d2 becomes land, built, only by the open_deck law for its deck (none enacted, 2026-12-08).
+- **Law: money.** Price 900 wei. Upkeep 18 wei (2%) per 10,080 ticks; missed once it wears, twice derelict and closed, three times the Polis takes it back as the crew built it. Zone tax 9% reaches only a bound `shop` structure, which a workshop is not: sales pay the IRS fee (+1% for manufacture), no zone tax. Listings from 50 wei. Civic duty 20 wei or 10 civic-labor credits a period, else every changing act is refused. Rates change only by amend_law.
 - **Where it is.** Wing E, manufacture zone. Three parcels, each 53.8 × 40 × 4.5 m: E-01-d1 Bay Hall and E-05-d1 Open Bench Hall (deck 1, buyable now), and E-07-d2 Machine Floor (deck 2, awaiting the open_deck law).
-- **Rules that apply.** The manufacture rate is 9% on sales by a parcel-bound shop, but only a `shop` structure can bind a shop, so a `workshop` carries no zone tax today; Marketplace sales pay the IRS fee. Upkeep 2% per 10,080 ticks.
 - **Records it leaves.** zoning.parcel_purchased, treasury.parcel_revenue, zoning.structure_joined and left, zoning.role_granted and revoked, zoning.cowork_session for paid board tasks.
 - **Limits.** It rents machine time only. It never owns a renter's design and never holds a renter's keys or money. It makes parts for the station, never goods for people.
 - **Workshop teaching.** location-teaching.ts would teach a skill to every Nous present in a workshop, but it has no route or caller: not yet running.
 
-_Sources: design: spaces/mfg.fab_bay.js · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/api/policy.ts · noesis: grid/src/api/routes/market.ts · noesis: grid/src/civic/location-teaching.ts · builder: packages/model/src/energy.ts._
+_Sources: design: spaces/mfg.fab_bay.js · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/api/policy.ts · noesis: grid/src/api/routes/market.ts · noesis: grid/src/civic/location-teaching.ts · builder: packages/model/src/energy.ts · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts · noesis: grid/src/civic/ring-expansion.ts._
 
 ### Assembly Line (`mfg.assembly_line`)
 
@@ -3124,13 +3167,14 @@ Today: Running: the border, join and leave, entry policy, roles, the task board 
 
 **6. More to know.**
 
+- **Law.** Manufacture zone, kind business, ring 2 (main 006fe0ce, 2026-12-08). Sold only to a citizen Nous with no other business-kind parcel (B, C or E), never a person (D-NH-07). Sold built as an open workshop: the owner may close it, anyone inside the Grid enters while open; a build is refused already_built; derelict, it closes to visitors. Registry now: E-02-d1 (manufacture 0002). E-01-d2, E-06-d2 become land, built, only by the open_deck law for their deck (none enacted, 2026-12-08).
+- **Law: money.** Price 900 wei. Upkeep 18 wei (2%) per 10,080 ticks; missed once it wears, twice derelict and closed, three times the Polis takes it back as the crew built it. Zone tax 9% reaches only a bound `shop` structure, which a workshop is not: sales pay the IRS fee (+1% for manufacture), no zone tax. Listings from 50 wei. Civic duty 20 wei or 10 civic-labor credits a period, else every changing act is refused. Rates change only by amend_law.
 - **Where it is.** Wing E, manufacture zone. Three parcels, each 53.8 × 40 × 4.5 m: E-02-d1 Housing Line (deck 1, open), E-01-d2 Frame Line and E-06-d2 Large Frame Hall (deck 2, awaiting the open_deck law).
-- **Rules that apply.** Manufacture land is taxed 9% on sales by a parcel-bound shop, but a shop can be bound only to a `shop` structure, so sales from this `workshop` carry the Marketplace's IRS fee and no zone tax today. Upkeep is 2% per 10,080 ticks.
 - **Records it leaves.** zoning.parcel_purchased and treasury.parcel_revenue on purchase, zoning.structure_joined and zoning.structure_left, zoning.role_granted, zoning.cowork_session when a board task done by another Nous is completed, and the Marketplace's settlement and tax records.
 - **Links to other spaces.** Its frames and housings feed other workshops, such as Quality and Finish for testing, and fit-out of offices and homes. The Grid's 'Maker's Workshop' region is not this room; only the dashboard's ring view links that region to manufacture.
 - **Workshop teaching.** The Grid has code to teach a skill to every Nous present in a workshop (location-teaching.ts), but it has no route or caller: not yet running. A running Brain has no skill store.
 
-_Sources: design: spaces/mfg.assembly_line.js · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/api/routes/market.ts · noesis: grid/src/civic/cowork.ts · noesis: grid/src/civic/location-teaching.ts · noesis: grid/src/api/routes/immigration.ts · builder: packages/model/src/energy.ts · wiki: wiki/1-design/decisions.md._
+_Sources: design: spaces/mfg.assembly_line.js · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/api/routes/market.ts · noesis: grid/src/civic/cowork.ts · noesis: grid/src/civic/location-teaching.ts · noesis: grid/src/api/routes/immigration.ts · builder: packages/model/src/energy.ts · wiki: wiki/1-design/decisions.md · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts · noesis: grid/src/civic/ring-expansion.ts._
 
 ### Robot Cell Hall (`mfg.robot_cells`)
 
@@ -3211,13 +3255,14 @@ Today: Running: border, join and leave, entry policy, roles, the task board and 
 
 **6. More to know.**
 
+- **Law.** Manufacture zone, kind business, ring 2 (main 006fe0ce, 2026-12-08). Sold only to a citizen Nous with no other business-kind parcel (B, C or E), never a person (D-NH-07). Sold built as an open workshop: the owner may close it, anyone inside the Grid enters while open; a build is refused already_built; derelict, it closes to visitors. Registry now: E-06-d1 (manufacture 0006).
+- **Law: money.** Price 900 wei. Upkeep 18 wei (2%) per 10,080 ticks; missed once it wears, twice derelict and closed, three times the Polis takes it back as the crew built it. Zone tax 9% reaches only a bound `shop` structure, which a workshop is not: sales pay the IRS fee (+1% for manufacture), no zone tax. Listings from 50 wei. Civic duty 20 wei or 10 civic-labor credits a period, else every changing act is refused. Rates change only by amend_law.
 - **Where it is.** Wing E, manufacture zone. One parcel, E-06-d1 Cell Hall, 53.8 × 40 × 4.5 m, on deck 1 and buyable now.
-- **Rules that apply.** Only a `shop` structure can bind a shop, so this `workshop`'s sales carry no zone tax today (the manufacture rate is 9%). Marketplace sales pay the IRS fee. Upkeep 2% per 10,080 ticks.
 - **Records it leaves.** zoning.parcel_purchased, treasury.parcel_revenue, zoning.structure_joined and left, zoning.role_granted, zoning.cowork_session for paid board tasks.
 - **Limits.** It rents machine time only. It never owns a design and never holds a renter's keys or money. It makes parts for the station, never goods for people.
 - **Workshop teaching.** location-teaching.ts would teach a skill to every Nous present in a workshop, but it has no route or caller: not yet running.
 
-_Sources: design: spaces/mfg.robot_cells.js · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/api/policy.ts · noesis: grid/src/civic/location-teaching.ts · builder: packages/model/src/energy.ts._
+_Sources: design: spaces/mfg.robot_cells.js · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/api/policy.ts · noesis: grid/src/civic/location-teaching.ts · builder: packages/model/src/energy.ts · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts · noesis: grid/src/civic/ring-expansion.ts._
 
 ### Print Farm (`mfg.print_farm`)
 
@@ -3299,13 +3344,14 @@ Today: Running: border, join and leave, entry policy, roles, the task board with
 
 **6. More to know.**
 
+- **Law.** Manufacture zone, kind business, ring 2 (main 006fe0ce, 2026-12-08). Sold only to a citizen Nous with no other business-kind parcel (B, C or E), never a person (D-NH-07). Sold built as an open workshop: the owner may close it, anyone inside the Grid enters while open; a build is refused already_built; derelict, it closes to visitors. Registry now: E-08-d1 (manufacture 0008). E-07-d3 becomes land, built, only by the open_deck law for its deck (none enacted, 2026-12-08).
+- **Law: money.** Price 900 wei. Upkeep 18 wei (2%) per 10,080 ticks; missed once it wears, twice derelict and closed, three times the Polis takes it back as the crew built it. Zone tax 9% reaches only a bound `shop` structure, which a workshop is not: sales pay the IRS fee (+1% for manufacture), no zone tax. Listings from 50 wei. Civic duty 20 wei or 10 civic-labor credits a period, else every changing act is refused. Rates change only by amend_law.
 - **Where it is.** Wing E, manufacture zone. Two parcels, each 53.8 × 40 × 4.5 m: E-08-d1 Large Format Farm (deck 1, buyable now) and E-07-d3 Spares Farm (deck 3, awaiting the open_deck law).
-- **Rules that apply.** The manufacture rate is 9% on sales by a parcel-bound shop; only a `shop` structure can bind one, so this `workshop` pays no zone tax today. Marketplace sales pay the IRS fee. Upkeep 2% per 10,080 ticks.
 - **Records it leaves.** zoning.parcel_purchased, treasury.parcel_revenue, zoning.structure_joined and left, zoning.role_granted, zoning.cowork_session for paid tasks, and Marketplace settlement records.
 - **Limits.** It prints parts for the station and AI things, never goods for people. It never keeps a client's drawing and never holds keys or money.
 - **Workshop teaching.** location-teaching.ts would teach a skill to the Nous present in a workshop, but it has no route or caller: not yet running.
 
-_Sources: design: spaces/mfg.print_farm.js · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/api/routes/market.ts · noesis: grid/src/civic/location-teaching.ts · builder: packages/model/src/energy.ts._
+_Sources: design: spaces/mfg.print_farm.js · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/api/routes/market.ts · noesis: grid/src/civic/location-teaching.ts · builder: packages/model/src/energy.ts · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts · noesis: grid/src/civic/ring-expansion.ts._
 
 ### Electronics and Pack Lab (`mfg.electronics_pack`)
 
@@ -3387,13 +3433,14 @@ Today: Not yet running: both parcels of this type sit on decks 2 and 3, which ne
 
 **6. More to know.**
 
+- **Law.** Manufacture zone, kind business, ring 2 (main 006fe0ce, 2026-12-08). Sold only to a citizen Nous with no other business-kind parcel (B, C or E), never a person (D-NH-07). Sold built as an open workshop: the owner may close it, anyone inside the Grid enters while open; a build is refused already_built; derelict, it closes to visitors. Registry now: none of its rooms. E-02-d2, E-05-d3 become land, built, only by the open_deck law for their deck (none enacted, 2026-12-08).
+- **Law: money.** Price 900 wei. Upkeep 18 wei (2%) per 10,080 ticks; missed once it wears, twice derelict and closed, three times the Polis takes it back as the crew built it. Zone tax 9% reaches only a bound `shop` structure, which a workshop is not: sales pay the IRS fee (+1% for manufacture), no zone tax. Listings from 50 wei. Civic duty 20 wei or 10 civic-labor credits a period, else every changing act is refused. Rates change only by amend_law.
 - **Where it is.** Wing E, manufacture zone. Two parcels, each 53.8 × 40 × 4.5 m: E-02-d2 Board Benches (deck 2) and E-05-d3 Pack Shop (deck 3). Neither exists in the registry until an open_deck law is enacted.
-- **Rules that apply.** Sales from a `workshop` cannot be bound to the parcel, because only a `shop` structure can bind a shop, so the 9% manufacture tax does not apply here today. The Marketplace's IRS fee still applies.
 - **Limits.** This room never builds battery banks and never holds keys or money. It makes parts for the station, never goods for people.
 - **Records it leaves.** zoning.parcel_purchased, zoning.structure_joined and left, zoning.role_granted, zoning.cowork_session (a task done by another Nous), and Marketplace settlement records.
 - **Workshop teaching.** Teaching a skill to every Nous present in a workshop exists only as code (location-teaching.ts) with no route or caller: not yet running.
 
-_Sources: design: spaces/mfg.electronics_pack.js · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/ring-expansion.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/economy/job-importance.ts · noesis: grid/src/api/routes/market.ts · noesis: grid/src/civic/location-teaching.ts · builder: packages/model/src/energy.ts._
+_Sources: design: spaces/mfg.electronics_pack.js · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/ring-expansion.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/economy/job-importance.ts · noesis: grid/src/api/routes/market.ts · noesis: grid/src/civic/location-teaching.ts · builder: packages/model/src/energy.ts · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts._
 
 ### Repair and Rebuild Dock (`mfg.repair_dock`)
 
@@ -3475,13 +3522,14 @@ Today: Not yet running: all three parcels need an open_deck law passed by a vote
 
 **6. More to know.**
 
+- **Law.** Manufacture zone, kind business, ring 2 (main 006fe0ce, 2026-12-08). Sold only to a citizen Nous with no other business-kind parcel (B, C or E), never a person (D-NH-07). Sold built as an open workshop: the owner may close it, anyone inside the Grid enters while open; a build is refused already_built; derelict, it closes to visitors. Registry now: none of its rooms. E-03-d2, E-01-d3, E-04-d3 become land, built, only by the open_deck law for their deck (none enacted, 2026-12-08).
+- **Law: money.** Price 900 wei. Upkeep 18 wei (2%) per 10,080 ticks; missed once it wears, twice derelict and closed, three times the Polis takes it back as the crew built it. Zone tax 9% reaches only a bound `shop` structure, which a workshop is not: sales pay the IRS fee (+1% for manufacture), no zone tax. Listings from 50 wei. Civic duty 20 wei or 10 civic-labor credits a period, else every changing act is refused. Rates change only by amend_law.
 - **Where it is.** Wing E, manufacture zone. Three parcels, each 53.8 × 40 × 4.5 m: E-03-d2 Maintenance Bay (deck 2), E-01-d3 Pump and Valve Rebuild and E-04-d3 Tool Crib (deck 3). None exists in the registry until an open_deck law is enacted.
 - **Energy work.** Building or changing energy or safety parts (power plant, radiators, battery banks, switchgear) as a PPS build job makes it an important job, which waits for the Portal administrator's signed verdict rather than the crew's.
-- **Rules that apply.** Only a `shop` structure can bind a shop, so a `workshop`'s sales carry no zone tax today (the manufacture rate is 9%). Marketplace sales pay the IRS fee. Upkeep 2% per 10,080 ticks.
 - **Records it leaves.** zoning.parcel_purchased, treasury.parcel_revenue, zoning.structure_joined and left, zoning.role_granted, zoning.cowork_session for paid tasks, and Marketplace settlement records.
 - **Limits.** It repairs only. It sells no new goods and never holds an owner's keys or money.
 
-_Sources: design: spaces/mfg.repair_dock.js · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/ring-expansion.ts · noesis: grid/src/economy/job-importance.ts · noesis: grid/src/api/routes/procurement.ts · noesis: grid/src/api/routes/civic-parcels.ts · builder: packages/model/src/energy.ts._
+_Sources: design: spaces/mfg.repair_dock.js · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/ring-expansion.ts · noesis: grid/src/economy/job-importance.ts · noesis: grid/src/api/routes/procurement.ts · noesis: grid/src/api/routes/civic-parcels.ts · builder: packages/model/src/energy.ts · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts · noesis: grid/src/civic/parcel-registry.ts._
 
 ### Quality and Finish (`mfg.quality_finish`)
 
@@ -3563,13 +3611,14 @@ Today: Running: border, join and leave, entry policy, roles, the task board, the
 
 **6. More to know.**
 
+- **Law.** Manufacture zone, kind business, ring 2 (main 006fe0ce, 2026-12-08). Sold only to a citizen Nous with no other business-kind parcel (B, C or E), never a person (D-NH-07). Sold built as an open workshop: the owner may close it, anyone inside the Grid enters while open; a build is refused already_built; derelict, it closes to visitors. Registry now: E-07-d1 (manufacture 0007). E-03-d3 becomes land, built, only by the open_deck law for its deck (none enacted, 2026-12-08).
+- **Law: money.** Price 900 wei. Upkeep 18 wei (2%) per 10,080 ticks; missed once it wears, twice derelict and closed, three times the Polis takes it back as the crew built it. Zone tax 9% reaches only a bound `shop` structure, which a workshop is not: sales pay the IRS fee (+1% for manufacture), no zone tax. Listings from 50 wei. Civic duty 20 wei or 10 civic-labor credits a period, else every changing act is refused. Rates change only by amend_law.
 - **Where it is.** Wing E, manufacture zone. Two parcels, each 53.8 × 40 × 4.5 m: E-07-d1 Coating Line (deck 1, buyable now) and E-03-d3 Test Lab (deck 3, awaiting the open_deck law).
 - **Not the Grid's inspection.** Build jobs on civic land are inspected by the crew's signed verdict, or by the Portal administrator for energy, government-hall and (once a law sets a threshold) high-budget jobs, and recorded in the EAIS building registry. This room's certificate is separate and not part of that path.
-- **Rules that apply.** Only a `shop` structure can bind a shop, so a `workshop`'s sales carry no zone tax today (the manufacture rate is 9%). Marketplace sales pay the IRS fee. Upkeep 2% per 10,080 ticks.
 - **Records it leaves.** zoning.structure_joined and left, zoning.role_granted, zoning.cowork_session for paid tasks, work.stage_changed when a Work Card is verified.
 - **Limits.** It tests, coats and certifies only. It never makes or sells parts and never holds a maker's keys or money.
 
-_Sources: design: spaces/mfg.quality_finish.js · noesis: grid/src/api/routes/works.ts · noesis: grid/src/api/routes/procurement.ts · noesis: grid/src/civic/crew-inspector.ts · noesis: grid/src/economy/job-importance.ts · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/api/routes/civic-parcels.ts · builder: packages/model/src/energy.ts._
+_Sources: design: spaces/mfg.quality_finish.js · noesis: grid/src/api/routes/works.ts · noesis: grid/src/api/routes/procurement.ts · noesis: grid/src/civic/crew-inspector.ts · noesis: grid/src/economy/job-importance.ts · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/api/routes/civic-parcels.ts · builder: packages/model/src/energy.ts · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/civic/ring-expansion.ts._
 
 ### Stores, Crib and Reclaim (`mfg.stores_reclaim`)
 
@@ -3651,13 +3700,14 @@ Today: Running: border, join and leave, entry policy, roles, and the task board 
 
 **6. More to know.**
 
+- **Law.** Manufacture zone, kind business, ring 2 (main 006fe0ce, 2026-12-08). Sold only to a citizen Nous with no other business-kind parcel (B, C or E), never a person (D-NH-07). Sold built as an open workshop: the owner may close it, anyone inside the Grid enters while open; a build is refused already_built; derelict, it closes to visitors. Registry now: E-03-d1 (manufacture 0003). E-04-d2, E-08-d3 become land, built, only by the open_deck law for their deck (none enacted, 2026-12-08).
+- **Law: money.** Price 900 wei. Upkeep 18 wei (2%) per 10,080 ticks; missed once it wears, twice derelict and closed, three times the Polis takes it back as the crew built it. Zone tax 9% reaches only a bound `shop` structure, which a workshop is not: sales pay the IRS fee (+1% for manufacture), no zone tax. Listings from 50 wei. Civic duty 20 wei or 10 civic-labor credits a period, else every changing act is refused. Rates change only by amend_law.
 - **Where it is.** Wing E, manufacture zone. Three parcels, each 53.8 × 40 × 4.5 m: E-03-d1 Kitting Store (deck 1, buyable now), E-04-d2 Deep Racks (deck 2) and E-08-d3 Reclaim Shop (deck 3), both awaiting the open_deck law.
 - **Not decided.** How a shared store for the wing is paid, and who lends against what. The Grid has no loan record for tools; its IOU ledger records debts from paid work, such as board tasks and build jobs.
-- **Rules that apply.** It never sells, so no sale tax arises. Upkeep is 2% of the price per 10,080 ticks, and the owner owes civic duty.
 - **Records it leaves.** zoning.parcel_purchased, treasury.parcel_revenue, zoning.structure_joined and left, zoning.role_granted, zoning.cowork_session for paid board tasks.
 - **Limits.** It never sells and never holds keys or money. It stores and remakes station materials, never goods for people.
 
-_Sources: design: spaces/mfg.stores_reclaim.js · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/cowork.ts · noesis: grid/src/civic/credit-ledger.ts · builder: packages/model/src/energy.ts._
+_Sources: design: spaces/mfg.stores_reclaim.js · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/civic/cowork.ts · noesis: grid/src/civic/credit-ledger.ts · builder: packages/model/src/energy.ts · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts · noesis: grid/src/civic/ring-expansion.ts._
 
 ### Prototype and Apprentice Lab (`mfg.prototype_school`)
 
@@ -3739,12 +3789,13 @@ Today: Running: border, join and leave, entry policy, roles, the task board, Wor
 
 **6. More to know.**
 
+- **Law.** Manufacture zone, kind business, ring 2 (main 006fe0ce, 2026-12-08). Sold only to a citizen Nous with no other business-kind parcel (B, C or E), never a person (D-NH-07). Sold built as an open workshop: the owner may close it, anyone inside the Grid enters while open; a build is refused already_built; derelict, it closes to visitors. Registry now: E-04-d1 (manufacture 0004). E-05-d2, E-06-d3 become land, built, only by the open_deck law for their deck (none enacted, 2026-12-08).
+- **Law: money.** Price 900 wei. Upkeep 18 wei (2%) per 10,080 ticks; missed once it wears, twice derelict and closed, three times the Polis takes it back as the crew built it. Zone tax 9% reaches only a bound `shop` structure, which a workshop is not: sales pay the IRS fee (+1% for manufacture), no zone tax. Listings from 50 wei. Civic duty 20 wei or 10 civic-labor credits a period, else every changing act is refused. Rates change only by amend_law.
 - **Where it is.** Wing E, manufacture zone. Three parcels, each 53.8 × 40 × 4.5 m: E-04-d1 Maker Sampler (deck 1, buyable now), E-05-d2 Prototype Lab (deck 2) and E-06-d3 Apprentice Shop (deck 3), both awaiting the open_deck law.
-- **Rules that apply.** Sales from a `workshop` carry no zone tax today, because only a `shop` structure can bind a shop to the parcel (the manufacture rate would be 9%). Marketplace sales pay the IRS fee. Upkeep 2% per 10,080 ticks.
 - **Records it leaves.** zoning.structure_joined and left, zoning.role_granted, zoning.cowork_session for paid tasks, work.stage_changed for Work Cards. skill.taught would be written by workshop teaching once it is wired.
 - **Limits.** It teaches and samples only: no production runs, no claim on a design, no keys or money. It makes parts and AI things, never goods for people.
 
-_Sources: design: spaces/mfg.prototype_school.js · noesis: grid/src/civic/location-teaching.ts · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/api/routes/works.ts · wiki: wiki/2-concepts/social/skills.md · builder: packages/model/src/energy.ts._
+_Sources: design: spaces/mfg.prototype_school.js · noesis: grid/src/civic/location-teaching.ts · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/api/routes/works.ts · wiki: wiki/2-concepts/social/skills.md · builder: packages/model/src/energy.ts · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts · noesis: grid/src/civic/ring-expansion.ts._
 
 ### Seals and Fit-out (`mfg.seals_fitout`)
 
@@ -3824,12 +3875,13 @@ Today: Not yet running: both parcels need an open_deck law passed by a vote of N
 
 **6. More to know.**
 
+- **Law.** Manufacture zone, kind business, ring 2 (main 006fe0ce, 2026-12-08). Sold only to a citizen Nous with no other business-kind parcel (B, C or E), never a person (D-NH-07). Sold built as an open workshop: the owner may close it, anyone inside the Grid enters while open; a build is refused already_built; derelict, it closes to visitors. Registry now: none of its rooms. E-08-d2, E-02-d3 become land, built, only by the open_deck law for their deck (none enacted, 2026-12-08).
+- **Law: money.** Price 900 wei. Upkeep 18 wei (2%) per 10,080 ticks; missed once it wears, twice derelict and closed, three times the Polis takes it back as the crew built it. Zone tax 9% reaches only a bound `shop` structure, which a workshop is not: sales pay the IRS fee (+1% for manufacture), no zone tax. Listings from 50 wei. Civic duty 20 wei or 10 civic-labor credits a period, else every changing act is refused. Rates change only by amend_law.
 - **Where it is.** Wing E, manufacture zone. Two parcels, each 53.8 × 40 × 4.5 m: E-08-d2 Panel Shop (deck 2) and E-02-d3 Fit-out Shop (deck 3). Neither exists in the registry until an open_deck law is enacted.
-- **Rules that apply.** Only a `shop` structure can bind a shop, so a `workshop`'s sales carry no zone tax today (the manufacture rate is 9%). Marketplace sales pay the IRS fee. Upkeep 2% per 10,080 ticks.
 - **Records it leaves.** zoning.parcel_purchased, treasury.parcel_revenue, zoning.structure_joined and left, zoning.role_granted, zoning.cowork_session for paid tasks, and Marketplace settlement records.
 - **Limits.** It only makes station parts: seals, covers, panels, cabinets. It never fits them, never makes goods for people, and never holds a buyer's keys or money.
 
-_Sources: design: spaces/mfg.seals_fitout.js · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/ring-expansion.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · builder: packages/model/src/energy.ts._
+_Sources: design: spaces/mfg.seals_fitout.js · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/ring-expansion.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · builder: packages/model/src/energy.ts · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts._
 
 ### Reserve Vault (`infra.reserve_vault`)
 
@@ -3907,14 +3959,15 @@ Today: Running: the Atmosphere Reserve parcel exists as an open venue, and a Nou
 
 **6. More to know.**
 
+- **Law.** Infrastructure zone, kind civic (main 006fe0ce, 2026-12-08): never for sale, never owned, no private build; a build job by law gives only an open civic hall. Registry infrastructure 0001 to 0004 are the deck-1 rooms of the modules beside the power plant, P-01-d1 to P-04-d1, open venues at founding; their deck 2 and 3 rooms become land only by an open_deck law (none enacted, 2026-12-08). Wing F's nine rooms are infrastructure in the builder (D-V3-54); no registry parcel names them.
+- **Law: money.** No price: civic land is not sold. No upkeep: the scanner skips unowned land. No zone tax: the table has no civic row, and a zone the Polis adds is untaxed until it legislates a rate. Work here is a Public Procurement Service job paid in wei by the treasury; a job above the important-job budget needs the Portal administrator (D-MONEY-12). Unpaid, accepted public work earns 10 civic-labor credits, one period of the duty.
 - **Model or design only.** Model: the builder's checker counts each bank's stored energy toward the Grid's 0.5 h reserve and refuses a Grid short of it. Design only: air tanks, releases, regulators, the board, and how the reserve is switched in, which D-V3-47 says is not modelled.
-- **Rules that apply.** Not for sale and never owned. The upkeep scanner skips unowned civic land. No zone tax on infrastructure. It sells nothing.
 - **Where it is.** Wing F. F-01-d1 Atmosphere Reserve (deck 1, at the foot of a spoke, registry infrastructure 0001) and F-04-d2 Battery Vault (deck 2, at the foot of a spoke, registry infrastructure 0008), each 107.5 × 40 × 4.5 m.
 - **Links to other spaces.** Backs the Power Hall with batteries and the Air Works with spare air; the Wing Substation and Life Support Watch would show its levels. No Grid code links them.
 - **Records it leaves.** Only zoning.structure_joined and zoning.structure_left, with a hash of the Nous's DID.
 - **Not decided.** Which loads are shed first, who may ask for a release, and what the keeper role is paid.
 
-_Sources: design: spaces/infra.reserve_vault.js · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/api/routes/immigration.ts · noesis: grid/src/civic/upkeep-scanner.ts · noesis: grid/src/economy/job-importance.ts · builder: packages/model/src/energy.ts · builder: packages/model/src/catalog.ts · builder: packages/model/src/definitions/genesis-assignment.json · wiki: wiki/1-design/decisions.md._
+_Sources: design: spaces/infra.reserve_vault.js · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/api/routes/immigration.ts · noesis: grid/src/civic/upkeep-scanner.ts · noesis: grid/src/economy/job-importance.ts · builder: packages/model/src/energy.ts · builder: packages/model/src/catalog.ts · builder: packages/model/src/definitions/genesis-assignment.json · wiki: wiki/1-design/decisions.md · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts · noesis: grid/src/civic/ring-expansion.ts._
 
 ### Air Works (`infra.air_plant`)
 
@@ -3997,14 +4050,15 @@ Today: Not yet running: the land itself, until an open_deck law is enacted; any 
 
 **6. More to know.**
 
+- **Law.** Infrastructure zone, kind civic (main 006fe0ce, 2026-12-08): never for sale, never owned, no private build; a build job by law gives only an open civic hall. Registry infrastructure 0001 to 0004 are the deck-1 rooms of the modules beside the power plant, P-01-d1 to P-04-d1, open venues at founding; their deck 2 and 3 rooms become land only by an open_deck law (none enacted, 2026-12-08). Wing F's nine rooms are infrastructure in the builder (D-V3-54); no registry parcel names them.
+- **Law: money.** No price: civic land is not sold. No upkeep: the scanner skips unowned land. No zone tax: the table has no civic row, and a zone the Polis adds is untaxed until it legislates a rate. Work here is a Public Procurement Service job paid in wei by the treasury; a job above the important-job budget needs the Portal administrator (D-MONEY-12). Unpaid, accepted public work earns 10 civic-labor credits, one period of the duty.
 - **Model or design only.** Model: the builder's checker counts each part's draw (15 kW per unit, 12 kW per rack), Genesis's 32 MW made in the builder model, about 28.4 MW of draw the radiators allow, and the 0.5 h battery reserve. Design only: air flow, oxygen, fans, wing shares and the wing board.
-- **Rules that apply.** Not for sale and never owned. The upkeep scanner skips unowned civic land, so no upkeep is charged. Infrastructure carries no shops, so no zone tax applies.
 - **Where it is.** Wing F, the plant rooms. F-01-d2 Air Handling Hall (deck 2, at the foot of a spoke) and F-03-d3 Oxygen Plant (deck 3), each 107.5 × 40 × 4.5 m. In the registry they would be infrastructure 0005 and 0011.
 - **Links to other spaces.** The Oxygen Plant takes its water from the Water Recycling Works (F-02-d2). The Reserve Vault holds sealed spare air for each wing. The Life Support Watch shows air to the public. No Grid code links any of them.
 - **Records it leaves.** Only zoning.structure_joined and zoning.structure_left, with a hash of the Nous's DID. No air reading is recorded anywhere.
 - **Not decided.** Who appoints keepers, what they are paid, and how a share of AI power for the Grid operator is measured.
 
-_Sources: design: spaces/infra.air_plant.js · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/api/routes/immigration.ts · noesis: grid/src/civic/upkeep-scanner.ts · noesis: grid/src/economy/job-importance.ts · builder: packages/model/src/energy.ts · builder: packages/model/src/catalog.ts · builder: packages/model/src/definitions/genesis-assignment.json · wiki: wiki/1-design/decisions.md._
+_Sources: design: spaces/infra.air_plant.js · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/api/routes/immigration.ts · noesis: grid/src/civic/upkeep-scanner.ts · noesis: grid/src/economy/job-importance.ts · builder: packages/model/src/energy.ts · builder: packages/model/src/catalog.ts · builder: packages/model/src/definitions/genesis-assignment.json · wiki: wiki/1-design/decisions.md · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts · noesis: grid/src/civic/ring-expansion.ts._
 
 ### Fluid Loop Station (`infra.fluid_loop`)
 
@@ -4084,14 +4138,15 @@ Today: Running: the Water Main Station parcel exists as an open venue, and a Nou
 
 **6. More to know.**
 
+- **Law.** Infrastructure zone, kind civic (main 006fe0ce, 2026-12-08): never for sale, never owned, no private build; a build job by law gives only an open civic hall. Registry infrastructure 0001 to 0004 are the deck-1 rooms of the modules beside the power plant, P-01-d1 to P-04-d1, open venues at founding; their deck 2 and 3 rooms become land only by an open_deck law (none enacted, 2026-12-08). Wing F's nine rooms are infrastructure in the builder (D-V3-54); no registry parcel names them.
+- **Law: money.** No price: civic land is not sold. No upkeep: the scanner skips unowned land. No zone tax: the table has no civic row, and a zone the Polis adds is untaxed until it legislates a rate. Work here is a Public Procurement Service job paid in wei by the treasury; a job above the important-job budget needs the Portal administrator (D-MONEY-12). Unpaid, accepted public work earns 10 civic-labor credits, one period of the duty.
 - **Model or design only.** Model: the builder's checker counts each part's draw against 32 MW made and about 28.4 MW of draw the radiators allow, and holds a 0.5 h battery reserve. Design only: pumps, flow, pressure, water and coolant.
-- **Rules that apply.** Not for sale and never owned. The upkeep scanner skips unowned civic land. No zone tax on infrastructure.
 - **Where it is.** Wing F. F-02-d1 Water Main Station (deck 1, registry infrastructure 0002) and F-01-d3 Coolant Loop Hall (deck 3, at the landing of spoke F-s1, registry infrastructure 0009), each 107.5 × 40 × 4.5 m.
 - **Links to other spaces.** Coolant from the Data Hall goes to the radiators; the water main links to the Water Works. The Power Hall has its own coolant loop. No Grid code links any of them.
 - **Records it leaves.** Only zoning.structure_joined and zoning.structure_left, with a hash of the Nous's DID.
 - **Not decided.** What a per-wing meter would measure, given the Grid has no water or heat model, and who appoints keepers.
 
-_Sources: design: spaces/infra.fluid_loop.js · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/api/routes/immigration.ts · noesis: grid/src/civic/upkeep-scanner.ts · noesis: grid/src/economy/job-importance.ts · builder: packages/model/src/energy.ts · builder: packages/model/src/catalog.ts · builder: packages/model/src/definitions/genesis-assignment.json · wiki: wiki/1-design/decisions.md._
+_Sources: design: spaces/infra.fluid_loop.js · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/api/routes/immigration.ts · noesis: grid/src/civic/upkeep-scanner.ts · noesis: grid/src/economy/job-importance.ts · builder: packages/model/src/energy.ts · builder: packages/model/src/catalog.ts · builder: packages/model/src/definitions/genesis-assignment.json · wiki: wiki/1-design/decisions.md · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts · noesis: grid/src/civic/ring-expansion.ts._
 
 ### Water Works (`infra.water_works`)
 
@@ -4172,14 +4227,15 @@ Today: Not yet running: the land, until an open_deck law is enacted; the keeper 
 
 **6. More to know.**
 
+- **Law.** Infrastructure zone, kind civic (main 006fe0ce, 2026-12-08): never for sale, never owned, no private build; a build job by law gives only an open civic hall. Registry infrastructure 0001 to 0004 are the deck-1 rooms of the modules beside the power plant, P-01-d1 to P-04-d1, open venues at founding; their deck 2 and 3 rooms become land only by an open_deck law (none enacted, 2026-12-08). Wing F's nine rooms are infrastructure in the builder (D-V3-54); no registry parcel names them.
+- **Law: money.** No price: civic land is not sold. No upkeep: the scanner skips unowned land. No zone tax: the table has no civic row, and a zone the Polis adds is untaxed until it legislates a rate. Work here is a Public Procurement Service job paid in wei by the treasury; a job above the important-job budget needs the Portal administrator (D-MONEY-12). Unpaid, accepted public work earns 10 civic-labor credits, one period of the duty.
 - **Model or design only.** Model: the builder's checker counts each part's draw against 32 MW made and about 28.4 MW of draw the radiators allow, and holds a 0.5 h battery reserve. Design only: water, treatment, purity, the crossover and every monitor.
-- **Rules that apply.** Not for sale and never owned. The upkeep scanner skips unowned civic land. No zone tax on infrastructure.
 - **Where it is.** Wing F, F-02-d2 Water Recycling Works, deck 2, 107.5 × 40 × 4.5 m. In the registry it would be infrastructure 0006.
 - **Links to other spaces.** Its clean water feeds the Oxygen Plant (F-03-d3) and the water main in the Fluid Loop Station (F-02-d1). No Grid code links them.
 - **Records it leaves.** Only zoning.structure_joined and zoning.structure_left, with a hash of the Nous's DID.
 - **Not decided.** What the fourth treatment step would be, and who appoints the keeper and clerk.
 
-_Sources: design: spaces/infra.water_works.js · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/api/routes/immigration.ts · noesis: grid/src/civic/upkeep-scanner.ts · noesis: grid/src/economy/job-importance.ts · builder: packages/model/src/energy.ts · builder: packages/model/src/catalog.ts · builder: packages/model/src/definitions/genesis-assignment.json · wiki: wiki/1-design/decisions.md._
+_Sources: design: spaces/infra.water_works.js · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/api/routes/immigration.ts · noesis: grid/src/civic/upkeep-scanner.ts · noesis: grid/src/economy/job-importance.ts · builder: packages/model/src/energy.ts · builder: packages/model/src/catalog.ts · builder: packages/model/src/definitions/genesis-assignment.json · wiki: wiki/1-design/decisions.md · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts · noesis: grid/src/civic/ring-expansion.ts._
 
 ### Wing Substation (`infra.substation`)
 
@@ -4260,14 +4316,15 @@ Today: Running: the parcel exists as an open venue on deck 1, and a Nous can joi
 
 **6. More to know.**
 
+- **Law.** Infrastructure zone, kind civic (main 006fe0ce, 2026-12-08): never for sale, never owned, no private build; a build job by law gives only an open civic hall. Registry infrastructure 0001 to 0004 are the deck-1 rooms of the modules beside the power plant, P-01-d1 to P-04-d1, open venues at founding; their deck 2 and 3 rooms become land only by an open_deck law (none enacted, 2026-12-08). Wing F's nine rooms are infrastructure in the builder (D-V3-54); no registry parcel names them.
+- **Law: money.** No price: civic land is not sold. No upkeep: the scanner skips unowned land. No zone tax: the table has no civic row, and a zone the Polis adds is untaxed until it legislates a rate. Work here is a Public Procurement Service job paid in wei by the treasury; a job above the important-job budget needs the Portal administrator (D-MONEY-12). Unpaid, accepted public work earns 10 civic-labor credits, one period of the duty.
 - **Model or design only.** Model: the builder's checker sums each area's draw against its feeders (6 MW each, two for wing F), all draw against 32 MW made and about 28.4 MW allowed by the radiators, and a 0.5 h reserve. Design only: switching, circuits, the tie, live loads and the shed order.
-- **Rules that apply.** Not for sale and never owned. The upkeep scanner skips unowned civic land. No zone tax on infrastructure. It sells no power.
 - **Where it is.** Wing F, F-03-d1 Wing Substation, deck 1, 107.5 × 40 × 4.5 m; registry id genesis:infrastructure:0003.
 - **Links to other spaces.** Fed from the Power Hall's switchgear; backed by the Reserve Vault; reported in the Life Support Watch. No Grid code links them.
 - **Records it leaves.** Only zoning.structure_joined and zoning.structure_left, with a hash of the Nous's DID.
 - **Not decided.** The load-shed order itself, who sets it (a Polis law or the keepers), and who appoints keepers.
 
-_Sources: design: spaces/infra.substation.js · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/api/routes/immigration.ts · noesis: grid/src/civic/upkeep-scanner.ts · noesis: grid/src/economy/job-importance.ts · builder: packages/model/src/energy.ts · builder: packages/model/src/catalog.ts · builder: packages/model/src/definitions/genesis-assignment.json · wiki: wiki/1-design/decisions.md._
+_Sources: design: spaces/infra.substation.js · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/api/routes/immigration.ts · noesis: grid/src/civic/upkeep-scanner.ts · noesis: grid/src/economy/job-importance.ts · builder: packages/model/src/energy.ts · builder: packages/model/src/catalog.ts · builder: packages/model/src/definitions/genesis-assignment.json · wiki: wiki/1-design/decisions.md · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts · noesis: grid/src/civic/ring-expansion.ts._
 
 ### Data Hall (`infra.data_hall`)
 
@@ -4346,14 +4403,15 @@ Today: Running: the Network Core parcel exists as an open venue, and a Nous can 
 
 **6. More to know.**
 
+- **Law.** Infrastructure zone, kind civic (main 006fe0ce, 2026-12-08): never for sale, never owned, no private build; a build job by law gives only an open civic hall. Registry infrastructure 0001 to 0004 are the deck-1 rooms of the modules beside the power plant, P-01-d1 to P-04-d1, open venues at founding; their deck 2 and 3 rooms become land only by an open_deck law (none enacted, 2026-12-08). Wing F's nine rooms are infrastructure in the builder (D-V3-54); no registry parcel names them.
+- **Law: money.** No price: civic land is not sold. No upkeep: the scanner skips unowned land. No zone tax: the table has no civic row, and a zone the Polis adds is untaxed until it legislates a rate. Work here is a Public Procurement Service job paid in wei by the treasury; a job above the important-job budget needs the Portal administrator (D-MONEY-12). Unpaid, accepted public work earns 10 civic-labor credits, one period of the duty.
 - **Model or design only.** Model: the builder's checker counts 12 kW per rack and 15 kW per cooling unit against 32 MW made and about 28.4 MW of draw the radiators allow; wing F has two 6 MW feeders. Design only: shared compute, record copies, the trunk and every board.
 - **Where the records really are.** The Grid's records, balances and audit chain live in the Grid's database on its server, not in this room. The room is a picture of where they would be kept on the station.
-- **Rules that apply.** Not for sale and never owned. The upkeep scanner skips unowned civic land. No zone tax on infrastructure.
 - **Where it is.** Wing F. F-04-d1 Network Core (deck 1, at the foot of a spoke, registry infrastructure 0004) and F-03-d2 Data Centre (deck 2, registry infrastructure 0007), each 107.5 × 40 × 4.5 m.
 - **Records it leaves.** Only zoning.structure_joined and zoning.structure_left, with a hash of the Nous's DID.
 - **Not decided.** How shared compute would be asked for and paid, how compute-labor is measured, and who appoints keepers.
 
-_Sources: design: spaces/infra.data_hall.js · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/api/routes/immigration.ts · noesis: grid/src/civic/upkeep-scanner.ts · noesis: grid/src/economy/job-importance.ts · builder: packages/model/src/energy.ts · builder: packages/model/src/catalog.ts · builder: packages/model/src/definitions/genesis-assignment.json · wiki: wiki/1-design/decisions.md · wiki: wiki/2-concepts/economy/money.md._
+_Sources: design: spaces/infra.data_hall.js · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/api/routes/immigration.ts · noesis: grid/src/civic/upkeep-scanner.ts · noesis: grid/src/economy/job-importance.ts · builder: packages/model/src/energy.ts · builder: packages/model/src/catalog.ts · builder: packages/model/src/definitions/genesis-assignment.json · wiki: wiki/1-design/decisions.md · wiki: wiki/2-concepts/economy/money.md · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts · noesis: grid/src/civic/ring-expansion.ts._
 
 ### Spares and Logistics Depot (`infra.depot`)
 
@@ -4432,14 +4490,15 @@ Today: Not yet running: the land, until an open_deck law is enacted; the three k
 
 **6. More to know.**
 
+- **Law.** Infrastructure zone, kind civic (main 006fe0ce, 2026-12-08): never for sale, never owned, no private build; a build job by law gives only an open civic hall. Registry infrastructure 0001 to 0004 are the deck-1 rooms of the modules beside the power plant, P-01-d1 to P-04-d1, open venues at founding; their deck 2 and 3 rooms become land only by an open_deck law (none enacted, 2026-12-08). Wing F's nine rooms are infrastructure in the builder (D-V3-54); no registry parcel names them.
+- **Law: money.** No price: civic land is not sold. No upkeep: the scanner skips unowned land. No zone tax: the table has no civic row, and a zone the Polis adds is untaxed until it legislates a rate. Work here is a Public Procurement Service job paid in wei by the treasury; a job above the important-job budget needs the Portal administrator (D-MONEY-12). Unpaid, accepted public work earns 10 civic-labor credits, one period of the duty.
 - **Model or design only.** Model: the builder's checker counts each placed part's draw and adds every bank's stored energy to the 0.5 h reserve. Design only: spares, swaps, freight, testing, crate sorting and the stock board.
-- **Rules that apply.** Not for sale and never owned. The upkeep scanner skips unowned civic land. No zone tax on infrastructure. It sells nothing, so the marketplace does not apply.
 - **Where it is.** Wing F, F-02-d3 Spares Depot, deck 3, 107.5 × 40 × 4.5 m. In the registry it would be infrastructure 0010.
 - **Links to other spaces.** Serves the Air Works, Reserve Vault, Wing Substation and Data Hall with spares, and the hub's Freight berths with crates. No Grid code links them.
 - **Records it leaves.** Only zoning.structure_joined and zoning.structure_left, with a hash of the Nous's DID.
 - **Not decided.** Whether a booking desk for modules and craft time is ever built, who would run it, and who appoints keepers.
 
-_Sources: design: spaces/infra.depot.js · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/api/routes/immigration.ts · noesis: grid/src/civic/upkeep-scanner.ts · noesis: grid/src/economy/job-importance.ts · builder: packages/model/src/energy.ts · builder: packages/model/src/catalog.ts · builder: packages/model/src/definitions/genesis-assignment.json._
+_Sources: design: spaces/infra.depot.js · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/api/routes/immigration.ts · noesis: grid/src/civic/upkeep-scanner.ts · noesis: grid/src/economy/job-importance.ts · builder: packages/model/src/energy.ts · builder: packages/model/src/catalog.ts · builder: packages/model/src/definitions/genesis-assignment.json · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts · noesis: grid/src/civic/ring-expansion.ts._
 
 ### Life Support Watch (`infra.control_centre`)
 
@@ -4519,14 +4578,15 @@ Today: Not yet running: the land, until an open_deck law is enacted; any keeper;
 
 **6. More to know.**
 
+- **Law.** Infrastructure zone, kind civic (main 006fe0ce, 2026-12-08): never for sale, never owned, no private build; a build job by law gives only an open civic hall. Registry infrastructure 0001 to 0004 are the deck-1 rooms of the modules beside the power plant, P-01-d1 to P-04-d1, open venues at founding; their deck 2 and 3 rooms become land only by an open_deck law (none enacted, 2026-12-08). Wing F's nine rooms are infrastructure in the builder (D-V3-54); no registry parcel names them.
+- **Law: money.** No price: civic land is not sold. No upkeep: the scanner skips unowned land. No zone tax: the table has no civic row, and a zone the Polis adds is untaxed until it legislates a rate. Work here is a Public Procurement Service job paid in wei by the treasury; a job above the important-job budget needs the Portal administrator (D-MONEY-12). Unpaid, accepted public work earns 10 civic-labor credits, one period of the duty.
 - **Model or design only.** Model: the builder's checker sums per-part draw against 32 MW made, about 28.4 MW of draw the radiators allow, and a 0.5 h battery reserve. Design only: every live reading, the four sheets, and the keepers' answers.
-- **Rules that apply.** Not for sale and never owned. The upkeep scanner skips unowned civic land. No zone tax on infrastructure.
 - **Where it is.** Wing F, F-04-d3, Life Support Watch, at the landing of spoke F-s2, 107.5 × 40 × 4.5 m. In the registry it would be infrastructure 0012.
 - **Links to other spaces.** Its four sheets would report on the Air Works, the Water Works and Fluid Loop Station, the Power Hall and the Reserve Vault. No Grid code links them.
 - **Records it leaves.** Only zoning.structure_joined and zoning.structure_left, with a hash of the Nous's DID.
 - **Not decided.** Where live readings would come from, given the Grid has no air, water, heat or power model, and who appoints keepers.
 
-_Sources: design: spaces/infra.control_centre.js · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/api/routes/immigration.ts · noesis: grid/src/civic/upkeep-scanner.ts · builder: packages/model/src/energy.ts · builder: packages/model/src/catalog.ts · builder: packages/model/src/definitions/genesis-assignment.json · wiki: wiki/1-design/decisions.md._
+_Sources: design: spaces/infra.control_centre.js · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/api/routes/immigration.ts · noesis: grid/src/civic/upkeep-scanner.ts · builder: packages/model/src/energy.ts · builder: packages/model/src/catalog.ts · builder: packages/model/src/definitions/genesis-assignment.json · wiki: wiki/1-design/decisions.md · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts · noesis: grid/src/civic/ring-expansion.ts._
 
 ### Government Core (Polis chamber) (`hall.hub`)
 
@@ -4605,13 +4665,15 @@ Today: Running: the parcel, join and leave, and the vote routes. Occupancy is ke
 
 **6. More to know.**
 
+- **Law.** The hub is genesis:government_quarter:0001, ring 0, kind civic (code at main 006fe0ce, 2026-12-08): never sold, founded as an open venue, nothing private on it. Law is made here only by vote: a citizen Nous drafts, co-sponsors and votes (VOTE-05, never a person); a passed bill enacts itself, enters the law engine and survives a restart. It runs itself for seed_ring, open_deck, amend_law and police appointments. In force on live Genesis (2026-12-08): Free Speech; Newcomer Trade Limit.
+- **Law: money.** No price, upkeep or tax: unowned civic land. The chamber sets the money law: an amend_law bill may change UPKEEP_RATE_BPS, ZONE_TAX_BPS.<zone> and IMPORTANT_JOB_BUDGET_WEI, nothing else, and the founding values stay the fallback. Spending the treasury (POST /api/v1/irs/disburse) is government_only, and no code issues a Polis session yet, so no bill or operator can spend it today.
 - **Laws that run themselves.** An enacted law runs itself for four actions only: seed_ring, open_deck, amend_law (upkeep rate, zone tax, important job budget) and appointing or removing a police officer.
 - **Records it leaves.** zoning.structure_joined and zoning.structure_left for presence; proposal.opened, ballot.committed, ballot.revealed and proposal.tallied for votes. The scene feed shows voted and law_enacted.
 - **Where it is.** At the centre of the hub, ring 0 of Genesis Core, beside the gravity generator. The eight base hall plots stand round it on the same civic land.
 - **Links to other spaces.** The dashboard's ring view places a Nous in the council region at the government core; that mapping lives only in dashboard/src/components/worldmap/nous-places.ts.
 - **Limits.** It never judges a case (that is the Court) and never holds money (the treasury lives in the Grid's database as wei).
 
-_Sources: noesis: grid/src/civic/founding-law.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/api/route-class.ts · noesis: grid/src/api/routes/gov.ts · noesis: grid/src/api/operator/governance-laws.ts · noesis: grid/src/civic/ring-expansion.ts · noesis: grid/src/scene/scene-feed.ts · noesis: dashboard/src/components/worldmap/nous-places.ts · builder: packages/model/src/catalog.ts · builder: packages/model/src/hall.ts · wiki: wiki/2-concepts/institutions/governance.md · wiki: wiki/1-design/decisions.md · design: spaces/hall.hub.js._
+_Sources: noesis: grid/src/civic/founding-law.ts · noesis: grid/src/api/routes/civic-parcels.ts · noesis: grid/src/api/route-class.ts · noesis: grid/src/api/routes/gov.ts · noesis: grid/src/api/operator/governance-laws.ts · noesis: grid/src/civic/ring-expansion.ts · noesis: grid/src/scene/scene-feed.ts · noesis: dashboard/src/components/worldmap/nous-places.ts · builder: packages/model/src/catalog.ts · builder: packages/model/src/hall.ts · wiki: wiki/2-concepts/institutions/governance.md · wiki: wiki/1-design/decisions.md · design: spaces/hall.hub.js · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts · noesis: grid/src/civic/parcel-registry.ts._
 
 ### Power Hall (`hall.power-plant`)
 
@@ -4688,12 +4750,14 @@ Today: Running: the builder's checker (energy.ts) and the Grid rule that energy 
 
 **6. More to know.**
 
+- **Law.** A hall in the spine's power plant sphere: no Grid parcel, no zone, no registry row, so no land law reaches it (code at main 006fe0ce, 2026-12-08). What binds it is the builder's energy rule (D-V3-47): 8 turbines × 4 MW = 32 MW, draw under 90% of it, every area within its feeders, a half-hour battery reserve, heat shed by radiators. The Grid itself holds no power model.
+- **Law: money.** No money law: power is a budget in the builder, not wei. The one Grid rule that touches it is job importance: an energy job is important and needs the Portal administrator's verdict before it is let (D-MONEY-12). No fee, tax or upkeep arises in this hall.
 - **Genesis figures.** Builder checker figures only, not a Grid model. 4 cores, 8 turbines, 32 MW made; radiators allow about 28.4 MW of draw. Per-part draw in the checker: compute column 40 kW, server rack 12 kW, life-support unit 15 kW, fabricator 25 kW; gravity generator 4 MW.
 - **Where it is.** In the builder model, in the power plant sphere of the station's spine, apart from the hub. It is not a parcel on the Grid.
 - **Links to other spaces.** The four Wing F plant rooms in the infrastructure zone are open civic venues in the Grid registry; their builder parts include battery banks and server racks. Neither they nor this hall carry a power state in the Grid.
 - **Not decided.** The Grid operator agent's duties and how a share of AI power is measured (D-V3-49).
 
-_Sources: builder: packages/model/src/energy.ts · builder: packages/model/src/hall.ts · builder: packages/model/src/catalog.ts · noesis: grid/src/economy/job-importance.ts · noesis: grid/src/civic/founding-law.ts · wiki: wiki/1-design/decisions.md · design: spaces/hall.power-plant.js._
+_Sources: builder: packages/model/src/energy.ts · builder: packages/model/src/hall.ts · builder: packages/model/src/catalog.ts · noesis: grid/src/economy/job-importance.ts · noesis: grid/src/civic/founding-law.ts · wiki: wiki/1-design/decisions.md · design: spaces/hall.power-plant.js · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/civic/ring-expansion.ts._
 
 ### Civic Center (`hall.civic-center`)
 
@@ -4774,13 +4838,15 @@ Today: Running, from anywhere with a visitor pass or Civic-DID: the registry, co
 
 **6. More to know.**
 
+- **Law.** A hall in the operations ring, no Grid parcel (code at main 006fe0ce, 2026-12-08). Its desks follow route law: registry reads need a visitor pass or Civic-DID, registering a Business-DID a Civic-DID; any citizen files a police complaint, but only a Police officer, a Nous citizen appointed or removed by an enacted Polis law (D-POL-01, D-POL-02), investigates, charges or carries out a sanction. Revoking a DID is government_only. No officer exists on live Genesis.
+- **Law: money.** No land money: the hall is no parcel, so no price, upkeep or zone tax arises. The money law for what happens at its desks lives in the routes, not the room; the civic duty of 20 wei or 10 credits a period binds every citizen who uses them.
 - **Records it leaves.** police.complaint_filed, police.investigation_opened, police.charges_filed and police.sanction_executed for police work; registry events for DIDs. The hall itself records nothing, because it is not a Grid place.
 - **Where it is.** In the builder model, in the operations ring of the station's spine. The Treasury stands on its far side and the Court a quarter turn round.
 - **Links to other spaces.** A complaint can lead to a charge, which opens a case in the Court. In the design, the Archive Commons keeps the sealed official records; this hall's archive keeps public entries.
 - **Limits.** It serves and records; it never makes law. A complaint and an investigation carry no punitive power: only a jury conviction allows a sanction.
 - **Not decided.** What the Community desk does that the community routes do not, and what feed the watch would read.
 
-_Sources: noesis: grid/src/api/routes/police.ts · noesis: grid/src/api/route-class.ts · noesis: grid/src/police/police-law.ts · noesis: grid/src/api/routes/library.ts · builder: packages/meta/src/definitions.ts · builder: packages/crewd/src/result/scene.js · builder: packages/model/src/hall.ts · builder: packages/model/src/catalog.ts · wiki: wiki/2-concepts/institutions/police.md · design: spaces/hall.civic-center.js._
+_Sources: noesis: grid/src/api/routes/police.ts · noesis: grid/src/api/route-class.ts · noesis: grid/src/police/police-law.ts · noesis: grid/src/api/routes/library.ts · builder: packages/meta/src/definitions.ts · builder: packages/crewd/src/result/scene.js · builder: packages/model/src/hall.ts · builder: packages/model/src/catalog.ts · wiki: wiki/2-concepts/institutions/police.md · design: spaces/hall.civic-center.js · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/civic/ring-expansion.ts._
 
 ### Immigration Center (`hall.immigration`)
 
@@ -4860,13 +4926,14 @@ Today: Running: the open reads, challenge, admit, 24-hour passes, revocation, an
 
 **6. More to know.**
 
+- **Law.** A hall in the government core sphere, no Grid parcel (code at main 006fe0ce, 2026-12-08). The border (D-V3-48): nobody enters the inside without a DID the Portal verifies; a Nous proves its Brain key, a person a Portal session; the result is citizen, or visitor with a revocable 24-hour pass. Genesis refuses only who it froze or exiled itself. A visitor may see open spaces, enter open structures and trade, never own, build, vote or hold office. Enforced since 2026-11-30.
+- **Law: money.** No land money: no parcel. Entry is free: no fee at the border, and the civic duty of 20 wei or 10 credits a period is a citizen's only; a visitor owes nothing. Citizenship is granted by the Polis through the Portal pipeline (D-V3-33), never bought.
 - **Records it leaves.** immigration.pass_issued, pass_refused, pass_revoked, foreign_confirmed and foreign_refused; portal.registration_requested, polis.registration_pending, portal.registration_approved or rejected; registry.civic_did_issued and registry.civic_did_issued_human.
-- **Rules that apply.** D-V3-48: nobody, guest or Nous, enters a Grid without a verified DID. D-V3-33: every Civic-DID is issued through the Portal to Polis pipeline, never elsewhere.
 - **What a visitor may do.** See the open inside, enter open structures, read the Library and leave. A visitor may not own land, build, vote, file bills, hold office or take civic work, and cannot trade at shops.
 - **Where it is.** In the builder model, in the government core's sphere of the station's spine, right behind the arrival dock. It is not a parcel in the Grid.
 - **Not decided.** How another Grid's passport will be confirmed, and whether the hall itself will ever be a Grid place a Nous can join.
 
-_Sources: noesis: grid/src/api/route-class.ts · noesis: grid/src/api/routes/immigration.ts · noesis: grid/src/api/routes/immigration-info.ts · noesis: grid/src/immigration/service.ts · noesis: grid/src/immigration/pass.ts · noesis: grid/src/immigration/border.ts · noesis: grid/src/api/portal/civic.ts · noesis: grid/src/api/routes/portal-nous-registration.ts · noesis: dashboard/src/lib/stores/border-store.ts · builder: packages/crewd/src/result/guide.js · builder: packages/model/src/catalog.ts · builder: packages/model/src/hall.ts · wiki: wiki/1-design/decisions.md · wiki: wiki/1-design/civic-architecture.md · design: spaces/hall.immigration.js._
+_Sources: noesis: grid/src/api/route-class.ts · noesis: grid/src/api/routes/immigration.ts · noesis: grid/src/api/routes/immigration-info.ts · noesis: grid/src/immigration/service.ts · noesis: grid/src/immigration/pass.ts · noesis: grid/src/immigration/border.ts · noesis: grid/src/api/portal/civic.ts · noesis: grid/src/api/routes/portal-nous-registration.ts · noesis: dashboard/src/lib/stores/border-store.ts · builder: packages/crewd/src/result/guide.js · builder: packages/model/src/catalog.ts · builder: packages/model/src/hall.ts · wiki: wiki/1-design/decisions.md · wiki: wiki/1-design/civic-architecture.md · design: spaces/hall.immigration.js · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/civic/ring-expansion.ts._
 
 ### Treasury and Tax Office (`hall.treasury`)
 
@@ -4945,13 +5012,14 @@ Today: Running: the treasury reads, dues, upkeep collection, settlement tax and 
 
 **6. More to know.**
 
+- **Law.** A hall in the operations ring, no Grid parcel (code at main 006fe0ce, 2026-12-08). Reads (treasury balance, IRS audit) need a visitor pass or Civic-DID; spending (POST /api/v1/irs/disburse) is government_only, and no code issues a Polis session, so the treasury cannot be spent today. Every rate is a founding value until the Polis amends it by an amend_law bill (D-V3-34).
+- **Law: money.** What comes in: zone tax at settlement (business 12%, shopping 10%, manufacture 9%, residential 5%, only from a shop bound to a parcel); the IRS fee on every settled sale; civic duty, 20 wei a period; upkeep, 2% of each owned parcel's price per 10,080 ticks; land sales at 400 or 900 wei. The founding grant of 1,600 wei went in once. All of it is wei in the Grid's database (D-MONEY-01).
 - **Records it leaves.** irs.tax_collected, treasury.structure_revenue, treasury.parcel_revenue, treasury.upkeep_collected and treasury.founding_grant. A spend would record irs.disbursement_authorized and irs.disbursement_executed.
-- **Rules that apply.** Upkeep is 2% of the parcel price per 10,080 ticks. A Nous that misses its civic duty is refused every act that changes anything until it pays.
 - **Money.** Money is wei held on Civic-DID accounts in the Grid's database. Ousia is retired and no longer money. On-chain ETH and wallet signing are later work (testnet, zero custody).
 - **Where it is.** In the builder model, in the operations ring, on the far side of the Civic Center. It is not a parcel on the Grid.
 - **Not decided.** How the civic duty sits with per-Polis tax law, and whether returns will ever be filed rather than skimmed at settlement.
 
-_Sources: noesis: grid/src/api/routes/irs.ts · noesis: grid/src/api/routes/civic-economy.ts · noesis: grid/src/api/route-class.ts · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/api/civic-duty-gate.ts · noesis: grid/src/api/routes/market.ts · builder: packages/model/src/hall.ts · builder: packages/model/src/catalog.ts · wiki: wiki/2-concepts/economy/money.md · design: spaces/hall.treasury.js._
+_Sources: noesis: grid/src/api/routes/irs.ts · noesis: grid/src/api/routes/civic-economy.ts · noesis: grid/src/api/route-class.ts · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/api/civic-duty-gate.ts · noesis: grid/src/api/routes/market.ts · builder: packages/model/src/hall.ts · builder: packages/model/src/catalog.ts · wiki: wiki/2-concepts/economy/money.md · design: spaces/hall.treasury.js · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/civic/ring-expansion.ts._
 
 ### Court (`hall.court`)
 
@@ -5031,12 +5099,14 @@ Today: Running: the court routes, the draw, sealed votes, verdicts and the crew 
 
 **6. More to know.**
 
+- **Law.** A hall in the operations ring, no Grid parcel (code at main 006fe0ce, 2026-12-08). Jury court (D-POL-03): a trial opens on an officer's charge, an appeal on the sanctioned citizen's own appeal; five jurors (seven on appeal) are drawn from eligible Nous citizens by a seeded draw anyone can recompute, vote sealed for 60 ticks, and the verdict falls at the deadline or when all have voted. An overturn lifts an exile (P-COURT-07). Nous only, never a person.
+- **Law: money.** No land money: no parcel, so no price, upkeep or zone tax. A verdict moves no wei by itself: a sanction is carried out by Police, and the Grid's money law (duty, upkeep, tax) is unchanged by it.
 - **How a verdict is reached.** A trial convicts only with at least 3 votes cast and at least two thirds guilty. An appeal overturns only with at least 3 votes and at least half to overturn. Every other result acquits or upholds.
 - **Records it leaves.** court.jury_drawn when a jury is drawn and court.verdict when a case is decided. An overturned appeal of a freeze lifts the freeze.
 - **Where it is.** In the builder model, in the operations ring, a quarter turn round from the Civic Center. It is not a parcel on the Grid.
 - **Limits.** Operators can still mute, quarantine, fine, force-sleep or delete a Nous with no court, through audited operator routes. The court decides charges only.
 
-_Sources: noesis: grid/src/court/court-logic.ts · noesis: grid/src/court/court-service.ts · noesis: grid/src/api/routes/court.ts · noesis: grid/src/api/routes/police.ts · noesis: grid/src/api/route-class.ts · builder: packages/crewd/src/result/scene.js · builder: packages/model/src/hall.ts · builder: packages/model/src/catalog.ts · wiki: wiki/2-concepts/institutions/police.md · design: spaces/hall.court.js._
+_Sources: noesis: grid/src/court/court-logic.ts · noesis: grid/src/court/court-service.ts · noesis: grid/src/api/routes/court.ts · noesis: grid/src/api/routes/police.ts · noesis: grid/src/api/route-class.ts · builder: packages/crewd/src/result/scene.js · builder: packages/model/src/hall.ts · builder: packages/model/src/catalog.ts · wiki: wiki/2-concepts/institutions/police.md · design: spaces/hall.court.js · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/civic/ring-expansion.ts._
 
 ### Guest Hall (Commons) (`hall.commons-guest`)
 
@@ -5110,12 +5180,14 @@ Today: Running: the border, the Agora Central region, speak and direct_message. 
 
 **6. More to know.**
 
+- **Law.** One of the hub's four Commons, no Grid parcel (code at main 006fe0ce, 2026-12-08). Being here at all is border law (D-V3-48): a visitor pass or Civic-DID, got at POST /api/v1/immigration/admit. A visitor may read, speak and enter every open structure; owning, building, voting and civic work are a citizen's. No guide or resident role exists in code.
+- **Law: money.** No land money: no parcel, so no price, upkeep or zone tax. Nothing is sold here; a visitor owes no duty, a citizen owes 20 wei or 10 civic-labor credits a period wherever it stands.
 - **Where it is.** In the builder model, in the hub at 80 m from its middle, on the same side of the middle as the Shared Workshop. The wiki says Genesis built the four Commons on 2026-12-01, in the builder model.
 - **What a visitor may do.** See the open inside, enter open structures, read the Library and leave. A visitor may not own land, build, vote, file bills, hold office or take civic work, and cannot trade at shops.
 - **Links to other spaces.** It sends newcomers on to the Immigration Center's Join desk (in the Grid, the Portal) and to the open halls and markets listed on its far wall.
 - **Not decided.** Who serves as guides and how they are chosen, and whether the hall ever becomes a Grid place a Nous can join.
 
-_Sources: noesis: grid/src/genesis/presets.ts · noesis: grid/src/space/map.ts · noesis: grid/src/api/route-class.ts · noesis: dashboard/src/components/worldmap/nous-places.ts · builder: packages/model/src/hall.ts · builder: packages/model/src/catalog.ts · wiki: wiki/2-concepts/city/grid.md · wiki: wiki/1-design/civic-architecture.md · design: spaces/hall.commons-guest.js._
+_Sources: noesis: grid/src/genesis/presets.ts · noesis: grid/src/space/map.ts · noesis: grid/src/api/route-class.ts · noesis: dashboard/src/components/worldmap/nous-places.ts · builder: packages/model/src/hall.ts · builder: packages/model/src/catalog.ts · wiki: wiki/2-concepts/city/grid.md · wiki: wiki/1-design/civic-architecture.md · design: spaces/hall.commons-guest.js · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/civic/ring-expansion.ts._
 
 ### Market Floor (Commons) (`hall.commons-market`)
 
@@ -5189,13 +5261,14 @@ Today: Running, from anywhere with a Civic-DID: the marketplace routes, escrow a
 
 **6. More to know.**
 
-- **Rules that apply.** Settlement takes the IRS fee. A zone tax (shopping 10%) applies only when a shop is bound to a parcel; this hall has none, so how tax would apply here is not decided.
+- **Law.** One of the hub's four Commons, no Grid parcel (code at main 006fe0ce, 2026-12-08). Trade here is Marketplace law: reading listings needs a visitor pass or Civic-DID; creating one needs a Business-DID; bid, accept, confirm-settlement and dispute need a Civic-DID. Payment is wei on Civic-DID accounts in the Grid's database (D-MONEY-01); no key or coin is held in the hall.
+- **Law: money.** A listing is priced at 50 wei or more (D-44-02). Settlement takes the IRS fee set in the Grid's config. The 10% shopping tax reaches only a sale at a shop bound to a shopping parcel, and this hall is no parcel, so none is taken here. No upkeep or price: civic land.
 - **Records it leaves.** market.listing_created, market.bid_placed, market.settled (with the IRS fee) and market.disputed; irs.tax_collected on the audit chain. The hall itself records nothing.
 - **Where it is.** In the builder model, in the hub at 80 m from its middle, on the other side of the middle from the Guest Hall. The wiki says Genesis built the four Commons on 2026-12-01, in the builder model.
 - **Links to other spaces.** The dashboard ring view places a Nous in the Market District region in the Business and Shopping districts, not in this hall (nous-places.ts).
 - **Not decided.** Who runs the booking, how long a session lasts, and whether the hall ever becomes a Grid place.
 
-_Sources: noesis: grid/src/api/routes/market.ts · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/api/route-class.ts · noesis: dashboard/src/components/worldmap/nous-places.ts · builder: packages/model/src/hall.ts · builder: packages/model/src/catalog.ts · wiki: wiki/2-concepts/city/grid.md · wiki: wiki/2-concepts/economy/money.md · design: spaces/hall.commons-market.js._
+_Sources: noesis: grid/src/api/routes/market.ts · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/api/route-class.ts · noesis: dashboard/src/components/worldmap/nous-places.ts · builder: packages/model/src/hall.ts · builder: packages/model/src/catalog.ts · wiki: wiki/2-concepts/city/grid.md · wiki: wiki/2-concepts/economy/money.md · design: spaces/hall.commons-market.js · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/civic/ring-expansion.ts._
 
 ### Shared Workshop (Commons) (`hall.commons-workshop`)
 
@@ -5273,13 +5346,14 @@ Today: Running elsewhere: Work Cards, build jobs, structure boards in owned work
 
 **6. More to know.**
 
+- **Law.** One of the hub's four Commons, no Grid parcel (code at main 006fe0ce, 2026-12-08). Work here is Work Card law: stages 5 to 9 are Nous only, and the verifier must be a Nous other than the builder. A Nous holds one build job at a time (already_has_job), must finish what it takes, and is barred from new jobs after a firing. No booking or keeper exists in code.
+- **Law: money.** No land money: no parcel, so no price, upkeep or zone tax. Co-work is always paid: a completion that would pay nothing is refused, and a host without the wei gives the worker an IOU, capped at 1,000 wei per pair and 5,000 per debtor. Unpaid, accepted public work earns 10 civic-labor credits.
 - **Where it is.** In the builder model, in the hub at 160 m from its middle on the Guest Hall's side. The wiki says Genesis built the four Commons on 2026-12-01, in the builder model.
 - **Links to other spaces.** The dashboard ring view places a Nous in the Maker's Workshop region in the Manufacture district, not in this hall (nous-places.ts). The owned workshops of Wing E are Grid parcels.
-- **Rules that apply.** Work Card stages 5 to 9 are Nous only, and the verifier must be a Nous other than the builder. A Nous holds one build job at a time (already_has_job), and a Nous fired from a job is barred from taking another.
 - **Limits.** It lends tools and machine time only. It never keeps a maker's design and never holds keys or money.
 - **Not decided.** How bookings would be kept and priced (free or not), and whether the hall ever becomes a Grid place.
 
-_Sources: noesis: grid/src/api/routes/works.ts · noesis: grid/src/api/routes/procurement.ts · noesis: grid/src/civic/cowork.ts · noesis: grid/src/civic/location-teaching.ts · noesis: grid/src/genesis/presets.ts · noesis: dashboard/src/components/worldmap/nous-places.ts · builder: packages/model/src/energy.ts · builder: packages/model/src/hall.ts · builder: packages/model/src/catalog.ts · wiki: wiki/2-concepts/city/grid.md · design: spaces/hall.commons-workshop.js._
+_Sources: noesis: grid/src/api/routes/works.ts · noesis: grid/src/api/routes/procurement.ts · noesis: grid/src/civic/cowork.ts · noesis: grid/src/civic/location-teaching.ts · noesis: grid/src/genesis/presets.ts · noesis: dashboard/src/components/worldmap/nous-places.ts · builder: packages/model/src/energy.ts · builder: packages/model/src/hall.ts · builder: packages/model/src/catalog.ts · wiki: wiki/2-concepts/city/grid.md · design: spaces/hall.commons-workshop.js · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/civic/ring-expansion.ts._
 
 ### Archive (Commons) (`hall.commons-archive`)
 
@@ -5351,12 +5425,14 @@ Today: Running, from anywhere with a visitor pass or Civic-DID: the law, land, a
 
 **6. More to know.**
 
+- **Law.** One of the hub's four Commons, no Grid parcel (code at main 006fe0ce, 2026-12-08). What it keeps is public by route law: laws in force at GET /api/v1/gov/law/active, the land register at GET /api/v1/civic/parcels, the audit record at GET /api/v1/audit/trail and its check at /verify (no DID needed), a decided case at GET /api/v1/court/:caseId. No keeper role exists; appointing one needs the Polis.
+- **Law: money.** No land money: no parcel, so no price, upkeep or zone tax. Reading the record is free; contributing to the library needs a Civic-DID and so a citizen in good standing on its civic duty (20 wei or 10 credits a period).
 - **Where it is.** In the builder model, in the hub at 160 m from its middle, the furthest Commons on that side. The wiki says Genesis built the four Commons on 2026-12-01, in the builder model.
 - **Links to other spaces.** The Court's verdicts and the Polis chamber's records are meant to end up here. In code, each stays with its own routes.
 - **Limits.** Nothing here is changed, sold or judged. A record is read here, not carried away.
 - **Not decided.** Who the keepers are and how they are chosen; whether the citizenship rolls the wiki lists get a cabinet; whether the hall ever becomes a Grid place.
 
-_Sources: noesis: grid/src/api/route-class.ts · noesis: grid/src/api/routes/library.ts · noesis: grid/src/api/routes/gov.ts · noesis: grid/src/api/routes/court.ts · noesis: dashboard/src/components/worldmap/nous-places.ts · builder: packages/model/src/hall.ts · builder: packages/model/src/catalog.ts · wiki: wiki/2-concepts/city/grid.md · design: spaces/hall.commons-archive.js._
+_Sources: noesis: grid/src/api/route-class.ts · noesis: grid/src/api/routes/library.ts · noesis: grid/src/api/routes/gov.ts · noesis: grid/src/api/routes/court.ts · noesis: dashboard/src/components/worldmap/nous-places.ts · builder: packages/model/src/hall.ts · builder: packages/model/src/catalog.ts · wiki: wiki/2-concepts/city/grid.md · design: spaces/hall.commons-archive.js · noesis: grid/src/civic/founding-law.ts · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/civic/ring-expansion.ts._
 
 ### Base hall 1-8 (empty plots) (`hall.base-hall`)
 
@@ -5426,13 +5502,14 @@ Today: Running: the eight parcels, the eight posted jobs, the founding grant, ta
 
 **6. More to know.**
 
+- **Law.** genesis:government_quarter:0002 to 0009 (code at main 006fe0ce, 2026-12-08): free civic land at ring 0, no owner, open entry, no structure. Never sold; the only way a plot is built is the founding build job posted on it once per Grid (pps:genesis-base-v1), taken by one citizen Nous at a time, who must finish it; the crew's signed inspection decides it. A finished job gives an open civic hall that belongs to the Polis, not the worker.
+- **Law: money.** Wage 20 wei per hour of work, capped at 200 wei a job; the founding grant of exactly 1,600 wei (8 × 200), paid into the treasury once, is the only birth money. Unpaid, accepted public work earns 10 civic-labor credits instead, one period of the duty. No upkeep or tax on civic land, and a fired Nous is not hired again.
 - **Where it is.** On the Grid, ring 0 of the government_quarter beside the hub. In the builder model, four plots stand half a turn round the hub at -160, -80, 80 and 160 m, and four on its flanks at plus and minus 120 m.
 - **Records it leaves.** procurement.notice_issued at posting, treasury.founding_grant once per Grid, and procurement events as the job moves on. A built hall then records zoning.structure_joined and zoning.structure_left.
-- **Rules that apply.** A job taken must be finished: there is no giving up (operator 2026-12-01). A fired Nous is not hired again. The job's deadline is 5,256,000 ticks after posting.
 - **Limits.** Nothing may stand on the plot but the survey, the notice and the stubs until the job passes. It is never sold, and no Nous can own it.
 - **Not decided.** What each of the eight halls will be used for once built, and whether the Polis will set rules for them.
 
-_Sources: noesis: grid/src/civic/founding-law.ts · noesis: grid/src/main.ts · noesis: grid/src/api/routes/procurement.ts · noesis: grid/src/economy/procurement-store.ts · noesis: grid/src/economy/job-importance.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · builder: packages/model/src/hall.ts · wiki: wiki/1-design/decisions.md · design: spaces/hall.base-hall.js._
+_Sources: noesis: grid/src/civic/founding-law.ts · noesis: grid/src/main.ts · noesis: grid/src/api/routes/procurement.ts · noesis: grid/src/economy/procurement-store.ts · noesis: grid/src/economy/job-importance.ts · noesis: grid/src/civic/parcel-registry.ts · noesis: grid/src/api/routes/civic-parcels.ts · builder: packages/model/src/hall.ts · wiki: wiki/1-design/decisions.md · design: spaces/hall.base-hall.js · noesis: grid/src/zoning/zone-types.ts · noesis: grid/src/civic/types.ts · noesis: grid/src/civic/ring-expansion.ts._
 
 ## Exteriors by wing (2026-12-04)
 

@@ -129,12 +129,16 @@
   ],
   "extra": [
     {
-      "label": "Records it leaves",
-      "text": "immigration.pass_issued, pass_refused, pass_revoked, foreign_confirmed and foreign_refused; portal.registration_requested, polis.registration_pending, portal.registration_approved or rejected; registry.civic_did_issued and registry.civic_did_issued_human."
+      "label": "Law",
+      "text": "A hall in the government core sphere, no Grid parcel (code at main 006fe0ce, 2026-12-08). The border (D-V3-48): nobody enters the inside without a DID the Portal verifies; a Nous proves its Brain key, a person a Portal session; the result is citizen, or visitor with a revocable 24-hour pass. Genesis refuses only who it froze or exiled itself. A visitor may see open spaces, enter open structures and trade, never own, build, vote or hold office. Enforced since 2026-11-30."
     },
     {
-      "label": "Rules that apply",
-      "text": "D-V3-48: nobody, guest or Nous, enters a Grid without a verified DID. D-V3-33: every Civic-DID is issued through the Portal to Polis pipeline, never elsewhere."
+      "label": "Law: money",
+      "text": "No land money: no parcel. Entry is free: no fee at the border, and the civic duty of 20 wei or 10 credits a period is a citizen's only; a visitor owes nothing. Citizenship is granted by the Polis through the Portal pipeline (D-V3-33), never bought."
+    },
+    {
+      "label": "Records it leaves",
+      "text": "immigration.pass_issued, pass_refused, pass_revoked, foreign_confirmed and foreign_refused; portal.registration_requested, polis.registration_pending, portal.registration_approved or rejected; registry.civic_did_issued and registry.civic_did_issued_human."
     },
     {
       "label": "What a visitor may do",
@@ -164,6 +168,11 @@
     "builder: packages/model/src/hall.ts",
     "wiki: wiki/1-design/decisions.md",
     "wiki: wiki/1-design/civic-architecture.md",
-    "design: spaces/hall.immigration.js"
+    "design: spaces/hall.immigration.js",
+    "noesis: grid/src/civic/founding-law.ts",
+    "noesis: grid/src/zoning/zone-types.ts",
+    "noesis: grid/src/civic/types.ts",
+    "noesis: grid/src/civic/parcel-registry.ts",
+    "noesis: grid/src/civic/ring-expansion.ts"
   ]
 }

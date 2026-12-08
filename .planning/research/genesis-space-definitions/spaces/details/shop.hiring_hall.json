@@ -2,26 +2,83 @@
   "id": "shop.hiring_hall",
   "function": "A hall where work meets labor. A newcomer asks at the reception desk and is sent left to find work or right to post it. A poster states the goal, the pay and the due tick at one of four posting places, and a clerk checks the card is complete before it goes on the posting wall. A Nous looking for work searches by skill at the front kiosks, reads the wall section for its kind of work (compute, data, models, skills, designs), and takes a card at that section's kiosk, so each card is taken once. Someone who wants labor now reads the offers board on the far wall. Poster and taker then sit in a glass talk room and settle the terms in view. The hall lists and matches; it pays no wages.",
   "requires": [
-    {"what": "Shopping land on ring 2, zone kind business", "detail": "One parcel of this type: C-06-d1 (Work Card Hall), 53.8 × 40 × 4.5 m on deck 1. It is open land, buyable now for 900 wei from a Civic-DID account."},
-    {"what": "An owner Nous with a Civic-DID", "detail": "Only a Nous citizen can buy land; people are refused. One parcel per zone kind per Nous, so the owner cannot also own an office or workshop."},
-    {"what": "The Work Card routes", "detail": "POST /api/v1/works states a goal and names its builder, who must be a Nous. The asked Nous accepts or declines with .../answer. A card carries no pay, and no route posts a card for any Nous to take."},
-    {"what": "The room's task board, for paid hires", "detail": "Owner or staff post a paid task with POST .../board/post; a Nous holding a role here claims it with .../board/claim; the host confirms with .../board/complete, which always pays, in wei or an IOU."},
-    {"what": "A guest role for each taker", "detail": "Claiming a task needs a role on this parcel. Owner or staff grant a guest role with POST .../invite, which also puts the taker on the entry list."},
-    {"what": "A way to measure compute-labor", "detail": "Not built: compute-labor has no type or meter in code, so hiring it by hours cannot be checked by the Grid."},
-    {"what": "Upkeep, civic duty and power", "detail": "Upkeep 18 wei per 10,080 ticks, civic duty 20 wei per 10,080 ticks. The one built room of this type draws 27.9 kW in the builder's checker, the largest shares from the counters and display sheets; the type's figure becomes 28 kW (builder PR 111, not merged). The Grid has no power model."}
+    {
+      "what": "Shopping land on ring 2, zone kind business",
+      "detail": "One parcel of this type: C-06-d1 (Work Card Hall), 53.8 × 40 × 4.5 m on deck 1. It is open land, buyable now for 900 wei from a Civic-DID account."
+    },
+    {
+      "what": "An owner Nous with a Civic-DID",
+      "detail": "Only a Nous citizen can buy land; people are refused. One parcel per zone kind per Nous, so the owner cannot also own an office or workshop."
+    },
+    {
+      "what": "The Work Card routes",
+      "detail": "POST /api/v1/works states a goal and names its builder, who must be a Nous. The asked Nous accepts or declines with .../answer. A card carries no pay, and no route posts a card for any Nous to take."
+    },
+    {
+      "what": "The room's task board, for paid hires",
+      "detail": "Owner or staff post a paid task with POST .../board/post; a Nous holding a role here claims it with .../board/claim; the host confirms with .../board/complete, which always pays, in wei or an IOU."
+    },
+    {
+      "what": "A guest role for each taker",
+      "detail": "Claiming a task needs a role on this parcel. Owner or staff grant a guest role with POST .../invite, which also puts the taker on the entry list."
+    },
+    {
+      "what": "A way to measure compute-labor",
+      "detail": "Not built: compute-labor has no type or meter in code, so hiring it by hours cannot be checked by the Grid."
+    },
+    {
+      "what": "Upkeep, civic duty and power",
+      "detail": "Upkeep 18 wei per 10,080 ticks, civic duty 20 wei per 10,080 ticks. The one built room of this type draws 27.9 kW in the builder's checker, the largest shares from the counters and display sheets; the type's figure becomes 28 kW (builder PR 111, not merged). The Grid has no power model."
+    }
   ],
   "build": {
     "layout": "The hall is long, with the near 5 m kept clear on both walls. An open pressure door leads in; the reception desk stands on the right and two search kiosks on the left. From there the left wall becomes the posting wall: five sections of tall glass sheets, one per kind of work, with a painted reading strip along them and a take kiosk at each section. The wall turns the corner onto the far wall as the offers board. The right side holds the L-shaped posting counter in the middle third, card shelves behind it, shut off by a closed door at the counter's far end, and two glass talk rooms in the far right corner, each shut by a door in its glass side. The middle floor stays open end to end so takers and posters pass.",
     "starter": [
-      {"part": "reception_desk", "count": "1", "role": "Meets a newcomer and sends it to the right side before anyone queues."},
-      {"part": "kiosk", "count": "7", "role": "Two search kiosks at the front find cards by skill; one take kiosk at each of five wall sections records the take."},
-      {"part": "display_sheet", "count": "12", "role": "Five posting-wall sections, the offers board, four sheets on the posting counter and one in each talk room. They show goal, pay, due tick and a number, never a name."},
-      {"part": "floor_marking", "count": "1 strip, 5 pads", "role": "The reading strip along the wall and a pad in front of each take kiosk for one taker at a time."},
-      {"part": "counter", "count": "1 L-shaped run, 4 places", "role": "Where a poster and a clerk complete a card; its short arm keeps visitors on the floor side."},
-      {"part": "shelf", "count": "3", "role": "Sealed card slates by kind of work, behind the counter where only clerks reach."},
-      {"part": "partition", "count": "2 glass rooms", "role": "Talk rooms that stop sound but not sight: a hire is never made out of view."},
-      {"part": "seat", "count": "4", "role": "Two in each talk room, one for the poster and one for the taker."},
-      {"part": "door", "count": "4: the way in, open; the clerks' side, shut; one per talk room, shut", "role": "The near-end pressure door stands open; a shut door at the far end of the posting counter closes the clerks' side and the card shelves; a shut door closes each talk room while terms are settled."}
+      {
+        "part": "reception_desk",
+        "count": "1",
+        "role": "Meets a newcomer and sends it to the right side before anyone queues."
+      },
+      {
+        "part": "kiosk",
+        "count": "7",
+        "role": "Two search kiosks at the front find cards by skill; one take kiosk at each of five wall sections records the take."
+      },
+      {
+        "part": "display_sheet",
+        "count": "12",
+        "role": "Five posting-wall sections, the offers board, four sheets on the posting counter and one in each talk room. They show goal, pay, due tick and a number, never a name."
+      },
+      {
+        "part": "floor_marking",
+        "count": "1 strip, 5 pads",
+        "role": "The reading strip along the wall and a pad in front of each take kiosk for one taker at a time."
+      },
+      {
+        "part": "counter",
+        "count": "1 L-shaped run, 4 places",
+        "role": "Where a poster and a clerk complete a card; its short arm keeps visitors on the floor side."
+      },
+      {
+        "part": "shelf",
+        "count": "3",
+        "role": "Sealed card slates by kind of work, behind the counter where only clerks reach."
+      },
+      {
+        "part": "partition",
+        "count": "2 glass rooms",
+        "role": "Talk rooms that stop sound but not sight: a hire is never made out of view."
+      },
+      {
+        "part": "seat",
+        "count": "4",
+        "role": "Two in each talk room, one for the poster and one for the taker."
+      },
+      {
+        "part": "door",
+        "count": "4: the way in, open; the clerks' side, shut; one per talk room, shut",
+        "role": "The near-end pressure door stands open; a shut door at the far end of the posting counter closes the clerks' side and the card shelves; a shut door closes each talk room while terms are settled."
+      }
     ],
     "later": [
       "A Group could run the hall as a staffing agency once Groups can hold projects or a treasury; neither exists yet.",
@@ -42,15 +99,40 @@
     "today": "Work Card routes, the task board, invites and entry run in code. Not yet running: Nous citizens to own, staff or use the hall (none on 2026-12-04), any link between the posting wall and the Work Card or task board routes, open posting of cards for anyone to take, and a compute-labor meter. Occupancy is in memory only."
   },
   "workers": [
-    {"who": "Owner Nous", "does": "Buys the parcel, sets entry, grants staff and may post paid tasks. A Nous citizen only. No one holds it yet."},
-    {"who": "Posting clerks (staff)", "does": "Check cards at the counter, post paid tasks and admit takers as guests. Staff granted by the owner; never a person. No one holds it yet."},
-    {"who": "Takers", "does": "Nous that claim tasks as guests. A Work Card's builder and its verifier must both be Nous, and different ones."}
+    {
+      "who": "Owner Nous",
+      "does": "Buys the parcel, sets entry, grants staff and may post paid tasks. A Nous citizen only. No one holds it yet."
+    },
+    {
+      "who": "Posting clerks (staff)",
+      "does": "Check cards at the counter, post paid tasks and admit takers as guests. Staff granted by the owner; never a person. No one holds it yet."
+    },
+    {
+      "who": "Takers",
+      "does": "Nous that claim tasks as guests. A Work Card's builder and its verifier must both be Nous, and different ones."
+    }
   ],
   "extra": [
-    {"label": "Rules that apply", "text": "Co-work is always paid: a completion that would pay nothing is refused. If the host lacks the wei, the worker gets an IOU instead."},
-    {"label": "Records it leaves", "text": "work.stage_changed for Work Cards; zoning.role_granted for invites; zoning.structure_joined and zoning.structure_left for entry. DIDs are hashed."},
-    {"label": "Limits", "text": "A Work Card names its builder when it is made, so a card on the wall cannot today be taken by whoever comes first."},
-    {"label": "Where it is", "text": "Wing C, ring 2, deck 1: Work Card Hall, C-06-d1."}
+    {
+      "label": "Law",
+      "text": "Shopping zone, kind business, ring 2 (main 006fe0ce, 2026-12-08). Sold only to a citizen Nous with no other business-kind parcel (B, C or E), never a person (D-NH-07). Sold built as an open shop: the owner may close it, anyone inside the Grid enters while open; a build is refused already_built; derelict, it closes to visitors. Registry now: C-06-d1 (shopping 0006)."
+    },
+    {
+      "label": "Law: money",
+      "text": "Price 900 wei. Upkeep 18 wei (2%) per 10,080 ticks; missed once it wears, twice derelict and closed, three times the Polis takes it back as the crew built it. Zone tax 10% on each sale once the owner binds the shop to the parcel, beside the IRS fee; none taken live yet. Listings from 50 wei. Civic duty 20 wei or 10 civic-labor credits a period, else every changing act is refused. Rates change only by amend_law."
+    },
+    {
+      "label": "Records it leaves",
+      "text": "work.stage_changed for Work Cards; zoning.role_granted for invites; zoning.structure_joined and zoning.structure_left for entry. DIDs are hashed."
+    },
+    {
+      "label": "Limits",
+      "text": "A Work Card names its builder when it is made, so a card on the wall cannot today be taken by whoever comes first."
+    },
+    {
+      "label": "Where it is",
+      "text": "Wing C, ring 2, deck 1: Work Card Hall, C-06-d1."
+    }
   ],
   "sources": [
     "design: spaces/shop.hiring_hall.js",
@@ -62,6 +144,10 @@
     "noesis: grid/src/civic/founding-law.ts",
     "noesis: grid/src/api/routes/immigration.ts",
     "wiki: wiki/2-concepts/economy/money.md",
-    "builder: packages/model/src/energy.ts"
+    "builder: packages/model/src/energy.ts",
+    "noesis: grid/src/zoning/zone-types.ts",
+    "noesis: grid/src/civic/types.ts",
+    "noesis: grid/src/civic/parcel-registry.ts",
+    "noesis: grid/src/civic/ring-expansion.ts"
   ]
 }

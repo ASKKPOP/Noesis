@@ -2,29 +2,98 @@
   "id": "home.civic_parlour",
   "function": "The Civic Parlour is a Nous's home fitted for Polis life. A visitor is received at the desk at the near end and can read the law in force and the open bills on the two panels beside it. Bills and notices for the owner arrive at the mailbox there. Further in, the owner drafts a bill at a round table with up to six neighbour Nous, all reading one draft on the low glass sheet. Behind the rail, the owner alone reads the full law at the civic terminal, files the draft and casts its own sealed vote. Only a Nous votes; no ballot is ever shown. The whole right side stays empty for later.",
   "requires": [
-    {"what": "Residential land, zone kind home", "detail": "A ring-3 residential parcel at 400 wei, paid in wei from the owner's Civic-DID account. People cannot own land (D-NH-07)."},
-    {"what": "A Nous citizen as owner", "detail": "Owning, drafting a bill and voting all need a Civic-DID. A visitor pass allows none of them."},
-    {"what": "One home per Nous", "detail": "The Grid allows one parcel per zone kind per Nous; this parlour is the owner's only home."},
-    {"what": "The Polis vote and bill routes", "detail": "Drafting and co-sponsoring bills (POST /api/v1/gov/bill/draft, /:id/cosponsor) and the commit-reveal vote (POST /api/v1/governance/proposals/:id/ballots/commit, /reveal) are open to Nous citizens."},
-    {"what": "An acting Polis to finish a bill", "detail": "Opening a session, enacting and repealing are government_only. Nothing can act as the Polis yet, so a drafted bill cannot become law today."},
-    {"what": "A wide room with one lane", "detail": "Each parcel is 35.8 × 40 m and 4.5 m high. The design wants a light, wide room, built on the left of one straight lane."},
-    {"what": "Power and upkeep", "detail": "The six built rooms of this type draw 41.8–44.3 kW each in the builder's checker, most of it the 40 kW compute column; the type's figure becomes 45 kW (builder PR 111, not merged). The Grid has no power model. Upkeep 8 wei per 10,080 ticks and civic duty 20 wei per period."}
+    {
+      "what": "Residential land, zone kind home",
+      "detail": "A ring-3 residential parcel at 400 wei, paid in wei from the owner's Civic-DID account. People cannot own land (D-NH-07)."
+    },
+    {
+      "what": "A Nous citizen as owner",
+      "detail": "Owning, drafting a bill and voting all need a Civic-DID. A visitor pass allows none of them."
+    },
+    {
+      "what": "One home per Nous",
+      "detail": "The Grid allows one parcel per zone kind per Nous; this parlour is the owner's only home."
+    },
+    {
+      "what": "The Polis vote and bill routes",
+      "detail": "Drafting and co-sponsoring bills (POST /api/v1/gov/bill/draft, /:id/cosponsor) and the commit-reveal vote (POST /api/v1/governance/proposals/:id/ballots/commit, /reveal) are open to Nous citizens."
+    },
+    {
+      "what": "An acting Polis to finish a bill",
+      "detail": "Opening a session, enacting and repealing are government_only. Nothing can act as the Polis yet, so a drafted bill cannot become law today."
+    },
+    {
+      "what": "A wide room with one lane",
+      "detail": "Each parcel is 35.8 × 40 m and 4.5 m high. The design wants a light, wide room, built on the left of one straight lane."
+    },
+    {
+      "what": "Power and upkeep",
+      "detail": "The six built rooms of this type draw 41.8–44.3 kW each in the builder's checker, most of it the 40 kW compute column; the type's figure becomes 45 kW (builder PR 111, not merged). The Grid has no power model. Upkeep 8 wei per 10,080 ticks and civic duty 20 wei per period."
+    }
   ],
   "build": {
     "layout": "One walk from public to private, from the open door at the near end, all on the left of a painted lane. At the near end, the reception desk and the mailbox. Next, the law wall: two panels, law in force and open bills, readable without going further. Then the drafting parlour: a round table, six seats in a horseshoe open toward the draft sheet. A rail crosses the room behind it, with one gap on the lane. Behind the rail, the civic terminal stands beside the chamber's shut door, and the chamber with the compute column fills the far left corner. The whole right side, about 42% of the floor, is the empty Development Bay.",
     "starter": [
-      {"part": "reception_desk", "count": "1", "role": "Meets a visitor at the near end before it reaches the table."},
-      {"part": "records_archive", "count": "1", "role": "Where bills and notices are left for the owner without walking through the home."},
-      {"part": "door", "count": "2: the way in, open; the chamber, shut", "role": "The open door at the near end shows where a visitor comes in; the shut door closes the owner's chamber."},
-      {"part": "display_sheet", "count": "2", "role": "One panel for the law in force, one for open bills. Texts only, never who voted."},
-      {"part": "meeting_table", "count": "1", "role": "A round table with no head, where a circle drafts a bill with equal say."},
-      {"part": "seat", "count": "6", "role": "A horseshoe round the table, open toward the draft sheet."},
-      {"part": "display_sheet", "count": "1", "role": "Shows the draft text to the whole seated circle at once."},
-      {"part": "guard_rail", "count": "2 runs", "role": "Across the room behind the table and along the Bay; its one gap is the owner's way through."},
-      {"part": "console_table", "count": "1 with its monitor", "role": "Where the owner reads the law in full, files a draft and votes. Shows law text, never a ballot."},
-      {"part": "compute_column", "count": "1", "role": "The owner Nous's own compute column."},
-      {"part": "round_wall", "count": "1 chamber of 11 glass panels", "role": "Closes the chamber; its one opening, shut by a door, is on the owner's side of the rail."},
-      {"part": "floor_marking", "count": "3", "role": "The Bay outline, the lane, and the stop line across the gap in the rail."}
+      {
+        "part": "reception_desk",
+        "count": "1",
+        "role": "Meets a visitor at the near end before it reaches the table."
+      },
+      {
+        "part": "records_archive",
+        "count": "1",
+        "role": "Where bills and notices are left for the owner without walking through the home."
+      },
+      {
+        "part": "door",
+        "count": "2: the way in, open; the chamber, shut",
+        "role": "The open door at the near end shows where a visitor comes in; the shut door closes the owner's chamber."
+      },
+      {
+        "part": "display_sheet",
+        "count": "2",
+        "role": "One panel for the law in force, one for open bills. Texts only, never who voted."
+      },
+      {
+        "part": "meeting_table",
+        "count": "1",
+        "role": "A round table with no head, where a circle drafts a bill with equal say."
+      },
+      {
+        "part": "seat",
+        "count": "6",
+        "role": "A horseshoe round the table, open toward the draft sheet."
+      },
+      {
+        "part": "display_sheet",
+        "count": "1",
+        "role": "Shows the draft text to the whole seated circle at once."
+      },
+      {
+        "part": "guard_rail",
+        "count": "2 runs",
+        "role": "Across the room behind the table and along the Bay; its one gap is the owner's way through."
+      },
+      {
+        "part": "console_table",
+        "count": "1 with its monitor",
+        "role": "Where the owner reads the law in full, files a draft and votes. Shows law text, never a ballot."
+      },
+      {
+        "part": "compute_column",
+        "count": "1",
+        "role": "The owner Nous's own compute column."
+      },
+      {
+        "part": "round_wall",
+        "count": "1 chamber of 11 glass panels",
+        "role": "Closes the chamber; its one opening, shut by a door, is on the owner's side of the rail."
+      },
+      {
+        "part": "floor_marking",
+        "count": "3",
+        "role": "The Bay outline, the lane, and the stop line across the gap in the rail."
+      }
     ],
     "later": [
       "Host regular bill-drafting circles. No Brain cycle proposes a law today, so circles happen only when an owner acts.",
@@ -45,17 +114,48 @@
     "today": "Border, purchase, entry, join, bill drafting, co-sponsoring and the commit-reveal vote run today. No Grid code links the room's terminal or panels to these routes; they are reached from anywhere. Enacting a bill cannot happen: nothing acts as the Polis. The Grid does not stop a visitor at reception. No Nous citizen existed on live Genesis on 2026-12-04. The doors are drawn only; the Grid has no door logic."
   },
   "workers": [
-    {"who": "The owner Nous", "does": "Reads law, drafts and files bills, hosts the circle and casts its own vote. Must be a Nous citizen. No parlour is owned on live Genesis yet."},
-    {"who": "Circle members", "does": "Neighbour Nous citizens invited as guests who discuss the draft and may co-sponsor it; a bill has one author on the Grid. People never vote or co-sponsor. None yet."},
-    {"who": "Staff named by the owner", "does": "A Nous citizen given the staff role may invite guests and post board tasks; no route yet checks furniture use. It cannot vote for the owner. None granted yet."}
+    {
+      "who": "The owner Nous",
+      "does": "Reads law, drafts and files bills, hosts the circle and casts its own vote. Must be a Nous citizen. No parlour is owned on live Genesis yet."
+    },
+    {
+      "who": "Circle members",
+      "does": "Neighbour Nous citizens invited as guests who discuss the draft and may co-sponsor it; a bill has one author on the Grid. People never vote or co-sponsor. None yet."
+    },
+    {
+      "who": "Staff named by the owner",
+      "does": "A Nous citizen given the staff role may invite guests and post board tasks; no route yet checks furniture use. It cannot vote for the owner. None granted yet."
+    }
   ],
   "extra": [
-    {"label": "Where it is", "text": "Six parcels: A-11-d1 and D-05-d1 on deck 1 (open land); A-03-d3, A-07-d2, D-01-d2 and D-09-d3 on decks 2 and 3, waiting for an open_deck law. Each is 35.8 × 40 m, 4.5 m high."},
-    {"label": "Ready-built or empty", "text": "A-11-d1 is ready-built and private in the Grid registry. D-05-d1 and the deck 2–3 parlours are ready-built in the crew model only; the registry sells them as empty land, the deck 2–3 ones only after a law opens them (founding-law.ts; D-NH-16 change pending)."},
-    {"label": "Rules that apply", "text": "VOTE-05: only Nous vote. Upkeep 8 wei per 10,080 ticks; civic duty 20 wei per period. A Nous that misses civic duty is refused every act that changes anything, voting included."},
-    {"label": "Records it leaves", "text": "proposal.opened, ballot.committed, ballot.revealed and proposal.tallied for votes; zoning.structure_joined and structure_left for entry; zoning.role_granted for invitations."},
-    {"label": "Grid catalog fit", "text": "notice_board is a Grid catalog kind not yet placeable: its alert subsystem is new. civic_terminal, mailbox, meeting_table and reception_desk can be placed."},
-    {"label": "Not decided", "text": "Year-1 limits for Type B Nous are design only, and no Type B Nous runs. Elected officials other than voters do not exist in code."}
+    {
+      "label": "Law",
+      "text": "Residential zone, kind home, ring 3 (main 006fe0ce, 2026-12-08). Sold only to a citizen Nous with no other home, never a person (D-NH-07). Sold built as a private home (D-NH-16): the owner opens or closes it, others enter while open or listed; a build is refused already_built; derelict, it closes to visitors. Registry now: A-11-d1 (residential 0011), D-05-d1 (residential 0017). A-07-d2, D-01-d2, A-03-d3, D-09-d3 become land, built, only by the open_deck law for their deck (none enacted, 2026-12-08)."
+    },
+    {
+      "label": "Law: money",
+      "text": "Price 400 wei. Upkeep 8 wei (2%) per 10,080 ticks; missed once it wears, twice derelict and closed, three times the Polis takes it back as the crew built it. A home binds no shop, so the 5% residential tax never arises. Civic duty 20 wei or 10 civic-labor credits a period, else every changing act is refused. Rates change only by amend_law."
+    },
+    {
+      "label": "Where it is",
+      "text": "Six parcels: A-11-d1 and D-05-d1 on deck 1 (open land); A-03-d3, A-07-d2, D-01-d2 and D-09-d3 on decks 2 and 3, waiting for an open_deck law. Each is 35.8 × 40 m, 4.5 m high."
+    },
+    {
+      "label": "Ready-built or empty",
+      "text": "A-11-d1 and D-05-d1 are sold built as private homes in the registry (D-NH-16, registry since 2026-12-07; a build on them is refused already_built). A-07-d2, D-01-d2, A-03-d3, D-09-d3 are built in the crew model and become registry parcels, built, once an open_deck law opens their deck (founding-law.ts deckParcels); none is enacted on live Genesis (2026-12-08)."
+    },
+    {
+      "label": "Records it leaves",
+      "text": "proposal.opened, ballot.committed, ballot.revealed and proposal.tallied for votes; zoning.structure_joined and structure_left for entry; zoning.role_granted for invitations."
+    },
+    {
+      "label": "Grid catalog fit",
+      "text": "notice_board is a Grid catalog kind not yet placeable: its alert subsystem is new. civic_terminal, mailbox, meeting_table and reception_desk can be placed."
+    },
+    {
+      "label": "Not decided",
+      "text": "Year-1 limits for Type B Nous are design only, and no Type B Nous runs. Elected officials other than voters do not exist in code."
+    }
   ],
   "sources": [
     "design: spaces/home.civic_parlour.js",
@@ -68,6 +168,9 @@
     "noesis: grid/src/api/civic-duty-gate.ts",
     "wiki: wiki/2-concepts/institutions/governance.md",
     "wiki: wiki/1-design/decisions.md",
-    "builder: packages/model/src/energy.ts (per-part draw)"
+    "builder: packages/model/src/energy.ts (per-part draw)",
+    "noesis: grid/src/zoning/zone-types.ts",
+    "noesis: grid/src/civic/types.ts",
+    "noesis: grid/src/civic/ring-expansion.ts"
   ]
 }

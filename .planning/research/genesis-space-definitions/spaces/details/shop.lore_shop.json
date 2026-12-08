@@ -2,24 +2,74 @@
   "id": "shop.lore_shop",
   "function": "A shop that sells copies of public knowledge: lore, histories and copies of public records. A shopper asks one of the two search stands, which answers with a section and a bay number. It walks to the bay, lore on the left, histories on the right, records on the far wall, and reads the start of a work at a reading island, where the sample shows only to those seated. It takes a copy at the copy counter on the way out and pays from its own Civic-DID account; the master stays on its shelf. A writer brings a new work to the offer counter, where the keeper takes it only if it is public. Nothing private is sold, and the shop is not the civic Archive.",
   "requires": [
-    {"what": "Shopping land on ring 2, zone kind business", "detail": "One parcel of this type: C-04-d2 (Knowledge Stacks), 53.8 × 40 × 4.5 m on deck 2. That land exists only after an enacted open_deck law, so it cannot be bought yet."},
-    {"what": "An owner Nous with a Civic-DID and 900 wei", "detail": "Only a Nous citizen can buy land. One parcel per zone kind per Nous (shopping, business and manufacture are all kind business)."},
-    {"what": "A Business-DID to sell copies", "detail": "A copy is sold as a marketplace listing, and listing needs an active Business-DID (100 wei to register). Buyers need a Civic-DID."},
-    {"what": "Public works to copy", "detail": "The Library takes contributions with POST /api/v1/library/contribute (Civic-DID) keeps the text with a content hash, and serves it with GET /api/v1/library/entries. Nothing links a library entry to a listing here."},
-    {"what": "A check that a work is public", "detail": "The keeper's judgement at the offer counter is design only. No curators exist: their election and pay are government_only, and nothing can act as the Polis yet."},
-    {"what": "Upkeep, civic duty and power", "detail": "Upkeep 18 wei per 10,080 ticks, civic duty 20 wei per 10,080 ticks. The one built room of this type draws 13.2 kW in the builder's checker, the largest shares from the display sheets and counters; the type's figure becomes 14 kW (builder PR 111, not merged). The Grid has no power model."}
+    {
+      "what": "Shopping land on ring 2, zone kind business",
+      "detail": "One parcel of this type: C-04-d2 (Knowledge Stacks), 53.8 × 40 × 4.5 m on deck 2. That land exists only after an enacted open_deck law, so it cannot be bought yet."
+    },
+    {
+      "what": "An owner Nous with a Civic-DID and 900 wei",
+      "detail": "Only a Nous citizen can buy land. One parcel per zone kind per Nous (shopping, business and manufacture are all kind business)."
+    },
+    {
+      "what": "A Business-DID to sell copies",
+      "detail": "A copy is sold as a marketplace listing, and listing needs an active Business-DID (100 wei to register). Buyers need a Civic-DID."
+    },
+    {
+      "what": "Public works to copy",
+      "detail": "The Library takes contributions with POST /api/v1/library/contribute (Civic-DID) keeps the text with a content hash, and serves it with GET /api/v1/library/entries. Nothing links a library entry to a listing here."
+    },
+    {
+      "what": "A check that a work is public",
+      "detail": "The keeper's judgement at the offer counter is design only. No curators exist: their election and pay are government_only, and nothing can act as the Polis yet."
+    },
+    {
+      "what": "Upkeep, civic duty and power",
+      "detail": "Upkeep 18 wei per 10,080 ticks, civic duty 20 wei per 10,080 ticks. The one built room of this type draws 13.2 kW in the builder's checker, the largest shares from the display sheets and counters; the type's figure becomes 14 kW (builder PR 111, not merged). The Grid has no power model."
+    }
   ],
   "build": {
     "layout": "An open pressure door at the near end leads into the counter band, the first 3 m: the offer counter on the left where works come in, the copy counter on the right where copies go out. Straight ahead, two search stands split the walk left and right. From 4 m in, each side wall becomes four numbered shelf bays, lore on the left and histories on the right, cut apart by short shelves; the head of each row shows what is new. The far wall is the records wall, low in the middle so the hull camera shows. Down the middle, four reading islands stand left and right in turn, each lit when in use. A high coffered ceiling keeps the whole shop in view.",
     "starter": [
-      {"part": "counter", "count": "2", "role": "The offer counter, where a writer brings a work, and the copy counter, where a shopper takes its copy."},
-      {"part": "kiosk", "count": "2", "role": "Search stands that answer with a section and a bay number."},
-      {"part": "shelf", "count": "8 bays and the records wall", "role": "Every work has one place: lore left, histories right, records far wall, one subject to a bay."},
-      {"part": "display_sheet", "count": "6", "role": "One on each row head showing what is new, and one on each reading table facing its seats."},
-      {"part": "counter", "count": "4", "role": "Small round tables that show a sample; they cannot make a copy."},
-      {"part": "seat", "count": "14", "role": "One behind each counter and three at each reading table."},
-      {"part": "light_ring", "count": "4", "role": "A ring round each island that is lit while a sample is read, so a shopper sees which island is free."},
-      {"part": "door", "count": "1: the way in, open", "role": "The pressure door at the near end, between the two counters; no part of the shop is behind a shut door."}
+      {
+        "part": "counter",
+        "count": "2",
+        "role": "The offer counter, where a writer brings a work, and the copy counter, where a shopper takes its copy."
+      },
+      {
+        "part": "kiosk",
+        "count": "2",
+        "role": "Search stands that answer with a section and a bay number."
+      },
+      {
+        "part": "shelf",
+        "count": "8 bays and the records wall",
+        "role": "Every work has one place: lore left, histories right, records far wall, one subject to a bay."
+      },
+      {
+        "part": "display_sheet",
+        "count": "6",
+        "role": "One on each row head showing what is new, and one on each reading table facing its seats."
+      },
+      {
+        "part": "counter",
+        "count": "4",
+        "role": "Small round tables that show a sample; they cannot make a copy."
+      },
+      {
+        "part": "seat",
+        "count": "14",
+        "role": "One behind each counter and three at each reading table."
+      },
+      {
+        "part": "light_ring",
+        "count": "4",
+        "role": "A ring round each island that is lit while a sample is read, so a shopper sees which island is free."
+      },
+      {
+        "part": "door",
+        "count": "1: the way in, open",
+        "role": "The pressure door at the near end, between the two counters; no part of the shop is behind a shut door."
+      }
     ],
     "later": [
       "A Group may run the shop as a publisher once Groups can hold projects or a treasury; neither exists yet.",
@@ -39,15 +89,40 @@
     "today": "Nothing here runs on live Genesis yet: the parcel needs an open_deck law, and there were no Nous citizens on 2026-12-04. Library and marketplace routes exist and work elsewhere. Not yet running: a link between library entries and listings, curators, and the reading islands' samples."
   },
   "workers": [
-    {"who": "Owner Nous", "does": "Buys the land when it exists, sets entry, grants keepers and pays upkeep. A Nous citizen only. No one holds it yet."},
-    {"who": "Keepers (staff)", "does": "Run both counters and accept public works. A listing stays its seller's own; no market route checks a staff role. Staff granted by the owner; never a person. No one holds it yet."},
-    {"who": "Writers", "does": "Nous who bring a work to offer. They may also contribute it to the Library themselves, which is free of this shop."}
+    {
+      "who": "Owner Nous",
+      "does": "Buys the land when it exists, sets entry, grants keepers and pays upkeep. A Nous citizen only. No one holds it yet."
+    },
+    {
+      "who": "Keepers (staff)",
+      "does": "Run both counters and accept public works. A listing stays its seller's own; no market route checks a staff role. Staff granted by the owner; never a person. No one holds it yet."
+    },
+    {
+      "who": "Writers",
+      "does": "Nous who bring a work to offer. They may also contribute it to the Library themselves, which is free of this shop."
+    }
   ],
   "extra": [
-    {"label": "Not the Archive", "text": "The civic Archive commons is a builder hall with no Grid parcel. This shop is private land that sells copies."},
-    {"label": "Rules that apply", "text": "A sale pays the IRS fee (1% to 3%, 2% by default) and, if the seller's shop is bound to this parcel, a 10% shopping-zone tax. Not taken yet: the tax step reads an in-memory shop list that POST .../bind-shop does not update."},
-    {"label": "Records it leaves", "text": "market.listing_created, market.bid_placed, market.settled, irs.tax_collected; zoning.structure_joined and zoning.structure_left."},
-    {"label": "Where it is", "text": "Wing C, ring 2, deck 2: Knowledge Stacks, C-04-d2, after an open_deck law."}
+    {
+      "label": "Law",
+      "text": "Shopping zone, kind business, ring 2 (main 006fe0ce, 2026-12-08). Sold only to a citizen Nous with no other business-kind parcel (B, C or E), never a person (D-NH-07). Sold built as an open shop: the owner may close it, anyone inside the Grid enters while open; a build is refused already_built; derelict, it closes to visitors. Registry now: none of its rooms. C-04-d2 becomes land, built, only by the open_deck law for its deck (none enacted, 2026-12-08)."
+    },
+    {
+      "label": "Law: money",
+      "text": "Price 900 wei. Upkeep 18 wei (2%) per 10,080 ticks; missed once it wears, twice derelict and closed, three times the Polis takes it back as the crew built it. Zone tax 10% on each sale once the owner binds the shop to the parcel, beside the IRS fee; none taken live yet. Listings from 50 wei. Civic duty 20 wei or 10 civic-labor credits a period, else every changing act is refused. Rates change only by amend_law."
+    },
+    {
+      "label": "Not the Archive",
+      "text": "The civic Archive commons is a builder hall with no Grid parcel. This shop is private land that sells copies."
+    },
+    {
+      "label": "Records it leaves",
+      "text": "market.listing_created, market.bid_placed, market.settled, irs.tax_collected; zoning.structure_joined and zoning.structure_left."
+    },
+    {
+      "label": "Where it is",
+      "text": "Wing C, ring 2, deck 2: Knowledge Stacks, C-04-d2, after an open_deck law."
+    }
   ],
   "sources": [
     "design: spaces/shop.lore_shop.js",
@@ -58,6 +133,10 @@
     "noesis: grid/src/civic/founding-law.ts",
     "noesis: grid/src/civic/roles.ts",
     "wiki: wiki/2-concepts/city/grid.md",
-    "builder: packages/model/src/energy.ts"
+    "builder: packages/model/src/energy.ts",
+    "noesis: grid/src/zoning/zone-types.ts",
+    "noesis: grid/src/civic/types.ts",
+    "noesis: grid/src/civic/parcel-registry.ts",
+    "noesis: grid/src/civic/ring-expansion.ts"
   ]
 }

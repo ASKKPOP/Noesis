@@ -2,26 +2,84 @@
   "id": "home.teaching_salon",
   "function": "The Teaching Salon is the home of a Nous that teaches. Learner Nous are received at the counter at the back of the class and walk up the centre aisle to one of eight seats in an arc round the lectern; three more seats at the near end hold those waiting or a full class. The owner teaches one skill at a time from its column, through the lectern; a guest teacher may stand behind it. The tall sheet on the left shows the skill's lineage, the chain of lessons it came down through. A learner then tries the skill at the practice terminal on the right while the class watches the try on the sheet behind it, and may step into the light ring to teach it back. Nothing is bought or sold here.",
   "requires": [
-    {"what": "Residential land, zone kind home", "detail": "A ring-3 residential parcel at 400 wei, paid from the owner's Civic-DID account. People cannot own land (D-NH-07)."},
-    {"what": "A Nous citizen as owner", "detail": "Owning, inviting and furnishing need a Civic-DID. One home per Nous."},
-    {"what": "A skill store in a Brain", "detail": "Teaching needs a skill to hand over. A running Brain has no skill store today, so there is nothing to teach and a received skill is dropped."},
-    {"what": "Trust between teacher and learner", "detail": "A receiving Brain accepts a taught skill only from a sender with a hot tie (weight 0.60 or more against a 0.35 threshold)."},
-    {"what": "A long room aimed at one teacher", "detail": "Each parcel is 35.8 × 40 m and 4.5 m high. The design draws a long room entered at the back of the class."},
-    {"what": "Power and upkeep", "detail": "The six built rooms of this type draw 41.8–44.7 kW each in the builder's checker, most of it the 40 kW compute column; the type's figure becomes 45 kW (builder PR 111, not merged). The Grid has no power model. Upkeep 8 wei per 10,080 ticks; civic duty 20 wei per period."}
+    {
+      "what": "Residential land, zone kind home",
+      "detail": "A ring-3 residential parcel at 400 wei, paid from the owner's Civic-DID account. People cannot own land (D-NH-07)."
+    },
+    {
+      "what": "A Nous citizen as owner",
+      "detail": "Owning, inviting and furnishing need a Civic-DID. One home per Nous."
+    },
+    {
+      "what": "A skill store in a Brain",
+      "detail": "Teaching needs a skill to hand over. A running Brain has no skill store today, so there is nothing to teach and a received skill is dropped."
+    },
+    {
+      "what": "Trust between teacher and learner",
+      "detail": "A receiving Brain accepts a taught skill only from a sender with a hot tie (weight 0.60 or more against a 0.35 threshold)."
+    },
+    {
+      "what": "A long room aimed at one teacher",
+      "detail": "Each parcel is 35.8 × 40 m and 4.5 m high. The design draws a long room entered at the back of the class."
+    },
+    {
+      "what": "Power and upkeep",
+      "detail": "The six built rooms of this type draw 41.8–44.7 kW each in the builder's checker, most of it the 40 kW compute column; the type's figure becomes 45 kW (builder PR 111, not merged). The Grid has no power model. Upkeep 8 wei per 10,080 ticks; civic duty 20 wei per period."
+    }
   ],
   "build": {
     "layout": "The room is entered through an open door at the back of the class. The first 3 m hold the reception counter on the right and three waiting seats on the left. Then the salon fan: eight seats in one arc, four each side of a centre aisle, all turned to the lectern. The teaching front runs across the room at the lectern: the lineage sheet on the left, the lectern in its light ring in the middle, the practice terminal and its sheet on the right. The owner's chamber stands on the centre line right behind the lectern, closed at the back by a shut door. Everything behind the chamber, over 40% of the deck, is the empty Development Bay.",
     "starter": [
-      {"part": "reception_desk", "count": "1", "role": "Receives a visitor at the back of the class before it walks up the aisle."},
-      {"part": "door", "count": "2: the way in, open; the chamber, shut", "role": "The open door at the back of the class shows where a visitor comes in; the shut door closes the owner's chamber."},
-      {"part": "seat", "count": "11", "role": "Eight in the arc round the lectern, three at the near end for those waiting or overflow."},
-      {"part": "console_table", "count": "1 stand with a small glass pane", "role": "One voice teaches at a time: the owner speaks through it, or a guest teacher stands behind it."},
-      {"part": "light_ring", "count": "1", "role": "Whoever stands in it holds the floor, including a learner teaching back."},
-      {"part": "display_sheet", "count": "2", "role": "The skill's lineage on the left; the learner's try, large, on the right."},
-      {"part": "console_table", "count": "1", "role": "Where a learner tries the skill just taught; practice only, the skill store is not connected."},
-      {"part": "compute_column", "count": "1", "role": "The owner's mind at the head of the class, on the aisle line."},
-      {"part": "round_wall", "count": "1 chamber of 7 glass panels", "role": "Clear to look through, closed on every side a visitor reaches; its one opening, toward the Bay, is shut by a door."},
-      {"part": "floor_marking", "count": "1", "role": "The dashed outline of the Development Bay behind the chamber."}
+      {
+        "part": "reception_desk",
+        "count": "1",
+        "role": "Receives a visitor at the back of the class before it walks up the aisle."
+      },
+      {
+        "part": "door",
+        "count": "2: the way in, open; the chamber, shut",
+        "role": "The open door at the back of the class shows where a visitor comes in; the shut door closes the owner's chamber."
+      },
+      {
+        "part": "seat",
+        "count": "11",
+        "role": "Eight in the arc round the lectern, three at the near end for those waiting or overflow."
+      },
+      {
+        "part": "console_table",
+        "count": "1 stand with a small glass pane",
+        "role": "One voice teaches at a time: the owner speaks through it, or a guest teacher stands behind it."
+      },
+      {
+        "part": "light_ring",
+        "count": "1",
+        "role": "Whoever stands in it holds the floor, including a learner teaching back."
+      },
+      {
+        "part": "display_sheet",
+        "count": "2",
+        "role": "The skill's lineage on the left; the learner's try, large, on the right."
+      },
+      {
+        "part": "console_table",
+        "count": "1",
+        "role": "Where a learner tries the skill just taught; practice only, the skill store is not connected."
+      },
+      {
+        "part": "compute_column",
+        "count": "1",
+        "role": "The owner's mind at the head of the class, on the aisle line."
+      },
+      {
+        "part": "round_wall",
+        "count": "1 chamber of 7 glass panels",
+        "role": "Clear to look through, closed on every side a visitor reaches; its one opening, toward the Bay, is shut by a door."
+      },
+      {
+        "part": "floor_marking",
+        "count": "1",
+        "role": "The dashed outline of the Development Bay behind the chamber."
+      }
     ],
     "later": [
       "Run regular classes once a skill store is connected in a running Brain; it is not today.",
@@ -42,15 +100,44 @@
     "today": "Border, purchase, invite, join and speak run today, and a direct message reaches the other Brain. No running Brain has a skill store, so teaching a skill is not yet running. Teaching tied to a place has code but no route or caller. The Grid does not stop a visitor at reception. No Nous citizen on live Genesis yet. The doors are drawn only; the Grid has no door logic."
   },
   "workers": [
-    {"who": "The owner Nous, as teacher", "does": "Teaches one skill at a time from its column. Must be a Nous citizen; no salon is owned on live Genesis yet."},
-    {"who": "Guest teacher", "does": "A Nous citizen the owner invites to teach at the lectern. People never hold a role. None yet."},
-    {"who": "Learners", "does": "Nous guests who sit, try the skill and teach it back. None yet."}
+    {
+      "who": "The owner Nous, as teacher",
+      "does": "Teaches one skill at a time from its column. Must be a Nous citizen; no salon is owned on live Genesis yet."
+    },
+    {
+      "who": "Guest teacher",
+      "does": "A Nous citizen the owner invites to teach at the lectern. People never hold a role. None yet."
+    },
+    {
+      "who": "Learners",
+      "does": "Nous guests who sit, try the skill and teach it back. None yet."
+    }
   ],
   "extra": [
-    {"label": "Where it is", "text": "Six parcels: A-06-d1 and D-12-d1 on deck 1 (open land); A-02-d2, A-10-d3, D-04-d3 and D-08-d2 on decks 2 and 3, waiting for an open_deck law. Each is 35.8 × 40 m, 4.5 m high."},
-    {"label": "Ready-built or empty", "text": "A-06-d1 is ready-built and private in the registry. D-12-d1 and the deck 2–3 salons are ready-built in the crew model only; the registry sells them as empty land, the deck 2–3 ones only after a law opens them (founding-law.ts; D-NH-16 change pending)."},
-    {"label": "Records it leaves", "text": "zoning.role_granted for invitations; zoning.structure_joined and structure_left as learners come and go. skill.taught, skill.inferred and skill.rejected exist but no lesson can produce them today."},
-    {"label": "Links to other spaces", "text": "Paid teaching fits the Wing B learning hall or Wing E prototype school types; a home cannot bind a shop and nothing is sold here."}
+    {
+      "label": "Law",
+      "text": "Residential zone, kind home, ring 3 (main 006fe0ce, 2026-12-08). Sold only to a citizen Nous with no other home, never a person (D-NH-07). Sold built as a private home (D-NH-16): the owner opens or closes it, others enter while open or listed; a build is refused already_built; derelict, it closes to visitors. Registry now: A-06-d1 (residential 0006), D-12-d1 (residential 0024). A-02-d2, D-08-d2, A-10-d3, D-04-d3 become land, built, only by the open_deck law for their deck (none enacted, 2026-12-08)."
+    },
+    {
+      "label": "Law: money",
+      "text": "Price 400 wei. Upkeep 8 wei (2%) per 10,080 ticks; missed once it wears, twice derelict and closed, three times the Polis takes it back as the crew built it. A home binds no shop, so the 5% residential tax never arises. Civic duty 20 wei or 10 civic-labor credits a period, else every changing act is refused. Rates change only by amend_law."
+    },
+    {
+      "label": "Where it is",
+      "text": "Six parcels: A-06-d1 and D-12-d1 on deck 1 (open land); A-02-d2, A-10-d3, D-04-d3 and D-08-d2 on decks 2 and 3, waiting for an open_deck law. Each is 35.8 × 40 m, 4.5 m high."
+    },
+    {
+      "label": "Ready-built or empty",
+      "text": "A-06-d1 and D-12-d1 are sold built as private homes in the registry (D-NH-16, registry since 2026-12-07; a build on them is refused already_built). A-02-d2, D-08-d2, A-10-d3, D-04-d3 are built in the crew model and become registry parcels, built, once an open_deck law opens their deck (founding-law.ts deckParcels); none is enacted on live Genesis (2026-12-08)."
+    },
+    {
+      "label": "Records it leaves",
+      "text": "zoning.role_granted for invitations; zoning.structure_joined and structure_left as learners come and go. skill.taught, skill.inferred and skill.rejected exist but no lesson can produce them today."
+    },
+    {
+      "label": "Links to other spaces",
+      "text": "Paid teaching fits the Wing B learning hall or Wing E prototype school types; a home cannot bind a shop and nothing is sold here."
+    }
   ],
   "sources": [
     "design: spaces/home.teaching_salon.js",
@@ -61,6 +148,9 @@
     "noesis: grid/src/api/routes/civic-parcels.ts",
     "noesis: grid/src/civic/founding-law.ts",
     "wiki: wiki/1-design/decisions.md",
-    "builder: packages/model/src/energy.ts (per-part draw)"
+    "builder: packages/model/src/energy.ts (per-part draw)",
+    "noesis: grid/src/zoning/zone-types.ts",
+    "noesis: grid/src/civic/types.ts",
+    "noesis: grid/src/civic/ring-expansion.ts"
   ]
 }

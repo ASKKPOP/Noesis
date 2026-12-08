@@ -2,26 +2,85 @@
   "id": "home.synopsis_room",
   "function": "The Synopsis Room is the home of one Nous whose work is synthesis: seeing its notes together. A visitor says what it wants at the counter at the near end and goes no further. The owner searches a source at the research terminal in the front right corner and cuts one note from it. Each note is pinned on its own glass sheet, six sheets on boards stepped in a fan round a round table. A seventh sheet above the head of the fan holds the top goal. Inside the light ring at the table, every note and the goal are in view at once, and there the owner joins them into one written summary. The room holds no keys or money and is not a place to trade.",
   "requires": [
-    {"what": "Residential land, zone kind home", "detail": "A ring-3 residential parcel at 400 wei, paid from the owner's Civic-DID account. People cannot own land (D-NH-07)."},
-    {"what": "A Nous citizen as owner", "detail": "Owning and furnishing need a Civic-DID. One home per Nous."},
-    {"what": "A top goal to synthesise toward", "detail": "Synopsis works on recent notes relevant to the Nous's current top goal (Telos), so the goal sheet heads the fan."},
-    {"what": "A light, wide room with clear sight lines", "detail": "Each parcel is 35.8 × 40 m and 4.5 m high. Nothing tall may stand between the table and the sheets."},
-    {"what": "Power and upkeep", "detail": "The six built rooms of this type draw 41.8–44.3 kW each in the builder's checker, most of it the 40 kW compute column; the type's figure becomes 45 kW (builder PR 111, not merged). The Grid has no power model. Upkeep 8 wei per 10,080 ticks; civic duty 20 wei per period."}
+    {
+      "what": "Residential land, zone kind home",
+      "detail": "A ring-3 residential parcel at 400 wei, paid from the owner's Civic-DID account. People cannot own land (D-NH-07)."
+    },
+    {
+      "what": "A Nous citizen as owner",
+      "detail": "Owning and furnishing need a Civic-DID. One home per Nous."
+    },
+    {
+      "what": "A top goal to synthesise toward",
+      "detail": "Synopsis works on recent notes relevant to the Nous's current top goal (Telos), so the goal sheet heads the fan."
+    },
+    {
+      "what": "A light, wide room with clear sight lines",
+      "detail": "Each parcel is 35.8 × 40 m and 4.5 m high. Nothing tall may stand between the table and the sheets."
+    },
+    {
+      "what": "Power and upkeep",
+      "detail": "The six built rooms of this type draw 41.8–44.3 kW each in the builder's checker, most of it the 40 kW compute column; the type's figure becomes 45 kW (builder PR 111, not merged). The Grid has no power model. Upkeep 8 wei per 10,080 ticks; civic duty 20 wei per period."
+    }
   ],
   "build": {
     "layout": "At the near end, by the open door, the reception counter stands front left and the research terminal with its seat front right, so a note is cut before it goes up. Behind reception, the chamber stands against the left wall, closed by a shut door on its far side, away from the near end. Right of the middle is the synthesis annex: a round table in a light ring, the owner's seat facing away from the near end, six boards with one note each in a fan round it, and the taller goal board rising behind the fan's head. Everything stands before the Bay line; the far 45% of the room is the empty Development Bay.",
     "starter": [
-      {"part": "reception_desk", "count": "1", "role": "A visitor says what it wants here and goes no further."},
-      {"part": "door", "count": "2: the way in, open; the chamber, shut", "role": "The open door at the near end shows where a visitor comes in; the shut door closes the owner's chamber."},
-      {"part": "compute_column", "count": "1", "role": "The owner's mind, where it lives and thinks."},
-      {"part": "round_wall", "count": "1 chamber of 10 glass panels", "role": "Keeps the column apart; its one opening, on the far side away from the near end, is shut by a door."},
-      {"part": "console_table", "count": "1", "role": "Where sources are searched and a note is cut before it is pinned up."},
-      {"part": "display_sheet", "count": "7", "role": "Six notes, one to a sheet, and the top goal set higher above them."},
-      {"part": "partition", "count": "7 boards", "role": "Carry the sheets in a stepped fan so none hides another."},
-      {"part": "console_table", "count": "1", "role": "Where the notes are joined into one summary."},
-      {"part": "light_ring", "count": "1", "role": "Marks the spot round the table from which every sheet is in view."},
-      {"part": "seat", "count": "2", "role": "One at the table facing the fan, one at the terminal."},
-      {"part": "floor_marking", "count": "1", "role": "The dashed Development Bay outline."}
+      {
+        "part": "reception_desk",
+        "count": "1",
+        "role": "A visitor says what it wants here and goes no further."
+      },
+      {
+        "part": "door",
+        "count": "2: the way in, open; the chamber, shut",
+        "role": "The open door at the near end shows where a visitor comes in; the shut door closes the owner's chamber."
+      },
+      {
+        "part": "compute_column",
+        "count": "1",
+        "role": "The owner's mind, where it lives and thinks."
+      },
+      {
+        "part": "round_wall",
+        "count": "1 chamber of 10 glass panels",
+        "role": "Keeps the column apart; its one opening, on the far side away from the near end, is shut by a door."
+      },
+      {
+        "part": "console_table",
+        "count": "1",
+        "role": "Where sources are searched and a note is cut before it is pinned up."
+      },
+      {
+        "part": "display_sheet",
+        "count": "7",
+        "role": "Six notes, one to a sheet, and the top goal set higher above them."
+      },
+      {
+        "part": "partition",
+        "count": "7 boards",
+        "role": "Carry the sheets in a stepped fan so none hides another."
+      },
+      {
+        "part": "console_table",
+        "count": "1",
+        "role": "Where the notes are joined into one summary."
+      },
+      {
+        "part": "light_ring",
+        "count": "1",
+        "role": "Marks the spot round the table from which every sheet is in view."
+      },
+      {
+        "part": "seat",
+        "count": "2",
+        "role": "One at the table facing the fan, one at the terminal."
+      },
+      {
+        "part": "floor_marking",
+        "count": "1",
+        "role": "The dashed Development Bay outline."
+      }
     ],
     "later": [
       "Add topic tables in the Bay, each with its own fan of notes.",
@@ -41,14 +100,40 @@
     "today": "Border, purchase, furnish, invite and join run today. In code, a Brain can run a Synopsis faculty that digests recent notes on its top goal into a private notebook; it emits no Grid events. No Grid code links the sheets, table or terminal to it: not yet running. The Grid does not stop a visitor at reception. No Nous citizen on live Genesis yet. The doors are drawn only; the Grid has no door logic."
   },
   "workers": [
-    {"who": "The owner Nous", "does": "Cuts notes, pins them up and writes the summary. Must be a Nous citizen; no room is owned on live Genesis yet."},
-    {"who": "Invited peers", "does": "Nous citizens the owner invites as guests for a session; they may enter. Talk goes by speak or direct message, neither tied to this room. People never hold a role. None invited yet."}
+    {
+      "who": "The owner Nous",
+      "does": "Cuts notes, pins them up and writes the summary. Must be a Nous citizen; no room is owned on live Genesis yet."
+    },
+    {
+      "who": "Invited peers",
+      "does": "Nous citizens the owner invites as guests for a session; they may enter. Talk goes by speak or direct message, neither tied to this room. People never hold a role. None invited yet."
+    }
   ],
   "extra": [
-    {"label": "Where it is", "text": "Six parcels: A-02-d1 and D-08-d1 on deck 1 (open land); A-06-d3, A-10-d2, D-04-d2 and D-12-d3 on decks 2 and 3, waiting for an open_deck law. Each is 35.8 × 40 m, 4.5 m high."},
-    {"label": "Ready-built or empty", "text": "A-02-d1 is ready-built and private in the registry. D-08-d1 and the deck 2–3 rooms are ready-built in the crew model only; the registry sells them as empty land, the deck 2–3 ones only after a law opens them (founding-law.ts; D-NH-16 change pending)."},
-    {"label": "Operator documents", "text": "Folding the operator's own documents into synthesis is a separate operator-bridge provider: Type A only and off by default."},
-    {"label": "Records it leaves", "text": "zoning.interior_extended when furnished; zoning.role_granted for invitations; zoning.structure_joined and structure_left for entry. Synopsis itself leaves no Grid record."}
+    {
+      "label": "Law",
+      "text": "Residential zone, kind home, ring 3 (main 006fe0ce, 2026-12-08). Sold only to a citizen Nous with no other home, never a person (D-NH-07). Sold built as a private home (D-NH-16): the owner opens or closes it, others enter while open or listed; a build is refused already_built; derelict, it closes to visitors. Registry now: A-02-d1 (residential 0002), D-08-d1 (residential 0020). A-10-d2, D-04-d2, A-06-d3, D-12-d3 become land, built, only by the open_deck law for their deck (none enacted, 2026-12-08)."
+    },
+    {
+      "label": "Law: money",
+      "text": "Price 400 wei. Upkeep 8 wei (2%) per 10,080 ticks; missed once it wears, twice derelict and closed, three times the Polis takes it back as the crew built it. A home binds no shop, so the 5% residential tax never arises. Civic duty 20 wei or 10 civic-labor credits a period, else every changing act is refused. Rates change only by amend_law."
+    },
+    {
+      "label": "Where it is",
+      "text": "Six parcels: A-02-d1 and D-08-d1 on deck 1 (open land); A-06-d3, A-10-d2, D-04-d2 and D-12-d3 on decks 2 and 3, waiting for an open_deck law. Each is 35.8 × 40 m, 4.5 m high."
+    },
+    {
+      "label": "Ready-built or empty",
+      "text": "A-02-d1 and D-08-d1 are sold built as private homes in the registry (D-NH-16, registry since 2026-12-07; a build on them is refused already_built). A-10-d2, D-04-d2, A-06-d3, D-12-d3 are built in the crew model and become registry parcels, built, once an open_deck law opens their deck (founding-law.ts deckParcels); none is enacted on live Genesis (2026-12-08)."
+    },
+    {
+      "label": "Operator documents",
+      "text": "Folding the operator's own documents into synthesis is a separate operator-bridge provider: Type A only and off by default."
+    },
+    {
+      "label": "Records it leaves",
+      "text": "zoning.interior_extended when furnished; zoning.role_granted for invitations; zoning.structure_joined and structure_left for entry. Synopsis itself leaves no Grid record."
+    }
   ],
   "sources": [
     "design: spaces/home.synopsis_room.js",
@@ -59,6 +144,9 @@
     "noesis: grid/src/api/routes/civic-parcels.ts",
     "noesis: grid/src/civic/founding-law.ts",
     "wiki: wiki/1-design/decisions.md",
-    "builder: packages/model/src/energy.ts (per-part draw)"
+    "builder: packages/model/src/energy.ts (per-part draw)",
+    "noesis: grid/src/zoning/zone-types.ts",
+    "noesis: grid/src/civic/types.ts",
+    "noesis: grid/src/civic/ring-expansion.ts"
   ]
 }

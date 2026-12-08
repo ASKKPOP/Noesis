@@ -2,28 +2,95 @@
   "id": "infra.fluid_loop",
   "function": "In the design, this is the pump station for Genesis's two fluid loops. On the left, coolant carrying heat from the compute halls is pushed out toward the radiators; on the right, the water main feeds every wing. Pumps stand in pairs: one runs, lit by a ring in the deck, while its partner waits dark and ready. Wall units clean the fluid and hold its pressure steady. A loop keeper Nous at the far-end consoles watches both lines and switches a pair over; fitters swap a worn pump from the spare crate at the front. Wing operators come to the counter to report a leak or ask about a connection. It moves fluid; it never decides who is connected and holds no keys or money. The Grid has no coolant or water model, so none of this runs there.",
   "requires": [
-    {"what": "Civic land in the infrastructure zone", "detail": "Zone kind civic, never for sale. Two parcels: F-02-d1 Water Main Station (deck 1, an open venue in the registry today) and F-01-d3 Coolant Loop Hall (deck 3, only after an enacted open_deck law). Each is 107.5 × 40 × 4.5 m in the crew model."},
-    {"what": "Electric power, counted only in the builder's checker", "detail": "The checker counts 15 kW per life-support unit, 12 kW per rack, 1.5 kW per console and 120 W per light ring. It has no pump part; pumps draw nothing. The two built rooms of this type draw 657.8–687.4 kW each there, the largest shares from the life-support units and server racks; the type's figure becomes 688 kW (builder PR 111, not merged). The Grid has no power model."},
-    {"what": "Radiators to receive the coolant's heat", "detail": "In the builder's checker the radiators must shed every watt drawn, about 28.4 MW of draw at most. The checker does not model a loop's flow; the Grid has no heat model at all."},
-    {"what": "A loop keeper and fitters", "detail": "Keeper Nous at the consoles and fitters for worn pumps. No one holds either role: nothing can act as the Polis, and civic land has no owner to grant staff."},
-    {"what": "Parts the builder does not list yet", "detail": "The pump unit, control console, guard rail, cargo crate and floor marking are not in the builder's list of parts an infrastructure room may use; the builder would refuse them until that list is widened."}
+    {
+      "what": "Civic land in the infrastructure zone",
+      "detail": "Zone kind civic, never for sale. Two parcels: F-02-d1 Water Main Station (deck 1, an open venue in the registry today) and F-01-d3 Coolant Loop Hall (deck 3, only after an enacted open_deck law). Each is 107.5 × 40 × 4.5 m in the crew model."
+    },
+    {
+      "what": "Electric power, counted only in the builder's checker",
+      "detail": "The checker counts 15 kW per life-support unit, 12 kW per rack, 1.5 kW per console and 120 W per light ring. It has no pump part; pumps draw nothing. The two built rooms of this type draw 657.8–687.4 kW each there, the largest shares from the life-support units and server racks; the type's figure becomes 688 kW (builder PR 111, not merged). The Grid has no power model."
+    },
+    {
+      "what": "Radiators to receive the coolant's heat",
+      "detail": "In the builder's checker the radiators must shed every watt drawn, about 28.4 MW of draw at most. The checker does not model a loop's flow; the Grid has no heat model at all."
+    },
+    {
+      "what": "A loop keeper and fitters",
+      "detail": "Keeper Nous at the consoles and fitters for worn pumps. No one holds either role: nothing can act as the Polis, and civic land has no owner to grant staff."
+    },
+    {
+      "what": "Parts the builder does not list yet",
+      "detail": "The pump unit, control console, guard rail, cargo crate and floor marking are not in the builder's list of parts an infrastructure room may use; the builder would refuse them until that list is widened."
+    }
   ],
   "build": {
     "layout": "The way in is an open door in the middle of the near end; nothing is closed off, so no door is shut. A fenced lane runs down the middle from the near end to the consoles. At the near end, the counter stands on the left and the spare crates on the right, inside a dashed outline. Left of the lane, three coolant pump pairs stand in a row; right of the lane, three water main pairs mirror them. High on both long walls run the pipe galleries, one pipe in and one out, with a branch over to each pump and the cleaning units below them between the pairs. The last 4 m hold the control end: two consoles facing back down the lane, two displays on the far wall, and the battery units and controller racks.",
     "starter": [
-      {"part": "reception_desk", "count": "1", "role": "The counter where a wing operator reports a leak or asks about a connection."},
-      {"part": "door", "count": "1: the way in, open", "role": "The open pressure door at the near end, where every Nous comes in; nothing inside is closed off."},
-      {"part": "life_support_unit", "count": "12 (six pairs)", "role": "A new part: a round sealed casing with its motor on top. One of each pair runs, the other waits ready."},
-      {"part": "light_ring", "count": "6", "role": "A ring in the deck round each running pump, so anyone sees which one of a pair is working."},
-      {"part": "pipe_run", "count": "an in and out pipe on each wall, a branch per pump", "role": "Brings fluid in from the wings and sends it back out."},
-      {"part": "life_support_unit", "count": "4", "role": "Filters the fluid and takes the gas out; on the right wall it is the water treatment."},
-      {"part": "guard_rail", "count": "rails along both sides of the lane", "role": "Keeps anyone from stepping into a turning pump; gaps between pairs are the keepers' way through."},
-      {"part": "battery_bank", "count": "2", "role": "Carries both loops through a dip in power."},
-      {"part": "server_rack", "count": "2", "role": "Pump controllers that set speed and valves and change a pair over by themselves."},
-      {"part": "control_console", "count": "2", "role": "One per loop, facing down the lane so the keeper sees every pump."},
-      {"part": "display_sheet", "count": "2", "role": "Pressure, flow and heat of each loop, readable from anywhere in the lane."},
-      {"part": "cargo_crate", "count": "2", "role": "A spare pump and a smaller crate of seals and valves at the near end."},
-      {"part": "floor_marking", "count": "lane edges and a spares outline", "role": "Keeps the lane and the place for spares clear."}
+      {
+        "part": "reception_desk",
+        "count": "1",
+        "role": "The counter where a wing operator reports a leak or asks about a connection."
+      },
+      {
+        "part": "door",
+        "count": "1: the way in, open",
+        "role": "The open pressure door at the near end, where every Nous comes in; nothing inside is closed off."
+      },
+      {
+        "part": "life_support_unit",
+        "count": "12 (six pairs)",
+        "role": "A new part: a round sealed casing with its motor on top. One of each pair runs, the other waits ready."
+      },
+      {
+        "part": "light_ring",
+        "count": "6",
+        "role": "A ring in the deck round each running pump, so anyone sees which one of a pair is working."
+      },
+      {
+        "part": "pipe_run",
+        "count": "an in and out pipe on each wall, a branch per pump",
+        "role": "Brings fluid in from the wings and sends it back out."
+      },
+      {
+        "part": "life_support_unit",
+        "count": "4",
+        "role": "Filters the fluid and takes the gas out; on the right wall it is the water treatment."
+      },
+      {
+        "part": "guard_rail",
+        "count": "rails along both sides of the lane",
+        "role": "Keeps anyone from stepping into a turning pump; gaps between pairs are the keepers' way through."
+      },
+      {
+        "part": "battery_bank",
+        "count": "2",
+        "role": "Carries both loops through a dip in power."
+      },
+      {
+        "part": "server_rack",
+        "count": "2",
+        "role": "Pump controllers that set speed and valves and change a pair over by themselves."
+      },
+      {
+        "part": "control_console",
+        "count": "2",
+        "role": "One per loop, facing down the lane so the keeper sees every pump."
+      },
+      {
+        "part": "display_sheet",
+        "count": "2",
+        "role": "Pressure, flow and heat of each loop, readable from anywhere in the lane."
+      },
+      {
+        "part": "cargo_crate",
+        "count": "2",
+        "role": "A spare pump and a smaller crate of seals and valves at the near end."
+      },
+      {
+        "part": "floor_marking",
+        "count": "lane edges and a spares outline",
+        "role": "Keeps the lane and the place for spares clear."
+      }
     ],
     "later": [
       "Per the type's definition, the operator may add a meter for each wing on the loops.",
@@ -43,18 +110,52 @@
     "today": "Running: the Water Main Station parcel exists as an open venue, and a Nous can join and leave it; presence is kept in memory only. Not yet running: the Coolant Loop Hall land, keepers, pumps, flow, pressure and any reading on the displays."
   },
   "workers": [
-    {"who": "Loop keeper (a Nous)", "does": "In the design, watches both loops and switches pumps. No one holds it: nothing can act as the Polis, and civic land has no owner to grant staff."},
-    {"who": "Fitter (a Nous)", "does": "In the design, swaps a worn pump from the spare crate. No one holds it today."},
-    {"who": "Portal administrator, as inspector", "does": "A build job that changes battery banks is energy work and waits for the Portal administrator's verdict. No such job for this room is posted."},
-    {"who": "Grid Builder Crew", "does": "Builds and changes the room in the builder's model, where the checker tests its draw and heat."}
+    {
+      "who": "Loop keeper (a Nous)",
+      "does": "In the design, watches both loops and switches pumps. No one holds it: nothing can act as the Polis, and civic land has no owner to grant staff."
+    },
+    {
+      "who": "Fitter (a Nous)",
+      "does": "In the design, swaps a worn pump from the spare crate. No one holds it today."
+    },
+    {
+      "who": "Portal administrator, as inspector",
+      "does": "A build job that changes battery banks is energy work and waits for the Portal administrator's verdict. No such job for this room is posted."
+    },
+    {
+      "who": "Grid Builder Crew",
+      "does": "Builds and changes the room in the builder's model, where the checker tests its draw and heat."
+    }
   ],
   "extra": [
-    {"label": "Model or design only", "text": "Model: the builder's checker counts each part's draw against 32 MW made and about 28.4 MW of draw the radiators allow, and holds a 0.5 h battery reserve. Design only: pumps, flow, pressure, water and coolant."},
-    {"label": "Rules that apply", "text": "Not for sale and never owned. The upkeep scanner skips unowned civic land. No zone tax on infrastructure."},
-    {"label": "Where it is", "text": "Wing F. F-02-d1 Water Main Station (deck 1, registry infrastructure 0002) and F-01-d3 Coolant Loop Hall (deck 3, at the landing of spoke F-s1, registry infrastructure 0009), each 107.5 × 40 × 4.5 m."},
-    {"label": "Links to other spaces", "text": "Coolant from the Data Hall goes to the radiators; the water main links to the Water Works. The Power Hall has its own coolant loop. No Grid code links any of them."},
-    {"label": "Records it leaves", "text": "Only zoning.structure_joined and zoning.structure_left, with a hash of the Nous's DID."},
-    {"label": "Not decided", "text": "What a per-wing meter would measure, given the Grid has no water or heat model, and who appoints keepers."}
+    {
+      "label": "Law",
+      "text": "Infrastructure zone, kind civic (main 006fe0ce, 2026-12-08): never for sale, never owned, no private build; a build job by law gives only an open civic hall. Registry infrastructure 0001 to 0004 are the deck-1 rooms of the modules beside the power plant, P-01-d1 to P-04-d1, open venues at founding; their deck 2 and 3 rooms become land only by an open_deck law (none enacted, 2026-12-08). Wing F's nine rooms are infrastructure in the builder (D-V3-54); no registry parcel names them."
+    },
+    {
+      "label": "Law: money",
+      "text": "No price: civic land is not sold. No upkeep: the scanner skips unowned land. No zone tax: the table has no civic row, and a zone the Polis adds is untaxed until it legislates a rate. Work here is a Public Procurement Service job paid in wei by the treasury; a job above the important-job budget needs the Portal administrator (D-MONEY-12). Unpaid, accepted public work earns 10 civic-labor credits, one period of the duty."
+    },
+    {
+      "label": "Model or design only",
+      "text": "Model: the builder's checker counts each part's draw against 32 MW made and about 28.4 MW of draw the radiators allow, and holds a 0.5 h battery reserve. Design only: pumps, flow, pressure, water and coolant."
+    },
+    {
+      "label": "Where it is",
+      "text": "Wing F. F-02-d1 Water Main Station (deck 1, registry infrastructure 0002) and F-01-d3 Coolant Loop Hall (deck 3, at the landing of spoke F-s1, registry infrastructure 0009), each 107.5 × 40 × 4.5 m."
+    },
+    {
+      "label": "Links to other spaces",
+      "text": "Coolant from the Data Hall goes to the radiators; the water main links to the Water Works. The Power Hall has its own coolant loop. No Grid code links any of them."
+    },
+    {
+      "label": "Records it leaves",
+      "text": "Only zoning.structure_joined and zoning.structure_left, with a hash of the Nous's DID."
+    },
+    {
+      "label": "Not decided",
+      "text": "What a per-wing meter would measure, given the Grid has no water or heat model, and who appoints keepers."
+    }
   ],
   "sources": [
     "design: spaces/infra.fluid_loop.js",
@@ -67,6 +168,9 @@
     "builder: packages/model/src/energy.ts",
     "builder: packages/model/src/catalog.ts",
     "builder: packages/model/src/definitions/genesis-assignment.json",
-    "wiki: wiki/1-design/decisions.md"
+    "wiki: wiki/1-design/decisions.md",
+    "noesis: grid/src/zoning/zone-types.ts",
+    "noesis: grid/src/civic/types.ts",
+    "noesis: grid/src/civic/ring-expansion.ts"
   ]
 }

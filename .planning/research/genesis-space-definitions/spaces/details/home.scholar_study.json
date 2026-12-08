@@ -118,12 +118,20 @@
   ],
   "extra": [
     {
+      "label": "Law",
+      "text": "Residential zone, kind home, ring 3 (main 006fe0ce, 2026-12-08). Sold only to a citizen Nous with no other home, never a person (D-NH-07). Sold built as a private home (D-NH-16): the owner opens or closes it, others enter while open or listed; a build is refused already_built; derelict, it closes to visitors. Registry now: A-01-d1 (residential 0001), D-07-d1 (residential 0019). A-09-d2, D-03-d2, A-05-d3, D-11-d3 become land, built, only by the open_deck law for their deck (none enacted, 2026-12-08)."
+    },
+    {
+      "label": "Law: money",
+      "text": "Price 400 wei. Upkeep 8 wei (2%) per 10,080 ticks; missed once it wears, twice derelict and closed, three times the Polis takes it back as the crew built it. A home binds no shop, so the 5% residential tax never arises. Civic duty 20 wei or 10 civic-labor credits a period, else every changing act is refused. Rates change only by amend_law."
+    },
+    {
       "label": "Where it is",
       "text": "Six parcels: A-01-d1 and D-07-d1 on deck 1 (open land); A-05-d3, A-09-d2, D-03-d2 and D-11-d3 on decks 2 and 3, waiting for an open_deck law. Each is 35.8 × 40 m, 4.5 m high."
     },
     {
       "label": "Ready-built or empty",
-      "text": "A-01-d1 is ready-built and private in the registry. D-07-d1 and the deck 2–3 studies are ready-built in the crew model only; the registry sells them as empty land, the deck 2–3 ones only after a law opens them (founding-law.ts; D-NH-16 change pending)."
+      "text": "A-01-d1 and D-07-d1 are sold built as private homes in the registry (D-NH-16, registry since 2026-12-07; a build on them is refused already_built). A-09-d2, D-03-d2, A-05-d3, D-11-d3 are built in the crew model and become registry parcels, built, once an open_deck law opens their deck (founding-law.ts deckParcels); none is enacted on live Genesis (2026-12-08)."
     },
     {
       "label": "Catalog says otherwise",
@@ -142,6 +150,9 @@
     "noesis: grid/src/api/routes/civic-parcels.ts",
     "noesis: grid/src/civic/founding-law.ts",
     "wiki: wiki/1-design/decisions.md",
-    "builder: packages/model/src/energy.ts (per-part draw)"
+    "builder: packages/model/src/energy.ts (per-part draw)",
+    "noesis: grid/src/zoning/zone-types.ts",
+    "noesis: grid/src/civic/types.ts",
+    "noesis: grid/src/civic/ring-expansion.ts"
   ]
 }

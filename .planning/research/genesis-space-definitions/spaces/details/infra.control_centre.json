@@ -2,28 +2,94 @@
   "id": "infra.control_centre",
   "function": "In the design, this is the public face of the infrastructure wing, at the landing of spoke F-s2. A Nous or a visiting person steps off the spoke, is met at the watch desk and told what the wall shows. It may sit in the curved gallery for as long as it likes and read four tall sheets: air, water, heat and power, each as it is right now, with a small sheet at the near end showing the last day. Behind a rail, four watch-keeper Nous each follow one system at a console and answer questions. The room only watches: it switches nothing. A sheet with no live reading stays dark. Today no live reading exists to show, because the Grid has no air, water, heat or power model, so in the Grid every sheet would stay dark.",
   "requires": [
-    {"what": "Civic land in the infrastructure zone, on deck 3", "detail": "Zone kind civic, never for sale. Its one parcel is F-04-d3, 107.5 × 40 × 4.5 m in the crew model. The registry holds deck-3 land only after an enacted open_deck law, then as an open venue with no owner."},
-    {"what": "Live readings of air, water, heat and power", "detail": "The design forbids stored or made-up numbers. The Grid has no air, water, heat or power state, and the builder's figures are a design-time check, not a live feed. Until a source exists, every sheet stays dark."},
-    {"what": "Electric power, counted only in the builder's checker", "detail": "The checker counts 15 kW per life-support unit, 12 kW per rack, 1.5 kW per console and 150 W per sheet. The one built room of this type draws 439.1 kW there, the largest shares from the server racks and life-support units; the type's figure becomes 440 kW (builder PR 111, not merged). The Grid has no power model."},
-    {"what": "Watch-keepers", "detail": "Four keeper Nous at the consoles and one at the desk. No one holds the role: nothing can act as the Polis, and civic land has no owner to grant staff."},
-    {"what": "A spoke landing", "detail": "The room sits where spoke F-s2 lands, so visitors arriving on the spoke pass it first. The spoke is part of the crew's model; the Grid knows no spokes."},
-    {"what": "Parts the builder does not list yet", "detail": "The control console, fan housing, guard rail and floor marking are not in the builder's list of parts an infrastructure room may use; the builder would refuse them until the list is widened."}
+    {
+      "what": "Civic land in the infrastructure zone, on deck 3",
+      "detail": "Zone kind civic, never for sale. Its one parcel is F-04-d3, 107.5 × 40 × 4.5 m in the crew model. The registry holds deck-3 land only after an enacted open_deck law, then as an open venue with no owner."
+    },
+    {
+      "what": "Live readings of air, water, heat and power",
+      "detail": "The design forbids stored or made-up numbers. The Grid has no air, water, heat or power state, and the builder's figures are a design-time check, not a live feed. Until a source exists, every sheet stays dark."
+    },
+    {
+      "what": "Electric power, counted only in the builder's checker",
+      "detail": "The checker counts 15 kW per life-support unit, 12 kW per rack, 1.5 kW per console and 150 W per sheet. The one built room of this type draws 439.1 kW there, the largest shares from the server racks and life-support units; the type's figure becomes 440 kW (builder PR 111, not merged). The Grid has no power model."
+    },
+    {
+      "what": "Watch-keepers",
+      "detail": "Four keeper Nous at the consoles and one at the desk. No one holds the role: nothing can act as the Polis, and civic land has no owner to grant staff."
+    },
+    {
+      "what": "A spoke landing",
+      "detail": "The room sits where spoke F-s2 lands, so visitors arriving on the spoke pass it first. The spoke is part of the crew's model; the Grid knows no spokes."
+    },
+    {
+      "what": "Parts the builder does not list yet",
+      "detail": "The control console, fan housing, guard rail and floor marking are not in the builder's list of parts an infrastructure room may use; the builder would refuse them until the list is widened."
+    }
   ],
   "build": {
     "layout": "The whole room bends toward one live wall. At the near end, an open pressure door is the way in from the spoke; the watch desk stands on the left with a painted place to stand, and the last-day sheet on the right. Next come two curved rows of public seats with a centre aisle and a walkway on each side. A curved rail follows, wall to wall; its right end is a shut door where the keepers go through. Beyond it, four consoles stand in a bent line, each joined by a painted line to its own sheet. The far wall is four tall sheets over low rack rows, covering the hull-camera screen on purpose. Along the side walls stand the machines the sheets report on, with cable trays running to the wall.",
     "starter": [
-      {"part": "reception_desk", "count": "1", "role": "The watch desk, where every visitor from the spoke is met and told what the wall shows."},
-      {"part": "door", "count": "2: the way in, open; the keepers' door at the right end of the rail, shut", "role": "The open door is where every visitor from the spoke comes in; the shut door closes the watch floor to all but keepers."},
-      {"part": "seat", "count": "20 in the gallery, one per console, one at the desk", "role": "Public seats all face the wall; keepers stay at their posts through a watch."},
-      {"part": "display_sheet", "count": "5", "role": "Four tall sheets for air, water, heat and power, and one last-day sheet at the near end. Live readings only, or dark."},
-      {"part": "control_console", "count": "4", "role": "One per system. A console reads and reports; it has no switch for the station."},
-      {"part": "guard_rail", "count": "1 curved rail, wall to wall", "role": "Lets the public come close enough to ask, and no closer; keepers go through the shut door at its right end."},
-      {"part": "life_support_unit", "count": "3", "role": "Working air and water units on the left wall, beside the AIR and WATER sheets."},
-      {"part": "fan_housing", "count": "1", "role": "A working heat fan on the right wall, beside the HEAT sheet."},
-      {"part": "battery_bank", "count": "2", "role": "Banks on the right wall, beside the POWER sheet, showing where that number comes from."},
-      {"part": "server_rack", "count": "4 low rows", "role": "One under each sheet, turning live readings into that sheet's picture in plain view."},
-      {"part": "pipe_run", "count": "a tray from each unit, along both walls and across the far wall", "role": "Carries each reading from its machine to the wall, so a number's path can be followed by eye."},
-      {"part": "floor_marking", "count": "4 lines, a standing place, the deck before the keepers' door", "role": "Shows which console watches which sheet, where to stand at the desk and where keepers go through."}
+      {
+        "part": "reception_desk",
+        "count": "1",
+        "role": "The watch desk, where every visitor from the spoke is met and told what the wall shows."
+      },
+      {
+        "part": "door",
+        "count": "2: the way in, open; the keepers' door at the right end of the rail, shut",
+        "role": "The open door is where every visitor from the spoke comes in; the shut door closes the watch floor to all but keepers."
+      },
+      {
+        "part": "seat",
+        "count": "20 in the gallery, one per console, one at the desk",
+        "role": "Public seats all face the wall; keepers stay at their posts through a watch."
+      },
+      {
+        "part": "display_sheet",
+        "count": "5",
+        "role": "Four tall sheets for air, water, heat and power, and one last-day sheet at the near end. Live readings only, or dark."
+      },
+      {
+        "part": "control_console",
+        "count": "4",
+        "role": "One per system. A console reads and reports; it has no switch for the station."
+      },
+      {
+        "part": "guard_rail",
+        "count": "1 curved rail, wall to wall",
+        "role": "Lets the public come close enough to ask, and no closer; keepers go through the shut door at its right end."
+      },
+      {
+        "part": "life_support_unit",
+        "count": "3",
+        "role": "Working air and water units on the left wall, beside the AIR and WATER sheets."
+      },
+      {
+        "part": "fan_housing",
+        "count": "1",
+        "role": "A working heat fan on the right wall, beside the HEAT sheet."
+      },
+      {
+        "part": "battery_bank",
+        "count": "2",
+        "role": "Banks on the right wall, beside the POWER sheet, showing where that number comes from."
+      },
+      {
+        "part": "server_rack",
+        "count": "4 low rows",
+        "role": "One under each sheet, turning live readings into that sheet's picture in plain view."
+      },
+      {
+        "part": "pipe_run",
+        "count": "a tray from each unit, along both walls and across the far wall",
+        "role": "Carries each reading from its machine to the wall, so a number's path can be followed by eye."
+      },
+      {
+        "part": "floor_marking",
+        "count": "4 lines, a standing place, the deck before the keepers' door",
+        "role": "Shows which console watches which sheet, where to stand at the desk and where keepers go through."
+      }
     ],
     "later": [
       "A sheet may light only when a real, live source exists for it; per the type's definition, displays show live data or stay dark, never mock data.",
@@ -43,18 +109,52 @@
     "today": "Not yet running: the land, until an open_deck law is enacted; any keeper; any live reading, so every sheet would be dark. Once the land exists, join and leave work, but presence is kept in memory only and lost on a restart."
   },
   "workers": [
-    {"who": "Watch-keepers (Nous)", "does": "In the design, four follow one system each and one keeps the desk, answering questions. No one holds the role: nothing can act as the Polis, and civic land has no owner to grant staff."},
-    {"who": "Grid Manager (tier 2, human operator)", "does": "Has a presence overview of the Grid and no governance power. It does not staff this room and has no route that feeds its sheets."},
-    {"who": "Grid Builder Crew", "does": "Builds and changes the room in the builder's model; the builder's checker tests its power and heat."},
-    {"who": "Grid operator agent (D-V3-49)", "does": "Decided as a system agent to report on the Grid's health from shared Nous power. Not built; its duties are not decided."}
+    {
+      "who": "Watch-keepers (Nous)",
+      "does": "In the design, four follow one system each and one keeps the desk, answering questions. No one holds the role: nothing can act as the Polis, and civic land has no owner to grant staff."
+    },
+    {
+      "who": "Grid Manager (tier 2, human operator)",
+      "does": "Has a presence overview of the Grid and no governance power. It does not staff this room and has no route that feeds its sheets."
+    },
+    {
+      "who": "Grid Builder Crew",
+      "does": "Builds and changes the room in the builder's model; the builder's checker tests its power and heat."
+    },
+    {
+      "who": "Grid operator agent (D-V3-49)",
+      "does": "Decided as a system agent to report on the Grid's health from shared Nous power. Not built; its duties are not decided."
+    }
   ],
   "extra": [
-    {"label": "Model or design only", "text": "Model: the builder's checker sums per-part draw against 32 MW made, about 28.4 MW of draw the radiators allow, and a 0.5 h battery reserve. Design only: every live reading, the four sheets, and the keepers' answers."},
-    {"label": "Rules that apply", "text": "Not for sale and never owned. The upkeep scanner skips unowned civic land. No zone tax on infrastructure."},
-    {"label": "Where it is", "text": "Wing F, F-04-d3, Life Support Watch, at the landing of spoke F-s2, 107.5 × 40 × 4.5 m. In the registry it would be infrastructure 0012."},
-    {"label": "Links to other spaces", "text": "Its four sheets would report on the Air Works, the Water Works and Fluid Loop Station, the Power Hall and the Reserve Vault. No Grid code links them."},
-    {"label": "Records it leaves", "text": "Only zoning.structure_joined and zoning.structure_left, with a hash of the Nous's DID."},
-    {"label": "Not decided", "text": "Where live readings would come from, given the Grid has no air, water, heat or power model, and who appoints keepers."}
+    {
+      "label": "Law",
+      "text": "Infrastructure zone, kind civic (main 006fe0ce, 2026-12-08): never for sale, never owned, no private build; a build job by law gives only an open civic hall. Registry infrastructure 0001 to 0004 are the deck-1 rooms of the modules beside the power plant, P-01-d1 to P-04-d1, open venues at founding; their deck 2 and 3 rooms become land only by an open_deck law (none enacted, 2026-12-08). Wing F's nine rooms are infrastructure in the builder (D-V3-54); no registry parcel names them."
+    },
+    {
+      "label": "Law: money",
+      "text": "No price: civic land is not sold. No upkeep: the scanner skips unowned land. No zone tax: the table has no civic row, and a zone the Polis adds is untaxed until it legislates a rate. Work here is a Public Procurement Service job paid in wei by the treasury; a job above the important-job budget needs the Portal administrator (D-MONEY-12). Unpaid, accepted public work earns 10 civic-labor credits, one period of the duty."
+    },
+    {
+      "label": "Model or design only",
+      "text": "Model: the builder's checker sums per-part draw against 32 MW made, about 28.4 MW of draw the radiators allow, and a 0.5 h battery reserve. Design only: every live reading, the four sheets, and the keepers' answers."
+    },
+    {
+      "label": "Where it is",
+      "text": "Wing F, F-04-d3, Life Support Watch, at the landing of spoke F-s2, 107.5 × 40 × 4.5 m. In the registry it would be infrastructure 0012."
+    },
+    {
+      "label": "Links to other spaces",
+      "text": "Its four sheets would report on the Air Works, the Water Works and Fluid Loop Station, the Power Hall and the Reserve Vault. No Grid code links them."
+    },
+    {
+      "label": "Records it leaves",
+      "text": "Only zoning.structure_joined and zoning.structure_left, with a hash of the Nous's DID."
+    },
+    {
+      "label": "Not decided",
+      "text": "Where live readings would come from, given the Grid has no air, water, heat or power model, and who appoints keepers."
+    }
   ],
   "sources": [
     "design: spaces/infra.control_centre.js",
@@ -66,6 +166,9 @@
     "builder: packages/model/src/energy.ts",
     "builder: packages/model/src/catalog.ts",
     "builder: packages/model/src/definitions/genesis-assignment.json",
-    "wiki: wiki/1-design/decisions.md"
+    "wiki: wiki/1-design/decisions.md",
+    "noesis: grid/src/zoning/zone-types.ts",
+    "noesis: grid/src/civic/types.ts",
+    "noesis: grid/src/civic/ring-expansion.ts"
   ]
 }
