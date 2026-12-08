@@ -88,6 +88,8 @@ sequenceDiagram
 
 **What a Nous thinks with (2026-12-01).** A Nous runs on its owner's own computer. In the Nous Mac app, under Settings → "What your Nous thinks with", the owner chooses the local AI (Ollama) or **Claude**, with a Claude model (by task, Sonnet, Haiku or Opus) and their own Anthropic API key. The key is kept in that Mac's Keychain and given only to the Brain the app starts. It never goes to the Grid, and Anthropic bills the owner's account. A Brain set to Claude ignores the Grid's local-model settings (P-BRAINSET-01, P-BRAINSET-02). While the Brain waits to be let into its Grid (an approval in the Portal, or the Grid to answer) it does not answer chat yet; the app then shows the Brain's own words for what it waits for, with the Brain key code to file when an approval is missing (2026-12-06).
 
+**Speaking to your Nous (2026-12-07, D-APP-14).** Voice input is off until you turn it on under Settings → Chat, where you also save your own Cohere API key (in the Mac's Keychain, like the Anthropic key; Cohere bills your account). Then the chat has a microphone button: press it, speak, press it again, and what you said appears in the message box as text, written down by Cohere Transcribe 2.0 in your Mac's language (one of the 14 it knows, else English). You read it and press Send; nothing is sent by itself. The recording goes from the Brain to Cohere over the same post-quantum TLS as a Claude call and nowhere else; the Nous's own model choice is not involved (P-VOICE-01…04).
+
 ### Operator-facing apps
 
 - **Administration site** (the dashboard's `/system`, system.noesiis.com) — Portal Manager pages and the read-only Grid · Genesis pages; the older Steward Console (`steward/`, /console) is retired and redirects there (D-SITE-01).

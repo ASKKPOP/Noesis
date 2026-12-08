@@ -31,6 +31,16 @@ enum AnthropicKey {
     static func forget() { Keychain.delete(account: account, service: service) }
 }
 
+/// The owner's Cohere API key for voice input (D-APP-14): in the Keychain, sent to the Brain this app starts with
+/// each recording, never to the Grid. Cohere bills the owner's account.
+enum CohereKey {
+    static let service = "com.noesiis.nous.cohere"
+    static let account = "cohere-api-key"
+    static func read() -> String? { Keychain.read(account: account, service: service) }
+    static func save(_ key: String) -> Bool { Keychain.save(key, account: account, service: service) }
+    static func forget() { Keychain.delete(account: account, service: service) }
+}
+
 /// The Brain's model environment for a choice (P-BRAINSET-01). Pure: the settings and the key in,
 /// the variables (or why the Brain cannot start) out.
 enum BrainEnv {

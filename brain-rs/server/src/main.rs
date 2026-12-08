@@ -5,6 +5,7 @@ use std::sync::Arc;
 use noesis_brain_server::brain::Brain;
 use noesis_brain_server::env::launch;
 use noesis_brain_server::http::{router, App};
+use noesis_brain_server::transcribe::Cohere;
 
 #[tokio::main]
 async fn main() {
@@ -180,7 +181,7 @@ async fn main() {
     if let Some(link) = grid_link {
         let _ = brain.grid.set(link);
     }
-    let app = Arc::new(App { brain, secret: launch.secret, streaming: Default::default() });
+    let app = Arc::new(App { brain, secret: launch.secret, streaming: Default::default(), cohere: Cohere::from_env(&|n| std::env::var(n).ok()) });
     // The Nous's own clock (D-MIND-10), off a Grid only (on a Grid the Grid is the only clock).
     if launch.own_clock {
         let period = launch.clock_period;

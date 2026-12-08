@@ -16,6 +16,7 @@ use noesis_brain_server::brain::{Brain, Settings};
 use noesis_brain_server::env::llm_settings;
 use noesis_brain_server::grid::{GridLink, TokenManager};
 use noesis_brain_server::http::{router, App};
+use noesis_brain_server::transcribe::Cohere;
 use noesis_brain_server::journal::JOURNAL_FILE;
 use noesis_brain_server::llm::ToolSpec;
 use noesis_brain_server::tool_loop::{FixedTools, ToolSet};
@@ -104,7 +105,7 @@ async fn chat_on_a_grid_is_python_s() {
             link.tick.store(scenario["tick"].as_i64().unwrap(), std::sync::atomic::Ordering::SeqCst);
             let _ = brain.grid.set(link);
         }
-        let app = router(Arc::new(App { brain: brain.clone(), secret: secret.to_string(), streaming: Default::default() }));
+        let app = router(Arc::new(App { brain: brain.clone(), secret: secret.to_string(), streaming: Default::default(), cohere: Cohere::from_env(&|_| None) }));
         for req in scenario["requests"].as_array().unwrap() {
             let response = app.clone().oneshot(request(req)).await.unwrap();
             assert_eq!(response.status().as_u16(), req["status"].as_u64().unwrap() as u16, "{name}");

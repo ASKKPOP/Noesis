@@ -13,6 +13,8 @@
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSPrincipalClass</key><string>NSApplication</string>
+    <!-- Voice input in the chat (D-APP-14): off unless the owner turns it on in Settings → Chat. -->
+    <key>NSMicrophoneUsageDescription</key><string>Nous listens only while you hold a voice message in the chat, and turns it into text with Cohere Transcribe 2.0.</string>
     <!-- The app's own Google client for "Sign in with Google" (iOS/macOS type, no secret; a client
          ID is public). Empty = the button says Google sign-in is not set up. build.sh fills it from
          NOUS_GOOGLE_CLIENT_ID when that is set. -->
