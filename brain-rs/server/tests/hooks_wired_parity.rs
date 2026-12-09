@@ -96,7 +96,7 @@ async fn hooks_fire_where_python_fires_them() {
                     assert!(brain.tick(t.as_i64().unwrap()).await, "{what}: skipped");
                 }
                 J::String(s) if s.starts_with("chat:") => {
-                    let request = ChatRequest { text: s["chat:".len()..].to_string(), history: Vec::new() };
+                    let request = ChatRequest { text: s["chat:".len()..].to_string(), history: Vec::new(), images: Vec::new() };
                     let _ = brain.chat(&request).await;
                 }
                 _ => {} // "start"

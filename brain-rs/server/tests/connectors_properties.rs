@@ -296,7 +296,7 @@ fn p_connrun_02_a_tool_only_after_its_search() {
                     rounds.push(say("done"));
                     stub.set_script(&script(&rounds));
                     let before = std::fs::read_to_string(data.path().join("mcp-journal.jsonl")).unwrap_or_default().lines().count();
-                    let (_, actions) = brain.chat_turn_with(&ChatRequest { text: "hi".into(), history: vec![] }, None).await;
+                    let (_, actions) = brain.chat_turn_with(&ChatRequest { text: "hi".into(), history: vec![], images: vec![] }, None).await;
                     let sent = asked(&stub);
                     prop_assert_eq!(sent.len(), acts.len() + 1);
                     let mut found: Vec<&str> = Vec::new();

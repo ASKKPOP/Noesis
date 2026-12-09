@@ -26,11 +26,13 @@ pub struct Options {
     pub stop_sequences: Vec<String>,
     pub json_mode: bool,
     pub think: Option<bool>,
+    /// Images for the first user message (chat, D-APP-17); none sends the request as before.
+    pub images: Vec<crate::chat_images::Image>,
 }
 
 impl Default for Options {
     fn default() -> Self {
-        Options { temperature: 0.7, max_tokens: 2048, system_prompt: None, stop_sequences: Vec::new(), json_mode: false, think: None }
+        Options { temperature: 0.7, max_tokens: 2048, system_prompt: None, stop_sequences: Vec::new(), json_mode: false, think: None, images: Vec::new() }
     }
 }
 
@@ -199,6 +201,18 @@ impl Ollama {
         }
     }
 
+    /// Whether this model reads images, as the server's `/api/show` says (P-CHATIMG-03); `None` when the
+    /// server does not answer or does not say.
+    pub async fn sees_images(&self) -> Option<bool> {
+        let body = dumps_compact(&obj(vec![("model", self.model.clone())]))?;
+        let response = self.http.post(self.url("api/show")).header(CONTENT_TYPE, "application/json").header(ACCEPT, "*/*").body(body).send().await.ok()?;
+        let answer = receive(response).await.ok()?;
+        if !(200..300).contains(&answer.status) {
+            return None;
+        }
+        crate::chat_images::sees_images(loads_bytes(&answer.body).as_ref())
+    }
+
     async fn tags(&self) -> Result<Answer, reqwest::Error> {
         let response = self.http.get(self.url("api/tags")).header(ACCEPT, "*/*").send().await?;
         receive(response).await
@@ -227,6 +241,7 @@ pub fn ollama_chat_body(model: &Value, prompt: &str, options: &Options, num_ctx:
         messages.push(obj(vec![("role", s("system")), ("content", s(system))]));
     }
     messages.push(obj(vec![("role", s("user")), ("content", s(prompt))]));
+    let messages = crate::chat_images::ollama_with_images(messages, &options.images);
     let mut model_options = vec![("temperature", Value::Float(options.temperature)), ("num_predict", Value::Int(options.max_tokens))];
     if !options.stop_sequences.is_empty() {
         model_options.push(("stop", Value::List(options.stop_sequences.iter().map(|x| s(x)).collect())));
@@ -551,7 +566,7 @@ impl Claude {
     pub async fn generate(&self, prompt: &str, options: &Options) -> Outcome<Reply> {
         let request = MessagesRequest {
             max_tokens: options.max_tokens,
-            messages: Value::List(vec![obj(vec![("role", s("user")), ("content", s(prompt))])]),
+            messages: crate::chat_images::claude_with_images(&Value::List(vec![obj(vec![("role", s("user")), ("content", s(prompt))])]), &options.images),
             model: self.model.clone(),
             stop_sequences: options.stop_sequences.clone(),
             system: options.system_prompt.clone().filter(|p| !p.is_empty()),
@@ -616,6 +631,32 @@ pub struct Router {
 }
 
 impl Router {
+    /// Whether the model that answers a chat reads images: Claude does; a local model as its server
+    /// says (`None`: it does not say). Asked of the primary model.
+    pub async fn sees_images(&self) -> Option<bool> {
+        match &self.primary {
+            Adapter::Claude(_) => Some(true),
+            Adapter::Ollama(a) => a.sees_images().await,
+        }
+    }
+
+    /// Why a message with images cannot be answered, when the primary model is a local one that says it
+    /// reads no images (P-CHATIMG-03); `None` when it can be sent.
+    pub async fn blind_to(&self, images: &[crate::chat_images::Image]) -> Option<String> {
+        if images.is_empty() {
+            return None;
+        }
+        let Adapter::Ollama(a) = &self.primary else { return None };
+        if a.sees_images().await != Some(false) {
+            return None;
+        }
+        let model = match &a.model {
+            Value::Str(m) => m.clone(),
+            _ => "in use".to_string(),
+        };
+        Some(crate::chat_images::blind_note(&model))
+    }
+
     /// `generate(prompt, options)` on the PRIMARY tier: the primary model, then the large
     /// one. A model that is not up is passed over; one that fails with an `LLMError` is
     /// passed over and remembered; any other failure ends the call.
@@ -794,7 +835,7 @@ pub fn ollama_tools_body(model: &Value, messages: &Value, tools: &[ToolSpec], op
     }
     let payload = obj(vec![
         ("model", model.clone()),
-        ("messages", Value::List(to_ollama_messages(messages, options.system_prompt.as_deref())?)),
+        ("messages", Value::List(crate::chat_images::ollama_with_images(to_ollama_messages(messages, options.system_prompt.as_deref())?, &options.images))),
         ("tools", Value::List(tools)),
         ("stream", Value::Bool(false)),
         ("options", obj(model_options)),
@@ -922,7 +963,7 @@ impl Claude {
     pub async fn generate_with_tools(&self, messages: &Value, tools: &[ToolSpec], options: &Options) -> Outcome<ToolReply> {
         let request = MessagesRequest {
             max_tokens: options.max_tokens,
-            messages: messages.clone(),
+            messages: crate::chat_images::claude_with_images(messages, &options.images),
             model: self.model.clone(),
             stop_sequences: Vec::new(),
             system: options.system_prompt.clone().filter(|p| !p.is_empty()),

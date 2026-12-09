@@ -82,6 +82,8 @@ struct ChatMessage: Codable, Identifiable, Equatable {
     var choices: [String]? = nil
     /// The Nous's step list at the end of a longer job (three or more steps); nil otherwise.
     var plan: [PlanStep]? = nil
+    /// Small copies (JPEG) of the images sent with this message (D-APP-17); nil when there were none.
+    var images: [Data]? = nil
 }
 
 /// Everything the window shows: settings, the Brain process, and the conversation.
@@ -455,12 +457,15 @@ final class AppModel: ObservableObject {
         try? JSONEncoder().encode(messages.filter { $0.role != .problem }).write(to: chatFile, options: .atomic)
     }
 
-    func send(_ text: String) {
-        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    func send(_ text: String, images attached: [ChatImages.Attached] = []) {
+        let attached = Array(attached.prefix(ChatImages.max))
+        var text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.isEmpty, !attached.isEmpty { text = ChatImages.wordless(attached.count) }
+        let images = attached.map(\.jpeg)
         guard !text.isEmpty, !waitingForReply else { return }
         // What the Nous is shown of the conversation so far (the Brain keeps the most recent part).
         let history = ChatContext.history(messages)
-        messages.append(ChatMessage(role: .human, text: text))
+        messages.append(ChatMessage(role: .human, text: text, images: attached.isEmpty ? nil : attached.map(\.thumb)))
         saveMessages()
         waitingForReply = true
         liveSteps = []
@@ -473,7 +478,7 @@ final class AppModel: ObservableObject {
         Task {
             let turn = TurnState()
             do {
-                let streamed = try await api.chatStream(text, history: history) { [weak self] event in
+                let streamed = try await api.chatStream(text, history: history, images: images) { [weak self] event in
                     guard let self else { return }
                     self.liveSteps = LiveTurn.apply(self.liveSteps, event)
                     switch event {
@@ -496,7 +501,7 @@ final class AppModel: ObservableObject {
                     }
                 }
                 if !streamed {  // an older Brain: no stream, ask the plain way
-                    let reply = try await api.chat(text, history: history)
+                    let reply = try await api.chat(text, history: history, images: images)
                     turn.answered = true
                     messages.append(ChatMessage(role: .nous, text: reply.text.isEmpty ? "(no reply)" : reply.text,
                                                 actions: reply.actions.isEmpty ? nil : reply.actions))

@@ -35,6 +35,8 @@ pub struct ChatRequest {
     pub text: String,
     /// The conversation so far, oldest first, at most [`CHAT_HISTORY_MAX`] (the most recent).
     pub history: Vec<(Role, String)>,
+    /// Images sent with this message (D-APP-17, P-CHATIMG-01); usually none.
+    pub images: Vec<crate::chat_images::Image>,
 }
 
 pub const NOT_JSON: &str = "body must be JSON";
@@ -63,7 +65,8 @@ pub fn read_request(body: &[u8]) -> Result<ChatRequest, String> {
         return Err(format!("text may not start with '{PROTOCOL_PREFIX}'"));
     }
     let history = read_history(json::get(&object, "history"))?;
-    Ok(ChatRequest { text, history })
+    let images = crate::chat_images::read_images(json::get(&object, "images"))?;
+    Ok(ChatRequest { text, history, images })
 }
 
 /// `_history(body.get("history"))`.

@@ -457,7 +457,7 @@ fn p_helpers_one_turn() {
                     let events = events.clone();
                     Arc::new(move |e: Value| events.lock().unwrap().push(to_json(&e))) as Arc<dyn Fn(Value) + Send + Sync>
                 });
-                let (answer, actions) = brain.chat_turn_with(&ChatRequest { text: "TURN-A do it".into(), history: vec![] }, sink).await;
+                let (answer, actions) = brain.chat_turn_with(&ChatRequest { text: "TURN-A do it".into(), history: vec![], images: vec![] }, sink).await;
                 let actions: Vec<J> = actions.iter().map(to_json).collect();
                 let w = fake.world.lock().unwrap();
                 let chats = w.chats.clone();
@@ -649,7 +649,7 @@ fn p_helpers_04_off_unchanged() {
                     let brain = open_brain(&fake.url, Some(data.path()), on_grid, with_home.then_some(home.path()));
                     prop_assert!(brain.team.get().is_none());
                     fake.world.lock().unwrap().lead.insert("TURN-A".into(), lead.iter().cloned().collect());
-                    let (_, actions) = brain.chat_turn(&ChatRequest { text: "TURN-A do it".into(), history: vec![] }).await;
+                    let (_, actions) = brain.chat_turn(&ChatRequest { text: "TURN-A do it".into(), history: vec![], images: vec![] }).await;
                     prop_assert!(!data.path().join("board.jsonl").exists());
                     let actions: Vec<J> = actions.iter().map(to_json).collect();
                     prop_assert!(actions.iter().all(|a| a.get("helper").is_none()));
@@ -705,8 +705,8 @@ fn p_helpers_02_two_turns_one_helper() {
                     }
                 }
                 let (a, b) = (brain.clone(), brain.clone());
-                let ta = tokio::spawn(async move { a.chat_turn(&ChatRequest { text: "TURN-A go".into(), history: vec![] }).await });
-                let tb = tokio::spawn(async move { b.chat_turn(&ChatRequest { text: "TURN-B go".into(), history: vec![] }).await });
+                let ta = tokio::spawn(async move { a.chat_turn(&ChatRequest { text: "TURN-A go".into(), history: vec![], images: vec![] }).await });
+                let tb = tokio::spawn(async move { b.chat_turn(&ChatRequest { text: "TURN-B go".into(), history: vec![], images: vec![] }).await });
                 let (ra, rb) = (ta.await.unwrap(), tb.await.unwrap());
                 prop_assert!(matches!(ra.0, ChatAnswer::Reply(_)) && matches!(rb.0, ChatAnswer::Reply(_)));
                 let w = fake.world.lock().unwrap();
@@ -800,7 +800,7 @@ fn p_helpers_07_board_across_restarts() {
                                 w.lead.insert("TURN-A".into(), calls.into());
                                 w.helper.insert("TURN-A".into(), runs.iter().map(|_| Reply::Calls(vec![("team_board_post".into(), json!({"area": "notes", "text": "helper note"}))])).collect());
                             }
-                            let (_, actions) = brain.chat_turn(&ChatRequest { text: "TURN-A go".into(), history: vec![] }).await;
+                            let (_, actions) = brain.chat_turn(&ChatRequest { text: "TURN-A go".into(), history: vec![], images: vec![] }).await;
                             let actions: Vec<J> = actions.iter().map(to_json).collect();
                             // a run of a helper not on the team is refused; one on it runs
                             for (k, &h) in runs.iter().enumerate() {

@@ -136,7 +136,7 @@ fn p_chatresearch_01_offered_routed_labelled() {
 
                 let listed: J = serde_json::from_str(&dumps_python(&brain.local_tools().await)).unwrap();
                 let sink: Arc<dyn Fn(Value) + Send + Sync> = Arc::new(|_| {});
-                let (_, actions) = brain.chat_turn_with(&ChatRequest { text: "hi".into(), history: vec![] }, Some(sink)).await;
+                let (_, actions) = brain.chat_turn_with(&ChatRequest { text: "hi".into(), history: vec![], images: vec![] }, Some(sink)).await;
                 let chats: Vec<J> = stub.sent().into_iter().filter(|r| r["path"] == "/api/chat").map(|r| serde_json::from_str(r["body"].as_str().unwrap()).unwrap()).collect();
 
                 // offered: the rule, each name once, and /local/tools is the same list

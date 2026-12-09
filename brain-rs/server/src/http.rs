@@ -182,14 +182,16 @@ fn unauthorized() -> Response {
     text(StatusCode::UNAUTHORIZED, "401: Unauthorized".to_string())
 }
 
-/// The body, read the way aiohttp reads it: at most [`BODY_MAX`] bytes. `Err` is the 413
-/// answer. aiohttp reports how much it had read when it stopped; that figure depends on how
-/// the body arrived, so the declared length (or what was read) is reported here.
-async fn read_body(request: Request) -> Result<Vec<u8>, Response> {
-    read_body_up_to(request, BODY_MAX).await
+/// A chat request's body: [`BODY_MAX`] bytes at most, as before; a request sent to `…?images=1`
+/// (D-APP-17) may be as large as four images need.
+async fn read_chat_body(request: Request) -> Result<Vec<u8>, Response> {
+    let max = if query_get(request.uri().query(), "images").as_deref() == Some("1") { crate::chat_images::BODY_MAX_WITH_IMAGES } else { BODY_MAX };
+    read_body_up_to(request, max).await
 }
 
-/// [`read_body`] with another limit.
+/// The body, read the way aiohttp reads it: at most `max` bytes. `Err` is the 413 answer. aiohttp reports
+/// how much it had read when it stopped; that figure depends on how the body arrived, so the declared
+/// length (or what was read) is reported here.
 async fn read_body_up_to(request: Request, max: usize) -> Result<Vec<u8>, Response> {
     let declared = request.headers().get(header::CONTENT_LENGTH).and_then(|v| v.to_str().ok()?.parse::<usize>().ok());
     let too_large = |size: usize| {
@@ -213,7 +215,7 @@ async fn read_body_up_to(request: Request, max: usize) -> Result<Vec<u8>, Respon
 }
 
 async fn chat(app: &App, request: Request) -> Response {
-    let body = match read_body(request).await {
+    let body = match read_chat_body(request).await {
         Ok(body) => body,
         Err(answer) => return answer,
     };
@@ -238,7 +240,7 @@ async fn chat(app: &App, request: Request) -> Response {
 /// object per line as the Python Brain writes them (`json.dumps`), each sent as it happens, ending
 /// with `done`. On a Grid they include the working messages (D-MIND-16).
 async fn chat_stream(app: &Arc<App>, request: Request) -> Response {
-    let body = match read_body(request).await {
+    let body = match read_chat_body(request).await {
         Ok(body) => body,
         Err(answer) => return answer,
     };

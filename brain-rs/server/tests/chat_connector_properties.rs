@@ -369,7 +369,7 @@ async fn check(file: &Option<String>, turns: &[Turn], seen: &Mutex<Seen>) -> Res
             Arc::new(move |e: Value| events.lock().unwrap().push(e)) as Sink
         });
         let before = chats();
-        let (answer, actions) = brain.chat_turn_with(&ChatRequest { text: message.clone(), history: vec![] }, sink).await;
+        let (answer, actions) = brain.chat_turn_with(&ChatRequest { text: message.clone(), history: vec![], images: vec![] }, sink).await;
         let events = events.lock().unwrap().clone();
         let kind = |e: &Value| field_of(e, "type");
         let ChatAnswer::Reply(text) = answer else { return Err(TestCaseError::fail("no reply")) };

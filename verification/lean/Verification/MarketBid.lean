@@ -8,6 +8,9 @@ P-SUPPLY-05 (2026-12-08): a marketplace listing is reached only under its own Gr
     `acceptBid`  the bid (by id, listing, Grid) JOIN its listing ON listing_id AND the bid's grid_name
                  (no row: bid_not_found)
 
+P-SUPPLY-06 (2026-12-09): `placeBid` also requires the listing to be active (... AND status =
+'active'); a listing this Grid holds that is closed is refused (listing_not_active), nothing written.
+
 Several Grids share one database, so listing ids are not assumed unique across Grids. A Grid, a
 listing id and a bid id are numbers. Nothing is bounded.
 -/
@@ -17,6 +20,7 @@ namespace MarketBid
 structure Listing where
   id : Nat
   grid : Nat
+  active : Bool
 
 structure Bid where
   id : Nat
@@ -29,10 +33,15 @@ def find (ls : List Listing) (g l : Nat) : Option Listing :=
 
 def getListing (ls : List Listing) (g l : Nat) : Option Listing := find ls g l
 
-/-- `placeBid`: the new row copies the listing's id and Grid from the row found; `none` is
-listing_not_found (nothing written). -/
+/-- The active listing row a bid told Grid `g` finds for listing id `l` (the INSERT ... SELECT's
+WHERE listing_id AND grid_name AND status = 'active'). -/
+def findActive (ls : List Listing) (g l : Nat) : Option Listing :=
+  ls.find? (fun x => x.id == l && x.grid == g && x.active)
+
+/-- `placeBid`: the new row copies the listing's id and Grid from the active row found; `none` is
+listing_not_found or listing_not_active (nothing written). -/
 def placeBid (ls : List Listing) (bs : List Bid) (g l bidId : Nat) : Option (List Bid) :=
-  match find ls g l with
+  match findActive ls g l with
   | none => none
   | some x => some (⟨bidId, x.id, x.grid⟩ :: bs)
 
@@ -60,25 +69,47 @@ theorem find_none (ls : List Listing) (g l : Nat) (h : ∀ x ∈ ls, x.id = l �
   simp only [Bool.and_eq_true, beq_iff_eq] at hp
   exact h x hx hp.1 hp.2
 
+theorem findActive_spec (ls : List Listing) (g l : Nat) (x : Listing) (h : findActive ls g l = some x) :
+    x ∈ ls ∧ x.id = l ∧ x.grid = g ∧ x.active = true := by
+  unfold findActive at h
+  have hp := List.find?_some h
+  simp only [Bool.and_eq_true, beq_iff_eq] at hp
+  exact ⟨List.mem_of_find?_eq_some h, hp.1.1, hp.1.2, hp.2⟩
+
+theorem findActive_none (ls : List Listing) (g l : Nat)
+    (h : ∀ x ∈ ls, x.id = l → x.grid = g → x.active = true → False) : findActive ls g l = none := by
+  unfold findActive
+  rw [List.find?_eq_none]
+  intro x hx hp
+  simp only [Bool.and_eq_true, beq_iff_eq] at hp
+  exact h x hx hp.1.1 hp.1.2 hp.2
+
 /-- P-SUPPLY-05: a bid told a Grid that holds no listing with that id is refused and writes nothing. -/
 theorem placeBid_wrong_grid (ls : List Listing) (bs : List Bid) (g l i : Nat)
     (h : ∀ x ∈ ls, x.id = l → x.grid ≠ g) : placeBid ls bs g l i = none := by
   unfold placeBid
-  rw [find_none ls g l h]
+  rw [findActive_none ls g l (fun x hx hid hg _ => h x hx hid hg)]
+
+/-- P-SUPPLY-06: a bid on a listing id none of whose rows in this Grid is active is refused and
+writes nothing. -/
+theorem placeBid_not_active (ls : List Listing) (bs : List Bid) (g l i : Nat)
+    (h : ∀ x ∈ ls, x.id = l → x.grid = g → x.active = false) : placeBid ls bs g l i = none := by
+  unfold placeBid
+  rw [findActive_none ls g l (fun x hx hid hg ha => by rw [h x hx hid hg] at ha; cases ha)]
 
 /-- P-SUPPLY-05: a bid that is written adds exactly one row, and that row names the Grid it was
-told, which holds the listing. -/
+told, which holds the listing; P-SUPPLY-06: and that listing is active. -/
 theorem placeBid_own_grid (ls : List Listing) (bs bs' : List Bid) (g l i : Nat)
     (h : placeBid ls bs g l i = some bs') :
-    bs' = ⟨i, l, g⟩ :: bs ∧ ∃ x ∈ ls, x.id = l ∧ x.grid = g := by
+    bs' = ⟨i, l, g⟩ :: bs ∧ ∃ x ∈ ls, x.id = l ∧ x.grid = g ∧ x.active = true := by
   unfold placeBid at h
-  cases hf : find ls g l with
+  cases hf : findActive ls g l with
   | none => rw [hf] at h; cases h
   | some x =>
     rw [hf] at h
     cases h
-    obtain ⟨hm, hid, hg⟩ := find_spec ls g l x hf
-    exact ⟨by rw [hid, hg], x, hm, hid, hg⟩
+    obtain ⟨hm, hid, hg, ha⟩ := findActive_spec ls g l x hf
+    exact ⟨by rw [hid, hg], x, hm, hid, hg, ha⟩
 
 /-- P-SUPPLY-05: a read told another Grid finds nothing; what it finds is that Grid's. -/
 theorem getListing_wrong_grid (ls : List Listing) (g l : Nat) (h : ∀ x ∈ ls, x.id = l → x.grid ≠ g) :
@@ -132,6 +163,7 @@ theorem accept_cross_grid_never (ls : List Listing) (bs : List Bid) (g l i : Nat
 end MarketBid
 
 #print axioms MarketBid.placeBid_wrong_grid
+#print axioms MarketBid.placeBid_not_active
 #print axioms MarketBid.placeBid_own_grid
 #print axioms MarketBid.getListing_wrong_grid
 #print axioms MarketBid.getListing_own_grid
