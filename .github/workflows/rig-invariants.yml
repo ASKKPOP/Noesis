@@ -120,6 +120,9 @@ jobs:
       - name: D-WIKI-04 wiki integrity (front-matter, At-a-glance, one canonical per topic)
         run: node scripts/check-wiki.mjs
 
+      - name: D-SITE-04 every Portal page is reachable from the menu (no orphans, no phase tags)
+        run: node scripts/check-portal-routes.mjs
+
       - name: Every scripts/check-*.mjs gate is run by a workflow
         run: node scripts/check-gates-wired.mjs
 

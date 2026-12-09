@@ -207,7 +207,7 @@ export default function TipPanelInner({ nousId, onClose, onTipConfirmed }: TipPa
                 style={{
                     width: '100%',
                     background: isPending ? 'rgba(184,84,47,0.60)' : 'var(--terracotta)',
-                    color: '#faf6ec',
+                    color: 'var(--on-accent)',
                     border: 'none',
                     borderRadius: 6,
                     padding: '12px 0',

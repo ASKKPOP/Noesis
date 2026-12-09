@@ -69,7 +69,7 @@ export default function RegisterNousForm({ onFiled }: { onFiled: () => void }) {
                 type="submit" disabled={busy}
                 style={{
                     alignSelf: 'flex-start', padding: '9px 20px', borderRadius: 8, border: 'none', minHeight: 40,
-                    background: 'var(--terracotta-2)', color: '#fff', fontFamily: 'var(--sans-portal)',
+                    background: 'var(--terracotta-2)', color: 'var(--on-accent)', fontFamily: 'var(--sans-portal)',
                     fontSize: 14, fontWeight: 600, cursor: busy ? 'default' : 'pointer', opacity: busy ? 0.6 : 1,
                 }}
             >

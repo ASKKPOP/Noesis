@@ -153,3 +153,4 @@ import Verification.TotalSupply
 import Verification.PolisGate
 import Verification.MarketBid
 import Verification.WalletQR
+import Verification.PortalNav

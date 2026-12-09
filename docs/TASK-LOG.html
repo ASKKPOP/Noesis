@@ -65,6 +65,15 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio (Act) — 2026-12-09 · Portal redesign: six places, Orbital Night, public Help (D-SITE-04)</h2>
+  <p class="sub">Operator: “redesign web service by attached, do that report” (noesis-web-portal-redesign-2026-12-09.html; its recommended options taken: theme A with C as light mode, Help public, Notifications + Activity merged into Inbox, legal pages to the footer, Mac app look unchanged).</p>
+  <ul>
+    <li><b>Built</b> (branch <code>feat/portal-redesign</code>): one navigation map <code>dashboard/src/lib/portal-nav.ts</code>; new top bar (⌘K page search, Help, Inbox, account menu with light/dark), rail with Home · My Nous · Grids · Wallet · Community · Inbox (icons only under 1200 px), section tabs, footer, phone tab bar + More sheet; Orbital Night tokens (light: Civic Clean; embedded Mac view keeps parchment); Home rebuilt from <code>/me/overview</code> + activity; Help public; <code>/portal/docs</code>, <code>/portal/glossary</code> redirect into Help; orphan-page CI gate <code>scripts/check-portal-routes.mjs</code>.</li>
+    <li><b>Not built</b> (report items needing data that does not exist): civic duty bar (no Grid read route), search beyond Portal pages, unread badges, border/citizenship pages under Grids; R1 hex cleanup of the dark-Tailwind pages (polis, marketplace, library, notifications, civic map, onboard, landing) and R5/R6 (public landing restyle, prod screenshots) — R6 needs a deploy.</li>
+    <li><b>Checked</b> (class B, P-NAV-01/02; TLA+ N/A V-9.2 pure functions): Lean <code>Verification/PortalNav.lean</code> full <code>lake build</code> clean ×2, a false theorem rejected; property tests 9 × 2,000 cases, seeds 11 and 4242 plus random, each function broken once and caught (counterexamples kept); dashboard vitest 173 files / 1,346 tests ×2; <code>check-portal-routes</code> (failed on a real orphan before the redirect rule), <code>check-wiki</code>, <code>check-verification</code>, <code>check-gates-wired</code> OK; local browser at 1280, 960 and 390 px, dark and light, with the Grid stubbed in the browser only.</li>
+    <li><b>Docs</b>: wiki <code>2-concepts/city/portal.md</code> (“Finding your way after sign-in”), <code>1-design/decisions.md</code> D-SITE-04, <code>verification/PROPERTIES.md</code>.</li>
+  </ul>
+
   <h2>studio (Act) — 2026-12-09 · Genesis pass 65: four homes rebuilt to their design</h2>
   <p class="sub">Operator: “keep going genesis building” (rebuild allowed by “Yes, rebuild them”, 2026-12-08).</p>
   <ul>
