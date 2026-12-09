@@ -1,8 +1,10 @@
 import SwiftUI
 
 /// Home: everything about the Nous on one screen — whether it runs and on what, its clock, how it is, every goal and
-/// every task it set itself, its scheduled jobs and team board, its abilities, and what it remembers. Identity comes
-/// from the Rust core, the live parts from the running Brain, the task lists from the Brain's own files (read-only).
+/// every task it set itself, its scheduled jobs and team board, its life in the Grid, how it feels, what it does and
+/// perceives, its abilities, and what it remembers. Identity comes from the Rust core, the live parts from the
+/// running Brain, the task lists from the Brain's own files (read-only). The live parts were the Live State screen
+/// until 2026-12-08 (D-APP-15): one screen now, no second place to look.
 struct DashboardPane: View {
     @EnvironmentObject private var app: AppModel
     @EnvironmentObject private var brain: BrainProcess
@@ -68,9 +70,6 @@ struct DashboardPane: View {
                         scheduledCard
                         boardCard
                         modelCard
-                        abilitiesCard
-                        memoriesCard
-                        researchCard
                     }
                 } else {
                     HStack(alignment: .top, spacing: 16) {
@@ -89,11 +88,14 @@ struct DashboardPane: View {
                         }
                         .frame(width: 340, alignment: .top)
                     }
-                    LazyVGrid(columns: cards, alignment: .leading, spacing: 16) {
-                        abilitiesCard
-                        memoriesCard
-                        researchCard
-                    }
+                }
+                // Asked of the Brain only while it runs; it says itself when the Nous is in no Grid.
+                if brain.isRunning { LiveGridSection() }
+                LazyVGrid(columns: cards, alignment: .leading, spacing: 16) {
+                    liveCards
+                    abilitiesCard
+                    memoriesCard
+                    researchCard
                 }
             }
             .padding(24)
@@ -392,18 +394,96 @@ struct DashboardPane: View {
                 KeyValue(key: "Grid", value: s["grid_name"].text)
                 KeyValue(key: "Percepts", value: s["aisthesis"]["percept_count"].text)
                 KeyValue(key: "World size", value: s["aisthesis"]["world_size"].text)
-                let emotions = s["thymos"]["emotions"].fields.map { ($0.key, Double($0.value.text) ?? 0) }.filter { $0.1 > 0 }.sorted { $0.1 > $1.1 }
-                if emotions.isEmpty {
-                    Text("Calm — no strong emotions.").font(.callout).foregroundStyle(.secondary)
-                } else {
-                    ForEach(emotions.prefix(4), id: \.0) { name, v in
-                        HStack { Text(name.capitalized).font(.callout).frame(width: 90, alignment: .leading); Meter(value: v, tint: coral) }
-                    }
-                }
-                Button("Live State") { app.pane = .overview }.buttonStyle(.link)
             } else {
                 Text(brain.isRunning ? "Waiting for the Brain to answer." : "Start the Brain to see how it is.")
                     .font(.callout).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    // MARK: Live state
+
+    /// How the running Nous is right now, straight from its Brain's `/local/state`: shown only while it answers.
+    @ViewBuilder private var liveCards: some View {
+        if let s = live {
+            feelingCard(s)
+            goalPriorityCard(s)
+            personalityCard(s)
+            actionCard(s)
+            perceptionCard(s)
+        }
+    }
+
+    private func feelingCard(_ s: JSON) -> some View {
+        // The Brain's mood is the strongest emotion at 0.20 or more, else the resting mood.
+        let feeling = LiveStateText.feeling(
+            emotions: Dictionary(uniqueKeysWithValues: s["thymos"]["emotions"].fields.map { ($0.key, Double($0.value.text) ?? 0) }),
+            mood: s["mood"].text, baseline: nil)
+        return Card(title: "How it feels") {
+            InfoRow(label: "Right now", value: feeling.rightNow)
+            if !feeling.byNature.isEmpty { InfoRow(label: "By nature", value: feeling.byNature) }
+            if feeling.stirred.isEmpty {
+                Text("Every emotion is at rest (0.00). They rise when something stirs the Nous — a message, a goal reached, a refusal — and fade back.")
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            ForEach(feeling.stirred, id: \.name) { e in MeterRow(label: e.name.capitalized, value: e.level, tint: coral) }
+        }
+    }
+
+    private func goalPriorityCard(_ s: JSON) -> some View {
+        Card(title: "Goal priority") {
+            let goals = s["telos"]["active_goals"].items
+            let priorities = goals.map { Double($0["priority"].text) ?? 0 }
+            let focus = LiveStateText.focus(priorities)
+            if goals.isEmpty { Text("No active goals.").foregroundStyle(.secondary) }
+            ForEach(Array(goals.enumerated()), id: \.offset) { i, g in
+                let p = priorities[i]
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(g["description"].text).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                    HStack {
+                        Meter(value: p, tint: p <= LiveStateText.priorityFloor + 1e-9 ? .secondary : .blue)
+                        Text(String(format: "%.2f", p)).font(.caption.monospacedDigit()).foregroundStyle(.secondary).frame(width: 34, alignment: .trailing)
+                    }
+                    if let note = LiveStateText.goalNote(priority: p, isTop: focus == i) {
+                        Text(note).font(.caption).foregroundStyle(note == "focus" ? Color.blue : Color.secondary)
+                    }
+                }
+            }
+            if !goals.isEmpty {
+                Text("A goal's priority rises when it moves forward and fades towards 0.10 while it does not.")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private func personalityCard(_ s: JSON) -> some View {
+        Card(title: "Personality") {
+            ForEach(["openness", "conscientiousness", "extraversion", "agreeableness", "resilience", "ambition"], id: \.self) { k in
+                MeterRow(label: k.capitalized, value: Double(s["psyche"][k].text) ?? 0, tint: .purple)
+            }
+        }
+    }
+
+    private func actionCard(_ s: JSON) -> some View {
+        Card(title: "Action") {
+            InfoRow(label: "Total deeds", value: s["praxis"]["total_deeds"].text)
+            InfoRow(label: "Repertoire", value: s["praxis"]["repertoire_size"].text + " verbs")
+            let verbs = s["praxis"]["verb_counts"].fields.map { ($0.key, Double($0.value.text) ?? 0) }.sorted { $0.1 > $1.1 }
+            let top = verbs.first?.1 ?? 1
+            if verbs.isEmpty { Text("No deeds yet.").foregroundStyle(.secondary) }
+            ForEach(verbs.prefix(8), id: \.0) { verb, n in MeterRow(label: verb, value: n / max(top, 1), tint: .green, figure: String(Int(n))) }
+        }
+    }
+
+    private func perceptionCard(_ s: JSON) -> some View {
+        Card(title: "Perception") {
+            let percepts = s["aisthesis"]["percepts"].items
+            if percepts.isEmpty {
+                Text("Nothing perceived yet. Percepts come from the Grid's ticks; a Nous on its own perceives nothing.")
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            ForEach(Array(percepts.prefix(6).enumerated()), id: \.offset) { _, p in
+                HStack { Text(p["label"].text); Spacer(); Badge(text: p["kind"].text, tint: .teal) }.font(.callout)
             }
         }
     }

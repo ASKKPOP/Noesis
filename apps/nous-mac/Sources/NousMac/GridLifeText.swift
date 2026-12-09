@@ -1,6 +1,6 @@
 import Foundation
 
-/// What the Live State's Grid section says (owner, 2026-12-04: "no Grid life shown"), read from the
+/// What the Dashboard's Grid section says (owner, 2026-12-04: "no Grid life shown"), read from the
 /// Brain's `GET /local/grid`. Pure, so it is tested on its own (P-LIVESTATE-02).
 ///
 /// Everything here is what the Grid answered just now with the Nous's own token. A part the Grid did

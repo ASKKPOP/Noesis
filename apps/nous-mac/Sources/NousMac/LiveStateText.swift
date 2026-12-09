@@ -1,6 +1,6 @@
 import Foundation
 
-/// What the Live State screen says about feelings and goals, read the way the Brain reads them
+/// What the Dashboard's live cards say about feelings and goals, read the way the Brain reads them
 /// (owner, 2026-12-04: "numbers that disagree"). Pure, so it is tested on its own.
 ///
 /// The Brain's mood (`EmotionalState.current_mood`) is the strongest emotion when one is at 0.20 or
