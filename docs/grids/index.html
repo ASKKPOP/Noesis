@@ -800,6 +800,21 @@ function panelTexture(base, seed) { // hull plates: subtle tone variation + seam
   for (let i = 0; i <= 512; i += 64) { g.beginPath(); g.moveTo(0, i); g.lineTo(512, i); g.stroke(); }
   const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t;
 }
+// the modules' own plating (operator 2026-12-08): white plates in slightly different tones with dark seams and a
+// service hatch on some, so a module's finish (its instance colour) shows through as plated hull, not flat paint
+let PLATE_TEX = null;
+function plateTexture() {
+  if (PLATE_TEX) return PLATE_TEX;
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), PW = 32, PH = 64;
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 8; i++) for (let j = 0; j < 4; j++) { const v = hash(i, j, 31, 4), x = i * PW, y = j * PH;
+    g.fillStyle = 'rgba(0,0,0,' + (0.22 * v) + ')'; g.fillRect(x, y, PW, PH);
+    if (v > 0.8) { g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(x + 8, y + 20, 16, 24); } }
+  g.fillStyle = 'rgba(0,0,0,.45)';
+  for (let i = 0; i < 8; i++) g.fillRect(i * PW, 0, 2, 256);
+  for (let j = 0; j < 4; j++) g.fillRect(0, j * PH, 256, 2);
+  const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; PLATE_TEX = t; return t;
+}
 function foilTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
   for (let i = 0; i < 256; i += 2) for (let j = 0; j < 256; j += 2) { const v = vnoise(i / 9, j / 9, 0, 5); const k = 150 + 100 * v; g.fillStyle = 'rgb(' + k + ',' + (k * 0.78 | 0) + ',' + (k * 0.38 | 0) + ')'; g.fillRect(i, j, 2, 2); }
@@ -1056,10 +1071,12 @@ const LOOK_LAYERS = []; // detail drawn only in High quality (filled as the stat
 const LOOK_SWAPS = []; // meshes drawn with a finer geometry in High quality and a coarser one in Light
 function applyLook() { const hi = quality === 'high'; LOOK_LAYERS.forEach(o => { o.visible = hi; }); LOOK_SWAPS.forEach(w => { w.mesh.geometry = hi ? w.hi : w.lo; }); }
 // deck plating for a wing's two faces: plates with seams, a walkway stripe and tie-down points, one tile = DECK_TILE m
-function deckTexture(base, seed) {
+function deckTexture(base, seed, accent) {
   const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'), P = 512 / 8; // 8 plates of 3 m per tile
   g.fillStyle = base; g.fillRect(0, 0, 512, 512);
-  for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { const v = hash(i, j, seed, 9); g.fillStyle = 'rgba(' + (v > .5 ? '255,255,255' : '0,0,0') + ',' + (0.025 + 0.05 * Math.abs(v - .5)) + ')'; g.fillRect(i * P, j * P, P, P); }
+  for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { const v = hash(i, j, seed, 9); g.fillStyle = 'rgba(' + (v > .5 ? '255,255,255' : '0,0,0') + ',' + (accent ? 0.04 + 0.2 * Math.abs(v - .5) : 0.025 + 0.05 * Math.abs(v - .5)) + ')'; g.fillRect(i * P, j * P, P, P); }
+  // a skinned wing (operator 2026-12-08): some plates in the wing's second finish, and a lane in it along the wing
+  if (accent) { g.fillStyle = accent; for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) if (hash(i, j, seed, 17) < 0.14) { g.globalAlpha = 0.6; g.fillRect(i * P, j * P, P, P); } g.globalAlpha = 0.7; g.fillRect(0, 120, 512, 8); g.globalAlpha = 1; }
   g.strokeStyle = 'rgba(0,0,0,.42)'; g.lineWidth = 2;
   for (let i = 0; i <= 512; i += P) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 512); g.stroke(); g.beginPath(); g.moveTo(0, i); g.lineTo(512, i); g.stroke(); }
   g.fillStyle = 'rgba(0,0,0,.35)'; for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) for (const [dx, dy] of [[6, 6], [P - 6, 6], [6, P - 6], [P - 6, P - 6]]) g.fillRect(i * P + dx - 1.5, j * P + dy - 1.5, 3, 3); // rivets
@@ -1077,11 +1094,13 @@ function deckTexture(base, seed) {
 M.deckIn = new T.MeshStandardMaterial({ color: 0xc9cdd4, map: deckTexture('#c4c8cf', 11), metalness: 0.55, roughness: 0.42 });
 // each wing's own hull skin (EXTERIOR.md): white plating on the home and office wings, weathered dark on the cargo wing,
 // gunmetal on the workshop wing, light grey on the plant wing; a wing not listed keeps the shared deck plating
-const SKIN = { A: '#e9e7e2', B: '#eeece8', C: '#5e4d40', D: '#dddbd6', E: '#41464d', F: '#d3d6d8' };
+// (operator 2026-12-08: no two wings in the same paint) [plating, second finish]: A white ceramic and slate, B titanium
+// and gold foil, C weathered dark and oxide, D slate and ivory, E gunmetal and copper, F light grey and teal anodise
+const SKIN = { A: ['#e9e7e2', '#66798f'], B: ['#b5a892', '#cc9e4d'], C: ['#5e4d40', '#8c4033'], D: ['#8a95a3', '#ded4bd'], E: ['#3b4047', '#b87347'], F: ['#cfd3d6', '#336673'] };
 const SKIN_MAT = new Map();
 function wingDeck(a, inner) {
   const base = Object.hasOwn(SKIN, a.id) ? SKIN[a.id] : null; if (!base) return inner ? M.deckIn : M.deckOut;
-  const key = a.id + (inner ? 'i' : 'o'); if (!SKIN_MAT.has(key)) SKIN_MAT.set(key, new T.MeshStandardMaterial({ color: 0xffffff, map: deckTexture(base, inner ? 21 : 22), metalness: 0.5, roughness: 0.45 }));
+  const key = a.id + (inner ? 'i' : 'o'); if (!SKIN_MAT.has(key)) SKIN_MAT.set(key, new T.MeshStandardMaterial({ color: 0xffffff, map: deckTexture(base[0], inner ? 21 : 22, base[1]), metalness: 0.5, roughness: 0.45 }));
   return SKIN_MAT.get(key);
 }
 M.deckOut = new T.MeshStandardMaterial({ color: 0x8a919c, map: deckTexture('#80868f', 12), metalness: 0.6, roughness: 0.5 });
@@ -1253,48 +1272,144 @@ function crustLayer(name, rows, k, rad, color, facade) {
   mesh.frustumCulled = false; mesh.castShadow = mesh.receiveShadow = true; mesh.name = 'crust:' + name;
   return mesh;
 }
-// ---------- each wing's module form (operator 2026-12-04; EXTERIOR.md) ----------
-// A landed exterior block keeps its exact volume; what stands in it is drawn in its wing's form: A a hab pod, B a faceted
-// armour pod, C a stack of cargo containers, D banded cylinders end to end, E an armoured hall with heat vents and a fan
-// radiator, F tanks and radiator fins. blockForm is pure: the parts in the block's own frame (x along the wing, y out of
-// the hull from the mount's foot, z across), every one inside [-L/2, L/2] x [0, H] x [-W/2, W/2]. p: 'box', 'cyl' (axis
-// along x, 24 sides), 'cyl8' (8 sides), 'disc' (axis along y). Colours are armour tones, cargo colours (wing C only) or a
-// light (glow); never a window.
+// ---------- each wing's module forms (operator 2026-12-04 and 2026-12-08; EXTERIOR.md) ----------
+// A landed exterior block keeps its exact volume; what stands in it is drawn as a station module, never a building.
+// Each wing has three forms and a palette of hull finishes, chosen by the block's hash, so a wing reads as many
+// modules built at different times and not one repeated shape in one paint:
+//   A hab: a capsule with stepped end caps and ribs, twin pods on a node, or stepped drums;
+//   B office: a faceted pod, stepped drums, or a faceted hull with a dorsal turret;
+//   C cargo: stacked containers, a row of silos, or containers under a gantry;
+//   D hab: banded cylinders end to end, stepped drums, or twin pods;
+//   E workshop: a foundry hull with furnace mouths and radiator fins, a manifold with heat stacks, or a press hull
+//     with side tanks (operator 2026-12-08: no box hall, it read as an Earth house);
+//   F plant: tanks and radiator fins, a tank farm, or a heat exchanger.
+// blockForm is pure: the parts in the block's own frame (x along the wing, y out of the hull from the mount's foot,
+// z across), every one inside [-L/2, L/2] x [0, H] x [-W/2, W/2]. p: 'box', 'cyl' (axis along x, 24 sides), 'cyl8'
+// (8 sides), 'disc' (axis along y). Colours are hull finishes, cargo colours (wing C only) or a light (glow); never
+// a window.
 const FORM_SKIRT = 0.55;
 const CARGO = [[0.85, 0.41, 0.18], [0.18, 0.56, 0.62], [0.9, 0.85, 0.75], [0.29, 0.33, 0.39], [0.54, 0.29, 0.16], [0.75, 0.34, 0.23], [0.24, 0.48, 0.54]];
 const BANDS = [[0.69, 0.38, 0.23], [0.31, 0.43, 0.54], [0.54, 0.42, 0.29], [0.42, 0.36, 0.48]];
 const POD = [0.93, 0.93, 0.91], SHELL = [0.94, 0.93, 0.91], DARK = [0.24, 0.26, 0.29], GUN = [0.29, 0.31, 0.34], CYAN = [0.44, 0.85, 1], AMBER = [1, 0.54, 0.23], TANK = [0.95, 0.95, 0.94], FIN = [0.79, 0.8, 0.82];
+// hull finishes: ivory ceramic, titanium, slate, carbon, copper foil, gold foil, oxide primer, teal anodise, steel
+const IVORY = [0.87, 0.83, 0.74], TITAN = [0.64, 0.6, 0.54], SLATE = [0.4, 0.48, 0.58], CARBON = [0.15, 0.16, 0.18], COPPER = [0.72, 0.45, 0.28], GOLD = [0.8, 0.62, 0.3], OXIDE = [0.55, 0.25, 0.2], TEAL = [0.2, 0.4, 0.45], STEEL = [0.54, 0.57, 0.61];
+// per wing: the hull finishes, the trim finishes (ribs, caps, belts) and the light
+const FINISH = {
+  A: { hull: [POD, IVORY, SLATE, TITAN, POD], trim: [GUN, COPPER, SLATE, DARK], glow: CYAN },
+  B: { hull: [TITAN, SHELL, CARBON, SLATE, GOLD], trim: [DARK, GOLD, GUN, CARBON], glow: CYAN },
+  C: { hull: CARGO, trim: [GUN, DARK], glow: CYAN },
+  D: { hull: [IVORY, OXIDE, POD, SLATE, TITAN], trim: BANDS, glow: CYAN },
+  E: { hull: [GUN, STEEL, OXIDE, GUN, TITAN], trim: [CARBON, COPPER, DARK], glow: AMBER },
+  F: { hull: [TANK, GOLD, TEAL, FIN, COPPER], trim: [GUN, FIN, DARK], glow: CYAN },
+};
 function blockForm(wing, b, hh) {
   const L = Math.max(0.2, Number(b.L) || 0), W = Math.max(0.2, Number(b.W) || 0), H = Math.max(0.2, Number(b.H) || 0), out = [];
+  const fin = Object.hasOwn(FINISH, wing) ? FINISH[wing] : null; if (!fin) return out;
   const y0 = Math.min(FORM_SKIRT, H * 0.4), hy = H - y0, rmax = Math.min(hy, W) / 2;
   const push = (p, c, sz, col, glow) => out.push({ p, c, s: sz, col, glow: !!glow });
-  if (wing === 'A') {        // a hab pod with a light band at its middle
-    const r = rmax * 0.92, cy = y0 + rmax;
-    push('cyl', [0, cy, 0], [L - Math.min(1, L * 0.1), 2 * r, 2 * r], POD); // a gap at each end: one pod per block, not a pipe
-    push('cyl', [0, cy, 0], [Math.min(0.8, L * 0.08), 2 * rmax, 2 * rmax], CYAN, true);
-  } else if (wing === 'B') { // a faceted armour pod, its ends lit
-    const r = rmax * 0.93, cy = y0 + rmax, e = Math.min(0.4, L * 0.05);
-    push('cyl8', [0, cy, 0], [L - 2 * e, 2 * r, 2 * r], SHELL);
-    for (const sg of [-1, 1]) push('cyl8', [sg * (L / 2 - e / 2), cy, 0], [e, 2 * rmax, 2 * rmax], CYAN, true);
-  } else if (wing === 'C') { // cargo containers stacked in rows, colour by kind of goods
-    const nx = Math.max(1, Math.min(8, Math.floor(L / 3.1))), nz = Math.max(1, Math.min(4, Math.floor(W / 4.8))), ny = Math.max(1, Math.min(4, Math.floor(hy / 2.7)));
-    const cx = L / nx, cz = W / nz, cyh = hy / ny;
-    for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) { const stack = 1 + Math.floor(hh(40 + i * 7 + k) * ny);
-      for (let j = 0; j < stack; j++) push('box', [-L / 2 + (i + 0.5) * cx, y0 + (j + 0.5) * cyh, -W / 2 + (k + 0.5) * cz], [cx * 0.9, cyh * 0.92, cz * 0.9], CARGO[Math.floor(hh(60 + i * 11 + k * 3 + j) * CARGO.length)]); }
-  } else if (wing === 'D') { // banded cylinder modules joined end to end
-    const n = L > 24 ? 3 : L > 8 ? 2 : 1, gap = n > 1 ? Math.min(0.8, L * 0.05) : 0, seg = (L - gap * (n - 1)) / n, r = rmax * 0.92, cy = y0 + rmax, band = BANDS[Math.floor(hh(70) * BANDS.length)];
-    for (let i = 0; i < n; i++) { const x = -L / 2 + i * (seg + gap) + seg / 2;
-      push('cyl', [x, cy, 0], [seg, 2 * r, 2 * r], POD);
-      push('cyl', [x - seg / 2 + Math.min(0.5, seg * 0.1) / 2, cy, 0], [Math.min(0.5, seg * 0.1), 2 * rmax, 2 * rmax], band);
-      if (i < n - 1) push('cyl', [x + seg / 2 + gap / 2, cy, 0], [gap, r, r], GUN); }
-  } else if (wing === 'E') { // an armoured hall (the chamfered body is the crust layer), heat vents, a fan radiator on top
-    for (let k = 0; k < 3; k++) push('box', [-L * 0.25 + k * L * 0.25, y0 + hy * 0.25, W / 2 - 0.03], [L * 0.16, Math.min(0.18, hy * 0.08), 0.05], AMBER, true);
-    const fr = Math.min(L, W) * 0.22; push('disc', [0, H - 0.05, 0], [2 * fr, 0.1, 2 * fr], FIN); push('disc', [0, H - 0.08, 0], [2 * fr * 1.18, 0.04, 2 * fr * 1.18], AMBER, true); // a steel fan housing on the gunmetal roof, its amber rim showing round it
-  } else if (wing === 'F') { // two tanks along the block, radiator fins across its far end
-    const r = Math.min(hy / 2, W / 4) * 0.9, tl = L * 0.55;
-    for (const sg of [-1, 1]) push('cyl', [-L / 2 + tl / 2 + L * 0.03, y0 + r, sg * W / 4], [tl, 2 * r, 2 * r], TANK);
-    const n = Math.max(1, Math.floor(L * 0.35 / 0.9)), slot = L * 0.35 / n;
-    for (let i = 0; i < n; i++) push('box', [L / 2 - L * 0.35 + (i + 0.5) * slot, y0 + hy * 0.45, 0], [Math.min(0.12, slot * 0.5), hy * 0.9, W * 0.9], FIN);
+  const pick = (list, k) => list[Math.min(list.length - 1, Math.floor(hh(k) * list.length))];
+  const hull = pick(fin.hull, 91), trim = pick(fin.trim, 92), kind = Math.min(2, Math.floor(hh(90) * 3));
+  // a pressure vessel along x inside the radius R: the hull, a stepped cap at each end, `ribs` ribs, a thin light belt
+  // round the hull near each end when `belt` is set
+  const vessel = (p, x, len, R, cy, cz, col, ribs, belt) => {
+    const r = R * 0.92, cap = Math.min(len * 0.12, R * 0.7), body = len - 2 * cap;
+    push(p, [x, cy, cz], [body, 2 * r, 2 * r], col);
+    for (const sg of [-1, 1]) {
+      push(p, [x + sg * (body / 2 + cap * 0.25), cy, cz], [cap * 0.5, 1.5 * r, 1.5 * r], col);
+      push(p, [x + sg * (body / 2 + cap * 0.75), cy, cz], [cap * 0.5, 0.95 * r, 0.95 * r], trim);
+      if (belt) push(p, [x + sg * body * 0.3, cy, cz], [Math.min(0.15, body * 0.02), 1.9 * R, 1.9 * R], fin.glow, true);
+    }
+    const rw = Math.min(0.3, body * 0.04);
+    for (let i = 0; i < ribs; i++) push(p, [x + (-0.5 + (i + 1) / (ribs + 1)) * body * 0.8, cy, cz], [rw, 2 * R * 0.97, 2 * R * 0.97], trim);
+  };
+  // a stepped drum standing on y from yb, hgt tall, D across: a base, a belt (a thin light under it when `lit`, only its rim showing), a shoulder, a cap
+  const drum = (x, z, D, yb, hgt, col, lit) => {
+    push('disc', [x, yb + hgt * 0.26, z], [D * 0.94, hgt * 0.52, D * 0.94], col);
+    push('disc', [x, yb + hgt * 0.57, z], [D, hgt * 0.06, D], trim);
+    if (lit) push('disc', [x, yb + hgt * 0.53, z], [D * 0.97, hgt * 0.02, D * 0.97], fin.glow, true);
+    push('disc', [x, yb + hgt * 0.74, z], [D * 0.72, hgt * 0.24, D * 0.72], col);
+    push('disc', [x, yb + hgt * 0.93, z], [D * 0.4, hgt * 0.14, D * 0.4], trim);
+  };
+  // drums in a row along the block, joined by a low duct
+  const drums = (col, lit) => {
+    const n = L > 2.6 * W ? 3 : L > 1.6 * W ? 2 : 1, slot = L / n, D = Math.min(slot, W) * 0.94;
+    if (n > 1) push('cyl', [0, y0 + hy * 0.2, 0], [L - slot, rmax * 0.5, rmax * 0.5], trim);
+    for (let i = 0; i < n; i++) drum(-L / 2 + (i + 0.5) * slot, 0, D, y0, hy * (i % 2 ? 0.82 : 1), col, lit);
+  };
+  // two pods side by side on a node
+  const twin = (p, col) => {
+    const R = Math.min(hy / 2, W / 4), d = Math.min(L * 0.3, W * 0.5);
+    for (const sg of [-1, 1]) vessel(p, 0, L - Math.min(1, L * 0.1), R, y0 + R, sg * W / 4, col, 1, false);
+    push('disc', [0, y0 + R * 0.85, 0], [d, R * 1.7, d], trim);
+    push('disc', [0, y0 + R * 1.73, 0], [d * 0.3, R * 0.06, d * 0.3], fin.glow, true);
+  };
+  if (wing === 'A') {
+    if (kind === 0) { vessel('cyl', 0, L - Math.min(1, L * 0.1), rmax, y0 + rmax, 0, hull, 2, false); push('cyl', [0, y0 + rmax, 0], [Math.min(0.25, L * 0.03), 2 * rmax, 2 * rmax], CYAN, true); } // a hab capsule, a light band at its middle
+    else if (kind === 1) twin('cyl', hull);
+    else drums(hull, true);
+  } else if (wing === 'B') {
+    if (kind === 0) vessel('cyl8', 0, L - Math.min(0.8, L * 0.08), rmax, y0 + rmax, 0, hull, 1, true); // a faceted pod with two light belts
+    else if (kind === 1) drums(hull, true);
+    else { // a faceted hull with a dorsal turret
+      const R = Math.min(hy * 0.35, W / 2), yt = y0 + 1.8 * R, D = Math.min(L * 0.4, W * 0.6);
+      vessel('cyl8', 0, L - Math.min(0.8, L * 0.08), R, y0 + R, 0, hull, 2, false);
+      drum(0, 0, D, yt, H - yt, hull, true);
+    }
+  } else if (wing === 'C') { // cargo: colour by kind of goods
+    const gantry = kind === 2 && hy > 1.6, hc = gantry ? hy - 0.4 : hy;
+    if (kind === 1) { // a row of silos
+      const nx = Math.max(1, Math.min(8, Math.floor(L / 4.2))), nz = Math.max(1, Math.min(3, Math.floor(W / 4.2))), cx = L / nx, cz = W / nz, D = Math.min(cx, cz) * 0.9;
+      for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) { const x = -L / 2 + (i + 0.5) * cx, z = -W / 2 + (k + 0.5) * cz, hs = hy * (0.6 + 0.3 * hh(40 + i * 7 + k));
+        push('disc', [x, y0 + hs / 2, z], [D, hs, D], CARGO[Math.floor(hh(60 + i * 11 + k * 3) * CARGO.length)]);
+        push('disc', [x, y0 + hs + hy * 0.04, z], [D * 0.55, hy * 0.08, D * 0.55], trim); }
+    } else { // containers stacked in rows, under a gantry on some blocks
+      const nx = Math.max(1, Math.min(8, Math.floor(L / 3.1))), nz = Math.max(1, Math.min(4, Math.floor(W / 4.8))), ny = Math.max(1, Math.min(4, Math.floor(hc / 2.7)));
+      const cx = L / nx, cz = W / nz, cyh = hc / ny;
+      for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) { const stack = 1 + Math.floor(hh(40 + i * 7 + k) * ny);
+        for (let j = 0; j < stack; j++) push('box', [-L / 2 + (i + 0.5) * cx, y0 + (j + 0.5) * cyh, -W / 2 + (k + 0.5) * cz], [cx * 0.9, cyh * 0.92, cz * 0.9], CARGO[Math.floor(hh(60 + i * 11 + k * 3 + j) * CARGO.length)]); }
+      if (gantry) { const pw = Math.min(0.3, L * 0.04);
+        for (const sg of [-1, 1]) push('box', [sg * (L / 2 - pw / 2), y0 + hy / 2, 0], [pw, hy, W * 0.96], trim);
+        push('box', [0, H - 0.15, 0], [L - 2 * pw, 0.3, Math.min(0.5, W * 0.2)], trim); }
+    }
+  } else if (wing === 'D') {
+    if (kind === 0) { // banded cylinder modules joined end to end
+      const n = L > 24 ? 3 : L > 8 ? 2 : 1, gap = n > 1 ? Math.min(0.8, L * 0.05) : 0, seg = (L - gap * (n - 1)) / n, r = rmax * 0.92, cy = y0 + rmax;
+      for (let i = 0; i < n; i++) { const x = -L / 2 + i * (seg + gap) + seg / 2;
+        push('cyl', [x, cy, 0], [seg, 2 * r, 2 * r], hull);
+        push('cyl', [x - seg / 2 + Math.min(0.5, seg * 0.1) / 2, cy, 0], [Math.min(0.5, seg * 0.1), 2 * rmax, 2 * rmax], trim);
+        if (i < n - 1) push('cyl', [x + seg / 2 + gap / 2, cy, 0], [gap, r, r], GUN); }
+    } else if (kind === 1) drums(hull, false);
+    else twin('cyl8', hull);
+  } else if (wing === 'E') {
+    if (kind === 0) { // a foundry hull: eight-sided, framed, a furnace mouth at each end, radiator fins along its back
+      push('cyl8', [0, y0 + hy * 0.39, 0], [L * 0.8, hy * 0.78, W * 0.9], hull);
+      for (let i = -1; i <= 1; i++) push('cyl8', [i * L * 0.26, y0 + hy * 0.42, 0], [Math.min(0.4, L * 0.04), hy * 0.84, W * 0.97], trim);
+      for (const sg of [-1, 1]) { push('cyl8', [sg * L * 0.44, y0 + hy * 0.39, 0], [L * 0.08, hy * 0.6, W * 0.7], CARBON); push('cyl8', [sg * L * 0.4875, y0 + hy * 0.39, 0], [L * 0.015, hy * 0.28, W * 0.3], AMBER, true); }
+      const n = Math.max(1, Math.min(14, Math.floor(L * 0.6 / 0.8))), slot = L * 0.6 / n;
+      for (let i = 0; i < n; i++) push('box', [-L * 0.3 + (i + 0.5) * slot, y0 + hy * 0.88, 0], [Math.min(0.12, slot * 0.5), hy * 0.2, W * 0.5], FIN);
+      push('box', [0, y0 + hy * 0.795, 0], [L * 0.6, hy * 0.03, W * 0.06], AMBER, true);
+    } else if (kind === 1) { // a manifold with heat stacks
+      const n = L > 2.4 * W ? 3 : L > 1.4 * W ? 2 : 1, slot = L / n, D = Math.min(slot, W) * 0.8;
+      push('box', [0, y0 + hy * 0.12, 0], [L * 0.96, hy * 0.24, W * 0.8], hull);
+      for (let i = 0; i < n; i++) drum(-L / 2 + (i + 0.5) * slot, 0, D, y0 + hy * 0.24, hy * (i % 2 ? 0.6 : 0.76), hull, true);
+    } else { // a press hull with a tank along each side
+      const R = Math.min(W * 0.12, hy * 0.25);
+      push('cyl8', [0, y0 + hy * 0.45, 0], [L * 0.9, hy * 0.9, W * 0.5], hull);
+      for (const sg of [-1, 1]) { push('cyl8', [sg * L * 0.46, y0 + hy * 0.45, 0], [L * 0.06, hy * 0.6, W * 0.34], CARBON); vessel('cyl', 0, L * 0.7, R, y0 + R, sg * (W / 2 - R), trim, 2, false); }
+      push('box', [0, y0 + hy * 0.93, 0], [L * 0.4, hy * 0.06, W * 0.05], AMBER, true);
+    }
+  } else if (wing === 'F') {
+    if (kind === 0) { // two tanks along the block, radiator fins across its far end
+      const r = Math.min(hy / 2, W / 4) * 0.9, tl = L * 0.55;
+      for (const sg of [-1, 1]) push('cyl', [-L / 2 + tl / 2 + L * 0.03, y0 + r, sg * W / 4], [tl, 2 * r, 2 * r], hull);
+      const n = Math.max(1, Math.floor(L * 0.35 / 0.9)), slot = L * 0.35 / n;
+      for (let i = 0; i < n; i++) push('box', [L / 2 - L * 0.35 + (i + 0.5) * slot, y0 + hy * 0.45, 0], [Math.min(0.12, slot * 0.5), hy * 0.9, W * 0.9], FIN);
+    } else if (kind === 1) drums(hull, false); // a tank farm
+    else { // a heat exchanger: plates across a core pipe
+      const n = Math.max(2, Math.min(24, Math.floor(L / 0.7))), slot = L * 0.9 / n;
+      push('cyl', [0, y0 + hy / 2, 0], [L * 0.98, rmax * 0.6, rmax * 0.6], hull);
+      for (let i = 0; i < n; i++) push('box', [-L * 0.45 + (i + 0.5) * slot, y0 + hy / 2, 0], [Math.min(0.1, slot * 0.4), hy * 0.96, W * 0.96], i % 4 === 0 ? trim : FIN);
+    }
   }
   return out;
 }
@@ -1313,15 +1428,15 @@ const CRUST = {};
     const hh = k => hash(i, a.id.charCodeAt(0), 5, k);
     // armour tones only: light armour, white armour, mid armour, dark machine (no bronze, no Earth materials)
     const ARM = [[0.79, 0.80, 0.83], [0.92, 0.92, 0.89], [0.54, 0.57, 0.61], [0.23, 0.25, 0.27]];
-    const tone = a.id === 'E' ? ARM[hh(36) < 0.2 ? 2 : 3] : ARM[Math.min(3, Math.floor(hh(36) * 4))]; // wing E: gunmetal halls (EXTERIOR.md)
+    const tone = ARM[Math.min(3, Math.floor(hh(36) * 4))];
     const lit = Math.max(0, Math.min(1, Number(b.lit) || 0)), seed = Math.floor(hh(38) * 997);
     const at = h => foot.clone().addScaledVector(n, h);
     PICK_PTS.push({ p: at(b.H / 2), info: { type: 'block', a, b, i } });
     // the standoff mount: a dark frame narrower than the module, bolted to the hull (never a wider plinth)
     skirt.push([at(SKIRT_H / 2), q, [Math.max(0.6, b.L - 1.2), SKIRT_H, Math.max(0.6, b.W - 1.2)], [0.23, 0.25, 0.27], 0, seed]);
-    // the module: wing E's armoured hall is the chamfered armour body; other wings draw their form (blockForm)
+    // the module: every wing of the plan draws its form (blockForm); a wing with no form is a chamfered armour body
     const form = blockForm(a.id, b, hh); FORMS.push({ wing: a.id, b, parts: form, foot, q, t, n, c });
-    if (a.id === 'E' || !form.length) body.push([at(SKIRT_H + (b.H - SKIRT_H) / 2), q, [b.L, b.H - SKIRT_H, b.W], tone, lit, seed]);
+    if (!form.length) body.push([at(SKIRT_H + (b.H - SKIRT_H) / 2), q, [b.L, b.H - SKIRT_H, b.W], tone, lit, seed]);
   });
   CRUST.blocks = crustLayer('body', body, 1, 0.5, 0xffffff, true); // first: tests find the crust by its count; k = 1 is a 45° chamfer
   CRUST.tiers = crustLayer('tier', tier, 1, 0.5, 0xffffff, true); // none: no setback tiers on a space module
@@ -1336,7 +1451,7 @@ const CRUST = {};
   FORMS.forEach(f => f.parts.forEach(pt => { const key = pt.p + (pt.glow ? '|glow' : ''); if (!bins.has(key)) bins.set(key, []); bins.get(key).push([f, pt]); }));
   CRUST.forms = [];
   for (const [key, list] of bins) {
-    const [prim, glow] = key.split('|'), mat = glow ? new T.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }) : new T.MeshStandardMaterial({ color: 0xffffff, metalness: 0.45, roughness: 0.48 });
+    const [prim, glow] = key.split('|'), mat = glow ? new T.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }) : new T.MeshStandardMaterial({ color: 0xffffff, map: plateTexture(), metalness: 0.45, roughness: 0.48 });
     const mesh = new T.InstancedMesh(GEO[prim], mat, list.length);
     list.forEach(([f, pt], i) => {
       P.copy(f.foot).addScaledVector(f.t, pt.c[0]).addScaledVector(f.n, pt.c[1]).addScaledVector(f.c, pt.c[2]);
