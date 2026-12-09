@@ -8,6 +8,8 @@ import XCTest
 /// P-WALLETQR-02: the app is signed in by QR only when the Grid accepted the wallet's signature for the
 ///   wallet that was asked; every other run leaves it signed out with no session kept, and the connection
 ///   to the wallet is always closed (generated runs; NOUS_TEST_SEED fixes them, the seed is printed).
+/// P-WALLETQR-04: closing the panel or the time limit ends a run, a second start while one shows does nothing,
+///   and every run closes its wallet connection.
 /// P-WALLETQR-03: Keccak-256 and the EIP-55 address form equal ethers' (same fixture).
 @MainActor
 final class WalletQRTests: XCTestCase {
