@@ -5648,14 +5648,27 @@ Operator, 2026-12-08: the surface is "gray (white tone), need various surface co
 
 | Wing | Forms (one per block) | Hull finishes | Deck: plating, second finish |
 |---|---|---|---|
-| A · residential | a cluster of hab blocks; terraces; segments wall to wall with a ridge | white ceramic, ivory, slate, titanium | white, slate |
-| B · business | a finer, lower armour cluster; segments with a ridge; terraces | titanium, white, carbon, slate, gold foil | titanium, gold foil |
-| C · shopping | stacked containers; crate bays; containers under a gantry | cargo colours (this wing only) | weathered dark, oxide |
-| D · residential | banded segments; a fine cluster; terraces | ivory, oxide, white, slate, titanium | slate, ivory |
-| E · manufacture | a foundry hull with furnace housings and radiator fins; a manifold slab with square heat stacks; a press hull with a tank block along each side | gunmetal, steel, oxide, titanium | gunmetal, copper |
-| F · infrastructure | two tank blocks and radiator fins; a tank farm of tank blocks; a heat exchanger (plates on a core block) | white, gold foil, teal, light grey, copper | light grey, teal |
+| A · residential | a cluster of hab blocks; terraces; segments wall to wall with a ridge | bone-stone, plate, dark, mid | bone-stone, dark |
+| B · business | a finer, lower armour cluster; segments with a ridge; terraces | mid, bone-stone, soot, dark | mid-plate, dark grey |
+| C · shopping | stacked containers; crate bays; containers under a gantry | cargo tones (this wing only): bone-stone, mid, dark greys | dark, dark grey |
+| D · residential | banded segments; a fine cluster; terraces | plate, dark grey, bone-stone, dark, mid | mid, bone-stone |
+| E · manufacture | a foundry hull with furnace housings and radiator fins; a manifold slab with square heat stacks; a press hull with a tank block along each side | olive-charcoal, mid, dark grey | olive-charcoal, dark grey |
+| F · infrastructure | two tank blocks and radiator fins; a tank farm of tank blocks; a heat exchanger (plates on a core block) | bone-stone, plate, mid, dark, dark grey | plate, olive-charcoal |
 
-**2026-12-09 (D-V3-58).** Operator: "all surface color / base color do not use white or light gray all of them, use attached image color". The finishes in the table below are now tones of the reference image: sand, taupe, umber, charcoal and soot, with rust and oxide red as the only accents. White ceramic, ivory, light grey, slate, teal and gold foil are gone. Lights and the inside of rooms are unchanged.
+**2026-12-09 (D-V3-58), the colours of the reference image.** Operator: "all surface color / base color do not use white or light gray all of them, use attached image color", then "100% same color tone", then for the cyan and red patches "dark gray & light dark" and "effect sun bright and shadow". The table above shows the new tones. Every base tone is sampled from the reference image:
+
+| Tone | sRGB | Used for |
+|------|------|----------|
+| bone-stone | `#c9c3b6` | lightest plating (wing A), radiators, core decks |
+| plate | `#b0aa9d` | spine and hub hull, spokes, plant modules, wing F plating |
+| mid | `#8a877c` | wing D plating, outer deck, craft |
+| dark | `#605f57` | dark hull, second finish of wing A |
+| olive-charcoal | `#3d3e39` | wing E plating, armour, second finish of wing F |
+| dark grey and lighter dark | `#2e2f2b` to `#4a4a45` | what was cyan, amber, red, rust, copper and foil |
+
+No part of a module form glows: what was a light strip is an ordinary hull part, bright in the sun and dark in shadow. In the Bevy view the fill light on shaded faces is neutral and low (0.5), so the side away from the sun goes nearly black, as in the reference. Position lights, the reactor glow, Earth, the stars, labels and the inside of rooms are unchanged. Checked on generated inputs (P-VIEW-06: no form part is both light and neutral; 1,000 cases, two seeds, in both viewers).
+
+**2026-12-09 (D-V3-59), planned and not built.** The operator wants the inner face of each wing ring to become a virtual living environment, a city like one on Earth. Nothing of it is built. It is an exception to D-V3-50 for that surface and is still to be discussed.
 
 **2026-12-09 (D-V3-57).** Operator: "Do not use cylindrical shape, instead use attached type shape", with a reference of a ring station whose hull is a crust of joined blocks, and of the wing's own shell "also this part". The forms in the table are now all boxes that share walls: a block reads as one mass of joined modules of different heights. Each wing's shell (its two faces and its two long sides) is clad in blocks wall to wall, up to 0.5 m off a face and 1.6 m off a side, in the wing's plating, a darker and a lighter plate, its second finish, and dark recessed channels. The round trim rail along each long corner is gone. A built parcel shows a thin work light through the side blocks.
 
