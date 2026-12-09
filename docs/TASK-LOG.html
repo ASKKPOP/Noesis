@@ -86,6 +86,13 @@
     <li><b>Docs</b>: wiki <code>2-concepts/city/grid.md</code>, <code>EXTERIOR.md</code>, the space‑definitions report (HTML, Markdown, <code>report.py</code>), <code>docs/grids/index.html</code> regenerated. Not deployed.</li>
   </ul>
 
+  <h2>2026-12-09 · Genesis pass 57: the parts store’s order-ready ring</h2>
+<ul>
+    <li><b>Pass 57</b> (run <code>ufj2xnhj3ovu</code>, <code>7a6d2e5</code>, claimed #762): one floor <code>light_ring</code> in <code>C‑03‑d2</code> at the counter end of its parts belt, where a paid crate is set down to be taken out, as the <code>shop.parts_store</code> design names (“a ring of light in the deck comes on under the crate that is paid for”). Append only, 371 old items identical. <code>crew verify</code> OK twice; live twice at <code>7a6d2e5</code>, 0 failed.</li>
+    <li><b>Wiki</b>: <code>parcel-definitions.md</code> lists the pass, and the stale clause saying the floor rings were not built under the old style rule is removed (it predates pass 54).</li>
+    <li><b>Still waiting</b>: the rings in <code>B‑04‑d1</code>, <code>C‑02‑d1</code>, <code>C‑07‑d1</code> and <code>P‑02‑d1</code> mark parts these rooms do not have (a round model table, paired A/B signing stations, duty/standby pump pairs); their layouts differ from their designs, so building them means moving landed parts.</li>
+</ul>
+
   <h2>2026-12-09 · Genesis pass 54: floor light rings, on the operator’s word</h2>
 <ul>
     <li><b>Decision</b> (operator, 2026-12-09, “Yes, allow them”): the floor light rings the space definitions name may be built. The builder’s <code>style.no_floor_glow</code> now passes a floor <code>light_ring</code> whose label says what it marks; an unlabelled floor ring is still only the compute column’s glow and stays within 5 m of it; a label never lets a floor ring take the column’s cyan. Builder PR 167 (<code>36f6b1b</code>), P‑GLOW‑01/02: Lean <code>Glow.lean</code> (8 theorems), fast‑check 1,000 cases × 2 seeds, both shown able to fail; TLA+ N/A (V‑9.2, a pure function). Wiki: Building Act rule 19.</li>
