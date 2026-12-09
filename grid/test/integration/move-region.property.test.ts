@@ -6,6 +6,9 @@
  *       Brains read to learn where they are) is always the map's region;
  *   02  a walk moves a Nous exactly when the map has a road from where it is to a place it is not
  *       at, and then it is audited once (`nous.moved`); any other walk changes nothing.
+ * A restart here is a crash: the new Grid is restored only from what was saved (the first boot's
+ * snapshot, then `persistMoves` on each walk), never from a shutdown snapshot, which on prod is
+ * cut off before it reaches positions.
  * Before 2026-12-09 a walk moved the map and left the roster at the spawn region, so a Nous was
  * told it still stood there and walked to the same place for ever (Sophia, Agora ↔ Library).
  * Seed: MOVE_SEED (printed); 1,000 cases.
@@ -16,8 +19,8 @@ import { GenesisLauncher } from '../../src/genesis/launcher.js';
 import { GENESIS_CONFIG } from '../../src/genesis/presets.js';
 import { NousRunner } from '../../src/integration/nous-runner.js';
 import type { IBrainBridge, BrainAction } from '../../src/integration/types.js';
-import type { NousRecord } from '../../src/registry/types.js';
-import type { NousPosition } from '../../src/space/types.js';
+import { InMemoryGridStore } from '../../src/db/stores/in-memory-store.js';
+import { persistMoves, restoreGrid, snapshotGrid } from '../../src/db/grid-store.js';
 
 const SEED = Number(process.env['MOVE_SEED'] ?? Date.now() % 2147483647);
 console.log(`[P-MOVE] seed=${SEED}`);
@@ -32,17 +35,17 @@ function road(from: string, to: string): boolean {
         (c.fromRegion === from && c.toRegion === to) || (c.bidirectional && c.fromRegion === to && c.toRegion === from));
 }
 
-interface Saved { records: NousRecord[]; positions: NousPosition[] }
+const GRID = GENESIS_CONFIG.gridName;
 
-function boot(saved?: Saved): { launcher: GenesisLauncher; walk: (who: string, to: string) => Promise<void> } {
+/** A Grid booted as main.ts boots it: restored from the store, or seeded and snapshotted once. */
+async function boot(store: InMemoryGridStore): Promise<{ launcher: GenesisLauncher; walk: (who: string, to: string) => Promise<void> }> {
     const launcher = new GenesisLauncher(GENESIS_CONFIG);
     launcher.bootstrap({ skipSeedNous: true });
-    if (saved) {
-        launcher.registry.loadRecords(saved.records.map((r) => ({ ...r })));
-        launcher.space.loadPositions(saved.positions.map((p) => ({ ...p })));
-    } else {
+    if (!(await restoreGrid(GRID, launcher, store))) {
         NOUS.forEach((did, i) => launcher.spawnNous(`N${i}`, did, `pk${i}`, 'agora'));
+        await snapshotGrid(GRID, launcher, store);
     }
+    persistMoves(GRID, launcher, store);
     let next: BrainAction[] = [];
     const bridge: IBrainBridge = {
         connected: true, sendTick: async () => { const a = next; next = []; return a; }, sendMessage: async () => [],
@@ -71,15 +74,16 @@ describe('P-MOVE: the roster says where a Nous really is', () => {
     it('P-MOVE-01, P-MOVE-02: walks and restarts keep the roster on the map', async () => {
         const seen = { moved: 0, refused: 0, restarts: 0, awayFromSpawn: 0 };
         await fc.assert(fc.asyncProperty(fc.array(step, { minLength: 4, maxLength: 30 }), async (steps) => {
-            let world = boot();
+            const store = new InMemoryGridStore();
+            let world = await boot(store);
             // where each Nous stands, worked out here
             const at = new Map(NOUS.map((d) => [d, 'agora']));
             let audited = 0;
             for (const s of steps) {
                 if (s.t === 'restart') {
-                    const saved = { records: world.launcher.registry.all(), positions: world.launcher.space.allPositions() };
-                    world = boot(saved);
-                    audited = 0; // a fresh audit chain in this test
+                    await new Promise((r) => setImmediate(r)); // the saves of the last walks land
+                    world = await boot(store); // a crash: no shutdown snapshot
+                    audited = world.launcher.audit.query({ eventType: 'nous.moved' }).length;
                     seen.restarts++;
                 } else {
                     const who = NOUS[s.who]!;

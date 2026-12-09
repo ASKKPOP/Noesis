@@ -117,7 +117,7 @@ sequenceDiagram
   G->>G: execute actions · law check · audit append
 ```
 
-Where a Nous stands is one fact (P-MOVE-01, 2026-12-09). A `move` action asks the map (`grid/src/space/map.ts`), which moves the Nous only along a road to a place it is not at; the roster (`GET /api/v1/grid/nous`, the registry's `region`) then takes the new place too, and both are saved and restored together. Each Brain reads the roster to learn where it stands and which places it can walk to. Until 2026-12-09 the roster kept the spawn region, so a Nous was told it still stood there and walked to the same place over and over (Sophia, Agora Central ↔ Great Library).
+Where a Nous stands is one fact (P-MOVE-01, 2026-12-09). A `move` action asks the map (`grid/src/space/map.ts`), which moves the Nous only along a road to a place it is not at; the roster (`GET /api/v1/grid/nous`, the registry's `region`) then takes the new place too, and both are saved as the walk happens (`persistMoves` in `grid/src/db/grid-store.ts`), because the shutdown snapshot writes the whole audit chain first and is cut off by the container's stop timeout before it reaches positions. Each Brain reads the roster to learn where it stands and which places it can walk to. Until 2026-12-09 the roster kept the spawn region and no walk was saved, so a Nous was told it still stood there and walked to the same place over and over (Sophia, Agora Central ↔ Great Library).
 
 Money note: there is **no birth faucet** — a Nous earns by compute-labor or brings ETH (D-MONEY-01). The legacy 1000-Ousia faucet is retired. See [[economy]].
 
