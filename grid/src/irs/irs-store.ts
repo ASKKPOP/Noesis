@@ -30,6 +30,19 @@ export interface TreasuryBalanceSnapshot {
     readonly current_rate_percent: number;
 }
 
+/**
+ * Whether a Civic-DID is in force in this Grid: in its registry, active and not frozen. The one
+ * test every treasury payee passes (POST /irs/disburse, curator pay — P-DISBURSE-02, -07).
+ */
+export async function isPayeeInForce(
+    registry: { get(gridName: string, civicDid: string): Promise<{ status: string; frozen?: boolean } | null> },
+    gridName: string,
+    civicDid: string,
+): Promise<boolean> {
+    const citizen = await registry.get(gridName, civicDid);
+    return !!citizen && citizen.status === 'active' && !citizen.frozen;
+}
+
 export class IrsStore {
     constructor(private readonly pool: Pool) {}
 
@@ -68,18 +81,43 @@ export class IrsStore {
         legislationRef: string;
         currentTick: number;
     }): Promise<{ newBalance: bigint }> {
-        if (!CIVIC_DID_RE.test(params.recipientCivicDid)) throw new Error('invalid_recipient');
+        return this.disburseBatch({
+            gridName: params.gridName,
+            payments: [{ recipientCivicDid: params.recipientCivicDid, amountWei: params.amountWei }],
+            currentTick: params.currentTick,
+        });
+    }
+
+    /**
+     * Several payments from the civic treasury in ONE transaction: the treasury pays their sum
+     * once, then each recipient's account receives its amount, in order. Every payment is made
+     * or none is (P-DISBURSE-06): a short treasury (Error('insufficient_treasury_balance')) or
+     * any failure rolls the whole batch back. Error('invalid_amount') for no payments or an
+     * amount below 1 wei, Error('invalid_recipient') for a recipient that is not a Civic-DID;
+     * both before any write. Does NOT check the registry or emit audit events (the caller does).
+     */
+    async disburseBatch(params: {
+        gridName: string;
+        payments: ReadonlyArray<{ recipientCivicDid: string; amountWei: bigint }>;
+        currentTick: number;
+    }): Promise<{ newBalance: bigint }> {
+        const { gridName, payments, currentTick } = params;
+        if (payments.length === 0 || payments.some((p) => p.amountWei <= 0n)) throw new Error('invalid_amount');
+        if (!payments.every((p) => CIVIC_DID_RE.test(p.recipientCivicDid))) throw new Error('invalid_recipient');
+        const total = payments.reduce((sum, p) => sum + p.amountWei, 0n);
         const conn = await this.pool.getConnection();
         try {
             await conn.beginTransaction();
             let newBalance: bigint;
             try {
-                newBalance = await debitTreasuryWeiOnConn(conn, params);
+                newBalance = await debitTreasuryWeiOnConn(conn, { gridName, amountWei: total, currentTick });
             } catch (err) {
                 if (err instanceof Error && err.message === 'insufficient_treasury_wei') throw new Error('insufficient_treasury_balance');
                 throw err;
             }
-            await creditAccountOnConn(conn, { gridName: params.gridName, civicDid: params.recipientCivicDid, amountWei: params.amountWei, currentTick: params.currentTick });
+            for (const p of payments) {
+                await creditAccountOnConn(conn, { gridName, civicDid: p.recipientCivicDid, amountWei: p.amountWei, currentTick });
+            }
             await conn.commit();
             return { newBalance };
         } catch (err) {

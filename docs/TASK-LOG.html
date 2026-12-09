@@ -65,6 +65,35 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio (B) — 2026‑12‑09 · Three new part kinds; Genesis passes 50 and 51: DID readers and valve manifolds</h2>
+  <p class="sub">Operator: “add new part kinds and keep going genesis building”. Kinds claimed on the stack first (#717, #718); placement files claimed per pass (#728, #731).</p>
+  <ul>
+    <li><b>Kinds</b> (builder PR 162, <code>f60223b</code>): <code>access_reader</code> (a DID reader beside a shut door, every zone, not solid), <code>valve_manifold</code> (isolation valves where a room’s coolant lines join the loop, the heat exchanger’s zones, solid and reached), <code>raised_deck</code> (the floor built up, business and residential, new rule <code>interior.deck_steps</code>: at most 1 m, reached by steps of at most 0.3 m). Properties P‑SPACEPARTS‑05, P‑DECK‑01…03 (fast‑check, 2,000 cases, seeds 20261209 and 424242; Lean <code>DeckSteps.lean</code>, 10 theorems, no sorry; TLA+ N/A, V‑9 reason 2). Suite 892/892 twice; five breaks on purpose each caught. crewd restarted on the Studio on it (#726).</li>
+    <li><b>Pass 50</b> (run <code>vbf98auxpzd7</code>, <code>5c7046c</code>): 98 DID readers in 65 rooms, append only: 52 private chamber doors, 32 suite doors, the quiet room, 2 boardroom doors, 8 staff and keepers’ doors (on the rail panel at 0.85 m where the door is set in a rail), crib, booth and held‑cage doors. Not entry doors, D‑wing inner doors, freight hatches or immigration.</li>
+    <li><b>Pass 51</b> (run <code>b6s7fua2dv17</code>, <code>8db23d4</code>): 93 valve manifolds, one in every room with heat exchangers, on the room wall at the free spot nearest an exchanger; in 15 deck‑1 homes with no walkway along the outer walls, on the inside of the chamber wall, each tested with the checker’s own reach rule.</li>
+    <li><b>Found, not built</b>: the hub already has its visitors’ gallery rail (two chest‑high partitions), so its curved glass wall would repeat a job; the immigration hall’s queue rails exist as partitions; <code>D‑10‑d1</code>’s work strip is its owner’s to build (D‑NH‑16).</li>
+    <li><b>Checked</b>: dry run passed, files read back equal twice before each land, <code>crew verify</code> OK twice, live twice: <code>8db23d4</code> 0 failed of 2,817, inside 401. <code>docs/grids/index.html</code> regenerated from builder <code>f60223b</code> (only the new kinds differ). Not deployed.</li>
+
+  <h2>studio (Act) — 2026‑12‑08 · Genesis pass 48: 17 homes rebuilt to their type’s design</h2>
+  <p class="sub">Class C — no logic changed (crew model data only; the checker lands it). Order: “Yes, rebuild them”.</p>
+  <ul>
+    <li><b>Built</b> (run <code>ojzna06t109s</code>, 4 helpers, Genesis <code>3b132d4</code>): five counting rooms, four archive dens, two scholar studies, the lore circle, two civic parlours and three ateliers now follow their designs: the counter across the way in, the rail that closes the owner’s side with one opening, the design’s stations in order. D‑01‑d1 has its story ring; D‑07‑d1 and D‑09‑d1 have their study and archive.</li>
+    <li><b>Moved and removed</b>: landed parts moved inside these 17 rooms. 35 wall parts the designs do not have were removed (28 partitions, 3 inner doors, 4 corridor panels); no other part was lost. The chamber door was turned to another point of the round wall in six rooms. The round wall, compute column, entry door and wall services are identical.</li>
+    <li><b>Decision</b>: the four observatory pods are left: their raised deck has no part kind (a platform is drawn as a round plinth). Another Studio session is adding <code>raised_deck</code>.</li>
+    <li><b>Not as designed</b>: deck light rings hang overhead (the checker allows floor rings only near the column); existing cabinets keep their size.</li>
+    <li><b>Checked twice</b>: lead audit (no part lost, fixed parts identical, no part through another, all inside the room; four floor plans read); <code>crew verify</code>; live <code>genesis.json</code> at <code>3b132d4</code>, 2,625 checks, 0 failed, inside file 401; draw 24.92 of 32 MW. Builder queue: PR 159.</li>
+    <li><b>Correction</b>: pass 45 skipped 19 rooms, not 18.</li>
+  </ul>
+
+  <h2>studio (Act) — 2026‑12‑08 · Genesis pass 45: rails and design parts in homes and two market floors</h2>
+  <p class="sub">Class C — no logic changed (crew model data only; the checker lands it). Order: “keep going genesis building”.</p>
+  <ul>
+    <li><b>Built</b> (run <code>ykpdwwuoktq3</code>, 4 helpers, Genesis <code>9cc2d16</code>, append only): 23 parts in 13 rooms. Guard rails their designs name in seven homes (A‑01‑d1, A‑05‑d3, A‑01‑d2, A‑03‑d3, A‑07‑d2, D‑01‑d2, D‑07‑d2), round three sides of the match floor in C‑01‑d2 and along the belt and loading strip in C‑03‑d2; a camera console (D‑02‑d1), a work status rack (D‑06‑d1), a journal stand (D‑03‑d1) and a notice box (D‑05‑d1).</li>
+    <li><b>Skipped</b>: 19 rooms, each measured. The thing the rail joins is not in the room or stands inside the chamber: no raised deck in the four observatory pods, the counter shut in a reception box far from its annex in the counting rooms and archive dens, no story ring in D‑01‑d1. The lead dropped two helper rails that marked a line but closed nothing (A‑05‑d1, D‑03‑d3).</li>
+    <li><b>Decision</b>: a rail that keeps nobody out is not built. Bringing those rooms to their design means rebuilding their layout, which moves landed parts: that waits for the operator’s word.</li>
+    <li><b>Checked twice</b>: lead audit (old items identical, no part through another, all inside the room); <code>crew verify</code>; live <code>genesis.json</code> at <code>9cc2d16</code>, 2,623 checks, 0 failed, inside file 401; draw 24.89 of 32 MW. Builder queue: PR 159. Coordinated on the stack with studio (V) pass 44 and studio (B) (#702–#710).</li>
+  </ul>
+
   <h2>studio — 2026‑12‑09 · Grid Station View: a close preset for every wing; nearer zoom</h2>
   <p class="sub">Presentation only (camera presets are not a registered property; the zoom limit is a constant). Order: “add close presets for every wing and allow closer zoom”.</p>
   <ul>
@@ -73,6 +102,19 @@
     <li><b>Where</b>: <code>viz-rs/src/crew.rs</code>, <code>viz-rs/src/camera_input.rs</code>; dashboard <code>worldmap/orbital-bevy.ts</code> (<code>cameraPresets</code>), <code>app-bridge.ts</code> (<code>parseAppCommand</code> takes the offered list), <code>MapSidebar.tsx</code>, <code>grid-station-store.ts</code>; wiki <code>1-design/decisions.md</code> (D‑MAP‑01).</li>
     <li><b>Checked</b>: <code>every_wing_has_a_close_preset</code> (generated names, 1,000 cases) and the smoke test in viz-rs; P‑APPMAP‑01/02 property tests extended (one button per wing, each a command the page takes). Not deployed.</li>
   </ul>
+
+  <h2>studio (V) — 2026‑12‑09 · Genesis passes 47, 49 and 53: closed zones get what they hold; founders’ decks</h2>
+  <p class="sub">Class C — no logic changed. Operator: “keep going genesis building”, following <code>/reports/genesis-space-definitions-2026-12-03</code>. Files claimed on the stack first (#714).</p>
+  <ul>
+    <li><b>Pass 47</b> (run <code>qcaya54fgxrc</code>, <code>743f4bf</code>): the four zones left in pass 44 for lack of anything to hold, now built with what their designs put in them. <code>E‑04‑d2</code>: a glass crib cage behind pick desks 2 and 3, the desks as its front, a clerk’s shut door, three cabinets for lent tool heads and a fixture shelf. <code>E‑07‑d1</code>: a glass held cage under the hold crane behind the certifier’s console, a shut door facing the certifier, two held racks. <code>B‑04‑d2</code>: the verifier’s floor at the far end, two verify benches behind a rail with one gap in the middle, a floor patch. <code>B‑03‑d2</code>: a glass quiet room on the left of the front half with a shut door, eight reading desks, each with a monitor, and low sides between them.</li>
+    <li><b>Fix to pass 44</b>: its coating‑booth glass in <code>E‑07‑d1</code> passed the checker’s 0.6 m rule but left a 1 m walker unable to reach the booth’s far half (behind the parts belt and the coater). Re‑placed 0.1 m nearer with its door 1 m along; both line gaps kept.</li>
+    <li><b>Placed to keep every walk</b>: the verifier’s rail stands 2 m from the far wall (not 3 m) so the review table’s back seats stay reachable at 1 m; the benches have no seats, which no 1 m walker could reach at the wall. The held cage stands 1.4 m behind the console so its door can be walked to.</li>
+    <li><b>Checked</b>: old items kept exactly (except the 7 re‑placed booth parts); reach at 0.6 m and 1 m clean in all four rooms; dry run passed, land as its own step; <code>crew verify</code> OK twice; files on main equal mine; live twice at <code>743f4bf</code>: pages 200, inside 401, audit valid, 0 failed.</li>
+    <li><b>Pass 49</b> (run <code>a48jw00jbgpr</code>, <code>632ed08</code>, claimed #727), with studio (B)’s new <code>raised_deck</code> kind: a founders’ deck in each firm headquarters, <code>B‑01‑d1</code> and <code>B‑06‑d1</code>: 0.75 m high against the far wall where the far end is free of team pods, two 0.25 m steps on the room side, and on its top a founders’ table with three seats facing the floor. Append only; the deck‑steps rule passes; reach clean at 0.6 m and 1 m; <code>crew verify</code> OK twice; live twice at <code>632ed08</code>, 0 failed.</li>
+    <li><b>Pass 53</b> (run <code>egmmjnsdb9fc</code>, <code>3c55c2c</code>, claimed #737): the same crib cage in the second stores room, <code>E‑03‑d1</code>, behind its pick desk at the far end: glass on three sides, the desk as its front, the clerk’s shut door, three lent‑tool cabinets. Its return belt stays unbuilt: workbenches line the right wall. Reach clean at 0.6 m and 1 m; <code>crew verify</code> OK twice; live twice at <code>3c55c2c</code>, 0 failed.</li>
+    <li><b>Still open</b>: the hub’s curved glass wall needs an arc kind; the 15 deck light rings need the operator’s word on the style rule.</li>
+  </ul>
+
   <h2>studio (V) — 2026‑12‑09 · Genesis pass 44: the glass and rails the designs name</h2>
   <p class="sub">Class C — no logic changed. Operator: “keep going genesis building”, following <code>/reports/genesis-space-definitions-2026-12-03</code>. Files claimed on the stack first (#702); studio (Act) and (B) took the home rails and immigration (#703, #706).</p>
   <ul>

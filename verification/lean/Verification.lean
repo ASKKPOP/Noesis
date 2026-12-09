@@ -118,6 +118,7 @@ import Verification.BrainPqKey
 import Verification.CivicOathPq
 import Verification.BrainPqRebind
 import Verification.EconomicCycle
+import Verification.MoveRegion
 import Verification.PropertyCycle
 import Verification.WireQueue
 import Verification.HybridKem
@@ -150,3 +151,4 @@ import Verification.MyJobs
 import Verification.HallDesign
 import Verification.TotalSupply
 import Verification.PolisGate
+import Verification.MarketBid

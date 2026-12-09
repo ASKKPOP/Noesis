@@ -11,7 +11,7 @@
  * fee FLOOR(priceWei * 0.02) >= 1 for any settled listing — preventing the "zero-fee" branch
  * at settle time (which would otherwise force the route to skip appendIrsTaxCollected).
  */
-import type { Pool, PoolConnection, RowDataPacket } from 'mysql2/promise';
+import type { Pool, PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import { randomUUID, createHash } from 'node:crypto';
 import { debitAccountOnConn, creditAccountOnConn } from '../economy/wei-ops.js';
 
@@ -113,12 +113,13 @@ export class MarketplaceStore {
     }
 
     /**
-     * Get a single listing by ID. Returns null if not found.
+     * Get a single listing of this Grid by ID. Returns null if this Grid has no such listing
+     * (P-SUPPLY-05: another Grid's listing is not found).
      */
-    async getListing(listingId: string): Promise<ListingRow | null> {
+    async getListing(gridName: string, listingId: string): Promise<ListingRow | null> {
         const [rows] = await this.pool.query<ListingRow[]>(
-            `SELECT * FROM marketplace_listings WHERE listing_id = ?`,
-            [listingId],
+            `SELECT * FROM marketplace_listings WHERE listing_id = ? AND grid_name = ?`,
+            [listingId, gridName],
         );
         return rows[0] ?? null;
     }
@@ -171,6 +172,8 @@ export class MarketplaceStore {
     /**
      * Place a bid on a listing.
      * D-44-10: No Bios movement at bid time — escrow is funded at accept time.
+     * The bid is written only when this Grid holds the listing (one statement); otherwise throws
+     * 'listing_not_found' and writes nothing (P-SUPPLY-05).
      * Returns the new bid_id UUID.
      */
     async placeBid(params: {
@@ -182,13 +185,15 @@ export class MarketplaceStore {
         placedAtTick: number;
     }): Promise<string> {
         const bidId = randomUUID();
-        await this.pool.query(
+        const [result] = await this.pool.query<ResultSetHeader>(
             `INSERT INTO marketplace_bids
                 (bid_id, listing_id, grid_name, bidder_civic_did, offer_price_wei, bid_message, status, placed_at_tick)
-             VALUES (?, ?, ?, ?, ?, ?, 'pending', ?)`,
-            [bidId, params.listingId, params.gridName, params.bidderCivicDid,
-             params.offerPriceWei.toString(), params.bidMessage ?? null, params.placedAtTick],
+             SELECT ?, listing_id, grid_name, ?, ?, ?, 'pending', ?
+             FROM marketplace_listings WHERE listing_id = ? AND grid_name = ?`,
+            [bidId, params.bidderCivicDid, params.offerPriceWei.toString(), params.bidMessage ?? null,
+             params.placedAtTick, params.listingId, params.gridName],
         );
+        if (result.affectedRows !== 1) throw new Error('listing_not_found');
         return bidId;
     }
 
@@ -210,11 +215,11 @@ export class MarketplaceStore {
         const conn = await this.pool.getConnection();
         try {
             await conn.beginTransaction();
-            // Lock bid + listing in single query
+            // Lock bid + listing in single query; both must be this Grid's (P-SUPPLY-05)
             const [bidRows] = await conn.query<RowDataPacket[]>(
                 `SELECT b.*, l.seller_civic_did AS listing_seller, l.status AS listing_status
                  FROM marketplace_bids b
-                 JOIN marketplace_listings l ON l.listing_id = b.listing_id
+                 JOIN marketplace_listings l ON l.listing_id = b.listing_id AND l.grid_name = b.grid_name
                  WHERE b.bid_id = ? AND b.listing_id = ? AND b.grid_name = ?
                  FOR UPDATE`,
                 [params.bidId, params.listingId, params.gridName],
@@ -264,7 +269,7 @@ export class MarketplaceStore {
                  bid.bidder_civic_did, bid.listing_seller, amountWei.toString(), params.currentTick],
             );
             // Mark listing + bid accepted
-            await conn.query(`UPDATE marketplace_listings SET status='accepted' WHERE listing_id=?`, [params.listingId]);
+            await conn.query(`UPDATE marketplace_listings SET status='accepted' WHERE listing_id=? AND grid_name=?`, [params.listingId, params.gridName]);
             await conn.query(`UPDATE marketplace_bids SET status='accepted' WHERE bid_id=?`, [params.bidId]);
             await conn.commit();
             return { escrowId, amountWei, buyerCivicDid: bid.bidder_civic_did, sellerCivicDid: bid.listing_seller };
@@ -396,8 +401,8 @@ export class MarketplaceStore {
                 [params.currentTick, escrow.escrow_id],
             );
             await conn.query(
-                `UPDATE marketplace_listings SET status='settled' WHERE listing_id=?`,
-                [params.listingId],
+                `UPDATE marketplace_listings SET status='settled' WHERE listing_id=? AND grid_name=?`,
+                [params.listingId, params.gridName],
             );
             // Read treasury after credit (inside tx for consistency)
             const [treasuryRows] = await conn.query<RowDataPacket[]>(

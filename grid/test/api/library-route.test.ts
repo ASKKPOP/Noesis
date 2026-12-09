@@ -19,6 +19,11 @@ const ALICE = 'did:civic:noesis:alice';
 const aliceCtx = (): DIDContext => ({ did: ALICE, tier: 'civic_member' });
 const HASH = 'a'.repeat(64);
 
+/** This Grid's registry: every Civic-DID in force except the ones named frozen. */
+const registry = (frozen: string[] = []) => ({
+    get: async (_g: string, did: string) => ({ status: 'active', frozen: frozen.includes(did) }),
+});
+
 function app(opts: { ctx?: DIDContext | null; rows?: unknown[]; treasuryBios?: string }): FastifyInstance {
     const conn = {
         beginTransaction: vi.fn(async () => {}),
@@ -29,7 +34,7 @@ function app(opts: { ctx?: DIDContext | null; rows?: unknown[]; treasuryBios?: s
         query: vi.fn().mockResolvedValue([(opts.rows ?? []) as RowDataPacket[], {}]),
         getConnection: vi.fn(async () => conn),
     } as unknown as Pool;
-    const services = { gridName: 'genesis', currentTick: () => 5, pool, audit: new AuditChain() } as unknown as GridServices;
+    const services = { gridName: 'genesis', currentTick: () => 5, pool, audit: new AuditChain(), civicDidStore: registry() } as unknown as GridServices;
     const a = Fastify({ logger: false });
     if (opts.ctx !== undefined) a.addHook('onRequest', async (req) => { req.didContext = opts.ctx ?? undefined; });
     registerLibraryRoutes(a, services);
@@ -185,11 +190,16 @@ describe('POST /api/v1/library/curators/pay (CIVLIB-04 — reuses IRS disburse)'
 /**
  * Regression (2026-12-08, P-DISBURSE-05): curator pay took the rate out of civic_treasury once
  * per curator and credited nobody, so the whole pay run was destroyed wei. Each curator's own
- * account now receives the pay in the same transaction. On the old code both curators ended at 0.
+ * account now receives the pay. On the old code both curators ended at 0.
+ *
+ * Regression (2026-12-08, P-DISBURSE-06, -07): the pay ran one transaction per curator, so a 402
+ * part-way left the first curators paid and a retry paid them again; and a curator's Civic-DID was
+ * never checked against the registry. The pay is now one transaction, all curators or none, and a
+ * curator not in force refuses the whole pay before anything moves.
  */
 describe('POST /api/v1/library/curators/pay — each curator receives the pay', () => {
     const BOB = 'did:civic:noesis:bob';
-    function moneyApp(treasury: bigint) {
+    function moneyApp(treasury: bigint, frozen: string[] = []) {
         const db = makeAccountsPool({
             otherQuery: (sql) => (/FROM library_curators/.test(sql)
                 ? [[{ curator_civic_did: ALICE, status: 'active' }, { curator_civic_did: BOB, status: 'active' }], {}]
@@ -197,7 +207,7 @@ describe('POST /api/v1/library/curators/pay — each curator receives the pay', 
         });
         db.seedTreasury(treasury);
         const audit = new AuditChain();
-        const services = { gridName: 'genesis', currentTick: () => 5, pool: db.pool, audit } as unknown as GridServices;
+        const services = { gridName: 'genesis', currentTick: () => 5, pool: db.pool, audit, civicDidStore: registry(frozen) } as unknown as GridServices;
         const a = Fastify({ logger: false });
         a.addHook('onRequest', async (req) => { req.didContext = govCtx(); });
         registerLibraryRoutes(a, services);
@@ -213,15 +223,31 @@ describe('POST /api/v1/library/curators/pay — each curator receives the pay', 
         expect(db.treasuryOf()).toBe(400n);
         await a.close();
     });
-    it('402 part-way: the curator already paid keeps the pay, the next gets nothing, nothing is lost', async () => {
+    it('402 when the treasury covers one curator but not both: nobody is paid, a retry pays each once', async () => {
         const { a, db, audit } = moneyApp(500n);
         const res = await a.inject({ method: 'POST', url: '/api/v1/library/curators/pay', payload: { rate_bios: '300' } });
         expect(res.statusCode).toBe(402);
-        expect(res.json()).toEqual({ error: 'insufficient_treasury_balance', paid: 1 });
-        expect(db.balanceOf(ALICE)).toBe(300n);
+        expect(res.json()).toEqual({ error: 'insufficient_treasury_balance', paid: 0 });
+        expect(db.balanceOf(ALICE)).toBe(0n);
         expect(db.balanceOf(BOB)).toBe(0n);
-        expect(db.treasuryOf()).toBe(200n);
-        expect(audit.query({ eventType: 'irs.disbursement_executed' }).length).toBe(1);
+        expect(db.treasuryOf()).toBe(500n);
+        expect(audit.query({ eventType: 'irs.disbursement_executed' }).length).toBe(0);
+        db.seedTreasury(600n);
+        const retry = await a.inject({ method: 'POST', url: '/api/v1/library/curators/pay', payload: { rate_bios: '300' } });
+        expect(retry.statusCode).toBe(200);
+        expect(db.balanceOf(ALICE)).toBe(300n);
+        expect(db.balanceOf(BOB)).toBe(300n);
+        expect(db.treasuryOf()).toBe(0n);
+        await a.close();
+    });
+    it('404 when one curator is frozen: nobody is paid and no audit event is written', async () => {
+        const { a, db, audit } = moneyApp(1000n, [BOB]);
+        const res = await a.inject({ method: 'POST', url: '/api/v1/library/curators/pay', payload: { rate_bios: '300' } });
+        expect(res.statusCode).toBe(404);
+        expect(res.json()).toEqual({ error: 'recipient_not_found' });
+        expect(db.balanceOf(ALICE)).toBe(0n);
+        expect(db.treasuryOf()).toBe(1000n);
+        expect(audit.all().length).toBe(0);
         await a.close();
     });
 });
