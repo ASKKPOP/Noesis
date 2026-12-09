@@ -15,7 +15,7 @@ import { LibraryStore } from '../../library/library-store.js';
 import { LoreQuotaTracker } from '../../lore/LoreQuotaTracker.js';
 import { VALID_LORE_CATEGORIES } from '../../lore/types.js';
 import { CURATE_ACTIONS, type CurateAction } from '../../library/types.js';
-import { IrsStore } from '../../irs/irs-store.js';
+import { IrsStore, isPayeeInForce } from '../../irs/irs-store.js';
 import { appendIrsDisbursementAuthorized } from '../../audit/append-irs-disbursement-authorized.js';
 import { appendIrsDisbursementExecuted } from '../../audit/append-irs-disbursement-executed.js';
 import { GOV_SESSION_ISSUER_DID } from '../../civic-registry/government-session.js';
@@ -163,15 +163,16 @@ export function registerLibraryRoutes(app: FastifyInstance, services: GridServic
     // CIVLIB-04 — curator compensation from the civic treasury, via the Phase 45 IRS
     // disburse flow (government_only). Auditable through GET /api/v1/irs/audit/:period
     // (reuses irs.disbursement_authorized/executed — no new allowlist entries).
-    // One transaction per curator, in order; each one's wei goes to that curator's own
-    // account (P-DISBURSE-05). A refusal part-way stops the run: the curators already paid
-    // keep their pay and `paid` says how many.
+    // Every curator must be a Civic-DID in force in this Grid (the /irs/disburse test), checked
+    // before any audit event or write: one that is not refuses the whole pay (P-DISBURSE-07).
+    // Then one transaction pays every curator into their own account, in order, or nobody
+    // (P-DISBURSE-05, -06): a 402 or 500 means nothing was paid, so a retry pays each once.
     app.post<{ Body: { rate_bios?: unknown } }>(
         '/api/v1/library/curators/pay',
         async (req, reply) => {
             if (req.didContext?.tier !== 'government') return reply.code(403).send({ error: 'government_required' });
-            const pool = services.pool; const audit = services.audit;
-            if (!pool || !audit) return reply.code(503).send({ error: 'library_unavailable' });
+            const pool = services.pool; const audit = services.audit; const civicDids = services.civicDidStore;
+            if (!pool || !audit || !civicDids) return reply.code(503).send({ error: 'library_unavailable' });
             let rate: bigint;
             try { rate = BigInt(String(req.body?.rate_bios ?? '0')); } catch { return reply.code(400).send({ error: 'invalid_rate_bios' }); }
             if (rate <= 0n) return reply.code(400).send({ error: 'invalid_rate_bios' });
@@ -180,27 +181,38 @@ export function registerLibraryRoutes(app: FastifyInstance, services: GridServic
             const curators = await store.listCurators(grid);
             if (curators.length === 0) return reply.code(400).send({ error: 'no_curators' });
 
-            const irs = new IrsStore(pool); const t = tick(); let paid = 0;
             for (const c of curators) {
-                const legislationRef = `curator-pay:${c.curator_civic_did}`;
+                if (!(await isPayeeInForce(civicDids, grid, c.curator_civic_did))) {
+                    return reply.code(404).send({ error: 'recipient_not_found' });
+                }
+            }
+
+            const t = tick();
+            for (const c of curators) {
                 appendIrsDisbursementAuthorized(audit, {
                     amount_wei: Number(rate), authorized_by_civic_did_hash: sha256Hex(GOV_SESSION_ISSUER_DID),
-                    grid_name: grid, legislation_ref_hash: sha256Hex(legislationRef), tick: t,
+                    grid_name: grid, legislation_ref_hash: sha256Hex(`curator-pay:${c.curator_civic_did}`), tick: t,
                 });
-                try {
-                    await irs.disburse({ gridName: grid, recipientCivicDid: c.curator_civic_did, amountWei: rate, legislationRef, currentTick: t });
-                } catch (err) {
-                    const msg = err instanceof Error ? err.message : 'unknown';
-                    if (msg === 'insufficient_treasury_balance') {
-                        return reply.code(402).send({ error: 'insufficient_treasury_balance', paid });
-                    }
-                    return reply.code(500).send({ error: 'internal', paid });
+            }
+            try {
+                await new IrsStore(pool).disburseBatch({
+                    gridName: grid,
+                    payments: curators.map((c) => ({ recipientCivicDid: c.curator_civic_did, amountWei: rate })),
+                    currentTick: t,
+                });
+            } catch (err) {
+                const msg = err instanceof Error ? err.message : 'unknown';
+                if (msg === 'insufficient_treasury_balance') {
+                    return reply.code(402).send({ error: 'insufficient_treasury_balance', paid: 0 });
                 }
+                return reply.code(500).send({ error: 'internal', paid: 0 });
+            }
+            for (let i = 0; i < curators.length; i++) {
                 appendIrsDisbursementExecuted(audit, {
                     amount_wei: Number(rate), cause: 'government_disbursement', civic_did: TREASURY_CIVIC_DID, grid_name: grid, tick: t,
                 });
-                paid += 1;
             }
+            const paid = curators.length;
             return reply.send({ paid, rate_bios: rate.toString(), total_bios: (rate * BigInt(paid)).toString() });
         },
     );

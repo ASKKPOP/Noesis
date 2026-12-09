@@ -273,8 +273,10 @@ describe('IrsStore.disburse (real store over the fake database)', () => {
 describe('IrsStore.disburseBatch (real store over the fake database)', () => {
     it('P-DISBURSE-01, -04, -06: one transaction; every payment made or none; conserved', async () => {
         const cov = { ok: 0, short: 0, shortButSomePayable: 0, badRecipient: 0, failed: 0, failedMidCredits: 0, empty: 0 };
-        const payArb = fc.array(fc.record({ did: recipientStr, amount: posWei }), { maxLength: 4 });
-        await fc.assert(fc.asyncProperty(seedArb, payArb, failAt, fc.nat(3), async (seed, pays, fail, nth) => {
+        const payDid = fc.oneof({ weight: 6, arbitrary: fc.constantFrom(A, B) }, { weight: 1, arbitrary: recipientStr });
+        const payArb = fc.array(fc.record({ did: payDid, amount: posWei }), { maxLength: 4 });
+        const batchFail = fc.oneof({ weight: 2, arbitrary: fc.constant<FailAt>('none') }, { weight: 1, arbitrary: fc.constantFrom<FailAt>('debit', 'credit', 'commit') });
+        await fc.assert(fc.asyncProperty(seedArb, payArb, batchFail, fc.nat(3), async (seed, pays, fail, nth) => {
             const rig = await makeRig(seed);
             rig.arm(fail, nth);
             const before = rig.db.allAccounts(); const tBefore = rig.db.treasuryOf(); const total = rig.total();

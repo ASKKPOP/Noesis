@@ -269,6 +269,30 @@ describe('POST /api/v1/market/listing/:id/bid', () => {
         await app.close();
     });
 
+    it('returns 404 listing_not_found when this Grid holds no such listing', async () => {
+        const mockPool = {
+            query: vi.fn(async () => [{ affectedRows: 0 }]),
+            getConnection: vi.fn(),
+        };
+        const app = Fastify({ logger: false });
+        app.addHook('onRequest', async (req) => { req.didContext = makeAliceCtx(); });
+        await registerMarketRoutes(app, {
+            audit: new AuditChain(),
+            gridName: 'Genesis',
+            currentTick: () => 100,
+            pool: mockPool as unknown as import('mysql2/promise').Pool,
+            businessDidStore: { listByCivicDid: vi.fn(async () => []) } as unknown as import('../src/civic-registry/business-did-store.js').BusinessDidStore,
+        } as GridServices);
+        await app.ready();
+        const res = await app.inject({
+            method: 'POST', url: `/api/v1/market/listing/${LISTING_ID}/bid`,
+            payload: { offer_price_wei: 100 },
+        });
+        expect(res.statusCode).toBe(404);
+        expect(res.json()).toEqual({ error: 'listing_not_found' });
+        await app.close();
+    });
+
     it('returns 409 listing_not_active when store throws listing_not_active', async () => {
         const mockPool = {
             query: vi.fn(async () => { throw new Error('listing_not_active'); }),

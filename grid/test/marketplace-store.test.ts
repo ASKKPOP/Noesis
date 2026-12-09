@@ -77,15 +77,16 @@ describe('marketplace store — getListing', () => {
         const listingRow = { listing_id: 'lst-1', grid_name: 'genesis', status: 'active' };
         const pool = makeMockPool([[[listingRow], null]]);
         const store = new MarketplaceStore(pool);
-        const result = await store.getListing('lst-1');
+        const result = await store.getListing('genesis', 'lst-1');
         expect(result).not.toBeNull();
         expect(result!.listing_id).toBe('lst-1');
+        expect(pool.query).toHaveBeenCalledWith(expect.stringContaining('grid_name = ?'), ['lst-1', 'genesis']);
     });
 
     it('returns null when listing not found', async () => {
         const pool = makeMockPool([[[], null]]);
         const store = new MarketplaceStore(pool);
-        const result = await store.getListing('nonexistent');
+        const result = await store.getListing('genesis', 'nonexistent');
         expect(result).toBeNull();
     });
 });
@@ -122,7 +123,7 @@ describe('marketplace store — browseListings (MKT-01)', () => {
 
 describe('marketplace store — placeBid (MKT-02)', () => {
     it('returns a UUID bid_id', async () => {
-        const pool = makeMockPool();
+        const pool = makeMockPool([[{ affectedRows: 1 } as unknown as unknown[], {}]]);
         const store = new MarketplaceStore(pool);
         const id = await store.placeBid({
             listingId: 'lst-1', gridName: 'genesis', bidderCivicDid: 'did:buyer:1',
@@ -130,6 +131,15 @@ describe('marketplace store — placeBid (MKT-02)', () => {
         });
         expect(id).toMatch(/^[0-9a-f-]{36}$/);
         expect(pool.query).toHaveBeenCalled();
+    });
+
+    it('throws listing_not_found when this Grid holds no such listing (P-SUPPLY-05)', async () => {
+        const pool = makeMockPool([[{ affectedRows: 0 } as unknown as unknown[], {}]]);
+        const store = new MarketplaceStore(pool);
+        await expect(store.placeBid({
+            listingId: 'lst-1', gridName: 'genesis', bidderCivicDid: 'did:buyer:1',
+            offerPriceWei: 80n, placedAtTick: 5,
+        })).rejects.toThrow('listing_not_found');
     });
 });
 

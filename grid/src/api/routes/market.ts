@@ -184,7 +184,7 @@ export async function registerMarketRoutes(
         if (!pool) return reply.code(503).send({ error: 'db_unavailable' });
         if (!UUID_RE.test(req.params.id)) return reply.code(400).send({ error: 'invalid_listing_id' });
         const store = new MarketplaceStore(pool);
-        const listing = await store.getListing(req.params.id);
+        const listing = await store.getListing(services.gridName, req.params.id);
         if (!listing) return reply.code(404).send({ error: 'listing_not_found' });
         return reply.code(200).send({ listing });
     });
@@ -223,6 +223,7 @@ export async function registerMarketRoutes(
             });
         } catch (err) {
             const msg = err instanceof Error ? err.message : 'unknown';
+            if (msg === 'listing_not_found') return reply.code(404).send({ error: 'listing_not_found' });
             if (msg === 'listing_not_active') return reply.code(409).send({ error: 'listing_not_active' });
             req.log.error({ err: msg }, 'place_bid_unhandled');
             return reply.code(500).send({ error: 'internal' });
@@ -294,8 +295,8 @@ export async function registerMarketRoutes(
 
         // Verify caller is the listing seller before rejecting
         const [listingRows] = await pool.query<RowDataPacket[]>(
-            `SELECT seller_civic_did FROM marketplace_listings WHERE listing_id = ? AND status = 'active'`,
-            [req.params.id],
+            `SELECT seller_civic_did FROM marketplace_listings WHERE listing_id = ? AND grid_name = ? AND status = 'active'`,
+            [req.params.id, services.gridName],
         );
         if (!listingRows[0]) return reply.code(404).send({ error: 'listing_not_found' });
         if (listingRows[0].seller_civic_did !== civicDid) {
@@ -304,8 +305,8 @@ export async function registerMarketRoutes(
 
         const [result] = await pool.query(
             `UPDATE marketplace_bids SET status='rejected'
-             WHERE bid_id = ? AND listing_id = ? AND status = 'pending'`,
-            [bidId, req.params.id],
+             WHERE bid_id = ? AND listing_id = ? AND grid_name = ? AND status = 'pending'`,
+            [bidId, req.params.id, services.gridName],
         ) as unknown as [{ affectedRows: number }, unknown];
         if (result.affectedRows === 0) {
             return reply.code(409).send({ error: 'bid_not_pending' });

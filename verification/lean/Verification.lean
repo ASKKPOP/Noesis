@@ -149,3 +149,4 @@ import Verification.MyJobs
 import Verification.HallDesign
 import Verification.TotalSupply
 import Verification.PolisGate
+import Verification.MarketBid
