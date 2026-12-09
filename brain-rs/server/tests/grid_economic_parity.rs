@@ -52,6 +52,9 @@ struct World {
     model: BTreeMap<String, Vec<String>>,
     paid: Vec<(String, String)>,
     reads: Vec<String>,
+    /// The Grid's catalog (for the work on a build job, P-ECON-09) and how often it was read.
+    catalog: (u16, String),
+    catalog_reads: usize,
     /// How long a reflection's answer is held (`REFLECTION_HELD_S`): the count of refusals is then
     /// reset after the economic cycle's own refusal of the same tick, as when Python recorded it.
     held_ms: u64,
@@ -83,7 +86,12 @@ async fn grid(State(world): State<Arc<Mutex<World>>>, request: Request) -> Respo
     match (parts.method.as_str(), path) {
         ("GET", "/api/v1/grid/clock") => answer(200, format!("{{\"tick\": {}, \"epoch\": 0, \"tickRateMs\": 30000}}", w.clock)),
         ("POST", "/api/v1/brain/actions") => answer(200, "{\"accepted\": 1}".into()),
-        ("POST", p) if p.ends_with("/pay") || p.ends_with("/bids") => {
+        ("GET", "/api/v1/brain/catalog") => {
+            w.catalog_reads += 1;
+            let (status, text) = w.catalog.clone();
+            answer(status, text)
+        }
+        ("POST", p) if ["/pay", "/bids", "/take", "/design", "/built"].iter().any(|end| p.ends_with(end)) => {
             w.paid.push((parts.uri.to_string(), body));
             let (status, text) = w.answer.clone();
             answer(status, text)
@@ -98,6 +106,9 @@ async fn grid(State(world): State<Arc<Mutex<World>>>, request: Request) -> Respo
 }
 
 fn kind(body: &str) -> &'static str {
+    if body.contains("\"tools\":") && body.contains("Act on your goal with your Grid's tools") {
+        return "tools_use";
+    }
     [
         ("Your wei balance:", "economic"),
         ("You have a moment for social and civic life", "social"),
@@ -173,6 +184,10 @@ async fn the_economic_life_on_a_grid_is_what_python_does() {
                 .chain([("tags".to_string(), scenario["tags"].as_array().unwrap().clone())])
                 .collect(),
             held_ms: (doc["reflection_held_s"].as_f64().unwrap() * 1000.0) as u64,
+            catalog: match scenario.get("catalog") {
+                Some(c) => (c[0].as_u64().unwrap() as u16, c[1].as_str().unwrap().to_string()),
+                None => (404, "{\"error\": \"not_found\"}".into()),
+            },
             ..World::default()
         }));
         let (grid_url, s1) = listen(axum::Router::new().fallback(grid).with_state(world.clone())).await;
@@ -208,13 +223,14 @@ async fn the_economic_life_on_a_grid_is_what_python_does() {
                 w.model.clear();
                 w.paid.clear();
                 w.reads.clear();
+                w.catalog_reads = 0;
             }
             follow_once(&brain, &mut last, &|_| {}).await;
             brain.settle().await;
             let what = format!("{name} tick {tick}");
-            let (sent, paid, mut reads) = {
+            let (sent, paid, mut reads, catalogs) = {
                 let w = world.lock().unwrap();
-                (w.model.clone(), w.paid.clone(), w.reads.clone())
+                (w.model.clone(), w.paid.clone(), w.reads.clone(), w.catalog_reads)
             };
             reads.sort(); // cycles run at once: their order is not the Brain's
             let sent: serde_json::Map<String, J> = sent
@@ -225,6 +241,8 @@ async fn the_economic_life_on_a_grid_is_what_python_does() {
             posts += paid.len();
             assert_eq!(json!(paid), step["paid"], "{what}: payments and bids posted");
             assert_eq!(json!(reads), step["reads"], "{what}: reads");
+            // read or not: how often depends on whether the decision cycle's read overlaps the work step's
+            assert_eq!(json!(catalogs > 0), step["catalog_read"], "{what}: catalog read");
             {
                 let mind = brain.lock_mind();
                 assert_eq!(json!(mind.last_economic_tick), step["marker"], "{what}: marker");

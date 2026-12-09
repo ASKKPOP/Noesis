@@ -13,7 +13,7 @@ use crate::pytext::strip as py_strip;
 pub const DECISION_ACTIONS: [&str; 5] = ["move", "rest", "speak", "use_grid", "work_task"];
 pub const SOCIAL_ACTIONS: [&str; 6] =
     ["contribute_lore", "join_group", "message_peer", "none", "share_skill", "vote"];
-pub const ECONOMIC_ACTIONS: [&str; 4] = ["bid_rfp", "none", "pay_due", "pay_iou"];
+pub const ECONOMIC_ACTIONS: [&str; 5] = ["bid_rfp", "none", "pay_due", "pay_iou", "take_job"];
 pub const ECONOMIC_KEYS: [&str; 7] =
     ["action", "method", "iou_id", "notice_id", "price_wei", "artifact_spec", "reason"];
 pub const MAX_TASKS: usize = 4;

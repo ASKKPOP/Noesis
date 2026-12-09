@@ -1,11 +1,12 @@
 /-
 The economic cycle of a Brain on a Grid (port piece P4 PR 8a, 2026-12-05). P-ECON-01, P-ECON-02, P-ECON-03, P-ECON-04, P-ECON-05,
 P-ECON-06 (2026-12-08: a build job is never put to the model), P-ECON-07 (2026-12-08: a reply the cycle
-cannot read is logged once; nothing is sent or remembered).
+cannot read is logged once; nothing is sent or remembered), P-ECON-08 and P-ECON-09 (2026-12-08: a
+build job is taken, one at a time, and the job held is worked on).
 
   brain/src/noesis_brain/rpc/handler.py   `_run_economic_cycle`, `_payable`,
                                           `_economic_action_from_decision`
-  brain-rs/src/economic_logic.rs          `offered_debts`, `choose`
+  brain-rs/src/economic_logic.rs          `offered_debts`, `choose`, `live_job`, `active_build_job`
   brain-rs/server/src/economic.rs         `Brain::economic`
 
 Amounts are `Nat` (wei, no bound), ticks `Int` (a restarted Grid clock goes back). A due, a debt
@@ -299,6 +300,120 @@ theorem restart_ends_the_wait (tick at_ : Int) (h : tick < at_) : inWindow tick 
   unfold inWindow
   exact decide_eq_false (fun both => by omega)
 
+/-! ### Build jobs (P-ECON-08, P-ECON-09) -/
+
+inductive Status where
+  | active | built | settled | fired | other
+
+/-- One of the Nous's own contracts, as `GET /api/v1/procurement/contracts/mine` lists it. -/
+structure Contract where
+  status : Status
+  /-- The parcel the job builds on; `none` for a contract won by a bid. -/
+  parcel : Option Nat
+
+/-- `_live_job`: a contract that still holds the Nous's one job. -/
+def live (c : Contract) : Bool :=
+  match c.status with
+  | .active | .built => true
+  | _ => false
+
+/-- `_active_build_job`: a build job not yet said built. -/
+def activeBuild (c : Contract) : Bool :=
+  match c.status with
+  | .active => c.parcel.isSome
+  | _ => false
+
+/-- `_JOBS_OFFERED`. -/
+def jobsOffered : Nat := 3
+
+/-- The build jobs put to the model: none when its contracts could not be read (`none`) or show a
+live job; else the open build jobs not yet tried, the first three. -/
+def offeredJobs (mine : Option (List Contract)) (opened : List Notice) (tried : List Nat) : List Notice :=
+  match mine with
+  | none => []
+  | some cs => if cs.any live then [] else (opened.filter (fun n => n.parcel.isSome && decide (n.id ∉ tried))).take jobsOffered
+
+/-- `take_job`: only a job that was put to the model; its id is what is sent. -/
+def chooseTake (jobs : List Notice) (id : Nat) : Option Nat := (jobs.find? (fun n => n.id == id)).map (·.id)
+
+/-- A take sent, taken or refused, is tried. -/
+def afterTake (tried : List Nat) (id : Nat) : List Nat := id :: tried
+
+/-- Whether the cycle works on a job before it decides (P-ECON-09). -/
+def works (mine : Option (List Contract)) : Bool :=
+  match mine with
+  | none => false
+  | some cs => cs.any activeBuild
+
+/-- P-ECON-08: when the contracts could not be read, no job is offered. -/
+theorem no_job_offered_unread (opened : List Notice) (tried : List Nat) : offeredJobs none opened tried = [] := rfl
+
+/-- P-ECON-08: while a live job is held, no job is offered. -/
+theorem no_job_offered_while_live (cs : List Contract) (c : Contract) (opened : List Notice) (tried : List Nat)
+    (member : c ∈ cs) (h : live c = true) : offeredJobs (some cs) opened tried = [] := by
+  have : cs.any live = true := List.any_eq_true.mpr ⟨c, member, h⟩
+  simp [offeredJobs, this]
+
+/-- P-ECON-08: at most three jobs are offered at once. -/
+theorem few_jobs_offered (mine : Option (List Contract)) (opened : List Notice) (tried : List Nat) :
+    (offeredJobs mine opened tried).length ≤ jobsOffered := by
+  unfold offeredJobs
+  split
+  · simp
+  · split
+    · simp
+    · exact List.length_take_le _ _
+
+/-- P-ECON-08: every job offered is an open build job not yet tried. -/
+theorem offered_job_is_untried_build_job (mine : Option (List Contract)) (opened : List Notice) (tried : List Nat)
+    (n : Notice) (h : n ∈ offeredJobs mine opened tried) : n ∈ opened ∧ n.parcel.isSome ∧ n.id ∉ tried := by
+  unfold offeredJobs at h
+  split at h
+  · simp at h
+  · split at h
+    · simp at h
+    · have both := List.mem_filter.mp (List.mem_of_mem_take h)
+      simp only [Bool.and_eq_true, decide_eq_true_eq] at both
+      exact ⟨both.1, both.2.1, both.2.2⟩
+
+/-- P-ECON-08: a take names a job that was offered. -/
+theorem take_only_offered (jobs : List Notice) (id sent : Nat) (h : chooseTake jobs id = some sent) :
+    ∃ n ∈ jobs, n.id = sent ∧ sent = id := by
+  unfold chooseTake at h
+  cases found : jobs.find? (fun n => n.id == id) with
+  | none => simp [found] at h
+  | some n =>
+    simp only [found, Option.map_some] at h
+    cases h
+    have same := List.find?_some found
+    exact ⟨n, List.mem_of_find?_eq_some found, rfl, by simpa using same⟩
+
+/-- P-ECON-08: once a take was sent for a job, taken or refused, it is not offered again. -/
+theorem take_not_offered_again (mine : Option (List Contract)) (opened : List Notice) (tried : List Nat)
+    (n : Notice) : n ∉ offeredJobs mine opened (afterTake tried n.id) := by
+  intro member
+  have := (offered_job_is_untried_build_job mine opened _ n member).2.2
+  exact this (List.mem_cons_self ..)
+
+/-- P-ECON-09: holding an active build job, the cycle works on it. -/
+theorem works_when_active (cs : List Contract) (c : Contract) (member : c ∈ cs)
+    (status : c.status = .active) (parcel : c.parcel.isSome = true) : works (some cs) = true := by
+  have : activeBuild c = true := by simp [activeBuild, status, parcel]
+  exact List.any_eq_true.mpr ⟨c, member, this⟩
+
+/-- P-ECON-09: and it works only then. -/
+theorem works_only_when_active (mine : Option (List Contract)) (h : works mine = true) :
+    ∃ cs, mine = some cs ∧ ∃ c ∈ cs, c.status = .active ∧ c.parcel.isSome = true := by
+  cases mine with
+  | none => simp [works] at h
+  | some cs =>
+    obtain ⟨c, member, active⟩ := List.any_eq_true.mp h
+    refine ⟨cs, rfl, c, member, ?_⟩
+    unfold activeBuild at active
+    split at active
+    · next st => exact ⟨st, active⟩
+    · cases active
+
 end EconomicCycle
 
 #print axioms EconomicCycle.nothing_to_decide
@@ -316,3 +431,11 @@ end EconomicCycle
 #print axioms EconomicCycle.never_two
 #print axioms EconomicCycle.refused_debt_waits
 #print axioms EconomicCycle.restart_ends_the_wait
+#print axioms EconomicCycle.no_job_offered_unread
+#print axioms EconomicCycle.no_job_offered_while_live
+#print axioms EconomicCycle.few_jobs_offered
+#print axioms EconomicCycle.offered_job_is_untried_build_job
+#print axioms EconomicCycle.take_only_offered
+#print axioms EconomicCycle.take_not_offered_again
+#print axioms EconomicCycle.works_when_active
+#print axioms EconomicCycle.works_only_when_active

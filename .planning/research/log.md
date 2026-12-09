@@ -1087,3 +1087,6 @@ rule the parcel registry or the crew checker holds (Noesis main 52c2896c, crew d
 (3 by a Polis bill today, 32 the Polis's with no path yet, 6 not by a building bill). Source
 `genesis-space-definitions/building-act.py`; outputs: the space-definitions report (HTML and Markdown) and wiki
 `2-concepts/city/building-act.md`. Not built: the Grid holding the Act as a law; a path from a bill to the checker.
+
+2026-12-09 (studio) Grid Station View: a close camera preset for every wing (Bevy view, side panel, app panel) and a
+nearer wheel limit (3 % of the extent, was 15 %). Presentation only. No research page changed.

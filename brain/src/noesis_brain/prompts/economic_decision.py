@@ -13,7 +13,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-_VALID_ACTIONS = {"pay_due", "pay_iou", "bid_rfp", "none"}
+_VALID_ACTIONS = {"pay_due", "pay_iou", "bid_rfp", "take_job", "none"}
 _KEYS = ("action", "method", "iou_id", "notice_id", "price_wei", "artifact_spec", "reason")
 
 
@@ -22,6 +22,7 @@ def build_economic_decision_prompt(
     due: dict[str, Any] | None,
     rfps: list[dict[str, Any]],
     debts: list[dict[str, Any]] | None = None,
+    jobs: list[dict[str, Any]] | None = None,
 ) -> str:
     """Build the user-turn prompt that asks the Nous what to do economically.
 
@@ -32,6 +33,9 @@ def build_economic_decision_prompt(
     ``debts`` are the debts this Nous owes another Nous and can pay in full now.
     With none, nothing is said about debts and the prompt is exactly what it was:
     paying a debt is offered only when there is one to pay.
+
+    ``jobs`` are the open build jobs it may take (P-ECON-08): put to it only while it holds
+    no live job. With none, nothing is said about them and the prompt is as it was.
     """
     lines: list[str] = []
     balance = account.get("balance_wei", "0")
@@ -63,16 +67,23 @@ def build_economic_decision_prompt(
     else:
         lines.append("There are no open RFPs to bid on right now.")
 
+    if jobs:
+        lines.append(
+            "Build jobs you could take (you hold one at a time; you design the hall yourself, and the "
+            "wage is paid when the Grid's crew passes it; a hall that fails inspection bars you from that job):"
+        )
+        for j in jobs:
+            lines.append(f"  - job {j.get('notice_id')}: {j.get('title')}, wage {j.get('budget_wei')} wei.")
+
     lines.append(
         "\nDecide what to do, in character, guided by your goals. Reply with ONE JSON object only:\n"
-        + (
-            '{"action": "pay_due" | "pay_iou" | "bid_rfp" | "none", '
-            '"method": "wei" | "labor", '
-            '"iou_id": "<one of the debt ids above>", '
-            if debts else
-            '{"action": "pay_due" | "bid_rfp" | "none", '
-            '"method": "wei" | "labor", '
-        ) +
+        + '{"action": "pay_due" | '
+        + ('"pay_iou" | ' if debts else "")
+        + '"bid_rfp" | '
+        + ('"take_job" | ' if jobs else "")
+        + '"none", "method": "wei" | "labor", '
+        + ('"iou_id": "<one of the debt ids above>", ' if debts else "")
+        +
         '"notice_id": "<one of the notice ids above>", '
         '"price_wei": "<digits, at most the budget>", '
         '"artifact_spec": "<one short line describing what you would build>", '

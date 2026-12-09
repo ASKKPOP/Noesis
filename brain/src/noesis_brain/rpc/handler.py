@@ -105,6 +105,12 @@ CHAT_NO_TOOLS_NOTE = "(My model cannot use tools, so I only talked: I looked not
 CYCLE_GRID_NOTE = (
     " You also have your Grid's own tools ({grid}). The Grid's law decides every call; a refusal says why."
 )
+# What the economic cycle sets out to do while it holds an active build job (P-ECON-09).
+JOB_WORK_NOTE = (
+    "Read the job's design brief and any crew note with procurement_my_jobs, design the hall following "
+    "the brief exactly (its colour rule too), send the design with procurement_design, and when the Grid "
+    "accepts it say built with procurement_built."
+)
 CHAT_PLAN_NOTE = (
     " For a job of three or more steps, show them with plan_set before you start (in the same turn as "
     "your first tool is fine) and send the list again as steps finish."
@@ -1307,14 +1313,28 @@ class BrainHandler:
             due = next((d for d in dues if d.get("status") == "assessed"), None)
             # A build job (a notice naming a parcel) is taken, never bid on: the Grid refuses
             # every bid on one (build_job_use_take), so it is not put to the model (P-ECON-06).
-            open_rfps = [r for r in rfps if r.get("status", "open") == "open" and self._biddable(r)]
-            # Prune bid-guard to only still-open notices (bounds memory), then
-            # hide notices we've already bid on — no double-bidding one RFP.
-            open_ids = {str(r.get("notice_id")) for r in open_rfps}
+            open_all = [r for r in rfps if r.get("status", "open") == "open"]
+            open_rfps = [r for r in open_all if self._biddable(r)]
+            # Prune the guard to still-open notices (bounds memory), then hide the notices
+            # already acted on: a bid sent, or a take sent (P-ECON-08) — never twice.
+            open_ids = {str(r.get("notice_id")) for r in open_all}
             self._bid_notice_ids &= open_ids
             open_rfps = [r for r in open_rfps if str(r.get("notice_id")) not in self._bid_notice_ids]
+            # A build job is taken only while it holds no live job (the Grid allows one), and
+            # only when its own contracts could be read (P-ECON-08).
+            mine = await wire.fetch_my_contracts()
+            jobs: list[dict[str, Any]] = []
+            if mine is not None and not any(self._live_job(c) for c in mine):
+                jobs = [
+                    r for r in open_all
+                    if not self._biddable(r) and str(r.get("notice_id")) not in self._bid_notice_ids
+                ][: self._JOBS_OFFERED]
+            # An active build job is worked on: one tool loop over the Grid's tools (P-ECON-09).
+            held = next((c for c in mine or [] if self._active_build_job(c)), None)
+            if held is not None:
+                await self._work_on_job(tick, held)
             owed = await self._debts_i_owe(wire)
-            if due is None and not open_rfps and not owed:
+            if due is None and not open_rfps and not jobs and not owed:
                 return  # nothing to decide — do NOT spend an LLM call
 
             account = await wire.fetch_account()
@@ -1331,7 +1351,7 @@ class BrainHandler:
                 if i in payable_ids and 0 <= tick - t < self._IOU_RETRY_TICKS
             }
             debts = [d for d in debts if d["iou_id"] not in self._refused_iou_ticks][: self._DEBTS_OFFERED]
-            if due is None and not open_rfps and not debts:
+            if due is None and not open_rfps and not jobs and not debts:
                 return  # it owes, but cannot pay yet — nothing it could act on
 
             # Join-a-Grid sight: the Portal join-list of Grids the Nous could consider
@@ -1359,7 +1379,7 @@ class BrainHandler:
                 grids_in_reach=grids_in_reach,
                 **({"world_state": world_sight} if world_sight else {}),
             )
-            user_prompt = build_economic_decision_prompt(account, due, open_rfps, debts)
+            user_prompt = build_economic_decision_prompt(account, due, open_rfps, debts, jobs)
             response = await self.llm.generate(
                 user_prompt,
                 GenerateOptions(
@@ -1372,7 +1392,7 @@ class BrainHandler:
             decision = parse_economic_decision(response.text)
             if decision is None:
                 log.warning("%s", self._dropped_reply_line(response.text))
-            action = self._economic_action_from_decision(decision, due, open_rfps, balance, debts)
+            action = self._economic_action_from_decision(decision, due, open_rfps, balance, debts, jobs)
             if action is None:
                 if decision is not None and self.memory is not None and hasattr(self.memory, "record_event"):
                     self.memory.record_event(
@@ -1383,6 +1403,8 @@ class BrainHandler:
 
             ok = await wire.post_economic_action(action)
             if ok and action.action_type == ActionType.BID_RFP:
+                self._bid_notice_ids.add(str(action.metadata.get("notice_id")))
+            if action.action_type == ActionType.TAKE_JOB:  # taken or refused, it is not put again
                 self._bid_notice_ids.add(str(action.metadata.get("notice_id")))
             if not ok and action.action_type == ActionType.PAY_IOU:
                 self._refused_iou_ticks[action.metadata["iou_id"]] = tick
@@ -1436,6 +1458,35 @@ class BrainHandler:
         flat = " ".join(str(reply or "").split())
         return f"[Brain] economic reply not understood, nothing sent: {json.dumps(flat[:300], ensure_ascii=False)}"
 
+    _JOBS_OFFERED = 3
+
+    @staticmethod
+    def _live_job(contract: dict[str, Any]) -> bool:
+        """A contract that still holds the Nous's one job: active, or built and waiting for the crew."""
+        return contract.get("status") in ("active", "built")
+
+    @staticmethod
+    def _active_build_job(contract: dict[str, Any]) -> bool:
+        """A build job (it names a parcel) the Nous still has to design or finish."""
+        return contract.get("status") == "active" and contract.get("parcel_id") is not None
+
+    @staticmethod
+    def _job_goal(contract: dict[str, Any]) -> str:
+        return f"Finish my build job '{contract.get('title')}' (contract {contract.get('contract_id')})"
+
+    async def _work_on_job(self, tick: int, contract: dict[str, Any]) -> None:
+        """P-ECON-09: one tool loop over the Grid's tools toward the build job it holds. Nothing
+        when the Grid's tools cannot be had (off the Grid, a model without tools, no catalog)."""
+        grid_tools = await self._chat_grid_tools()
+        if grid_tools is None:
+            return
+        goal = self._job_goal(contract)
+        system_prompt = build_system_prompt(
+            self.psyche, self.thymos.mood, self.telos,
+            grid_name=self.grid_name, location=self.location, intent=goal,
+        )
+        await self._use_grid(tick, grid_tools, system_prompt, goal, JOB_WORK_NOTE)
+
     @staticmethod
     def _biddable(notice: dict[str, Any]) -> bool:
         """A notice that is not a build job: it names no parcel (the Grid's own test)."""
@@ -1443,7 +1494,7 @@ class BrainHandler:
 
     def _economic_action_from_decision(
         self, decision: "dict | None", due: "dict | None", open_rfps: list, balance: int,
-        debts: "list | None" = None,
+        debts: "list | None" = None, jobs: "list | None" = None,
     ) -> "Action | None":
         """Turn a parsed decision into a validated economic Action, or None.
 
@@ -1483,6 +1534,12 @@ class BrainHandler:
             return build_economic_action(
                 ActionType.BID_RFP, notice_id=notice_id, price_wei=price, artifact_spec=str(spec),
             )
+        if act == "take_job":
+            # Only a build job that was put to it (P-ECON-08).
+            chosen = next((j for j in (jobs or []) if j.get("notice_id") == decision.get("notice_id")), None)
+            if chosen is None:
+                return None
+            return build_economic_action(ActionType.TAKE_JOB, notice_id=chosen["notice_id"])
         return None
 
     def reset_tick_markers(self) -> None:

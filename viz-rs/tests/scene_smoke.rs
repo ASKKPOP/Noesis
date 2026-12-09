@@ -223,7 +223,7 @@ fn crew_grid_opens_draws_picks_and_closes() {
     assert_eq!(lit_suns(&mut app), 1, "one directional light draws (WebGL2's limit): the crew view's sun");
     assert_eq!(noesis_viz::crew::labels(app.world_mut()), 11, "a label per spine section (4), the hub, and each wing (6)");
     // camera presets: known names are taken; anything else is the overview
-    for (name, want) in [("spine", "spine"), ("earth", "earth"), ("wing", "wing"), ("dock", "dock"), ("nowhere", "overview"), ("overview", "overview")] {
+    for (name, want) in [("spine", "spine"), ("earth", "earth"), ("wing", "wing"), ("wing:C", "wing:C"), ("wing:Z", "overview"), ("wing:", "overview"), ("dock", "dock"), ("nowhere", "overview"), ("overview", "overview")] {
         scene::push(Cmd::CrewCamera(name.into()));
         app.update();
         assert_eq!(noesis_viz::crew::camera_preset(app.world_mut()), want);
@@ -466,4 +466,38 @@ fn dock_preset_faces_the_arrival_end() {
     assert!(az.sin() > 0.9, "the camera sits on the +x side (az {az})");
     assert!(dist < overview_dist && dist > 0.0, "closer than the overview ({dist} vs {overview_dist})");
     assert!(!follow);
+}
+
+/// Operator 2026-12-09 ("add close presets for every wing"): "wing:<id>" looks at that wing and follows it, as
+/// near as "wing" is to the first; a name that is no wing of this Grid is the overview. Generated names, 1,000 cases.
+#[test]
+fn every_wing_has_a_close_preset() {
+    use proptest::prelude::*;
+    let model: noesis_viz::crew_layout::CrewModel = serde_json::from_str(&crew_genesis()).unwrap();
+    let l = noesis_viz::crew_layout::layout_crew(&model);
+    let overview = noesis_viz::crew::preset(&l, "overview");
+    assert_eq!(l.wings.len(), 6);
+    assert_eq!(noesis_viz::crew::preset(&l, "wing"), noesis_viz::crew::preset(&l, &format!("wing:{}", l.wings[0].id)), "\"wing\" is the first wing");
+    for (i, w) in l.wings.iter().enumerate() {
+        let (az, el, dist, at, follow) = noesis_viz::crew::preset(&l, &format!("wing:{}", w.id));
+        assert_eq!(at, noesis_viz::crew::wing_center(&l, i), "wing {} is looked at", w.id);
+        assert!(follow && dist >= 120.0 && dist < overview.2, "wing {}: followed, nearer than the overview", w.id);
+        assert_eq!((az, el), (0.7, 0.2));
+        for (j, o) in l.wings.iter().enumerate() {
+            assert!(i == j || noesis_viz::crew::wing_center(&l, j) != at, "wings {} and {} share a target", w.id, o.id);
+        }
+    }
+    let ids: Vec<String> = l.wings.iter().map(|w| w.id.clone()).collect();
+    let mut runner = proptest::test_runner::TestRunner::new(ProptestConfig::with_cases(1000));
+    runner
+        .run(&prop_oneof![".*", "wing:.*", "[A-Fa-f]", "wing[A-F]", "wing: ?[A-F] ?"], |name| {
+            let wing = name.strip_prefix("wing:").is_some_and(|id| ids.iter().any(|w| w == id)) || name == "wing";
+            let fixed = matches!(name.as_str(), "spine" | "earth" | "dock");
+            prop_assert_eq!(noesis_viz::crew::wing_index(&l, &name).is_some(), wing);
+            if !wing && !fixed {
+                prop_assert_eq!(noesis_viz::crew::preset(&l, &name), overview);
+            }
+            Ok(())
+        })
+        .unwrap();
 }

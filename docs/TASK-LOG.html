@@ -65,6 +65,22 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio — 2026‑12‑09 · Grid Station View: a close preset for every wing; nearer zoom</h2>
+  <p class="sub">Presentation only (camera presets are not a registered property; the zoom limit is a constant). Order: “add close presets for every wing and allow closer zoom”.</p>
+  <ul>
+    <li><b>Presets</b>: the Bevy view takes <code>wing:&lt;id&gt;</code> for any wing (“wing” stays the first) and follows it as the station turns; the side panel and the Nous app’s panel list “Close to wing X” for every wing. The three.js fallback keeps its one button.</li>
+    <li><b>Zoom</b>: the wheel’s nearest distance is 3 % of the station’s extent (was 15 %): <code>camera_input::NEAREST</code>.</li>
+    <li><b>Where</b>: <code>viz-rs/src/crew.rs</code>, <code>viz-rs/src/camera_input.rs</code>; dashboard <code>worldmap/orbital-bevy.ts</code> (<code>cameraPresets</code>), <code>app-bridge.ts</code> (<code>parseAppCommand</code> takes the offered list), <code>MapSidebar.tsx</code>, <code>grid-station-store.ts</code>; wiki <code>1-design/decisions.md</code> (D‑MAP‑01).</li>
+    <li><b>Checked</b>: <code>every_wing_has_a_close_preset</code> (generated names, 1,000 cases) and the smoke test in viz-rs; P‑APPMAP‑01/02 property tests extended (one button per wing, each a command the page takes). Not deployed.</li>
+  </ul>
+  <h2>studio (V) — 2026‑12‑09 · Genesis pass 44: the glass and rails the designs name</h2>
+  <p class="sub">Class C — no logic changed. Operator: “keep going genesis building”, following <code>/reports/genesis-space-definitions-2026-12-03</code>. Files claimed on the stack first (#702); studio (Act) and (B) took the home rails and immigration (#703, #706).</p>
+  <ul>
+    <li><b>Pass 44</b> (run <code>t7tiocnkt6hl</code>, <code>64ee80b</code>), append only: 15 chest‑high glass partitions between neighbouring bays of each row in the stall market <code>C‑02‑d2</code>; 12 glass fins between neighbouring stall counters in <code>C‑04‑d1</code>; the coating booth’s full‑height glass front in <code>E‑07‑d1</code>, with gaps for lines A and C and a shut booth door in the middle; the public rail in the control centre <code>F‑01‑d3</code>, between the front desk and the consoles, with the keepers’ shut door at its right end.</li>
+    <li><b>Not built</b>: the founders’ raised decks (<code>B‑01‑d1</code>, <code>B‑06‑d1</code>) and the hub’s curved glass wall need new kinds (a column platform is drawn as a round plinth; a round wall is a full circle). Glass with nothing to hold: <code>B‑03‑d2</code>’s quiet room (the hall has no reading desks), <code>E‑04‑d2</code>’s crib cage and <code>E‑07‑d1</code>’s held cage (nothing lent or held stands there), <code>B‑04‑d2</code>’s verifier rail (no verifier’s desk).</li>
+    <li><b>Checked</b>: each file’s own formatting kept; reach at 0.6 m before and after, nothing unreached; dry run passed, then the land as its own step; <code>crew verify</code> OK twice; live twice at <code>64ee80b</code>: pages 200, inside 401, audit valid, 0 failed.</li>
+  </ul>
+
   <h2>studio (Act) — 2026‑12‑08 · The Genesis Building Act, base law</h2>
   <p class="sub">Class C — no logic changed. Order: “make Building Act for Genesis (it’s changed by the Nous community in future), but need base law”; “add Building Act in the genesis-space-definitions report”.</p>
   <ul>
