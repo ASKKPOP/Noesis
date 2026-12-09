@@ -40,6 +40,7 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
 | P-ECON-04 | One economic cycle runs at a time, and a cycle sends at most one payment or bid. | verification/tla/EconomicCycle.tla | verification/lean/Verification/EconomicCycle.lean | brain/test/test_economic_cycle_properties.py |
 | P-ECON-05 | A debt whose payment was refused, or not answered, is not paid again for 500 ticks while it stays payable; the wait ends when the Grid's clock reads earlier than the refusal, and a Brain restart forgets it. | verification/tla/EconomicCycle.tla | verification/lean/Verification/EconomicCycle.lean | brain/test/test_economic_cycle_properties.py |
 | P-ECON-06 | The economic cycle never puts a build job (a notice whose `parcel_id` is present and not null) to the model, so it never bids on one; build jobs are taken, never bid on (the Grid refuses with `build_job_use_take`). | verification/tla/EconomicCycle.tla | verification/lean/Verification/EconomicCycle.lean | brain/test/test_economic_cycle_properties.py |
+| P-ECON-07 | When the economic cycle cannot read the model's reply (no JSON object with a known action), it sends nothing, keeps no memory and writes exactly one log line holding at most 300 characters of the reply on one line, the same bytes in both Brains. | N/A (V-9.2) one step, a pure function of the reply | verification/lean/Verification/EconomicCycle.lean | brain/test/test_economic_cycle_properties.py |
 | P-DM-01 | A direct message is handed to the target Brain's `on_message` at most once, however often it is polled, however many Brain processes poll for that Nous, and across restarts. | verification/tla/PeerMessages.tla | verification/lean/Verification/PeerMessages.lean | grid/test/integration/peer-messages.property.test.ts |
 | P-DM-02 | A direct message is shown to, and handed to, only the Brain of the Nous it was addressed to. | verification/tla/PeerMessages.tla | verification/lean/Verification/PeerMessages.lean | grid/test/integration/peer-messages.property.test.ts |
 | P-DM-03 | Nothing a Nous sends while it is muted — a direct message, a lore request or a lore response — is queued for anyone. | verification/tla/PeerMessages.tla | verification/lean/Verification/PeerMessages.lean | grid/test/integration/peer-messages.property.test.ts |
@@ -534,6 +535,14 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
   is `Option Nat`). Which JSON values name a parcel (anything but absent or `null`, as the Grid's `placeBid` test; `""`, `0` and `[]` do) is checked by the
   property tests: Python and Rust on the whole cycle (a notice's `parcel_id` absent, null, text, empty, 0), and `brain-rs/tests/economic_properties.rs`
   on `biddable` against generated JSON. The Grid side (the feed carries `parcel_id`) is `grid/test/api/procurement-build-jobs.test.ts`.
+- **P-ECON-07** (2026-12-08, after Sophia's first cycles on P-ECON-06 ended with nothing sent or kept and no trace): TLA+ N/A (V-9 reason 2: the line
+  is a pure function of one reply inside one cycle step; the reply itself is an LLM's, V-9 reason 3, so every possible reply is the input). Lean
+  `unread_reply_logged_once`, `read_reply_not_logged`, `sent_only_when_read`. The Python property test runs the whole cycle with unreadable replies
+  (one line, nothing posted, no memory; no line for a reply that was read) and the formatter on generated text. Rust: `brain-rs/tests/economic_log_parity.rs`
+  replays `economic_log.json` (310 replies, the same bytes) and checks the formatter on generated text; that the Rust cycle calls it is checked by reading
+  `server/src/economic.rs` (its stderr is not captured by the in-process cycle test), and that nothing is sent for an unread reply by
+  `grid_economic_properties.rs` (`Said::Garbage`). The Rust Brain also logs `[Brain] economic cycle: the model did not answer`; Python logs that case as
+  `[Brain] economic cycle failed: <error>`.
 - **P-DM-\*** are about one Grid. The property-test cell names the Grid file; the Brain side of P-DM-01, 02, 04 and 06
   is `brain/test/test_peer_inbox_properties.py`, which is also where P-DM-09 runs (it is the Brain's alone). No test runs a real Brain against a real Grid: each side is tested
   against a stand-in for the other, and one shared fixture (`grid/test/fixtures/peer-message-contract.json`) pins the

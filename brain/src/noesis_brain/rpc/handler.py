@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 import os
 from datetime import datetime
@@ -1369,6 +1370,8 @@ class BrainHandler:
                 ),
             )
             decision = parse_economic_decision(response.text)
+            if decision is None:
+                log.warning("%s", self._dropped_reply_line(response.text))
             action = self._economic_action_from_decision(decision, due, open_rfps, balance, debts)
             if action is None:
                 if decision is not None and self.memory is not None and hasattr(self.memory, "record_event"):
@@ -1426,6 +1429,12 @@ class BrainHandler:
             and isinstance(amount, int) and not isinstance(amount, bool)
             and 0 < amount <= balance
         )
+
+    @staticmethod
+    def _dropped_reply_line(reply: Any) -> str:
+        """The log line for a model reply the cycle could not read: nothing sent, nothing remembered."""
+        flat = " ".join(str(reply or "").split())
+        return f"[Brain] economic reply not understood, nothing sent: {json.dumps(flat[:300], ensure_ascii=False)}"
 
     @staticmethod
     def _biddable(notice: dict[str, Any]) -> bool:

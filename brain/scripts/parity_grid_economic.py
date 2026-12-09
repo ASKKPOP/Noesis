@@ -357,3 +357,21 @@ def ticks_grid_economic_fixture() -> dict[str, Any]:
     finally:
         for logger in quiet:
             logger.disabled = False
+
+
+def economic_log_fixture() -> dict[str, Any]:
+    """P-ECON-07: the log line for a model reply the economic cycle could not read, for hand-made
+    and generated replies (Unicode spaces, the separators 0x1C-0x1F, controls, quotes, long text)."""
+    import random
+    from noesis_brain.rpc.handler import BrainHandler
+
+    rng = random.Random(7)
+    alphabet = list("ab {}\"\\:,") + ["\n", "\t", "\r", "\x1c", "\x1f", "\x85", "\xa0", "\u2028", "\u3000",
+                                       "\x00", "\x7f", "é", "한", "😀", "\u200b", "\ufeff"]
+    replies = [
+        "", " ", "no json here", '{"action": "take_job", "notice_id": "n-1"}',
+        '{"action": "pay_due", "method": "labor"', "I will " * 80, "line one\nline two\r\n\tthree",
+        "\x1cfield\x1dsep\x1erecord\x1funit", "quote \" and back\\slash", "\u3000full\u3000width\u3000space",
+    ]
+    replies += ["".join(rng.choice(alphabet) for _ in range(rng.randrange(0, 400))) for _ in range(300)]
+    return {"cases": [{"reply": r, "line": BrainHandler._dropped_reply_line(r)} for r in replies]}
