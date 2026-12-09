@@ -268,7 +268,7 @@ pub async fn run_helper(turn: Arc<Turn>, input: Value) -> Result<String, String>
     };
     let record = |c: Call<'_>| (turn.record)(c, Some(&name));
     let should_stop = || (turn.should_stop)();
-    let hooks = RunHooks { on_event: events.as_ref().map(|_| &emit as &(dyn Fn(Value) + Send + Sync)), should_stop: Some(&should_stop), on_call: Some(&record) };
+    let hooks = RunHooks { on_event: events.as_ref().map(|_| &emit as &(dyn Fn(Value) + Send + Sync)), should_stop: Some(&should_stop), on_call: Some(&record), images: &[] };
     match run_tools_with(&brain, &brain.llm, &tools, &system, &task, TOOL_TURNS, turn.tick, &hooks).await {
         Ok(r) if r.stopped => Err(format!("{name} was stopped before it finished")),
         Ok(r) => {

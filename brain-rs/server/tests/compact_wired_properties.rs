@@ -148,6 +148,7 @@ fn p_compact_06_num_ctx_bodies() {
             stop_sequences,
             json_mode,
             think,
+            images: Vec::new(),
         });
     let model = prop::sample::select(vec!["qwen3:4b", "gpt-oss:20b", "llama3.2", ""]);
     let window = prop::sample::select(vec![1024usize, 4096, 16384, 1_048_576]);
@@ -607,7 +608,7 @@ fn p_compact_09_chat_end_to_end() {
     let compacted = std::cell::Cell::new(0);
     runner_with("P-COMPACT-09 chat end to end", cases())
         .run(&strategy, |(history, text, w, kind, summary_fails)| {
-            let request = ChatRequest { text: text.clone(), history: history.clone() };
+            let request = ChatRequest { text: text.clone(), history: history.clone(), images: vec![] };
             for (brain, window) in [(&on[w], Some(WINDOWS[w])), (&off, None)] {
                 fake.reset(Vec::new(), summary_fails, kind == 2);
                 let answer = rt.block_on(async {

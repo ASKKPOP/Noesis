@@ -94,7 +94,7 @@ fn p_chatmirror_01_the_grid_gets_the_digests_of_what_it_was_sent() {
                     let tokens = TokenManager::new("did:noesis:nous:june", "did:civic:x", enroll::key_from_seed(&[1; 32]));
                     let _ = brain.grid.set(Arc::new(GridLink::new(&stub.url, Arc::new(tokens))));
                 }
-                let (reply, _) = brain.chat_turn_with(&ChatRequest { text: "hi".into(), history: vec![] }, None).await;
+                let (reply, _) = brain.chat_turn_with(&ChatRequest { text: "hi".into(), history: vec![], images: vec![] }, None).await;
                 if fails {
                     prop_assert!(matches!(&reply, ChatAnswer::ModelFailed(_)));
                 } else {

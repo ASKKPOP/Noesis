@@ -133,7 +133,7 @@ fn p_chatnotool_01_a_model_without_tools_says_so() {
                     let events = events.clone();
                     Arc::new(move |e: Value| events.lock().unwrap().push(kind(&e))) as Arc<dyn Fn(Value) + Send + Sync>
                 });
-                let (answer, actions) = brain.chat_turn_with(&ChatRequest { text: "hi".into(), history: vec![] }, sink).await;
+                let (answer, actions) = brain.chat_turn_with(&ChatRequest { text: "hi".into(), history: vec![], images: vec![] }, sink).await;
 
                 let sent = stub.sent();
                 let plain = sent

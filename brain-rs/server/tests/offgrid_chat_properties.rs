@@ -144,7 +144,7 @@ fn p_chatctl_08_where_the_turn_runs() {
                 stub.set_script(&script(place, rounds));
                 let log_before = brain.chat_action_log.lock().unwrap().clone();
                 let sink: Option<Arc<dyn Fn(Value) + Send + Sync>> = if *streamed { Some(Arc::new(|_e: Value| {})) } else { None };
-                let request = ChatRequest { text: "hi".into(), history: vec![] };
+                let request = ChatRequest { text: "hi".into(), history: vec![], images: vec![] };
                 let (_answer, actions) = brain.chat_turn_with(&request, sink).await;
                 let sent = stub.sent();
                 let mut own: Vec<String> = OWN.iter().map(|s| s.to_string()).collect();

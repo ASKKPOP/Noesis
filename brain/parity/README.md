@@ -125,6 +125,11 @@ are language-neutral. A Rust module is correct when it reproduces every case exa
   `T09:30`, `+0530`, any separator character, week dates and 7+ fraction digits, and since 3.14
   `T24:00`; its grammar differs between versions. A row in one of those forms fails the request
   (500) on the Rust Brain. Pinned by `test_known_difference_other_timestamp_forms`.
+- **Images in the chat (D-APP-17, 2026-12-09).** The Rust Brain reads a chat request's `images` (checked,
+  P-CHATIMG-01) and reads a body larger than 1 MiB when the request is sent to `…?images=1`; the Python Brain
+  ignores the field and the query. A request without the field and the query is answered alike by both, and
+  every model request it leads to is byte for byte the same (P-CHATIMG-02). The Rust Brain also asks a local
+  model server `POST /api/show` once for a message with images (P-CHATIMG-03).
 - **Spaces after the secret.** Spaces and tabs around a header value are not part of it (RFC 9110)
   and hyper drops them; aiohttp keeps trailing ones, so the Python Brain refuses `secret␠`
   (recorded in `local_http.json`) where the Rust Brain accepts it.

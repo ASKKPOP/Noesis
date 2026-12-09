@@ -120,7 +120,7 @@ fn p_chattools_01_02_the_list_is_what_chat_offers() {
                 prop_assert!(listed.iter().all(|x| *x == listed[0]));
                 let got = &listed[0];
                 let sink: Arc<dyn Fn(Value) + Send + Sync> = Arc::new(|_| {});
-                brain.chat_turn_with(&ChatRequest { text: "hi".into(), history: vec![] }, Some(sink)).await;
+                brain.chat_turn_with(&ChatRequest { text: "hi".into(), history: vec![], images: vec![] }, Some(sink)).await;
                 let chat = stub.sent().into_iter().find(|r| r["path"] == "/api/chat").expect("the model was asked");
                 let chat: J = serde_json::from_str(chat["body"].as_str().unwrap()).unwrap();
                 let offered: Vec<J> = chat["tools"].as_array().unwrap().iter().map(|t| json!([t["function"]["name"], t["function"]["description"]])).collect();

@@ -151,7 +151,7 @@ fn p_chatplan_01_02_the_step_list() {
                         }
                     }) as Arc<dyn Fn(Value) + Send + Sync>
                 });
-                let (_answer, actions) = brain.chat_turn_with(&ChatRequest { text: "hi".into(), history: vec![] }, sink).await;
+                let (_answer, actions) = brain.chat_turn_with(&ChatRequest { text: "hi".into(), history: vec![], images: vec![] }, sink).await;
                 let events = events.lock().unwrap().clone();
 
                 // 02: offered only on a stream, every round; the prompt speaks of it only then
