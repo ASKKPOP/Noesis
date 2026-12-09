@@ -1114,3 +1114,4 @@ report (HTML, Markdown, report.py) tables and status row.
 color / base color do not use white or light gray all of them, use attached image color". Palette from the reference:
 sand, taupe, umber, charcoal, soot, rust and oxide red. Class C (drawing). Page changed:
 genesis-space-definitions/EXTERIOR.md (new section with the palette table).
+2026-12-09 (studio) D-V3-58 tone corrected the same day (operator: "not yellow tone", "it's not white, it's not yellow", iron hull colour of a spaceship): the palette is a stone-grey iron, hue near 30 degrees at low saturation, and the Bevy fill light is neutral.
