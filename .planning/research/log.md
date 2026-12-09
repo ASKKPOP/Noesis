@@ -1119,4 +1119,12 @@ genesis-space-definitions/EXTERIOR.md (new section with the palette table).
 2026-12-09 (studio) D-V3-58 final tone (operator: "100% same color tone" as the reference): tones sampled from the image, lightest #c9c3b6, plate #b0aa9d, shade #3d3e39; Bevy fill light 1.2 -> 0.5. This replaces the darkened set of the previous line.
 2026-12-09 (studio) D-V3-58 amended (operator: cyan and red patches to "dark gray & light dark"): rust, oxide, copper, red cargo, foil and the cyan form strips are dark grey tones (0.16 to 0.3). Wing E amber slots kept.
 2026-12-09 (studio) D-V3-58: wing E amber slots and all form light strips are dark grey lit parts (no glow on a form). D-V3-59 recorded as planned, not built: the inner face of each wing ring is to become an Earth-like city (operator reference image); exception to D-V3-50 for that surface; open questions listed in the decision row.
+
+## [2026-12-09] build | Genesis pass 56: the four observatory pods rebuilt to their design
+Run `r1ke27r6eunc`, Genesis `5aa3c2f`. `A-04-d2`, `A-08-d1`, `D-02-d1`, `D-06-d3` rebuilt to
+`home.observatory_pod` (genesis-space-definitions): open reception, sight lane, a 0.25 m `raised_deck`
+with rail and one gap, console and two seats on it, side camera screens, Percepts sheets. Nine reception-box
+partitions and one inner door removed; chamber door turned in three pods. No lit floor ring (rule kept).
+Finding: a pod whose chamber stands between the way in and the view wall cannot take a straight middle lane;
+the lane goes round the chamber.
 2026-12-09 (studio) Builder 169 + Noesis 498 merged and deployed (guide, wiki, dashboard; main 4c49af1e). Crew brief docs/GENESIS-EXTERIOR-CREW.md in the builder. Genesis pass 55 landed (court, ad50b52). No research page changed.

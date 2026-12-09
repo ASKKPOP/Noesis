@@ -72,6 +72,14 @@
     <li><b>Crew brief</b>: builder <code>docs/GENESIS-EXTERIOR-CREW.md</code> and a rule line in <code>docs/build-queue.md</code>. No exterior item in Genesis carries a colour, so nothing already built breaks the colour rule.</li>
     <li><b>Deployed</b> (guide, wiki, dashboard at main <code>4c49af1e</code>; Grid untouched): report, crew 3D page and decision log checked twice against main; routes 200, inside file 401. Rollback tags <code>pre-attached-2026-12-09</code>.</li>
     <li><b>Pass 55</b> (run <code>sal0aihkcw4w</code>, Genesis <code>ad50b52</code>, append only): the Court 101 → 110 parts: reading desk, clerk’s stage console, a page monitor on each side wall. <code>crew verify</code> OK twice; live twice, 0 failed of 2,693. Not built, needs a layout rebuild: the full‑width bar, the 7 sealed jury booths, two more record units. Class C for the docs; the pass itself is crew data landed by the checker.</li>
+  <h2>studio (Act) — 2026-12-09 · Genesis pass 56: the four observatory pods rebuilt to their design</h2>
+  <p class="sub">Operator: “keep going genesis building” (rebuild allowed by “Yes, rebuild them”, 2026-12-08).</p>
+  <ul>
+    <li><b>Built</b> (run <code>r1ke27r6eunc</code>, 4 helpers, Genesis <code>5aa3c2f</code>; lands <code>e9b94e6</code> <code>b97f72e</code> <code>6b8d3a1</code> <code>5aa3c2f</code>): <code>A-04-d2</code> (100 → 103 parts), <code>A-08-d1</code> (67 → 79), <code>D-06-d3</code> (77 → 79), <code>D-02-d1</code> (39 → 47) follow <code>home.observatory_pod</code>: open reception, sight lane, a 0.25 m <code>raised_deck</code> at the view wall with a rail and one 1.4 m gap, console and two seats on it, Grid and Earth camera screens at its sides, Grid and Earth Percepts sheets.</li>
+    <li><b>Moved and removed</b>: parts moved inside these four rooms. Removed: 9 reception-box partitions and 1 inner door. Chamber door turned to face the view in <code>A-08-d1</code>, <code>D-02-d1</code>, <code>D-06-d3</code> (its DID reader moved with it). Hull camera screen and console moved out of the chamber in <code>A-08-d1</code> and <code>D-02-d1</code>.</li>
+    <li><b>Not as designed</b>: no lit ring in the floor round the chamber (operator kept <code>style.no_floor_glow</code>); no dashed bay outlines in the two deck-1 pods; the sight lane is diagonal in <code>A-08-d1</code> and has one turn in <code>D-06-d3</code>; the console in three pods is 1.1 m high (the design says low).</li>
+    <li><b>Checked</b> (class C, crew model data; no logic changed): checker passed twice per room; lead audit twice per room (fixed parts identical, no part lost, no overlap, inside the room, parts on a deck stand on its top); the four floor plans read; <code>crew verify</code> OK twice; live twice: <code>genesis.json</code> <code>5aa3c2f</code>, 0 failed of 2,697, inside file 401, map 200. The rail-gap blocking tests are the helpers’ reports, not re-run by the lead.</li>
+    <li><b>Docs</b>: wiki <code>2-concepts/city/parcel-definitions.md</code>, builder <code>docs/build-queue.md</code>, research log. Not deployed.</li>
   </ul>
 
   <h2>studio — 2026‑12‑09 · Grid Station View: attached blocks, no cylindrical shape (D‑V3‑57)</h2>
@@ -84,6 +92,13 @@
     <li><b>Colours</b> (D‑V3‑58, operator the same day: “all surface color / base color do not use white or light gray all of them, use attached image color”): every exterior base colour is now from the reference image: sand, taupe, umber, charcoal, soot, with rust and oxide red as accents. Changed in <code>scene.js</code>, <code>crew.rs</code>, <code>crew_forms.rs</code>, <code>crew_detail.rs</code> and the dashboard’s <code>crew-detail.ts</code>; both parity fixtures re‑recorded. P‑VIEW‑06 (no form part is both light and neutral) passes on two seeds in both viewers and caught a planted white. Later the same day the tones were re‑sampled from the reference itself (bone‑stone in sun, olive‑charcoal in shade; fill light 1.2 → 0.5), and the cyan strips and red, rust and copper finishes became dark grey (“dark gray &amp; light dark”). Room interiors unchanged.</li>
     <li><b>Docs</b>: wiki <code>2-concepts/city/grid.md</code>, <code>EXTERIOR.md</code>, the space‑definitions report (HTML, Markdown, <code>report.py</code>), <code>docs/grids/index.html</code> regenerated. Not deployed.</li>
   </ul>
+
+  <h2>2026-12-09 · Genesis pass 57: the parts store’s order-ready ring</h2>
+<ul>
+    <li><b>Pass 57</b> (run <code>ufj2xnhj3ovu</code>, <code>7a6d2e5</code>, claimed #762): one floor <code>light_ring</code> in <code>C‑03‑d2</code> at the counter end of its parts belt, where a paid crate is set down to be taken out, as the <code>shop.parts_store</code> design names (“a ring of light in the deck comes on under the crate that is paid for”). Append only, 371 old items identical. <code>crew verify</code> OK twice; live twice at <code>7a6d2e5</code>, 0 failed.</li>
+    <li><b>Wiki</b>: <code>parcel-definitions.md</code> lists the pass, and the stale clause saying the floor rings were not built under the old style rule is removed (it predates pass 54).</li>
+    <li><b>Still waiting</b>: the rings in <code>B‑04‑d1</code>, <code>C‑02‑d1</code>, <code>C‑07‑d1</code> and <code>P‑02‑d1</code> mark parts these rooms do not have (a round model table, paired A/B signing stations, duty/standby pump pairs); their layouts differ from their designs, so building them means moving landed parts.</li>
+</ul>
 
   <h2>2026-12-09 · Genesis pass 54: floor light rings, on the operator’s word</h2>
 <ul>
