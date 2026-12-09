@@ -5,8 +5,8 @@ import Foundation
 /// app makes each a JPEG no longer than 1,568 points on its long edge and sends them with the message
 /// to the Brain on this Mac, which hands them to the model that answers.
 ///
-/// The pure part lives here (P-CHATIMG-04): the size an image is made, how many more images a
-/// message takes, and the request the app sends. Reading and drawing the picture is AppKit's.
+/// The pure part lives here (P-CHATIMG-04, P-CHATIMG-05): the size an image is made, how many more
+/// images a message takes, the request the app sends, and when a paste is an image. Reading and drawing the picture is AppKit's.
 enum ChatImages {
     /// The most images one message carries (the Brain's `IMAGES_MAX`).
     static let max = 4
@@ -36,6 +36,17 @@ enum ChatImages {
     /// How many of `adding` more images a message that holds `have` takes: up to `max` in all.
     static func room(have: Int, adding: Int) -> Int {
         Swift.max(0, Swift.min(adding, max - Swift.max(have, 0)))
+    }
+
+    /// Whether ⌘V attaches images rather than pasting text (P-CHATIMG-05): yes when the clipboard holds
+    /// picture files, or picture data with no words beside it (none, blank, or only the picture's web
+    /// address, as a browser's "Copy Image" leaves). Words with a picture of them (a spreadsheet's
+    /// cells) and a copied file that is not a picture (its icon is a picture) are pasted as text.
+    static func pasteIsImages(files: Int, picture: Bool, text: String?) -> Bool {
+        if files > 0 { return true }
+        guard picture else { return false }
+        let words = (text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return words.isEmpty || ChatCompose.isWebAddress(words)
     }
 
     /// The Brain's route for a chat message: with images it is asked to read a larger body.

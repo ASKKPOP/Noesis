@@ -10,7 +10,9 @@ P-CHATIMG-03: a message with images is sent to the model unless it is a local mo
 none; a message without images is always sent.
 P-CHATIMG-04: the size an image is made fits the limit, is never larger than the image, is the image's
 own size when that fits; a message takes at most four images.
-Base64 itself, the picture codec and the model servers are outside the model (V-9.3): an image is its
+P-CHATIMG-05: a paste attaches images when the clipboard holds picture files, or a picture with no words
+beside it other than a web address; words with their picture, and no picture, are a text paste.
+Base64 itself, the clipboard, the picture codec and the model servers are outside the model (V-9.3): an image is its
 media-type check and its decoded size. Nothing is bounded.
 -/
 namespace ChatImages
@@ -205,6 +207,33 @@ theorem room_takes_all_that_fit (have_ adding : Nat) (h : have_ + adding ≤ ima
     room have_ adding = adding := by
   unfold room; omega
 
+-- ── P-CHATIMG-05 ───────────────────────────────────────────────────────────────
+
+/-- What the clipboard's text is, beside a picture. -/
+inductive Words where
+  | none | address | other
+  deriving DecidableEq
+
+/-- `ChatImages.pasteIsImages`. -/
+def pasteIsImages (files : Nat) (picture : Bool) (words : Words) : Bool :=
+  decide (0 < files) || (picture && decide (words ≠ .other))
+
+theorem paste_files_are_images (n : Nat) (p : Bool) (w : Words) (h : 0 < n) : pasteIsImages n p w = true := by
+  simp [pasteIsImages, h]
+
+theorem paste_without_a_picture_is_text (w : Words) : pasteIsImages 0 false w = false := by
+  simp [pasteIsImages]
+
+theorem paste_words_with_their_picture_is_text (p : Bool) : pasteIsImages 0 p .other = false := by
+  simp [pasteIsImages]
+
+theorem paste_picture_alone_is_an_image (w : Words) (h : w ≠ .other) : pasteIsImages 0 true w = true := by
+  simp [pasteIsImages, h]
+
+#print axioms paste_files_are_images
+#print axioms paste_without_a_picture_is_text
+#print axioms paste_words_with_their_picture_is_text
+#print axioms paste_picture_alone_is_an_image
 #print axioms accepted_is_what_was_sent
 #print axioms too_many_refused
 #print axioms bad_item_refused

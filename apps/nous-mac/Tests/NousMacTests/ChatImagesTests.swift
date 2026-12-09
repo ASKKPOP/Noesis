@@ -2,8 +2,8 @@ import AppKit
 import XCTest
 @testable import NousMac
 
-/// P-CHATIMG-04 (D-APP-17, 2026-12-09): the size an image is made, how many images a message takes,
-/// and the request the app sends. Generated input: CHATIMG_SEED / CHATIMG_RUNS (default 2000); the
+/// P-CHATIMG-04, P-CHATIMG-05 (D-APP-17, 2026-12-09): the size an image is made, how many images a
+/// message takes, the request the app sends, and when a paste is an image. Generated input: CHATIMG_SEED / CHATIMG_RUNS (default 2000); the
 /// seed is printed.
 final class ChatImagesTests: XCTestCase {
     struct Gen: RandomNumberGenerator { // SplitMix64
@@ -98,6 +98,25 @@ final class ChatImagesTests: XCTestCase {
                 XCTAssertEqual(Set(s.keys), ["media_type", "data"])
             }
         }
+    }
+
+    /// P-CHATIMG-05: a paste attaches images exactly when the clipboard holds picture files, or picture
+    /// data with no words beside it other than one web address; otherwise it is a text paste.
+    func testP05PasteIsImagesOnlyForPictures() {
+        print("[P-CHATIMG-05] seed=\(seed) runs=\(runs)")
+        var g = Gen(state: seed)
+        let texts: [[String]] = [["", " ", "\n", " \t\n "], ["https://e.com/a.png", " http://x.kr/사진.jpg\n", "HTTPS://A.B"],
+                                 ["cat.png", "a b", "12\t34\n56\t78", "see https://e.com", "https://", "file:///a.png", "한글"]]
+        var (images, pasted) = (0, 0)
+        for _ in 0..<runs {
+            let files = g.int(3) == 0 ? 1 + g.int(5) : 0, picture = g.int(2) == 0
+            let kind = g.int(4)   // 0: no text; 1: blank; 2: one web address; 3: other words
+            let text: String? = kind == 0 ? nil : texts[kind - 1][g.int(texts[kind - 1].count)]
+            let got = ChatImages.pasteIsImages(files: files, picture: picture, text: text)
+            XCTAssertEqual(got, files > 0 || (picture && kind != 3), "files \(files) picture \(picture) text \(String(describing: text))")
+            if got { images += 1 } else { pasted += 1 }
+        }
+        XCTAssertTrue(images > runs / 10 && pasted > runs / 10, "images \(images), text \(pasted)")
     }
 
     /// A real picture: a 3000 × 1000 PNG with a see-through corner becomes a 1568 × 522 JPEG and a 320 × 106 small copy.
