@@ -1103,3 +1103,19 @@ wait for a raised_deck part kind. No research page changed.
 
 2026-12-09 (studio) Grid Station View: a close camera preset for every wing (Bevy view, side panel, app panel) and a
 nearer wheel limit (3 % of the extent, was 15 %). Presentation only. No research page changed.
+
+2026-12-09 (studio) Grid Station View: no cylindrical shape on a wing (D-V3-57). Operator: "Do not use cylindrical
+shape, instead use attached type shape", "for this" (the wing modules), "also this part" (the wing's shell). Every
+module form is boxes that share walls; each wing's faces and long sides are clad in blocks; the round edge rails are
+gone. Class C (drawing). Page changed: genesis-space-definitions/EXTERIOR.md (new section); the space-definitions
+report (HTML, Markdown, report.py) tables and status row.
+
+2026-12-09 (studio) Grid Station View: no white and no light grey on any surface (D-V3-58). Operator: "all surface
+color / base color do not use white or light gray all of them, use attached image color". Palette from the reference:
+sand, taupe, umber, charcoal, soot, rust and oxide red. Class C (drawing). Page changed:
+genesis-space-definitions/EXTERIOR.md (new section with the palette table).
+2026-12-09 (studio) D-V3-58 tone corrected the same day (operator: "not yellow tone", "it's not white, it's not yellow", iron hull colour of a spaceship): the palette is a stone-grey iron, hue near 30 degrees at low saturation, and the Bevy fill light is neutral.
+2026-12-09 (studio) D-V3-58 darkened (operator: "more dark surface"): every base tone about 27% darker; lightest plate #8f8479.
+2026-12-09 (studio) D-V3-58 final tone (operator: "100% same color tone" as the reference): tones sampled from the image, lightest #c9c3b6, plate #b0aa9d, shade #3d3e39; Bevy fill light 1.2 -> 0.5. This replaces the darkened set of the previous line.
+2026-12-09 (studio) D-V3-58 amended (operator: cyan and red patches to "dark gray & light dark"): rust, oxide, copper, red cargo, foil and the cyan form strips are dark grey tones (0.16 to 0.3). Wing E amber slots kept.
+2026-12-09 (studio) D-V3-58: wing E amber slots and all form light strips are dark grey lit parts (no glow on a form). D-V3-59 recorded as planned, not built: the inner face of each wing ring is to become an Earth-like city (operator reference image); exception to D-V3-50 for that surface; open questions listed in the decision row.
