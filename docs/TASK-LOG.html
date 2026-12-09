@@ -74,6 +74,26 @@
     <li><b>Docs</b>: wiki <code>2-concepts/city/portal.md</code> (“Finding your way after sign-in”), <code>1-design/decisions.md</code> D-SITE-04, <code>verification/PROPERTIES.md</code>.</li>
   </ul>
 
+  <h2>studio — 2026‑12‑09 · Genesis rebuilds on the operator’s word: the halls and the work rooms (passes 60–73)</h2>
+  <ul>
+    <li><b>Operator</b>: “Yes, rebuild it” (the Court), then “Yes, rebuild them” (non‑home rooms whose layout differs from their definition). Class C for Noēsis: no Noēsis logic changed; the crew’s checker ran on every land.</li>
+    <li><b>Halls rebuilt to their definitions</b>: Court (pass 60, <code>2d1d989</code>, 110 → 153 parts: full‑width bar, 7 sealed jury booths), Treasury (66, <code>b84f9b2</code>, 132 → 118: one‑way lane, glass watch room, receipt counter), Archive (67, <code>6825643</code>, 164 → 140: 5 sealed cabinets behind glass, keeper’s door), Civic Center (68, <code>44bca1b</code>, 121 → 108: desk crescent, complaint bay, watch), Polis chamber (69, <code>cc4edc3</code>, 211 → 121: 26 member seats in three arcs, gallery behind low glass).</li>
+    <li><b>Work rooms rebuilt</b>: skill bazaars C‑03‑d1, C‑04‑d3, C‑05‑d1 (70, <code>f555e15</code>: booth islands, tutor rooms behind shut doors); fab halls E‑01‑d1, E‑05‑d1 and print room E‑08‑d1 (71, <code>51ece75</code>: 6 bays each, 4 rows of 5 printers); compute exchanges C‑01‑d1, C‑08‑d1 (72, <code>7272669</code>: offers and bids counters, match floor); B‑06‑d2 and B‑04‑d2 (73, <code>5151165</code>: planning bridge; help line, project rooms).</li>
+    <li><b>Large removals, for the operator to review</b>: Archive lost the 10 cabinets outside the definition’s five kinds; Polis chamber 30 member and 66 gallery seats; C‑04‑d3 680 → 280 parts (80 booths); B‑06‑d2 591 → 123 and B‑04‑d2 631 → 183 (desk benches and seats). Every removed part is listed with its reason in each pass’s moves file.</li>
+    <li><b>Not built</b>: pass 61 (vote pads, the gap was read wrongly: an assembly seat already carries the voting panel); P‑04‑d2 (holds working standby plant); every lit ring in a deck (operator’s rule).</li>
+    <li><b>Open for the operator</b>: data vaults and pickup lockers kept where definitions list none (Treasury, compute exchanges, skill bazaars); the checker treats every door as open and draws every partition as frosted glass; its floor‑glow rule passes a labelled floor ring.</li>
+    <li><b>Pass 74</b> (<code>0d24d52</code>): counsel B‑07‑d1, meeting centre B‑03‑d1 and hiring hall C‑06‑d1 rebuilt with their shut‑door sub‑rooms.</li>
+    <li><b>Correction, same day</b>: the rebuilds cut the rooms to the definitions’ bare counts (18 rooms, 5,328 → 2,525 parts; 1,339 seats and 490 desks gone). Cause: the helpers’ brief let them remove any part “the design has no place for”, and several rooms are larger than their definition assumes. Operator: “Yes, put them back”. Five append‑only put‑back runs (PB1–PB5, Genesis <code>8de9a08</code>) returned working places in each definition’s own pattern in 14 rooms: parts 2,525 → 4,534; seats 1,275 of the earlier 1,867; work desks 233 of 515. Existing items untouched in every file. Short of the old counts where a 1 m walkway, the 800‑part limit (C‑04‑d3 at 796) or the layout itself stops it.</li>
+    <li><b>Wiki</b>: the Archive line on the Grid page now names the five record kinds the hall holds. <b>Verification</b>: each land verified twice by the session (crew verify, live file 0 failed). Queue entries: builder PR 170.</li>
+  </ul>
+
+  <h2>studio — 2026‑12‑09 · Station view merged and live; crew brief; Genesis pass 55 (the Court)</h2>
+  <ul>
+    <li><b>Operator</b>: “report our plan to crew for build change, also update the space definitions report, and then build keep going”, then “merge &amp; deploy”.</li>
+    <li><b>Merged</b>: builder PR 169 and Noesis PR 498 (D‑V3‑57 attached blocks, D‑V3‑58 reference‑image tones, no glow on a module form; D‑V3‑59 recorded as planned only, to be discussed).</li>
+    <li><b>Crew brief</b>: builder <code>docs/GENESIS-EXTERIOR-CREW.md</code> and a rule line in <code>docs/build-queue.md</code>. No exterior item in Genesis carries a colour, so nothing already built breaks the colour rule.</li>
+    <li><b>Deployed</b> (guide, wiki, dashboard at main <code>4c49af1e</code>; Grid untouched): report, crew 3D page and decision log checked twice against main; routes 200, inside file 401. Rollback tags <code>pre-attached-2026-12-09</code>.</li>
+    <li><b>Pass 55</b> (run <code>sal0aihkcw4w</code>, Genesis <code>ad50b52</code>, append only): the Court 101 → 110 parts: reading desk, clerk’s stage console, a page monitor on each side wall. <code>crew verify</code> OK twice; live twice, 0 failed of 2,693. Not built, needs a layout rebuild: the full‑width bar, the 7 sealed jury booths, two more record units. Class C for the docs; the pass itself is crew data landed by the checker.</li>
   <h2>studio (Act) — 2026-12-09 · Deploy of guide and wiki; Genesis pass 75: maker lofts and the teaching salon rebuilt</h2>
   <p class="sub">Operator: “deploy first until now all after then keep going genesis building”.</p>
   <ul>
@@ -134,6 +154,14 @@
     <li><b>Colours</b> (D‑V3‑58, operator the same day: “all surface color / base color do not use white or light gray all of them, use attached image color”): every exterior base colour is now from the reference image: sand, taupe, umber, charcoal, soot, with rust and oxide red as accents. Changed in <code>scene.js</code>, <code>crew.rs</code>, <code>crew_forms.rs</code>, <code>crew_detail.rs</code> and the dashboard’s <code>crew-detail.ts</code>; both parity fixtures re‑recorded. P‑VIEW‑06 (no form part is both light and neutral) passes on two seeds in both viewers and caught a planted white. Later the same day the tones were re‑sampled from the reference itself (bone‑stone in sun, olive‑charcoal in shade; fill light 1.2 → 0.5), and the cyan strips and red, rust and copper finishes became dark grey (“dark gray &amp; light dark”). Room interiors unchanged.</li>
     <li><b>Docs</b>: wiki <code>2-concepts/city/grid.md</code>, <code>EXTERIOR.md</code>, the space‑definitions report (HTML, Markdown, <code>report.py</code>), <code>docs/grids/index.html</code> regenerated. Not deployed.</li>
   </ul>
+
+  <h2>2026-12-09 · Genesis pass 62: four work rooms rebuilt to their design</h2>
+<p class="sub">Operator: “Yes, rebuild them” (to rebuilding <code>B‑04‑d1</code>, <code>C‑02‑d1</code>, <code>C‑07‑d1</code>, <code>P‑02‑d1</code>, whose layouts differed from their designs).</p>
+<ul>
+    <li><b>Pass 62</b> (run <code>9q5ingjkrxvn</code>, <code>f9b50fe</code>, claimed #772/#773): parts MOVED. <code>P‑02‑d1</code> (323→320): fenced lane, coolant and water main lines of three duty/standby pump pairs, a ring round each running pump, cleaning units on the walls, battery hall and two loop consoles at the far end. <code>C‑02‑d1</code> (237→151) and <code>C‑07‑d1</code> (242→172): settlement halls with an ask desk, four desks with lanes and serving boxes, three and four A/B signing pairs with a both‑signed ring each, glass booths and a waiting row; stall goods, crates, a conveyor and pickup lockers removed. <code>B‑04‑d1</code> (472→590): three sketch bays with glass sketch walls, a way band, a review room behind a glass front with a model table, its stand‑back ring and the release console; the 16 m studio table and two meeting tables removed.</li>
+    <li><b>Checked</b>: each room drafted by its own agent against the design and a local run of the checker’s interior rules (shown able to fail first), reviewed from above, then <code>crew check</code> (draw 24.95→24.94 MW), land, <code>crew verify</code> OK twice; live twice at <code>f9b50fe</code>, 0 failed. Class C — no logic changed (room data through the existing checker).</li>
+    <li><b>Known limits</b>: the model table is square in plan (the kind is drawn as a box); two truss columns stand inside the pump lane with 1.8 m on each side; the review room door is shut by its label only.</li>
+</ul>
 
   <h2>2026-12-09 · Genesis pass 57: the parts store’s order-ready ring</h2>
 <ul>
