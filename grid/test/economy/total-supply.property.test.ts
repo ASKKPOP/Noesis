@@ -110,6 +110,7 @@ const action = fc.oneof(
     W(2, fc.record({ k: fc.constant('typeBEndow' as const), t: fc.nat({ max: TYPEB.length - 1 }), amount: wei })),
     W(1, fc.record({ k: fc.constant('donate' as const), t: fc.nat({ max: TYPEB.length - 1 }), donor: who, amount: wei })),
     W(1, fc.record({ k: fc.constant('stipend' as const), t: fc.nat({ max: TYPEB.length - 1 }), amount: wei })),
+    W(2, fc.record({ k: fc.constant('typeBEarn' as const), t: fc.nat({ max: TYPEB.length - 1 }), payer: who, gross: wei })),
 );
 type Action = typeof action extends fc.Arbitrary<infer A> ? A : never;
 const step = fc.record({ a: action, fault });
@@ -265,7 +266,7 @@ async function apply(w: World, a: Action): Promise<bigint | typeof SKIP> {
             if (!l) return SKIP;
             const row = ldb.db.prepare('SELECT buyer_civic_did, seller_civic_did FROM marketplace_escrow WHERE listing_id = ?').get(l.id) as { buyer_civic_did: string; seller_civic_did: string } | undefined;
             const did = a.party === 'buyer' ? row?.buyer_civic_did ?? NOUS[0]! : l.seller;
-            await market.confirmSettlement({ listingId: l.id, civicDid: did, party: a.party });
+            await market.confirmSettlement({ gridName: G, listingId: l.id, civicDid: did, party: a.party });
             return 0n;
         }
         case 'settle': {
@@ -274,8 +275,8 @@ async function apply(w: World, a: Action): Promise<bigint | typeof SKIP> {
             if (a.confirmFirst) {
                 const row = ldb.db.prepare("SELECT buyer_civic_did FROM marketplace_escrow WHERE listing_id = ? AND escrow_status = 'held'").get(l.id) as { buyer_civic_did: string } | undefined;
                 if (row) {
-                    await market.confirmSettlement({ listingId: l.id, civicDid: row.buyer_civic_did, party: 'buyer' });
-                    await market.confirmSettlement({ listingId: l.id, civicDid: l.seller, party: 'seller' });
+                    await market.confirmSettlement({ gridName: G, listingId: l.id, civicDid: row.buyer_civic_did, party: 'buyer' });
+                    await market.confirmSettlement({ gridName: G, listingId: l.id, civicDid: l.seller, party: 'seller' });
                 }
             }
             await market.settle({ gridName: G, listingId: l.id, irsFeeRate: a.rate, currentTick: t });
@@ -387,6 +388,9 @@ async function apply(w: World, a: Action): Promise<bigint | typeof SKIP> {
         case 'stipend':
             await typeB.payStipend({ gridName: G, typeBDid: TYPEB[a.t]!, stipendWei: a.amount, tick: t });
             return 0n;
+        case 'typeBEarn':
+            await typeB.applyTypeBEarning({ gridName: G, payerDid: NOUS[a.payer]!, typeBDid: TYPEB[a.t]!, grossWei: a.gross, tick: t });
+            return 0n;
     }
 }
 
@@ -447,7 +451,7 @@ describe('P-SUPPLY-01..03 — the whole Grid holds exactly the wei issued into i
         // due is assessed, which random sequences seldom reach (its refusals are still exercised).
         const flows = ['endow', 'foundBase', 'transfer', 'charge', 'refund', 'disburse', 'curatorPay', 'payDueWei',
             'acceptBid', 'confirm', 'settle', 'dispute', 'laborFund', 'laborRelease', 'laborReclaim', 'award', 'settleContract',
-            'take', 'built', 'inspect', 'payIou', 'cowork', 'typeBEndow', 'donate', 'stipend'];
+            'take', 'built', 'inspect', 'payIou', 'cowork', 'typeBEndow', 'donate', 'stipend', 'typeBEarn'];
         if (RUNS >= 1_000) for (const k of flows) expect(stats.get(k)?.ok ?? 0, `${k} never committed`).toBeGreaterThan(0);
     }, 3_600_000);
 });

@@ -335,6 +335,7 @@ export async function registerMarketRoutes(
         let bothConfirmed: boolean;
         try {
             ({ bothConfirmed } = await store.confirmSettlement({
+                gridName: services.gridName,
                 listingId: req.params.id,
                 civicDid,
                 party: party as 'buyer' | 'seller',

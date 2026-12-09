@@ -53,8 +53,8 @@ export interface TreasuryLowPowerEnteredPayload {
 }
 export const TREASURY_LOW_POWER_ENTERED_KEYS = ['tick', 'type_b_did_hash'] as const;
 
-/** Split a gross Type B marketplace earning into the 70% kept + 30% IRS cut (integer Bios). */
-export function splitTypeBEarning(gross: number): { typeBShare: number; irsShare: number } {
-    const typeBShare = Math.floor((gross * TYPE_B_EARNING_KEEP_BPS) / 10000);
+/** Split a gross Type B earning in wei into the 70% kept + the 30% IRS cut (rounded down to the Type B). */
+export function splitTypeBEarning(gross: bigint): { typeBShare: bigint; irsShare: bigint } {
+    const typeBShare = (gross * BigInt(TYPE_B_EARNING_KEEP_BPS)) / 10000n;
     return { typeBShare, irsShare: gross - typeBShare };
 }

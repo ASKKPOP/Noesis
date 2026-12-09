@@ -178,13 +178,40 @@ export class TypeBTreasuryStore {
         return { balance: plan.typeBAfter, status: plan.status, paid: plan.moved };
     }
 
-    /** Apply a gross Type B marketplace earning: 70% credited to the Type B treasury, 30% is the
-     *  Genesis IRS cut (D-V3-25). Returns the split; the caller settles the IRS cut to treasury. */
-    async applyTypeBEarning(p: { gridName: string; typeBDid: string; gross: number; tick: number }): Promise<{ typeBShare: number; irsShare: number } | null> {
-        const before = await this.get(p.gridName, p.typeBDid);
-        if (!before) return null;
-        const { typeBShare, irsShare } = splitTypeBEarning(p.gross);
-        await this.pool.query(`UPDATE type_b_treasury SET bios_balance = bios_balance + ? WHERE grid_name = ? AND type_b_did = ?`, [typeBShare, p.gridName, p.typeBDid]);
-        return { typeBShare, irsShare };
+    /** A Nous pays a Type B for its work (D-V3-25 layer 2): 70% of the gross to the Type B's
+     *  treasury, the 30% IRS cut to the civic treasury (D-MONEY-01: no internal mint). One
+     *  transaction: lock the Type B row, debit the payer the whole gross, credit both shares (a
+     *  share of 0 is skipped). Returns null when the Type B has no treasury; throws
+     *  'insufficient_balance' when the payer cannot cover the gross, and then nothing changes. */
+    async applyTypeBEarning(p: { gridName: string; payerDid: string; typeBDid: string; grossWei: bigint; tick: number }): Promise<{ typeBShare: bigint; irsShare: bigint } | null> {
+        if (p.grossWei <= 0n) throw new Error('invalid_amount');
+        const { typeBShare, irsShare } = splitTypeBEarning(p.grossWei);
+        const conn = await this.pool.getConnection();
+        try {
+            await conn.beginTransaction();
+            const [tRows] = await conn.query<RowDataPacket[]>(
+                `SELECT bios_balance FROM type_b_treasury WHERE grid_name = ? AND type_b_did = ? FOR UPDATE`,
+                [p.gridName, p.typeBDid],
+            );
+            if (tRows.length === 0) {
+                await conn.rollback();
+                return null;
+            }
+            await debitAccountOnConn(conn, { gridName: p.gridName, civicDid: p.payerDid, amountWei: p.grossWei, currentTick: p.tick });
+            if (typeBShare > 0n) {
+                await conn.query(
+                    `UPDATE type_b_treasury SET bios_balance = bios_balance + ? WHERE grid_name = ? AND type_b_did = ?`,
+                    [typeBShare.toString(), p.gridName, p.typeBDid],
+                );
+            }
+            if (irsShare > 0n) await creditTreasuryWeiOnConn(conn, { gridName: p.gridName, amountWei: irsShare, currentTick: p.tick });
+            await conn.commit();
+            return { typeBShare, irsShare };
+        } catch (err) {
+            try { await conn.rollback(); } catch { /* ignore rollback error */ }
+            throw err;
+        } finally {
+            conn.release();
+        }
     }
 }

@@ -7,6 +7,7 @@ import type { Pool, RowDataPacket } from 'mysql2/promise';
 import { TypeBTreasuryStore } from '../../src/typeb/type-b-treasury-store.js';
 import { AuditChain } from '../../src/audit/chain.js';
 import { makeTypeBTreasuryDb } from '../helpers/type-b-treasury-db.js';
+import { makeLedgerDb } from '../helpers/ledger-sqlite.js';
 
 function pool(rows: unknown[] = []): Pool {
     return { query: vi.fn().mockResolvedValue([rows as RowDataPacket[], {}]) } as unknown as Pool;
@@ -134,9 +135,37 @@ describe('TypeBTreasuryStore.payStipend (Plan 2; paid to the civic treasury, D-M
 });
 
 describe('TypeBTreasuryStore.applyTypeBEarning (Plan 2)', () => {
-    it('splits a gross earning 70/30 and credits the Type B share', async () => {
-        const r = await new TypeBTreasuryStore(pool([{ bios_balance: 100, status: 'active', runway_months: 12 }]), new AuditChain())
-            .applyTypeBEarning({ gridName: 'genesis', typeBDid: DID, gross: 1000, tick: 7 });
-        expect(r).toEqual({ typeBShare: 700, irsShare: 300 });
+    const G = 'genesis';
+    const PAYER = 'did:civic:noesis:payer';
+    function world(payerWei: bigint, typeB: boolean) {
+        const l = makeLedgerDb();
+        l.db.prepare('INSERT INTO nous_accounts (grid_name, civic_did, balance_wei) VALUES (?, ?, ?)').run(G, PAYER, payerWei);
+        if (typeB) l.db.prepare("INSERT INTO type_b_treasury (grid_name, type_b_did, bios_balance, endowed_tick) VALUES (?, ?, 100, 1)").run(G, DID);
+        const one = (sql: string, ...a: unknown[]) => (l.db.prepare(sql).get(...a) as { v: bigint } | undefined)?.v ?? 0n;
+        return {
+            store: new TypeBTreasuryStore(l.pool, new AuditChain()),
+            payer: () => one('SELECT balance_wei AS v FROM nous_accounts WHERE grid_name = ? AND civic_did = ?', G, PAYER),
+            typeB: () => one('SELECT bios_balance AS v FROM type_b_treasury WHERE grid_name = ? AND type_b_did = ?', G, DID),
+            civic: () => one('SELECT balance_wei AS v FROM civic_treasury WHERE grid_name = ?', G),
+        };
+    }
+    it('takes the gross from the payer: 70% to the Type B, the 30% cut to the civic treasury', async () => {
+        const w = world(1_000n, true);
+        expect(await w.store.applyTypeBEarning({ gridName: G, payerDid: PAYER, typeBDid: DID, grossWei: 1_000n, tick: 7 })).toEqual({ typeBShare: 700n, irsShare: 300n });
+        expect([w.payer(), w.typeB(), w.civic()]).toEqual([0n, 800n, 300n]);
+    });
+    it('rounds the Type B share down (a gross of 1 is all cut)', async () => {
+        const w = world(5n, true);
+        expect(await w.store.applyTypeBEarning({ gridName: G, payerDid: PAYER, typeBDid: DID, grossWei: 1n, tick: 7 })).toEqual({ typeBShare: 0n, irsShare: 1n });
+        expect([w.payer(), w.typeB(), w.civic()]).toEqual([4n, 100n, 1n]);
+    });
+    it('refuses a payer who cannot cover the gross, a 0 gross, and a Type B with no treasury; nothing moves', async () => {
+        const w = world(10n, true);
+        await expect(w.store.applyTypeBEarning({ gridName: G, payerDid: PAYER, typeBDid: DID, grossWei: 11n, tick: 7 })).rejects.toThrow('insufficient_balance');
+        await expect(w.store.applyTypeBEarning({ gridName: G, payerDid: PAYER, typeBDid: DID, grossWei: 0n, tick: 7 })).rejects.toThrow('invalid_amount');
+        expect([w.payer(), w.typeB(), w.civic()]).toEqual([10n, 100n, 0n]);
+        const none = world(10n, false);
+        expect(await none.store.applyTypeBEarning({ gridName: G, payerDid: PAYER, typeBDid: DID, grossWei: 5n, tick: 7 })).toBeNull();
+        expect([none.payer(), none.civic()]).toEqual([10n, 0n]);
     });
 });

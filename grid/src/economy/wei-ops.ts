@@ -2,7 +2,7 @@
  * F1 (money rails) — connection-scoped wei moves: the single source of truth for
  * how wei is added/removed on nous_accounts and civic_treasury. Each runs on a
  * caller-supplied connection and does NO transaction management, so callers
- * (NousAccountStore, TreasuryWeiStore, LaborEscrowStore) compose them inside one
+ * (NousAccountStore, LaborEscrowStore, the Type B, IRS and marketplace stores) compose them inside one
  * atomic transaction. No internal mint: credits add caller-funded wei; debits
  * verify funds under SELECT ... FOR UPDATE.
  */
