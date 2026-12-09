@@ -210,6 +210,18 @@ export class NousRegistry {
         return true;
     }
 
+    /**
+     * Where a Nous now stands, after the map moved it (P-MOVE-01). The roster
+     * (`GET /api/v1/grid/nous`) and both Brains read this to learn where they are.
+     * Returns false if the DID is unknown.
+     */
+    setRegion(did: string, region: string): boolean {
+        const record = this.records.get(did);
+        if (!record) return false;
+        record.region = region;
+        return true;
+    }
+
     /** Total registered Nous (excludes did:noesis:system:* infrastructure accounts). */
     get count(): number {
         let n = 0;

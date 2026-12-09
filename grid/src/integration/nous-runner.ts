@@ -1127,6 +1127,8 @@ export class NousRunner {
     private handleMove(targetRegion: string, tick: number): void {
         const result = this.space.moveNous(this.nousDid, targetRegion);
         if (result.success) {
+            // The roster follows the map, so the Nous is told where it now stands (P-MOVE-01).
+            this.registry.setRegion(this.nousDid, result.toRegion);
             this.audit.append('nous.moved', this.nousDid, {
                 name: this.nousName,
                 fromRegion: result.fromRegion,
