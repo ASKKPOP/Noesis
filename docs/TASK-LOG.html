@@ -65,6 +65,15 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio — 2026‑12‑08 · Grid Station View: many module forms and hull finishes per wing; no box halls (D‑V3‑55)</h2>
+  <p class="sub">Class C — drawing only, no logic or data changed. Order: the surface is “gray (white tone), need various surface colors and textures”; the wing modules look “like earth house … make different”, with two reference images (style only).</p>
+  <ul>
+    <li><b>Forms</b>: each wing draws three module forms, picked per landed block by its hash, inside the block’s exact size (capsules with stepped caps, twin pods, stepped drums, faceted hulls with a turret, silos and gantries, a foundry hull, heat stacks, a press hull, tank farms, heat exchangers). Wing E’s chamfered box hall with a lit grille on each wall is gone.</li>
+    <li><b>Finishes</b>: a set of hull and trim finishes per wing (ceramic, ivory, titanium, slate, gunmetal, steel, carbon, copper and gold foil, oxide, teal); a plate texture on every module; each wing’s deck in its own plating and second finish.</li>
+    <li><b>Where</b>: builder <code>packages/crewd/src/result/scene.js</code> (<code>blockForm</code>, <code>plateTexture</code>, <code>SKIN</code>) and its port <code>viz-rs/src/crew_forms.rs</code>, <code>viz-rs/src/crew.rs</code>; <code>docs/grids/index.html</code> regenerated; wiki <code>1-design/decisions.md</code> (D‑V3‑55), <code>2-concepts/city/grid.md</code>; research <code>genesis-space-definitions/EXTERIOR.md</code>.</li>
+    <li><b>Checked</b>: both renderers draw the same parts: 420 recorded cases (4,622 parts) replayed in <code>viz-rs/tests/forms_parity.rs</code>, twice; “every part stays in its block” on generated blocks, 1,000 cases × 2 seeds in each repo (fast-check on scene.js, proptest on the Rust); each test shown to fail on a deliberate break. Seen in both views locally (three.js viewer and the Bevy WASM build). Not deployed.</li>
+    <li><b>Report</b>: <code>docs/reports/genesis-space-definitions-2026-12-03</code> (HTML and Markdown) updated: a status row and a new section “Module forms and hull finishes by wing”, and the page’s live drawings now show the new wing skins, hull finishes and wing E’s foundry hulls and heat stacks instead of the box hall. Page loaded locally with no script errors.</li>
+
   <h2>studio (V) — 2026‑12‑08 · Genesis passes 39 to 43: rooms follow their type’s design</h2>
   <p class="sub">Class C — no logic changed. Operator: “keep going genesis building (we must follow https://noesiis.com/reports/genesis-space-definitions-2026-12-03)”. Files claimed on the stack first (#673, #676, #677).</p>
   <ul>

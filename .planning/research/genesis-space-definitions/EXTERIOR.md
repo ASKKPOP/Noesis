@@ -22,6 +22,28 @@ Not taken from the references: windows and glass gardens (ref 5; Genesis has no 
 brand marks and ship names (refs 1, 6 to 9), safety yellow (ref 11) and status green (ref 12's band). Lights stay in
 the parcel's accent, dim cyan, warm white, and red for position lights.
 
+## 2026-12-08: three forms and many finishes per wing (D-V3-55)
+
+The operator looked at the built view and said two things: the surface is one grey-white tone and needs various
+colours and textures, and the wing modules, most of all wing E's box halls with a lit grille on each wall, look like
+Earth houses. Two more references came with it (a ring station segment of drums, tanks and armour; deck plans of ring
+sectors with round hubs and tank rows), style only.
+
+What changed in the drawing (the model did not):
+
+| Wing | Forms (one per block, by the block's hash) | Hull finishes | Deck: plating and second finish |
+|------|---------------------------------------------|---------------|----------------------------------|
+| A | hab capsule with stepped caps and ribs; twin pods on a node; stepped drums | white, ivory, slate, titanium | white, slate |
+| B | faceted pod with light belts; stepped drums; faceted hull with a dorsal turret | titanium, white, carbon, slate, gold foil | titanium, gold foil |
+| C | stacked containers; silos; containers under a gantry | cargo colours (this wing only) | weathered dark, oxide |
+| D | banded cylinders; stepped drums; twin faceted pods | ivory, oxide, white, slate, titanium | slate, ivory |
+| E | foundry hull with furnace mouths and fins; manifold with heat stacks; press hull with side tanks | gunmetal, steel, oxide, titanium | gunmetal, copper |
+| F | tanks and fins; tank farm; heat exchanger | white, gold foil, teal, light grey, copper | light grey, teal |
+
+Every part still lies inside its block. Lights are thin: a belt on a capsule or drum, a heat strip on a workshop. The
+lines below that say "white cylinder" (wing A) and "armoured blocks" (wing E) describe the first design; the table
+above is what is drawn now.
+
 ## Each wing: purpose, then what its outside needs, then the design
 
 **Wing A · residential (36 homes): hab wing.** Purpose: private homes of single Nous. The outside must show
