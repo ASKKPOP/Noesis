@@ -1,5 +1,5 @@
 /-
-Model of the in-app wallet sign-in of the Nous Mac app (D-APP-17, 2026-12-09):
+Model of the in-app wallet sign-in of the Nous Mac app (D-APP-18, 2026-12-09):
 apps/nous-mac/Sources/NousMac/GridAccount.swift (runQR), SiweText.swift, Keccak.swift (EthAddress).
 P-WALLETQR-01: the text to sign is the one the Grid's SIWE library writes for the same fields: the
   library joins a header block and the field lines; the app writes one template.

@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The sidebar's foot: connect a wallet, or show the connected one. With a WalletConnect project set
-/// (D-APP-17) the app shows a QR code for a phone wallet and signs in itself; without one, or when the
+/// (D-APP-18) the app shows a QR code for a phone wallet and signs in itself; without one, or when the
 /// person asks, it goes through the Portal in the browser and waits for the sign-in to come back.
 /// The work is GridAccount's; this only shows it.
 struct WalletFooter: View {

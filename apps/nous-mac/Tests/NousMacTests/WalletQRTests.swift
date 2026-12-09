@@ -1,7 +1,7 @@
 import XCTest
 @testable import NousMac
 
-/// Connect Wallet inside the app (D-APP-17).
+/// Connect Wallet inside the app (D-APP-18).
 /// P-WALLETQR-01: the text the app asks a wallet to sign is, byte for byte, what the Grid's SIWE library
 ///   writes for the fields the app sends (1,000 cases written by that library: Fixtures/siwe-cases.json,
 ///   made by grid/scripts/gen-siwe-fixture.mjs).

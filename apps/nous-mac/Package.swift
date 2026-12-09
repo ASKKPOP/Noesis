@@ -6,7 +6,7 @@ let package = Package(
     name: "NousMac",
     platforms: [.macOS(.v14)],
     dependencies: [
-        // WalletConnect (Reown): the in-app QR wallet connect (D-APP-17). Pinned to one release.
+        // WalletConnect (Reown): the in-app QR wallet connect (D-APP-18). Pinned to one release.
         .package(url: "https://github.com/reown-com/reown-swift", exact: "2.4.1"),
     ],
     targets: [

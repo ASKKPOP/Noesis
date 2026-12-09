@@ -1,5 +1,5 @@
 /**
- * P-WALLETQR-01 (D-APP-17, 2026-12-09): the sign-in message both clients write — the Portal in a browser
+ * P-WALLETQR-01 (D-APP-18, 2026-12-09): the sign-in message both clients write — the Portal in a browser
  * and the Nous Mac app over WalletConnect — is one the Grid's SIWE library reads, so a wallet's signature
  * over it signs that wallet in. Found on the live Grid: the statement "Sign in to Noēsis Portal" was
  * refused (400 invalid_siwe_message), because EIP-4361 allows plain ASCII only, so no wallet could sign in.

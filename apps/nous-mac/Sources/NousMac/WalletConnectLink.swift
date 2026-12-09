@@ -9,7 +9,7 @@ import WalletConnectKMS
 import WalletConnectUtils
 import Events
 
-/// WalletConnect as the app's way to a wallet on a phone (D-APP-17). The app is the asking side only: it
+/// WalletConnect as the app's way to a wallet on a phone (D-APP-18). The app is the asking side only: it
 /// offers a connection, and asks for one `personal_sign`. It never holds a wallet key.
 /// Each link is its own WalletConnect client with everything in memory: nothing is written to the Mac, and
 /// nothing is left when the link is closed. (The SDK's own setup keeps keys in a keychain this app may not

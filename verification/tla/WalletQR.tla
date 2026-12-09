@@ -1,5 +1,5 @@
 ----------------------------- MODULE WalletQR -----------------------------
-(* P-WALLETQR-02, P-WALLETQR-04. Connect Wallet inside the Nous Mac app by QR code (D-APP-17), 2026-12-09.
+(* P-WALLETQR-02, P-WALLETQR-04. Connect Wallet inside the Nous Mac app by QR code (D-APP-18), 2026-12-09.
    apps/nous-mac/Sources/NousMac/GridAccount.swift   connectWalletByQR, runQR, cancelWalletQR
    A run opens a connection offer (the QR code), waits for a wallet, has it sign the Grid's sign-in
    message and sends the signature to the Grid. The wallet and the Grid answer yes or no at every step,

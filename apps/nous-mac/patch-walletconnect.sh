@@ -3,7 +3,7 @@
 # Apple entitlement only an app with a provisioning profile has; without it the SDK stops the app
 # (OSStatus -34018). Its sign client can be built with other storage, but that builder is not public.
 # This makes that one builder public in the fetched copy, so the app can give it in-memory storage
-# (WalletConnectLink.swift, D-APP-17). Run before `swift build` / `swift test`; safe to run again.
+# (WalletConnectLink.swift, D-APP-18). Run before `swift build` / `swift test`; safe to run again.
 set -euo pipefail
 cd "$(dirname "$0")"
 swift package resolve

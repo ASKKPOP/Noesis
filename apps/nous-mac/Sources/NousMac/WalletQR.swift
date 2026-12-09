@@ -25,7 +25,7 @@ protocol WalletLink: Sendable {
 /// A wallet said no, or the connection could not be made; `reason` is shown to the person.
 struct WalletLinkError: Error, Equatable { let reason: String }
 
-/// Connect Wallet inside the app (D-APP-17): where a QR connection stands, and its pure parts.
+/// Connect Wallet inside the app (D-APP-18): where a QR connection stands, and its pure parts.
 enum WalletQR {
     enum State: Equatable {
         case idle

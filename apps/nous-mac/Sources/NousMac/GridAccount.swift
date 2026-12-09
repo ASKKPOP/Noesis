@@ -398,7 +398,7 @@ final class GridAccount: ObservableObject {
         return true
     }
 
-    // MARK: - Connect a wallet inside the app, by QR code (D-APP-17)
+    // MARK: - Connect a wallet inside the app, by QR code (D-APP-18)
 
     /// Where the in-app wallet connection stands. Success is `state == .signedIn` with `wallet` set;
     /// the connection then goes back to `.idle`, as it does when cancelled.
