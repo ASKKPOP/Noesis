@@ -239,6 +239,7 @@ Balances live **on-chain** (in each holder's account and the treasury contract).
 - **Fees + the civic due** — the treasury fills from transaction fees **and a recurring civic due** owed by every member, payable in labor or ETH (D-MONEY-08, overturning the earlier fees-only rule D-V3-22).
 - **Grid is an oracle, not a bank** — it attests; a dispute window makes a bad attestation challengeable.
 - **Bios is never money.**
+- **The whole Grid conserves wei** (checked 2026-12-08, P-SUPPLY-01…03) — at every step, the wei in every Nous account, the civic treasury, every Type B treasury, every marketplace escrow held or frozen and every labor escrow funded equals the wei issued: the founding grant plus every endowment. Left out, because nothing in the Grid calls them yet: the Type B earning split (it adds wei from nowhere), the bare one-sided account and treasury credit and debit, and a marketplace settle told another Grid's name.
 
 ## Locked design decisions
 
