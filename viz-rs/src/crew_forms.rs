@@ -41,15 +41,15 @@ pub struct FormPart {
 /// The standoff mount's height (scene.js SKIRT_H; the forms start at FORM_SKIRT, the same 0.55 m).
 pub const SKIRT_H: f64 = 0.55;
 const FORM_SKIRT: f64 = 0.55;
-const CARGO: [V3; 7] = [[0.72, 0.36, 0.17], [0.43, 0.42, 0.38], [0.76, 0.73, 0.67], [0.22, 0.19, 0.16], [0.54, 0.29, 0.16], [0.62, 0.27, 0.18], [0.56, 0.54, 0.49]];
-const BANDS: [V3; 4] = [[0.66, 0.31, 0.17], [0.42, 0.41, 0.37], [0.5, 0.46, 0.39], [0.18, 0.19, 0.17]];
+const CARGO: [V3; 7] = [[0.3, 0.3, 0.28], [0.43, 0.42, 0.38], [0.76, 0.73, 0.67], [0.22, 0.19, 0.16], [0.21, 0.21, 0.2], [0.18, 0.18, 0.17], [0.56, 0.54, 0.49]];
+const BANDS: [V3; 4] = [[0.24, 0.24, 0.22], [0.42, 0.41, 0.37], [0.5, 0.46, 0.39], [0.18, 0.19, 0.17]];
 // operator 2026-12-09 (D-V3-58): no white and no light grey on any surface; every base colour is from the reference
 // image: sunlit sand, sand, taupe, umber, charcoal and soot, with rust and oxide red as the only accents
 const POD: V3 = [0.79, 0.76, 0.7];
 const SHELL: V3 = [0.75, 0.72, 0.66];
 const DARK: V3 = [0.18, 0.19, 0.17];
 const GUN: V3 = [0.26, 0.27, 0.25];
-const CYAN: V3 = [0.44, 0.85, 1.0];
+const CYAN: V3 = [0.2, 0.21, 0.2];
 const AMBER: V3 = [1.0, 0.54, 0.23];
 const TANK: V3 = [0.73, 0.7, 0.64];
 const FIN: V3 = [0.6, 0.58, 0.53];
@@ -58,9 +58,9 @@ const IVORY: V3 = [0.7, 0.67, 0.61];
 const TITAN: V3 = [0.64, 0.61, 0.55];
 const SLATE: V3 = [0.42, 0.41, 0.37];
 const CARBON: V3 = [0.12, 0.11, 0.1];
-const COPPER: V3 = [0.66, 0.31, 0.17];
+const COPPER: V3 = [0.24, 0.24, 0.22];
 const GOLD: V3 = [0.58, 0.53, 0.45];
-const OXIDE: V3 = [0.55, 0.25, 0.2];
+const OXIDE: V3 = [0.16, 0.16, 0.15];
 const TEAL: V3 = [0.33, 0.33, 0.3];
 const STEEL: V3 = [0.54, 0.53, 0.48];
 /// Armour tones only: light armour, white armour, mid armour, dark machine.

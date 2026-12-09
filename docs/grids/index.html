@@ -817,7 +817,7 @@ function plateTexture() {
 }
 function foilTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
-  for (let i = 0; i < 256; i += 2) for (let j = 0; j < 256; j += 2) { const v = vnoise(i / 9, j / 9, 0, 5); const k = 150 + 100 * v; g.fillStyle = 'rgb(' + (k * 0.8 | 0) + ',' + (k * 0.46 | 0) + ',' + (k * 0.28 | 0) + ')'; g.fillRect(i, j, 2, 2); }
+  for (let i = 0; i < 256; i += 2) for (let j = 0; j < 256; j += 2) { const v = vnoise(i / 9, j / 9, 0, 5); const k = 150 + 100 * v; g.fillStyle = 'rgb(' + (k * 0.3 | 0) + ',' + (k * 0.3 | 0) + ',' + (k * 0.28 | 0) + ')'; g.fillRect(i, j, 2, 2); }
   const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; return t;
 }
 // the wing's long side, one band per deck (D-V3-50: no windows): armour panels with seams, a conduit tray along each
@@ -1096,7 +1096,7 @@ M.deckIn = new T.MeshStandardMaterial({ color: 0xb0aa9d, map: deckTexture('#aaa4
 // gunmetal on the workshop wing, light grey on the plant wing; a wing not listed keeps the shared deck plating
 // (operator 2026-12-08: no two wings in the same paint) [plating, second finish]: A white ceramic and slate, B titanium
 // and gold foil, C weathered dark and oxide, D slate and ivory, E gunmetal and copper, F light grey and teal anodise
-const SKIN = { A: ['#c4beb1', '#605f57'], B: ['#a09a8e', '#a8502c'], C: ['#5e4d40', '#8c4033'], D: ['#8a877c', '#c9c3b6'], E: ['#363732', '#a8502c'], F: ['#b0aa9d', '#3d3e39'] };
+const SKIN = { A: ['#c4beb1', '#605f57'], B: ['#a09a8e', '#2e2f2b'], C: ['#4a4a45', '#34352f'], D: ['#8a877c', '#c9c3b6'], E: ['#363732', '#2e2f2b'], F: ['#b0aa9d', '#3d3e39'] };
 const SKIN_MAT = new Map();
 function wingDeck(a, inner) {
   const base = Object.hasOwn(SKIN, a.id) ? SKIN[a.id] : null; if (!base) return inner ? M.deckIn : M.deckOut;
@@ -1287,13 +1287,13 @@ function crustLayer(name, rows, k, rad, color, facade) {
 // line or on another part (P-VIEW-04). Colours are hull finishes, cargo colours (wing C only) or a light (glow);
 // never a window.
 const FORM_SKIRT = 0.55;
-const CARGO = [[0.72, 0.36, 0.17], [0.43, 0.42, 0.38], [0.76, 0.73, 0.67], [0.22, 0.19, 0.16], [0.54, 0.29, 0.16], [0.62, 0.27, 0.18], [0.56, 0.54, 0.49]];
-const BANDS = [[0.66, 0.31, 0.17], [0.42, 0.41, 0.37], [0.5, 0.46, 0.39], [0.18, 0.19, 0.17]];
+const CARGO = [[0.3, 0.3, 0.28], [0.43, 0.42, 0.38], [0.76, 0.73, 0.67], [0.22, 0.19, 0.16], [0.21, 0.21, 0.2], [0.18, 0.18, 0.17], [0.56, 0.54, 0.49]];
+const BANDS = [[0.24, 0.24, 0.22], [0.42, 0.41, 0.37], [0.5, 0.46, 0.39], [0.18, 0.19, 0.17]];
 // operator 2026-12-09 (D-V3-58): no white and no light grey on any surface; every base colour is from the reference
 // image: sunlit sand, sand, taupe, umber, charcoal and soot, with rust and oxide red as the only accents
-const POD = [0.79, 0.76, 0.7], SHELL = [0.75, 0.72, 0.66], DARK = [0.18, 0.19, 0.17], GUN = [0.26, 0.27, 0.25], CYAN = [0.44, 0.85, 1], AMBER = [1, 0.54, 0.23], TANK = [0.73, 0.7, 0.64], FIN = [0.6, 0.58, 0.53];
+const POD = [0.79, 0.76, 0.7], SHELL = [0.75, 0.72, 0.66], DARK = [0.18, 0.19, 0.17], GUN = [0.26, 0.27, 0.25], CYAN = [0.2, 0.21, 0.2], AMBER = [1, 0.54, 0.23], TANK = [0.73, 0.7, 0.64], FIN = [0.6, 0.58, 0.53];
 // hull finishes (the names are kept from D-V3-55; the tones are the image's): sand, warm titanium, umber, soot, rust, dust, oxide red, dark umber, taupe
-const IVORY = [0.7, 0.67, 0.61], TITAN = [0.64, 0.61, 0.55], SLATE = [0.42, 0.41, 0.37], CARBON = [0.12, 0.11, 0.1], COPPER = [0.66, 0.31, 0.17], GOLD = [0.58, 0.53, 0.45], OXIDE = [0.55, 0.25, 0.2], TEAL = [0.33, 0.33, 0.3], STEEL = [0.54, 0.53, 0.48];
+const IVORY = [0.7, 0.67, 0.61], TITAN = [0.64, 0.61, 0.55], SLATE = [0.42, 0.41, 0.37], CARBON = [0.12, 0.11, 0.1], COPPER = [0.24, 0.24, 0.22], GOLD = [0.58, 0.53, 0.45], OXIDE = [0.16, 0.16, 0.15], TEAL = [0.33, 0.33, 0.3], STEEL = [0.54, 0.53, 0.48];
 // per wing: the hull finishes, the trim finishes (ribs, caps, belts) and the light
 const FINISH = {
   A: { hull: [POD, IVORY, SLATE, TITAN, POD], trim: [GUN, COPPER, SLATE, DARK], glow: CYAN },

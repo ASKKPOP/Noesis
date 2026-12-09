@@ -431,7 +431,7 @@ fn plate_texture() -> Image {
 /// Each wing's own hull skin (scene.js SKIN, builder EXTERIOR.md; operator 2026-12-08: no two wings in the same
 /// paint), as (plating, second finish), in the image's tones (D-V3-58): A sunlit sand and umber, B sand-taupe and
 /// rust, C weathered dark and oxide red, D taupe and sunlit sand, E charcoal and rust, F sand and charcoal.
-const SKIN: [(&str, u32, u32); 6] = [("A", 0xc4beb1, 0x605f57), ("B", 0xa09a8e, 0xa8502c), ("C", 0x5e4d40, 0x8c4033), ("D", 0x8a877c, 0xc9c3b6), ("E", 0x363732, 0xa8502c), ("F", 0xb0aa9d, 0x3d3e39)];
+const SKIN: [(&str, u32, u32); 6] = [("A", 0xc4beb1, 0x605f57), ("B", 0xa09a8e, 0x2e2f2b), ("C", 0x4a4a45, 0x34352f), ("D", 0x8a877c, 0xc9c3b6), ("E", 0x363732, 0x2e2f2b), ("F", 0xb0aa9d, 0x3d3e39)];
 /// One deck plating tile (m): 8 plates of 3 m along and across (scene.js DECK_TILE).
 const DECK_TILE: f64 = 24.0;
 
@@ -715,7 +715,7 @@ fn finish_mat(f: crew_detail::Finish) -> StandardMaterial {
         F::Dark => lit(0.6, 0.5),
         F::Frame => lit(0.7, 0.38),
         F::White => StandardMaterial { cull_mode: None, double_sided: true, ..lit(0.05, 0.75) },
-        F::Foil => StandardMaterial { base_color: hex(0xa8663c), ..lit(1.0, 0.32) },
+        F::Foil => StandardMaterial { base_color: hex(0x3a3a37), ..lit(1.0, 0.32) },
         F::Nozzle => StandardMaterial { cull_mode: None, double_sided: true, ..lit(0.8, 0.3) },
         F::Glow | F::Blink => StandardMaterial { base_color: Color::WHITE, unlit: true, ..default() },
     }
@@ -825,7 +825,7 @@ fn build(k: &mut Kit, host: &dyn crate::scene::Host, c: &mut Crew, l: &CrewLayou
     let hull = || mat(0xb0aa9d, 0.55, 0.42);
     let hull_dark = || mat(0x605f57, 0.6, 0.5);
     let truss = || mat(0x7a776d, 0.7, 0.38);
-    let foil = || mat(0xa8663c, 1.0, 0.32);
+    let foil = || mat(0x3a3a37, 1.0, 0.32);
     let put = |k: &mut Kit, mesh: Mesh, m: &Handle<StandardMaterial>| {
         let mh = k.meshes.add(mesh);
         let e = k.cmd.spawn((Mesh3d(mh), MeshMaterial3d(m.clone()), Transform::default(), RenderLayers::layer(LAYER))).id();
