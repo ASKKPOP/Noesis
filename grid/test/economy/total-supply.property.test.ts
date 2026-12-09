@@ -453,11 +453,11 @@ describe('P-SUPPLY-01..03 — the whole Grid holds exactly the wei issued into i
 });
 
 /**
- * The paths that break conservation today. None has a caller in grid/src, so P-SUPPLY-01 leaves
- * them out (verification/PROPERTIES.md); each test asserts conservation and is expected to FAIL,
- * so it turns red the day one of them is fixed or deleted (then make it a plain `it`).
+ * The paths PR 474 left out of P-SUPPLY-01, closed: the Type B earning is paid by a named Nous,
+ * the one-sided account and treasury rails are gone, and a marketplace confirm, settle or dispute
+ * finds its escrow only in the Grid it is told.
  */
-describe('excluded from P-SUPPLY-01: paths that create or destroy wei (expected to fail)', () => {
+describe('the paths once left out of P-SUPPLY-01', () => {
     async function funded(): Promise<LedgerDb> {
         const l = makeLedgerDb();
         await new ProcurementStore(l.pool).foundBase({ gridName: G, lawRef: GENESIS_BASE.lawRef, deadlineTick: 100, currentTick: 1, jobs: [
@@ -468,54 +468,66 @@ describe('excluded from P-SUPPLY-01: paths that create or destroy wei (expected 
         expect([s.held.total, s.issued.total, s.gap]).toEqual([800n, 800n, 0n]);
         return l;
     }
+    const bal = (l: LedgerDb, sql: string, ...args: unknown[]) => (l.db.prepare(sql).get(...args) as { v: bigint }).v;
 
-    // grid/src/typeb/type-b-treasury-store.ts applyTypeBEarning: credits 70% of a gross earning to
-    // the Type B treasury and debits no one; the 30% "IRS cut" is only returned, never moved.
-    it.fails('TypeBTreasuryStore.applyTypeBEarning conserves wei', async () => {
+    // grid/src/typeb/type-b-treasury-store.ts applyTypeBEarning: the payer pays the gross, 70% to the
+    // Type B treasury, the 30% IRS cut to the civic treasury, in one transaction.
+    it('TypeBTreasuryStore.applyTypeBEarning takes the gross from the payer and conserves wei', async () => {
         const l = await funded();
         const typeB = new TypeBTreasuryStore(l.pool, new AuditChain());
         await typeB.endow({ gridName: G, typeBDid: TYPEB[0]!, amountWei: 100n, tick: 2 });
-        await typeB.applyTypeBEarning({ gridName: G, typeBDid: TYPEB[0]!, gross: 1_000, tick: 3 });
-        expect((await readTotalSupply(l.pool, G)).gap).toBe(0n); // is 700n: 700 wei created
+        const r = await typeB.applyTypeBEarning({ gridName: G, payerDid: NOUS[0]!, typeBDid: TYPEB[0]!, grossWei: 200n, tick: 3 });
+        expect(r).toEqual({ typeBShare: 140n, irsShare: 60n });
+        expect(bal(l, 'SELECT balance_wei AS v FROM nous_accounts WHERE grid_name = ? AND civic_did = ?', G, NOUS[0]!)).toBe(100n);
+        expect(bal(l, 'SELECT bios_balance AS v FROM type_b_treasury WHERE grid_name = ? AND type_b_did = ?', G, TYPEB[0]!)).toBe(240n);
+        expect(bal(l, 'SELECT balance_wei AS v FROM civic_treasury WHERE grid_name = ?', G)).toBe(460n);
+        expect((await readTotalSupply(l.pool, G)).gap).toBe(0n);
+        // A payer who cannot cover the gross is refused and nothing moves.
+        const before = holderRowsOf(l);
+        await expect(typeB.applyTypeBEarning({ gridName: G, payerDid: NOUS[1]!, typeBDid: TYPEB[0]!, grossWei: 10n, tick: 4 })).rejects.toThrow('insufficient_balance');
+        expect(holderRowsOf(l)).toBe(before);
     });
 
-    // grid/src/economy/nous-account-store.ts credit / debit and treasury-wei-store.ts creditWei /
-    // debitWei: one-sided rails with no source or destination.
-    it.fails('NousAccountStore.credit conserves wei', async () => {
-        const l = await funded();
-        await new NousAccountStore(l.pool).credit({ gridName: G, civicDid: NOUS[1]!, amountWei: 5n, currentTick: 2 });
-        expect((await readTotalSupply(l.pool, G)).gap).toBe(0n); // is 5n
-    });
-    it.fails('NousAccountStore.debit conserves wei', async () => {
-        const l = await funded();
-        await new NousAccountStore(l.pool).debit({ gridName: G, civicDid: NOUS[0]!, amountWei: 5n, currentTick: 2 });
-        expect((await readTotalSupply(l.pool, G)).gap).toBe(0n); // is -5n
-    });
-    it.fails('TreasuryWeiStore.creditWei conserves wei', async () => {
-        const l = await funded();
-        await new TreasuryWeiStore(l.pool).creditWei({ gridName: G, amountWei: 5n, currentTick: 2 });
-        expect((await readTotalSupply(l.pool, G)).gap).toBe(0n); // is 5n
-    });
-    it.fails('TreasuryWeiStore.debitWei conserves wei', async () => {
-        const l = await funded();
-        await new TreasuryWeiStore(l.pool).debitWei({ gridName: G, amountWei: 5n, currentTick: 2 });
-        expect((await readTotalSupply(l.pool, G)).gap).toBe(0n); // is -5n
+    // nous-account-store.ts credit / debit and treasury-wei-store.ts creditWei / debitWei were
+    // one-sided rails with no source or destination and no caller; they are deleted.
+    it('NousAccountStore and TreasuryWeiStore have no one-sided credit or debit', () => {
+        const names = [...Object.getOwnPropertyNames(NousAccountStore.prototype), ...Object.getOwnPropertyNames(TreasuryWeiStore.prototype)];
+        for (const gone of ['credit', 'debit', 'creditWei', 'debitWei']) expect(names).not.toContain(gone);
     });
 
-    // grid/src/marketplace/marketplace-store.ts settle finds the escrow by listing id alone and
-    // credits the Grid it is told: with two Grids in one database, settling Grid A's escrow under
-    // Grid B's name moves the wei from A to B. The total over the database is kept; each Grid's is not.
-    it.fails('MarketplaceStore.settle keeps each Grid\'s total when told another Grid', async () => {
+    // marketplace-store.ts confirmSettlement / settle / dispute find the escrow by Grid and listing:
+    // told another Grid's name, each is refused and changes nothing.
+    it('MarketplaceStore confirm, settle and dispute under another Grid\'s name are refused and change nothing', async () => {
         const l = await funded();
         const market = new MarketplaceStore(l.pool);
         const listingId = await market.createListing({ gridName: G, sellerCivicDid: NOUS[1]!, sellerBusinessDid: 'did:noesis:biz:1', title: 't', description: 'd', priceWei: 100n, category: 'goods', createdAtTick: 1, expiresAtTick: 50 });
         const bidId = await market.placeBid({ listingId, gridName: G, bidderCivicDid: NOUS[0]!, offerPriceWei: 100n, placedAtTick: 1 });
         await market.acceptBid({ listingId, bidId, gridName: G, sellerCivicDid: NOUS[1]!, currentTick: 2 });
-        await market.confirmSettlement({ listingId, civicDid: NOUS[0]!, party: 'buyer' });
-        await market.confirmSettlement({ listingId, civicDid: NOUS[1]!, party: 'seller' });
-        await market.settle({ gridName: 'other', listingId, irsFeeRate: 0.02, currentTick: 3 });
-        const [a, b] = [await readTotalSupply(l.pool, G), await readTotalSupply(l.pool, 'other')];
-        expect(a.gap + b.gap).toBe(0n); // the database total is kept ...
-        expect([a.gap, b.gap]).toEqual([0n, 0n]); // ... but this is [-100n, 100n]
+        const wrong = 'other';
+        let before = escrowRowsOf(l);
+        await expect(market.confirmSettlement({ gridName: wrong, listingId, civicDid: NOUS[0]!, party: 'buyer' })).rejects.toThrow('escrow_not_found');
+        expect(escrowRowsOf(l)).toBe(before);
+        await market.confirmSettlement({ gridName: G, listingId, civicDid: NOUS[0]!, party: 'buyer' });
+        await market.confirmSettlement({ gridName: G, listingId, civicDid: NOUS[1]!, party: 'seller' });
+        before = escrowRowsOf(l);
+        await expect(market.settle({ gridName: wrong, listingId, irsFeeRate: 0.02, currentTick: 3 })).rejects.toThrow('escrow_not_found');
+        await expect(market.dispute({ gridName: wrong, listingId, complainantCivicDid: NOUS[0]!, currentTick: 3 })).rejects.toThrow('escrow_not_found');
+        expect(escrowRowsOf(l)).toBe(before);
+        const [a, b] = [await readTotalSupply(l.pool, G), await readTotalSupply(l.pool, wrong)];
+        expect([a.gap, b.gap, b.held.total]).toEqual([0n, 0n, 0n]);
+        // Under its own Grid the settle goes through.
+        await market.settle({ gridName: G, listingId, irsFeeRate: 0.02, currentTick: 4 });
+        expect((await readTotalSupply(l.pool, G)).gap).toBe(0n);
     });
+
+    function holderRowsOf(l: LedgerDb): string {
+        const q = (sql: string) => l.db.prepare(sql).all();
+        return JSON.stringify([q('SELECT * FROM nous_accounts ORDER BY 1, 2'), q('SELECT * FROM civic_treasury ORDER BY 1'), q('SELECT * FROM type_b_treasury ORDER BY 1, 2')],
+            (_k, v) => (typeof v === 'bigint' ? v.toString() : v));
+    }
+    function escrowRowsOf(l: LedgerDb): string {
+        const q = (sql: string) => l.db.prepare(sql).all();
+        return JSON.stringify([holderRowsOf(l), q('SELECT * FROM marketplace_escrow ORDER BY 1'), q('SELECT * FROM marketplace_listings ORDER BY 1'), q('SELECT * FROM marketplace_disputes ORDER BY 1')],
+            (_k, v) => (typeof v === 'bigint' ? v.toString() : v));
+    }
 });
