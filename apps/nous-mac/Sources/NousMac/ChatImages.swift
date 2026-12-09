@@ -38,7 +38,7 @@ enum ChatImages {
         Swift.max(0, Swift.min(adding, max - Swift.max(have, 0)))
     }
 
-    /// Whether ⌘V attaches images rather than pasting text (P-CHATIMG-05): yes when the clipboard holds
+    /// Whether Paste (Edit ▸ Paste or ⌘V) attaches images rather than pasting text (P-CHATIMG-05): yes when the clipboard holds
     /// picture files, or picture data with no words beside it (none, blank, or only the picture's web
     /// address, as a browser's "Copy Image" leaves). Words with a picture of them (a spreadsheet's
     /// cells) and a copied file that is not a picture (its icon is a picture) are pasted as text.

@@ -9,6 +9,10 @@
  * nothing; a bid row that names a Grid other than its listing's (one written before the fix) is
  * never accepted (bid_not_found) and changes no row.
  *
+ * P-SUPPLY-06 (2026-12-09): a bid is written only while its listing is active. A bid told the
+ * listing's own Grid on a listing already accepted or settled is refused (listing_not_active)
+ * and writes no row.
+ *
  * Real MarketplaceStore and EndowmentStore, real SQL, over one in-memory SQLite database
  * (grid/test/helpers/ledger-sqlite.ts). The TLA+ model is verification/tla/MarketGridScope.tla,
  * the Lean theorems verification/lean/Verification/TotalSupply.lean (`wrong_grid_changes_nothing`,
@@ -61,7 +65,7 @@ function rows(): string {
 
 interface Listing { id: string; bidId: string; g: string; seller: string; bidder: string }
 const at = <T>(xs: readonly T[], i: number): T | undefined => (xs.length === 0 ? undefined : xs[i % xs.length]);
-const stats = { wrong: 0, rightOk: 0, live: { confirm: 0, settle: 0, dispute: 0, bid: 0, view: 0, legacyAccept: 0 } };
+const stats = { wrong: 0, rightOk: 0, inactiveBid: 0, live: { confirm: 0, settle: 0, dispute: 0, bid: 0, view: 0, legacyAccept: 0 } };
 
 /** True when the listing is open and the buyer can pay: the old code would have accepted the bid. */
 function acceptable(listingId: string, g: string, bidder: string, offer: bigint): boolean {
@@ -90,6 +94,7 @@ async function runCase(steps: Action[]): Promise<void> {
         let wrongErr: string | null = 'escrow_not_found';
         let skipped = false;
         let wasLive = false;
+        let inactive = false;
         try {
             switch (a.k) {
                 case 'endow': {
@@ -153,8 +158,11 @@ async function runCase(steps: Action[]): Promise<void> {
                     wrongGrid = GRIDS[a.caller] !== l.g;
                     wrongErr = 'listing_not_found';
                     wasLive = true; // the old code wrote any bid
+                    const st = ldb.db.prepare('SELECT status FROM marketplace_listings WHERE listing_id = ?').get(l.id) as { status: string };
+                    inactive = !wrongGrid && st.status !== 'active';
                     const bidId = await market.placeBid({ listingId: l.id, gridName: GRIDS[a.caller], bidderCivicDid: NOUS[a.bidder]!, offerPriceWei: a.offer, placedAtTick: tick });
                     expect(wrongGrid).toBe(false);
+                    expect(inactive).toBe(false);
                     const row = ldb.db.prepare('SELECT grid_name, status FROM marketplace_bids WHERE bid_id = ?').get(bidId) as { grid_name: string; status: string };
                     expect(row).toEqual({ grid_name: l.g, status: 'pending' });
                     listings.push({ ...l, bidId, bidder: NOUS[a.bidder]! });
@@ -196,8 +204,13 @@ async function runCase(steps: Action[]): Promise<void> {
             expect(threw instanceof Error ? threw.message : threw).toBe(wrongErr);
             if (a.k !== 'settle' || !(a as { confirmFirst: boolean }).confirmFirst) expect(rows()).toBe(before);
             if (wasLive && a.k !== 'endow' && a.k !== 'listing' && a.k !== 'accept') stats.live[a.k] += 1;
+        } else if (inactive) {
+            // P-SUPPLY-06: the listing is no longer active: refused, and nothing changed.
+            stats.inactiveBid += 1;
+            expect(threw instanceof Error ? threw.message : threw).toBe('listing_not_active');
+            expect(rows()).toBe(before);
         } else if (threw && a.k === 'bid') {
-            throw threw; // a bid told its listing's own Grid always goes through
+            throw threw; // a bid told its own Grid on an active listing always goes through
         } else if (!threw && !skipped && a.k !== 'endow' && a.k !== 'listing') {
             stats.rightOk += 1;
         }
@@ -210,11 +223,11 @@ async function runCase(steps: Action[]): Promise<void> {
     }
 }
 
-describe('P-SUPPLY-04, P-SUPPLY-05 — a marketplace call under another Grid\'s name changes nothing', () => {
+describe('P-SUPPLY-04, P-SUPPLY-05, P-SUPPLY-06 — a marketplace call under another Grid\'s name changes nothing', () => {
     it(`two Grids in one database, any order (${RUNS} sequences)`, async () => {
         await fc.assert(fc.asyncProperty(fc.array(action, { minLength: 1, maxLength: 40, size: 'max' }), runCase), { seed: SEED, numRuns: RUNS, endOnFailure: true });
-        console.log(`[market-grid-scope.property] wrong-grid calls=${stats.wrong}, on a live escrow: ${JSON.stringify(stats.live)}; right-grid calls that went through=${stats.rightOk}`);
+        console.log(`[market-grid-scope.property] wrong-grid calls=${stats.wrong}, on a live escrow: ${JSON.stringify(stats.live)}; right-grid calls that went through=${stats.rightOk}; bids on a listing no longer active=${stats.inactiveBid}`);
         // Every kind of call was made under the wrong Grid on an escrow it would have acted on.
-        if (RUNS >= 1_000) for (const n of Object.values(stats.live)) expect(n).toBeGreaterThan(0);
+        if (RUNS >= 1_000) for (const n of [...Object.values(stats.live), stats.inactiveBid]) expect(n).toBeGreaterThan(0);
     }, 3_600_000);
 });

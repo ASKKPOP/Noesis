@@ -23,10 +23,15 @@
    accBy[g] records which Grid's call accepted listing g. BidScoped = FALSE is the code before the
    fix: TLC must then report NewBidsOwnGrid, ListingAcceptedByOwnGrid and WrongGridChangesNothing
    violated. Wei is not at stake on this side (the escrow lives in the Grid told, so each Grid's
-   total still holds); a listing of one Grid being consumed by another is. *)
+   total still holds); a listing of one Grid being consumed by another is.
+
+   P-SUPPLY-06 (2026-12-09): placeBid also requires the listing to be active (... AND status =
+   'active'): a bid on a listing already accepted is refused (listing_not_active) and writes no
+   row. BidActive = FALSE is the code before that fix: TLC must then report
+   NoBidOnClosedListing violated. *)
 EXTENDS Integers
 
-CONSTANTS Grids, MaxAmt, Cap, Scoped, BidScoped
+CONSTANTS Grids, MaxAmt, Cap, Scoped, BidScoped, BidActive
 
 Amts == 1..MaxAmt
 
@@ -60,11 +65,12 @@ Endow(g, x) ==
 Refused(c, e) == /\ last' = [c |-> c, e |-> e] /\ UNCHANGED Ledger
 
 \* placeBid told Grid c naming Grid e's listing: written (pending, carrying Grid c) only when Grid c
-\* holds the listing; otherwise listing_not_found.
+\* holds the listing and the listing is active; otherwise listing_not_found or listing_not_active.
+BidOk(c, e) == (BidScoped => c = e) /\ (BidActive => lst[e] = "active")
 PlaceBid(c, e) ==
-    \/ (BidScoped => c = e) /\ bids' = [bids EXCEPT ![e] = @ \cup {<<c, "new">>}] /\ last' = [c |-> c, e |-> e]
+    \/ BidOk(c, e) /\ bids' = [bids EXCEPT ![e] = @ \cup {<<c, "new">>}] /\ last' = [c |-> c, e |-> e]
        /\ UNCHANGED <<buyer, seller, tre, amt, est, cb, cs, issued, lst, accBy>>
-    \/ ~(BidScoped => c = e) /\ Refused(c, e)
+    \/ ~BidOk(c, e) /\ Refused(c, e)
 
 \* acceptBid told Grid c (the bid's Grid) on Grid e's listing: the bid and the listing are found
 \* together only when both are Grid c's; the buyer of Grid c pays x into Grid c's escrow and the
@@ -127,4 +133,6 @@ WrongGridChangesNothing == [][last'.c # last'.e => UNCHANGED Ledger]_vars
 NewBidsOwnGrid == \A g \in Grids : \A b \in bids[g] : b[2] = "new" => b[1] = g
 \* P-SUPPLY-05: a listing is accepted only by a call told its own Grid; a cross-Grid bid row never is.
 ListingAcceptedByOwnGrid == \A g \in Grids : lst[g] = "accepted" => accBy[g] = g
+\* P-SUPPLY-06: no step writes a bid row on a listing that is no longer active.
+NoBidOnClosedListing == [][\A g \in Grids : lst[g] # "active" => bids'[g] \subseteq bids[g]]_vars
 =============================================================================
