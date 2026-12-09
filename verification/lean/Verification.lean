@@ -145,6 +145,7 @@ import Verification.Embedded
 import Verification.Helpers
 import Verification.ChatVoice
 import Verification.ChatCompose
+import Verification.ChatImages
 import Verification.MyJobs
 import Verification.HallDesign
 import Verification.TotalSupply

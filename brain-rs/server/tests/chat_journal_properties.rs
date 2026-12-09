@@ -203,7 +203,7 @@ async fn run(n: &Nous, turn: &Turn, inject: bool) -> Ran {
             events.lock().unwrap().push(kind);
         }) as Arc<dyn Fn(Value) + Send + Sync>
     });
-    let (answer, actions) = n.brain.chat_turn_with(&ChatRequest { text: "hi".into(), history: vec![] }, sink).await;
+    let (answer, actions) = n.brain.chat_turn_with(&ChatRequest { text: "hi".into(), history: vec![], images: vec![] }, sink).await;
     restore(&n.path);
     let answer = match answer {
         ChatAnswer::Reply(t) => format!("reply {t}"),

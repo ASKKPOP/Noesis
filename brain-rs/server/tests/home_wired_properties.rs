@@ -523,7 +523,7 @@ fn p_skillfile_02_04_nousmd_03_a_run_of_chats() {
                             w.last = last.clone();
                         }
                     }
-                    let request = ChatRequest { text: "hi".into(), history: vec![] };
+                    let request = ChatRequest { text: "hi".into(), history: vec![], images: vec![] };
                     let sink: Arc<dyn Fn(noesis_brain::json::Value) + Send + Sync> = Arc::new(|_| {});
                     let listed = rt.block_on(async {
                         match op {

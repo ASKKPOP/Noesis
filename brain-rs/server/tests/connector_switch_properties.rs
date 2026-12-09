@@ -125,7 +125,7 @@ fn p_connset_01_only_a_set_up_connector_to_its_other_state() {
                         let events: Arc<Mutex<Vec<J>>> = Arc::default();
                         let sink = events.clone();
                         let sink: Arc<dyn Fn(Value) + Send + Sync> = Arc::new(move |e: Value| sink.lock().unwrap().push(serde_json::from_str(&dumps_python(&e)).unwrap()));
-                        let (answer, _) = brain.chat_turn_with(&ChatRequest { text, history: vec![] }, Some(sink)).await;
+                        let (answer, _) = brain.chat_turn_with(&ChatRequest { text, history: vec![], images: vec![] }, Some(sink)).await;
                         let events = events.lock().unwrap().clone();
                         (answer, events)
                     }

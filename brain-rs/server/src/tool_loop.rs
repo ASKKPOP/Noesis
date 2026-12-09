@@ -79,6 +79,8 @@ pub struct RunHooks<'a> {
     pub should_stop: Option<&'a (dyn Fn() -> bool + Send + Sync)>,
     /// Each call as it ends, before anything else runs.
     pub on_call: Option<&'a (dyn Fn(Call<'_>) + Send + Sync)>,
+    /// Images for the first user message (chat, D-APP-17); none by default.
+    pub images: &'a [crate::chat_images::Image],
 }
 
 impl RunHooks<'_> {
@@ -116,7 +118,7 @@ pub async fn run_tools(brain: &Brain, router: &Router, tools: &dyn ToolSet, syst
 #[allow(clippy::too_many_arguments)]
 pub async fn run_tools_with(brain: &Brain, router: &Router, tools: &dyn ToolSet, system: &str, user: &str, max_iterations: usize, tick: i64, hooks: &RunHooks<'_>) -> Result<RunResult, Failure> {
     let mut messages = vec![o(vec![("role", Value::Str("user".into())), ("content", Value::Str(user.into()))])];
-    let options = Options { system_prompt: Some(brain.with_home(system)), ..Options::default() };
+    let options = Options { system_prompt: Some(brain.with_home(system)), images: hooks.images.to_vec(), ..Options::default() };
     let tools = WithSkill::new(brain, tools);
     let mut calls = Vec::new();
     let window = router.window();
