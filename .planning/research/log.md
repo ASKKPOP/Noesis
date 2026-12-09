@@ -1139,3 +1139,8 @@ Run `tjpvtzdi1xmc`, Genesis `c1ef942`. The work strip moved out of the private c
 bench, assembly bench, crane, rails with one opening); open reception; chamber door at the strip's far end.
 No research page changed.
 
+## [2026-12-09] build | Genesis pass 65: four homes rebuilt to their design
+Run `dw6iz2ehbm0v`, Genesis `24b0b96`. Synopsis rooms A-02-d1 and D-08-d1 (synthesis table, fan of pin-up boards),
+lore circle A-07-d1 (story ring), scholar study A-01-d1 (glass study annex). Six reception-box walls removed.
+The floor light rings the designs draw are hung overhead (operator's rule). No research page changed.
+
