@@ -90,6 +90,8 @@ sequenceDiagram
 
 **Speaking to your Nous (2026-12-07, D-APP-14).** Voice input is off until you turn it on under Settings → Chat, where you also save your own Cohere API key (in the Mac's Keychain, like the Anthropic key; Cohere bills your account). Then the chat has a microphone button: press it, speak, press it again, and what you said appears in the message box as text, written down by Cohere Transcribe 2.0 in your Mac's language (one of the 14 it knows, else English). You read it and press Send; nothing is sent by itself. The recording goes from the Brain to Cohere over the same post-quantum TLS as a Claude call and nowhere else; the Nous's own model choice is not involved (P-VOICE-01…04).
 
+**Sending your Nous a link (2026-12-08, D-APP-16).** The chat opens on a greeting with the message box in the middle. Press "+" in the box and choose "Add a link…", or paste a web address into your message; it travels as part of your words, and your Nous can open the page with its web tool while it answers. Web addresses in the conversation are clickable. Sending an image is not possible yet.
+
 ### Operator-facing apps
 
 - **Administration site** (the dashboard's `/system`, system.noesiis.com) — Portal Manager pages and the read-only Grid · Genesis pages; the older Steward Console (`steward/`, /console) is retired and redirects there (D-SITE-01).
