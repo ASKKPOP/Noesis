@@ -10,6 +10,7 @@
  */
 import { describe, it, expect, vi, beforeAll } from 'vitest';
 import Fastify, { type FastifyInstance } from 'fastify';
+import { makeAccountsPool } from './helpers/accounts-pool.js';
 
 describe('IRS routes — Phase 45 integration', () => {
     let registerIrsRoutes: (app: FastifyInstance, services: unknown) => Promise<void>;
@@ -54,6 +55,7 @@ describe('IRS routes — Phase 45 integration', () => {
             gridName: 'Genesis',
             currentTick: () => 100,
             pool: mockPool,
+            civicDidStore: { get: async () => ({ status: 'active', frozen: false }) },
         };
         const app = Fastify({ logger: false });
         if (opts.authHeader) {
@@ -145,7 +147,7 @@ describe('IRS routes — Phase 45 integration', () => {
                 method: 'POST',
                 url: '/api/v1/irs/disburse',
                 headers: { authorization: `Bearer ${jwt}` },
-                payload: { amount_wei: 100 },
+                payload: { amount_wei: 100, recipient_civic_did: 'did:civic:noesis:alice' },
             });
             expect(res.statusCode).toBe(200);
 
@@ -156,6 +158,82 @@ describe('IRS routes — Phase 45 integration', () => {
             expect(authorizedIdx).toBeGreaterThanOrEqual(0);
             expect(executedIdx).toBeGreaterThanOrEqual(0);
             expect(authorizedIdx).toBeLessThan(executedIdx);
+        });
+    });
+
+    /**
+     * Regression (2026-12-08, P-DISBURSE-01): disburse took the wei out of civic_treasury and
+     * credited nobody, so every Government disbursement destroyed money. Now it credits the
+     * named recipient in the same transaction. On the old code this ended with the treasury at
+     * 900 and Alice at 0: 100 wei gone.
+     */
+    describe('POST /api/v1/irs/disburse — the wei arrives at the named recipient', () => {
+        const ALICE = 'did:civic:noesis:alice';
+        const civicDidStore = {
+            get: async (_g: string, did: string) => (did === ALICE ? { civicDid: ALICE, status: 'active', frozen: false } : null),
+        };
+        async function moneyApp() {
+            const db = makeAccountsPool();
+            db.seedTreasury(1000, 'Genesis');
+            const audit = new AuditChainCtor();
+            const app = Fastify({ logger: false });
+            await registerIrsRoutes(app, { audit, gridName: 'Genesis', currentTick: () => 100, pool: db.pool, civicDidStore });
+            await app.ready();
+            return { app, db, audit: audit as unknown as { all: () => Array<{ eventType: string }> } };
+        }
+
+        it('debits the treasury and credits the recipient by the same amount', async () => {
+            const jwt = await mintGovJwt('bill-002');
+            const { app, db } = await moneyApp();
+            const res = await app.inject({
+                method: 'POST', url: '/api/v1/irs/disburse',
+                headers: { authorization: `Bearer ${jwt}` },
+                payload: { amount_wei: '100', recipient_civic_did: ALICE },
+            });
+            expect(res.statusCode).toBe(200);
+            expect(res.json().new_balance_wei).toBe('900');
+            expect(db.treasuryOf('Genesis')).toBe(900n);
+            expect(db.balanceOf(ALICE, 'Genesis')).toBe(100n);
+            expect(db.treasuryOf('Genesis') + db.balanceOf(ALICE, 'Genesis')).toBe(1000n);
+            await app.close();
+        });
+
+        it.each([
+            ['missing', undefined, 400, 'invalid_recipient_civic_did'],
+            ['not a Civic-DID', 'did:noesis:alice', 400, 'invalid_recipient_civic_did'],
+            ['not a string', 42, 400, 'invalid_recipient_civic_did'],
+            ['not a citizen of this Grid', 'did:civic:noesis:nobody', 404, 'recipient_not_found'],
+            ['the treasury itself', 'did:civic:noesis:treasury', 404, 'recipient_not_found'],
+        ])('refuses a recipient that is %s: nothing moves, no audit event', async (_label, recipient, code, error) => {
+            const jwt = await mintGovJwt('bill-003');
+            const { app, db, audit } = await moneyApp();
+            const before = audit.all().length;
+            const res = await app.inject({
+                method: 'POST', url: '/api/v1/irs/disburse',
+                headers: { authorization: `Bearer ${jwt}` },
+                payload: recipient === undefined ? { amount_wei: '100' } : { amount_wei: '100', recipient_civic_did: recipient },
+            });
+            expect(res.statusCode).toBe(code);
+            expect(res.json().error).toBe(error);
+            expect(db.treasuryOf('Genesis')).toBe(1000n);
+            expect(db.balanceOf(ALICE, 'Genesis')).toBe(0n);
+            expect(audit.all().length).toBe(before);
+            await app.close();
+        });
+
+        it('402 when the treasury is short: nothing moves', async () => {
+            const jwt = await mintGovJwt('bill-004');
+            const { app, db } = await moneyApp();
+            const res = await app.inject({
+                method: 'POST', url: '/api/v1/irs/disburse',
+                headers: { authorization: `Bearer ${jwt}` },
+                payload: { amount_wei: '1001', recipient_civic_did: ALICE },
+            });
+            expect(res.statusCode).toBe(402);
+            expect(res.json().error).toBe('insufficient_treasury_balance');
+            expect(db.treasuryOf('Genesis')).toBe(1000n);
+            expect(db.balanceOf(ALICE, 'Genesis')).toBe(0n);
+            await app.close();
         });
     });
 

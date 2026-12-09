@@ -74,6 +74,22 @@ describe('P-APPDL-01: the Download page offers the newest published app release,
         expect(picked).toBeGreaterThan(RUNS / 4);
     });
 
+    it('regression (seed 444438174, PR 242): a repeated tag, the first copy ineligible, the second eligible', () => {
+        const base = { draft: false, prerelease: false, published_at: '2026-12-03T00:00:00Z', body: null, html_url: 'https://github.com/ASKKPOP/Noesis/releases/tag/x' };
+        const zip = { name: APP_ASSET, size: 1, browser_download_url: 'https://github.com/ASKKPOP/Noesis/releases/download/x/Nous-macOS.zip' };
+        const rs: GitHubRelease[] = [
+            { ...base, tag_name: 'nous-app-v7.4.11', assets: [] },
+            { ...base, tag_name: 'nous-app-v7.4.11', assets: [zip] },
+        ];
+        const got = pickLatestApp(rs);
+        expect(got).not.toBeNull();
+        expect(got!.tag).toBe('nous-app-v7.4.11');
+        expect(got!.url).toBe(zip.browser_download_url);
+        // The oracle must accept it: some release with that tag and that url is eligible.
+        expect(rs.some((r) => r.tag_name === got!.tag && eligible(r)
+            && r.assets.some((a) => a.name === APP_ASSET && a.browser_download_url === got!.url))).toBe(true);
+    });
+
     it('never offers a Brain release, a draft or a pre-release, whatever else is in the list', () => {
         fc.assert(fc.property(fc.array(release, { maxLength: 12 }), (rs) => {
             const got = pickLatestApp(rs);

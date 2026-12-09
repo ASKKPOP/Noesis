@@ -4,6 +4,8 @@
  * Routes:
  *   GET  /api/v1/irs/treasury          public  (Cache-Control: max-age=10)
  *   POST /api/v1/irs/disburse          government_only  (verifyDisbursementAuth)
+ *                                      body { amount_wei, recipient_civic_did } — the treasury
+ *                                      pays the recipient in one transaction (2026-12-08)
  *   GET  /api/v1/irs/audit/:period     public  (period = "<fromTick>-<toTick>" or "current")
  *
  * Emit ordering (RESEARCH Anti-Patterns + Pitfall 6):
@@ -32,6 +34,7 @@ import {
     GOV_SESSION_ISSUER_DID,
 } from '../../civic-registry/government-session.js';
 import { IrsStore } from '../../irs/irs-store.js';
+import { CIVIC_DID_RE } from '../../util/id-patterns.js';
 
 function sha256Hex(input: string): string {
     return createHash('sha256').update(input).digest('hex');
@@ -74,13 +77,14 @@ export async function registerIrsRoutes(
     });
 
     // ── POST /api/v1/irs/disburse (government_only) ────────────────────────────
-    app.post<{ Body: { amount_wei?: unknown } }>(
+    app.post<{ Body: { amount_wei?: unknown; recipient_civic_did?: unknown } }>(
         '/api/v1/irs/disburse',
         async (req, reply) => {
             const pool = services.pool;
             const tickFn = services.currentTick;
             const audit = services.audit;
-            if (!pool || !tickFn || !audit) {
+            const civicDids = services.civicDidStore;
+            if (!pool || !tickFn || !audit || !civicDids) {
                 return reply.code(503).send({ error: 'service_unavailable' });
             }
 
@@ -101,9 +105,20 @@ export async function registerIrsRoutes(
             }
             if (amountWei <= 0n) return reply.code(400).send({ error: 'invalid_amount' });
 
+            // 3. The recipient: a Civic-DID in force in this Grid (active, not frozen — the
+            //    membership test works.ts uses). Refused here, before any audit event or write.
+            const recipient = body.recipient_civic_did;
+            if (typeof recipient !== 'string' || !CIVIC_DID_RE.test(recipient)) {
+                return reply.code(400).send({ error: 'invalid_recipient_civic_did' });
+            }
+            const citizen = await civicDids.get(services.gridName, recipient);
+            if (!citizen || citizen.status !== 'active' || citizen.frozen) {
+                return reply.code(404).send({ error: 'recipient_not_found' });
+            }
+
             const currentTick = tickFn();
 
-            // 3. Emit AUTHORIZED before DB write (authorization is the signing event).
+            // 4. Emit AUTHORIZED before DB write (authorization is the signing event).
             appendIrsDisbursementAuthorized(audit, {
                 amount_wei: Number(amountWei),
                 authorized_by_civic_did_hash: sha256Hex(GOV_SESSION_ISSUER_DID),
@@ -112,12 +127,13 @@ export async function registerIrsRoutes(
                 tick: currentTick,
             });
 
-            // 4. Atomic DB disbursement.
+            // 5. Atomic DB disbursement: the treasury pays, the recipient receives, one transaction.
             const store = new IrsStore(pool);
             let newBalance: bigint;
             try {
                 ({ newBalance } = await store.disburse({
                     gridName: services.gridName,
+                    recipientCivicDid: recipient,
                     amountWei,
                     legislationRef,
                     currentTick,
@@ -131,7 +147,7 @@ export async function registerIrsRoutes(
                 return reply.code(500).send({ error: 'internal' });
             }
 
-            // 5. Emit EXECUTED after commit (cause='government_disbursement').
+            // 6. Emit EXECUTED after commit (cause='government_disbursement').
             //    civic_did = TREASURY_CIVIC_DID (the civic source) — see DEVIATION note above.
             appendIrsDisbursementExecuted(audit, {
                 amount_wei: Number(amountWei),

@@ -442,9 +442,34 @@ fn panel_texture(base: u32, seed: i64) -> Image {
     }
     rgba_image(n, n, d, true)
 }
-/// Each wing's own hull skin (scene.js SKIN, builder EXTERIOR.md): white plating on the home and office wings,
-/// weathered dark on the cargo wing, gunmetal on the workshop wing, light grey on the plant wing.
-const SKIN: [(&str, u32); 6] = [("A", 0xe9e7e2), ("B", 0xeeece8), ("C", 0x5e4d40), ("D", 0xdddbd6), ("E", 0x41464d), ("F", 0xd3d6d8)];
+/// The modules' own plating (scene.js `plateTexture`; operator 2026-12-08): white plates in slightly different
+/// tones with dark seams and a service hatch on some, so a module's finish (its vertex colour) shows through as
+/// plated hull, not flat paint.
+fn plate_texture() -> Image {
+    const N: usize = 256;
+    const PW: usize = 32;
+    const PH: usize = 64;
+    let mut d = vec![255u8; N * N * 4];
+    for y in 0..N {
+        for x in 0..N {
+            let o = (y * N + x) * 4;
+            let v = hashi((x / PW) as i64, (y / PH) as i64, 31, 4);
+            over(&mut d[o..o + 4], [0.0; 3], 0.22 * v);
+            let (lx, ly) = (x % PW, y % PH);
+            if v > 0.8 && (8..24).contains(&lx) && (20..44).contains(&ly) {
+                over(&mut d[o..o + 4], [0.0; 3], 0.3);
+            }
+            if lx < 2 || ly < 2 {
+                over(&mut d[o..o + 4], [0.0; 3], 0.45);
+            }
+        }
+    }
+    rgba_image(N as u32, N as u32, d, true)
+}
+/// Each wing's own hull skin (scene.js SKIN, builder EXTERIOR.md; operator 2026-12-08: no two wings in the same
+/// paint), as (plating, second finish): A white ceramic and slate, B titanium and gold foil, C weathered dark and
+/// oxide, D slate and ivory, E gunmetal and copper, F light grey and teal anodise.
+const SKIN: [(&str, u32, u32); 6] = [("A", 0xe9e7e2, 0x66798f), ("B", 0xb5a892, 0xcc9e4d), ("C", 0x5e4d40, 0x8c4033), ("D", 0x8a95a3, 0xded4bd), ("E", 0x3b4047, 0xb87347), ("F", 0xcfd3d6, 0x336673)];
 /// One deck plating tile (m): 8 plates of 3 m along and across (scene.js DECK_TILE).
 const DECK_TILE: f64 = 24.0;
 /// The trim tube along each long corner of a wing (scene.js EDGE_R, m).
@@ -452,8 +477,9 @@ const EDGE_R: f32 = 1.4;
 
 /// Deck plating for a wing's inner and outer faces (scene.js `deckTexture`): plates with seams, rivets, a
 /// walkway stripe, recessed channels round each plate, and on some plates slat vents, a hex hardpoint or a
-/// conduit channel. One tile is DECK_TILE m square.
-fn deck_texture(base: u32, seed: i64) -> Image {
+/// conduit channel. A skinned wing passes its second finish as `accent`: stronger plate tones, some plates in
+/// that finish and a lane in it along the wing. One tile is DECK_TILE m square.
+fn deck_texture(base: u32, seed: i64, accent: Option<u32>) -> Image {
     const N: usize = 512;
     const P: f64 = 64.0;
     let b = [((base >> 16) & 255) as u8, ((base >> 8) & 255) as u8, (base & 255) as u8];
@@ -477,8 +503,20 @@ fn deck_texture(base: u32, seed: i64) -> Image {
     for i in 0..8 {
         for j in 0..8 {
             let v = hashi(i, j, seed, 9);
-            fill(&mut d, i as f64 * P, j as f64 * P, P, P, if v > 0.5 { W } else { K }, 0.025 + 0.05 * (v - 0.5).abs());
+            let a = if accent.is_some() { 0.04 + 0.2 * (v - 0.5).abs() } else { 0.025 + 0.05 * (v - 0.5).abs() };
+            fill(&mut d, i as f64 * P, j as f64 * P, P, P, if v > 0.5 { W } else { K }, a);
         }
+    }
+    if let Some(ac) = accent {
+        let ac = [((ac >> 16) & 255) as f64, ((ac >> 8) & 255) as f64, (ac & 255) as f64];
+        for i in 0..8 {
+            for j in 0..8 {
+                if hashi(i, j, seed, 17) < 0.14 {
+                    fill(&mut d, i as f64 * P, j as f64 * P, P, P, ac, 0.6);
+                }
+            }
+        }
+        fill(&mut d, 0.0, 120.0, N as f64, 8.0, ac, 0.7);
     }
     for i in 0..=8 {
         let g = i as f64 * P;
@@ -772,6 +810,11 @@ fn merged(prim: &Mesh, list: &[&crew_detail::DetailInstance]) -> Mesh {
         None => (0..pos.len() as u32).collect(),
     };
     let (nv, ni) = (pos.len() * list.len(), idx.len() * list.len());
+    // the primitive's own uv, repeated per instance (a textured finish reads it; the others ignore it)
+    let uv: Option<Vec<[f32; 2]>> = match prim.attribute(Mesh::ATTRIBUTE_UV_0) {
+        Some(bevy::mesh::VertexAttributeValues::Float32x2(u)) if u.len() == pos.len() => Some(u.clone()),
+        _ => None,
+    };
     let (mut p_out, mut n_out, mut c_out, mut i_out) = (Vec::with_capacity(nv), Vec::with_capacity(nv), Vec::with_capacity(nv), Vec::<u32>::with_capacity(ni));
     for inst in list {
         let m = Mat4::from_cols_array(&inst.m.map(|x| x as f32));
@@ -794,11 +837,15 @@ fn merged(prim: &Mesh, list: &[&crew_detail::DetailInstance]) -> Mesh {
             i_out.extend(idx.iter().map(|i| base + i));
         }
     }
-    Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default())
+    let mut out = Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default())
         .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, p_out)
         .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, n_out)
         .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, c_out)
-        .with_inserted_indices(Indices::U32(i_out))
+        .with_inserted_indices(Indices::U32(i_out));
+    if let Some(uv) = uv {
+        out.insert_attribute(Mesh::ATTRIBUTE_UV_0, uv.repeat(list.len()));
+    }
+    out
 }
 
 // ── building the station ───────────────────────────────────────────────────────
@@ -974,12 +1021,12 @@ fn build(k: &mut Kit, host: &dyn crate::scene::Host, c: &mut Crew, l: &CrewLayou
         let n = crew_layout::SHELL_SEG;
         let ring = |c: usize| -> Vec<Vec3> { a.shell.iter().map(|r| v(r[c])).collect() };
         // scene.js wingDeck: a skinned wing gets its own plating; a wing not listed keeps the shared deck plating
-        let skin = SKIN.iter().find(|(id, _)| *id == a.id).map(|(_, c)| *c);
+        let skin = SKIN.iter().find(|(id, _, _)| *id == a.id).map(|(_, c, ac)| (*c, *ac));
         for (inner, r, c0, c1) in [(true, a.r_in, 0, 1), (false, a.r_out, 3, 2)] {
             let (tex, color, metal, rough) = match skin {
-                Some(base) => (deck_texture(base, if inner { 21 } else { 22 }), Color::WHITE, 0.5, 0.45),
-                None if inner => (deck_texture(0xc4c8cf, 11), hex(0xc9cdd4), 0.55, 0.42),
-                None => (deck_texture(0x80868f, 12), hex(0x8a919c), 0.6, 0.5),
+                Some((base, ac)) => (deck_texture(base, if inner { 21 } else { 22 }, Some(ac)), Color::WHITE, 0.5, 0.45),
+                None if inner => (deck_texture(0xc4c8cf, 11, None), hex(0xc9cdd4), 0.55, 0.42),
+                None => (deck_texture(0x80868f, 12, None), hex(0x8a919c), 0.6, 0.5),
             };
             let m = k.mats.add(StandardMaterial { base_color: color, base_color_texture: Some(k.images.add(tex)), metallic: metal, perceptual_roughness: rough, cull_mode: None, double_sided: true, ..default() });
             let along = move |i: usize| (i as f64 / n as f64 * r * a.span / DECK_TILE) as f32;
@@ -1088,7 +1135,7 @@ fn build(k: &mut Kit, host: &dyn crate::scene::Host, c: &mut Crew, l: &CrewLayou
 
     // the wings' hull modules (the crew viewer's design, D-V3-50; operator, 2026-12-07: "remove the box crust and
     // window texture too", "just follow our design"): every exterior block on a dark standoff mount narrower than
-    // itself, and in it its wing's module form (crew_forms); wing E's halls and a block with no form are a
+    // itself, and in it one of its wing's module forms (crew_forms); a block of a wing with no form is a
     // chamfered armour body. No plain boxes, no roof lights.
     {
         // the crust (mounts and armour bodies), split by the seam tile its faces read: (triangles, colours, uvs)
@@ -1136,9 +1183,9 @@ fn build(k: &mut Kit, host: &dyn crate::scene::Host, c: &mut Crew, l: &CrewLayou
             crust(at(crew_forms::SKIRT_H / 2.0), b.basis, [(bl - 1.2).max(0.6), crew_forms::SKIRT_H, (bw - 1.2).max(0.6)], 0.15, seed, lin(crew_forms::MOUNT));
             let form = crew_forms::block_form(&a.id, bl, bw, bh, &hh);
             let mut parts: Vec<(crew_forms::FormPart, f64)> = Vec::new();
-            if a.id == "E" || form.is_empty() {
+            if form.is_empty() {
                 let hb = bh - crew_forms::SKIRT_H;
-                crust(at(crew_forms::SKIRT_H + hb / 2.0), b.basis, [bl, hb, bw], 0.5, seed, lin(crew_forms::armour_tone(&a.id, &hh)));
+                crust(at(crew_forms::SKIRT_H + hb / 2.0), b.basis, [bl, hb, bw], 0.5, seed, lin(crew_forms::armour_tone(&hh)));
                 // what glows on the armour: vent grilles lit by the block's work, the edge strip under the top cut
                 parts.extend(crew_forms::facade_parts(bl, hb, bw, 0.5, b.lit).into_iter().map(|p| (p, crew_forms::SKIRT_H)));
             }
@@ -1166,6 +1213,7 @@ fn build(k: &mut Kit, host: &dyn crate::scene::Host, c: &mut Crew, l: &CrewLayou
                 k.mesh(Some(station), tri_mesh_uv(&f.0, &f.1, &f.2), StandardMaterial { base_color: Color::WHITE, base_color_texture: Some(tex), metallic: 0.45, perceptual_roughness: 0.55, ..default() }, Transform::default());
             }
         }
+        let plate = k.images.add(plate_texture());
         let mut keys: Vec<(crew_forms::FormPrim, bool)> = Vec::new();
         for (key, _) in &forms {
             if !keys.contains(key) {
@@ -1179,7 +1227,7 @@ fn build(k: &mut Kit, host: &dyn crate::scene::Host, c: &mut Crew, l: &CrewLayou
                 crew_forms::FormPrim::Cyl | crew_forms::FormPrim::Disc => Cylinder::new(0.5, 1.0).mesh().resolution(24).build(),
                 crew_forms::FormPrim::Cyl8 => Cylinder::new(0.5, 1.0).mesh().resolution(8).build(),
             };
-            let m = if key.1 { StandardMaterial { base_color: Color::WHITE, unlit: true, ..default() } } else { StandardMaterial { base_color: Color::WHITE, metallic: 0.45, perceptual_roughness: 0.48, ..default() } };
+            let m = if key.1 { StandardMaterial { base_color: Color::WHITE, unlit: true, ..default() } } else { StandardMaterial { base_color: Color::WHITE, base_color_texture: Some(plate.clone()), metallic: 0.45, perceptual_roughness: 0.48, ..default() } };
             k.mesh(Some(station), merged(&prim, &list), m, Transform::default());
         }
     }
