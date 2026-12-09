@@ -10,10 +10,9 @@ Everything the Electron manager did, plus chat, a dashboard and a model picker:
 
 | Screen | What it is | Source |
 |--------|------------|--------|
-| Dashboard | everything on one screen: Brain, engine, model, clock and Grid status; every goal with every task it planned (done, failed, to do, next); scheduled jobs; team board; how it is now; abilities; memories; research — plus the details panel on the right (show/hide with ⌥⌘0, shared with Chat) | Rust core + running Brain + the Brain's data files (read-only) |
+| Dashboard | everything on one screen: Brain, engine, model, clock and Grid status; every goal with every task it planned (done, failed, to do, next); scheduled jobs; team board; how it is now; its life in the Grid (where it is, standing, balance, dues, what it last did there); how it feels; goal priorities; personality; deeds by verb; what it perceives; abilities; memories; research — plus the details panel on the right (show/hide with ⌥⌘0, shared with Chat) | Rust core + running Brain (`/local/state`, `/local/grid`) + the Brain's data files (read-only) |
 | Chat | talk with your own Nous; stays on this Mac, never sent to a Grid | Brain `POST /local/chat` |
 | Profile | identity, goals, needs and drives at any tick, the exact system prompt | Rust core (`noesis_nous_view`) |
-| Live State | what the running Nous is right now | Brain `/local/state` |
 | Memory · Personal Wiki | the Nous's memories and written knowledge | Brain `/local/memory/recent`, `/local/wiki/pages` |
 | Local AI | models installed on this Mac; choose the one the Nous thinks with. “Working now”: whether the local AI is thinking or idle, the models it holds in memory, and graphs of the processor and memory its processes use (every 3 seconds for as long as the app is open; the last hour is shown) | Ollama `/api/tags`, `/api/ps`, `ps` on this Mac, Brain `/local-ai/status` |
 | Brain Process | start, stop, logs. After one Start the Brain is kept running: started again each time the app opens and restarted whenever it exits (after 2, 4, 8, 16, 32 seconds, then every 60, without end) until Stop. The local model server is checked every 15 seconds. Five failures in a row of either send one Notification Center message; a recovery of the model server sends another. The same alert is also emailed to your Grid account when you are signed in under Grid Access and the Grid has a mail service (`POST /api/v1/portal/nous-alert`); when no mail goes out, the sidebar says why | the app runs the chosen engine (`python -m noesis_brain`, or `Contents/MacOS/noesis-brain`); `BrainLaunch.swift`, `KeepAlive.swift` |
@@ -43,7 +42,7 @@ D-APP-04) shows where the Nous runs, the model it thinks with, the parts of the 
 estimated tokens (its character, mood and goals, the Brain's instructions, the conversation,
 your message), what it keeps, and its connections. Memories and wiki pages are kept, but not
 read when it answers in chat.
-Profile, Live State, Memory and Personal Wiki share that look (D-APP-05): Memory shows its
+Profile, Memory and Personal Wiki share that look (D-APP-05; Live State was a fourth such screen until it joined the Dashboard, D-APP-15): Memory shows its
 memories by kind, filters by kind and words, and orders by time (grouped by day) or importance;
 the Personal Wiki lists its pages beside the chosen page, with each page's confidence.
 The **Skills** screen manages the Nous's `skills/<name>/SKILL.md` (Claude Code's format): add from GitHub

@@ -58,122 +58,8 @@ private struct LiveScreen<Content: View>: View {
     }
 }
 
-/// What the running Nous is right now, straight from its Brain.
-struct OverviewPane: View {
-    private let columns = [GridItem(.adaptive(minimum: 320), spacing: 16, alignment: .top)]
-
-    var body: some View {
-        LiveScreen(path: "/local/state", every: 2) { s in
-            VStack(alignment: .leading, spacing: 20) {
-                let feeling = LiveStateText.feeling(
-                    emotions: Dictionary(uniqueKeysWithValues: s["thymos"]["emotions"].fields.map { ($0.key, Double($0.value.text) ?? 0) }),
-                    mood: s["mood"].text, baseline: nil)
-                PaneHeader(title: s["name"].text.isEmpty ? "Nous" : s["name"].text,
-                           subtitle: [s["archetype"].text, s["did"].text].filter { !$0.isEmpty }.joined(separator: " · ")) {
-                    FlowLayout(spacing: 8) {
-                        Badge(text: feeling.stirred.first.map { $0.level >= LiveStateText.feltThreshold ? $0.name : "calm" } ?? "calm", tint: coral)
-                        Badge(text: s["location"].text, tint: .blue)
-                        Badge(text: s["grid_name"].text, tint: .green)
-                    }
-                }
-                TileStrip {
-                    StatTile(label: "Goals", value: String(s["telos"]["active_goals"].items.count), caption: "active", accent: .blue)
-                    StatTile(label: "World size", value: s["aisthesis"]["world_size"].text, caption: "objects seen", accent: .teal)
-                    StatTile(label: "Percepts", value: s["aisthesis"]["percept_count"].text, caption: "from the Grid", accent: .indigo)
-                    StatTile(label: "Deeds", value: s["praxis"]["total_deeds"].text, caption: "done so far", accent: coral)
-                    StatTile(label: "Repertoire", value: s["praxis"]["repertoire_size"].text, caption: "verbs it can use", accent: .purple)
-                    StatTile(label: "Research", value: s["synopsis"]["count"].text, caption: "digests", accent: .green)
-                }
-                LiveGridSection()
-                LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
-                    PaneSection(title: "How it feels") {
-                        // The Brain's mood is the strongest emotion at 0.20 or more, else the resting mood.
-                        InfoRow(label: "Right now", value: feeling.rightNow)
-                        if !feeling.byNature.isEmpty { InfoRow(label: "By nature", value: feeling.byNature) }
-                        if feeling.stirred.isEmpty {
-                            Text("Every emotion is at rest (0.00). They rise when something stirs the Nous — a message, a goal reached, a refusal — and fade back.")
-                                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                        }
-                        ForEach(feeling.stirred, id: \.name) { e in MeterRow(label: e.name.capitalized, value: e.level, tint: coral) }
-                    }
-                    PaneSection(title: "Goals", trailing: { Text("priority").font(.caption).foregroundStyle(.secondary) }) {
-                        let goals = s["telos"]["active_goals"].items
-                        let priorities = goals.map { Double($0["priority"].text) ?? 0 }
-                        let focus = LiveStateText.focus(priorities)
-                        if goals.isEmpty { Text("No active goals.").foregroundStyle(.secondary) }
-                        ForEach(Array(goals.enumerated()), id: \.offset) { i, g in
-                            let p = priorities[i]
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(g["description"].text).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-                                HStack {
-                                    Meter(value: p, tint: p <= LiveStateText.priorityFloor + 1e-9 ? .secondary : .blue)
-                                    Text(String(format: "%.2f", p)).font(.caption.monospacedDigit()).foregroundStyle(.secondary).frame(width: 34, alignment: .trailing)
-                                }
-                                if let note = LiveStateText.goalNote(priority: p, isTop: focus == i) {
-                                    Text(note).font(.caption).foregroundStyle(note == "focus" ? Color.blue : Color.secondary)
-                                }
-                            }
-                        }
-                        if !goals.isEmpty {
-                            Text("A goal's priority rises when it moves forward and fades towards 0.10 while it does not.")
-                                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
-                    PaneSection(title: "Personality") {
-                        ForEach(["openness", "conscientiousness", "extraversion", "agreeableness", "resilience", "ambition"], id: \.self) { k in
-                            MeterRow(label: k.capitalized, value: Double(s["psyche"][k].text) ?? 0, tint: .purple)
-                        }
-                    }
-                    PaneSection(title: "Action") {
-                        InfoRow(label: "Total deeds", value: s["praxis"]["total_deeds"].text)
-                        InfoRow(label: "Repertoire", value: s["praxis"]["repertoire_size"].text + " verbs")
-                        let verbs = s["praxis"]["verb_counts"].fields.map { ($0.key, Double($0.value.text) ?? 0) }.sorted { $0.1 > $1.1 }
-                        let top = verbs.first?.1 ?? 1
-                        if verbs.isEmpty { Text("No deeds yet.").foregroundStyle(.secondary) }
-                        ForEach(verbs.prefix(8), id: \.0) { verb, n in MeterRow(label: verb, value: n / max(top, 1), tint: .green, figure: String(Int(n))) }
-                    }
-                    PaneSection(title: "Perception") {
-                        InfoRow(label: "World size", value: s["aisthesis"]["world_size"].text)
-                        InfoRow(label: "Latest percepts", value: s["aisthesis"]["percept_count"].text)
-                        let percepts = s["aisthesis"]["percepts"].items
-                        if percepts.isEmpty { Text("Nothing perceived yet. Percepts come from the Grid's ticks; a Nous on its own perceives nothing.").font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
-                        ForEach(Array(percepts.prefix(6).enumerated()), id: \.offset) { _, p in
-                            HStack { Text(p["label"].text); Spacer(); Badge(text: p["kind"].text, tint: .teal) }.font(.callout)
-                        }
-                    }
-                    PaneSection(title: "Research") {
-                        InfoRow(label: "Digests", value: s["synopsis"]["count"].text)
-                        if !s["synopsis"]["latest"].isNull {
-                            Text("Latest topic").font(.callout).foregroundStyle(.secondary)
-                            Text(s["synopsis"]["latest"]["topic"].text).font(.callout).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-                            ForEach(Array(s["synopsis"]["latest"]["key_points"].items.prefix(3).enumerated()), id: \.offset) { _, point in
-                                Text("• " + point.text).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                            }
-                        } else {
-                            Text("No research yet.").font(.callout).foregroundStyle(.secondary)
-                        }
-                    }
-                    PaneSection(title: "Memory highlights") {
-                        let rows = s["memory_highlights"].items
-                        if rows.isEmpty { Text("Nothing yet.").foregroundStyle(.secondary) }
-                        ForEach(Array(rows.enumerated()), id: \.offset) { _, m in
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(m["summary"].text).textSelection(.enabled)
-                                HStack(spacing: 6) {
-                                    Badge(text: m["kind"].text, tint: Palette.kind(m["kind"].text))
-                                    Text(ago(m["timestamp"].text)).font(.caption).foregroundStyle(.secondary)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
 /// The Grid section wired to this app's Brain.
-private struct LiveGridSection: View {
+struct LiveGridSection: View {
     @EnvironmentObject private var app: AppModel
     var body: some View {
         let app = app
@@ -239,7 +125,7 @@ struct GridLifeSection: View {
     }
 }
 
-private struct MeterRow: View {
+struct MeterRow: View {
     let label: String
     let value: Double
     var tint: Color = coral
