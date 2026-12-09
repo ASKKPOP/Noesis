@@ -17,6 +17,7 @@ import { DatabaseConnection } from '../src/db/connection.js';
 import { AuditChain } from '../src/audit/chain.js';
 import { CivicDueStore } from '../src/economy/civic-due-store.js';
 import { NousAccountStore } from '../src/economy/nous-account-store.js';
+import { EndowmentStore } from '../src/economy/endowment-store.js';
 import {
     listDutyMembers, runDueDelinquencySweep, runDutyCycle, DUE_PERIOD_TICKS, DUE_AMOUNT_WEI, DUE_AMOUNT_CREDIT,
 } from '../src/economy/civic-due-driver.js';
@@ -44,6 +45,7 @@ async function main(): Promise<void> {
     const audit = new AuditChain();
     const dues = new CivicDueStore(pool, audit);
     const accts = new NousAccountStore(pool);
+    const endow = new EndowmentStore(pool);   // funds an account the only way wei enters a Grid
     const member = (civic: string, existence: string, status: string) => pool.query(
         `INSERT INTO civic_did_registry (grid_name, civic_did, existence_did, credential_json, status, issued_at_tick)
          VALUES (?, ?, ?, '{}', ?, 1)`, [G, civic, existence, status]);
@@ -90,7 +92,7 @@ async function main(): Promise<void> {
         console.log(`${TAG} 4/9 a missed period denies`);
 
         // 4. Never a debt: paying the ONE open period restores it, and costs one period.
-        await accts.credit({ gridName: G, civicDid: NOUS, amountWei: 1000n, currentTick: 1 });
+        await endow.endow({ gridName: G, civicDid: NOUS, amountWei: 1000n, currentTick: 1 });
         await dues.payWithWei({ gridName: G, dueId: r[2]!.due_id, currentTick: 2 * P + 190 });
         assert.equal(await dues.standing(G, NOUS), 'met', 'one payment restores every right');
         assert.equal(await accts.getBalance(G, NOUS), 1000n - DUE_AMOUNT_WEI, 'two missed periods are not collected');
