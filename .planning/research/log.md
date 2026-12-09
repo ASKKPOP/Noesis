@@ -1088,5 +1088,18 @@ rule the parcel registry or the crew checker holds (Noesis main 52c2896c, crew d
 `genesis-space-definitions/building-act.py`; outputs: the space-definitions report (HTML and Markdown) and wiki
 `2-concepts/city/building-act.md`. Not built: the Grid holding the Act as a law; a path from a bill to the checker.
 
+## [2026-12-08] build | Genesis pass 45: rails and design parts in homes
+
+Crew run ykpdwwuoktq3 (Genesis 9cc2d16): 23 parts in 13 rooms, append only; 19 rooms skipped because the thing their
+rail joins (raised deck, counter across the way, stage boards, story ring) is not in the room or is inside the chamber.
+Finding: the gaps left between the 127 rooms and their type's design are layout mismatches, not missing single parts;
+closing them is a rebuild, on the operator's word. No research page changed.
+
+## [2026-12-08] build | Genesis pass 48: 17 homes rebuilt to their type's design
+
+Operator: "Yes, rebuild them". Crew run ojzna06t109s (Genesis 3b132d4) moved landed parts inside 17 homes so each
+follows its design; 35 wall parts the designs do not have were removed, nothing else lost. The four observatory pods
+wait for a raised_deck part kind. No research page changed.
+
 2026-12-09 (studio) Grid Station View: a close camera preset for every wing (Bevy view, side panel, app panel) and a
 nearer wheel limit (3 % of the extent, was 15 %). Presentation only. No research page changed.
