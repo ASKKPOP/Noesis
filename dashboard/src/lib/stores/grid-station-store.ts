@@ -135,11 +135,11 @@ export class GridStationStore {
         this.step({ type: 'detached' });
     };
 
-    /** Ease Bevy's camera to a preset (the viewer's Overview, Along the spine, With Earth, Close to wing A). */
+    /** Ease Bevy's camera to a preset (the viewer's Overview, Along the spine, With Earth, Close to wing A; Bevy's own arrival dock and the other wings). */
     cameraPreset = (name: CameraPreset): void => {
         this.handle?.camera(name);
-        // the viewer's own camera button, when the viewer draws the outside (it has no arrival-dock preset)
-        if (!bevyShown(this.snap.outside) && name !== 'dock') pressViewer(this.frame, 'gCam', cameraLabel(name, this.snap.load.kind === 'ok' ? this.snap.load.data.model.wings[0]?.id : undefined));
+        // the viewer's own camera button, when the viewer draws the outside (it has no arrival-dock or other-wing preset)
+        if (!bevyShown(this.snap.outside) && name !== 'dock' && !name.startsWith('wing:')) pressViewer(this.frame, 'gCam', cameraLabel(name, this.snap.load.kind === 'ok' ? this.snap.load.data.model.wings[0]?.id : undefined));
         this.set({ camera: name, grid: 'genesis' }); // the presets are Genesis's
     };
 
