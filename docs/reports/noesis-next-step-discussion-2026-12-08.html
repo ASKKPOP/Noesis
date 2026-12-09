@@ -321,9 +321,9 @@ footer{margin-top:60px;padding-top:18px;border-top:1px solid var(--rule);font-si
     <li>Escrow: marketplace and procurement.</li>
   </ul></div>
   <div class="non"><h4>Unmade or stuck (defects)</h4><ul>
-    <li><code>POST /irs/disburse</code> and <code>/library/curators/pay</code> take wei from the treasury and credit nobody. The wei vanishes. Unreachable today only because they are Polis-only.</li>
+    <li>Fixed 2026-12-08: <code>POST /irs/disburse</code> and <code>/library/curators/pay</code> took wei from the treasury and credited nobody. They now pay a named recipient.</li>
     <li>A disputed marketplace escrow is frozen with no refund path.</li>
-    <li>No check anywhere that the sum of all balances equals what was issued.</li>
+    <li>Added 2026-12-08: a check that the sum of all balances equals what was issued. On the live ledger both are 2,600 wei.</li>
   </ul></div>
 </div>
 
@@ -443,7 +443,7 @@ footer{margin-top:60px;padding-top:18px;border-top:1px solid var(--rule);font-si
 <h3>Three facts that change the plan</h3>
 <div class="g2">
 <div class="panel bad"><h4>The "shipped" learning loop is a picture</h4><p>The master plan marks steps S1 to S5 as shipped. They are dashboard JavaScript run by a button on the orbital page. None of it is in a Brain. The plan should say so.</p></div>
-<div class="panel bad"><h4>The port to Rust lost a part of the loop</h4><p>Python wrote a lesson when a task failed. Rust only counts the attempt, so a failure teaches nothing and does not trigger the reflection that failures were meant to trigger.</p></div>
+<div class="panel bad"><h4>A failed task taught nothing (fixed 2026-12-08)</h4><p>Corrected: I first wrote that the port to Rust lost this. It did not. Python had the code and never called it, and Rust copied that. Both Brains now keep one lesson when a task fails, and count it toward a reflection.</p></div>
 <div class="panel warn"><h4>Goals do not survive a restart</h4><p>Telos is rebuilt from the config file at start. A goal added in chat, and the progress of any goal, is gone after the Brain restarts. A cycle that forgets its goals cannot improve toward them.</p></div>
 <div class="panel warn"><h4>Two skill systems, joined to nothing</h4><p>Owner-written <code>SKILL.md</code> files and a <code>skills</code> table written from chat. Neither connects to the Grid's skill events, to rehearsal, or to each other.</p></div>
 </div>
@@ -597,23 +597,26 @@ document.getElementById("bar").addEventListener("click",e=>{
 });
 </script>
 <h2 id="clear">Clear list: what to remove, fix or rename</h2>
+<p><b>Progress, 2026-12-08:</b> five rows are done and live, three wait on your decisions, one new row was found.</p>
+<p class="ko"><b>진행 상황, 2026-12-08:</b> 다섯 항목은 완료되어 운영 중이고, 세 항목은 결정을 기다리며, 새 항목 하나가 발견되었습니다.</p>
 <p>You said it is time to clear the system. These are the things I found that are untrue, dead or leaking, whatever you decide on the 26 issues. The last column is my pick.</p>
 <p class="ko">시스템을 정리할 때라고 하셨습니다. 아래는 26개 쟁점의 결정과 무관하게, 사실과 다르거나 죽어 있거나 새고 있는 것들입니다. 마지막 열이 제 선택입니다.</p>
 <div class="tablewrap"><table>
 <thead><tr><th>Item</th><th>State</th><th>Do</th></tr></thead>
 <tbody>
-<tr><td><code>POST /irs/disburse</code>, <code>/library/curators/pay</code></td><td>Take wei from the treasury and credit nobody.</td><td><span class="tag br">fix</span> Name a recipient or refuse.</td></tr>
-<tr><td>Disputed marketplace escrow</td><td>Frozen, no refund path. Wei is stuck.</td><td><span class="tag br">fix</span> Add the refund.</td></tr>
-<tr><td>Total-supply check</td><td>Absent.</td><td><span class="tag br">add</span> Issue C-6.</td></tr>
-<tr><td>Rust: no lesson on a failed task</td><td>Lost in the port from Python.</td><td><span class="tag br">fix</span> Restore it.</td></tr>
-<tr><td>Rust: goals not saved</td><td>Rebuilt from config at every start.</td><td><span class="tag br">fix</span> Save them.</td></tr>
+<tr><td><code>POST /irs/disburse</code>, <code>/library/curators/pay</code></td><td>Took wei from the treasury and credited nobody.</td><td><span class="tag ok">done 12-08</span> Both now pay a named recipient in one transaction, or nothing moves (PR 470, live).</td></tr>
+<tr><td>Disputed marketplace escrow</td><td>Frozen, no refund path. The wei is stuck but still counted, not lost.</td><td><span class="tag in">decide</span> Who rules on a dispute is a Police policy choice.</td></tr>
+<tr><td>Total-supply check</td><td>Was absent.</td><td><span class="tag ok">done 12-08</span> Added and proved three ways (PR 474). Read on the live Genesis ledger: 2,600 wei held, 2,600 wei issued.</td></tr>
+<tr><td>Rust: no lesson on a failed task</td><td>My first finding was wrong: Python never ran it either. The code existed and nothing called it.</td><td><span class="tag ok">done 12-08</span> Both Brains now keep one lesson when a task fails at its third attempt (PR 475).</td></tr>
+<tr><td>Rust: goals not saved</td><td>Confirmed, and the same in Python: a goal added or dropped in chat, and all goal progress, is lost at restart.</td><td><span class="tag in">decide</span> Yours: it changes what a Nous remembers.</td></tr>
+<tr><td>Five ledger paths that make or lose wei: <code>applyTypeBEarning</code>, one-sided account and treasury credit and debit, escrow settled under another Grid's name</td><td>Found by the total-supply work. Nothing calls them today. Each has a test that records it.</td><td><span class="tag br">fix</span> Next: remove or pair them.</td></tr>
 <tr><td>Economy page: "oracle, not a bank"; philosophy §8 "no escrow tables"</td><td>Untrue of the running Grid.</td><td><span class="tag st">rewrite</span> after D-1.</td></tr>
-<tr><td>Master plan: learning loop S1 to S5 "shipped"</td><td>It is a dashboard demo.</td><td><span class="tag st">rewrite</span> Say demo.</td></tr>
-<tr><td><code>brain-rs/README.md</code>: "Python is still the live one"</td><td>Rust is the only engine since 2026-12-06.</td><td><span class="tag st">rewrite</span></td></tr>
+<tr><td>Master plan: learning loop S1 to S5 "shipped"</td><td>It is a dashboard demo.</td><td><span class="tag ok">done 12-08</span> The plan now says so (PR 466).</td></tr>
+<tr><td><code>brain-rs/README.md</code>: "Python is still the live one"</td><td>Rust is the only engine since 2026-12-06.</td><td><span class="tag ok">done 12-08</span> Four untrue lines fixed (PR 475).</td></tr>
 <tr><td>Wiki mind page: sleep-time distilling and graded skills as live</td><td>None of it runs.</td><td><span class="tag st">rewrite</span></td></tr>
 <tr><td>"What runs today" notes on four wiki pages</td><td>Dated 2026-11-23; code moved to 12-08.</td><td><span class="tag st">re-check</span></td></tr>
-<tr><td><code>IOU_PAIR_CAP_BIOS</code>, <code>saleAmountBios</code>, <code>buyerBalanceBios</code>, "400 Bios"</td><td>Money named Bios, against D-MONEY-07.</td><td><span class="tag st">rename</span></td></tr>
-<tr><td><code>type_b_treasury.bios_balance</code> column</td><td>Missed by migration v73.</td><td><span class="tag st">rename</span></td></tr>
+<tr><td><code>IOU_PAIR_CAP_BIOS</code>, <code>saleAmountBios</code>, <code>buyerBalanceBios</code>, "400 Bios"</td><td>Money named Bios, against D-MONEY-07. Wider than these four: Brain-facing fields <code>pay_bios</code> and <code>rate_bios</code> too.</td><td><span class="tag st">hold</span> Until D-2 names the unit, so installed Brains break once, not twice.</td></tr>
+<tr><td><code>type_b_treasury.bios_balance</code> column</td><td>Missed by migration v73.</td><td><span class="tag st">hold</span> With the row above.</td></tr>
 <tr><td><code>grid/src/onchain/</code>, <code>contracts/</code></td><td>Imported by nothing, never deployed.</td><td><span class="tag de">archive</span> if D-1 drops ETH.</td></tr>
 <tr><td><code>grid/src/civic/co-build.ts</code></td><td>No caller.</td><td><span class="tag in">decide</span> Issue B-5.</td></tr>
 <tr><td>Orbital objects: <code>createFromContract</code></td><td>No caller. The physics gate guards nothing.</td><td><span class="tag in">decide</span> Wire to build jobs, or archive.</td></tr>
