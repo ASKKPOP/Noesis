@@ -489,20 +489,22 @@ struct DashboardPane: View {
         }
     }
 
-    /// The Brain's own short summaries of what it holds most important ("Latest memories" lists the newest in full).
+    /// What the Brain holds most important. It sends each memory in full, so a highlight is cut to four lines here;
+    /// the Memory screen has the whole text.
     private func highlightsCard(_ s: JSON) -> some View {
         Card(title: "Memory highlights") {
             let rows = s["memory_highlights"].items
             if rows.isEmpty { Text("Nothing yet.").foregroundStyle(.secondary) }
             ForEach(Array(rows.enumerated()), id: \.offset) { _, m in
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(m["summary"].text).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                    Text(m["summary"].text).lineLimit(4).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 6) {
                         Badge(text: m["kind"].text, tint: Palette.kind(m["kind"].text))
                         Text(ago(m["timestamp"].text)).font(.caption).foregroundStyle(.secondary)
                     }
                 }
             }
+            if !rows.isEmpty { Button("All memories") { app.pane = .memory }.buttonStyle(.link) }
         }
     }
 
