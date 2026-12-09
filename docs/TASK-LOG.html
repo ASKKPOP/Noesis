@@ -65,6 +65,16 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio (B) — 2026‑12‑09 · Three new part kinds; Genesis passes 50 and 51: DID readers and valve manifolds</h2>
+  <p class="sub">Operator: “add new part kinds and keep going genesis building”. Kinds claimed on the stack first (#717, #718); placement files claimed per pass (#728, #731).</p>
+  <ul>
+    <li><b>Kinds</b> (builder PR 162, <code>f60223b</code>): <code>access_reader</code> (a DID reader beside a shut door, every zone, not solid), <code>valve_manifold</code> (isolation valves where a room’s coolant lines join the loop, the heat exchanger’s zones, solid and reached), <code>raised_deck</code> (the floor built up, business and residential, new rule <code>interior.deck_steps</code>: at most 1 m, reached by steps of at most 0.3 m). Properties P‑SPACEPARTS‑05, P‑DECK‑01…03 (fast‑check, 2,000 cases, seeds 20261209 and 424242; Lean <code>DeckSteps.lean</code>, 10 theorems, no sorry; TLA+ N/A, V‑9 reason 2). Suite 892/892 twice; five breaks on purpose each caught. crewd restarted on the Studio on it (#726).</li>
+    <li><b>Pass 50</b> (run <code>vbf98auxpzd7</code>, <code>5c7046c</code>): 98 DID readers in 65 rooms, append only: 52 private chamber doors, 32 suite doors, the quiet room, 2 boardroom doors, 8 staff and keepers’ doors (on the rail panel at 0.85 m where the door is set in a rail), crib, booth and held‑cage doors. Not entry doors, D‑wing inner doors, freight hatches or immigration.</li>
+    <li><b>Pass 51</b> (run <code>b6s7fua2dv17</code>, <code>8db23d4</code>): 93 valve manifolds, one in every room with heat exchangers, on the room wall at the free spot nearest an exchanger; in 15 deck‑1 homes with no walkway along the outer walls, on the inside of the chamber wall, each tested with the checker’s own reach rule.</li>
+    <li><b>Found, not built</b>: the hub already has its visitors’ gallery rail (two chest‑high partitions), so its curved glass wall would repeat a job; the immigration hall’s queue rails exist as partitions; <code>D‑10‑d1</code>’s work strip is its owner’s to build (D‑NH‑16).</li>
+    <li><b>Checked</b>: dry run passed, files read back equal twice before each land, <code>crew verify</code> OK twice, live twice: <code>8db23d4</code> 0 failed of 2,817, inside 401. <code>docs/grids/index.html</code> regenerated from builder <code>f60223b</code> (only the new kinds differ). Not deployed.</li>
+  </ul>
+
   <h2>studio — 2026‑12‑09 · Grid Station View: a close preset for every wing; nearer zoom</h2>
   <p class="sub">Presentation only (camera presets are not a registered property; the zoom limit is a constant). Order: “add close presets for every wing and allow closer zoom”.</p>
   <ul>
