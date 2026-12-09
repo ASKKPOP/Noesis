@@ -48,7 +48,7 @@ export type Finish = 'plate' | 'dark' | 'frame' | 'white' | 'foil' | 'nozzle' | 
 /** One drawn piece: its primitive, its finish, its matrix (column-major, unit primitive → station) and its colour (linear RGB). */
 export type DetailInstance = { prim: Prim; fin: Finish; m: number[]; color: V3 };
 
-const FINISH_COLOR: Record<Finish, number> = { plate: 0xa99b8d, dark: 0x554d47, frame: 0x756b62, white: 0xc4b5a6, foil: 0xffffff, nozzle: 0x3a3f46, glow: 0xffd9a0, blink: 0xff4040 };
+const FINISH_COLOR: Record<Finish, number> = { plate: 0xb0aa9d, dark: 0x54534c, frame: 0x7a776d, white: 0xc9c3b6, foil: 0xffffff, nozzle: 0x3a3f46, glow: 0xffd9a0, blink: 0xff4040 };
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 /** The viewer's reading of a number: Number(v) || 0. */

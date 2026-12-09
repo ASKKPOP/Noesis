@@ -87,11 +87,11 @@ charcoal and soot in the recesses, and small rust and red marks.
 
 | Tone | sRGB | Used for |
 |------|------|----------|
-| sunlit sand | `#c4b5a6` | radiators, core decks, lightest plating (wing A), detail "white" finish |
-| sand | `#a99b8d` | spine and hub hull, spokes, plant modules, detail plates, wing F plating |
-| taupe | `#857a70` | wing D plating, outer deck, craft |
-| umber | `#615851` | dark hull, wing A second finish |
-| charcoal | `#403b37` | wing E plating, armour |
+| sunlit sand | `#c9c3b6` | radiators, core decks, lightest plating (wing A), detail "white" finish |
+| sand | `#b0aa9d` | spine and hub hull, spokes, plant modules, detail plates, wing F plating |
+| taupe | `#8a877c` | wing D plating, outer deck, craft |
+| umber | `#605f57` | dark hull, wing A second finish |
+| charcoal | `#363732` | wing E plating, armour |
 | soot | `#1f1e1c` | recessed channels, carbon parts |
 | rust | `#a8502c` | second finish of wings B and E, foil, bands |
 | oxide red | `#8c4033` | wing C second finish, oxide parts |

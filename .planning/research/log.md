@@ -1115,3 +1115,5 @@ color / base color do not use white or light gray all of them, use attached imag
 sand, taupe, umber, charcoal, soot, rust and oxide red. Class C (drawing). Page changed:
 genesis-space-definitions/EXTERIOR.md (new section with the palette table).
 2026-12-09 (studio) D-V3-58 tone corrected the same day (operator: "not yellow tone", "it's not white, it's not yellow", iron hull colour of a spaceship): the palette is a stone-grey iron, hue near 30 degrees at low saturation, and the Bevy fill light is neutral.
+2026-12-09 (studio) D-V3-58 darkened (operator: "more dark surface"): every base tone about 27% darker; lightest plate #8f8479.
+2026-12-09 (studio) D-V3-58 final tone (operator: "100% same color tone" as the reference): tones sampled from the image, lightest #c9c3b6, plate #b0aa9d, shade #3d3e39; Bevy fill light 1.2 -> 0.5. This replaces the darkened set of the previous line.
