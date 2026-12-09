@@ -28,6 +28,8 @@ jobs:
       - name: Build
         env:
           CARGO: cargo
+          # Public, not a secret: the WalletConnect project the in-app Connect Wallet uses (D-APP-17).
+          NOUS_WALLETCONNECT_PROJECT_ID: ${{ vars.NOUS_WALLETCONNECT_PROJECT_ID }}
         run: apps/nous-mac/build.sh
       - name: Stamp the version and package
         run: |

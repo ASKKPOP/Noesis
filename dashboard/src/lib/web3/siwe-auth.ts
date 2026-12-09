@@ -10,6 +10,9 @@
 
 import { SiweMessage } from 'siwe';
 
+/** What a wallet is asked to sign in for. The Nous Mac app signs the same words (SiweText.swift). */
+export const SIWE_STATEMENT = 'Sign in to Noesis Portal';
+
 export interface HumanUser {
     did: string;
     eth_address: string;
@@ -62,7 +65,9 @@ export async function signInWithEthereum(params: SignInParams): Promise<HumanUse
     const message = new SiweMessage({
         domain: typeof window !== 'undefined' ? window.location.host : 'localhost',
         address: params.address,
-        statement: 'Sign in to Noēsis Portal',
+        // Plain ASCII only (EIP-4361): the Grid's SIWE library refuses any other letter, so the
+        // name is written without its macron here (P-WALLETQR-01; found on the live Grid 2026-12-09).
+        statement: SIWE_STATEMENT,
         uri: typeof window !== 'undefined' ? window.location.origin : 'http://localhost',
         version: '1',
         chainId: params.chainId,

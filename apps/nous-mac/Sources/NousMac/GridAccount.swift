@@ -365,19 +365,11 @@ final class GridAccount: ObservableObject {
     private func finish(_ answer: HandoffAnswer, grid: URL, portal: URL, open: @MainActor (URL) -> Void) async {
         switch answer {
         case .ready(let token, let did, let address):
-            guard let host = grid.host, let cookie = HTTPCookie(properties: [
-                .domain: host, .path: "/", .name: Self.cookieName, .value: token, .secure: "TRUE",
-                .expires: Date().addingTimeInterval(24 * 60 * 60),
-            ]) else {
+            // The Grid hands a session over once, so it is kept even if the wait was cancelled meanwhile.
+            guard await keep(token: token, did: did, wallet: address, grid: grid) else {
                 handoff = .failed("The Grid's session could not be kept.")
                 return
             }
-            // The Grid hands a session over once, so it is kept even if the wait was cancelled meanwhile.
-            await install(cookie)
-            sessionCookie = cookie
-            signedInAt = Date()
-            linked = (did, address)
-            state = .signedIn(did: did)
             handoff = .idle
         case .expired:
             handoff = .failed("The sign-in in the browser ran out. Try again.")
@@ -391,9 +383,116 @@ final class GridAccount: ObservableObject {
         }
     }
 
+    /// Keep a session the Grid started for a sign-in made outside the app's own form (the browser's
+    /// hand-off, or a wallet's signature): the cookie goes to the app's web views and signs its requests.
+    private func keep(token: String, did: String, wallet: String?, grid: URL) async -> Bool {
+        guard let host = grid.host, let cookie = HTTPCookie(properties: [
+            .domain: host, .path: "/", .name: Self.cookieName, .value: token, .secure: "TRUE",
+            .expires: Date().addingTimeInterval(24 * 60 * 60),
+        ]) else { return false }
+        await install(cookie)
+        sessionCookie = cookie
+        signedInAt = Date()
+        linked = (did, wallet)
+        state = .signedIn(did: did)
+        return true
+    }
+
+    // MARK: - Connect a wallet inside the app, by QR code (D-APP-17)
+
+    /// Where the in-app wallet connection stands. Success is `state == .signedIn` with `wallet` set;
+    /// the connection then goes back to `.idle`, as it does when cancelled.
+    @Published private(set) var qr = WalletQR.State.idle
+    private var qrTask: Task<Bool, Never>?
+
+    /// Sign in with a wallet that is not on this Mac: show `link`'s offer as a QR code, wait for a wallet to
+    /// take it, ask the Grid for a nonce, have the wallet sign the Grid's sign-in message, and send the
+    /// signature to the Grid. A session is kept only when the Grid accepted that signature (P-WALLETQR-02).
+    func connectWalletByQR(grid: URL, portal: URL, link: WalletLink, timeout: Duration = .seconds(300),
+                           now: @escaping () -> Date = Date.init) async {
+        guard !qr.busy else { return }
+        cancelConnectWallet()
+        qr = .preparing
+        let flow = Task { await runQR(grid: grid, portal: portal, link: link, now: now) }
+        qrTask = flow
+        let watch = Task {
+            try? await Task.sleep(for: timeout)
+            if !Task.isCancelled { flow.cancel() }
+        }
+        let signedIn = await flow.value
+        let ranOut = !watch.isCancelled && flow.isCancelled
+        watch.cancel()
+        // Only the run the panel is showing settles the panel: one that was cancelled leaves it alone.
+        if qrTask == flow {
+            qrTask = nil
+            if signedIn { qr = .idle } else if qr.busy { qr = ranOut ? .failed("No wallet finished the sign-in in five minutes.") : .idle }
+        }
+        await link.close()
+    }
+
+    /// Take the QR code away and stop the connection.
+    func cancelWalletQR() {
+        qrTask?.cancel()
+        qrTask = nil
+        qr = .idle
+    }
+
+    /// One run; true when the Grid signed the wallet in. It writes the panel's state only while not cancelled.
+    private func runQR(grid: URL, portal: URL, link: WalletLink, now: () -> Date) async -> Bool {
+        func fail(_ why: String) -> Bool { if !Task.isCancelled { qr = .failed(why) }; return false }
+        do {
+            guard let site = SiweText.site(of: portal) else { return fail("The Portal's address could not be read.") }
+            let uri = try await link.open()
+            try Task.checkCancellation()
+            qr = .scan(uri: uri)
+            let account = try await link.account()
+            try Task.checkCancellation()
+            guard let address = EthAddress.checksum(account.address) else { return fail("The wallet's address could not be read.") }
+            qr = .approve(address: address)
+
+            let (nonceBody, nonceAnswer) = try await session.data(from: grid.appendingPathComponent("api/v1/portal/auth/nonce"))
+            guard (nonceAnswer as? HTTPURLResponse)?.statusCode == 200,
+                  let nonce = (try? JSONSerialization.jsonObject(with: nonceBody) as? [String: Any])?["nonce"] as? String,
+                  nonce.utf8.count >= 8, nonce.utf8.allSatisfy({ ($0 >= 48 && $0 <= 57) || ($0 >= 65 && $0 <= 90) || ($0 >= 97 && $0 <= 122) })
+            else { return fail("The Grid gave no sign-in number.") }
+
+            let message = SiweText(domain: site.domain, address: address, uri: site.uri, chainId: account.chainId,
+                                   nonce: nonce, issuedAt: SiweText.stamp(now()))
+            let signature = try await link.sign(message.text, by: account)
+            try Task.checkCancellation()
+            guard WalletQR.isSignature(signature) else { return fail("The wallet's answer was not a signature.") }
+            qr = .checking
+
+            var verify = URLRequest(url: grid.appendingPathComponent("api/v1/portal/auth/verify"))
+            verify.httpMethod = "POST"
+            verify.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            verify.httpBody = try JSONSerialization.data(withJSONObject: ["message": message.fields, "signature": signature])
+            let (body, answer) = try await session.data(for: verify)
+            guard let http = answer as? HTTPURLResponse else { return fail("The Grid could not be reached.") }
+            let json = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] ?? [:]
+            guard http.statusCode == 200 else { return fail(WalletQR.refusal(status: http.statusCode, error: json["error"] as? String)) }
+            let headers = http.allHeaderFields.reduce(into: [String: String]()) { $0["\($1.key)"] = "\($1.value)" }
+            guard let token = HTTPCookie.cookies(withResponseHeaderFields: headers, for: grid).first(where: { $0.name == Self.cookieName })?.value,
+                  let did = json["did"] as? String, !did.isEmpty,
+                  // The Grid names the wallet it signed in; it must be the one that was asked to sign.
+                  let named = json["eth_address"] as? String, named.lowercased() == address.lowercased()
+            else { return fail("The Grid's answer could not be read.") }
+            // The Grid started the session: it is kept even if the panel was closed meanwhile.
+            guard await keep(token: token, did: did, wallet: address, grid: grid) else { return fail("The Grid's session could not be kept.") }
+            return true
+        } catch is CancellationError {
+            return false
+        } catch let error as WalletLinkError {
+            return fail(error.reason)
+        } catch {
+            return fail("The Grid could not be reached.")
+        }
+    }
+
     /// Forget the stored password or Google token and end the session.
     func signOut(email: String, grid: URL) async {
         cancelConnectWallet()
+        cancelWalletQR()
         linked = nil
         Keychain.delete(account: Self.key(email, grid), service: service)
         if let kept = keptGoogle(email, grid) {
