@@ -89,3 +89,52 @@ export async function verifyDisbursementAuth(
         return { ok: false, reason: 'legislation_auth_required' };
     }
 }
+
+/**
+ * The government_only gate (P-GOVGATE-01..03, 2026-12-09). A Polis session must carry the
+ * authority its route acts under: a court-order route (revoking a Civic-DID or a Brain token,
+ * dissolving a business) needs a `court_conviction_ref`; every other Polis act is done under a
+ * law and is let through with a `legislation_ref` (or a court order). Before this, every route
+ * demanded a court order, so the treasury could not pay under a law (/irs/disburse refused).
+ * Handlers still check what they need themselves (e.g. verifyDisbursementAuth → legislation_ref).
+ */
+export const COURT_ORDER_ROUTES: ReadonlySet<string> = new Set([
+    'POST /api/v1/registry/civic-did/:did/revoke',
+    'POST /api/v1/registry/business-did/:did/dissolve',
+    'POST /api/v1/brain/token/revoke',
+]);
+
+export type PolisGateResult =
+    | { ok: true }
+    | { ok: false; reason: 'court_order_required' | 'court_conviction_ref_required' | 'legislation_ref_required' };
+
+const nonEmpty = (v: unknown): boolean => typeof v === 'string' && v.length > 0;
+
+// A route key is a template ("…/:did/revoke") or, for a request no route matched, the raw path:
+// both are tested, so a raw court-order path is never taken for a law route.
+const COURT_ORDER_PATTERNS = [...COURT_ORDER_ROUTES].map(
+    (t) => new RegExp('^' + t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/:[A-Za-z]+/g, '[^/]+') + '$'),
+);
+export function isCourtOrderRoute(routeKey: string): boolean {
+    return COURT_ORDER_ROUTES.has(routeKey) || COURT_ORDER_PATTERNS.some((r) => r.test(routeKey));
+}
+
+/** Pure: may a session with these claims pass the government_only gate of `routeKey`? */
+export function polisGate(claims: Record<string, unknown> | null, routeKey: string): PolisGateResult {
+    if (claims === null || claims['iss'] !== GOV_SESSION_ISSUER_DID) return { ok: false, reason: 'court_order_required' };
+    const court = nonEmpty(claims['court_conviction_ref']);
+    if (isCourtOrderRoute(routeKey)) return court ? { ok: true } : { ok: false, reason: 'court_conviction_ref_required' };
+    return court || nonEmpty(claims['legislation_ref']) ? { ok: true } : { ok: false, reason: 'legislation_ref_required' };
+}
+
+/** The gate on a bearer header: reads the Portal session, then polisGate. */
+export async function verifyPolisGate(authHeader: string | undefined, routeKey: string): Promise<PolisGateResult> {
+    if (!authHeader?.startsWith('Bearer ')) return { ok: false, reason: 'court_order_required' };
+    let claims: Record<string, unknown> | null = null;
+    try {
+        ({ payload: claims } = await verifySession(authHeader.substring('Bearer '.length)));
+    } catch {
+        claims = null;
+    }
+    return polisGate(claims, routeKey);
+}

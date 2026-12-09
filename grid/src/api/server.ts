@@ -80,7 +80,8 @@ import { requireDid, requirePortalSession } from './preHandlers/requireDid.js';
 import type { RequireDidServices } from './preHandlers/requireDid.js';
 import { parseOperatorAllowlist, resolveOperator } from './preHandlers/operatorAuth.js';
 import './preHandlers/types.js'; // module augmentation side-effect
-import { verifyGovernmentSession, GOV_SESSION_ISSUER_DID } from '../civic-registry/index.js';
+import { GOV_SESSION_ISSUER_DID } from '../civic-registry/index.js';
+import { verifyPolisGate } from '../civic-registry/government-session.js';
 import { registerRegistryRoutes } from './routes/registry.js';
 import { registerBrainTokenRoutes } from './routes/brain-token.js';
 import { registerBrainKemRoutes } from './routes/brain-kem.js';
@@ -637,7 +638,8 @@ export function buildServerWithHub(
         // tier='government' (NOT 'civic_member') keeps Government sessions out of
         // civic_did_required-gated routes (Pitfall 6).
         if (policy === 'government_only') {
-            const result = await verifyGovernmentSession(req.headers.authorization);
+            // A court-order route needs a court order; any other Polis act a law (P-GOVGATE-01..03).
+            const result = await verifyPolisGate(req.headers.authorization, `${req.method} ${routePath}`);
             if (!result.ok) {
                 return reply.code(403).send({ error: result.reason });
             }
