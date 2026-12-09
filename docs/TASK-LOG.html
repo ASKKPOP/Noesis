@@ -65,6 +65,17 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio — 2026‑12‑09 · Genesis rebuilds on the operator’s word: the halls and the work rooms (passes 60–73)</h2>
+  <ul>
+    <li><b>Operator</b>: “Yes, rebuild it” (the Court), then “Yes, rebuild them” (non‑home rooms whose layout differs from their definition). Class C for Noēsis: no Noēsis logic changed; the crew’s checker ran on every land.</li>
+    <li><b>Halls rebuilt to their definitions</b>: Court (pass 60, <code>2d1d989</code>, 110 → 153 parts: full‑width bar, 7 sealed jury booths), Treasury (66, <code>b84f9b2</code>, 132 → 118: one‑way lane, glass watch room, receipt counter), Archive (67, <code>6825643</code>, 164 → 140: 5 sealed cabinets behind glass, keeper’s door), Civic Center (68, <code>44bca1b</code>, 121 → 108: desk crescent, complaint bay, watch), Polis chamber (69, <code>cc4edc3</code>, 211 → 121: 26 member seats in three arcs, gallery behind low glass).</li>
+    <li><b>Work rooms rebuilt</b>: skill bazaars C‑03‑d1, C‑04‑d3, C‑05‑d1 (70, <code>f555e15</code>: booth islands, tutor rooms behind shut doors); fab halls E‑01‑d1, E‑05‑d1 and print room E‑08‑d1 (71, <code>51ece75</code>: 6 bays each, 4 rows of 5 printers); compute exchanges C‑01‑d1, C‑08‑d1 (72, <code>7272669</code>: offers and bids counters, match floor); B‑06‑d2 and B‑04‑d2 (73, <code>5151165</code>: planning bridge; help line, project rooms).</li>
+    <li><b>Large removals, for the operator to review</b>: Archive lost the 10 cabinets outside the definition’s five kinds; Polis chamber 30 member and 66 gallery seats; C‑04‑d3 680 → 280 parts (80 booths); B‑06‑d2 591 → 123 and B‑04‑d2 631 → 183 (desk benches and seats). Every removed part is listed with its reason in each pass’s moves file.</li>
+    <li><b>Not built</b>: pass 61 (vote pads, the gap was read wrongly: an assembly seat already carries the voting panel); P‑04‑d2 (holds working standby plant); every lit ring in a deck (operator’s rule).</li>
+    <li><b>Open for the operator</b>: data vaults and pickup lockers kept where definitions list none (Treasury, compute exchanges, skill bazaars); the checker treats every door as open and draws every partition as frosted glass; its floor‑glow rule passes a labelled floor ring.</li>
+    <li><b>Wiki</b>: the Archive line on the Grid page now names the five record kinds the hall holds. <b>Verification</b>: each land verified twice by the session (crew verify, live file 0 failed). Queue entries: builder PR 170.</li>
+  </ul>
+
   <h2>studio — 2026‑12‑09 · Station view merged and live; crew brief; Genesis pass 55 (the Court)</h2>
   <ul>
     <li><b>Operator</b>: “report our plan to crew for build change, also update the space definitions report, and then build keep going”, then “merge &amp; deploy”.</li>
@@ -72,6 +83,35 @@
     <li><b>Crew brief</b>: builder <code>docs/GENESIS-EXTERIOR-CREW.md</code> and a rule line in <code>docs/build-queue.md</code>. No exterior item in Genesis carries a colour, so nothing already built breaks the colour rule.</li>
     <li><b>Deployed</b> (guide, wiki, dashboard at main <code>4c49af1e</code>; Grid untouched): report, crew 3D page and decision log checked twice against main; routes 200, inside file 401. Rollback tags <code>pre-attached-2026-12-09</code>.</li>
     <li><b>Pass 55</b> (run <code>sal0aihkcw4w</code>, Genesis <code>ad50b52</code>, append only): the Court 101 → 110 parts: reading desk, clerk’s stage console, a page monitor on each side wall. <code>crew verify</code> OK twice; live twice, 0 failed of 2,693. Not built, needs a layout rebuild: the full‑width bar, the 7 sealed jury booths, two more record units. Class C for the docs; the pass itself is crew data landed by the checker.</li>
+  <h2>studio (Act) — 2026-12-09 · Genesis pass 65: four homes rebuilt to their design</h2>
+  <p class="sub">Operator: “keep going genesis building” (rebuild allowed by “Yes, rebuild them”, 2026-12-08).</p>
+  <ul>
+    <li><b>Built</b> (run <code>dw6iz2ehbm0v</code>, 4 helpers, Genesis <code>24b0b96</code>; lands <code>66df5cf</code> <code>9d6046d</code> <code>2ae2298</code> <code>24b0b96</code>): <code>A-02-d1</code> (65 → 86 parts) and <code>D-08-d1</code> (44 → 59): synthesis table, six pin-up boards with notes, goal board, research terminal. <code>A-07-d1</code> (77 → 93): story ring, six teller and five listener seats, story sheet, memory stacks moved out of the chamber. <code>A-01-d1</code> (71 → 81): glass study annex, wiki desk, index console, stacks and sealed cabinet, rail with one gap.</li>
+    <li><b>Moved and removed</b>: parts moved inside these four rooms. Removed: 5 reception-box partitions and 1 corridor panel. Chamber door turned in <code>A-02-d1</code> (its DID reader moved with it).</li>
+    <li><b>Not as designed</b>: the lit ring in the floor is an overhead ring; the chamber door still faces the entry in <code>D-08-d1</code>, <code>A-07-d1</code>, <code>A-01-d1</code>; <code>D-08-d1</code> keeps four visitor seats and an eighth sheet.</li>
+    <li><b>Lead fix</b>: one rail label in <code>A-01-d1</code> was 81 characters; shortened to 78 before landing.</li>
+    <li><b>Checked</b> (class C, crew model data; no logic changed): checker passed twice per room; lead audit twice per room and the four floor plans read; <code>crew verify</code> OK twice; live twice: <code>genesis.json</code> <code>24b0b96</code>, 0 failed of 2,697, inside file 401, map 200. The barrier tests are the helpers’ reports, not re-run by the lead.</li>
+  </ul>
+
+  <h2>studio (Act) — 2026-12-09 · Genesis pass 63: maker loft D-10-d1 rebuilt to its design</h2>
+  <p class="sub">Operator: “keep going genesis building” (rebuild allowed by “Yes, rebuild them”, 2026-12-08).</p>
+  <ul>
+    <li><b>Built</b> (run <code>tjpvtzdi1xmc</code>, 1 helper, Genesis <code>c1ef942</code>): <code>D-10-d1</code> 46 → 57 parts, per <code>home.maker_loft</code>. The work strip stands outside the private chamber: 3 parts crates, drafting table, code bench, assembly bench, a crane between the two truss columns, rails with one 1.4 m opening; open reception.</li>
+    <li><b>Moved and removed</b>: 8 parts moved (truss columns, rail, hazard stripe, chamber door with its DID reader and keep-clear marking, one wall shortened); 3 reception-box partitions removed.</li>
+    <li><b>Not as designed</b>: five rail runs where the design has three (the strip stands free, not against a hull wall); no fourth crate on the hook.</li>
+    <li><b>Checked</b> (class C, crew model data; no logic changed): checker passed twice; lead audit twice and the floor plan read; <code>crew verify</code> OK twice; live twice: <code>genesis.json</code> <code>c1ef942</code>, 0 failed of 2,697, inside file 401, map 200. The rail-opening test is the helper’s report, not re-run by the lead.</li>
+  </ul>
+
+  <h2>studio (Act) — 2026-12-09 · Genesis pass 59: homes brought up to their design’s part counts</h2>
+  <p class="sub">Operator: “keep going genesis building”.</p>
+  <ul>
+    <li><b>Built</b> (run <code>e5z7c1b24xym</code>, 3 helpers, append only, Genesis <code>dc331ed</code>; lands <code>203b8f5</code> <code>ebf4566</code> <code>dc331ed</code>): 13 parts in 7 homes. <code>A-06-d1</code> +1 waiting seat; <code>A-06-d3</code> +top-goal board and sheet; <code>D-08-d1</code> +1 pin-up sheet; <code>D-07-d2</code> +1 rail (closes the way round the stage wall) and +5 stage consoles; <code>A-04-d1</code> +1 dock rail and +1 crate; <code>D-02-d3</code>, <code>D-06-d2</code> +1 crate each.</li>
+    <li><b>Skipped</b>: <code>A-01-d1</code>, <code>A-02-d1</code>, <code>A-07-d1</code>, <code>A-05-d1</code>, <code>D-11-d1</code>, <code>A-07-d2</code> (the missing part would have no job or no floor). <code>D-10-d1</code> dropped by the lead after reading its floor plan: the helper’s work strip stood inside the private chamber; the room needs a rebuild.</li>
+    <li><b>Found, not fixed</b>: the maker lofts use a <code>workbench</code> as the code bench and have no assembly bench; their strip rails leave 0.75 m gaps at each truss column, so the strip has several openings where the design has one.</li>
+    <li><b>Checked</b> (class C, crew model data; no logic changed): checker passed twice per helper; lead audit twice (old items identical, no overlap, inside the room); <code>crew verify</code> OK twice; live twice: <code>genesis.json</code> <code>dc331ed</code>, 0 failed of 2,701, inside file 401, map 200. The walkway tests behind the rail decisions are the helpers’ reports, not re-run by the lead.</li>
+    <li><b>Docs</b>: wiki <code>2-concepts/city/parcel-definitions.md</code>, builder <code>docs/build-queue.md</code>, research log. Not deployed.</li>
+  </ul>
+
   <h2>studio (Act) — 2026-12-09 · Genesis pass 56: the four observatory pods rebuilt to their design</h2>
   <p class="sub">Operator: “keep going genesis building” (rebuild allowed by “Yes, rebuild them”, 2026-12-08).</p>
   <ul>
