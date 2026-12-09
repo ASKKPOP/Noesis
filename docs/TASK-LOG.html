@@ -65,6 +65,16 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio (Act) — 2026-12-09 · Genesis pass 58: the four observatory pods rebuilt to their design</h2>
+  <p class="sub">Operator: “keep going genesis building” (rebuild allowed by “Yes, rebuild them”, 2026-12-08).</p>
+  <ul>
+    <li><b>Built</b> (run <code>r1ke27r6eunc</code>, 4 helpers, Genesis <code>5aa3c2f</code>; lands <code>e9b94e6</code> <code>b97f72e</code> <code>6b8d3a1</code> <code>5aa3c2f</code>): <code>A-04-d2</code> (100 → 103 parts), <code>A-08-d1</code> (67 → 79), <code>D-06-d3</code> (77 → 79), <code>D-02-d1</code> (39 → 47) follow <code>home.observatory_pod</code>: open reception, sight lane, a 0.25 m <code>raised_deck</code> at the view wall with a rail and one 1.4 m gap, console and two seats on it, Grid and Earth camera screens at its sides, Grid and Earth Percepts sheets.</li>
+    <li><b>Moved and removed</b>: parts moved inside these four rooms. Removed: 9 reception-box partitions and 1 inner door. Chamber door turned to face the view in <code>A-08-d1</code>, <code>D-02-d1</code>, <code>D-06-d3</code> (its DID reader moved with it). Hull camera screen and console moved out of the chamber in <code>A-08-d1</code> and <code>D-02-d1</code>.</li>
+    <li><b>Not as designed</b>: no lit ring in the floor round the chamber (operator kept <code>style.no_floor_glow</code>); no dashed bay outlines in the two deck-1 pods; the sight lane is diagonal in <code>A-08-d1</code> and has one turn in <code>D-06-d3</code>; the console in three pods is 1.1 m high (the design says low).</li>
+    <li><b>Checked</b> (class C, crew model data; no logic changed): checker passed twice per room; lead audit twice per room (fixed parts identical, no part lost, no overlap, inside the room, parts on a deck stand on its top); the four floor plans read; <code>crew verify</code> OK twice; live twice: <code>genesis.json</code> <code>5aa3c2f</code>, 0 failed of 2,697, inside file 401, map 200. The rail-gap blocking tests are the helpers’ reports, not re-run by the lead.</li>
+    <li><b>Docs</b>: wiki <code>2-concepts/city/parcel-definitions.md</code>, builder <code>docs/build-queue.md</code>, research log. Not deployed.</li>
+  </ul>
+
   <h2>studio — 2026‑12‑09 · Grid Station View: attached blocks, no cylindrical shape (D‑V3‑57)</h2>
   <p class="sub">Operator: “Do not use cylindrical shape, instead use attached type shape” (with a reference image); of the wing modules “for this”; of the wing’s smooth shell and round rails “also this part”; “can i see two asking part demo ?”.</p>
   <ul>
