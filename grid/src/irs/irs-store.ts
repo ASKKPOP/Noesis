@@ -2,7 +2,7 @@
  * Phase 45 (IRS-01..04) — IRS treasury service layer.
  *
  * Owns reads + writes on the civic_treasury table (created by migration v35 in Phase 44).
- * Disbursement transactions are atomic (SELECT ... FOR UPDATE → UPDATE → commit).
+ * Disbursement transactions are atomic (SELECT ... FOR UPDATE → debit treasury → credit recipient → commit).
  * Audit-history queries read directly from the persistent audit_trail MySQL table because
  * the in-memory AuditChain has no tick-range filter (RESEARCH.md Pattern 4).
  *
@@ -15,6 +15,8 @@
  * (Plan 03) owns the :period → range semantics and any tick↔epoch reconciliation.
  */
 import type { Pool, RowDataPacket } from 'mysql2/promise';
+import { creditAccountOnConn, debitTreasuryWeiOnConn } from '../economy/wei-ops.js';
+import { CIVIC_DID_RE } from '../util/id-patterns.js';
 
 const IRS_EVENT_TYPES = [
     'irs.tax_collected',
@@ -52,35 +54,34 @@ export class IrsStore {
     }
 
     /**
-     * Atomic Government-authorized disbursement.
-     * Throws Error('insufficient_treasury_balance') if balance < amountWei.
+     * Atomic Government-authorized disbursement: in ONE transaction the treasury pays
+     * `amountWei` and the recipient's account receives it, so no wei is destroyed
+     * (D-MONEY-01, P-DISBURSE-01..05). Before 2026-12-08 it took the wei and credited nobody.
+     * Throws Error('insufficient_treasury_balance') if balance < amountWei (nothing moves),
+     * Error('invalid_recipient') before any write if the recipient is not a Civic-DID.
      * Does NOT emit audit events — caller (route handler) emits authorized BEFORE this call and executed AFTER.
      */
     async disburse(params: {
         gridName: string;
+        recipientCivicDid: string;
         amountWei: bigint;
         legislationRef: string;
         currentTick: number;
     }): Promise<{ newBalance: bigint }> {
+        if (!CIVIC_DID_RE.test(params.recipientCivicDid)) throw new Error('invalid_recipient');
         const conn = await this.pool.getConnection();
         try {
             await conn.beginTransaction();
-            const [treasuryRows] = await conn.query<RowDataPacket[]>(
-                `SELECT balance_wei FROM civic_treasury WHERE grid_name = ? FOR UPDATE`,
-                [params.gridName],
-            );
-            const currentBalance = BigInt(treasuryRows[0]?.balance_wei ?? 0);
-            if (currentBalance < params.amountWei) {
-                await conn.rollback();
-                throw new Error('insufficient_treasury_balance');
+            let newBalance: bigint;
+            try {
+                newBalance = await debitTreasuryWeiOnConn(conn, params);
+            } catch (err) {
+                if (err instanceof Error && err.message === 'insufficient_treasury_wei') throw new Error('insufficient_treasury_balance');
+                throw err;
             }
-            await conn.query(
-                `UPDATE civic_treasury SET balance_wei = balance_wei - ?, last_updated_tick = ?
-                 WHERE grid_name = ?`,
-                [params.amountWei.toString(), params.currentTick, params.gridName],
-            );
+            await creditAccountOnConn(conn, { gridName: params.gridName, civicDid: params.recipientCivicDid, amountWei: params.amountWei, currentTick: params.currentTick });
             await conn.commit();
-            return { newBalance: currentBalance - params.amountWei };
+            return { newBalance };
         } catch (err) {
             try { await conn.rollback(); } catch { /* ignore rollback error */ }
             throw err;

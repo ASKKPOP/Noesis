@@ -76,6 +76,7 @@ import Verification.NousApi
 import Verification.ChatDetail
 import Verification.Endowment
 import Verification.Stipend
+import Verification.Disburse
 import Verification.FloatRepr
 import Verification.GridJoin
 import Verification.Court

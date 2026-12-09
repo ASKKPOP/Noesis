@@ -13,6 +13,7 @@ import { AuditChain } from '../../src/audit/chain.js';
 import { registerLibraryRoutes } from '../../src/api/routes/library.js';
 import type { GridServices } from '../../src/api/server.js';
 import type { DIDContext } from '../../src/api/preHandlers/types.js';
+import { makeAccountsPool } from '../helpers/accounts-pool.js';
 
 const ALICE = 'did:civic:noesis:alice';
 const aliceCtx = (): DIDContext => ({ did: ALICE, tier: 'civic_member' });
@@ -177,6 +178,50 @@ describe('POST /api/v1/library/curators/pay (CIVLIB-04 — reuses IRS disburse)'
         const a = app({ ctx: govCtx(), rows: [{ curator_civic_did: ALICE, status: 'active' }], treasuryBios: '100' });
         const res = await a.inject({ method: 'POST', url: '/api/v1/library/curators/pay', payload: { rate_bios: '500' } });
         expect(res.statusCode).toBe(402);
+        await a.close();
+    });
+});
+
+/**
+ * Regression (2026-12-08, P-DISBURSE-05): curator pay took the rate out of civic_treasury once
+ * per curator and credited nobody, so the whole pay run was destroyed wei. Each curator's own
+ * account now receives the pay in the same transaction. On the old code both curators ended at 0.
+ */
+describe('POST /api/v1/library/curators/pay — each curator receives the pay', () => {
+    const BOB = 'did:civic:noesis:bob';
+    function moneyApp(treasury: bigint) {
+        const db = makeAccountsPool({
+            otherQuery: (sql) => (/FROM library_curators/.test(sql)
+                ? [[{ curator_civic_did: ALICE, status: 'active' }, { curator_civic_did: BOB, status: 'active' }], {}]
+                : [[], {}]),
+        });
+        db.seedTreasury(treasury);
+        const audit = new AuditChain();
+        const services = { gridName: 'genesis', currentTick: () => 5, pool: db.pool, audit } as unknown as GridServices;
+        const a = Fastify({ logger: false });
+        a.addHook('onRequest', async (req) => { req.didContext = govCtx(); });
+        registerLibraryRoutes(a, services);
+        return { a, db, audit };
+    }
+    it('pays every curator into their own account; the total is unchanged', async () => {
+        const { a, db } = moneyApp(1000n);
+        const res = await a.inject({ method: 'POST', url: '/api/v1/library/curators/pay', payload: { rate_bios: '300' } });
+        expect(res.statusCode).toBe(200);
+        expect(res.json().paid).toBe(2);
+        expect(db.balanceOf(ALICE)).toBe(300n);
+        expect(db.balanceOf(BOB)).toBe(300n);
+        expect(db.treasuryOf()).toBe(400n);
+        await a.close();
+    });
+    it('402 part-way: the curator already paid keeps the pay, the next gets nothing, nothing is lost', async () => {
+        const { a, db, audit } = moneyApp(500n);
+        const res = await a.inject({ method: 'POST', url: '/api/v1/library/curators/pay', payload: { rate_bios: '300' } });
+        expect(res.statusCode).toBe(402);
+        expect(res.json()).toEqual({ error: 'insufficient_treasury_balance', paid: 1 });
+        expect(db.balanceOf(ALICE)).toBe(300n);
+        expect(db.balanceOf(BOB)).toBe(0n);
+        expect(db.treasuryOf()).toBe(200n);
+        expect(audit.query({ eventType: 'irs.disbursement_executed' }).length).toBe(1);
         await a.close();
     });
 });
