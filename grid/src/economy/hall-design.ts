@@ -85,6 +85,8 @@ export const BASE_HALL_BRIEF = Object.freeze({
         'Solid parts must not overlap.',
         'Every floor part must be reachable from the door by a 0.6 m walkway.',
         'Labels name what each part serves.',
+        // The crew's style.palette rule (noesis-grid-builder packages/checker/src/rules/style.ts); its checker wins.
+        'Colours: leave color out, or use the lab palette (#ffffff, #f4f8fb, #eef0f2, #d7dadd, #9aa1a8, #2a2f34, #0d0f11). Instrument cyan (#5fd4e6, #8fe6f2, #bff4fb) only on instruments such as control_console and service_desk; amber #ffa53a only on power parts. The Grid catalog\'s finish colours are not this palette.',
     ],
     required_kinds: ['door', 'control_console', 'library_stack', 'service_desk'],
     allowed_kinds: 'the shared kind list plus the civic list; the crew\'s reasons name any kind it does not build',
