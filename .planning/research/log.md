@@ -1127,3 +1127,10 @@ with rail and one gap, console and two seats on it, side camera screens, Percept
 partitions and one inner door removed; chamber door turned in three pods. No lit floor ring (rule kept).
 Finding: a pod whose chamber stands between the way in and the view wall cannot take a straight middle lane;
 the lane goes round the chamber.
+
+## [2026-12-09] build | Genesis pass 59: homes brought up to their design's part counts
+Run `e5z7c1b24xym`, Genesis `dc331ed`, append only: 13 parts in 7 homes (seat, goal board and sheets, a rail and five
+stage consoles in D-07-d2, crates and a dock rail in three maker lofts). Six homes skipped (no job or no floor);
+D-10-d1 needs a rebuild. Finding: a count comparison against `build.starter` is crude; about half its shortfalls
+are parts that would have no job in the real room. No research page changed.
+
