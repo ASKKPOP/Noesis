@@ -1,4 +1,4 @@
-//! Property tests for a local Nous's mind on its own clock (P-LOCALMIND-01 … 04), on the real
+//! Property tests for a local Nous's mind on its own clock (P-LOCALMIND-01 … 04, 06, 07), on the real
 //! Brain with a scripted model server. Generated inputs; seed `PBT_SEED` (printed), cases
 //! `PBT_CASES` (default 1000).
 
@@ -486,7 +486,7 @@ struct Task {
     status: &'static str,
 }
 
-/// P-LOCALMIND-06 and 07: over generated sequences of plans, decisions and ticks on the real Brain,
+/// P-LOCALMIND-06 and P-LOCALMIND-07: over generated sequences of plans, decisions and ticks on the real Brain,
 /// every task that reaches `failed` leaves exactly one memory, of type `event`, importance 7, from
 /// this Nous, at the failing tick, `Lesson: failed '<task>' — <note>` (first 400 characters), and no
 /// other step leaves a lesson; the count of failures since the last reflection rises by one when a
@@ -512,6 +512,8 @@ fn p_localmind_06_07_failed_task_lesson_and_count() {
         1 => Just(LessonOp::Tick),
     ];
     const GOAL: &str = "learn the names of the stars";
+    // how many cases failed a task, and how many started a reflection because of failures
+    let (with_lesson, reflected_on_failures) = (std::cell::Cell::new(0u32), std::cell::Cell::new(0u32));
     runner("P-LOCALMIND-06/07")
         .run(&prop::collection::vec(op, 1..40), |ops| {
             rt.block_on(async {
@@ -533,8 +535,11 @@ fn p_localmind_06_07_failed_task_lesson_and_count() {
                         }
                         LessonOp::Decide(decision) => {
                             stub.set_script(&script(true, &decision.json()));
+                            // A goal whose tasks are all done is complete; the mind then works on the next goal.
+                            let on_goal = brain.lock_telos().top_priority(1).first().is_some_and(|g| g.description == GOAL);
                             brain.decide(t).await;
-                            if let (Decision::Work(note, c), Some(task)) = (decision, tasks.iter_mut().find(|k| k.status == "pending")) {
+                            let task = tasks.iter_mut().find(|k| k.status == "pending").filter(|_| on_goal);
+                            if let (Decision::Work(note, c), Some(task)) = (decision, task) {
                                 if c == &Some(json!(true)) {
                                     task.status = "done";
                                 } else {
@@ -556,6 +561,9 @@ fn p_localmind_06_07_failed_task_lesson_and_count() {
                             let reflected = stub.sent().iter()
                                 .any(|r| r["path"] == "/api/chat" && kind(r["body"].as_str().unwrap()) == "reflect");
                             prop_assert!(!due_by_failures || reflected, "tick {}: {} failures and no reflection", t, failed);
+                            if due_by_failures {
+                                reflected_on_failures.set(reflected_on_failures.get() + 1);
+                            }
                             if reflected {
                                 failed = 0;
                             }
@@ -578,8 +586,13 @@ fn p_localmind_06_07_failed_task_lesson_and_count() {
                     let n_failed = tasks.iter().filter(|k| k.status == "failed").count();
                     prop_assert_eq!(rows.len(), n_failed);
                 }
+                if !lessons.is_empty() {
+                    with_lesson.set(with_lesson.get() + 1);
+                }
                 Ok(())
             })
         })
         .unwrap();
+    eprintln!("[P-LOCALMIND-06/07] cases with a failed task: {}; reflections started by failures: {}", with_lesson.get(), reflected_on_failures.get());
+    assert!(with_lesson.get() > 0 && reflected_on_failures.get() > 0, "the generator never failed a task or never reached the threshold");
 }

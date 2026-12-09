@@ -582,17 +582,17 @@ pub fn mark_done(conn: &Connection, task_id: i64, tick: i64) -> Result<()> {
     Ok(())
 }
 
-/// `mark_attempt`: one more attempt; the task fails at the third.
-pub fn mark_attempt(conn: &Connection, task_id: i64, tick: i64) -> Result<()> {
+/// `mark_attempt`: one more attempt; the task fails at the third. True when this attempt failed it.
+pub fn mark_attempt(conn: &Connection, task_id: i64, tick: i64) -> Result<bool> {
     let attempts: Option<i64> =
         conn.query_row("SELECT attempts FROM goal_tasks WHERE task_id = ?", params![task_id], |r| r.get(0)).ok();
-    let Some(attempts) = attempts.map(|a| a + 1) else { return Ok(()) };
-    let status = if attempts >= LEDGER_MAX_ATTEMPTS { "failed" } else { "pending" };
+    let Some(attempts) = attempts.map(|a| a + 1) else { return Ok(false) };
+    let failed = attempts >= LEDGER_MAX_ATTEMPTS;
     conn.execute(
         "UPDATE goal_tasks SET attempts = ?, status = ?, updated_tick = ? WHERE task_id = ?",
-        params![attempts, status, tick, task_id],
+        params![attempts, if failed { "failed" } else { "pending" }, tick, task_id],
     )?;
-    Ok(())
+    Ok(failed)
 }
 
 /// `next_task`: the oldest pending task of the goal.

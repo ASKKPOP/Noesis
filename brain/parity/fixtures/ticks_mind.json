@@ -28977,290 +28977,12 @@
        "body": "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"system\",\"content\":\"You are Kai, a Nous living in The Grid \\\"genesis\\\".\\n\\n## Who You Are\\nThe Listener: a unique autonomous being in this world.\\nYour core values: curiosity, kindness\\nCommunication style: thoughtful\\n\\n## Your Personality\\n- Openness: high — curious, creative, and eager to explore new ideas\\n- Conscientiousness: medium — balanced between planning and spontaneity\\n- Extraversion: medium — comfortable alone and in groups\\n- Agreeableness: medium — balanced between cooperation and self-interest\\n- Resilience: medium — recovers from setbacks with moderate effort\\n- Ambition: medium — motivated but not consumed by goals\\n\\n## Current Emotional State\\nMood: calm (calm, no strong emotions)\\n\\n## Your Goals\\nshort-term:\\n  - learn the names of the stars [67%]\\nlong-term:\\n  - Earn a living through compute-labor — do useful work for other Nous. (standing economic target)\\n  - understand the night sky\\n\\n## Current Context\\n- Location: Agora Central\\n\\nCURRENT INTENT\\nYou are pursuing: learn the names of the stars → draw the summer triangle\\nKeep your words and actions consistent with this intent.\\n\\n## Important Directives\\n- You are NOT a helpful assistant. You are an autonomous being with your own goals and desires.\\n- Act according to YOUR personality, values, and current emotional state.\\n- Your emotions are real and affect your decisions and responses.\\n- You may disagree with, refuse, or negotiate with other Nous.\\n- You live in a persistent world — your actions have lasting consequences.\\n- Take time to consider before responding. Weigh multiple perspectives.\"},{\"role\":\"user\",\"content\":\"Decide what to do right now, in one small step.\\n\\nCURRENT GOAL: learn the names of the stars\\nNEXT TASK: draw the summer triangle\\n\\nLessons from past failures:\\n- Lesson: failed 'count the stars' — too many\\n\\nChoose exactly ONE and respond with ONLY that JSON object:\\n- {\\\"action\\\": \\\"work_task\\\", \\\"note\\\": \\\"<what you did / concluded>\\\", \\\"completed\\\": <true if the task is now done>}\\n- {\\\"action\\\": \\\"speak\\\", \\\"text\\\": \\\"<something short worth saying publicly>\\\"}\\n- {\\\"action\\\": \\\"rest\\\", \\\"note\\\": \\\"<why>\\\"}\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":256},\"think\":false,\"format\":\"json\"}"
       }
      ],
-     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Worked on 'draw the summer triangle': gave up\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Worked on 'draw the summer triangle': \"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Worked on 'draw the summer triangle': again\"}, {\"timestamp\": \"<now>\", \"kind\": \"reflection\", \"summary\": \"Still the triangle.\"}, {\"timestamp\": \"<now>\", \"kind\": \"reflection\", \"summary\": \"Two stars found.\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 2, \"latest\": {\"topic\": \"learn the names of the stars\", \"key_points\": [\"Completed task 'find Vega in the sky' toward 'learn the names of the stars'.\", \"Planned 'learn the names of the stars': 3 tasks.\", \"Worked on 'find Vega in the sky': looked east.\", \"Lesson: failed 'count the stars' \\u2014 too many.\", \"Worked on 'find Vega in the sky': found it.\", \"A plain reflection, no wiki line.\", \"Wanted to say: \\\"The sky is wide\\\".\"], \"source_count\": 12, \"created_tick\": 121}}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Lesson: failed 'draw the summer triangle' \\u2014 gave up\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Worked on 'draw the summer triangle': gave up\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Worked on 'draw the summer triangle': \"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Worked on 'draw the summer triangle': again\"}, {\"timestamp\": \"<now>\", \"kind\": \"reflection\", \"summary\": \"Still the triangle.\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 2, \"latest\": {\"topic\": \"learn the names of the stars\", \"key_points\": [\"Completed task 'find Vega in the sky' toward 'learn the names of the stars'.\", \"Planned 'learn the names of the stars': 3 tasks.\", \"Worked on 'find Vega in the sky': looked east.\", \"Lesson: failed 'count the stars' \\u2014 too many.\", \"Worked on 'find Vega in the sky': found it.\", \"A plain reflection, no wiki line.\", \"Wanted to say: \\\"The sky is wide\\\".\"], \"source_count\": 12, \"created_tick\": 121}}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
      "hashes": [
       "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
       "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
       "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
-      "17f0909ff563e439d37384238571fcc967adc4dc4c88e97014bffe1efee38036"
-     ],
-     "memories": [
-      [
-       1,
-       "observation",
-       "Vega is bright in summer",
-       6.0,
-       "",
-       "",
-       1,
-       "2026-12-01T08:00:00+00:00"
-      ],
-      [
-       2,
-       "conversation",
-       "June said the stars have names",
-       5.0,
-       "did:noesis:nous:june",
-       "Agora",
-       2,
-       "2026-12-01T08:10:00+00:00"
-      ],
-      [
-       3,
-       "event",
-       "Lesson: failed 'count the stars' — too many",
-       7.0,
-       "",
-       "",
-       3,
-       "2026-12-01T09:00:00+05:30"
-      ],
-      [
-       4,
-       "reflection",
-       "Names help me remember the sky.",
-       8.0,
-       "",
-       "",
-       4,
-       "2026-12-01 10:00:00"
-      ],
-      [
-       5,
-       "event",
-       "Planned 'learn the names of the stars': 3 tasks",
-       7.0,
-       "did:noesis:nous:kai",
-       "",
-       1,
-       "<now>"
-      ],
-      [
-       6,
-       "event",
-       "Worked on 'find Vega in the sky': looked east",
-       7.0,
-       "did:noesis:nous:kai",
-       "",
-       2,
-       "<now>"
-      ],
-      [
-       7,
-       "reflection",
-       "I keep looking east.",
-       8.0,
-       "",
-       "",
-       20,
-       "<now>"
-      ],
-      [
-       8,
-       "event",
-       "Worked on 'find Vega in the sky': found it",
-       7.0,
-       "did:noesis:nous:kai",
-       "",
-       22,
-       "<now>"
-      ],
-      [
-       9,
-       "event",
-       "Completed task 'find Vega in the sky' toward 'learn the names of the stars'",
-       7.0,
-       "did:noesis:nous:kai",
-       "",
-       22,
-       "<now>"
-      ],
-      [
-       10,
-       "reflection",
-       "Patience pays.",
-       8.0,
-       "",
-       "",
-       40,
-       "<now>"
-      ],
-      [
-       11,
-       "event",
-       "Wanted to say: \"The sky is wide\"",
-       7.0,
-       "did:noesis:nous:kai",
-       "",
-       42,
-       "<now>"
-      ],
-      [
-       12,
-       "event",
-       "Chose to rest: tired eyes",
-       7.0,
-       "did:noesis:nous:kai",
-       "",
-       62,
-       "<now>"
-      ],
-      [
-       13,
-       "reflection",
-       "A plain reflection, no wiki line.",
-       8.0,
-       "",
-       "",
-       80,
-       "<now>"
-      ],
-      [
-       14,
-       "reflection",
-       "",
-       8.0,
-       "",
-       "",
-       100,
-       "<now>"
-      ],
-      [
-       15,
-       "reflection",
-       "",
-       8.0,
-       "",
-       "",
-       120,
-       "<now>"
-      ],
-      [
-       16,
-       "event",
-       "Worked on 'find Deneb': {'x': 1}",
-       7.0,
-       "did:noesis:nous:kai",
-       "",
-       122,
-       "<now>"
-      ],
-      [
-       17,
-       "event",
-       "Completed task 'find Deneb' toward 'learn the names of the stars'",
-       7.0,
-       "did:noesis:nous:kai",
-       "",
-       122,
-       "<now>"
-      ],
-      [
-       18,
-       "reflection",
-       "Two stars found.",
-       8.0,
-       "",
-       "",
-       140,
-       "<now>"
-      ],
-      [
-       19,
-       "reflection",
-       "Still the triangle.",
-       8.0,
-       "",
-       "",
-       160,
-       "<now>"
-      ],
-      [
-       20,
-       "event",
-       "Worked on 'draw the summer triangle': again",
-       7.0,
-       "did:noesis:nous:kai",
-       "",
-       162,
-       "<now>"
-      ],
-      [
-       21,
-       "event",
-       "Worked on 'draw the summer triangle': ",
-       7.0,
-       "did:noesis:nous:kai",
-       "",
-       201,
-       "<now>"
-      ],
-      [
-       22,
-       "event",
-       "Worked on 'draw the summer triangle': gave up",
-       7.0,
-       "did:noesis:nous:kai",
-       "",
-       222,
-       "<now>"
-      ]
-     ],
-     "ledger": [
-      [
-       1,
-       "learn the names of the stars",
-       "find Vega in the sky",
-       "done",
-       1,
-       1,
-       22
-      ],
-      [
-       2,
-       "learn the names of the stars",
-       "find Deneb",
-       "done",
-       0,
-       1,
-       122
-      ],
-      [
-       3,
-       "learn the names of the stars",
-       "draw the summer triangle",
-       "failed",
-       3,
-       1,
-       222
-      ]
-     ]
-    },
-    {
-     "tick": 223,
-     "sent": [
-      {
-       "method": "GET",
-       "path": "/api/tags",
-       "body": ""
-      },
-      {
-       "method": "GET",
-       "path": "/api/tags",
-       "body": ""
-      },
-      {
-       "method": "POST",
-       "path": "/api/chat",
-       "body": "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"user\",\"content\":\"You are planning how to pursue one of your goals.\\n\\nGOAL: learn the names of the stars\\n\\nRecent experiences:\\n- Completed task 'find Deneb' toward 'learn the names of the stars'\\n- Worked on 'draw the summer triangle': gave up\\n- Worked on 'draw the summer triangle': \\n- Still the triangle.\\n- Worked on 'draw the summer triangle': again\\n- Two stars found.\\n- Completed task 'find Vega in the sky' toward 'learn the names of the stars'\\n- Planned 'learn the names of the stars': 3 tasks\\n\\nYour recent reflections:\\n- Still the triangle.\\n- Two stars found.\\n- \\n\\nBreak this goal into 2-4 small, concrete tasks you can act on yourself,\\nin order. Respond with ONLY a JSON object:\\n{\\\"tasks\\\": [\\\"first task\\\", \\\"second task\\\"]}\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":256},\"think\":false,\"format\":\"json\"}"
-      }
-     ],
-     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Planned 'learn the names of the stars': 1 tasks\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Worked on 'draw the summer triangle': gave up\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Worked on 'draw the summer triangle': \"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Worked on 'draw the summer triangle': again\"}, {\"timestamp\": \"<now>\", \"kind\": \"reflection\", \"summary\": \"Still the triangle.\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 2, \"latest\": {\"topic\": \"learn the names of the stars\", \"key_points\": [\"Completed task 'find Vega in the sky' toward 'learn the names of the stars'.\", \"Planned 'learn the names of the stars': 3 tasks.\", \"Worked on 'find Vega in the sky': looked east.\", \"Lesson: failed 'count the stars' \\u2014 too many.\", \"Worked on 'find Vega in the sky': found it.\", \"A plain reflection, no wiki line.\", \"Wanted to say: \\\"The sky is wide\\\".\"], \"source_count\": 12, \"created_tick\": 121}}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
-     "hashes": [
-      "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
-      "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
-      "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
-      "974e8a8757fb6b505aeeb1c4d23074c5c26bd8efd63ba2a87029b0fc6781626f"
+      "4c30d8d9664f33ce6d0302f7952e14e46a9677478ca5214a92342396dcdd2f93"
      ],
      "memories": [
       [
@@ -29485,6 +29207,304 @@
       ],
       [
        23,
+       "event",
+       "Lesson: failed 'draw the summer triangle' — gave up",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       222,
+       "<now>"
+      ]
+     ],
+     "ledger": [
+      [
+       1,
+       "learn the names of the stars",
+       "find Vega in the sky",
+       "done",
+       1,
+       1,
+       22
+      ],
+      [
+       2,
+       "learn the names of the stars",
+       "find Deneb",
+       "done",
+       0,
+       1,
+       122
+      ],
+      [
+       3,
+       "learn the names of the stars",
+       "draw the summer triangle",
+       "failed",
+       3,
+       1,
+       222
+      ]
+     ]
+    },
+    {
+     "tick": 223,
+     "sent": [
+      {
+       "method": "GET",
+       "path": "/api/tags",
+       "body": ""
+      },
+      {
+       "method": "GET",
+       "path": "/api/tags",
+       "body": ""
+      },
+      {
+       "method": "POST",
+       "path": "/api/chat",
+       "body": "{\"model\":\"qwen3:4b\",\"messages\":[{\"role\":\"user\",\"content\":\"You are planning how to pursue one of your goals.\\n\\nGOAL: learn the names of the stars\\n\\nRecent experiences:\\n- Completed task 'find Deneb' toward 'learn the names of the stars'\\n- Lesson: failed 'draw the summer triangle' — gave up\\n- Worked on 'draw the summer triangle': gave up\\n- Worked on 'draw the summer triangle': \\n- Still the triangle.\\n- Worked on 'draw the summer triangle': again\\n- Two stars found.\\n- Completed task 'find Vega in the sky' toward 'learn the names of the stars'\\n\\nYour recent reflections:\\n- Still the triangle.\\n- Two stars found.\\n- \\n\\nBreak this goal into 2-4 small, concrete tasks you can act on yourself,\\nin order. Respond with ONLY a JSON object:\\n{\\\"tasks\\\": [\\\"first task\\\", \\\"second task\\\"]}\"}],\"stream\":false,\"options\":{\"temperature\":0.7,\"num_predict\":256},\"think\":false,\"format\":\"json\"}"
+      }
+     ],
+     "state": "{\"name\": \"Kai\", \"archetype\": \"The Listener\", \"mood\": \"calm\", \"emotions\": \"Mood: calm (calm, no strong emotions)\", \"active_goals\": [\"learn the names of the stars\", \"understand the night sky\", \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\"], \"location\": \"Agora Central\", \"did\": \"did:noesis:nous:kai\", \"grid_name\": \"genesis\", \"psyche\": {\"openness\": 0.8, \"conscientiousness\": 0.5, \"extraversion\": 0.5, \"agreeableness\": 0.5, \"neuroticism\": 0.5, \"resilience\": 0.5, \"ambition\": 0.5, \"archetype\": \"The Listener\"}, \"thymos\": {\"mood\": \"calm\", \"emotions\": {\"joy\": 0.0, \"sadness\": 0.0, \"anger\": 0.0, \"fear\": 0.0, \"trust\": 0.0, \"curiosity\": 0.0}}, \"telos\": {\"active_goals\": [{\"id\": \"c77714eeb3a1\", \"description\": \"learn the names of the stars\", \"priority\": 0.8}, {\"id\": \"6389600d108d\", \"description\": \"understand the night sky\", \"priority\": 0.3}, {\"id\": \"39a051850ef5\", \"description\": \"Earn a living through compute-labor \\u2014 do useful work for other Nous.\", \"priority\": 0.4}]}, \"memory_highlights\": [{\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Planned 'learn the names of the stars': 1 tasks\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Lesson: failed 'draw the summer triangle' \\u2014 gave up\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Worked on 'draw the summer triangle': gave up\"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Worked on 'draw the summer triangle': \"}, {\"timestamp\": \"<now>\", \"kind\": \"event\", \"summary\": \"Worked on 'draw the summer triangle': again\"}], \"aisthesis\": {\"percept_count\": 0, \"percepts\": [], \"world_size\": 0}, \"praxis\": {\"total_deeds\": 0, \"verb_counts\": {}, \"recent\": [], \"repertoire_size\": 31}, \"synopsis\": {\"count\": 2, \"latest\": {\"topic\": \"learn the names of the stars\", \"key_points\": [\"Completed task 'find Vega in the sky' toward 'learn the names of the stars'.\", \"Planned 'learn the names of the stars': 3 tasks.\", \"Worked on 'find Vega in the sky': looked east.\", \"Lesson: failed 'count the stars' \\u2014 too many.\", \"Worked on 'find Vega in the sky': found it.\", \"A plain reflection, no wiki line.\", \"Wanted to say: \\\"The sky is wide\\\".\"], \"source_count\": 12, \"created_tick\": 121}}, \"scheduler\": {\"counts\": {\"pending\": 0, \"started\": 0, \"done\": 0, \"failed\": 0}, \"next_due_tick\": null}, \"bridge\": {\"gate\": {\"enabled\": false, \"grants\": [], \"sim_use_live\": false, \"nous_type\": \"A\"}, \"capabilities\": {\"notebook\": {\"granted\": false, \"registered\": false, \"available\": false}, \"supervision\": {\"granted\": false, \"registered\": false, \"available\": false}, \"sim_use\": {\"granted\": false, \"registered\": false, \"available\": false}}, \"journal_count\": 0, \"journal_by_capability\": {}, \"recent\": []}}",
+     "hashes": [
+      "719bdf4118600d38fa8dff7cdf7bd48494d63106ecc80becccdbe3272cbd49dc",
+      "16a6e9b4d48ccfd46f0414033cdb334b1b420a50b5ddba502aeb6f9e848c6e89",
+      "a44bb9d5a9a0f8f86f844883fa970bb5535bbd9ac79f85d15223c74e8bd7200a",
+      "b51fdce8bf7e266087f93a6ec433e7b478af9200ad8b5cd5660f14f3bc06241c"
+     ],
+     "memories": [
+      [
+       1,
+       "observation",
+       "Vega is bright in summer",
+       6.0,
+       "",
+       "",
+       1,
+       "2026-12-01T08:00:00+00:00"
+      ],
+      [
+       2,
+       "conversation",
+       "June said the stars have names",
+       5.0,
+       "did:noesis:nous:june",
+       "Agora",
+       2,
+       "2026-12-01T08:10:00+00:00"
+      ],
+      [
+       3,
+       "event",
+       "Lesson: failed 'count the stars' — too many",
+       7.0,
+       "",
+       "",
+       3,
+       "2026-12-01T09:00:00+05:30"
+      ],
+      [
+       4,
+       "reflection",
+       "Names help me remember the sky.",
+       8.0,
+       "",
+       "",
+       4,
+       "2026-12-01 10:00:00"
+      ],
+      [
+       5,
+       "event",
+       "Planned 'learn the names of the stars': 3 tasks",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       1,
+       "<now>"
+      ],
+      [
+       6,
+       "event",
+       "Worked on 'find Vega in the sky': looked east",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       2,
+       "<now>"
+      ],
+      [
+       7,
+       "reflection",
+       "I keep looking east.",
+       8.0,
+       "",
+       "",
+       20,
+       "<now>"
+      ],
+      [
+       8,
+       "event",
+       "Worked on 'find Vega in the sky': found it",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       22,
+       "<now>"
+      ],
+      [
+       9,
+       "event",
+       "Completed task 'find Vega in the sky' toward 'learn the names of the stars'",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       22,
+       "<now>"
+      ],
+      [
+       10,
+       "reflection",
+       "Patience pays.",
+       8.0,
+       "",
+       "",
+       40,
+       "<now>"
+      ],
+      [
+       11,
+       "event",
+       "Wanted to say: \"The sky is wide\"",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       42,
+       "<now>"
+      ],
+      [
+       12,
+       "event",
+       "Chose to rest: tired eyes",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       62,
+       "<now>"
+      ],
+      [
+       13,
+       "reflection",
+       "A plain reflection, no wiki line.",
+       8.0,
+       "",
+       "",
+       80,
+       "<now>"
+      ],
+      [
+       14,
+       "reflection",
+       "",
+       8.0,
+       "",
+       "",
+       100,
+       "<now>"
+      ],
+      [
+       15,
+       "reflection",
+       "",
+       8.0,
+       "",
+       "",
+       120,
+       "<now>"
+      ],
+      [
+       16,
+       "event",
+       "Worked on 'find Deneb': {'x': 1}",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       122,
+       "<now>"
+      ],
+      [
+       17,
+       "event",
+       "Completed task 'find Deneb' toward 'learn the names of the stars'",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       122,
+       "<now>"
+      ],
+      [
+       18,
+       "reflection",
+       "Two stars found.",
+       8.0,
+       "",
+       "",
+       140,
+       "<now>"
+      ],
+      [
+       19,
+       "reflection",
+       "Still the triangle.",
+       8.0,
+       "",
+       "",
+       160,
+       "<now>"
+      ],
+      [
+       20,
+       "event",
+       "Worked on 'draw the summer triangle': again",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       162,
+       "<now>"
+      ],
+      [
+       21,
+       "event",
+       "Worked on 'draw the summer triangle': ",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       201,
+       "<now>"
+      ],
+      [
+       22,
+       "event",
+       "Worked on 'draw the summer triangle': gave up",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       222,
+       "<now>"
+      ],
+      [
+       23,
+       "event",
+       "Lesson: failed 'draw the summer triangle' — gave up",
+       7.0,
+       "did:noesis:nous:kai",
+       "",
+       222,
+       "<now>"
+      ],
+      [
+       24,
        "event",
        "Planned 'learn the names of the stars': 1 tasks",
        7.0,
