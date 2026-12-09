@@ -24,7 +24,7 @@ import { debitTreasuryWeiOnConn, creditAccountOnConn, creditTreasuryWeiOnConn } 
 import { appendTreasuryFoundingGrant } from '../audit/append-treasury-founding-grant.js';
 import { earnCreditOnConn } from './credit-ops.js';
 import { splitWage } from './wage-split.js';
-import { workingTimePay } from './working-time.js';
+import { buildJobPay } from './working-time.js';
 import { classifyJob } from './job-importance.js';
 import type { IouEntry } from '../civic/credit-ledger.js';
 import { CIVIC_WORK_CREDIT } from '../civic/founding-law.js';
@@ -460,9 +460,10 @@ export class ProcurementStore {
     /**
      * The Grid Builder Crew's verdict on a built job — every built job is inspected (operator
      * 2026-12-01: "working time must be pay, but always inspection, when doesn't pass inspection
-     * will be fire"). Either way, in ONE transaction, the worker's working time is paid from the
-     * escrow (economy/working-time.ts), its outstanding debts first, oldest first (the last may be
-     * paid in part), the rest to the worker; the escrow left over goes back to the treasury.
+     * will be fire"). Either way, in ONE transaction, the worker is paid from the escrow — a pass the
+     * whole wage, a fail its working time (economy/working-time.ts buildJobPay, owner 2026-12-09
+     * "pay per hall") — its outstanding debts first, oldest first (the last may be paid in part),
+     * the rest to the worker; the escrow left over goes back to the treasury.
      *   pass → the parcel gets the job's open civic hall; the contract is settled.
      *   fail → no hall; the worker is FIRED from this job (it can never take it again) and the job
      *          opens for another Nous.
@@ -545,7 +546,8 @@ export class ProcurementStore {
             // Is the land still free civic land? A pass builds the hall only there; either way the
             // working time is paid and the job closes, so it can never get stuck.
             const landFree = parcelId === null || !p.isBuildable || p.isBuildable(parcelId);
-            const payWei = workingTimePay({
+            const payWei = buildJobPay({
+                passed: p.verdict === 'pass',
                 rateWeiPerHour: c.rate_wei_per_hour === null || c.rate_wei_per_hour === undefined ? null : BigInt(c.rate_wei_per_hour),
                 capWei: awardWei,
                 takenAtS: c.taken_at_s === null || c.taken_at_s === undefined ? null : Number(c.taken_at_s),

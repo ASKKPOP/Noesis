@@ -14,7 +14,7 @@ import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
 import { ProcurementStore } from '../../src/economy/procurement-store.js';
 import { makeProcurementDb, sendTestDesign } from '../helpers/procurement-db.js';
-import { workingTimePay } from '../../src/economy/working-time.js';
+import { buildJobPay } from '../../src/economy/working-time.js';
 
 const SEED = Number(process.env.FC_SEED ?? Date.now() % 2 ** 31);
 const RUNS = Number(process.env.FC_RUNS ?? 1_000);
@@ -104,12 +104,15 @@ async function run(steps: Step[]): Promise<void> {
                 if (needed === 'portal') cov.portal++;
                 // P-DEBTWORK-04: only a `built` contract is judged.
                 expect(statusBefore).toBe('built');
-                // P-DEBTWORK-08: pass or fail, the working time is paid, never above the cap.
-                expect(r.paidWei).toBe(workingTimePay({
+                // P-DEBTWORK-08: a pass pays the whole wage, a fail the working time; never above the cap.
+                expect(r.paidWei).toBe(buildJobPay({
+                    passed: s.pass,
                     rateWeiPerHour: notice.rate_wei_per_hour === null ? null : BigInt(String(notice.rate_wei_per_hour)),
                     capWei: BigInt(String(row.award_wei)), takenAtS: Number(row.taken_at_s), builtAtS: Number(row.built_at_s),
                 }));
                 expect(r.paidWei <= BigInt(String(row.award_wei))).toBe(true);
+                // Pay per hall (owner 2026-12-09): a pass pays the whole award, however fast.
+                if (s.pass) expect(r.paidWei).toBe(BigInt(String(row.award_wei)));
                 expect(r.payments.reduce((t, x) => t + x.amountWei, 0n) + r.toWorkerWei).toBe(r.paidWei);
                 if (r.verdict === 'fail') {
                     cov.fail++;

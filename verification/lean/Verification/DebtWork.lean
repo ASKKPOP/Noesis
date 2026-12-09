@@ -123,6 +123,24 @@ theorem work_pay_mono (rate cap a b : Nat) (h : a ≤ b) : workPay rate cap a �
 
 theorem genesis_three_hours : workPay 20 200 (3 * 3600) = 60 := by decide
 
+/-- P-DEBTWORK-08 (owner 2026-12-09, "pay per hall"): a pass pays the whole wage, a fail the
+    working time; never above the cap, and a pass never pays less than a fail. -/
+def jobPay (passed : Bool) (rate cap secs : Nat) : Nat := if passed then cap else workPay rate cap secs
+
+theorem job_pay_pass (rate cap secs : Nat) : jobPay true rate cap secs = cap := rfl
+
+theorem job_pay_fail (rate cap secs : Nat) : jobPay false rate cap secs = workPay rate cap secs := rfl
+
+theorem job_pay_le_cap (passed : Bool) (rate cap secs : Nat) : jobPay passed rate cap secs ≤ cap := by
+  cases passed
+  · exact work_pay_le_cap rate cap secs
+  · exact Nat.le_refl cap
+
+theorem job_pay_fail_le_pass (rate cap secs : Nat) : jobPay false rate cap secs ≤ jobPay true rate cap secs :=
+  work_pay_le_cap rate cap secs
+
+theorem base_hall_two_nine_seconds : jobPay true 20 200 9 = 200 ∧ jobPay false 20 200 9 = 0 := by decide
+
 /-- P-DEBTWORK-04 (2026-12-01): a Nous fired from any build job may take no build job again,
     so an idle Nous collects at most one job's pay. Fired Nous are a list; taking checks it. -/
 def mayTake (firedAnywhere : List Nat) (n : Nat) : Prop := n ∉ firedAnywhere
