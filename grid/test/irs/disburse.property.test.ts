@@ -11,9 +11,13 @@
  *                  exactly that to the named recipient; no other account changes.
  *   P-DISBURSE-04  every write happens inside a transaction, after the treasury row is locked
  *                  (FOR UPDATE), and a transaction that does not commit is rolled back.
- *   P-DISBURSE-05  curator pay credits each curator's own account, in order, stopping at the
- *                  first refusal or failure; the curators already paid keep exactly their pay,
- *                  `paid` says how many, and one irs.disbursement_executed is emitted per payment.
+ *   P-DISBURSE-05  curator pay credits each curator's own account, in order; `paid` says how many,
+ *                  and one irs.disbursement_executed is emitted per payment.
+ *   P-DISBURSE-06  curator pay is one transaction: every curator is paid or none is. A refusal
+ *                  for funds (402) or a failure (500) moves nothing and reports paid 0.
+ *   P-DISBURSE-07  every curator is checked against this Grid's registry (active, not frozen)
+ *                  before any money moves; one that is not in force refuses the whole pay (404
+ *                  recipient_not_found) with no audit event and nothing moved.
  *
  * Real IrsStore and the real routes (Fastify inject) over the fake database
  * (grid/test/helpers/accounts-pool.ts), with failures injected at the debit, the credit or the
@@ -98,6 +102,12 @@ const failAt: fc.Arbitrary<FailAt> = fc.oneof(
     { weight: 1, arbitrary: fc.constantFrom<FailAt>('debit', 'credit', 'commit') },
 );
 
+/** A curator on the council: mostly citizens in force, sometimes frozen, revoked or unknown. */
+const curatorArb: fc.Arbitrary<string> = fc.oneof(
+    { weight: 8, arbitrary: fc.constantFrom(A, B) },
+    { weight: 1, arbitrary: fc.constantFrom(FROZEN, REVOKED, GHOST) },
+);
+
 type Step =
     | { kind: 'disburse'; auth: boolean; amount: Money; to: Recipient; fail: FailAt }
     | { kind: 'pay'; gov: boolean; rate: Money; curators: string[]; fail: FailAt; failNth: number };
@@ -105,7 +115,7 @@ const stepArb: fc.Arbitrary<Step> = fc.oneof(
     { weight: 3, arbitrary: fc.record({ kind: fc.constant('disburse' as const), auth: fc.oneof({ weight: 9, arbitrary: fc.constant(true) }, { weight: 1, arbitrary: fc.constant(false) }), amount: money, to: recipient, fail: failAt }) },
     { weight: 2, arbitrary: fc.record({
         kind: fc.constant('pay' as const), gov: fc.oneof({ weight: 9, arbitrary: fc.constant(true) }, { weight: 1, arbitrary: fc.constant(false) }),
-        rate: money, curators: fc.array(fc.constantFrom(A, B, FROZEN, GHOST), { maxLength: 4 }), fail: failAt, failNth: fc.nat(3),
+        rate: money, curators: fc.array(curatorArb, { maxLength: 4 }), fail: failAt, failNth: fc.nat(3),
     }) },
 );
 /** Recipients the store can be called with (its parameter is a string). */
@@ -205,7 +215,10 @@ const body = (fields: Record<string, { raw: unknown; missing?: boolean }>): Reco
     return out;
 };
 const count = (audit: AuditChain, t: string): number => audit.query({ eventType: t }).length;
-const TX = /^(BLDC\([^)]*\)K)*(BLR|BLDR|BLDC\([^)]*\)R)?$/;
+const TX = /^(BLD(C\([^)]*\))+K)*(BLR|BLD(C\([^)]*\))*R)?$/;
+/** Whether a failure armed at `fail` for its (nth+1)-th occurrence goes off in a batch of n credits. */
+const fires = (fail: FailAt, nth: number, n: number): boolean =>
+    (fail === 'debit' || fail === 'commit') ? nth === 0 : fail === 'credit' ? nth < n : false;
 
 describe('IrsStore.disburse (real store over the fake database)', () => {
     it('P-DISBURSE-01..04: conserved; exact; a refusal or failure moves nothing; writes only under the lock', async () => {
@@ -257,9 +270,70 @@ describe('IrsStore.disburse (real store over the fake database)', () => {
     }, 600_000);
 });
 
+describe('IrsStore.disburseBatch (real store over the fake database)', () => {
+    it('P-DISBURSE-01, -04, -06: one transaction; every payment made or none; conserved', async () => {
+        const cov = { ok: 0, short: 0, shortButSomePayable: 0, badRecipient: 0, failed: 0, failedMidCredits: 0, empty: 0 };
+        const payDid = fc.oneof({ weight: 6, arbitrary: fc.constantFrom(A, B) }, { weight: 1, arbitrary: recipientStr });
+        const payArb = fc.array(fc.record({ did: payDid, amount: posWei }), { maxLength: 4 });
+        const batchFail = fc.oneof({ weight: 2, arbitrary: fc.constant<FailAt>('none') }, { weight: 1, arbitrary: fc.constantFrom<FailAt>('debit', 'credit', 'commit') });
+        await fc.assert(fc.asyncProperty(seedArb, payArb, batchFail, fc.nat(3), async (seed, pays, fail, nth) => {
+            const rig = await makeRig(seed);
+            rig.arm(fail, nth);
+            const before = rig.db.allAccounts(); const tBefore = rig.db.treasuryOf(); const total = rig.total();
+            const from = nowOrder();
+            let err: string | null = null; let newBalance: bigint | null = null;
+            try {
+                ({ newBalance } = await new IrsStore(rig.db.pool).disburseBatch({
+                    gridName: G, payments: pays.map((p) => ({ recipientCivicDid: p.did, amountWei: p.amount })), currentTick: 1,
+                }));
+            } catch (e) { err = (e as Error).message; }
+            rig.arm('none', 0);
+            expect(rig.total()).toBe(total); // P-DISBURSE-01
+            expect(rig.db.treasuryOf() >= 0n).toBe(true);
+            const ops = rig.ops(from);
+            const sum = pays.reduce((t, p) => t + p.amount, 0n);
+            if (pays.length === 0) {
+                cov.empty++;
+                expect(err).toBe('invalid_amount');
+                expect(ops).toBe('');
+            } else if (!pays.every((p) => CIVIC_DID_RE.test(p.did))) {
+                cov.badRecipient++;
+                expect(err).toBe('invalid_recipient');
+                expect(ops).toBe(''); // refused before the transaction
+            } else if (tBefore < sum) {
+                cov.short++;
+                if (tBefore >= pays[0]!.amount) cov.shortButSomePayable++;
+                expect(err).toBe('insufficient_treasury_balance');
+                expect(ops).toBe('BLR');
+            } else if (fires(fail, nth, pays.length)) {
+                cov.failed++;
+                if (fail === 'credit' && nth > 0) cov.failedMidCredits++;
+                expect(err).toBe('injected_failure');
+                expect(ops).toMatch(TX); // P-DISBURSE-04: rolled back
+                expect(ops.endsWith('R')).toBe(true);
+            } else {
+                cov.ok++;
+                expect(err).toBeNull();
+                expect(newBalance).toBe(tBefore - sum);
+                expect(rig.db.treasuryOf()).toBe(tBefore - sum);
+                const expected = new Map(before);
+                for (const p of pays) expected.set(acctKey(p.did), (expected.get(acctKey(p.did)) ?? 0n) + p.amount);
+                expect(rig.db.allAccounts()).toEqual(expected);
+                expect(ops).toBe(`BLD${pays.map((p) => `C(${p.did})`).join('')}K`); // P-DISBURSE-04, -06
+                return;
+            }
+            // P-DISBURSE-06: nothing moved.
+            expect(rig.db.treasuryOf()).toBe(tBefore);
+            expect(rig.db.allAccounts()).toEqual(before);
+        }), { seed: SEED, numRuns: RUNS });
+        console.log(`[disburse.property] batch coverage ${JSON.stringify(cov)}`);
+        for (const v of Object.values(cov)) expect(v).toBeGreaterThan(0);
+    }, 600_000);
+});
+
 describe('POST /api/v1/irs/disburse and /api/v1/library/curators/pay (stateful, real routes)', () => {
-    it('P-DISBURSE-01..05 hold after every step of any sequence of disbursements, curator pays, refusals and failures', async () => {
-        const cov: Record<string, number> = { d200: 0, d400amount: 0, d400recipient: 0, d403: 0, d404: 0, d402: 0, d500: 0, p200: 0, p402: 0, p500: 0, pPartial: 0, p400: 0, p403: 0, pNone: 0 };
+    it('P-DISBURSE-01..07 hold after every step of any sequence of disbursements, curator pays, refusals and failures', async () => {
+        const cov: Record<string, number> = { d200: 0, d400amount: 0, d400recipient: 0, d403: 0, d404: 0, d402: 0, d500: 0, p200: 0, p402: 0, p404: 0, p500: 0, pSomePayable: 0, pFailMidCredits: 0, p400: 0, p403: 0, pNone: 0 };
         await fc.assert(fc.asyncProperty(seedArb, fc.array(stepArb, { minLength: 1, maxLength: 8 }), async (seed, steps) => {
             curatorRows = [];
             const rig = await makeRig(seed);
@@ -328,25 +402,41 @@ describe('POST /api/v1/irs/disburse and /api/v1/library/curators/pay (stateful, 
                         continue;
                     }
                     const rate = s.rate.value;
-                    const byFunds = Math.min(n, Number(tBefore / rate));
-                    const byFail = s.fail === 'none' ? n : s.failNth;
-                    const k = Math.min(byFunds, byFail);
-                    const want = k === n ? 200 : byFail < byFunds ? 500 : 402;
+                    const sum = rate * BigInt(n);
+                    const want = !s.curators.every(inForce) ? 404 : tBefore < sum ? 402 : fires(s.fail, s.failNth, n) ? 500 : 200;
                     expect(res.statusCode).toBe(want);
-                    expect(res.json().paid).toBe(k);
                     cov[`p${want}`]!++;
-                    if (want !== 200 && k > 0) cov.pPartial!++;
-                    // P-DISBURSE-05: the first k curators, each into their own account.
-                    const expected = new Map(before);
-                    for (const c of s.curators.slice(0, k)) expected.set(acctKey(c), (expected.get(acctKey(c)) ?? 0n) + rate);
-                    expect(rig.db.allAccounts()).toEqual(expected);
-                    expect(rig.db.treasuryOf()).toBe(tBefore - rate * BigInt(k));
-                    expect(count(audit, 'irs.disbursement_executed') - execBefore).toBe(k);
-                    expect(count(audit, 'irs.disbursement_authorized') - authBefore).toBe(k === n ? k : k + 1);
+                    if (want === 404) {
+                        // P-DISBURSE-07: refused before any audit event or write.
+                        expect(res.json()).toEqual({ error: 'recipient_not_found' });
+                        expect(rig.db.treasuryOf()).toBe(tBefore);
+                        expect(rig.db.allAccounts()).toEqual(before);
+                        expect(audit.all().length).toBe(evBefore);
+                        expect(rig.ops(opsFrom)).toBe('');
+                        continue;
+                    }
                     const ops = rig.ops(opsFrom);
                     expect(ops).toMatch(TX); // P-DISBURSE-04
-                    const credited = [...ops.matchAll(/C\(([^)]*)\)K/g)].map((m) => m[1]);
-                    expect(credited).toEqual(s.curators.slice(0, k));
+                    expect(count(audit, 'irs.disbursement_authorized') - authBefore).toBe(n);
+                    if (want === 200) {
+                        // P-DISBURSE-05, -06: every curator, each into their own account, one transaction.
+                        expect(res.json().paid).toBe(n);
+                        const expected = new Map(before);
+                        for (const c of s.curators) expected.set(acctKey(c), (expected.get(acctKey(c)) ?? 0n) + rate);
+                        expect(rig.db.allAccounts()).toEqual(expected);
+                        expect(rig.db.treasuryOf()).toBe(tBefore - sum);
+                        expect(count(audit, 'irs.disbursement_executed') - execBefore).toBe(n);
+                        expect(ops).toBe(`BLD${s.curators.map((c) => `C(${c})`).join('')}K`);
+                    } else {
+                        // P-DISBURSE-06: nobody is paid.
+                        if (tBefore >= rate) cov.pSomePayable!++;
+                        if (s.fail === 'credit' && s.failNth > 0 && want === 500) cov.pFailMidCredits!++;
+                        expect(res.json().paid).toBe(0);
+                        expect(rig.db.treasuryOf()).toBe(tBefore);
+                        expect(rig.db.allAccounts()).toEqual(before);
+                        expect(count(audit, 'irs.disbursement_executed')).toBe(execBefore);
+                        expect(ops.endsWith('R')).toBe(true);
+                    }
                 }
                 // P-DISBURSE-01, after every step.
                 expect(rig.total()).toBe(total);

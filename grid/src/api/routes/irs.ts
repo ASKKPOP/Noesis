@@ -33,7 +33,7 @@ import {
     verifyDisbursementAuth,
     GOV_SESSION_ISSUER_DID,
 } from '../../civic-registry/government-session.js';
-import { IrsStore } from '../../irs/irs-store.js';
+import { IrsStore, isPayeeInForce } from '../../irs/irs-store.js';
 import { CIVIC_DID_RE } from '../../util/id-patterns.js';
 
 function sha256Hex(input: string): string {
@@ -111,8 +111,7 @@ export async function registerIrsRoutes(
             if (typeof recipient !== 'string' || !CIVIC_DID_RE.test(recipient)) {
                 return reply.code(400).send({ error: 'invalid_recipient_civic_did' });
             }
-            const citizen = await civicDids.get(services.gridName, recipient);
-            if (!citizen || citizen.status !== 'active' || citizen.frozen) {
+            if (!(await isPayeeInForce(civicDids, services.gridName, recipient))) {
                 return reply.code(404).send({ error: 'recipient_not_found' });
             }
 

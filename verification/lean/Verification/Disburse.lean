@@ -1,11 +1,12 @@
 /-
 A Government disbursement from the civic treasury, and curator pay, credit a named recipient in
-the same transaction (2026-12-08, D-MONEY-01: no wei destroyed). P-DISBURSE-01, -02, -03, -05.
+the same transaction (2026-12-08, D-MONEY-01: no wei destroyed). P-DISBURSE-01, -02, -03, -05,
+-06, -07.
 
-  grid/src/irs/irs-store.ts         `disburse`
+  grid/src/irs/irs-store.ts         `disburse`, `disburseBatch`, `isPayeeInForce`
   grid/src/economy/wei-ops.ts       `debitTreasuryWeiOnConn`, `creditAccountOnConn`
-  grid/src/api/routes/library.ts    curator pay: one `disburse` per curator, in order,
-                                    stopping at the first refusal
+  grid/src/api/routes/library.ts    curator pay: every curator checked against the registry,
+                                    then one `disburseBatch`: all curators paid or none
 
 Same branch order as the code: refuse when the treasury holds less than the amount (402, the
 transaction rolls back, nothing changes); otherwise the treasury pays the amount and the
@@ -116,62 +117,122 @@ theorem exact (l l' : Ledger) (r a : Nat) (h : disburse l r a = some l') :
     · simp [credit]
     · intro d hd; simp [credit, hd]
 
-/-- Curator pay: one disbursement per curator, in order, stopping at the first refusal.
-Returns the ledger and how many curators were paid (`paid` in the response). -/
-def payAll (l : Ledger) (rate : Nat) : List Nat → Ledger × Nat
-  | [] => (l, 0)
-  | c :: cs =>
-    match disburse l c rate with
-    | none => (l, 0)
-    | some l' => ((payAll l' rate cs).1, (payAll l' rate cs).2 + 1)
+/-- Curator pay's credits: each curator in order receives `rate` (`creditAccountOnConn` once each). -/
+def creditAll (f : Nat → Nat) (rate : Nat) : List Nat → (Nat → Nat)
+  | [] => f
+  | c :: cs => creditAll (credit f c rate) rate cs
 
-/-- P-DISBURSE-05: curator pay creates and destroys no wei, however far it gets, when every
-curator is an account on the ledger. -/
-theorem payAll_conserves (ds : List Nat) (rate : Nat) (hnd : ds.Nodup) :
-    ∀ (cs : List Nat) (l : Ledger), (∀ c ∈ cs, c ∈ ds) →
-      total ds (payAll l rate cs).1 = total ds l
-  | [], _, _ => rfl
-  | c :: cs, l, hall => by
+/-- How many times account `d` is in the list. -/
+def occ (d : Nat) : List Nat → Nat
+  | [] => 0
+  | c :: cs => (if c = d then 1 else 0) + occ d cs
+
+/-- Curator pay, `IrsStore.disburseBatch`: ONE transaction. The treasury pays `rate × n` once and
+every curator is credited, or (`none`, the 402) nothing happens. -/
+def payBatch (l : Ledger) (rate : Nat) (cs : List Nat) : Option Ledger :=
+  if l.treasury < rate * cs.length then none
+  else some { treasury := l.treasury - rate * cs.length, account := creditAll l.account rate cs }
+
+/-- The route: every curator is asked of the registry first (`isPayeeInForce`); one not in force
+refuses the whole pay (`none`, the 404) before anything moves. -/
+def payChecked (inForce : Nat → Bool) (l : Ledger) (rate : Nat) (cs : List Nat) : Option Ledger :=
+  if cs.all inForce then payBatch l rate cs else none
+
+theorem creditAll_apply (rate d : Nat) :
+    ∀ (cs : List Nat) (f : Nat → Nat), creditAll f rate cs d = f d + rate * occ d cs
+  | [], f => by simp [creditAll, occ]
+  | c :: cs, f => by
+    simp only [creditAll, occ]
+    rw [creditAll_apply rate d cs (credit f c rate)]
+    by_cases h : c = d
+    · subst h
+      have hc : credit f c rate c = f c + rate := by simp [credit]
+      rw [hc, if_pos rfl, Nat.mul_add, Nat.mul_one]
+      omega
+    · have hc : credit f c rate d = f d := by simp [credit, Ne.symm h]
+      rw [hc]
+      simp only [h, if_false, Nat.zero_add]
+
+theorem sumOver_creditAll (ds : List Nat) (hnd : ds.Nodup) (rate : Nat) :
+    ∀ (cs : List Nat) (f : Nat → Nat), (∀ c ∈ cs, c ∈ ds) →
+      sumOver ds (creditAll f rate cs) = sumOver ds f + rate * cs.length
+  | [], f, _ => by simp [creditAll]
+  | c :: cs, f, hall => by
     have hc : c ∈ ds := hall c (List.mem_cons_self c cs)
     have hcs : ∀ x ∈ cs, x ∈ ds := fun x hx => hall x (List.mem_cons_of_mem c hx)
-    unfold payAll
-    cases hd : disburse l c rate with
-    | none => rfl
-    | some l' =>
-      simp only
-      rw [payAll_conserves ds rate hnd cs l' hcs]
-      have e := conserves ds l c rate hnd hc
-      simp [after, hd] at e
-      exact e
+    simp only [creditAll, List.length_cons]
+    rw [sumOver_creditAll ds hnd rate cs (credit f c rate) hcs, sumOver_credit_mem c rate f ds hnd hc,
+      Nat.mul_succ]
+    omega
 
-/-- P-DISBURSE-05: the treasury loses exactly the rate for each curator paid, never more. -/
-theorem payAll_treasury (rate : Nat) :
-    ∀ (cs : List Nat) (l : Ledger),
-      (payAll l rate cs).1.treasury + (payAll l rate cs).2 * rate = l.treasury
-  | [], _ => by simp [payAll]
-  | c :: cs, l => by
-    unfold payAll
-    cases hd : disburse l c rate with
-    | none => simp
-    | some l' =>
-      simp only
-      have ih := payAll_treasury rate cs l'
-      have hcov := (covered l l' c rate hd).2
-      rw [Nat.succ_mul]
-      omega
+theorem occ_not_mem (d : Nat) : ∀ cs : List Nat, d ∉ cs → occ d cs = 0
+  | [], _ => rfl
+  | c :: cs, hm => by
+    have hne : c ≠ d := fun e => hm (e ▸ List.mem_cons_self c cs)
+    have hr : d ∉ cs := fun e => hm (List.mem_cons_of_mem c e)
+    simp only [occ, hne, if_false, Nat.zero_add]
+    exact occ_not_mem d cs hr
 
-/-- P-DISBURSE-05: curator pay never reports more curators paid than there are. -/
-theorem payAll_paid_le (rate : Nat) :
-    ∀ (cs : List Nat) (l : Ledger), (payAll l rate cs).2 ≤ cs.length
-  | [], _ => by simp [payAll]
-  | c :: cs, l => by
-    unfold payAll
-    cases hd : disburse l c rate with
-    | none => simp
-    | some l' =>
-      simp only [List.length_cons]
-      have ih := payAll_paid_le rate cs l'
-      omega
+/-- P-DISBURSE-01, -06: curator pay creates and destroys no wei, whether it pays everyone or is
+refused, when every curator is an account on the ledger. -/
+theorem payBatch_conserves (ds : List Nat) (hnd : ds.Nodup) (l : Ledger) (rate : Nat) (cs : List Nat)
+    (hall : ∀ c ∈ cs, c ∈ ds) : total ds ((payBatch l rate cs).getD l) = total ds l := by
+  unfold payBatch
+  by_cases h : l.treasury < rate * cs.length
+  · simp [h]
+  · simp only [h, if_false, Option.getD_some, total]
+    rw [sumOver_creditAll ds hnd rate cs l.account hall]
+    omega
+
+/-- P-DISBURSE-06: curator pay is refused exactly when the treasury cannot pay every curator, and
+a refusal pays nobody. -/
+theorem payBatch_refused_iff (l : Ledger) (rate : Nat) (cs : List Nat) :
+    payBatch l rate cs = none ↔ l.treasury < rate * cs.length := by
+  unfold payBatch
+  split <;> simp_all
+
+/-- P-DISBURSE-05, -06: a curator pay that goes through pays every curator: the treasury loses
+exactly `rate × n`, and each account gains `rate` for each time it is a curator, no more, no less. -/
+theorem payBatch_all (l l' : Ledger) (rate : Nat) (cs : List Nat) (h : payBatch l rate cs = some l') :
+    l'.treasury + rate * cs.length = l.treasury ∧ ∀ d, l'.account d = l.account d + rate * occ d cs := by
+  unfold payBatch at h
+  split at h
+  · cases h
+  · rename_i hlt
+    cases h
+    refine ⟨?_, ?_⟩
+    · simp only; omega
+    · intro d; exact creditAll_apply rate d cs l.account
+
+/-- P-DISBURSE-07: one curator not in force refuses the whole pay. -/
+theorem payChecked_refuses (inForce : Nat → Bool) (l : Ledger) (rate : Nat) (cs : List Nat)
+    (h : ∃ c ∈ cs, inForce c = false) : payChecked inForce l rate cs = none := by
+  unfold payChecked
+  have hn : cs.all inForce = false := by
+    obtain ⟨c, hc, hf⟩ := h
+    cases ha : cs.all inForce with
+    | false => rfl
+    | true =>
+      have := (List.all_eq_true.mp ha) c hc
+      rw [hf] at this
+      cases this
+  simp [hn]
+
+/-- P-DISBURSE-07: no wei reaches an account that is not in force: when curator pay goes
+through, such an account holds exactly what it held. -/
+theorem payChecked_untouched (inForce : Nat → Bool) (l l' : Ledger) (rate : Nat) (cs : List Nat)
+    (h : payChecked inForce l rate cs = some l') (d : Nat) (hd : inForce d = false) :
+    l'.account d = l.account d := by
+  unfold payChecked at h
+  split at h
+  · rename_i hall
+    have hnm : d ∉ cs := fun hm => by
+      have := (List.all_eq_true.mp hall) d hm
+      rw [hd] at this
+      cases this
+    rw [(payBatch_all l l' rate cs h).2 d, occ_not_mem d cs hnm]
+    simp
+  · cases h
 
 end Disburse
 
@@ -180,6 +241,8 @@ end Disburse
 #print axioms Disburse.refused_unchanged
 #print axioms Disburse.covered
 #print axioms Disburse.exact
-#print axioms Disburse.payAll_conserves
-#print axioms Disburse.payAll_treasury
-#print axioms Disburse.payAll_paid_le
+#print axioms Disburse.payBatch_conserves
+#print axioms Disburse.payBatch_refused_iff
+#print axioms Disburse.payBatch_all
+#print axioms Disburse.payChecked_refuses
+#print axioms Disburse.payChecked_untouched
