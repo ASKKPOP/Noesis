@@ -375,7 +375,7 @@ impl Brain {
                 if get("completed") == Some(&Value::Bool(true)) {
                     self.task_done(&task, tick);
                 } else {
-                    let _ = store::mark_attempt(&self.lock_ledger(), task.task_id, tick);
+                    self.task_attempted(&task, &note, tick);
                 }
             }
             Some(Value::Str(a)) if a == "speak" => {
@@ -440,6 +440,16 @@ impl Brain {
             tick,
             vec![("task".into(), Value::Str(task.description.clone())), ("goal".into(), Value::Str(task.goal_key.clone()))],
         );
+    }
+
+    /// `record_task_outcome(task, success=False)`: one more attempt; the one that fails the task
+    /// leaves a lesson and counts toward a reflection (P-LOCALMIND-06/07).
+    fn task_attempted(&self, task: &LedgerTask, note: &str, tick: i64) {
+        let failed = store::mark_attempt(&self.lock_ledger(), task.task_id, tick).unwrap_or(false);
+        if failed {
+            self.lock_mind().failed_since_reflection += 1;
+            self.remember(&first(&format!("Lesson: failed '{}' — {note}", task.description), 400), tick);
+        }
     }
 
     /// `ReflectionEngine.reflect`: an insight from the last memories, kept as a reflection.

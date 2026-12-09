@@ -72,13 +72,21 @@ def test_failure_stores_reflexion_lesson_and_counts_toward_reflection():
     h._goal_ledger.add_tasks(goal.description, ["hard"], tick=1)
     task = h._goal_ledger.next_task(goal.description)
 
+    # P-LOCALMIND-06/07: an attempt that leaves the task pending is no failure yet.
+    h.record_task_outcome(task, success=False, note="not yet", tick=3)
+    h.record_task_outcome(task, success=False, note="still not", tick=4)
+    assert h._failed_since_reflection == 0
+    h.memory.record_event.assert_not_called()
+
+    # The third fails the task: one lesson naming it, one failure toward a reflection.
     h.record_task_outcome(task, success=False, note="ran out of data", tick=5)
 
     assert goal.progress == 0.0
+    assert h._goal_ledger.pending_count(goal.description) == 0
     assert h._failed_since_reflection == 1
-    content = h.memory.record_event.call_args.kwargs["content"]
-    assert content.startswith("Lesson:")
-    assert "hard" in content and "ran out of data" in content
+    h.memory.record_event.assert_called_once_with(
+        content="Lesson: failed 'hard' — ran out of data", source_did=h.did, tick=5,
+    )
 
 
 @pytest.mark.asyncio

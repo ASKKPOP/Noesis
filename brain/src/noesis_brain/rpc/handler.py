@@ -1791,10 +1791,9 @@ class BrainHandler:
                         content=f"Worked on '{task.description}': {note}"[:400],
                         source_did=self.did, tick=tick,
                     )
-                if decision.get("completed") is True:
-                    self.record_task_outcome(task, success=True, note=note, tick=tick)
-                else:
-                    self._goal_ledger.mark_attempt(task.task_id, tick)
+                self.record_task_outcome(
+                    task, success=decision.get("completed") is True, note=note, tick=tick,
+                )
                 # W-A6: skill practice feedback — gentle EMA (α=0.1) on the
                 # skills that were in front of the mind while it worked.
                 if skills and self._skill_store is not None:
@@ -1868,9 +1867,10 @@ class BrainHandler:
         self, task: LedgerTask, success: bool, note: str = "", tick: int = 0
     ) -> None:
         """W-A4 — outcome feedback: success advances the owning goal by 1/total
-        (Goal.advance auto-completes at 100%); failure stores a Reflexion lesson
-        that the next decision prompt retrieves, and counts toward a
-        failure-triggered reflection."""
+        (Goal.advance auto-completes at 100%); an attempt that fails the task (the
+        ledger fails it at the third) stores a Reflexion lesson that the next
+        decision prompt retrieves, and counts toward a failure-triggered
+        reflection (P-LOCALMIND-06/07)."""
         if success:
             self._goal_ledger.mark_done(task.task_id, tick)
             total = self._goal_ledger.total_count(task.goal_key) or 1
@@ -1891,7 +1891,9 @@ class BrainHandler:
                 self._hooks.fire("TaskCompleted", task.description, tick,
                                  {"task": task.description, "goal": task.goal_key})
         else:
-            self._goal_ledger.mark_attempt(task.task_id, tick)
+            attempt = self._goal_ledger.mark_attempt(task.task_id, tick)
+            if attempt is None or attempt.status != "failed":
+                return
             self._failed_since_reflection += 1
             if self.memory is not None and hasattr(self.memory, "record_event"):
                 self.memory.record_event(

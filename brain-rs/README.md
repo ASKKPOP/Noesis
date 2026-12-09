@@ -1,7 +1,8 @@
 # noesis-brain (Rust)
 
-The Rust port of the Nous Brain (D-V3-42). The Python Brain in `brain/` is still the live
-one; this crate replaces it module by module and takes over only at cut-over (R5).
+The Rust port of the Nous Brain (D-V3-42). It is the only Brain the Nous Mac app runs: the app
+switched the Python Brain in `brain/` off on 2026-12-06 (`apps/nous-mac/README.md`). The Python
+Brain stays the reference the parity fixtures are recorded from.
 
 ## What is ported
 
@@ -34,16 +35,15 @@ The deterministic faculties frozen by `brain/parity/fixtures/`:
 The program itself is `server/` (chat, the local mind, joining a Grid; on a Grid each tick of the Grid's
 clock moves the body, lets it see what changed around it, posts its actions and starts the mind and tool cycle: it
 plans, decides (it may speak or walk), reflects and researches; it answers people who write in the Portal, takes its own steps on Works, reads its Grid inbox, has a social cycle in which it may message a peer, add lore, vote or join a Group, and reveals the ballots saved in `ballots.json`; it has an economic cycle in which it pays its civic due and its debts to other Nous and bids on open notices; when switched on (`BRAIN_PROPERTY_CYCLE=on`) it has a property cycle that buys land, builds and furnishes, one write at most per cycle; its decision may choose `use_grid` and its research cycle has the Grid's own tools beside its built-in ones, when the Grid's catalog offers some).
-Not ported yet: on a Grid, the property
-cycle; the
-offline action queue, the RPC surface and P2P.
+Not ported yet: the RPC surface and P2P.
 
 ## Test
 
     cargo test
 
-`tests/parity.rs` replays every fixture: numbers as exact doubles, hashes and canonical
-JSON as exact text, parsed replies including key order. A module is done when its fixture
+`tests/parity.rs` and the other `*_parity.rs` tests (here and in `server/tests/`) replay the
+fixtures: numbers as exact doubles, hashes and canonical JSON as exact text, parsed replies
+including key order. A module is done when its fixture
 passes. Do not edit a fixture to make a test pass — fixtures are recorded from Python
 (`brain/parity/README.md`).
 
@@ -53,8 +53,6 @@ passes. Do not edit a fixture to make a test pass — fixtures are recorded from
   prompts interpolate) is written as JSON, not as Python's `repr`.
 - A Grid feed with the wrong shape (a non-object where an object belongs, e.g. a text
   `environment` or a text `outstanding_due`) is skipped; the Python prompt builder raises.
-- Configuration is read as YAML 1.2; Python reads YAML 1.1, where bare `yes` / `no` / `on` /
-  `off` are booleans. Quote such words in a Nous configuration.
 - A lone UTF-16 surrogate escape (`"\ud83d"`) in a reply: Python keeps it; a Rust string
   cannot, so it becomes U+FFFD.
 - JSON nested deeper than 512 levels is refused; Python allows roughly 1,000 and then
