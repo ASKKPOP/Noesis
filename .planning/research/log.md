@@ -1081,3 +1081,9 @@ genesis-space-definitions/EXTERIOR.md (new section with the table of forms and f
 
 2026-12-08 (studio) Report genesis-space-definitions-2026-12-03 (HTML, Markdown, report.py, demo.js) updated for
 D-V3-55: status row, new section on module forms and hull finishes by wing, drawings show the new look.
+
+2026-12-08 (studio) The Genesis Building Act, base law (D-V3-56). Class C. 41 articles in 7 parts, each stating a
+rule the parcel registry or the crew checker holds (Noesis main 52c2896c, crew d5925c8) and who may change it
+(3 by a Polis bill today, 32 the Polis's with no path yet, 6 not by a building bill). Source
+`genesis-space-definitions/building-act.py`; outputs: the space-definitions report (HTML and Markdown) and wiki
+`2-concepts/city/building-act.md`. Not built: the Grid holding the Act as a law; a path from a bill to the checker.

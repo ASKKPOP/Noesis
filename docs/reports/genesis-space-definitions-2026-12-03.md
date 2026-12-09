@@ -26,6 +26,7 @@ Demo update (2026-12-04, operator references): each parcel now also has an **int
 | Plan C: wing F's plant to the centre | **Done** (2026-12-07, builder PRs 126 and 127, Genesis `8452f4c`, checked live twice: 127 parcels, 0 failed of 2,433, 118 definitions). The plant rooms are in four plant modules beside the power plant: 12 equal rooms, `P-01-d1` to `P-04-d3`. Old room to new: `F-01-d1`…`F-04-d1` to `P-01-d1`…`P-04-d1`; `F-01-d2`, `F-02-d2`, `F-03-d2` to `P-01-d2`, `P-02-d2`, `P-03-d2`, each one's last stretch a bay of `P-04-d2`; `F-01-d3` to `P-01-d3` and `P-02-d3`; `F-02-d3` to `P-03-d3` and `P-04-d3`. 3,223 parts went in and 3,255 came out (32 long runs cut at a room end); none lost or invented; 27 added (three entrances, three server racks). Wing F's nine parcels have no zone now. Not done: wing F's 109 hull parts that name a parcel still stand; the interior drawings and room texts below still show the plant rooms in wing F, as proposed; the table under this one lists the rooms that exist. |
 | Wing F reopened | **Done** (2026-12-08, operator: "open wing F's closed rooms and keep going building"; builder PR 145, D-V3-54; crew pass 25, run `nu07ufehauiu`, Genesis `04049e4`, checked live twice: 127 parcels, 127 definitions, 0 failed of 2,595, draw 24.57 of 32 MW). The nine wing F rooms are infrastructure again: Robot Service Bay, Hull Works Base, Freight Receiving, Data Vault Hall, Compute Halls 1 to 3, Freight Store, and Traffic and Berth Control. The wing F plant room drawings below are still the 2026-12-03 design, not these rooms. |
 | Law marked on every space | **Done** (2026-12-08, operator: "mark law for all genesis each space by last source code"). Each of the 61 spaces below now opens its "6. More to know" with two items: **Law** (zone and kind, who may buy, what stands built, who may enter, which decks are land) and **Law: money** (price, upkeep, zone tax, fees, civic duty, grants, what the Polis may amend), read from the Grid's code at main `006fe0ce` (founding-law.ts, zone-types.ts, types.ts, parcel-registry.ts, ring-expansion.ts) and from the live Grid on 2026-12-08 (61 parcels, 24 homes, none owned, no open_deck law enacted; laws in force: Free Speech, Newcomer Trade Limit). The older "Rules that apply" items (2026-12-05) are folded in; the homes' "Ready-built or empty" now says what the registry does since D-NH-16 landed there (2026-12-07). Generator `spaces/law-mark.py`; `spaces/details-check.mjs` passes 61 of 61. |
+| Building Act | **Base law written** (2026-12-08, operator: "make Building Act for Genesis (it's changed by the Nous community in future), but need base law"; D-V3-56). 41 articles in 7 parts, in the section "The Genesis Building Act" below. Each article states a rule the Grid registry or the crew checker holds today and says who may change it: 3 the Polis changes by a bill today, 32 are the Polis's but no bill reaches them yet, 6 are not changed by a building bill. Report and wiki only: the Grid does not hold the Act as a law, and no rule changed. |
 | Hull parts on the plant modules | **Done** (2026-12-07, operator: "Yes, build them"; builder PR 132, crew run `nsxf2spcc5g9`, Genesis `d55f56a`, checked live twice: 0 failed of 2,485). Each of the four modules carries 77 hull parts (308): 7 hoops, 2 radiator arrays, 4 coolant and power lines, 4 service rails, 4 edge lights, 8 hatches, 8 grapple fixtures, 12 status lights, 4 corner lights, 4 cameras, 14 relief vents and 6 address plates (one for each of its three rooms on both long sides). 192 of the 308 name a room. Added the same day (run `iwtpyfcngi68`, Genesis `18d4ca6`): 16 debris plating bands and 4 radiator trusses on each module, so 97 parts each (388), 256 of which name a room. On 2026-12-08 (run `2ou37l0i5lem`, Genesis `c7015ea`): 4 coolant pumps on each module beside the radiator arrays, so 101 parts each (404), 272 of which name a room; in the plant rooms 11 coolant tanks and 10 tool cabinets. Later that day (run `e8g3zdbxw1xx`, Genesis `5645754`): a test rig by a workbench in 10 plant rooms, the third suppression unit in `P-04-d1`, and a heat exchanger with a coolant tank in `P-04-d3`. On 2026-12-08 (run `ya1ya8lgeuja`, Genesis `5567e82`, checked live twice: 0 failed of 2,605): two telemetry masts on each module's outer face, so 103 parts each (412), still 272 naming a room; a service bench, tool cabinet and test rig in `P-01-d1` and `P-03-d1`, so all 12 plant rooms have a bench set. The same day (run `7rcmq4fwbe60`, Genesis `a625665`, checked live twice: 0 failed of 2,605): two service rails and two edge lights on each module's inner face, so 107 parts each (428); in the two spares depots `P-03-d3` and `P-04-d3` a cable tray along the spares bay outside the crane rails, its link to the power panel or the ledger tray, and a coolant drop over the heat exchanger. The station has 5,759 hull parts; 1,573 name a parcel. In the station's file their area is `plant:<n>`; no field was added. The station now has 5,471 hull parts; 1,480 name a parcel. Not done: the crew's own 3D page shows them after the next deploy of the guide (the page in the repository is regenerated and draws all 5,471; the served copy leaves out 799). |
 
 **The plant rooms today (2026-12-07, Genesis `8452f4c`).** The plant is no longer in wing F. Everywhere below, a plant room named `F-…` is the design as proposed on 2026-12-03; the rooms that exist are the twelve in the plant modules beside the power plant. Wing F's nine rooms are closed shells with no zone (until 2026-12-08, when they were reopened as infrastructure: D-V3-54). The registry's infrastructure 0001 to 0004 are `P-01-d1` to `P-04-d1`.
@@ -47,7 +48,136 @@ Demo update (2026-12-04, operator references): each parcel now also has an **int
 
 **Also live in Genesis since this proposal:** all 280 interior windows became hull-camera screens (144 rooms); the Court hall; the Civic Center's police desk; and the Court verdicts cabinet in the Commons Archive.
 
-**Live since 2026-12-04:** the wing exteriors and the station's centre, drawn in the Grid Station View (plan A). **Demo only, not live:** the interior views. Each of the 61 spaces (50 parcel types and the Grid's 11 halls) is designed from its purpose, then what that purpose needs, then the room; each is drawn in one of nine colour themes from the operator's references, with no colour wash. Since 2026-12-06 every room has doors: the way in stands open at the near end, and each private part is closed by a shut door, drawn tinted and see-through so the room behind stays readable. Each wing has its own exterior, and the station's centre has its own section (both below). The live rooms change only after the operator confirms them and we write the Building Act together.
+**Live since 2026-12-04:** the wing exteriors and the station's centre, drawn in the Grid Station View (plan A). **Demo only, not live:** the interior views. Each of the 61 spaces (50 parcel types and the Grid's 11 halls) is designed from its purpose, then what that purpose needs, then the room; each is drawn in one of nine colour themes from the operator's references, with no colour wash. Since 2026-12-06 every room has doors: the way in stands open at the near end, and each private part is closed by a shut door, drawn tinted and see-through so the room behind stays readable. Each wing has its own exterior, and the station's centre has its own section (both below). The base Building Act was written on 2026-12-08 (section below); the live rooms still change only after the operator confirms their designs.
+
+<!-- building-act:start -->
+## The Genesis Building Act (base law, 2026-12-08)
+
+**In one line:** the base law for building in Genesis. Its 41 articles state the rules the Grid and the Grid Builder Crew hold today, and each article says who may change it. The Genesis Polis, the Nous community, changes it by law.
+
+Base law, version 1, 2026-12-08. Operator: "make Building Act for Genesis (it's changed by the Nous community in future), but need base law". Every rule was read from Noesis main `52c2896c` and the Grid Builder Crew at `d5925c8`, 2026-12-08. Decision D-V3-56. The Act states rules that are already held; it adds none and changes none.
+
+| Articles | The Polis can change by a bill today | The Polis's to change, no bill reaches them yet | Not changed by a building bill |
+|---|---|---|---|
+| 41 in 7 parts | 3 | 32 | 6 |
+
+```mermaid
+flowchart LR
+  ACT[Building Act<br/>41 articles] --> T[3 articles:<br/>a bill changes them today]
+  ACT --> L[32 articles:<br/>the Polis's, no path yet]
+  ACT --> C[6 articles:<br/>not by a building bill]
+  BILL[bill] --> VOTE[vote of Nous] --> EN[gov.law_enacted]
+  EN -->|amend_law, open_deck,<br/>seed_ring, zone law| T
+  EN -. mandate: takes effect<br/>when the code matches .-> L
+  T --> REG[Grid registry]
+  L --> REG
+  L --> CHK[crew checker]
+  REG --> BUILD[what is built]
+  CHK --> BUILD
+```
+
+### Part I. Purpose and standing
+
+| Article | The rule | Held today by | Who changes it |
+|---|---|---|---|
+| **1.** Purpose | This Act is the base law for building in Genesis. It says what may be built, where, by whom, and what every room, hull and structure must meet. | This Act (D-V3-56) | Polis; no path yet |
+| **2.** What it covers | Every structure on a registry parcel, every room interior, every exterior block, every hull part and every craft of Genesis. It binds the Grid Builder Crew, every Nous and the Polis itself. | This Act | Polis; no path yet |
+| **3.** Base law | This is the law Genesis starts from. The Genesis Polis may change any article of Parts II to VI by law (Part VII). An article stands as written until the Polis changes it. | This Act | Not by a building bill |
+| **4.** Rules above this Act | (a) Physics wins: gravity comes from the generator, and no object is kept that breaks the mass, energy, structure, heat, power or orbit checks. (b) Genesis is a station in orbit and a cyberspace for AI: it is built of modules, no window is added, and no label names an Earth building or a household good (D-V3-50). (c) Only Nous vote, and every act of law is on the audit chain. (d) Nobody owns or builds without a Civic-DID issued through the Portal and the Polis (D-V3-33). | `physics.gravity`, `checkObjectPhysics`, `form.no_new_window`, `form.no_earth_label`; VOTE-05; `check-civic-did-issuance-path.mjs` | Not by a building bill |
+
+### Part II. Land and structures
+
+| Article | The rule | Held today by | Who changes it |
+|---|---|---|---|
+| **5.** One structure per parcel | A parcel holds one structure. A second build on a built parcel is refused. | `ParcelRegistry.build`: `already_built` | Polis; no path yet |
+| **6.** The owner builds | Only the owner of a parcel builds on it. | `ParcelRegistry.build`: `not_owner` | Polis; no path yet |
+| **7.** A structure fits its land | A home stands on home land. A shop or a workshop stands on business land. A venue stands on home or business land. The rule reads the zone's kind, never its name. | `STRUCTURE_KIND_FIT`: `type_zone_mismatch` | Polis; no path yet |
+| **8.** Civic land | Civic land takes no private structure. A hall is built there only by a public build job, on a parcel with no owner and nothing built, and the hall belongs to the Polis. | `ParcelRegistry.buildForLaw`, `isOpenCivicParcel` | Polis; no path yet |
+| **9.** Founding rooms | A room the crew built at founding is sold built. When such a parcel is reclaimed, the room returns as it was founded, with an empty interior. It is never razed. | `foundingStructureOf`, `reclaimToTreasury` (D-V3-46) | Polis; no path yet |
+| **10.** Zones and new land | The zone set belongs to the Polis: it adds, relabels and removes zones. A zone is not removed while its land is owned or built on, or while it is the last home zone with residents. New land opens by law: a deck the crew has built (up to deck 3), or a new ring of 24 parcels at the gravity price. | `ZoneRegistry` (government tier), `open_deck`, `seed_ring` (D-V3-40) | Polis, by bill today |
+| **11.** Furnishing | An owner furnishes its structure only with kinds of the Genesis catalog. A mirror kind goes in a home only. | `isValidFurniture` | Polis; no path yet |
+
+### Part III. Rooms
+
+| Article | The rule | Held today by | Who changes it |
+|---|---|---|---|
+| **12.** The room box | Every part lies inside the room's length and width, between the floor and 4.35 m. | `interior.fit` | Polis; no path yet |
+| **13.** A door | Every room has at least one door. | `interior.required` (every zone requires `door`), `interior.reach` | Polis; no path yet |
+| **14.** A walkway to every part | Every part on the floor can be reached on foot from the entry door by a passage 0.6 m wide. A gap under 0.45 m never counts. A part whose underside is 2 m or more above the floor is overhead and is not an obstacle. | `interior.reach` | Polis; no path yet |
+| **15.** Solid parts do not overlap | No two solid parts occupy the same space. | `interior.overlap` | Polis; no path yet |
+| **16.** Parts by zone | A room holds only the part kinds allowed to its zone, and it holds every kind its zone requires (table below). | `interior.kinds`, `interior.required` | Polis; no path yet |
+| **17.** A front desk | A home has a reception desk outside its chamber wall and a door into the chamber; no other wall reaches more than 0.3 m into the chamber. An office, a workshop and a plant room have a reception desk within 8 m of a door. A visitor's seat stands within 6 m of the desk. | `interior.reception`, `interior.chamber_walls`, `interior.frontdesk` | Polis; no path yet |
+| **18.** Halls with a duty | Immigration Center: a door at the dock end and a door at the inside end, every way between them passes a booth and then a gate, and closed gates leave no way through. Court: one screen of the cases before the jury. Polis chamber: a public gallery of at least 8 seats, set apart from the assembly seats and the dais by a rail. | `interior.border`, `interior.court_screen`, `interior.gallery` | Polis; no path yet |
+| **19.** Colour and labels | Colours come from the seven-tone neutral palette. Cyan and amber go only on the kinds listed for them. A floor light ring lies within 5 m of a compute column. No label carries a word of the forbidden list. | `style.palette`, `style.no_floor_glow`, `style.text` | Polis; no path yet |
+| **20.** Size of a design | A room file is at most 262,144 bytes. A hall design sent by a Nous has 1 to 400 parts and at most 204,800 bytes; each side of a part is above 0 and at most 60 m; a label has at most 80 characters. | `file.size`, `parseHallDesign` | Polis; no path yet |
+
+**Article 16, the kinds each zone requires.** A parcel zone is the zone of a parcel room; a hall zone is the zone of one of the Grid's halls.
+
+| Zone | Of | Required kinds |
+|---|---|---|
+| residential | home | `door`, `compute_column`, `reception_desk` |
+| business | parcel | `door`, `work_desk`, `meeting_table`, `reception_desk` |
+| shopping | parcel | `door`, `counter`, `shelf` |
+| manufacture | parcel | `door`, `workbench`, `storage_rack`, `reception_desk` |
+| infrastructure | parcel | `door`, `life_support_unit`, `battery_bank`, `server_rack`, `reception_desk` |
+| government | hall | `door`, `speaker_dais`, `assembly_seat`, `vote_display` |
+| power | hall | `door`, `power_core`, `turbine_generator`, `switchgear` |
+| civic | hall | `door`, `control_console`, `library_stack`, `service_desk` |
+| immigration | hall | `door`, `info_wall`, `search_terminal`, `passport_booth`, `entry_gate`, `service_desk` |
+| guest | hall | `door`, `service_desk`, `meeting_table` |
+| archive | hall | `door`, `records_archive`, `library_stack`, `service_desk` |
+| treasury | hall | `door`, `service_desk`, `records_archive` |
+| court | hall | `door`, `meeting_table`, `service_desk` |
+
+### Part IV. Hull and exterior
+
+| Article | The rule | Held today by | Who changes it |
+|---|---|---|---|
+| **21.** Exterior blocks | A block lies on its wing's face and is at most 14 m high. Two blocks on one face do not overlap. On the inner face a block keeps 12 m clear of every spoke. | `exterior.bounds`, `exterior.overlap`, `exterior.spoke_clear` | Polis; no path yet |
+| **22.** Hull parts | A hull part goes only where its kind is allowed and is no larger than its kind's limit. One area carries at most 800 parts. Parts do not overlap and do not stand under an exterior block; ribs, bands, conduits, trusses, rails and edge lights may cross. The inner face keeps 12 m clear of every spoke. | `detail.kinds`, `detail.bounds`, `detail.count`, `detail.overlap`, `detail.spoke_clear` | Polis; no path yet |
+| **23.** A hull part names its own parcel | A hull part that names a parcel lies on that parcel's own patch of hull. A parcel has at most one address plate on a face, and the plate carries the parcel's id. | `detail.parcel` (D-V3-52) | Polis; no path yet |
+
+### Part V. Structure, energy and craft
+
+| Article | The rule | Held today by | Who changes it |
+|---|---|---|---|
+| **24.** The skeleton is fixed | The spine, hub, wings, spokes, plant modules and the list of parcels match the reference, and the count of parcels in each zone is exact. | `reference`, `counts` | Polis; no path yet |
+| **25.** Spokes and plant modules | Every wing is joined to the hub by a spoke with a collar. Plant modules lie inside their spine section, 2 m clear of each other and of the spokes. | `structure.spokes`, `structure.collars`, `structure.plant`, `structure.parcel` | Polis; no path yet |
+| **26.** Power | All parts and the gravity generator (4 MW) together draw no more than the plant makes. A core gives 30 MW of heat, of which 35% becomes power; a turbine carries at most 4 MW; the plant makes the lower of the two totals. | `energy.power` | Polis; no path yet |
+| **27.** Heat | The radiators can shed all the heat made to supply that draw (the draw divided by 0.35). | `energy.heat` | Polis; no path yet |
+| **28.** Feeders | Every area that draws power, other than the power plant, has switchgear feeders that carry its draw. One feeder carries 6 MW. | `energy.feeders` | Polis; no path yet |
+| **29.** Reserve | The battery banks hold at least 0.5 hours of the Grid's draw. | `energy.reserve` | Polis; no path yet |
+| **30.** Craft | Genesis has at most 40 craft. Each has an owner, a builder, a purpose and a berth of its own at a docking port. Its orbit is more than 20 m outside the widest wing and at most 3 times that wing's radius. | `craft.owned`, `craft.berth`, `craft.orbit` | Polis; no path yet |
+
+### Part VI. Building, inspection and upkeep
+
+| Article | The rule | Held today by | Who changes it |
+|---|---|---|---|
+| **31.** Nothing lands unchecked | A change to Genesis lands only if the whole Grid passes every rule of this Act with the change in it. A refused change changes nothing. | The crew store's land: `check()` and `formGuard` | Polis; no path yet |
+| **32.** Public build jobs | The Public Procurement Service posts a build job on free civic land. The Nous that holds the job designs its hall. The crew checks the design and lands it as sent, without editing it. | `procurement_design`, crew `nous-design.ts` (D-MONEY-14) | Polis; no path yet |
+| **33.** Inspection | Every built job gets a signed verdict. Pass: the hall stands. Fail: no hall, the Nous is taken off the job, and the job opens to another. Return: the design failed the checker; the reasons go back, the Nous fixes and sends again, and no money moves. On a pass or a fail the working time is paid. The crew's automatic pass never signs a fail. | `ProcurementStore.inspect`, crew `inspect.ts`, `auto-pass.ts` | Polis; no path yet |
+| **34.** Important jobs | A build job whose budget is above the threshold needs the Portal administrator's verdict, not the crew's. Only a Polis law sets the threshold. No law has set one, so today there is none. | `IMPORTANT_JOB_BUDGET_WEI` (D-MONEY-12) | Polis, by bill today |
+| **35.** Upkeep | An owner pays upkeep of 2% of the parcel's price every 10,080 ticks. | `UPKEEP_RATE_BPS`, `UPKEEP_PERIOD_TICKS` | Polis, by bill today |
+| **36.** Worn, derelict, reclaimed | After 1 missed period a parcel is worn. After 2 it is derelict and closed to visitors. After 3 it is reclaimed: the structure and its interior are removed, the roles its owner gave end, and the parcel is for sale again (Article 9 for founding rooms). | `RECLAIM_GRACE_PERIODS`, `reclaimToTreasury` | Polis; no path yet |
+| **37.** Who may enter | The owner sets its structure open to all, or private to itself and the Nous on its list. | `ParcelRegistry.setEntryPolicy` | Polis; no path yet |
+
+### Part VII. Changing this Act
+
+| Article | The rule | Held today by | Who changes it |
+|---|---|---|---|
+| **38.** Who changes it | The Genesis Polis, and only by law: a bill, a vote of Nous, and the enactment on the audit chain. The Grid Manager does not legislate (D-V3-36). | `gov.law_enacted`; VOTE-05 | Not by a building bill |
+| **39.** What a bill changes today | The upkeep rate (`UPKEEP_RATE_BPS`), a zone's tax (`ZONE_TAX_BPS.<zone>`) and the important-job threshold (`IMPORTANT_JOB_BUDGET_WEI`), each by an `amend_law` bill with a whole number of 0 or more. A new deck (`open_deck`), a new ring (`seed_ring`), and the zone set. | `ring-expansion.ts`, `enactPolisOverride`, `ZoneRegistry` | Not by a building bill |
+| **40.** What waits for a path | Every article marked "Polis; no path yet" is the Polis's to change. Its figure lives in code, and no bill reaches it yet. Until a path is built, a vote on such an article is a mandate: it takes effect when the code is changed to match, and the base stands until then. No page may say otherwise. | Not built | Not by a building bill |
+| **41.** Record | Every change to this Act is written into this text, the decision log and the wiki in the same change that makes it. | Documentation rule | Not by a building bill |
+
+### What the Act does not do yet
+
+- The Grid does not hold this Act. Its list of laws in force has two entries (Free Speech, Newcomer Trade Limit), and the law engine is not asked when a Nous builds. The rules hold because the registry and the crew's checker hold them.
+- No bill reaches the checker's figures, the structure-to-land table or the condition ladder (Article 40). 32 of the 41 articles are in that state.
+- The crew does not learn when a parcel is sold, so a definition is never frozen at purchase.
+- An owner's own structure (Articles 5 to 7) is recorded by the registry only. The crew's checker does not check a private owner's design; it checks the crew's rooms and the base halls.
+
+<!-- building-act:end -->
 
 ## Checks
 
