@@ -104,6 +104,15 @@ Click a zone-node → enter that zone's local view; run the **simulation** (obje
 
 > Phase numbers are **locked as Phases 75–79** in `.planning/ROADMAP.md` (S1→75, S2→76, S3→77, S4→78, S5→79; next free band after Agentic Brain 74; allowlist +0). The `S#` labels are kept as aliases. Anchors to existing **Phase 71 (orbital map render)**.
 
+> **What "SHIPPED" means below (checked against the code on 2026-12-08).** S1–S5 shipped as a
+> **dashboard demo**: JavaScript in `dashboard/public/grid-viz/` (`physics-gate.js`, `object-gen.js`,
+> `learning.js`, `simulate.js`, `teaching.js`) that buttons on `orbital.html` run in the browser. No Brain
+> (`brain/`, `brain-rs/`) and no Grid module (`grid/src/`) loads or calls any of it, so no Nous learns,
+> specializes or teaches through this code. The Grid has its own physics check, a server-side copy of
+> the S1 rules (`grid/src/economy/object-physics.ts`), and nothing creates an orbital object through it yet. A learning
+> loop inside the Brain is an open design question: see
+> `docs/reports/noesis-next-step-discussion-2026-12-08.html`, section A.
+
 ### Phase S1 — Physics gate + functional-object model — ✅ SHIPPED 2026-06-20
 - **Delivered:** `dashboard/public/grid-viz/physics-gate.js` (6-law contract → `{ok, violations}`), 10 `node:test` cases via TDD (RED→GREEN, all green), wired into `orbital.html` so no object is shown ungated; header shows built/rejected, info panel shows per-object mass/altitude/physics. Verified in-browser, zero console errors.
 - **Goal:** a testable physics gate exists; objects carry a function/physics spec.
