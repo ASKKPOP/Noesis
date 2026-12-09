@@ -50,7 +50,7 @@ const SHELL: V3 = [0.75, 0.72, 0.66];
 const DARK: V3 = [0.18, 0.19, 0.17];
 const GUN: V3 = [0.26, 0.27, 0.25];
 const CYAN: V3 = [0.2, 0.21, 0.2];
-const AMBER: V3 = [1.0, 0.54, 0.23];
+const AMBER: V3 = [0.22, 0.22, 0.21];
 const TANK: V3 = [0.73, 0.7, 0.64];
 const FIN: V3 = [0.6, 0.58, 0.53];
 // hull finishes (names kept from D-V3-55; the tones are the image's): sand, warm titanium, umber, soot, rust, dust, oxide red, dark umber, taupe
@@ -106,8 +106,9 @@ struct Form<'a> {
 impl Form<'_> {
     /// One box of the mass: x0..x1 along, z0..z1 across, from f0 to f1 of the height over the mount line.
     #[allow(clippy::too_many_arguments)]
-    fn bx(&mut self, x0: f64, x1: f64, z0: f64, z1: f64, f0: f64, f1: f64, col: V3, glow: bool) {
-        self.out.push(FormPart { prim: FormPrim::Box, c: [(x0 + x1) / 2.0, self.y0 + self.hy * (f0 + f1) / 2.0, (z0 + z1) / 2.0], s: [x1 - x0, self.hy * (f1 - f0), z1 - z0], col, glow });
+    fn bx(&mut self, x0: f64, x1: f64, z0: f64, z1: f64, f0: f64, f1: f64, col: V3, _glow: bool) {
+        // operator 2026-12-09: no lit strip on a form; every part takes the sun and the shadow
+        self.out.push(FormPart { prim: FormPrim::Box, c: [(x0 + x1) / 2.0, self.y0 + self.hy * (f0 + f1) / 2.0, (z0 + z1) / 2.0], s: [x1 - x0, self.hy * (f1 - f0), z1 - z0], col, glow: false });
     }
     /// A cell's finish: mostly the block's hull, some in its second hull finish, a few in its trim.
     fn tone(&self, k: i64) -> V3 {

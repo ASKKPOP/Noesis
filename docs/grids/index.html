@@ -1291,7 +1291,7 @@ const CARGO = [[0.3, 0.3, 0.28], [0.43, 0.42, 0.38], [0.76, 0.73, 0.67], [0.22, 
 const BANDS = [[0.24, 0.24, 0.22], [0.42, 0.41, 0.37], [0.5, 0.46, 0.39], [0.18, 0.19, 0.17]];
 // operator 2026-12-09 (D-V3-58): no white and no light grey on any surface; every base colour is from the reference
 // image: sunlit sand, sand, taupe, umber, charcoal and soot, with rust and oxide red as the only accents
-const POD = [0.79, 0.76, 0.7], SHELL = [0.75, 0.72, 0.66], DARK = [0.18, 0.19, 0.17], GUN = [0.26, 0.27, 0.25], CYAN = [0.2, 0.21, 0.2], AMBER = [1, 0.54, 0.23], TANK = [0.73, 0.7, 0.64], FIN = [0.6, 0.58, 0.53];
+const POD = [0.79, 0.76, 0.7], SHELL = [0.75, 0.72, 0.66], DARK = [0.18, 0.19, 0.17], GUN = [0.26, 0.27, 0.25], CYAN = [0.2, 0.21, 0.2], AMBER = [0.22, 0.22, 0.21], TANK = [0.73, 0.7, 0.64], FIN = [0.6, 0.58, 0.53];
 // hull finishes (the names are kept from D-V3-55; the tones are the image's): sand, warm titanium, umber, soot, rust, dust, oxide red, dark umber, taupe
 const IVORY = [0.7, 0.67, 0.61], TITAN = [0.64, 0.61, 0.55], SLATE = [0.42, 0.41, 0.37], CARBON = [0.12, 0.11, 0.1], COPPER = [0.24, 0.24, 0.22], GOLD = [0.58, 0.53, 0.45], OXIDE = [0.16, 0.16, 0.15], TEAL = [0.33, 0.33, 0.3], STEEL = [0.54, 0.53, 0.48];
 // per wing: the hull finishes, the trim finishes (ribs, caps, belts) and the light
@@ -1310,7 +1310,7 @@ function blockForm(wing, b, hh) {
   const pick = (list, k) => list[Math.min(list.length - 1, Math.floor(hh(k) * list.length))];
   const hull = pick(fin.hull, 91), hull2 = pick(fin.hull, 93), trim = pick(fin.trim, 92), kind = Math.min(2, Math.floor(hh(90) * 3));
   // one box of the mass: x0..x1 along, z0..z1 across, from f0 to f1 of the height over the mount line
-  const box = (x0, x1, z0, z1, f0, f1, col, glow) => out.push({ p: 'box', c: [(x0 + x1) / 2, y0 + hy * (f0 + f1) / 2, (z0 + z1) / 2], s: [x1 - x0, hy * (f1 - f0), z1 - z0], col, glow: !!glow });
+  const box = (x0, x1, z0, z1, f0, f1, col, glow) => out.push({ p: 'box', c: [(x0 + x1) / 2, y0 + hy * (f0 + f1) / 2, (z0 + z1) / 2], s: [x1 - x0, hy * (f1 - f0), z1 - z0], col, glow: false }); // operator 2026-12-09: no lit strip on a form; every part takes the sun and the shadow
   // a cell's finish: mostly the block's hull, some in its second hull finish, a few in its trim
   const tone = k => { const v = hh(k); return v < 0.18 ? trim : v < 0.45 ? hull2 : hull; };
   // a thin light lying on a top at height f: along x, 0.7 of the span x0..x1, in the middle of z0..z1
