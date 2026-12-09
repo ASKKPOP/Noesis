@@ -84,6 +84,10 @@ Built(c, n, w) == /\ cst[c] = "active" /\ taker[c] = n
 
 (* (the old fail-back-to-active is gone: a fail fires — see Inspect) *)
 
+\* P-DEBTWORK-08 (owner 2026-12-09, "pay per hall"): a pass pays the job's whole escrow (its wage),
+\* a fail only the working time.
+JobPay(c, pass) == IF pass THEN escrow[c] ELSE work[c]
+
 \* splitWage: walk the debts oldest first, paying each while the wage lasts.
 RECURSIVE Split(_, _, _, _)
 Split(n, k, left, o) ==
@@ -92,8 +96,8 @@ Split(n, k, left, o) ==
              pay == IF Debtor[i] = n THEN (IF o[i] < left THEN o[i] ELSE left) ELSE 0
          IN Split(n, k + 1, left - pay, [o EXCEPT ![i] = @ - pay])
 
-\* The crew's verdict. Pass or fail, the working time is paid from the escrow, debts first; the rest
-\* of the escrow goes back to the treasury. Pass settles the job; fail fires the taker from it and
+\* The crew's verdict. A pass pays the whole wage (owner 2026-12-09, "pay per hall"), a fail the
+\* working time; from the escrow, debts first; the rest of the escrow goes back to the treasury. Pass settles the job; fail fires the taker from it and
 \* opens it again.
 Inspect(c, pass, signer, who) ==
     /\ cst[c] = "built"
@@ -103,13 +107,13 @@ Inspect(c, pass, signer, who) ==
     /\ portalDeciders' = IF signer = "portal" THEN portalDeciders \cup {who} ELSE portalDeciders
     /\ judgedBy' = [judgedBy EXCEPT ![c] = @ \cup {signer}]
     /\ LET n == taker[c]
-           r == Split(n, 1, work[c], owed)
+           r == Split(n, 1, JobPay(c, pass), owed)
            got(m) == SumF([i \in Ious |-> IF Creditor[i] = m /\ Debtor[i] = n THEN owed[i] - r.owed[i] ELSE 0], Ious)
        IN /\ owed' = r.owed
           /\ bal' = [m \in Nous |-> bal[m] + got(m) + (IF m = n THEN r.left ELSE 0)]
           /\ fired' = IF pass THEN fired ELSE [fired EXCEPT ![c] = @ \cup {n}]
           /\ taker' = IF pass THEN taker ELSE [taker EXCEPT ![c] = "none"]
-    /\ treasury' = treasury + (escrow[c] - work[c])
+    /\ treasury' = treasury + (escrow[c] - JobPay(c, pass))
     /\ escrow' = [escrow EXCEPT ![c] = 0]
     /\ cst' = [cst EXCEPT ![c] = IF pass THEN "settled" ELSE "open"]
     /\ paid' = [paid EXCEPT ![c] = @ + 1]
@@ -153,8 +157,11 @@ RevokeKeepsDebts == [][role' # role => owed' = owed]_vars
 PaidOnlyFromBuilt == [][\A c \in Contracts : paid'[c] > paid[c] => cst[c] = "built"]_vars
 \* P-DEBTWORK-04: a taken job must be finished — it stays live until the crew passes it.
 MustFinish == [][\A c \in Contracts : cst[c] = "active" => cst'[c] \in {"active", "built"}]_vars
-\* P-DEBTWORK-08: pass or fail, exactly the work's pay leaves the escrow for the worker's side.
-WorkIsPaid == [][\A c \in Contracts : paid'[c] > paid[c] => treasury' = treasury + escrow[c] - work[c]]_vars
+\* P-DEBTWORK-08: a pass sends the whole wage to the worker's side (nothing back to the treasury);
+\* a fail exactly the working time's pay, the rest back.
+WorkIsPaid == [][\A c \in Contracts : paid'[c] > paid[c] =>
+                    treasury' = treasury + escrow[c] - (IF cst'[c] = "settled" THEN escrow[c] ELSE work[c])]_vars
+PassPaysWage == [][\A c \in Contracts : (paid'[c] > paid[c] /\ cst'[c] = "settled") => treasury' = treasury]_vars
 \* P-DEBTWORK-10: every verdict on a job came from its required inspector.
 \* P-DEBTWORK-11: every Portal verdict was asked for by a Portal administrator.
 OnlyAdminsDecide == portalDeciders \subseteq Admins
