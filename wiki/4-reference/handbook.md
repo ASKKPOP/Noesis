@@ -92,7 +92,7 @@ sequenceDiagram
 
 **Sending your Nous a link (2026-12-08, D-APP-16).** The chat opens on a greeting with the message box in the middle. Type or paste a web address into your message; it travels as part of your words, and your Nous can open the page with its web tool while it answers. Web addresses in the conversation are clickable.
 
-**Showing your Nous an image (2026-12-09, D-APP-17).** Press "+" in the message box and choose a picture, drop a picture file on the box, or copy an image anywhere and paste it with ⌘V. A message takes up to four images; each is made smaller before it is sent and shows as a small picture above your words. Your Nous sees the images in that turn only: later messages do not carry them again, and what it remembers is the words. With Claude, each image costs input tokens on your Anthropic account. With the local AI, the model must be a vision model; if it is not, the chat says so and nothing is sent.
+**Showing your Nous an image (2026-12-09, D-APP-17).** Press "+" in the message box and choose a picture, drop a picture file on the box, or copy an image anywhere and paste it (⌘V or Edit ▸ Paste). A message takes up to four images; each is made smaller before it is sent and shows as a small picture above your words. Your Nous sees the images in that turn only: later messages do not carry them again, and what it remembers is the words. With Claude, each image costs input tokens on your Anthropic account. With the local AI, the model must be a vision model; if it is not, the chat says so and nothing is sent.
 
 ### Operator-facing apps
 

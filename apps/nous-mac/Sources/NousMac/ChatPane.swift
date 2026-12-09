@@ -15,7 +15,6 @@ struct ChatPane: View {
     /// Images waiting to go with the next message (D-APP-17), and why one could not be added.
     @State private var attached: [ChatImages.Attached] = []
     @State private var imageNote: String?
-    @State private var pasteWatch: Any?
     @AppStorage("detailsPanelShown") private var panelShown = true
 
     var body: some View {
@@ -36,8 +35,8 @@ struct ChatPane: View {
                 DetailsPanelButton(shown: $panelShown)
             }
         }
-        .onAppear { composing = true; watchPaste() }
-        .onDisappear(perform: stopWatchingPaste)
+        .onAppear { composing = true; ChatPaste.images = pasteImages }
+        .onDisappear { ChatPaste.images = nil }
         .sheet(item: $app.connectorToAdd) { c in
             AddConnectorSheet(existing: app.connectorNames, prefill: c) { app.saveChatConnector($0, $1) }
         }
@@ -265,27 +264,20 @@ struct ChatPane: View {
         composing = true
     }
 
-    /// ⌘V in the message box: a copied image is attached (P-CHATIMG-05); anything else is pasted as text.
-    /// The message box is a text field, which pastes only text, so the key is watched while the chat shows.
-    private func watchPaste() {
-        guard pasteWatch == nil else { return }
-        pasteWatch = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-            guard composing, event.charactersIgnoringModifiers?.lowercased() == "v",
-                  event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command else { return event }
-            let board = NSPasteboard.general
-            let files = (board.readObjects(forClasses: [NSURL.self], options: [
-                .urlReadingFileURLsOnly: true, .urlReadingContentsConformToTypes: [UTType.image.identifier],
-            ]) as? [URL]) ?? []
-            let picture = board.data(forType: .png) ?? board.data(forType: .tiff)
-            guard ChatImages.pasteIsImages(files: files.count, picture: picture != nil, text: board.string(forType: .string)) else { return event }
-            if files.isEmpty { addPictures([(name: "The copied image", data: picture)]) } else { addImages(files) }
-            return nil
-        }
-    }
-
-    private func stopWatchingPaste() {
-        if let pasteWatch { NSEvent.removeMonitor(pasteWatch) }
-        pasteWatch = nil
+    /// Paste (Edit ▸ Paste or ⌘V) while the chat shows: a copied image is attached (P-CHATIMG-05) and the
+    /// answer is true; anything else is left to the Mac's own paste. The message box is a text field, which
+    /// pastes only text, so the app's Paste command asks here first (`ChatPaste`).
+    private func pasteImages() -> Bool {
+        // Another text box has the cursor (not the message box): the paste is its own.
+        if !composing, NSApp.keyWindow?.firstResponder is NSText { return false }
+        let board = NSPasteboard.general
+        let files = (board.readObjects(forClasses: [NSURL.self], options: [
+            .urlReadingFileURLsOnly: true, .urlReadingContentsConformToTypes: [UTType.image.identifier],
+        ]) as? [URL]) ?? []
+        let picture = board.data(forType: .png) ?? board.data(forType: .tiff)
+        guard ChatImages.pasteIsImages(files: files.count, picture: picture != nil, text: board.string(forType: .string)) else { return false }
+        if files.isEmpty { addPictures([(name: "The copied image", data: picture)]) } else { addImages(files) }
+        return true
     }
 
     // MARK: Voice input (D-APP-14)
@@ -526,5 +518,18 @@ struct ChatThumb: View {
         .clipShape(RoundedRectangle(cornerRadius: 10))
         .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.secondary.opacity(0.25)))
         .accessibilityLabel("Attached image")
+    }
+}
+
+/// The app's Paste command (Edit ▸ Paste, ⌘V): the chat takes a copied image; everything else is the
+/// Mac's own paste, sent to whatever has the cursor.
+@MainActor
+enum ChatPaste {
+    /// Set by the chat while it shows: attaches the clipboard's images and says whether it did.
+    static var images: (() -> Bool)?
+
+    static func paste() {
+        if images?() == true { return }
+        NSApp.sendAction(#selector(NSText.paste(_:)), to: nil, from: nil)
     }
 }
