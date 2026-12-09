@@ -65,7 +65,13 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
-  <h2>studio (B) — 2026‑12‑09 · Three new part kinds; Genesis passes 50 and 51: DID readers and valve manifolds</h2>
+  <h2>2026-12-09 · Genesis pass 54: floor light rings, on the operator’s word</h2>
+<ul>
+    <li><b>Decision</b> (operator, 2026-12-09, “Yes, allow them”): the floor light rings the space definitions name may be built. The builder’s <code>style.no_floor_glow</code> now passes a floor <code>light_ring</code> whose label says what it marks; an unlabelled floor ring is still only the compute column’s glow and stays within 5 m of it; a label never lets a floor ring take the column’s cyan. Builder PR 167 (<code>36f6b1b</code>), P‑GLOW‑01/02: Lean <code>Glow.lean</code> (8 theorems), fast‑check 1,000 cases × 2 seeds, both shown able to fail; TLA+ N/A (V‑9.2, a pure function). Wiki: Building Act rule 19.</li>
+    <li><b>Pass 54</b> (run <code>nejfw7th59q8</code>, <code>5e1f88b</code>, claimed #748): 62 rings, append only, in nine rooms: 8 arm reach rings (<code>E‑06‑d1</code>), 12 duty‑pump rings (<code>P‑01‑d3</code>, <code>P‑02‑d3</code>), 4 core keep‑off rings (Power Hall), 32 reading‑island rings (<code>C‑04‑d2</code>), the Civic Center hub, the Court verdict ring, the Guest Hall meeting point, and the Commons Workshop’s two printer rings and arm ring. <code>crew verify</code> OK twice; live twice at <code>5e1f88b</code>, 0 failed.</li>
+    <li><b>Not built</b>, the part the ring marks is missing: the round model table (<code>B‑04‑d1</code>), paired A/B signing stations (<code>C‑02‑d1</code>, <code>C‑07‑d1</code>), duty/standby pump pairs (<code>P‑02‑d1</code>), a pickup spot (<code>C‑03‑d2</code>); and the Treasury ring “round the watch room” does not fit, since the room meets two hall walls.</li>
+</ul>
+<h2>studio (B) — 2026‑12‑09 · Three new part kinds; Genesis passes 50 and 51: DID readers and valve manifolds</h2>
   <p class="sub">Operator: “add new part kinds and keep going genesis building”. Kinds claimed on the stack first (#717, #718); placement files claimed per pass (#728, #731).</p>
   <ul>
     <li><b>Kinds</b> (builder PR 162, <code>f60223b</code>): <code>access_reader</code> (a DID reader beside a shut door, every zone, not solid), <code>valve_manifold</code> (isolation valves where a room’s coolant lines join the loop, the heat exchanger’s zones, solid and reached), <code>raised_deck</code> (the floor built up, business and residential, new rule <code>interior.deck_steps</code>: at most 1 m, reached by steps of at most 0.3 m). Properties P‑SPACEPARTS‑05, P‑DECK‑01…03 (fast‑check, 2,000 cases, seeds 20261209 and 424242; Lean <code>DeckSteps.lean</code>, 10 theorems, no sorry; TLA+ N/A, V‑9 reason 2). Suite 892/892 twice; five breaks on purpose each caught. crewd restarted on the Studio on it (#726).</li>
