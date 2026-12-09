@@ -30,7 +30,7 @@ jobs:
 
       - name: Swift tests, run 1
         working-directory: apps/nous-mac
-        run: swift --version && swift test
+        run: swift --version && ./patch-walletconnect.sh && swift test
 
       - name: Swift tests, run 2 (new seeds)
         working-directory: apps/nous-mac

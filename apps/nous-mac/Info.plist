@@ -19,5 +19,9 @@
          ID is public). Empty = the button says Google sign-in is not set up. build.sh fills it from
          NOUS_GOOGLE_CLIENT_ID when that is set. -->
     <key>NousGoogleClientID</key><string>650947093542-rj8fpekei86m9r4e50toqgppplspqu6s.apps.googleusercontent.com</string>
+    <!-- The WalletConnect (Reown) project the in-app Connect Wallet goes through (D-APP-18): public, not a
+         secret. Empty: Connect Wallet opens the browser instead. build.sh overwrites it with
+         NOUS_WALLETCONNECT_PROJECT_ID when that is set. -->
+    <key>NousWalletConnectProjectID</key><string></string>
 </dict>
 </plist>
