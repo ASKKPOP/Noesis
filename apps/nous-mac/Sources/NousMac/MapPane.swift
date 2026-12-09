@@ -25,12 +25,6 @@ struct MapPane: View {
                     .accessibilityLabel("Back to the map")
                 Button { browser.web.reload() } label: { Image(systemName: "arrow.clockwise") }
                     .accessibilityLabel("Reload")
-                Text(browser.current?.absoluteString ?? app.settings.mapURL)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                    .textSelection(.enabled)
                 if browser.loading { ProgressView().controlSize(.small) }
                 Spacer()
                 if case .signedIn = account.state {
