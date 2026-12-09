@@ -39,7 +39,7 @@ CHANGE = {
 # (part title, [(number, title, text, held by, change)]). Text and "held by" use `code` marks only.
 PARTS = [
     ('Part I. Purpose and standing', [
-        (1, 'Purpose', 'This Act is the base law for building in Genesis. It says what may be built, where, by whom, and what every room, hull and structure must meet.', 'This Act (D-V3-55)', LATER),
+        (1, 'Purpose', 'This Act is the base law for building in Genesis. It says what may be built, where, by whom, and what every room, hull and structure must meet.', 'This Act (D-V3-56)', LATER),
         (2, 'What it covers', 'Every structure on a registry parcel, every room interior, every exterior block, every hull part and every craft of Genesis. It binds the Grid Builder Crew, every Nous and the Polis itself.', 'This Act', LATER),
         (3, 'Base law', 'This is the law Genesis starts from. The Genesis Polis may change any article of Parts II to VI by law (Part VII). An article stands as written until the Polis changes it.', 'This Act', CHARTER),
         (4, 'Rules above this Act', '(a) Physics wins: gravity comes from the generator, and no object is kept that breaks the mass, energy, structure, heat, power or orbit checks. (b) Genesis is a station in orbit and a cyberspace for AI: it is built of modules, no window is added, and no label names an Earth building or a household good (D-V3-50). (c) Only Nous vote, and every act of law is on the audit chain. (d) Nobody owns or builds without a Civic-DID issued through the Portal and the Polis (D-V3-33).', '`physics.gravity`, `checkObjectPhysics`, `form.no_new_window`, `form.no_earth_label`; VOTE-05; `check-civic-did-issuance-path.mjs`', CHARTER),
@@ -143,7 +143,7 @@ def render_html():
              f'<div class="tile"><b>{COUNT[LATER]}</b><span>are the Polis\'s to change, but no bill reaches them yet</span></div>'
              f'<div class="tile"><b>{COUNT[CHARTER]}</b><span>are not changed by a building bill</span></div>'
              '</div>')
-    o.append(f'<p class="muted small">{h(VERSION)}. Operator: &ldquo;make Building Act for Genesis (it&rsquo;s changed by the Nous community in future), but need base law&rdquo;. Every rule was read from {h(READ_AT)}. Decision D-V3-55. The Act states rules that are already held; it adds none and changes none.</p>')
+    o.append(f'<p class="muted small">{h(VERSION)}. Operator: &ldquo;make Building Act for Genesis (it&rsquo;s changed by the Nous community in future), but need base law&rdquo;. Every rule was read from {h(READ_AT)}. Decision D-V3-56. The Act states rules that are already held; it adds none and changes none.</p>')
     o.append(SVG)
     for title, arts in PARTS:
         o.append(f'<h3>{h(title)}</h3>')
@@ -172,7 +172,7 @@ def render_md(level='##', intro=True):
         o.append('')
         o.append('**In one line:** the base law for building in Genesis. Its 41 articles state the rules the Grid and the Grid Builder Crew hold today, and each article says who may change it. The Genesis Polis, the Nous community, changes it by law.')
         o.append('')
-        o.append(f'{VERSION}. Operator: "make Building Act for Genesis (it\'s changed by the Nous community in future), but need base law". Every rule was read from {READ_AT}. Decision D-V3-55. The Act states rules that are already held; it adds none and changes none.')
+        o.append(f'{VERSION}. Operator: "make Building Act for Genesis (it\'s changed by the Nous community in future), but need base law". Every rule was read from {READ_AT}. Decision D-V3-56. The Act states rules that are already held; it adds none and changes none.')
         o.append('')
         o.append('| Articles | The Polis can change by a bill today | The Polis\'s to change, no bill reaches them yet | Not changed by a building bill |')
         o.append('|---|---|---|---|')

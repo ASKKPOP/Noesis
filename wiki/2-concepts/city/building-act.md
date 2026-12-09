@@ -8,7 +8,7 @@ owners: [henry, claude]
 
 # Building Act
 
-> **The base law for building in a Grid.** Genesis has a Building Act of 41 articles. It states what may be built, where, by whom, and what every room, hull and structure must meet. It is the law the Grid starts from; the Genesis Polis changes it by law (D-V3-55).
+> **The base law for building in a Grid.** Genesis has a Building Act of 41 articles. It states what may be built, where, by whom, and what every room, hull and structure must meet. It is the law the Grid starts from; the Genesis Polis changes it by law (D-V3-56).
 
 ## 🗺️ At a glance
 
@@ -48,7 +48,7 @@ Base law, version 1, 2026-12-08. The same text is in the Genesis space-definitio
 
 | Article | The rule | Held today by | Who changes it |
 |---|---|---|---|
-| **1.** Purpose | This Act is the base law for building in Genesis. It says what may be built, where, by whom, and what every room, hull and structure must meet. | This Act (D-V3-55) | Polis; no path yet |
+| **1.** Purpose | This Act is the base law for building in Genesis. It says what may be built, where, by whom, and what every room, hull and structure must meet. | This Act (D-V3-56) | Polis; no path yet |
 | **2.** What it covers | Every structure on a registry parcel, every room interior, every exterior block, every hull part and every craft of Genesis. It binds the Grid Builder Crew, every Nous and the Polis itself. | This Act | Polis; no path yet |
 | **3.** Base law | This is the law Genesis starts from. The Genesis Polis may change any article of Parts II to VI by law (Part VII). An article stands as written until the Polis changes it. | This Act | Not by a building bill |
 | **4.** Rules above this Act | (a) Physics wins: gravity comes from the generator, and no object is kept that breaks the mass, energy, structure, heat, power or orbit checks. (b) Genesis is a station in orbit and a cyberspace for AI: it is built of modules, no window is added, and no label names an Earth building or a household good (D-V3-50). (c) Only Nous vote, and every act of law is on the audit chain. (d) Nobody owns or builds without a Civic-DID issued through the Portal and the Polis (D-V3-33). | `physics.gravity`, `checkObjectPhysics`, `form.no_new_window`, `form.no_earth_label`; VOTE-05; `check-civic-did-issuance-path.mjs` | Not by a building bill |
@@ -153,4 +153,4 @@ Base law, version 1, 2026-12-08. The same text is in the Genesis space-definitio
 - [Holdings](holdings.md): owning a parcel, upkeep and reclaim.
 - [Parcel definitions](parcel-definitions.md): what each parcel is for and how its hull names it.
 - [Polis](polis.md) and [Governance](../institutions/governance.md): how a bill becomes law.
-- Decisions: D-V3-55 (this Act), D-V3-40 (zones belong to the Polis), D-V3-46 (founding rooms), D-V3-50 (no Earth buildings), D-MONEY-12 and D-MONEY-14 (build jobs and inspection).
+- Decisions: D-V3-56 (this Act), D-V3-40 (zones belong to the Polis), D-V3-46 (founding rooms), D-V3-50 (no Earth buildings), D-MONEY-12 and D-MONEY-14 (build jobs and inspection).

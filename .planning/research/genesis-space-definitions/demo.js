@@ -40,7 +40,10 @@
   // ---------- exteriors by wing (operator 2026-12-04, 12 references; analysis in EXTERIOR.md) ----------
   // Every wing has its own hull skin and module kit; every part has a job (see EXTERIOR.md). No windows, no brands,
   // no safety yellow, no status green; lights are the accent, dim cyan, warm white, and red for position.
-  const SKIN = { A: ['#e9e7e2', '#cbc8c1'], B: ['#eeece8', '#d2cfc8'], C: ['#5e4d40', '#45392f'], D: ['#dddbd6', '#bdbab3'], E: ['#41464d', '#2f3339'], F: ['#d3d6d8', '#b0b4b8'] };
+  const SKIN = { A: ['#e9e7e2', '#cbc8c1'], B: ['#b5a892', '#9c907b'], C: ['#5e4d40', '#45392f'], D: ['#8a95a3', '#727c89'], E: ['#3b4047', '#2b2f35'], F: ['#cfd3d6', '#b0b4b8'] };
+  // hull finishes per wing (2026-12-08, D-V3-55): a module takes one by its parcel's hash, so a wing is not one paint
+  const HULL_FINISH = { A: ['#eeece7', '#ded4bd', '#66798f', '#a3998a'], B: ['#a3998a', '#efede9', '#26292e', '#66798f', '#cc9e4d'], D: ['#ded4bd', '#8c4033', '#ededeb', '#66798f', '#a3998a'], E: ['#4a4f57', '#8a9199', '#8c4033', '#a3998a'], F: ['#f1f1ef', '#cc9e4d', '#336673', '#c9ccd0', '#b87347'] };
+  const hullFinish = (d, w, k) => { const f = HULL_FINISH[w]; return f[Math.floor(rnd(d, 'fin' + k) * f.length) % f.length]; };
   const CARGO = ['#d9692e', '#2f8f9d', '#e6dac0', '#4a5563', '#8a4a2a', '#c0563a', '#3d7a8a'];
   function cylX(ctx, P, x0, x1, yc, zc, r, col, bands, opt) {   // a cylinder lying along the wing (opt.facets: armour)
     opt = opt || {}; const n = opt.facets || 12, fs = [], st = (opt.facets ? 2 * Math.PI / n : Math.PI / n), a0 = opt.facets ? -Math.PI / 2 : -Math.PI / 4, cnt = opt.facets ? n : n;
@@ -84,7 +87,7 @@
     if (w === 'A') {   // hab wing: a white hab pod per home and its small annex pod, on saddles, a conduit and a link mast
       const x0 = 3, x1 = L - 3;
       for (let x = x0 + 2; x < x1 - 1; x += 7) { block(ctx, P, { x0: x - 0.6, x1: x + 0.6, y0: 9, y1: 19, z0: 0, z1: 2.2 }, '#8f949b', 0.2); }
-      cylX(ctx, P, x0, x1, 14, 6.4, 5.6, '#eeece7', [[(x0 + x1) / 2 - 1, (x0 + x1) / 2 + 1, acc]]);
+      cylX(ctx, P, x0, x1, 14, 6.4, 5.6, hullFinish(d, 'A', 0), [[(x0 + x1) / 2 - 1, (x0 + x1) / 2 + 1, acc]]);
       for (let x = x0 + 6; x < x0 + 4 + (x1 - x0) * 0.42; x += 6) block(ctx, P, { x0: x - 0.5, x1: x + 0.5, y0: 24.5, y1: 29.5, z0: 0, z1: 1.2 }, '#8f949b', 0.2);
       cylX(ctx, P, x0 + 4, x0 + 4 + (x1 - x0) * 0.42, 27, 3.6, 3.2, '#e6e3dc', [[x0 + 5, x0 + 5.8, acc]]);
       cylX(ctx, P, 1.5, L - 1.5, 34, 0.9, 0.7, '#9aa1ab');
@@ -94,7 +97,7 @@
       for (let i = 0; i < n; i++) { const xa = 3 + i * (len + gap);
         if (i > 0) { const xg = xa - gap; for (let t = 0; t < 4; t++) line(ctx, P, [xg, 12 + t * 3, 3 + (t % 2) * 5], [xg + gap, 12 + (t + 1) * 3, 3 + ((t + 1) % 2) * 5], '#3a3f46', big ? 2 : 1.2); block(ctx, P, { x0: xg + 0.5, x1: xg + gap - 0.5, y0: 14, y1: 22, z0: 0, z1: 4 }, '#3a3f46', 0.3); }
         for (let x = xa + 2; x < xa + len - 1; x += 6) block(ctx, P, { x0: x - 0.6, x1: x + 0.6, y0: 11, y1: 25, z0: 0, z1: 2 }, '#3a3f46', 0.2);
-        cylX(ctx, P, xa, xa + len, 18, 8.2, 7.4, '#efede9', [[xa + len * 0.5 - 0.4, xa + len * 0.5 + 0.4, '#3a3f46']], { facets: 8, seams: acc, big }); }
+        cylX(ctx, P, xa, xa + len, 18, 8.2, 7.4, hullFinish(d, 'B', i), [[xa + len * 0.5 - 0.4, xa + len * 0.5 + 0.4, '#3a3f46']], { facets: 8, seams: acc, big }); }
       block(ctx, P, { x0: 3, x1: L - 3, y0: 34, y1: 37, z0: 0, z1: 1.6 }, '#3a3f46', 0.2);
       { const cx = L - 6, cy = 36, z = 6; line(ctx, P, [cx, cy, 1.6], [cx, cy, z], '#c9cdd4', big ? 2 : 1.2); ctx.beginPath(); for (let t = 0; t <= 20; t++) { const a = t / 20 * Math.PI * 2, q = P(cx + Math.cos(a) * 2.2, cy + Math.sin(a) * 1.2, z + Math.sin(a) * 1.4); t ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); } ctx.fillStyle = '#e8e6e1'; ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.stroke(); }
       mast(ctx, P, 5, 36, 10 + 4 * R('m'), big);
@@ -109,15 +112,20 @@
     } else if (w === 'D') {   // cylinder hab ring: banded modules joined end to end, ribbed rings, a truss bridge, valve wheels
       const band = ['#b0613a', '#4f6d8a', '#8a6a4a', '#6b5b7b'][Math.floor(R('band') * 4)], n = L > 44 ? 3 : 2, len = (L - 6 - 2 * (n - 1)) / n;
       for (let x = 3; x < L - 3; x += 4) { line(ctx, P, [x, 31, 0], [x, 31, 4], '#8d9298', big ? 1.6 : 1); line(ctx, P, [x, 31, 4], [x + 4, 31, 4], '#8d9298', big ? 1.6 : 1); line(ctx, P, [x, 31, 0], [x + 4, 31, 4], 'rgba(141,146,152,.7)', 0.7); }
-      for (let i = 0; i < n; i++) { const xa = 3 + i * (len + 2); cylX(ctx, P, xa, xa + len, 16, 6.2, 5.4, '#e2e0db', [[xa + 0.6, xa + 1.6, band], [xa + len - 1.6, xa + len - 0.6, '#9da1a6']]); if (i < n - 1) cylX(ctx, P, xa + len, xa + len + 2, 16, 6.2, 2.4, '#9da1a6'); }
+      for (let i = 0; i < n; i++) { const xa = 3 + i * (len + 2); cylX(ctx, P, xa, xa + len, 16, 6.2, 5.4, hullFinish(d, 'D', i), [[xa + 0.6, xa + 1.6, band], [xa + len - 1.6, xa + len - 0.6, '#9da1a6']]); if (i < n - 1) cylX(ctx, P, xa + len, xa + len + 2, 16, 6.2, 2.4, '#9da1a6'); }
       cylX(ctx, P, 2, L - 2, 26, 1.1, 0.8, '#b9bcc0');
       for (let x = 6; x < L - 4; x += 9) valve(ctx, P, x, 26.9, 1.9, big);
-    } else if (w === 'E') {   // industrial hull: dark halls, heat vents, fan radiators, a gantry crane and a robot arm
+    } else if (w === 'E') {   // industrial hull: foundry hulls and heat stacks, a gantry crane and a robot arm
       const n = L > 44 ? 3 : 2, len = (L - 6 - 2 * (n - 1)) / n;
       for (let i = 0; i < n; i++) { const xa = 3 + i * (len + 2), h = 6 + 4 * R('eh' + i);
         if (i > 0) cylX(ctx, P, xa - 2, xa, 12, 2.2, 1.1, '#6b7078');
-        block(ctx, P, { x0: xa, x1: xa + len, y0: 5, y1: 30, z0: 0, z1: h }, '#4a5058', 2.0, (bb, c) => { for (let yy = bb.y0 + c + 2; yy < bb.y1 - c - 1; yy += 3) line(ctx, P, [bb.x0 + c, yy, bb.z1 + 0.02], [bb.x1 - c, yy, bb.z1 + 0.02], 'rgba(0,0,0,.35)', 0.7); line(ctx, P, [bb.x1, bb.y0 + c, bb.z1 - c], [bb.x1, bb.y1 - c, bb.z1 - c], acc, big ? 1.6 : 0.9); line(ctx, P, [bb.x0 + c, bb.y1, bb.z1 - c], [bb.x1 - c, bb.y1, bb.z1 - c], acc, big ? 1.6 : 0.9); for (let xx = bb.x0 + 2; xx < bb.x1 - 3; xx += 4) for (let k = 0; k < 3; k++) line(ctx, P, [xx, bb.y1 + 0.02, bb.z0 + 1 + k * 0.45], [xx + 2.2, bb.y1 + 0.02, bb.z0 + 1 + k * 0.45], '#ff8a3a', big ? 1.4 : 0.8); for (let k = 0; k < 4; k++) line(ctx, P, [bb.x1 + 0.02, bb.y0 + 3, bb.z0 + 1.2 + k * 0.5], [bb.x1 + 0.02, bb.y0 + 9, bb.z0 + 1.2 + k * 0.5], '#ff8a3a', big ? 1.6 : 0.9); for (let xx = bb.x0 + 1; xx < bb.x1 - 1; xx += 1.2) line(ctx, P, [xx, bb.y1 + 0.02, bb.z0 + 0.6], [xx, bb.y1 + 0.02, bb.z1 - 1], 'rgba(0,0,0,.35)', 0.6); });
-        fanDisc(ctx, P, xa + len / 2, 17, h + 0.05, Math.min(len, 25) * 0.22, acc, big); }
+        // a machine, not a hall (2026-12-08, D-V3-55): a framed eight-sided foundry hull with radiator fins along its back, or a
+        // manifold with two heat stacks
+        const hc = hullFinish(d, 'E', i), dk = '#26292e';
+        if (i % 2 === 0) { cylX(ctx, P, xa + 1.5, xa + len - 1.5, 17, 5.2, 5, hc, [0.25, 0.5, 0.75].map(f => [xa + len * f, xa + len * f + 0.6, dk]), { facets: 8, seams: '#ff8a3a', big });
+          for (let x = xa + len * 0.2; x < xa + len * 0.8; x += 1.4) block(ctx, P, { x0: x, x1: x + 0.25, y0: 14, y1: 20, z0: 10.2, z1: 12.2 }, '#c9ccd0', 0.04); }
+        else { block(ctx, P, { x0: xa, x1: xa + len, y0: 8, y1: 26, z0: 0, z1: 2.2 }, hc, 0.4);
+          for (const fx of [0.3, 0.7]) { const r = Math.min(len * 0.16, 5), zt = 5 + h * 0.5; cylZ(ctx, P, xa + len * fx, 17, 2.2, zt, r, hc, '#ff8a3a'); cylZ(ctx, P, xa + len * fx, 17, zt, zt + 2, r * 0.45, dk); } } }
       for (const xg of [4, L - 4]) { line(ctx, P, [xg, 2, 0], [xg, 2, 15], '#8d9298', big ? 2.2 : 1.3); line(ctx, P, [xg, 36, 0], [xg, 36, 15], '#8d9298', big ? 2.2 : 1.3); line(ctx, P, [xg, 2, 15], [xg, 36, 15], '#8d9298', big ? 2.2 : 1.3); }
       line(ctx, P, [4, 19, 15], [L - 4, 19, 15], '#a3a8ad', big ? 2.6 : 1.5); const tx = 4 + (L - 8) * (0.3 + 0.4 * R('tx')); block(ctx, P, { x0: tx - 1, x1: tx + 1, y0: 18, y1: 20, z0: 13.8, z1: 15.6 }, '#c8352b', 0.1); line(ctx, P, [tx, 19, 13.8], [tx, 19, 10], '#d7dadd', 0.8);
       { const ax = L - 7, ay = 34; block(ctx, P, { x0: ax - 1, x1: ax + 1, y0: ay - 1, y1: ay + 1, z0: 0, z1: 1 }, '#3a3f46', 0.1); line(ctx, P, [ax, ay, 1], [ax - 2, ay - 2, 6], '#d9dde2', big ? 3 : 1.8); line(ctx, P, [ax - 2, ay - 2, 6], [ax - 6, ay - 3, 4], '#d9dde2', big ? 2.6 : 1.5); }
@@ -126,7 +134,7 @@
       const zt = 12; for (let x = 2; x <= L - 2; x += 6) { for (const y of [3, 37]) line(ctx, P, [x, y, 0], [x, y, zt], '#9aa1ab', big ? 1.6 : 1); line(ctx, P, [x, 3, zt], [x, 37, zt], '#9aa1ab', big ? 1.4 : 0.9); }
       line(ctx, P, [2, 3, zt], [L - 2, 3, zt], '#9aa1ab', big ? 1.4 : 0.9); line(ctx, P, [2, 37, zt], [L - 2, 37, zt], '#9aa1ab', big ? 1.4 : 0.9);
       for (const g0 of [4, 4 + (L - 12) / 2 + 1]) for (let x = g0; x < g0 + (L - 12) / 2 - 1; x += 1.6) block(ctx, P, { x0: x, x1: x + 0.3, y0: 5, y1: 14, z0: 0, z1: 8 }, '#c9ccd0', 0.05);
-      for (const [y, z] of [[20, 2.6], [26, 2.6], [23, 7.4]]) cylX(ctx, P, 4, L - 6, y, z, 2.5, '#f1f1ef', [[L - 9, L - 8.3, acc]]);
+      for (const [y, z] of [[20, 2.6], [26, 2.6], [23, 7.4]]) cylX(ctx, P, 4, L - 6, y, z, 2.5, hullFinish(d, 'F', y), [[L - 9, L - 8.3, acc]]);
       cylX(ctx, P, 3, L - 3, 30.5, 1.0, 0.7, '#b9bcc0'); for (let x = 8; x < L - 8; x += 14) valve(ctx, P, x, 31.3, 1.9, big);
       { const sx = L - 5; line(ctx, P, [sx, 33, 0], [sx, 33, 8], '#9aa1ab', big ? 1.8 : 1); poly(ctx, P, [[sx - 5, 29, 8], [sx + 4, 29, 8], [sx + 4, 37, 12], [sx - 5, 37, 12]], '#1f3354', 'rgba(140,170,220,.6)'); for (let k = 1; k < 6; k++) line(ctx, P, [sx - 5 + k * 1.5, 29, 8], [sx - 5 + k * 1.5, 37, 12], 'rgba(140,170,220,.5)', 0.6); line(ctx, P, [sx - 5, 33, 10], [sx + 4, 33, 10], 'rgba(140,170,220,.5)', 0.6); }
     }
@@ -135,11 +143,11 @@
   // deck 2's own band of the wing's side wall (4.5 m high): the wing's kit at that size, standing out of the wall
   function sideKit(ctx, P, d, L, ya, yb, big) {
     const v = d.shell, acc = v.accentHex, w = d.wing, ym = (ya + yb) / 2, R = k => rnd(d, 'sk2' + k);
-    if (w === 'A') { const h = (L - 8) / 2; for (let i = 0; i < 2; i++) { const xa = 3 + i * (h + 2); cylX(ctx, P, xa, xa + h, ym, 2.1, 1.9, '#eeece7', [[xa + h / 2 - 0.4, xa + h / 2 + 0.4, acc]]); } }
-    else if (w === 'B') { const h = (L - 8) / 2; for (let i = 0; i < 2; i++) { const xa = 3 + i * (h + 2); cylX(ctx, P, xa, xa + h, ym, 2.3, 2.0, '#efede9', null, { facets: 8, seams: acc, big }); } }
+    if (w === 'A') { const h = (L - 8) / 2; for (let i = 0; i < 2; i++) { const xa = 3 + i * (h + 2); cylX(ctx, P, xa, xa + h, ym, 2.1, 1.9, hullFinish(d, 'A', i), [[xa + h / 2 - 0.4, xa + h / 2 + 0.4, acc]]); } }
+    else if (w === 'B') { const h = (L - 8) / 2; for (let i = 0; i < 2; i++) { const xa = 3 + i * (h + 2); cylX(ctx, P, xa, xa + h, ym, 2.3, 2.0, hullFinish(d, 'B', i), null, { facets: 8, seams: acc, big }); } }
     else if (w === 'C') { for (let x = 2.5; x < L - 3; x += 3.1) { const n = 1 + Math.floor(R('c' + x) * 2); for (let z = 0; z < n; z++) block(ctx, P, { x0: x, x1: x + 2.8, y0: ya + 0.4, y1: yb - 0.4, z0: z * 1.9, z1: z * 1.9 + 1.8 }, CARGO[Math.floor(R('cc' + x + z) * CARGO.length)], 0.12); } for (let x = 2.5; x < L - 3; x += 6.2) redLight(ctx, P, x, yb - 0.2, 0.6, big); }
-    else if (w === 'D') { const band = ['#b0613a', '#4f6d8a', '#8a6a4a', '#6b5b7b'][Math.floor(R('band') * 4)], h = (L - 8) / 3; for (let i = 0; i < 3; i++) { const xa = 3 + i * (h + 1); cylX(ctx, P, xa, xa + h, ym, 2.1, 1.9, '#e2e0db', [[xa + 0.4, xa + 1.0, band]]); } for (let x = 6; x < L - 4; x += 10) valve(ctx, P, x, yb - 0.3, 0.9, big); }
-    else if (w === 'E') { const h = (L - 8) / 2; for (let i = 0; i < 2; i++) { const xa = 3 + i * (h + 2); block(ctx, P, { x0: xa, x1: xa + h, y0: ya + 0.3, y1: yb - 0.3, z0: 0, z1: 2.6 }, '#4a5058', 0.5, bb => { for (let xx = bb.x0 + 1.5; xx < bb.x1 - 2.5; xx += 3.2) for (let k = 0; k < 3; k++) line(ctx, P, [xx, bb.y1 + 0.02, 0.6 + k * 0.5], [xx + 1.8, bb.y1 + 0.02, 0.6 + k * 0.5], '#ff8a3a', big ? 1.4 : 0.8); }); fanDisc(ctx, P, xa + h / 2, ym, 2.65, 1.6, acc, big); } }
+    else if (w === 'D') { const band = ['#b0613a', '#4f6d8a', '#8a6a4a', '#6b5b7b'][Math.floor(R('band') * 4)], h = (L - 8) / 3; for (let i = 0; i < 3; i++) { const xa = 3 + i * (h + 1); cylX(ctx, P, xa, xa + h, ym, 2.1, 1.9, hullFinish(d, 'D', i), [[xa + 0.4, xa + 1.0, band]]); } for (let x = 6; x < L - 4; x += 10) valve(ctx, P, x, yb - 0.3, 0.9, big); }
+    else if (w === 'E') { const h = (L - 8) / 2; for (let i = 0; i < 2; i++) { const xa = 3 + i * (h + 2); cylX(ctx, P, xa, xa + h, ym, 2.1, 1.9, hullFinish(d, 'E', i), [[xa + h / 2 - 0.3, xa + h / 2 + 0.3, '#26292e']], { facets: 8, seams: '#ff8a3a', big }); } }
     else if (w === 'F') { for (let x = 3; x < L - 10; x += 1.4) block(ctx, P, { x0: x, x1: x + 0.25, y0: ya + 0.3, y1: yb - 0.3, z0: 0, z1: 3.6 }, '#c9ccd0', 0.04); cylX(ctx, P, L - 9, L - 2, ym, 1.4, 1.3, '#f1f1ef', [[L - 4, L - 3.5, acc]]); }
   }
   function drawShell(cv, d, big) {
