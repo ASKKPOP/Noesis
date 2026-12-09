@@ -1066,7 +1066,7 @@ const navs = [];
 for (const [x, mat] of [[X0 - 4, M.navR], [X1 + 4, M.navG]]) { const m = new T.Mesh(new T.SphereGeometry(1.8, 12, 8), mat); m.position.set(x, 0, 0); station.add(m); navs.push(m); }
 
 // habitat wings: curved shells around the spine; the floor is the outer face
-const NSEG = 140, DECK_TILE = 24, EDGE_R = 1.4;
+const NSEG = 140, DECK_TILE = 24;
 const LOOK_LAYERS = []; // detail drawn only in High quality (filled as the station is built)
 const LOOK_SWAPS = []; // meshes drawn with a finer geometry in High quality and a coarser one in Light
 function applyLook() { const hi = quality === 'high'; LOOK_LAYERS.forEach(o => { o.visible = hi; }); LOOK_SWAPS.forEach(w => { w.mesh.geometry = hi ? w.hi : w.lo; }); }
@@ -1129,10 +1129,7 @@ function buildWing(a) {
   a.sidePlus = strip(corner[1], corner[2], along1, along1, a.sideMat); grp.add(a.sidePlus); // side +x
   for (const i of [0, NSEG]) { const g = new T.BufferGeometry().setFromPoints([corner[0][i], corner[1][i], corner[2][i], corner[0][i], corner[2][i], corner[3][i]]); g.computeVertexNormals(); grp.add(new T.Mesh(g, M.foil)); }
   for (let p = 0; p <= a.n; p++) { const i = Math.round(p / a.n * NSEG); const ring = [corner[0][i], corner[1][i], corner[2][i], corner[3][i], corner[0][i]]; for (let k = 0; k < 4; k++) rod(ring[k], ring[k + 1], 0.7, M.truss, grp); } // ribs at parcel walls
-  // rounded edges: a trim tube along each long corner of the shell, so the wing reads as one finished hull, not a box
-  const trims = new T.Group();
-  for (const cs of corner) trims.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(cs), NSEG, EDGE_R, 12, false), M.trim));
-  grp.add(trims); LOOK_LAYERS.push(trims);
+  // no round rail along the long corners (operator 2026-12-09: no cylindrical shape): the hull blocks meet there
   grp.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.userData.pick = { type: 'wing', a }; SOLIDS.push(o); } });
   station.add(grp); a.group = grp; a.cars = [];
   LBL_SPOTS.push([a.name, radial(a.R + 30 * RS, a.th, a.x)]);
@@ -1272,21 +1269,23 @@ function crustLayer(name, rows, k, rad, color, facade) {
   mesh.frustumCulled = false; mesh.castShadow = mesh.receiveShadow = true; mesh.name = 'crust:' + name;
   return mesh;
 }
-// ---------- each wing's module forms (operator 2026-12-04 and 2026-12-08; EXTERIOR.md) ----------
+// ---------- each wing's module forms (operator 2026-12-04, 2026-12-08 and 2026-12-09; EXTERIOR.md) ----------
 // A landed exterior block keeps its exact volume; what stands in it is drawn as a station module, never a building.
-// Each wing has three forms and a palette of hull finishes, chosen by the block's hash, so a wing reads as many
-// modules built at different times and not one repeated shape in one paint:
-//   A hab: a capsule with stepped end caps and ribs, twin pods on a node, or stepped drums;
-//   B office: a faceted pod, stepped drums, or a faceted hull with a dorsal turret;
-//   C cargo: stacked containers, a row of silos, or containers under a gantry;
-//   D hab: banded cylinders end to end, stepped drums, or twin pods;
-//   E workshop: a foundry hull with furnace mouths and radiator fins, a manifold with heat stacks, or a press hull
-//     with side tanks (operator 2026-12-08: no box hall, it read as an Earth house);
-//   F plant: tanks and radiator fins, a tank farm, or a heat exchanger.
+// Operator 2026-12-09: "Do not use cylindrical shape, instead use attached type shape". No form has a cylinder, drum,
+// capsule or disc: every part is a box, and the boxes of a block share walls (attached), so a block reads as one mass
+// of joined modules of different heights. Each wing has three forms and a palette of hull finishes, chosen by the
+// block's hash:
+//   A hab: a cluster of hab blocks, terraces, or segments wall to wall with a ridge;
+//   B office: a finer and lower armour cluster, segments, or terraces;
+//   C cargo: stacked containers, crate bays, or containers under a gantry;
+//   D hab: banded segments, a fine cluster, or terraces;
+//   E workshop: a foundry hull with furnace housings and radiator fins, a manifold slab with square heat stacks, or a
+//     press hull with a tank block along each side;
+//   F plant: two tank blocks and radiator fins, a tank farm of tank blocks, or a heat exchanger (plates on a core).
 // blockForm is pure: the parts in the block's own frame (x along the wing, y out of the hull from the mount's foot,
-// z across), every one inside [-L/2, L/2] x [0, H] x [-W/2, W/2]. p: 'box', 'cyl' (axis along x, 24 sides), 'cyl8'
-// (8 sides), 'disc' (axis along y). Colours are hull finishes, cargo colours (wing C only) or a light (glow); never
-// a window.
+// z across), every one inside [-L/2, L/2] x [0, H] x [-W/2, W/2]; p is always 'box'. Every part stands on the mount
+// line or on another part (P-VIEW-04). Colours are hull finishes, cargo colours (wing C only) or a light (glow);
+// never a window.
 const FORM_SKIRT = 0.55;
 const CARGO = [[0.85, 0.41, 0.18], [0.18, 0.56, 0.62], [0.9, 0.85, 0.75], [0.29, 0.33, 0.39], [0.54, 0.29, 0.16], [0.75, 0.34, 0.23], [0.24, 0.48, 0.54]];
 const BANDS = [[0.69, 0.38, 0.23], [0.31, 0.43, 0.54], [0.54, 0.42, 0.29], [0.42, 0.36, 0.48]];
@@ -1305,112 +1304,127 @@ const FINISH = {
 function blockForm(wing, b, hh) {
   const L = Math.max(0.2, Number(b.L) || 0), W = Math.max(0.2, Number(b.W) || 0), H = Math.max(0.2, Number(b.H) || 0), out = [];
   const fin = Object.hasOwn(FINISH, wing) ? FINISH[wing] : null; if (!fin) return out;
-  const y0 = Math.min(FORM_SKIRT, H * 0.4), hy = H - y0, rmax = Math.min(hy, W) / 2;
-  const push = (p, c, sz, col, glow) => out.push({ p, c, s: sz, col, glow: !!glow });
+  const y0 = Math.min(FORM_SKIRT, H * 0.4), hy = H - y0;
   const pick = (list, k) => list[Math.min(list.length - 1, Math.floor(hh(k) * list.length))];
-  const hull = pick(fin.hull, 91), trim = pick(fin.trim, 92), kind = Math.min(2, Math.floor(hh(90) * 3));
-  // a pressure vessel along x inside the radius R: the hull, a stepped cap at each end, `ribs` ribs, a thin light belt
-  // round the hull near each end when `belt` is set
-  const vessel = (p, x, len, R, cy, cz, col, ribs, belt) => {
-    const r = R * 0.92, cap = Math.min(len * 0.12, R * 0.7), body = len - 2 * cap;
-    push(p, [x, cy, cz], [body, 2 * r, 2 * r], col);
-    for (const sg of [-1, 1]) {
-      push(p, [x + sg * (body / 2 + cap * 0.25), cy, cz], [cap * 0.5, 1.5 * r, 1.5 * r], col);
-      push(p, [x + sg * (body / 2 + cap * 0.75), cy, cz], [cap * 0.5, 0.95 * r, 0.95 * r], trim);
-      if (belt) push(p, [x + sg * body * 0.3, cy, cz], [Math.min(0.15, body * 0.02), 1.9 * R, 1.9 * R], fin.glow, true);
-    }
-    const rw = Math.min(0.3, body * 0.04);
-    for (let i = 0; i < ribs; i++) push(p, [x + (-0.5 + (i + 1) / (ribs + 1)) * body * 0.8, cy, cz], [rw, 2 * R * 0.97, 2 * R * 0.97], trim);
-  };
-  // a stepped drum standing on y from yb, hgt tall, D across: a base, a belt (a thin light under it when `lit`, only its rim showing), a shoulder, a cap
-  const drum = (x, z, D, yb, hgt, col, lit) => {
-    push('disc', [x, yb + hgt * 0.26, z], [D * 0.94, hgt * 0.52, D * 0.94], col);
-    push('disc', [x, yb + hgt * 0.57, z], [D, hgt * 0.06, D], trim);
-    if (lit) push('disc', [x, yb + hgt * 0.53, z], [D * 0.97, hgt * 0.02, D * 0.97], fin.glow, true);
-    push('disc', [x, yb + hgt * 0.74, z], [D * 0.72, hgt * 0.24, D * 0.72], col);
-    push('disc', [x, yb + hgt * 0.93, z], [D * 0.4, hgt * 0.14, D * 0.4], trim);
-  };
-  // drums in a row along the block, joined by a low duct
-  const drums = (col, lit) => {
-    const n = L > 2.6 * W ? 3 : L > 1.6 * W ? 2 : 1, slot = L / n, D = Math.min(slot, W) * 0.94;
-    if (n > 1) push('cyl', [0, y0 + hy * 0.2, 0], [L - slot, rmax * 0.5, rmax * 0.5], trim);
-    for (let i = 0; i < n; i++) drum(-L / 2 + (i + 0.5) * slot, 0, D, y0, hy * (i % 2 ? 0.82 : 1), col, lit);
-  };
-  // two pods side by side on a node
-  const twin = (p, col) => {
-    const R = Math.min(hy / 2, W / 4), d = Math.min(L * 0.3, W * 0.5);
-    for (const sg of [-1, 1]) vessel(p, 0, L - Math.min(1, L * 0.1), R, y0 + R, sg * W / 4, col, 1, false);
-    push('disc', [0, y0 + R * 0.85, 0], [d, R * 1.7, d], trim);
-    push('disc', [0, y0 + R * 1.73, 0], [d * 0.3, R * 0.06, d * 0.3], fin.glow, true);
-  };
-  if (wing === 'A') {
-    if (kind === 0) { vessel('cyl', 0, L - Math.min(1, L * 0.1), rmax, y0 + rmax, 0, hull, 2, false); push('cyl', [0, y0 + rmax, 0], [Math.min(0.25, L * 0.03), 2 * rmax, 2 * rmax], CYAN, true); } // a hab capsule, a light band at its middle
-    else if (kind === 1) twin('cyl', hull);
-    else drums(hull, true);
-  } else if (wing === 'B') {
-    if (kind === 0) vessel('cyl8', 0, L - Math.min(0.8, L * 0.08), rmax, y0 + rmax, 0, hull, 1, true); // a faceted pod with two light belts
-    else if (kind === 1) drums(hull, true);
-    else { // a faceted hull with a dorsal turret
-      const R = Math.min(hy * 0.35, W / 2), yt = y0 + 1.8 * R, D = Math.min(L * 0.4, W * 0.6);
-      vessel('cyl8', 0, L - Math.min(0.8, L * 0.08), R, y0 + R, 0, hull, 2, false);
-      drum(0, 0, D, yt, H - yt, hull, true);
-    }
+  const hull = pick(fin.hull, 91), hull2 = pick(fin.hull, 93), trim = pick(fin.trim, 92), kind = Math.min(2, Math.floor(hh(90) * 3));
+  // one box of the mass: x0..x1 along, z0..z1 across, from f0 to f1 of the height over the mount line
+  const box = (x0, x1, z0, z1, f0, f1, col, glow) => out.push({ p: 'box', c: [(x0 + x1) / 2, y0 + hy * (f0 + f1) / 2, (z0 + z1) / 2], s: [x1 - x0, hy * (f1 - f0), z1 - z0], col, glow: !!glow });
+  // a cell's finish: mostly the block's hull, some in its second hull finish, a few in its trim
+  const tone = k => { const v = hh(k); return v < 0.18 ? trim : v < 0.45 ? hull2 : hull; };
+  // a thin light lying on a top at height f: along x, 0.7 of the span x0..x1, in the middle of z0..z1
+  const strip = (x0, x1, z0, z1, f) => { const xm = (x0 + x1) / 2, zm = (z0 + z1) / 2, hx = (x1 - x0) * 0.35, hz = Math.min(0.06, (z1 - z0) * 0.1); box(xm - hx, xm + hx, zm - hz, zm + hz, f, f + 0.03, fin.glow, true); };
+  // the footprint cut into cells that share their walls: split the longer side, at most `depth` times, no side under `min`
+  const cells = (depth, min) => { const list = []; let k = 0;
+    const split = (x0, x1, z0, z1, d) => { const sx = x1 - x0, sz = z1 - z0;
+      if (d <= 0 || Math.max(sx, sz) < 2 * min) { list.push([x0, x1, z0, z1]); return; }
+      const f = 0.35 + 0.3 * hh(k++);
+      if (sx >= sz) { const xm = x0 + sx * f; split(x0, xm, z0, z1, d - 1); split(xm, x1, z0, z1, d - 1); }
+      else { const zm = z0 + sz * f; split(x0, x1, z0, zm, d - 1); split(x0, x1, zm, z1, d - 1); } };
+    split(-L / 2, L / 2, -W / 2, W / 2, depth); return list; };
+  // a cluster: every cell a box of its own height, wall to wall with its neighbours; on some a smaller box set flush
+  // into one corner of its top; one light on the highest top
+  const cluster = (depth, min, lo, hi, col) => { let best = null;
+    cells(depth, min).forEach(([x0, x1, z0, z1], i) => { const f = lo + (hi - lo) * hh(16 + i), sx = x1 - x0, sz = z1 - z0, u = hh(48 + i);
+      box(x0, x1, z0, z1, 0, f, col(32 + i));
+      let top = [x0, x1, z0, z1, f];
+      if (u > 0.55 && Math.min(sx, sz) > 1.2) { const f2 = Math.min(0.97, f + 0.1 + 0.2 * hh(64 + i)), ax = u > 0.775 ? x0 : x1 - sx * 0.6, az = hh(80 + i) < 0.5 ? z0 : z1 - sz * 0.6;
+        box(ax, ax + sx * 0.6, az, az + sz * 0.6, f, f2, trim); top = [ax, ax + sx * 0.6, az, az + sz * 0.6, f2]; }
+      if (!best || top[4] > best[4]) best = top; });
+    strip(best[0], best[1], best[2], best[3], best[4]); };
+  // terraces: a slab over the whole footprint, a second deck flush with one end and one side, a third on that
+  const terrace = () => { const e = hh(64) < 0.5, x2 = e ? [-L / 2, -L / 2 + L * 0.68] : [L / 2 - L * 0.68, L / 2], x3 = e ? [-L / 2, -L / 2 + L * 0.36] : [L / 2 - L * 0.36, L / 2], x4 = e ? [L / 2 - L * 0.3, L / 2] : [-L / 2, -L / 2 + L * 0.3];
+    box(-L / 2, L / 2, -W / 2, W / 2, 0, 0.4, hull);
+    box(x2[0], x2[1], -W / 2, W * 0.2, 0.4, 0.7, hull2);
+    box(x3[0], x3[1], -W / 2, -W * 0.05, 0.7, 0.95, hull);
+    box(x4[0], x4[1], W * 0.2, W / 2, 0.4, 0.55, trim);
+    strip(x3[0], x3[1], -W / 2, -W * 0.05, 0.95); };
+  // segments: slabs across the whole width, wall to wall along the block, each its own height; a ridge down the
+  // middle ties them; `band` puts a collar in the trim at the head of each segment
+  const segments = band => { const n = Math.max(1, Math.min(12, Math.floor(L / 2.4))), slot = L / n, STEP = [0.55, 0.8, 0.68, 0.92];
+    for (let i = 0; i < n; i++) { const x0 = -L / 2 + i * slot, f = STEP[Math.min(3, Math.floor(hh(16 + i) * 4))];
+      box(x0, x0 + slot, -W / 2, W / 2, 0, f, band ? hull : tone(32 + i));
+      if (band) box(x0, x0 + Math.min(0.5, slot * 0.12), -W / 2, W / 2, f, f + 0.03, trim); }
+    box(-L * 0.4, L * 0.4, -W * 0.12, W * 0.12, 0, 0.97, hull2);
+    strip(-L * 0.4, L * 0.4, -W * 0.12, W * 0.12, 0.97); };
+  if (wing === 'A') { // hab blocks
+    if (kind === 0) cluster(3, 1.2, 0.5, 0.9, tone);
+    else if (kind === 1) terrace();
+    else segments(false);
+  } else if (wing === 'B') { // office armour: a finer, lower cluster
+    if (kind === 0) cluster(4, 0.9, 0.45, 0.75, tone);
+    else if (kind === 1) segments(false);
+    else terrace();
   } else if (wing === 'C') { // cargo: colour by kind of goods
-    const gantry = kind === 2 && hy > 1.6, hc = gantry ? hy - 0.4 : hy;
-    if (kind === 1) { // a row of silos
-      const nx = Math.max(1, Math.min(8, Math.floor(L / 4.2))), nz = Math.max(1, Math.min(3, Math.floor(W / 4.2))), cx = L / nx, cz = W / nz, D = Math.min(cx, cz) * 0.9;
-      for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) { const x = -L / 2 + (i + 0.5) * cx, z = -W / 2 + (k + 0.5) * cz, hs = hy * (0.6 + 0.3 * hh(40 + i * 7 + k));
-        push('disc', [x, y0 + hs / 2, z], [D, hs, D], CARGO[Math.floor(hh(60 + i * 11 + k * 3) * CARGO.length)]);
-        push('disc', [x, y0 + hs + hy * 0.04, z], [D * 0.55, hy * 0.08, D * 0.55], trim); }
-    } else { // containers stacked in rows, under a gantry on some blocks
-      const nx = Math.max(1, Math.min(8, Math.floor(L / 3.1))), nz = Math.max(1, Math.min(4, Math.floor(W / 4.8))), ny = Math.max(1, Math.min(4, Math.floor(hc / 2.7)));
-      const cx = L / nx, cz = W / nz, cyh = hc / ny;
-      for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) { const stack = 1 + Math.floor(hh(40 + i * 7 + k) * ny);
-        for (let j = 0; j < stack; j++) push('box', [-L / 2 + (i + 0.5) * cx, y0 + (j + 0.5) * cyh, -W / 2 + (k + 0.5) * cz], [cx * 0.9, cyh * 0.92, cz * 0.9], CARGO[Math.floor(hh(60 + i * 11 + k * 3 + j) * CARGO.length)]); }
-      if (gantry) { const pw = Math.min(0.3, L * 0.04);
-        for (const sg of [-1, 1]) push('box', [sg * (L / 2 - pw / 2), y0 + hy / 2, 0], [pw, hy, W * 0.96], trim);
-        push('box', [0, H - 0.15, 0], [L - 2 * pw, 0.3, Math.min(0.5, W * 0.2)], trim); }
+    const cargo = k => pick(CARGO, k);
+    if (kind === 1) cluster(4, 1, 0.4, 0.9, cargo); // crate bays
+    else { // containers stacked in rows, under a gantry on some blocks
+      const gantry = kind === 2 && hy > 1.6, fc = gantry ? (hy - 0.4) / hy : 1, pw = gantry ? Math.min(0.3, L * 0.04) : 0, Lc = L - 2 * pw;
+      const nx = Math.max(1, Math.min(8, Math.floor(Lc / 3.1))), nz = Math.max(1, Math.min(4, Math.floor(W / 4.8))), ny = Math.max(1, Math.min(4, Math.floor(hy * fc / 2.7)));
+      const cx = Lc / nx, cz = W / nz;
+      for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) { const stack = 1 + Math.floor(hh(40 + i * 7 + k) * ny), x0 = -Lc / 2 + i * cx, z0 = -W / 2 + k * cz;
+        for (let j = 0; j < stack; j++) box(x0, x0 + cx, z0, z0 + cz, fc * j / ny, fc * (j + 1) / ny, cargo(60 + i * 11 + k * 3 + j)); }
+      if (gantry) { box(-L / 2, -L / 2 + pw, -W / 2, W / 2, 0, 1, trim); box(L / 2 - pw, L / 2, -W / 2, W / 2, 0, 1, trim);
+        box(-L / 2 + pw, L / 2 - pw, -Math.min(0.25, W * 0.1), Math.min(0.25, W * 0.1), 1 - 0.3 / hy, 1, trim); }
     }
-  } else if (wing === 'D') {
-    if (kind === 0) { // banded cylinder modules joined end to end
-      const n = L > 24 ? 3 : L > 8 ? 2 : 1, gap = n > 1 ? Math.min(0.8, L * 0.05) : 0, seg = (L - gap * (n - 1)) / n, r = rmax * 0.92, cy = y0 + rmax;
-      for (let i = 0; i < n; i++) { const x = -L / 2 + i * (seg + gap) + seg / 2;
-        push('cyl', [x, cy, 0], [seg, 2 * r, 2 * r], hull);
-        push('cyl', [x - seg / 2 + Math.min(0.5, seg * 0.1) / 2, cy, 0], [Math.min(0.5, seg * 0.1), 2 * rmax, 2 * rmax], trim);
-        if (i < n - 1) push('cyl', [x + seg / 2 + gap / 2, cy, 0], [gap, r, r], GUN); }
-    } else if (kind === 1) drums(hull, false);
-    else twin('cyl8', hull);
+  } else if (wing === 'D') { // hab blocks, banded
+    if (kind === 0) segments(true);
+    else if (kind === 1) cluster(4, 0.9, 0.4, 0.8, tone);
+    else terrace();
   } else if (wing === 'E') {
-    if (kind === 0) { // a foundry hull: eight-sided, framed, a furnace mouth at each end, radiator fins along its back
-      push('cyl8', [0, y0 + hy * 0.39, 0], [L * 0.8, hy * 0.78, W * 0.9], hull);
-      for (let i = -1; i <= 1; i++) push('cyl8', [i * L * 0.26, y0 + hy * 0.42, 0], [Math.min(0.4, L * 0.04), hy * 0.84, W * 0.97], trim);
-      for (const sg of [-1, 1]) { push('cyl8', [sg * L * 0.44, y0 + hy * 0.39, 0], [L * 0.08, hy * 0.6, W * 0.7], CARBON); push('cyl8', [sg * L * 0.4875, y0 + hy * 0.39, 0], [L * 0.015, hy * 0.28, W * 0.3], AMBER, true); }
-      const n = Math.max(1, Math.min(14, Math.floor(L * 0.6 / 0.8))), slot = L * 0.6 / n;
-      for (let i = 0; i < n; i++) push('box', [-L * 0.3 + (i + 0.5) * slot, y0 + hy * 0.88, 0], [Math.min(0.12, slot * 0.5), hy * 0.2, W * 0.5], FIN);
-      push('box', [0, y0 + hy * 0.795, 0], [L * 0.6, hy * 0.03, W * 0.06], AMBER, true);
-    } else if (kind === 1) { // a manifold with heat stacks
+    if (kind === 0) { // a foundry: the hull, a furnace housing with a lit mouth at each end, radiator fins on its back
+      box(-L * 0.42, L * 0.42, -W / 2, W / 2, 0, 0.7, hull);
+      for (const sg of [-1, 1]) { const a = sg * L * 0.42, c = sg * L * 0.485, d = sg * L * 0.5;
+        box(Math.min(a, c), Math.max(a, c), -W * 0.35, W * 0.35, 0, 0.5, CARBON);
+        box(Math.min(c, d), Math.max(c, d), -W * 0.15, W * 0.15, 0.12, 0.38, AMBER, true); }
+      const n = Math.max(1, Math.min(14, Math.floor(L * 0.6 / 0.8))), slot = L * 0.6 / n, fw = Math.min(0.06, slot * 0.25);
+      for (let i = 0; i < n; i++) { const x = -L * 0.3 + (i + 0.5) * slot; box(x - fw, x + fw, -W * 0.25, W * 0.25, 0.7, 0.9, FIN); }
+      box(-L * 0.3, L * 0.3, -W * 0.03, W * 0.03, 0.7, 0.73, AMBER, true);
+    } else if (kind === 1) { // a manifold with heat stacks: a slab, square stacks on it, a duct between them
       const n = L > 2.4 * W ? 3 : L > 1.4 * W ? 2 : 1, slot = L / n, D = Math.min(slot, W) * 0.8;
-      push('box', [0, y0 + hy * 0.12, 0], [L * 0.96, hy * 0.24, W * 0.8], hull);
-      for (let i = 0; i < n; i++) drum(-L / 2 + (i + 0.5) * slot, 0, D, y0 + hy * 0.24, hy * (i % 2 ? 0.6 : 0.76), hull, true);
-    } else { // a press hull with a tank along each side
-      const R = Math.min(W * 0.12, hy * 0.25);
-      push('cyl8', [0, y0 + hy * 0.45, 0], [L * 0.9, hy * 0.9, W * 0.5], hull);
-      for (const sg of [-1, 1]) { push('cyl8', [sg * L * 0.46, y0 + hy * 0.45, 0], [L * 0.06, hy * 0.6, W * 0.34], CARBON); vessel('cyl', 0, L * 0.7, R, y0 + R, sg * (W / 2 - R), trim, 2, false); }
-      push('box', [0, y0 + hy * 0.93, 0], [L * 0.4, hy * 0.06, W * 0.05], AMBER, true);
+      box(-L / 2, L / 2, -W / 2, W / 2, 0, 0.25, hull);
+      if (n > 1) box(-L / 2 + slot / 2, L / 2 - slot / 2, -W * 0.2, W * 0.2, 0.25, 0.45, trim);
+      for (let i = 0; i < n; i++) { const x = -L / 2 + (i + 0.5) * slot, f = i % 2 ? 0.75 : 0.95;
+        box(x - D / 2, x + D / 2, -D / 2, D / 2, 0.25, f, hull2);
+        box(x - D * 0.25, x + D * 0.25, -D * 0.06, D * 0.06, f, f + 0.03, AMBER, true); }
+    } else { // a press: the hull, a low tank block along each side, a housing at each end
+      box(-L * 0.45, L * 0.45, -W * 0.25, W * 0.25, 0, 0.9, hull);
+      for (const sg of [-1, 1]) { const za = sg * W * 0.25, zb = sg * W / 2, xa = sg * L * 0.45, xb = sg * L / 2;
+        box(-L * 0.35, L * 0.35, Math.min(za, zb), Math.max(za, zb), 0, 0.5, trim);
+        box(Math.min(xa, xb), Math.max(xa, xb), -W * 0.17, W * 0.17, 0, 0.6, CARBON); }
+      box(-L * 0.2, L * 0.2, -W * 0.025, W * 0.025, 0.9, 0.96, AMBER, true);
     }
   } else if (wing === 'F') {
-    if (kind === 0) { // two tanks along the block, radiator fins across its far end
-      const r = Math.min(hy / 2, W / 4) * 0.9, tl = L * 0.55;
-      for (const sg of [-1, 1]) push('cyl', [-L / 2 + tl / 2 + L * 0.03, y0 + r, sg * W / 4], [tl, 2 * r, 2 * r], hull);
-      const n = Math.max(1, Math.floor(L * 0.35 / 0.9)), slot = L * 0.35 / n;
-      for (let i = 0; i < n; i++) push('box', [L / 2 - L * 0.35 + (i + 0.5) * slot, y0 + hy * 0.45, 0], [Math.min(0.12, slot * 0.5), hy * 0.9, W * 0.9], FIN);
-    } else if (kind === 1) drums(hull, false); // a tank farm
-    else { // a heat exchanger: plates across a core pipe
-      const n = Math.max(2, Math.min(24, Math.floor(L / 0.7))), slot = L * 0.9 / n;
-      push('cyl', [0, y0 + hy / 2, 0], [L * 0.98, rmax * 0.6, rmax * 0.6], hull);
-      for (let i = 0; i < n; i++) push('box', [-L * 0.45 + (i + 0.5) * slot, y0 + hy / 2, 0], [Math.min(0.1, slot * 0.4), hy * 0.96, W * 0.96], i % 4 === 0 ? trim : FIN);
+    if (kind === 0) { // two tank blocks side by side, radiator fins across the far end
+      box(-L * 0.47, L * 0.08, -W / 2, 0, 0, 0.8, hull);
+      box(-L * 0.47, L * 0.08, 0, W / 2, 0, 0.62, hull2);
+      const n = Math.max(1, Math.floor(L * 0.35 / 0.9)), slot = L * 0.35 / n, fw = Math.min(0.06, slot * 0.25);
+      box(L * 0.08, L / 2, -W * 0.45, W * 0.45, 0, 0.12, trim);
+      for (let i = 0; i < n; i++) { const x = L * 0.15 + (i + 0.5) * slot; box(x - fw, x + fw, -W * 0.45, W * 0.45, 0.12, 0.9, FIN); }
+    } else if (kind === 1) cluster(3, 1.3, 0.5, 0.92, tone); // a tank farm of tank blocks
+    else { // a heat exchanger: plates across a core block
+      const n = Math.max(2, Math.min(24, Math.floor(L / 0.7))), slot = L * 0.9 / n, fw = Math.min(0.05, slot * 0.2);
+      box(-L * 0.49, L * 0.49, -W * 0.15, W * 0.15, 0, 0.8, hull);
+      for (let i = 0; i < n; i++) { const x = -L * 0.45 + (i + 0.5) * slot; box(x - fw, x + fw, -W * 0.48, W * 0.48, 0, 0.98, i % 4 === 0 ? trim : FIN); }
     }
   }
+  return out;
+}
+// ---------- a wing's hull blocks (operator 2026-12-09: "also this part", of the wing's own shell) ----------
+// The wing's shell is not a smooth band with round rails: its two faces and its two long sides are clad in blocks that
+// share their walls. hullCells is pure: the surface S m along by D m across, cut into bands across and cells along, so
+// every point of it is under exactly one cell (P-VIEW-05). A cell is [s0, s1, d0, d1, h, tone]: h its height off the
+// surface in metres (at most `tall`), tone 0 the wing's plating, 1 a darker plate, 2 a lighter plate, 3 the wing's
+// second finish, 4 a dark recess (a conduit channel, the lowest).
+const HULL_STEP = [0.25, 0.4, 0.62, 1];
+function hullCells(S, D, hh, tall) {
+  S = Math.max(0.2, Number(S) || 0); D = Math.max(0.2, Number(D) || 0);
+  const out = [], nb = Math.max(1, Math.min(12, Math.round(D / 4.5)));
+  const edge = j => j <= 0 ? 0 : j >= nb ? D : (j + (hh(j) - 0.5) * 0.6) * D / nb;
+  let k = 16;
+  for (let j = 0; j < nb; j++) { const d0 = edge(j), d1 = edge(j + 1); let s = 0;
+    while (s < S) { const len = 3 + 6 * hh(k++), s1 = S - (s + len) < 3 ? S : s + len, v = hh(k++), w = hh(k++);
+      const tone = v < 0.1 ? 4 : v < 0.24 ? 3 : v < 0.42 ? 1 : v < 0.58 ? 2 : 0;
+      out.push([s, s1, d0, d1, tone === 4 ? tall * 0.12 : tall * HULL_STEP[Math.min(3, Math.floor(w * 4))], tone]); s = s1; } }
   return out;
 }
 const FORMS = []; // per block: its wing, block and parts (the test handle reads it)
@@ -1446,7 +1460,7 @@ const CRUST = {};
   LOOK_LAYERS.push(CRUST.plant);
   applyLook();
   // the forms, as a few instanced meshes: one per primitive and finish
-  const GEO = { box: new T.BoxGeometry(1, 1, 1), cyl: new T.CylinderGeometry(0.5, 0.5, 1, 24, 1).rotateZ(Math.PI / 2), cyl8: new T.CylinderGeometry(0.5, 0.5, 1, 8, 1).rotateZ(Math.PI / 2), disc: new T.CylinderGeometry(0.5, 0.5, 1, 24, 1) };
+  const GEO = { box: new T.BoxGeometry(1, 1, 1) };
   const bins = new Map(), mx = new T.Matrix4(), P = new T.Vector3(), Sc = new T.Vector3(), col = new T.Color();
   FORMS.forEach(f => f.parts.forEach(pt => { const key = pt.p + (pt.glow ? '|glow' : ''); if (!bins.has(key)) bins.set(key, []); bins.get(key).push([f, pt]); }));
   CRUST.forms = [];
@@ -1462,6 +1476,44 @@ const CRUST = {};
     mesh.frustumCulled = false; mesh.castShadow = !glow; mesh.receiveShadow = !glow; mesh.name = 'form:' + key;
     station.add(mesh); CRUST.forms.push(mesh);
   }
+}
+// the wings' hull blocks, placed: one instanced mesh per wing for its two faces and its −x side, one for its +x side
+// (a child of that side's strip, so it opens with it when a room is looked into). A cell's box is sheared to the
+// wing's own lines (along the helix, across the spine), so neighbours meet wall to wall. On a side, a built parcel
+// shows a work light through the blocks (the side band under them carried it before).
+const HULL = { FACE_TALL: 0.5, SIDE_TALL: 1.6, wings: new Map() };
+{
+  const box = new T.BoxGeometry(1, 1, 1), mat = new T.MeshStandardMaterial({ color: 0xffffff, map: plateTexture(), metalness: 0.45, roughness: 0.5 });
+  const glowMat = new T.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
+  const X = new T.Vector3(1, 0, 0), WHITE = new T.Color(1, 1, 1), LIGHT = new T.Color().setRGB(0.88, 0.93, 1, T.SRGBColorSpace);
+  const at = (c0, c1, c2, P) => { const m = new T.Matrix4().makeBasis(c0, c1, c2); if (m.determinant() < 0) m.makeBasis(c0, c1, c2.clone().negate()); return m.setPosition(P); };
+  const fill = (rows, m) => { const mesh = new T.InstancedMesh(box, m, rows.length); rows.forEach(([mx, col], i) => { mesh.setMatrixAt(i, mx); mesh.setColorAt(i, col); });
+    mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; mesh.frustumCulled = false; mesh.castShadow = mesh.receiveShadow = m === mat; return mesh; };
+  WINGS.forEach(a => {
+    const skin = Object.hasOwn(SKIN, a.id) ? SKIN[a.id] : ['#c4c8cf', '#80868f'], base = new T.Color(skin[0]), code = a.id.charCodeAt(0);
+    const tones = [base, base.clone().multiplyScalar(0.78), base.clone().lerp(WHITE, 0.25), new T.Color(skin[1]), new T.Color().setRGB(0.13, 0.14, 0.16, T.SRGBColorSpace)];
+    const main = [], plus = [], glowMain = [], glowPlus = [];
+    // a face: s along its arc at radius r, d across from x − W/2; the blocks stand along sg × the radius
+    for (const [r, sg, salt] of [[a.rIn, -1, 1], [a.rOut, 1, 2]]) { const S = r * a.span;
+      for (const [s0, s1, d0, d1, h, tone] of hullCells(S, a.W, k => hash(salt, code, 7, k), HULL.FACE_TALL)) {
+        const u0 = -1 + 2 * s0 / S, u1 = -1 + 2 * s1 / S, dm = (d0 + d1) / 2 - a.W / 2, um = (u0 + u1) / 2;
+        const p0 = radial(r, wAng(a, u0), wX(a, u0) + dm), p1 = radial(r, wAng(a, u1), wX(a, u1) + dm), n = radial(1, wAng(a, um), 0).multiplyScalar(sg * h);
+        main.push([at(p1.clone().sub(p0), n, X.clone().multiplyScalar(d1 - d0), p0.add(p1).multiplyScalar(0.5).addScaledVector(n, 0.5)), tones[tone]]); } }
+    // a long side: s along the arc at the outer radius, d from the inner radius outward; the blocks stand along sg × x
+    for (const [sg, salt, rows, glows] of [[-1, 3, main, glowMain], [1, 4, plus, glowPlus]]) { const S = a.rOut * a.span, D = a.rOut - a.rIn;
+      const side = (u0, u1, ra, rb, h, col, list) => { const um = (u0 + u1) / 2, rc = (ra + rb) / 2, x = sg * a.W / 2, out = X.clone().multiplyScalar(sg * h);
+        const q0 = radial(rb, wAng(a, u0), wX(a, u0)), q1 = radial(rb, wAng(a, u1), wX(a, u1));
+        const c = radial(rc, wAng(a, u0), wX(a, u0) + x).add(radial(rc, wAng(a, u1), wX(a, u1) + x)).multiplyScalar(0.5).addScaledVector(out, 0.5);
+        list.push([at(q1.sub(q0), out, radial(rb - ra, wAng(a, um), 0), c), col]); };
+      for (const [s0, s1, d0, d1, h, tone] of hullCells(S, D, k => hash(salt, code, 7, k), HULL.SIDE_TALL)) side(-1 + 2 * s0 / S, -1 + 2 * s1 / S, a.rIn + d0, a.rIn + d1, h, tones[tone], rows);
+      for (let d = 0; d < a.decks; d++) { const n = a.nAt[d];
+        for (let p = 0; p < n; p++) { const pc = parcelAt(a, p + 1, d + 1); if (!(pc && (pc.state === 'starter_built' || INTERIORS.has(pc.id)))) continue;
+          const rm = a.R - (d + 0.72) * a.deck; side(-1 + 2 * (p + 0.2) / n, -1 + 2 * (p + 0.8) / n, rm - 0.07, rm + 0.07, HULL.SIDE_TALL + 0.06, LIGHT, glows); } } }
+    const mMain = fill(main, mat), mPlus = fill(plus, mat); mMain.name = 'hull:' + a.id; mPlus.name = 'hull+:' + a.id;
+    a.group.add(mMain); a.sidePlus.add(mPlus);
+    if (glowMain.length) a.group.add(fill(glowMain, glowMat)); if (glowPlus.length) a.sidePlus.add(fill(glowPlus, glowMat));
+    HULL.wings.set(a.id, { main: main.length, plus: plus.length, lights: glowMain.length + glowPlus.length });
+  });
 }
 // ---------- structure detail, from detail/<area>.json: ribs, plating, windows, antennas, dishes, radiators, ports… ----------
 // Every part is built in its own surface frame - e1 along (the wing / the spine axis), e2 across, e3 out of the hull,
@@ -3106,7 +3158,7 @@ function frame(now) {
 }
 setPreset('overview'); requestAnimationFrame(frame);
 // read-only handle for tests and debugging
-window.__gridScene = { forms: { blockForm, FORMS, ringHallAngles, coreDecks, FORM_SKIRT }, earth: { GEO, subsolar, geoWorld, sunWorld, EARTH_ROT, EARTH_STATE, EARTH_IMG, SUN, EC, RE, ALT, orbitGroup, earthTilt }, traffic: { setTraffic, TRAFFIC, trafficLines, trafficPlan, TRAFFIC_URL, TRAFFIC_MINUTES, TRAFFIC_MAX }, court: { setCourt, COURT, courtLines, attachCourtBoard, COURT_URL, COURT_LABEL }, controls: { CAM, zoomBy, panBy, onWheel, easeZoom, zoomTo: () => zoomTo, setPreset, ZOOM_PER_PX, PINCH_PER_PX, ZOOM_EASE, clampD, camera, canvas }, pickApi: { PICK_PTS, SOLIDS, describe, detailHtml, pickAt, selectAt, clearSelection, parcelOnWing, panel, selected: () => selected }, CRUST, LOOK_LAYERS, LOOK_SWAPS, rbGeometry, rbPlace, enter, setPaused, setUnseen, setQuality, quality: () => quality, BUILD, DETAIL, PICKS, ROOMS, station, WINGS, CRAFT, pickCraft, craftAt, craftText, state: () => ({ inside: inside ? inside.p.id : null, cam, pick: pick.value, paused, craft: craftPick ? craftPick.doc.id : null }) };
+window.__gridScene = { forms: { blockForm, hullCells, HULL, FORMS, ringHallAngles, coreDecks, FORM_SKIRT }, earth: { GEO, subsolar, geoWorld, sunWorld, EARTH_ROT, EARTH_STATE, EARTH_IMG, SUN, EC, RE, ALT, orbitGroup, earthTilt }, traffic: { setTraffic, TRAFFIC, trafficLines, trafficPlan, TRAFFIC_URL, TRAFFIC_MINUTES, TRAFFIC_MAX }, court: { setCourt, COURT, courtLines, attachCourtBoard, COURT_URL, COURT_LABEL }, controls: { CAM, zoomBy, panBy, onWheel, easeZoom, zoomTo: () => zoomTo, setPreset, ZOOM_PER_PX, PINCH_PER_PX, ZOOM_EASE, clampD, camera, canvas }, pickApi: { PICK_PTS, SOLIDS, describe, detailHtml, pickAt, selectAt, clearSelection, parcelOnWing, panel, selected: () => selected }, CRUST, LOOK_LAYERS, LOOK_SWAPS, rbGeometry, rbPlace, enter, setPaused, setUnseen, setQuality, quality: () => quality, BUILD, DETAIL, PICKS, ROOMS, station, WINGS, CRAFT, pickCraft, craftAt, craftText, state: () => ({ inside: inside ? inside.p.id : null, cam, pick: pick.value, paused, craft: craftPick ? craftPick.doc.id : null }) };
 
       })();
       embedBridge(grid, data.commit);

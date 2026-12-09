@@ -65,6 +65,16 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio — 2026‑12‑09 · Grid Station View: attached blocks, no cylindrical shape (D‑V3‑57)</h2>
+  <p class="sub">Operator: “Do not use cylindrical shape, instead use attached type shape” (with a reference image); of the wing modules “for this”; of the wing’s smooth shell and round rails “also this part”; “can i see two asking part demo ?”.</p>
+  <ul>
+    <li><b>Decision</b>: D‑V3‑57 (<code>wiki/1-design/decisions.md</code>): no cylinder, drum, capsule or disc on a wing; module forms are boxes that share walls; the wing’s faces and long sides are clad in blocks; the round edge rails are removed. Spine, hub, spokes, ring and core unchanged (the operator pointed at the wings). Finishes of D‑V3‑55 stay.</li>
+    <li><b>Builder</b> (<code>scene.js</code>): <code>blockForm</code> rewritten (18 forms, boxes only), new <code>hullCells</code> and the hull block layer, trim tubes removed; the forms recorder now records hull cells too.</li>
+    <li><b>Bevy view</b> (<code>viz-rs/src/crew_forms.rs</code>, <code>crew.rs</code>): the same forms and hull cells ported; fixture <code>viz-rs/fixtures/forms-parity.json</code> re‑recorded (420 form cases, 12 hull surfaces).</li>
+    <li><b>Checked</b> (class C, drawing): P‑VIEW‑01, ‑04, ‑05 in the builder (fast‑check, 1,000 cases × seeds 20261205 and 4049), the same two in Rust (proptest, 1,000 cases × seeds 20261207 and 4049), parity replay of 4,431 parts and 4,034 cells; each shown able to fail with a planted fault (a floating box, a gap between cells, a disc). Seen running in a local page with live Genesis data. TLA+ and Lean: not applicable (no behaviour over time, no decision logic; a drawing rule).</li>
+    <li><b>Docs</b>: wiki <code>2-concepts/city/grid.md</code>, <code>EXTERIOR.md</code>, the space‑definitions report (HTML, Markdown, <code>report.py</code>), <code>docs/grids/index.html</code> regenerated. Not deployed.</li>
+  </ul>
+
   <h2>studio (B) — 2026‑12‑09 · Three new part kinds; Genesis passes 50 and 51: DID readers and valve manifolds</h2>
   <p class="sub">Operator: “add new part kinds and keep going genesis building”. Kinds claimed on the stack first (#717, #718); placement files claimed per pass (#728, #731).</p>
   <ul>

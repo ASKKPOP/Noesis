@@ -44,6 +44,41 @@ Every part still lies inside its block. Lights are thin: a belt on a capsule or 
 lines below that say "white cylinder" (wing A) and "armoured blocks" (wing E) describe the first design; the table
 above is what is drawn now.
 
+## 2026-12-09: attached blocks, no cylindrical shape (D-V3-57)
+
+Operator: "Do not use cylindrical shape, instead use attached type shape", with one reference (a ring station whose
+hull is a crust of joined blocks of many heights, over a planet; style only). Then, of a screenshot of the built wing
+modules (drums, capsules and banded cylinders standing apart on their mounts): "for this". Then, of a wing's smooth
+shell with its round edge rails, circled: "also this part".
+
+What the reference shows: no round volume anywhere on the ring; blocks of different footprints and heights that share
+walls; light plating with dark recessed channels between and across blocks; small lights only.
+
+What changed in the drawing (the model did not):
+
+| Wing | Forms (one per block, by the block's hash), boxes only |
+|------|----------------------------------------------------------|
+| A | a cluster of hab blocks; terraces; segments wall to wall with a ridge |
+| B | a finer, lower armour cluster; segments with a ridge; terraces |
+| C | stacked containers; crate bays; containers under a gantry |
+| D | banded segments; a fine cluster; terraces |
+| E | a foundry hull with furnace housings and fins; a manifold slab with square heat stacks; a press hull with side tank blocks |
+| F | two tank blocks and radiator fins; a tank farm of tank blocks; a heat exchanger |
+
+- A cluster cuts the block's footprint into up to 8 or 16 cells that share walls; each cell is a box of its own
+  height, some with a smaller box set flush into a corner of its top; one thin light on the highest top.
+- The wing's shell: both faces and both long sides are clad in blocks wall to wall (`hullCells`): bands across, cells
+  3 to 9 m along, up to 0.5 m off a face and 1.6 m off a side. Tones: the wing's plating, a darker plate, a lighter
+  plate, its second finish, a dark recess (a conduit channel, the lowest).
+- The round trim rail along each long corner of a wing is removed.
+- A built parcel shows a thin work light through the side blocks (the side band under them carried it before).
+- Not changed: spine, hub, spokes, operations ring, government core. The finishes of D-V3-55 stay.
+
+Properties (drawing, class C; tests on generated inputs in both viewers): P-VIEW-04 every form part is a box and
+stands on the mount line or on another part it touches; P-VIEW-05 the hull cells cover their surface with no gap and
+no overlap. The lines above this section that name capsules, pods, drums, silos and cylinders describe the 2026-12-08
+design; this table is what is drawn now.
+
 ## Each wing: purpose, then what its outside needs, then the design
 
 **Wing A · residential (36 homes): hab wing.** Purpose: private homes of single Nous. The outside must show

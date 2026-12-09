@@ -1103,3 +1103,9 @@ wait for a raised_deck part kind. No research page changed.
 
 2026-12-09 (studio) Grid Station View: a close camera preset for every wing (Bevy view, side panel, app panel) and a
 nearer wheel limit (3 % of the extent, was 15 %). Presentation only. No research page changed.
+
+2026-12-09 (studio) Grid Station View: no cylindrical shape on a wing (D-V3-57). Operator: "Do not use cylindrical
+shape, instead use attached type shape", "for this" (the wing modules), "also this part" (the wing's shell). Every
+module form is boxes that share walls; each wing's faces and long sides are clad in blocks; the round edge rails are
+gone. Class C (drawing). Page changed: genesis-space-definitions/EXTERIOR.md (new section); the space-definitions
+report (HTML, Markdown, report.py) tables and status row.
