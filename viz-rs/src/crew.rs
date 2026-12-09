@@ -84,9 +84,10 @@ struct Crew {
     el: f32,
     dist: f32,
     target: Vec3,
-    /// A preset the camera is easing toward, and whether it follows wing A.
+    /// A preset the camera is easing toward, and whether it follows a wing (`follow_wing`, its place in the model).
     goal: Option<(f32, f32, f32, Vec3)>,
     follow: bool,
+    follow_wing: usize,
     preset: String,
     /// Seconds the view has run: time is real time (operator, 2026-11-28; the viewer's simT at 1×).
     sim: f32,
@@ -120,7 +121,7 @@ pub(crate) struct EarthPhotos {
 
 impl Default for Crew {
     fn default() -> Self {
-        Crew { open: false, layout: None, picks: None, ready_in: 0, root: None, cells: Vec::new(), selected: None, detail_meshes: 0, labels: 0, clock: 0.0, az: 0.95, el: 0.32, dist: 900.0, target: ORIGIN, goal: None, follow: false, preset: "overview".into(), sim: 0.0, labels_on: true, sun: Vec3::Y, turn: 0.0, drag: false, pan: false, last: Vec2::ZERO, down: Vec2::ZERO, aim: GridTarget::Genesis, forming: Vec::new(), earth: None, lights: None, baked_at: f64::NEG_INFINITY }
+        Crew { open: false, layout: None, picks: None, ready_in: 0, root: None, cells: Vec::new(), selected: None, detail_meshes: 0, labels: 0, clock: 0.0, az: 0.95, el: 0.32, dist: 900.0, target: ORIGIN, goal: None, follow: false, follow_wing: 0, preset: "overview".into(), sim: 0.0, labels_on: true, sun: Vec3::Y, turn: 0.0, drag: false, pan: false, last: Vec2::ZERO, down: Vec2::ZERO, aim: GridTarget::Genesis, forming: Vec::new(), earth: None, lights: None, baked_at: f64::NEG_INFINITY }
     }
 }
 
@@ -1314,7 +1315,8 @@ pub fn detail_meshes(world: &mut World) -> usize {
 }
 
 /// The viewer's camera presets (scene.js PRESETS): (azimuth, elevation, distance, target in station
-/// coordinates, follow wing A). Unknown names are the overview.
+/// coordinates, follow the wing). "wing" is the first wing (the viewer's "Close to wing A"); "wing:<id>" is the
+/// wing of that id (operator 2026-12-09: "add close presets for every wing"). Unknown names are the overview.
 pub fn preset(l: &CrewLayout, name: &str) -> (f32, f32, f32, V3, bool) {
     let (ext, xm) = (l.ext as f32, l.xm);
     match name {
@@ -1324,13 +1326,23 @@ pub fn preset(l: &CrewLayout, name: &str) -> (f32, f32, f32, V3, bool) {
         "earth" => (0.9, 1.3, ext * 3.0, [0.0, -l.ext * 0.45, 0.0], false),
         // D-V3-48: the arrival dock at the spine's +x end, where the Immigration Center is: a Grid's first stop
         "dock" => (1.25, 0.22, ext * 0.9, [l.x1, 0.0, 0.0], false),
-        "wing" if !l.wings.is_empty() => (0.7, 0.2, ((l.wings[0].w * 10.0) as f32).max(120.0), wing_center(l), true),
+        n if wing_index(l, n).is_some() => {
+            let i = wing_index(l, n).unwrap_or(0);
+            (0.7, 0.2, ((l.wings[i].w * 10.0) as f32).max(120.0), wing_center(l, i), true)
+        }
         _ => (0.95, 0.32, ext * 3.2, [xm, 0.0, 0.0], false),
     }
 }
-/// Where the camera looks on wing A (scene.js WING_CENTER), station coordinates.
-fn wing_center(l: &CrewLayout) -> V3 {
-    let a = &l.wings[0];
+/// The wing a preset name is close to: "wing" is the first, "wing:<id>" the one of that id; None otherwise.
+pub fn wing_index(l: &CrewLayout, name: &str) -> Option<usize> {
+    match name.strip_prefix("wing:") {
+        Some(id) => l.wings.iter().position(|w| w.id == id),
+        None => (name == "wing" && !l.wings.is_empty()).then_some(0),
+    }
+}
+/// Where the camera looks on wing `i` (scene.js WING_CENTER for the first), station coordinates.
+pub fn wing_center(l: &CrewLayout, i: usize) -> V3 {
+    let a = &l.wings[i];
     crew_layout::radial(a.r - 8.0, a.th, a.x)
 }
 /// A station point (its own coordinates) in the world, for the root's present turn.
@@ -1600,8 +1612,10 @@ fn commands(
             Cmd::CrewCamera(name) => {
                 let Some(l) = c.layout.as_ref() else { continue };
                 let (az, el, dist, at, follow) = preset(l, &name);
-                let known = matches!(name.as_str(), "overview" | "spine" | "earth" | "dock") || (name == "wing" && follow);
+                let wing = wing_index(l, &name);
+                let known = matches!(name.as_str(), "overview" | "spine" | "earth" | "dock") || wing.is_some();
                 c.goal = Some((az, el, dist, fixed_world(l.xm, at)));
+                c.follow_wing = wing.unwrap_or(0);
                 c.follow = follow;
                 c.preset = if known { name } else { "overview".into() };
                 c.aim = GridTarget::Genesis;
@@ -1828,7 +1842,7 @@ fn frame(
             if let Some(g) = c.goal.take() {
                 c.target = g.3;
             }
-            c.dist = (c.dist * crate::camera_input::zoom_factor(lines, ev.y)).clamp(ext * 0.15, ext * 10.0);
+            c.dist = (c.dist * crate::camera_input::zoom_factor(lines, ev.y)).clamp(ext * crate::camera_input::NEAREST, ext * crate::camera_input::FARTHEST);
         }
         // a sideways scroll (trackpad, tilt wheel) pans left and right
         if ev.x != 0.0 {
@@ -1839,10 +1853,10 @@ fn frame(
             c.goal = None;
         }
     }
-    // a preset that follows wing A tracks it as the station turns
+    // a preset that follows a wing tracks it as the station turns
     if c.follow {
         if let (Some(l), Some(rg)) = (c.layout.as_ref(), root_gt.as_ref()) {
-            let wc = to_world(rg, l.xm, wing_center(l));
+            let wc = to_world(rg, l.xm, wing_center(l, c.follow_wing.min(l.wings.len().saturating_sub(1))));
             match c.goal.as_mut() {
                 Some(g) => g.3 = wc,
                 None => c.target = wc,
