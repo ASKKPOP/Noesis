@@ -1134,3 +1134,8 @@ stage consoles in D-07-d2, crates and a dock rail in three maker lofts). Six hom
 D-10-d1 needs a rebuild. Finding: a count comparison against `build.starter` is crude; about half its shortfalls
 are parts that would have no job in the real room. No research page changed.
 
+## [2026-12-09] build | Genesis pass 63: maker loft D-10-d1 rebuilt to its design
+Run `tjpvtzdi1xmc`, Genesis `c1ef942`. The work strip moved out of the private chamber (crates, drafting table, code
+bench, assembly bench, crane, rails with one opening); open reception; chamber door at the strip's far end.
+No research page changed.
+
