@@ -16,15 +16,12 @@ import { appMapState, cameraLabel, NO_FACTS, watchFacts } from './app-bridge';
 import type { CivicFacts } from './civic-facts';
 import { insideOpen } from './border-state';
 import { bevyShown } from './crew-view';
-import { CAMERA_PRESETS } from './orbital-bevy';
+import { cameraPresets } from './orbital-bevy';
 import { CREW_GRIDS, formingText, gridLabel } from './crew-grids';
 import { occupantText, saleText, wingSummary } from './grid-model';
 import { Bar, INK, Row, Section } from './side-kit';
 import { colour } from './side-bar';
 import MapPanControls from './MapPanControls';
-
-/** The crew's own camera buttons when its viewer draws the outside (it has no arrival-dock preset). */
-const VIEWER_CAMERAS = ['overview', 'spine', 'earth', 'wing'] as const;
 
 /** "3 minutes ago", from an ISO time; "—" when it is not one. */
 export function landedText(iso: string | null, now: number = Date.now()): string {
@@ -53,7 +50,7 @@ export default function MapSidebar({ store, border, snap, grid, gridOrigin }: { 
     const ok = load.kind === 'ok' ? load.data : null;
     const bevyOn = bevyShown(outside);
     const wingId = ok?.model.wings[0]?.id;
-    const cameras = ok ? (bevyOn ? CAMERA_PRESETS : VIEWER_CAMERAS).filter((k) => k !== 'wing' || ok.model.wings.length > 0) : [];
+    const cameras = ok ? cameraPresets(ok.model.wings.map((w) => w.id), bevyOn) : [];
     const wings = ok ? wingSummary(ok.model) : [];
     const pop = facts.population;
     const build = st.build;

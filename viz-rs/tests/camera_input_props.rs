@@ -83,3 +83,11 @@ fn bad_input_moves_nothing() {
     assert_eq!(zoom_factor(true, f32::NAN), 1.0);
     assert_eq!(pan_offset(0.0, 0.0, f32::INFINITY, 1.0, 10.0), [0.0; 3]);
 }
+
+/// The wheel's limits (operator 2026-12-09, "allow closer zoom"): the nearest stays outside the near clipping
+/// plane (0.5) for the smallest station a layout gives (40 across), and is nearer than the old limit (0.15).
+#[test]
+fn zoom_limits_are_sound() {
+    assert!(NEAREST * 40.0 > 0.5 * 2.0, "the nearest view is clear of the near plane");
+    assert!(NEAREST < 0.15 && NEAREST > 0.0 && FARTHEST > NEAREST);
+}

@@ -141,6 +141,7 @@ def _wire(*, debts, balance="80", dues=None):
     w = MagicMock()
     w.fetch_dues = AsyncMock(return_value=dues or [])
     w.fetch_open_rfps = AsyncMock(return_value=[])
+    w.fetch_my_contracts = AsyncMock(return_value=[])
     w.fetch_ious = AsyncMock(return_value={"i_owe": debts, "owed_to_me": []})
     w.fetch_account = AsyncMock(return_value={"balance_wei": balance})
     w.fetch_grids = AsyncMock(return_value=[])

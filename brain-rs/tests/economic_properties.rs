@@ -1,4 +1,4 @@
-//! Property tests for the rules of the economic cycle (P-ECON-02, P-ECON-03, P-ECON-05, P-ECON-06), generated
+//! Property tests for the rules of the economic cycle (P-ECON-02, P-ECON-03, P-ECON-05, P-ECON-06, P-ECON-08), generated
 //! inputs only. The same IDs mark verification/tla/EconomicCycle.tla and
 //! verification/lean/Verification/EconomicCycle.lean; the whole cycle on the real Brain is
 //! server/tests/grid_economic_properties.rs.
@@ -198,7 +198,7 @@ fn p_econ_02_03_what_is_sent_names_only_what_was_listed_and_covered() {
                     None
                 }
             };
-            let got = choose(&object(&decision.to_string()), due_row.as_ref(), &rfps, &Big::parse(&balance.to_string()).unwrap(), &offered)
+            let got = choose(&object(&decision.to_string()), due_row.as_ref(), &rfps, &Big::parse(&balance.to_string()).unwrap(), &offered, &[])
                 .map_err(|()| TestCaseError::fail("raised"))?;
             let got = got.map(|act| {
                 let body: serde_json::Map<String, J> =
@@ -265,9 +265,43 @@ fn p_econ_06_a_notice_naming_a_parcel_is_never_biddable() {
             if !want {
                 let decision = object(r#"{"action": "bid_rfp", "notice_id": "n", "price_wei": "1"}"#);
                 let offered: Vec<Object> = [object(&notice.to_string())].into_iter().filter(biddable).collect();
-                prop_assert!(choose(&decision, None, &offered, &Big::parse("1000").unwrap(), &[]).unwrap().is_none());
+                prop_assert!(choose(&decision, None, &offered, &Big::parse("1000").unwrap(), &[], &[]).unwrap().is_none());
             }
             Ok(())
         })
         .unwrap();
+}
+
+#[test]
+fn p_econ_08_a_take_names_only_a_job_that_was_offered() {
+    // choose: take_job goes out for a listed job only, to its own take route, with no body; any
+    // other id (or a job with no id) sends nothing. Oracle: serde_json over the same listing.
+    let id = || prop_oneof![Just(J::Null), prop::sample::select(vec!["n0", "n1", "n2", "zz", ""]).prop_map(|s| json!(s)), any::<i64>().prop_map(|n| json!(n % 3))];
+    let seen = Mutex::new([0u64; 2]);
+    runner("P-ECON-08 take_job")
+        .run(&(prop::collection::vec(id(), 0..4), id()), |(listed, named)| {
+            let jobs: Vec<J> = listed.iter().map(|n| json!({"notice_id": n, "status": "open", "parcel_id": "p"})).collect();
+            let rows: Vec<Object> = jobs.iter().map(|j| object(&j.to_string())).collect();
+            let decision = object(&json!({"action": "take_job", "notice_id": named}).to_string());
+            let got = choose(&decision, None, &[], &Big::parse("0").unwrap(), &[], &rows);
+            // Python's == : the first listed id equal to the named one (null equals null)
+            let hit = listed.iter().find(|n| **n == named);
+            match hit {
+                None => prop_assert_eq!(got, Ok(None)),
+                Some(J::Null) => prop_assert_eq!(got, Err(())),
+                Some(n) => {
+                    let act = got.unwrap().expect("a listed job is taken");
+                    let target = match n { J::String(s) => s.clone(), other => other.to_string() };
+                    prop_assert_eq!(act.verb, "take_job");
+                    prop_assert_eq!(act.path, format!("/api/v1/procurement/notices/{target}/take"));
+                    prop_assert!(act.body.is_empty());
+                    seen.lock().unwrap()[0] += 1;
+                }
+            }
+            seen.lock().unwrap()[1] += u64::from(hit.is_none());
+            Ok(())
+        })
+        .unwrap();
+    let n = seen.lock().unwrap();
+    assert!(n.iter().all(|c| *c > 0), "{n:?}");
 }

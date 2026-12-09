@@ -223,7 +223,7 @@ pub fn offered_debts(owed: &[Object], balance: &Big, refused: &mut BTreeMap<Stri
 /// A payment or a bid to send: `POST path` with `body`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Act {
-    /// `pay_due`, `pay_iou` or `bid_rfp`.
+    /// `pay_due`, `pay_iou`, `bid_rfp` or `take_job`.
     pub verb: &'static str,
     /// The due, debt or notice it is about (`str(...)`, as it stands in the path).
     pub target: String,
@@ -258,10 +258,38 @@ pub fn biddable(notice: &Object) -> bool {
     matches!(get(notice, "parcel_id"), None | Some(Value::Null))
 }
 
+/// `JOB_WORK_NOTE`: what the economic cycle sets out to do while it holds an active build job
+/// (P-ECON-09).
+pub const JOB_WORK_NOTE: &str = "Read the job's design brief and any crew note with procurement_my_jobs, design the hall following the brief exactly (its colour rule too), send the design with procurement_design, and when the Grid accepts it say built with procurement_built.";
+
+/// `_JOBS_OFFERED`: at most this many build jobs are put to the model at once.
+pub const JOBS_OFFERED: usize = 3;
+
+/// `_live_job`: a contract that still holds the Nous's one job, active or built and waiting for
+/// the crew. While it has one it is offered no other (P-ECON-08).
+pub fn live_job(contract: &Object) -> bool {
+    matches!(get(contract, "status"), Some(Value::Str(s)) if s == "active" || s == "built")
+}
+
+/// `_active_build_job`: a build job (it names a parcel) the Nous still has to design or finish
+/// (P-ECON-09).
+pub fn active_build_job(contract: &Object) -> bool {
+    matches!(get(contract, "status"), Some(Value::Str(s)) if s == "active") && !biddable(contract)
+}
+
+/// `_job_goal`: what the work step sets out to do.
+pub fn job_goal(contract: &Object) -> String {
+    format!(
+        "Finish my build job '{}' (contract {})",
+        crate::pytext::py_str(get(contract, "title")),
+        crate::pytext::py_str(get(contract, "contract_id")),
+    )
+}
+
 /// `_economic_action_from_decision`. `Ok(None)`: nothing to send. `Err`: Python raises here, which
 /// ends the cycle.
 #[allow(clippy::result_unit_err)]
-pub fn choose(decision: &Object, due: Option<&Object>, rfps: &[Object], balance: &Big, debts: &[Object]) -> Result<Option<Act>, ()> {
+pub fn choose(decision: &Object, due: Option<&Object>, rfps: &[Object], balance: &Big, debts: &[Object], jobs: &[Object]) -> Result<Option<Act>, ()> {
     let said = |key: &str| get(decision, key);
     let word = |key: &str| match said(key) {
         Some(Value::Str(s)) => Some(s.as_str()),
@@ -300,6 +328,12 @@ pub fn choose(decision: &Object, due: Option<&Object>, rfps: &[Object], balance:
             let id = notice_id.filter(|v| !matches!(v, Value::Null)).ok_or(())?;
             let body = vec![("price_wei".to_string(), text(price)), ("artifact_spec".to_string(), text(&spec))];
             Some(act("bid_rfp", "notice_id", id, ("/api/v1/procurement/notices/", "/bids"), body))
+        }
+        Some("take_job") => {
+            // Only a build job that was put to it (P-ECON-08).
+            let Some(chosen) = jobs.iter().find(|j| py_eq(get(j, "notice_id"), said("notice_id"))) else { return Ok(None) };
+            let id = get(chosen, "notice_id").filter(|v| !matches!(v, Value::Null)).ok_or(())?;
+            Some(act("take_job", "notice_id", id, ("/api/v1/procurement/notices/", "/take"), Vec::new()))
         }
         _ => None,
     })

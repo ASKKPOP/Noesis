@@ -1,7 +1,7 @@
 //! The economic cycle on a Grid (port piece P4 PR 8a), as the Python Brain's
 //! `BrainHandler._run_economic_cycle`: read what the Nous owes and what it may bid on; when there
 //! is something to decide, ask the model once and send at most one payment or bid
-//! (P-ECON-01..06). The rules of what may be sent are in `noesis_brain::economic_logic`.
+//! (P-ECON-01..09). The rules of what may be sent are in `noesis_brain::economic_logic`.
 //!
 //! One cycle at a time. A payment the Grid refuses, or does not answer, leaves its debt alone for
 //! a while. `brain/parity/fixtures/ticks_grid_economic.json`.
@@ -9,7 +9,7 @@
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
-use noesis_brain::economic_logic::{biddable, choose, dropped_reply_line, offered_debts, text_of, whole_or_zero, Act};
+use noesis_brain::economic_logic::{active_build_job, biddable, choose, dropped_reply_line, job_goal, live_job, offered_debts, text_of, whole_or_zero, Act, JOBS_OFFERED, JOB_WORK_NOTE};
 use noesis_brain::json::{get, Object, Value};
 use noesis_brain::parsing::parse_economic_decision;
 use noesis_brain::prompts::build_economic_decision_prompt;
@@ -83,21 +83,54 @@ impl Brain {
                 break;
             }
         }
-        let mut open = objects(rfps)?;
-        // A build job (a notice naming a parcel) is taken, never bid on (P-ECON-06).
-        open.retain(|r| {
-            let open = match get(r, "status") {
+        let open_all: Vec<Object> = objects(rfps)?
+            .into_iter()
+            .filter(|r| match get(r, "status") {
                 None => true,
                 Some(status) => matches!(status, Value::Str(s) if s == "open"),
-            };
-            open && biddable(r)
-        });
-        // The notices already bid on are not put to it again; one that closed is forgotten.
+            })
+            .collect();
+        // A build job (a notice naming a parcel) is taken, never bid on (P-ECON-06).
+        let mut open: Vec<Object> = open_all.iter().filter(|r| biddable(r)).cloned().collect();
+        // The notices already acted on (a bid sent, a take sent: P-ECON-08) are not put to it
+        // again; one that closed is forgotten.
         {
-            let ids: Vec<String> = open.iter().map(|r| text_of(get(r, "notice_id"))).collect();
+            let ids: Vec<String> = open_all.iter().map(|r| text_of(get(r, "notice_id"))).collect();
             let mut mind = self.lock_mind();
             mind.bid_notices.retain(|id| ids.contains(id));
             open.retain(|r| !mind.bid_notices.contains(&text_of(get(r, "notice_id"))));
+        }
+        // A build job is taken only while it holds no live job (the Grid allows one), and only
+        // when its own contracts could be read (P-ECON-08).
+        let mine: Option<Vec<Object>> = match link.get_json("/api/v1/procurement/contracts/mine").await {
+            Some((200..=299, Value::Object(body))) => match get(&body, "contracts") {
+                Some(Value::List(rows)) => Some(
+                    rows.iter()
+                        .filter_map(|row| match row {
+                            Value::Object(fields) => Some(fields.clone()),
+                            _ => None,
+                        })
+                        .collect(),
+                ),
+                _ => None,
+            },
+            _ => None,
+        };
+        let mut jobs: Vec<Object> = Vec::new();
+        if let Some(mine) = &mine {
+            if !mine.iter().any(live_job) {
+                let mind = self.lock_mind();
+                jobs = open_all
+                    .iter()
+                    .filter(|r| !biddable(r) && !mind.bid_notices.contains(&text_of(get(r, "notice_id"))))
+                    .take(JOBS_OFFERED)
+                    .cloned()
+                    .collect();
+            }
+        }
+        // An active build job is worked on: one tool loop over the Grid's tools (P-ECON-09).
+        if let Some(held) = mine.as_ref().and_then(|m| m.iter().find(|c| active_build_job(c))) {
+            self.work_on_job(tick, held).await;
         }
         let owed: Vec<Object> = link
             .fetch_list("/api/v1/civic/ious", "i_owe")
@@ -108,7 +141,7 @@ impl Brain {
                 _ => None,
             })
             .collect();
-        if due.is_none() && open.is_empty() && owed.is_empty() {
+        if due.is_none() && open.is_empty() && jobs.is_empty() && owed.is_empty() {
             return None; // nothing to decide: no model call
         }
 
@@ -118,7 +151,7 @@ impl Brain {
         };
         let balance = whole_or_zero(&account, "balance_wei")?;
         let debts = offered_debts(&owed, &balance, &mut self.lock_mind().refused_debts, tick);
-        if due.is_none() && open.is_empty() && debts.is_empty() {
+        if due.is_none() && open.is_empty() && jobs.is_empty() && debts.is_empty() {
             return None; // it owes, but cannot pay yet
         }
 
@@ -143,7 +176,7 @@ impl Brain {
         }
         self.refresh_world_sight(link).await;
         let system = self.economic_system(&balance.to_string(), due.as_ref(), &open, &owed, &objects(grids)?);
-        let prompt = build_economic_decision_prompt(&account, due.as_ref(), &open, &debts);
+        let prompt = build_economic_decision_prompt(&account, due.as_ref(), &open, &debts, &jobs);
         let options = Options { system_prompt: Some(self.with_home(&system)), temperature: 0.7, max_tokens: 256, json_mode: true, ..Options::default() };
         let Some(reply) = self.ask(&prompt, &options).await else {
             eprintln!("[Brain] economic cycle: the model did not answer");
@@ -153,14 +186,19 @@ impl Brain {
             eprintln!("{}", dropped_reply_line(&reply));
             return None;
         };
-        let Some(act) = choose(&decision, due.as_ref(), &open, &balance, &debts).ok()? else {
+        let Some(act) = choose(&decision, due.as_ref(), &open, &balance, &debts, &jobs).ok()? else {
             let reason = get(&decision, "reason").filter(|v| truthy(Some(v)));
             let reason = reason.map_or_else(String::new, |v| text_of(Some(v)));
             self.economic_memory(&format!("Considered my finances and chose to wait: {reason}"), tick);
             return Some(());
         };
 
-        if link.post_economic(&act).await {
+        let sent = link.post_economic(&act).await;
+        if act.verb == "take_job" {
+            // taken or refused, it is not put again (P-ECON-08)
+            self.lock_mind().bid_notices.insert(act.target.clone());
+        }
+        if sent {
             if act.verb == "bid_rfp" {
                 self.lock_mind().bid_notices.insert(act.target.clone());
             }
@@ -182,6 +220,24 @@ impl Brain {
             self.economic_memory(&format!("Lesson: my {} was rejected by the Grid", act.verb), tick);
         }
         Some(())
+    }
+
+    /// `_work_on_job` (P-ECON-09): one tool loop over the Grid's tools toward the build job it
+    /// holds. Nothing when the Grid's tools cannot be had.
+    async fn work_on_job(&self, tick: i64, contract: &Object) {
+        let Some(grid_tools) = self.cycle_grid_tools(tick).await else { return };
+        let goal = job_goal(contract);
+        let location = self.place();
+        let system = {
+            let telos = self.lock_telos().clone();
+            let thymos = self.lock_thymos().clone();
+            let mut input = SystemPromptInput::new(&self.nous.psyche, &thymos, &telos);
+            input.grid_name = &self.grid_name;
+            input.location = &location;
+            input.intent = &goal;
+            build_system_prompt(&input)
+        };
+        self.use_grid(tick, &grid_tools, &system, &goal, JOB_WORK_NOTE).await;
     }
 
     /// The system prompt of the economic question: where the Nous stands, what it owes, the Grids

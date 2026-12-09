@@ -100,6 +100,7 @@ async def test_economic_rejection_stores_lesson():
     wire = MagicMock()
     wire.fetch_dues = AsyncMock(return_value=[DUE])
     wire.fetch_open_rfps = AsyncMock(return_value=[])
+    wire.fetch_my_contracts = AsyncMock(return_value=[])
     wire.fetch_account = AsyncMock(return_value={"balance_wei": "1000"})
     wire.fetch_grids = AsyncMock(return_value=[])
     wire.fetch_grid_recommendations = AsyncMock(return_value=[])

@@ -7,7 +7,7 @@
 
 import type { GridStationSnapshot } from '@/lib/stores/grid-station-store';
 import type { BorderSnapshot } from '@/lib/stores/border-store';
-import { CAMERA_PRESETS, type CameraPreset } from './orbital-bevy';
+import { cameraPresets, type CameraPreset } from './orbital-bevy';
 import { CREW_GRIDS, formingText, gridLabel, type CrewGrid } from './crew-grids';
 import { insideOpen } from './border-state';
 import { occupantText, saleText, wingSummary } from './grid-model';
@@ -53,6 +53,7 @@ export const NO_FACTS: CivicFacts = { population: null, police: null, laws: null
 
 /** The viewer's camera button names (scene.js camItems). */
 export function cameraLabel(k: CameraPreset, wing: string | undefined): string {
+    if (k.startsWith('wing:')) return `Close to wing ${k.slice(5)}`;
     return k === 'overview' ? 'Overview' : k === 'spine' ? 'Along the spine' : k === 'earth' ? 'With Earth' : k === 'dock' ? 'Arrival dock' : `Close to wing ${wing ?? ''}`;
 }
 
@@ -97,7 +98,7 @@ export function appMapState(s: GridStationSnapshot, b: BorderSnapshot, grid: str
         inside: s.map.inside,
         renderer: s.outside.renderer,
         camera: bevy && s.grid === 'genesis' ? s.camera : null,
-        cameras: bevy && ok ? CAMERA_PRESETS.filter((k) => k !== 'wing' || ok.model.wings.length > 0).map((k) => ({ key: k, label: cameraLabel(k, ok.model.wings[0]?.id) })) : [],
+        cameras: bevy && ok ? cameraPresets(ok.model.wings.map((w) => w.id), true).map((k) => ({ key: k, label: cameraLabel(k, ok.model.wings[0]?.id) })) : [],
         grids: bevy ? CREW_GRIDS.map((g) => ({ id: g, label: gridLabel(g) })) : [],
         aim: s.grid,
         forming: formingText(s.grid),
@@ -129,12 +130,12 @@ export type AppCommand =
  * the crew's Grids, a room the border has opened (or the overview), the border's Show-your-DID, and a search of at
  * most 80 characters. Anything else — another key, an unknown room, a wrong type — is refused.
  */
-export function parseAppCommand(x: unknown, rooms: readonly string[]): AppCommand | null {
+export function parseAppCommand(x: unknown, rooms: readonly string[], cameras: readonly CameraPreset[]): AppCommand | null {
     if (typeof x !== 'object' || x === null || Array.isArray(x)) return null;
     const c = x as Record<string, unknown>;
     switch (c.do) {
         case 'camera':
-            return (CAMERA_PRESETS as readonly unknown[]).includes(c.key) ? { do: 'camera', key: c.key as CameraPreset } : null;
+            return (cameras as readonly unknown[]).includes(c.key) ? { do: 'camera', key: c.key as CameraPreset } : null;
         case 'grid':
             return (CREW_GRIDS as readonly unknown[]).includes(c.id) ? { do: 'grid', id: c.id as CrewGrid } : null;
         case 'labels':
@@ -217,7 +218,8 @@ export function connectApp(stores: Stores, grid: string, status: (b: BorderSnaps
     };
     aw.__nousMap = {
         command(x: unknown) {
-            const c = parseAppCommand(x, stores.grid.getSnapshot().rooms);
+            const s = stores.grid.getSnapshot();
+            const c = parseAppCommand(x, s.rooms, s.load.kind === 'ok' ? cameraPresets(s.load.data.model.wings.map((w) => w.id), true) : []);
             if (!c) return;
             if (c.do === 'camera') stores.grid.cameraPreset(c.key);
             else if (c.do === 'grid') stores.grid.goToGrid(c.id);

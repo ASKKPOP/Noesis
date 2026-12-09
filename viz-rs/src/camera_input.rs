@@ -11,6 +11,11 @@ pub const ZOOM_PER_LINE: f32 = 1.08;
 /// Distance change per trackpad pixel (exponential), and the cap on one event's pixels.
 pub const ZOOM_PER_PIXEL: f32 = 0.002;
 const MAX_PIXELS: f32 = 40.0;
+/// How near and how far the wheel takes the camera, in station extents. Nearest was 0.15 (a wing filled the
+/// view but its modules stayed small); 0.03 puts a single module across the view (operator 2026-12-09:
+/// "allow closer zoom"). A station is at least 40 across, so the nearest is 1.2, outside the near plane (0.5).
+pub const NEAREST: f32 = 0.03;
+pub const FARTHEST: f32 = 10.0;
 /// Target movement per dragged pixel, as a share of the camera's distance.
 pub const PAN_PER_PIXEL: f32 = 0.0015;
 

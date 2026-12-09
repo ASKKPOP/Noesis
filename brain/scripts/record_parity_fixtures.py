@@ -333,6 +333,8 @@ MODEL_REPLIES: list[tuple[str, str]] = [
     ("economic_none_with_extras", '{"action": "none", "mood": "calm", "price_wei": null}'),
     ("pay_iou", '{"action": "pay_iou", "iou_id": "iou:3", "reason": "I keep my word"}'),
     ("pay_iou_in_prose_without_id", 'Yes. {"action": "pay_iou"} I will pay what I owe.'),
+    ("take_job", '{"action": "take_job", "notice_id": "n-job", "reason": "I can design that hall"}'),
+    ("take_job_in_prose_without_id", 'Sure. {"action": "take_job"} I will build it.'),
     ("tasks_list", '{"tasks": ["survey the market", "  ", 7, "post a listing", "wait for a buyer", "settle", "celebrate"]}'),
     ("tasks_empty", '{"tasks": []}'),
     ("tasks_not_a_list", '{"tasks": "survey the market"}'),
@@ -544,6 +546,10 @@ def prompts_fixture() -> dict[str, Any]:
         ("build_economic_decision_prompt", [{"balance_wei": 0}, {}, [], [{"iou_id": "iou:9", "amount_wei": None}, {"iou_id": 12, "amount_wei": True, "counterparty_civic_did": "did:civic:noesis:소피아"}]]),
         # No debt (an empty list, like no list at all): the prompt of before, word for word.
         ("build_economic_decision_prompt", [{"balance_wei": "5"}, None, rfps[:1], []]),
+        # Build jobs it may take (P-ECON-08): named, and "take_job" joins the choices; none: as before.
+        ("build_economic_decision_prompt", [{"balance_wei": "0"}, None, [], [], [{"notice_id": "n-job", "title": "Base hall 3", "budget_wei": "200"}]]),
+        ("build_economic_decision_prompt", [{"balance_wei": "250000"}, due, rfps, debts, [{"notice_id": 7, "title": "Hall «ㄱ»", "budget_wei": None}, {"notice_id": "n-2"}]]),
+        ("build_economic_decision_prompt", [{"balance_wei": "5"}, None, rfps[:1], [], []]),
     ]
     fns = {
         "build_planning_prompt": decision_prompts.build_planning_prompt,

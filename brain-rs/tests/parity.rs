@@ -293,7 +293,7 @@ fn parsing_matches_python() {
 
     let object = |o: Option<json::Object>| o.map(|o| to_fixture(&Value::Object(o))).unwrap_or(J::Null);
     let cases = doc["cases"].as_array().unwrap();
-    assert_eq!(cases.len(), 37);
+    assert_eq!(cases.len(), 39);
     for case in cases {
         let (name, reply, want) = (s(&case["name"]), s(&case["reply"]), &case["parsed"]);
         let got = serde_json::json!({
@@ -454,7 +454,7 @@ fn prompts_match_python() {
     let objects = |v: &J| -> Vec<json::Object> { v.as_array().map(|a| a.iter().map(object).collect()).unwrap_or_default() };
 
     let cases = doc["cases"].as_array().unwrap();
-    assert_eq!(cases.len(), 25);
+    assert_eq!(cases.len(), 28);
     for (n, case) in cases.iter().enumerate() {
         let a = &case["args"];
         let got = match s(&case["builder"]) {
@@ -475,7 +475,9 @@ fn prompts_match_python() {
                 let due = (!a[1].is_null()).then(|| object(&a[1]));
                 // The debts are the optional fourth argument (absent in the calls recorded before it existed).
                 let debts = a.get(3).map(objects).unwrap_or_default();
-                prompts::build_economic_decision_prompt(&object(&a[0]), due.as_ref(), &objects(&a[2]), &debts)
+                // The build jobs are the optional fifth (P-ECON-08).
+                let jobs = a.get(4).map(objects).unwrap_or_default();
+                prompts::build_economic_decision_prompt(&object(&a[0]), due.as_ref(), &objects(&a[2]), &debts, &jobs)
             }
             other => panic!("unknown builder {other}"),
         };

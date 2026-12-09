@@ -183,6 +183,10 @@ describe('GridStationModel — the outside in Bevy (D-V3-45)', () => {
         expect(calls.at(-1)).toBe('camera:earth');
         expect(screen.getByRole('button', { name: 'With Earth' }).getAttribute('aria-pressed')).toBe('true');
         expect(screen.getByRole('button', { name: 'Close to wing A' })).toBeTruthy();
+        // a close preset for every wing (operator 2026-12-09), Bevy's own
+        fireEvent.click(screen.getByRole('button', { name: 'Close to wing B' }));
+        expect(calls.at(-1)).toBe('camera:wing:B');
+        expect(screen.getByRole('button', { name: 'Close to wing B' }).getAttribute('aria-pressed')).toBe('true');
         fireEvent.click(screen.getByRole('button', { name: 'Overview' , pressed: false }));
         expect(calls.at(-1)).toBe('camera:overview');
         // time is real time: no speed buttons (operator, 2026-11-28)
