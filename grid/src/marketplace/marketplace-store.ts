@@ -11,7 +11,7 @@
  * fee FLOOR(priceWei * 0.02) >= 1 for any settled listing — preventing the "zero-fee" branch
  * at settle time (which would otherwise force the route to skip appendIrsTaxCollected).
  */
-import type { Pool, PoolConnection, RowDataPacket } from 'mysql2/promise';
+import type { Pool, PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import { randomUUID, createHash } from 'node:crypto';
 import { debitAccountOnConn, creditAccountOnConn } from '../economy/wei-ops.js';
 
@@ -185,14 +185,14 @@ export class MarketplaceStore {
         placedAtTick: number;
     }): Promise<string> {
         const bidId = randomUUID();
-        const [result] = await this.pool.query(
+        const [result] = await this.pool.query<ResultSetHeader>(
             `INSERT INTO marketplace_bids
                 (bid_id, listing_id, grid_name, bidder_civic_did, offer_price_wei, bid_message, status, placed_at_tick)
              SELECT ?, listing_id, grid_name, ?, ?, ?, 'pending', ?
              FROM marketplace_listings WHERE listing_id = ? AND grid_name = ?`,
             [bidId, params.bidderCivicDid, params.offerPriceWei.toString(), params.bidMessage ?? null,
              params.placedAtTick, params.listingId, params.gridName],
-        ) as unknown as [{ affectedRows: number }, unknown];
+        );
         if (result.affectedRows !== 1) throw new Error('listing_not_found');
         return bidId;
     }
