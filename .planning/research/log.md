@@ -1144,6 +1144,12 @@ Run `dw6iz2ehbm0v`, Genesis `24b0b96`. Synopsis rooms A-02-d1 and D-08-d1 (synth
 lore circle A-07-d1 (story ring), scholar study A-01-d1 (glass study annex). Six reception-box walls removed.
 The floor light rings the designs draw are hung overhead (operator's rule). No research page changed.
 
+## [2026-12-09] build | Genesis pass 75: maker lofts and the teaching salon rebuilt to their design
+Run `shiej95gwqys`, Genesis `e205f58`. A-04-d1, D-02-d3, D-06-d2: work strip in the design's order with one opening;
+A-06-d1: lectern and arc of eight seats. Finding: an append-only pass can add parts to a space that stands in the
+wrong place (pass 59 added a rail and a crate inside A-04-d1's private chamber); read the floor plan of every room
+an append touches, not only of rebuilt rooms. Guide and wiki deployed at main b9fa53de the same day.
+
 2026-12-09 (studio) Builder 169 + Noesis 498 merged and deployed (guide, wiki, dashboard; main 4c49af1e). Crew brief docs/GENESIS-EXTERIOR-CREW.md in the builder. Genesis pass 55 landed (court, ad50b52). No research page changed.
 2026-12-09 (studio) Genesis rebuilds on the operator's word ("Yes, rebuild it", "Yes, rebuild them"): passes 60, 66-73. Halls
 (Court, Treasury, Archive, Civic Center, Polis chamber) and work rooms (skill bazaars, fab halls, print room, compute

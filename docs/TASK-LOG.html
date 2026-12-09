@@ -85,6 +85,17 @@
     <li><b>Crew brief</b>: builder <code>docs/GENESIS-EXTERIOR-CREW.md</code> and a rule line in <code>docs/build-queue.md</code>. No exterior item in Genesis carries a colour, so nothing already built breaks the colour rule.</li>
     <li><b>Deployed</b> (guide, wiki, dashboard at main <code>4c49af1e</code>; Grid untouched): report, crew 3D page and decision log checked twice against main; routes 200, inside file 401. Rollback tags <code>pre-attached-2026-12-09</code>.</li>
     <li><b>Pass 55</b> (run <code>sal0aihkcw4w</code>, Genesis <code>ad50b52</code>, append only): the Court 101 → 110 parts: reading desk, clerk’s stage console, a page monitor on each side wall. <code>crew verify</code> OK twice; live twice, 0 failed of 2,693. Not built, needs a layout rebuild: the full‑width bar, the 7 sealed jury booths, two more record units. Class C for the docs; the pass itself is crew data landed by the checker.</li>
+  <h2>studio (Act) — 2026-12-09 · Deploy of guide and wiki; Genesis pass 75: maker lofts and the teaching salon rebuilt</h2>
+  <p class="sub">Operator: “deploy first until now all after then keep going genesis building”.</p>
+  <ul>
+    <li><b>Deployed</b>: guide + wiki on prod at main <code>b9fa53de</code> (host was at <code>4c49af1e</code>; 9 commits, docs only). Each <code>--no-deps</code>, then nginx force-recreate <code>--no-deps</code>; Grid and dashboard untouched. Rollback tags <code>noesiis-{guide,wiki}:pre-passes65-2026-12-09</code>. Live twice: pages 200, inside file 401, API health 200; the pass 65 lines are served.</li>
+    <li><b>Built</b> (run <code>shiej95gwqys</code>, 4 helpers, Genesis <code>e205f58</code>; lands <code>6c87399</code> <code>c7ef1b9</code> <code>21806b8</code> <code>e205f58</code>): maker lofts <code>A-04-d1</code> (79 → 81 parts), <code>D-02-d3</code> (83 → 83), <code>D-06-d2</code> (75 → 74): crates, drafting table, code bench, assembly bench in the design’s order under the crane, rails with one opening, open reception. Teaching salon <code>A-06-d1</code> (68 → 80): lectern, arc of eight seats, lineage sheet, practice terminal.</li>
+    <li><b>Moved and removed</b>: parts moved inside these four rooms. Removed: 8 partitions, 4 corridor panels, 2 inner doors. Chamber door turned in <code>A-04-d1</code> and <code>A-06-d1</code> (DID reader with it).</li>
+    <li><b>Lead error found</b>: in pass 59 the lead landed a rail and a crate in <code>A-04-d1</code> on a work strip that stood inside the private chamber and did not notice; this pass moved the strip out.</li>
+    <li><b>Not as designed</b>: in <code>D-02-d3</code> the chamber door is not inside the strip’s rail; two “bench feed” cable trays in <code>D-06-d2</code> and one in <code>D-02-d3</code> now hang where no bench stands; only <code>D-02-d3</code> has the crate on the hook; no lit floor ring in the salon.</li>
+    <li><b>Checked</b> (class C, crew model data and docs; no logic changed): checker passed twice per room; lead audit twice per room and the four floor plans read; <code>crew verify</code> OK twice; live twice: <code>genesis.json</code> <code>e205f58</code>, 0 failed of 2,698, inside file 401, map 200. The barrier tests are the helpers’ reports, not re-run by the lead.</li>
+  </ul>
+
   <h2>studio (Act) — 2026-12-09 · Genesis pass 65: four homes rebuilt to their design</h2>
   <p class="sub">Operator: “keep going genesis building” (rebuild allowed by “Yes, rebuild them”, 2026-12-08).</p>
   <ul>
