@@ -1,4 +1,4 @@
-//! P-CHATIMG-01, -02, -03 (images in the chat, D-APP-17) on the Rust Brain's real code: the request
+//! P-CHATIMG-01, P-CHATIMG-02, P-CHATIMG-03 (images in the chat, D-APP-17) on the Rust Brain's real code: the request
 //! reader, the Ollama and Claude request builders, the chat turn with a scripted model server (I/O only,
 //! V-6) that records every request, and the HTTP route.
 //!
@@ -161,7 +161,7 @@ fn p_chatimg_01_only_good_images_are_accepted() {
                     for i in &got.images {
                         prop_assert!(MEDIA_TYPES.contains(&i.media_type.as_str()));
                         let n = strict_decode(&i.data).map(|b| b.len());
-                        prop_assert!(matches!(n, Some(n) if n >= 1 && n <= IMAGE_MAX_BYTES));
+                        prop_assert!(matches!(n, Some(n) if (1..=IMAGE_MAX_BYTES).contains(&n)));
                     }
                 }
                 Err(why) => {
