@@ -1109,3 +1109,8 @@ shape, instead use attached type shape", "for this" (the wing modules), "also th
 module form is boxes that share walls; each wing's faces and long sides are clad in blocks; the round edge rails are
 gone. Class C (drawing). Page changed: genesis-space-definitions/EXTERIOR.md (new section); the space-definitions
 report (HTML, Markdown, report.py) tables and status row.
+
+2026-12-09 (studio) Grid Station View: no white and no light grey on any surface (D-V3-58). Operator: "all surface
+color / base color do not use white or light gray all of them, use attached image color". Palette from the reference:
+sand, taupe, umber, charcoal, soot, rust and oxide red. Class C (drawing). Page changed:
+genesis-space-definitions/EXTERIOR.md (new section with the palette table).

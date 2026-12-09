@@ -79,6 +79,27 @@ stands on the mount line or on another part it touches; P-VIEW-05 the hull cells
 no overlap. The lines above this section that name capsules, pods, drums, silos and cylinders describe the 2026-12-08
 design; this table is what is drawn now.
 
+## 2026-12-09: the image's colours, no white and no light grey (D-V3-58)
+
+Operator, with the same reference image: "all surface color / base color do not use white or light gray all of them,
+use attached image color". The reference in sunlight reads as warm sand plates, taupe and umber in half shade,
+charcoal and soot in the recesses, and small rust and red marks.
+
+| Tone | sRGB | Used for |
+|------|------|----------|
+| sunlit sand | `#cdb293` | radiators, core decks, lightest plating (wing A), detail "white" finish |
+| sand | `#b89a78` | spine and hub hull, spokes, plant modules, detail plates, wing F plating |
+| taupe | `#92795c` | wing D plating, outer deck, craft |
+| umber | `#6b5642` | dark hull, wing A second finish |
+| charcoal | `#453a30` | wing E plating, armour |
+| soot | `#1f1e1c` | recessed channels, carbon parts |
+| rust | `#a8502c` | second finish of wings B and E, foil, bands |
+| oxide red | `#8c4033` | wing C second finish, oxide parts |
+
+The finish names of D-V3-55 are kept in the code; their tones are now from this table. Cargo colours (wing C only) are
+rust, burnt orange, oxide red, sand, taupe, umber and soot. Lights are unchanged. Rooms inside are unchanged. The lines
+above that name white, ivory, light grey, slate, teal and gold describe the 2026-12-08 finishes.
+
 ## Each wing: purpose, then what its outside needs, then the design
 
 **Wing A · residential (36 homes): hab wing.** Purpose: private homes of single Nous. The outside must show

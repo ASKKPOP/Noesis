@@ -36,9 +36,10 @@ const FOV_DEG: f32 = 42.0;
 const NIGHT_FILL: f32 = 0.6;
 /// The sun's light on the station, lux-like (Bevy's illuminance at this view's exposure).
 const SUN_LIGHT: f32 = 3.4;
-/// The fill light on the station's shadowed faces: about a third of the sun, pale blue (Earthshine).
+/// The fill light on the station's shadowed faces: about a third of the sun. Neutral warm since D-V3-58: the pale
+/// blue fill (0xb4c4e0) cancelled the sand plating to grey on every face the sun does not reach.
 const FILL_LIGHT: f32 = 1.2;
-const FILL_COLOR: u32 = 0xb4c4e0;
+const FILL_COLOR: u32 = 0xdcd0c0;
 /// The sun's glare: its width as a share of its distance, and its strength (the viewer's sprite was 0.2
 /// and 1.0: too strong, operator 2026-11-28).
 const GLARE_SIZE: f32 = 0.08;
@@ -428,9 +429,9 @@ fn plate_texture() -> Image {
     rgba_image(N as u32, N as u32, d, true)
 }
 /// Each wing's own hull skin (scene.js SKIN, builder EXTERIOR.md; operator 2026-12-08: no two wings in the same
-/// paint), as (plating, second finish): A white ceramic and slate, B titanium and gold foil, C weathered dark and
-/// oxide, D slate and ivory, E gunmetal and copper, F light grey and teal anodise.
-const SKIN: [(&str, u32, u32); 6] = [("A", 0xe9e7e2, 0x66798f), ("B", 0xb5a892, 0xcc9e4d), ("C", 0x5e4d40, 0x8c4033), ("D", 0x8a95a3, 0xded4bd), ("E", 0x3b4047, 0xb87347), ("F", 0xcfd3d6, 0x336673)];
+/// paint), as (plating, second finish), in the image's tones (D-V3-58): A sunlit sand and umber, B sand-taupe and
+/// rust, C weathered dark and oxide red, D taupe and sunlit sand, E charcoal and rust, F sand and charcoal.
+const SKIN: [(&str, u32, u32); 6] = [("A", 0xc8ac8c, 0x6b5642), ("B", 0xa88b6a, 0xa8502c), ("C", 0x5e4d40, 0x8c4033), ("D", 0x92795c, 0xcdb293), ("E", 0x453a30, 0xa8502c), ("F", 0xb89a78, 0x4c4036)];
 /// One deck plating tile (m): 8 plates of 3 m along and across (scene.js DECK_TILE).
 const DECK_TILE: f64 = 24.0;
 
@@ -551,7 +552,7 @@ fn side_texture(n_at: &[u32], lit: &std::collections::HashSet<(u32, u32)>) -> Im
     let row_h = h as f64 / decks as f64;
     let mut d = vec![0u8; (w * h * 4) as usize];
     for px in d.chunks_mut(4) {
-        px.copy_from_slice(&[0x5d, 0x65, 0x72, 255]);
+        px.copy_from_slice(&[0x5e, 0x4c, 0x3a, 255]);
     }
     let rect = |d: &mut Vec<u8>, x0: f64, y0: f64, rw: f64, rh: f64, rgb: [f64; 3], al: f64| {
         for y in (y0.floor().max(0.0) as u32)..((y0 + rh).ceil().min(h as f64) as u32) {
@@ -714,7 +715,7 @@ fn finish_mat(f: crew_detail::Finish) -> StandardMaterial {
         F::Dark => lit(0.6, 0.5),
         F::Frame => lit(0.7, 0.38),
         F::White => StandardMaterial { cull_mode: None, double_sided: true, ..lit(0.05, 0.75) },
-        F::Foil => StandardMaterial { base_color: hex(0xd9b46a), ..lit(1.0, 0.32) },
+        F::Foil => StandardMaterial { base_color: hex(0xa8663c), ..lit(1.0, 0.32) },
         F::Nozzle => StandardMaterial { cull_mode: None, double_sided: true, ..lit(0.8, 0.3) },
         F::Glow | F::Blink => StandardMaterial { base_color: Color::WHITE, unlit: true, ..default() },
     }
@@ -819,12 +820,12 @@ fn build(k: &mut Kit, host: &dyn crate::scene::Host, c: &mut Crew, l: &CrewLayou
     c.root = Some(root);
     let station = k.group(Some(root), Transform::from_xyz(-l.xm as f32, 0.0, 0.0));
     let rs = l.rs;
-    let hull_tex = k.images.add(panel_texture(0xc4c8cf, 1));
-    let hull_mat = k.mats.add(StandardMaterial { base_color: hex(0xc9cdd4), base_color_texture: Some(hull_tex.clone()), metallic: 0.55, perceptual_roughness: 0.42, cull_mode: None, double_sided: true, ..default() });
-    let hull = || mat(0xc4c8cf, 0.55, 0.42);
-    let hull_dark = || mat(0x80868f, 0.6, 0.5);
-    let truss = || mat(0x9aa1ab, 0.7, 0.38);
-    let foil = || mat(0xd9b46a, 1.0, 0.32);
+    let hull_tex = k.images.add(panel_texture(0xb29573, 1));
+    let hull_mat = k.mats.add(StandardMaterial { base_color: hex(0xb89a78), base_color_texture: Some(hull_tex.clone()), metallic: 0.55, perceptual_roughness: 0.42, cull_mode: None, double_sided: true, ..default() });
+    let hull = || mat(0xb89a78, 0.55, 0.42);
+    let hull_dark = || mat(0x6b5642, 0.6, 0.5);
+    let truss = || mat(0x806b53, 0.7, 0.38);
+    let foil = || mat(0xa8663c, 1.0, 0.32);
     let put = |k: &mut Kit, mesh: Mesh, m: &Handle<StandardMaterial>| {
         let mh = k.meshes.add(mesh);
         let e = k.cmd.spawn((Mesh3d(mh), MeshMaterial3d(m.clone()), Transform::default(), RenderLayers::layer(LAYER))).id();
@@ -901,7 +902,7 @@ fn build(k: &mut Kit, host: &dyn crate::scene::Host, c: &mut Crew, l: &CrewLayou
                     let a = q as f32 * PI / 2.0 + PI / 4.0;
                     let rot = Quat::from_rotation_x(a);
                     let at = rot * Vec3::new(xm as f32, 0.0, (34.0 * rs) as f32);
-                    k.mesh(Some(station), Cuboid::new((len * 0.6).max(0.1) as f32, 0.6, (46.0 * rs) as f32).mesh().build(), mat(0xeceae4, 0.05, 0.75), Transform::from_translation(at).with_rotation(rot));
+                    k.mesh(Some(station), Cuboid::new((len * 0.6).max(0.1) as f32, 0.6, (46.0 * rs) as f32).mesh().build(), mat(0xcdb293, 0.05, 0.75), Transform::from_translation(at).with_rotation(rot));
                     rod(k, station, rot * Vec3::new(xm as f32, 0.0, 0.0), rot * Vec3::new(xm as f32, 0.0, (12.0 * rs) as f32), 1.2, truss(), 8);
                 }
             }
@@ -984,8 +985,8 @@ fn build(k: &mut Kit, host: &dyn crate::scene::Host, c: &mut Crew, l: &CrewLayou
         for (inner, r, c0, c1) in [(true, a.r_in, 0, 1), (false, a.r_out, 3, 2)] {
             let (tex, color, metal, rough) = match skin {
                 Some((base, ac)) => (deck_texture(base, if inner { 21 } else { 22 }, Some(ac)), Color::WHITE, 0.5, 0.45),
-                None if inner => (deck_texture(0xc4c8cf, 11, None), hex(0xc9cdd4), 0.55, 0.42),
-                None => (deck_texture(0x80868f, 12, None), hex(0x8a919c), 0.6, 0.5),
+                None if inner => (deck_texture(0xb29573, 11, None), hex(0xb89a78), 0.55, 0.42),
+                None => (deck_texture(0x8a7256, 12, None), hex(0x92795c), 0.6, 0.5),
             };
             let m = k.mats.add(StandardMaterial { base_color: color, base_color_texture: Some(k.images.add(tex)), metallic: metal, perceptual_roughness: rough, cull_mode: None, double_sided: true, ..default() });
             let along = move |i: usize| (i as f64 / n as f64 * r * a.span / DECK_TILE) as f32;
@@ -1030,7 +1031,7 @@ fn build(k: &mut Kit, host: &dyn crate::scene::Host, c: &mut Crew, l: &CrewLayou
     // spokes: shafts with stiffening rings, docking collars at both ends and two utility rails; a trim lip at
     // each end of every ring and collar (scene.js COLLAR_LIPS)
     let mut lips: Vec<(Vec3, Vec3, f32)> = Vec::new();
-    let spoke_mat = k.mats.add(StandardMaterial { base_color: hex(0xc9cdd4), base_color_texture: Some(hull_tex), metallic: 0.55, perceptual_roughness: 0.42, ..default() });
+    let spoke_mat = k.mats.add(StandardMaterial { base_color: hex(0xb89a78), base_color_texture: Some(hull_tex), metallic: 0.55, perceptual_roughness: 0.42, ..default() });
     for s in &l.spokes {
         let (p0, p1) = (v(s.p0), v(s.p1));
         let (d, len) = ((p1 - p0).normalize(), (p1 - p0).length());
@@ -1072,7 +1073,7 @@ fn build(k: &mut Kit, host: &dyn crate::scene::Host, c: &mut Crew, l: &CrewLayou
     }
 
     if !lips.is_empty() {
-        let tc = Color::srgb_u8(0xd8, 0xdb, 0xe0).to_linear();
+        let tc = Color::srgb_u8(0xad, 0x91, 0x70).to_linear();
         let list: Vec<crew_detail::DetailInstance> = lips
             .iter()
             .map(|&(p, d, r)| {
@@ -1165,13 +1166,13 @@ fn build(k: &mut Kit, host: &dyn crate::scene::Host, c: &mut Crew, l: &CrewLayou
         // (crew_forms::hull_cells). A cell's box is sheared to the wing's own lines (along the helix, across the
         // spine), so neighbours meet wall to wall. On a side, a built parcel shows a work light through the blocks.
         for (wi, a) in l.wings.iter().enumerate() {
-            let (base, second) = SKIN.iter().find(|(id, _, _)| *id == a.id).map(|(_, c, s)| (*c, *s)).unwrap_or((0xc4c8cf, 0x80868f));
+            let (base, second) = SKIN.iter().find(|(id, _, _)| *id == a.id).map(|(_, c, s)| (*c, *s)).unwrap_or((0xb29573, 0x8a7256));
             let to_lin = |c: Color| -> [f64; 3] {
                 let x = c.to_linear();
                 [x.red as f64, x.green as f64, x.blue as f64]
             };
             let b = to_lin(hex(base));
-            let tones = [b, b.map(|x| x * 0.78), b.map(|x| x + (1.0 - x) * 0.25), to_lin(hex(second)), to_lin(Color::srgb(0.13, 0.14, 0.16))];
+            let tones = [b, b.map(|x| x * 0.78), b.map(|x| (x * 1.15).min(1.0)), to_lin(hex(second)), to_lin(Color::srgb(0.12, 0.11, 0.1))];
             let light = to_lin(Color::srgb(0.88, 0.93, 1.0));
             let code = a.id.encode_utf16().next().unwrap_or(0) as i64;
             let mut put_box = |c0: V3, c1: V3, c2: V3, p: V3, color: [f64; 3], glow: bool| {
@@ -1282,7 +1283,7 @@ fn build(k: &mut Kit, host: &dyn crate::scene::Host, c: &mut Crew, l: &CrewLayou
     // small craft around the station: in Earth orbit with it, not turning with it (scene.js CRAFT)
     let rmax = if l.wings.is_empty() { 60.0 } else { l.wings.iter().map(|a| a.r_out).fold(f64::NEG_INFINITY, f64::max) };
     let craft_mesh = k.meshes.add(Cuboid::new(6.0, 2.2, 2.6).mesh().build());
-    let craft_mat = k.mats.add(StandardMaterial { base_color: hex(0xb9bec7), metallic: 0.6, perceptual_roughness: 0.4, emissive: lin(0xffd9a0, 0.25), ..default() });
+    let craft_mat = k.mats.add(StandardMaterial { base_color: hex(0x92795c), metallic: 0.6, perceptual_roughness: 0.4, emissive: lin(0xffd9a0, 0.25), ..default() });
     for i in 0..60i64 {
         let hsh = |a: i64| crew_layout::hash(i, a, 2, 50) as f32;
         let (rm, x0, x1) = (rmax as f32, l.x0 as f32, l.x1 as f32);

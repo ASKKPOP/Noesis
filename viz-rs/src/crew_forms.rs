@@ -41,30 +41,32 @@ pub struct FormPart {
 /// The standoff mount's height (scene.js SKIRT_H; the forms start at FORM_SKIRT, the same 0.55 m).
 pub const SKIRT_H: f64 = 0.55;
 const FORM_SKIRT: f64 = 0.55;
-const CARGO: [V3; 7] = [[0.85, 0.41, 0.18], [0.18, 0.56, 0.62], [0.9, 0.85, 0.75], [0.29, 0.33, 0.39], [0.54, 0.29, 0.16], [0.75, 0.34, 0.23], [0.24, 0.48, 0.54]];
-const BANDS: [V3; 4] = [[0.69, 0.38, 0.23], [0.31, 0.43, 0.54], [0.54, 0.42, 0.29], [0.42, 0.36, 0.48]];
-const POD: V3 = [0.93, 0.93, 0.91];
-const SHELL: V3 = [0.94, 0.93, 0.91];
-const DARK: V3 = [0.24, 0.26, 0.29];
-const GUN: V3 = [0.29, 0.31, 0.34];
+const CARGO: [V3; 7] = [[0.72, 0.36, 0.17], [0.43, 0.35, 0.27], [0.77, 0.67, 0.55], [0.22, 0.19, 0.16], [0.54, 0.29, 0.16], [0.62, 0.27, 0.18], [0.58, 0.48, 0.37]];
+const BANDS: [V3; 4] = [[0.66, 0.31, 0.17], [0.42, 0.34, 0.26], [0.54, 0.42, 0.29], [0.23, 0.2, 0.17]];
+// operator 2026-12-09 (D-V3-58): no white and no light grey on any surface; every base colour is from the reference
+// image: sunlit sand, sand, taupe, umber, charcoal and soot, with rust and oxide red as the only accents
+const POD: V3 = [0.8, 0.7, 0.58];
+const SHELL: V3 = [0.76, 0.66, 0.54];
+const DARK: V3 = [0.23, 0.2, 0.17];
+const GUN: V3 = [0.29, 0.25, 0.21];
 const CYAN: V3 = [0.44, 0.85, 1.0];
 const AMBER: V3 = [1.0, 0.54, 0.23];
-const TANK: V3 = [0.95, 0.95, 0.94];
-const FIN: V3 = [0.79, 0.8, 0.82];
-// hull finishes: ivory ceramic, titanium, slate, carbon, copper foil, gold foil, oxide primer, teal anodise, steel
-const IVORY: V3 = [0.87, 0.83, 0.74];
-const TITAN: V3 = [0.64, 0.6, 0.54];
-const SLATE: V3 = [0.4, 0.48, 0.58];
-const CARBON: V3 = [0.15, 0.16, 0.18];
-const COPPER: V3 = [0.72, 0.45, 0.28];
-const GOLD: V3 = [0.8, 0.62, 0.3];
+const TANK: V3 = [0.74, 0.63, 0.5];
+const FIN: V3 = [0.62, 0.53, 0.43];
+// hull finishes (names kept from D-V3-55; the tones are the image's): sand, warm titanium, umber, soot, rust, dust, oxide red, dark umber, taupe
+const IVORY: V3 = [0.72, 0.6, 0.47];
+const TITAN: V3 = [0.64, 0.54, 0.43];
+const SLATE: V3 = [0.42, 0.34, 0.26];
+const CARBON: V3 = [0.12, 0.11, 0.1];
+const COPPER: V3 = [0.66, 0.31, 0.17];
+const GOLD: V3 = [0.62, 0.5, 0.34];
 const OXIDE: V3 = [0.55, 0.25, 0.2];
-const TEAL: V3 = [0.2, 0.4, 0.45];
-const STEEL: V3 = [0.54, 0.57, 0.61];
+const TEAL: V3 = [0.34, 0.29, 0.23];
+const STEEL: V3 = [0.57, 0.47, 0.36];
 /// Armour tones only: light armour, white armour, mid armour, dark machine.
-pub const ARMOUR: [V3; 4] = [[0.79, 0.80, 0.83], [0.92, 0.92, 0.89], [0.54, 0.57, 0.61], [0.23, 0.25, 0.27]];
+pub const ARMOUR: [V3; 4] = [[0.72, 0.6, 0.47], [0.8, 0.7, 0.58], [0.57, 0.47, 0.36], [0.23, 0.20, 0.17]];
 /// The mount's colour (dark machine).
-pub const MOUNT: V3 = [0.23, 0.25, 0.27];
+pub const MOUNT: V3 = [0.23, 0.20, 0.17];
 
 /// A wing's hull finishes, its trim finishes (ribs, caps, belts) and its light (scene.js FINISH).
 struct Finish {
@@ -581,6 +583,11 @@ mod props {
             const EPS: f64 = 1e-9;
             let parts = block_form(w, l, wd, h, &hh);
             prop_assert!(!parts.is_empty());
+            // P-VIEW-06 (operator 2026-12-09): no white and no light grey: a surface is never both light and neutral
+            for p in parts.iter().filter(|p| !p.glow) {
+                let (mx, mn) = (p.col.iter().cloned().fold(0.0, f64::max), p.col.iter().cloned().fold(1.0, f64::min));
+                prop_assert!(mx <= 0.82 && !(mx > 0.6 && mx - mn < 0.08), "{w}: part {:?} is white or light grey", p);
+            }
             let y0 = FORM_SKIRT.min(h * 0.4);
             let (lo, hi) = (|p: &FormPart, d: usize| p.c[d] - p.s[d] / 2.0, |p: &FormPart, d: usize| p.c[d] + p.s[d] / 2.0);
             for (i, p) in parts.iter().enumerate() {

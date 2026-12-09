@@ -59,10 +59,10 @@ pub const FINS: [Finish; 8] = [Finish::Plate, Finish::Dark, Finish::Frame, Finis
 
 pub fn finish_color(f: Finish) -> u32 {
     match f {
-        Finish::Plate => 0xc9cdd4,
-        Finish::Dark => 0x6d737c,
-        Finish::Frame => 0x9aa1ab,
-        Finish::White => 0xeceae4,
+        Finish::Plate => 0xb89a78,
+        Finish::Dark => 0x5e4c3a,
+        Finish::Frame => 0x806b53,
+        Finish::White => 0xcdb293,
         Finish::Foil => 0xffffff,
         Finish::Nozzle => 0x3a3f46,
         Finish::Glow => 0xffd9a0,
