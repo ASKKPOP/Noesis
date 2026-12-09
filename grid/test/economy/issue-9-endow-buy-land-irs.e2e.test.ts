@@ -59,6 +59,12 @@ try {
     if (pool) { try { await pool.end(); } catch { /* ignore */ } pool = null; }
 }
 
+// The endowment's credit to the citizen's account (EndowmentStore.endow writes this row; its
+// ledger table is not built in this scratch DB).
+async function endow(amountWei: bigint): Promise<void> {
+    await pool!.query('UPDATE nous_accounts SET balance_wei = balance_wei + ? WHERE grid_name = ? AND civic_did = ?', [amountWei.toString(), GRID, BUYER]);
+}
+
 // The exact query irs.ts runs to report treasury revenue.
 async function irsTreasuryWei(): Promise<bigint> {
     const [rows] = await pool!.query<mysql.RowDataPacket[]>(
@@ -84,7 +90,7 @@ describe.skipIf(!dbUp)('Issue #9 E2E — endow → buy land → IRS revenue on o
         // onboard
         await store.ensureAccount({ gridName: GRID, civicDid: BUYER, currentTick: 1 });
         // endow — credits the citizen's nous_accounts (the same ledger the purchase debits)
-        await store.credit({ gridName: GRID, civicDid: BUYER, amountWei: 1000n, currentTick: 1 });
+        await endow(1000n);
         expect(await store.getBalance(GRID, BUYER)).toBe(1000n);
 
         // buy land — the exact money move civic-parcels.ts makes: read balance, then chargeToTreasury.
@@ -102,7 +108,7 @@ describe.skipIf(!dbUp)('Issue #9 E2E — endow → buy land → IRS revenue on o
     it('a second purchase accumulates in the treasury the IRS reads (community/business revenue is visible too)', async () => {
         const store = new NousAccountStore(pool!);
         await store.ensureAccount({ gridName: GRID, civicDid: BUYER, currentTick: 1 });
-        await store.credit({ gridName: GRID, civicDid: BUYER, amountWei: 1000n, currentTick: 1 });
+        await endow(1000n);
         await store.chargeToTreasury({ gridName: GRID, civicDid: BUYER, amountWei: 400n, currentTick: 2 }); // land
         await store.chargeToTreasury({ gridName: GRID, civicDid: BUYER, amountWei: 100n, currentTick: 3 }); // e.g. community fee
         expect(await store.getBalance(GRID, BUYER)).toBe(500n);

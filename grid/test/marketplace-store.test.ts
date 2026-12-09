@@ -217,7 +217,7 @@ describe('marketplace store — confirmSettlement (MKT-03)', () => {
         const store = new MarketplaceStore(pool);
 
         const result = await store.confirmSettlement({
-            listingId: 'lst-1', civicDid: 'did:buyer:1', party: 'buyer',
+            gridName: 'genesis', listingId: 'lst-1', civicDid: 'did:buyer:1', party: 'buyer',
         });
         expect(result.bothConfirmed).toBe(false);
     });
@@ -245,7 +245,7 @@ describe('marketplace store — confirmSettlement (MKT-03)', () => {
         const store = new MarketplaceStore(pool);
 
         const result = await store.confirmSettlement({
-            listingId: 'lst-1', civicDid: 'did:seller:1', party: 'seller',
+            gridName: 'genesis', listingId: 'lst-1', civicDid: 'did:seller:1', party: 'seller',
         });
         expect(result.bothConfirmed).toBe(true);
     });

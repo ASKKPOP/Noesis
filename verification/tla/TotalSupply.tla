@@ -23,15 +23,14 @@
    An escrow is a holder: it holds its amount while held/frozen (marketplace) or funded (labor),
    and the status change that ends it is the write that takes the amount out of it.
 
-   `Leaks` adds the paths that break conservation today (none has a caller in grid/src):
-   TypeBTreasuryStore.applyTypeBEarning credits a Type B with no debit, and the one-sided
-   primitives NousAccountStore.credit / TreasuryWeiStore.debitWei. With Leaks = TRUE, TLC must
-   report Conservation violated. P-SUPPLY-01..03. *)
+   No flow is left out: the one-sided account and treasury rails are deleted, and a Type B
+   earning is paid by a named Nous. A marketplace call under another Grid's name is checked in
+   MarketGridScope.tla (P-SUPPLY-04). P-SUPPLY-01..03. *)
 EXTENDS Integers, Sequences, FiniteSets
 
 \* Bounds: NA accounts, NB Type B treasuries, amounts 1..MaxAmt, an endowment of at most Cap
 \* per call and AcctCap per account, a founding grant of Grant.
-CONSTANTS NA, NB, MaxAmt, Cap, AcctCap, Grant, Leaks
+CONSTANTS NA, NB, MaxAmt, Cap, AcctCap, Grant
 
 Accts == 1..NA
 TBs == 1..NB
@@ -200,18 +199,12 @@ TypeBTreasuryStore_payStipend(t, s) ==
        BeginTxn("stipend", << Op(B(t), -moved) >> \o Opt(T, moved), 0, FALSE)
     /\ UNCHANGED <<bal, issued, endowed, founded, tbRow, mst, mamt, lst, lamt, lfee>>
 
-\* ── Known leaks (excluded; no caller in grid/src) ─────────────────────────────────────────────
-TypeBTreasuryStore_applyTypeBEarning(t, g) ==
-    /\ Leaks /\ tbRow[t]
-    /\ BeginTxn("earning", << Op(B(t), g) >>, 0, FALSE)
-    /\ UNCHANGED <<bal, issued, endowed, founded, tbRow, mst, mamt, lst, lamt, lfee>>
-NousAccountStore_credit(a, x) ==
-    /\ Leaks
-    /\ BeginTxn("credit", << Op(A(a), x) >>, 0, FALSE)
-    /\ UNCHANGED <<bal, issued, endowed, founded, tbRow, mst, mamt, lst, lamt, lfee>>
-TreasuryWeiStore_debitWei(x) ==
-    /\ Leaks
-    /\ BeginTxn("debitWei", << Op(T, -x) >>, 0, FALSE)
+\* applyTypeBEarning: Nous `a` pays gross `g`; the Type B keeps FLOOR(g * 70%), the rest is the
+\* IRS cut to the treasury (a share of 0 is not written). Null, with no write, with no row.
+TypeBTreasuryStore_applyTypeBEarning(t, a, g) ==
+    /\ tbRow[t]
+    /\ LET share == (g * 7000) \div 10000 IN
+       BeginTxn("earning", << Op(A(a), -g) >> \o Opt(B(t), share) \o Opt(T, g - share), 0, FALSE)
     /\ UNCHANGED <<bal, issued, endowed, founded, tbRow, mst, mamt, lst, lamt, lfee>>
 
 \* ── The transaction's writes ──────────────────────────────────────────────────────────────────
@@ -246,9 +239,7 @@ Next == \/ Step \/ Commit \/ Fail
         \/ \E pay, debt \in 0..MaxAmt : ProcurementStore_inspect(pay, debt)
         \/ \E t \in TBs, x \in Amts : TypeBTreasuryStore_endow(t, x) \/ TypeBTreasuryStore_payStipend(t, x)
         \/ \E t \in TBs, a \in Accts, x \in Amts : TypeBTreasuryStore_donate(t, a, x)
-        \/ \E t \in TBs, x \in Amts : TypeBTreasuryStore_applyTypeBEarning(t, x)
-        \/ \E a \in Accts, x \in Amts : NousAccountStore_credit(a, x)
-        \/ \E x \in Amts : TreasuryWeiStore_debitWei(x)
+        \/ \E t \in TBs, a \in Accts, x \in Amts : TypeBTreasuryStore_applyTypeBEarning(t, a, x)
 
 Spec == Init /\ [][Next]_vars
 

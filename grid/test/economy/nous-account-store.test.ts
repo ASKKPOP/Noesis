@@ -55,34 +55,6 @@ describe('NousAccountStore', () => {
         expect(m.calls()[0]).toContain('INSERT IGNORE INTO nous_accounts');
     });
 
-    it('credit rejects a non-positive amount (no mint of 0/negative)', async () => {
-        const m = makeMockPool();
-        await expect(new NousAccountStore(m.pool).credit({ gridName: 'genesis', civicDid: 'did:a', amountWei: 0n, currentTick: 1 }))
-            .rejects.toThrow('invalid_amount');
-    });
-
-    it('credit upserts and returns the new balance', async () => {
-        const m = makeMockPool([[{}, {}], rows([{ balance_wei: '500' }])]);
-        const res = await new NousAccountStore(m.pool).credit({ gridName: 'genesis', civicDid: 'did:a', amountWei: 500n, currentTick: 2 });
-        expect(res.newBalance).toBe(500n);
-        expect(m.conn.beginTransaction).toHaveBeenCalled();
-        expect(m.conn.commit).toHaveBeenCalled();
-    });
-
-    it('debit throws insufficient_balance and rolls back when short', async () => {
-        const m = makeMockPool([rows([{ balance_wei: '100' }])]);
-        await expect(new NousAccountStore(m.pool).debit({ gridName: 'genesis', civicDid: 'did:a', amountWei: 200n, currentTick: 3 }))
-            .rejects.toThrow('insufficient_balance');
-        expect(m.conn.rollback).toHaveBeenCalled();
-    });
-
-    it('debit succeeds and returns the new balance', async () => {
-        const m = makeMockPool([rows([{ balance_wei: '300' }]), [{}, {}]]);
-        const res = await new NousAccountStore(m.pool).debit({ gridName: 'genesis', civicDid: 'did:a', amountWei: 100n, currentTick: 4 });
-        expect(res.newBalance).toBe(200n);
-        expect(m.conn.commit).toHaveBeenCalled();
-    });
-
     it('transfer rejects self-transfer and non-positive amounts', async () => {
         const store = new NousAccountStore(makeMockPool().pool);
         await expect(store.transfer({ gridName: 'g', fromDid: 'x', toDid: 'x', amountWei: 1n, currentTick: 1 })).rejects.toThrow('invalid_transfer_self');

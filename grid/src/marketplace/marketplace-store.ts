@@ -281,9 +281,11 @@ export class MarketplaceStore {
     /**
      * Record buyer or seller confirmation.
      * Returns {bothConfirmed} — caller proceeds to settle() when true.
-     * Throws 'not_party' if civicDid doesn't match the party's recorded DID.
+     * Throws 'not_party' if civicDid doesn't match the party's recorded DID, and
+     * 'escrow_not_found' when this Grid holds no escrow for the listing.
      */
     async confirmSettlement(params: {
+        gridName: string;
         listingId: string;
         civicDid: string;
         party: 'buyer' | 'seller';
@@ -292,8 +294,8 @@ export class MarketplaceStore {
         try {
             await conn.beginTransaction();
             const [rows] = await conn.query<EscrowRow[]>(
-                `SELECT * FROM marketplace_escrow WHERE listing_id = ? AND escrow_status = 'held' FOR UPDATE`,
-                [params.listingId],
+                `SELECT * FROM marketplace_escrow WHERE grid_name = ? AND listing_id = ? AND escrow_status = 'held' FOR UPDATE`,
+                [params.gridName, params.listingId],
             );
             if (!rows[0]) { await conn.rollback(); throw new Error('escrow_not_found'); }
             const escrow = rows[0];
@@ -352,9 +354,9 @@ export class MarketplaceStore {
                 `SELECT e.*, l.seller_business_did
                  FROM marketplace_escrow e
                  JOIN marketplace_listings l ON l.listing_id = e.listing_id
-                 WHERE e.listing_id = ? AND e.escrow_status = 'held'
+                 WHERE e.grid_name = ? AND e.listing_id = ? AND e.escrow_status = 'held'
                  FOR UPDATE`,
-                [params.listingId],
+                [params.gridName, params.listingId],
             );
             if (!escrowRows[0]) { await conn.rollback(); throw new Error('escrow_not_found'); }
             const escrow = escrowRows[0] as EscrowRow & { seller_business_did: string };
@@ -438,8 +440,8 @@ export class MarketplaceStore {
             // Lock escrow row
             const [escrowRows] = await conn.query<EscrowRow[]>(
                 `SELECT escrow_id, buyer_civic_did, seller_civic_did, escrow_status
-                 FROM marketplace_escrow WHERE listing_id = ? FOR UPDATE`,
-                [params.listingId],
+                 FROM marketplace_escrow WHERE grid_name = ? AND listing_id = ? FOR UPDATE`,
+                [params.gridName, params.listingId],
             );
             if (!escrowRows[0]) { await conn.rollback(); throw new Error('escrow_not_found'); }
             const escrow = escrowRows[0];

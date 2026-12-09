@@ -19,8 +19,7 @@
  *
  * `gap` = held − issued. It is 0 on a Grid whose every wei came through these flows. A database
  * older than migration 73 folded the legacy civic_treasury.balance_bios into balance_wei; wei that
- * came in that way, or through a path excluded in verification/PROPERTIES.md (P-SUPPLY-01), shows
- * up as a gap.
+ * came in that way shows up as a gap.
  */
 import type { Pool, RowDataPacket } from 'mysql2/promise';
 import { GENESIS_BASE } from '../civic/founding-law.js';
