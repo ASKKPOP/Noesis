@@ -1150,3 +1150,6 @@ The floor light rings the designs draw are hung overhead (operator's rule). No r
 exchanges, B-06-d2, B-04-d2) laid out as genesis-space-definitions says. Findings: the definitions assume rooms of 53.8 m
 where several are 71.7 m or 107.5 m; the catalogue's vote_display, control_console, kiosk and shelf do not mean what the
 definitions use them for; the checker treats doors as open. No research page changed.
+2026-12-09 (studio) Put-back PB1-PB5 after the rebuilds: a definition's counts are a pattern, not a ceiling. Lesson for crew
+briefs: "rebuild to the definition" means layout; removing a part needs the part to block the layout or to have no job in
+that kind of room, never only "the table does not count it". No research page changed.
