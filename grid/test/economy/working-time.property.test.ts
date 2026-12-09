@@ -5,7 +5,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
-import { workingTimePay } from '../../src/economy/working-time.js';
+import { buildJobPay, workingTimePay } from '../../src/economy/working-time.js';
 
 const SEED = Number(process.env.FC_SEED ?? Date.now() % 2 ** 31);
 const RUNS = Number(process.env.FC_RUNS ?? 10_000);
@@ -38,5 +38,19 @@ describe('P-DEBTWORK-08 working-time pay', () => {
         expect(workingTimePay({ rateWeiPerHour: 20n, capWei: 200n, takenAtS: 0, builtAtS: 30 * 3600 })).toBe(200n);
         expect(workingTimePay({ rateWeiPerHour: 20n, capWei: 200n, takenAtS: 0, builtAtS: 179 })).toBe(0n);
         expect(workingTimePay({ rateWeiPerHour: 20n, capWei: 200n, takenAtS: null, builtAtS: 100 })).toBe(0n);
+    });
+    it(`pay per hall: a pass pays the whole cap, a fail the working time (seed ${SEED})`, () => {
+        fc.assert(fc.property(fc.option(rate, { nil: null }), cap, t, fc.integer({ min: 0, max: 10_000_000 }), (r, c, start, secs) => {
+            const args = { rateWeiPerHour: r, capWei: c, takenAtS: start, builtAtS: start + secs };
+            const pass = buildJobPay({ passed: true, ...args });
+            const fail = buildJobPay({ passed: false, ...args });
+            expect(pass).toBe(c);
+            expect(fail).toBe(workingTimePay(args));
+            expect(fail <= pass).toBe(true);
+        }), cfg);
+        // Base hall 2 on 2026-12-09: designed in 9 seconds, passed — now the whole 200, not 0.
+        expect(buildJobPay({ passed: true, rateWeiPerHour: 20n, capWei: 200n, takenAtS: 0, builtAtS: 9 })).toBe(200n);
+        expect(buildJobPay({ passed: false, rateWeiPerHour: 20n, capWei: 200n, takenAtS: 0, builtAtS: 9 })).toBe(0n);
+        expect(buildJobPay({ passed: true, rateWeiPerHour: 20n, capWei: 0n, takenAtS: 0, builtAtS: 9 })).toBe(0n);
     });
 });

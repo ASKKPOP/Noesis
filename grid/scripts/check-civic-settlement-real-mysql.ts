@@ -16,6 +16,7 @@ import { DatabaseConnection } from '../src/db/connection.js';
 import { ParcelStore } from '../src/civic/parcel-store.js';
 import { ParcelRegistry } from '../src/civic/parcel-registry.js';
 import { NousAccountStore } from '../src/economy/nous-account-store.js';
+import { EndowmentStore } from '../src/economy/endowment-store.js';
 import { _resetCowork, allAgreements, type CoworkAgreement } from '../src/civic/cowork.js';
 import { _resetLedger, allIous, outstandingFor } from '../src/civic/credit-ledger.js';
 
@@ -35,6 +36,7 @@ async function main(): Promise<void> {
     const store = new ParcelStore(pool, G);
     const other = new ParcelStore(pool, `${G}_b`);
     const accts = new NousAccountStore(pool);
+    const endow = new EndowmentStore(pool);   // funds an account the only way wei enters a Grid
     const A = 'did:civic:noesis:alice', B = 'did:civic:noesis:bob', C = 'did:civic:noesis:carol';
     const balance = async (did: string) => Number(await accts.getBalance(G, did));
     const row = async (id: string, grid = G) => {
@@ -49,7 +51,7 @@ async function main(): Promise<void> {
         try { await fn(); return 'ok'; } catch (e) { return (e as Error).message.split(':')[0]; }
     };
     try {
-        await accts.credit({ gridName: G, civicDid: A, amountWei: 100n, currentTick: 1 });
+        await endow.endow({ gridName: G, civicDid: A, amountWei: 100n, currentTick: 1 });
 
         // 1. A posted task is claimed by exactly one worker.
         await store.persistCowork(task('cowork:0'), { created: 1 });
@@ -115,7 +117,7 @@ async function main(): Promise<void> {
         const pay = (amountWei: bigint, debtorDid = A, creditorDid = B) => outcome(() => store.payIou({ iouId: 'iou:0', debtorDid, creditorDid, amountWei, tick: 11 }));
         assert.equal(await pay(1000n), 'insufficient_balance');
         assert.equal((await debt()).settled_tick, null, 'the mark was rolled back with the failed payment');
-        await accts.credit({ gridName: G, civicDid: A, amountWei: 2000n, currentTick: 11 });
+        await endow.endow({ gridName: G, civicDid: A, amountWei: 2000n, currentTick: 11 });
         assert.equal(await pay(999n), 'iou_not_payable', 'not the amount the database holds');
         assert.equal(await pay(1000n, C), 'iou_not_payable', 'not the debtor');
         assert.equal(await pay(1000n, A, C), 'iou_not_payable', 'not the creditor');

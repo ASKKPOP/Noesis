@@ -41,32 +41,4 @@ describe('TreasuryWeiStore', () => {
         const b = makeMockPool([rows([])]);
         expect(await new TreasuryWeiStore(b.pool).getWeiBalance('genesis')).toBe(0n);
     });
-
-    it('creditWei rejects a non-positive amount', async () => {
-        await expect(new TreasuryWeiStore(makeMockPool().pool).creditWei({ gridName: 'genesis', amountWei: 0n, currentTick: 1 }))
-            .rejects.toThrow('invalid_amount');
-    });
-
-    it('creditWei upserts and returns the new balance', async () => {
-        const m = makeMockPool([[{}, {}], rows([{ balance_wei: '500' }])]);
-        const res = await new TreasuryWeiStore(m.pool).creditWei({ gridName: 'genesis', amountWei: 500n, currentTick: 2 });
-        expect(res.newBalance).toBe(500n);
-        expect(m.conn.commit).toHaveBeenCalled();
-    });
-
-    it('debitWei throws insufficient_treasury_wei and rolls back when short', async () => {
-        const m = makeMockPool([rows([{ balance_wei: '100' }])]);
-        await expect(new TreasuryWeiStore(m.pool).debitWei({ gridName: 'genesis', amountWei: 200n, currentTick: 3 }))
-            .rejects.toThrow('insufficient_treasury_wei');
-        expect(m.conn.rollback).toHaveBeenCalled();
-    });
-
-    it('debitWei succeeds and returns the new balance', async () => {
-        const m = makeMockPool([rows([{ balance_wei: '900' }]), [{}, {}]]);
-        const res = await new TreasuryWeiStore(m.pool).debitWei({ gridName: 'genesis', amountWei: 400n, currentTick: 4 });
-        expect(res.newBalance).toBe(500n);
-        const sql = m.calls().join('\n');
-        expect(sql).toContain('FOR UPDATE');
-        expect(m.conn.commit).toHaveBeenCalled();
-    });
 });

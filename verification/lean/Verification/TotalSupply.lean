@@ -1,5 +1,5 @@
 /-
-The whole-Grid total supply (D-MONEY-01, 2026-12-08). P-SUPPLY-01, -02, -03.
+The whole-Grid total supply (D-MONEY-01, 2026-12-08). P-SUPPLY-01, -02, -03, -04.
 
 Every money flow of the Grid, written as the list of writes its transaction makes, in code order:
   grid/src/economy/wei-ops.ts              the four rails (credit/debit an account or the treasury)
@@ -12,7 +12,7 @@ Every money flow of the Grid, written as the list of writes its transaction make
   grid/src/civic/parcel-store.ts           `payIou`, `settleCowork`
   grid/src/irs/irs-store.ts                `disburse` (and each curator's pay)
   grid/src/marketplace/marketplace-store.ts `acceptBid`, `settle`, `dispute`
-  grid/src/typeb/type-b-treasury-store.ts  `endow`, `donate`, `payStipend`
+  grid/src/typeb/type-b-treasury-store.ts  `endow`, `donate`, `payStipend`, `applyTypeBEarning`
 
 A holder is the civic treasury, a Nous account, a Type B treasury, a marketplace escrow (while
 held or frozen) or a labor escrow (while funded). A write adds `d` (an integer: a debit is
@@ -20,9 +20,9 @@ negative) to one holder; an escrow's status change that ends it is the write tha
 amount out. A transaction either commits all its writes or none (a refusal, a failed write, a
 rollback). Wei amounts are natural numbers; nothing is bounded.
 
-The paths that break conservation (no caller in grid/src today) are `Leak`:
-TypeBTreasuryStore.applyTypeBEarning, NousAccountStore.credit / debit,
-TreasuryWeiStore.creditWei / debitWei.
+No flow is left out: the one-sided account and treasury rails are deleted. P-SUPPLY-04, at the
+end, puts several Grids in one database and shows a marketplace settle can reach only the escrow
+of the Grid it is told.
 -/
 
 namespace TotalSupply
@@ -86,6 +86,9 @@ inductive Flow where
   | donate (a t x : Nat)
   /-- TypeBTreasuryStore.payStipend: moves min(stipend, balance) of Type B `t`. -/
   | payStipend (t moved : Nat)
+  /-- TypeBTreasuryStore.applyTypeBEarning: Nous `a` pays `gross`; the Type B keeps
+      gross × 7000 / 10000, the rest is the IRS cut to the treasury. -/
+  | typeBEarning (a t gross : Nat)
 
 def listSum : List Nat → Nat
   | [] => 0
@@ -122,26 +125,15 @@ def ops : Flow → List Op
   | .typeBEndow t x => [⟨.treasury, -x⟩, ⟨.typeB t, x⟩]
   | .donate a t x => [⟨.account a, -x⟩, ⟨.typeB t, x⟩]
   | .payStipend t moved => ⟨.typeB t, -moved⟩ :: opt .treasury moved
+  | .typeBEarning a t gross =>
+      let share := gross * 7000 / 10000
+      ⟨.account a, -(gross : Int)⟩ :: (opt (.typeB t) share ++ opt .treasury ((gross : Int) - share))
 
 /-- The wei a flow brings into the Grid. -/
 def issue : Flow → Int
   | .endow _ x => x
   | .foundBase ws => listSum ws
   | _ => 0
-
-/-- The paths that break conservation (excluded from P-SUPPLY-01; no caller in grid/src). -/
-inductive Leak where
-  /-- TypeBTreasuryStore.applyTypeBEarning: 70% of the gross credited, nothing debited. -/
-  | applyTypeBEarning (t gross : Nat)
-  /-- NousAccountStore.credit and TreasuryWeiStore.creditWei: a credit with no source. -/
-  | credit (h : Holder) (x : Nat)
-  /-- NousAccountStore.debit and TreasuryWeiStore.debitWei: a debit with no destination. -/
-  | debit (h : Holder) (x : Nat)
-
-def leakOps : Leak → List Op
-  | .applyTypeBEarning t gross => [⟨.typeB t, gross * 70 / 100⟩]
-  | .credit h x => [⟨h, x⟩]
-  | .debit h x => [⟨h, -x⟩]
 
 -- ── Lemmas ──────────────────────────────────────────────────────────────────────────────
 
@@ -255,22 +247,83 @@ theorem run_conserves (hs : List Holder) (hnd : hs.Nodup) :
     have hrest : ∀ p ∈ rest, ∀ o ∈ ops p.1, o.h ∈ hs := fun p hp => hcov p (List.mem_cons_of_mem _ hp)
     exact run_conserves hs hnd rest (step g f c) hrest (step_conserves hs hnd g f c hf hinv)
 
-/-- Why the leaks are excluded: each one changes the total of the holders while issuing nothing
-(a Type B earning of 2 wei or more credits at least 1; a credit or debit of any positive amount). -/
-theorem leak_breaks (l : Leak)
-    (hpos : match l with
-      | .applyTypeBEarning _ g => 2 ≤ g
-      | .credit _ x => 0 < x
-      | .debit _ x => 0 < x) :
-    net (leakOps l) ≠ 0 := by
-  cases l with
-  | applyTypeBEarning t g => simp only [leakOps, net] at hpos ⊢; omega
-  | credit h x => simp only [leakOps, net] at hpos ⊢; omega
-  | debit h x => simp only [leakOps, net] at hpos ⊢; omega
-
 #print axioms flow_net
 #print axioms only_sources_issue
 #print axioms run_conserves
-#print axioms leak_breaks
+
+-- ── P-SUPPLY-04: several Grids in one database ─────────────────────────────────────────────
+
+/-- A marketplace escrow row: the Grid that accepted the bid, its listing, whether it is held. -/
+structure Esc where
+  grid : Nat
+  listing : Nat
+  held : Bool
+
+/-- The escrow confirmSettlement / settle / dispute find: `grid_name = ? AND listing_id = ?` and
+held. -/
+def lookup (es : List Esc) (g l : Nat) : Option Esc :=
+  es.find? (fun e => e.grid == g && e.listing == l && e.held)
+
+theorem lookup_grid (es : List Esc) (g l : Nat) (e : Esc) (h : lookup es g l = some e) :
+    e.grid = g := by
+  have hp := List.find?_some h
+  simp only [Bool.and_eq_true, beq_iff_eq] at hp
+  exact hp.1.1
+
+/-- P-SUPPLY-04: a call told a Grid that holds no escrow for the listing finds nothing (and so is
+refused with escrow_not_found and writes nothing). -/
+theorem wrong_grid_changes_nothing (es : List Esc) (g l : Nat)
+    (h : ∀ e ∈ es, e.listing = l → e.grid ≠ g) : lookup es g l = none := by
+  unfold lookup
+  rw [List.find?_eq_none]
+  intro e he hp
+  simp only [Bool.and_eq_true, beq_iff_eq] at hp
+  exact h e he hp.1.2 hp.1.1
+
+/-- settle told Grid `g` on listing `l`, as the code writes it: the seller's payout and the fee go
+to Grid `g` (the gridName passed in), the escrow's amount leaves the Grid of the escrow found.
+Nothing found: nothing written. -/
+def settleIn (b : Nat → Holder → Int) (es : List Esc) (g l seller m amount bps : Nat) :
+    Nat → Holder → Int :=
+  match lookup es g l with
+  | none => b
+  | some e => fun g' =>
+      let fee := amount * bps / 10000
+      applyOps (applyOps (b g')
+        (if g' = g then [⟨.account seller, (amount : Int) - fee⟩, ⟨.treasury, fee⟩] else []))
+        (if g' = e.grid then [⟨.market m, -(amount : Int)⟩] else [])
+
+/-- P-SUPPLY-04: a settle keeps every Grid's total, whatever Grid it is told, because it can find
+only an escrow of that Grid. -/
+theorem settle_scoped_keeps_each_grid (hs : List Holder) (hnd : hs.Nodup)
+    (b : Nat → Holder → Int) (es : List Esc) (g l seller m amount bps : Nat)
+    (hcov : .account seller ∈ hs ∧ .treasury ∈ hs ∧ .market m ∈ hs) (g' : Nat) :
+    sumOver hs (settleIn b es g l seller m amount bps g') = sumOver hs (b g') := by
+  unfold settleIn
+  cases hl : lookup es g l with
+  | none => rfl
+  | some e =>
+    have hg : e.grid = g := lookup_grid es g l e hl
+    obtain ⟨ha, ht, hm⟩ := hcov
+    dsimp only
+    by_cases h : g' = g
+    · subst h
+      simp only [hg, if_true]
+      rw [sumOver_applyOps hs hnd _ _ (by
+            intro o ho
+            simp only [List.mem_singleton] at ho
+            subst ho; exact hm),
+        sumOver_applyOps hs hnd _ _ (by
+            intro o ho
+            simp only [List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at ho
+            rcases ho with rfl | rfl
+            · exact ha
+            · exact ht)]
+      simp only [net]; omega
+    · have he' : ¬ g' = e.grid := by rw [hg]; exact h
+      simp only [h, he', if_false, applyOps]
+
+#print axioms wrong_grid_changes_nothing
+#print axioms settle_scoped_keeps_each_grid
 
 end TotalSupply

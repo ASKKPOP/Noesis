@@ -8,8 +8,8 @@
  * Model-first / chain-ready (D-MONEY-02): session_cap_wei + session_expiry mirror
  * the future on-chain capped session key; carried but not enforced in this slice.
  *
- * No internal mint (D-MONEY-01): accounts start at zero (no birth faucet); credit
- * adds wei a caller funds from a real inflow — the store never conjures balance.
+ * No internal mint (D-MONEY-01): accounts start at zero (no birth faucet); every move
+ * here takes wei from one holder and gives it to another — the store never conjures balance.
  */
 import type { Pool, RowDataPacket } from 'mysql2/promise';
 import { creditAccountOnConn, debitAccountOnConn, creditTreasuryWeiOnConn, debitTreasuryWeiOnConn } from './wei-ops.js';
@@ -34,44 +34,6 @@ export class NousAccountStore {
             [gridName, civicDid],
         );
         return BigInt(rows[0]?.balance_wei ?? 0);
-    }
-
-    /** Add wei to an account (creating it if needed). amountWei must be > 0. */
-    async credit(params: { gridName: string; civicDid: string; amountWei: bigint; currentTick: number }): Promise<{ newBalance: bigint }> {
-        if (params.amountWei <= 0n) throw new Error('invalid_amount');
-        const conn = await this.pool.getConnection();
-        try {
-            await conn.beginTransaction();
-            await creditAccountOnConn(conn, params);
-            const [rows] = await conn.query<RowDataPacket[]>(
-                `SELECT balance_wei FROM nous_accounts WHERE grid_name = ? AND civic_did = ?`,
-                [params.gridName, params.civicDid],
-            );
-            await conn.commit();
-            return { newBalance: BigInt(rows[0]?.balance_wei ?? 0) };
-        } catch (err) {
-            try { await conn.rollback(); } catch { /* ignore rollback error */ }
-            throw err;
-        } finally {
-            conn.release();
-        }
-    }
-
-    /** Remove wei from an account. Throws 'insufficient_balance'. amountWei must be > 0. */
-    async debit(params: { gridName: string; civicDid: string; amountWei: bigint; currentTick: number }): Promise<{ newBalance: bigint }> {
-        if (params.amountWei <= 0n) throw new Error('invalid_amount');
-        const conn = await this.pool.getConnection();
-        try {
-            await conn.beginTransaction();
-            const newBalance = await debitAccountOnConn(conn, params);
-            await conn.commit();
-            return { newBalance };
-        } catch (err) {
-            try { await conn.rollback(); } catch { /* ignore rollback error */ }
-            throw err;
-        } finally {
-            conn.release();
-        }
     }
 
     /**

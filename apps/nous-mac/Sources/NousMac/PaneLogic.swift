@@ -1,6 +1,6 @@
 import Foundation
 
-/// The pure parts of the Live State, Memory and Personal Wiki screens (P-PANES-01..03).
+/// The pure parts of the Memory and Personal Wiki screens and the Dashboard's live cards (P-PANES-01..03).
 enum PaneLogic {
     /// Each value's share of the total, 0…1. Values that are not finite and above 0 count as 0;
     /// when nothing is above 0 every share is 0, otherwise the shares add up to 1.
