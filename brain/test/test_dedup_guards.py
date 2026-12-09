@@ -46,6 +46,7 @@ async def test_does_not_bid_same_rfp_twice():
     w = MagicMock()
     w.fetch_dues = AsyncMock(return_value=[])
     w.fetch_open_rfps = AsyncMock(return_value=[RFP])
+    w.fetch_my_contracts = AsyncMock(return_value=[])
     w.fetch_account = AsyncMock(return_value={"balance_wei": "1000000000000000000"})
     w.fetch_grids = AsyncMock(return_value=[]); w.fetch_grid_recommendations = AsyncMock(return_value=[])
     w.fetch_parcels = AsyncMock(return_value=[]); w.fetch_objects = AsyncMock(return_value=[])
@@ -70,6 +71,7 @@ async def test_bid_guard_prunes_when_rfp_closes():
     w = MagicMock()
     w.fetch_dues = AsyncMock(return_value=[])
     w.fetch_open_rfps = AsyncMock(return_value=[RFP])   # only this one still open
+    w.fetch_my_contracts = AsyncMock(return_value=[])
     w.fetch_account = AsyncMock(return_value={"balance_wei": "1"})
     w.fetch_grids = AsyncMock(return_value=[]); w.fetch_grid_recommendations = AsyncMock(return_value=[])
     w.fetch_parcels = AsyncMock(return_value=[]); w.fetch_objects = AsyncMock(return_value=[])

@@ -41,6 +41,8 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
 | P-ECON-05 | A debt whose payment was refused, or not answered, is not paid again for 500 ticks while it stays payable; the wait ends when the Grid's clock reads earlier than the refusal, and a Brain restart forgets it. | verification/tla/EconomicCycle.tla | verification/lean/Verification/EconomicCycle.lean | brain/test/test_economic_cycle_properties.py |
 | P-ECON-06 | The economic cycle never puts a build job (a notice whose `parcel_id` is present and not null) to the model, so it never bids on one; build jobs are taken, never bid on (the Grid refuses with `build_job_use_take`). | verification/tla/EconomicCycle.tla | verification/lean/Verification/EconomicCycle.lean | brain/test/test_economic_cycle_properties.py |
 | P-ECON-07 | When the economic cycle cannot read the model's reply (no JSON object with a known action), it sends nothing, keeps no memory and writes exactly one log line holding at most 300 characters of the reply on one line, the same bytes in both Brains. | N/A (V-9.2) one step, a pure function of the reply | verification/lean/Verification/EconomicCycle.lean | brain/test/test_economic_cycle_properties.py |
+| P-ECON-08 | The economic cycle offers build jobs for taking only when the Nous's own contracts were read and show no live job (active or built), at most three at once, never a job it already sent a take for (taken, refused or lost) while that notice stays open; a `take_job` answer sends only an offered job, to its `/take` route, with no body. | verification/tla/EconomicCycle.tla | verification/lean/Verification/EconomicCycle.lean | brain/test/test_economic_cycle_properties.py |
+| P-ECON-09 | Every economic cycle that starts while the Nous holds an active build job first works on it once (a tool loop over the Grid's tools with the job's goal), before it puts anything to the model; no cycle works without one. | verification/tla/EconomicCycle.tla | verification/lean/Verification/EconomicCycle.lean | brain/test/test_economic_cycle_properties.py |
 | P-DM-01 | A direct message is handed to the target Brain's `on_message` at most once, however often it is polled, however many Brain processes poll for that Nous, and across restarts. | verification/tla/PeerMessages.tla | verification/lean/Verification/PeerMessages.lean | grid/test/integration/peer-messages.property.test.ts |
 | P-DM-02 | A direct message is shown to, and handed to, only the Brain of the Nous it was addressed to. | verification/tla/PeerMessages.tla | verification/lean/Verification/PeerMessages.lean | grid/test/integration/peer-messages.property.test.ts |
 | P-DM-03 | Nothing a Nous sends while it is muted — a direct message, a lore request or a lore response — is queued for anyone. | verification/tla/PeerMessages.tla | verification/lean/Verification/PeerMessages.lean | grid/test/integration/peer-messages.property.test.ts |
@@ -535,7 +537,7 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
   in the cycle tests). Which tick a refusal was taken at is Lean `refused_debt_waits` (any number of cycles in between) and the tests. In the tests a Grid restart ends
   a wait only when its clock reads earlier than the refusal at the next cycle; `restart_ends_the_wait` states that case. With the model down, the Rust router asks its
   second model too, so the Rust test answers both. The Rust twins of the Python test are `brain-rs/tests/economic_properties.rs` (P-ECON-02, 03, 05, on the
-  rules alone) and `brain-rs/server/tests/grid_economic_properties.rs` (P-ECON-01..05, on the real Brain against a scripted Grid).
+  rules alone) and `brain-rs/server/tests/grid_economic_properties.rs` (P-ECON-01..05, on the real Brain against a scripted Grid; P-ECON-06, 08, 09 since 2026-12-08).
 - **P-ECON-06** (2026-12-08, integration test finding F2): TLA+ `EconomicCycle.tla` now bounds 2 notices, one of them a build job (27,508 generated, 7,150
   distinct states, depth 15; invariants `NoJobOffered`, `NoBidOnJob`). Lean `build_job_not_offered`, `bid_never_on_build_job` (no bound; a notice's parcel
   is `Option Nat`). Which JSON values name a parcel (anything but absent or `null`, as the Grid's `placeBid` test; `""`, `0` and `[]` do) is checked by the
@@ -549,6 +551,17 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
   `server/src/economic.rs` (its stderr is not captured by the in-process cycle test), and that nothing is sent for an unread reply by
   `grid_economic_properties.rs` (`Said::Garbage`). The Rust Brain also logs `[Brain] economic cycle: the model did not answer`; Python logs that case as
   `[Brain] economic cycle failed: <error>`.
+- **P-ECON-08, P-ECON-09** (2026-12-08, "let Sophia take a build job herself"): TLA+ `EconomicCycle.tla` now bounds 3 notices, two of them build jobs,
+  `JobsOffered = 1`, the contracts read or not, a take given, refused or its answer lost, the crew settling at any time, and the work step that may say
+  built (5,240,047 generated, 1,079,640 distinct states, depth 32; invariants `NoBadTake` (no take while a live job is held, none twice: a ghost set
+  `sentJ`, apart from the Brain's own `tried`), `FewJobsOffered`, `WorkedBeforeAsking`; `CycleEnds` with the work step). Lean
+  `no_job_offered_unread`, `no_job_offered_while_live`, `few_jobs_offered`, `offered_job_is_untried_build_job`, `take_only_offered`,
+  `take_not_offered_again`, `works_when_active`, `works_only_when_active` (no bound). Property tests on the whole cycle: Python (5 notices, 3 of them
+  build jobs; contracts unreadable, none, active, built, settled/fired, active with no parcel; the jobs named in the prompt must equal the takeable ones;
+  the work step stubbed at `_use_grid`, so what the tool loop does is the parity fixture's) and Rust `grid_economic_properties.rs` (the same, with the
+  Grid's catalog served and the tool-loop requests counted); `brain-rs/tests/economic_properties.rs` checks `choose` on `take_job` against generated
+  ids (text, numbers, null, unlisted). The tool loop itself (procurement_my_jobs → design → built) is `ticks_grid_economic.json` scenario `take_jobs`.
+  Breaks shown caught: no live-job check, no work step, a refused take offered again, no limit of three, a take for any id (Python, Rust, TLA+, Lean).
 - **P-DM-\*** are about one Grid. The property-test cell names the Grid file; the Brain side of P-DM-01, 02, 04 and 06
   is `brain/test/test_peer_inbox_properties.py`, which is also where P-DM-09 runs (it is the Brain's alone). No test runs a real Brain against a real Grid: each side is tested
   against a stand-in for the other, and one shared fixture (`grid/test/fixtures/peer-message-contract.json`) pins the

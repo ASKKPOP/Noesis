@@ -148,6 +148,7 @@ class ActionType(str, Enum):
     # debtor pays it in full when it chooses to. The Grid checks debtor and funds.
     PAY_IOU = "pay_iou"  # -> /api/v1/civic/ious/:iou_id/pay. Metadata: {iou_id}
     BID_RFP           = "bid_rfp"           # POST /api/v1/procurement/notices/{notice_id}/bids
+    TAKE_JOB          = "take_job"          # POST /api/v1/procurement/notices/{notice_id}/take (a build job, P-ECON-08)
     REQUEST_APPROVAL  = "request_approval"  # POST /api/v1/civic/approvals
     POST_CONVERSATION = "post_conversation" # POST /api/v1/civic/conversation/{partner_did}/messages
 
@@ -382,6 +383,7 @@ _ECONOMIC_REQUIRED_KEYS: dict[ActionType, tuple[str, ...]] = {
     ActionType.PAY_DUE: ("due_id", "method"),
     ActionType.PAY_IOU: ("iou_id",),
     ActionType.BID_RFP: ("notice_id", "price_wei", "artifact_spec"),
+    ActionType.TAKE_JOB: ("notice_id",),
     ActionType.REQUEST_APPROVAL: ("human_did", "kind", "summary", "payload", "deadline_tick"),
     ActionType.POST_CONVERSATION: ("partner_did", "text"),
 }

@@ -196,11 +196,15 @@ pub fn build_social_prompt(peers: &[&str], skill_names: &[&str], proposals: &[Ob
 /// `debts` are the debts this Nous owes another Nous and can pay in full now. With none,
 /// nothing is said about debts and the prompt is exactly what it was: paying a debt is
 /// offered only when there is one to pay.
+///
+/// `jobs` are the open build jobs it may take (P-ECON-08): put to it only while it holds no
+/// live job. With none, nothing is said about them and the prompt is as it was.
 pub fn build_economic_decision_prompt(
     account: &Object,
     due: Option<&Object>,
     rfps: &[Object],
     debts: &[Object],
+    jobs: &[Object],
 ) -> String {
     let balance = match get(account, "balance_wei") {
         None => "0".to_string(),
@@ -244,19 +248,32 @@ pub fn build_economic_decision_prompt(
             )
         }));
     }
-    let choices = if debts.is_empty() {
-        concat!(r#"{"action": "pay_due" | "bid_rfp" | "none", "#, r#""method": "wei" | "labor", "#)
-    } else {
-        concat!(
-            r#"{"action": "pay_due" | "pay_iou" | "bid_rfp" | "none", "#,
-            r#""method": "wei" | "labor", "#,
-            r#""iou_id": "<one of the debt ids above>", "#,
-        )
-    };
+    if !jobs.is_empty() {
+        lines.push(
+            "Build jobs you could take (you hold one at a time; you design the hall yourself, and the wage is paid when the Grid's crew passes it; a hall that fails inspection bars you from that job):".to_string(),
+        );
+        lines.extend(jobs.iter().map(|j| {
+            format!(
+                "  - job {}: {}, wage {} wei.",
+                py_str(get(j, "notice_id")),
+                py_str(get(j, "title")),
+                py_str(get(j, "budget_wei")),
+            )
+        }));
+    }
+    let choices = [
+        r#"{"action": "pay_due" | "#,
+        if debts.is_empty() { "" } else { r#""pay_iou" | "# },
+        r#""bid_rfp" | "#,
+        if jobs.is_empty() { "" } else { r#""take_job" | "# },
+        r#""none", "method": "wei" | "labor", "#,
+        if debts.is_empty() { "" } else { r#""iou_id": "<one of the debt ids above>", "# },
+    ]
+    .concat();
     lines.push(
         [
             "\nDecide what to do, in character, guided by your goals. Reply with ONE JSON object only:\n",
-            choices,
+            &choices,
             r#""notice_id": "<one of the notice ids above>", "#,
             r#""price_wei": "<digits, at most the budget>", "#,
             r#""artifact_spec": "<one short line describing what you would build>", "#,
