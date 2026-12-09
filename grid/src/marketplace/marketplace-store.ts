@@ -172,8 +172,10 @@ export class MarketplaceStore {
     /**
      * Place a bid on a listing.
      * D-44-10: No Bios movement at bid time — escrow is funded at accept time.
-     * The bid is written only when this Grid holds the listing (one statement); otherwise throws
-     * 'listing_not_found' and writes nothing (P-SUPPLY-05).
+     * The bid is written only when this Grid holds the listing and the listing is still active
+     * (one statement); otherwise nothing is written and it throws 'listing_not_found' (P-SUPPLY-05)
+     * or, for a listing already accepted, settled or otherwise closed, 'listing_not_active'
+     * (P-SUPPLY-06).
      * Returns the new bid_id UUID.
      */
     async placeBid(params: {
@@ -189,11 +191,18 @@ export class MarketplaceStore {
             `INSERT INTO marketplace_bids
                 (bid_id, listing_id, grid_name, bidder_civic_did, offer_price_wei, bid_message, status, placed_at_tick)
              SELECT ?, listing_id, grid_name, ?, ?, ?, 'pending', ?
-             FROM marketplace_listings WHERE listing_id = ? AND grid_name = ?`,
+             FROM marketplace_listings WHERE listing_id = ? AND grid_name = ? AND status = 'active'`,
             [bidId, params.bidderCivicDid, params.offerPriceWei.toString(), params.bidMessage ?? null,
              params.placedAtTick, params.listingId, params.gridName],
         );
-        if (result.affectedRows !== 1) throw new Error('listing_not_found');
+        if (result.affectedRows !== 1) {
+            // Nothing was written. Say why: this Grid holds the listing but it is closed, or not at all.
+            const [rows] = await this.pool.query<RowDataPacket[]>(
+                `SELECT 1 FROM marketplace_listings WHERE listing_id = ? AND grid_name = ?`,
+                [params.listingId, params.gridName],
+            );
+            throw new Error(rows.length > 0 ? 'listing_not_active' : 'listing_not_found');
+        }
         return bidId;
     }
 

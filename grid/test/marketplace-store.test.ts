@@ -134,12 +134,21 @@ describe('marketplace store — placeBid (MKT-02)', () => {
     });
 
     it('throws listing_not_found when this Grid holds no such listing (P-SUPPLY-05)', async () => {
-        const pool = makeMockPool([[{ affectedRows: 0 } as unknown as unknown[], {}]]);
+        const pool = makeMockPool([[{ affectedRows: 0 } as unknown as unknown[], {}], [[], {}]]);
         const store = new MarketplaceStore(pool);
         await expect(store.placeBid({
             listingId: 'lst-1', gridName: 'genesis', bidderCivicDid: 'did:buyer:1',
             offerPriceWei: 80n, placedAtTick: 5,
         })).rejects.toThrow('listing_not_found');
+    });
+
+    it('throws listing_not_active when this Grid holds the listing but it is closed (P-SUPPLY-06)', async () => {
+        const pool = makeMockPool([[{ affectedRows: 0 } as unknown as unknown[], {}], [[{ 1: 1 }], {}]]);
+        const store = new MarketplaceStore(pool);
+        await expect(store.placeBid({
+            listingId: 'lst-1', gridName: 'genesis', bidderCivicDid: 'did:buyer:1',
+            offerPriceWei: 80n, placedAtTick: 5,
+        })).rejects.toThrow('listing_not_active');
     });
 });
 
