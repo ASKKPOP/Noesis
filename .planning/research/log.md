@@ -1127,3 +1127,20 @@ with rail and one gap, console and two seats on it, side camera screens, Percept
 partitions and one inner door removed; chamber door turned in three pods. No lit floor ring (rule kept).
 Finding: a pod whose chamber stands between the way in and the view wall cannot take a straight middle lane;
 the lane goes round the chamber.
+
+## [2026-12-09] build | Genesis pass 59: homes brought up to their design's part counts
+Run `e5z7c1b24xym`, Genesis `dc331ed`, append only: 13 parts in 7 homes (seat, goal board and sheets, a rail and five
+stage consoles in D-07-d2, crates and a dock rail in three maker lofts). Six homes skipped (no job or no floor);
+D-10-d1 needs a rebuild. Finding: a count comparison against `build.starter` is crude; about half its shortfalls
+are parts that would have no job in the real room. No research page changed.
+
+## [2026-12-09] build | Genesis pass 63: maker loft D-10-d1 rebuilt to its design
+Run `tjpvtzdi1xmc`, Genesis `c1ef942`. The work strip moved out of the private chamber (crates, drafting table, code
+bench, assembly bench, crane, rails with one opening); open reception; chamber door at the strip's far end.
+No research page changed.
+
+## [2026-12-09] build | Genesis pass 65: four homes rebuilt to their design
+Run `dw6iz2ehbm0v`, Genesis `24b0b96`. Synopsis rooms A-02-d1 and D-08-d1 (synthesis table, fan of pin-up boards),
+lore circle A-07-d1 (story ring), scholar study A-01-d1 (glass study annex). Six reception-box walls removed.
+The floor light rings the designs draw are hung overhead (operator's rule). No research page changed.
+
