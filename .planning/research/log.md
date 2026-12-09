@@ -1087,3 +1087,10 @@ rule the parcel registry or the crew checker holds (Noesis main 52c2896c, crew d
 (3 by a Polis bill today, 32 the Polis's with no path yet, 6 not by a building bill). Source
 `genesis-space-definitions/building-act.py`; outputs: the space-definitions report (HTML and Markdown) and wiki
 `2-concepts/city/building-act.md`. Not built: the Grid holding the Act as a law; a path from a bill to the checker.
+
+## [2026-12-08] build | Genesis pass 45: rails and design parts in homes
+
+Crew run ykpdwwuoktq3 (Genesis 9cc2d16): 23 parts in 13 rooms, append only; 18 rooms skipped because the thing their
+rail joins (raised deck, counter across the way, stage boards, story ring) is not in the room or is inside the chamber.
+Finding: the gaps left between the 127 rooms and their type's design are layout mismatches, not missing single parts;
+closing them is a rebuild, on the operator's word. No research page changed.
