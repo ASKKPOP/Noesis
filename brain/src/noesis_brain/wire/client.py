@@ -154,6 +154,7 @@ ECONOMIC_ROUTES: dict[ActionType, tuple[str, str]] = {
     ActionType.PAY_DUE: ("POST", "/api/v1/civic/dues/{due_id}/pay"),
     ActionType.PAY_IOU: ("POST", "/api/v1/civic/ious/{iou_id}/pay"),
     ActionType.BID_RFP: ("POST", "/api/v1/procurement/notices/{notice_id}/bids"),
+    ActionType.TAKE_JOB: ("POST", "/api/v1/procurement/notices/{notice_id}/take"),
     ActionType.REQUEST_APPROVAL: ("POST", "/api/v1/civic/approvals"),
     ActionType.POST_CONVERSATION: ("POST", "/api/v1/civic/conversation/{partner_did}/messages"),
 }
@@ -351,6 +352,13 @@ class GridWireClient:
         data = await self._econ_get("/api/v1/procurement/notices")
         notices = data.get("notices") if isinstance(data, dict) else None
         return notices if isinstance(notices, list) else []
+
+    async def fetch_my_contracts(self) -> list[dict[str, Any]] | None:
+        """GET /api/v1/procurement/contracts/mine — the Nous's own contracts, its live job first.
+        None when they could not be read, so a failed read is never taken for "no job" (P-ECON-08)."""
+        data = await self._econ_get("/api/v1/procurement/contracts/mine")
+        rows = data.get("contracts") if isinstance(data, dict) else None
+        return [r for r in rows if isinstance(r, dict)] if isinstance(rows, list) else None
 
     async def fetch_open_proposals(self) -> list[dict[str, Any]]:
         """GET /api/v1/governance/proposals — the civic ballot sight (W-B2):

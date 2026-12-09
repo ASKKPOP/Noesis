@@ -21,7 +21,8 @@
    "bid_rfp",
    "none",
    "pay_due",
-   "pay_iou"
+   "pay_iou",
+   "take_job"
   ],
   "economic_keys": [
    "action",
@@ -365,6 +366,44 @@
     "parse_skill": null,
     "parse_economic_decision": {
      "action": "pay_iou",
+     "method": null,
+     "iou_id": null,
+     "notice_id": null,
+     "price_wei": null,
+     "artifact_spec": null,
+     "reason": null
+    }
+   }
+  },
+  {
+   "name": "take_job",
+   "reply": "{\"action\": \"take_job\", \"notice_id\": \"n-job\", \"reason\": \"I can design that hall\"}",
+   "parsed": {
+    "parse_decision": null,
+    "parse_social_decision": null,
+    "parse_task_list": null,
+    "parse_skill": null,
+    "parse_economic_decision": {
+     "action": "take_job",
+     "method": null,
+     "iou_id": null,
+     "notice_id": "n-job",
+     "price_wei": null,
+     "artifact_spec": null,
+     "reason": "I can design that hall"
+    }
+   }
+  },
+  {
+   "name": "take_job_in_prose_without_id",
+   "reply": "Sure. {\"action\": \"take_job\"} I will build it.",
+   "parsed": {
+    "parse_decision": null,
+    "parse_social_decision": null,
+    "parse_task_list": null,
+    "parse_skill": null,
+    "parse_economic_decision": {
+     "action": "take_job",
      "method": null,
      "iou_id": null,
      "notice_id": null,

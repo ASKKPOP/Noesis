@@ -302,7 +302,21 @@ export interface CrewHandle {
 
 /** The crew viewer's camera presets (scene.js PRESETS), in its button order, then the arrival dock (D-V3-48: Bevy only). */
 export const CAMERA_PRESETS = ['overview', 'spine', 'earth', 'wing', 'dock'] as const;
-export type CameraPreset = (typeof CAMERA_PRESETS)[number];
+export type CameraPreset = (typeof CAMERA_PRESETS)[number] | `wing:${string}`;
+
+/**
+ * The camera buttons a Grid offers, in order: 'wing' is close to its first wing (the viewer's own button), then,
+ * where Bevy draws the outside, one `wing:<id>` per other wing and the arrival dock (the viewer has neither).
+ */
+export function cameraPresets(wingIds: readonly string[], bevy: boolean): CameraPreset[] {
+    const out: CameraPreset[] = ['overview', 'spine', 'earth'];
+    if (wingIds.length > 0) out.push('wing');
+    if (bevy) {
+        for (const id of wingIds.slice(1)) out.push(`wing:${id}`);
+        out.push('dock');
+    }
+    return out;
+}
 
 const SUPERSEDED = 'bevy: superseded';
 /** A mount that lost to a newer one (another map mounted, or this one remounted): not a failure of Bevy. */

@@ -20,7 +20,6 @@ struct RootView: View {
                     }
                     Section("This Nous") {
                         row(.profile)
-                        row(.overview)
                         row(.memory)
                         row(.wiki)
                         row(.skills)
@@ -67,7 +66,6 @@ struct RootView: View {
         case .grid: GridAccessPane()
         case .works: WorksPane()
         case .profile: ProfilePane()
-        case .overview: OverviewPane()
         case .memory: MemoryPane()
         case .wiki: WikiPane()
         case .skills: SkillsPane()

@@ -1100,3 +1100,6 @@ closing them is a rebuild, on the operator's word. No research page changed.
 Operator: "Yes, rebuild them". Crew run ojzna06t109s (Genesis 3b132d4) moved landed parts inside 17 homes so each
 follows its design; 35 wall parts the designs do not have were removed, nothing else lost. The four observatory pods
 wait for a raised_deck part kind. No research page changed.
+
+2026-12-09 (studio) Grid Station View: a close camera preset for every wing (Bevy view, side panel, app panel) and a
+nearer wheel limit (3 % of the extent, was 15 %). Presentation only. No research page changed.

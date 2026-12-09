@@ -11,6 +11,9 @@ struct ChatPane: View {
     @State private var voice = ChatVoice.State()
     @State private var recorder = VoiceRecorder()
     @FocusState private var composing: Bool
+    /// The "Add a link" box (D-APP-16): shown or not, and what is typed in it.
+    @State private var addingLink = false
+    @State private var linkDraft = ""
     @AppStorage("detailsPanelShown") private var panelShown = true
 
     var body: some View {
@@ -40,20 +43,30 @@ struct ChatPane: View {
     private var conversation: some View {
         VStack(spacing: 0) {
             if app.messages.isEmpty {
-                VStack(spacing: 10) {
-                    Text("Talk with \(app.nousName)").font(.system(size: 30, weight: .semibold))
+                // The opening screen (D-APP-16): a greeting with the message box under it, in the middle.
+                Spacer(minLength: 20)
+                VStack(spacing: 14) {
+                    HStack(alignment: .firstTextBaseline, spacing: 14) {
+                        Image(systemName: "sparkle").font(.system(size: 30, weight: .semibold)).foregroundStyle(coral)
+                            .accessibilityHidden(true)
+                        Text("\(ChatCompose.greeting(hour: Calendar.current.component(.hour, from: Date()))), what’s on your mind?")
+                            .font(.system(size: 38, weight: .regular, design: .serif))
+                            .multilineTextAlignment(.center)
+                    }
                     Text(brain.isRunning
                          ? "What you say here stays on this Mac. \(app.nousName) answers in character and remembers what you talk about."
                          : "Start the Brain to talk. What you say here stays on this Mac.")
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
-                        .frame(maxWidth: 460)
+                        .frame(maxWidth: 520)
                     if !brain.isRunning {
                         Button("Start the Brain") { app.startBrain() }.buttonStyle(.borderedProminent).controlSize(.large)
                     }
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .padding(40)
+                .padding(.horizontal, 40)
+                .padding(.bottom, 18)
+                composer
+                Spacer(minLength: 20)
             } else {
                 ScrollViewReader { proxy in
                     ScrollView {
@@ -91,57 +104,124 @@ struct ChatPane: View {
                     }
                     .onAppear { if let last = app.messages.last { proxy.scrollTo(last.id, anchor: .bottom) } }
                 }
+                composer
             }
-            composer
         }
     }
 
+    /// The message box (D-APP-16): the words on top; under them "+" on the left and the microphone
+    /// and Send on the right; below the box, where the Nous is and which model answers.
     private var composer: some View {
-        VStack(alignment: .leading, spacing: 6) {
-        HStack(alignment: .bottom, spacing: 10) {
-            TextField(voicePlaceholder, text: $draft, axis: .vertical)
-                .textFieldStyle(.plain)
-                .lineLimit(1...6)
-                .focused($composing)
-                .onSubmit(send)
-                .accessibilityLabel("Message")
-            if app.settings.voiceInput {
-                microphone
-            }
-            if app.waitingForReply {
-                // D-MIND-16: Stop ends the Nous's work after its current step.
-                Button { app.stopReply() } label: {
-                    Image(systemName: "stop.circle.fill").font(.system(size: 24))
+        VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 10) {
+                TextField(voicePlaceholder, text: $draft, axis: .vertical)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 15))
+                    .lineLimit(2...8)
+                    .focused($composing)
+                    .onSubmit(send)
+                    .accessibilityLabel("Message")
+                HStack(spacing: 12) {
+                    Menu {
+                        Button { linkDraft = ""; addingLink = true } label: { Label("Add a link…", systemImage: "link") }
+                    } label: {
+                        Image(systemName: "plus").font(.system(size: 17, weight: .medium))
+                    }
+                    .menuStyle(.borderlessButton)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    .foregroundStyle(.secondary)
+                    .help("Add to your message")
+                    .accessibilityLabel("Add to your message")
+                    .popover(isPresented: $addingLink, arrowEdge: .top) { linkBox }
+                    Spacer()
+                    if app.settings.voiceInput {
+                        microphone
+                    }
+                    if app.waitingForReply {
+                        // D-MIND-16: Stop ends the Nous's work after its current step.
+                        Button { app.stopReply() } label: {
+                            Image(systemName: "stop.circle.fill").font(.system(size: 26))
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(app.stopping ? Color.secondary.opacity(0.4) : coral)
+                        .disabled(app.stopping)
+                        .keyboardShortcut(.escape, modifiers: [])
+                        .help("Stop after the current step")
+                        .accessibilityLabel("Stop")
+                    } else {
+                        Button(action: send) {
+                            Image(systemName: "arrow.up.circle.fill").font(.system(size: 26))
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(canSend ? coral : Color.secondary.opacity(0.4))
+                        .disabled(!canSend)
+                        .keyboardShortcut(.return, modifiers: .command)
+                        .accessibilityLabel("Send")
+                    }
                 }
-                .buttonStyle(.plain)
-                .foregroundStyle(app.stopping ? Color.secondary.opacity(0.4) : coral)
-                .disabled(app.stopping)
-                .keyboardShortcut(.escape, modifiers: [])
-                .help("Stop after the current step")
-                .accessibilityLabel("Stop")
-            } else {
-                Button(action: send) {
-                    Image(systemName: "arrow.up.circle.fill").font(.system(size: 24))
+                if let note = voice.note, app.settings.voiceInput {
+                    Text(note).font(.caption).foregroundStyle(coral)
                 }
-                .buttonStyle(.plain)
-                .foregroundStyle(canSend ? coral : Color.secondary.opacity(0.4))
-                .disabled(!canSend)
-                .keyboardShortcut(.return, modifiers: .command)
-                .accessibilityLabel("Send")
             }
+            .padding(.horizontal, 18)
+            .padding(.top, 16)
+            .padding(.bottom, 12)
+            .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 22))
+            .overlay(RoundedRectangle(cornerRadius: 22).stroke(Color.secondary.opacity(0.25)))
+            .contentShape(RoundedRectangle(cornerRadius: 22))
+            .onTapGesture { composing = true }
+            HStack(spacing: 6) {
+                Label(app.settings.joinGrid ? "In the Grid" : "On this Mac", systemImage: app.settings.joinGrid ? "globe" : "desktopcomputer")
+                Spacer()
+                Text(modelLabel)
+            }
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .padding(.horizontal, 10)
+            .accessibilityElement(children: .combine)
         }
-        if let note = voice.note, app.settings.voiceInput {
-            Text(note).font(.caption).foregroundStyle(coral).padding(.horizontal, 4)
-        }
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 16))
-        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.secondary.opacity(0.25)))
         .frame(maxWidth: 760)
         .padding(.horizontal, 28)
-        .padding(.bottom, 20)
+        .padding(.bottom, 16)
         .padding(.top, 8)
+    }
+
+    /// Which model answers, as the Dashboard names it.
+    private var modelLabel: String {
+        if app.settings.brainProvider == .claude {
+            return "Claude · " + (ClaudeModel.all.first { $0.id == app.settings.claudeModel }?.label ?? app.settings.claudeModel)
+        }
+        return app.settings.model.isEmpty ? "qwen3:4b" : app.settings.model
+    }
+
+    /// "Add a link": a web address, checked (P-CHATLINK-01), then added to the message as text.
+    private var linkBox: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Add a link").font(.headline)
+            TextField("https://…", text: $linkDraft)
+                .textFieldStyle(.roundedBorder)
+                .frame(width: 340)
+                .onSubmit(addLink)
+                .accessibilityLabel("Web address")
+            Text("\(app.nousName) can open the page with its web tool while it answers.")
+                .font(.caption).foregroundStyle(.secondary)
+            HStack {
+                Spacer()
+                Button("Cancel") { addingLink = false }.keyboardShortcut(.cancelAction)
+                Button("Add", action: addLink).keyboardShortcut(.defaultAction)
+                    .disabled(ChatCompose.link(linkDraft) == nil)
+            }
+        }
+        .padding(16)
+    }
+
+    private func addLink() {
+        guard let link = ChatCompose.link(linkDraft) else { return }
+        draft = ChatCompose.appended(draft, link: link)
+        addingLink = false
+        composing = true
     }
 
     private var canSend: Bool {
@@ -244,7 +324,7 @@ private struct MessageRow: View {
         case .human:
             HStack {
                 Spacer(minLength: 80)
-                Text(message.text)
+                Text(ChatCompose.linked(message.text))
                     .textSelection(.enabled)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 9)
@@ -258,7 +338,7 @@ private struct MessageRow: View {
                 }
                 if let plan = message.plan, !plan.isEmpty { PlanList(steps: plan) }
                 // A reply is plain text, after tool work too: no box (owner, 2026-12-06).
-                Text(message.text).font(.system(.body)).lineSpacing(3).textSelection(.enabled)
+                Text(ChatCompose.linked(message.text)).font(.system(.body)).lineSpacing(3).textSelection(.enabled)
                 if let choices = message.choices, !choices.isEmpty {
                     // D-MIND-16: the Nous asked; the first answer is its own pick.
                     FlowLayout(spacing: 8) {

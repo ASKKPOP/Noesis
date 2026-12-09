@@ -12,3 +12,13 @@ export function workingTimePay(p: { rateWeiPerHour: bigint | null; capWei: bigin
     const earned = (p.rateWeiPerHour * secs) / 3600n;
     return earned < p.capWei ? earned : p.capWei;
 }
+
+/**
+ * What a build job pays at the crew's verdict (owner 2026-12-09, "pay per hall"): a hall that
+ * passes earns the job's whole wage (its cap), however fast it was designed; a fail still pays the
+ * working time, as above. Pure; P-DEBTWORK-08.
+ */
+export function buildJobPay(p: { passed: boolean; rateWeiPerHour: bigint | null; capWei: bigint; takenAtS: number | null; builtAtS: number | null }): bigint {
+    if (p.capWei <= 0n) return 0n;
+    return p.passed ? p.capWei : workingTimePay(p);
+}
