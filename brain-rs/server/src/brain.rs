@@ -452,6 +452,9 @@ impl Brain {
     /// Nous's system prompt, the mood settles, and an answered turn is kept as a memory.
     /// Nothing reaches the Grid. A model failure leaves the mood unsettled and no memory.
     pub async fn chat(&self, request: &ChatRequest) -> ChatAnswer {
+        if let Some(why) = self.llm.blind_to(&request.images).await {
+            return ChatAnswer::ModelFailed(why);
+        }
         let location = self.place();
         let system = {
             let telos = self.lock_telos().clone();
@@ -472,6 +475,7 @@ impl Brain {
             temperature: CHAT_TEMPERATURE,
             max_tokens: CHAT_MAX_TOKENS,
             think: Some(true),
+            images: request.images.clone(),
             ..Options::default()
         };
         let reply = match self.llm.generate(&prompt, &options).await {
@@ -638,6 +642,9 @@ impl Brain {
     /// the turn; it is the reply), and `request_chat_stop` ends the turn before its next tool.
     pub async fn chat_turn_with(self: &Arc<Self>, request: &ChatRequest, events: Option<Arc<dyn Fn(Value) + Send + Sync>>) -> (ChatAnswer, Vec<Value>) {
         self.chat_stop.store(false, std::sync::atomic::Ordering::SeqCst);
+        if let Some(why) = self.llm.blind_to(&request.images).await {
+            return (ChatAnswer::ModelFailed(why), Vec::new());
+        }
         let setting = lock(&self.pending_setting).take().map(|(s, v)| crate::own_tools::Change::Setting(s, v));
         let connector = lock(&self.pending_connector).take().map(crate::own_tools::Change::Connector);
         if let (Some(change), Some(emit)) = (connector.or(setting), &events) {
@@ -796,6 +803,7 @@ impl Brain {
             on_event: events.as_ref().map(|_| &emit as &(dyn Fn(Value) + Send + Sync)),
             should_stop: Some(&*should_stop),
             on_call: Some(&lead_record),
+            images: &request.images,
         };
         let result = crate::tool_loop::run_tools_with(self, &self.llm, offered, &system, &user, chat::CHAT_TOOL_TURNS, seen, &hooks).await;
         // the Grid's audit chain gets the digests, also when the turn then fails
@@ -860,6 +868,7 @@ impl Brain {
             temperature: CHAT_TEMPERATURE,
             max_tokens: CHAT_MAX_TOKENS,
             think: Some(true),
+            images: request.images.clone(),
             ..Options::default()
         };
         let reply = match self.llm.generate(&prompt, &options).await {

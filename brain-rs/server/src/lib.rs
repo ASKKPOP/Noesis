@@ -14,6 +14,7 @@ pub mod brain;
 pub mod brain_hooks;
 pub mod builtin_tools;
 pub mod chat;
+pub mod chat_images;
 pub mod clock;
 pub mod compact;
 pub mod connectors;
