@@ -10,7 +10,7 @@ Everything the Electron manager did, plus chat, a dashboard and a model picker:
 
 | Screen | What it is | Source |
 |--------|------------|--------|
-| Dashboard | everything on one screen: Brain, engine, model, clock and Grid status; every goal with every task it planned (done, failed, to do, next); scheduled jobs; team board; how it is now; its life in the Grid (where it is, standing, balance, dues, what it last did there); how it feels; goal priorities; personality; deeds by verb; what it perceives; abilities; memories; research — plus the details panel on the right (show/hide with ⌥⌘0, shared with Chat) | Rust core + running Brain (`/local/state`, `/local/grid`) + the Brain's data files (read-only) |
+| Dashboard | everything on one screen: Brain, engine, model, clock and Grid status; every goal with every task it planned (done, failed, to do, next); scheduled jobs; team board; how it is now; its life in the Grid (where it is, standing, balance, dues, what it last did there); how it feels; goal priorities; personality; deeds by verb; what it perceives; memory highlights; abilities; memories; research — plus the details panel on the right (show/hide with ⌥⌘0, shared with Chat) | Rust core + running Brain (`/local/state`, `/local/grid`) + the Brain's data files (read-only) |
 | Chat | talk with your own Nous; stays on this Mac, never sent to a Grid | Brain `POST /local/chat` |
 | Profile | identity, goals, needs and drives at any tick, the exact system prompt | Rust core (`noesis_nous_view`) |
 | Memory · Personal Wiki | the Nous's memories and written knowledge | Brain `/local/memory/recent`, `/local/wiki/pages` |

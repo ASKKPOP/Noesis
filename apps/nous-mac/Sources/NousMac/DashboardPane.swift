@@ -411,6 +411,7 @@ struct DashboardPane: View {
             personalityCard(s)
             actionCard(s)
             perceptionCard(s)
+            highlightsCard(s)
         }
     }
 
@@ -484,6 +485,23 @@ struct DashboardPane: View {
             }
             ForEach(Array(percepts.prefix(6).enumerated()), id: \.offset) { _, p in
                 HStack { Text(p["label"].text); Spacer(); Badge(text: p["kind"].text, tint: .teal) }.font(.callout)
+            }
+        }
+    }
+
+    /// The Brain's own short summaries of what it holds most important ("Latest memories" lists the newest in full).
+    private func highlightsCard(_ s: JSON) -> some View {
+        Card(title: "Memory highlights") {
+            let rows = s["memory_highlights"].items
+            if rows.isEmpty { Text("Nothing yet.").foregroundStyle(.secondary) }
+            ForEach(Array(rows.enumerated()), id: \.offset) { _, m in
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(m["summary"].text).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                    HStack(spacing: 6) {
+                        Badge(text: m["kind"].text, tint: Palette.kind(m["kind"].text))
+                        Text(ago(m["timestamp"].text)).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
             }
         }
     }

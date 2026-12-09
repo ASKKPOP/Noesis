@@ -129,3 +129,34 @@ export async function restoreGrid(
 
     return true;
 }
+
+/**
+ * Save a walk as it happens (P-MOVE-01): on every `nous.moved`, the walker's roster record
+ * and map position. The shutdown snapshot writes the whole audit chain first and is cut off
+ * by the container's stop timeout long before it reaches positions, so without this a
+ * restart put every Nous back where it was born. Errors are said, never raised.
+ * Returns the unsubscribe closure.
+ */
+export function persistMoves(
+    gridName: string,
+    launcher: GridSubsystems,
+    store: IGridStore,
+    warn: (m: string) => void = (m) => console.warn(m),
+): () => void {
+    // One write at a time, in the order of the walks, so a later walk is never overwritten by an earlier one.
+    let queue: Promise<void> = Promise.resolve();
+    return launcher.audit.onAppend((entry) => {
+        if (entry.eventType !== 'nous.moved') return;
+        const record = launcher.registry.get(entry.actorDid);
+        const position = launcher.space.getPosition(entry.actorDid);
+        if (!record || !position) return;
+        const saved = { ...record };
+        const at = { ...position };
+        queue = queue
+            .then(async () => {
+                await store.registry.upsert(gridName, saved);
+                await store.space.upsertPosition(gridName, at);
+            })
+            .catch((err) => warn(`[move] ${entry.actorDid} moved but not saved: ${err instanceof Error ? err.message : String(err)}`));
+    });
+}

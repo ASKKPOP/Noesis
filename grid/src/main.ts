@@ -25,6 +25,7 @@ import {
     PersistentAuditChain,
     snapshotGrid,
     restoreGrid,
+    persistMoves,
     MIGRATIONS,
 } from './db/index.js';
 import { AuditReconcile } from './db/audit-reconcile.js';
@@ -220,6 +221,8 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
             await snapshotGrid(config.genesisConfig.gridName, launcher, store);
         }
     }
+    // A walk is saved as it happens: the stop snapshot never gets that far (P-MOVE-01).
+    if (store) persistMoves(config.genesisConfig.gridName, launcher, store);
 
     const humanRegistry = new HumanRegistry();
 
