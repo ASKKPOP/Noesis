@@ -102,7 +102,8 @@ const STEPS: { title: string; body: string; link?: { label: string; href: string
 ];
 
 const FOOTER_LINKS = [
-    { label: 'Privacy', href: '/privacy' },
+    { label: 'Privacy Policy', href: '/privacy' },
+    { label: 'Usage Policy', href: '/usage-policy' },
     { label: 'Terms', href: '/terms' },
     { label: 'Status', href: '/portal/status' },
 ] as const;
