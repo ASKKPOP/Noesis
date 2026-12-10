@@ -142,7 +142,7 @@ export default function HeroCard({ nousId, region, ousia, status: _status }: Her
                         borderRadius: 8,
                         border: 'none',
                         background: 'var(--terracotta-2)',
-                        color: '#fff',
+                        color: 'var(--on-accent)',
                         fontFamily: 'var(--sans-portal)',
                         fontSize: 16,
                         fontWeight: 600,

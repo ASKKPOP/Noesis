@@ -73,7 +73,7 @@ export default function MyNousPage() {
                     </p>
                     <button type="button" onClick={() => router.push('/portal/nous/spawn')} style={{
                         padding: '8px 24px', borderRadius: 8, border: 'none',
-                        background: 'var(--terracotta-2)', color: '#fff',
+                        background: 'var(--terracotta-2)', color: 'var(--on-accent)',
                         fontFamily: 'var(--sans-portal)', fontSize: 16, fontWeight: 600,
                         cursor: 'pointer', marginTop: 8, minHeight: 44,
                     }}>Spawn Your Nous</button>

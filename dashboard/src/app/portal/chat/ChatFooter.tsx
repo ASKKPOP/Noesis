@@ -95,7 +95,7 @@ export default function ChatFooter({ selectedNousId, onSend, onTipConfirmed, isL
                     borderRadius: 8,
                     border: 'none',
                     background: disabled || !inputText.trim() ? 'rgba(184,84,47,0.35)' : 'var(--terracotta-2)',
-                    color: '#faf6ec',
+                    color: 'var(--on-accent)',
                     cursor: disabled || !inputText.trim() ? 'not-allowed' : 'pointer',
                     display: 'flex',
                     alignItems: 'center',

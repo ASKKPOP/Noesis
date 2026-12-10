@@ -1,44 +1,53 @@
 'use client';
 
 /**
- * PortalHeader — editorial theme (nexus.eklotho.com design system).
+ * PortalHeader — the top bar (redesign 2026-12-09, D-SITE-04).
  *
- * Parchment background · Inter Tight labels · terracotta Sign In ·
- * bronze mono wallet chip · thin rule border
+ * Signed in: wordmark · ⌘K search · Help · Inbox · account menu (Profile, Settings, light/dark,
+ * Sign out). Signed out: wordmark · Nous for Mac · Wiki · Help · Sign in · Join.
  */
 
+import { useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { useAccount, useDisconnect } from 'wagmi';
+import { useDisconnect } from 'wagmi';
 import { useHumanAuthStore } from '@/lib/stores/human-auth-store';
+import { ACCOUNT_MENU, PUBLIC_TOP_LINKS } from '@/lib/portal-nav';
+import { usePortalMode } from '@/lib/portal-mode';
+import { PortalSearch } from './PortalSearch';
+import { setPortalSearchOpen, usePortalSearchOpen } from '@/lib/stores/portal-search-store';
 
-function usePageLabel(): string {
-    const pathname = usePathname();
-    const labels: Record<string, string> = {
-        '/portal':             'World Map',
-        '/portal/auth':        'Sign In',
-        '/portal/profile':     'Profile',
-        '/portal/wallet':      'Wallet',
-        '/portal/chat':        'Chat with Nous',
-        '/portal/my-nous':     'My Nous',
-        '/portal/community':   'Community',
-        '/portal/leaderboard': 'Leaderboard',
-        '/portal/docs':        'Documents',
-        '/portal/glossary':    'Glossary',
-        '/portal/help':        'Help & FAQ',
-        '/portal/activity':    'Activity',
-        '/portal/settings':    'Settings',
-    };
-    return labels[pathname] ?? 'Portal';
+const iconButton: React.CSSProperties = {
+    display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 36, minWidth: 36,
+    background: 'transparent', border: '1px solid var(--rule)', borderRadius: 10, cursor: 'pointer',
+    color: 'var(--muted)', textDecoration: 'none', fontSize: 15,
+};
+
+function Wordmark({ href }: { href: string }) {
+    // Canonical Noēsis wordmark — identical across every page (matches noesiis.com).
+    return (
+        <Link href={href} aria-label="Noēsis home" style={{ textDecoration: 'none' }}>
+            <span style={{
+                fontFamily: '"DM Sans", "Inter Tight", sans-serif', fontSize: 19, fontWeight: 900,
+                letterSpacing: '0.16em', lineHeight: 1, color: 'rgba(4,12,20,0.85)',
+                WebkitTextStroke: '1.2px #4fd2f2',
+                textShadow: '0 0 8px rgba(63,209,255,0.8), 0 0 22px rgba(27,180,230,0.5)',
+            }}>
+                NOĒSIS
+            </span>
+        </Link>
+    );
 }
 
-export function PortalHeader({ onMenuOpen }: { onMenuOpen: () => void }) {
-    const { address, isConnected } = useAccount();
-    const { disconnect } = useDisconnect();
+function AccountMenu() {
     const { currentUser, clearUser } = useHumanAuthStore();
-    const pageLabel = usePageLabel();
+    const { disconnect } = useDisconnect();
+    const [open, setOpen] = useState(false);
+    const [mode, setMode] = usePortalMode();
 
-    async function handleSignOut() {
+    if (!currentUser) return null;
+    const initial = (currentUser.email ?? currentUser.did.split(':').pop() ?? '?').slice(0, 1).toUpperCase();
+
+    async function signOut() {
         const gridBase = process.env.NEXT_PUBLIC_GRID_ORIGIN ?? 'http://localhost:8080';
         clearUser();
         disconnect();
@@ -46,148 +55,108 @@ export function PortalHeader({ onMenuOpen }: { onMenuOpen: () => void }) {
         window.location.href = '/portal/auth';
     }
 
+    const item: React.CSSProperties = {
+        display: 'block', width: '100%', textAlign: 'left', padding: '9px 14px', fontSize: 14, color: 'var(--ink)',
+        textDecoration: 'none', background: 'transparent', border: 'none', cursor: 'pointer', fontFamily: 'var(--sans-portal)',
+    };
+
+    return (
+        <div style={{ position: 'relative' }}>
+            <button
+                type="button"
+                aria-label="Account menu"
+                aria-expanded={open}
+                onClick={() => setOpen((o) => !o)}
+                style={{ ...iconButton, borderRadius: '50%', background: 'var(--terracotta)', color: 'var(--on-accent)', border: 'none', fontWeight: 700 }}
+            >
+                {initial}
+            </button>
+            {open && <div aria-hidden onClick={() => setOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 69 }} />}
+            {open && (
+                <div role="menu" style={{ position: 'absolute', right: 0, top: 44, width: 240, background: 'var(--parchment)', border: '1px solid var(--rule)', borderRadius: 12, boxShadow: '0 18px 40px rgba(0,0,0,0.35)', padding: '6px 0', zIndex: 70 }}>
+                    <div style={{ padding: '8px 14px 10px', borderBottom: '1px solid var(--rule)', fontSize: 12, color: 'var(--muted)', overflowWrap: 'anywhere' }} title={currentUser.did}>
+                        {currentUser.email && <div style={{ color: 'var(--ink)', fontSize: 14, fontWeight: 600 }}>{currentUser.email}</div>}
+                        {currentUser.did}
+                    </div>
+                    {ACCOUNT_MENU.map((l) => (
+                        <Link key={l.href} role="menuitem" href={l.href} onClick={() => setOpen(false)} style={item}>{l.label}</Link>
+                    ))}
+                    <button role="menuitem" type="button" style={item} onClick={() => setMode(mode === 'dark' ? 'light' : 'dark')}>
+                        Theme: {mode === 'dark' ? 'Dark (switch to light)' : 'Light (switch to dark)'}
+                    </button>
+                    <button role="menuitem" type="button" style={{ ...item, borderTop: '1px solid var(--rule)', color: 'var(--muted)' }} onClick={signOut}>
+                        Sign out
+                    </button>
+                </div>
+            )}
+        </div>
+    );
+}
+
+export function PortalHeader({ onMenuOpen }: { onMenuOpen: () => void }) {
+    const { currentUser } = useHumanAuthStore();
+    const searchOpen = usePortalSearchOpen();
+    const setSearchOpen = setPortalSearchOpen;
+
     return (
         <header style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            height: 52,
-            flexShrink: 0,
-            background: 'var(--parchment)',
-            borderBottom: '1px solid var(--rule)',
-            padding: '0 28px',
+            display: 'flex', alignItems: 'center', gap: 14, height: 56, flexShrink: 0,
+            background: 'var(--navy)', borderBottom: '1px solid var(--rule)', padding: '0 18px',
         }}>
-            {/* Left: breadcrumb */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <button
+                onClick={onMenuOpen}
+                className="flex md:hidden"
+                aria-label="Open navigation"
+                style={{ background: 'transparent', border: 'none', padding: 8, cursor: 'pointer', minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center', marginLeft: -8 }}
+            >
+                <svg width={18} height={18} viewBox="0 0 18 18" fill="none" aria-hidden>
+                    <line x1="2" y1="5" x2="16" y2="5" stroke="var(--ink)" strokeWidth="2" strokeLinecap="round" />
+                    <line x1="2" y1="9" x2="16" y2="9" stroke="var(--ink)" strokeWidth="2" strokeLinecap="round" />
+                    <line x1="2" y1="13" x2="16" y2="13" stroke="var(--ink)" strokeWidth="2" strokeLinecap="round" />
+                </svg>
+            </button>
+
+            <Wordmark href={currentUser ? '/portal/dashboard' : '/'} />
+
+            {currentUser ? (
                 <button
-                    onClick={onMenuOpen}
-                    className="md:hidden"
-                    aria-label="Open navigation"
+                    type="button"
+                    onClick={() => setSearchOpen(true)}
+                    className="portal-hide-mobile"
                     style={{
-                        background: 'transparent',
-                        border: 'none',
-                        padding: '8px',
-                        cursor: 'pointer',
-                        minHeight: 44,
-                        minWidth: 44,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        marginLeft: -8,
+                        flex: 1, maxWidth: 440, marginLeft: 18, display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                        padding: '8px 12px', borderRadius: 10, border: '1px solid var(--rule)', background: 'var(--parchment-2)',
+                        color: 'var(--muted)', fontSize: 13, cursor: 'pointer', fontFamily: 'var(--sans-portal)',
                     }}
                 >
-                    <svg width={18} height={18} viewBox="0 0 18 18" fill="none">
-                        <line x1="2" y1="5"  x2="16" y2="5"  stroke="var(--ink)" strokeWidth="2" strokeLinecap="round" />
-                        <line x1="2" y1="9"  x2="16" y2="9"  stroke="var(--ink)" strokeWidth="2" strokeLinecap="round" />
-                        <line x1="2" y1="13" x2="16" y2="13" stroke="var(--ink)" strokeWidth="2" strokeLinecap="round" />
-                    </svg>
+                    <span>Search Portal pages…</span>
+                    <kbd style={{ fontSize: 11, border: '1px solid var(--rule)', borderRadius: 4, padding: '1px 6px' }}>⌘K</kbd>
                 </button>
-                <span style={{
-                    fontFamily: 'var(--mono-portal)',
-                    fontSize: 10,
-                    letterSpacing: '0.12em',
-                    textTransform: 'uppercase',
-                    color: 'var(--muted)',
-                }}>
-                    Portal
-                </span>
-                <span style={{ color: 'var(--rule)', fontSize: 14 }}>/</span>
-                <span style={{
-                    fontFamily: 'var(--sans-portal)',
-                    fontSize: 13,
-                    fontWeight: 600,
-                    color: 'var(--ink)',
-                    letterSpacing: '0.01em',
-                }}>
-                    {pageLabel}
-                </span>
-            </div>
+            ) : (
+                <nav className="portal-hide-mobile" style={{ display: 'flex', gap: 18, marginLeft: 18 }}>
+                    {PUBLIC_TOP_LINKS.map((l) => (
+                        <a key={l.href} href={l.href} style={{ fontSize: 14, color: 'var(--muted)', textDecoration: 'none' }}>{l.label}</a>
+                    ))}
+                </nav>
+            )}
 
-            {/* Right: identity + actions */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                {/* DID chip */}
-                {currentUser && (
-                    <span
-                        title={currentUser.did}
-                        style={{
-                            fontFamily: 'var(--mono-portal)',
-                            fontSize: 10,
-                            letterSpacing: '0.06em',
-                            color: 'var(--bronze)',
-                            background: 'var(--parchment-2)',
-                            border: '1px solid var(--rule)',
-                            borderRadius: 3,
-                            padding: '3px 8px',
-                        }}
-                    >
-                        {`did:…${currentUser.did.split(':').pop()?.slice(-8)}`}
-                    </span>
-                )}
-
-                {/* Wallet chip */}
-                {isConnected && address && (
-                    <span style={{
-                        fontFamily: 'var(--mono-portal)',
-                        fontSize: 11,
-                        letterSpacing: '0.04em',
-                        color: 'var(--bronze)',
-                        background: 'var(--parchment-2)',
-                        border: '1px solid var(--rule)',
-                        borderRadius: 3,
-                        padding: '3px 10px',
-                    }}>
-                        {address.slice(0, 6)}…{address.slice(-4)}
-                    </span>
-                )}
-
-                {/* Sign In */}
-                {!currentUser && (
-                    <Link
-                        href="/portal/auth"
-                        style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 5,
-                            background: 'var(--terracotta)',
-                            color: '#faf6ec',
-                            borderRadius: 3,
-                            padding: '6px 14px',
-                            fontSize: 12,
-                            fontWeight: 600,
-                            fontFamily: 'var(--sans-portal)',
-                            letterSpacing: '0.02em',
-                            textDecoration: 'none',
-                            transition: 'background 0.15s',
-                        }}
-                    >
-                        Sign In
-                    </Link>
-                )}
-
-                {/* Sign Out */}
-                {currentUser && (
-                    <button
-                        onClick={handleSignOut}
-                        style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 5,
-                            background: 'transparent',
-                            border: '1px solid var(--rule)',
-                            borderRadius: 3,
-                            padding: '5px 12px',
-                            fontSize: 12,
-                            fontFamily: 'var(--sans-portal)',
-                            fontWeight: 500,
-                            color: 'var(--muted)',
-                            cursor: 'pointer',
-                            transition: 'color 0.15s, border-color 0.15s',
-                        }}
-                    >
-                        Sign Out
-                    </button>
+            <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 10 }}>
+                {currentUser ? (
+                    <>
+                        <button type="button" aria-label="Search" onClick={() => setSearchOpen(true)} className="flex md:hidden" style={{ ...iconButton, display: undefined }}>⌕</button>
+                        <Link href="/portal/help" aria-label="Help" title="Help" className="portal-hide-mobile" style={iconButton}>?</Link>
+                        <Link href="/portal/notifications" aria-label="Inbox" title="Inbox" style={iconButton}>✉</Link>
+                        <AccountMenu />
+                    </>
+                ) : (
+                    <>
+                        <Link href="/portal/auth" style={{ fontSize: 14, color: 'var(--ink)', textDecoration: 'none', padding: '7px 10px' }}>Sign in</Link>
+                        <Link href="/portal/auth?tab=join" style={{ fontSize: 14, fontWeight: 600, color: 'var(--on-accent)', background: 'var(--terracotta)', borderRadius: 10, padding: '8px 14px', textDecoration: 'none' }}>Join</Link>
+                    </>
                 )}
             </div>
+
+            {searchOpen && <PortalSearch open onClose={() => setSearchOpen(false)} />}
         </header>
     );
 }
