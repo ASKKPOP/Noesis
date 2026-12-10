@@ -65,6 +65,14 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio — 2026‑12‑10 · Genesis surfaces matte: no specular shine</h2>
+  <p class="sub">Operator: “An effect that sparkles as it catches the light, for Genesis … specular shine remove”.</p>
+  <ul>
+    <li><b>Crew viewer</b> (builder PR 180): two shader‑chunk lines zero metalness and the specular colour for every standard material, so nothing glints, outside or in the rooms. <code>docs/grids/index.html</code> gets only those four lines by 3‑way merge (the page already differs from builder main in hull colours, not touched).</li>
+    <li><b>Bevy station view</b> (<code>viz-rs/src/crew.rs</code>): every material the crew view builds is set matte (metallic 0, roughness 1, reflectance 0). <code>scene_smoke</code> asserts no crew surface can glint; failed without the fix, viz‑rs suite green twice.</li>
+    <li><b>Checked</b>: live Genesis in the browser, 5,789 parts, 0 skipped; close to wing A the glints are gone. Class C (look only). <code>dashboard/public/viz</code> WASM not rebuilt; not deployed.</li>
+  </ul>
+
   <h2>studio (B) — 2026‑12‑09 · Three new part kinds; Genesis passes 50 and 51: DID readers and valve manifolds</h2>
   <p class="sub">Operator: “add new part kinds and keep going genesis building”. Kinds claimed on the stack first (#717, #718); placement files claimed per pass (#728, #731).</p>
   <ul>

@@ -688,6 +688,10 @@ else {
 // Ported from the hand-made Genesis structure scene. Every length, angle and count comes from window.GRID_MODEL
 // (grid.json, structure/*, parcels/*, interiors/*, exterior/*, detail/*); this file holds only how things look.
 const T = THREE;
+// No specular shine anywhere (operator, 2026-12-10: no sparkle as surfaces catch the light): every lit surface is
+// matte, so the sun, the lamps and the room reflections light it but never glint off it.
+T.ShaderChunk.metalnessmap_fragment += '\nmetalnessFactor = 0.0;';
+T.ShaderChunk.lights_physical_fragment += '\nmaterial.specularColor = vec3( 0.0 );\nmaterial.specularF90 = 0.0;';
 const MODEL = window.GRID_MODEL || {};
 const DEG = Math.PI / 180, G0 = 9.81;
 const XAX = new T.Vector3(1, 0, 0), _up = new T.Vector3(0, 1, 0);
