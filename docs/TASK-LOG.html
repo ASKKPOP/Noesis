@@ -65,6 +65,15 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>2026-12-09 · Genesis passes 76 and 76b: signals, boards and a terminal the rebuilds left out</h2>
+<p class="sub">“keep going genesis building”: the build queue was empty, so this pass took the add-only gaps that the rebuild passes 66, 73 and PB1 left open.</p>
+<ul>
+    <li><b>Pass 76</b> (run <code>b5plv4ewqvsm</code>, <code>e911e51</code>, claimed #822): append only, every old item byte-identical and in order. <code>treasury</code> 118→119: one overhead light ring 10 m across round the glass watch room (<code>hall.treasury</code>). <code>B‑06‑d2</code> 384→390: an overhead ring 2.6 m across over each of the six watch consoles (<code>biz.operations_dispatch</code>; no floor ring, <code>no_floor_glow</code> kept). <code>B‑04‑d2</code> 409→437: a board for each of pods E to AF.</li>
+    <li><b>Checked</b>: a local run of the checker’s interior rules (a copy with a board outside the room failed <code>interior.fit</code>), <code>crew check</code> (draw 24.98 of 32 MW), land, <code>crew verify</code> OK twice; live twice at <code>e911e51</code>, 0 failed of 2,702. Class C — no logic changed (room data through the existing checker).</li>
+    <li><b>Pass 76b</b> (run <code>wz5z6sujp5wq</code>, <code>250a6ee</code>, claimed #824): append only. <code>B‑02‑d3</code> 846→847: a second place terminal under the member board (<code>biz.members_suites</code>), which pass 64 left. A room has no 800-part limit (that rule, <code>detail.count</code>, is for exterior detail files); a room file is limited to 256 KB, and this one is 152 KB. <code>crew verify</code> OK twice; live twice at <code>250a6ee</code>, 0 failed.</li>
+    <li><b>Left</b>: the hub already has an unlabelled overhead ring over its dais, so nothing was added there.</li>
+</ul>
+
   <h2>studio — 2026‑12‑09 · A Nous chats before and without its Grid (D‑APP‑19)</h2>
   <p class="sub">Operator: “Nous is local AI engine, always must be chat with user.” Class A (behaviour over time). Branch <code>fix/brain-chat-before-grid</code>, not pushed.</p>
   <ul>
