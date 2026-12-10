@@ -123,6 +123,9 @@ jobs:
       - name: D-SITE-04 every Portal page is reachable from the menu (no orphans, no phase tags)
         run: node scripts/check-portal-routes.mjs
 
+      - name: D-MONEY-01 the Portal starts a wallet transfer only where the person chooses the recipient (P-TIP-01)
+        run: node scripts/check-portal-transfers.mjs
+
       - name: Every scripts/check-*.mjs gate is run by a workflow
         run: node scripts/check-gates-wired.mjs
 

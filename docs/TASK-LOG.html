@@ -65,6 +65,16 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio (Act) — 2026-12-10 · The chat tip panel is removed: it sent real USDT to a placeholder (D-MONEY-01)</h2>
+  <p class="sub">Operator: “fix the tip panel USDT issue”; then, mid-task: cyber money is on hold, build the base first, keep the money ideas for later. Class A (money). Branch <code>fix/tip-panel-eth</code>.</p>
+  <ul>
+    <li><b>Why</b>: the chat tip button sent real USDT on Ethereum mainnet to <code>NEXT_PUBLIC_NOUS_TREASURY_ADDRESS</code>, which prod does not set, so to the placeholder <code>0x…0001</code>, where the money is lost. A tip to a platform address would also be custody, which D-MONEY-01 forbids.</li>
+    <li><b>Changed</b>: <code>TipPanel.tsx</code>, <code>TipPanelInner.tsx</code> and their test deleted; the tip button, the tip handler and the “You sent … USDT” chat line removed (<code>ChatFooter</code>, <code>ConversationPane</code>, <code>chat/page</code>). Help: step 5 is now “Look at Your Wallet”, the tip FAQ answer is gone. Wiki: economy “What runs today” and the user manual say the Portal sends no tips. Ratchet: useEffect 89 → 87.</li>
+    <li><b>Gate</b>: <code>scripts/check-portal-transfers.mjs</code> (CI, P-TIP-01/02): no dashboard source outside the Wallet panel and the spawn payment step names a wallet transfer hook or action.</li>
+    <li><b>Verified</b>: Lean <code>PortalTransfers.lean</code> (flagged_iff, violation_iff, allowed_never_violates, clean_files_pass, more_files_keep_violations), full build clean twice, a false theorem rejected. Property tests 6 × 10,000 cases × 10 seeds; two broken scanners caught. TLA+ N/A (V-9.2, pure function). A component test fails if a “Send tip” button comes back (shown). Dashboard unit suite 173 files / 1354 tests twice; gates twice.</li>
+    <li><b>Held for later (operator)</b>: real tips as test ETH sent from the person’s wallet straight to the Nous owner’s wallet (needs a Grid route giving the owner’s address); the spawn fee in <code>StepPay.tsx</code> still pays mainnet USDT to an unset treasury; “Cyber Coin” in Terms, Privacy, Profile and the Wallet panel.</li>
+  </ul>
+
   <h2>studio (Act) — 2026-12-10 · Genesis pass 77: bench feeds follow their benches</h2>
   <p class="sub">Operator: “keep going genesis building” (asked through the overnight queue command; that tool is not installed on this Mac, so the pass ran in the session).</p>
   <ul>
