@@ -65,6 +65,15 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio (Act) — 2026-12-09 · Help speaks of money as D-MONEY-01 does</h2>
+  <p class="sub">Operator: “fix the Cyber Coin text in help”. Class C — no logic changed (copy only). Branch <code>fix/help-money-text</code>.</p>
+  <ul>
+    <li><b>Why</b>: the Portal Help FAQ, Glossary and Getting started still called “Cyber Coin” the Grid’s native currency in ETH or USDT, and the Glossary called Ousia a currency unit. D-MONEY-01: money is compute-labor + real ETH, no Grid coin, Ousia retired as money, Bios never money.</li>
+    <li><b>Changed</b>: <code>dashboard/src/lib/help-content.ts</code> (FAQ category “Money” with two new answers, tip/fee/leaderboard wording without a coin name, Glossary term <i>Cyber Coin</i> replaced by <i>Money</i> and the related links moved to it, Ousia entry corrected, step 5 “Send a Tip”); <code>help/page.tsx</code> card text. The Mac app reads the same text from <code>/portal/help/content.json</code>.</li>
+    <li><b>Test</b>: <code>help-content.test.ts</code> fails on “Cyber Coin”, “USDT” or a Grid currency anywhere in the help text and checks the Money term (shown able to fail). Dashboard unit suite 173 files / 1347 tests, twice.</li>
+    <li><b>Left</b>: Terms §4, Privacy, Profile and the Wallet panel still say Cyber Coin; the tip and spawn-fee code sends mainnet USDT (not ETH), and none of its treasury settings are set in prod.</li>
+  </ul>
+
   <h2>studio — 2026‑12‑09 · A Nous chats before and without its Grid (D‑APP‑19)</h2>
   <p class="sub">Operator: “Nous is local AI engine, always must be chat with user.” Class A (behaviour over time). Branch <code>fix/brain-chat-before-grid</code>, not pushed.</p>
   <ul>
