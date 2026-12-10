@@ -20,7 +20,7 @@ final class BrainRecordTests: XCTestCase {
             let seen: BrainRecord.Seen? = record == nil || g.int(6) == 0 ? nil
                 : .init(alive: g.int(3) != 0, sameProgram: g.int(3) != 0, answers: g.int(2) == 0)
             let port = g.pick([8090, 8091]), portAnswers = g.int(2) == 0
-            let d = BrainRecord.decide(record: record, seen: seen, port: port, portAnswers: portAnswers)
+            let d = BrainRecord.decide(record: record, seen: seen, port: port, portAnswers: portAnswers, launch: record?.launch)
             switch d {
             case .adopt:
                 counts["adopt", default: 0] += 1
@@ -42,6 +42,100 @@ final class BrainRecordTests: XCTestCase {
         }
         print("[P-BGRUN-01] \(counts.sorted { $0.key < $1.key })")
         for k in ["adopt", "replace", "portTaken", "start"] { XCTAssertGreaterThan(counts[k] ?? 0, runs / 50, k) }
+    }
+
+    // P-BGRUN-03: a Brain left running is taken back only when it was started the way the app would start it now;
+    // started another way (or by an app that kept no stamp) it is stopped and started again, the same process the
+    // app would otherwise have taken back, and nothing else changes. When no Brain could be started now, the
+    // running one is kept.
+    func testDecideByLaunch() {
+        let seed = self.seed &+ 11
+        print("[P-BGRUN-03] decide seed=\(seed) runs=\(runs)")
+        var g = Gen(state: seed)
+        var counts: [String: Int] = [:]
+        for _ in 0..<runs {
+            let stamps: [String?] = [nil, "a", "b"]
+            var record = BrainRecord(pid: Int32(100 + g.int(900)), port: g.pick([8090, 8091]), executable: "/x", startedAt: 1, engine: "rust", version: "")
+            record.launch = g.pick(stamps)
+            let seen = BrainRecord.Seen(alive: g.int(5) != 0, sameProgram: g.int(5) != 0, answers: g.int(4) != 0)
+            let port = g.pick([8090, 8091]), portAnswers = g.int(2) == 0, launch = g.pick(stamps)
+            let d = BrainRecord.decide(record: record, seen: seen, port: port, portAnswers: portAnswers, launch: launch)
+            var same = record
+            same.launch = launch
+            let before = BrainRecord.decide(record: same, seen: seen, port: port, portAnswers: portAnswers, launch: launch)
+            let stale = launch != nil && record.launch != launch
+            if d == .adopt {
+                XCTAssertFalse(stale, "a Brain started another way is never taken back")
+                counts["adopt", default: 0] += 1
+            }
+            if stale, before == .adopt {
+                XCTAssertEqual(d, .replace(record.pid), "the stale Brain itself is stopped and started again")
+                counts["restarted", default: 0] += 1
+            } else {
+                XCTAssertEqual(d, before, "the stamp changes nothing else")
+            }
+            if launch == nil, before == .adopt { counts["kept, nothing to start", default: 0] += 1 }
+        }
+        print("[P-BGRUN-03] \(counts.sorted { $0.key < $1.key })")
+        for k in ["adopt", "restarted", "kept, nothing to start"] { XCTAssertGreaterThan(counts[k] ?? 0, runs / 50, k) }
+    }
+
+    // P-BGRUN-03: the stamp is the same for the same settings and program whatever the app inherited, and differs
+    // when anything the Brain is started with differs: a setting that reaches it, the secret, the name, or the
+    // program file (an update). Generated settings; the real `BrainLaunch.command` is the judge of "differs".
+    func testLaunchStamp() {
+        let seed = self.seed &+ 12
+        print("[P-BGRUN-03] stamp seed=\(seed) runs=\(runs)")
+        var g = Gen(state: seed)
+        func settings() -> AppSettings {
+            var s = AppSettings()
+            s.brainEngine = .rust
+            s.configPath = g.pick(["/n/hermes.yaml", "/n/sophia.yaml", ""])
+            s.httpPort = g.pick([8791, 8792])
+            s.joinGrid = g.int(2) == 0
+            s.gridURL = g.pick(["https://api.noesiis.com", "https://other.example", ""])
+            s.extraEnv = g.int(3) == 0 ? "EXTRA=" + g.pick(["1", "2"]) : ""
+            return s
+        }
+        struct Case { var s: AppSettings; var secret: String; var name: String; var file: String }
+        func make() -> Case { Case(s: settings(), secret: g.pick(["s1", "s2"]), name: g.pick(["Hermes", "Sophia"]), file: g.pick(["10:1.0", "12:2.0"])) }
+        func stamp(_ c: Case) -> String? {
+            BrainLaunch.stamp(c.s, secret: c.secret, nousName: c.name, anthropicKey: nil, rustProgram: "/app/noesis-brain",
+                              isExecutable: { $0 == "/app/noesis-brain" }, program: { _ in c.file })
+        }
+        func command(_ c: Case, base: [String: String]) -> BrainCommand? {
+            try? BrainLaunch.command(c.s, secret: c.secret, nousName: c.name, anthropicKey: nil, rustProgram: "/app/noesis-brain",
+                                     base: base, isExecutable: { $0 == "/app/noesis-brain" }).get()
+        }
+        var counts: [String: Int] = [:]
+        for _ in 0..<runs {
+            let a = make()
+            var b = g.int(3) == 0 ? a : make()
+            if g.int(4) == 0 { b = a; b.s.joinGrid.toggle() }
+            let (sa, sb) = (stamp(a), stamp(b))
+            XCTAssertEqual(sa, stamp(a), "the same start has the same stamp")
+            XCTAssertEqual(sa == nil, command(a, base: [:]) == nil, "no stamp exactly when no Brain could be started")
+            guard let sa, let sb, let ca = command(a, base: [:]), let cb = command(b, base: [:]) else { counts["cannot start", default: 0] += 1; continue }
+            let sameStart = ca == cb && a.file == b.file
+            XCTAssertEqual(sa == sb, sameStart, "\(a) / \(b)")
+            counts[sameStart ? "same" : "differs", default: 0] += 1
+            // what the app inherited (Dock or shell) is not part of the stamp, though it is part of the command
+            XCTAssertNotEqual(command(a, base: ["HOME": "/Users/x", "TERM": "xterm"]), ca)
+        }
+        print("[P-BGRUN-03] \(counts.sorted { $0.key < $1.key })")
+        for k in ["same", "differs", "cannot start"] { XCTAssertGreaterThan(counts[k] ?? 0, runs / 50, k) }
+    }
+
+    // P-BGRUN-03: the program file's stamp changes when the file is replaced, as an update does.
+    func testProgramFileStamp() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("bgrun-program-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: file) }
+        try Data("one".utf8).write(to: file)
+        let first = BrainLaunch.programFile(file.path)
+        XCTAssertEqual(first, BrainLaunch.programFile(file.path))
+        try FileManager.default.removeItem(at: file)
+        try Data("another".utf8).write(to: file)
+        XCTAssertNotEqual(first, BrainLaunch.programFile(file.path))
     }
 
     // P-BGRUN-01: the identity check on a real process — the same program and start time is this Brain; another
@@ -113,6 +207,14 @@ final class BrainRecordTests: XCTestCase {
         let r = BrainRecord(pid: 42, port: 8090, executable: "/x/python", startedAt: 1.5, engine: "rust", version: "brain-v0.1.20")
         r.write(dir)
         XCTAssertEqual(BrainRecord.read(dir), r)
+        // a record an older app wrote has no stamp (P-BGRUN-03) and still reads
+        try Data(#"{"pid":42,"port":8090,"executable":"/x/python","startedAt":1.5,"engine":"rust","version":"brain-v0.1.20"}"#.utf8).write(to: BrainRecord.file(dir))
+        XCTAssertEqual(BrainRecord.read(dir), r)
+        XCTAssertNil(BrainRecord.read(dir)?.launch)
+        var stamped = r
+        stamped.launch = "abc"
+        stamped.write(dir)
+        XCTAssertEqual(BrainRecord.read(dir)?.launch, "abc")
         BrainRecord.forget(dir)
         XCTAssertNil(BrainRecord.read(dir))
         try Data(repeating: 65, count: BrainRecord.maxLogBytes + 1).write(to: BrainRecord.log(dir))
