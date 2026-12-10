@@ -65,6 +65,22 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio — 2026‑12‑10 · A Brain left running is restarted when its settings or program changed (P‑BGRUN‑03)</h2>
+  <p class="sub">Operator: “fix the quit bug.” Class A (behaviour over time; the decision itself is pure). Branch <code>fix/brain-stops-with-app</code>.</p>
+  <ul>
+    <li><b>What was wrong</b>: quitting leaves the Brain running by design (D‑APP‑12). When the app opened again it took that Brain back after checking only the process, the port and the secret. A setting changed meanwhile (here “Joins the Grid”) did nothing, and after an app update the old Brain program kept running, until the owner pressed Stop.</li>
+    <li><b>Fix</b> (<code>apps/nous-mac</code>): the Brain’s record (<code>brain.run.json</code>) now carries a stamp of how it was started (<code>BrainLaunch.stamp</code>: a SHA‑256 of the command the settings make, with nothing inherited from the app’s environment, and the program file’s size and time). <code>BrainRecord.decide</code> takes a Brain back only when the stamp matches the one for a start now; otherwise the app stops it and starts a new one and writes one line to the log. No stamp in the record (an older app) counts as changed: one restart after the update.</li>
+    <li><b>Not changed</b>: quitting still keeps the Nous running or stops it as the setting says; a setting changed while the app is open still takes effect at the next start of the Brain; connector secrets and <code>mcp.json</code> are not in the stamp.</li>
+    <li><b>Docs</b>: wiki D‑APP‑12 amended, app README, <code>verification/PROPERTIES.md</code> (P‑BGRUN‑03).</li>
+  </ul>
+  <table>
+    <tr><th>V‑11 leg</th><th>What and bounds</th><th>Runs</th><th>Shown able to fail</th></tr>
+    <tr><td>TLA+ (TLC)</td><td><code>BackgroundRun.tla</code>: new <code>Change</code> action and <code>stale</code>; <code>NeverTakesBackStale</code> with the older invariants and properties; up to 10 events; 1,780 states, 374 distinct, depth 11</td><td>2 clean</td><td><code>Resume</code> keeping a stale Brain: <code>NeverTakesBackStale</code> violated</td></tr>
+    <tr><td>Lean 4</td><td><code>BrainRecord.lean</code>: <code>bgrun_03_adopt_fresh</code>, <code>bgrun_03_stale_replaced</code>, <code>bgrun_03_else_unchanged</code>, <code>bgrun_03_nothing_to_start</code>; no <code>sorry</code>, <code>admit</code> or <code>axiom</code></td><td>2 full builds</td><td><code>fresh</code> always true: two proofs fail</td></tr>
+    <tr><td>XCTest, generated inputs</td><td><code>BrainRecordTests</code>: <code>testDecideByLaunch</code>, <code>testLaunchStamp</code> (the real <code>BrainLaunch.command</code> judges “differs”), 2,000 cases each; <code>testProgramFileStamp</code> on a real file; all 199 app tests pass</td><td>2 seeds (101, 202)</td><td><code>decide</code> ignoring the stamp; the stamp without the program file: each fails</td></tr>
+  </table>
+  <p class="sub">TLA+ and Lean check models of the decision; only the XCTest leg runs the app’s code. Not yet tried in the installed app (no release until merged).</p>
+
   <h2>studio (Act) — 2026-12-10 · The chat tip panel is removed: it sent real USDT to a placeholder (D-MONEY-01)</h2>
   <p class="sub">Operator: “fix the tip panel USDT issue”; then, mid-task: cyber money is on hold, build the base first, keep the money ideas for later. Class A (money). Branch <code>fix/tip-panel-eth</code>.</p>
   <ul>

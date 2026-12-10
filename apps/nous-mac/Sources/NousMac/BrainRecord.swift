@@ -12,6 +12,8 @@ struct BrainRecord: Codable, Equatable {
     var startedAt: Double
     var engine: String
     var version: String
+    /// How it was started (`BrainLaunch.stamp`, P-BGRUN-03); nil in a record an older app wrote.
+    var launch: String? = nil
 
     static let fileName = "brain.run.json"
     static let logName = "brain.log"
@@ -42,11 +44,13 @@ struct BrainRecord: Codable, Equatable {
     /// P-BGRUN-01: adopt only a recorded Brain that is alive, still runs the recorded program, is on the port the
     /// settings name, and answers with this app's secret. Stop only a process that is alive and runs the recorded
     /// program. A port held by anything else is reported, never taken over or killed.
-    static func decide(record: BrainRecord?, seen: Seen?, port: Int, portAnswers: Bool) -> Decision {
+    /// P-BGRUN-03: `launch` is how the app would start the Brain now (nil when it could not start one). A recorded
+    /// Brain started another way (other settings, or the program replaced by an update) is replaced, never adopted.
+    static func decide(record: BrainRecord?, seen: Seen?, port: Int, portAnswers: Bool, launch: String?) -> Decision {
         guard let record, let seen, seen.alive, seen.sameProgram else {
             return portAnswers ? .portTaken : .start
         }
-        if record.port == port, seen.answers { return .adopt }
+        if record.port == port, seen.answers, launch == nil || record.launch == launch { return .adopt }
         return .replace(record.pid)
     }
 

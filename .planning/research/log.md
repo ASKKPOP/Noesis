@@ -1163,6 +1163,9 @@ that kind of room, never only "the table does not count it". No research page ch
 be chat with user" overturns the Phase 40 rule that a Brain blocks its start until its Grid answers. The Rust Brain now
 serves chat at once and attaches the Grid live once joining completes; a refusal ends joining, not the Brain. Verified
 as P-CHATFIRST-01..05 and P-APPWAIT-02 (TLA+ ChatFirst, Lean ChatFirst/BrainWait, proptest + XCTest). No research page changed.
+2026-12-10 (studio) A kept-running Brain is taken back only if started as now (P-BGRUN-03, amends D-APP-12): found when
+"Joins the Grid" was turned on while the Brain kept running and the reopened app took the old Brain back unchanged. The
+same fault made an app update keep the old Brain program. Fix: a launch stamp in brain.run.json. No research page changed.
 
 ## [2026-12-10] build | Genesis pass 77: bench feeds follow their benches
 Run `o0su52h5854p`, Genesis `fa31871`. Three cable trays moved in D-06-d2 and D-02-d3 after pass 75 moved the work

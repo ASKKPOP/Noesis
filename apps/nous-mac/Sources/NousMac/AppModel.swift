@@ -337,12 +337,21 @@ final class AppModel: ObservableObject {
             seen = .init(alive: look.alive, sameProgram: look.sameProgram, answers: answers)
         }
         let portBusy = await PortProbe.inUse(settings.httpPort)
-        switch BrainRecord.decide(record: record, seen: seen, port: settings.httpPort, portAnswers: portBusy) {
+        // How the app would start the Brain now: a Brain left running that was started another way (a setting
+        // changed, or an update replaced the program) is stopped and started again, not taken back (P-BGRUN-03).
+        let launch = BrainLaunch.stamp(settings, secret: secret, nousName: nousName, anthropicKey: launchKey(),
+                                       rustProgram: BrainLaunch.bundledRustProgram(),
+                                       isExecutable: { FileManager.default.isExecutableFile(atPath: $0) },
+                                       program: BrainLaunch.programFile)
+        switch BrainRecord.decide(record: record, seen: seen, port: settings.httpPort, portAnswers: portBusy, launch: launch) {
         case .adopt:
             if let record { brain.adopt(record, dataDir: dir) }
             brainStartedAt = Date()
             return nil
         case .replace(let pid):
+            if let record, record.port == settings.httpPort, seen?.answers == true {
+                brain.note("[app] the Brain left running (pid \(pid)) was started with other settings or an older program; restarting it")
+            }
             await end(pid)
             BrainRecord.forget(dir)
             return launchBrain()
@@ -367,9 +376,10 @@ final class AppModel: ObservableObject {
         (try? await BrainAPI(port: port, secret: secret).get("/local/state")) != nil
     }
 
+    private func launchKey() -> String? { settings.brainProvider == .claude ? AnthropicKey.read() : nil }
+
     private func launchBrain() -> String? {
-        let key = settings.brainProvider == .claude ? AnthropicKey.read() : nil
-        let problem = brain.start(settings: settings, secret: secret, nousName: nousName, anthropicKey: key)
+        let problem = brain.start(settings: settings, secret: secret, nousName: nousName, anthropicKey: launchKey())
         if problem == nil { brainStartedAt = Date() }
         return problem
     }
