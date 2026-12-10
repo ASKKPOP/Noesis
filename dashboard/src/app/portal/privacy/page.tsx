@@ -14,7 +14,7 @@ We do not collect passwords, private keys, seed phrases, or any biometric data.`
     },
     {
         title: 'How We Use Your Data',
-        body: `Your DID and wallet address are used solely to identify you within the Genesis Grid, display your identity in the portal, and associate your activity (tips, messages, governance votes) with your account.
+        body: `Your DID and wallet address are used solely to identify you within the Genesis Grid, display your identity in the portal, and associate your activity (messages, governance votes) with your account.
 
 OAuth profile data is used to display your name and avatar in the portal and to link your social account to your portal identity. We do not sell, share, or monetise your personal data.`,
     },
@@ -38,7 +38,7 @@ Deletion: you can revoke Noēsis's access at any time at myaccount.google.com/pe
     },
     {
         title: 'Blockchain Data',
-        body: `Ethereum wallet addresses are public by nature of the blockchain. Any on-chain transactions you make — including Cyber Coin transfers — are permanently recorded on the Ethereum network and are outside our control.`,
+        body: `Ethereum wallet addresses are public by nature of the blockchain. Any on-chain transactions you make — including ETH transfers — are permanently recorded on the Ethereum network and are outside our control.`,
     },
     {
         title: 'Third-Party Services',
