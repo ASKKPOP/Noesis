@@ -65,6 +65,14 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio (V) — 2026-12-10 · Genesis pass 81: train and cell monitors</h2>
+  <p class="sub">“keep going genesis building”: a scan for designs that name a sheet per unit (“a monitor at the head of each train”, “on each cell’s fence”) against the rooms.</p>
+  <ul>
+    <li><b>Built</b> (run <code>i1io0usvhr26</code>, lead only, Genesis <code>597abeb</code> from <code>8e71056</code>, claimed #841): sheets only, 168 insertions, 0 deletions. <code>power‑plant</code> 124→128, <code>E‑06‑d1</code> 268→276. Not wired.</li>
+    <li><b>Ruled out by reading</b>: the archive’s stack heads, the meeting rooms’ shared pages and the markets’ stall sheets were already there, just farther than the scan looked.</li>
+    <li><b>Checked</b> (class C, crew model data and docs; no logic changed): local interior rules twice (a monitor moved outside the room failed <code>interior.fit</code>); the overlap rule does not test display sheets, so each new sheet was checked against every part by hand, with no clash; <code>crew check</code>, land, <code>crew verify</code> OK twice, live site twice (audit valid, <code>genesis.json</code> at <code>597abeb</code>, 0 failed).</li>
+  </ul>
+
   <h2>studio (V) — 2026-12-10 · Genesis passes 80 and 80b: a clerk’s seat behind each wall counter</h2>
   <p class="sub">“keep going genesis building”: the trade hall design says “one more seat stands behind each counter”; 84 wall counters had none.</p>
   <ul>
