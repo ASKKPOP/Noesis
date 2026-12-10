@@ -1159,3 +1159,7 @@ definitions use them for; the checker treats doors as open. No research page cha
 2026-12-09 (studio) Put-back PB1-PB5 after the rebuilds: a definition's counts are a pattern, not a ceiling. Lesson for crew
 briefs: "rebuild to the definition" means layout; removing a part needs the part to block the layout or to have no job in
 that kind of room, never only "the table does not count it". No research page changed.
+2026-12-09 (studio) Chat first, Grid in the background (D-APP-19): the operator's "Nous is local AI engine, always must
+be chat with user" overturns the Phase 40 rule that a Brain blocks its start until its Grid answers. The Rust Brain now
+serves chat at once and attaches the Grid live once joining completes; a refusal ends joining, not the Brain. Verified
+as P-CHATFIRST-01..05 and P-APPWAIT-02 (TLA+ ChatFirst, Lean ChatFirst/BrainWait, proptest + XCTest). No research page changed.

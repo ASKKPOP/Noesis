@@ -251,7 +251,7 @@ impl Brain {
         let ran: Mutex<Vec<Value>> = Mutex::new(Vec::new());
         let record = |c: Call<'_>| ran.lock().unwrap_or_else(|p| p.into_inner()).push(crate::brain::tool_used(c.tool, c.output_sha256, c.is_error));
         let hooks = RunHooks { on_call: Some(&record), ..RunHooks::default() };
-        let result = run_tools_with(self, &self.llm, &tools, &system, &user, TOOL_TURNS, tick, &hooks).await;
+        let result = run_tools_with(self, self.router(), &tools, &system, &user, TOOL_TURNS, tick, &hooks).await;
         // what ran is mirrored to the Grid, also when the model then fails (`_mirror_tool_use`)
         let actions = std::mem::take(&mut *ran.lock().unwrap_or_else(|p| p.into_inner()));
         if let (Some(link), false) = (link, actions.is_empty()) {
@@ -326,7 +326,7 @@ impl Brain {
         let ran: Mutex<Vec<Value>> = Mutex::new(Vec::new());
         let record = |c: Call<'_>| ran.lock().unwrap_or_else(|p| p.into_inner()).push(crate::brain::tool_used(c.tool, c.output_sha256, c.is_error));
         let hooks = RunHooks { on_call: Some(&record), ..RunHooks::default() };
-        let result = run_tools_with(self, &self.llm, grid, &system, &user, TOOL_TURNS, tick, &hooks).await;
+        let result = run_tools_with(self, self.router(), grid, &system, &user, TOOL_TURNS, tick, &hooks).await;
         // what ran is mirrored to the Grid, also when the model then fails
         let actions = std::mem::take(&mut *ran.lock().unwrap_or_else(|p| p.into_inner()));
         if let (Some(link), false) = (self.grid.get(), actions.is_empty()) {

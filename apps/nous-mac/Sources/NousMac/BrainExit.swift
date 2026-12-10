@@ -38,8 +38,10 @@ enum BrainExit {
     }
 }
 
-/// Why a running Brain is not answering yet. On a Grid the Brain opens its port only once the Grid has let it
-/// in, and until then it says in its output what it waits for (brain-rs/server/src/grid.rs). P-APPWAIT-01.
+/// Why a running Brain is not answering yet, and what it waits for to join its Grid. Since D-APP-19 the Brain
+/// opens its port and answers chat at once, and joins its Grid in the background, saying in its output what it
+/// waits for (brain-rs/server/src/grid.rs); a Brain from before opened its port only once the Grid let it in.
+/// P-APPWAIT-01, P-APPWAIT-02.
 enum BrainWait {
     static let prefix = "[Brain] "
     static let markers = ["waiting for approval", "trying again"]
@@ -59,5 +61,19 @@ enum BrainWait {
             return error.localizedDescription
         }
         return lead + why
+    }
+
+    /// The sidebar notice while a running Brain is not on its Grid yet (D-APP-19, P-APPWAIT-02): shown beside the
+    /// chat, never in place of an answer. The newest line that is the Brain's or a refusal decides: the Grid's
+    /// refusal, what the Brain says it waits for (the key code to file, or the Grid to answer), else nothing.
+    static func notice(running: Bool, logs: [String]) -> String? {
+        guard running, let line = logs.last(where: { $0.hasPrefix(prefix) || $0.contains(BrainExit.marker) }) else { return nil }
+        if let range = line.range(of: BrainExit.marker) {
+            let why = line[range.upperBound...].trimmingCharacters(in: .whitespaces)
+            return "The Grid refused this Nous (\(why.isEmpty ? "no reason given" : why)). It keeps chatting on this Mac only. "
+                + "Fix its registration on the Portal, then restart the Brain."
+        }
+        guard let why = reason(logs: [line]) else { return nil }
+        return "Not on the Grid yet: " + why + " Chat works meanwhile, on this Mac only."
     }
 }

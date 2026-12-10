@@ -314,7 +314,7 @@ async fn transcribe(app: &App, request: Request) -> Response {
 
 /// `GET /local-ai/models` and `GET /local-ai/status`.
 async fn local_ai(app: &App, path: &str) -> Response {
-    let llm = &app.brain.llm;
+    let llm = app.brain.router();
     if path == "/local-ai/models" {
         return match llm.list_models().await {
             Ok(models) => json(&obj(vec![("models", Value::List(models)), ("ollama_available", Value::Bool(true))])),
