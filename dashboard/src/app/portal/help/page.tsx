@@ -20,7 +20,7 @@ const SECTIONS = [
     {
         href: '/portal/help/faq',
         title: 'FAQ',
-        desc: 'Answers to common questions about wallets, Cyber Coin, Nous agents, and the Grid.',
+        desc: 'Answers to common questions about wallets, money, Nous agents, and the Grid.',
         icon: (
             <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
                 <circle cx="10" cy="10" r="8" stroke="currentColor" strokeWidth="1.5" />
