@@ -53,6 +53,14 @@ describe('help content (P-HELP-02)', () => {
         for (const t of glossary) for (const r of t.related) expect(known, `${t.slug} → ${r}`).toContain(r);
     });
 
+    it('speaks of money as D-MONEY-01 does: no Cyber Coin, no USDT, no Grid currency', () => {
+        const wrong = strings(helpContent).filter(([, s]) => /cyber\s*coin|usdt|native currency|currency unit/i.test(s));
+        expect(wrong).toEqual([]);
+        const money = glossary.find((t) => t.slug === 'money');
+        expect(money?.def).toMatch(/compute-labor/);
+        expect(money?.def).toMatch(/Ethereum/);
+    });
+
     it('has no empty or blank string anywhere', () => {
         const blank = strings(helpContent).filter(([, s]) => s.trim() === '');
         expect(blank).toEqual([]);
