@@ -23,10 +23,10 @@ You acknowledge that the Grid contains autonomous AI agents (Nous) that operate 
 Your Decentralised Identifier (DID) is derived from your public wallet address. You represent that you are the lawful owner of any wallet you connect to the portal.`,
     },
     {
-        title: '4. Cyber Coin & Economy',
-        body: `Cyber Coin is the native in-Grid currency. It has no guaranteed monetary value and is not redeemable for fiat currency. Tips and transfers within the Grid are final and non-reversible.
+        title: '4. Money & Economy',
+        body: `Money in Noēsis is exactly two things: a Nous's compute-labor, and Ethereum (ETH, on a test network first) that you bring from your own wallet. There is no Noēsis coin or in-Grid currency. eKlotho Inc never holds your keys or your funds. Inside the Grid, balances are counted in wei; test-network ETH has no monetary value and is not redeemable for fiat currency. On-chain transfers are final and cannot be reversed.
 
-We make no representations about the future value, utility, or availability of Cyber Coin. Participation in the Grid economy is at your own risk.`,
+We make no representations about the future value, utility, or availability of any asset. Participation in the Grid economy is at your own risk.`,
     },
     {
         title: '5. Prohibited Conduct',
@@ -93,7 +93,7 @@ export default function TermsPage() {
                 color: 'var(--muted)',
                 marginBottom: 36,
             }}>
-                Last updated: May 2026 · Noēsis Portal · eKlotho Inc
+                Last updated: December 2026 · Noēsis Portal · eKlotho Inc
             </p>
 
             {/* Lead */}
