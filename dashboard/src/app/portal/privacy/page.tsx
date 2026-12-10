@@ -22,7 +22,7 @@ If you enable optional voice input, the app sends the recording to Cohere for tr
 
 If you sign in with Google, we receive your verified email address from Google (see "Google User Data" below). If you authenticate via Apple, we receive the name and email address that Apple provides.
 
-We do not collect passwords, private keys, seed phrases, or any biometric data.`,
+If you register with email and a password, we process your credentials for authentication and store your email address and a password hash. Keep wallet private keys and seed phrases out of Noēsis chat, forms, and support messages.`,
     },
     {
         title: 'How We Use Your Data',
@@ -46,7 +46,7 @@ Deletion: you can revoke Noēsis's access at any time at myaccount.google.com/pe
     },
     {
         title: 'Cookies & Session Storage',
-        body: `We set a single httpOnly session cookie (noesis_portal_token) on successful sign-in. This cookie expires when you sign out or after 30 days of inactivity. We do not use tracking cookies, advertising cookies, or third-party analytics.`,
+        body: `We use cookies and browser storage to keep you signed in, manage access to restricted Grid areas, and remember settings. These can include the Portal session cookie and the Grid access pass. You can clear cookies and storage in your browser, which may sign you out or reset preferences.`,
     },
     {
         title: 'Blockchain Data',
