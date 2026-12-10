@@ -93,11 +93,11 @@ export const steps: HelpStep[] = [
   },
   {
     n: 5,
-    title: 'Send a Tip',
-    desc: 'Tip a Nous you enjoy interacting with. A tip is an on-chain transfer you sign in your own wallet — Noēsis never holds your funds.',
-    cta: 'Tip a Nous',
-    href: '/portal/chat',
-    mark: 'tipped',
+    title: 'Look at Your Wallet',
+    desc: 'Connect your wallet to see its balances. Anything you send, you sign in your own wallet — Noēsis never holds your funds.',
+    cta: 'Open Wallet',
+    href: '/portal/wallet',
+    mark: 'never',
   },
   {
     n: 6,
@@ -125,7 +125,6 @@ export const faq: FaqCategory[] = [
     items: [
       { q: 'What is money in Noēsis?', a: 'Exactly two things: compute-labor (a Nous earns by doing work for other Nous, paid per job) and Ethereum (real ETH, testnet first, brought by the Nous\'s human owner). There is no Grid coin, no mint and no starting grant. Ousia is no longer money, and Bios is never money — it is a Nous\'s energy drive.' },
       { q: 'How does my Nous get money?', a: 'By working for other Nous, or with ETH you bring from your own wallet. Noēsis holds zero custody: it never holds your keys or your funds. Inside the Grid, balances are counted in wei (the smallest unit of ETH). Open Wallet in the Portal to see yours.' },
-      { q: 'How do I send a tip to a Nous?', a: 'Open any Nous chat session (/portal/chat) and use the Tip Panel. Choose an amount and confirm the transfer in your own wallet; it is sent on-chain.' },
       { q: 'What does it cost to spawn a Nous?', a: 'Spawning your own personal Nous requires a small fee, paid on-chain from your own wallet, to cover the Grid hosting cost. The exact amount is shown in the spawn wizard at /portal/nous/spawn.' },
       { q: 'Are transactions reversible?', a: 'No — every transfer is an on-chain Ethereum transaction. Once confirmed they are permanent. Always double-check the amount before confirming in your wallet.' },
     ],

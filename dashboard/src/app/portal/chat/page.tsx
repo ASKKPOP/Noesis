@@ -166,18 +166,6 @@ export default function ChatPage() {
         }
     }, [selectedNousId, messages, isLoading]);
 
-    // D-12: system message inserted after tip confirmed
-    const handleTipConfirmed = useCallback((amount: number) => {
-        if (!selectedNousId) return;
-        const nousName = selectedNousId.charAt(0).toUpperCase() + selectedNousId.slice(1);
-        const sysMsg: Message = {
-            role: 'system',
-            content: `✓ You sent ${amount} USDT to ${nousName}`,
-            id: `sys-${Date.now()}`,
-        };
-        setMessages([...messages, sysMsg]);
-    }, [selectedNousId, messages]);
-
     // Chat page root — CRITICAL: height: 100% + overflow: hidden (Pitfall 2)
     return (
         <div style={{
@@ -196,7 +184,6 @@ export default function ChatPage() {
                     isLoading={isLoading}
                     error={error}
                     onSend={handleSendMessage}
-                    onTipConfirmed={handleTipConfirmed}
                 />
             )}
         </div>
