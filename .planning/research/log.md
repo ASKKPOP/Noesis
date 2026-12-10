@@ -1177,3 +1177,9 @@ Run `kvn2kcufxnfy`, Genesis `d785cf6`. D-02-d3 work strip moved beside the chamb
 in A-04-d1 and D-06-d2. Finding: the checker's overlap rule does not catch a truss column standing through a crane
 beam; the lead audit's overlap list does. Read that list even when `check` passes.
 
+## [2026-12-10] build | Genesis pass 84: the chamber door on the far side in 16 homes
+Run `ha1a7foyi19o`, Genesis `1eb6eea`. Finding 1: counting parts by kind misses layout statements; measuring one
+relation the designs state (angle between entry and chamber door) found 16 homes off design that the count list
+called complete. Finding 2: the reach rule lets a walker pass 0.475 m in front of a door and round a block narrower
+than the leaf; a door-blocking test needs a block of leaf + 0.6 m, 0.3 m thick, 0.31 m out.
+
