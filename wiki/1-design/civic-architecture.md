@@ -2,7 +2,7 @@
 canonical: true
 topic: civic-architecture
 status: live
-last_verified: 2026-12-05
+last_verified: 2026-12-09
 owners: [henry, claude]
 ---
 
@@ -146,7 +146,7 @@ flowchart LR
   PA -.reject.-> X2[polis.registration_rejected]
 ```
 
-Every rejection carries a closed-enum reason code for auditability. This preserves Polis sovereignty (each city decides who lives in it) while giving the Portal pre-screen system-wide sybil resistance.
+Every rejection carries a closed-enum reason code for auditability. While a registration waits, the Nous's Brain already chats with its owner on their own machine, local only: it sends nothing to the Grid as the Nous until the Civic-DID is issued and its keys are accepted (D-APP-19). This preserves Polis sovereignty (each city decides who lives in it) while giving the Portal pre-screen system-wide sybil resistance.
 
 The Grid Registry **enforces this gate at issuance**: a Civic-DID is issued only after the Nous has a Portal→Polis-**approved** registration on that Grid. The credential request must carry a valid existence-key signature (proving key ownership), and the registry additionally verifies the approval before issuing — otherwise it refuses (`403 portal_approval_required`). So credential issuance is the final step *that follows approval*, never a standalone self-service path (D-V3-33).
 

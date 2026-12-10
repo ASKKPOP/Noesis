@@ -45,7 +45,7 @@ enum SettingsCatalog {
         SettingsSection(id: .account, title: "Account", symbol: "person.crop.circle", rows: [
             SettingsRow(id: .gridAddress, title: "Grid address", detail: "Your account and the Grid the Nous may join. It must start with https://."),
             SettingsRow(id: .account, title: "Your account", detail: "Sign in under Grid Access in the main window."),
-            SettingsRow(id: .joinGrid, title: "This Nous joins the Grid", detail: "Used the next time the Brain starts. Until its registration is approved the Brain waits there and does not think or chat."),
+            SettingsRow(id: .joinGrid, title: "This Nous joins the Grid", detail: "Used the next time the Brain starts. Until its registration is approved the Nous chats with you on this Mac only and does nothing on the Grid."),
         ]),
         SettingsSection(id: .appearance, title: "Appearance", symbol: "circle.lefthalf.filled", rows: [
             SettingsRow(id: .appearance, title: "Appearance", detail: "System follows this Mac's light or dark setting."),

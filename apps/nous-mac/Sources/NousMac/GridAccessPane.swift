@@ -65,7 +65,7 @@ struct GridAccessPane: View {
                 Text("Grid")
             } footer: {
                 Text(app.settings.joinGrid
-                     ? "Used the next time the Brain starts. Until its registration is approved the Brain waits there and does not think or chat."
+                     ? "Used the next time the Brain starts. Until its registration is approved the Nous chats with you on this Mac only and does nothing on the Grid."
                      : "Off: this Nous runs on its own and reaches no Grid. Your account below works either way.")
             }
             accountSection

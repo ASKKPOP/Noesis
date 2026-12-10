@@ -66,6 +66,39 @@ final class BrainWaitTests: XCTestCase {
         XCTAssertEqual(BrainWait.explain(Other(), running: true, logs: ["[Brain] x — waiting for approval…"]), "other")
     }
 
+    /// P-APPWAIT-02 (D-APP-19): the Brain answers chat before and without its Grid; what the join waits for, or
+    /// the Grid's refusal, is a sidebar notice beside the chat. The newest line that is the Brain's or a refusal
+    /// decides; any other line changes nothing; a stopped Brain has no such notice.
+    func testP02TheSidebarSaysWhatTheJoinWaitsForBesideTheChat() {
+        print("[P-APPWAIT-02] seed=\(seed) runs=\(runs)")
+        var g = Gen(state: seed ^ 0x5A5A_5A5A)
+        let refused = { (why: String) in
+            "The Grid refused this Nous (\(why.isEmpty ? "no reason given" : why)). It keeps chatting on this Mac only. Fix its registration on the Portal, then restart the Brain."
+        }
+        for _ in 0..<runs {
+            var logs: [String] = []
+            var expected: String?  // followed forward, line by line
+            for _ in 0..<g.int(10) {
+                if g.int(5) == 0 {
+                    let why = g.pick(["", " ", "civic-did request refused for did:noesis:nous:june: http_400 bad_oath",
+                                      "ML-DSA token key refused for did:noesis:nous:june: http_403 r\(g.int(99))", "brain token registration refused: http_401 é漢"])
+                    logs.append(g.pick(["", "2026-12-02 ERROR __main__: ", "[Brain] "]) + BrainExit.marker + why)
+                    expected = refused(why.trimmingCharacters(in: .whitespaces))
+                } else {
+                    let l = line(&g)
+                    logs.append(l.text)
+                    if let r = l.text.range(of: BrainExit.marker) {
+                        expected = refused(l.text[r.upperBound...].trimmingCharacters(in: .whitespaces))
+                    } else if l.brain {
+                        expected = l.reason.map { "Not on the Grid yet: " + $0 + " Chat works meanwhile, on this Mac only." }
+                    }
+                }
+            }
+            XCTAssertEqual(BrainWait.notice(running: true, logs: logs), expected, "\(logs)")
+            XCTAssertNil(BrainWait.notice(running: false, logs: logs), "a stopped Brain has no join notice")
+        }
+    }
+
     /// The words the app looks for are the words the Brain writes while it waits (brain-rs/server/src/grid.rs).
     func testP01TheMarkersAreTheBrainsOwnWords() throws {
         let source = try String(contentsOf: Self.repo.appendingPathComponent("brain-rs/server/src/grid.rs"), encoding: .utf8)

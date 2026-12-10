@@ -65,6 +65,23 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio — 2026‑12‑09 · A Nous chats before and without its Grid (D‑APP‑19)</h2>
+  <p class="sub">Operator: “Nous is local AI engine, always must be chat with user.” Class A (behaviour over time). Branch <code>fix/brain-chat-before-grid</code>, not pushed.</p>
+  <ul>
+    <li><b>Why</b>: on a Grid the Rust Brain enrolled, bound its keys and read the owner’s settings <i>before</i> it opened, so a Nous with no approved registration never answered chat (real case: <code>did:noesis:hermes</code>, key code filed 2026‑12‑06, waiting since). An unreachable Grid or missing settings stopped the start.</li>
+    <li><b>Brain</b>: <code>main.rs</code> opens the Brain on the launch’s own models and serves chat at once; <code>grid::spawn_join</code> runs the same join steps in the background with the same log lines (the owner’s settings are now asked again instead of exiting). When every step has answered, <code>Brain::attach_grid</code> attaches the Grid live — the Grid’s models (<code>grid_llm</code>, read through <code>router()</code>), then the link, presence and the Grid’s clock. No restart. A refusal writes <code>GRID_REFUSED: &lt;why&gt;</code> and ends joining only; the Brain keeps chatting and no longer exits 78.</li>
+    <li><b>Mac app</b>: the sidebar shows what joining waits for (the key code to file, or the Grid to answer) or the refusal, beside the chat, never in place of an answer (<code>BrainWait.notice</code>); the Grid Access and Settings text no longer says the Nous “does not think or chat”. Exit 78 from an older Brain is still not restarted.</li>
+    <li><b>Kept</b>: D‑V3‑33 (nothing sent to the Grid as the Nous before the join completes; a Civic‑DID used only after the Grid issued it and accepted the key; <code>check-civic-did-issuance-path.mjs</code> OK), P‑OWNCLOCK‑01 (a Nous set to join a Grid runs no own clock while it waits: it chats but does not tick).</li>
+    <li><b>Properties</b>: P‑CHATFIRST‑01…05, P‑APPWAIT‑02; P‑ENROLL‑02’s sentence corrected (the Rust Brain no longer exits on a refusal).</li>
+  </ul>
+  <table>
+    <tr><th>V‑11 leg</th><th>What and bounds</th><th>Runs</th><th>Shown able to fail</th></tr>
+    <tr><td>TLA+ (TLC 1.7.4)</td><td><code>ChatFirst.tla</code>: <code>ChatServedInEveryStage</code>, <code>NothingAsNousBeforeJoin</code>, <code>RefusalStaysLocal</code>, <code>AttachedOnlyWhenEnrolled</code>, <code>CivicOnlyIssued</code>, <code>TiersFollowJoin</code>; liveness <code>EveryChatAnswered</code>, <code>JoinEnds</code>, <code>NoRefusalMeansJoined</code>, <code>StaysJoined</code>, <code>RefusalFinal</code>, <code>WaitsKeepJoining</code>. Finite model, no bound constant: 59 states generated, 22 distinct, depth 7</td><td>2 clean</td><td>refusal stops serving; Grid act without the link; attach before settings; settings never taken — all caught</td></tr>
+    <tr><td>Lean 4 (v4.15.0)</td><td><code>ChatFirst.lean</code>: <code>chat_always_answered</code>, <code>nothing_as_nous_before_join</code>, <code>refusal_stays_local</code>, <code>run_civic_only_issued</code>, <code>joined_holds_civic</code>, <code>attached_only_after_settings</code>, <code>joins_after_approval</code>, <code>waits_change_nothing</code>, <code>tiers_grid_iff_joined</code>; <code>BrainWait.lean</code>: <code>notice_stopped</code>, <code>notice_append</code>, <code>notice_from_the_log</code>. Standard axioms only</td><td>2 clean <code>lake build</code></td><td>same three breaks as TLA+ (proof fails); notice shows a non‑waiting line (proof fails)</td></tr>
+    <tr><td>proptest (Rust)</td><td><code>chat_first_properties.rs</code>: real <code>spawn_join</code>, <code>attach_grid</code>, chat turn against a Grid that holds each join request; stateful sequences of Grid answers and chat messages; plus an unreachable Grid. 1,000 cases per seed</td><td>10 seeds (20261210–20261219)</td><td>Grid models not set; settings failure gives up; refused token key used; a presence post before joining — all caught, shrunk to one‑answer scripts</td></tr>
+    <tr><td>XCTest (Swift)</td><td><code>BrainWaitTests.testP02…</code>: generated logs, 1,000 runs</td><td>2 seeds</td><td>refusal lines ignored: caught</td></tr>
+  </table>
+
   <h2>studio — 2026‑12‑09 · Genesis rebuilds on the operator’s word: the halls and the work rooms (passes 60–73)</h2>
   <ul>
     <li><b>Operator</b>: “Yes, rebuild it” (the Court), then “Yes, rebuild them” (non‑home rooms whose layout differs from their definition). Class C for Noēsis: no Noēsis logic changed; the crew’s checker ran on every land.</li>
