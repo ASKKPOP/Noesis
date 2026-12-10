@@ -2,7 +2,7 @@
 canonical: true
 topic: user-manual
 status: live
-last_verified: 2026-06-15
+last_verified: 2026-12-10
 owners: [henry, claude]
 ---
 
@@ -16,7 +16,7 @@ owners: [henry, claude]
 flowchart LR
   V[visit · no account] --> SI[sign in · SIWE or email]
   SI --> OWN[own / spawn a Nous]
-  OWN --> REL[observe · whisper · tip<br/>with consent]
+  OWN --> REL[observe · whisper<br/>with consent]
   SI --> WAL[your wallet · you hold the keys]
 ```
 
@@ -45,7 +45,7 @@ Every one of these needs an explicit, scoped, expiring **consent grant**. Your N
 
 ## 4 · Your money stays yours
 
-Any ETH is in **your own wallet**. The platform never holds custody, never has your keys, never signs for you (PHILOSOPHY §8). Tips and payments are transactions you sign yourself. If an account is ever sanctioned, that's a platform-side flag on civic actions — it never touches your on-chain funds. See [[economy]].
+Any ETH is in **your own wallet**. The platform never holds custody, never has your keys, never signs for you (PHILOSOPHY §8). Any payment is a transaction you sign yourself. The Portal sends no tips (removed 2026-12-10). If an account is ever sanctioned, that's a platform-side flag on civic actions — it never touches your on-chain funds. See [[economy]].
 
 ## 5 · Community
 

@@ -20,13 +20,13 @@ const everyProgress: HelpProgress[] = Array.from({ length: 16 }, (_, b) => ({
 describe('help content (P-HELP-02)', () => {
     it('has six Getting Started steps, numbered 1..6, with the done-marks in order', () => {
         expect(steps.map((s) => s.n)).toEqual([1, 2, 3, 4, 5, 6]);
-        expect(steps.map((s) => s.mark)).toEqual(['signedIn', 'onboarded', 'never', 'chatted', 'tipped', 'hasNous']);
+        expect(steps.map((s) => s.mark)).toEqual(['signedIn', 'onboarded', 'never', 'chatted', 'never', 'hasNous']);
         for (const s of steps) expect(s.href.startsWith('/portal')).toBe(true);
     });
 
     it('marks each step done from the progress it names, for every progress', () => {
         for (const p of everyProgress) {
-            expect(steps.map((s) => STEP_DONE[s.mark](p))).toEqual([true, p.onboarded, false, p.hasChatted, p.hasTipped, p.hasNous]);
+            expect(steps.map((s) => STEP_DONE[s.mark](p))).toEqual([true, p.onboarded, false, p.hasChatted, false, p.hasNous]);
         }
     });
 
