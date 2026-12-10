@@ -1169,3 +1169,8 @@ Run `o0su52h5854p`, Genesis `fa31871`. Three cable trays moved in D-06-d2 and D-
 strips. Finding: a rebuild rule that fixes a part kind in place ("helpers may not move trays") leaves service parts
 behind when the thing they serve moves; the lead must move them in the same pass.
 
+## [2026-12-10] build | Genesis pass 83: maker loft D-02-d3 strip beside its chamber
+Run `kvn2kcufxnfy`, Genesis `d785cf6`. D-02-d3 work strip moved beside the chamber, door inside the rail; hook crates
+in A-04-d1 and D-06-d2. Finding: the checker's overlap rule does not catch a truss column standing through a crane
+beam; the lead audit's overlap list does. Read that list even when `check` passes.
+
