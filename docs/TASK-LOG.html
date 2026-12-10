@@ -65,6 +65,16 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio (V) — 2026-12-10 · Genesis passes 85 and 86: the second match console and the sanctum clock dial</h2>
+  <p class="sub">Operator: “keep going genesis building”. Append only; nothing moved.</p>
+  <ul>
+    <li><b>Pass 85</b> (run <code>n8ksh5r6xsxc</code>, lead only, Genesis <code>aa6cd4c</code>): <code>C-01-d2</code> 346 → 347. A bid console back to back with the match console, facing the bid side (<code>shop.compute_exchange</code>: two consoles, one for each party).</li>
+    <li><b>Pass 86</b> (run <code>vp5yrvyl6qai</code>, lead only, Genesis <code>4623318</code>, after Act’s pass 84 in the same files): <code>A-01-d3</code> and <code>A-05-d2</code> +25 each. The clock dial painted in the deck round the sanctum seat (<code>home.telos_sanctum</code>): 12 rim pieces, 12 marks, a cyan hand pointing at 12 toward the Telos board; 1.4 m across. Not wired.</li>
+    <li><b>Found</b>: the checker’s overlap rule skips deck paint as it skips display sheets: a hand planted on the seat passed. A footprint check written for this pass (turned boxes against every part standing on the deck) found 0 clashes and caught both planted ones (hand on the seat, mark under the table).</li>
+    <li><b>Not built</b> (layout differs, needs a rebuild): the commons workshop has two fabricators where the design wants four in a row on the right wall; <code>E-07-d1</code>’s coating line follows another plan than its design; <code>A-09-d1</code> and <code>D-03-d1</code> have no sanctum seat.</li>
+    <li><b>Checked</b> (class C, crew model data and docs; no logic changed): local checker twice per file, a planted console overlap caught; <code>crew verify</code> OK twice per run; live twice after each land: inside file 401, audit valid, <code>genesis.json</code> at the new commit, 0 failed.</li>
+  </ul>
+
   <h2>studio — 2026‑12‑10 · A Brain left running is restarted when its settings or program changed (P‑BGRUN‑03)</h2>
   <p class="sub">Operator: “fix the quit bug.” Class A (behaviour over time; the decision itself is pure). Branch <code>fix/brain-stops-with-app</code>.</p>
   <ul>
