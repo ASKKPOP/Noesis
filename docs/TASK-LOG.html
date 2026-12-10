@@ -65,6 +65,17 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio (Act) — 2026-12-10 · Genesis pass 84: the chamber door on the far side in 16 homes</h2>
+  <p class="sub">Operator: “keep going genesis building”.</p>
+  <ul>
+    <li><b>Found</b>: measured in all 54 homes where the chamber door stands against the entry. Six designs say “a shut door on its far side, away from the near end”; in 16 homes of those types the door faced the entry (0 to 8 degrees).</li>
+    <li><b>Built</b> (run <code>ha1a7foyi19o</code>, 4 helpers, Genesis <code>1eb6eea</code>; lands <code>2bdaf5d</code> <code>0a28c4c</code> <code>7413716</code> <code>1eb6eea</code>): the door turned to the far side in <code>A-02-d3</code>, <code>A-10-d1</code>, <code>D-04-d1</code>, <code>A-01-d1</code>, <code>D-03-d2</code>, <code>D-07-d1</code>, <code>D-08-d1</code>, <code>A-07-d1</code>, <code>D-01-d1</code>, <code>A-01-d3</code>, <code>A-05-d2</code>, <code>A-09-d1</code>, <code>D-03-d1</code>, <code>A-02-d2</code>, <code>D-08-d2</code>, <code>D-12-d1</code>; DID reader and keep-clear marking with it. Twelve at 180 degrees; <code>A-09-d1</code> 168, <code>D-03-d2</code> 161, <code>A-01-d1</code> 145, <code>A-07-d1</code> 132.</li>
+    <li><b>Moved and removed</b>: six hull camera screens, one records sheet and four door lights moved aside. Removed: 5 corridor panels of old door corridors. Shortened: 3 reception walls that sealed the way. Nothing added.</li>
+    <li><b>Lead error</b>: the door test in the helper rules (a 1.4 m thin partition) could not fail on a wide door; a helper found it in the checker’s reach rule. Corrected mid-run to a block wider than the leaf and 0.3 m thick; all 16 rooms then failed reach for the chamber, as they should.</li>
+    <li><b>Found, not built</b>: <code>D-12-d1</code> has its six salon seats inside the chamber and no lectern; <code>A-10-d1</code> and <code>D-04-d1</code> have no rest annex or alcove.</li>
+    <li><b>Checked</b> (class C, crew model data and docs; no logic changed): checker passed twice per batch; lead audit twice per room, six floor plans read (not all 16); <code>crew verify</code> OK twice; live twice: <code>genesis.json</code> <code>1eb6eea</code>, 0 failed of 2,704, inside file 401, map 200. Door tests are the helpers’ reports.</li>
+  </ul>
+
   <h2>studio — 2026‑12‑10 · A Brain left running is restarted when its settings or program changed (P‑BGRUN‑03)</h2>
   <p class="sub">Operator: “fix the quit bug.” Class A (behaviour over time; the decision itself is pure). Branch <code>fix/brain-stops-with-app</code>.</p>
   <ul>
