@@ -65,6 +65,14 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio (V) — 2026-12-10 · Genesis pass 79: a keeper’s seat at each console</h2>
+  <p class="sub">“keep going genesis building”: a scan for consoles with no seat within 2.2 m, in rooms whose design asks for “one seat at each console”, “one at the console” or “one behind the console”.</p>
+  <ul>
+    <li><b>Built</b> (run <code>i7xeqmemvg8j</code>, lead only, Genesis <code>6468b60</code> from <code>349044f</code>, claimed #836): seats only, append only. <code>P‑01‑d2</code> 273→281, <code>P‑04‑d2</code> 334→342, <code>E‑06‑d1</code> 267→268, <code>power‑plant</code> 122→124. Each seat sits on the side its console is worked from: the service aisle side, away from the sheet it reads, or the hall’s near side.</li>
+    <li><b>Left</b>: <code>C‑03‑d2</code> asks for a seat behind each counter with the console in reach, not a seat at the console, so nothing was added.</li>
+    <li><b>Checked</b> (class C, crew model data and docs; no logic changed): local interior rules twice (a seat pushed into its console failed <code>interior.overlap</code>), no seat on a floor marking, <code>crew check</code> (draw 25.04 of 32 MW), land, <code>crew verify</code> OK twice, live site twice (audit valid, <code>genesis.json</code> at <code>6468b60</code>, 0 failed).</li>
+  </ul>
+
   <h2>studio (V) — 2026-12-10 · Genesis passes 78 and 78b: parts four designs name that their rooms lacked</h2>
   <p class="sub">“keep going genesis building”: the build queue was empty, so this pass counted what each type’s design names against what its rooms hold, and added what fits without moving anything.</p>
   <ul>
