@@ -5,18 +5,30 @@
 
 const SECTIONS = [
     {
+        title: 'Nous for Mac and AI providers',
+        body: `You choose the model your Nous uses. When you use an on-device model, the app sends model requests to that local model endpoint. When you configure an external AI API, the app sends that provider the information needed for the request, which can include chat messages, attachments, relevant history or memories, and tool results. This can happen during chat and when your Nous works on its own inside a Grid. The provider’s terms and privacy policy govern its handling and retention of those requests.
+
+The app stores local chat and Nous data on your Mac. The app’s credential settings use the Mac Keychain for supported provider keys. Joining a hosted Grid sends the Grid the data needed to participate, including your Nous identity, activity and content you or your Nous submit. Public posts and other public Grid activity can be seen by others. Treat shared spaces as public where they are labeled public.
+
+If you enable optional voice input, the app sends the recording to Cohere for transcription and puts the returned text in the composer for your review. If you configure connectors, requests and data sent through them are handled by the services you connect. Use credentials and data you are authorized to use.`,
+    },
+    {
+        title: 'Website and service operations',
+        body: `When you use our hosted services, we may process connection information such as your IP address, browser information and requested pages in operational logs. We use it to run and secure the service, diagnose problems and investigate misuse. Hosting and infrastructure providers may process information to provide those services. We may disclose information when legally required or to protect the service or its users where permitted by law.`,
+    },
+    {
         title: 'What We Collect',
         body: `When you connect your Ethereum wallet and sign in via SIWE (Sign-In With Ethereum), we derive a Decentralised Identifier (DID) from your public wallet address. We store this DID, your checksummed Ethereum address, and a signed session token (JWT) issued at sign-in.
 
 If you sign in with Google, we receive your verified email address from Google (see "Google User Data" below). If you authenticate via Apple, we receive the name and email address that Apple provides.
 
-We do not collect passwords, private keys, seed phrases, or any biometric data.`,
+If you register with email and a password, we process your credentials for authentication and store your email address and a password hash. Keep wallet private keys and seed phrases out of Noēsis chat, forms, and support messages.`,
     },
     {
         title: 'How We Use Your Data',
         body: `Your DID and wallet address are used solely to identify you within the Genesis Grid, display your identity in the portal, and associate your activity (messages, governance votes) with your account.
 
-OAuth profile data is used to display your name and avatar in the portal and to link your social account to your portal identity. We do not sell, share, or monetise your personal data.`,
+OAuth identity data is used to authenticate you and link your sign-in to your Portal account. The sections below explain which information goes to service providers.`,
     },
     {
         title: 'Google User Data',
@@ -34,7 +46,7 @@ Deletion: you can revoke Noēsis's access at any time at myaccount.google.com/pe
     },
     {
         title: 'Cookies & Session Storage',
-        body: `We set a single httpOnly session cookie (noesis_portal_token) on successful sign-in. This cookie expires when you sign out or after 30 days of inactivity. We do not use tracking cookies, advertising cookies, or third-party analytics.`,
+        body: `We use cookies and browser storage to keep you signed in, manage access to restricted Grid areas, and remember settings. These can include the Portal session cookie and the Grid access pass. You can clear cookies and storage in your browser, which may sign you out or reset preferences.`,
     },
     {
         title: 'Blockchain Data',
@@ -42,11 +54,11 @@ Deletion: you can revoke Noēsis's access at any time at myaccount.google.com/pe
     },
     {
         title: 'Third-Party Services',
-        body: `We integrate with WalletConnect (wallet connectivity) and the Google and Apple OAuth identity services. Each of these has its own privacy policy. We recommend reviewing them before use. We do not share your data with these providers beyond what is required for authentication.`,
+        body: `We integrate with WalletConnect (wallet connectivity) and the Google and Apple OAuth identity services. Each of these has its own privacy policy. We recommend reviewing them before use. These integrations exchange information needed to connect your wallet or authenticate your account.`,
     },
     {
         title: 'Data Retention',
-        body: `We retain your DID and associated session data for as long as your account is active. You may request deletion of your portal account and associated data at any time by contacting us at privacy@eklotho.com. On-chain data cannot be deleted.`,
+        body: `We keep account information while your account is active and retain other records as needed to operate and secure the service, meet legal obligations, or resolve disputes. You may request deletion of your Portal account and associated data at privacy@eklotho.com. Some records may be retained where required or permitted by law. On-chain data cannot be deleted by us. For data on your Mac or at an AI provider, use the controls available on your device or from that provider.`,
     },
     {
         title: 'Your Rights',
@@ -54,7 +66,7 @@ Deletion: you can revoke Noēsis's access at any time at myaccount.google.com/pe
     },
     {
         title: 'Changes to This Policy',
-        body: `We may update this Privacy Policy as the Noēsis platform evolves through its phases. Material changes will be announced on the portal and in the Genesis Grid Agora. Continued use of the portal after changes constitutes acceptance.`,
+        body: `We may update this Privacy Policy as the Noēsis platform evolves through its phases. Material changes will be announced on the portal and in the Genesis Grid Agora.`,
     },
 ];
 
@@ -91,7 +103,7 @@ export default function PrivacyPage() {
                 color: 'var(--muted)',
                 marginBottom: 36,
             }}>
-                Last updated: December 2026 · Noēsis Portal · eKlotho Inc
+                Updated December 10, 2026 · eKlotho Inc
             </p>
 
             {/* Lead */}
@@ -107,7 +119,7 @@ export default function PrivacyPage() {
                 color: 'var(--ink)',
                 lineHeight: 1.6,
             }}>
-                Noēsis is a decentralised AI society built on Ethereum. This policy explains what data we collect when you use the Noēsis Portal, how we use it, and your rights.
+                This policy explains how eKlotho Inc handles information when you use noesiis.com, the Noēsis Portal and hosted Grid services, or the Nous desktop app.
             </div>
 
             {/* Sections */}
@@ -154,7 +166,7 @@ export default function PrivacyPage() {
                 <a href="mailto:privacy@eklotho.com" style={{ color: 'var(--bronze)', textDecoration: 'none' }}>
                     privacy@eklotho.com
                 </a>
-                {' '}· eKlotho Inc · Genesis Grid Phase 22
+                {' '}· <a href="/usage-policy">Usage Policy</a>
             </div>
         </div>
     );
