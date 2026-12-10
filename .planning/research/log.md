@@ -1163,3 +1163,9 @@ that kind of room, never only "the table does not count it". No research page ch
 be chat with user" overturns the Phase 40 rule that a Brain blocks its start until its Grid answers. The Rust Brain now
 serves chat at once and attaches the Grid live once joining completes; a refusal ends joining, not the Brain. Verified
 as P-CHATFIRST-01..05 and P-APPWAIT-02 (TLA+ ChatFirst, Lean ChatFirst/BrainWait, proptest + XCTest). No research page changed.
+
+## [2026-12-10] build | Genesis pass 77: bench feeds follow their benches
+Run `o0su52h5854p`, Genesis `fa31871`. Three cable trays moved in D-06-d2 and D-02-d3 after pass 75 moved the work
+strips. Finding: a rebuild rule that fixes a part kind in place ("helpers may not move trays") leaves service parts
+behind when the thing they serve moves; the lead must move them in the same pass.
+
