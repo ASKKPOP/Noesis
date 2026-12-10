@@ -65,6 +65,15 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio (V) — 2026-12-10 · Genesis passes 80 and 80b: a clerk’s seat behind each wall counter</h2>
+  <p class="sub">“keep going genesis building”: the trade hall design says “one more seat stands behind each counter”; 84 wall counters had none.</p>
+  <ul>
+    <li><b>Built</b> (run <code>eqjyazw535i8</code>, <code>e64e1f4</code> from <code>6468b60</code>, claimed #838): seats only. <code>C‑01‑d3</code> 664→687, <code>C‑02‑d3</code> 629→662, <code>C‑06‑d2</code> 425→453. A seat goes on the side of a counter that has stock within 2 m and room for a seat; a wall row’s wall side wins a tie.</li>
+    <li><b>Caught and fixed</b>: a first cut also seated island counters (counter, shelf, counter back to back) on their aisle side, where customers stand; the rule now skips any counter with stock pressed against its back and no room there. Pass 80 then rewrote <code>C‑02‑d3</code>, a file stored with 1-space indent, in 2-space indent. Values were unchanged, but every line moved, so pass 80b (run <code>glwkku6mmxo7</code>, <code>8e71056</code>) wrote it back in its own indent. Against <code>6468b60</code> the two lands are 1,178 insertions and 2 deletions (end-of-file lines).</li>
+    <li><b>Left</b>: island counters in the trade halls, parts store, repair arcade and lore shop (no floor behind them); the presenters’ event benches; the stall market’s parts desks (no stock side).</li>
+    <li><b>Checked</b> (class C, crew model data and docs; no logic changed): local interior rules twice (a seat pushed into its counter failed <code>interior.overlap</code>), no seat on a floor marking, <code>crew check</code>, land, <code>crew verify</code> OK twice for each land, live site twice for each (audit valid, <code>genesis.json</code> at <code>8e71056</code>, 0 failed).</li>
+  </ul>
+
   <h2>studio (V) — 2026-12-10 · Genesis pass 79: a keeper’s seat at each console</h2>
   <p class="sub">“keep going genesis building”: a scan for consoles with no seat within 2.2 m, in rooms whose design asks for “one seat at each console”, “one at the console” or “one behind the console”.</p>
   <ul>
