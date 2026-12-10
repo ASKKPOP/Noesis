@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Talk with your own Nous. The conversation stays on this machine: the Brain answers through
 /// its local port. When the Nous lives in a Grid it may read and act there as itself while
@@ -11,9 +12,9 @@ struct ChatPane: View {
     @State private var voice = ChatVoice.State()
     @State private var recorder = VoiceRecorder()
     @FocusState private var composing: Bool
-    /// The "Add a link" box (D-APP-16): shown or not, and what is typed in it.
-    @State private var addingLink = false
-    @State private var linkDraft = ""
+    /// Images waiting to go with the next message (D-APP-17), and why one could not be added.
+    @State private var attached: [ChatImages.Attached] = []
+    @State private var imageNote: String?
     @AppStorage("detailsPanelShown") private var panelShown = true
 
     var body: some View {
@@ -34,7 +35,8 @@ struct ChatPane: View {
                 DetailsPanelButton(shown: $panelShown)
             }
         }
-        .onAppear { composing = true }
+        .onAppear { composing = true; ChatPaste.images = pasteImages }
+        .onDisappear { ChatPaste.images = nil }
         .sheet(item: $app.connectorToAdd) { c in
             AddConnectorSheet(existing: app.connectorNames, prefill: c) { app.saveChatConnector($0, $1) }
         }
@@ -114,6 +116,24 @@ struct ChatPane: View {
     private var composer: some View {
         VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 10) {
+                if !attached.isEmpty {
+                    HStack(spacing: 8) {
+                        ForEach(attached) { image in
+                            ChatThumb(data: image.thumb, side: 56)
+                                .overlay(alignment: .topTrailing) {
+                                    Button { attached.removeAll { $0.id == image.id } } label: {
+                                        Image(systemName: "xmark.circle.fill").font(.system(size: 15))
+                                            .foregroundStyle(.white, .black.opacity(0.65))
+                                    }
+                                    .buttonStyle(.plain)
+                                    .offset(x: 5, y: -5)
+                                    .help("Remove this image")
+                                    .accessibilityLabel("Remove image")
+                                }
+                        }
+                    }
+                    .padding(.top, 2)
+                }
                 TextField(voicePlaceholder, text: $draft, axis: .vertical)
                     .textFieldStyle(.plain)
                     .font(.system(size: 15))
@@ -122,18 +142,14 @@ struct ChatPane: View {
                     .onSubmit(send)
                     .accessibilityLabel("Message")
                 HStack(spacing: 12) {
-                    Menu {
-                        Button { linkDraft = ""; addingLink = true } label: { Label("Add a link…", systemImage: "link") }
-                    } label: {
+                    Button(action: pickImages) {
                         Image(systemName: "plus").font(.system(size: 17, weight: .medium))
                     }
-                    .menuStyle(.borderlessButton)
-                    .menuIndicator(.hidden)
-                    .fixedSize()
+                    .buttonStyle(.plain)
                     .foregroundStyle(.secondary)
-                    .help("Add to your message")
-                    .accessibilityLabel("Add to your message")
-                    .popover(isPresented: $addingLink, arrowEdge: .top) { linkBox }
+                    .disabled(attached.count >= ChatImages.max)
+                    .help("Add an image (or paste a copied one)")
+                    .accessibilityLabel("Add an image")
                     Spacer()
                     if app.settings.voiceInput {
                         microphone
@@ -163,6 +179,9 @@ struct ChatPane: View {
                 if let note = voice.note, app.settings.voiceInput {
                     Text(note).font(.caption).foregroundStyle(coral)
                 }
+                if let imageNote {
+                    Text(imageNote).font(.caption).foregroundStyle(coral)
+                }
             }
             .padding(.horizontal, 18)
             .padding(.top, 16)
@@ -171,6 +190,10 @@ struct ChatPane: View {
             .overlay(RoundedRectangle(cornerRadius: 22).stroke(Color.secondary.opacity(0.25)))
             .contentShape(RoundedRectangle(cornerRadius: 22))
             .onTapGesture { composing = true }
+            .dropDestination(for: URL.self) { urls, _ in
+                addImages(urls)
+                return true
+            }
             HStack(spacing: 6) {
                 Label(app.settings.joinGrid ? "In the Grid" : "On this Mac", systemImage: app.settings.joinGrid ? "globe" : "desktopcomputer")
                 Spacer()
@@ -196,42 +219,65 @@ struct ChatPane: View {
         return app.settings.model.isEmpty ? "qwen3:4b" : app.settings.model
     }
 
-    /// "Add a link": a web address, checked (P-CHATLINK-01), then added to the message as text.
-    private var linkBox: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Add a link").font(.headline)
-            TextField("https://…", text: $linkDraft)
-                .textFieldStyle(.roundedBorder)
-                .frame(width: 340)
-                .onSubmit(addLink)
-                .accessibilityLabel("Web address")
-            Text("\(app.nousName) can open the page with its web tool while it answers.")
-                .font(.caption).foregroundStyle(.secondary)
-            HStack {
-                Spacer()
-                Button("Cancel") { addingLink = false }.keyboardShortcut(.cancelAction)
-                Button("Add", action: addLink).keyboardShortcut(.defaultAction)
-                    .disabled(ChatCompose.link(linkDraft) == nil)
-            }
-        }
-        .padding(16)
-    }
-
-    private func addLink() {
-        guard let link = ChatCompose.link(linkDraft) else { return }
-        draft = ChatCompose.appended(draft, link: link)
-        addingLink = false
-        composing = true
-    }
-
     private var canSend: Bool {
-        !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !app.waitingForReply
+        (!draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !attached.isEmpty) && !app.waitingForReply
     }
 
     private func send() {
         guard canSend else { return }
-        app.send(draft)
+        app.send(draft, images: attached)
         draft = ""
+        attached = []
+        imageNote = nil
+    }
+
+    // MARK: Images (D-APP-17)
+
+    /// "Add an image…": the Mac's file chooser, pictures only.
+    private func pickImages() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.image]
+        panel.allowsMultipleSelection = true
+        panel.canChooseDirectories = false
+        panel.message = "Choose up to \(ChatImages.max) images to send with your message."
+        guard panel.runModal() == .OK else { return }
+        addImages(panel.urls)
+    }
+
+    /// Add picture files to the message.
+    private func addImages(_ urls: [URL]) {
+        addPictures(urls.map { (name: $0.lastPathComponent, data: try? Data(contentsOf: $0)) })
+    }
+
+    /// Add pictures to the message: as many as it still takes (P-CHATIMG-04), each made a JPEG.
+    private func addPictures(_ pictures: [(name: String, data: Data?)]) {
+        imageNote = nil
+        let take = ChatImages.room(have: attached.count, adding: pictures.count)
+        if take < pictures.count { imageNote = "A message takes up to \(ChatImages.max) images." }
+        for picture in pictures.prefix(take) {
+            guard let data = picture.data, let image = ChatImages.attach(data) else {
+                imageNote = "\(picture.name) is not a picture this Mac can read."
+                continue
+            }
+            attached.append(image)
+        }
+        composing = true
+    }
+
+    /// Paste (Edit ▸ Paste or ⌘V) while the chat shows: a copied image is attached (P-CHATIMG-05) and the
+    /// answer is true; anything else is left to the Mac's own paste. The message box is a text field, which
+    /// pastes only text, so the app's Paste command asks here first (`ChatPaste`).
+    private func pasteImages() -> Bool {
+        // Another text box has the cursor (not the message box): the paste is its own.
+        if !composing, NSApp.keyWindow?.firstResponder is NSText { return false }
+        let board = NSPasteboard.general
+        let files = (board.readObjects(forClasses: [NSURL.self], options: [
+            .urlReadingFileURLsOnly: true, .urlReadingContentsConformToTypes: [UTType.image.identifier],
+        ]) as? [URL]) ?? []
+        let picture = board.data(forType: .png) ?? board.data(forType: .tiff)
+        guard ChatImages.pasteIsImages(files: files.count, picture: picture != nil, text: board.string(forType: .string)) else { return false }
+        if files.isEmpty { addPictures([(name: "The copied image", data: picture)]) } else { addImages(files) }
+        return true
     }
 
     // MARK: Voice input (D-APP-14)
@@ -324,11 +370,18 @@ private struct MessageRow: View {
         case .human:
             HStack {
                 Spacer(minLength: 80)
-                Text(ChatCompose.linked(message.text))
-                    .textSelection(.enabled)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 9)
-                    .background(Color.secondary.opacity(0.16), in: RoundedRectangle(cornerRadius: 14))
+                VStack(alignment: .trailing, spacing: 6) {
+                    if let images = message.images, !images.isEmpty {
+                        HStack(spacing: 6) {
+                            ForEach(Array(images.enumerated()), id: \.offset) { _, data in ChatThumb(data: data, side: 120) }
+                        }
+                    }
+                    Text(ChatCompose.linked(message.text))
+                        .textSelection(.enabled)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 9)
+                        .background(Color.secondary.opacity(0.16), in: RoundedRectangle(cornerRadius: 14))
+                }
             }
         case .nous:
             VStack(alignment: .leading, spacing: 4) {
@@ -445,5 +498,38 @@ private struct LiveStepRow: View {
             }
             .font(.caption)
         }
+    }
+}
+
+/// A small square view of an attached image.
+struct ChatThumb: View {
+    let data: Data
+    let side: CGFloat
+
+    var body: some View {
+        Group {
+            if let image = NSImage(data: data) {
+                Image(nsImage: image).resizable().scaledToFill()
+            } else {
+                Color.secondary.opacity(0.2)
+            }
+        }
+        .frame(width: side, height: side)
+        .clipShape(RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Color.secondary.opacity(0.25)))
+        .accessibilityLabel("Attached image")
+    }
+}
+
+/// The app's Paste command (Edit ▸ Paste, ⌘V): the chat takes a copied image; everything else is the
+/// Mac's own paste, sent to whatever has the cursor.
+@MainActor
+enum ChatPaste {
+    /// Set by the chat while it shows: attaches the clipboard's images and says whether it did.
+    static var images: (() -> Bool)?
+
+    static func paste() {
+        if images?() == true { return }
+        NSApp.sendAction(#selector(NSText.paste(_:)), to: nil, from: nil)
     }
 }

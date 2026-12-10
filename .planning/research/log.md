@@ -1103,3 +1103,77 @@ wait for a raised_deck part kind. No research page changed.
 
 2026-12-09 (studio) Grid Station View: a close camera preset for every wing (Bevy view, side panel, app panel) and a
 nearer wheel limit (3 % of the extent, was 15 %). Presentation only. No research page changed.
+
+2026-12-09 (studio) Grid Station View: no cylindrical shape on a wing (D-V3-57). Operator: "Do not use cylindrical
+shape, instead use attached type shape", "for this" (the wing modules), "also this part" (the wing's shell). Every
+module form is boxes that share walls; each wing's faces and long sides are clad in blocks; the round edge rails are
+gone. Class C (drawing). Page changed: genesis-space-definitions/EXTERIOR.md (new section); the space-definitions
+report (HTML, Markdown, report.py) tables and status row.
+
+2026-12-09 (studio) Grid Station View: no white and no light grey on any surface (D-V3-58). Operator: "all surface
+color / base color do not use white or light gray all of them, use attached image color". Palette from the reference:
+sand, taupe, umber, charcoal, soot, rust and oxide red. Class C (drawing). Page changed:
+genesis-space-definitions/EXTERIOR.md (new section with the palette table).
+2026-12-09 (studio) D-V3-58 tone corrected the same day (operator: "not yellow tone", "it's not white, it's not yellow", iron hull colour of a spaceship): the palette is a stone-grey iron, hue near 30 degrees at low saturation, and the Bevy fill light is neutral.
+2026-12-09 (studio) D-V3-58 darkened (operator: "more dark surface"): every base tone about 27% darker; lightest plate #8f8479.
+2026-12-09 (studio) D-V3-58 final tone (operator: "100% same color tone" as the reference): tones sampled from the image, lightest #c9c3b6, plate #b0aa9d, shade #3d3e39; Bevy fill light 1.2 -> 0.5. This replaces the darkened set of the previous line.
+2026-12-09 (studio) D-V3-58 amended (operator: cyan and red patches to "dark gray & light dark"): rust, oxide, copper, red cargo, foil and the cyan form strips are dark grey tones (0.16 to 0.3). Wing E amber slots kept.
+2026-12-09 (studio) D-V3-58: wing E amber slots and all form light strips are dark grey lit parts (no glow on a form). D-V3-59 recorded as planned, not built: the inner face of each wing ring is to become an Earth-like city (operator reference image); exception to D-V3-50 for that surface; open questions listed in the decision row.
+
+## [2026-12-09] build | Genesis pass 56: the four observatory pods rebuilt to their design
+Run `r1ke27r6eunc`, Genesis `5aa3c2f`. `A-04-d2`, `A-08-d1`, `D-02-d1`, `D-06-d3` rebuilt to
+`home.observatory_pod` (genesis-space-definitions): open reception, sight lane, a 0.25 m `raised_deck`
+with rail and one gap, console and two seats on it, side camera screens, Percepts sheets. Nine reception-box
+partitions and one inner door removed; chamber door turned in three pods. No lit floor ring (rule kept).
+Finding: a pod whose chamber stands between the way in and the view wall cannot take a straight middle lane;
+the lane goes round the chamber.
+
+## [2026-12-09] build | Genesis pass 59: homes brought up to their design's part counts
+Run `e5z7c1b24xym`, Genesis `dc331ed`, append only: 13 parts in 7 homes (seat, goal board and sheets, a rail and five
+stage consoles in D-07-d2, crates and a dock rail in three maker lofts). Six homes skipped (no job or no floor);
+D-10-d1 needs a rebuild. Finding: a count comparison against `build.starter` is crude; about half its shortfalls
+are parts that would have no job in the real room. No research page changed.
+
+## [2026-12-09] build | Genesis pass 63: maker loft D-10-d1 rebuilt to its design
+Run `tjpvtzdi1xmc`, Genesis `c1ef942`. The work strip moved out of the private chamber (crates, drafting table, code
+bench, assembly bench, crane, rails with one opening); open reception; chamber door at the strip's far end.
+No research page changed.
+
+## [2026-12-09] build | Genesis pass 65: four homes rebuilt to their design
+Run `dw6iz2ehbm0v`, Genesis `24b0b96`. Synopsis rooms A-02-d1 and D-08-d1 (synthesis table, fan of pin-up boards),
+lore circle A-07-d1 (story ring), scholar study A-01-d1 (glass study annex). Six reception-box walls removed.
+The floor light rings the designs draw are hung overhead (operator's rule). No research page changed.
+
+## [2026-12-09] build | Genesis pass 75: maker lofts and the teaching salon rebuilt to their design
+Run `shiej95gwqys`, Genesis `e205f58`. A-04-d1, D-02-d3, D-06-d2: work strip in the design's order with one opening;
+A-06-d1: lectern and arc of eight seats. Finding: an append-only pass can add parts to a space that stands in the
+wrong place (pass 59 added a rail and a crate inside A-04-d1's private chamber); read the floor plan of every room
+an append touches, not only of rebuilt rooms. Guide and wiki deployed at main b9fa53de the same day.
+
+2026-12-09 (studio) Builder 169 + Noesis 498 merged and deployed (guide, wiki, dashboard; main 4c49af1e). Crew brief docs/GENESIS-EXTERIOR-CREW.md in the builder. Genesis pass 55 landed (court, ad50b52). No research page changed.
+2026-12-09 (studio) Genesis rebuilds on the operator's word ("Yes, rebuild it", "Yes, rebuild them"): passes 60, 66-73. Halls
+(Court, Treasury, Archive, Civic Center, Polis chamber) and work rooms (skill bazaars, fab halls, print room, compute
+exchanges, B-06-d2, B-04-d2) laid out as genesis-space-definitions says. Findings: the definitions assume rooms of 53.8 m
+where several are 71.7 m or 107.5 m; the catalogue's vote_display, control_console, kiosk and shelf do not mean what the
+definitions use them for; the checker treats doors as open. No research page changed.
+2026-12-09 (studio) Put-back PB1-PB5 after the rebuilds: a definition's counts are a pattern, not a ceiling. Lesson for crew
+briefs: "rebuild to the definition" means layout; removing a part needs the part to block the layout or to have no job in
+that kind of room, never only "the table does not count it". No research page changed.
+2026-12-09 (studio) Chat first, Grid in the background (D-APP-19): the operator's "Nous is local AI engine, always must
+be chat with user" overturns the Phase 40 rule that a Brain blocks its start until its Grid answers. The Rust Brain now
+serves chat at once and attaches the Grid live once joining completes; a refusal ends joining, not the Brain. Verified
+as P-CHATFIRST-01..05 and P-APPWAIT-02 (TLA+ ChatFirst, Lean ChatFirst/BrainWait, proptest + XCTest). No research page changed.
+2026-12-10 (studio) A kept-running Brain is taken back only if started as now (P-BGRUN-03, amends D-APP-12): found when
+"Joins the Grid" was turned on while the Brain kept running and the reopened app took the old Brain back unchanged. The
+same fault made an app update keep the old Brain program. Fix: a launch stamp in brain.run.json. No research page changed.
+
+## [2026-12-10] build | Genesis pass 77: bench feeds follow their benches
+Run `o0su52h5854p`, Genesis `fa31871`. Three cable trays moved in D-06-d2 and D-02-d3 after pass 75 moved the work
+strips. Finding: a rebuild rule that fixes a part kind in place ("helpers may not move trays") leaves service parts
+behind when the thing they serve moves; the lead must move them in the same pass.
+
+## [2026-12-10] build | Genesis pass 83: maker loft D-02-d3 strip beside its chamber
+Run `kvn2kcufxnfy`, Genesis `d785cf6`. D-02-d3 work strip moved beside the chamber, door inside the rail; hook crates
+in A-04-d1 and D-06-d2. Finding: the checker's overlap rule does not catch a truss column standing through a crane
+beam; the lead audit's overlap list does. Read that list even when `check` passes.
+

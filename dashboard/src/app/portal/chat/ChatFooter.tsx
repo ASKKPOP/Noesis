@@ -2,29 +2,21 @@
 
 import { useState } from 'react';
 import ChatInput from './ChatInput';
-import TipPanel from './TipPanel';
 
 interface ChatFooterProps {
     selectedNousId: string | null;
     onSend: (text: string) => void;
-    onTipConfirmed: (amount: number) => void;
     isLoading: boolean;
 }
 
-export default function ChatFooter({ selectedNousId, onSend, onTipConfirmed, isLoading }: ChatFooterProps) {
+export default function ChatFooter({ selectedNousId, onSend, isLoading }: ChatFooterProps) {
     const [inputText, setInputText] = useState('');
-    const [showTipPanel, setShowTipPanel] = useState(false);
 
     function handleSubmit() {
         const text = inputText.trim();
         if (!text || isLoading || !selectedNousId) return;
         setInputText('');
         onSend(text);
-    }
-
-    function handleTipConfirmed(amount: number) {
-        setShowTipPanel(false);
-        onTipConfirmed(amount);
     }
 
     const disabled = isLoading || !selectedNousId;
@@ -40,15 +32,6 @@ export default function ChatFooter({ selectedNousId, onSend, onTipConfirmed, isL
             flexShrink: 0,
             position: 'relative',
         }}>
-            {/* Slide-up TipPanel */}
-            {showTipPanel && selectedNousId && (
-                <TipPanel
-                    nousId={selectedNousId}
-                    onClose={() => setShowTipPanel(false)}
-                    onTipConfirmed={handleTipConfirmed}
-                />
-            )}
-
             {/* Chat input */}
             <ChatInput
                 value={inputText}
@@ -57,32 +40,6 @@ export default function ChatFooter({ selectedNousId, onSend, onTipConfirmed, isL
                 disabled={disabled}
                 placeholder={selectedNousId ? 'Write a message…' : 'Select a Nous to begin…'}
             />
-
-            {/* Tip button */}
-            <button
-                onClick={() => setShowTipPanel(v => !v)}
-                disabled={!selectedNousId}
-                aria-label="Send tip"
-                title="Send tip"
-                style={{
-                    width: 44,
-                    height: 44,
-                    borderRadius: 8,
-                    border: '1px solid var(--rule)',
-                    background: 'var(--parchment-2)',
-                    color: 'var(--bronze)',
-                    cursor: selectedNousId ? 'pointer' : 'not-allowed',
-                    opacity: selectedNousId ? 1 : 0.4,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    flexShrink: 0,
-                    fontSize: 18,
-                    transition: 'background 0.12s',
-                }}
-            >
-                ₮
-            </button>
 
             {/* Send button */}
             <button
@@ -95,7 +52,7 @@ export default function ChatFooter({ selectedNousId, onSend, onTipConfirmed, isL
                     borderRadius: 8,
                     border: 'none',
                     background: disabled || !inputText.trim() ? 'rgba(184,84,47,0.35)' : 'var(--terracotta-2)',
-                    color: '#faf6ec',
+                    color: 'var(--on-accent)',
                     cursor: disabled || !inputText.trim() ? 'not-allowed' : 'pointer',
                     display: 'flex',
                     alignItems: 'center',

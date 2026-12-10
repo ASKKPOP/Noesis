@@ -79,6 +79,8 @@ pub struct RunHooks<'a> {
     pub should_stop: Option<&'a (dyn Fn() -> bool + Send + Sync)>,
     /// Each call as it ends, before anything else runs.
     pub on_call: Option<&'a (dyn Fn(Call<'_>) + Send + Sync)>,
+    /// Images for the first user message (chat, D-APP-17); none by default.
+    pub images: &'a [crate::chat_images::Image],
 }
 
 impl RunHooks<'_> {
@@ -116,7 +118,7 @@ pub async fn run_tools(brain: &Brain, router: &Router, tools: &dyn ToolSet, syst
 #[allow(clippy::too_many_arguments)]
 pub async fn run_tools_with(brain: &Brain, router: &Router, tools: &dyn ToolSet, system: &str, user: &str, max_iterations: usize, tick: i64, hooks: &RunHooks<'_>) -> Result<RunResult, Failure> {
     let mut messages = vec![o(vec![("role", Value::Str("user".into())), ("content", Value::Str(user.into()))])];
-    let options = Options { system_prompt: Some(brain.with_home(system)), ..Options::default() };
+    let options = Options { system_prompt: Some(brain.with_home(system)), images: hooks.images.to_vec(), ..Options::default() };
     let tools = WithSkill::new(brain, tools);
     let mut calls = Vec::new();
     let window = router.window();
@@ -249,7 +251,7 @@ impl Brain {
         let ran: Mutex<Vec<Value>> = Mutex::new(Vec::new());
         let record = |c: Call<'_>| ran.lock().unwrap_or_else(|p| p.into_inner()).push(crate::brain::tool_used(c.tool, c.output_sha256, c.is_error));
         let hooks = RunHooks { on_call: Some(&record), ..RunHooks::default() };
-        let result = run_tools_with(self, &self.llm, &tools, &system, &user, TOOL_TURNS, tick, &hooks).await;
+        let result = run_tools_with(self, self.router(), &tools, &system, &user, TOOL_TURNS, tick, &hooks).await;
         // what ran is mirrored to the Grid, also when the model then fails (`_mirror_tool_use`)
         let actions = std::mem::take(&mut *ran.lock().unwrap_or_else(|p| p.into_inner()));
         if let (Some(link), false) = (link, actions.is_empty()) {
@@ -324,7 +326,7 @@ impl Brain {
         let ran: Mutex<Vec<Value>> = Mutex::new(Vec::new());
         let record = |c: Call<'_>| ran.lock().unwrap_or_else(|p| p.into_inner()).push(crate::brain::tool_used(c.tool, c.output_sha256, c.is_error));
         let hooks = RunHooks { on_call: Some(&record), ..RunHooks::default() };
-        let result = run_tools_with(self, &self.llm, grid, &system, &user, TOOL_TURNS, tick, &hooks).await;
+        let result = run_tools_with(self, self.router(), grid, &system, &user, TOOL_TURNS, tick, &hooks).await;
         // what ran is mirrored to the Grid, also when the model then fails
         let actions = std::mem::take(&mut *ran.lock().unwrap_or_else(|p| p.into_inner()));
         if let (Some(link), false) = (self.grid.get(), actions.is_empty()) {

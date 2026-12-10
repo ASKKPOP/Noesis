@@ -11,7 +11,6 @@ interface ConversationPaneProps {
     isLoading: boolean;
     error: string | null;
     onSend: (text: string) => void;
-    onTipConfirmed: (amount: number) => void;
 }
 
 export default function ConversationPane({
@@ -20,7 +19,6 @@ export default function ConversationPane({
     isLoading,
     error,
     onSend,
-    onTipConfirmed,
 }: ConversationPaneProps) {
     return (
         <div style={{
@@ -29,7 +27,7 @@ export default function ConversationPane({
             flexDirection: 'column',
             background: 'var(--vellum)',
             overflow: 'hidden',
-            position: 'relative', // CRITICAL: anchor for TipPanel position:absolute
+            position: 'relative',
         }}>
             {selectedNousId && <NousHeader nousId={selectedNousId} />}
             <MessageList messages={messages} nousId={selectedNousId} isLoading={isLoading} />
@@ -48,7 +46,6 @@ export default function ConversationPane({
             <ChatFooter
                 selectedNousId={selectedNousId}
                 onSend={onSend}
-                onTipConfirmed={onTipConfirmed}
                 isLoading={isLoading}
             />
         </div>

@@ -7,6 +7,7 @@ cd "$(dirname "$0")"
 CARGO="${CARGO:-$HOME/.cargo/bin/cargo}"
 
 (cd ../../brain-rs && "$CARGO" build --release)
+./patch-walletconnect.sh
 swift build -c release
 
 APP=build/Nous.app
@@ -18,6 +19,11 @@ cp Info.plist "$APP/Contents/Info.plist"
 # "Sign in with Google": the app's native client ID (public, no secret), when given at build time.
 if [ -n "${NOUS_GOOGLE_CLIENT_ID:-}" ]; then
   /usr/libexec/PlistBuddy -c "Set :NousGoogleClientID $NOUS_GOOGLE_CLIENT_ID" "$APP/Contents/Info.plist"
+fi
+
+# In-app Connect Wallet: the WalletConnect project ID (public, no secret), when given at build time.
+if [ -n "${NOUS_WALLETCONNECT_PROJECT_ID:-}" ]; then
+  /usr/libexec/PlistBuddy -c "Set :NousWalletConnectProjectID $NOUS_WALLETCONNECT_PROJECT_ID" "$APP/Contents/Info.plist"
 fi
 
 # App icon: icon/AppIcon.png (drawn by icon/make_icon.py) at every size macOS asks for

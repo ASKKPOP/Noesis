@@ -1,12 +1,17 @@
-//! Each wing's module forms (operator 2026-12-04 and 2026-12-08; builder EXTERIOR.md; D-V3-50), a port of the crew
-//! viewer's `blockForm` and its armour mounts (scene.js "each wing's module forms"). A landed exterior block keeps
-//! its exact volume; what stands in it is drawn as a station module. Each wing has three forms and a palette of
-//! hull finishes, chosen by the block's hash, so a wing reads as many modules and not one shape in one paint:
-//! A a hab capsule, twin pods on a node, or stepped drums; B a faceted pod, stepped drums, or a faceted hull with a
-//! dorsal turret; C stacked containers, silos, or containers under a gantry; D banded cylinders, stepped drums, or
-//! twin pods; E a foundry hull, a manifold with heat stacks, or a press hull with side tanks (no box hall: it read
-//! as an Earth house); F tanks and radiator fins, a tank farm, or a heat exchanger. Every block stands on a dark
+//! Each wing's module forms (operator 2026-12-04, 2026-12-08 and 2026-12-09; builder EXTERIOR.md; D-V3-50, D-V3-57),
+//! a port of the crew viewer's `blockForm` and its armour mounts (scene.js "each wing's module forms"). A landed
+//! exterior block keeps its exact volume; what stands in it is drawn as a station module. Operator 2026-12-09: "Do
+//! not use cylindrical shape, instead use attached type shape": no form has a cylinder, drum, capsule or disc. Every
+//! part is a box and the boxes of a block share walls, so a block reads as one mass of joined modules of different
+//! heights. Each wing has three forms and a palette of hull finishes, chosen by the block's hash: A a cluster of hab
+//! blocks, terraces, or segments with a ridge; B a finer armour cluster, segments, or terraces; C stacked containers,
+//! crate bays, or containers under a gantry; D banded segments, a fine cluster, or terraces; E a foundry hull with
+//! furnace housings and fins, a manifold slab with square heat stacks, or a press hull with side tank blocks; F two
+//! tank blocks and radiator fins, a tank farm of tank blocks, or a heat exchanger. Every block stands on a dark
 //! standoff mount narrower than itself. Nothing is a building and nothing is a window.
+//!
+//! `hull_cells` is the port of scene.js `hullCells`: the blocks that clad a wing's own shell (its two faces and its
+//! two long sides), wall to wall.
 //!
 //! Pure (no Bevy). The parts are in the block's own frame: x along the wing, y out of the hull from the
 //! mount's foot, z across; every one inside [-L/2, L/2] x [0, H] x [-W/2, W/2] (checked by `props` below).
@@ -14,14 +19,10 @@
 
 use crate::crew_layout::V3;
 
-/// The primitive a form part is drawn with: a box, a 24-sided or 8-sided cylinder along x, or a 24-sided
-/// disc whose axis is y (out of the hull).
+/// The primitive a form part is drawn with: always a box (operator 2026-12-09).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum FormPrim {
     Box,
-    Cyl,
-    Cyl8,
-    Disc,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -40,30 +41,32 @@ pub struct FormPart {
 /// The standoff mount's height (scene.js SKIRT_H; the forms start at FORM_SKIRT, the same 0.55 m).
 pub const SKIRT_H: f64 = 0.55;
 const FORM_SKIRT: f64 = 0.55;
-const CARGO: [V3; 7] = [[0.85, 0.41, 0.18], [0.18, 0.56, 0.62], [0.9, 0.85, 0.75], [0.29, 0.33, 0.39], [0.54, 0.29, 0.16], [0.75, 0.34, 0.23], [0.24, 0.48, 0.54]];
-const BANDS: [V3; 4] = [[0.69, 0.38, 0.23], [0.31, 0.43, 0.54], [0.54, 0.42, 0.29], [0.42, 0.36, 0.48]];
-const POD: V3 = [0.93, 0.93, 0.91];
-const SHELL: V3 = [0.94, 0.93, 0.91];
-const DARK: V3 = [0.24, 0.26, 0.29];
-const GUN: V3 = [0.29, 0.31, 0.34];
-const CYAN: V3 = [0.44, 0.85, 1.0];
-const AMBER: V3 = [1.0, 0.54, 0.23];
-const TANK: V3 = [0.95, 0.95, 0.94];
-const FIN: V3 = [0.79, 0.8, 0.82];
-// hull finishes: ivory ceramic, titanium, slate, carbon, copper foil, gold foil, oxide primer, teal anodise, steel
-const IVORY: V3 = [0.87, 0.83, 0.74];
-const TITAN: V3 = [0.64, 0.6, 0.54];
-const SLATE: V3 = [0.4, 0.48, 0.58];
-const CARBON: V3 = [0.15, 0.16, 0.18];
-const COPPER: V3 = [0.72, 0.45, 0.28];
-const GOLD: V3 = [0.8, 0.62, 0.3];
-const OXIDE: V3 = [0.55, 0.25, 0.2];
-const TEAL: V3 = [0.2, 0.4, 0.45];
-const STEEL: V3 = [0.54, 0.57, 0.61];
+const CARGO: [V3; 7] = [[0.3, 0.3, 0.28], [0.43, 0.42, 0.38], [0.76, 0.73, 0.67], [0.22, 0.19, 0.16], [0.21, 0.21, 0.2], [0.18, 0.18, 0.17], [0.56, 0.54, 0.49]];
+const BANDS: [V3; 4] = [[0.24, 0.24, 0.22], [0.42, 0.41, 0.37], [0.5, 0.46, 0.39], [0.18, 0.19, 0.17]];
+// operator 2026-12-09 (D-V3-58): no white and no light grey on any surface; every base colour is from the reference
+// image: sunlit sand, sand, taupe, umber, charcoal and soot, with rust and oxide red as the only accents
+const POD: V3 = [0.79, 0.76, 0.7];
+const SHELL: V3 = [0.75, 0.72, 0.66];
+const DARK: V3 = [0.18, 0.19, 0.17];
+const GUN: V3 = [0.26, 0.27, 0.25];
+const CYAN: V3 = [0.2, 0.21, 0.2];
+const AMBER: V3 = [0.22, 0.22, 0.21];
+const TANK: V3 = [0.73, 0.7, 0.64];
+const FIN: V3 = [0.6, 0.58, 0.53];
+// hull finishes (names kept from D-V3-55; the tones are the image's): sand, warm titanium, umber, soot, rust, dust, oxide red, dark umber, taupe
+const IVORY: V3 = [0.7, 0.67, 0.61];
+const TITAN: V3 = [0.64, 0.61, 0.55];
+const SLATE: V3 = [0.42, 0.41, 0.37];
+const CARBON: V3 = [0.12, 0.11, 0.1];
+const COPPER: V3 = [0.24, 0.24, 0.22];
+const GOLD: V3 = [0.58, 0.53, 0.45];
+const OXIDE: V3 = [0.16, 0.16, 0.15];
+const TEAL: V3 = [0.33, 0.33, 0.3];
+const STEEL: V3 = [0.54, 0.53, 0.48];
 /// Armour tones only: light armour, white armour, mid armour, dark machine.
-pub const ARMOUR: [V3; 4] = [[0.79, 0.80, 0.83], [0.92, 0.92, 0.89], [0.54, 0.57, 0.61], [0.23, 0.25, 0.27]];
+pub const ARMOUR: [V3; 4] = [[0.7, 0.67, 0.61], [0.79, 0.76, 0.7], [0.54, 0.53, 0.48], [0.18, 0.19, 0.17]];
 /// The mount's colour (dark machine).
-pub const MOUNT: V3 = [0.23, 0.25, 0.27];
+pub const MOUNT: V3 = [0.18, 0.19, 0.17];
 
 /// A wing's hull finishes, its trim finishes (ribs, caps, belts) and its light (scene.js FINISH).
 struct Finish {
@@ -87,48 +90,124 @@ fn pick(list: &[V3], v: f64) -> V3 {
     list[((v * list.len() as f64).floor() as usize).min(list.len() - 1)]
 }
 
-/// The parts being collected for one block, with its trim and light (the closures of scene.js `blockForm`).
-struct Form {
+/// The parts being collected for one block (the closures of scene.js `blockForm`).
+struct Form<'a> {
     out: Vec<FormPart>,
+    l: f64,
+    w: f64,
+    y0: f64,
+    hy: f64,
+    hull: V3,
+    hull2: V3,
     trim: V3,
     glow: V3,
+    hh: &'a dyn Fn(i64) -> f64,
 }
-impl Form {
-    fn push(&mut self, prim: FormPrim, c: V3, s: V3, col: V3, glow: bool) {
-        self.out.push(FormPart { prim, c, s, col, glow });
-    }
-    /// A pressure vessel along x inside the radius R: the hull, a stepped cap at each end, `ribs` ribs, a thin
-    /// light belt round the hull near each end when `belt` is set.
+impl Form<'_> {
+    /// One box of the mass: x0..x1 along, z0..z1 across, from f0 to f1 of the height over the mount line.
     #[allow(clippy::too_many_arguments)]
-    fn vessel(&mut self, p: FormPrim, x: f64, len: f64, rr: f64, cy: f64, cz: f64, col: V3, ribs: usize, belt: bool) {
-        let (r, cap) = (rr * 0.92, (len * 0.12).min(rr * 0.7));
-        let body = len - 2.0 * cap;
-        let (trim, glow) = (self.trim, self.glow);
-        self.push(p, [x, cy, cz], [body, 2.0 * r, 2.0 * r], col, false);
-        for sg in [-1.0, 1.0] {
-            self.push(p, [x + sg * (body / 2.0 + cap * 0.25), cy, cz], [cap * 0.5, 1.5 * r, 1.5 * r], col, false);
-            self.push(p, [x + sg * (body / 2.0 + cap * 0.75), cy, cz], [cap * 0.5, 0.95 * r, 0.95 * r], trim, false);
-            if belt {
-                self.push(p, [x + sg * body * 0.3, cy, cz], [0.15f64.min(body * 0.02), 1.9 * rr, 1.9 * rr], glow, true);
+    fn bx(&mut self, x0: f64, x1: f64, z0: f64, z1: f64, f0: f64, f1: f64, col: V3, _glow: bool) {
+        // operator 2026-12-09: no lit strip on a form; every part takes the sun and the shadow
+        self.out.push(FormPart { prim: FormPrim::Box, c: [(x0 + x1) / 2.0, self.y0 + self.hy * (f0 + f1) / 2.0, (z0 + z1) / 2.0], s: [x1 - x0, self.hy * (f1 - f0), z1 - z0], col, glow: false });
+    }
+    /// A cell's finish: mostly the block's hull, some in its second hull finish, a few in its trim.
+    fn tone(&self, k: i64) -> V3 {
+        let v = (self.hh)(k);
+        if v < 0.18 {
+            self.trim
+        } else if v < 0.45 {
+            self.hull2
+        } else {
+            self.hull
+        }
+    }
+    /// A thin light lying on a top at height f: along x, 0.7 of the span x0..x1, in the middle of z0..z1.
+    fn strip(&mut self, x0: f64, x1: f64, z0: f64, z1: f64, f: f64) {
+        let (xm, zm, hx, hz) = ((x0 + x1) / 2.0, (z0 + z1) / 2.0, (x1 - x0) * 0.35, 0.06f64.min((z1 - z0) * 0.1));
+        self.bx(xm - hx, xm + hx, zm - hz, zm + hz, f, f + 0.03, self.glow, true);
+    }
+    /// The footprint cut into cells that share their walls: split the longer side, at most `depth` times, no
+    /// side under `min`.
+    fn cells(&self, depth: u32, min: f64) -> Vec<[f64; 4]> {
+        fn split(hh: &dyn Fn(i64) -> f64, k: &mut i64, list: &mut Vec<[f64; 4]>, min: f64, c: [f64; 4], d: u32) {
+            let [x0, x1, z0, z1] = c;
+            let (sx, sz) = (x1 - x0, z1 - z0);
+            if d == 0 || sx.max(sz) < 2.0 * min {
+                list.push(c);
+                return;
+            }
+            let f = 0.35 + 0.3 * hh(*k);
+            *k += 1;
+            if sx >= sz {
+                let xm = x0 + sx * f;
+                split(hh, k, list, min, [x0, xm, z0, z1], d - 1);
+                split(hh, k, list, min, [xm, x1, z0, z1], d - 1);
+            } else {
+                let zm = z0 + sz * f;
+                split(hh, k, list, min, [x0, x1, z0, zm], d - 1);
+                split(hh, k, list, min, [x0, x1, zm, z1], d - 1);
             }
         }
-        let rw = 0.3f64.min(body * 0.04);
-        for i in 0..ribs {
-            self.push(p, [x + (-0.5 + (i as f64 + 1.0) / (ribs as f64 + 1.0)) * body * 0.8, cy, cz], [rw, 2.0 * rr * 0.97, 2.0 * rr * 0.97], trim, false);
+        let (mut list, mut k) = (Vec::new(), 0i64);
+        split(self.hh, &mut k, &mut list, min, [-self.l / 2.0, self.l / 2.0, -self.w / 2.0, self.w / 2.0], depth);
+        list
+    }
+    /// A cluster: every cell a box of its own height, wall to wall with its neighbours; on some a smaller box
+    /// set flush into one corner of its top; one light on the highest top. `cargo`: cells in cargo colours.
+    fn cluster(&mut self, depth: u32, min: f64, lo: f64, hi: f64, cargo: bool) {
+        let mut best: Option<[f64; 5]> = None;
+        for (i, [x0, x1, z0, z1]) in self.cells(depth, min).into_iter().enumerate() {
+            let i = i as i64;
+            let (f, sx, sz, u) = (lo + (hi - lo) * (self.hh)(16 + i), x1 - x0, z1 - z0, (self.hh)(48 + i));
+            let col = if cargo { pick(&CARGO, (self.hh)(32 + i)) } else { self.tone(32 + i) };
+            self.bx(x0, x1, z0, z1, 0.0, f, col, false);
+            let mut top = [x0, x1, z0, z1, f];
+            if u > 0.55 && sx.min(sz) > 1.2 {
+                let f2 = 0.97f64.min(f + 0.1 + 0.2 * (self.hh)(64 + i));
+                let ax = if u > 0.775 { x0 } else { x1 - sx * 0.6 };
+                let az = if (self.hh)(80 + i) < 0.5 { z0 } else { z1 - sz * 0.6 };
+                self.bx(ax, ax + sx * 0.6, az, az + sz * 0.6, f, f2, self.trim, false);
+                top = [ax, ax + sx * 0.6, az, az + sz * 0.6, f2];
+            }
+            if best.is_none_or(|b| top[4] > b[4]) {
+                best = Some(top);
+            }
+        }
+        if let Some(b) = best {
+            self.strip(b[0], b[1], b[2], b[3], b[4]);
         }
     }
-    /// A stepped drum standing on y from yb, hgt tall, D across: a base, a belt (a thin light under it when
-    /// `lit`, only its rim showing), a shoulder, a cap.
-    #[allow(clippy::too_many_arguments)]
-    fn drum(&mut self, x: f64, z: f64, d: f64, yb: f64, hgt: f64, col: V3, lit: bool) {
-        let (trim, glow) = (self.trim, self.glow);
-        self.push(FormPrim::Disc, [x, yb + hgt * 0.26, z], [d * 0.94, hgt * 0.52, d * 0.94], col, false);
-        self.push(FormPrim::Disc, [x, yb + hgt * 0.57, z], [d, hgt * 0.06, d], trim, false);
-        if lit {
-            self.push(FormPrim::Disc, [x, yb + hgt * 0.53, z], [d * 0.97, hgt * 0.02, d * 0.97], glow, true);
+    /// Terraces: a slab over the whole footprint, a second deck flush with one end and one side, a third on that.
+    fn terrace(&mut self) {
+        let (l, w) = (self.l, self.w);
+        let e = (self.hh)(64) < 0.5;
+        let x2 = if e { [-l / 2.0, -l / 2.0 + l * 0.68] } else { [l / 2.0 - l * 0.68, l / 2.0] };
+        let x3 = if e { [-l / 2.0, -l / 2.0 + l * 0.36] } else { [l / 2.0 - l * 0.36, l / 2.0] };
+        let x4 = if e { [l / 2.0 - l * 0.3, l / 2.0] } else { [-l / 2.0, -l / 2.0 + l * 0.3] };
+        self.bx(-l / 2.0, l / 2.0, -w / 2.0, w / 2.0, 0.0, 0.4, self.hull, false);
+        self.bx(x2[0], x2[1], -w / 2.0, w * 0.2, 0.4, 0.7, self.hull2, false);
+        self.bx(x3[0], x3[1], -w / 2.0, -w * 0.05, 0.7, 0.95, self.hull, false);
+        self.bx(x4[0], x4[1], w * 0.2, w / 2.0, 0.4, 0.55, self.trim, false);
+        self.strip(x3[0], x3[1], -w / 2.0, -w * 0.05, 0.95);
+    }
+    /// Segments: slabs across the whole width, wall to wall along the block, each its own height; a ridge down
+    /// the middle ties them; `band` puts a collar in the trim at the head of each segment.
+    fn segments(&mut self, band: bool) {
+        const STEP: [f64; 4] = [0.55, 0.8, 0.68, 0.92];
+        let (l, w) = (self.l, self.w);
+        let n = ((l / 2.4).floor().clamp(1.0, 12.0)) as usize;
+        let slot = l / n as f64;
+        for i in 0..n {
+            let x0 = -l / 2.0 + i as f64 * slot;
+            let f = STEP[(((self.hh)(16 + i as i64) * 4.0).floor() as usize).min(3)];
+            let col = if band { self.hull } else { self.tone(32 + i as i64) };
+            self.bx(x0, x0 + slot, -w / 2.0, w / 2.0, 0.0, f, col, false);
+            if band {
+                self.bx(x0, x0 + 0.5f64.min(slot * 0.12), -w / 2.0, w / 2.0, f, f + 0.03, self.trim, false);
+            }
         }
-        self.push(FormPrim::Disc, [x, yb + hgt * 0.74, z], [d * 0.72, hgt * 0.24, d * 0.72], col, false);
-        self.push(FormPrim::Disc, [x, yb + hgt * 0.93, z], [d * 0.4, hgt * 0.14, d * 0.4], trim, false);
+        self.bx(-l * 0.4, l * 0.4, -w * 0.12, w * 0.12, 0.0, 0.97, self.hull2, false);
+        self.strip(-l * 0.4, l * 0.4, -w * 0.12, w * 0.12, 0.97);
     }
 }
 
@@ -139,180 +218,177 @@ pub fn block_form(wing: &str, l: f64, w: f64, h: f64, hh: &dyn Fn(i64) -> f64) -
     let Some(fin) = finish(wing) else { return Vec::new() };
     let y0 = FORM_SKIRT.min(h * 0.4);
     let hy = h - y0;
-    let rmax = hy.min(w) / 2.0;
-    let (hull, trim, kind) = (pick(fin.hull, hh(91)), pick(fin.trim, hh(92)), ((hh(90) * 3.0).floor() as usize).min(2));
-    let mut f = Form { out: Vec::new(), trim, glow: fin.glow };
-    use FormPrim::{Box as Bx, Cyl, Cyl8, Disc};
-    // drums in a row along the block, joined by a low duct
-    let drums = |f: &mut Form, col: V3, lit: bool| {
-        let n = if l > 2.6 * w { 3 } else if l > 1.6 * w { 2 } else { 1 };
-        let slot = l / n as f64;
-        let d = slot.min(w) * 0.94;
-        if n > 1 {
-            f.push(Cyl, [0.0, y0 + hy * 0.2, 0.0], [l - slot, rmax * 0.5, rmax * 0.5], trim, false);
-        }
-        for i in 0..n {
-            f.drum(-l / 2.0 + (i as f64 + 0.5) * slot, 0.0, d, y0, hy * if i % 2 == 1 { 0.82 } else { 1.0 }, col, lit);
-        }
-    };
-    // two pods side by side on a node
-    let twin = |f: &mut Form, p: FormPrim, col: V3| {
-        let (rr, d) = ((hy / 2.0).min(w / 4.0), (l * 0.3).min(w * 0.5));
-        for sg in [-1.0, 1.0] {
-            f.vessel(p, 0.0, l - 1f64.min(l * 0.1), rr, y0 + rr, sg * w / 4.0, col, 1, false);
-        }
-        f.push(Disc, [0.0, y0 + rr * 0.85, 0.0], [d, rr * 1.7, d], trim, false);
-        f.push(Disc, [0.0, y0 + rr * 1.73, 0.0], [d * 0.3, rr * 0.06, d * 0.3], fin.glow, true);
-    };
+    let (hull, hull2, trim, kind) = (pick(fin.hull, hh(91)), pick(fin.hull, hh(93)), pick(fin.trim, hh(92)), ((hh(90) * 3.0).floor() as usize).min(2));
+    let mut f = Form { out: Vec::new(), l, w, y0, hy, hull, hull2, trim, glow: fin.glow, hh };
     match wing {
+        // hab blocks
         "A" => match kind {
-            0 => {
-                // a hab capsule, a light band at its middle
-                f.vessel(Cyl, 0.0, l - 1f64.min(l * 0.1), rmax, y0 + rmax, 0.0, hull, 2, false);
-                f.push(Cyl, [0.0, y0 + rmax, 0.0], [0.25f64.min(l * 0.03), 2.0 * rmax, 2.0 * rmax], CYAN, true);
-            }
-            1 => twin(&mut f, Cyl, hull),
-            _ => drums(&mut f, hull, true),
+            0 => f.cluster(3, 1.2, 0.5, 0.9, false),
+            1 => f.terrace(),
+            _ => f.segments(false),
         },
+        // office armour: a finer, lower cluster
         "B" => match kind {
-            0 => f.vessel(Cyl8, 0.0, l - 0.8f64.min(l * 0.08), rmax, y0 + rmax, 0.0, hull, 1, true), // a faceted pod with two light belts
-            1 => drums(&mut f, hull, true),
-            _ => {
-                // a faceted hull with a dorsal turret
-                let rr = (hy * 0.35).min(w / 2.0);
-                let (yt, d) = (y0 + 1.8 * rr, (l * 0.4).min(w * 0.6));
-                f.vessel(Cyl8, 0.0, l - 0.8f64.min(l * 0.08), rr, y0 + rr, 0.0, hull, 2, false);
-                f.drum(0.0, 0.0, d, yt, h - yt, hull, true);
-            }
+            0 => f.cluster(4, 0.9, 0.45, 0.75, false),
+            1 => f.segments(false),
+            _ => f.terrace(),
         },
+        // cargo: colour by kind of goods
         "C" => {
-            // cargo: colour by kind of goods
-            let gantry = kind == 2 && hy > 1.6;
-            let hc = if gantry { hy - 0.4 } else { hy };
             if kind == 1 {
-                // a row of silos
-                let nx = ((l / 4.2).floor().clamp(1.0, 8.0)) as usize;
-                let nz = ((w / 4.2).floor().clamp(1.0, 3.0)) as usize;
-                let (cx, cz) = (l / nx as f64, w / nz as f64);
-                let d = cx.min(cz) * 0.9;
-                for i in 0..nx {
-                    for k in 0..nz {
-                        let (x, z) = (-l / 2.0 + (i as f64 + 0.5) * cx, -w / 2.0 + (k as f64 + 0.5) * cz);
-                        let hs = hy * (0.6 + 0.3 * hh(40 + i as i64 * 7 + k as i64));
-                        f.push(Disc, [x, y0 + hs / 2.0, z], [d, hs, d], pick(&CARGO, hh(60 + i as i64 * 11 + k as i64 * 3)), false);
-                        f.push(Disc, [x, y0 + hs + hy * 0.04, z], [d * 0.55, hy * 0.08, d * 0.55], trim, false);
-                    }
-                }
+                f.cluster(4, 1.0, 0.4, 0.9, true); // crate bays
             } else {
                 // containers stacked in rows, under a gantry on some blocks
-                let nx = ((l / 3.1).floor().clamp(1.0, 8.0)) as usize;
+                let gantry = kind == 2 && hy > 1.6;
+                let fc = if gantry { (hy - 0.4) / hy } else { 1.0 };
+                let pw = if gantry { 0.3f64.min(l * 0.04) } else { 0.0 };
+                let lc = l - 2.0 * pw;
+                let nx = ((lc / 3.1).floor().clamp(1.0, 8.0)) as usize;
                 let nz = ((w / 4.8).floor().clamp(1.0, 4.0)) as usize;
-                let ny = ((hc / 2.7).floor().clamp(1.0, 4.0)) as usize;
-                let (cx, cz, cyh) = (l / nx as f64, w / nz as f64, hc / ny as f64);
+                let ny = ((hy * fc / 2.7).floor().clamp(1.0, 4.0)) as usize;
+                let (cx, cz) = (lc / nx as f64, w / nz as f64);
                 for i in 0..nx {
                     for k in 0..nz {
                         let stack = 1 + (hh(40 + i as i64 * 7 + k as i64) * ny as f64).floor() as usize;
+                        let (x0, z0) = (-lc / 2.0 + i as f64 * cx, -w / 2.0 + k as f64 * cz);
                         for j in 0..stack {
                             let col = pick(&CARGO, hh(60 + i as i64 * 11 + k as i64 * 3 + j as i64));
-                            f.push(Bx, [-l / 2.0 + (i as f64 + 0.5) * cx, y0 + (j as f64 + 0.5) * cyh, -w / 2.0 + (k as f64 + 0.5) * cz], [cx * 0.9, cyh * 0.92, cz * 0.9], col, false);
+                            f.bx(x0, x0 + cx, z0, z0 + cz, fc * j as f64 / ny as f64, fc * (j as f64 + 1.0) / ny as f64, col, false);
                         }
                     }
                 }
                 if gantry {
-                    let pw = 0.3f64.min(l * 0.04);
-                    for sg in [-1.0, 1.0] {
-                        f.push(Bx, [sg * (l / 2.0 - pw / 2.0), y0 + hy / 2.0, 0.0], [pw, hy, w * 0.96], trim, false);
-                    }
-                    f.push(Bx, [0.0, h - 0.15, 0.0], [l - 2.0 * pw, 0.3, 0.5f64.min(w * 0.2)], trim, false);
+                    f.bx(-l / 2.0, -l / 2.0 + pw, -w / 2.0, w / 2.0, 0.0, 1.0, trim, false);
+                    f.bx(l / 2.0 - pw, l / 2.0, -w / 2.0, w / 2.0, 0.0, 1.0, trim, false);
+                    let bz = 0.25f64.min(w * 0.1);
+                    f.bx(-l / 2.0 + pw, l / 2.0 - pw, -bz, bz, 1.0 - 0.3 / hy, 1.0, trim, false);
                 }
             }
         }
+        // hab blocks, banded
         "D" => match kind {
-            0 => {
-                // banded cylinder modules joined end to end
-                let n = if l > 24.0 { 3 } else if l > 8.0 { 2 } else { 1 };
-                let gap = if n > 1 { 0.8f64.min(l * 0.05) } else { 0.0 };
-                let seg = (l - gap * (n - 1) as f64) / n as f64;
-                let (r, cy) = (rmax * 0.92, y0 + rmax);
-                for i in 0..n {
-                    let x = -l / 2.0 + i as f64 * (seg + gap) + seg / 2.0;
-                    f.push(Cyl, [x, cy, 0.0], [seg, 2.0 * r, 2.0 * r], hull, false);
-                    let bw = 0.5f64.min(seg * 0.1);
-                    f.push(Cyl, [x - seg / 2.0 + bw / 2.0, cy, 0.0], [bw, 2.0 * rmax, 2.0 * rmax], trim, false);
-                    if i < n - 1 {
-                        f.push(Cyl, [x + seg / 2.0 + gap / 2.0, cy, 0.0], [gap, r, r], GUN, false);
-                    }
-                }
-            }
-            1 => drums(&mut f, hull, false),
-            _ => twin(&mut f, Cyl8, hull),
+            0 => f.segments(true),
+            1 => f.cluster(4, 0.9, 0.4, 0.8, false),
+            _ => f.terrace(),
         },
         "E" => match kind {
             0 => {
-                // a foundry hull: eight-sided, framed, a furnace mouth at each end, radiator fins along its back
-                f.push(Cyl8, [0.0, y0 + hy * 0.39, 0.0], [l * 0.8, hy * 0.78, w * 0.9], hull, false);
-                for i in -1..=1 {
-                    f.push(Cyl8, [i as f64 * l * 0.26, y0 + hy * 0.42, 0.0], [0.4f64.min(l * 0.04), hy * 0.84, w * 0.97], trim, false);
-                }
+                // a foundry: the hull, a furnace housing with a lit mouth at each end, radiator fins on its back
+                f.bx(-l * 0.42, l * 0.42, -w / 2.0, w / 2.0, 0.0, 0.7, hull, false);
                 for sg in [-1.0, 1.0] {
-                    f.push(Cyl8, [sg * l * 0.44, y0 + hy * 0.39, 0.0], [l * 0.08, hy * 0.6, w * 0.7], CARBON, false);
-                    f.push(Cyl8, [sg * l * 0.4875, y0 + hy * 0.39, 0.0], [l * 0.015, hy * 0.28, w * 0.3], AMBER, true);
+                    let (a, c, d) = (sg * l * 0.42, sg * l * 0.485, sg * l * 0.5);
+                    f.bx(a.min(c), a.max(c), -w * 0.35, w * 0.35, 0.0, 0.5, CARBON, false);
+                    f.bx(c.min(d), c.max(d), -w * 0.15, w * 0.15, 0.12, 0.38, AMBER, true);
                 }
                 let n = ((l * 0.6 / 0.8).floor().clamp(1.0, 14.0)) as usize;
                 let slot = l * 0.6 / n as f64;
+                let fw = 0.06f64.min(slot * 0.25);
                 for i in 0..n {
-                    f.push(Bx, [-l * 0.3 + (i as f64 + 0.5) * slot, y0 + hy * 0.88, 0.0], [0.12f64.min(slot * 0.5), hy * 0.2, w * 0.5], FIN, false);
+                    let x = -l * 0.3 + (i as f64 + 0.5) * slot;
+                    f.bx(x - fw, x + fw, -w * 0.25, w * 0.25, 0.7, 0.9, FIN, false);
                 }
-                f.push(Bx, [0.0, y0 + hy * 0.795, 0.0], [l * 0.6, hy * 0.03, w * 0.06], AMBER, true);
+                f.bx(-l * 0.3, l * 0.3, -w * 0.03, w * 0.03, 0.7, 0.73, AMBER, true);
             }
             1 => {
-                // a manifold with heat stacks
+                // a manifold with heat stacks: a slab, square stacks on it, a duct between them
                 let n = if l > 2.4 * w { 3 } else if l > 1.4 * w { 2 } else { 1 };
                 let slot = l / n as f64;
                 let d = slot.min(w) * 0.8;
-                f.push(Bx, [0.0, y0 + hy * 0.12, 0.0], [l * 0.96, hy * 0.24, w * 0.8], hull, false);
+                f.bx(-l / 2.0, l / 2.0, -w / 2.0, w / 2.0, 0.0, 0.25, hull, false);
+                if n > 1 {
+                    f.bx(-l / 2.0 + slot / 2.0, l / 2.0 - slot / 2.0, -w * 0.2, w * 0.2, 0.25, 0.45, trim, false);
+                }
                 for i in 0..n {
-                    f.drum(-l / 2.0 + (i as f64 + 0.5) * slot, 0.0, d, y0 + hy * 0.24, hy * if i % 2 == 1 { 0.6 } else { 0.76 }, hull, true);
+                    let x = -l / 2.0 + (i as f64 + 0.5) * slot;
+                    let ft = if i % 2 == 1 { 0.75 } else { 0.95 };
+                    f.bx(x - d / 2.0, x + d / 2.0, -d / 2.0, d / 2.0, 0.25, ft, hull2, false);
+                    f.bx(x - d * 0.25, x + d * 0.25, -d * 0.06, d * 0.06, ft, ft + 0.03, AMBER, true);
                 }
             }
             _ => {
-                // a press hull with a tank along each side
-                let rr = (w * 0.12).min(hy * 0.25);
-                f.push(Cyl8, [0.0, y0 + hy * 0.45, 0.0], [l * 0.9, hy * 0.9, w * 0.5], hull, false);
+                // a press: the hull, a low tank block along each side, a housing at each end
+                f.bx(-l * 0.45, l * 0.45, -w * 0.25, w * 0.25, 0.0, 0.9, hull, false);
                 for sg in [-1.0, 1.0] {
-                    f.push(Cyl8, [sg * l * 0.46, y0 + hy * 0.45, 0.0], [l * 0.06, hy * 0.6, w * 0.34], CARBON, false);
-                    f.vessel(Cyl, 0.0, l * 0.7, rr, y0 + rr, sg * (w / 2.0 - rr), trim, 2, false);
+                    let (za, zb, xa, xb) = (sg * w * 0.25, sg * w / 2.0, sg * l * 0.45, sg * l / 2.0);
+                    f.bx(-l * 0.35, l * 0.35, za.min(zb), za.max(zb), 0.0, 0.5, trim, false);
+                    f.bx(xa.min(xb), xa.max(xb), -w * 0.17, w * 0.17, 0.0, 0.6, CARBON, false);
                 }
-                f.push(Bx, [0.0, y0 + hy * 0.93, 0.0], [l * 0.4, hy * 0.06, w * 0.05], AMBER, true);
+                f.bx(-l * 0.2, l * 0.2, -w * 0.025, w * 0.025, 0.9, 0.96, AMBER, true);
             }
         },
         "F" => match kind {
             0 => {
-                // two tanks along the block, radiator fins across its far end
-                let (r, tl) = ((hy / 2.0).min(w / 4.0) * 0.9, l * 0.55);
-                for sg in [-1.0, 1.0] {
-                    f.push(Cyl, [-l / 2.0 + tl / 2.0 + l * 0.03, y0 + r, sg * w / 4.0], [tl, 2.0 * r, 2.0 * r], hull, false);
-                }
+                // two tank blocks side by side, radiator fins across the far end
+                f.bx(-l * 0.47, l * 0.08, -w / 2.0, 0.0, 0.0, 0.8, hull, false);
+                f.bx(-l * 0.47, l * 0.08, 0.0, w / 2.0, 0.0, 0.62, hull2, false);
                 let n = ((l * 0.35 / 0.9).floor().max(1.0)) as usize;
                 let slot = l * 0.35 / n as f64;
+                let fw = 0.06f64.min(slot * 0.25);
+                f.bx(l * 0.08, l / 2.0, -w * 0.45, w * 0.45, 0.0, 0.12, trim, false);
                 for i in 0..n {
-                    f.push(Bx, [l / 2.0 - l * 0.35 + (i as f64 + 0.5) * slot, y0 + hy * 0.45, 0.0], [0.12f64.min(slot * 0.5), hy * 0.9, w * 0.9], FIN, false);
+                    let x = l * 0.15 + (i as f64 + 0.5) * slot;
+                    f.bx(x - fw, x + fw, -w * 0.45, w * 0.45, 0.12, 0.9, FIN, false);
                 }
             }
-            1 => drums(&mut f, hull, false), // a tank farm
+            1 => f.cluster(3, 1.3, 0.5, 0.92, false), // a tank farm of tank blocks
             _ => {
-                // a heat exchanger: plates across a core pipe
+                // a heat exchanger: plates across a core block
                 let n = ((l / 0.7).floor().clamp(2.0, 24.0)) as usize;
                 let slot = l * 0.9 / n as f64;
-                f.push(Cyl, [0.0, y0 + hy / 2.0, 0.0], [l * 0.98, rmax * 0.6, rmax * 0.6], hull, false);
+                let fw = 0.05f64.min(slot * 0.2);
+                f.bx(-l * 0.49, l * 0.49, -w * 0.15, w * 0.15, 0.0, 0.8, hull, false);
                 for i in 0..n {
-                    f.push(Bx, [-l * 0.45 + (i as f64 + 0.5) * slot, y0 + hy / 2.0, 0.0], [0.1f64.min(slot * 0.4), hy * 0.96, w * 0.96], if i % 4 == 0 { trim } else { FIN }, false);
+                    let x = -l * 0.45 + (i as f64 + 0.5) * slot;
+                    f.bx(x - fw, x + fw, -w * 0.48, w * 0.48, 0.0, 0.98, if i % 4 == 0 { trim } else { FIN }, false);
                 }
             }
         },
         _ => {}
     }
     f.out
+}
+
+/// One block of a wing's hull cladding (scene.js `hullCells`): s0..s1 m along the surface, d0..d1 m across it,
+/// `h` m high off it; `tone` 0 the wing's plating, 1 a darker plate, 2 a lighter plate, 3 the wing's second
+/// finish, 4 a dark recess (a conduit channel, the lowest).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct HullCell {
+    pub s0: f64,
+    pub s1: f64,
+    pub d0: f64,
+    pub d1: f64,
+    pub h: f64,
+    pub tone: u8,
+}
+
+const HULL_STEP: [f64; 4] = [0.25, 0.4, 0.62, 1.0];
+/// How high the blocks stand off a wing's face, and off its long side (scene.js HULL.FACE_TALL, SIDE_TALL; m).
+pub const FACE_TALL: f64 = 0.5;
+pub const SIDE_TALL: f64 = 1.6;
+
+/// The surface S m along by D m across cut into bands across and cells along, so every point of it is under
+/// exactly one cell (operator 2026-12-09: the wing's own shell is clad in attached blocks, no smooth band and no
+/// round rail). No cell stands higher than `tall`.
+pub fn hull_cells(s_len: f64, d_len: f64, hh: &dyn Fn(i64) -> f64, tall: f64) -> Vec<HullCell> {
+    let (s_len, d_len) = (if s_len.is_finite() { s_len.max(0.2) } else { 0.2 }, if d_len.is_finite() { d_len.max(0.2) } else { 0.2 });
+    let nb = ((d_len / 4.5).round().clamp(1.0, 12.0)) as i64;
+    let edge = |j: i64| if j <= 0 { 0.0 } else if j >= nb { d_len } else { (j as f64 + (hh(j) - 0.5) * 0.6) * d_len / nb as f64 };
+    let (mut out, mut k) = (Vec::new(), 16i64);
+    for j in 0..nb {
+        let (d0, d1) = (edge(j), edge(j + 1));
+        let mut s = 0.0;
+        while s < s_len {
+            let len = 3.0 + 6.0 * hh(k);
+            let s1 = if s_len - (s + len) < 3.0 { s_len } else { s + len };
+            let (v, w) = (hh(k + 1), hh(k + 2));
+            k += 3;
+            let tone: u8 = if v < 0.1 { 4 } else if v < 0.24 { 3 } else if v < 0.42 { 1 } else if v < 0.58 { 2 } else { 0 };
+            let h = if tone == 4 { tall * 0.12 } else { tall * HULL_STEP[((w * 4.0).floor() as usize).min(3)] };
+            out.push(HullCell { s0: s, s1, d0, d1, h, tone });
+            s = s1;
+        }
+    }
+    out
 }
 
 /// The tone of a block's armour body (a wing with no form).
@@ -498,6 +574,54 @@ mod props {
                 prop_assert!(p.c[1] - p.s[1] / 2.0 >= -EPS && p.c[1] + p.s[1] / 2.0 <= h + EPS, "{w}: part {:?} leaves the block's height", p);
                 prop_assert!(p.s.iter().all(|x| *x >= 0.0 && x.is_finite()), "{w}: part {:?} has a bad size", p);
             }
+        }
+
+        /// P-VIEW-04 (operator 2026-12-09, "attached type shape"): every part is a box, and every part stands on
+        /// the mount line or on another part it touches.
+        #[test]
+        fn a_form_is_attached(w in prop::sample::select(vec!["A", "B", "C", "D", "E", "F"]), l in 0.2f64..60.0, wd in 0.2f64..40.0, h in 0.2f64..30.0, hs in prop::collection::vec(0.0f64..1.0, 128)) {
+            let hh = |k: i64| hs[(k.unsigned_abs() as usize) % hs.len()];
+            const EPS: f64 = 1e-9;
+            let parts = block_form(w, l, wd, h, &hh);
+            prop_assert!(!parts.is_empty());
+            // P-VIEW-06 (operator 2026-12-09): no white and no light grey: a surface is never both light and neutral
+            for p in parts.iter().filter(|p| !p.glow) {
+                let (mx, mn) = (p.col.iter().cloned().fold(0.0, f64::max), p.col.iter().cloned().fold(1.0, f64::min));
+                prop_assert!(mx <= 0.82 && !(mx > 0.6 && mx - mn < 0.08), "{w}: part {:?} is white or light grey", p);
+            }
+            let y0 = FORM_SKIRT.min(h * 0.4);
+            let (lo, hi) = (|p: &FormPart, d: usize| p.c[d] - p.s[d] / 2.0, |p: &FormPart, d: usize| p.c[d] + p.s[d] / 2.0);
+            for (i, p) in parts.iter().enumerate() {
+                prop_assert_eq!(p.prim, FormPrim::Box);
+                let stands = (lo(p, 1) - y0).abs() <= EPS || parts.iter().enumerate().any(|(j, o)| j != i
+                    && lo(o, 1) <= lo(p, 1) + EPS && hi(o, 1) >= lo(p, 1) - EPS
+                    && [0usize, 2].iter().all(|&d| lo(o, d) <= hi(p, d) + EPS && hi(o, d) >= lo(p, d) - EPS));
+                prop_assert!(stands, "{w}: part {i} {:?} floats", p);
+            }
+        }
+
+        /// P-VIEW-05: a wing's hull blocks cover their surface wall to wall: no gap, no overlap, heights in (0, tall].
+        #[test]
+        fn hull_blocks_cover_their_surface(s_len in 0.2f64..900.0, d_len in 0.2f64..80.0, tall in 0.05f64..4.0, hs in prop::collection::vec(0.0f64..1.0, 128)) {
+            let hh = |k: i64| hs[(k.unsigned_abs() as usize) % hs.len()];
+            const EPS: f64 = 1e-9;
+            let cells = hull_cells(s_len, d_len, &hh, tall);
+            prop_assert!(!cells.is_empty());
+            let (mut area, mut d, mut s) = (0.0, 0.0, 0.0);
+            for (i, c) in cells.iter().enumerate() {
+                prop_assert!(c.s1 > c.s0 && c.d1 > c.d0 && c.h > 0.0 && c.h <= tall + EPS && c.tone <= 4, "cell {i} {:?}", c);
+                if c.s0 == 0.0 {
+                    // a new band starts where the last ended, after the last ran to S
+                    prop_assert!((c.d0 - d).abs() <= EPS && (i == 0 || (s - s_len).abs() <= EPS), "band at cell {i} {:?}", c);
+                } else {
+                    prop_assert!((c.s0 - s).abs() <= EPS && (c.d1 - d).abs() <= EPS, "cell {i} {:?} leaves a gap", c);
+                }
+                d = c.d1;
+                s = c.s1;
+                area += (c.s1 - c.s0) * (c.d1 - c.d0);
+            }
+            prop_assert!((s - s_len).abs() <= EPS && (d - d_len).abs() <= EPS);
+            prop_assert!((area - s_len * d_len).abs() <= 1e-6 * (1.0 + s_len * d_len));
         }
 
         #[test]

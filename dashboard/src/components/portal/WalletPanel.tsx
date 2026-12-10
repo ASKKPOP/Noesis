@@ -423,7 +423,7 @@ export function WalletPanel() {
                         display: 'inline-block',
                         marginTop: 20,
                         background: 'var(--terracotta)',
-                        color: '#faf6ec',
+                        color: 'var(--on-accent)',
                         borderRadius: 4,
                         padding: '9px 22px',
                         fontSize: 13,
@@ -614,7 +614,7 @@ export function WalletPanel() {
                         disabled={isSending}
                         style={{
                             background: isSending ? 'rgba(184,84,47,0.60)' : 'var(--terracotta)',
-                            color: '#faf6ec',
+                            color: 'var(--on-accent)',
                             border: 'none',
                             borderRadius: 4,
                             padding: '11px 20px',

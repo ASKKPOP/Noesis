@@ -237,6 +237,14 @@ pub fn build_router_with(llm: &LlmSettings, config: &Object, grid_tiers: Option<
     Ok(Router { small: make(small)?, primary: make(primary)?, large: make(large)? })
 }
 
+/// D-APP-19: the router a Brain that joined its Grid while running thinks with — the Grid's model choice
+/// (`grid_tier_models`), with the launch's context window (D-MIND-15).
+pub fn grid_router(settings: &Settings, tiers: &[Value; 3], context_tokens: Option<usize>) -> Result<Router, String> {
+    let mut router = build_router_with(&settings.llm, &parse_yaml(&settings.yaml)?, Some(tiers))?;
+    router.set_context(context_tokens);
+    Ok(router)
+}
+
 /// What a chat turn comes to.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ChatAnswer {
@@ -285,7 +293,10 @@ pub struct Brain {
     pub scratch: Option<Mutex<Connection>>,
     /// The mood: chat moves it, `/local/state` reports it.
     pub thymos: Mutex<ThymosTracker>,
+    /// The launch's own models. A model call goes through `router()`, which is the Grid's choice once joined.
     pub llm: Router,
+    /// D-APP-19: the Grid's model choice, set when the Nous joins its Grid while the Brain runs; unset, the launch's.
+    pub grid_llm: std::sync::OnceLock<Router>,
     /// The goals: the tick evolves them, chat and `/local/state` read them.
     pub telos: Mutex<TelosManager>,
     /// What the tick keeps between ticks (`tick.rs`).
@@ -371,6 +382,7 @@ impl Brain {
             hooks: std::sync::OnceLock::new(),
             tools: std::sync::OnceLock::new(),
             grid: std::sync::OnceLock::new(),
+            grid_llm: std::sync::OnceLock::new(),
             team: std::sync::OnceLock::new(),
             helper_running: tokio::sync::Mutex::new(()),
             chat_stop: AtomicBool::new(false),
@@ -390,6 +402,20 @@ impl Brain {
             scratch,
             llm,
         })
+    }
+
+    /// The models a call thinks with: the Grid's choice once the Nous joined its Grid, else the launch's (D-APP-19).
+    pub fn router(&self) -> &Router {
+        self.grid_llm.get().unwrap_or(&self.llm)
+    }
+
+    /// D-APP-19: the Nous joins its Grid while the Brain runs — the Grid's models first, then the link (ticks,
+    /// presence, the Grid's tools in chat). Once only; `false` when it was already joined.
+    pub fn attach_grid(&self, link: Arc<crate::grid::GridLink>, router: Router) -> bool {
+        if self.grid.get().is_some() || self.grid_llm.set(router).is_err() {
+            return false;
+        }
+        self.grid.set(link).is_ok()
     }
 
     /// A system prompt as it leaves for the model (D-MIND-12): the call's own prompt and notes, then the home
@@ -452,6 +478,9 @@ impl Brain {
     /// Nous's system prompt, the mood settles, and an answered turn is kept as a memory.
     /// Nothing reaches the Grid. A model failure leaves the mood unsettled and no memory.
     pub async fn chat(&self, request: &ChatRequest) -> ChatAnswer {
+        if let Some(why) = self.router().blind_to(&request.images).await {
+            return ChatAnswer::ModelFailed(why);
+        }
         let location = self.place();
         let system = {
             let telos = self.lock_telos().clone();
@@ -472,9 +501,10 @@ impl Brain {
             temperature: CHAT_TEMPERATURE,
             max_tokens: CHAT_MAX_TOKENS,
             think: Some(true),
+            images: request.images.clone(),
             ..Options::default()
         };
-        let reply = match self.llm.generate(&prompt, &options).await {
+        let reply = match self.router().generate(&prompt, &options).await {
             Ok(reply) => reply,
             Err(Failure::Llm(why)) => return ChatAnswer::ModelFailed(why),
             Err(Failure::Crash(_)) => return ChatAnswer::Crash,
@@ -495,9 +525,9 @@ impl Brain {
     /// what the window leaves beside `fixed` (the system prompt as sent, the prompt without history, the tool
     /// specs) and the reply's `max_tokens`; without one, as the app sent it.
     pub(crate) async fn chat_history(&self, history: &[(chat::Role, String)], fixed: &[&str], max_tokens: i64) -> Vec<(chat::Role, String)> {
-        let Some(window) = self.llm.window() else { return history.to_vec() };
+        let Some(window) = self.router().window() else { return history.to_vec() };
         let budget = noesis_brain::compact::budget(window, fixed, max_tokens.max(0) as usize);
-        let summarise = |prompt: String| crate::compact::summarise(&self.llm, prompt);
+        let summarise = |prompt: String| crate::compact::summarise(self.router(), prompt);
         crate::compact::compact_history(history, budget, noesis_brain::compact::summary_room(window), crate::compact::SUMMARY_TIMEOUT, summarise).await
     }
 
@@ -638,6 +668,9 @@ impl Brain {
     /// the turn; it is the reply), and `request_chat_stop` ends the turn before its next tool.
     pub async fn chat_turn_with(self: &Arc<Self>, request: &ChatRequest, events: Option<Arc<dyn Fn(Value) + Send + Sync>>) -> (ChatAnswer, Vec<Value>) {
         self.chat_stop.store(false, std::sync::atomic::Ordering::SeqCst);
+        if let Some(why) = self.router().blind_to(&request.images).await {
+            return (ChatAnswer::ModelFailed(why), Vec::new());
+        }
         let setting = lock(&self.pending_setting).take().map(|(s, v)| crate::own_tools::Change::Setting(s, v));
         let connector = lock(&self.pending_connector).take().map(crate::own_tools::Change::Connector);
         if let (Some(change), Some(emit)) = (connector.or(setting), &events) {
@@ -776,7 +809,7 @@ impl Brain {
             Some(lead) => lead,
             None => &*tools,
         };
-        let history = match self.llm.window() {
+        let history = match self.router().window() {
             Some(_) => {
                 let specs = crate::compact::specs_text(&crate::tool_loop::ToolSet::specs(&crate::tool_loop::WithSkill::new(self, offered)));
                 let fixed = [self.with_home(&system), chat::tool_prompt(&self.nous.psyche.name, &[], &request.text, on_grid), specs];
@@ -796,8 +829,9 @@ impl Brain {
             on_event: events.as_ref().map(|_| &emit as &(dyn Fn(Value) + Send + Sync)),
             should_stop: Some(&*should_stop),
             on_call: Some(&lead_record),
+            images: &request.images,
         };
-        let result = crate::tool_loop::run_tools_with(self, &self.llm, offered, &system, &user, chat::CHAT_TOOL_TURNS, seen, &hooks).await;
+        let result = crate::tool_loop::run_tools_with(self, self.router(), offered, &system, &user, chat::CHAT_TOOL_TURNS, seen, &hooks).await;
         // the Grid's audit chain gets the digests, also when the turn then fails
         let actions = std::mem::take(&mut lock(&to_grid).1);
         if let (Some(link), false) = (&link, actions.is_empty()) {
@@ -860,9 +894,10 @@ impl Brain {
             temperature: CHAT_TEMPERATURE,
             max_tokens: CHAT_MAX_TOKENS,
             think: Some(true),
+            images: request.images.clone(),
             ..Options::default()
         };
-        let reply = match self.llm.generate(&prompt, &options).await {
+        let reply = match self.router().generate(&prompt, &options).await {
             Ok(reply) => reply,
             Err(Failure::Llm(why)) => return (ChatAnswer::ModelFailed(why), Vec::new()),
             Err(Failure::Crash(_)) => return (ChatAnswer::Crash, Vec::new()),

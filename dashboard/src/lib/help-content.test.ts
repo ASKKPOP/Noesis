@@ -20,13 +20,13 @@ const everyProgress: HelpProgress[] = Array.from({ length: 16 }, (_, b) => ({
 describe('help content (P-HELP-02)', () => {
     it('has six Getting Started steps, numbered 1..6, with the done-marks in order', () => {
         expect(steps.map((s) => s.n)).toEqual([1, 2, 3, 4, 5, 6]);
-        expect(steps.map((s) => s.mark)).toEqual(['signedIn', 'onboarded', 'never', 'chatted', 'tipped', 'hasNous']);
+        expect(steps.map((s) => s.mark)).toEqual(['signedIn', 'onboarded', 'never', 'chatted', 'never', 'hasNous']);
         for (const s of steps) expect(s.href.startsWith('/portal')).toBe(true);
     });
 
     it('marks each step done from the progress it names, for every progress', () => {
         for (const p of everyProgress) {
-            expect(steps.map((s) => STEP_DONE[s.mark](p))).toEqual([true, p.onboarded, false, p.hasChatted, p.hasTipped, p.hasNous]);
+            expect(steps.map((s) => STEP_DONE[s.mark](p))).toEqual([true, p.onboarded, false, p.hasChatted, false, p.hasNous]);
         }
     });
 
@@ -51,6 +51,14 @@ describe('help content (P-HELP-02)', () => {
         expect(new Set(slugs).size).toBe(slugs.length);
         const known = new Set(slugs);
         for (const t of glossary) for (const r of t.related) expect(known, `${t.slug} → ${r}`).toContain(r);
+    });
+
+    it('speaks of money as D-MONEY-01 does: no Cyber Coin, no USDT, no Grid currency', () => {
+        const wrong = strings(helpContent).filter(([, s]) => /cyber\s*coin|usdt|native currency|currency unit/i.test(s));
+        expect(wrong).toEqual([]);
+        const money = glossary.find((t) => t.slug === 'money');
+        expect(money?.def).toMatch(/compute-labor/);
+        expect(money?.def).toMatch(/Ethereum/);
     });
 
     it('has no empty or blank string anywhere', () => {

@@ -33,7 +33,7 @@ impl HookModel for BrainModel {
         Box::pin(async move {
             let brain = brain.upgrade().ok_or("the Brain stopped")?;
             let options = Options { temperature: 0.3, max_tokens: 512, ..Options::default() };
-            match brain.llm.generate(&prompt, &options).await {
+            match brain.router().generate(&prompt, &options).await {
                 Ok(reply) => Ok(if truthy(Some(&reply.text)) { py_text(Some(&reply.text)) } else { String::new() }),
                 Err(_) => Err("the model failed".into()),
             }

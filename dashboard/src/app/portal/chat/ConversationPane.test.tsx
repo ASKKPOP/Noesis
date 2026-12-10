@@ -11,9 +11,23 @@ describe('ConversationPane', () => {
                 isLoading={false}
                 error={null}
                 onSend={() => undefined}
-                onTipConfirmed={() => undefined}
             />,
         );
         expect(container).toBeDefined();
+    });
+    it('has a send button and no tip button when a Nous is selected (D-MONEY-01: the Portal sends no tips)', () => {
+        // jsdom has no scrollIntoView; MessageList calls it on mount.
+        Element.prototype.scrollIntoView = () => undefined;
+        const { queryByLabelText } = render(
+            <ConversationPane
+                selectedNousId="sophia"
+                messages={[]}
+                isLoading={false}
+                error={null}
+                onSend={() => undefined}
+            />,
+        );
+        expect(queryByLabelText('Send message')).not.toBeNull();
+        expect(queryByLabelText('Send tip')).toBeNull();
     });
 });

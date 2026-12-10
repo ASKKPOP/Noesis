@@ -44,6 +44,62 @@ Every part still lies inside its block. Lights are thin: a belt on a capsule or 
 lines below that say "white cylinder" (wing A) and "armoured blocks" (wing E) describe the first design; the table
 above is what is drawn now.
 
+## 2026-12-09: attached blocks, no cylindrical shape (D-V3-57)
+
+Operator: "Do not use cylindrical shape, instead use attached type shape", with one reference (a ring station whose
+hull is a crust of joined blocks of many heights, over a planet; style only). Then, of a screenshot of the built wing
+modules (drums, capsules and banded cylinders standing apart on their mounts): "for this". Then, of a wing's smooth
+shell with its round edge rails, circled: "also this part".
+
+What the reference shows: no round volume anywhere on the ring; blocks of different footprints and heights that share
+walls; light plating with dark recessed channels between and across blocks; small lights only.
+
+What changed in the drawing (the model did not):
+
+| Wing | Forms (one per block, by the block's hash), boxes only |
+|------|----------------------------------------------------------|
+| A | a cluster of hab blocks; terraces; segments wall to wall with a ridge |
+| B | a finer, lower armour cluster; segments with a ridge; terraces |
+| C | stacked containers; crate bays; containers under a gantry |
+| D | banded segments; a fine cluster; terraces |
+| E | a foundry hull with furnace housings and fins; a manifold slab with square heat stacks; a press hull with side tank blocks |
+| F | two tank blocks and radiator fins; a tank farm of tank blocks; a heat exchanger |
+
+- A cluster cuts the block's footprint into up to 8 or 16 cells that share walls; each cell is a box of its own
+  height, some with a smaller box set flush into a corner of its top; one thin light on the highest top.
+- The wing's shell: both faces and both long sides are clad in blocks wall to wall (`hullCells`): bands across, cells
+  3 to 9 m along, up to 0.5 m off a face and 1.6 m off a side. Tones: the wing's plating, a darker plate, a lighter
+  plate, its second finish, a dark recess (a conduit channel, the lowest).
+- The round trim rail along each long corner of a wing is removed.
+- A built parcel shows a thin work light through the side blocks (the side band under them carried it before).
+- Not changed: spine, hub, spokes, operations ring, government core. The finishes of D-V3-55 stay.
+
+Properties (drawing, class C; tests on generated inputs in both viewers): P-VIEW-04 every form part is a box and
+stands on the mount line or on another part it touches; P-VIEW-05 the hull cells cover their surface with no gap and
+no overlap. The lines above this section that name capsules, pods, drums, silos and cylinders describe the 2026-12-08
+design; this table is what is drawn now.
+
+## 2026-12-09: the image's colours, no white and no light grey (D-V3-58)
+
+Operator, with the same reference image: "all surface color / base color do not use white or light gray all of them,
+use attached image color". The reference in sunlight reads as warm sand plates, taupe and umber in half shade,
+charcoal and soot in the recesses, and small rust and red marks.
+
+| Tone | sRGB | Used for |
+|------|------|----------|
+| sunlit sand | `#c9c3b6` | radiators, core decks, lightest plating (wing A), detail "white" finish |
+| sand | `#b0aa9d` | spine and hub hull, spokes, plant modules, detail plates, wing F plating |
+| taupe | `#8a877c` | wing D plating, outer deck, craft |
+| umber | `#605f57` | dark hull, wing A second finish |
+| charcoal | `#363732` | wing E plating, armour |
+| soot | `#1f1e1c` | recessed channels, carbon parts |
+| rust | `#a8502c` | second finish of wings B and E, foil, bands |
+| oxide red | `#8c4033` | wing C second finish, oxide parts |
+
+The finish names of D-V3-55 are kept in the code; their tones are now from this table. Cargo colours (wing C only) are
+rust, burnt orange, oxide red, sand, taupe, umber and soot. Lights are unchanged. Rooms inside are unchanged. The lines
+above that name white, ivory, light grey, slate, teal and gold describe the 2026-12-08 finishes.
+
 ## Each wing: purpose, then what its outside needs, then the design
 
 **Wing A · residential (36 homes): hab wing.** Purpose: private homes of single Nous. The outside must show

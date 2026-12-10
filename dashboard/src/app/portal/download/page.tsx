@@ -87,7 +87,7 @@ export default async function DownloadPage() {
                     <a
                         data-testid="download-button"
                         href={release.url}
-                        style={{ fontFamily: 'var(--sans-portal)', fontSize: 14, fontWeight: 600, color: '#fff', background: 'var(--terracotta)', padding: '10px 22px', borderRadius: 6, textDecoration: 'none' }}
+                        style={{ fontFamily: 'var(--sans-portal)', fontSize: 14, fontWeight: 600, color: 'var(--on-accent)', background: 'var(--terracotta)', padding: '10px 22px', borderRadius: 6, textDecoration: 'none' }}
                     >
                         Download for Mac
                     </a>

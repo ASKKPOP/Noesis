@@ -139,7 +139,7 @@ impl Brain {
         let economic = self.economic_due(tick);
         let property = self.property_due(tick);
         let wanted = due.tool || due.plan || due.decide || due.reflect || work.is_some() || social.is_some() || economic.is_some() || property.is_some();
-        let awake = if wanted { Some(self.llm.is_available().await) } else { None };
+        let awake = if wanted { Some(self.router().is_available().await) } else { None };
         // With no model the Nous rests; the body went on without it.
         let due = if awake == Some(true) { due } else { MindDue::default() };
         let work = work.filter(|_| awake == Some(true));
@@ -276,7 +276,7 @@ impl Brain {
 
     /// The model's answer as text, or nothing (a failure, or a reply that is not text).
     pub(crate) async fn ask(&self, prompt: &str, options: &Options) -> Option<String> {
-        match self.llm.generate(prompt, options).await {
+        match self.router().generate(prompt, options).await {
             Ok(Reply { text: Value::Str(text), .. }) => Some(text),
             _ => None,
         }

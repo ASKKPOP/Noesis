@@ -40,6 +40,15 @@ struct NousMacApp: App {
             CommandGroup(replacing: .newItem) {
                 Button("Choose Nous Configuration…") { app.chooseConfigFile() }.keyboardShortcut("o")
             }
+            // The Mac's own Cut, Copy, Paste, Delete and Select All, with one change: Paste offers a copied
+            // image to the chat first (D-APP-17, P-CHATIMG-05).
+            CommandGroup(replacing: .pasteboard) {
+                Button("Cut") { NSApp.sendAction(#selector(NSText.cut(_:)), to: nil, from: nil) }.keyboardShortcut("x")
+                Button("Copy") { NSApp.sendAction(#selector(NSText.copy(_:)), to: nil, from: nil) }.keyboardShortcut("c")
+                Button("Paste") { ChatPaste.paste() }.keyboardShortcut("v")
+                Button("Delete") { NSApp.sendAction(#selector(NSText.delete(_:)), to: nil, from: nil) }
+                Button("Select All") { NSApp.sendAction(#selector(NSText.selectAll(_:)), to: nil, from: nil) }.keyboardShortcut("a")
+            }
         }
         // Its own window, like the Claude desktop app's; ⌘, and the app menu's Settings… open it.
         Settings {

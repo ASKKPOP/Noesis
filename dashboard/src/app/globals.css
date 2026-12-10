@@ -62,19 +62,34 @@ body {
     outline-offset: 2px;
 }
 
-/* ── Portal editorial theme tokens ──────────────────────────────────────── */
-/* Sourced from nexus.eklotho.com/docs/design-theme-showcase.html           */
+/* ── Portal theme tokens (redesign 2026-12-09, D-SITE-04) ──────────────── */
+/* A · Orbital Night is the Portal's theme: the landing page, sign-in and the */
+/* 3D station view are dark and spatial, so the signed-in Portal is too.     */
+/* C · Civic Clean is its light mode ([data-portal-mode="light"]).           */
+/* The older token NAMES (--vellum, --parchment, --ink, --terracotta …) are   */
+/* kept so every page re-themes from here; read them as roles:               */
+/*   --vellum = page bg · --parchment = surface · --parchment-2 = surface-2   */
+/*   --ink = text · --muted = secondary text · --rule = hairline              */
+/*   --terracotta = accent (links, active, filled buttons) · --terracotta-2 = */
+/*   accent hover/fill · --on-accent = text on a filled accent · --bronze =   */
+/*   money / warning · --ok = good · --danger = errors · --navy = rail        */
 .portal-theme {
-    --ink:          #0b1220;
-    --navy:         #16213d;
-    --parchment:    #f1ead8;
-    --parchment-2:  #e8dfc8;
-    --vellum:       #faf6ec;
-    --terracotta:   #b8542f;
-    --terracotta-2: #d97a4f;
-    --bronze:       #8a6a3b;
-    --rule:         rgba(11,18,32,0.12);
-    --muted:        rgba(11,18,32,0.50);
+    --ink:          #e6ecf5;
+    --navy:         #0a1020;
+    --parchment:    #0f1626;
+    --parchment-2:  #141d31;
+    --vellum:       #070b14;
+    --card:         #0f1626;
+    --terracotta:   #38bdf8;
+    --terracotta-2: #7dd3fc;
+    --on-accent:    #04111f;
+    --bronze:       #fbbf24;
+    --ok:           #34d399;
+    --danger:       #f87171;
+    --rule:         rgba(230,236,245,0.10);
+    --muted:        #8693aa;
+    --glow:         0 0 0 1px rgba(56,189,248,0.10), 0 8px 28px rgba(0,0,0,0.35);
+    --radius-card:  14px;
     --serif:        "DM Sans", "Inter Tight", sans-serif;
     --sans-portal:  "DM Sans", "Inter Tight", sans-serif;
     --mono-portal:  "DM Sans", "Inter Tight", sans-serif;
@@ -82,6 +97,49 @@ body {
     font-family: var(--sans-portal);
     color: var(--ink);
     background: var(--vellum);
+    color-scheme: dark;
+}
+
+/* C · Civic Clean — the light mode of the Portal (account menu → Theme). */
+.portal-theme[data-portal-mode="light"] {
+    --ink:          #101828;
+    --navy:         #ffffff;
+    --parchment:    #ffffff;
+    --parchment-2:  #f1f3f6;
+    --vellum:       #f5f6f8;
+    --card:         #ffffff;
+    --terracotta:   #4f46e5;
+    --terracotta-2: #4338ca;
+    --on-accent:    #ffffff;
+    --bronze:       #b54708;
+    --ok:           #067647;
+    --danger:       #b42318;
+    --rule:         #e4e7ec;
+    --muted:        #667085;
+    --glow:         0 1px 2px rgba(16,24,40,0.06);
+    --radius-card:  10px;
+    color-scheme: light;
+}
+
+/* Inside the Nous Mac app (D-EMBED-01) the page keeps the editorial parchment */
+/* look until the app's own colours are aligned (redesign decision 6).        */
+.portal-theme.portal-embedded {
+    --ink:          #0b1220;
+    --navy:         #16213d;
+    --parchment:    #f1ead8;
+    --parchment-2:  #e8dfc8;
+    --vellum:       #faf6ec;
+    --card:         #faf6ec;
+    --terracotta:   #b8542f;
+    --terracotta-2: #d97a4f;
+    --on-accent:    #faf6ec;
+    --bronze:       #8a6a3b;
+    --ok:           #2f7a4b;
+    --danger:       #b42318;
+    --rule:         rgba(11,18,32,0.12);
+    --muted:        rgba(11,18,32,0.50);
+    --glow:         none;
+    --radius-card:  10px;
     color-scheme: light;
 }
 
@@ -202,8 +260,9 @@ body {
     }
 }
 
-/* ── Sidebar layout ──────────────────────────────────────────────────────── */
-/* Mobile: slides in as overlay. Desktop (md+): always visible in-flow.      */
+/* ── Portal shell: top bar · rail · section tabs · mobile tab bar ─────────── */
+/* Desktop: rail beside the page, icons only under 1200px. Mobile (<768px):   */
+/* the rail is the "More" sheet; a bottom tab bar carries the five main items. */
 .portal-sidebar {
     position: fixed;
     top: 0;
@@ -222,14 +281,32 @@ body {
         transform: none !important;
         transition: none !important;
     }
+    /* Signed out: public pages have no rail on desktop. */
+    .portal-sidebar.rail-guest { display: none !important; }
+}
+@media (min-width: 768px) and (max-width: 1199px) {
+    .portal-sidebar:not(.sidebar-open) { width: 64px !important; }
+    .portal-sidebar:not(.sidebar-open) .rail-label,
+    .portal-sidebar:not(.sidebar-open) .rail-extra { display: none !important; }
+    .portal-sidebar:not(.sidebar-open) .rail-link { justify-content: center; }
+}
+.rail-link { transition: background 0.12s, color 0.12s; }
+.rail-link:hover { background: rgba(127,127,127,0.10); color: var(--ink) !important; }
+.portal-tab:hover { color: var(--ink) !important; }
+.portal-mobile-tabs { display: none; }
+@media (max-width: 767px) {
+    .portal-mobile-tabs { display: flex; }
+    .portal-main { padding-bottom: 64px; }
+    .portal-hide-mobile { display: none !important; }
 }
 
 /* ── Editorial card pattern ──────────────────────────────────────────────── */
 /* Terracotta 2px gradient top-stripe + vellum background + rule border.     */
 .noesis-card {
-    background: var(--vellum);
+    background: var(--card);
     border: 1px solid var(--rule);
-    border-radius: 10px;
+    border-radius: var(--radius-card);
+    box-shadow: var(--glow);
     overflow: hidden;
     position: relative;
 }
@@ -245,7 +322,7 @@ body {
 .noesis-stat-card {
     background: var(--parchment);
     border: 1px solid var(--rule);
-    border-radius: 10px;
+    border-radius: var(--radius-card);
     padding: 18px 22px;
     position: relative;
 }
@@ -271,18 +348,18 @@ body {
     cursor: default;
 }
 .noesis-card-row:last-child { border-bottom: none; }
-.noesis-card-row:hover { background: rgba(184, 84, 47, 0.06); }
+.noesis-card-row:hover { background: rgba(127, 127, 127, 0.08); }
 
 /* Section card hover */
 .portal-section-card:hover {
     border-color: var(--terracotta) !important;
-    box-shadow: 0 2px 8px rgba(184,84,47,0.10);
+    box-shadow: var(--glow);
 }
 
 /* Nav link hover */
 .portal-nav-link:hover {
-    color: rgba(200,192,184,0.90) !important;
-    background: rgba(255,255,255,0.05);
+    color: var(--ink) !important;
+    background: rgba(127,127,127,0.10);
 }
 
 /* Inside the Nous Mac app (D-EMBED-01) a page is content only: no footer either. */

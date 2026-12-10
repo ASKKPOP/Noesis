@@ -151,7 +151,7 @@ fn p_chatset_01_only_the_owners_yes_changes_a_setting() {
                         Arc::new(move |e: Value| events.lock().unwrap().push(serde_json::from_str(&dumps_python(&e)).unwrap())) as Sink
                     });
                     let before = chats();
-                    let (answer, actions) = brain.chat_turn_with(&ChatRequest { text: message.clone(), history: vec![] }, sink).await;
+                    let (answer, actions) = brain.chat_turn_with(&ChatRequest { text: message.clone(), history: vec![], images: vec![] }, sink).await;
                     let events = events.lock().unwrap().clone();
                     let shown: Vec<&J> = events.iter().filter(|e| e["type"] == "setting").collect();
                     let ChatAnswer::Reply(text) = answer else { return Err(TestCaseError::fail("no reply")) };

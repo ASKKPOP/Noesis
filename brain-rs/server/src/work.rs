@@ -215,14 +215,14 @@ impl Brain {
     /// `_work_think`.
     async fn work_think(&self, prompt: &str) -> Option<Value> {
         let options = Options { system_prompt: Some(self.with_home(&self.work_system())), temperature: 0.4, max_tokens: 900, json_mode: true, ..Options::default() };
-        Some(self.llm.generate(prompt, &options).await.ok()?.text)
+        Some(self.router().generate(prompt, &options).await.ok()?.text)
     }
 
     /// `_work_act`: the built-in tools only (the Python Brain offers no Grid tools here either), and nothing posted.
     async fn work_act(&self, prompt: &str) -> Option<Value> {
         let tools: Arc<dyn ToolSet> = self.tools.get()?.clone();
         let tick = self.lock_mind().last_tick_seen.unwrap_or(0).max(0);
-        let result = run_tools(self, &self.llm, tools.as_ref(), &self.work_system(), prompt, ACT_TURNS, tick).await.ok()?;
+        let result = run_tools(self, self.router(), tools.as_ref(), &self.work_system(), prompt, ACT_TURNS, tick).await.ok()?;
         Some(if truthy(Some(&result.final_text)) { result.final_text } else { Value::Str(String::new()) })
     }
 }

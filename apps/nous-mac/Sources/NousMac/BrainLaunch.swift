@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 /// Which Brain runs the Nous (port piece P1 step 3, D-V3-42). Only the Rust Brain built into the app
@@ -102,6 +103,31 @@ enum BrainLaunch {
             env["NOUS_TOOLS"] = tools
         }
         return .success(BrainCommand(executable: executable, arguments: arguments, directory: directory, environment: env))
+    }
+
+    /// How the app would start the Brain now, as one short stamp (P-BGRUN-03): the command the settings make (with
+    /// nothing inherited from the app's own environment, which differs between a launch from the Dock and one from
+    /// a shell) and the program file as it is on disk (`program`: its size and time, so an updated app counts as a
+    /// change). Nil when the Brain could not be started at all. A hash: the secret in it cannot be read back.
+    static func stamp(
+        _ s: AppSettings, secret: String, nousName: String, anthropicKey: String?, rustProgram: String?,
+        isExecutable: (String) -> Bool, program: (String) -> String
+    ) -> String? {
+        guard case .success(let c) = command(s, secret: secret, nousName: nousName, anthropicKey: anthropicKey,
+                                             rustProgram: rustProgram, base: [:], isExecutable: isExecutable) else { return nil }
+        var parts = [c.executable, program(c.executable), c.directory, String(c.arguments.count)] + c.arguments
+        for (key, value) in c.environment.sorted(by: { $0.key < $1.key }) { parts += [key, value] }
+        // each part with its length first, so no two lists of parts make the same bytes
+        let bytes = parts.map { "\($0.utf8.count):\($0)" }.joined()
+        return SHA256.hash(data: Data(bytes.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// The program file as it is on disk now: its size and the time it was last written.
+    static func programFile(_ path: String) -> String {
+        let a = try? FileManager.default.attributesOfItem(atPath: URL(fileURLWithPath: path).resolvingSymlinksInPath().path)
+        let size = (a?[.size] as? NSNumber)?.int64Value ?? -1
+        let time = (a?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
+        return "\(size):\(time)"
     }
 
     /// Where a Mac keeps the programs a Brain's tools run (`docker` among them): /etc/paths, which only a

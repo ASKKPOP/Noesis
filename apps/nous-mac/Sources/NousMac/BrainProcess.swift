@@ -95,7 +95,11 @@ final class BrainProcess: ObservableObject {
         pid = process.processIdentifier
         BrainRecord(pid: process.processIdentifier, port: settings.httpPort, executable: command.executable,
                     startedAt: Date().timeIntervalSince1970, engine: settings.brainEngine.rawValue,
-                    version: settings.managedBrainVersion).write(dir)
+                    version: settings.managedBrainVersion,
+                    launch: BrainLaunch.stamp(settings, secret: secret, nousName: nousName, anthropicKey: anthropicKey,
+                                              rustProgram: rustProgram,
+                                              isExecutable: { FileManager.default.isExecutableFile(atPath: $0) },
+                                              program: BrainLaunch.programFile)).write(dir)
         return nil
     }
 

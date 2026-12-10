@@ -90,7 +90,7 @@ fn p_chatctl_04_the_stream_keeps_its_rules() {
                     b2.chat_stop.store(true, std::sync::atomic::Ordering::SeqCst);
                 }
             });
-            let request = ChatRequest { text: "hi".into(), history: vec![] };
+            let request = ChatRequest { text: "hi".into(), history: vec![], images: vec![] };
             let (answer, _actions) = brain.chat_turn_with(&request, Some(sink)).await;
             let calls = stub.sent().iter().filter(|r| r["path"] == "/api/chat").count();
             let got = events.lock().unwrap().clone();
