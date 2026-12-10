@@ -85,7 +85,7 @@ export default function StepRegion({ initial, onBack, onNext }: Props) {
                     disabled={!region}
                     style={{
                         padding: '8px 24px', borderRadius: 8, border: 'none',
-                        background: 'var(--terracotta-2)', color: '#fff',
+                        background: 'var(--terracotta-2)', color: 'var(--on-accent)',
                         fontFamily: 'var(--sans-portal)', fontSize: 16, fontWeight: 600,
                         cursor: region ? 'pointer' : 'not-allowed',
                         minHeight: 44,

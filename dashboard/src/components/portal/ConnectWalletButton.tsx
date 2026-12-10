@@ -60,7 +60,7 @@ export function ConnectWalletButton() {
             style={{
                 width: '100%',
                 background: isConnecting ? 'rgba(184,84,47,0.55)' : 'var(--terracotta)',
-                color: '#faf6ec',
+                color: 'var(--on-accent)',
                 border: 'none',
                 borderRadius: 4,
                 padding: '10px 20px',
