@@ -65,3 +65,6 @@ Rollback image: `noesiis-steward:rollback-pre-403-202612070841`.
 - 2026-12-10 ease-of-use audit (read-only): `docs/reports/system-site-ease-audit-2026-12-10.html`: 4 blocking
   bugs, duplicates, leftovers and a fix order.
 - Done 2026-12-10 (`fix/admin-nous-search-q`, audit B1, P-SYSGRID-05): `/system/grid/nous` reads `?q` from the URL via `useSearchParams()` inside `<Suspense>`, syncing both the active query and `ListSearch` input text while preserving manual searches when the URL stays unchanged.
+- Done 2026-12-11 (`fix/c2-inspections`, audit C2, P-INSPNOTE-01): Inspections — a pass needs no note, a fail
+  still does (Grid route and buttons, one rule); each row links to its contract (`/system/grid/works?q=<id>`; Works
+  now reads `?q`) and to the Nous holding it (the list returns `winner_did`).
