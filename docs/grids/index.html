@@ -910,7 +910,7 @@ const sun = new T.DirectionalLight(0xfff5e9, 3.4); sun.position.copy(SUN).multip
 sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -EXT * 1.2, right: EXT * 1.2, top: EXT * 1.2, bottom: -EXT * 1.2, near: 10, far: SUN_D * 2.1 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.6;
 scene.add(sun, sun.target);
 const earthshine = new T.HemisphereLight(0x777a80, 0x9caaba, 0.72); scene.add(earthshine); // diffuse neutral fill and cool Earthshine
-scene.add(new T.AmbientLight(0x858585, 0.42));
+scene.add(new T.AmbientLight(0xaaaeb3, 1.75));
 
 // Earth at real scale, 35,786 km below
 const RE = GEO.earthR, ALT = GEO.altM, EARTH_Y = -(RE + ALT);
@@ -1576,9 +1576,9 @@ const DETAIL = (() => {
       const n = Math.max(1, Math.round(a / 4)), w = a / n;
       for (let i = 0; i < n; i++) box(F, (i + (seg || 0)) % 2 ? 'plate' : 'dark', [-a / 2 + (i + 0.5) * w, 0, c / 2], [w * 0.96, b, c]);
     },
-    window_row(F, p, [a, b, c], lit) { // drawn as a thermal louvre (D-V3-50: no windows): a dark frame and slats whose cool glow is the heat behind them
+    window_row(F, p, [a, b, c], lit) { // drawn as a thermal louvre (D-V3-50: no windows): a dark frame and slats whose amber glow is the heat behind them
       box(F, 'dark', [0, 0, c * 0.3], [a, b * 1.3, c * 0.6]);
-      const rows = 4, col = glow(lit, 0x5fd4e6);
+      const rows = 4, col = glow(lit, 0xb78b51);
       for (let r = 0; r < rows; r++) box(F, 'glow', [0, -b / 2 + (r + 0.5) * b / rows, c * 0.65], [a * 0.96, b / rows * 0.35, c * 0.1], col);
     },
     antenna(F, p, [a, b, c]) { // mast with cross arms and a tip light
@@ -1648,9 +1648,9 @@ const DETAIL = (() => {
         cyl(F, 'tube', 'dark', [-(nx - 1) * cell / 2 + (i + (j % 2 && nx > 1 ? 0.5 : 0)) * cell, -(ny - 1) * cell / 2 + j * cell, c * 0.55], 'out', cell * 0.42, c * 0.5);
       }
     },
-    edge_light(F, p, [a, b, c], lit) { // a dark rail carrying one strip of cool light
+    edge_light(F, p, [a, b, c], lit) { // a dark rail carrying one strip of amber light
       box(F, 'dark', [0, 0, c * 0.25], [a, b, c * 0.5]);
-      box(F, 'glow', [0, 0, c * 0.6], [a * 0.98, b * 0.5, c * 0.2], glow(lit, 0xbfe9f2));
+      box(F, 'glow', [0, 0, c * 0.6], [a * 0.98, b * 0.5, c * 0.2], glow(lit, 0xcba267));
     },
     status_light(F, p, [a, b, c], lit) { // a small collar and a dim cyan lamp (no status green: operator, 2026-12-03)
       cyl(F, 'cyl', 'dark', [0, 0, c * 0.2], 'out', Math.min(a, b) * 0.45, c * 0.4);
