@@ -18,6 +18,11 @@ struct MyNousPane: View {
             } header: {
                 Text("This Mac's Nous")
             }
+            Section {
+                AutonomyPanel(surface: .activity)
+            } header: {
+                Text("Activity")
+            }
             if let session = account.activeSession(for: app.settings.grid) {
                 MyNousAccountSections(service: service(for: session))
                     .id(session)

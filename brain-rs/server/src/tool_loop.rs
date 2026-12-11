@@ -174,7 +174,9 @@ pub async fn run_tools_with(brain: &Brain, router: &Router, tools: &dyn ToolSet,
                 Some(reason) => (format!("blocked: {reason}"), true),
                 None => {
                     let ran = match &call.name {
-                        Value::Str(n) if known.contains(n) => tools.execute(n.clone(), call.input.clone()).await,
+                        Value::Str(n) if known.contains(n) && crate::autonomy::legacy_dispatch_allowed() => {
+                            tools.execute(n.clone(), call.input.clone()).await
+                        }
                         // `ToolRegistry.execute`: KeyError(f"unknown tool: {name!r}"), whose str() is its repr
                         other => Err(py_repr(&Value::Str(format!("unknown tool: {}", py_repr(other))))),
                     };

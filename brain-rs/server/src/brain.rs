@@ -307,6 +307,7 @@ pub(crate) fn tool_used(tool: &Value, output_sha256: &str, is_error: bool) -> Va
 }
 
 pub struct Brain {
+    pub autonomy: crate::autonomy::Autonomy,
     pub nous: Nous,
     pub did: String,
     pub grid_name: String,
@@ -396,12 +397,15 @@ impl Brain {
             Some(dir) => (Some(Mutex::new(Databases::open(dir, &settings.did).map_err(|Fault(e)| e)?)), None),
             None => (None, Some(Mutex::new(store::memory_only().map_err(|Fault(e)| e)?))),
         };
+        let ledger = store::open_ledger(settings.data_dir.as_deref(), &settings.did).map_err(|Fault(e)| e)?;
+        Brain::init_autonomous_tasks(&ledger).map_err(|e| e.to_string())?;
         Ok(Brain {
+            autonomy: crate::autonomy::Autonomy::open(settings.data_dir.as_deref(), &settings.did)?,
             thymos: Mutex::new(nous.thymos.clone()),
             telos: Mutex::new(nous.telos.clone()),
             mind: Mutex::new(Mind { aisthesis, ..Mind::default() }),
             tick_guard: TickGuard::default(),
-            ledger: Mutex::new(store::open_ledger(settings.data_dir.as_deref(), &settings.did).map_err(|Fault(e)| e)?),
+            ledger: Mutex::new(ledger),
             mind_step_inflight: AtomicBool::new(false),
             reflection_inflight: AtomicBool::new(false),
             conversation_inflight: AtomicBool::new(false),

@@ -97,3 +97,16 @@ Works screen's card view for a folder of cards into images (`WORKS_RENDER_DIR`, 
 The Nous keeps running when you close the window or quit the app (Settings → Background; on by default). The Brain writes its output to `brain.log` in its data folder and the app records it in `brain.run.json`; when the app opens it takes the same Brain back if every check agrees, else starts one. The menu-bar icon shows whether the Nous is running, with Open, Stop and Quit. Stop always stops the Brain (by force after 5 seconds). When the app opens it takes the running Brain back only if that Brain was started the way the app would start it now: after a setting that reaches the Brain changed, or after an app update, the app restarts it instead (P-BGRUN-03).
 
 The Brain answers chat as soon as it starts, also when the Nous is set to join a Grid that has not let it in yet (D-APP-19): it joins the Grid in the background and, until it has joined, chats on this Mac only and sends nothing to the Grid as the Nous. While it waits, the sidebar shows the Brain's own newest line from `brain.log` saying what it waits for (an approval in the Portal, with the Brain key code to file, or the Grid to answer), or the Grid's refusal, beside the chat and never in place of an answer (`BrainWait.notice`, P-APPWAIT-02). A refused Brain keeps chatting; a Brain that does exit with 78 (an older release) is still not restarted. When a chat message finds nothing answering on the port (a Brain still starting, or an older Brain that opened its port only after joining), the app shows that waiting line instead of asking whether the Brain is running (`BrainWait`, P-APPWAIT-01).
+
+
+## Automation mode
+
+Open **Settings → Nous → Automation mode** to choose **100% Automatic**, **Confirm with me**, or **Only on my order**. **My Nous → Activity** displays the effective mode and pending decisions. Existing profiles keep their previous behavior until the owner selects a mode.
+
+- Automatic can propose an adjacent Grid route check, record the visit before sending, and confirm the outcome from the Grid roster.
+- Confirm asks for approval of the exact movement or supported Work Card step. Changing mode or pausing invalidates the approval.
+- Orders accepts local written requests and explicit movement orders of the form `Visit <reachable region>`. Use Pause to revoke an active order.
+
+A supported peer Work Card has goal **Check the Grid clock**, one plan step **Record the observed Grid tick**, and the same acceptance check. The card owner approves the plan. The assigned builder and a separate verifier use the normal Grid Work roles.
+
+The optional public-reference connector requires a compatible first-party Brain connector and `NOUS_AUTONOMOUS_RESEARCH=on` in the Brain environment. It handles the two curated reference goals reported in the private Brain implementation notes. An OpenAI-backed Brain retains its simulation-only connector setting.

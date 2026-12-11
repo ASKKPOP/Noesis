@@ -7,6 +7,8 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
 
 | ID | Property | TLA+ | Lean | Property test |
 |----|----------|------|------|---------------|
+| P-NAUTO-01 | A policy revision change invalidates an earlier approval before discretionary dispatch. | verification/tla/NousAutonomy.tla | verification/lean/Verification/NousAutonomy.lean | brain-rs/server/src/autonomy.rs |
+| P-NAUTO-02 | A recorded movement claim cannot be dispatched a second time instead of reconciling its outcome. | verification/tla/NousAutonomy.tla | verification/lean/Verification/NousAutonomy.lean | brain-rs/server/src/mind/autonomous.rs |
 | P-VCLOCK-01 | Merging two vector clocks gives the same result in either order. | verification/tla/VectorClock.tla | verification/lean/Verification/VectorClock.lean | protocol/test/unit/vector-clock.property.test.ts |
 | P-VCLOCK-02 | Merging three vector clocks gives the same result however they are grouped. | verification/tla/VectorClock.tla | verification/lean/Verification/VectorClock.lean | protocol/test/unit/vector-clock.property.test.ts |
 | P-VCLOCK-03 | Merging a vector clock with itself changes nothing. | verification/tla/VectorClock.tla | verification/lean/Verification/VectorClock.lean | protocol/test/unit/vector-clock.property.test.ts |

@@ -218,3 +218,50 @@ fn launch_reads_the_environment_like_the_python_brain() {
     assert!(launch(base(&[("BRAIN_HTTP_SECRET", "  ")])).is_err());
     assert!(launch(base(&[("BRAIN_HTTP_PORT", "http")])).is_err());
 }
+
+#[tokio::test]
+async fn autonomy_http_checks_identity_revision_and_reopens_saved_order() {
+    let fixture = fixture("local_http");
+    let tmp = tempfile::tempdir().unwrap();
+    let mut settings = settings(&fixture["scenarios"][0], tmp.path());
+    settings.data_dir = Some(tmp.path().to_path_buf());
+    let did = settings.did.clone();
+    let open = || router(Arc::new(App {
+        brain: Arc::new(Brain::open(&settings).unwrap()),
+        secret: "test-autonomy-secret".into(),
+        streaming: Default::default(),
+        cohere: Cohere::from_env(&|_| None),
+    }));
+    async fn call(
+        app: &axum::Router, method: &str, path: &str, secret: &str, body: J,
+    ) -> (u16, J) {
+        let request = Request::builder().method(method).uri(path)
+            .header("X-Brain-Secret", secret).body(Body::from(body.to_string())).unwrap();
+        let response = app.clone().oneshot(request).await.unwrap();
+        let status = response.status().as_u16();
+        let bytes = response.into_body().collect().await.unwrap().to_bytes();
+        (status, serde_json::from_slice(&bytes).unwrap_or(J::Null))
+    }
+    let app = open();
+    let secret = "test-autonomy-secret";
+    let path = "/local/autonomy";
+    assert_eq!(call(&app, "GET", path, "wrong", J::Null).await.0, 401);
+    let (status, before) = call(&app, "GET", path, secret, J::Null).await;
+    assert_eq!(status, 200);
+    assert_eq!(before["did"], did);
+    assert_eq!(before["configured"], false);
+    let invalid = serde_json::json!({"mode":"orders","revision":0,"did":"other"});
+    assert_eq!(call(&app, "POST", path, secret, invalid).await.0, 400);
+    let change = serde_json::json!({"mode":"orders","revision":0,"did":did});
+    let (status, after) = call(&app, "POST", path, secret, change.clone()).await;
+    assert_eq!(status, 200);
+    assert_eq!(after["status"], "waiting_for_order");
+    assert_eq!(call(&app, "POST", path, secret, change).await.0, 409);
+    let order = serde_json::json!({"goal":"Visit the library","revision":1,"did":did});
+    assert_eq!(call(&app, "POST", "/local/autonomy/order", secret, order).await.0, 200);
+    drop(app);
+    let (_, persisted) = call(&open(), "GET", path, secret, J::Null).await;
+    assert_eq!(persisted["mode"], "orders");
+    assert_eq!(persisted["goal"], "Visit the library");
+    assert_eq!(persisted["revision"], 2);
+}

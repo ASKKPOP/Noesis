@@ -339,6 +339,12 @@ async fn handle(State(app): State<Arc<App>>, request: Request) -> Response {
     let path = unquote(request.uri().path(), false);
     let method = request.method().clone();
     let secret_ok = secret_matches(request.headers().get("X-Brain-Secret"), &app.secret);
+    if path == "/local/autonomy" || path == "/local/autonomy/order" {
+        if !secret_ok {
+            return unauthorized();
+        }
+        return autonomy(&app.brain, &path, method, request).await;
+    }
     if path == CHAT_ROUTE {
         if method != Method::POST {
             return method_not_allowed("POST");
@@ -441,6 +447,43 @@ async fn handle(State(app): State<Arc<App>>, request: Request) -> Response {
         Ok(value) => json(&value),
         Err(_) => internal_error(),
     }
+}
+
+async fn autonomy(brain: &Brain, path: &str, method: Method, request: Request) -> Response {
+    let order = path.ends_with("/order");
+    if method == Method::POST {
+        let body = match read_body_up_to(request, 4096).await {
+            Ok(body) => body,
+            Err(response) => return response,
+        };
+        let applied = if order {
+            match serde_json::from_slice::<crate::autonomy::Order>(&body) {
+                Ok(cmd) if cmd.did == brain.did => brain.autonomy.submit_order(cmd),
+                _ => return text(StatusCode::BAD_REQUEST, "Invalid order or Nous identity".into()),
+            }
+        } else {
+            match serde_json::from_slice::<crate::autonomy::Change>(&body) {
+                Ok(cmd) if cmd.did == brain.did => brain.autonomy.change(cmd, brain.seen_tick()),
+                _ => return text(StatusCode::BAD_REQUEST, "Invalid change or Nous identity".into()),
+            }
+        };
+        if !applied {
+            return text(StatusCode::CONFLICT, "The autonomy state changed or does not permit that command".into());
+        }
+    } else if order || (method != Method::GET && method != Method::HEAD) {
+        return method_not_allowed(if order { "POST" } else { "GET,HEAD,POST" });
+    }
+
+    let (goal, task) = brain.autonomy_goal_task();
+    let Some(mut snapshot) = brain.autonomy.snapshot(&brain.did, brain.seen_tick(), goal, task) else {
+        return internal_error();
+    };
+    snapshot["outcome"] = serde_json::json!(brain.autonomy_outcome().or_else(|| brain.autonomy_research_outcome()));
+    snapshot["tick"] = serde_json::json!(brain.seen_tick());
+    let mut response = Response::new(Body::from(snapshot.to_string()));
+    response.headers_mut().insert(header::CONTENT_TYPE, HeaderValue::from_static("application/json; charset=utf-8"));
+    response.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    response
 }
 
 fn obj(entries: Vec<(&str, Value)>) -> Value {
