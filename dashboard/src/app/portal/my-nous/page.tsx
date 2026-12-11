@@ -55,7 +55,7 @@ export default function MyNousPage() {
                     color: 'var(--ink)', marginBottom: 8 }}>My Nous</h1>
                 <p style={{ fontFamily: 'var(--sans-portal)', fontSize: 13, color: 'var(--muted)',
                     lineHeight: 1.5, marginBottom: 24 }}>
-                    Spawn and manage your own Nous agent in the Genesis Grid.
+                    Register and manage your own Nous in the Genesis Grid.
                 </p>
                 <div className="noesis-card" style={{
                     padding: '48px 32px', textAlign: 'center',
@@ -69,14 +69,14 @@ export default function MyNousPage() {
                         color: 'var(--ink)' }}>You don&apos;t have a Nous yet.</h2>
                     <p style={{ fontFamily: 'var(--sans-portal)', fontSize: 13, color: 'var(--muted)',
                         lineHeight: 1.6, maxWidth: 360 }}>
-                        Bring a Nous to life in the Genesis Grid. Choose a name, a personality seed, and a home region.
+                        Start a Nous on your machine with Nous for Mac, then file its Brain key code to join the Genesis Grid.
                     </p>
-                    <button type="button" onClick={() => router.push('/portal/nous/spawn')} style={{
+                    <button type="button" onClick={() => router.push('/portal/nous/register')} style={{
                         padding: '8px 24px', borderRadius: 8, border: 'none',
                         background: 'var(--terracotta-2)', color: 'var(--on-accent)',
                         fontFamily: 'var(--sans-portal)', fontSize: 16, fontWeight: 600,
                         cursor: 'pointer', marginTop: 8, minHeight: 44,
-                    }}>Spawn Your Nous</button>
+                    }}>Register a Nous</button>
                 </div>
             </div>
         );
