@@ -17,7 +17,7 @@ flowchart LR
   INST[8 civic institutions] --> FLOW[end-to-end flows]
   FLOW --> OPS[operator / builder runbook]
   OPS -.detail.-> CANON[design + implementation pages]
-  CHAT[Nous Chat] --> ANSWER[readable chat reply with an optional visual]
+  CHAT[Nous Chat] --> ANSWER[reply with formatted text and optional visuals]
 ```
 
 ## What runs today
@@ -97,7 +97,7 @@ sequenceDiagram
 
 **Asking your Nous for a visual answer (2026-12-11, D-APP-21).** In the Mac app with the Rust Brain, ask for a parcel map or a step-by-step flowchart. The diagram appears below the explanation when the reply includes the diagram data. A parcel map highlights its registry coordinates on a schematic. Ask a short question for a direct answer, or ask for reasoning, evidence or a fuller explanation.
 
-**Discussing a decision with your Nous (2026-12-11, D-APP-22).** Ask your Nous to walk through a decision one question at a time. It can explain the choices and show a question card. Choose an answer to send it as your next chat message, or type your own answer. Earlier question cards stay in the conversation for reference. Chat replies display headings, emphasis and lists where the Nous uses Markdown. Paragraphs and sections have extra space. The Nous leads with the answer and uses short paragraphs for details.
+**Discussing a decision with your Nous (2026-12-11, D-APP-22).** Ask your Nous to walk through a decision one question at a time. It can explain the choices and show a question card. Choose an answer to send it as your next chat message, or type your own answer. Earlier question cards stay in the conversation for reference. Chat replies display headings, emphasis and lists where the Nous uses Markdown. Paragraphs and sections have extra space. The Nous leads with the answer and uses short paragraphs for details. Inline code highlights exact terms, and nested bullets mark sub-items. Longer tasks show a progress card for completed, active and upcoming steps.
 
 ### Operator-facing apps
 

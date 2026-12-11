@@ -984,7 +984,8 @@ export class NousRunner {
                         const md = (action.metadata ?? {}) as Record<string, unknown>;
                         const groupId = typeof md['group_id'] === 'string' ? md['group_id'] : null;
                         const role = typeof md['role'] === 'string' ? md['role'] : null;
-                        const validRoles: ReadonlySet<string> = new Set(['founder', 'member', 'affiliate']);
+                        // P-GROUPROLE-01: self-joining accepts only 'member' or 'affiliate' (never 'founder').
+                        const validRoles: ReadonlySet<string> = new Set(['member', 'affiliate']);
 
                         if (groupId === null || role === null || !validRoles.has(role)) {
                             console.warn(JSON.stringify({

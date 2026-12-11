@@ -79,6 +79,19 @@
     <tr><td>fast-check + proptest + parity</td><td><code>crew-detail.property.test.ts</code> (1,000 cases × 2 seeds: 101, 202), <code>viz-rs</code> <code>crew_detail::props</code> (1,000 cases × 2 seeds: 101, 202), <code>parity</code> (17 tests incl. Genesis + 150 models) + <code>scene_smoke</code></td><td>2 clean passes</td><td>mutating <code>pitch = 1.5</code> caught immediately by both TS fast-check and Rust proptest</td></tr>
   </table>
 
+  <h2>studio — 2026-12-10 · Group join never grants founder or raises an existing role (P-GROUPROLE-01)</h2>
+  <p class="sub">Operator: “Do” (security fix on <code>GroupStore.joinGroup</code> and <code>NousRunner</code> <code>join_group</code>). Class A, correctness-critical (authorization). Branch <code>fix/group-join-role-guard</code>.</p>
+  <ul>
+    <li><b>Changed</b>: added pure <code>resolveJoinRole</code> in <code>grid/src/economy/group-store.ts</code>; <code>GroupStore.joinGroup</code> rejects <code>founder</code> (<code>group_role_forbidden</code>) and any re-join requesting a higher role than the stored role (<code>group_role_upgrade_forbidden</code>) with zero DB write and zero audit event, drops <code>role = VALUES(role)</code> from <code>ON DUPLICATE KEY UPDATE</code>, and emits <code>group.member_joined</code> with the effective stored role; <code>NousRunner</code> restricts <code>join_group</code> metadata to <code>member</code> / <code>affiliate</code>.</li>
+    <li><b>Docs</b>: wiki <code>1-design/groups-and-holdings.md</code> and <code>2-concepts/city/groups.md</code> synced; <code>verification/PROPERTIES.md</code> (P-GROUPROLE-01).</li>
+  </ul>
+  <table>
+    <tr><th>V-11 leg</th><th>What and bounds</th><th>Runs</th><th>Shown able to fail</th></tr>
+    <tr><td>TLA+ (TLC 1.7.4)</td><td><code>GroupRole.tla</code>: 1 seeded founder + 2 non-founders, up to 4 join/leave steps; <code>TypeOK</code>, <code>NoUnauthorizedFounder</code>, <code>NonFounderRankBounded</code>, <code>AuditSound</code>, <code>RoleImmutableOnceAssigned</code>; 3,556 states generated, 877 distinct</td><td>2 clean</td><td>adding <code>founder</code> to <code>JoinableRoles</code> violates <code>NoUnauthorizedFounder</code></td></tr>
+    <tr><td>Lean 4 (v4.15.0)</td><td><code>Verification/GroupRole.lean</code>: <code>founder_always_rejected</code>, <code>upgrade_always_rejected</code>, <code>fresh_join_never_founder</code>, <code>join_never_creates_founder</code>, <code>rejoin_preserves_role</code>; standard axioms only (<code>propext</code> / none)</td><td>2 clean</td><td>allowing <code>founder</code> in <code>resolveJoinRole</code> fails 3 proofs</td></tr>
+    <tr><td>fast-check + Vitest</td><td><code>group-role-guard.property.test.ts</code> (10,000 pure + 2,000 stateful store sequences per seed) + <code>group-membership.test.ts</code> + <code>nous-runner-group.test.ts</code> (16 tests)</td><td>10 seeds (101..1010)</td><td>disabling the <code>member</code>/<code>affiliate</code> check caught by PBT</td></tr>
+  </table>
+
   <h2>studio — 2026-12-10 · Portal Inbox reads live registration decisions and support ticket threads (B3, P-INBOX-01)</h2>
   <p class="sub">Operator: “Step by step from first one” (fixing blocking bug B3 from the 2026-12-10 ease-of-use audit). Class B (pure aggregation; TLA+ N/A per V-9.2). Branch <code>fix/portal-inbox-live</code>.</p>
   <ul>
@@ -91,6 +104,13 @@
     <tr><td>TLA+</td><td>N/A (V-9.2, pure aggregation function, no state between calls)</td><td>—</td><td>—</td></tr>
     <tr><td>Lean 4 (v4.15.0)</td><td><code>Verification/PortalInbox.lean</code>: <code>inbox_count_exact</code>, <code>inbox_empty_iff</code>, <code>inbox_rejected_shows_reason</code>, <code>inbox_ticket_replies</code>; standard axioms only</td><td>2 clean</td><td>dropping tickets from <code>buildInbox</code> fails <code>inbox_count_exact</code> and <code>inbox_empty_iff</code></td></tr>
     <tr><td>fast-check + Vitest</td><td><code>portal-inbox.property.test.ts</code> (2,000 cases × 2) + <code>notifications/page.test.tsx</code> (3 tests) + full dashboard suite ×2</td><td>2 seeds (101, 202) + full suite ×2</td><td>dropping tickets in <code>buildInboxItems</code> caught by PBT and component tests</td></tr>
+  </table>
+
+  <h2 id="2026-12-11-chat-visual-details">2026-12-11 · Inline code and progress in Nous chat</h2>
+  <p class="sub">Class C. Exact terms in backticks have a contrasting highlight, nested bullets have a separate marker, and progress cards distinguish completed, active and upcoming steps. The Brain is asked to mark exact technical terms with backticks.</p>
+  <table>
+    <tr><th>Change</th><th>TLA+</th><th>Lean</th><th>Generated tests</th><th>Mutation</th></tr>
+    <tr><td>Chat styling and prompt copy</td><td>N/A, Class C</td><td>N/A, Class C</td><td>N/A, Class C</td><td>N/A, Class C</td></tr>
   </table>
 
   <h2 id="2026-12-11-readable-nous-chat">2026-12-11 · Readable replies in Nous for Mac</h2>

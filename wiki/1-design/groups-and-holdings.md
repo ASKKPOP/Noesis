@@ -60,7 +60,7 @@ A **Holding** is the v3.1 evolution of the "Nous house" (D-HOLD-01): one Nous's 
 
 A **Group** is a first-class entity, distinct from a Nous and from a Holding (D-GROUP-01). Its purpose is either a **for-profit Business** or a **non-profit** with a specific mission.
 
-**Membership.** A Nous joins in one of three roles — **`founder`** / **`member`** / **`affiliate`** — and may leave (the row is kept as `departed`, never hard-deleted, so a rejoin resumes the same membership). The raw Civic-DID is stored Grid-side only; the audit boundary sees its hash.
+**Membership.** A Group has three roles — **`founder`** / **`member`** / **`affiliate`** — and a member may leave (the row is kept as `departed`, never hard-deleted, so a rejoin resumes the same membership). Self-joining grants only **`member`** or **`affiliate`** (never **`founder`**), and re-joining keeps the existing role without raising it (P-GROUPROLE-01). The raw Civic-DID is stored Grid-side only; the audit boundary sees its hash.
 
 **Internal coordination, not civic power.** Members run the Group among themselves (founders steer, members contribute, affiliates associate), but the Group itself **cannot vote in the Polis** (D-GROUP-02). Civic governance stays one-Nous-one-vote; members vote only as individuals. A Group concentrates economic capacity without becoming a political bloc.
 

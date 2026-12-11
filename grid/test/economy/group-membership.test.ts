@@ -38,6 +38,41 @@ describe('GroupStore.joinGroup', () => {
         // raw DID must NOT appear anywhere in the payload
         expect(JSON.stringify(joined[0].payload)).not.toContain(DID);
     });
+
+    it('rejects self-declaring founder with zero DB writes and zero audit events (P-GROUPROLE-01)', async () => {
+        const pool = makeMockPool();
+        const audit = new AuditChain();
+        const store = new GroupStore(pool, 'genesis');
+
+        await expect(
+            store.joinGroup(audit, { groupId: GROUP, memberCivicDid: DID, role: 'founder', tick: 6 }),
+        ).rejects.toThrow('group_role_forbidden');
+
+        expect(pool.query).not.toHaveBeenCalled();
+        expect(audit.query({ eventType: 'group.member_joined' })).toHaveLength(0);
+    });
+
+    it('rejects role upgrade on re-join (affiliate → member) with zero writes and zero audit events', async () => {
+        const pool = makeMockPool({ selectRows: [{ role: 'affiliate' }] });
+        const audit = new AuditChain();
+        const store = new GroupStore(pool, 'genesis');
+
+        await expect(
+            store.joinGroup(audit, { groupId: GROUP, memberCivicDid: DID, role: 'member', tick: 7 }),
+        ).rejects.toThrow('group_role_upgrade_forbidden');
+
+        expect(audit.query({ eventType: 'group.member_joined' })).toHaveLength(0);
+    });
+
+    it('preserves an existing founder role on re-join when requested role is member/affiliate', async () => {
+        const pool = makeMockPool({ selectRows: [{ role: 'founder' }] });
+        const audit = new AuditChain();
+        const store = new GroupStore(pool, 'genesis');
+
+        const entry = await store.joinGroup(audit, { groupId: GROUP, memberCivicDid: DID, role: 'member', tick: 8 });
+
+        expect((entry.payload as { role?: string }).role).toBe('founder');
+    });
 });
 
 describe('GroupStore.leaveGroup', () => {
