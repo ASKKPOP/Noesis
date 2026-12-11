@@ -65,6 +65,17 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>2026-12-11 · Guided discussions in Nous for Mac</h2>
+  <p class="sub">Classes A and B. The Nous can explain a decision and offer one question with clickable choices. The latest question is active. Choosing an answer continues the chat, and earlier cards remain readable. Assistant replies render Markdown headings, emphasis and lists.</p>
+  <table>
+    <tr><th>Property</th><th>TLA+ (TLC 1.7.4)</th><th>Lean theorem</th><th>Generated tests</th><th>Deliberate defect caught</th></tr>
+    <tr><td>P-CHATDISCUSS-01</td><td>Up to three question cards with two answers each. Two runs each reached 169 distinct states out of 338 generated.</td><td><code>displaysOnlyValidCards</code></td><td>2,000 valid and invalid pairs × 2 Swift seeds</td><td>Accept malformed card data.</td></tr>
+    <tr><td>P-CHATDISCUSS-02</td><td>Same three-card model, including stale or repeated selections.</td><td><code>selectionRequiresCurrentOffer</code></td><td>2,000 sequences of 16 events × 2 Swift seeds</td><td>Allow a stale or busy card to send an answer.</td></tr>
+    <tr><td>P-CHATDISCUSS-03</td><td>Five input lines with three styles and three link classes. Two runs each reached 146 distinct states out of 1,247 generated.</td><td><code>fencedLinesAreLiteral</code>, <code>proseKeepsStyleAndSafeLinks</code></td><td>1,200 formatting and 1,200 link cases × 2 Swift seeds</td><td>Make fenced or unsafe links clickable.</td></tr>
+    <tr><td>P-CHATDISCUSS-04</td><td>Same three-card model with ordinary and oversized histories.</td><td><code>historyKeepsContextWithinLimit</code></td><td>1,000 histories × 2 Swift seeds</td><td>Trim the question out of history or omit reserving its space.</td></tr>
+  </table>
+  <p class="note">Native fixtures covered active and earlier cards and the rich prose layout. The model chooses the question and options in live chat.</p>
+
   <h2>2026-12-11 · Visual and fuller answers in Nous for Mac</h2>
   <p class="sub">Class B for diagram decoding and display selection. A visual request can return a parcel schematic or a step-by-step flowchart. Class C for the removal of the fixed sentence limit in the Rust Brain prompt.</p>
   <table>

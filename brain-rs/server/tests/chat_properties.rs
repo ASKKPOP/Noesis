@@ -610,6 +610,10 @@ fn both_chat_prompts_offer_the_desktop_visual_formats() {
         assert!(prompt.contains(r#"{"kind":"flow","title":"Review","steps":["Complaint","Review","Decision"]}"#));
         assert!(prompt.contains(r#"{"kind":"parcel","title":"B-01-d1","ring":2,"sector":0,"level":0,"details":["Genesis Business","Open venue"]}"#));
         assert!(prompt.contains("coordinates confirmed by the Grid"));
+        assert!(prompt.contains(r#"{"kind":"discussion","title":"Workshop access","question":"How should access work?","choices":["Keep it open","Make it invite-only","Compare the tradeoffs"]}"#));
+        assert!(prompt.contains("one decision at a time"));
+        assert!(prompt.contains("chosen label as their next message"));
+        assert!(prompt.contains("Keep using ask_owner for settings and other tool confirmations"));
         assert!(prompt.contains("For ordinary replies, use prose only."));
     }
 }
