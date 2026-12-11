@@ -48,8 +48,7 @@ export default function OwnerHub({ nous }: Props) {
             <OwnerInfoSection
                 seed={nous.personality_seed}
                 spawnedAtTick={nous.spawned_at_tick}
-                spawnCostUsdt={nous.spawn_cost_usdt ?? '50'}
-                nousCoinBalance={nous.ousia}
+                balanceWei={nous.ousia}
             />
         </div>
     );

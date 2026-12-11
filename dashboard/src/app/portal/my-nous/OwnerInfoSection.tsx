@@ -1,17 +1,23 @@
 'use client';
 
+import { formatWei } from '@/lib/grid-oversight';
+
 interface Props {
     seed: string | null;
     spawnedAtTick: number;
-    spawnCostUsdt: string;
-    nousCoinBalance: string;
+    balanceWei?: string;
 }
 
-function InfoRow({ label, value, valueElement }: { label: string; value?: string; valueElement?: React.ReactNode }) {
+function InfoRow({ label, value, valueElement, last }: {
+    label: string;
+    value?: string;
+    valueElement?: React.ReactNode;
+    last?: boolean;
+}) {
     return (
         <div style={{
             display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-            padding: '8px 0', borderBottom: '1px solid var(--rule)',
+            padding: '8px 0', borderBottom: last ? 'none' : '1px solid var(--rule)',
         }}>
             <span style={{
                 fontFamily: 'var(--sans-portal)', fontSize: 13,
@@ -38,33 +44,21 @@ function SeedBadge({ seed }: { seed: string }) {
     );
 }
 
-function formatTickAsDate(tick: number): string {
-    // Tick → ISO date is grid-specific. Displaying "Tick #N" until a proper formatter is wired.
-    return `Tick #${tick}`;
-}
-
-export default function OwnerInfoSection({ seed, spawnedAtTick, spawnCostUsdt, nousCoinBalance }: Props) {
+export default function OwnerInfoSection({ seed, spawnedAtTick, balanceWei }: Props) {
     return (
         <section style={{ marginTop: 32 }}>
             <h2 style={{
                 fontFamily: 'var(--serif)', fontSize: 20, fontWeight: 600,
                 color: 'var(--ink)', marginBottom: 12,
-            }}>Spawn Info</h2>
+            }}>Record</h2>
             <div className="noesis-stat-card" style={{ padding: '18px 22px' }}>
-                <InfoRow label="Personality seed" valueElement={
+                <InfoRow label="Type / seed" valueElement={
                     seed ? <SeedBadge seed={seed} /> : <span style={{
                         fontFamily: 'var(--sans-portal)', fontSize: 16, color: 'var(--muted)',
                     }}>—</span>
                 } />
-                <InfoRow label="Spawned" value={formatTickAsDate(spawnedAtTick)} />
-                <InfoRow label="Spawn cost" value={`${spawnCostUsdt} USDT`} />
-                <div style={{
-                    display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                    padding: '8px 0',
-                }}>
-                    <span style={{ fontFamily: 'var(--sans-portal)', fontSize: 13, color: 'var(--muted)' }}>Nous Coin Balance</span>
-                    <span style={{ fontFamily: 'var(--sans-portal)', fontSize: 16, fontWeight: 400, color: 'var(--ink)' }}>{nousCoinBalance} CC</span>
-                </div>
+                <InfoRow label="Registered tick" value={`Tick #${spawnedAtTick}`} />
+                <InfoRow label="Balance" value={formatWei(balanceWei ?? '0')} last />
             </div>
         </section>
     );

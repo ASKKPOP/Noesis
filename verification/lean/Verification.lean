@@ -156,3 +156,4 @@ import Verification.WalletQR
 import Verification.ChatFirst
 import Verification.PortalNav
 import Verification.PortalTransfers
+import Verification.MyNousState
