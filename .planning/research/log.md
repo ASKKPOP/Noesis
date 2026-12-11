@@ -1222,3 +1222,17 @@ integrity boards/lanes). Checker findings noted: exact Plant Module outer half-l
 `detail/spine.json` excludes hub `x ∈ [-250..250]`, `star_tracker` exterior max size is `[1.0,1.0,1.0]`, and
 `infrastructure` zone rejects `meeting_table`/`records_archive`. Fresh 137-room audit confirmed 0 unlabeled non-light
 items. No research page changed.
+
+## [2026-12-11] build | Genesis passes 177–249: overnight marathon batch #4 (5602b79 → f3210e5)
+73 consecutive verified lands (`3286e98`..`f3210e5`, **61,323 indexed objects**: 49,195 items, 9,521 detail parts,
+2,291 exterior blocks; draw 27.65/32.00 MW, heat 78.99/86.10 MW, heaviest feeder wing F 5.54/6.00 MW, reserve
+**2,487.54 MWh / 89.98 h**). Milestones: ALL 12 exterior detail files completed to 788–799/800 (`hub` 799, `wing-A..F`
+788–798, `spine` 796, `plant-1..4` 790/800 each; D-V3-57/58/59 compliant), orbital fleet reached exact **40/40 schema
+maximum** (`craft/fleet.json`), 100% of all 52 Genesis residential homes instrumented with zero-footprint (`y >= 1.35 m`)
+smart-home utility telemetry (+165 sheets, Development Bays untouched), 20+ station-wide 100% safety/telemetry/signage
+milestones across all equipment kinds, and multi-wing bespoke zero-MW reserve vaults, metrology labs, executive treaty
+suites, boutiques, and robotics prototyping cells. Checker findings noted: `interior.fit` ceiling limit `y + sy/2 <= 4.35`,
+`interior.gallery` (`hub.json` plain `seat` on visitor side), `detail.kinds` rejects `truss` on plant `side` faces,
+`detail.spoke_clear` excludes `|u| ∈ [0.50, 0.63]` on plant modules, `craft/fleet.json` schema caps `craft` at `<= 40`,
+and 0.80 m horizontal walkway clearance padding prevents `interior.reach` pinches. Fresh 137-room audit (`audit_250`)
+confirmed 0 unlabeled non-light items and 0 new Earth words. No research page changed.
