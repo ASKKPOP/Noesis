@@ -4,7 +4,8 @@
 //! The layout is one definition: `tests/parity.rs` (mod crew) replays the TypeScript's answers.
 //! A plant module's parts (area `plant:<n>`) are placed like a wing face's on a straight box ([`plant_frame`]).
 //! Pure (no Bevy). Property P-CREWDETAIL-01 (verification/PROPERTIES.md) is about the TS parse;
-//! P-CREWDETAIL-02: all 26 kinds the crew publishes are drawn.
+//! P-CREWDETAIL-02: all 28 kinds the crew publishes are drawn; P-DETAIL-BAY-01: the service bay and its gallery
+//! stay inside their part's box.
 
 use crate::crew_layout::{plant_point, radial, CrewLayout, PlantLayout, PlantModuleLayout, WingLayout, DEG, V3};
 use serde::{Deserialize, Serialize};
@@ -176,6 +177,10 @@ impl Out<'_> {
     }
     fn bx(&mut self, f: &M4, fin: Finish, at: V3, s: V3, color: Option<V3>) {
         self.emit(f, Prim::Box, fin, at, None, s, color);
+    }
+    /// A box spanning [x0,x1]×[y0,y1]×[z0,z1] (crew-detail.ts `span`).
+    fn span(&mut self, f: &M4, fin: Finish, x: [f64; 2], y: [f64; 2], z: [f64; 2], color: Option<V3>) {
+        self.bx(f, fin, [(x[0] + x[1]) / 2.0, (y[0] + y[1]) / 2.0, (z[0] + z[1]) / 2.0], [x[1] - x[0], y[1] - y[0], z[1] - z[0]], color);
     }
     #[allow(clippy::too_many_arguments)]
     fn cyl(&mut self, f: &M4, prim: Prim, fin: Finish, at: V3, axis: Axis, r: f64, len: f64, color: Option<V3>) {
@@ -448,6 +453,49 @@ fn build_kind(o: &mut Out, f: &M4, p: &DetailPart, s: V3, lit: f64, seg: usize) 
                 o.cyl(f, Prim::Cyl, Finish::Nozzle, [a * 0.32, e * b * 0.25, c * 0.95], Axis::Out, pr * 1.5, c * 0.1, None);
             }
         }
+        "service_bay" => {
+            // a raised wall block with one recessed doorway; jambs and head eased in three steps on a quarter-cosine
+            // (D-V3-57: all boxes), a lamp over the door (P-DETAIL-BAY-01)
+            let dw = 4.0f64.min(a * 0.4);
+            let dh = 6.0f64.min(b * 0.6);
+            let y0 = -b / 2.0 + 1.0f64.min(b * 0.12);
+            let y1 = y0 + dh;
+            let j = 0.9f64.min(dw * 0.25).min((a - dw) / 4.0).min(b * 0.1);
+            let dep = c * 0.6;
+            let (xl, xr) = (-dw / 2.0 - j, dw / 2.0 + j);
+            o.span(f, Finish::Plate, [-a / 2.0, xl], [-b / 2.0, b / 2.0], [0.0, c], None);
+            o.span(f, Finish::Plate, [xr, a / 2.0], [-b / 2.0, b / 2.0], [0.0, c], None);
+            o.span(f, Finish::Plate, [xl, xr], [y1 + j, b / 2.0], [0.0, c], None);
+            o.span(f, Finish::Plate, [xl, xr], [-b / 2.0, y0], [0.0, c], None);
+            for k in 0..3 {
+                let kf = k as f64;
+                let th = (kf + 0.5) * PI / 6.0;
+                let top = c - dep * (1.0 - th.cos());
+                o.span(f, Finish::Plate, [xl + kf * j / 3.0, xl + (kf + 1.0) * j / 3.0], [y0, y1 + j], [0.0, top], None);
+                o.span(f, Finish::Plate, [xr - (kf + 1.0) * j / 3.0, xr - kf * j / 3.0], [y0, y1 + j], [0.0, top], None);
+                o.span(f, Finish::Plate, [-dw / 2.0, dw / 2.0], [y1 + j - (kf + 1.0) * j / 3.0, y1 + j - kf * j / 3.0], [0.0, top], None);
+            }
+            o.span(f, Finish::Dark, [-dw / 2.0, dw / 2.0], [y0, y1], [0.0, c - dep], None);
+            o.span(f, Finish::Frame, [-0.04, 0.04], [y0, y1], [c - dep, c - dep + 0.04], None);
+            o.span(f, Finish::Glow, [-dw * 0.4, dw * 0.4], [y1 - 0.25, y1 - 0.1], [c - dep, c - dep + 0.08], Some(glow(lit, 0xffb45a)));
+        }
+        "bay_gallery" => {
+            // a deck on brackets with a guard rail on the `sign` edge, linking a run of service bays (P-DETAIL-BAY-01)
+            let s = if p.sign < 0.0 { -1.0 } else { 1.0 };
+            let ry = s * (b / 2.0 - 0.06);
+            o.span(f, Finish::Plate, [-a / 2.0, a / 2.0], [-b / 2.0, b / 2.0], [c * 0.62, c * 0.72], None);
+            let (n, w) = ((a / 3.0).round().max(1.0) as usize, 0.3f64.min(a / 4.0));
+            for i in 0..n {
+                let x = -a / 2.0 + (i as f64 + 0.5) * a / n as f64;
+                o.span(f, Finish::Dark, [x - w / 2.0, x + w / 2.0], [-b * 0.45, b * 0.45], [0.0, c * 0.62], None);
+            }
+            let m = (a / 2.0).round().max(1.0) as usize;
+            for i in 0..m {
+                let x = -a / 2.0 + (i as f64 + 0.5) * a / m as f64;
+                o.span(f, Finish::Frame, [x - 0.04, x + 0.04], [ry - 0.04, ry + 0.04], [c * 0.72, c - 0.1], None);
+            }
+            o.span(f, Finish::Frame, [-a / 2.0, a / 2.0], [ry - 0.05, ry + 0.05], [c - 0.1, c], None);
+        }
         _ => {}
     }
 }
@@ -514,11 +562,12 @@ pub fn axis_frame(r: f64, ang_deg: f64, x: f64) -> M4 {
     basis(XAX, [0.0, ang.cos(), ang.sin()], radial(r, ang, x))
 }
 
-/// The 26 kinds the crew publishes (builder model/src/detail.ts), all drawn (P-CREWDETAIL-02).
-pub const KINDS: [&str; 26] = [
+/// The 28 kinds the crew publishes (builder model/src/detail.ts), all drawn (P-CREWDETAIL-02).
+pub const KINDS: [&str; 28] = [
     "hull_rib", "plating_band", "window_row", "antenna", "sensor_dish", "radiator_fin", "docking_port", "thruster", "truss", "beacon", "conduit", "hatch",
     "vent_grille", "edge_light", "status_light", "gyro_housing", "address_plate", "hull_camera", "grapple_fixture", "robot_rail",
     "star_tracker", "laser_link", "power_coupling", "manipulator_arm", "propellant_tank", "coolant_pump",
+    "service_bay", "bay_gallery",
 ];
 
 /// Every part of every file, placed and built (crew-detail.ts `layoutDetails`). Pure.
@@ -527,7 +576,7 @@ pub fn layout_details(l: &CrewLayout, details: &[DetailFile], lengths: &HashMap<
     let (mut built, mut skipped) = (0, 0);
     let wings: HashMap<&str, &WingLayout> = l.wings.iter().map(|w| (w.id.as_str(), w)).collect();
     let (spine_r, hub_r, hub_xc) = (l.spine.2, l.hub.r, (l.hub.x0 + l.hub.x1) / 2.0);
-    let segmented = |k: &str| matches!(k, "plating_band" | "window_row" | "conduit" | "truss" | "radiator_fin" | "edge_light" | "robot_rail");
+    let segmented = |k: &str| matches!(k, "plating_band" | "window_row" | "conduit" | "truss" | "radiator_fin" | "edge_light" | "robot_rail" | "bay_gallery");
     let wrapped = |k: &str| matches!(k, "plating_band");
     for d in details {
         let wing_id = d.area.strip_prefix("wing:").filter(|s| !s.is_empty());
@@ -613,11 +662,12 @@ mod props {
     use proptest::prelude::*;
     use proptest::test_runner::RngSeed;
 
-    const MIN_PIECES: [(&str, usize); 26] = [
+    const MIN_PIECES: [(&str, usize); 28] = [
         ("hull_rib", 2), ("plating_band", 1), ("window_row", 2), ("antenna", 6), ("sensor_dish", 5), ("radiator_fin", 4), ("docking_port", 5), ("thruster", 5), ("truss", 9), ("beacon", 2), ("conduit", 3), ("hatch", 6),
         ("vent_grille", 6), ("edge_light", 2), ("status_light", 2), ("gyro_housing", 7), ("address_plate", 4), ("hull_camera", 4), ("grapple_fixture", 7), ("robot_rail", 4),
         ("star_tracker", 4), ("laser_link", 6), ("power_coupling", 5),
         ("manipulator_arm", 6), ("propellant_tank", 8), ("coolant_pump", 7),
+        ("service_bay", 16), ("bay_gallery", 4),
     ];
     const ID: M4 = [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0];
 
@@ -641,7 +691,7 @@ mod props {
     proptest! {
         #![proptest_config(ProptestConfig { cases: cases(), rng_seed: RngSeed::Fixed(seed()), ..ProptestConfig::default() })]
 
-        /// P-CREWDETAIL-02: a part of any of the 26 kinds, any size the layout passes (0.05..200 m), any
+        /// P-CREWDETAIL-02: a part of any of the 28 kinds, any size the layout passes (0.05..200 m), any
         /// light, any label, is drawn with at least its fewest pieces, all finite.
         #[test]
         fn every_kind_is_drawn(k in 0usize..KINDS.len(), a in 0.05f64..200.0, b in 0.05f64..200.0, c in 0.05f64..200.0, lit in 0.0f64..1.0, seg in 0usize..40, mark in ".{0,40}") {
@@ -653,6 +703,20 @@ mod props {
             for i in &v {
                 prop_assert!(i.m.iter().chain(i.color.iter()).all(|x| x.is_finite()), "{kind}: a non-finite piece");
             }
+        }
+
+        /// P-DETAIL-BAY-01: a service bay of any size in its domain (a 0.2..24, b 0.35..16, c 0.14..6) is exactly 16 boxes,
+        /// each finite, positive and inside the part's box; the 14 wall pieces do not overlap.
+        #[test]
+        fn service_bay_in_its_box(a in 0.2f64..=24.0, b in 0.35f64..=16.0, c in 0.14f64..=6.0) {
+            if let Err(e) = bay_envelope("service_bay", a, b, c, 1.0) { prop_assert!(false, "{}", e); }
+        }
+
+        /// P-DETAIL-BAY-01: a bay gallery (one segment) of any size in its domain (a 0.08..120, b 0.11..3, c 0.36..6),
+        /// either rail edge, is at least 4 boxes, each finite, positive and inside the part's box.
+        #[test]
+        fn bay_gallery_in_its_box(a in 0.08f64..=120.0, b in 0.11f64..=3.0, c in 0.36f64..=6.0, s in prop_oneof![Just(-1.0f64), Just(1.0f64)]) {
+            if let Err(e) = bay_envelope("bay_gallery", a, b, c, s) { prop_assert!(false, "{}", e); }
         }
 
         /// The marks of a plate depend on its label alone.
@@ -682,6 +746,57 @@ mod props {
                 prop_assert!(w[1] - w[0] >= pitch - 1e-6, "blade gap {} < pitch {}", w[1] - w[0], pitch);
             }
         }
+    }
+
+    /// A piece as an axis-aligned box in the part's frame: Some([lo, hi]) per axis, if it is a box (identity rotation).
+    fn aabb(i: &super::DetailInstance) -> Option<[[f64; 2]; 3]> {
+        let m = i.m;
+        if !matches!(i.prim, super::Prim::Box) || [m[1], m[2], m[4], m[6], m[8], m[9]].iter().any(|v| *v != 0.0) {
+            return None;
+        }
+        let (s, c) = ([m[0], m[5], m[10]], [m[12], m[13], m[14]]);
+        Some([0, 1, 2].map(|k| [c[k] - s[k] / 2.0, c[k] + s[k] / 2.0]))
+    }
+    /// P-DETAIL-BAY-01 on one built part: the piece count, every piece a finite box, positive in each axis and inside
+    /// [-a/2,a/2]x[-b/2,b/2]x[0,c] (1e-9); for a service bay the pieces other than the seam and the lamp (the last two)
+    /// do not overlap. Err names the first failure.
+    pub(super) fn bay_envelope(kind: &str, a: f64, b: f64, c: f64, sign: f64) -> Result<(), String> {
+        const TOL: f64 = 1e-9;
+        let p = DetailPart { kind: kind.into(), size: [a, b, c], lit: 1.0, u: 0.0, across: 0.0, face: Some("inner".into()), sign, x: 0.0, angle: 0.0, mark: String::new() };
+        let mut v = Vec::new();
+        build_kind(&mut Out(&mut v), &ID, &p, [a, b, c], 1.0, 0);
+        let bay = kind == "service_bay";
+        if (bay && v.len() != 16) || v.len() < 4 {
+            return Err(format!("{kind} [{a},{b},{c}]: {} pieces", v.len()));
+        }
+        let env = [[-a / 2.0, a / 2.0], [-b / 2.0, b / 2.0], [0.0, c]];
+        let mut boxes = Vec::new();
+        for (n, i) in v.iter().enumerate() {
+            if !i.m.iter().chain(i.color.iter()).all(|x| x.is_finite()) {
+                return Err(format!("{kind} [{a},{b},{c}] piece {n}: not finite"));
+            }
+            let bb = aabb(i).ok_or_else(|| format!("{kind} [{a},{b},{c}] piece {n}: not a box"))?;
+            for k in 0..3 {
+                if bb[k][1] - bb[k][0] <= 0.0 {
+                    return Err(format!("{kind} [{a},{b},{c}] piece {n}: axis {k} not positive {:?}", bb[k]));
+                }
+                if bb[k][0] < env[k][0] - TOL || bb[k][1] > env[k][1] + TOL {
+                    return Err(format!("{kind} [{a},{b},{c}] piece {n}: axis {k} {:?} outside {:?}", bb[k], env[k]));
+                }
+            }
+            boxes.push(bb);
+        }
+        if bay {
+            for x in 0..14 {
+                for y in x + 1..14 {
+                    let apart = (0..3).any(|k| boxes[x][k][1].min(boxes[y][k][1]) - boxes[x][k][0].max(boxes[y][k][0]) <= TOL);
+                    if !apart {
+                        return Err(format!("service_bay [{a},{b},{c}]: pieces {x} and {y} overlap"));
+                    }
+                }
+            }
+        }
+        Ok(())
     }
 
     #[test]

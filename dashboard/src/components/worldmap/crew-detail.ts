@@ -3,8 +3,8 @@
  * detail/<area>.json: ribs, plating, window rows, antennas, dishes, radiators, docking ports,
  * thrusters, trusses, beacons, conduits, hatches, vent grilles, edge lights, status lights, gyro
  * housings, address plates, hull cameras, grapple fixtures, robot rails, star trackers, laser
- * links, power couplings, manipulator arms, propellant tanks, coolant pumps: all 26 kinds the crew
- * publishes, P-CREWDETAIL-02), placed for the Bevy outside view exactly as the
+ * links, power couplings, manipulator arms, propellant tanks, coolant pumps, service bays, bay
+ * galleries: all 28 kinds the crew publishes, P-CREWDETAIL-02), placed for the Bevy outside view exactly as the
  * crew's three.js viewer places it (scene.js "structure detail"): every part is built in its own
  * surface frame — e1 along (the wing / the spine axis), e2 across, e3 out of the hull, origin on the
  * hull — from a few shared primitives; each (primitive, finish) is one instanced draw.
@@ -13,7 +13,7 @@
  * the parity fixture (viz-rs/fixtures/crew-parity.json, test/crew-layout-parity.test.ts).
  * A plant module's parts (area `plant:<n>`, n = the module's section) are placed like a wing face's on
  * a straight box: u along the module, `across` along its width, faces inner / outer / side.
- * Properties P-CREWDETAIL-01, P-CREWDETAIL-02 (verification/PROPERTIES.md).
+ * Properties P-CREWDETAIL-01, P-CREWDETAIL-02, P-DETAIL-BAY-01 (verification/PROPERTIES.md).
  */
 import { DEG, plantPoint, radial, type CrewLayout, type PlantLayout, type PlantModuleLayout, type V3, type WingLayout } from './crew-layout';
 
@@ -25,10 +25,12 @@ export const DETAIL_KINDS = [
     'star_tracker', 'laser_link', 'power_coupling',
     // pass 23's hull work kinds (builder PR 138)
     'manipulator_arm', 'propellant_tank', 'coolant_pump',
+    // the inward service bays of wings E and F (studio (inner-bays), 2026-12-11; D-V3-60)
+    'service_bay', 'bay_gallery',
 ] as const;
 export type DetailKind = (typeof DETAIL_KINDS)[number];
 /** At most this many parts of one detail file are read (the crew's MAX_DETAIL_PARTS; the viewer slices too). */
-export const MAX_DETAIL_PARTS = 800;
+export const MAX_DETAIL_PARTS = 1000;
 export const MAX_DETAIL_FILES = 100;
 
 export type DetailPart = {
@@ -56,7 +58,7 @@ const n0 = (v: unknown): number => { const x = Number(v); return Number.isFinite
 const isKind = (k: unknown): k is DetailKind => typeof k === 'string' && (DETAIL_KINDS as readonly string[]).includes(k);
 
 /**
- * The detail files as the viewer reads them: at most 800 parts each; a part of an unknown kind or
+ * The detail files as the viewer reads them: at most MAX_DETAIL_PARTS (1000) parts each; a part of an unknown kind or
  * with fewer than three sizes is dropped (the viewer skips it). Null when `details` is not an array
  * of files (then the whole model is refused, P-CREWLAYOUT-04).
  */
@@ -339,6 +341,38 @@ function builders(emit: Emit) {
                 cyl(F, 'cyl', 'nozzle', [a * 0.32, e * b * 0.25, c * 0.95], 'out', pr * 1.5, c * 0.1);
             }
         },
+        service_bay(F: M4, _p: DetailPart, [a, b, c]: V3, lit: number): void { // a raised wall block with one recessed doorway; jambs and head eased in three steps on a quarter-cosine (D-V3-57: all boxes), a lamp over the door (P-DETAIL-BAY-01)
+            const span = (fin: Finish, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, color?: V3): void =>
+                box(F, fin, [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], [x1 - x0, y1 - y0, z1 - z0], color);
+            const dw = Math.min(4, a * 0.4), dh = Math.min(6, b * 0.6);
+            const y0 = -b / 2 + Math.min(1, b * 0.12), y1 = y0 + dh;
+            const j = Math.min(0.9, dw * 0.25, (a - dw) / 4, b * 0.1), dep = c * 0.6;
+            const xl = -dw / 2 - j, xr = dw / 2 + j;
+            span('plate', -a / 2, xl, -b / 2, b / 2, 0, c);
+            span('plate', xr, a / 2, -b / 2, b / 2, 0, c);
+            span('plate', xl, xr, y1 + j, b / 2, 0, c);
+            span('plate', xl, xr, -b / 2, y0, 0, c);
+            for (let k = 0; k < 3; k++) {
+                const th = ((k + 0.5) * Math.PI) / 6, top = c - dep * (1 - Math.cos(th));
+                span('plate', xl + (k * j) / 3, xl + ((k + 1) * j) / 3, y0, y1 + j, 0, top);
+                span('plate', xr - ((k + 1) * j) / 3, xr - (k * j) / 3, y0, y1 + j, 0, top);
+                span('plate', -dw / 2, dw / 2, y1 + j - ((k + 1) * j) / 3, y1 + j - (k * j) / 3, 0, top);
+            }
+            span('dark', -dw / 2, dw / 2, y0, y1, 0, c - dep);
+            span('frame', -0.04, 0.04, y0, y1, c - dep, c - dep + 0.04);
+            span('glow', -dw * 0.4, dw * 0.4, y1 - 0.25, y1 - 0.1, c - dep, c - dep + 0.08, glow(lit, 0xffb45a));
+        },
+        bay_gallery(F: M4, p: DetailPart, [a, b, c]: V3): void { // a deck on brackets with a guard rail on the `sign` edge, linking a run of service bays (P-DETAIL-BAY-01)
+            const span = (fin: Finish, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number): void =>
+                box(F, fin, [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], [x1 - x0, y1 - y0, z1 - z0]);
+            const s = p.sign < 0 ? -1 : 1, ry = s * (b / 2 - 0.06);
+            span('plate', -a / 2, a / 2, -b / 2, b / 2, c * 0.62, c * 0.72);
+            const n = Math.max(1, Math.round(a / 3)), w = Math.min(0.3, a / 4);
+            for (let i = 0; i < n; i++) { const x = -a / 2 + ((i + 0.5) * a) / n; span('dark', x - w / 2, x + w / 2, -b * 0.45, b * 0.45, 0, c * 0.62); }
+            const m = Math.max(1, Math.round(a / 2));
+            for (let i = 0; i < m; i++) { const x = -a / 2 + ((i + 0.5) * a) / m; span('frame', x - 0.04, x + 0.04, ry - 0.04, ry + 0.04, c * 0.72, c - 0.1); }
+            span('frame', -a / 2, a / 2, ry - 0.05, ry + 0.05, c - 0.1, c);
+        },
     } satisfies Record<DetailKind, (F: M4, p: DetailPart, s: V3, lit: number, seg: number) => void>;
 }
 
@@ -373,7 +407,7 @@ export function axisFrame(r: number, angDeg: number, x: number): M4 {
     return basis(XAX, [0, Math.cos(ang), Math.sin(ang)], radial(r, ang, x));
 }
 
-const SEGMENTED = new Set<DetailKind>(['plating_band', 'window_row', 'conduit', 'truss', 'radiator_fin', 'edge_light', 'robot_rail']); // long parts follow the wing's curve
+const SEGMENTED = new Set<DetailKind>(['plating_band', 'window_row', 'conduit', 'truss', 'radiator_fin', 'edge_light', 'robot_rail', 'bay_gallery']); // long parts follow the wing's curve
 const WRAPPED = new Set<DetailKind>(['plating_band']);
 
 export type DetailLayout = {
@@ -448,6 +482,14 @@ export function layoutDetails(l: CrewLayout, details: readonly DetailFile[], len
         }
     }
     return { instances, built, skipped, frames };
+}
+
+/** One part built in its own frame (identity), the pieces as the layout would emit them there (for checks, P-DETAIL-BAY-01). */
+export function buildLocal(p: DetailPart, size: V3, lit = p.lit, seg = 0): DetailInstance[] {
+    const out: DetailInstance[] = [];
+    const B = builders((F, prim, fin, at, q, s, color) => { out.push({ prim, fin, m: mul(F, compose(at, q ?? QI, s)), color: color ?? hexLinear(FINISH_COLOR[fin]) }); });
+    B[p.kind]([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], p, size, lit, seg);
+    return out;
 }
 
 /** The point and axes of a frame (for checks). */
