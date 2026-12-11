@@ -11,6 +11,7 @@ use super::{
 };
 
 pub const OPENAI_MODEL: &str = "gpt-5.4-mini";
+pub const OPENAI_MODELS: [&str; 3] = [OPENAI_MODEL, "gpt-5.4", "gpt-5.5"];
 
 const OPENAI_API: &str = "https://api.openai.com/v1";
 
@@ -32,6 +33,7 @@ fn check_status(status: StatusCode) -> Outcome<()> {
 }
 
 pub struct OpenAi {
+    model: String,
     authorization: HeaderValue,
     http: Client,
     pub(super) window: Option<usize>,
@@ -39,8 +41,8 @@ pub struct OpenAi {
 
 impl OpenAi {
     pub fn new(model: &str, key: &str) -> Result<Self, String> {
-        if model != OPENAI_MODEL {
-            return Err(format!("[openai] The supported model is {OPENAI_MODEL}."));
+        if !OPENAI_MODELS.contains(&model) {
+            return Err("[openai] Choose a supported OpenAI model.".into());
         }
         let key = key.trim();
         if key.is_empty() || !key.bytes().all(|byte| byte.is_ascii_graphic()) {
@@ -59,15 +61,20 @@ impl OpenAi {
             .build()
             .map_err(|_| "[openai] Could not start the API client.".to_owned())?;
         Ok(Self {
+            model: model.into(),
             authorization,
             http,
             window: None,
         })
     }
 
+    pub(crate) fn model(&self) -> &str {
+        &self.model
+    }
+
     /// Model access probe. Generation checks its own status, without making this extra request.
     pub(super) async fn is_available(&self) -> bool {
-        let model = format!("{OPENAI_API}/models/{OPENAI_MODEL}");
+        let model = format!("{OPENAI_API}/models/{}", self.model);
         self.http
             .get(model)
             .header(AUTHORIZATION, self.authorization.clone())
@@ -78,7 +85,7 @@ impl OpenAi {
 
     fn request(&self, messages: &Value, tools: &[ToolSpec], options: &Options) -> Outcome<Request> {
         let mut body = vec![
-            ("model", s(OPENAI_MODEL)),
+            ("model", s(self.model())),
             ("messages", Value::List(messages_for(messages, options)?)),
             ("stream", Value::Bool(false)),
             ("store", Value::Bool(false)),
@@ -142,7 +149,7 @@ impl OpenAi {
             .bytes()
             .await
             .map_err(|_| failed("Could not read the API response."))?;
-        read_reply(&body, tools)
+        read_reply(&body, tools, self.model())
     }
 }
 
@@ -299,7 +306,7 @@ fn assistant_message(blocks: &[Value]) -> Outcome<Value> {
     }
 }
 
-fn read_reply(bytes: &[u8], offered: &[ToolSpec]) -> Outcome<ToolReply> {
+fn read_reply(bytes: &[u8], offered: &[ToolSpec], model: &str) -> Outcome<ToolReply> {
     let invalid = || failed("The API returned an invalid reply.");
     let root = loads_bytes(bytes).ok_or_else(invalid)?;
     let response = fields(&root).ok_or_else(invalid)?;
@@ -372,7 +379,7 @@ fn read_reply(bytes: &[u8], offered: &[ToolSpec]) -> Outcome<ToolReply> {
     };
     Ok(ToolReply {
         text: s(text),
-        model: s(OPENAI_MODEL),
+        model: s(model),
         provider: "openai",
         usage,
         tool_calls,
@@ -417,7 +424,7 @@ mod tests {
         }
     }
 
-    // P-NOUSCLOUD-01: provider, transport, credential and model remain bound together.
+    // P-NOUSCLOUD-01 / P-NOUSCLOUD-05: provider, transport, credential and model remain bound together.
     #[test]
     fn request_uses_only_its_provider() {
         let input = (
@@ -425,11 +432,12 @@ mod tests {
             ".{1,40}",
             any::<i32>(),
             any::<bool>(),
+            prop::sample::select(vec!["gpt-5.4-mini", "gpt-5.4", "gpt-5.5"]),
         );
         runner("P-NOUSCLOUD-01 request")
-            .run(&input, |(random_key, prompt, tokens, json_mode)| {
+            .run(&input, |(random_key, prompt, tokens, json_mode, model)| {
                 let key = format!("unit-test-key-{random_key}");
-                let cloud = OpenAi::new("gpt-5.4-mini", &key).unwrap();
+                let cloud = OpenAi::new(model, &key).unwrap();
                 let image = crate::chat_images::Image {
                     media_type: "image/png".into(),
                     data: "dGVzdA==".into(),
@@ -452,7 +460,7 @@ mod tests {
                 let body = request.body().unwrap().as_bytes().unwrap();
                 prop_assert!(!String::from_utf8_lossy(body).contains(&key));
                 let body: serde_json::Value = serde_json::from_slice(body).unwrap();
-                prop_assert_eq!(&body["model"], "gpt-5.4-mini");
+                prop_assert_eq!(&body["model"], model);
                 prop_assert_eq!(&body["stream"], false);
                 prop_assert_eq!(
                     &body["messages"][if json_mode { 1 } else { 0 }]["content"][0]["text"],
@@ -514,7 +522,7 @@ mod tests {
                 "finish_reason": if defect == 3 { "length" } else { "tool_calls" },
                 "message": {"role": "assistant", "content": null, "tool_calls": calls}
             }]})).unwrap();
-            let decoded = read_reply(&bytes, &tools);
+            let decoded = read_reply(&bytes, &tools, OPENAI_MODEL);
             if defect != 0 {
                 prop_assert!(decoded.is_err());
                 return Ok(());
@@ -619,7 +627,7 @@ mod tests {
 
     #[test]
     fn reads_text_and_errors_without_provider_payloads_in_diagnostics() {
-        let reply = read_reply(br#"{"choices":[{"finish_reason":"stop","message":{"content":"hello"}}],"usage":{"completion_tokens":8,"unsafe":"record"}} "#, &[]).unwrap();
+        let reply = read_reply(br#"{"choices":[{"finish_reason":"stop","message":{"content":"hello"}}],"usage":{"completion_tokens":8,"unsafe":"record"}} "#, &[], OPENAI_MODEL).unwrap();
         assert_eq!(reply.text, s("hello"));
         assert_eq!(
             reply.usage,
@@ -628,6 +636,7 @@ mod tests {
         let rejected = read_reply(
             br#"{"choices":[{"finish_reason":"stop","message":{"refusal":"private text"}}]}"#,
             &[],
+            OPENAI_MODEL,
         )
         .unwrap_err();
         assert!(!format!("{rejected:?}").contains("private text"));

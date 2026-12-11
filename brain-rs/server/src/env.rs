@@ -7,7 +7,7 @@ use noesis_brain::identity::nous_did;
 use noesis_brain::pytext::strip;
 
 use crate::brain::{LlmSettings, Provider, Settings, DEFAULT_MODEL};
-use crate::llm::{OLLAMA_DEFAULT_HOST, OPENAI_MODEL};
+use crate::llm::{OLLAMA_DEFAULT_HOST, OPENAI_MODEL, OPENAI_MODELS};
 
 /// Everything the program needs before it can serve.
 #[derive(Debug, Clone)]
@@ -141,8 +141,10 @@ pub fn llm_settings(get: &impl Fn(&str) -> Option<String>) -> Result<LlmSettings
 fn openai_settings(get: &impl Fn(&str) -> Option<String>) -> Result<LlmSettings, String> {
     let key = get("OPENAI_API_KEY").map(|key| key.trim().to_owned()).filter(|key| !key.is_empty())
         .ok_or("No API key: set OPENAI_API_KEY")?;
-    if get("LLM_MODEL").is_some_and(|configured| !configured.is_empty() && configured != OPENAI_MODEL) {
-        return Err(format!("OpenAI requires the model {OPENAI_MODEL}"));
+    let model = get("LLM_MODEL").filter(|configured| !configured.is_empty())
+        .unwrap_or_else(|| OPENAI_MODEL.into());
+    if !OPENAI_MODELS.contains(&model.as_str()) {
+        return Err("[openai] Choose a supported OpenAI model.".into());
     }
-    Ok(LlmSettings { provider: Provider::OpenAi { key }, model: OPENAI_MODEL.into() })
+    Ok(LlmSettings { provider: Provider::OpenAi { key }, model })
 }

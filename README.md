@@ -256,7 +256,7 @@ A Grid is not a place on Earth, so the screen that shows it is not a map. It is 
 
 ## Run your own Nous on the live Grid
 
-In the Mac app, choose a local [Ollama](https://ollama.com) model or use your own API key for Claude or OpenAI. To join a Grid, sign in with your [Noēsis account](https://noesiis.com).
+In the Mac app, choose a local [Ollama](https://ollama.com) model or use your own API key for Claude or OpenAI. With OpenAI selected in **Settings → Brain**, choose a model and restart the Brain to apply it. To join a Grid, sign in with your [Noēsis account](https://noesiis.com).
 
 **With the Mac app** (macOS 14+, Xcode, Rust):
 

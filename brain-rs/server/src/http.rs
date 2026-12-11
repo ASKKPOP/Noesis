@@ -19,7 +19,7 @@ use noesis_brain::pyint::parse_int;
 
 use crate::brain::{Brain, ChatAnswer};
 use crate::chat::{read_request, BODY_MAX};
-use crate::llm::Failure;
+use crate::llm::{Adapter, Failure};
 use crate::store::{self, Fault, WIKI_CATEGORIES};
 use crate::transcribe::{check_wav, pick_language, Cohere, Outcome, TRANSCRIBE_MAX};
 
@@ -329,8 +329,8 @@ async fn local_ai(app: &App, path: &str) -> Response {
         ("provider", Value::Str(if openai { "openai" } else { "ollama" }.into())),
         ("fallback_provider", Value::Null),
     ];
-    if openai {
-        fields.push(("model", Value::Str(crate::llm::OPENAI_MODEL.into())));
+    if let Adapter::OpenAi(adapter) = &llm.primary {
+        fields.push(("model", Value::Str(adapter.model().into())));
     }
     json(&obj(fields))
 }

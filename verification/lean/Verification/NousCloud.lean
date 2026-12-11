@@ -99,4 +99,27 @@ theorem display_keeps_running_provider (running : Provider) (pending : Option Pr
 #print axioms attach_keeps_cloud_boundary
 #print axioms display_keeps_running_provider
 
+inductive OpenAiModel where
+  | mini | standard | flagship
+
+def OpenAiModel.id : OpenAiModel → String
+  | .mini => "gpt-5.4-mini"
+  | .standard => "gpt-5.4"
+  | .flagship => "gpt-5.5"
+
+def selectOpenAiModel (running : Launch) (pending : OpenAiModel) : Launch × OpenAiModel :=
+  (running, pending)
+
+def launchOpenAiModel (pending : OpenAiModel) : Launch :=
+  ⟨.openai, pending.id, [.openai], false⟩
+
+-- P-NOUSCLOUD-05
+theorem openai_model_changes_only_on_launch (previous pending : OpenAiModel) (grid : String) :
+    let choice := selectOpenAiModel (launchOpenAiModel previous) pending
+    choice.1.model = previous.id ∧ (attach choice.1 grid).model = previous.id ∧
+      (launchOpenAiModel choice.2).model = pending.id := by
+  simp [selectOpenAiModel, launchOpenAiModel, attach, Provider.external]
+
+#print axioms openai_model_changes_only_on_launch
+
 end Verification.NousCloud

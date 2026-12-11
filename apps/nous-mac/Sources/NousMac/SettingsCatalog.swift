@@ -58,7 +58,7 @@ enum SettingsCatalog {
             SettingsRow(id: .thinksWith, title: "What your Nous thinks with", detail: "Choose Local AI (Ollama), Claude, or OpenAI. Applies the next time the Brain starts."),
             SettingsRow(id: .claudeModel, title: "Claude model", detail: "By task lets the Brain pick a model for each task."),
             SettingsRow(id: .anthropicKey, title: "Anthropic API key", detail: "Kept in this Mac's Keychain and given only to the Brain this app starts, never to the Grid. Anthropic bills your account."),
-            SettingsRow(id: .cloudModel, title: "Model", detail: ""),
+            SettingsRow(id: .cloudModel, title: "OpenAI model", detail: "Applies after restarting the Brain. Tools stay within the simulation. External connectors, hooks and research are paused."),
             SettingsRow(id: .openAIKey, title: "OpenAI API key", detail: "Use a key from your own OpenAI account for inference and billing. The key is saved in the Mac Keychain."),
         ]),
         SettingsSection(id: .chat, title: "Chat", symbol: "bubble.left.and.bubble.right", rows: [

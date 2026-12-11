@@ -21,6 +21,7 @@ struct AppSettings: Codable, Equatable {
     var brainProvider: BrainProvider = .ollama
     /// The Claude model, when Claude is chosen. Empty = the Brain picks by task.
     var claudeModel = ""
+    var openAIModel: OpenAIModel = .gpt54Mini
     /// The Portal page that shows the map of Grids.
     var mapURL = "https://noesiis.com/worldmap/orbital"
     /// The Grid this app reaches: your account there, and the Grid the Nous may join.
@@ -68,6 +69,8 @@ struct AppSettings: Codable, Equatable {
         ollamaHost = try c.decodeIfPresent(String.self, forKey: .ollamaHost) ?? d.ollamaHost
         brainProvider = try c.decodeIfPresent(BrainProvider.self, forKey: .brainProvider) ?? d.brainProvider
         claudeModel = try c.decodeIfPresent(String.self, forKey: .claudeModel) ?? d.claudeModel
+        openAIModel = try c.decodeIfPresent(String.self, forKey: .openAIModel)
+            .flatMap(OpenAIModel.init(rawValue:)) ?? d.openAIModel
         mapURL = try c.decodeIfPresent(String.self, forKey: .mapURL) ?? d.mapURL
         let grid = try c.decodeIfPresent(String.self, forKey: .gridURL) ?? ""
         gridURL = grid.isEmpty ? d.gridURL : grid
@@ -91,7 +94,7 @@ struct AppSettings: Codable, Equatable {
         switch brainProvider {
         case .ollama: modelID = model.isEmpty ? nil : model
         case .claude: modelID = claudeModel.isEmpty ? nil : claudeModel
-        case .openai: modelID = brainProvider.fixedModel?.id
+        case .openai: modelID = openAIModel.rawValue
         }
         return BrainInference(provider: brainProvider, model: modelID)
     }
