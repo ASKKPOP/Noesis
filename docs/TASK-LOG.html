@@ -65,6 +65,15 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio (G) — 2026-12-11 · Genesis passes 117–133: overnight marathon batch #2 (377acfe → 5443856)</h2>
+  <p class="sub">17 consecutive Genesis lands (47 total overnight passes from <code>4623318</code> → <code>5443856</code>), all locally 3D-audited (0 errors), <code>crew check</code> twice, <code>crew verify</code> OK twice, and live-checked twice (<code>genesis.json</code> + 401 <code>genesis.inside.json</code>). Not deployed to prod.</p>
+  <ul>
+    <li><b>Orbital fleet &amp; exterior radiator wings (Passes 122, 126)</b>: expanded <code>craft/fleet.json</code> from 14 → 20 orbiting craft (+6 <code>patrol_craft</code> in hub Taxi berths 2–4 &amp; 9–11, leaving 6 Taxi berths open for visiting craft); deployed 4 central unfolded single-blade <code>radiator_fin</code> wings + coolant pumps + trusses + power couplings + thermal cameras on <code>detail/plant-1..4.json</code> (+60 outer-face parts, D-V3-57/58/59 compliant), raising total radiator area 65,430 → 66,022 m² (heat rejection 84.02 → 84.78 MW).</li>
+    <li><b>52-Home archetype &amp; chamber parity (Passes 123–124)</b>: added private chamber wall <code>display_sheet</code>s across all 26 Wing D homes (D-01..12-d1 +4 each, D-01..08-d2 &amp; D-01..06-d3 +3 each; 100% chamber display coverage across all 52 Genesis homes), plus <code>D-10-d1</code> crane-hook crate, <code>D-11-d1</code> 2 contract-desk client seats, and <code>D-09-d1</code> Index console seat.</li>
+    <li><b>100% Plant Modules, Civic/Commons &amp; Control Console milestones (Passes 117–121, 125, 127–133)</b>: fitted open bays across all 12 Wing P plant halls + <code>power-plant</code> + <code>F-04-d1</code> + <code>F-03-d2</code> (raising station battery reserve to 1,242.15 MWh / 47.07 h), 7 Civic &amp; Commons Halls (+43), 4 Wing E workshops (+49), and 21 Wing B &amp; Wing C halls (reaching 100% control-console coverage across Wings B, C, F, and P; 1-space indents preserved on <code>B-04-d1</code> and <code>C-02-d3</code>).</li>
+    <li><b>Live Genesis @ <code>5443856</code></b>: 43,736 indexed objects (34,890 items, 6,239 detail parts, 2,291 exterior blocks); draw 26.39 / 32.00 MW, heat 75.39 / 84.78 MW, heaviest feeder wing F 5.28 / 6.00 MW, reserve 1,242.15 MWh (47.07 h).</li>
+  </ul>
+
   <h2>studio (G) — 2026-12-11 · Genesis passes 87–116: overnight marathon batch #1 (4623318 → 377acfe)</h2>
   <p class="sub">Operator: “after finish build genesis until tomorrow in the morning 10AM / dontwaiting my confirm, just keep going witout my confirm until 10AM”. 30 consecutive Genesis lands, all locally audited (0 errors), <code>crew check</code> twice, <code>crew verify</code> OK twice, and live-checked twice (<code>genesis.json</code> + 401 <code>genesis.inside.json</code>). Not deployed to prod (live builder auto-publish only).</p>
   <ul>
