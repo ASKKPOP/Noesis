@@ -98,14 +98,44 @@ export function registerPortalRoutes(
                 'SELECT did, name, region, personality_seed, spawned_at_tick FROM nous_registry WHERE human_owner = ? LIMIT 1',
                 [humanDid],
             ) as [Array<{ did: string; name: string; region: string; personality_seed: string | null; spawned_at_tick: number }>, unknown];
-            if (!rows.length) return null;
-            const row = rows[0]!;
+            if (rows.length) {
+                const row = rows[0]!;
+                return {
+                    did: row.did,
+                    name: row.name,
+                    region: row.region,
+                    personality_seed: row.personality_seed ?? 'Explorer',
+                    spawned_at_tick: row.spawned_at_tick,
+                };
+            }
+            // Audit B4: also check nous_sponsors so Nous registered via Nous for Mac (D-V3-39) are found.
+            const grid = services.gridName ?? 'genesis';
+            const [sponsorRows] = await services.humanPool.query(
+                'SELECT nous_did FROM nous_sponsors WHERE grid_name = ? AND human_did = ? LIMIT 1',
+                [grid, humanDid],
+            ) as [Array<{ nous_did: string }>, unknown];
+            if (!sponsorRows.length) return null;
+            const nousDid = sponsorRows[0]!.nous_did;
+            const [regRows] = await services.humanPool.query(
+                'SELECT did, name, region, personality_seed, spawned_at_tick FROM nous_registry WHERE did = ? LIMIT 1',
+                [nousDid],
+            ) as [Array<{ did: string; name: string; region: string; personality_seed: string | null; spawned_at_tick: number }>, unknown];
+            if (regRows.length) {
+                const row = regRows[0]!;
+                return {
+                    did: row.did,
+                    name: row.name,
+                    region: row.region,
+                    personality_seed: row.personality_seed ?? 'Type A',
+                    spawned_at_tick: row.spawned_at_tick,
+                };
+            }
             return {
-                did: row.did,
-                name: row.name,
-                region: row.region,
-                personality_seed: row.personality_seed ?? 'Explorer',
-                spawned_at_tick: row.spawned_at_tick,
+                did: nousDid,
+                name: nousDid,
+                region: grid,
+                personality_seed: 'Type A',
+                spawned_at_tick: 0,
             };
         },
         audit: services.audit,

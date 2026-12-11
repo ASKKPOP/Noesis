@@ -65,6 +65,20 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio — 2026-12-10 · My Nous reads the same ownership source as Portal Home (B4, P-MYNOUS-01)</h2>
+  <p class="sub">Operator: “Step by step from first one” (fixing blocking bug B4 from the 2026-12-10 ease-of-use audit). Class B (pure view classification; TLA+ N/A per V-9.2). Branch <code>fix/my-nous-ownership</code>.</p>
+  <ul>
+    <li><b>What was wrong</b>: <code>/portal/my-nous</code> only called <code>GET /api/v1/portal/human/me/nous</code>, which queried <code>nous_registry WHERE human_owner = ? LIMIT 1</code>, while Home called <code>GET /api/v1/portal/me/overview</code> (<code>nous_sponsors</code> + <code>nous_registrations</code>). A Nous registered from Nous for Mac appeared on Home while My Nous said “You don’t have a Nous yet”. Also <code>OwnerInfoSection</code> still showed hardcoded “50 USDT” and “Nous Coin Balance … CC”.</li>
+    <li><b>Fixed</b>: added pure <code>classifyMyNous</code> in <code>dashboard/src/lib/my-nous-state.ts</code>; updated <code>dashboard/src/app/portal/my-nous/page.tsx</code> to read <code>/api/v1/portal/me/overview</code> + legacy fallback via SWR (removing 1 <code>useEffect</code>), showing sponsored Nous and filed registrations; removed USDT/Cyber Coin labels from <code>OwnerInfoSection.tsx</code>; added <code>NousSponsorStore</code> fallback to <code>getOwnedNous</code> in <code>grid/src/api/portal/index.ts</code>.</li>
+    <li><b>Docs</b>: <code>verification/PROPERTIES.md</code> (P-MYNOUS-01).</li>
+  </ul>
+  <table>
+    <tr><th>V-11 leg</th><th>What and bounds</th><th>Runs</th><th>Shown able to fail</th></tr>
+    <tr><td>TLA+</td><td>N/A (V-9.2, pure classification function, no state between calls)</td><td>—</td><td>—</td></tr>
+    <tr><td>Lean 4 (v4.15.0)</td><td><code>Verification/MyNousState.lean</code>: <code>empty_iff</code>, <code>owned_wins</code>, <code>pending_not_empty</code>, <code>legacy_preserved</code>; standard axioms only</td><td>2 clean</td><td>ignoring <code>ownedCount</code> fails <code>owned_wins</code> and <code>empty_iff</code></td></tr>
+    <tr><td>fast-check + Vitest</td><td><code>my-nous-state.property.test.ts</code> (2,000 cases × 2) + <code>my-nous/page.test.tsx</code> (3 tests) + full dashboard suite ×2 + grid tsc &amp; portal tests ×2</td><td>2 seeds (101, 202) + suites ×2</td><td>breaking <code>classifyMyNous</code> caught by PBT and component tests</td></tr>
+  </table>
+
   <h2>studio — 2026‑12‑10 · Genesis surfaces matte: no specular shine</h2>
   <p class="sub">Operator: “An effect that sparkles as it catches the light, for Genesis … specular shine remove”.</p>
   <ul>
