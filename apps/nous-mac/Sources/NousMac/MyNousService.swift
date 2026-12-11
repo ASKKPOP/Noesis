@@ -93,7 +93,7 @@ struct MyNousService {
             case "not_owner": return Problem(message: "Your account has not claimed this Nous.")
             case "founding_nous_operator_only": return Problem(message: "Only a Grid operator can register a founding Nous.")
             case "civic_did_required", "immigration_required":
-                return Problem(message: "Join the Grid as a citizen before registering a Nous.", needsCitizenship: true)
+                return Problem(message: "Sign in as a Grid citizen to register a Nous.", needsCitizenship: true)
             case "already_registered": return Problem(message: "This Nous already has a Civic-DID.")
             case "registration_exists": return Problem(message: "A registration is already in progress or approved.")
             case "refile_next_tick": return Problem(message: "Wait for the next Grid tick and file again.")

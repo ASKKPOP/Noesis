@@ -134,7 +134,7 @@ private struct MyNousAccountSections: View {
                     case .success: Text("Filed. Waiting for Portal pre-screen.")
                     case .failure(let reason):
                         problem(reason)
-                        if reason.needsCitizenship, let portal = URL(string: app.settings.mapURL) {
+                        if reason.needsCitizenship, let portal = app.portal {
                             Button("Apply for Citizenship") {
                                 app.map.open(MapBrowser.page("/apply/genesis", on: portal))
                                 app.pane = .map
