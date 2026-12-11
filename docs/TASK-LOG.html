@@ -65,6 +65,20 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>2026-12-11 · Unfolded space thermal radiator wings (P-CREWDETAIL-03)</h2>
+  <p class="sub">Operator caught that tightly stacked face-to-face <code>radiator_fin</code> panels on the Hub (Gravity coolers) behave like air-cooled heatsinks and trap infrared radiation in vacuum. Class B (pure layout geometry; TLA+ N/A per V-9.2). Branch <code>fix/space-radiator-wings</code>.</p>
+  <ul>
+    <li><b>What was wrong</b>: <code>radiator_fin</code> packed parallel plates ~1.5–1.75 m apart and was in <code>WRAPPED</code> on hub/spine (chopping each 20 × 14 × 20 m Hub Gravity cooler into 4 curved pairs = 8 closely facing plates with &gt;80% mutual IR re-absorption).</li>
+    <li><b>Fixed</b>: redesigned <code>radiator_fin</code> in <code>dashboard/src/components/worldmap/crew-detail.ts</code>, <code>viz-rs/src/crew_detail.rs</code>, and <code>docs/grids/index.html</code> as unfolded flat thermal radiator wings on compact manifolds (<code>≤ 0.9 m</code> wide), with outer tip rail and vertical coolant/deployment ribs, removed <code>radiator_fin</code> from hub/spine <code>WRAPPED</code>, and enforced blade spacing <code>≥ max(1.5 × h, 6 m)</code> (so every Hub Gravity cooler and Spine Radiator bank is one unobstructed radial wing). Re-recorded <code>viz-rs/fixtures/crew-parity.json</code>.</li>
+    <li><b>Docs</b>: <code>verification/PROPERTIES.md</code> (P-CREWDETAIL-03), <code>wiki/2-concepts/city/grid.md</code>, <code>.planning/research/log.md</code>.</li>
+  </ul>
+  <table>
+    <tr><th>V-11 leg</th><th>What and bounds</th><th>Runs</th><th>Shown able to fail</th></tr>
+    <tr><td>TLA+</td><td>N/A (V-9.2, pure layout function, no state between calls)</td><td>—</td><td>—</td></tr>
+    <tr><td>Lean 4 (v4.15.0)</td><td><code>Verification/CrewDetail.lean</code>: <code>minPieces .radiator_fin = 4</code>, <code>radiator_blades_pos</code>, <code>radiator_spacing_clear</code>, <code>radiator_single_when_narrow</code>; standard axioms only</td><td>2 clean</td><td>mutating <code>radiatorBlades</code> to <code>b / 2</code> fails <code>radiator_spacing_clear</code> and <code>radiator_single_when_narrow</code></td></tr>
+    <tr><td>fast-check + proptest + parity</td><td><code>crew-detail.property.test.ts</code> (1,000 cases × 2 seeds: 101, 202), <code>viz-rs</code> <code>crew_detail::props</code> (1,000 cases × 2 seeds: 101, 202), <code>parity</code> (17 tests incl. Genesis + 150 models) + <code>scene_smoke</code></td><td>2 clean passes</td><td>mutating <code>pitch = 1.5</code> caught immediately by both TS fast-check and Rust proptest</td></tr>
+  </table>
+
   <h2>studio — 2026-12-10 · Portal Inbox reads live registration decisions and support ticket threads (B3, P-INBOX-01)</h2>
   <p class="sub">Operator: “Step by step from first one” (fixing blocking bug B3 from the 2026-12-10 ease-of-use audit). Class B (pure aggregation; TLA+ N/A per V-9.2). Branch <code>fix/portal-inbox-live</code>.</p>
   <ul>

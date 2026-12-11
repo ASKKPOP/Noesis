@@ -1183,3 +1183,10 @@ relation the designs state (angle between entry and chamber door) found 16 homes
 called complete. Finding 2: the reach rule lets a walker pass 0.475 m in front of a door and round a block narrower
 than the leaf; a door-blocking test needs a block of leaf + 0.6 m, 0.3 m thick, 0.31 m out.
 
+
+## [2026-12-11] fix | Space thermal radiator wings (P-CREWDETAIL-03)
+Operator caught that closely-stacked `radiator_fin` plates on the Hub (`Gravity cooler`, 20 × 14 × 20 m, previously
+wrapped into 4 curved slices × 2 fins ~1.75 m apart) behave like Earth air-cooled heatsinks and trap infrared heat
+between facing plates. Replaced with unfolded flat thermal radiator wings on compact manifolds (`mw <= 0.9 m`), removed
+`radiator_fin` from hub/spine `WRAPPED`, and enforced `pitch >= max(1.5 * h, 6)` across `crew-detail.ts`,
+`viz-rs/src/crew_detail.rs`, and `docs/grids/index.html` (P-CREWDETAIL-03; Lean + fast-check + proptest + parity).

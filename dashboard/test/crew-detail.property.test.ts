@@ -112,7 +112,7 @@ describe('crew detail properties', () => {
 // verification/lean/Verification/CrewDetail.lean.
 const CREW_KINDS = ['hull_rib', 'plating_band', 'window_row', 'antenna', 'sensor_dish', 'radiator_fin', 'docking_port', 'thruster', 'truss', 'beacon', 'conduit', 'hatch', 'vent_grille', 'edge_light', 'status_light', 'gyro_housing', 'address_plate', 'hull_camera', 'grapple_fixture', 'robot_rail', 'star_tracker', 'laser_link', 'power_coupling', 'manipulator_arm', 'propellant_tank', 'coolant_pump'];
 const MIN_PIECES: Record<DetailKind, number> = {
-    hull_rib: 2, plating_band: 1, window_row: 2, antenna: 6, sensor_dish: 5, radiator_fin: 3, docking_port: 5, thruster: 5, truss: 9, beacon: 2, conduit: 3, hatch: 6,
+    hull_rib: 2, plating_band: 1, window_row: 2, antenna: 6, sensor_dish: 5, radiator_fin: 4, docking_port: 5, thruster: 5, truss: 9, beacon: 2, conduit: 3, hatch: 6,
     vent_grille: 6, edge_light: 2, status_light: 2, gyro_housing: 7, address_plate: 4, hull_camera: 4, grapple_fixture: 7, robot_rail: 4,
     star_tracker: 4, laser_link: 6, power_coupling: 5,
     manipulator_arm: 6, propellant_tank: 8, coolant_pump: 7,
@@ -169,5 +169,42 @@ describe('P-CREWDETAIL-02: every kind the crew publishes is drawn', () => {
         );
         expect(addressHash('')).toBe(2166136261); // FNV-1a's offset basis
         expect(addressHash('a')).toBe(0xe40c292c); // FNV-1a 32-bit test vector
+    });
+});
+
+describe('P-CREWDETAIL-03: space thermal radiator wing spacing', () => {
+    it('draws unfolded radiator wings spaced at least max(1.5*h, 6) apart, never wrapped on hub or spine', () => {
+        const radSize = fc.tuple(fc.double({ min: 0.05, max: 60, noNaN: true }), fc.double({ min: 0.05, max: 80, noNaN: true }), fc.double({ min: 0.05, max: 30, noNaN: true }));
+        fc.assert(
+            fc.property(crewModelArbWith(1), radSize, fc.constantFrom('hub', 'spine'), fc.double({ min: -200, max: 200, noNaN: true }), fc.double({ min: 0, max: 360, noNaN: true }), (model, [a, b, c], area, x, angle) => {
+                const m = parseCrewModel({ model })!;
+                const l = layoutCrew(m);
+                const files = parseDetails([{ area, parts: [{ kind: 'radiator_fin', size: [a, b, c], x, angle }] }])!;
+                const d = layoutDetails(l, files, new Map(m.wings.map((w) => [w.id, w.length])));
+                // Never wrapped into multiple curved chunks on hub or spine: exactly 1 frame
+                expect(d.frames).toHaveLength(1);
+                const panels = d.instances.filter((i) => i.fin === 'white');
+                const mh = Math.min(0.5, c * 0.2), h = Math.max(0.1, c - mh), pitch = Math.max(h * 1.5, 6);
+                const wantBlades = Math.max(1, Math.floor(b / pitch));
+                expect(panels).toHaveLength(wantBlades);
+                if (b < pitch) expect(panels).toHaveLength(1);
+                if (panels.length > 1) {
+                    const { e2 } = frameAxes(d.frames[0].F);
+                    const ys = panels.map((p) => p.m[12] * e2[0] + p.m[13] * e2[1] + p.m[14] * e2[2]).sort((u, v) => u - v);
+                    for (let i = 1; i < ys.length; i++) expect(ys[i] - ys[i - 1]).toBeGreaterThanOrEqual(pitch - 1e-6);
+                }
+            }),
+            opts,
+        );
+    });
+
+    it('every Hub Gravity cooler (20x14x20) in published Genesis is one single unfolded radial wing', () => {
+        const m = parseCrewModel(JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../viz-rs/fixtures/genesis.json'), 'utf8')))!;
+        const l = layoutCrew(m);
+        const hubOnly = m.details.filter((f) => f.area === 'hub').map((f) => ({ area: f.area, parts: f.parts.filter((p) => p.kind === 'radiator_fin') }));
+        const d = layoutDetails(l, hubOnly, new Map(m.wings.map((w) => [w.id, w.length])));
+        expect(d.built).toBe(42);
+        expect(d.frames).toHaveLength(42);
+        expect(d.instances.filter((i) => i.fin === 'white')).toHaveLength(42);
     });
 });
