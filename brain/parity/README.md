@@ -57,7 +57,7 @@ are language-neutral. A Rust module is correct when it reproduces every case exa
   --release --bin noesis-brain`), then `NOESIS_BRAIN_RS_BIN=../brain-rs/target/release/noesis-brain
   .venv/bin/pytest test/test_local_http_properties.py` (generated requests, rows,
   configurations and chat turns against one scripted model server; byte-identical answers,
-  model requests, mood and memories — P-LOCALRS-06, P-LOCALCHAT-06); and with
+  model requests, mood and memories within the contract below (P-LOCALRS-06, P-LOCALCHAT-06); and with
   `NOESIS_BRAIN_RS_REPLAY_BIN=../brain-rs/target/release/noesis-brain-replay`,
   `test/test_quiet_tick_properties.py` (generated Nous, data folders and tick sequences; the same
   state and hashes after every tick and the same rows after the last — P-QUIETTICK-03).
@@ -128,8 +128,12 @@ are language-neutral. A Rust module is correct when it reproduces every case exa
 - **Images in the chat (D-APP-17, 2026-12-09).** The Rust Brain reads a chat request's `images` (checked,
   P-CHATIMG-01) and reads a body larger than 1 MiB when the request is sent to `…?images=1`; the Python Brain
   ignores the field and the query. A request without the field and the query is answered alike by both, and
-  every model request it leads to is byte for byte the same (P-CHATIMG-02). The Rust Brain also asks a local
+  the model request without image data matches the corresponding request (P-CHATIMG-02). The Rust Brain also asks a local
   model server `POST /api/show` once for a message with images (P-CHATIMG-03).
+- **Desktop chat guidance (D-APP-21, 2026-12-11).** The Rust Brain asks for enough detail to answer the
+  question and supports inline diagrams. Replay and differential tests apply that user prompt suffix
+  and the tool recap to the recorded Python request. They verify the rest of the request, the responses,
+  and the saved state against Python.
 - **Spaces after the secret.** Spaces and tabs around a header value are not part of it (RFC 9110)
   and hyper drops them; aiohttp keeps trailing ones, so the Python Brain refuses `secret␠`
   (recorded in `local_http.json`) where the Rust Brain accepts it.

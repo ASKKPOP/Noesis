@@ -452,10 +452,15 @@ fn p_chatfirst_01_a_grid_that_cannot_be_reached_never_stops_chat() {
         rt.block_on(async {
             let dir = tempfile::tempdir().unwrap();
             let model = Stub::start(&model_script()).await;
-            // a port nothing listens on: every join request fails to connect
-            let closed = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-            let url = format!("http://{}", closed.local_addr().unwrap());
-            drop(closed);
+            // Hold the port and close each connection before it can get an HTTP response.
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let url = format!("http://{}", listener.local_addr().unwrap());
+            let mut transport = tokio::task::JoinSet::new();
+            transport.spawn(async move {
+                while let Ok((connection, _)) = listener.accept().await {
+                    drop(connection);
+                }
+            });
             let settings = settings(&model, dir.path());
             let brain = Arc::new(Brain::open(&settings).unwrap());
             let said = Arc::new(Mutex::new(Vec::<String>::new()));
