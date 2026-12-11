@@ -80,6 +80,19 @@
     <tr><td>fast-check + Vitest</td><td><code>inline-border-admit.property.test.ts</code> (3 × 3,000) + <code>InsideGridNotice.test.tsx</code> (4) + <code>immigration-pages.test.tsx</code> (58)</td><td>2 seeds (101, 202)</td><td>distinct <code>exiled</code> string caught by PBT</td></tr>
   </table>
 
+  <h2>studio — 2026-12-11 · A page for each person; tickets link their sender and close from the inbox; search finds people (audit C3/C4, P-PERSON-01, P-SEARCH-02)</h2>
+  <p class="sub">Operator: “after finish then do D”. Class B (read-only route and a pure search rule; TLA+ N/A per V-9.2). Branch <code>fix/c3-c4-person-page</code>.</p>
+  <ul>
+    <li><b>What was wrong</b>: People had no detail page; a ticket's sender was a shortened ID with no link; closing took about five steps; search handled only Nous IDs, so one person could not be found.</li>
+    <li><b>Fixed</b>: <code>GET /api/v1/grid-manager/humans/:did</code> (operator_only) and <code>/system/grid/people/&lt;did&gt;</code>; People rows link there and People reads <code>?q</code>; the inbox links each sender and has Close on open rows; the ticket page links its sender; the top bar opens a person ID's page and searches People for IDs and wallet addresses.</li>
+  </ul>
+  <table>
+    <tr><th>V-11 leg</th><th>What and bounds</th><th>Runs</th><th>Shown able to fail</th></tr>
+    <tr><td>TLA+</td><td>N/A (V-9.2)</td><td>—</td><td>—</td></tr>
+    <tr><td>Lean 4 (v4.15.0)</td><td><code>Verification/PersonPage.lean</code>: <code>own_only</code>, <code>own_complete</code>, <code>account_fields_four</code>, <code>person_first</code>, <code>person_page_only</code>, <code>wallet_searches_people</code></td><td>2 clean</td><td>offering a person page for any ID breaks <code>person_page_only</code></td></tr>
+    <tr><td>fast-check + Vitest</td><td><code>system-search.property.test.ts</code> (4 × 3,000) + person page (3), People (3), Support (12), search (10); Grid route test on the SQLite pool (CI)</td><td>2 seeds (101, 202)</td><td>the same mutation caught by the search PBT</td></tr>
+  </table>
+
   <h2>studio — 2026-12-11 · Registration review queue: Waiting first, opens on the notified filing, reason in the reject dialog (audit C1, P-REGQUEUE-01/02)</h2>
   <p class="sub">Operator: “after finish then do D” (the ease-of-use fixes C1–C9). Class B (pure view; TLA+ N/A per V-9.2). Branch <code>fix/c1-registration-queue</code>.</p>
   <ul>
