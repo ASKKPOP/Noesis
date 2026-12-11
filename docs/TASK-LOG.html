@@ -80,6 +80,19 @@
     <tr><td>fast-check + Vitest</td><td><code>inline-border-admit.property.test.ts</code> (3 × 3,000) + <code>InsideGridNotice.test.tsx</code> (4) + <code>immigration-pages.test.tsx</code> (58)</td><td>2 seeds (101, 202)</td><td>distinct <code>exiled</code> string caught by PBT</td></tr>
   </table>
 
+  <h2>studio — 2026-12-11 · Registration review queue: Waiting first, opens on the notified filing, reason in the reject dialog (audit C1, P-REGQUEUE-01/02)</h2>
+  <p class="sub">Operator: “after finish then do D” (the ease-of-use fixes C1–C9). Class B (pure view; TLA+ N/A per V-9.2). Branch <code>fix/c1-registration-queue</code>.</p>
+  <ul>
+    <li><b>What was wrong</b>: the queue showed every status unfiltered and unpaged; the reject reason was a dropdown after the Reject button defaulting to “other”; Pass had no confirm; the notification opened the list, not the filing; the Nous ID was not a link.</li>
+    <li><b>Fixed</b>: pure <code>viewQueue</code> / <code>rejectReasonToSend</code> in <code>dashboard/src/lib/registration-queue.ts</code>; the page opens on Waiting with tabs and counts, pages by 25, reads <code>?request=</code>, links the Nous ID, confirms a pass and picks the reason inside the reject dialog (no default); the Grid's <code>nous_registration.filed</code> link carries <code>?request=&lt;id&gt;</code>. SWR instead of <code>useEffect</code>.</li>
+  </ul>
+  <table>
+    <tr><th>V-11 leg</th><th>What and bounds</th><th>Runs</th><th>Shown able to fail</th></tr>
+    <tr><td>TLA+</td><td>N/A (V-9.2, pure view of one Grid answer)</td><td>—</td><td>—</td></tr>
+    <tr><td>Lean 4 (v4.15.0)</td><td><code>Verification/RegistrationQueue.lean</code>: <code>view_rows_match</code>, <code>view_len_le</code>, <code>focus_shown</code>, <code>reason_sent_iff</code>, <code>no_pick_no_send</code>; standard axioms only</td><td>2 clean</td><td>keeping the asked tab for a focused filing breaks <code>focus_shown</code></td></tr>
+    <tr><td>fast-check + Vitest</td><td><code>registration-queue.property.test.ts</code> (5 properties × 2,000 lists) + page tests (7) + grid notification property test</td><td>2 seeds (101, 202)</td><td>the same mutation in <code>viewQueue</code> caught by the focus property</td></tr>
+  </table>
+
   <h2>studio — 2026-12-11 · Inspections: no note needed to pass, links to the contract and the Nous (audit C2, P-INSPNOTE-01)</h2>
   <p class="sub">Operator: “after finish then do D”. Class B (pure rule; TLA+ N/A per V-9.2); the verdict path and its signatures are unchanged. Branch <code>fix/c2-inspections</code>.</p>
   <ul>
