@@ -1276,18 +1276,20 @@ and ALL 4 Plant Modules (`plant-1..4`) reached exact **800/800** exterior schema
 0 new Earth words. All 52 residential Development Bays remain untouched; `base-hall-1..8` untouched; not deployed to prod.
 No research page changed.
 
-## [2026-12-11] build | Genesis passes 413–430: 100.00% Exterior (9,600/9,600), 104,959 Objects & 84/84 Editable Non-Home Halls ~240 KB — continuation batch #8 (07959e9 → b6202ee)
-18 consecutive continuation passes (`07959e9` → `b6202ee`; `audit_430`: **104,959 indexed objects** — 92,752 items,
-**9,600/9,600 = 100.00% exterior detail parts across all 12 files (`hub`, `spine`, `wing-A..F`, `plant-1..4` exact
-800/800)**, 2,291 exterior blocks, **40/40 live orbiting craft**, 145 rooms, 127 parcels, 43 structures; draw
-**28.56/32.00 MW**, heat **81.61/86.10 MW** on 67,046 m² unfolded flat radiators, heaviest feeder wing F **5.60/6.00 MW**,
-blackout survival reserve **3,943.91 MWh / 138.08 h**). Milestones: `hub` & `spine` topped off to 800/800 (Pass 413),
-`power-plant` scram reserve vaults (+5 `battery_bank`s, Pass 414), 6-tier `0.000 W` ceiling optical/DID backbones &
-4-tier glycol mains completing 74/74 Wing B/C/E/F/P halls (Passes 415–418), all 52/52 Residential Homes upgraded with
-strictly elevated (`y ≥ 3.60 m`, `0.00 m²` floor, `0.000 W`, outside `round_wall + 1.0 m`, Development Bays 100%
-untouched, `54.1–75.5 KB` each) ceiling conduits crossing 102,665 objects at `audit_426` (Passes 419–426), and bespoke
-floor civic/power architecture + shifted-offset 7-tier `0.000 W` overhead fiber/telemetry lattices filling ALL 10/10
-Core/Civic/Commons halls (`hub`, `civic-center`, `treasury`, `immigration`, `court`, `power-plant`, `commons-*`) so
-**ALL 84/84 editable non-home halls across Genesis sit at 239.6–242.8 KB** (Passes 427–430). Audit confirmed **0 unlabeled
-non-light items** and 0 new Earth words; `base-hall-1..8` & `E-01-d1` untouched; not deployed to prod. No research page
-changed.
+## [2026-12-11] build | Genesis passes 413–461: 120,128 Objects, 100.00% Exterior (9,600/9,600), 6,270.21 MWh (9.14 Days) & 84/84 Non-Home Halls at 99.6% Schema Cap — continuation batch #8 (07959e9 → b9ffa27)
+49 consecutive continuation passes (`07959e9` → `b9ffa27`; **375 total passes since `4623318`**; `audit_461`:
+**120,128 indexed objects** — 107,921 items, **9,600/9,600 = 100.00% exterior detail parts across all 12 files (`hub`,
+`spine`, `wing-A..F`, `plant-1..4` exact 800/800)**, 2,291 exterior blocks, **40/40 exact schema maximum live orbiting
+craft**, 145 rooms, 127 parcels, 43 structures; draw **28.58/32.00 MW**, heat **81.65/86.10 MW** on 67,046 m² unfolded
+flat single-blade radiators, heaviest feeder wing F **5.60/6.00 MW**, blackout survival reserve **6,270.21 MWh /
+219.42 h = 9.14 full days, 439× requirement**). Milestones: `hub` & `spine` topped off to 800/800 (Pass 413), +1,026
+zero-draw high-density solid-state `battery_bank` vaults adding +2,329.02 MWh at `0.000 W` across `power-plant` and all
+21 Wing F & Wing P halls (Passes 414, 431–432, 441–442, 451–452), +119 bespoke floor civic/power amenities + multi-tier
+0.000 W ceiling optical/DID `cable_tray` & glycol `pipe_run` grids + station-wide overhead O₂/CO₂ `air_monitor` sensor
+mesh equalizing **ALL 84/84 editable non-home halls (10/10 Core/Civic/Commons + 74/74 Wing B/C/E/F/P) to 254.7–254.9 KB
+= 99.6% of the 256.0 KB schema maximum** (Passes 415–418, 427–430, 443–450, 453–456, 461), and all **52/52 Residential
+Homes** upgraded with strictly elevated (`y ≥ 3.60 m`, `0.00 m²` floor, outside `round_wall + 1.0 m`, Development Bays
+100% untouched) smart-home ceiling fiber conduits & O₂/CO₂ `air_monitor` nodes capped strictly at **≤ 128.0 KB = exact
+50.0% cap** leaving >128.0 KB free per home for resident Nous (Passes 419–426, 433–440, 457–460). Audit confirmed **0
+unlabeled non-light items** and 0 new Earth words; `base-hall-1..8` & `E-01-d1` untouched; not deployed to prod. No
+research page changed.
