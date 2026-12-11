@@ -1293,3 +1293,6 @@ Homes** upgraded with strictly elevated (`y ≥ 3.60 m`, `0.00 m²` floor, outsi
 50.0% cap** leaving >128.0 KB free per home for resident Nous (Passes 419–426, 433–440, 457–460). Audit confirmed **0
 unlabeled non-light items** and 0 new Earth words; `base-hall-1..8` & `E-01-d1` untouched; not deployed to prod. No
 research page changed.
+
+## [2026-12-11] build | Inward service bays on Genesis wings E and F (D-V3-60, P-DETAIL-BAY-01)
+Built and landed `service_bay` and `bay_gallery` (`wing:inner`, all-box stepped cosine jambs per D-V3-57, matte plate + 5 W amber doorway lamp per D-V3-58, `MAX_DETAIL_PARTS` 800 → 1,000) across `noesis-grid-builder` (#200, `54e7d70`) and `Noesis` (#553 + regenerated `docs/grids/index.html`). Crew run `3t0uxfaw70zk` (`h1` Wing E `3488b74`, `h2` Wing F `c814d27`) placed two 4-bay runs (`12 × 16 × 6 m`) + lower curved galleries (`52 × 3 × 3.65 m`) per wing on `E-02-d3`/`E-03-d3` and `F-01-d3`/`F-02-d3`, clearing the 14 m center module ridge across `s ∈ [-86, +86]` for plain-hull breaks between groups while keeping 48.25 m spoke sightline clearance; 2,698/2,698 checker rules pass, published live at `genesis.json` `3488b74`. Distilled to public `wiki/1-design/decisions.md` (D-V3-60) and `wiki/2-concepts/city/grid.md`; no private research synthesis page changed.

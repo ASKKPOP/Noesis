@@ -67,6 +67,19 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio (inner-bays) — 2026-12-11 · Inward service bays &amp; curved galleries on Genesis Wings E and F (D-V3-60, P-DETAIL-BAY-01)</h2>
+  <p class="sub">Operator: build connected inward-facing service bays on wings E and F with stepped/rounded jambs, recessed amber doorways, continuous curved gallery, plain hull between groups, and preserved spoke sightlines. Class B (pure drawing &amp; layout functions; TLA+ N/A per V-9.2). Builder PR #200 (<code>54e7d70</code>), Noēsis PR #553, Genesis crew run <code>3t0uxfaw70zk</code> (<code>c814d27</code> Wing F, <code>3488b74</code> Wing E).</p>
+  <ul>
+    <li><b>Audit baseline</b>: 935 inner vs 1,356 outer hull blocks across A–F; Wings E and F had only 8 inner <code>plating_band</code> parts each (at the old 800-part file cap) and a 12–14 m center module ridge obscuring low surface detail at cross-ring distance.</li>
+    <li><b>Built &amp; landed</b>: Added <code>wing:inner</code> detail kinds <code>service_bay</code> (16 box pieces, 3-step quarter-cosine jambs/head per D-V3-57, amber doorway lamp per D-V3-58, 5 W draw) and <code>bay_gallery</code> (segmented curved deck + brackets + posts + rail), raised <code>MAX_DETAIL_PARTS</code> 800 → 1,000 across builder, dashboard <code>crew-detail.ts</code>, Bevy <code>viz-rs</code>, and Lean <code>CrewDetail.lean</code>, regenerated <code>docs/grids/index.html</code>, and landed two 4-bay runs + curved galleries per wing on <code>E-02-d3</code>/<code>E-03-d3</code> and <code>F-01-d3</code>/<code>F-02-d3</code> with 36 m plain hull between groups and 48.25 m spoke sightline clearance (<a href="../wiki/1-design/decisions.md">D-V3-60</a>, <a href="../wiki/2-concepts/city/grid.md">grid.md</a>). Checker: 2,698/2,698 pass (0 failed); viewer runtime: 9,620 built, 0 skipped.</li>
+  </ul>
+  <table>
+    <tr><th>V-11 leg</th><th>What and bounds</th><th>Runs</th><th>Shown able to fail</th></tr>
+    <tr><td>TLA+</td><td>N/A (V-9.2: pure drawing functions, no state over time)</td><td>—</td><td>—</td></tr>
+    <tr><td>Lean 4 (v4.15.0)</td><td>Builder <code>Verification/BayLayout.lean</code> (<code>bay_count</code>, <code>bay_inside</code>, <code>bay_disjoint</code>, <code>pitch_inside</code>, <code>rail_inside</code>, <code>gallery_count</code>); Noēsis <code>Verification/CrewDetail.lean</code> (28 kinds, <code>minPieces</code> 16 / 4, cap 1,000)</td><td>2 clean</td><td>weakening <code>band</code> in <code>BayLayout.lean</code> produces 8 Lean errors (reverted)</td></tr>
+    <tr><td>fast-check + proptest</td><td>Builder <code>detail-bay.property.test.ts</code> on real Three.js <code>scene.js</code> (1,000 × 2 seeds: 20261211, 4049); dashboard <code>crew-detail.property.test.ts</code> (1,000 × 2 seeds: 751858573, 20261211); <code>viz-rs/src/crew_detail.rs</code> proptest (1,000 × 2 seeds: 20261207, 777) + TS = Rust parity fixture</td><td>2 seeds each</td><td>extending left pier outside <code>-a/2</code> caught immediately by Three.js, TS, and Rust PBTs (reverted)</td></tr>
+  </table>
+
   <h2>studio — 2026-12-11 · A page for each person; tickets link their sender and close from the inbox; search finds people (audit C3/C4, P-PERSON-01, P-SEARCH-02)</h2>
   <p class="sub">Operator: “after finish then do D”. Class B (read-only route and a pure search rule; TLA+ N/A per V-9.2). Branch <code>fix/c3-c4-person-page</code>.</p>
   <ul>
