@@ -1200,3 +1200,13 @@ service streets, plus full bay fit-outs in `F-01-d1..d3`, `F-02-d1..d3` (Trainin
 `C-06-d1`, `C-07-d1`, `E-02-d3`, `E-04-d3`, and `E-08-d1`. Checker findings noted: `form.no_earth_label` (D-V3-50)
 flags `"fabric"` as an Earth textile word (use `"optical links"`), `power_coupling` exterior max size is `[1.5,1.5,1.0]`,
 and spine hull radius in `detail.overlap` is `0.34 * 19 = 6.46 m`. No research page changed.
+
+## [2026-12-11] build | Genesis passes 117–133: overnight marathon batch #2 (377acfe → 5443856)
+17 consecutive verified lands (`9761d37`..`5443856`, 43,736 indexed objects; draw 26.39/32 MW, heat 75.39/84.78 MW,
+radiator area 66,022 m², reserve 1,242.15 MWh / 47.07 h). Milestones: 20 live orbiting craft (`craft/fleet.json` +6
+`patrol_craft` in hub Taxi berths), 4 new central unfolded single-blade thermal radiator wings across `detail/plant-1..4.json`
+(+60 outer-face parts), 100% chamber wall display parity across all 52 Genesis homes (Wings A & D, plus `D-10-d1` crane
+crate / `D-11-d1` contract seats / `D-09-d1` Index seat), 100% of all 12 Wing P plant halls upgraded, 7 Civic & Commons
+Halls enriched, and 100% of Wing B/C/F/P halls now equipped with control consoles. Checker findings noted: `power` zone
+(`power-plant.json`) rejects `workbench`/`test_rig` (use `control_console`/`tool_cabinet`), `form.no_earth_label` flags
+plural `"windows"`, and `style.text` flags `"enterprise"`. No research page changed.
