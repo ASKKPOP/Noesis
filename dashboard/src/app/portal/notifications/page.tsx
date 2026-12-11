@@ -183,7 +183,7 @@ export default function NotificationsPage() {
                                                 {expanded ? 'Hide thread' : 'View thread'}
                                             </button>
                                         ) : (
-                                            <Link href={item.href} style={link}>Open My Nous</Link>
+                                            <Link href={item.href} style={link}>Open in Nous for Mac</Link>
                                         )}
                                     </div>
                                     {expanded && item.ticketId && <TicketThread ticketId={item.ticketId} />}

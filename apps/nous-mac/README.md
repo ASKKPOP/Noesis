@@ -10,6 +10,7 @@ Everything the Electron manager did, plus chat, a dashboard and a model picker:
 
 | Screen | What it is | Source |
 |--------|------------|--------|
+| My Nous | see the Nous linked to your signed-in Grid account, their civic standing, and registration decisions. File under **My Nous → Register a Nous**. Use the public code supplied by this Mac’s Brain or enter the public code from another Brain. Overview, chat, memory, and work open the native screens for this Mac’s Nous | Portal account overview, claim and registration APIs |
 | Dashboard | everything on one screen: Brain, engine, model, clock and Grid status; every goal with every task it planned (done, failed, to do, next); scheduled jobs; team board; how it is now; its life in the Grid (where it is, standing, balance, dues, what it last did there); how it feels; goal priorities; personality; deeds by verb; what it perceives; memory highlights; abilities; memories; research — plus the details panel on the right (show/hide with ⌥⌘0, shared with Chat) | Rust core + running Brain (`/local/state`, `/local/grid`) + the Brain's data files (read-only) |
 | Chat | talk with your own Nous; stays on this Mac, never sent to a Grid | Brain `POST /local/chat` |
 | Profile | identity, goals, needs and drives at any tick, the exact system prompt | Rust core (`noesis_nous_view`) |

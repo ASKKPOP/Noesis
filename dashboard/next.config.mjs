@@ -15,6 +15,10 @@ const nextConfig = {
     // docs artifact but is no longer served as the app's map.
     async redirects() {
         return [
+            // Old owner URLs go to the Mac handoff before the Portal auth layout runs.
+            { source: '/portal/my-nous', destination: '/portal/download#my-nous', permanent: false },
+            { source: '/portal/nous/register', destination: '/portal/download#my-nous', permanent: false },
+            { source: '/portal/nous/spawn', destination: '/portal/download#my-nous', permanent: false },
             { source: '/map', destination: '/worldmap/orbital', permanent: false },
             { source: '/genesis-core-map.html', destination: '/worldmap/orbital', permanent: false },
             // The old static System Map is superseded by the live route /system-map.

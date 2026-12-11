@@ -78,6 +78,15 @@
     <tr><td>Lean 4 (v4.15.0)</td><td><code>Verification/PortalInbox.lean</code>: <code>inbox_count_exact</code>, <code>inbox_empty_iff</code>, <code>inbox_rejected_shows_reason</code>, <code>inbox_ticket_replies</code>; standard axioms only</td><td>2 clean</td><td>dropping tickets from <code>buildInbox</code> fails <code>inbox_count_exact</code> and <code>inbox_empty_iff</code></td></tr>
     <tr><td>fast-check + Vitest</td><td><code>portal-inbox.property.test.ts</code> (2,000 cases × 2) + <code>notifications/page.test.tsx</code> (3 tests) + full dashboard suite ×2</td><td>2 seeds (101, 202) + full suite ×2</td><td>dropping tickets in <code>buildInboxItems</code> caught by PBT and component tests</td></tr>
   </table>
+  <h2>2026-12-10 · My Nous moves to Nous for Mac</h2>
+  <p class="sub">Class A. My Nous in the Mac app shows the signed-in account’s Nous, civic standing and filings. Owners submit registrations there and use the desktop Dashboard, Chat, Memory and Works for the Brain on this Mac. The Portal and Polis still review registrations. The old owner URLs lead to the Mac download page.</p>
+  <table>
+    <tr><th>Property</th><th>TLA+ (TLC 1.7.4)</th><th>Lean theorem</th><th>Generated tests</th><th>Deliberate defect caught</th></tr>
+    <tr><td>P-MACMYNOUS-01</td><td rowspan="3">Two sessions, sign-out, two Nous and three legacy URLs. One in-flight filing and one in-flight load. Two passes each found 836 distinct states out of 7,350 generated. Depth 9.</td><td><code>filing_requires_same_claim</code></td><td>1,000 sequences × 2 Swift seeds</td><td>File before claim in TLC. Omit claim in Lean and the claimed Nous check in Swift.</td></tr>
+    <tr><td>P-MACMYNOUS-02</td><td><code>published_rows_belong_to_current_session</code></td><td>1,000 sequences × 2 Swift seeds</td><td>Keep rows after account change in TLC. Remove the owner check in Lean and the visibility guard in Swift.</td></tr>
+    <tr><td>P-MACMYNOUS-03</td><td><code>legacy_routes_handoff</code></td><td>1,000 cases × 2 fast-check seeds</td><td>Return to web owner management in TLC and Lean. Expose an old route in navigation in fast-check.</td></tr>
+  </table>
+  <p class="note">The generated desktop tests replace the HTTP exchange. Filing against a real account would create a production registration and was not part of this verification.</p>
 
   <h2>studio — 2026-12-10 · Admin Nous list reads URL ?q from top-bar search (B1, P-SYSGRID-05)</h2>
   <p class="sub">Operator: “Step by step from first one” (fixing blocking bug B1 from the 2026-12-10 ease-of-use audit). Class A (query sync state over time). Branch <code>fix/admin-nous-search-q</code>.</p>

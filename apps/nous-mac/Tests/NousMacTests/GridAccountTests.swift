@@ -129,4 +129,28 @@ final class GridAccountTests: XCTestCase {
         let unconfigured = await account.emailAlert(.localAIDown, nous: "Sophia", email: email, grid: grid)
         XCTAssertEqual(unconfigured, "No email was sent: the Grid has no mail service set up yet.")
     }
+
+    func testPinnedMyNousRequestCannotAdoptANewSessionOrGrid() async throws {
+        StubGrid.answer = Self.accepted
+        let account = account()
+        await account.signIn(email: email, password: "test-pass", grid: grid)
+        let first = try XCTUnwrap(account.activeSession(for: grid))
+        XCTAssertNil(account.activeSession(for: URL(string: "https://other.test")))
+
+        let overview = "/api/v1/portal/me/overview"
+        StubGrid.answer = { _ in (200, [:], Data(#"{"human_did":"did:noesis:human:abc"}"#.utf8)) }
+        let valid = await account.call("GET", overview, using: first)
+        XCTAssertEqual(valid?.status, 200)
+        XCTAssertEqual(StubGrid.requests.last?.value(forHTTPHeaderField: "Cookie"), "noesis_portal_token=tok123")
+
+        // A new session for the same DID still invalidates the previous request context.
+        StubGrid.answer = Self.accepted
+        await account.signIn(email: email, password: "test-pass", grid: grid)
+        let replacement = try XCTUnwrap(account.activeSession(for: grid))
+        XCTAssertNotEqual(replacement, first)
+        let count = StubGrid.requests.count
+        let stale = await account.call("GET", overview, using: first)
+        XCTAssertNil(stale)
+        XCTAssertEqual(StubGrid.requests.count, count)
+    }
 }

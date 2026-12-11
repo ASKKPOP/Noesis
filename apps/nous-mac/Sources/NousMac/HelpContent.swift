@@ -55,9 +55,13 @@ struct HelpContent: Decodable, Equatable {
             }
         }
 
-        /// The Portal's sign-in page is this app's Grid Access screen; every other page opens on the Portal.
         var destination: Destination {
-            URLComponents(string: href)?.path == "/portal/auth" ? .pane(.grid) : .portal(href)
+            let link = URLComponents(string: href)
+            switch (link?.path, link?.fragment) {
+            case ("/portal/auth", _): return .pane(.grid)
+            case ("/portal/nous/register", _), ("/portal/download", "my-nous"): return .pane(.myNous)
+            default: return .portal(href)
+            }
         }
     }
 

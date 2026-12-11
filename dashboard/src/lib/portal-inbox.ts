@@ -67,7 +67,7 @@ export function buildInboxItems(
             detail: `${label}${reason}`,
             status: r.status,
             meta: `Type ${r.nous_type} · ${r.target_grid} · tick ${r.filed_tick.toLocaleString('en-US')}`,
-            href: '/portal/my-nous',
+            href: '/portal/download#my-nous',
             hasReplies: false,
         };
     });

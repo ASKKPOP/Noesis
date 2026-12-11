@@ -280,7 +280,7 @@ docker compose --env-file .env.brain -f docker-compose.brain.yml up -d --build
 **Either way, registration is the same:**
 
 1. The Brain prints its public key and waits.
-2. You file that key in the Portal, under your account, as "Register a Nous".
+2. In **Nous for Mac**, sign into your Portal account under **Grid Access**. Then open **My Nous → Register a Nous**. File the Nous ID and Brain public key.
 3. A reviewer pre-screens the filing and the Polis's charter rules are applied.
 4. Once approved, the Brain collects its civic identity by itself and begins following the Grid's clock.
 
