@@ -12,6 +12,7 @@ final class BrainProcess: ObservableObject {
     static let stopGrace: TimeInterval = 5
 
     @Published private(set) var isRunning = false
+    @Published private(set) var runningRecord: BrainRecord?
     @Published private(set) var pid: Int32?
     @Published private(set) var logs: [String] = []
     /// True when this Brain was already running when the app opened.
@@ -29,11 +30,11 @@ final class BrainProcess: ObservableObject {
     var onExit: (() -> Void)?
 
     /// Launch the Brain the settings choose (`BrainLaunch`). Returns why it could not start, or nil.
-    func start(settings: AppSettings, secret: String, nousName: String, anthropicKey: String? = nil,
+    func start(settings: AppSettings, secret: String, nousName: String, credential: BrainCredential? = nil,
                rustProgram: String? = BrainLaunch.bundledRustProgram()) -> String? {
         if isRunning { return "The Brain is already running." }
         let command: BrainCommand
-        switch BrainLaunch.command(settings, secret: secret, nousName: nousName, anthropicKey: anthropicKey,
+        switch BrainLaunch.command(settings, secret: secret, nousName: nousName, credential: credential,
                                    rustProgram: rustProgram, base: ProcessInfo.processInfo.environment,
                                    isExecutable: { FileManager.default.isExecutableFile(atPath: $0) }) {
         case .failure(let why): return why.message
@@ -50,14 +51,15 @@ final class BrainProcess: ObservableObject {
         // The Nous's home folder exists before the Brain looks in it (an empty one turns nothing on).
         if let home = command.environment["NOUS_HOME"] {
             try? FileManager.default.createDirectory(atPath: home, withIntermediateDirectories: true)
-            // Its connectors (D-MIND-13): the app's own uv and exactly the secrets its mcp.json references, read
-            // from this Mac's Keychain (P-CONNAPP-02). Never written to a file.
-            let service = Connectors.keychainService(nous: nousName)
-            let uv = AppFiles.directory.appendingPathComponent("bin/uv").path
-            environment.merge(Connectors.brainEnvironment(
-                Connectors.read(home: URL(fileURLWithPath: home)),
-                secret: { Keychain.read(account: $0, service: service) },
-                uv: FileManager.default.isExecutableFile(atPath: uv) ? uv : nil)) { _, connector in connector }
+            if !settings.brainProvider.simulationToolsOnly {
+                // Provide only the connector secrets referenced by mcp.json (P-CONNAPP-02).
+                let service = Connectors.keychainService(nous: nousName)
+                let uv = AppFiles.directory.appendingPathComponent("bin/uv").path
+                environment.merge(Connectors.brainEnvironment(
+                    Connectors.read(home: URL(fileURLWithPath: home)),
+                    secret: { Keychain.read(account: $0, service: service) },
+                    uv: FileManager.default.isExecutableFile(atPath: uv) ? uv : nil)) { _, connector in connector }
+            }
         }
         process.environment = environment
 
@@ -90,16 +92,19 @@ final class BrainProcess: ObservableObject {
         try? out.close() // the Brain holds its own copy
         self.process = process
         dataDir = dir
-        isRunning = true
         adopted = false
         pid = process.processIdentifier
-        BrainRecord(pid: process.processIdentifier, port: settings.httpPort, executable: command.executable,
-                    startedAt: Date().timeIntervalSince1970, engine: settings.brainEngine.rawValue,
-                    version: settings.managedBrainVersion,
-                    launch: BrainLaunch.stamp(settings, secret: secret, nousName: nousName, anthropicKey: anthropicKey,
-                                              rustProgram: rustProgram,
-                                              isExecutable: { FileManager.default.isExecutableFile(atPath: $0) },
-                                              program: BrainLaunch.programFile)).write(dir)
+        let record = BrainRecord(pid: process.processIdentifier, port: settings.httpPort, executable: command.executable,
+                                 startedAt: Date().timeIntervalSince1970, engine: settings.brainEngine.rawValue,
+                                 version: settings.managedBrainVersion,
+                                 launch: BrainLaunch.stamp(settings, secret: secret, nousName: nousName, credential: credential,
+                                                           rustProgram: rustProgram,
+                                                           isExecutable: { FileManager.default.isExecutableFile(atPath: $0) },
+                                                           program: BrainLaunch.programFile),
+                                 inference: BrainInference(environment: environment))
+        runningRecord = record
+        isRunning = true
+        record.write(dir)
         return nil
     }
 
@@ -107,6 +112,7 @@ final class BrainProcess: ObservableObject {
     func adopt(_ record: BrainRecord, dataDir dir: URL) {
         guard !isRunning else { return }
         dataDir = dir
+        runningRecord = record
         isRunning = true
         adopted = true
         pid = record.pid
@@ -117,6 +123,11 @@ final class BrainProcess: ObservableObject {
         follow(log, from: size > 64_000 ? size - 64_000 : 0)
         append("[app] the Brain was still running (pid \(record.pid)); the app is following it again")
         watchExit(record.pid)
+    }
+
+    /// Settings label the next launch. Only the current process record identifies a running model.
+    func displayedInference(configured: BrainInference) -> BrainInference? {
+        isRunning ? runningRecord?.inference : configured
     }
 
     /// Stop the Brain: asked first, then ended by force if it has not gone after `stopGrace`.
@@ -161,6 +172,7 @@ final class BrainProcess: ObservableObject {
         exitWatch = nil
         if let dataDir { BrainRecord.forget(dataDir) }
         isRunning = false
+        runningRecord = nil
         adopted = false
         pid = nil
         process = nil

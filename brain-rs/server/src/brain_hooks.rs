@@ -45,6 +45,9 @@ impl Brain {
     /// Start the hooks from `home` (none without a valid `hooks.json`, P-HOOKS-01) and fire BrainStart.
     /// Returns whether hooks were loaded.
     pub fn start_hooks(self: &Arc<Self>, home: &Path) -> bool {
+        if !self.allows_external_extensions() {
+            return false;
+        }
         let weak = Arc::downgrade(self);
         let remember: Remember = Arc::new(move |text: String, tick: i64| {
             if let Some(brain) = weak.upgrade() {

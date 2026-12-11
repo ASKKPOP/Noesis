@@ -17,8 +17,8 @@ struct LocalAIPane: View {
     var body: some View {
         Form {
             Section {
-                LabeledContent("In use", value: effectiveModel + (app.settings.model.isEmpty ? " (the Brain's default)" : ""))
-                if loaded && problem == nil && !effectiveInstalled {
+                LabeledContent("Configured local model", value: effectiveModel + (app.settings.model.isEmpty ? " (the Brain's default)" : ""))
+                if app.settings.brainProvider == .ollama && loaded && problem == nil && !effectiveInstalled {
                     Label("\(effectiveModel) is not installed on this Mac, so the Nous cannot think with it. Choose an installed model below.",
                           systemImage: "exclamationmark.triangle")
                         .foregroundStyle(coral)
@@ -27,7 +27,11 @@ struct LocalAIPane: View {
             } header: {
                 Text("Thinking model")
             } footer: {
-                if brain.isRunning { Text("A change applies the next time the Brain starts.") }
+                if app.settings.brainProvider != .ollama {
+                    Text("Choose Local AI (Ollama) in Settings → Brain to use these models.")
+                } else if brain.isRunning {
+                    Text("A change applies the next time the Brain starts.")
+                }
             }
             LocalAIUsageSection()
             Section("Installed on this Mac") {
@@ -49,7 +53,7 @@ struct LocalAIPane: View {
                         }
                         Spacer()
                         if model.name == effectiveModel {
-                            Image(systemName: "checkmark").foregroundStyle(coral).accessibilityLabel("In use")
+                            Image(systemName: "checkmark").foregroundStyle(coral).accessibilityLabel("Selected")
                         } else {
                             Button("Use") { app.settings.model = model.name }
                                 .accessibilityLabel("Use \(model.name)")

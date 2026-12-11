@@ -315,19 +315,24 @@ async fn transcribe(app: &App, request: Request) -> Response {
 /// `GET /local-ai/models` and `GET /local-ai/status`.
 async fn local_ai(app: &App, path: &str) -> Response {
     let llm = app.brain.router();
+    let openai = app.brain.uses_openai();
     if path == "/local-ai/models" {
         return match llm.list_models().await {
-            Ok(models) => json(&obj(vec![("models", Value::List(models)), ("ollama_available", Value::Bool(true))])),
+            Ok(models) => json(&obj(vec![("models", Value::List(models)), ("ollama_available", Value::Bool(!openai))])),
             Err(Failure::Llm(_)) => json(&obj(vec![("models", Value::List(Vec::new())), ("ollama_available", Value::Bool(false))])),
             Err(Failure::Crash(_)) => internal_error(),
         };
     }
     let available = llm.is_available().await;
-    json(&obj(vec![
-        ("status", Value::Str(if available { "ok" } else { "degraded" }.to_string())),
-        ("provider", Value::Str("ollama".to_string())),
-        ("fallback_provider", Value::Null), // a Nous off the Grid has no cloud fallback
-    ]))
+    let mut fields = vec![
+        ("status", Value::Str(if available { "ok" } else { "degraded" }.into())),
+        ("provider", Value::Str(if openai { "openai" } else { "ollama" }.into())),
+        ("fallback_provider", Value::Null),
+    ];
+    if openai {
+        fields.push(("model", Value::Str(crate::llm::OPENAI_MODEL.into())));
+    }
+    json(&obj(fields))
 }
 
 async fn handle(State(app): State<Arc<App>>, request: Request) -> Response {

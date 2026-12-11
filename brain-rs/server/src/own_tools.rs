@@ -269,12 +269,22 @@ impl OwnTools {
         ["my_state", "memory_recent", "goals_list", "goal_add", "goal_drop", "reminder_set", "reminders_list", "memory_search", "my_skills", "my_skill_learn", "my_connectors"]
     }
 
+    fn permits(&self, name: &str) -> bool {
+        self.brain.allows_external_extensions() || !matches!(name, "my_connectors" | "my_connector_add" | "my_connector_remove")
+    }
+
     /// Whether `name` is one of these tools (`ask_owner` and `plan_set` only on a stream).
     pub fn has(&self, name: &str) -> bool {
-        Self::names().contains(&name) || (self.ask.is_some() && name == "ask_owner") || (self.plan.is_some() && name == "plan_set") || (self.propose.is_some() && ["my_settings_set", "my_connector_add", "my_connector_remove"].contains(&name))
+        self.permits(name) && (Self::names().contains(&name)
+            || (self.ask.is_some() && name == "ask_owner")
+            || (self.plan.is_some() && name == "plan_set")
+            || (self.propose.is_some() && ["my_settings_set", "my_connector_add", "my_connector_remove"].contains(&name)))
     }
 
     fn run(&self, name: &str, input: &Value) -> Result<String, String> {
+        if !self.permits(name) {
+            return Err("External connectors are unavailable for this provider.".into());
+        }
         let get = |k: &str| match input {
             Value::Object(o) => json::get(o, k),
             _ => None,
@@ -474,6 +484,9 @@ impl OwnTools {
                     _ => None,
                 }) else { return Err("setting must be provider, model, join_grid, connector_on or connector_off".into()) };
                 if let "connector_on" | "connector_off" = setting {
+                    if !self.brain.allows_external_extensions() {
+                        return Err("External connectors are unavailable for this provider.".into());
+                    }
                     // P-CONNSET-01: only a connector the owner set up, and only to the other state. The
                     // Brain never writes mcp.json: the app does, after the owner's yes.
                     let on = setting == "connector_on";
@@ -487,6 +500,9 @@ impl OwnTools {
                     let question = format!("Turn {} the connector {name}? Your Brain restarts to apply it.", if on { "on" } else { "off" });
                     (self.propose.as_ref().expect("checked"))(Change::Setting(setting.into(), name), question);
                     return Ok("Asked. Your human's answer comes in their next message; stop here.".into());
+                }
+                if setting == "model" && !self.brain.allows_external_extensions() {
+                    return Err("This provider uses its preset model.".into());
                 }
                 let allowed = match setting {
                     "provider" => Some(["ollama", "claude"]),
@@ -632,10 +648,14 @@ impl ToolSet for OwnTools {
         }))
         .chain(self.propose.is_some().then(|| ToolSpec {
             name: "my_settings_set".into(),
-            description: "Ask your human to change one of your settings: provider (ollama or claude), model, join_grid (on or off), or connector_on / connector_off with the name of a connector my_connectors shows (to add or remove one, use my_connector_add / my_connector_remove). Nothing changes unless they say yes.".into(),
+            description: if self.brain.allows_external_extensions() {
+                "Ask your human to change one of your settings: provider (ollama or claude), model, join_grid (on or off), or connector_on / connector_off with the name of a connector my_connectors shows (to add or remove one, use my_connector_add / my_connector_remove). Nothing changes unless they say yes."
+            } else {
+                "Ask your human to switch to Ollama or Claude or change whether you join the Grid. Nothing changes unless they say yes."
+            }.into(),
             input_schema: schema(
                 vec![
-                    ("setting", obj(vec![("type", Value::Str("string".into())), ("enum", Value::List(SETTINGS.iter().map(|(n, _)| Value::Str((*n).into())).collect()))])),
+                    ("setting", obj(vec![("type", Value::Str("string".into())), ("enum", Value::List(SETTINGS.iter().filter(|(n, _)| self.brain.allows_external_extensions() || matches!(*n, "provider" | "join_grid")).map(|(n, _)| Value::Str((*n).into())).collect()))])),
                     ("value", obj(vec![("type", Value::Str("string".into())), ("maxLength", Value::Int(100))])),
                 ],
                 &["setting", "value"],
@@ -667,6 +687,7 @@ impl ToolSet for OwnTools {
                 },
             ]
         }).into_iter().flatten())
+        .filter(|spec| self.permits(&spec.name))
         .collect()
     }
 

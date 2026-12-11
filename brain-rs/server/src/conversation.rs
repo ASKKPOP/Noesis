@@ -67,6 +67,10 @@ impl Brain {
     /// `_should_run_conversation_cycle`, taking the marker and the guard when it is due: on a
     /// Grid, a tick since the last look, and the last cycle finished.
     pub(crate) fn conversation_due(&self, tick: i64) -> Option<Arc<GridLink>> {
+        // The owner's OpenAI credential serves desktop chat, outside the Portal visitor flow.
+        if self.uses_openai() {
+            return None;
+        }
         let link = self.grid.get()?.clone();
         let mut mind = self.lock_mind();
         if self.conversation_inflight.load(Ordering::SeqCst) || tick - mind.last_conversation_tick < CONVERSE_EVERY {
@@ -124,6 +128,47 @@ impl Brain {
             if link.post_reply(&waiting.human_did, reply).await {
                 self.remember(&format!("A human told me: \"{}\" \u{2014} I answered: \"{reply}\"", waiting.asked), tick);
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::brain::{grid_router, Settings};
+    use crate::env::llm_settings;
+    use crate::grid::TokenManager;
+
+    #[test]
+    fn openai_does_not_schedule_portal_visitor_inference() {
+        for (provider, expected) in [("openai", false), ("ollama", true), ("claude", true)] {
+            let llm = llm_settings(&|name| match name {
+                "LLM_PROVIDER" => Some(provider.into()),
+                "OPENAI_API_KEY" | "ANTHROPIC_API_KEY" => Some("fixture-only".into()),
+                _ => None,
+            })
+            .unwrap();
+            let settings = Settings {
+                yaml: "identity: {name: June}\ntelos:\n  earn_money: false\n".into(),
+                did: "did:noesis:nous:june".into(),
+                grid_name: "genesis".into(),
+                location: "Agora Central".into(),
+                data_dir: None,
+                llm,
+            };
+            let brain = Brain::open(&settings).unwrap();
+            let link = GridLink::new(
+                "http://127.0.0.1:9",
+                Arc::new(TokenManager::new(
+                    &settings.did,
+                    "did:civic:genesis:fixture",
+                    noesis_brain::enroll::key_from_seed(&[1; 32]),
+                )),
+            );
+            let model = [Value::Null, Value::Null, Value::Null];
+            let router = grid_router(&settings, &model, None).unwrap();
+            assert!(brain.attach_grid(Arc::new(link), router));
+            assert_eq!(brain.conversation_due(10).is_some(), expected, "{provider}");
         }
     }
 }

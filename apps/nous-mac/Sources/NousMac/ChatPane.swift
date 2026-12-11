@@ -197,13 +197,20 @@ struct ChatPane: View {
             HStack(spacing: 6) {
                 Label(app.settings.joinGrid ? "In the Grid" : "On this Mac", systemImage: app.settings.joinGrid ? "globe" : "desktopcomputer")
                 Spacer()
-                Text(modelLabel)
+                Text(inference?.label ?? "Running model unknown")
             }
             .font(.callout)
             .foregroundStyle(.secondary)
             .lineLimit(1)
             .padding(.horizontal, 10)
             .accessibilityElement(children: .combine)
+            if let notice = inference?.dataNotice {
+                Text(notice).font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 10)
+            } else if inference == nil {
+                Text("Restart the Brain to confirm where prompts will go.")
+                    .font(.caption).foregroundStyle(coral).padding(.horizontal, 10)
+            }
         }
         .frame(maxWidth: 760)
         .padding(.horizontal, 28)
@@ -211,16 +218,14 @@ struct ChatPane: View {
         .padding(.top, 8)
     }
 
-    /// Which model answers, as the Dashboard names it.
-    private var modelLabel: String {
-        if app.settings.brainProvider == .claude {
-            return "Claude · " + (ClaudeModel.all.first { $0.id == app.settings.claudeModel }?.label ?? app.settings.claudeModel)
-        }
-        return app.settings.model.isEmpty ? "qwen3:4b" : app.settings.model
+    private var inference: BrainInference? {
+        brain.displayedInference(configured: app.settings.configuredInference)
     }
 
     private var canSend: Bool {
-        (!draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !attached.isEmpty) && !app.waitingForReply
+        brain.runningRecord?.inference != nil
+            && (!draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !attached.isEmpty)
+            && !app.waitingForReply
     }
 
     private func send() {

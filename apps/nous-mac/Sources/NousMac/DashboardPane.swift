@@ -32,7 +32,6 @@ struct DashboardPane: View {
     /// Eight figures, always in full rows of equal tiles: one row of 8, or two of 4 beside the details panel.
     private var tiles: [GridItem] { Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: panelShown ? 4 : 8) }
     private let cards = [GridItem(.adaptive(minimum: 300), spacing: 16, alignment: .top)]
-    private var model: String { app.settings.model.isEmpty ? "qwen3:4b" : app.settings.model }
     private var did: String { state.value?["did"].text.nilIfEmpty ?? "did:noesis:nous:\(app.nousName.lowercased())" }
     private var live: JSON? { brain.isRunning ? state.value : nil }
     private var activeGoals: [String] {
@@ -189,12 +188,11 @@ struct DashboardPane: View {
         }
     }
 
-    private var modelLabel: String {
-        if app.settings.brainProvider == .claude {
-            return "Claude · " + (ClaudeModel.all.first { $0.id == app.settings.claudeModel }?.label ?? app.settings.claudeModel)
-        }
-        return model
+    private var inference: BrainInference? {
+        brain.displayedInference(configured: app.settings.configuredInference)
     }
+
+    private var modelLabel: String { inference?.label ?? "Running model unknown" }
 
     @ViewBuilder private var statTiles: some View {
         let all = files.tasks
@@ -365,24 +363,28 @@ struct DashboardPane: View {
 
     private var modelCard: some View {
         Card(title: "Thinks with") {
-            if app.settings.brainProvider == .claude {
-                Text(modelLabel).font(.title3.weight(.medium))
-                Text("Anthropic, with your key. Each reply goes to Anthropic.").font(.callout).foregroundStyle(.secondary)
-            } else {
-                Text(model).font(.title3.weight(.medium))
-                if let models {
-                    if models.contains(where: { $0.name == model }) {
+            Text(modelLabel).font(.title3.weight(.medium))
+            if let inference {
+                if let notice = inference.dataNotice {
+                    Text(notice).font(.callout).foregroundStyle(.secondary)
+                } else if let models {
+                    if models.contains(where: { $0.name == inference.label }) {
                         Text("Installed on this Mac. Runs locally.").font(.callout).foregroundStyle(.secondary)
                     } else {
-                        Label("Not installed on this Mac — the Nous cannot think until you choose an installed model.",
+                        Label("Choose an installed Ollama model in Local AI.",
                               systemImage: "exclamationmark.triangle")
                             .font(.callout).foregroundStyle(coral).fixedSize(horizontal: false, vertical: true)
                     }
                 } else {
                     Text("The local model server is not answering.").font(.callout).foregroundStyle(coral)
                 }
+                if inference.provider == .ollama {
+                    Button("Local AI") { app.pane = .localAI }.buttonStyle(.link)
+                }
+            } else {
+                Text("Restart the Brain to confirm where prompts will go.")
+                    .font(.callout).foregroundStyle(coral)
             }
-            Button("Local AI") { app.pane = .localAI }.buttonStyle(.link)
         }
     }
 

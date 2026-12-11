@@ -33,7 +33,7 @@ final class BrainChoiceTests: XCTestCase {
         for _ in 0..<Self.cases {
             let s = Self.randomSettings(&g)
             let key: String? = [nil, "", "  ", "sk-ant-" + Self.randomString(&g, "abcdef0123456789")].randomElement(using: &g)!
-            let r = BrainEnv.llm(s, anthropicKey: key)
+            let r = BrainEnv.llm(s, credential: key.map { BrainCredential(key: .anthropic, value: $0) })
             switch s.brainProvider {
             case .ollama:
                 guard case .success(let env) = r else { return XCTFail("ollama never fails") }
@@ -44,7 +44,7 @@ final class BrainChoiceTests: XCTestCase {
             case .claude:
                 let k = (key ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
                 if k.isEmpty {
-                    XCTAssertEqual(r, .failure(.noKey), "Claude without a key does not start")
+                    XCTAssertEqual(r, .failure(.noKey(.anthropic)), "Claude without a key does not start")
                 } else {
                     guard case .success(let env) = r else { return XCTFail("a key was given") }
                     XCTAssertEqual(env["LLM_PROVIDER"], "claude")
@@ -54,6 +54,8 @@ final class BrainChoiceTests: XCTestCase {
                     if let m = env["LLM_MODEL"] { XCTAssertTrue(ClaudeModel.known(m) && !m.isEmpty); XCTAssertEqual(m, s.claudeModel) }
                     else { XCTAssertTrue(s.claudeModel.isEmpty || !ClaudeModel.known(s.claudeModel)) }
                 }
+            case .openai:
+                return XCTFail("The legacy provider generator produced a new provider.")
             }
         }
     }

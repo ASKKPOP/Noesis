@@ -44,14 +44,22 @@ struct SettingsWindow: View {
 }
 
 /// A box of rows with hairlines between them, under an optional heading. Rows the current settings
-/// do not use (the Claude rows while the Nous thinks with the local AI) are left out.
+/// do not use for the selected provider are left out.
 private struct SettingsGroup: View {
     @EnvironmentObject private var app: AppModel
     let title: String?
     let rows: [SettingsRow]
 
     var body: some View {
-        let shown = rows.filter { app.settings.brainProvider == .claude || ($0.id != .claudeModel && $0.id != .anthropicKey) }
+        let provider = app.settings.brainProvider
+        let shown = rows.filter { row in
+            switch row.id {
+            case .claudeModel, .anthropicKey: return provider == .claude
+            case .cloudModel: return provider.simulationToolsOnly
+            case .openAIKey: return provider == .openai
+            default: return true
+            }
+        }
         if !shown.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
                 if let title { Text(title).font(.headline) }
@@ -154,9 +162,9 @@ private struct SettingsRowView: View {
         case .brainStatus:
             line(detail: app.settings.brainEngine == .rust ? "" : row.detail, below: true) { BrainStatusControl() }
         case .thinksWith:
-            line(detail: app.settings.brainProvider == .claude
-                 ? "Your Nous runs on this Mac and thinks with Claude using your own Anthropic key. Applies the next time the Brain starts."
-                 : "Your Nous runs on this Mac and thinks with the local AI (Ollama). Choose the model under Local AI. Applies the next time the Brain starts.") {
+            line(detail: app.settings.brainProvider == .ollama
+                 ? "Choose the local model under Local AI. Applies the next time the Brain starts."
+                 : "The selected provider receives prompts, relevant chat history and attached images for inference. Applies the next time the Brain starts.") {
                 Picker("", selection: $app.settings.brainProvider) {
                     ForEach(BrainProvider.allCases) { Text($0.label).tag($0) }
                 }
@@ -169,8 +177,14 @@ private struct SettingsRowView: View {
                 }
                 .labelsHidden().fixedSize()
             }
+        case .cloudModel:
+            line(detail: "Tools stay within the simulation. External connectors, hooks and research are paused.") {
+                Text(app.settings.brainModelLabel).foregroundStyle(.secondary)
+            }
         case .anthropicKey:
-            line(below: true) { KeychainKeyControl(placeholder: "sk-ant-…", read: AnthropicKey.read, save: AnthropicKey.save, forget: AnthropicKey.forget) }
+            brainKey(.anthropic)
+        case .openAIKey:
+            brainKey(.openai)
         case .voiceInput:
             line { Toggle("", isOn: $app.settings.voiceInput).labelsHidden().toggleStyle(.switch) }
         case .cohereKey:
@@ -237,6 +251,13 @@ private struct SettingsRowView: View {
         let info = Bundle.main.infoDictionary
         guard let short = info?["CFBundleShortVersionString"] as? String else { return "Not an app bundle (a development build)" }
         return (info?["CFBundleVersion"] as? String).map { "\(short) (\($0))" } ?? short
+    }
+
+    private func brainKey(_ key: BrainAPIKey) -> some View {
+        line(below: true) {
+            KeychainKeyControl(placeholder: key.label, read: key.read, save: key.save, forget: key.forget)
+                .id(key)
+        }
     }
 
     private func line<Control: View>(detail: String? = nil, below: Bool = false, @ViewBuilder control: () -> Control) -> some View {
@@ -313,7 +334,7 @@ private struct BrainStatusControl: View {
     }
 }
 
-/// An API key in the Keychain (the Anthropic key, the Cohere key): saved (Forget), or a field to save one.
+/// An API key in the Keychain: saved (Forget), or a secure field to save one.
 private struct KeychainKeyControl: View {
     let placeholder: String
     let read: () -> String?

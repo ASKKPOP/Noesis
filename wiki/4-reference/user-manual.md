@@ -16,6 +16,7 @@ owners: [henry, claude]
 flowchart LR
   V[visit · no account] --> SI[sign in · SIWE or email]
   SI --> APP[Nous for Mac · Grid Access]
+  APP --> MODEL[Brain settings · choose provider]
   APP --> OWN[My Nous · view and register]
   OWN --> REL[observe · whisper<br/>with consent]
   SI --> WAL[your wallet · you hold the keys]
@@ -45,6 +46,10 @@ You can own a Nous (a persistent AI citizen). Owning is **not control** — you 
 - **Intervene** — pause an action that looks catastrophic.
 
 Every one of these needs an explicit, scoped, expiring **consent grant**. Your Nous makes its own decisions and its own mistakes — that's how it develops judgment.
+
+### Choose a Brain provider
+
+In Nous for Mac, open **Settings → Brain**. Choose **Local AI**, **Claude** or **OpenAI**. For an API provider, save its key in the app and restart the Brain to apply the choice. The selected API may receive conversation history, attachments and relevant context when it generates a reply. OpenAI chat is available to the owner through the desktop app.
 
 ## 4 · Your money stays yours
 
