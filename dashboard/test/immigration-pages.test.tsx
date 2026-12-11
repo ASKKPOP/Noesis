@@ -228,7 +228,7 @@ describe('client pages', () => {
         {
             name: 'system/portal-manager/nous-registrations',
             bodies: { '/api/v1/portal-reviewer/nous-registrations': { registrations: [] } },
-            ui: async () => { const { default: Page } = await import('@/app/system/portal-manager/nous-registrations/page'); return <Page />; },
+            ui: async () => { const { default: Page } = await import('@/app/system/portal-manager/nous-registrations/page'); return <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}><Page /></SWRConfig>; },
             data: /no|registration/i, credentials: '/api/v1/portal-reviewer/nous-registrations',
         },
     ];
@@ -315,7 +315,7 @@ describe('client pages', () => {
     it('reviewer queue: immigration_required at 403 is not the notice (status and code both, P-IMMPAGES-01)', async () => {
         const { default: Page } = await import('@/app/system/portal-manager/nous-registrations/page');
         vi.stubGlobal('fetch', vi.fn(async () => json({ error: 'immigration_required' }, 403)));
-        render(<Page />);
+        render(<SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}><Page /></SWRConfig>);
         await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());
         expect(notice()).toBeNull();
     });

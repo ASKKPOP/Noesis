@@ -68,3 +68,8 @@ Rollback image: `noesiis-steward:rollback-pre-403-202612070841`.
 - Done 2026-12-11 (`fix/c2-inspections`, audit C2, P-INSPNOTE-01): Inspections — a pass needs no note, a fail
   still does (Grid route and buttons, one rule); each row links to its contract (`/system/grid/works?q=<id>`; Works
   now reads `?q`) and to the Nous holding it (the list returns `winner_did`).
+- Done 2026-12-11 (`fix/c1-registration-queue`, audit C1, P-REGQUEUE-01/02): Nous registrations opens on the
+  Waiting tab (tabs per status with counts, 25 per page), opens on one filing from `?request=<id>` (the
+  `nous_registration.filed` notification now links there), links the Nous ID to `/system/grid/nous/<did>`, asks
+  before a pass, and takes the rejection reason in the reject dialog with no default. Reads the queue with SWR
+  (one `useEffect` fewer; ratchet 87 → 85).
