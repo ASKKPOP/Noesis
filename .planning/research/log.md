@@ -1210,3 +1210,15 @@ crate / `D-11-d1` contract seats / `D-09-d1` Index seat), 100% of all 12 Wing P 
 Halls enriched, and 100% of Wing B/C/F/P halls now equipped with control consoles. Checker findings noted: `power` zone
 (`power-plant.json`) rejects `workbench`/`test_rig` (use `control_console`/`tool_cabinet`), `form.no_earth_label` flags
 plural `"windows"`, and `style.text` flags `"enterprise"`. No research page changed.
+
+## [2026-12-11] build | Genesis passes 134–176: overnight marathon batch #3 (5443856 → 5602b79)
+43 consecutive verified lands (`c0917f4`..`5602b79`, 46,983 indexed objects; draw 26.61/32 MW, heat 76.02/86.10 MW,
+radiator area 67,046 m², reserve 1,610.73 MWh / 60.53 h). Milestones: +8 unfolded flat single-blade `radiator_fin`
+wings on `plant-1..4` (P-CREWDETAIL-03; >10 MW thermal headroom), +928 D-V3-57/58/59 exterior hardware parts across
+`spine` (780/800), `wing-B..F` outer streets, and `plant-1..4` (255/800 each), 100% Wing B/C/eligible-E hall upgrades,
+and 9 station-wide 100% safety/telemetry milestones (non-home seated consoles/desks, `battery_bank`, `test_rig`,
+`power_panel`, eligible `coolant_tank`, fire `suppression_unit`, `charging_dock`, `network_switch`, and `data_vault`
+integrity boards/lanes). Checker findings noted: exact Plant Module outer half-length is `53.75 m` (`107.5 m` span),
+`detail/spine.json` excludes hub `x ∈ [-250..250]`, `star_tracker` exterior max size is `[1.0,1.0,1.0]`, and
+`infrastructure` zone rejects `meeting_table`/`records_archive`. Fresh 137-room audit confirmed 0 unlabeled non-light
+items. No research page changed.
