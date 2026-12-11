@@ -86,6 +86,8 @@ struct ChatMessage: Codable, Identifiable, Equatable {
     var plan: [PlanStep]? = nil
     /// Small copies (JPEG) of the images sent with this message (D-APP-17); nil when there were none.
     var images: [Data]? = nil
+
+    var legacyChoices: [String]? { choices.flatMap { $0.isEmpty ? nil : $0 } }
 }
 
 /// Everything the window shows: settings, the Brain process, and the conversation.
@@ -471,6 +473,14 @@ final class AppModel: ObservableObject {
         guard let chatFile else { return }
         // Problems are about this session, not part of the conversation.
         try? JSONEncoder().encode(messages.filter { $0.role != .problem }).write(to: chatFile, options: .atomic)
+    }
+
+    func chooseAnswer(_ choice: String, from message: UUID) {
+        guard let latest = messages.last, latest.role == .nous else { return }
+        let offered = latest.legacyChoices ?? ChatVisual.parse(latest.text).visual?.discussionChoices ?? []
+        if let answer = ChatVisual.selectedAnswer(choice, from: message, latest: latest.id, waiting: waitingForReply, offered: offered) {
+            send(answer)
+        }
     }
 
     func send(_ text: String, images attached: [ChatImages.Attached] = []) {

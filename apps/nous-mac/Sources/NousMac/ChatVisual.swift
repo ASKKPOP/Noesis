@@ -3,6 +3,18 @@ import Foundation
 enum ChatVisual: Equatable, Decodable {
     case flow(title: String, steps: [String])
     case parcel(title: String, ring: Int, sector: Double, level: Int, details: [String])
+    case discussion(title: String, question: String, choices: [String])
+
+    var discussionChoices: [String]? {
+        guard case let .discussion(_, _, choices) = self else { return nil }
+        return choices
+    }
+
+    /// P-CHATDISCUSS-02: Resolve a click against the current conversation before sending it.
+    static func selectedAnswer(_ choice: String, from message: UUID, latest: UUID?, waiting: Bool, offered: [String]) -> String? {
+        guard !waiting, message == latest else { return nil }
+        return offered.first { $0.utf8.elementsEqual(choice.utf8) }
+    }
 
     /// P-CHATVIZ-01, P-CHATVIZ-02: interpret one terminal diagram outside Markdown code fences.
     static func parse(_ reply: String) -> (prose: String, visual: ChatVisual?) {
@@ -48,8 +60,8 @@ enum ChatVisual: Equatable, Decodable {
         return (reply, nil)
     }
 
-    private enum Kind: String, Decodable { case flow, parcel }
-    private enum Key: String, CodingKey { case kind, title, steps, ring, sector, level, details }
+    private enum Kind: String, Decodable { case flow, parcel, discussion }
+    private enum Key: String, CodingKey { case kind, title, steps, ring, sector, level, details, question, choices }
 
     init(from decoder: Decoder) throws {
         let fields = try decoder.container(keyedBy: Key.self)
@@ -75,10 +87,23 @@ enum ChatVisual: Equatable, Decodable {
                 throw DecodingError.dataCorruptedError(forKey: .details, in: fields, debugDescription: "Invalid parcel data")
             }
             self = .parcel(title: title, ring: ring, sector: sector, level: level, details: details)
+        case .discussion:
+            let question = try fields.decode(String.self, forKey: .question)
+            let choices = try fields.decode([String].self, forKey: .choices)
+            guard question.utf8.count <= 400, question.contains(where: { !$0.isWhitespace }),
+                  (2...4).contains(choices.count), Set(choices).count == choices.count,
+                  choices.allSatisfy(Self.validChoice) else {
+                throw DecodingError.dataCorruptedError(forKey: .choices, in: fields, debugDescription: "Invalid discussion")
+            }
+            self = .discussion(title: title, question: question, choices: choices)
         }
     }
 
     private static func validLabel(_ label: String) -> Bool {
         label.utf8.count <= 120 && label.contains { !$0.isWhitespace }
+    }
+
+    private static func validChoice(_ choice: String) -> Bool {
+        validLabel(choice) && !choice.hasPrefix("__") && choice == choice.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }

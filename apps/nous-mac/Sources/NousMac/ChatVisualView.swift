@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ChatVisualView: View {
     let visual: ChatVisual
+    var answer: ((String) -> Void)? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -21,6 +22,8 @@ struct ChatVisualView: View {
                         parcelDetails(ring: ring, sector: sector, level: level, details: details)
                     }
                 }
+            case let .discussion(title, question, choices):
+                discussion(title: title, question: question, choices: choices)
             }
         }
         .padding(14)
@@ -30,6 +33,63 @@ struct ChatVisualView: View {
             RoundedRectangle(cornerRadius: 12).strokeBorder(Color.secondary.opacity(0.2))
         }
         .accessibilityElement(children: .contain)
+    }
+
+    private func discussion(title: String, question: String, choices: [String]) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 5) {
+                Text(verbatim: title)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                Text(verbatim: question)
+                    .font(.headline)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            VStack(spacing: 6) {
+                ForEach(Array(choices.enumerated()), id: \.offset) { index, choice in
+                    if let answer {
+                        Button { answer(choice) } label: {
+                            choiceRow(index: index, choice: choice, actionable: true)
+                        }
+                        .buttonStyle(DiscussionChoiceStyle())
+                    } else {
+                        choiceRow(index: index, choice: choice, actionable: false)
+                    }
+                }
+            }
+        }
+    }
+
+    private func choiceRow(index: Int, choice: String, actionable: Bool) -> some View {
+        HStack(spacing: 10) {
+            Text("\(index + 1)")
+                .font(.caption.monospacedDigit().weight(.semibold))
+                .foregroundStyle(actionable ? coral : .secondary)
+                .frame(width: 24, height: 24)
+                .background((actionable ? coral : Color.secondary).opacity(0.13),
+                            in: RoundedRectangle(cornerRadius: 6))
+                .accessibilityHidden(true)
+            Text(verbatim: choice)
+                .font(.callout.weight(.medium))
+                .foregroundStyle(.primary)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 6)
+            if actionable {
+                Image(systemName: "arrow.up.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(coral)
+                    .accessibilityHidden(true)
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
+        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
+        .overlay {
+            RoundedRectangle(cornerRadius: 8)
+                .strokeBorder((actionable ? coral : Color.secondary).opacity(0.28))
+        }
+        .contentShape(Rectangle())
     }
 
     private func heading(_ title: String, caption: String, symbol: String) -> some View {
@@ -107,6 +167,12 @@ struct ChatVisualView: View {
             }
         }
         .textSelection(.enabled)
+    }
+}
+
+private struct DiscussionChoiceStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.opacity(configuration.isPressed ? 0.72 : 1)
     }
 }
 

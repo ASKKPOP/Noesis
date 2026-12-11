@@ -160,3 +160,5 @@ import Verification.MacMyNous
 import Verification.NousCloud
 
 import Verification.ChatVisual
+
+import Verification.ChatDiscussion

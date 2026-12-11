@@ -54,6 +54,43 @@ final class ChatContextTests: XCTestCase {
         }
     }
 
+    // P-CHATDISCUSS-04: clipping a long Nous reply preserves its discussion topic, question, and choices.
+    func testLongDiscussionHistoryKeepsItsQuestionAndChoices() throws {
+        print("[P-CHATDISCUSS-04] seed=\(seed) runs=\(runs)")
+        var g = Gen(state: seed &+ 4)
+        func padded(_ text: String, to bytes: Int) -> String {
+            text + String(repeating: "x", count: bytes - text.utf8.count)
+        }
+        for _ in 0..<runs {
+            let maximum = g.int(4) == 0
+            let topic = "Workshop \(g.int(100))"
+            let title = maximum ? padded(topic, to: 120) : topic
+            let words = g.pick(["How should access work", "어떻게 출입을 허용할까", "Diffe\u{301}rer la de\u{301}cision", "👩‍👩‍👧 or 🇰🇷"])
+            let asked = "\(words) \(g.int(10_000))?"
+            let question = maximum ? padded(asked, to: 400) : asked
+            let choices = (0..<(maximum ? 4 : 2 + g.int(3))).map { index in
+                let label = "\(index) \(words) \(g.int(100))"
+                return maximum ? padded(label, to: 120) : label
+            }
+            let payload = try JSONSerialization.data(withJSONObject: ["kind": "discussion", "title": title,
+                                                                      "question": question, "choices": choices])
+            let prose = String(repeating: g.pick(["a", "界", "e\u{301}", "👩‍👩‍👧", "🇰🇷"]), count: 3_600 + g.int(800))
+            let card = "```nous-visual\n" + String(decoding: payload, as: UTF8.self) + "\n```"
+            let text = prose + "\n\n" + card
+            let suffix = "\n\n\(title)\nDiscussion question: \(question)\nChoices:\n"
+                + choices.map { "- \($0)" }.joined(separator: "\n")
+            let history = ChatContext.history([ChatMessage(role: .nous, text: text)])
+            let shown = try XCTUnwrap(history.first?.text)
+            XCTAssertLessThanOrEqual(shown.unicodeScalars.count, 4_000)
+            if text.unicodeScalars.count <= 4_000 {
+                XCTAssertTrue(shown.utf8.elementsEqual(text.utf8))
+            } else {
+                let kept = String(String.UnicodeScalarView(prose.unicodeScalars.prefix(4_000 - suffix.unicodeScalars.count)))
+                XCTAssertTrue(shown.utf8.elementsEqual((kept + suffix).utf8))
+            }
+        }
+    }
+
     /// A system prompt shaped like the Brain's: sections joined by a blank line, each after the
     /// first headed `## `; mood and goals sometimes missing.
     func prompt(_ g: inout Gen) -> (prompt: String, mood: String?) {
