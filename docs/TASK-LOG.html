@@ -67,6 +67,19 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio — 2026-12-11 · One Brain-key panel on Nous &amp; Brain keys, "Brain key" support subject, and expandable Portal help ticket threads (audit C5 &amp; C7, P-BRAINKEYUI-01)</h2>
+  <p class="sub">Operator: “after finish then do D”. Class B (pure key-state classification; TLA+ N/A per V-9.2). Branch <code>fix/c5-brain-key-panel</code>.</p>
+  <ul>
+    <li><b>What was wrong</b>: Brain keys had two near-identical forms forcing the operator to guess the case and paste the Nous ID, owners had no dedicated support subject to send a Brain key code, and <code>/portal/help/contact</code> listed ticket headers without opening their thread.</li>
+    <li><b>Fixed</b>: added pure <code>classifyBrainKey</code> / <code>canSubmitBrainKey</code> (<code>dashboard/src/lib/brain-key-decision.ts</code>) and unified <code>NousBrainKeyPanel</code> on <code>/system/grid/nous/[did]</code> and <code>/system/portal-manager/brain-keys</code> (listing live tokens &amp; allowances from <code>GET /api/v1/grid-manager/brain-keys</code>); added <code>"Brain key"</code> to <code>supportSubjects</code> (served to Nous for Mac via <code>/portal/help/content.json</code>) and Grid <code>VALID_SUBJECTS</code>; made <code>/portal/help/contact</code> open ticket threads via SWR (1 fewer <code>useEffect</code>, ratchet 85 → 84).</li>
+  </ul>
+  <table>
+    <tr><th>V-11 leg</th><th>What and bounds</th><th>Runs</th><th>Shown able to fail</th></tr>
+    <tr><td>TLA+</td><td>N/A (V-9.2, pure classification of one Grid answer)</td><td>—</td><td>—</td></tr>
+    <tr><td>Lean 4 (v4.15.0)</td><td><code>Verification/BrainKeyPanel.lean</code>: <code>no_token_uses_first_key</code>, <code>pq_token_uses_rebind</code>, <code>blocked_cases_never_submit</code>, <code>submit_requires_valid_inputs</code></td><td>2 clean</td><td>routing <code>none</code> to <code>pqRebind</code> breaks <code>no_token_uses_first_key</code></td></tr>
+    <tr><td>fast-check + Vitest</td><td><code>brain-key-decision.property.test.ts</code> (3 × 3,000) + <code>brain-keys/page.test.tsx</code> (3) + <code>nous/[did]/page.test.tsx</code> (5) + <code>portal/help/contact/page.test.tsx</code> (2) + <code>support.property.test.ts</code></td><td>2 seeds (101, 202)</td><td>routing unregistered Nous to <code>pq_rebind</code> caught by PBT</td></tr>
+  </table>
+
   <h2>studio — 2026-12-11 · Registration review queue: Waiting first, opens on the notified filing, reason in the reject dialog (audit C1, P-REGQUEUE-01/02)</h2>
   <p class="sub">Operator: “after finish then do D” (the ease-of-use fixes C1–C9). Class B (pure view; TLA+ N/A per V-9.2). Branch <code>fix/c1-registration-queue</code>.</p>
   <ul>

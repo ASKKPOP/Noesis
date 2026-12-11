@@ -14,6 +14,7 @@ import { Button, Card, EmptyState, Notice, PageHeader, StatusTag, useSystemUser 
 import { AsOf, Loaded, PartCard } from '@/components/system-grid/parts';
 import { AUDIT_COLUMNS, AuditDrawer, auditKey } from '@/components/system-grid/audit';
 import { NOUS_TONE } from '@/components/system-grid/nous';
+import { NousBrainKeyPanel } from '@/components/system-grid/NousBrainKeyPanel';
 import { useSystemData } from '@/lib/use-system-data';
 import { formatWei, type AuditItem, type NousDetail } from '@/lib/grid-oversight';
 import { canAct } from '@/lib/grid-actions';
@@ -115,6 +116,7 @@ export default function GridNousDetailPage() {
                                 ))}
                             </dl>
                         </Card>
+                        {nous.status !== 'deleted' ? <NousBrainKeyPanel fixedDid={nous.did} canManage={me?.tier === 5} /> : null}
                         {canAct(me, 'memory_query') && nous.status !== 'deleted' ? <MemoryQuery did={nous.did} /> : null}
                         <PartCard title="Recent activity" part={audit} q="" noun="events" rowKey={auditKey} columns={AUDIT_COLUMNS} onRowClick={setOpen} />
                         <p className="text-xs" style={{ color: 'var(--sys-muted)' }}>
