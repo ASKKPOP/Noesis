@@ -122,4 +122,18 @@ theorem openai_model_changes_only_on_launch (previous pending : OpenAiModel) (gr
 
 #print axioms openai_model_changes_only_on_launch
 
+def openAiToolCount (catalogSize : Nat) : Nat :=
+  min catalogSize 128
+
+def openAiToolAllowed (catalogSize index : Nat) : Prop :=
+  index < openAiToolCount catalogSize
+
+-- P-NOUSCLOUD-06
+theorem openai_request_and_reply_use_prefix (catalogSize index : Nat) :
+    openAiToolCount catalogSize ≤ 128 ∧ openAiToolCount catalogSize ≤ catalogSize ∧
+    (openAiToolAllowed catalogSize index ↔ index < catalogSize ∧ index < 128) := by
+  exact ⟨Nat.min_le_right _ _, Nat.min_le_left _ _, Nat.lt_min⟩
+
+#print axioms openai_request_and_reply_use_prefix
+
 end Verification.NousCloud

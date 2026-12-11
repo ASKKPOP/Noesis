@@ -600,9 +600,11 @@ impl Brain {
         let fixed = crate::tool_loop::FixedTools { specs: lead.unwrap_or_default(), answers: Vec::new() };
         let offered: &dyn ToolSet = if self.team.get().is_some() { &fixed } else { &tools };
         // as the tool loop offers them: the home's `Skill` first when it has a skill (P-SKILLFILE-04)
+        let limit = if self.uses_openai() { OpenAi::TOOL_LIMIT } else { usize::MAX };
         let list = crate::tool_loop::WithSkill::new(self, offered)
             .specs()
             .into_iter()
+            .take(limit)
             .map(|s| {
                 let kind = crate::helpers::kind(&tools, &s.name);
                 Value::Object(vec![("name".into(), Value::Str(s.name)), ("kind".into(), Value::Str(kind)), ("description".into(), Value::Str(s.description))])
