@@ -68,3 +68,6 @@ Rollback image: `noesiis-steward:rollback-pre-403-202612070841`.
 - Done 2026-12-11 (`fix/c2-inspections`, audit C2, P-INSPNOTE-01): Inspections — a pass needs no note, a fail
   still does (Grid route and buttons, one rule); each row links to its contract (`/system/grid/works?q=<id>`; Works
   now reads `?q`) and to the Nous holding it (the list returns `winner_did`).
+- Done 2026-12-11 (`fix/c8-inline-border-did`, audit C8, P-IMMINLINE-01): `InsideGridNotice` offers "Show your DID"
+  directly on any gated Portal, Grid or admin page (`POST /api/v1/immigration/admit`), reloading once admitted and
+  offering a direct Portal sign-in link on 401, with `/map` optional.

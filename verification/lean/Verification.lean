@@ -163,3 +163,4 @@ import Verification.ChatDiscussion
 import Verification.PortalInbox
 import Verification.GroupRole
 import Verification.InspectionNote
+import Verification.InlineBorder
