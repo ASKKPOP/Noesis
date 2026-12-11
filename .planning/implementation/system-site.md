@@ -62,3 +62,4 @@ Rollback image: `noesiis-steward:rollback-pre-403-202612070841`.
   and disk went back to 80%: ~5 GB is one deploy's working cache, not waste. Do not prune it for space; the
   space that comes back is old rollback tags (weekly prune, after 7 days).
 - `system_operators` is empty on prod: add system users on System users (super users only).
+- Done 2026-12-10 (`fix/admin-nous-search-q`, audit B1, P-SYSGRID-05): `/system/grid/nous` reads `?q` from the URL via `useSearchParams()` inside `<Suspense>`, syncing both the active query and `ListSearch` input text while preserving manual searches when the URL stays unchanged.
