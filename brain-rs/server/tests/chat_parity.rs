@@ -1,6 +1,7 @@
 //! The model clients and the chat against what the Python Brain recorded
 //! (`brain/parity/fixtures/llm_wire.json`, `local_chat.json`): the same requests sent to the
-//! model server, byte for byte, and every reply or failure read the same way.
+//! model server, byte for byte apart from the desktop chat guidance, and every reply or
+//! failure read the same way.
 
 mod stub;
 
@@ -11,6 +12,7 @@ use axum::http::Request;
 use http_body_util::BodyExt;
 use noesis_brain::identity::nous_did;
 use noesis_brain_server::brain::{Brain, Settings};
+use noesis_brain_server::chat::{RECAP_NOTE, REPLY_STYLE, VISUAL_REPLY_NOTE};
 use noesis_brain_server::env::llm_settings;
 use noesis_brain_server::http::{router, App};
 use noesis_brain_server::transcribe::Cohere;
@@ -180,6 +182,27 @@ fn request(req: &J) -> Request<Body> {
     builder.body(Body::from(body)).unwrap()
 }
 
+/// The desktop chat guidance is Rust-specific. Compare the rest of the wire exchange to Python.
+fn desktop_chat_requests(recorded: &J) -> J {
+    let escape = |text: &str| {
+        let encoded = serde_json::to_string(text).unwrap();
+        encoded[1..encoded.len() - 1].to_string()
+    };
+    let reply_style = escape(&format!("{REPLY_STYLE}\n\n{VISUAL_REPLY_NOTE}"));
+    let recap = escape(RECAP_NOTE);
+    let mut expected = recorded.clone();
+    for request in expected.as_array_mut().unwrap() {
+        if request["method"] != "POST" {
+            continue;
+        }
+        let body = request["body"].as_str().unwrap();
+        request["body"] = J::String(body
+            .replace("Plain prose, 1-4 sentences. Give only your reply.", &reply_style)
+            .replace(" When you finish a job you did with tools, end with a short recap: what is now true and what is not done.", &recap));
+    }
+    expected
+}
+
 #[tokio::test]
 async fn every_chat_and_local_ai_request_is_answered_as_python_answered_it() {
     let doc = fixture("local_chat");
@@ -214,7 +237,7 @@ async fn every_chat_and_local_ai_request_is_answered_as_python_answered_it() {
             assert_eq!(mask_now(&body).replace(&stub.url, "{stub}"), req["response"].as_str().unwrap(), "{what}");
             checked += 1;
         }
-        assert_eq!(J::Array(stub.sent()), scenario["sent"], "{name}: what the model server was sent");
+        assert_eq!(J::Array(stub.sent()), desktop_chat_requests(&scenario["sent"]), "{name}: what the model server was sent");
         if let Some(dir) = &settings.data_dir {
             let expected = &scenario["data"]["nous.db"]["memories"];
             let conn = Connection::open(dir.join("nous.db")).unwrap();
