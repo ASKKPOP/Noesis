@@ -1248,3 +1248,16 @@ operational/structural/wayfinding placards (`cargo_crate`, `work_desk`, `pipe_ru
 `parts_depot`, `market_gallery`, `quiet_alcove`) engineered directly from `packages/model/src/energy.ts` zero-watt
 hardware kinds (+695 solid-state `battery_bank`s with only +0.19 MW total draw). Fresh 137-room `audit_300` confirmed
 0 unlabeled non-light items and 0 new Earth words. No research page changed.
+
+## [2026-12-11] build | Genesis passes 301–355: 85,336 objects & 0.000 W overhead infrastructure — overnight batch #6 (84d9365 → 5c13eca)
+55 consecutive passes (269 total overnight passes `4623318` → `5c13eca`; **85,336 indexed objects**: 73,208 items,
+9,521 detail parts, 2,291 exterior blocks, 40/40 live orbiting craft; draw **28.48/32.00 MW**, heat **81.37/86.10 MW**,
+heaviest feeder wing F **5.60/6.00 MW**, blackout reserve **3,941.19 MWh / 138.38 h = 5.77 full days, 277× requirement**).
+Milestones: +5,904 pure 0.000 W compact urban items across Wings B/C/E/F/P & Civic/Commons (+116 `battery_bank`s with
+0.00 MW extra draw), +1,728 overhead 0.000 W ceiling `cable_tray` (`y=3.58..3.92 m`) & `pipe_run` (`y=3.36..3.74 m`)
+segments (`0.00 m²` floor footprint), +3,924 pure 0.000 W micro-stations across Wings B/C/E & Civic/Commons (Pass 350
+milestone; 56 non-home halls now 200–243 KB), and +419 post-expansion telemetry `display_sheet`s across `battery_bank`,
+`tool_cabinet`, `storage_rack`, `valve_manifold`, and `shelf` (0 skipped). Checker findings noted: `commons-archive`,
+`commons-guest`, `court`, `immigration`, and `treasury` use dedicated civic sub-zones that disallow `pipe_run` (only
+`civic-center`, `commons-workshop`, and `power-plant` allow `pipe_run` among core/commons halls). Fresh 137-room
+`audit_355` confirmed 0 unlabeled non-light items and 0 new Earth words. No research page changed.
