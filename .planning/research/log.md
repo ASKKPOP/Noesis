@@ -1190,3 +1190,13 @@ wrapped into 4 curved slices × 2 fins ~1.75 m apart) behave like Earth air-cool
 between facing plates. Replaced with unfolded flat thermal radiator wings on compact manifolds (`mw <= 0.9 m`), removed
 `radiator_fin` from hub/spine `WRAPPED`, and enforced `pitch >= max(1.5 * h, 6)` across `crew-detail.ts`,
 `viz-rs/src/crew_detail.rs`, and `docs/grids/index.html` (P-CREWDETAIL-03; Lean + fast-check + proptest + parity).
+
+## [2026-12-11] build | Genesis passes 87–116: overnight marathon batch #1 (4623318 → 377acfe)
+30 consecutive verified lands (`ddb1a29`..`377acfe`, 42,730 indexed objects; draw 26.18/32 MW, heat 74.80/84.02 MW,
+reserve 1,165.75 MWh / 44.53 h). Milestones: 100% shut-door DID `access_reader`s across all 145 rooms, 100% non-light
+searchable labels (+8,571), 100% workbench job/spec `display_sheet`s (+166), 100% Wing B/C/E/F/P `charging_dock`s,
++390 D-V3-57/58/59-compliant exterior orbital hardware parts across all 4 plant modules, spine, and 6 wing outer
+service streets, plus full bay fit-outs in `F-01-d1..d3`, `F-02-d1..d3` (Training Pods C–F), `F-03-d1`, `C-02-d1`,
+`C-06-d1`, `C-07-d1`, `E-02-d3`, `E-04-d3`, and `E-08-d1`. Checker findings noted: `form.no_earth_label` (D-V3-50)
+flags `"fabric"` as an Earth textile word (use `"optical links"`), `power_coupling` exterior max size is `[1.5,1.5,1.0]`,
+and spine hull radius in `detail.overlap` is `0.34 * 19 = 6.46 m`. No research page changed.

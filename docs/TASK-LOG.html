@@ -65,6 +65,18 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio (G) — 2026-12-11 · Genesis passes 87–116: overnight marathon batch #1 (4623318 → 377acfe)</h2>
+  <p class="sub">Operator: “after finish build genesis until tomorrow in the morning 10AM / dontwaiting my confirm, just keep going witout my confirm until 10AM”. 30 consecutive Genesis lands, all locally audited (0 errors), <code>crew check</code> twice, <code>crew verify</code> OK twice, and live-checked twice (<code>genesis.json</code> + 401 <code>genesis.inside.json</code>). Not deployed to prod (live builder auto-publish only).</p>
+  <ul>
+    <li><b>Passes 87–91</b> (<code>4623318</code> → <code>e4e8dd4</code>): fitted 5 homes to archetypes (Pass 87), closed all 5 Pass 78 work/plant gaps (Pass 88), added +100 D-V3-48 DID <code>access_reader</code>s across 18 rooms reaching 100% shut-door coverage (Passes 89–90), and added +54 operator/keeper <code>seat</code>s at unseated <code>control_console</code>s across 21 rooms (Pass 91).</li>
+    <li><b>Passes 92–94</b> (<code>e4e8dd4</code> → <code>1730cf1</code>): fitted open bays in <code>F-01-d1</code> (+25), <code>F-02-d1</code> (+45), <code>F-03-d1</code> (+23), <code>E-08-d1</code> (+16), <code>E-02-d3</code> (+13), <code>F-01-d2</code> (+11), <code>F-02-d2</code> (+12), <code>C-06-d1</code> (+18), and <code>E-04-d3</code> (+12).</li>
+    <li><b>Passes 95–101</b> (<code>1730cf1</code> → <code>c4ba7cb</code>): in-place searchable labels only (0 geometry changes), adding +8,571 labels across all 145 Genesis rooms (0 unlabeled non-light items remaining).</li>
+    <li><b>Passes 102–105</b> (<code>c4ba7cb</code> → <code>a0a7c6d</code>): +166 workbench job/spec <code>display_sheet</code>s (100% workbench sheet coverage across all 145 rooms) and +128 technician/clerk <code>seat</code>s across 33 rooms.</li>
+    <li><b>Passes 106, 109–110, 113–116</b> (<code>209e4ba</code> → <code>377acfe</code>): fitted open east half of <code>F-01-d3</code> (+77, Banks 6–8 + East Battery Banks 3–4), +42 host <code>seat</code>s at Wing A &amp; D home reception desks, +2 service-robot <code>charging_dock</code>s (100% coverage in Wings B/C/E/F/P), fitted open concourses of <code>C-02-d1</code> (+29) &amp; <code>C-07-d1</code> (+25), +22 keep-clear shut-door threshold <code>floor_marking</code>s, and fitted open mid/east floor of <code>F-02-d3</code> Compute Hall 3 (+141: Training Pods C–F, 4 ride-through battery banks, mid-hall watch console, east blade-swap service bay).</li>
+    <li><b>Passes 107–108, 111–112 (Exterior orbital hardware, D-V3-57/58/59 compliant)</b>: +390 exterior parts across <code>detail/plant-1..4.json</code> (+156), <code>detail/spine.json</code> (+50), and outer service streets of <code>detail/wing-A..F.json</code> (+184; zero inner-face edits, zero bright overrides, zero wing cylinders).</li>
+    <li><b>Live Genesis @ <code>377acfe</code></b>: 42,730 indexed objects (33,944 items, 6,179 detail parts, 2,291 exterior blocks); draw 26.18 / 32.00 MW, heat 74.80 / 84.02 MW, heaviest feeder wing F 5.28 / 6.00 MW, battery reserve 1,165.75 MWh (44.53 h).</li>
+  </ul>
+
   <h2>2026-12-11 · Unfolded space thermal radiator wings (P-CREWDETAIL-03)</h2>
   <p class="sub">Operator caught that tightly stacked face-to-face <code>radiator_fin</code> panels on the Hub (Gravity coolers) behave like air-cooled heatsinks and trap infrared radiation in vacuum. Class B (pure layout geometry; TLA+ N/A per V-9.2). Branch <code>fix/space-radiator-wings</code>.</p>
   <ul>
