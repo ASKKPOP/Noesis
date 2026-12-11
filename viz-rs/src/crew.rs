@@ -303,6 +303,14 @@ fn v(p: V3) -> Vec3 {
 fn mat(color: u32, metal: f32, rough: f32) -> StandardMaterial {
     StandardMaterial { base_color: hex(color), metallic: metal, perceptual_roughness: rough, cull_mode: None, double_sided: true, ..default() }
 }
+/// No specular shine (operator, 2026-12-10: no sparkle as surfaces catch the light): every surface the crew view
+/// builds is matte, so the sun lights it but never glints off it.
+pub fn matte(m: &mut StandardMaterial) {
+    m.metallic = 0.0;
+    m.perceptual_roughness = 1.0;
+    m.reflectance = 0.0;
+    m.metallic_roughness_texture = None;
+}
 fn glow(color: u32, k: f32) -> StandardMaterial {
     StandardMaterial { base_color: hex(color), emissive: lin(color, k), perceptual_roughness: 0.4, ..default() }
 }
@@ -1574,8 +1582,15 @@ fn commands(
                 let _ = &window;
                 let (az, el, dist, at, _) = preset(&l, "overview");
                 (c.az, c.el, c.dist, c.target) = (az, el, dist, fixed_world(l.xm, at));
+                let before: std::collections::HashSet<AssetId<StandardMaterial>> = mats.ids().collect();
                 let mut k = Kit { cmd: &mut cmd, meshes: &mut meshes, mats: &mut mats, images: &mut images, layers: RenderLayers::layer(LAYER) };
                 build(&mut k, host.0.as_ref(), &mut c, &l, earth.as_ref().map(|e| e.0.clone()), &photos);
+                let built: Vec<_> = mats.ids().filter(|id| !before.contains(id)).collect();
+                for id in built {
+                    if let Some(mut m) = mats.get_mut(id) {
+                        matte(&mut m);
+                    }
+                }
                 CSTATS.with(|s| *s.borrow_mut() = (true, l.wings.len(), l.parcels.len(), l.spokes.len(), l.blocks.len()));
                 c.picks = Some(pick_scene(&l));
                 c.ready_in = READY_FRAMES;
