@@ -165,3 +165,4 @@ import Verification.GroupRole
 import Verification.InspectionNote
 import Verification.RegistrationQueue
 import Verification.PersonPage
+import Verification.InlineBorder
