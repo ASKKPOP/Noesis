@@ -173,6 +173,7 @@ export const ROUTE_CLASS: Readonly<Record<string, RouteClass>> = Object.freeze({
     'GET /api/v1/grid-manager/overview': 'inside', // operator_only
     'GET /api/v1/grid-manager/nous': 'inside', // operator_only
     'GET /api/v1/grid-manager/nous/:did': 'inside', // operator_only
+    'GET /api/v1/grid-manager/humans/:did': 'inside', // operator_only
     'GET /api/v1/grid-manager/humans': 'inside', // operator_only
     'GET /api/v1/grid-manager/laws': 'inside', // operator_only
     'GET /api/v1/grid-manager/proposals': 'inside', // operator_only

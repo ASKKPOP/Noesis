@@ -19,6 +19,7 @@ import type { Law } from '../../src/logos/types.js';
 import type { WorkCard } from '../../src/work/work-logic.js';
 import { InMemoryWorkStore } from '../helpers/in-memory-work-store.js';
 import { sqlitePool } from '../helpers/sqlite-pool.js';
+import { createOperatorServices } from '../../src/operator-services/index.js';
 
 const GRID = 'genesis';
 const OPERATOR = 'did:noesis:human:0x00000000000000000000000000000000000000a1';
@@ -26,9 +27,10 @@ const STRANGER = 'did:noesis:human:0x00000000000000000000000000000000000000b2';
 const OP_ID = 'op:11111111-1111-4111-8111-111111111111';
 const NOUS_A = 'did:noesis:nous:alpha';
 const NOUS_B = 'did:noesis:nous:beta';
+let PERSON = '';
 const LEAK = 'leakmarker'; // stored as a person's email field and in secret columns; never in any answer
 
-const ROUTES = ['overview', 'nous', `nous/${NOUS_A}`, 'humans', 'laws', 'proposals', 'bills', 'economy', 'justice',
+const ROUTES = ['overview', 'nous', `nous/${NOUS_A}`, 'humans', 'humans/__PERSON__', 'laws', 'proposals', 'bills', 'economy', 'justice',
     'works', 'registry', 'immigration', 'brain-keys', 'regions', 'audit'];
 
 async function seed(): Promise<GridServices> {
@@ -42,7 +44,7 @@ async function seed(): Promise<GridServices> {
     registry.spawn({ name: 'Treasury', did: 'did:noesis:system:treasury', publicKey: 'pk-t', region: 'agora' }, 'genesis.noesis', 0, 0);
     space.placeNous(NOUS_A, 'agora');
     const humans = new HumanRegistry();
-    humans.createHuman({ eth_address: '0x00000000000000000000000000000000000000c3', grid_name: GRID, region: 'agora' });
+    PERSON = humans.createHuman({ eth_address: '0x00000000000000000000000000000000000000c3', grid_name: GRID, region: 'agora' }).did;
     humans.createHuman({ email: LEAK, password_hash: `${LEAK}-hash`, grid_name: GRID, region: 'dock' });
     const logos = new LogosEngine();
     logos.addLaw({ id: 'logos-1', title: 'No theft', description: 'd', ruleLogic: {} as Law['ruleLogic'], severity: 'major', status: 'active' } as Law);
@@ -65,13 +67,18 @@ async function seed(): Promise<GridServices> {
         { id: 4, eventType: 'nous.moved', actorDid: NOUS_A, payload: { tick: 4, to: 'dock' }, prevHash: 'e3', eventHash: 'e4', createdAt: 4_000 },
     ]);
 
+    const operatorServices = createOperatorServices();
+    await operatorServices.support.create({ id: 't9', humanDid: PERSON, subject: 'Brain key', message: `${LEAK} message`, nowMs: 5_000 });
+
     const { db, pool } = sqlitePool();
     const ins = (sql: string, ...rows: unknown[][]) => { const st = db.prepare(sql); for (const r of rows) st.run(...r); };
     // The Grid persists every audit entry it appends (AuditStore): the table holds the same chain.
     ins(`INSERT INTO audit_trail VALUES (?,?,?,?,?,?,?,?,?)`, ...audit.all().map((e) => [GRID, e.id, e.eventType, e.actorDid, e.targetDid ?? null, JSON.stringify(e.payload), e.prevHash, e.eventHash, e.createdAt]));
     ins(`INSERT INTO civic_did_registry VALUES (?,?,?,?,?,?,?)`, [GRID, 'did:noesis:civic:a', `did:noesis:${LEAK}`, `{"k":"${LEAK}"}`, 'active', 10, null], [GRID, 'did:noesis:civic:z', 'did:x', '{}', 'revoked', 11, 12]);
     ins(`INSERT INTO business_did_registry VALUES (?,?,?,?,?,?,?,?,?)`, [GRID, 'did:noesis:biz:1', 'did:noesis:civic:a', 'Bakery', 'food', `{"k":"${LEAK}"}`, 'active', 13, null]);
-    ins(`INSERT INTO nous_registrations VALUES (?,?,?,?,?,?,?)`, ['r1', 'A', OPERATOR, NOUS_A, GRID, 'requested', 1], ['r2', 'A', OPERATOR, NOUS_B, GRID, 'approved', 2]);
+    ins(`INSERT INTO nous_registrations VALUES (?,?,?,?,?,?,?,?)`, ['r1', 'A', OPERATOR, NOUS_A, GRID, 'requested', 1, null], ['r2', 'A', OPERATOR, NOUS_B, GRID, 'approved', 2, null],
+        ['r3', 'B', PERSON, NOUS_B, GRID, 'rejected', 3, 'prescreen_sybil']);
+    ins(`INSERT INTO nous_sponsors VALUES (?,?,?,?)`, [GRID, PERSON, NOUS_B, 1]);
     ins(`INSERT INTO support_tickets VALUES (?,?,?,?,?)`, ['t1', OPERATOR, 's', 'm', 'open'], ['t2', OPERATOR, 's', 'm', 'closed']);
     ins(`INSERT INTO civic_dues VALUES (?,?,?,?,?,?)`, ['d1', GRID, 'did:noesis:civic:a', 'p1', 20, 'paid'], ['d2', GRID, 'did:noesis:civic:a', 'p2', 20, 'assessed']);
     ins(`INSERT INTO immigration_passes VALUES (?,?,?,?,?,?,?,?)`, ['p1', `did:noesis:${LEAK}`, GRID, 100, 9_999_999_999_999, null, 'visitor', LEAK]);
@@ -85,7 +92,7 @@ async function seed(): Promise<GridServices> {
     ins(`INSERT INTO police_officers VALUES (?,?,?,?,?)`, [GRID, 'did:noesis:civic:a', 'law-1', 8, 'active']);
 
     return {
-        clock, space, logos, audit, gridName: GRID, registry, humanRegistry: humans, govStore, workStore, pool, humanPool: pool,
+        clock, space, logos, audit, gridName: GRID, registry, humanRegistry: humans, govStore, workStore, pool, humanPool: pool, operatorServices,
         governance: { store: govRaw, engine: {} as never },
         court: { screen: async () => ({ now_tick: 9, cases: [{ case_no: 'abcd1234', kind: 'charge', stage: 'voting', jury_size: 3, votes_cast: 1, vote_deadline: 20 }] }) } as never,
         operatorAllowlist: new Map<string, OperatorGrant>([[OPERATOR, { operatorId: OP_ID, tier: 1, source: 'db' }]]),
@@ -113,7 +120,8 @@ afterAll(async () => { await app.close(); await bare.close(); });
 describe('the gate', () => {
     it('refuses no session (401) and a signed-in stranger (403) on every route', async () => {
         const stranger = await startSession({ did: STRANGER, grid_name: GRID }, 3600);
-        for (const r of ROUTES) {
+        for (const r0 of ROUTES) {
+            const r = r0.replace('__PERSON__', encodeURIComponent(PERSON));
             expect((await get(app, r)).statusCode, r).toBe(401);
             expect((await get(app, r, stranger)).statusCode, r).toBe(403);
             const forged = await app.inject({ method: 'GET', url: `/api/v1/grid-manager/${r}`, headers: { 'x-operator-tier': '5', 'x-operator-id': OP_ID } });
@@ -122,7 +130,8 @@ describe('the gate', () => {
     });
 
     it('answers a tier-1 system user on every route, with as_of_ms, and never a stored secret', async () => {
-        for (const r of ROUTES) {
+        for (const r0 of ROUTES) {
+            const r = r0.replace('__PERSON__', encodeURIComponent(PERSON));
             const res = await get(app, r, opCookie);
             expect(res.statusCode, `${r}: ${res.body}`).toBe(200);
             expect(typeof res.json().as_of_ms).toBe('number');
@@ -167,6 +176,23 @@ describe('lists', () => {
         const body = (await get(app, 'humans', opCookie)).json();
         expect(body.total).toBe(2);
         for (const h of body.items) expect(Object.keys(h).sort()).toEqual(['created_at_ms', 'did', 'eth_address', 'region']);
+    });
+
+    it('humans/:did (P-PERSON-01): the account, their Nous, registrations and tickets; no email; 404 for anyone else', async () => {
+        const res = await get(app, `humans/${encodeURIComponent(PERSON)}`, opCookie);
+        expect(res.statusCode).toBe(200);
+        const body = res.json();
+        expect(Object.keys(body.person).sort()).toEqual(['created_at_ms', 'did', 'eth_address', 'region']);
+        expect(body.person.did).toBe(PERSON);
+        expect(body.nous).toEqual([NOUS_B]);
+        expect(body.registrations).toEqual([{ request_id: 'r3', nous_did: NOUS_B, type: 'B', status: 'rejected', reason_code: 'prescreen_sybil', filed_tick: 3 }]);
+        expect(body.tickets).toEqual([expect.objectContaining({ id: 't9', subject: 'Brain key', status: 'open', reply_count: 0 })]);
+        expect(body.tickets[0]).not.toHaveProperty('message');
+        expect(res.body.toLowerCase()).not.toContain(LEAK);
+        expect((await get(app, `humans/${encodeURIComponent(OPERATOR)}`, opCookie)).statusCode).toBe(404);
+        expect((await get(app, 'humans/did:noesis:human:nobody', opCookie)).statusCode).toBe(404);
+        const bareRes = await get(bare, `humans/${encodeURIComponent(PERSON)}`, opCookie);
+        expect(bareRes.statusCode).toBe(404);
     });
 
     it('laws: the Polis law and the rule-engine law; bills and proposals without their bodies', async () => {

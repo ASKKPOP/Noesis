@@ -531,6 +531,7 @@ export const ROUTE_DID_POLICY: Readonly<Record<string, RouteDIDPolicy>> = Object
     'GET /api/v1/grid-manager/overview': 'operator_only',
     'GET /api/v1/grid-manager/nous': 'operator_only',
     'GET /api/v1/grid-manager/nous/:did': 'operator_only',
+    'GET /api/v1/grid-manager/humans/:did': 'operator_only',
     'GET /api/v1/grid-manager/humans': 'operator_only',
     'GET /api/v1/grid-manager/laws': 'operator_only',
     'GET /api/v1/grid-manager/proposals': 'operator_only',

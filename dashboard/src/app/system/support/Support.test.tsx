@@ -57,6 +57,33 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const wrap = (el: React.ReactElement) => render(<SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>{el}</SWRConfig>);
 const rows = () => within(screen.getByRole('table')).getAllByRole('row').slice(1);
 
+describe('Support inbox (audit C3)', () => {
+    it('links the sender to their person page without opening the ticket', async () => {
+        wrap(<SupportInbox />);
+        await waitFor(() => expect(rows()).toHaveLength(2));
+        const from = within(rows()[0]!).getByRole('link');
+        expect(from.getAttribute('href')).toBe(`/system/grid/people/${encodeURIComponent(T(1).human_did)}`);
+        fireEvent.click(from);
+        expect(push).not.toHaveBeenCalled();
+    });
+
+    it('closes an open ticket from the inbox, without opening it', async () => {
+        wrap(<SupportInbox />);
+        await waitFor(() => expect(rows()).toHaveLength(2));
+        fireEvent.click(within(rows()[0]!).getByRole('button', { name: 'Close Subject 1' }));
+        await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.url.endsWith('/support/tickets/t1/close'))).toBe(true));
+        expect(push).not.toHaveBeenCalled();
+    });
+
+    it('offers no Close on a closed ticket', async () => {
+        wrap(<SupportInbox />);
+        await waitFor(() => expect(rows()).toHaveLength(2));
+        fireEvent.click(screen.getByRole('button', { name: 'Closed' }));
+        await waitFor(() => expect(rows()[0]!.textContent).toContain('Subject 3'));
+        expect(within(rows()[0]!).queryByRole('button', { name: /^Close/ })).toBeNull();
+    });
+});
+
 describe('Support inbox', () => {
     it('lists open tickets first, 25 a page, and opens a row', async () => {
         wrap(<SupportPage />);

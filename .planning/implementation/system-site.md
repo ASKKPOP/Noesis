@@ -65,3 +65,8 @@ Rollback image: `noesiis-steward:rollback-pre-403-202612070841`.
 - 2026-12-10 ease-of-use audit (read-only): `docs/reports/system-site-ease-audit-2026-12-10.html`: 4 blocking
   bugs, duplicates, leftovers and a fix order.
 - Done 2026-12-10 (`fix/admin-nous-search-q`, audit B1, P-SYSGRID-05): `/system/grid/nous` reads `?q` from the URL via `useSearchParams()` inside `<Suspense>`, syncing both the active query and `ListSearch` input text while preserving manual searches when the URL stays unchanged.
+- Done 2026-12-11 (`fix/c3-c4-person-page`, audit C3/C4, P-PERSON-01, P-SEARCH-02): a person page
+  `/system/grid/people/<did>` (`GET /api/v1/grid-manager/humans/:did`, operator_only): account without email,
+  sponsored Nous, filed registrations (linking into the review queue), support tickets; People rows link to it and
+  People reads `?q`; the Support inbox links each sender to it and closes an open ticket from the list; the top
+  bar's search opens a person ID's page and searches People for an ID or a wallet address.

@@ -18,7 +18,8 @@ CREATE TABLE civic_did_registry (grid_name TEXT, civic_did TEXT, existence_did T
   issued_at_tick INTEGER, revoked_at_tick INTEGER);
 CREATE TABLE business_did_registry (grid_name TEXT, business_did TEXT, civic_did TEXT, business_name TEXT, category TEXT,
   credential_json TEXT, status TEXT, issued_at_tick INTEGER, dissolved_at_tick INTEGER);
-CREATE TABLE nous_registrations (request_id TEXT, nous_type TEXT, registrant_did TEXT, nous_did TEXT, target_grid TEXT, status TEXT, filed_tick INTEGER);
+CREATE TABLE nous_registrations (request_id TEXT, nous_type TEXT, registrant_did TEXT, nous_did TEXT, target_grid TEXT, status TEXT, filed_tick INTEGER, reason_code TEXT);
+CREATE TABLE nous_sponsors (grid_name TEXT, human_did TEXT, nous_did TEXT, created_at INTEGER);
 CREATE TABLE support_tickets (id TEXT, human_did TEXT, subject TEXT, message TEXT, status TEXT);
 CREATE TABLE civic_dues (due_id TEXT, grid_name TEXT, civic_did TEXT, period TEXT, amount_wei INTEGER, status TEXT);
 CREATE TABLE immigration_passes (pass_id TEXT, existence_did TEXT, grid_name TEXT, issued_at INTEGER, expires_at INTEGER,
