@@ -17,7 +17,7 @@ export const NOTIFICATION_KINDS = {
     'nous_registration.filed': spec<{ request_id: string; nous_type: 'A' | 'B'; nous_did: string }>({
         title: () => 'Nous registration filed',
         body: (p) => `A Type ${p.nous_type} registration for ${p.nous_did} waits for review (request ${p.request_id.slice(0, 8)}).`,
-        link: () => '/system/portal-manager/nous-registrations',
+        link: (p) => `/system/portal-manager/nous-registrations?request=${encodeURIComponent(p.request_id)}`,
     }),
     'inspection.requested': spec<{ contract_id: string }>({
         title: () => 'Inspection requested',

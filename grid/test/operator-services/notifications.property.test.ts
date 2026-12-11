@@ -75,6 +75,12 @@ describe('P-NOTIF-01 — the NotificationKind registry', () => {
             expect(r.body.length).toBeGreaterThan(0);
             expect(r.link === null || r.link.startsWith('/system')).toBe(true);
             expect(r).toEqual(renderNotification(kind, params));
+            // audit C1: a filed registration opens on that filing in the review queue
+            if (kind === 'nous_registration.filed') {
+                const id = (params as { request_id: string }).request_id;
+                expect(r.link).toBe(`/system/portal-manager/nous-registrations?request=${encodeURIComponent(id)}`);
+                expect(new URL(r.link!, 'https://x').searchParams.get('request')).toBe(id);
+            }
         }), opts);
     });
 });

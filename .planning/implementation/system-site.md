@@ -65,3 +65,8 @@ Rollback image: `noesiis-steward:rollback-pre-403-202612070841`.
 - 2026-12-10 ease-of-use audit (read-only): `docs/reports/system-site-ease-audit-2026-12-10.html`: 4 blocking
   bugs, duplicates, leftovers and a fix order.
 - Done 2026-12-10 (`fix/admin-nous-search-q`, audit B1, P-SYSGRID-05): `/system/grid/nous` reads `?q` from the URL via `useSearchParams()` inside `<Suspense>`, syncing both the active query and `ListSearch` input text while preserving manual searches when the URL stays unchanged.
+- Done 2026-12-11 (`fix/c1-registration-queue`, audit C1, P-REGQUEUE-01/02): Nous registrations opens on the
+  Waiting tab (tabs per status with counts, 25 per page), opens on one filing from `?request=<id>` (the
+  `nous_registration.filed` notification now links there), links the Nous ID to `/system/grid/nous/<did>`, asks
+  before a pass, and takes the rejection reason in the reject dialog with no default. Reads the queue with SWR
+  (one `useEffect` fewer; ratchet 87 → 85).
