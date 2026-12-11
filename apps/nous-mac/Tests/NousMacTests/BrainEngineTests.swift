@@ -40,7 +40,7 @@ final class BrainEngineTests: XCTestCase {
             let exists = { (p: String) in present.contains(p) }
             let base = ["HOME": "/Users/me", "PATH": "/usr/bin", "NOUS_CONFIG": "/from/outside.yaml"]
             let name = Self.pick(["Kai", "Sophia", "Ünï Nous", ""], &g)
-            let got = BrainLaunch.command(s, secret: "secret-\(n)", nousName: name, anthropicKey: key,
+            let got = BrainLaunch.command(s, secret: "secret-\(n)", nousName: name, credential: key.map { BrainCredential(key: .anthropic, value: $0) },
                                           rustProgram: program, base: base, isExecutable: exists)
             guard let p = program, exists(p) else {
                 XCTAssertEqual(got, .failure(LaunchProblem(BrainLaunch.rustMissing)), "case \(n)")
@@ -50,7 +50,7 @@ final class BrainEngineTests: XCTestCase {
             switch got {
             case .failure(let why):
                 // only the configuration or the Claude key may still stop it — never Python or a Brain folder
-                XCTAssertTrue(why.message == BrainLaunch.noConfig || why == LaunchProblem(BrainEnvError.noKey.message), "case \(n): \(why)")
+                XCTAssertTrue(why.message == BrainLaunch.noConfig || why == LaunchProblem(BrainEnvError.noKey(.anthropic).message), "case \(n): \(why)")
                 XCTAssertEqual(s.configPath.isEmpty, why.message == BrainLaunch.noConfig)
             case .success(let c):
                 started += 1
@@ -92,7 +92,7 @@ final class BrainEngineTests: XCTestCase {
             s.brainEngine = .python
             let program: String? = Self.pick([nil, "/Applications/Nous.app/Contents/MacOS/noesis-brain"], &g)
             let all = Bool.random(using: &g)
-            let got = BrainLaunch.command(s, secret: "s", nousName: "Kai", anthropicKey: "sk-ant-abc",
+            let got = BrainLaunch.command(s, secret: "s", nousName: "Kai", credential: BrainCredential(key: .anthropic, value: "sk-ant-abc"),
                                           rustProgram: program, base: ["HOME": "/Users/me"], isExecutable: { _ in all })
             XCTAssertEqual(got, .failure(LaunchProblem(BrainLaunch.pythonOff)), "case \(n)")
         }
@@ -124,7 +124,7 @@ final class BrainEngineTests: XCTestCase {
         XCTAssertEqual(s.brainEngine, .rust)
         let back = try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(s))
         XCTAssertEqual(back.brainEngine, .rust)
-        guard case .success(let c) = BrainLaunch.command(s, secret: "s", nousName: "Sophia", anthropicKey: nil,
+        guard case .success(let c) = BrainLaunch.command(s, secret: "s", nousName: "Sophia", credential: nil,
                                                           rustProgram: "/A/Nous.app/Contents/MacOS/noesis-brain",
                                                           base: ["HOME": "/h"], isExecutable: { _ in true })
         else { return XCTFail("a Grid Nous saved on Python must start on Rust") }
@@ -149,7 +149,7 @@ final class BrainEngineTests: XCTestCase {
         s.httpPort = Int.random(in: 20_000...40_000)
         s.extraEnv = "BRAIN_DATA_DIR=\(tmp.appendingPathComponent("data").path)"   // keep the test out of Application Support
         guard case .success(let c) = BrainLaunch.command(s, secret: "engine-test-secret-0123456789abcdef", nousName: "Kai",
-                                                          anthropicKey: nil, rustProgram: program,
+                                                          credential: nil, rustProgram: program,
                                                           base: ProcessInfo.processInfo.environment,
                                                           isExecutable: { FileManager.default.isExecutableFile(atPath: $0) })
         else { return XCTFail("the Rust engine should start") }

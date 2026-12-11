@@ -7,7 +7,7 @@ use noesis_brain::identity::nous_did;
 use noesis_brain::pytext::strip;
 
 use crate::brain::{LlmSettings, Provider, Settings, DEFAULT_MODEL};
-use crate::llm::OLLAMA_DEFAULT_HOST;
+use crate::llm::{OLLAMA_DEFAULT_HOST, OPENAI_MODEL};
 
 /// Everything the program needs before it can serve.
 #[derive(Debug, Clone)]
@@ -83,6 +83,7 @@ pub fn launch(get: impl Fn(&str) -> Option<String>) -> Result<Launch, String> {
         Some(text) => text.trim().parse().map_err(|_| format!("BRAIN_HTTP_PORT is not a port: {text:?}"))?,
     };
     let llm = llm_settings(&get)?;
+    let external_extensions = llm.provider.allows_external_extensions();
     let (context_tokens, context_bad) = noesis_brain::compact::context_tokens(get("NOUS_CONTEXT_TOKENS").as_deref());
     let config_path = get("NOUS_CONFIG").ok_or("NOUS_CONFIG (the Nous's YAML file) is required")?;
     let yaml = std::fs::read_to_string(&config_path).map_err(|e| format!("cannot read {config_path}: {e}"))?;
@@ -107,17 +108,15 @@ pub fn launch(get: impl Fn(&str) -> Option<String>) -> Result<Launch, String> {
         host: get("BRAIN_HTTP_HOST").map(|h| strip(&h).to_string()).filter(|h| !h.is_empty()).unwrap_or_else(|| LOCAL_ONLY_HOST.to_string()),
         port,
         nous_home: get("NOUS_HOME").map(|h| strip(&h).to_string()).filter(|h| !h.is_empty()).map(PathBuf::from),
-        tools: crate::builtin_tools::server_from_env(get("NOUS_TOOLS").as_deref()),
-        uv: get("NOUS_UV").filter(|u| !u.is_empty()),
+        tools: if external_extensions { crate::builtin_tools::server_from_env(get("NOUS_TOOLS").as_deref()) } else { None },
+        uv: if external_extensions { get("NOUS_UV").filter(|u| !u.is_empty()) } else { None },
         grid,
         context_tokens,
         context_bad: context_bad.then(|| get("NOUS_CONTEXT_TOKENS").unwrap_or_default()),
     })
 }
 
-/// The model settings: `LLM_PROVIDER` (`ollama`, or `claude` / `anthropic`), `LLM_MODEL`,
-/// `OLLAMA_HOST`, `ANTHROPIC_API_KEY` and `ANTHROPIC_BASE_URL`, refused where the Python
-/// Brain refuses to start.
+/// Resolve the model and its provider from the launch environment.
 pub fn llm_settings(get: &impl Fn(&str) -> Option<String>) -> Result<LlmSettings, String> {
     if get("NOESIS_FIXTURE_MODE").as_deref() == Some("1") {
         return Err("network LLM calls forbidden — NOESIS_FIXTURE_MODE=1 is set".into());
@@ -132,8 +131,18 @@ pub fn llm_settings(get: &impl Fn(&str) -> Option<String>) -> Result<LlmSettings
             }
             Provider::Claude { key, base_url: get("ANTHROPIC_BASE_URL") }
         }
+        "openai" => return openai_settings(get),
         "hermes" => return Err("The Hermes provider is not in the Rust Brain: start this Nous on the Python Brain.".into()),
-        other => return Err(format!("Unknown LLM provider: '{other}'. Use 'ollama' or 'claude'.")),
+        other => return Err(format!("Unknown LLM provider: '{other}'. Use 'ollama', 'claude' or 'openai'.")),
     };
     Ok(LlmSettings { provider, model: get("LLM_MODEL").unwrap_or_else(|| DEFAULT_MODEL.to_string()) })
+}
+
+fn openai_settings(get: &impl Fn(&str) -> Option<String>) -> Result<LlmSettings, String> {
+    let key = get("OPENAI_API_KEY").map(|key| key.trim().to_owned()).filter(|key| !key.is_empty())
+        .ok_or("No API key: set OPENAI_API_KEY")?;
+    if get("LLM_MODEL").is_some_and(|configured| !configured.is_empty() && configured != OPENAI_MODEL) {
+        return Err(format!("OpenAI requires the model {OPENAI_MODEL}"));
+    }
+    Ok(LlmSettings { provider: Provider::OpenAi { key }, model: OPENAI_MODEL.into() })
 }

@@ -65,6 +65,17 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>2026-12-10 · OpenAI Brain provider</h2>
+  <p class="sub">Class A. Nous for Mac adds OpenAI beside Local AI and Claude. The OpenAI choice keeps the same model after joining a Grid and uses tools within the simulation.</p>
+  <table>
+    <tr><th>Property</th><th>TLA+ (TLC 1.7.4)</th><th>Lean theorem</th><th>Generated tests</th><th>Deliberate defect caught</th></tr>
+    <tr><td>P-NOUSCLOUD-01</td><td rowspan="4">Three providers, two optional credentials, two Grid overrides, one pending request and four response classes. Two runs each found 228 distinct states out of 1,605 generated. Depth 12.</td><td><code>request_matches_selected</code></td><td>1,000 cases × 2 Rust seeds per request and tool history property</td><td>Send the bearer to another endpoint.</td></tr>
+    <tr><td>P-NOUSCLOUD-02</td><td><code>launch_exports_selected</code></td><td>1,200 launch sequences × 2 Swift seeds</td><td>Export extra model credentials or allow advanced settings to override the model.</td></tr>
+    <tr><td>P-NOUSCLOUD-03</td><td><code>attach_keeps_cloud_boundary</code></td><td>1,000 sequences × 2 Rust seeds</td><td>Allow external extensions or replace the cloud model after attachment.</td></tr>
+    <tr><td>P-NOUSCLOUD-04</td><td><code>display_keeps_running_provider</code></td><td>1,100 provider transitions × 2 Swift seeds</td><td>Show the next provider while the current Brain still runs.</td></tr>
+  </table>
+  <p class="note">The provider tests use synthetic credentials and response fixtures. Live OpenAI inference depends on the model access of the owner’s API account.</p>
+
   <h2>2026-12-10 · My Nous moves to Nous for Mac</h2>
   <p class="sub">Class A. My Nous in the Mac app shows the signed-in account’s Nous, civic standing and filings. Owners submit registrations there and use the desktop Dashboard, Chat, Memory and Works for the Brain on this Mac. The Portal and Polis still review registrations. The old owner URLs lead to the Mac download page.</p>
   <table>

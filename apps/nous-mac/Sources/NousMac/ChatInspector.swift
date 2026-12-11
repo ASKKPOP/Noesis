@@ -14,7 +14,7 @@ struct ChatInspector: View {
     @StateObject private var memory = LiveData()
     @StateObject private var wiki = LiveData()
     @State private var models: [LocalModels.Model]?
-    @State private var hasClaudeKey = false
+    @State private var savedBrainKeys: Set<BrainAPIKey> = []
     @State private var homeSkills: [SkillEntry] = []
     @State private var mcpDoc: [String: Any] = [:]
     @State private var hookEvents: [(event: String, hooks: Int)] = []
@@ -59,7 +59,9 @@ struct ChatInspector: View {
             _ = await (a, b, c)
         }
         .task(id: app.settings.ollamaHost) { models = try? await LocalModels.installed(host: app.settings.ollamaHost) }
-        .task(id: app.settings.brainProvider) { hasClaudeKey = AnthropicKey.read() != nil }
+        .task(id: "\(app.settings.brainProvider.rawValue)-\(brain.isRunning)") {
+            savedBrainKeys = Set(BrainProvider.allCases.compactMap(\.apiKey).filter { $0.read() != nil })
+        }
         .task(id: app.settings.configPath) {
             // The Nous's home folder changes from the Skills and Connectors screens and from the Brain: read it again every few seconds.
             while !Task.isCancelled {
@@ -69,6 +71,12 @@ struct ChatInspector: View {
         }
     }
 
+    private var inference: BrainInference? {
+        brain.displayedInference(configured: app.settings.configuredInference)
+    }
+
+    private var showsExternalTools: Bool { inference?.provider.simulationToolsOnly == false }
+
     private var home: URL? { app.settings.configPath.isEmpty ? nil : BrainEnv.home(configPath: BrainLaunch.configFile(app.settings)) }
 
     private func readHome() {
@@ -77,8 +85,10 @@ struct ChatInspector: View {
         mcpDoc = Connectors.read(home: home)
         hookEvents = NousHomeFiles.hooks(home: home)
         lastCalls = NousHomeFiles.lastCalls(dataDir: app.settings.brainDataDir)
-        let service = Connectors.keychainService(nous: app.nousName)
-        missingKeys = Set(Connectors.list(mcpDoc).filter { c in c.secrets.contains { Keychain.read(account: $0.name, service: service) == nil } }.map(\.name))
+        if showsExternalTools {
+            let service = Connectors.keychainService(nous: app.nousName)
+            missingKeys = Set(Connectors.list(mcpDoc).filter { c in c.secrets.contains { Keychain.read(account: $0.name, service: service) == nil } }.map(\.name))
+        }
     }
 
     private var connectorList: [Connectors.Connector] { Connectors.list(mcpDoc) }
@@ -103,15 +113,20 @@ struct ChatInspector: View {
 
     private var mcpSection: some View {
         InspectorSection("MCP") {
-            if connectorList.isEmpty { Text("No MCP servers.").font(.callout).foregroundStyle(.secondary) }
-            ForEach(connectorList) { c in
-                let call = lastCalls.first { $0.server == c.name }
-                Row(symbol: "point.3.connected.trianglepath.dotted", title: c.name,
-                    detail: call.map { "\($0.tool) · \(ago($0.at))" } ?? (c.allow.isEmpty ? "all tools" : "\(c.allow.count) tools"),
-                    dot: call.map { $0.outcome == "ok" ? .green : $0.outcome == "sent" ? .orange : coral } ?? .secondary)
+            if !showsExternalTools {
+                Text("External connectors are paused.")
+                    .font(.caption).foregroundStyle(.secondary)
+            } else {
+                if connectorList.isEmpty { Text("No MCP servers.").font(.callout).foregroundStyle(.secondary) }
+                ForEach(connectorList) { c in
+                    let call = lastCalls.first { $0.server == c.name }
+                    Row(symbol: "point.3.connected.trianglepath.dotted", title: c.name,
+                        detail: call.map { "\($0.tool) · \(ago($0.at))" } ?? (c.allow.isEmpty ? "all tools" : "\(c.allow.count) tools"),
+                        dot: call.map { $0.outcome == "ok" ? .green : $0.outcome == "sent" ? .orange : coral } ?? .secondary)
+                }
+                Text("Tools are named mcp__server__tool and held back until a tool search asks for them. Every call is written to the journal as a fingerprint.")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
-            Text("Tools are named mcp__server__tool and held back until a tool search asks for them. Every call is written to the journal as a fingerprint.")
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -121,17 +136,19 @@ struct ChatInspector: View {
         InspectorSection("Background tasks") {
             Row(symbol: "clock", title: "Clock", detail: app.settings.joinGrid ? "the Grid's tick" : "its own",
                 dot: brain.isRunning ? .green : .secondary)
-            if hookEvents.isEmpty {
-                Row(symbol: "bolt", title: "Hooks", detail: "none")
+            if !showsExternalTools {
+                Row(symbol: "bolt", title: "Hooks", detail: "paused")
+            } else {
+                if hookEvents.isEmpty {
+                    Row(symbol: "bolt", title: "Hooks", detail: "none")
+                }
+                ForEach(hookEvents, id: \.event) { h in
+                    Row(symbol: "bolt", title: h.event, detail: "\(h.hooks) hook\(h.hooks == 1 ? "" : "s")", dot: brain.isRunning ? .green : .secondary)
+                }
+                Row(symbol: "tray.and.arrow.down", title: "MCP calls", detail: lastCalls.isEmpty ? "none yet" : "last \(ago(lastCalls[0].at))")
+                Text("Hooks fire on the clock. Helpers and the shared board appear here when they run.")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
-            ForEach(hookEvents, id: \.event) { h in
-                Row(symbol: "bolt", title: h.event, detail: "\(h.hooks) hook\(h.hooks == 1 ? "" : "s")", dot: brain.isRunning ? .green : .secondary)
-            }
-            Row(symbol: "tray.and.arrow.down", title: "MCP calls", detail: lastCalls.isEmpty ? "none yet" : "last \(ago(lastCalls[0].at))")
-            Text(app.settings.brainEngine == .rust
-                 ? "Hooks fire on the clock. Helpers and the shared board appear here when they run."
-                 : "Skills, MCP and helpers run in the Rust Brain (Settings → Brain); the Python Brain runs the clock and hooks.")
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -150,16 +167,19 @@ struct ChatInspector: View {
 
     private var modelSection: some View {
         InspectorSection("Model") {
-            if app.settings.brainProvider == .claude {
-                let label = ClaudeModel.all.first { $0.id == app.settings.claudeModel }?.label ?? app.settings.claudeModel
-                Row(symbol: "sparkles", title: "Claude · \(label)", detail: hasClaudeKey ? "your key" : "no key",
-                    dot: hasClaudeKey ? .green : coral)
-                Text("Each reply goes to Anthropic with your key.").font(.caption).foregroundStyle(.secondary)
+            if let inference {
+                if let key = inference.provider.apiKey, let notice = inference.dataNotice {
+                    let saved = savedBrainKeys.contains(key)
+                    Row(symbol: "sparkles", title: inference.label, detail: brain.isRunning ? "running" : saved ? "key saved" : "no key",
+                        dot: brain.isRunning || saved ? .green : coral)
+                    Text(notice).font(.caption).foregroundStyle(.secondary)
+                } else {
+                    let installed = models?.contains { $0.name == inference.label } ?? false
+                    Row(symbol: "cpu", title: inference.label, detail: installed ? "Ollama" : "model unavailable", dot: installed ? .green : coral)
+                }
             } else {
-                let model = app.settings.model.isEmpty ? "qwen3:4b" : app.settings.model
-                let installed = models?.contains { $0.name == model } ?? false
-                Row(symbol: "cpu", title: model, detail: installed ? "on this Mac" : "not installed", dot: installed ? .green : coral)
-                Text("Replies are made on this Mac by Ollama.").font(.caption).foregroundStyle(.secondary)
+                Text("Restart the Brain to confirm where prompts will go.")
+                    .font(.caption).foregroundStyle(coral)
             }
         }
     }
@@ -227,15 +247,19 @@ struct ChatInspector: View {
 
     private var connections: some View {
         InspectorSection("Connected") {
-            Row(symbol: "sparkles", title: "Claude", detail: hasClaudeKey ? (app.settings.brainProvider == .claude ? "in use" : "key saved") : "no key",
-                dot: hasClaudeKey ? .green : .secondary)
+            ForEach(BrainProvider.allCases.filter { $0.apiKey != nil }) { provider in
+                let saved = provider.apiKey.map { savedBrainKeys.contains($0) } ?? false
+                Row(symbol: "sparkles", title: provider.label, detail: saved ? "key saved" : "no key", dot: saved ? .green : .secondary)
+            }
             Row(symbol: "cpu", title: "Ollama", detail: models.map { "\($0.count) models" } ?? "not answering",
                 dot: models == nil ? .secondary : .green)
             Row(symbol: "globe", title: "Grid", detail: app.settings.joinGrid ? "joins" : "off", dot: app.settings.joinGrid ? .green : .secondary)
-            ForEach(connectorList) { c in
-                let missing = missingKeys.contains(c.name)
-                Row(symbol: "key", title: c.name, detail: c.secrets.isEmpty ? "no key needed" : missing ? "key missing" : "key in Keychain",
-                    dot: missing ? coral : .green)
+            if showsExternalTools {
+                ForEach(connectorList) { c in
+                    let missing = missingKeys.contains(c.name)
+                    Row(symbol: "key", title: c.name, detail: c.secrets.isEmpty ? "no key needed" : missing ? "key missing" : "key in Keychain",
+                        dot: missing ? coral : .green)
+                }
             }
             Button("Connectors") { app.pane = .connectors }.buttonStyle(.link)
         }

@@ -55,7 +55,7 @@ final class BrainPathTests: XCTestCase {
             if let p = ownPath { s.extraEnv += "\nPATH=\(p)" }
             var base = ["HOME": "/Users/me"]
             if let p = Self.randomPath(&g) { base["PATH"] = p }
-            let got = BrainLaunch.command(s, secret: "s", nousName: "Sophia", anthropicKey: "sk-ant-abc",
+            let got = BrainLaunch.command(s, secret: "s", nousName: "Sophia", credential: BrainCredential(key: .anthropic, value: "sk-ant-abc"),
                                           rustProgram: "/Applications/Nous.app/Contents/MacOS/noesis-brain",
                                           base: base, isExecutable: { _ in true })
             guard case .success(let c) = got else { continue }

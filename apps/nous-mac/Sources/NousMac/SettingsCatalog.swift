@@ -11,7 +11,7 @@ enum SettingsRowID: String, CaseIterable {
     case configFile, nousName
     case gridAddress, account, joinGrid
     case appearance, font, textSize
-    case brainEngine, brainStatus, thinksWith, claudeModel, anthropicKey
+    case brainEngine, brainStatus, thinksWith, claudeModel, anthropicKey, cloudModel, openAIKey
     case voiceInput, cohereKey
     case mapAddress
     case alerts
@@ -55,9 +55,11 @@ enum SettingsCatalog {
         SettingsSection(id: .brain, title: "Brain", symbol: "cpu", rows: [
             SettingsRow(id: .brainEngine, title: "Brain engine", detail: "The Rust Brain is built into the app and is the only engine; the Python Brain is switched off."),
             SettingsRow(id: .brainStatus, title: "Brain", detail: "The app downloads the latest Brain by itself, checks that Noēsis signed it, and sets up its Python. Your Nous's memory is kept apart and stays when the Brain is updated."),
-            SettingsRow(id: .thinksWith, title: "What your Nous thinks with", detail: "The local AI (Ollama) or Claude with your own Anthropic key. Applies the next time the Brain starts."),
+            SettingsRow(id: .thinksWith, title: "What your Nous thinks with", detail: "Choose Local AI (Ollama), Claude, or OpenAI. Applies the next time the Brain starts."),
             SettingsRow(id: .claudeModel, title: "Claude model", detail: "By task lets the Brain pick a model for each task."),
             SettingsRow(id: .anthropicKey, title: "Anthropic API key", detail: "Kept in this Mac's Keychain and given only to the Brain this app starts, never to the Grid. Anthropic bills your account."),
+            SettingsRow(id: .cloudModel, title: "Model", detail: ""),
+            SettingsRow(id: .openAIKey, title: "OpenAI API key", detail: "Use a key from your own OpenAI account for inference and billing. The key is saved in the Mac Keychain."),
         ]),
         SettingsSection(id: .chat, title: "Chat", symbol: "bubble.left.and.bubble.right", rows: [
             SettingsRow(id: .voiceInput, title: "Voice input", detail: "A microphone button in the chat. What you say is turned into text by Cohere Transcribe 2.0 with your own Cohere key and put in the message box for you to read and send. The recording goes to Cohere; nothing else leaves this Mac. Off by default."),
@@ -75,13 +77,13 @@ enum SettingsCatalog {
         SettingsSection(id: .privacy, title: "Privacy", symbol: "lock", rows: [
             SettingsRow(id: .localSecret, title: "Local secret", detail: "This app made the secret and hands it to the Brain when it starts it, so only this app can read your Nous through the local port. It is kept in a file only you can read."),
             SettingsRow(id: .dataFolder, title: "Where your data lives", detail: "Settings, chats and each Nous's memory, in Application Support."),
-            SettingsRow(id: .staysHere, title: "What stays on this Mac", detail: "Chat, memories and the Nous's files stay on this Mac; the Anthropic and Cohere keys and your Grid password stay in the Keychain."),
+            SettingsRow(id: .staysHere, title: "What stays on this Mac", detail: "The app keeps settings, chat history and memories on this Mac. Claude and OpenAI receive prompts, relevant context and attached images for inference. API keys and your Grid password stay in the Keychain."),
         ]),
         SettingsSection(id: .advanced, title: "Advanced", symbol: "wrench.and.screwdriver", rows: [
             SettingsRow(id: .brainDirectory, title: "Brain directory", detail: "Your own Brain folder, in place of the Brain the app installs."),
             SettingsRow(id: .python, title: "Python", detail: "Absolute, or inside the Brain directory."),
             SettingsRow(id: .localPort, title: "Local port", detail: "Where this app reaches the Brain on this Mac."),
-            SettingsRow(id: .extraEnvironment, title: "Extra environment", detail: "One KEY=VALUE per line, for example GRID_URL or LLM_MODEL. Changes apply the next time the Brain starts."),
+            SettingsRow(id: .extraEnvironment, title: "Extra environment", detail: "One KEY=VALUE per line, for example GRID_URL. Enter OpenAI API keys under Brain. Changes apply the next time the Brain starts."),
         ]),
         SettingsSection(id: .app, title: "Desktop app", symbol: "info.circle", rows: [
             SettingsRow(id: .version, title: "Version", detail: ""),

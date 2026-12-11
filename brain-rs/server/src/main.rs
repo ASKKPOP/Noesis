@@ -61,15 +61,19 @@ async fn main() {
         }
     }
     // The owner's connectors (D-MIND-13): started in the background, serving waits for none.
-    let connectors = launch.nous_home.as_ref().and_then(|home| {
-        noesis_brain_server::connectors::Connectors::start(
-            home,
-            launch.settings.data_dir.as_deref(),
-            launch.uv.clone(),
-            &|name| std::env::var(name).ok(),
-            noesis_brain_server::mcp::Timeouts::default(),
-        )
-    });
+    let connectors = if brain.allows_external_extensions() {
+        launch.nous_home.as_ref().and_then(|home| {
+            noesis_brain_server::connectors::Connectors::start(
+                home,
+                launch.settings.data_dir.as_deref(),
+                launch.uv.clone(),
+                &|name| std::env::var(name).ok(),
+                noesis_brain_server::mcp::Timeouts::default(),
+            )
+        })
+    } else {
+        None
+    };
     if let Some(c) = &connectors {
         eprintln!("[Brain:{name}] starting connectors: {}", c.names().join(", "));
         let _ = brain.connectors.set(c.clone());

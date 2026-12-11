@@ -32,7 +32,10 @@ struct ConnectorsPane: View {
             } footer: {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Kept in \(home.appendingPathComponent("mcp.json").path). Secrets are in this Mac's Keychain only.")
-                    Text("Changes apply the next time the Brain starts. The Rust Brain runs them; the Python Brain does not use them.")
+                    if app.settings.brainProvider.simulationToolsOnly {
+                        Text("The Brain pauses external connectors when using OpenAI.")
+                    }
+                    Text("Connector changes apply the next time the Brain starts.")
                 }
                 .font(.caption).foregroundStyle(.secondary)
             }

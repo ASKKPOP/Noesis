@@ -96,6 +96,7 @@ final class AppModel: ObservableObject {
     @Published private(set) var secret: String
     @Published private(set) var messages: [ChatMessage] = []
     @Published private(set) var waitingForReply = false
+    private var replyAPI: BrainAPI?
     /// What the Nous is doing right now, while it answers (D-MIND-16 working messages).
     @Published private(set) var liveSteps: [LiveStep] = []
     /// The step list the Nous is working through (D-MIND-16); empty unless the job has three or more steps.
@@ -341,7 +342,7 @@ final class AppModel: ObservableObject {
         let portBusy = await PortProbe.inUse(settings.httpPort)
         // How the app would start the Brain now: a Brain left running that was started another way (a setting
         // changed, or an update replaced the program) is stopped and started again, not taken back (P-BGRUN-03).
-        let launch = BrainLaunch.stamp(settings, secret: secret, nousName: nousName, anthropicKey: launchKey(),
+        let launch = BrainLaunch.stamp(settings, secret: secret, nousName: nousName, credential: launchCredential(),
                                        rustProgram: BrainLaunch.bundledRustProgram(),
                                        isExecutable: { FileManager.default.isExecutableFile(atPath: $0) },
                                        program: BrainLaunch.programFile)
@@ -378,10 +379,13 @@ final class AppModel: ObservableObject {
         (try? await BrainAPI(port: port, secret: secret).get("/local/state")) != nil
     }
 
-    private func launchKey() -> String? { settings.brainProvider == .claude ? AnthropicKey.read() : nil }
+    private func launchCredential() -> BrainCredential? {
+        guard let key = settings.brainProvider.apiKey, let value = key.read() else { return nil }
+        return BrainCredential(key: key, value: value)
+    }
 
     private func launchBrain() -> String? {
-        let problem = brain.start(settings: settings, secret: secret, nousName: nousName, anthropicKey: launchKey())
+        let problem = brain.start(settings: settings, secret: secret, nousName: nousName, credential: launchCredential())
         if problem == nil { brainStartedAt = Date() }
         return problem
     }
@@ -430,7 +434,7 @@ final class AppModel: ObservableObject {
     /// The Brain asks the model server afresh for every thought, so it reconnects by
     /// itself the moment the server answers again; this keeps checking and reports.
     private func checkLocalAI() async {
-        // a Nous thinking with Claude needs no model server on this Mac
+        // Hosted providers use their own model servers.
         guard settings.brainProvider == .ollama else { localAINotice = nil; return }
         do {
             _ = try await LocalModels.installed(host: settings.ollamaHost)
@@ -475,6 +479,10 @@ final class AppModel: ObservableObject {
         if text.isEmpty, !attached.isEmpty { text = ChatImages.wordless(attached.count) }
         let images = attached.map(\.jpeg)
         guard !text.isEmpty, !waitingForReply else { return }
+        guard let record = brain.runningRecord, record.inference != nil else {
+            messages.append(ChatMessage(role: .problem, text: "Start or restart the Brain to confirm its model before sending."))
+            return
+        }
         // What the Nous is shown of the conversation so far (the Brain keeps the most recent part).
         let history = ChatContext.history(messages)
         messages.append(ChatMessage(role: .human, text: text, images: attached.isEmpty ? nil : attached.map(\.thumb)))
@@ -486,7 +494,8 @@ final class AppModel: ObservableObject {
         var rng = SystemRandomNumberGenerator()
         workingWords = WorkingWords.order(using: &rng)
         workingSince = Date()
-        let api = api
+        let api = BrainAPI(port: record.port, secret: secret)
+        replyAPI = api
         Task {
             let turn = TurnState()
             do {
@@ -525,6 +534,7 @@ final class AppModel: ObservableObject {
             liveSteps = []
             livePlan = []
             waitingForReply = false
+            replyAPI = nil
             stopping = false
             if let change = turn.setting { applyChatSetting(change.0, change.1) }
             if let change = turn.connector { applyChatConnector(change) }
@@ -538,7 +548,7 @@ final class AppModel: ObservableObject {
             switchConnector(value, on: setting == "connector_on")
             return
         }
-        switch ChatSetting.apply(settings, setting, value, hasAnthropicKey: AnthropicKey.read() != nil) {
+        switch ChatSetting.apply(settings, setting, value, hasAnthropicKey: BrainAPIKey.anthropic.read() != nil) {
         case .failure(let refused):
             messages.append(ChatMessage(role: .problem, text: refused.why))
         case .success(let changed):
@@ -616,9 +626,8 @@ final class AppModel: ObservableObject {
 
     /// Stop the Nous's running turn after its current tool (D-MIND-16).
     func stopReply() {
-        guard waitingForReply, !stopping else { return }
+        guard let api = replyAPI, !stopping else { return }
         stopping = true
-        let api = api
         Task { await api.stopChat() }
     }
 
