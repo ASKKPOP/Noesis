@@ -110,9 +110,12 @@ final class HelpContentTests: XCTestCase {
         }
     }
 
-    func testTheSignInPageIsGridAccessAndEveryOtherPageOpensOnThePortal() {
+    func testAccountAndRegistrationStepsOpenTheNativeScreens() {
         XCTAssertEqual(step(.signedIn, href: "/portal/auth").destination, .pane(.grid))
         XCTAssertEqual(step(.signedIn, href: "/portal/auth?next=/portal/agora").destination, .pane(.grid))
+        XCTAssertEqual(step(.hasNous, href: "/portal/nous/register").destination, .pane(.myNous))
+        XCTAssertEqual(step(.hasNous, href: "/portal/download#my-nous").destination, .pane(.myNous))
+        XCTAssertEqual(step(.never, href: "/portal/download").destination, .portal("/portal/download"))
         XCTAssertEqual(step(.never, href: "/portal/onboarding").destination, .portal("/portal/onboarding"))
         XCTAssertEqual(step(.never, href: "/portal/authors").destination, .portal("/portal/authors"))
         XCTAssertEqual(step(.never, href: "/portal/auth/email").destination, .portal("/portal/auth/email"))

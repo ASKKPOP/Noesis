@@ -234,7 +234,7 @@ pub async fn enroll_with(
                 if !announced.contains(&why) {
                     say(if why == "portal_approval_required" {
                         format!(
-                            "[Brain] {nous_did} has no approved registration yet. File one in the Portal \
+                            "[Brain] {nous_did} has no approved registration yet. File one in Nous for Mac \
                              (My Nous → Register a Nous) with this Brain key code: {} — waiting for approval…",
                             pq_key.map_or_else(|| enroll::public_key_x(key), |pq| enroll::public_key_code(key, pq))
                         )

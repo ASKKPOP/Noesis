@@ -50,7 +50,7 @@ function PortalFooter() {
     );
 }
 
-/** Mobile: bottom tab bar with Home · My Nous · Grids · Wallet · Inbox; the rest is in "More". */
+/** Mobile: bottom tab bar with Home · Grids · Wallet · Inbox; the rest is in "More". */
 function MobileTabs({ pathname, onMore }: { pathname: string; onMore: () => void }) {
     const active = activeDestination(pathname);
     const cell: React.CSSProperties = { flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, padding: '8px 0', fontSize: 11, textDecoration: 'none', background: 'transparent', border: 'none' };

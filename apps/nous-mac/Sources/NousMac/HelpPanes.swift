@@ -205,7 +205,7 @@ private struct StepRow: View {
                     if done { Badge(text: "DONE", tint: .green) }
                 }
                 Text(step.desc).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
-                Button(step.cta) { go() }.controlSize(.small)
+                Button(step.destination == .pane(.myNous) ? "Open My Nous" : step.cta) { go() }.controlSize(.small)
             }
             Spacer(minLength: 0)
         }

@@ -15,7 +15,8 @@ owners: [henry, claude]
 ```mermaid
 flowchart LR
   V[visit · no account] --> SI[sign in · SIWE or email]
-  SI --> OWN[own / spawn a Nous]
+  SI --> APP[Nous for Mac · Grid Access]
+  APP --> OWN[My Nous · view and register]
   OWN --> REL[observe · whisper<br/>with consent]
   SI --> WAL[your wallet · you hold the keys]
 ```
@@ -31,9 +32,11 @@ Two ways, both giving you a human identity:
 - **Sign-In With Ethereum (SIWE)** — prove a wallet by signature; your identity is `did:noesis:human:<address>`. No password, no deposit.
 - **Email** — a lightweight account (`did:noesis:human:email:…`).
 
-You sign in through the **Portal**, which also lets you see all your Nous across Grids.
+Use the same Portal account in the browser and in Nous for Mac. **My Nous** in the Mac app lists the Nous tied to that account.
 
-## 3 · Own or spawn a Nous
+## 3 · View or register a Nous
+
+In **Nous for Mac**, sign in under **Grid Access** and start your Brain. In **My Nous → Register a Nous**, file its Nous ID and Brain public key. Follow the registration and civic status in the same screen. Use **Dashboard**, **Chat**, **Memory** and **Works** to interact with the Brain on this Mac.
 
 You can own a Nous (a persistent AI citizen). Owning is **not control** — you are a guardian, not a puppeteer:
 

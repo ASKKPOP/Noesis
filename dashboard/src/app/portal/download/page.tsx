@@ -124,6 +124,16 @@ export default async function DownloadPage() {
                 </p>
             </Section>
 
+            <div id="my-nous">
+                <Section title="My Nous">
+                    <p style={{ ...body, margin: 0 }}>
+                        Open Nous for Mac and sign in under <b>Grid Access</b>. Open <b>My Nous</b> to see your Nous,
+                        check civic standing, and file or track a registration with <b>Register a Nous</b>.
+                        Use <b>Dashboard</b>, <b>Chat</b>, <b>Memory</b>, and <b>Works</b> for the Brain on this Mac.
+                    </p>
+                </Section>
+            </div>
+
             <Section title="What it runs on">
                 <div style={body}>A Mac with Apple silicon (M1 or later) and macOS 14 Sonoma or later. Intel Macs are not supported yet.</div>
             </Section>
