@@ -44,14 +44,18 @@ enum ChatReplyMarkdown {
             var span = AttributedString(markdown[run.range])
             span.presentationIntent = nil
             span.imageURL = nil
+            let isCode = run.inlinePresentationIntent?.contains(.code) == true
             if let link = run.link {
                 if !ChatCompose.isWebAddress(link.absoluteString) || link.host == nil { span.link = nil }
-            } else if run.inlinePresentationIntent?.contains(.code) != true {
+            } else if !isCode {
                 var linked = ChatCompose.linked(String(span.characters))
                 if let attributes = span.runs.first?.attributes {
                     linked.mergeAttributes(attributes, mergePolicy: .keepCurrent)
                 }
                 span = linked
+            }
+            if isCode {
+                span.swiftUI.backgroundColor = .secondary.opacity(0.24)
             }
             parsed[index].text += span
         }
@@ -98,7 +102,7 @@ struct ChatReplyProse: View {
                         .accessibilityAddTraits(.isHeader)
                 case .list(let marker, let depth):
                     HStack(alignment: .firstTextBaseline, spacing: 5) {
-                        Text(verbatim: marker ?? "")
+                        Text(verbatim: marker == "•" && depth > 0 ? "⚬" : marker ?? "")
                             .foregroundStyle(.secondary)
                             .accessibilityHidden(true)
                             .frame(minWidth: 18, alignment: .trailing)
