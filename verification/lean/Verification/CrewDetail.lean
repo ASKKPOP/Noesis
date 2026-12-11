@@ -63,7 +63,7 @@ def drawnKinds : List Kind :=
 /-- The fewest pieces a kind's builder draws, whatever its sizes. -/
 def minPieces : Kind → Nat
   | .hull_rib => 2 | .plating_band => 1 | .window_row => 2 | .antenna => 6 | .sensor_dish => 5
-  | .radiator_fin => 3 | .docking_port => 5 | .thruster => 5 | .truss => 9 | .beacon => 2
+  | .radiator_fin => 4 | .docking_port => 5 | .thruster => 5 | .truss => 9 | .beacon => 2
   | .conduit => 3 | .hatch => 6 | .vent_grille => 6 | .edge_light => 2 | .status_light => 2
   | .gyro_housing => 7 | .address_plate => 4 | .hull_camera => 4 | .grapple_fixture => 7 | .robot_rail => 4
   | .star_tracker => 4 | .laser_link => 6 | .power_coupling => 5
@@ -78,6 +78,41 @@ theorem every_kind_has_pieces (k : Kind) : 0 < minPieces k := by cases k <;> dec
 /-- P-CREWDETAIL-02: a part the view reads (its kind is drawn) is drawn with at least one piece. -/
 theorem read_part_drawn (k : Kind) (_h : k ∈ crewKinds) : 1 ≤ minPieces k := every_kind_has_pieces k
 
+/-! P-CREWDETAIL-03: space thermal radiator blade spacing. In vacuum, heat leaves only by infrared
+radiation, so parallel radiator blades must be separated by at least 1.5× blade height (and ≥ 6 m)
+to keep an unobstructed view factor to deep space. Modelled over Nat in decimetres (or any scaled
+positive unit) where `pitch = max ((3 * h + 1) / 2) 6` and `blades = max 1 (b / pitch)`. -/
+
+/-- Minimum centre-to-centre blade pitch for blade height `h`: at least ⌈1.5·h⌉ and at least 6. -/
+def radiatorPitch (h : Nat) : Nat := max ((3 * h + 1) / 2) 6
+
+/-- Number of unfolded radiator wing blades across width `b` for blade height `h`. -/
+def radiatorBlades (b h : Nat) : Nat := max 1 (b / radiatorPitch h)
+
+/-- P-CREWDETAIL-03: every radiator has at least one unfolded wing blade. -/
+theorem radiator_blades_pos (b h : Nat) : 1 ≤ radiatorBlades b h := Nat.le_max_left 1 _
+
+/-- P-CREWDETAIL-03: whenever a radiator has multiple blades, their pitch satisfies `blades * pitch ≤ b`,
+so centre-to-centre spacing `b / blades` is at least `radiatorPitch h` (≥ 1.5× height and ≥ 6). -/
+theorem radiator_spacing_clear (b h : Nat) (hm : 1 < radiatorBlades b h) :
+    radiatorBlades b h * radiatorPitch h ≤ b := by
+  have hdiv : 1 < b / radiatorPitch h := by
+    unfold radiatorBlades at hm
+    omega
+  have hEq : radiatorBlades b h = b / radiatorPitch h := by
+    unfold radiatorBlades
+    omega
+  rw [hEq, Nat.mul_comm]
+  exact Nat.mul_div_le b (radiatorPitch h)
+
+/-- P-CREWDETAIL-03: when width `b` is narrower than the required clearance pitch (including all Hub
+and Spine coolers), exactly one unfolded wing blade is drawn. -/
+theorem radiator_single_when_narrow (b h : Nat) (hn : b < radiatorPitch h) :
+    radiatorBlades b h = 1 := by
+  unfold radiatorBlades
+  rw [Nat.div_eq_of_lt hn]
+  rfl
+
 end CrewDetail
 
 #print axioms CrewDetail.crew_kinds_drawn
@@ -87,3 +122,6 @@ end CrewDetail
 #print axioms CrewDetail.parts_valid
 #print axioms CrewDetail.parts_kept
 #print axioms CrewDetail.parts_in_order
+#print axioms CrewDetail.radiator_blades_pos
+#print axioms CrewDetail.radiator_spacing_clear
+#print axioms CrewDetail.radiator_single_when_narrow

@@ -235,11 +235,27 @@ fn build_kind(o: &mut Out, f: &M4, p: &DetailPart, s: V3, lit: f64, seg: usize) 
             o.cyl(f, Prim::Cyl, Finish::Dark, [0.0, 0.0, m + c * 0.55], Axis::Out, d * 0.05, d * 0.08, None);
         }
         "radiator_fin" => {
-            let n = (b / 1.5).round().max(2.0) as usize;
+            // Unfolded thermal radiator wing(s) on a manifold, spaced >= 1.5x blade height (>= 6 m) apart so faces see deep space.
+            let mh = 0.5f64.min(c * 0.2);
+            let h = (c - mh).max(0.1);
+            let pitch = (h * 1.5).max(6.0);
+            let n = (b / pitch).floor().max(1.0) as usize;
             let g = b / n as f64;
-            o.bx(f, Finish::Frame, [0.0, 0.0, 0.3], [a, b, 0.6], None);
+            let mw = g.min(0.9);
+            let pt = 0.14f64.min(g * 0.2);
+            let ft = 0.28f64.min(g * 0.35);
+            let rail_h = 0.24f64.min(h * 0.12);
+            let ribs = (a / 5.0).round().max(1.0) as usize;
+            let rw = 0.2f64.min(a / (ribs as f64 * 4.0));
+            let rib_h = h - rail_h;
             for i in 0..n {
-                o.bx(f, Finish::White, [0.0, -b / 2.0 + (i as f64 + 0.5) * g, 0.6 + (c - 0.6) / 2.0], [a, 0.12f64.min(g * 0.2), (c - 0.6).max(0.1)], None);
+                let y = -b / 2.0 + (i as f64 + 0.5) * g;
+                o.bx(f, Finish::Dark, [0.0, y, mh / 2.0], [a, mw, mh], None);
+                o.bx(f, Finish::White, [0.0, y, mh + h / 2.0], [a, pt, h], None);
+                o.bx(f, Finish::Frame, [0.0, y, mh + h - rail_h / 2.0], [a, ft, rail_h], None);
+                for r in 0..ribs {
+                    o.bx(f, Finish::Frame, [-a / 2.0 + (r as f64 + 0.5) * a / ribs as f64, y, mh + rib_h / 2.0], [rw, ft, rib_h], None);
+                }
             }
         }
         "docking_port" => {
@@ -512,7 +528,7 @@ pub fn layout_details(l: &CrewLayout, details: &[DetailFile], lengths: &HashMap<
     let wings: HashMap<&str, &WingLayout> = l.wings.iter().map(|w| (w.id.as_str(), w)).collect();
     let (spine_r, hub_r, hub_xc) = (l.spine.2, l.hub.r, (l.hub.x0 + l.hub.x1) / 2.0);
     let segmented = |k: &str| matches!(k, "plating_band" | "window_row" | "conduit" | "truss" | "radiator_fin" | "edge_light" | "robot_rail");
-    let wrapped = |k: &str| matches!(k, "plating_band" | "radiator_fin");
+    let wrapped = |k: &str| matches!(k, "plating_band");
     for d in details {
         let wing_id = d.area.strip_prefix("wing:").filter(|s| !s.is_empty());
         let a = wing_id.and_then(|id| wings.get(id).copied());
@@ -598,7 +614,7 @@ mod props {
     use proptest::test_runner::RngSeed;
 
     const MIN_PIECES: [(&str, usize); 26] = [
-        ("hull_rib", 2), ("plating_band", 1), ("window_row", 2), ("antenna", 6), ("sensor_dish", 5), ("radiator_fin", 3), ("docking_port", 5), ("thruster", 5), ("truss", 9), ("beacon", 2), ("conduit", 3), ("hatch", 6),
+        ("hull_rib", 2), ("plating_band", 1), ("window_row", 2), ("antenna", 6), ("sensor_dish", 5), ("radiator_fin", 4), ("docking_port", 5), ("thruster", 5), ("truss", 9), ("beacon", 2), ("conduit", 3), ("hatch", 6),
         ("vent_grille", 6), ("edge_light", 2), ("status_light", 2), ("gyro_housing", 7), ("address_plate", 4), ("hull_camera", 4), ("grapple_fixture", 7), ("robot_rail", 4),
         ("star_tracker", 4), ("laser_link", 6), ("power_coupling", 5),
         ("manipulator_arm", 6), ("propellant_tank", 8), ("coolant_pump", 7),
@@ -643,6 +659,28 @@ mod props {
         #[test]
         fn marks_from_the_label(mark in ".{0,40}") {
             prop_assert_eq!(address_hash(&mark), address_hash(&mark.clone()));
+        }
+
+        /// P-CREWDETAIL-03: space thermal radiator wings are spaced at least max(1.5*h, 6) apart,
+        /// with a single unfolded blade whenever width b < max(1.5*h, 6).
+        #[test]
+        fn radiator_wings_clear_spacing(a in 0.05f64..60.0, b in 0.05f64..80.0, c in 0.05f64..30.0) {
+            let p = DetailPart { kind: "radiator_fin".into(), size: [a, b, c], lit: 1.0, u: 0.0, across: 0.0, face: None, sign: 1.0, x: 0.0, angle: 0.0, mark: String::new() };
+            let mut v = Vec::new();
+            build_kind(&mut Out(&mut v), &ID, &p, [a, b, c], 1.0, 0);
+            let mut ys: Vec<f64> = v.iter().filter(|i| matches!(i.fin, super::Finish::White)).map(|i| i.m[13]).collect();
+            let mh = 0.5f64.min(c * 0.2);
+            let h = (c - mh).max(0.1);
+            let pitch = (h * 1.5).max(6.0);
+            let want = (b / pitch).floor().max(1.0) as usize;
+            prop_assert_eq!(ys.len(), want);
+            if b < pitch {
+                prop_assert_eq!(ys.len(), 1);
+            }
+            ys.sort_by(|u, w| u.partial_cmp(w).unwrap());
+            for w in ys.windows(2) {
+                prop_assert!(w[1] - w[0] >= pitch - 1e-6, "blade gap {} < pitch {}", w[1] - w[0], pitch);
+            }
         }
     }
 

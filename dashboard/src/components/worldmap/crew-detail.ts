@@ -183,10 +183,19 @@ function builders(emit: Emit) {
             cyl(F, 'cyl', 'frame', [0, 0, m + c * 0.3], 'out', d * 0.015, c * 0.5);
             cyl(F, 'cyl', 'dark', [0, 0, m + c * 0.55], 'out', d * 0.05, d * 0.08);
         },
-        radiator_fin(F: M4, _p: DetailPart, [a, b, c]: V3): void {
-            const n = Math.max(2, Math.round(b / 1.5)), g = b / n;
-            box(F, 'frame', [0, 0, 0.3], [a, b, 0.6]);
-            for (let i = 0; i < n; i++) box(F, 'white', [0, -b / 2 + (i + 0.5) * g, 0.6 + (c - 0.6) / 2], [a, Math.min(0.12, g * 0.2), Math.max(0.1, c - 0.6)]);
+        radiator_fin(F: M4, _p: DetailPart, [a, b, c]: V3): void { // unfolded thermal radiator wing(s) on a manifold, spaced >= 1.5x blade height (>= 6 m) apart so faces see deep space
+            const mh = Math.min(0.5, c * 0.2), h = Math.max(0.1, c - mh);
+            const pitch = Math.max(h * 1.5, 6), n = Math.max(1, Math.floor(b / pitch)), g = b / n;
+            const mw = Math.min(g, 0.9), pt = Math.min(0.14, g * 0.2), ft = Math.min(0.28, g * 0.35);
+            const railH = Math.min(0.24, h * 0.12), ribs = Math.max(1, Math.round(a / 5)), rw = Math.min(0.2, a / (ribs * 4));
+            const ribH = h - railH;
+            for (let i = 0; i < n; i++) {
+                const y = -b / 2 + (i + 0.5) * g;
+                box(F, 'dark', [0, y, mh / 2], [a, mw, mh]);
+                box(F, 'white', [0, y, mh + h / 2], [a, pt, h]);
+                box(F, 'frame', [0, y, mh + h - railH / 2], [a, ft, railH]);
+                for (let r = 0; r < ribs; r++) box(F, 'frame', [-a / 2 + ((r + 0.5) * a) / ribs, y, mh + ribH / 2], [rw, ft, ribH]);
+            }
         },
         docking_port(F: M4, _p: DetailPart, [a, b, c]: V3, lit: number): void {
             const r = Math.min(a, b) / 2;
@@ -365,7 +374,7 @@ export function axisFrame(r: number, angDeg: number, x: number): M4 {
 }
 
 const SEGMENTED = new Set<DetailKind>(['plating_band', 'window_row', 'conduit', 'truss', 'radiator_fin', 'edge_light', 'robot_rail']); // long parts follow the wing's curve
-const WRAPPED = new Set<DetailKind>(['plating_band', 'radiator_fin']);
+const WRAPPED = new Set<DetailKind>(['plating_band']);
 
 export type DetailLayout = {
     instances: DetailInstance[];
