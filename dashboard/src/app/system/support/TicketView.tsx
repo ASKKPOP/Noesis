@@ -5,6 +5,7 @@
  * characters, with a counter), and close or reopen behind a confirmation. A reply to a ticket that
  * was closed meanwhile is refused by the Grid (409) and the page says so.
  */
+import { personHref } from '@/lib/grid-oversight';
 import { useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
@@ -96,7 +97,7 @@ export default function TicketView({ id }: { id: string }) {
                 description={<span className="inline-flex flex-wrap items-center gap-2">
                     <StatusTag tone={open ? 'warn' : 'neutral'}>{open ? 'Open' : 'Closed'}</StatusTag>
                     <span>Filed {formatDateTime(ticket.created_at_ms)} by</span>
-                    <span className="sys-mono text-xs" style={{ overflowWrap: 'anywhere' }}>{ticket.human_did}</span>
+                    <Link href={personHref(ticket.human_did)} className="sys-mono text-xs underline-offset-2 hover:underline" style={{ overflowWrap: 'anywhere' }}>{ticket.human_did}</Link>
                 </span>}
                 actions={open
                     ? <Button variant="secondary" size="sm" disabled={busy} onClick={() => setAsking('close')}>Close ticket</Button>
