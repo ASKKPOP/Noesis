@@ -1,118 +1,203 @@
+'use client';
+
 /**
- * Notifications page.
- * Server component: requires portal session. Anonymous visitors see a sign-in stub.
- * Authenticated visitors see their notification list with read/unread state.
+ * /portal/notifications — Portal Inbox (audit B3, P-INBOX-01).
+ *
+ * Replaces the empty Phase 36 in-memory stub reader with live personal records from the Grid:
+ *   - Nous registration decisions & pipeline status (GET /api/v1/portal/me/overview)
+ *   - Support tickets and expandable operator replies (GET /api/v1/portal/support/tickets[/:id])
  */
-import { resolveVisitorTier } from '../../../lib/visitor-tier';
-import { cookies } from 'next/headers';
-import { safeGridFetch } from '@/lib/server-grid-fetch';
+import { useState } from 'react';
+import Link from 'next/link';
+import useSWR from 'swr';
+import { fetchPortalOverview, type OverviewRegistration } from '@/lib/api/portal-overview';
+import {
+    buildInboxItems, type SupportTicketDetail, type SupportTicketSummary,
+} from '@/lib/portal-inbox';
 
-const PORTAL_ORIGIN = process.env.NEXT_PUBLIC_GRID_ORIGIN ?? 'http://localhost:8080';
+const GRID_ORIGIN = process.env.NEXT_PUBLIC_GRID_ORIGIN ?? 'http://localhost:8080';
 
-interface Notification {
-    id: string;
-    type: string;
-    message: string;
-    read: boolean;
-    created_at: string;
-}
+const card: React.CSSProperties = {
+    background: 'var(--portal-surface)',
+    border: '1px solid var(--portal-border)',
+    borderRadius: 10,
+    padding: 16,
+    display: 'flex',
+    flexDirection: 'column',
+    gap: 8,
+};
+const mono: React.CSSProperties = { fontFamily: 'var(--mono-portal)', fontSize: 12 };
+const link: React.CSSProperties = {
+    fontFamily: 'var(--sans-portal)', fontSize: 13, fontWeight: 500,
+    color: 'var(--portal-accent)', textDecoration: 'none',
+};
 
-interface NotificationsResponse {
-    notifications: Notification[];
-}
+type InboxLoad =
+    | { ok: true; registrations: OverviewRegistration[]; tickets: SupportTicketSummary[] }
+    | { ok: false; kind: 'unauthenticated' | 'network' };
 
-export default async function NotificationsPage() {
-    const { tier } = await resolveVisitorTier();
+async function loadInbox(): Promise<InboxLoad> {
+    const [ov, ticketRes] = await Promise.all([
+        fetchPortalOverview(),
+        fetch(`${GRID_ORIGIN}/api/v1/portal/support/tickets`, { credentials: 'include', cache: 'no-store' })
+            .then(async (r) => {
+                if (r.status === 401) return { unauth: true as const, tickets: [] as SupportTicketSummary[] };
+                if (!r.ok) return { unauth: false as const, tickets: [] as SupportTicketSummary[] };
+                const d = (await r.json()) as { tickets?: SupportTicketSummary[] };
+                return { unauth: false as const, tickets: d.tickets ?? [] };
+            })
+            .catch(() => ({ unauth: false as const, tickets: [] as SupportTicketSummary[] })),
+    ]);
 
-    // Anonymous visitors: sign-in stub — skip fetch
-    if (tier === 'anonymous') {
-        return (
-            <main className="bg-[#0a0a0c] min-h-screen px-8 py-8 max-w-[960px] mx-auto">
-                <h1 className="text-xl font-semibold text-[#e8e8ec] mb-4">Notifications</h1>
-                <div className="bg-[#15151a] border border-[#2a2a34] rounded p-8 text-center">
-                    <p className="text-sm text-[#9a9aa6] mb-4">
-                        Sign in to view your notifications.
-                    </p>
-                    <a
-                        href="/portal/auth"
-                        className="text-sm text-[#f472b6] hover:underline"
-                    >
-                        Sign in
-                    </a>
-                </div>
-                <div className="mt-8">
-                    <a href="/portal" className="text-sm text-[#9a9aa6] hover:underline">
-                        ← Back to Portal
-                    </a>
-                </div>
-            </main>
-        );
+    if (!ov.ok && ov.error.kind === 'unauthenticated' && ticketRes.unauth) {
+        return { ok: false, kind: 'unauthenticated' };
     }
+    if (!ov.ok && ov.error.kind === 'network' && ticketRes.tickets.length === 0) {
+        return { ok: false, kind: 'network' };
+    }
+    return {
+        ok: true,
+        registrations: ov.ok ? ov.data.registrations : [],
+        tickets: ticketRes.tickets,
+    };
+}
 
-    // Authenticated: forward session cookie to notifications endpoint
-    const cookieStore = await cookies();
-    const sessionCookie = cookieStore.get('noesis_portal_token')?.value;
-
-    const data = await safeGridFetch<NotificationsResponse>(
-        `${PORTAL_ORIGIN}/portal/api/v1/notifications`,
-        {
-            cache: 'no-store',
-            headers: sessionCookie
-                ? { Cookie: `noesis_portal_token=${sessionCookie}` }
-                : {},
+function TicketThread({ ticketId }: { ticketId: string }) {
+    const { data, isLoading } = useSWR<SupportTicketDetail | null>(
+        ['portal-support-ticket', ticketId],
+        async () => {
+            const r = await fetch(`${GRID_ORIGIN}/api/v1/portal/support/tickets/${encodeURIComponent(ticketId)}`, {
+                credentials: 'include', cache: 'no-store',
+            });
+            if (!r.ok) return null;
+            return (await r.json()) as SupportTicketDetail;
         },
     );
-    const notifications: Notification[] = data?.notifications ?? [];
+
+    if (isLoading) {
+        return <p style={{ margin: '6px 0 0', fontSize: 12, color: 'var(--muted)' }}>Loading thread…</p>;
+    }
+    if (!data) {
+        return <p style={{ margin: '6px 0 0', fontSize: 12, color: 'var(--muted)' }}>Could not load ticket details.</p>;
+    }
 
     return (
-        <main className="bg-[#0a0a0c] min-h-screen px-8 py-8 max-w-[960px] mx-auto">
-            <h1 className="text-xl font-semibold text-[#e8e8ec] mb-2">Notifications</h1>
-            <p className="text-sm text-[#9a9aa6] mb-8">
-                Your recent activity and system messages.
-            </p>
-
-            {notifications.length === 0 ? (
-                <p className="text-sm text-[#6a6a76]">No notifications yet.</p>
-            ) : (
-                <ul className="space-y-3">
-                    {notifications.map((n) => (
-                        <li
-                            key={n.id}
-                            className={`bg-[#15151a] border rounded p-4 ${
-                                n.read ? 'border-[#2a2a34]' : 'border-[#f472b6]'
-                            }`}
-                        >
-                            <div className="flex items-start justify-between gap-4">
-                                <div className="flex-1">
-                                    <p className="text-sm text-[#e8e8ec]">{n.message}</p>
-                                    <p className="text-xs text-[#6a6a76] font-mono mt-1">
-                                        {n.type} · {n.created_at}
-                                    </p>
-                                </div>
-                                {!n.read && (
-                                    <form
-                                        method="POST"
-                                        action={`/portal/api/v1/notifications/${n.id}/read`}
-                                    >
-                                        <button
-                                            type="submit"
-                                            className="text-xs text-[#9a9aa6] hover:text-[#e8e8ec] shrink-0"
-                                        >
-                                            Mark read
-                                        </button>
-                                    </form>
-                                )}
-                            </div>
-                        </li>
-                    ))}
-                </ul>
-            )}
-
-            <div className="mt-8">
-                <a href="/portal" className="text-sm text-[#9a9aa6] hover:underline">
-                    ← Back to Portal
-                </a>
+        <div style={{
+            marginTop: 8, paddingTop: 10, borderTop: '1px solid var(--portal-border)',
+            display: 'flex', flexDirection: 'column', gap: 8,
+        }}>
+            <div style={{ fontSize: 13, color: 'var(--ink)', lineHeight: 1.5 }}>
+                <strong style={{ color: 'var(--muted)', fontSize: 11, textTransform: 'uppercase' }}>Your message:</strong>{' '}
+                {data.ticket.message}
             </div>
-        </main>
+            {data.replies.length === 0 ? (
+                <p style={{ margin: 0, fontSize: 12, color: 'var(--muted)' }}>No operator replies yet.</p>
+            ) : (
+                data.replies.map((rep) => (
+                    <div key={rep.id} style={{
+                        padding: 10, borderRadius: 6, background: 'var(--portal-surface-2)',
+                        border: '1px solid var(--portal-border)', fontSize: 13, color: 'var(--ink)', lineHeight: 1.5,
+                    }}>
+                        <div style={{ ...mono, fontSize: 11, color: 'var(--muted)', marginBottom: 4 }}>
+                            {rep.author === 'operator' ? 'Support reply' : rep.author} · {new Date(rep.created_at_ms).toLocaleString('en-US')}
+                        </div>
+                        {rep.body}
+                    </div>
+                ))
+            )}
+        </div>
+    );
+}
+
+export default function NotificationsPage() {
+    const { data, isLoading } = useSWR('portal-inbox-live', loadInbox);
+    const [openTicketId, setOpenTicketId] = useState<string | null>(null);
+
+    return (
+        <div style={{ padding: '24px 0 40px', maxWidth: 840, display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <header>
+                <h1 style={{ fontFamily: 'var(--serif)', fontSize: 26, fontWeight: 600, color: 'var(--ink)', margin: '0 0 6px' }}>
+                    Inbox
+                </h1>
+                <p style={{ fontFamily: 'var(--sans-portal)', fontSize: 13, color: 'var(--muted)', margin: 0 }}>
+                    Your Nous registration decisions and support ticket replies from the Grid.
+                </p>
+            </header>
+
+            {isLoading || data === undefined ? (
+                <p style={{ fontSize: 13, color: 'var(--muted)' }}>Loading your Inbox…</p>
+            ) : !data.ok ? (
+                <section style={card}>
+                    <p style={{ margin: 0, fontSize: 13, color: 'var(--muted)' }}>
+                        {data.kind === 'unauthenticated' ? (
+                            <>Sign in to view your Inbox. <Link href="/portal/auth" style={link}>Sign in</Link></>
+                        ) : (
+                            'The Grid did not answer. Reload to try again.'
+                        )}
+                    </p>
+                </section>
+            ) : (() => {
+                const items = buildInboxItems(data.registrations, data.tickets);
+                if (items.length === 0) {
+                    return (
+                        <section style={card}>
+                            <p style={{ margin: 0, fontSize: 13, color: 'var(--muted)' }}>
+                                No registration updates or support tickets yet.
+                            </p>
+                            <span style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
+                                <Link href="/portal/activity" style={link}>View Grid Activity</Link>
+                                <Link href="/portal/help/contact" style={link}>Contact Support</Link>
+                            </span>
+                        </section>
+                    );
+                }
+                return (
+                    <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
+                        {items.map((item) => {
+                            const expanded = item.ticketId !== undefined && openTicketId === item.ticketId;
+                            return (
+                                <li key={item.id} style={card}>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
+                                        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                                            <span style={{ fontFamily: 'var(--sans-portal)', fontSize: 14, fontWeight: 600, color: 'var(--ink)', overflowWrap: 'anywhere' }}>
+                                                {item.title}
+                                            </span>
+                                            <span style={{ fontFamily: 'var(--sans-portal)', fontSize: 13, color: 'var(--ink)' }}>
+                                                {item.detail}
+                                            </span>
+                                            <span style={{ ...mono, color: 'var(--muted)' }}>
+                                                {item.meta}
+                                            </span>
+                                        </div>
+                                        {item.ticketId ? (
+                                            <button
+                                                type="button"
+                                                onClick={() => setOpenTicketId(expanded ? null : item.ticketId!)}
+                                                style={{
+                                                    background: 'transparent', border: '1px solid var(--portal-border)',
+                                                    borderRadius: 6, padding: '6px 12px', cursor: 'pointer',
+                                                    fontFamily: 'var(--sans-portal)', fontSize: 12, fontWeight: 500,
+                                                    color: 'var(--portal-accent)',
+                                                }}
+                                            >
+                                                {expanded ? 'Hide thread' : 'View thread'}
+                                            </button>
+                                        ) : (
+                                            <Link href={item.href} style={link}>Open in Nous for Mac</Link>
+                                        )}
+                                    </div>
+                                    {expanded && item.ticketId && <TicketThread ticketId={item.ticketId} />}
+                                </li>
+                            );
+                        })}
+                    </ul>
+                );
+            })()}
+
+            <p style={{ margin: 0, display: 'flex', gap: 16, flexWrap: 'wrap' }}>
+                <Link href="/portal/activity" style={link}>Grid Activity</Link>
+                <Link href="/portal/dashboard" style={link}>← Back to Home</Link>
+            </p>
+        </div>
     );
 }
