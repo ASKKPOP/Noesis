@@ -44,6 +44,23 @@ struct AutonomySnapshot: Decodable, Equatable {
     let goal: String?
     let task: String?
     let outcome: String?
+    let tick: Int64?
+    let history: [Activity]?
+
+    struct Activity: Decodable, Equatable, Identifiable {
+        let id: Int64
+        let task: String
+        let state: String
+
+        var stateLabel: String {
+            switch state {
+            case "dispatch_recorded": return "Waiting for Grid evidence"
+            case "done": return "Complete"
+            case "blocked": return "Blocked"
+            default: return "Ready"
+            }
+        }
+    }
 
     var effectiveMode: AutonomyMode? { configured ? mode : nil }
 

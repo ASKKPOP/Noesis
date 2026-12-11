@@ -202,6 +202,22 @@ impl Brain {
         }
     }
 
+    pub(crate) fn autonomy_history(&self) -> rusqlite::Result<Vec<serde_json::Value>> {
+        let ledger = self.lock_ledger();
+        let mut query = ledger.prepare(
+            "SELECT task_id, task, status FROM autonomous_tasks
+             ORDER BY task_id DESC LIMIT 8",
+        )?;
+        let entries = query.query_map([], |row| {
+            Ok(serde_json::json!({
+                "id": row.get::<_, i64>(0)?,
+                "task": row.get::<_, String>(1)?,
+                "state": row.get::<_, String>(2)?,
+            }))
+        })?.collect();
+        entries
+    }
+
     pub(crate) fn autonomy_outcome(&self) -> Option<String> {
         self.lock_ledger().query_row(
             "SELECT evidence FROM autonomous_tasks WHERE evidence IS NOT NULL ORDER BY task_id DESC LIMIT 1",

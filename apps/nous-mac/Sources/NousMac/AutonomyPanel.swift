@@ -90,6 +90,9 @@ struct AutonomyPanel: View {
         VStack(alignment: .leading, spacing: 10) {
             LabeledContent("Automation mode", value: snapshot.effectiveMode?.title ?? "Choose a mode")
             LabeledContent("Status", value: readProblem == nil ? snapshot.statusLabel : "Last known · \(snapshot.statusLabel)")
+            if let tick = snapshot.tick {
+                LabeledContent("Brain tick", value: tick.formatted())
+            }
             if let fetchedAt {
                 HStack {
                     Text("Last checked")
@@ -144,8 +147,15 @@ struct AutonomyPanel: View {
             } else {
                 SettingsLink { Text("Choose an automation mode in Settings") }
             }
+            if let history = snapshot.history, !history.isEmpty {
+                DisclosureGroup("Recent autonomous tasks") {
+                    ForEach(history) { entry in
+                        LabeledContent(entry.task, value: entry.stateLabel)
+                    }
+                }
+            }
             if !tasks.isEmpty {
-                DisclosureGroup("Recent tasks") {
+                DisclosureGroup("Recent goal ledger tasks") {
                     ForEach(recentTasks, id: \.id) { task in
                         LabeledContent {
                             Text("\(task.status == "done" ? "Complete" : "Failed") · tick \(task.updatedTick)")

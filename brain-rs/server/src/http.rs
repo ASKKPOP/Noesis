@@ -479,6 +479,8 @@ async fn autonomy(brain: &Brain, path: &str, method: Method, request: Request) -
         return internal_error();
     };
     snapshot["outcome"] = serde_json::json!(brain.autonomy_outcome().or_else(|| brain.autonomy_research_outcome()));
+    let Ok(history) = brain.autonomy_history() else { return internal_error() };
+    snapshot["history"] = serde_json::Value::Array(history);
     snapshot["tick"] = serde_json::json!(brain.seen_tick());
     let mut response = Response::new(Body::from(snapshot.to_string()));
     response.headers_mut().insert(header::CONTENT_TYPE, HeaderValue::from_static("application/json; charset=utf-8"));
