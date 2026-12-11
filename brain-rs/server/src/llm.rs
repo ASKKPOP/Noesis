@@ -18,7 +18,7 @@ use noesis_brain::pytext::{py_repr, strip, truthy};
 use reqwest::header::{HeaderMap, ACCEPT, CONTENT_TYPE, LOCATION};
 
 mod cloud;
-pub use cloud::{OpenAi, OPENAI_MODEL};
+pub use cloud::{OpenAi, OPENAI_MODEL, OPENAI_MODELS};
 
 /// `GenerateOptions`. `purpose` only names the call in Python's logs, so it is not kept.
 #[derive(Debug, Clone, PartialEq)]
@@ -625,7 +625,7 @@ impl Adapter {
         match self {
             Adapter::Ollama(a) => a.list_models().await,
             Adapter::Claude(_) => Ok(CLAUDE_MODELS.iter().map(|m| s(m)).collect()),
-            Adapter::OpenAi(_) => Ok(vec![s(OPENAI_MODEL)]),
+            Adapter::OpenAi(adapter) => Ok(vec![s(adapter.model())]),
         }
     }
 }

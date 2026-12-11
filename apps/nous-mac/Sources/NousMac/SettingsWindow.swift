@@ -178,8 +178,11 @@ private struct SettingsRowView: View {
                 .labelsHidden().fixedSize()
             }
         case .cloudModel:
-            line(detail: "Tools stay within the simulation. External connectors, hooks and research are paused.") {
-                Text(app.settings.brainModelLabel).foregroundStyle(.secondary)
+            line {
+                Picker("OpenAI model", selection: $app.settings.openAIModel) {
+                    ForEach(OpenAIModel.allCases) { Text($0.label).tag($0) }
+                }
+                .labelsHidden().fixedSize()
             }
         case .anthropicKey:
             brainKey(.anthropic)

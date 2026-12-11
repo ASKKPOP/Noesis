@@ -20,7 +20,7 @@ use rusqlite::Connection;
 use sha2::{Digest, Sha256};
 
 use crate::chat::{self, ChatRequest, CHAT_MAX_TOKENS, CHAT_TEMPERATURE, TRIGGER_INTENSITY};
-use crate::llm::{Adapter, Claude, Failure, Ollama, OpenAi, Options, Router, OLLAMA_DEFAULT_HOST, OPENAI_MODEL};
+use crate::llm::{Adapter, Claude, Failure, Ollama, OpenAi, Options, Router, OLLAMA_DEFAULT_HOST, OPENAI_MODELS};
 use crate::store::{self, Databases, Fault};
 use crate::tick::{Mind, TickGuard};
 
@@ -136,10 +136,10 @@ pub const DEFAULT_MODEL: &str = "qwen3:4b";
 
 impl LlmSettings {
     fn openai_tier_models(&self) -> Result<[Value; 3], String> {
-        if self.model != OPENAI_MODEL {
-            return Err(format!("OpenAI requires the model {OPENAI_MODEL}"));
+        if !OPENAI_MODELS.contains(&self.model.as_str()) {
+            return Err("[openai] Choose a supported OpenAI model.".into());
         }
-        Ok(std::array::from_fn(|_| Value::Str(OPENAI_MODEL.into())))
+        Ok(std::array::from_fn(|_| Value::Str(self.model.clone())))
     }
 }
 

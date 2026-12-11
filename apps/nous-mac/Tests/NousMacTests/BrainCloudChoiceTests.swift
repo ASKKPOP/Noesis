@@ -9,9 +9,11 @@ final class BrainCloudChoiceTests: XCTestCase {
         let runs = 1_200
         print("[P-NOUSCLOUD-02] NOUS_TEST_SEED=\(seed) sequences=\(runs)")
         var gen = BrainChoiceTests.Gen(state: seed)
+        let openAIModels: [OpenAIModel: String] = [.gpt54Mini: "gpt-5.4-mini", .gpt54: "gpt-5.4", .gpt55: "gpt-5.5"]
+        XCTAssertEqual(Set(openAIModels.keys), Set(OpenAIModel.allCases))
         let allProviders = BrainProvider.allCases
-        let expectations: [BrainProvider: (key: BrainAPIKey, variable: String, model: String)] = [
-            .openai: (.openai, "OPENAI_API_KEY", "gpt-5.4-mini"),
+        let expectations: [BrainProvider: (key: BrainAPIKey, variable: String)] = [
+            .openai: (.openai, "OPENAI_API_KEY"),
         ]
         let keyNames = ["OPENAI_API_KEY", "ANTHROPIC_API_KEY"]
         for iteration in 0..<runs {
@@ -22,6 +24,7 @@ final class BrainCloudChoiceTests: XCTestCase {
             for step in 0..<steps {
                 let provider = allProviders[Int.random(in: allProviders.indices, using: &gen)]
                 settings.brainProvider = provider
+                settings.openAIModel = try XCTUnwrap(OpenAIModel.allCases.randomElement(using: &gen))
                 let nonce = "\(iteration)-\(step)-\(gen.next())"
                 let chosen = "chosen-key-\(nonce)"
                 let other = "ignored-key-\(nonce)"
@@ -66,7 +69,7 @@ final class BrainCloudChoiceTests: XCTestCase {
                         let command = try result.get()
                         let env = command.environment
                         XCTAssertEqual(env["LLM_PROVIDER"], provider.rawValue)
-                        XCTAssertEqual(env["LLM_MODEL"], injected.model)
+                        XCTAssertEqual(env["LLM_MODEL"], openAIModels[settings.openAIModel])
                         XCTAssertEqual(env[injected.variable], chosen)
                         XCTAssertEqual(Set(keyNames.filter { env[$0] != nil }), [injected.variable])
                         XCTAssertNil(env["NOUS_TOOLS"])
@@ -82,12 +85,14 @@ final class BrainCloudChoiceTests: XCTestCase {
                 let encoded = try JSONEncoder().encode(settings)
                 let json = String(decoding: encoded, as: UTF8.self)
                 XCTAssertFalse(json.contains(chosen) || json.contains(other))
-                XCTAssertEqual(try JSONDecoder().decode(AppSettings.self, from: encoded).brainProvider, provider)
+                let decoded = try JSONDecoder().decode(AppSettings.self, from: encoded)
+                XCTAssertEqual(decoded.brainProvider, provider)
+                XCTAssertEqual(decoded.openAIModel, settings.openAIModel)
             }
         }
     }
 
-    /// P-NOUSCLOUD-04: pending Settings choices cannot rewrite the provider or notices for an
+    /// P-NOUSCLOUD-04 / P-NOUSCLOUD-05: pending Settings choices cannot rewrite the provider or notices for an
     /// already-running Brain. Reopening the app reads the launch selection from the adopted record.
     func testP_NOUSCLOUD_04_runningInferenceFollowsTheRecordedLaunchUntilRestart() throws {
         let seed = UInt64(ProcessInfo.processInfo.environment["NOUS_TEST_SEED"] ?? "") ?? 316_725
@@ -100,7 +105,7 @@ final class BrainCloudChoiceTests: XCTestCase {
 
         for _ in 0..<runs {
             let cloud: BrainProvider = .openai
-            let model = "gpt-5.4-mini"
+            let model = try XCTUnwrap(OpenAIModel.allCases.randomElement(using: &gen)).rawValue
             let running = try XCTUnwrap(BrainInference(environment: ["LLM_PROVIDER": cloud.rawValue, "LLM_MODEL": model]))
             let notice = try XCTUnwrap(running.dataNotice)
             let record = BrainRecord(pid: ProcessInfo.processInfo.processIdentifier, port: Int.random(in: 8090...9100, using: &gen),
@@ -119,6 +124,7 @@ final class BrainCloudChoiceTests: XCTestCase {
                 if step > 0 {
                     pending.brainProvider = try XCTUnwrap(BrainProvider.allCases.randomElement(using: &gen))
                     pending.model = BrainChoiceTests.randomString(&gen)
+                    pending.openAIModel = try XCTUnwrap(OpenAIModel.allCases.randomElement(using: &gen))
                     pending.httpPort = record.port + 1
                 }
                 let displayed = brain.displayedInference(configured: pending.configuredInference)
@@ -151,5 +157,10 @@ final class BrainCloudChoiceTests: XCTestCase {
         let settings = try JSONDecoder().decode(AppSettings.self, from: bytes)
         XCTAssertEqual(settings.extraEnv, "GRID_URL=https://grid.example")
         XCTAssertEqual(settings.brainProvider, .openai)
+        XCTAssertEqual(settings.openAIModel, .gpt54Mini)
+        let unknown = Data(#"{"brainProvider":"openai","openAIModel":"unsupported","httpPort":8123}"#.utf8)
+        let recovered = try JSONDecoder().decode(AppSettings.self, from: unknown)
+        XCTAssertEqual(recovered.openAIModel, .gpt54Mini)
+        XCTAssertEqual(recovered.httpPort, 8123)
     }
 }

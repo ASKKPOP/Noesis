@@ -1,4 +1,4 @@
-//! P-NOUSCLOUD-03: the launch's model and extension policy survive Grid enrollment.
+//! P-NOUSCLOUD-03 / P-NOUSCLOUD-05: the launch's model and extension policy survive Grid enrollment.
 
 use noesis_brain::json::{Object, Value};
 use noesis_brain_server::brain::{
@@ -15,7 +15,7 @@ use proptest::test_runner::{Config, RngAlgorithm, TestRng, TestRunner};
 use std::sync::Arc;
 use tower::ServiceExt;
 
-const MODEL: &str = "gpt-5.4-mini";
+const DEFAULT_MODEL: &str = "gpt-5.4-mini";
 
 fn checks() -> TestRunner {
     let seed = std::env::var("PBT_SEED")
@@ -55,12 +55,12 @@ fn cloud_launch_and_grid_tiers_use_only_the_selected_model() {
                 "[a-zA-Z0-9_-]{12,55}",
                 "[a-z0-9:-]{0,40}",
                 overrides,
-                any::<bool>(),
+                prop::sample::select(vec![None, Some(""), Some(DEFAULT_MODEL), Some("gpt-5.4"), Some("gpt-5.5")]),
             ),
-            |(key, yaml_model, replies, explicit)| {
+            |(key, yaml_model, replies, configured)| {
                 let get = |name: &str| match name {
                     "LLM_PROVIDER" => Some("openai".into()),
-                    "LLM_MODEL" if explicit => Some(MODEL.into()),
+                    "LLM_MODEL" => configured.map(str::to_owned),
                     "BRAIN_HTTP_SECRET" => Some("fixture-secret".into()),
                     "NOUS_CONFIG" => Some(config_path.clone()),
                     "NOUS_HOME" => Some("/tmp/nous-cloud-fixture-home".into()),
@@ -85,7 +85,9 @@ fn cloud_launch_and_grid_tiers_use_only_the_selected_model() {
                     "models".into(),
                     Value::Object(vec![("primary".into(), Value::Str(yaml_model))]),
                 )];
-                let chosen: [Value; 3] = std::array::from_fn(|_| Value::Str(MODEL.into()));
+                let model = configured.filter(|id| !id.is_empty()).unwrap_or(DEFAULT_MODEL);
+                prop_assert_eq!(launch.settings.llm.model.as_str(), model);
+                let chosen: [Value; 3] = std::array::from_fn(|_| Value::Str(model.into()));
                 prop_assert_eq!(
                     tier_models(&launch.settings.llm, &section).unwrap(),
                     chosen.clone()
@@ -132,6 +134,7 @@ async fn cloud_attachment_keeps_the_router_and_refuses_external_controls() {
     let llm = llm_settings(&|name| match name {
         "LLM_PROVIDER" => Some("openai".into()),
         "OPENAI_API_KEY" => Some("fixture-credential".into()),
+        "LLM_MODEL" => Some("gpt-5.5".into()),
         _ => None,
     })
     .unwrap();
@@ -144,7 +147,7 @@ async fn cloud_attachment_keeps_the_router_and_refuses_external_controls() {
         llm,
     };
     let brain = Arc::new(Brain::open(&settings).unwrap());
-    let chosen = vec![Value::Str(MODEL.into())];
+    let chosen = vec![Value::Str("gpt-5.5".into())];
     assert_eq!(brain.router().primary.list_models().await.unwrap(), chosen);
     // The hook is valid and available in the same home, but must never start for OpenAI.
     assert!(!brain.start_hooks(home.path()));
@@ -179,7 +182,7 @@ async fn cloud_attachment_keeps_the_router_and_refuses_external_controls() {
         .unwrap();
     assert_eq!(
         serde_json::from_slice::<serde_json::Value>(&body).unwrap(),
-        serde_json::json!({"models": [MODEL], "ollama_available": false})
+        serde_json::json!({"models": ["gpt-5.5"], "ollama_available": false})
     );
 
     let tools = OwnTools {

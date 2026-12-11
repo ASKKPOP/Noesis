@@ -21,13 +21,6 @@ enum BrainProvider: String, Codable, CaseIterable, Identifiable {
         }
     }
 
-    var fixedModel: (id: String, label: String)? {
-        switch self {
-        case .openai: return ("gpt-5.4-mini", "GPT-5.4 mini")
-        case .ollama, .claude: return nil
-        }
-    }
-
     var simulationToolsOnly: Bool { self == .openai }
 }
 
@@ -55,7 +48,7 @@ struct BrainInference: Codable, Equatable {
             let id = model ?? ""
             return "Claude · " + (ClaudeModel.all.first { $0.id == id }?.label ?? id)
         case .openai:
-            if let fixed = provider.fixedModel, model == fixed.id { return fixed.label }
+            if let model, let known = OpenAIModel(rawValue: model) { return known.label }
             return model ?? provider.label
         }
     }
@@ -63,6 +56,22 @@ struct BrainInference: Codable, Equatable {
     var dataNotice: String? {
         guard provider != .ollama else { return nil }
         return "Prompts, relevant chat history and attached images go to \(provider.label) for inference."
+    }
+}
+
+/// OpenAI models that support the Brain's Chat Completions request, images and tools.
+enum OpenAIModel: String, Codable, CaseIterable, Identifiable {
+    case gpt54Mini = "gpt-5.4-mini"
+    case gpt54 = "gpt-5.4"
+    case gpt55 = "gpt-5.5"
+
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .gpt54Mini: return "GPT-5.4 mini"
+        case .gpt54: return "GPT-5.4"
+        case .gpt55: return "GPT-5.5"
+        }
     }
 }
 
@@ -148,7 +157,7 @@ enum BrainEnv {
             // An Ollama model passed to Claude would fail.
             if !s.claudeModel.isEmpty, ClaudeModel.known(s.claudeModel) { env["LLM_MODEL"] = s.claudeModel }
         case .openai:
-            env["LLM_MODEL"] = provider.fixedModel?.id
+            env["LLM_MODEL"] = s.openAIModel.rawValue
         }
         return .success(env)
     }
