@@ -181,9 +181,9 @@ export function makeProcurementDb(): ProcurementDb {
             c.status = p[0]; c.inspection_note = p[2]; c.paid_wei = String(p[3]); c.verdict_by = p[4]; c.inspector_ref = p[5]; c.inspection_sig = p[6]; c.inspection_sig_pq = p[7]; c.inspection_ts = p[8];
             c.settled_count = Number(c.settled_count) + 1; return done(1);
         }
-        if (q.startsWith('SELECT c.contract_id, n.parcel_id, n.structure_name, n.title, n.spec, n.function_type, n.important_reason')) {
+        if (q.startsWith('SELECT c.contract_id, c.winner_did, n.parcel_id, n.structure_name, n.title, n.spec, n.function_type, n.important_reason')) {
             return rows([...contracts.values()].filter((c) => c.grid_name === p[0] && c.status === 'built' && notices.get(String(c.notice_id))!.importance === 'important')
-                .map((c) => { const n = notices.get(String(c.notice_id))!; return { contract_id: c.contract_id, parcel_id: n.parcel_id, structure_name: n.structure_name, title: n.title, spec: n.spec, function_type: n.function_type, important_reason: n.important_reason, budget_wei: n.budget_wei }; }));
+                .map((c) => { const n = notices.get(String(c.notice_id))!; return { contract_id: c.contract_id, winner_did: c.winner_did, parcel_id: n.parcel_id, structure_name: n.structure_name, title: n.title, spec: n.spec, function_type: n.function_type, important_reason: n.important_reason, budget_wei: n.budget_wei }; }));
         }
         if (q.startsWith('SELECT deadline_tick FROM procurement_notices WHERE notice_id = ?')) {
             const n = notices.get(String(p[0]));

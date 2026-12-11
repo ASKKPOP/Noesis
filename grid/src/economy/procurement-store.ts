@@ -734,7 +734,7 @@ export class ProcurementStore {
     /** D-MONEY-12: important build jobs waiting for the Portal administrator (no DIDs). */
     async listImportantBuilt(gridName: string): Promise<RowDataPacket[]> {
         const [rows] = await this.pool.query<RowDataPacket[]>(
-            `SELECT c.contract_id, n.parcel_id, n.structure_name, n.title, n.spec, n.function_type, n.important_reason, n.budget_wei, c.updated_at
+            `SELECT c.contract_id, c.winner_did, n.parcel_id, n.structure_name, n.title, n.spec, n.function_type, n.important_reason, n.budget_wei, c.updated_at
                FROM procurement_contracts c JOIN procurement_notices n ON n.notice_id = c.notice_id
               WHERE c.grid_name = ? AND c.status = 'built' AND n.importance = 'important' ORDER BY c.updated_at ASC LIMIT 200`,
             [gridName],
