@@ -65,6 +65,14 @@ Rollback image: `noesiis-steward:rollback-pre-403-202612070841`.
 - 2026-12-10 ease-of-use audit (read-only): `docs/reports/system-site-ease-audit-2026-12-10.html`: 4 blocking
   bugs, duplicates, leftovers and a fix order.
 - Done 2026-12-10 (`fix/admin-nous-search-q`, audit B1, P-SYSGRID-05): `/system/grid/nous` reads `?q` from the URL via `useSearchParams()` inside `<Suspense>`, syncing both the active query and `ListSearch` input text while preserving manual searches when the URL stays unchanged.
+- Done 2026-12-11 (`fix/c2-inspections`, audit C2, P-INSPNOTE-01): Inspections — a pass needs no note, a fail
+  still does (Grid route and buttons, one rule); each row links to its contract (`/system/grid/works?q=<id>`; Works
+  now reads `?q`) and to the Nous holding it (the list returns `winner_did`).
+- Done 2026-12-11 (`fix/c1-registration-queue`, audit C1, P-REGQUEUE-01/02): Nous registrations opens on the
+  Waiting tab (tabs per status with counts, 25 per page), opens on one filing from `?request=<id>` (the
+  `nous_registration.filed` notification now links there), links the Nous ID to `/system/grid/nous/<did>`, asks
+  before a pass, and takes the rejection reason in the reject dialog with no default. Reads the queue with SWR
+  (one `useEffect` fewer; ratchet 87 → 85).
 - Done 2026-12-11 (`fix/c3-c4-person-page`, audit C3/C4, P-PERSON-01, P-SEARCH-02): a person page
   `/system/grid/people/<did>` (`GET /api/v1/grid-manager/humans/:did`, operator_only): account without email,
   sponsored Nous, filed registrations (linking into the review queue), support tickets; People rows link to it and

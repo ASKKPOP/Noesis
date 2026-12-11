@@ -3,9 +3,12 @@
 /**
  * /system/grid/works — public works: procurement notices, contracts, finished builds and Work cards
  * (GET /api/v1/grid-manager/works). Read-only; inspections are decided on the Portal's Inspections
- * page. The four lists are paged together.
+ * page. The four lists are paged together. Audit C2: it reads `?q` from the URL (the Inspections page links a
+ * contract here), like the Nous list (P-SYSGRID-05).
  */
+import { Suspense } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { Pagination, PageHeader, StatusTag } from '@/components/system';
 import { AsOf, ListSearch, Loaded, PartCard, cell, useListState } from '@/components/system-grid/parts';
 import { useSystemData } from '@/lib/use-system-data';
@@ -15,7 +18,16 @@ import { PAGE_SIZE, formatWei, largestTotal, oversightPath, type Row, type Works
 const ms = (r: Row, k: string) => (typeof r[k] === 'number' ? formatDateTime(r[k] as number) : '—');
 
 export default function GridWorksPage() {
-    const list = useListState();
+    return (
+        <Suspense fallback={null}>
+            <GridWorks />
+        </Suspense>
+    );
+}
+
+function GridWorks() {
+    const urlQ = useSearchParams()?.get('q') ?? '';
+    const list = useListState(urlQ);
     const { data, mutate } = useSystemData<WorksResponse>(oversightPath('works', { q: list.q, offset: list.offset }));
 
     return (

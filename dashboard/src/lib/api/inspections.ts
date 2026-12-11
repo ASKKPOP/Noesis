@@ -9,6 +9,8 @@ const GRID_ORIGIN = (): string => process.env.NEXT_PUBLIC_GRID_ORIGIN ?? '';
 
 export interface ImportantJob {
     contract_id: string;
+    /** The Nous holding the job (audit C2: the row links to it). */
+    winner_did: string | null;
     parcel_id: string | null;
     structure_name: string | null;
     title: string;
@@ -61,4 +63,13 @@ export function inspectionRefusalText(code: string): string {
         case 'verdict_older_than_build': return 'The job was rebuilt since; reload and inspect again.';
         default: return `The Grid refused: ${code.replace(/_/g, ' ')}.`;
     }
+}
+
+/**
+ * P-INSPNOTE-01 (audit C2), the same rule as the Grid's `portalVerdictNoteOk`: a pass may go
+ * without a note; a fail needs one that says why; a note is at most 500 characters.
+ */
+export function canSendVerdict(verdict: 'pass' | 'fail', note: string): boolean {
+    if (note.length > 500) return false;
+    return verdict === 'pass' || note.trim().length > 0;
 }

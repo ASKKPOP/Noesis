@@ -162,4 +162,6 @@ import Verification.ChatVisual
 import Verification.ChatDiscussion
 import Verification.PortalInbox
 import Verification.GroupRole
+import Verification.InspectionNote
+import Verification.RegistrationQueue
 import Verification.PersonPage
