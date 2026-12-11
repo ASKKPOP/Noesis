@@ -62,3 +62,5 @@ Rollback image: `noesiis-steward:rollback-pre-403-202612070841`.
   and disk went back to 80%: ~5 GB is one deploy's working cache, not waste. Do not prune it for space; the
   space that comes back is old rollback tags (weekly prune, after 7 days).
 - `system_operators` is empty on prod: add system users on System users (super users only).
+- 2026-12-10 ease-of-use audit (read-only): `docs/reports/system-site-ease-audit-2026-12-10.html`: 4 blocking
+  bugs, duplicates, leftovers and a fix order. Not built yet.
