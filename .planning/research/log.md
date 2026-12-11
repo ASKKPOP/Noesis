@@ -1236,3 +1236,15 @@ suites, boutiques, and robotics prototyping cells. Checker findings noted: `inte
 `detail.spoke_clear` excludes `|u| ∈ [0.50, 0.63]` on plant modules, `craft/fleet.json` schema caps `craft` at `<= 40`,
 and 0.80 m horizontal walkway clearance padding prevents `interior.reach` pinches. Fresh 137-room audit (`audit_250`)
 confirmed 0 unlabeled non-light items and 0 new Earth words. No research page changed.
+
+## [2026-12-11] build | Genesis passes 250–300: PASS 300 MILESTONE — overnight batch #5 (f3210e5 → 84d9365)
+51 consecutive passes (214 total overnight passes `4623318` → `84d9365`; **73,385 indexed objects**: 61,257 items,
+9,521 detail parts, 2,291 exterior blocks; draw 28.42/32.00 MW, heat 81.19/86.10 MW, heaviest feeder wing F 5.60/6.00 MW,
+blackout reserve **3,790.78 MWh / 133.40 h = 5.56 full days, 267× requirement**). Milestones: +758 strictly elevated
+operational/structural/wayfinding placards (`cargo_crate`, `work_desk`, `pipe_run`, `cable_tray`, `truss_column`,
+`guard_rail`, `partition`, `access_reader` DID bulkhead transoms), +4,671 bespoke architectural expansion items Round #2
+& v2 (`ops_lab`, `reserve_mega`, `blackout_vault`, `exec_suite`, `boutique`, `courier_depot`, `proto_cell`,
+`cryo_test_bay`), and +6,633 ultra-low-watt module items (`zero_vault`, `single_bank_vault`, `thermal_manifold`,
+`parts_depot`, `market_gallery`, `quiet_alcove`) engineered directly from `packages/model/src/energy.ts` zero-watt
+hardware kinds (+695 solid-state `battery_bank`s with only +0.19 MW total draw). Fresh 137-room `audit_300` confirmed
+0 unlabeled non-light items and 0 new Earth words. No research page changed.
