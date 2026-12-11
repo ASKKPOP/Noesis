@@ -45,3 +45,24 @@ describe('searchSystem ID detection', () => {
         expect(searchSystem('DID:noesis:nous:a')[0].section).toBe('Nous');
     });
 });
+
+describe('searchSystem people (audit C4, P-SEARCH-02)', () => {
+    it('opens a person page first for a person ID, then the Nous and People searches', () => {
+        const hits = searchSystem('did:noesis:human:0xabc');
+        expect(hits[0]).toEqual({ label: 'Open person did:noesis:human:0xabc', href: '/system/grid/people/did%3Anoesis%3Ahuman%3A0xabc', section: 'People' });
+        expect(hits.some((h) => h.href === '/system/grid/people?q=did%3Anoesis%3Ahuman%3A0xabc')).toBe(true);
+    });
+
+    it('a Nous ID offers the Nous search first and People too, never a person page', () => {
+        const hits = searchSystem('did:noesis:nous:hermes');
+        expect(hits[0].section).toBe('Nous');
+        expect(hits.some((h) => h.href.startsWith('/system/grid/people/'))).toBe(false);
+    });
+
+    it('a wallet address searches People; anything else offers no people search', () => {
+        const w = '0x' + 'a'.repeat(40);
+        expect(searchSystem(w)[0]).toEqual({ label: `Find ${w} in People`, href: `/system/grid/people?q=${w}`, section: 'People' });
+        expect(searchSystem('0x123').some((h) => h.section === 'People')).toBe(false);
+        expect(searchSystem('people')[0]).toEqual({ label: 'People', href: '/system/grid/people', section: expect.any(String) });
+    });
+});

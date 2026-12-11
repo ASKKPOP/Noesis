@@ -2,14 +2,17 @@
 
 /**
  * The Support inbox (/system/support): the tickets people filed on noesiis.com, open ones first by
- * default, newest activity first (the Grid's order), 25 a page. A row opens its ticket.
+ * default, newest activity first (the Grid's order), 25 a page. A row opens its ticket. Audit C3: the sender
+ * links to their person page, and an open ticket can be closed from the inbox.
  */
-import { useState } from 'react';
+import { useState, type MouseEvent } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Card, DataTable, EmptyState, PageHeader, Pagination, StatusTag } from '@/components/system';
+import { Button, Card, DataTable, EmptyState, PageHeader, Pagination, StatusTag, toast } from '@/components/system';
 import { useSystemData } from '@/lib/use-system-data';
 import { formatDateTime } from '@/lib/system-format';
-import { TICKET_PAGE_SIZE, ticketsPath, type SupportTicket, type TicketFilter, type TicketList } from '@/lib/system-support';
+import { closeTicket, TICKET_PAGE_SIZE, ticketsPath, type SupportTicket, type TicketFilter, type TicketList } from '@/lib/system-support';
+import { personHref } from '@/lib/grid-oversight';
 
 const FILTERS: { value: TicketFilter; label: string }[] = [
     { value: 'open', label: 'Open' },
@@ -23,10 +26,22 @@ export default function SupportInbox() {
     const router = useRouter();
     const [filter, setFilter] = useState<TicketFilter>('open');
     const [offset, setOffset] = useState(0);
-    const { data } = useSystemData<TicketList>(ticketsPath(filter, offset), 60_000);
+    const { data, mutate } = useSystemData<TicketList>(ticketsPath(filter, offset), 60_000);
+    const [closing, setClosing] = useState<string | null>(null);
     const list = data?.ok ? data.data : null;
 
     const choose = (f: TicketFilter) => { setFilter(f); setOffset(0); };
+    const stop = (e: MouseEvent) => e.stopPropagation();
+
+    async function close(e: MouseEvent, t: SupportTicket) {
+        e.stopPropagation();
+        setClosing(t.id);
+        const r = await closeTicket(t.id);
+        setClosing(null);
+        if (r.ok) toast.success(`Closed “${t.subject}”`);
+        else toast.error('Could not close it. Try again.');
+        await mutate();
+    }
 
     return (
         <>
@@ -61,10 +76,17 @@ export default function SupportInbox() {
                                         <span className="block truncate text-xs" style={{ color: 'var(--sys-text-2)', maxWidth: '48ch' }}>{t.message}</span>
                                     </span>
                                 ) },
-                                { key: 'from', header: 'From', mono: true, render: (t) => shortDid(t.human_did) },
+                                { key: 'from', header: 'From', mono: true, render: (t) => (
+                                    <Link href={personHref(t.human_did)} onClick={stop} className="underline-offset-2 hover:underline" style={{ color: 'var(--sys-text)' }} title={t.human_did}>
+                                        {shortDid(t.human_did)}
+                                    </Link>
+                                ) },
                                 { key: 'status', header: 'Status', render: (t) => <StatusTag tone={t.status === 'open' ? 'warn' : 'neutral'}>{t.status === 'open' ? 'Open' : 'Closed'}</StatusTag> },
                                 { key: 'replies', header: 'Replies', align: 'right', render: (t) => t.reply_count.toLocaleString() },
                                 { key: 'activity', header: 'Last activity', render: (t) => formatDateTime(t.last_activity_ms) },
+                                { key: 'act', header: '', align: 'right', render: (t) => t.status === 'open' ? (
+                                    <Button variant="secondary" disabled={closing === t.id} onClick={(e: MouseEvent) => void close(e, t)} aria-label={`Close ${t.subject}`}>Close</Button>
+                                ) : null },
                             ]} />
                         <Pagination total={list.total} limit={TICKET_PAGE_SIZE} offset={offset} onChange={setOffset} />
                     </>

@@ -9,7 +9,7 @@ import path from 'node:path';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { layoutCrew, parseCrewModel } from '@/components/worldmap/crew-layout';
-import { addressHash, DETAIL_KINDS, frameAxes, layoutDetails, MAX_DETAIL_PARTS, parseDetails, type DetailKind } from '@/components/worldmap/crew-detail';
+import { addressHash, buildLocal, DETAIL_KINDS, frameAxes, layoutDetails, MAX_DETAIL_PARTS, parseDetails, type DetailInstance, type DetailKind } from '@/components/worldmap/crew-detail';
 import { crewModelArbWith } from './crew-model-arb';
 
 const SEED = process.env.FC_SEED ? Number(process.env.FC_SEED) : Math.floor(Math.random() * 2 ** 31);
@@ -28,12 +28,12 @@ const valid = (p: unknown): boolean =>
     typeof p === 'object' && p !== null && !Array.isArray(p) && (DETAIL_KINDS as readonly string[]).includes((p as { kind: unknown }).kind as string) && Array.isArray((p as { size: unknown }).size) && ((p as { size: unknown[] }).size).length >= 3;
 
 describe('crew detail properties', () => {
-    // P-CREWDETAIL-01: the first 800 parts of a file, and of those exactly the well-formed ones, in order.
-    it('P-CREWDETAIL-01: a file keeps at most its first 800 parts, exactly the well-formed ones, in order, and never throws', () => {
+    // P-CREWDETAIL-01: the first MAX_DETAIL_PARTS (1000) parts of a file, and of those exactly the well-formed ones, in order.
+    it('P-CREWDETAIL-01: a file keeps at most its first 1000 parts, exactly the well-formed ones, in order, and never throws', () => {
         fc.assert(
-            fc.property(fc.array(fc.record({ area: fc.constantFrom('hub', 'spine', 'wing:A', 'nowhere'), parts: fc.oneof(fc.array(rawPart, { maxLength: 30 }), fc.constant('not parts')), n: fc.nat(900) }), { maxLength: 4 }), (files) => {
+            fc.property(fc.array(fc.record({ area: fc.constantFrom('hub', 'spine', 'wing:A', 'nowhere'), parts: fc.oneof(fc.array(rawPart, { maxLength: 30 }), fc.constant('not parts')), n: fc.nat(1100) }), { maxLength: 4 }), (files) => {
                 // some files are long: pad with well-formed parts past the cap
-                const raw = files.map((f) => ({ area: f.area, parts: Array.isArray(f.parts) && f.n > 780 ? [...Array(f.n).fill({ kind: 'hatch', size: [1, 1, 0.3] }), ...f.parts] : f.parts }));
+                const raw = files.map((f) => ({ area: f.area, parts: Array.isArray(f.parts) && f.n > 980 ? [...Array(f.n).fill({ kind: 'hatch', size: [1, 1, 0.3] }), ...f.parts] : f.parts }));
                 const got = parseDetails(raw)!;
                 expect(got).toHaveLength(raw.length);
                 // the same checks as plain comparisons (thousands per case: one expect each made the suite time out on CI);
@@ -107,19 +107,20 @@ describe('crew detail properties', () => {
     });
 });
 
-// P-CREWDETAIL-02. The kinds the crew publishes (builder packages/model/src/detail.ts DETAIL_KINDS, 2026-12-07),
+// P-CREWDETAIL-02. The kinds the crew publishes (builder packages/model/src/detail.ts DETAIL_KINDS, 2026-12-11),
 // and the fewest pieces each one's builder draws whatever its sizes: the same table as `minPieces` in
 // verification/lean/Verification/CrewDetail.lean.
-const CREW_KINDS = ['hull_rib', 'plating_band', 'window_row', 'antenna', 'sensor_dish', 'radiator_fin', 'docking_port', 'thruster', 'truss', 'beacon', 'conduit', 'hatch', 'vent_grille', 'edge_light', 'status_light', 'gyro_housing', 'address_plate', 'hull_camera', 'grapple_fixture', 'robot_rail', 'star_tracker', 'laser_link', 'power_coupling', 'manipulator_arm', 'propellant_tank', 'coolant_pump'];
+const CREW_KINDS = ['hull_rib', 'plating_band', 'window_row', 'antenna', 'sensor_dish', 'radiator_fin', 'docking_port', 'thruster', 'truss', 'beacon', 'conduit', 'hatch', 'vent_grille', 'edge_light', 'status_light', 'gyro_housing', 'address_plate', 'hull_camera', 'grapple_fixture', 'robot_rail', 'star_tracker', 'laser_link', 'power_coupling', 'manipulator_arm', 'propellant_tank', 'coolant_pump', 'service_bay', 'bay_gallery'];
 const MIN_PIECES: Record<DetailKind, number> = {
     hull_rib: 2, plating_band: 1, window_row: 2, antenna: 6, sensor_dish: 5, radiator_fin: 4, docking_port: 5, thruster: 5, truss: 9, beacon: 2, conduit: 3, hatch: 6,
     vent_grille: 6, edge_light: 2, status_light: 2, gyro_housing: 7, address_plate: 4, hull_camera: 4, grapple_fixture: 7, robot_rail: 4,
     star_tracker: 4, laser_link: 6, power_coupling: 5,
     manipulator_arm: 6, propellant_tank: 8, coolant_pump: 7,
+    service_bay: 16, bay_gallery: 4,
 };
 
 describe('P-CREWDETAIL-02: every kind the crew publishes is drawn', () => {
-    it('the view knows exactly the crew\'s 26 kinds', () => {
+    it('the view knows exactly the crew\'s 28 kinds', () => {
         expect([...DETAIL_KINDS].sort()).toEqual([...CREW_KINDS].sort());
     });
 
@@ -206,5 +207,81 @@ describe('P-CREWDETAIL-03: space thermal radiator wing spacing', () => {
         expect(d.built).toBe(42);
         expect(d.frames).toHaveLength(42);
         expect(d.instances.filter((i) => i.fin === 'white')).toHaveLength(42);
+    });
+});
+
+// P-DETAIL-BAY-01. The inward service bays of wings E and F (studio (inner-bays), 2026-12-11; D-V3-60): every piece a
+// box inside its part's box. Domain (lead, 2026-12-11): service_bay a 0.2..24, b 0.35..16, c 0.14..6 (max [24, 16, 6]);
+// bay_gallery a 0.08..120, b 0.11..3, c 0.36..6 (max [120, 3, 6]). Below those floors the lamp, seam or posts leave the box.
+const TOL = 1e-9;
+type Aabb = [[number, number], [number, number], [number, number]];
+/** A piece as an axis-aligned box in its part's frame, or null if it is not a box (a primitive or a rotation). */
+function aabb(i: DetailInstance): Aabb | null {
+    const m = i.m;
+    if (i.prim !== 'box' || [m[1], m[2], m[4], m[6], m[8], m[9]].some((v) => v !== 0)) return null;
+    const s = [m[0], m[5], m[10]], c = [m[12], m[13], m[14]];
+    return [0, 1, 2].map((k) => [c[k] - s[k] / 2, c[k] + s[k] / 2]) as Aabb;
+}
+/** P-DETAIL-BAY-01 on one built part; the first failure, or null. */
+function bayEnvelope(kind: 'service_bay' | 'bay_gallery', [a, b, c]: [number, number, number], sign: 1 | -1): string | null {
+    const [p] = parseDetails([{ area: 'wing:E', parts: [{ kind, size: [a, b, c], face: 'inner', sign }] }])![0].parts;
+    const v = buildLocal(p, [a, b, c]);
+    const bay = kind === 'service_bay';
+    if ((bay && v.length !== 16) || v.length < 4) return `${kind} [${a},${b},${c}]: ${v.length} pieces`;
+    const env = [[-a / 2, a / 2], [-b / 2, b / 2], [0, c]];
+    const boxes: Aabb[] = [];
+    for (const [n, i] of v.entries()) {
+        if (![...i.m, ...i.color].every(Number.isFinite)) return `${kind} [${a},${b},${c}] piece ${n}: not finite`;
+        const bb = aabb(i);
+        if (!bb) return `${kind} [${a},${b},${c}] piece ${n}: not a box`;
+        for (let k = 0; k < 3; k++) {
+            if (!(bb[k][1] - bb[k][0] > 0)) return `${kind} [${a},${b},${c}] piece ${n}: axis ${k} not positive ${bb[k]}`;
+            if (bb[k][0] < env[k][0] - TOL || bb[k][1] > env[k][1] + TOL) return `${kind} [${a},${b},${c}] piece ${n}: axis ${k} ${bb[k]} outside ${env[k]}`;
+        }
+        boxes.push(bb);
+    }
+    if (bay) for (let x = 0; x < 14; x++) for (let y = x + 1; y < 14; y++) {
+        const apart = [0, 1, 2].some((k) => Math.min(boxes[x][k][1], boxes[y][k][1]) - Math.max(boxes[x][k][0], boxes[y][k][0]) <= TOL);
+        if (!apart) return `service_bay [${a},${b},${c}]: pieces ${x} and ${y} overlap`;
+    }
+    return null;
+}
+const dd = (min: number, max: number) => fc.double({ min, max, noNaN: true });
+
+describe('P-DETAIL-BAY-01: the service bay and its gallery stay inside their part', () => {
+    it('a service bay of any size in its domain is exactly 16 boxes, finite, positive, inside its box; the 14 wall pieces do not overlap', () => {
+        fc.assert(
+            fc.property(fc.tuple(dd(0.2, 24), dd(0.35, 16), dd(0.14, 6)), fc.constantFrom(1 as const, -1 as const), (size, sign) => {
+                const bad = bayEnvelope('service_bay', size, sign);
+                if (bad) throw new Error(bad);
+            }),
+            opts,
+        );
+    });
+
+    it('a bay gallery segment of any size in its domain, either rail edge, is at least 4 boxes, finite, positive, inside its box', () => {
+        fc.assert(
+            fc.property(fc.tuple(dd(0.08, 120), dd(0.11, 3), dd(0.36, 6)), fc.constantFrom(1 as const, -1 as const), (size, sign) => {
+                const bad = bayEnvelope('bay_gallery', size, sign);
+                if (bad) throw new Error(bad);
+            }),
+            opts,
+        );
+    });
+
+    it('a bay gallery follows the wing\'s curve (segmented like a conduit): ceil(a/6) frames on an inner face; a service bay is one', () => {
+        fc.assert(
+            fc.property(crewModelArbWith(1), dd(0.08, 120), dd(0.2, 24), (model, ga, ba) => {
+                const m = parseCrewModel({ model })!;
+                const l = layoutCrew(m);
+                const area = `wing:${l.wings[0].id}`;
+                const files = parseDetails([{ area, parts: [{ kind: 'bay_gallery', size: [ga, 2, 3], face: 'inner' }, { kind: 'service_bay', size: [ba, 8, 2], face: 'inner' }] }])!;
+                const d = layoutDetails(l, files, new Map(m.wings.map((w) => [w.id, w.length])));
+                expect(d.built).toBe(2);
+                expect(d.frames).toHaveLength(Math.max(1, Math.ceil(ga / 6)) + 1);
+                expect(d.frames.every((f) => f.slot === 'inner')).toBe(true);
+            }),
+            opts,
+        );
     });
 });

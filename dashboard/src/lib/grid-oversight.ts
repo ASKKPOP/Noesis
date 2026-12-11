@@ -54,6 +54,18 @@ export interface BrainKeysResponse {
 
 export interface HumanItem { did: string; eth_address: string | null; region: string; created_at_ms: number }
 
+/** One person (GET /api/v1/grid-manager/humans/:did; audit C3/C4, P-PERSON-01). A null part: its store is not wired. */
+export interface HumanDetail {
+    person: HumanItem;
+    nous: string[] | null;
+    registrations: { request_id: string; nous_did: string; type: string; status: string; reason_code: string | null; filed_tick: number }[] | null;
+    tickets: { id: string; subject: string; status: 'open' | 'closed'; reply_count: number; last_activity_ms: number }[] | null;
+    as_of_ms: number;
+}
+
+/** The admin page of one person. */
+export const personHref = (did: string): string => `/system/grid/people/${encodeURIComponent(did)}`;
+
 export interface LawItem {
     source: 'polis' | 'logos'; id: string; title: string | null; status: string;
     severity: string | null; bill_id: string | null; enacted_at_tick: number | null;

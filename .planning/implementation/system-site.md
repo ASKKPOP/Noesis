@@ -73,6 +73,11 @@ Rollback image: `noesiis-steward:rollback-pre-403-202612070841`.
   `nous_registration.filed` notification now links there), links the Nous ID to `/system/grid/nous/<did>`, asks
   before a pass, and takes the rejection reason in the reject dialog with no default. Reads the queue with SWR
   (one `useEffect` fewer; ratchet 87 → 85).
+- Done 2026-12-11 (`fix/c3-c4-person-page`, audit C3/C4, P-PERSON-01, P-SEARCH-02): a person page
+  `/system/grid/people/<did>` (`GET /api/v1/grid-manager/humans/:did`, operator_only): account without email,
+  sponsored Nous, filed registrations (linking into the review queue), support tickets; People rows link to it and
+  People reads `?q`; the Support inbox links each sender to it and closes an open ticket from the list; the top
+  bar's search opens a person ID's page and searches People for an ID or a wallet address.
 - Done 2026-12-11 (`fix/c5-brain-key-panel`, audit C5 & C7, P-BRAINKEYUI-01): one `NousBrainKeyPanel` on
   `/system/grid/nous/<did>` and `/system/portal-manager/brain-keys` reads `GET /api/v1/grid-manager/brain-keys` and
   decides `allow-first-key` vs `allow-pq-rebind` automatically; added `"Brain key"` to `supportSubjects` (Portal +

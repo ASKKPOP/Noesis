@@ -25,7 +25,7 @@ import type { DIDContext } from '../preHandlers/types.js';
 import { parseOversightQuery, type OversightQuery } from './oversight-query.js';
 import {
     readAudit, readBills, readBrainKeys, readEconomy, readHumans, readImmigration, readJustice, readLaws,
-    readNous, readNousDetail, readOverview, readProposals, readRegions, readRegistry, readWorks, type ReadCtx,
+    readHumanDetail, readNous, readNousDetail, readOverview, readProposals, readRegions, readRegistry, readWorks, type ReadCtx,
 } from './oversight-sources.js';
 
 /** P-OVERSIGHT-04: a system user is a caller the operator gate resolved to a grant of tier 1..5. */
@@ -78,6 +78,13 @@ export function registerGridManagerOversightRoutes(app: FastifyInstance, service
         return reply.code(200).send({ ...detail, as_of_ms: now() });
     });
     app.get('/api/v1/grid-manager/humans', answer(TEXT, readHumans));
+    // audit C3/C4 (P-PERSON-01): one person, for the admin site's person page; no email.
+    app.get<{ Params: { did: string } }>('/api/v1/grid-manager/humans/:did', async (req, reply) => {
+        if (!isSystemUser(req.didContext)) return reply.code(403).send({ error: 'system_user_required' });
+        const detail = await readHumanDetail(services, req.params.did);
+        if (!detail) return reply.code(404).send({ error: 'person_not_found' });
+        return reply.code(200).send({ ...detail, as_of_ms: now() });
+    });
     app.get('/api/v1/grid-manager/laws', answer(TEXT, readLaws));
     app.get('/api/v1/grid-manager/proposals', answer(TEXT, readProposals));
     app.get('/api/v1/grid-manager/bills', answer(TEXT, readBills));

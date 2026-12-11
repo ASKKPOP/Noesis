@@ -19,6 +19,7 @@ import { MysqlWorkStore } from '../../work/mysql-work-store.js';
 import type { AuditEntry } from '../../audit/types.js';
 import type { NousRecord } from '../../registry/types.js';
 import { auditMatches, auditSql, matchesText, pageOf, type OversightQuery } from './oversight-query.js';
+import { NousSponsorStore } from '../../economy/nous-sponsor-store.js';
 
 export const ROW_CAP = 5000;
 
@@ -99,6 +100,46 @@ export async function readNousDetail(services: GridServices, did: string): Promi
 // ── People ───────────────────────────────────────────────────────────────────────────────────────
 
 export interface HumanItem { did: string; eth_address: string | null; region: string; created_at_ms: number }
+
+/**
+ * Audit 2026-12-10 C3/C4 (P-PERSON-01): one person on this Grid, for the admin site's person page —
+ * the account (no email), the Nous they sponsor, the registrations they filed and their support
+ * tickets. Each part is null when its store is not wired, never a guess.
+ */
+export interface HumanDetail {
+    person: HumanItem;
+    nous: string[] | null;
+    registrations: { request_id: string; nous_did: string; type: string; status: string; reason_code: string | null; filed_tick: number }[] | null;
+    tickets: { id: string; subject: string; status: string; reply_count: number; last_activity_ms: number }[] | null;
+}
+
+export async function readHumanDetail(services: GridServices, did: string): Promise<HumanDetail | null> {
+    const h = services.humanRegistry?.findByDid(services.gridName, did);
+    if (!h) return null;
+    const pool = services.pool;
+    const [nous, registrations, tickets] = await Promise.all([
+        pool ? new NousSponsorStore(pool).sponsorsOf(services.gridName, did) : Promise.resolve(null),
+        pool
+            ? pool.query<RowDataPacket[]>(
+                `SELECT request_id, nous_type, nous_did, \`status\`, reason_code, filed_tick FROM nous_registrations
+                  WHERE target_grid = ? AND registrant_did = ? ORDER BY filed_tick DESC, request_id ASC LIMIT 50`,
+                [services.gridName, did],
+            ).then(([rows]) => rows.map((r) => ({
+                request_id: String(r.request_id), nous_did: String(r.nous_did), type: String(r.nous_type), status: String(r.status),
+                reason_code: r.reason_code == null ? null : String(r.reason_code), filed_tick: Number(r.filed_tick ?? 0),
+            })))
+            : Promise.resolve(null),
+        services.operatorServices
+            ? services.operatorServices.support.listForPerson(did, 50).then((ts) => ts.map((t) => ({
+                id: t.id, subject: t.subject, status: t.status, reply_count: t.reply_count, last_activity_ms: t.last_activity_ms,
+            })))
+            : Promise.resolve(null),
+    ]);
+    return {
+        person: { did: h.did, eth_address: h.eth_address, region: h.region, created_at_ms: h.created_at.getTime() },
+        nous, registrations, tickets,
+    };
+}
 
 export async function readHumans({ services, query }: ReadCtx): Promise<ListPart<HumanItem>> {
     if (!services.humanRegistry) return unavailable();
