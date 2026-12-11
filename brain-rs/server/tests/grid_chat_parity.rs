@@ -1,8 +1,9 @@
 //! Chat on a Grid (port piece P3b, D-MIND-16) is the Python Brain's: every scenario of
 //! `brain/parity/fixtures/grid_chat.json` — the Rust Brain, on the same scripted server (the model
 //! and the Grid), answers every request as Python answered it, sends the model and the Grid exactly
-//! what Python sent, and leaves the same memories, goals and reminders.
+//! what Python sent apart from the desktop chat guidance, and leaves the same memories, goals and reminders.
 
+mod desktop_chat_fixture;
 mod stub;
 
 use std::sync::Arc;
@@ -23,6 +24,7 @@ use noesis_brain_server::tool_loop::{FixedTools, ToolSet};
 use noesis_brain::json::Value;
 use rusqlite::Connection;
 use serde_json::{json, Value as J};
+use desktop_chat_fixture::desktop_chat_requests;
 use stub::{from_json, mask_now, Stub};
 use tower::ServiceExt;
 
@@ -114,7 +116,7 @@ async fn chat_on_a_grid_is_python_s() {
             checked += 1;
         }
         let sent = J::Array(stub.sent());
-        let want = &scenario["sent"];
+        let want = desktop_chat_requests(&scenario["sent"]);
         for (i, (a, b)) in sent.as_array().unwrap().iter().zip(want.as_array().unwrap()).enumerate() {
             assert_eq!(a, b, "{name}: request {i} to the stand-in server");
         }

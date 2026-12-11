@@ -6,9 +6,9 @@ Both Brains run for real on 127.0.0.1 over the same data folder: the Python Brai
 server in a thread, the Rust Brain as its program (`brain-rs/server`, binary `noesis-brain`).
 Hypothesis generates requests (method, path, query, secret header), stored rows (memories and
 wiki pages with every timestamp form the Brain writes) and whole configurations; status,
-Content-Type, Allow and the body text must be byte-identical. For the chat, both Brains ask
-one scripted model server (each on its own path), and what each sent it, the mood and the
-memories kept must be identical too.
+Content-Type, Allow and the body text must be byte-identical. Both Brains ask one scripted
+model server (each on its own path). The requests match after accounting for the Rust desktop
+chat instructions. The mood and memories kept must also match.
 
 Needs the Rust program: NOESIS_BRAIN_RS_BIN=<path to noesis-brain>, else the tests are
 skipped (CI builds it first, see .github/workflows/tests.yml).
@@ -31,6 +31,7 @@ import tempfile
 import threading
 import time
 from datetime import datetime, timedelta, timezone
+from functools import cache
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote, unquote
@@ -43,6 +44,7 @@ from hypothesis import strategies as st
 
 from noesis_brain.__main__ import create_brain_app
 from noesis_brain.http.server import BrainHttpServer
+from noesis_brain.rpc.handler import CHAT_RECAP_NOTE
 
 SEED = int(os.environ.get("PBT_SEED") or random.SystemRandom().randrange(2**32))
 CASES = int(os.environ.get("PBT_CASES") or 1000)
@@ -95,8 +97,7 @@ def _wait(port: int, proc: subprocess.Popen | None = None) -> None:
 
 def _start_rust(config_path: Path, port: int, data_dir: Path | None, name: str = "june",
                 extra: dict[str, str] | None = None) -> subprocess.Popen:
-    # NOUS_CONTEXT_TOKENS=0: the Rust Brain's context window and compaction (D-MIND-15) are Rust-only; off, its
-    # model requests are byte for byte Python's.
+    # NOUS_CONTEXT_TOKENS=0 disables Rust-only context compaction (D-MIND-15) for wire parity.
     env = {"PATH": os.environ.get("PATH", ""), "HOME": os.environ.get("HOME", ""), "BRAIN_HTTP_SECRET": SECRET,
            "BRAIN_HTTP_PORT": str(port), "NOUS_CONFIG": str(config_path), "NOUS_NAME": name,
            "NOUS_CONTEXT_TOKENS": "0", **(extra or {})}
@@ -615,6 +616,51 @@ MODES = st.integers(0, 9).flatmap(lambda n: (
 )).map(lambda m: {"text": "Fine.", **m})
 
 
+@cache
+def _rust_chat_instructions() -> tuple[str, str]:
+    source = Path(__file__).resolve().parents[2] / "brain-rs/server/src/chat.rs"
+    text = source.read_text(encoding="utf-8")
+
+    def literal(name: str) -> str:
+        value = text.split(f"pub const {name}: &str = ", 1)[1]
+        if value.startswith('r#"'):
+            return value[3:].split('"#;', 1)[0]
+        return json.JSONDecoder().raw_decode(value)[0]
+
+    return f"{literal('REPLY_STYLE')}\n\n{literal('VISUAL_REPLY_NOTE')}", literal("RECAP_NOTE")
+
+
+def _with_rust_desktop_prompt(record: str) -> str:
+    """Edit exactly the desktop instructions in the recorded Python wire request."""
+    prefix = "POST /api/chat "
+    if not record.startswith(prefix):
+        return record
+
+    messages = json.loads(record[len(prefix):])["messages"]
+    user = next(m for m in messages if m["role"] == "user")
+    old_prose = "Plain prose, 1-4 sentences. Give only your reply."
+    if not user["content"].startswith("Your human is talking with you privately, on their own machine. "):
+        return record
+
+    reply, recap = _rust_chat_instructions()
+
+    def replace_content(message: dict[str, Any], content: str) -> None:
+        nonlocal record
+        role = json.dumps(message["role"], ensure_ascii=False)
+        prior = f'"role":{role},"content":' + json.dumps(message["content"], ensure_ascii=False)
+        current = f'"role":{role},"content":' + json.dumps(content, ensure_ascii=False)
+        assert prior in record, "the desktop prompt text is not where the model server received it"
+        record = record.replace(prior, current, 1)
+
+    assert user["content"].endswith(old_prose), "the Python desktop chat instructions changed"
+    replace_content(user, user["content"].removesuffix(old_prose) + reply)
+    system = next(m for m in messages if m["role"] == "system")
+    before, old_recap, after = system["content"].rpartition(CHAT_RECAP_NOTE)
+    if old_recap:
+        replace_content(system, before + recap + after)
+    return record
+
+
 def _masked(answer: tuple[Any, ...], model: _ModelServer) -> tuple[Any, ...]:
     status, ctype, allow, body = answer
     for who in ("py", "rs"):
@@ -629,9 +675,9 @@ def _masked(answer: tuple[Any, ...], model: _ModelServer) -> tuple[Any, ...]:
 def test_p_localchat_06_chat_and_local_ai_alike(chat_pair, action, body, mode, secret) -> None:
     """P-LOCALCHAT-06 (and -01 the gate, -02 one memory per answered turn, -03 the request
     checks and history, -04 the router's order, -05 the mood): the same request to both Brains
-    gets the same answer, the model server is sent the same requests, and afterwards both report
-    the same mood and keep the same memories. The cases run as one sequence, so mood and
-    memories carry over from case to case."""
+    gets the same answer and sends equivalent model requests with the expected instructions.
+    Afterwards both report the same mood and keep the same memories. The cases run as one
+    sequence, so mood and memories carry over from case to case."""
     model = chat_pair["model"]
     model.reset(mode)
     if action == "chat":
@@ -646,7 +692,8 @@ def test_p_localchat_06_chat_and_local_ai_alike(chat_pair, action, body, mode, s
     rs = _masked(_ask(chat_pair["rs"], method, target, secret, payload), model)
     event(f"{action} → {py[0]}")
     assert rs == py, f"{method} {target} {payload!r} mode={mode}\npython: {py!r}\nrust:   {rs!r}"
-    assert model.sent["rs"] == model.sent["py"], f"{payload!r} mode={mode}: the model server was sent different requests"
+    expected = [_with_rust_desktop_prompt(r) for r in model.sent["py"]]
+    assert model.sent["rs"] == expected, f"{payload!r} mode={mode}: the model server was sent different requests"
     for check in ("/local/state", "/local/memory/recent?limit=5"):
         py = _masked(_ask(chat_pair["py"], "GET", check, SECRET), model)
         rs = _masked(_ask(chat_pair["rs"], "GET", check, SECRET), model)
@@ -663,4 +710,5 @@ def test_stream_answers_every_model_failure_alike(chat_pair) -> None:
         py = _masked(_ask(chat_pair["py"], "POST", "/local/chat/stream", SECRET, body), model)
         rs = _masked(_ask(chat_pair["rs"], "POST", "/local/chat/stream", SECRET, body), model)
         assert rs == py, f"mode={kind}\npython: {py!r}\nrust:   {rs!r}"
+        assert model.sent["rs"] == [_with_rust_desktop_prompt(r) for r in model.sent["py"]], kind
         assert py[3].endswith('{"type": "done"}\n'), py

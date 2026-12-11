@@ -1,7 +1,9 @@
 //! The model clients and the chat against what the Python Brain recorded
 //! (`brain/parity/fixtures/llm_wire.json`, `local_chat.json`): the same requests sent to the
-//! model server, byte for byte, and every reply or failure read the same way.
+//! model server, byte for byte apart from the desktop chat guidance, and every reply or
+//! failure read the same way.
 
+mod desktop_chat_fixture;
 mod stub;
 
 use std::sync::Arc;
@@ -17,6 +19,7 @@ use noesis_brain_server::transcribe::Cohere;
 use noesis_brain_server::llm::{Adapter, Claude, Failure, Ollama, Options, Outcome, Reply, Router};
 use rusqlite::Connection;
 use serde_json::{json, Value as J};
+use desktop_chat_fixture::desktop_chat_requests;
 use stub::{closed_port_url, from_json, mask_now, to_json, Stub};
 use tower::ServiceExt;
 
@@ -214,7 +217,7 @@ async fn every_chat_and_local_ai_request_is_answered_as_python_answered_it() {
             assert_eq!(mask_now(&body).replace(&stub.url, "{stub}"), req["response"].as_str().unwrap(), "{what}");
             checked += 1;
         }
-        assert_eq!(J::Array(stub.sent()), scenario["sent"], "{name}: what the model server was sent");
+        assert_eq!(J::Array(stub.sent()), desktop_chat_requests(&scenario["sent"]), "{name}: what the model server was sent");
         if let Some(dir) = &settings.data_dir {
             let expected = &scenario["data"]["nous.db"]["memories"];
             let conn = Connection::open(dir.join("nous.db")).unwrap();

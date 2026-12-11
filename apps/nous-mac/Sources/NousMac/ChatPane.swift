@@ -75,7 +75,7 @@ struct ChatPane: View {
                         LazyVStack(alignment: .leading, spacing: 18) {
                             ForEach(app.messages) { m in
                                 MessageRow(message: m, nousName: app.nousName,
-                                           answer: m.id == app.messages.last?.id && !app.waitingForReply ? { app.send($0) } : nil)
+                                           answer: m.id == app.messages.last?.id && !app.waitingForReply ? { app.chooseAnswer($0, from: m.id) } : nil)
                                     .id(m.id)
                             }
                             if app.waitingForReply {
@@ -395,9 +395,14 @@ private struct MessageRow: View {
                     ActionsLine(actions: actions)
                 }
                 if let plan = message.plan, !plan.isEmpty { PlanList(steps: plan) }
-                // A reply is plain text, after tool work too: no box (owner, 2026-12-06).
-                Text(ChatCompose.linked(message.text)).font(.system(.body)).lineSpacing(3).textSelection(.enabled)
-                if let choices = message.choices, !choices.isEmpty {
+                let reply = ChatVisual.parse(message.text)
+                if !reply.prose.isEmpty {
+                    ChatReplyProse(text: reply.prose)
+                }
+                if let visual = reply.visual, visual.discussionChoices == nil || message.legacyChoices == nil {
+                    ChatVisualView(visual: visual, answer: answer).padding(.top, 6)
+                }
+                if let choices = message.legacyChoices {
                     // D-MIND-16: the Nous asked; the first answer is its own pick.
                     FlowLayout(spacing: 8) {
                         ForEach(Array(choices.enumerated()), id: \.offset) { i, choice in
