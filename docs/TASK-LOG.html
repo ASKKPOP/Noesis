@@ -65,6 +65,20 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio — 2026-12-10 · Portal Inbox reads live registration decisions and support ticket threads (B3, P-INBOX-01)</h2>
+  <p class="sub">Operator: “Step by step from first one” (fixing blocking bug B3 from the 2026-12-10 ease-of-use audit). Class B (pure aggregation; TLA+ N/A per V-9.2). Branch <code>fix/portal-inbox-live</code>.</p>
+  <ul>
+    <li><b>What was wrong</b>: <code>/portal/notifications</code> fetched the empty Phase 36 in-memory stub <code>/portal/api/v1/notifications</code>, which nothing writes to and whose shape did not match the page.</li>
+    <li><b>Fixed</b>: added pure <code>buildInboxItems</code> in <code>dashboard/src/lib/portal-inbox.ts</code>; rewrote <code>dashboard/src/app/portal/notifications/page.tsx</code> to load real Nous registrations (<code>/api/v1/portal/me/overview</code>) and support tickets + expandable operator replies (<code>/api/v1/portal/support/tickets[/:id]</code>) via SWR (zero new <code>useEffect</code>s, Orbital Night tokens).</li>
+    <li><b>Docs</b>: <code>verification/PROPERTIES.md</code> (P-INBOX-01).</li>
+  </ul>
+  <table>
+    <tr><th>V-11 leg</th><th>What and bounds</th><th>Runs</th><th>Shown able to fail</th></tr>
+    <tr><td>TLA+</td><td>N/A (V-9.2, pure aggregation function, no state between calls)</td><td>—</td><td>—</td></tr>
+    <tr><td>Lean 4 (v4.15.0)</td><td><code>Verification/PortalInbox.lean</code>: <code>inbox_count_exact</code>, <code>inbox_empty_iff</code>, <code>inbox_rejected_shows_reason</code>, <code>inbox_ticket_replies</code>; standard axioms only</td><td>2 clean</td><td>dropping tickets from <code>buildInbox</code> fails <code>inbox_count_exact</code> and <code>inbox_empty_iff</code></td></tr>
+    <tr><td>fast-check + Vitest</td><td><code>portal-inbox.property.test.ts</code> (2,000 cases × 2) + <code>notifications/page.test.tsx</code> (3 tests) + full dashboard suite ×2</td><td>2 seeds (101, 202) + full suite ×2</td><td>dropping tickets in <code>buildInboxItems</code> caught by PBT and component tests</td></tr>
+  </table>
+
   <h2>studio — 2026‑12‑10 · Genesis surfaces matte: no specular shine</h2>
   <p class="sub">Operator: “An effect that sparkles as it catches the light, for Genesis … specular shine remove”.</p>
   <ul>
