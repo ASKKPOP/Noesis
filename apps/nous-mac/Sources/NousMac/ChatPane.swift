@@ -395,8 +395,13 @@ private struct MessageRow: View {
                     ActionsLine(actions: actions)
                 }
                 if let plan = message.plan, !plan.isEmpty { PlanList(steps: plan) }
-                // A reply is plain text, after tool work too: no box (owner, 2026-12-06).
-                Text(ChatCompose.linked(message.text)).font(.system(.body)).lineSpacing(3).textSelection(.enabled)
+                let reply = ChatVisual.parse(message.text)
+                if !reply.prose.isEmpty {
+                    Text(ChatCompose.linked(reply.prose)).font(.system(.body)).lineSpacing(3).textSelection(.enabled)
+                }
+                if let visual = reply.visual {
+                    ChatVisualView(visual: visual).padding(.top, 6)
+                }
                 if let choices = message.choices, !choices.isEmpty {
                     // D-MIND-16: the Nous asked; the first answer is its own pick.
                     FlowLayout(spacing: 8) {

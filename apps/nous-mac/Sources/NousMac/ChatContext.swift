@@ -2,7 +2,7 @@ import Foundation
 
 /// What one Chat reply is built from, as the Brain builds it (P-CHATCTX-01..03).
 ///
-/// The Brain (brain/src/noesis_brain/rpc/handler.py `local_chat`) sends the model two texts:
+/// The bundled Rust Brain’s plain chat sends the model two texts:
 /// the Nous's system prompt (who it is, its mood, its goals) and a request holding the
 /// conversation so far plus your new message. This mirrors that wording so the Chat panel can
 /// show what each reply carries. Characters are counted as Python counts them (Unicode scalars);
@@ -38,8 +38,19 @@ enum ChatContext {
     static func tokens(_ chars: Int) -> Int { chars <= 0 ? 0 : (chars + 3) / 4 }
 
     static let requestHead = "Your human is talking with you privately, on their own machine. The conversation so far:\n\n"
+    static let replyStyle = "Answer simple questions directly. For explanations, tradeoffs, or multi-part questions, give enough detail to cover the reasoning, relevant evidence, and all requested parts."
+    static let visualReplyNote = """
+    If the human explicitly asks for a visual, give a prose answer first.
+    Then append one final block with ```nous-visual and ``` on their own lines and one JSON object between them. Put nothing after the closing fence.
+    For a process or diagram, use {"kind":"flow","title":"Review","steps":["Complaint","Review","Decision"]} with 2 to 8 steps in order.
+    For a Grid parcel location or request to show one, use {"kind":"parcel","title":"B-01-d1","ring":2,"sector":0,"level":0,"details":["Genesis Business","Open venue"]}.
+    Ring and level are integers from 0 to 99. Sector is a number in degrees, at least 0 and less than 360. Details are 0 to 6 labels.
+    Use plain text for the title and all labels, 1 to 120 UTF-8 bytes each. For a parcel map, read civic_parcel when available and draw only coordinates confirmed by the Grid.
+    A parcel map is a schematic. If you cannot verify the location or the requested visual does not fit either format, reply in prose only.
+    For ordinary replies, use prose only.
+    """
     static func requestTail(_ name: String) -> String {
-        "\n\nReply to their last message in character as \(name). Plain prose, 1-4 sentences. Give only your reply."
+        "\n\nReply to their last message in character as \(name). \(replyStyle)\n\n\(visualReplyNote)"
     }
     static func line(human: Bool, text: String, name: String) -> String {
         "\(human ? "Your human" : name): \(text)"
