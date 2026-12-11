@@ -127,4 +127,61 @@ def templateRules : List (Section × GridPage) :=
 theorem nginx_agrees (s : Section) : some (nginxMap templateRules .status s) = redirect (.consoleSub s) := by
   cases s <;> rfl
 
+-- ── List URL ?q sync (P-SYSGRID-05) ─────────────────────────────────────────────────────────────
+
+/-- Model of `ListQueryState` (dashboard/src/lib/grid-oversight.ts), over trimmed strings. -/
+structure ListQueryState where
+  q : String
+  offset : Nat
+  syncedUrlQ : String
+  deriving DecidableEq, Repr
+
+def initListQuery (urlQ : String) : ListQueryState :=
+  { q := urlQ, offset := 0, syncedUrlQ := urlQ }
+
+def syncListUrlQuery (s : ListQueryState) (urlQ : String) : ListQueryState :=
+  if urlQ == s.syncedUrlQ then s
+  else { q := urlQ, offset := 0, syncedUrlQ := urlQ }
+
+def applyListSearch (s : ListQueryState) (next : String) : ListQueryState :=
+  { s with q := next, offset := 0 }
+
+def setListOffset (s : ListQueryState) (off : Nat) : ListQueryState :=
+  { s with offset := off }
+
+/-- P-SYSGRID-05: initial state starts at the URL query with offset 0 and marks that URL synced. -/
+theorem list_init_synced (u : String) :
+    (initListQuery u).q = u ∧ (initListQuery u).offset = 0 ∧ (initListQuery u).syncedUrlQ = u := by
+  simp [initListQuery]
+
+/-- P-SYSGRID-05: a changed URL ?q updates q, resets offset to 0, and records the new URL as synced. -/
+theorem list_sync_changed (s : ListQueryState) (u : String) (h : u ≠ s.syncedUrlQ) :
+    syncListUrlQuery s u = { q := u, offset := 0, syncedUrlQ := u } := by
+  simp [syncListUrlQuery, h]
+
+/-- P-SYSGRID-05: re-rendering with the same URL ?q preserves a manual search and page offset. -/
+theorem list_sync_same_preserves (s : ListQueryState) :
+    syncListUrlQuery s s.syncedUrlQ = s := by
+  simp [syncListUrlQuery]
+
+/-- P-SYSGRID-05: submitting a manual search sets q, resets offset to 0, and keeps syncedUrlQ. -/
+theorem list_search_resets_offset (s : ListQueryState) (next : String) :
+    (applyListSearch s next).q = next ∧
+    (applyListSearch s next).offset = 0 ∧
+    (applyListSearch s next).syncedUrlQ = s.syncedUrlQ := by
+  simp [applyListSearch]
+
+/-- P-SYSGRID-05: paging updates only offset, preserving q and syncedUrlQ. -/
+theorem list_page_preserves_query (s : ListQueryState) (off : Nat) :
+    (setListOffset s off).q = s.q ∧
+    (setListOffset s off).offset = off ∧
+    (setListOffset s off).syncedUrlQ = s.syncedUrlQ := by
+  simp [setListOffset]
+
 end SystemGrid
+
+#print axioms SystemGrid.list_init_synced
+#print axioms SystemGrid.list_sync_changed
+#print axioms SystemGrid.list_sync_same_preserves
+#print axioms SystemGrid.list_search_resets_offset
+#print axioms SystemGrid.list_page_preserves_query

@@ -138,3 +138,34 @@ export function formatWei(wei: string | number | null | undefined): string {
     const s = String(wei);
     return /^\d+$/.test(s) ? `${s.replace(/\B(?=(\d{3})+(?!\d))/g, ',')} wei` : s;
 }
+
+/**
+ * Pure state transitions for a paged, searchable Grid oversight list synced with a URL `?q` parameter
+ * (P-SYSGRID-05). Keeps manual searches intact while the URL `?q` stays the same, and resets to page 0
+ * whenever the URL `?q` changes or the operator submits a new search.
+ */
+export interface ListQueryState {
+    q: string;
+    offset: number;
+    syncedUrlQ: string;
+}
+
+export function initListQuery(urlQ?: string | null): ListQueryState {
+    const q = (urlQ ?? '').trim();
+    return { q, offset: 0, syncedUrlQ: q };
+}
+
+export function syncListUrlQuery(state: ListQueryState, urlQ?: string | null): ListQueryState {
+    const next = (urlQ ?? '').trim();
+    if (next === state.syncedUrlQ) return state;
+    return { q: next, offset: 0, syncedUrlQ: next };
+}
+
+export function applyListSearch(state: ListQueryState, next: string): ListQueryState {
+    return { ...state, q: next.trim(), offset: 0 };
+}
+
+export function setListOffset(state: ListQueryState, offset: number): ListQueryState {
+    const safe = Number.isFinite(offset) ? Math.max(0, Math.trunc(offset)) : 0;
+    return { ...state, offset: safe };
+}

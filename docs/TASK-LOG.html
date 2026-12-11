@@ -65,6 +65,20 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio — 2026-12-10 · Admin Nous list reads URL ?q from top-bar search (B1, P-SYSGRID-05)</h2>
+  <p class="sub">Operator: “Step by step from first one” (fixing blocking bug B1 from the 2026-12-10 ease-of-use audit). Class A (query sync state over time). Branch <code>fix/admin-nous-search-q</code>.</p>
+  <ul>
+    <li><b>What was wrong</b>: the admin top-bar DID search linked to <code>/system/grid/nous?q=…</code>, but <code>useListState()</code> initialized <code>q</code> to <code>''</code> and never read <code>?q</code>, and <code>ListSearch</code> never synced its input text when <code>q</code> changed externally.</li>
+    <li><b>Fixed</b>: added pure list-query state helpers (<code>initListQuery</code>, <code>syncListUrlQuery</code>, <code>applyListSearch</code>, <code>setListOffset</code>) in <code>dashboard/src/lib/grid-oversight.ts</code>; updated <code>useListState(urlQ = '')</code> and <code>ListSearch</code> in <code>dashboard/src/components/system-grid/parts.tsx</code> (zero new <code>useEffect</code>s); wrapped <code>/system/grid/nous</code> in <code>&lt;Suspense&gt;</code> and passed <code>useSearchParams()?.get('q') ?? ''</code> into <code>useListState</code>.</li>
+    <li><b>Docs</b>: <code>verification/PROPERTIES.md</code> (P-SYSGRID-05), <code>.planning/implementation/system-site.md</code>. Public wiki unchanged (admin site internals stay in <code>.planning/implementation/</code> per D-WIKI-07).</li>
+  </ul>
+  <table>
+    <tr><th>V-11 leg</th><th>What and bounds</th><th>Runs</th><th>Shown able to fail</th></tr>
+    <tr><td>TLA+ (TLC 1.7.4)</td><td><code>ListQuery.tla</code>: 3 queries × 3 offsets, up to 4 operator actions, <code>WF(SyncUrl)</code>; <code>TypeOK</code>, <code>OffsetNonNegative</code>, <code>InitMatchesUrl</code>, <code>SyncResetsOffset</code>, <code>PagingPreservesQuery</code>, <code>UrlChangeApplied</code>; 822 states generated, 243 distinct, depth 6</td><td>2 clean</td><td><code>SyncUrl</code> leaving <code>offset</code> unchanged: temporal properties violated</td></tr>
+    <tr><td>Lean 4 (v4.15.0)</td><td><code>Verification/SystemGrid.lean</code>: <code>list_init_synced</code>, <code>list_sync_changed</code>, <code>list_sync_same_preserves</code>, <code>list_search_resets_offset</code>, <code>list_page_preserves_query</code>; standard axioms only (<code>propext</code>)</td><td>2 clean</td><td><code>syncListUrlQuery</code> ignoring <code>urlQ</code>: <code>list_sync_changed</code> fails</td></tr>
+    <tr><td>fast-check + Vitest</td><td><code>list-query.property.test.ts</code> (2,000 stateful sequences + 2,000 DID top-bar round-trips per seed) + <code>nous/page.test.tsx</code> (9 tests incl. initial <code>?q</code>, mounted <code>?q</code> change, manual search preservation)</td><td>2 seeds (101, 202) + full dashboard suite ×2</td><td><code>syncListUrlQuery</code> returning unchanged state caught by PBT; <code>nous/page.tsx</code> ignoring <code>urlQ</code> caught by component tests</td></tr>
+  </table>
+
   <h2>studio — 2026-12-10 · My Nous reads the same ownership source as Portal Home (B4, P-MYNOUS-01)</h2>
   <p class="sub">Operator: “Step by step from first one” (fixing blocking bug B4 from the 2026-12-10 ease-of-use audit). Class B (pure view classification; TLA+ N/A per V-9.2). Branch <code>fix/my-nous-ownership</code>.</p>
   <ul>
@@ -86,7 +100,6 @@
     <li><b>Fixed</b>: added <code>/portal/nous/register</code> reusing <code>RegisterNousForm</code> (D-V3-39) + live registration table via SWR (zero new <code>useEffect</code>s); redirected <code>/portal/nous/spawn</code> → <code>/portal/nous/register</code>; updated <code>portal-nav.ts</code>, <code>my-nous/page.tsx</code>, <code>dashboard/page.tsx</code>, <code>help-content.ts</code>, and <code>brain-rs/server/src/grid.rs</code> (“My Nous → Register a Nous”).</li>
     <li><b>Checked</b>: <code>register-nous-path.test.tsx</code> (shown able to fail on <code>/portal/nous/spawn</code>), <code>portal-nav.property.test.ts</code> (2 seeds), <code>help-content.test.ts</code>, full dashboard unit suite ×2, <code>check-portal-routes</code>, <code>check-portal-transfers</code>, <code>check-ratchet</code>, <code>check-wiki</code> ×2, plus <code>cargo test -p noesis-brain-server</code> ×2.</li>
   </ul>
-
   <h2>studio — 2026-12-10 · system.noesiis.com ease-of-use audit: duplicates, leftovers, complicated paths</h2>
   <p class="sub">Operator: “analysis again for more access easy for end user and Nous (duplicated, doesn’t need, complicated)”.</p>
   <ul>
