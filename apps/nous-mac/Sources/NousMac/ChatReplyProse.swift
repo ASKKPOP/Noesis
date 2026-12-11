@@ -84,15 +84,17 @@ struct ChatReplyProse: View {
     let text: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            ForEach(Array(ChatReplyMarkdown.blocks(text).enumerated()), id: \.offset) { _, block in
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(Array(ChatReplyMarkdown.blocks(text).enumerated()), id: \.offset) { index, block in
                 switch block.kind {
                 case .prose:
                     Text(block.text)
+                        .padding(.vertical, 5)
                 case .heading(let level):
                     Text(block.text)
                         .font(level == 1 ? .title2 : level == 2 ? .title3 : .headline)
                         .fontWeight(.semibold)
+                        .padding(.top, index == 0 ? 0 : 10)
                         .accessibilityAddTraits(.isHeader)
                 case .list(let marker, let depth):
                     HStack(alignment: .firstTextBaseline, spacing: 5) {
@@ -107,6 +109,7 @@ struct ChatReplyProse: View {
                     Text(block.text)
                         .foregroundStyle(.secondary)
                         .padding(.leading, 9)
+                        .padding(.vertical, 4)
                         .overlay(alignment: .leading) { Rectangle().fill(.secondary.opacity(0.35)).frame(width: 2) }
                 case .code:
                     Text(block.text)
@@ -115,11 +118,13 @@ struct ChatReplyProse: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(9)
                         .background(.secondary.opacity(0.09), in: RoundedRectangle(cornerRadius: 6))
+                        .padding(.vertical, 4)
                 }
             }
         }
         .font(.body)
-        .lineSpacing(3)
+        .lineSpacing(7)
+        .frame(maxWidth: 640, alignment: .leading)
         .textSelection(.enabled)
     }
 }
