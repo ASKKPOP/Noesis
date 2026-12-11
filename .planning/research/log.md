@@ -1275,3 +1275,19 @@ and ALL 4 Plant Modules (`plant-1..4`) reached exact **800/800** exterior schema
 100% `shelf` & `suppression_unit` telemetry re-sync. Final 137-room audit confirmed **0 unlabeled non-light items** and
 0 new Earth words. All 52 residential Development Bays remain untouched; `base-hall-1..8` untouched; not deployed to prod.
 No research page changed.
+
+## [2026-12-11] build | Genesis passes 413–430: 100.00% Exterior (9,600/9,600), 104,959 Objects & 84/84 Editable Non-Home Halls ~240 KB — continuation batch #8 (07959e9 → b6202ee)
+18 consecutive continuation passes (`07959e9` → `b6202ee`; `audit_430`: **104,959 indexed objects** — 92,752 items,
+**9,600/9,600 = 100.00% exterior detail parts across all 12 files (`hub`, `spine`, `wing-A..F`, `plant-1..4` exact
+800/800)**, 2,291 exterior blocks, **40/40 live orbiting craft**, 145 rooms, 127 parcels, 43 structures; draw
+**28.56/32.00 MW**, heat **81.61/86.10 MW** on 67,046 m² unfolded flat radiators, heaviest feeder wing F **5.60/6.00 MW**,
+blackout survival reserve **3,943.91 MWh / 138.08 h**). Milestones: `hub` & `spine` topped off to 800/800 (Pass 413),
+`power-plant` scram reserve vaults (+5 `battery_bank`s, Pass 414), 6-tier `0.000 W` ceiling optical/DID backbones &
+4-tier glycol mains completing 74/74 Wing B/C/E/F/P halls (Passes 415–418), all 52/52 Residential Homes upgraded with
+strictly elevated (`y ≥ 3.60 m`, `0.00 m²` floor, `0.000 W`, outside `round_wall + 1.0 m`, Development Bays 100%
+untouched, `54.1–75.5 KB` each) ceiling conduits crossing 102,665 objects at `audit_426` (Passes 419–426), and bespoke
+floor civic/power architecture + shifted-offset 7-tier `0.000 W` overhead fiber/telemetry lattices filling ALL 10/10
+Core/Civic/Commons halls (`hub`, `civic-center`, `treasury`, `immigration`, `court`, `power-plant`, `commons-*`) so
+**ALL 84/84 editable non-home halls across Genesis sit at 239.6–242.8 KB** (Passes 427–430). Audit confirmed **0 unlabeled
+non-light items** and 0 new Earth words; `base-hall-1..8` & `E-01-d1` untouched; not deployed to prod. No research page
+changed.
