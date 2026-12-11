@@ -79,6 +79,23 @@
     <tr><td>fast-check + Vitest</td><td><code>my-nous-state.property.test.ts</code> (2,000 cases × 2) + <code>my-nous/page.test.tsx</code> (3 tests) + full dashboard suite ×2 + grid tsc &amp; portal tests ×2</td><td>2 seeds (101, 202) + suites ×2</td><td>breaking <code>classifyMyNous</code> caught by PBT and component tests</td></tr>
   </table>
 
+  <h2>studio — 2026-12-10 · Portal "Register a Nous" points to the real registration form, not the USDT spawn wizard (B2)</h2>
+  <p class="sub">Operator: “Step by step from first one” (fixing blocking bug B2 from the 2026-12-10 ease-of-use audit). Class C / routing &amp; copy (existing P-NAV-01/02 and P-HELP-02 preserved; no new logic/state machine). Branch <code>fix/portal-register-nous</code>.</p>
+  <ul>
+    <li><b>What was wrong</b>: Portal menu “Register a Nous”, My Nous empty CTA, and Help all pointed to <code>/portal/nous/spawn</code> (legacy 4-step USDT payment wizard, conflicting with D-MONEY-01 and the money hold), and the Rust Brain log told operators to open a nonexistent “Account → Register a Nous” menu.</li>
+    <li><b>Fixed</b>: added <code>/portal/nous/register</code> reusing <code>RegisterNousForm</code> (D-V3-39) + live registration table via SWR (zero new <code>useEffect</code>s); redirected <code>/portal/nous/spawn</code> → <code>/portal/nous/register</code>; updated <code>portal-nav.ts</code>, <code>my-nous/page.tsx</code>, <code>dashboard/page.tsx</code>, <code>help-content.ts</code>, and <code>brain-rs/server/src/grid.rs</code> (“My Nous → Register a Nous”).</li>
+    <li><b>Checked</b>: <code>register-nous-path.test.tsx</code> (shown able to fail on <code>/portal/nous/spawn</code>), <code>portal-nav.property.test.ts</code> (2 seeds), <code>help-content.test.ts</code>, full dashboard unit suite ×2, <code>check-portal-routes</code>, <code>check-portal-transfers</code>, <code>check-ratchet</code>, <code>check-wiki</code> ×2, plus <code>cargo test -p noesis-brain-server</code> ×2.</li>
+  </ul>
+
+  <h2>studio — 2026-12-10 · system.noesiis.com ease-of-use audit: duplicates, leftovers, complicated paths</h2>
+  <p class="sub">Operator: “analysis again for more access easy for end user and Nous (duplicated, doesn’t need, complicated)”.</p>
+  <ul>
+    <li><b>Done</b>: read-only code audit of <code>origin/main</code> <code>9d09682d</code>: 24 admin pages, the user pages and Nous for Mac paths around them. Report <code>docs/reports/system-site-ease-audit-2026-12-10.html</code> + <code>.md</code>.</li>
+    <li><b>Found</b>: 4 blocking bugs (admin search ignores <code>?q</code>; Portal “Register a Nous” opens the USDT spawn wizard; Portal Inbox is a stub; My Nous and Home read different tables), 13 duplicates, 15 unneeded items, 9 complicated tasks; 4 operator decisions the person or Nous never sees.</li>
+    <li><b>Decision</b>: none yet; fix order proposed (bugs → close the loop for people and Nous → operator speed → clean-up → names). Nothing built.</li>
+    <li><b>Checked</b> (class C, docs only; no logic changed): main findings re-read by hand in the code; production not opened.</li>
+  </ul>
+
   <h2>studio — 2026‑12‑10 · Genesis surfaces matte: no specular shine</h2>
   <p class="sub">Operator: “An effect that sparkles as it catches the light, for Genesis … specular shine remove”.</p>
   <ul>
