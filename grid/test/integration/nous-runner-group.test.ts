@@ -193,6 +193,16 @@ describe('NousRunner — group actions (O1a)', () => {
         expect(warnSpy).toHaveBeenCalledTimes(1);
     });
 
+    it('join_group self-declared founder → dropped at runner boundary, no store call (P-GROUPROLE-01)', async () => {
+        const groupStore = makeGroupStore();
+        const runner = makeRunner(env, groupStore);
+
+        await runner.executeActions([joinAction({ role: 'founder' })], 103);
+
+        expect(groupStore.joinGroup).not.toHaveBeenCalled();
+        expect(warnSpy).toHaveBeenCalledTimes(1);
+    });
+
     it('leave_group invalid reason → safe drop, no store call', async () => {
         const groupStore = makeGroupStore();
         const runner = makeRunner(env, groupStore);
