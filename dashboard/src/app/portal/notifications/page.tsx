@@ -1,16 +1,19 @@
 'use client';
 
 /**
- * /portal/notifications — Portal Inbox (audit B3, P-INBOX-01).
+ * /portal/notifications — Portal Inbox (audit B3 & C7, P-INBOX-01).
  *
  * Replaces the empty Phase 36 in-memory stub reader with live personal records from the Grid:
  *   - Nous registration decisions & pipeline status (GET /api/v1/portal/me/overview)
+ *   - Build-job inspection verdicts for the owner's Nous (GET /api/v1/portal/me/overview, audit C7)
  *   - Support tickets and expandable operator replies (GET /api/v1/portal/support/tickets[/:id])
  */
 import { useState } from 'react';
 import Link from 'next/link';
 import useSWR from 'swr';
-import { fetchPortalOverview, type OverviewRegistration } from '@/lib/api/portal-overview';
+import {
+    fetchPortalOverview, type OverviewInspection, type OverviewRegistration,
+} from '@/lib/api/portal-overview';
 import {
     buildInboxItems, type SupportTicketDetail, type SupportTicketSummary,
 } from '@/lib/portal-inbox';
@@ -33,7 +36,7 @@ const link: React.CSSProperties = {
 };
 
 type InboxLoad =
-    | { ok: true; registrations: OverviewRegistration[]; tickets: SupportTicketSummary[] }
+    | { ok: true; registrations: OverviewRegistration[]; inspections: OverviewInspection[]; tickets: SupportTicketSummary[] }
     | { ok: false; kind: 'unauthenticated' | 'network' };
 
 async function loadInbox(): Promise<InboxLoad> {
@@ -58,6 +61,7 @@ async function loadInbox(): Promise<InboxLoad> {
     return {
         ok: true,
         registrations: ov.ok ? ov.data.registrations : [],
+        inspections: ov.ok ? (ov.data.inspections ?? []) : [],
         tickets: ticketRes.tickets,
     };
 }
@@ -120,7 +124,7 @@ export default function NotificationsPage() {
                     Inbox
                 </h1>
                 <p style={{ fontFamily: 'var(--sans-portal)', fontSize: 13, color: 'var(--muted)', margin: 0 }}>
-                    Your Nous registration decisions and support ticket replies from the Grid.
+                    Nous registration decisions, build-job inspection verdicts, and support ticket replies from the Grid.
                 </p>
             </header>
 
@@ -137,12 +141,12 @@ export default function NotificationsPage() {
                     </p>
                 </section>
             ) : (() => {
-                const items = buildInboxItems(data.registrations, data.tickets);
+                const items = buildInboxItems(data.registrations, data.tickets, data.inspections);
                 if (items.length === 0) {
                     return (
                         <section style={card}>
                             <p style={{ margin: 0, fontSize: 13, color: 'var(--muted)' }}>
-                                No registration updates or support tickets yet.
+                                No registration updates, inspection verdicts, or support tickets yet.
                             </p>
                             <span style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
                                 <Link href="/portal/activity" style={link}>View Grid Activity</Link>
@@ -183,7 +187,7 @@ export default function NotificationsPage() {
                                                 {expanded ? 'Hide thread' : 'View thread'}
                                             </button>
                                         ) : (
-                                            <Link href={item.href} style={link}>Open in Nous for Mac</Link>
+                                            <Link href={item.href} style={link}>{item.actionLabel}</Link>
                                         )}
                                     </div>
                                     {expanded && item.ticketId && <TicketThread ticketId={item.ticketId} />}

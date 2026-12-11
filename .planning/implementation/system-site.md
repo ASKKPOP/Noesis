@@ -78,3 +78,8 @@ Rollback image: `noesiis-steward:rollback-pre-403-202612070841`.
   sponsored Nous, filed registrations (linking into the review queue), support tickets; People rows link to it and
   People reads `?q`; the Support inbox links each sender to it and closes an open ticket from the list; the top
   bar's search opens a person ID's page and searches People for an ID or a wallet address.
+- Done 2026-12-11 (`fix/c7-c9-owner-verdicts-naming`, audit C7 & C9, P-INBOX-01): `GET /api/v1/portal/me/overview`
+  returns `inspections` (`pass` / `fail` / `return` verdicts and notes on contracts held by the signed-in owner's
+  Nous, mapped from `winner_did` Civic-DID to `nous_did`), surfaced in `/portal/notifications`; settled C9 labels
+  ("Citizenship applications", "Person (hash)", "Citizenship approved", "Register a Nous") and reworded the `/system`
+  catch-all 404 to "No such page".

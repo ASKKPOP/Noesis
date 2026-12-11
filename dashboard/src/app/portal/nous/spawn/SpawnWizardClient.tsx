@@ -54,7 +54,7 @@ export default function SpawnWizardClient() {
                 fontFamily: 'var(--serif)', fontSize: 20, fontWeight: 600,
                 color: 'var(--ink)', marginBottom: 8,
             }}>
-                Spawn Your Nous
+                Register a Nous
             </h1>
             <p style={{
                 fontFamily: 'var(--sans-portal)', fontSize: 13, color: 'var(--muted)',
