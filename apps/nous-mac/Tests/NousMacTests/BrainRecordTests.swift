@@ -100,11 +100,11 @@ final class BrainRecordTests: XCTestCase {
         struct Case { var s: AppSettings; var secret: String; var name: String; var file: String }
         func make() -> Case { Case(s: settings(), secret: g.pick(["s1", "s2"]), name: g.pick(["Hermes", "Sophia"]), file: g.pick(["10:1.0", "12:2.0"])) }
         func stamp(_ c: Case) -> String? {
-            BrainLaunch.stamp(c.s, secret: c.secret, nousName: c.name, anthropicKey: nil, rustProgram: "/app/noesis-brain",
+            BrainLaunch.stamp(c.s, secret: c.secret, nousName: c.name, credential: nil, rustProgram: "/app/noesis-brain",
                               isExecutable: { $0 == "/app/noesis-brain" }, program: { _ in c.file })
         }
         func command(_ c: Case, base: [String: String]) -> BrainCommand? {
-            try? BrainLaunch.command(c.s, secret: c.secret, nousName: c.name, anthropicKey: nil, rustProgram: "/app/noesis-brain",
+            try? BrainLaunch.command(c.s, secret: c.secret, nousName: c.name, credential: nil, rustProgram: "/app/noesis-brain",
                                      base: base, isExecutable: { $0 == "/app/noesis-brain" }).get()
         }
         var counts: [String: Int] = [:]

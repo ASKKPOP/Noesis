@@ -157,4 +157,5 @@ import Verification.ChatFirst
 import Verification.PortalNav
 import Verification.PortalTransfers
 import Verification.MacMyNous
+import Verification.NousCloud
 import Verification.PortalInbox
