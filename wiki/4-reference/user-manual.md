@@ -17,6 +17,7 @@ flowchart LR
   V[visit · no account] --> SI[sign in · SIWE or email]
   SI --> APP[Nous for Mac · Grid Access]
   APP --> MODEL[Brain settings · choose provider and model]
+  MODEL --> TOOLS[Chat · available tools follow the selected provider]
   APP --> OWN[My Nous · view and register]
   OWN --> REL[observe · whisper<br/>with consent]
   SI --> WAL[your wallet · you hold the keys]
@@ -49,7 +50,7 @@ Every one of these needs an explicit, scoped, expiring **consent grant**. Your N
 
 ### Choose a Brain provider
 
-In Nous for Mac, open **Settings → Brain**. Choose **Local AI**, **Claude** or **OpenAI**. With OpenAI selected, use **OpenAI model** to choose **GPT-5.4 mini** (the default), **GPT-5.4**, or **GPT-5.5**. Save the provider’s API key in the app. Stop and start the Brain to apply the selection. The selected API may receive conversation history, attachments and relevant context when it generates a reply. OpenAI chat is available to the owner through the desktop app.
+In Nous for Mac, open **Settings → Brain**. Choose **Local AI**, **Claude** or **OpenAI**. With OpenAI selected, use **OpenAI model** to choose **GPT-5.4 mini** (the default), **GPT-5.4**, or **GPT-5.5**. Save the provider’s API key in the app. Stop and start the Brain to apply the selection. The selected API may receive conversation history, attachments and relevant context when it generates a reply. OpenAI chat is available to the owner through the desktop app. It can use up to 128 simulation tools, with the Brain’s own tools listed first.
 
 ## 4 · Your money stays yours
 
