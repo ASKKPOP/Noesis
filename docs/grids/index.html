@@ -998,11 +998,24 @@ function coreDecks(x0, x1, rs) { const len = x1 - x0, xc = x0 + len * 0.65, fron
 M.spoke = M.hull.clone(); M.spoke.map = M.hull.map.clone(); M.spoke.map.repeat.set(2, 6); M.spoke.map.needsUpdate = true;
 function add(mesh, parent) { mesh.castShadow = true; mesh.receiveShadow = true; (parent || station).add(mesh); return mesh; }
 function put(m, p, r) { if (p) m.position.copy(p); if (r) m.rotation.copy(r); return add(m); }
-function cylX(x0, x1, r, mat, seg) { const m = new T.Mesh(new T.CylinderGeometry(r, r, Math.max(0.1, x1 - x0), seg || 40, 1), mat); m.rotation.z = Math.PI / 2; m.position.x = (x0 + x1) / 2; return add(m); }
+// Roll the end of each spine section and coupling into its cylindrical wall.
+function roundedCylinder(radius, length, segments) {
+  const end = length / 2, fillet = Math.min(0.22 * length, 0.12 * radius);
+  const profile = [new T.Vector2(0, -end)];
+  for (const side of [-1, 1]) {
+    for (let step = 0; step <= 4; step++) {
+      const angle = (side < 0 ? 4 - step : step) * Math.PI / 8;
+      profile.push(new T.Vector2(radius - fillet * (1 - Math.cos(angle)), side * (end - fillet * (1 - Math.sin(angle)))));
+    }
+  }
+  profile.push(new T.Vector2(0, end));
+  return new T.LatheGeometry(profile, segments);
+}
+function cylX(x0, x1, r, mat, seg) { const m = new T.Mesh(roundedCylinder(r, Math.max(0.1, x1 - x0), seg || 40), mat); m.rotation.z = Math.PI / 2; m.position.x = (x0 + x1) / 2; return add(m); }
 function rod(a, b, r, mat, parent, seg) { const d = new T.Vector3().subVectors(b, a); const m = new T.Mesh(new T.CylinderGeometry(r, r, d.length(), seg || 10, 1), mat); m.position.copy(a).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(_up, d.clone().normalize()); return add(m, parent); }
 const COLLAR_LIPS = []; // [position, axis, radius]: a rounded lip at each end of a collar, drawn instanced after the spokes
 function collar(at, dir, r, len, mat, parent) {
-  const m = new T.Mesh(new T.CylinderGeometry(r, r, len, 32, 1), mat); m.position.copy(at); m.quaternion.setFromUnitVectors(_up, dir);
+  const m = new T.Mesh(roundedCylinder(r, len, 32), mat); m.position.copy(at); m.quaternion.setFromUnitVectors(_up, dir);
   for (const sg of [-1, 1]) COLLAR_LIPS.push([at.clone().addScaledVector(dir, sg * len / 2), dir.clone(), r]);
   return add(m, parent);
 }
@@ -1018,7 +1031,7 @@ SECTIONS.forEach((s, si) => {
 // the plant modules: a plain hull box each, banded, joined to the spine by struts; no opening of any kind in the hull
 if (PLANT) PLANT.modules.forEach(m => {
   const n0 = station.children.length, a = m.angleDeg * DEG, rOut = PLANT.floorRadius + 2, rIn = PLANT.floorRadius - PLANT.decks * PLANT.deckHeight - 2, th = rOut - rIn, rot = new T.Euler(a, 0, 0);
-  const box = (L, t, w, mat, x, r) => { const b = put(new T.Mesh(new T.BoxGeometry(L, t, w), mat), radial(r, a, x), rot); b.castShadow = b.receiveShadow = true; return b; };
+  const box = (L, t, w, mat, x, r) => { const b = put(new T.Mesh(roundedHullBox(L, t, w), mat), radial(r, a, x), rot); b.castShadow = b.receiveShadow = true; return b; };
   box(PLANT.length, th, PLANT.width, M.hull, PLANT.xc, (rIn + rOut) / 2);
   const nb = Math.max(2, Math.round(PLANT.length / 18));
   for (let i = 0; i <= nb; i++) box(1.2, th + 0.8, PLANT.width + 0.8, M.hullDark, PLANT.xc - PLANT.length / 2 + 0.6 + (PLANT.length - 1.2) * i / nb, (rIn + rOut) / 2);
@@ -1035,7 +1048,7 @@ function sectionBody(s, si) {
   if (s.name === 'hub') return; // drawn from structure/hub.json
   if (s.name === 'radiators') { // heat from the power plant must be radiated away
     for (let k = 0; k < 4; k++) {
-      const a = k * Math.PI / 2 + Math.PI / 4, wing = new T.Mesh(new T.BoxGeometry(len * 0.6, 0.6, 46 * RS), M.radiator);
+      const a = k * Math.PI / 2 + Math.PI / 4, wing = new T.Mesh(roundedHullBox(len * 0.6, 0.6, 46 * RS), M.radiator);
       const g = new T.Group(); g.rotation.x = a; wing.position.set(xm, 0, 34 * RS); g.add(wing); wing.castShadow = wing.receiveShadow = true; station.add(g);
       rod(new T.Vector3(xm, 0, 0).applyAxisAngle(XAX, a), new T.Vector3(xm, 0, 12 * RS).applyAxisAngle(XAX, a), 1.2, M.truss);
     }
@@ -1050,7 +1063,7 @@ function sectionBody(s, si) {
     const arc = 0.42;
     ringHallAngles(MODEL.halls, s.x0, s.x1).forEach(a => { // the hall's section lit, centred on the hall's own angle
       const m = new T.Mesh(new T.TorusGeometry(48 * RS, 9.25 * RS, 12, 24, arc), M.hallLit); m.position.set(xm, 0, 0); m.rotation.set(0, Math.PI / 2, a + Math.PI / 2 - arc / 2); station.add(m); });
-    for (let k = 0; k < 48; k++) { const a = k / 48 * Math.PI * 2, m = new T.Mesh(new T.BoxGeometry(1.2, 0.5, 1.6), M.amber); m.position.copy(radial((48 + 9.3) * RS, a, xm)); m.lookAt(new T.Vector3(xm, 0, 0)); station.add(m); } // running lights
+    for (let k = 0; k < 48; k++) { const a = k / 48 * Math.PI * 2, m = new T.Mesh(roundedHullBox(1.2, 0.5, 1.6), M.amber); m.position.copy(radial((48 + 9.3) * RS, a, xm)); m.lookAt(new T.Vector3(xm, 0, 0)); station.add(m); } // running lights
     for (let k = 0; k < 4; k++) rod(radial(6 * RS, k * Math.PI / 2 + Math.PI / 4, xm), radial(40 * RS, k * Math.PI / 2 + Math.PI / 4, xm), 1.5, M.truss); // spokes between the halls
   } else if (s.name === 'government_core') { // the sphere holds the Immigration Center: model/src/hall.ts has the same radius and centre
     const xc = s.x0 + len * 0.65;
@@ -1061,10 +1074,10 @@ function sectionBody(s, si) {
     const decks = coreDecks(s.x0, s.x1, RS);
     decks.forEach(d => { cylX(d.x0, d.x1, d.r, M.deck, 64); cylX(d.x1 - Math.min(0.8, (d.x1 - d.x0) / 3), d.x1, d.r + 0.5, M.bronze, 64); });
     if (decks.length) { const d0 = decks[0];
-      for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + Math.PI / 4, mid = (d0.x0 + d0.x1) / 2, arm = new T.Mesh(new T.BoxGeometry(Math.max(2, d0.x1 - d0.x0), 50 * RS, 10 * RS), M.hullDark);
+      for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + Math.PI / 4, mid = (d0.x0 + d0.x1) / 2, arm = new T.Mesh(roundedHullBox(Math.max(2, d0.x1 - d0.x0), 50 * RS, 10 * RS), M.hullDark);
         arm.position.copy(radial(d0.r + 25 * RS, a, mid)); arm.rotation.x = a; add(arm);
-        const port = new T.Mesh(new T.BoxGeometry(Math.max(3, (d0.x1 - d0.x0) * 1.6), 8 * RS, 18 * RS), M.armour); port.position.copy(radial(d0.r + 54 * RS, a, mid)); port.rotation.x = a; add(port); }
-      for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2, m = new T.Mesh(new T.BoxGeometry(0.6, 0.6, 1.4), M.amber); m.position.copy(radial(d0.r + 0.6, a, d0.x0 + 0.4)); m.lookAt(new T.Vector3(d0.x0 + 0.4, 0, 0)); station.add(m); } }
+        const port = new T.Mesh(roundedHullBox(Math.max(3, (d0.x1 - d0.x0) * 1.6), 8 * RS, 18 * RS), M.armour); port.position.copy(radial(d0.r + 54 * RS, a, mid)); port.rotation.x = a; add(port); }
+      for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2, m = new T.Mesh(roundedHullBox(0.6, 0.6, 1.4), M.amber); m.position.copy(radial(d0.r + 0.6, a, d0.x0 + 0.4)); m.lookAt(new T.Vector3(d0.x0 + 0.4, 0, 0)); station.add(m); } }
     ringX(s.x0 + len * 0.81, 36 * RS, 6 * RS, M.hullDark);
   } else {
     cylX(s.x0, s.x1, 12 * RS, M.hull, 48);
@@ -1079,7 +1092,7 @@ for (let k = 0; k <= 3; k++) ringX(HUB.x0 + (HUB.x1 - HUB.x0) * (0.03 + 0.94 * k
 // service block clusters on the hub between the wings (operator 2026-12-04, 3rd reference): outside the hull, clear of
 // the collars and of the wings' spokes
 { const L = HUB.x1 - HUB.x0; for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3 + Math.PI / 6;
-    for (const f of [0.18, 0.24, 0.76, 0.82]) { const x = HUB.x0 + L * f, b = new T.Mesh(new T.BoxGeometry(L * 0.04, 5 * RS, 9 * RS), M.armour); b.position.copy(radial(HUB.radius + 2.5 * RS, a, x)); b.rotation.x = a; add(b); } } }
+    for (const f of [0.18, 0.24, 0.76, 0.82]) { const x = HUB.x0 + L * f, b = new T.Mesh(roundedHullBox(L * 0.04, 5 * RS, 9 * RS), M.armour); b.position.copy(radial(HUB.radius + 2.5 * RS, a, x)); b.rotation.x = a; add(b); } } }
 LBL_SPOTS.push(['hub · gravity generator', new T.Vector3(HUB.gravityGeneratorX, HUB.radius * 1.8, 0)]);
 tagNew(station, HUB_N0, { type: 'hub' });
 const navs = [];
@@ -1184,17 +1197,16 @@ function spokeBody(s, si) {
 }
 // ---------- the wings' hull modules, from exterior/<wing>.json ----------
 // Operator, 2026-12-03 (D-V3-50 draft): "Genesis is in space, not on Earth: no windows, nothing roof, no general Earth
-// building." Every block is a hard-surface armour module bolted to the hull, never a building: a chamfered body (45°
-// cuts, not rounded), on a narrower dark standoff mount (not a plinth), with no setback tiers and no rooftop units.
+// building." Every block is a hard-surface armour module bolted to the hull, never a building: a body with rounded edges, on a narrower dark standoff mount (not a plinth), with no setback tiers and no rooftop units.
 // Its faces are drawn in the shader in metres: armour panel seams of mixed widths (so nothing reads as storeys), one
 // recessed vent grille per side whose cyan glow is the block's `lit` (waste heat of the work behind it, not windows),
-// and a thin cool edge strip under the top chamfer. Colours: light armour, white armour, mid armour, dark machine.
+// and a thin cool edge strip below the top edge. Colours: light armour, white armour, mid armour, dark machine.
 //
 // Rounded box (three.js core has none): six faces of a (2k+2)² grid. Each vertex carries a sign per axis (which half
 // of the box it is in) and a unit offset (its direction on the rounding); the vertex shader places it at
 // sign × (size/2 − r) + offset × r, with the size per instance in metres. So one instanced geometry has true round
 // edges of radius r at every size, and the flat faces stay flat.
-function rbGeometry(k) {
+function rbGeometry(k, size = [1, 1, 1], radius = 0.1) {
   const pos = [], nrm = [], sgn = [], off = [], uv = [], idx = [], n = 2 * k + 2;
   const axis = j => j <= k ? [-1, -(1 - j / k)] : [1, (j - k - 1) / k]; // [sign, provisional offset] along one axis
   const faces = [[0, 1, 2], [1, 2, 0], [2, 0, 1]]; // [normal axis, u axis, v axis], each face once per sign
@@ -1205,7 +1217,7 @@ function rbGeometry(k) {
       sg[na] = s; a[na] = s; sg[ua] = su; a[ua] = au; sg[va] = sv; a[va] = av;
       const l = Math.hypot(a[0], a[1], a[2]), o = [a[0] / l, a[1] / l, a[2] / l];
       sgn.push(...sg); off.push(...o); nrm.push(...o); uv.push(i / (n - 1), j / (n - 1));
-      pos.push(...rbPlace(sg, o, [1, 1, 1], 0.1));
+      pos.push(...rbPlace(sg, o, size, radius));
     }
     for (let i = 0; i < n - 1; i++) for (let j = 0; j < n - 1; j++) {
       const a = base + i * n + j, b = a + n, c = a + 1, d = b + 1;
@@ -1222,6 +1234,13 @@ function rbGeometry(k) {
 function rbPlace(sg, o, size, rad) {
   const r = Math.min(rad, 0.45 * Math.min(size[0], size[1], size[2]));
   return [0, 1, 2].map(i => sg[i] * Math.max(size[i] / 2 - r, 0) + o[i] * r);
+}
+// Bake the same rounded surface for ordinary meshes and for unit boxes with scaled instance matrices.
+function roundedHullBox(width, height, depth, radius = Math.min(2, 0.24 * Math.min(width, height, depth)), segments = 2) {
+  const geometry = rbGeometry(segments, [width, height, depth], radius);
+  geometry.deleteAttribute('rbSign');
+  geometry.deleteAttribute('rbOff');
+  return geometry;
 }
 const CRUST_VS_HEAD = 'attribute vec3 rbSign;\nattribute vec3 rbOff;\nattribute vec3 iSize;\nattribute vec2 iLook;\nuniform float uRad;\nvarying vec3 vLoc;\nvarying vec3 vONrm;\nvarying vec3 vSz;\nvarying vec2 vLook;\n';
 const CRUST_VS_BEGIN = 'float rr = min(uRad, 0.45 * min(iSize.x, min(iSize.y, iSize.z)));\nvec3 transformed = rbSign * max(iSize * 0.5 - vec3(rr), vec3(0.0)) + rbOff * rr;\nvLoc = transformed; vONrm = rbOff; vSz = iSize; vLook = iLook;\n';
@@ -1240,7 +1259,7 @@ const CRUST_FS_COLOR = [
   'float gw = min(2.4, 0.45 * faceW), gh = min(1.2, 0.3 * vSz.y), gy = 0.55 * vSz.y;',
   'float inG = side * step(abs(across), 0.5 * gw) * step(abs(hgt - gy), 0.5 * gh) * step(2.0, vSz.y);',
   'float slat = inG * (1.0 - smoothstep(0.02, 0.05, abs(fract(hgt / 0.15) - 0.5) * 0.15));',
-  // a thin cool edge strip just under the top chamfer, on the sides
+  // a thin cool edge strip just below the top edge, on the sides
   'float toTop = vSz.y - hgt; float strip = side * step(0.12, toTop) * (1.0 - step(0.24, toTop));',
   'diffuseColor.rgb *= 1.0 - 0.32 * seam - 0.22 * topSeam;',
   'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.07, 0.08, 0.10), inG);',
@@ -1465,19 +1484,19 @@ const CRUST = {};
     PICK_PTS.push({ p: at(b.H / 2), info: { type: 'block', a, b, i } });
     // the standoff mount: a dark frame narrower than the module, bolted to the hull (never a wider plinth)
     skirt.push([at(SKIRT_H / 2), q, [Math.max(0.6, b.L - 1.2), SKIRT_H, Math.max(0.6, b.W - 1.2)], [0.18, 0.19, 0.17], 0, seed]);
-    // the module: every wing of the plan draws its form (blockForm); a wing with no form is a chamfered armour body
+    // the module: every wing of the plan draws its form (blockForm); a wing with no form is a rounded armour body
     const form = blockForm(a.id, b, hh); FORMS.push({ wing: a.id, b, parts: form, foot, q, t, n, c });
     if (!form.length) body.push([at(SKIRT_H + (b.H - SKIRT_H) / 2), q, [b.L, b.H - SKIRT_H, b.W], tone, lit, seed]);
   });
-  CRUST.blocks = crustLayer('body', body, 1, 0.5, 0xffffff, true); // first: tests find the crust by its count; k = 1 is a 45° chamfer
+  CRUST.blocks = crustLayer('body', body, 2, 0.9, 0xffffff, true);
   CRUST.tiers = crustLayer('tier', tier, 1, 0.5, 0xffffff, true); // none: no setback tiers on a space module
-  CRUST.skirts = crustLayer('skirt', skirt, 1, 0.15, 0xffffff, false); // the standoff mounts
+  CRUST.skirts = crustLayer('skirt', skirt, 2, 0.16, 0xffffff, false); // the standoff mounts
   CRUST.plant = crustLayer('plant', plant, 1, 0.2, 0xffffff, false); // none: no rooftop units (they had no job)
   station.add(CRUST.blocks, CRUST.tiers, CRUST.skirts, CRUST.plant);
   LOOK_LAYERS.push(CRUST.plant);
   applyLook();
   // the forms, as a few instanced meshes: one per primitive and finish
-  const GEO = { box: new T.BoxGeometry(1, 1, 1) };
+  const GEO = { box: roundedHullBox(1, 1, 1, 0.20) };
   const bins = new Map(), mx = new T.Matrix4(), P = new T.Vector3(), Sc = new T.Vector3(), col = new T.Color();
   FORMS.forEach(f => f.parts.forEach(pt => { const key = pt.p + (pt.glow ? '|glow' : ''); if (!bins.has(key)) bins.set(key, []); bins.get(key).push([f, pt]); }));
   CRUST.forms = [];
@@ -1500,7 +1519,7 @@ const CRUST = {};
 // shows a work light through the blocks (the side band under them carried it before).
 const HULL = { FACE_TALL: 0.5, SIDE_TALL: 1.6, wings: new Map() };
 {
-  const box = new T.BoxGeometry(1, 1, 1), mat = new T.MeshStandardMaterial({ color: 0xffffff, map: plateTexture(), metalness: 0.45, roughness: 0.5 });
+  const box = roundedHullBox(1, 1, 1, 0.10), mat = new T.MeshStandardMaterial({ color: 0xffffff, map: plateTexture(), metalness: 0.45, roughness: 0.5 });
   const glowMat = new T.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
   const X = new T.Vector3(1, 0, 0), LIGHT = new T.Color().setRGB(0.67, 0.54, 0.35, T.SRGBColorSpace);
   const at = (c0, c1, c2, P) => { const m = new T.Matrix4().makeBasis(c0, c1, c2); if (m.determinant() < 0) m.makeBasis(c0, c1, c2.clone().negate()); return m.setPosition(P); };
@@ -1549,7 +1568,7 @@ const DM = { // finishes of the structure detail (colour per instance: the mater
 const DETAIL = (() => {
   const unitDish = new T.LatheGeometry(Array.from({ length: 9 }, (_, i) => new T.Vector2(0.5 * i / 8, 0.25 * (i / 8) * (i / 8))), 24);
   const PRIM = {
-    box: new T.BoxGeometry(1, 1, 1), cyl: new T.CylinderGeometry(0.5, 0.5, 1, 12), tube: new T.CylinderGeometry(0.5, 0.5, 1, 24, 1, true),
+    box: roundedHullBox(1, 1, 1, 0.14, 1), cyl: new T.CylinderGeometry(0.5, 0.5, 1, 12), tube: new T.CylinderGeometry(0.5, 0.5, 1, 24, 1, true),
     cone: new T.CylinderGeometry(0.18, 0.5, 1, 12, 1, true), sphere: new T.SphereGeometry(0.5, 12, 8), dish: unitDish, disc: new T.CircleGeometry(0.5, 24),
   };
   const AX = { out: new T.Quaternion().setFromAxisAngle(XAX, Math.PI / 2), along: new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 0, 1), -Math.PI / 2), across: new T.Quaternion() };
