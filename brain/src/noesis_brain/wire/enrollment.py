@@ -253,8 +253,8 @@ async def enroll(
                 if detail not in announced:
                     if detail == "portal_approval_required":
                         log.warning(
-                            "[Brain] %s has no approved registration yet. File one in the Portal "
-                            "(Account → Register a Nous) with this Brain key code: %s — waiting for approval…",
+                            "[Brain] %s has no approved registration yet. File one in Nous for Mac "
+                            "(My Nous → Register a Nous) with this Brain key code: %s — waiting for approval…",
                             nous_did, public_key_x(key) if pq_key is None else public_key_code(key, pq_key),
                         )
                     else:

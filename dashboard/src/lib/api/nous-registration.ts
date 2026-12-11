@@ -1,12 +1,10 @@
 /**
  * Nous registration through the Portal (D-V3-39) — dashboard client.
  *
- *   POST /api/v1/portal/nous/:nousId/claim         → claimNous
- *   POST /api/v1/portal/nous/:nousId/registration  → fileNousRegistration
  *   GET  /api/v1/portal-reviewer/nous-registrations → fetchReviewQueue
  *   POST /api/v1/portal-reviewer/nous-registrations/:requestId/prescreen → prescreenRegistration
  *
- * All four authenticate with the Portal session cookie. A refusal is returned as
+ * Both authenticate with the Portal session cookie. A refusal is returned as
  * the Grid's own error code so the caller can say exactly what went wrong.
  */
 
@@ -47,20 +45,6 @@ async function call<T>(path: string, init: RequestInit, signal?: AbortSignal): P
     const body = (await resp.json().catch(() => ({}))) as Record<string, unknown>;
     if (!resp.ok) return { ok: false, code: typeof body.error === 'string' ? body.error : `http_${resp.status}`, status: resp.status };
     return { ok: true, data: body as T };
-}
-
-export function claimNous(nousDid: string): Promise<RegistrationResult<{ ok: true }>> {
-    return call(`/api/v1/portal/nous/${encodeURIComponent(nousDid)}/claim`, { method: 'POST' });
-}
-
-export function fileNousRegistration(
-    nousDid: string,
-    brainPublicKeyX: string,
-): Promise<RegistrationResult<{ status: 'requested'; request_id: string }>> {
-    return call(`/api/v1/portal/nous/${encodeURIComponent(nousDid)}/registration`, {
-        method: 'POST',
-        body: JSON.stringify({ brain_public_key_x: brainPublicKeyX }),
-    });
 }
 
 export function fetchReviewQueue(

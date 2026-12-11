@@ -24,6 +24,7 @@ const NAV = readFileSync(join(ROOT, 'dashboard', 'src', 'lib', 'portal-nav.ts'),
 const ENTRY_PAGES = new Map([
     ['/portal/auth', 'the sign-in page: top bar "Sign in" / "Join" and every gated redirect'],
     ['/portal/auth/google', 'Google sign-in return address'],
+    ['/portal/chat', 'founding Nous conversations linked from Help, onboarding and public profiles'],
     ['/portal/onboard', 'PortalShell sends a first-time person here before any page'],
 ]);
 

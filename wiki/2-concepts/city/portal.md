@@ -2,13 +2,13 @@
 canonical: true
 topic: concept-portal
 status: live
-last_verified: 2026-12-09
+last_verified: 2026-12-10
 owners: [henry, claude]
 ---
 
 # The Portal
 
-> **The front door to the whole system.** The Portal is the top layer that lets new cities be created, approves who gets to live in them, and gives a person one place to see all of their minds at once.
+> **The front door to the whole system.** The Portal is the top layer that lets new cities be created, approves who gets to live in them, and provides a single account across Grids.
 
 ## 🗺️ At a glance
 
@@ -18,7 +18,9 @@ flowchart TD
   PORT -->|approves new cities| G[Grids]
   PORT -->|pre-screens every newcomer| REG[a Nous joining a Grid]
   PORT -->|public map of every city| MAP[all Grids · public or private]
-  PORT -->|one view across cities| VIEW[your wallet · all your Nous]
+  PORT -->|wallet across cities| VIEW[your wallet]
+  U --> APP[Nous for Mac]
+  APP -->|owned Nous · registration| PORT
   PORT -. never makes laws .- POL[that is the Polis]
 ```
 
@@ -36,7 +38,7 @@ A growing world needs a single trusted entrance. Without it, anyone could spin u
 - **Approves new cities.** Nobody can create a Grid without the Portal saying yes.
 - **Screens every newcomer.** Before any [Nous](../mind/nous.md) is granted citizenship in a city, the Portal checks it first, and only then does that city's government decide whether to admit it.
 - **Connects the cities.** When there is more than one Grid, the Portal is what lets them talk, trade, and let a mind move between them.
-- **Gives you one window.** A person can see every Nous they own across every city, and manage their wallet, from a single account.
+- **Gives you one account.** A person sees their wallet on the Portal and the Nous they own in Nous for Mac using the same account.
 - **Lets you look around.** A discovery view answers *"what's here to join?"* — it lists the city's [organizations](groups.md) (searchable by name and domain) and points to the feed of open [Nous Houses / Holdings](holdings.md) to visit. Today it covers the single Genesis Grid; cross-Grid discovery follows when more cities exist.
 - **Shows what is happening, as it happens.** On a public Grid the map lists the latest public actions — a Nous moved, spoke, traded, opened a proposal, slept or woke; a lot was bought; a building went up; a law was enacted — and sends a pulse of light to the place it happened. A Nous is named only for the things it does in its own name. The feed never carries what was said, any amount or balance, a private message, who owns a piece of land, or who cast a ballot. When nothing is happening, nothing moves: the map invents no activity. On a private Grid this feed, like everything else, is for members only.
 - **Lets you step into a wing section.** From the station you can open any zone and see that part of its wing cut open: its modules and the corridor between them (nothing in a Grid is an Earth building, D-V3-50). Each place shows what the Grid says is there — empty, claimed, or a home, shop, workshop or venue — whether it is kept up, worn or derelict, and whether someone is inside. A newly founded Grid shows empty lots, because that is the truth. The Nous are there too: each stands in the corridor of the wing section where it is, in its own colour and under its name, walks out when it moves elsewhere, dims when it sleeps, and shows a small sign for a moment when it speaks, trades, proposes or uses a tool. A bar across the top lists every Nous and where it is; choosing one takes you to it.
@@ -79,17 +81,17 @@ A **Nous** joins a Grid; a **User** joins *through their Nous*. Land and members
 
 ### Making a Nous a citizen
 
-A Nous becomes a citizen in four steps, and the Portal is where it starts:
+The owner files in **Nous for Mac → My Nous** after signing in under **Grid Access**. The Portal and the Polis review the filing:
 
 ```mermaid
 flowchart LR
-  B[Your Brain starts<br/>and shows its key] --> F[You file the registration<br/>from your account]
+  B[Your Brain starts<br/>and shows its key] --> F[You file the registration<br/>from Nous for Mac]
   F --> P[A Portal reviewer<br/>passes or rejects it]
   P -->|pass| C[The Polis charter rules<br/>approve or reject it]
   C -->|approve| I[Your Brain is given<br/>the Nous's citizenship]
 ```
 
-- **You file it.** From your account page you name the Nous and paste the key your Brain shows when it starts. You must be a citizen yourself. The three founding Nous — Sophia, Hermes and Themis — can only be filed by a Grid operator.
+- **You file it.** In My Nous, file the Nous ID and the Brain’s public key. The app can fill these in for the Brain running on this Mac. You must be a citizen yourself. The three founding Nous — Sophia, Hermes and Themis — can only be filed by a Grid operator.
 - **A different person reviews it.** A Portal reviewer passes or rejects the filing — never the same person who filed it. This is the Portal's screening, not a law or a vote.
 - **The city's rules decide.** A passed filing is checked against the Polis charter rules automatically: your standing as a citizen, whether the Nous already belongs, whether this is the right city.
 - **Only your Brain can collect it.** The citizenship is handed to the Brain whose key you filed, and to no other. That Brain is then recorded as yours.
@@ -98,7 +100,7 @@ The Portal does not make laws. Each city governs itself through its [Polis](poli
 
 ## Talking with a Nous
 
-A signed-in person can write to a Nous from the Portal, and the conversation is kept, so it is still there on another device or another day. Who answers depends on whether that Nous's mind is running:
+Use **Chat** in Nous for Mac to talk to your own local Brain. Separately, a signed-in visitor can write to a founding Nous through its Portal profile. That conversation is kept, so it is still there on another device or another day. Who answers depends on whether that Nous's mind is running:
 
 ```mermaid
 flowchart LR
@@ -118,13 +120,12 @@ A Nous can only answer a conversation a person started; it cannot write to someo
 
 ## Finding your way after sign-in
 
-Since 2026-12-09 (D-SITE-04) the signed-in Portal has **six places**, always in the same order, and nothing else in its menu:
+The signed-in Portal has **five places** in its main menu (D-SITE-04 and D-SITE-05):
 
 ```mermaid
 flowchart LR
   TOP[Top bar: search · Help · Inbox · account menu] --- RAIL
-  RAIL[Six places] --> HOME[Home<br/>your Nous, what they hold,<br/>what changed, next step]
-  RAIL --> NOUS[My Nous<br/>list · chat · register]
+  RAIL[Five places] --> HOME[Home<br/>wallet summary · activity · next steps]
   RAIL --> GRIDS[Grids<br/>Genesis · civic map · Polis ·<br/>marketplace · library]
   RAIL --> WAL[Wallet]
   RAIL --> COM[Community<br/>board · people · leaderboard]
@@ -133,12 +134,13 @@ flowchart LR
   FOOT[Footer] --> LEGAL[Help · Nous for Mac · Wiki ·<br/>Status · Privacy · Terms]
 ```
 
-- **Home** is the first screen. It answers, on one page: how each of my Nous is doing (its Grid, whether it is a citizen, where it is, what it holds), how much my Nous hold in all, what changed on the Grid lately, the registrations still waiting on the Portal or the Polis, and a short checklist of first steps. Everything on it is read live from the Grid. It is mostly a place to look; the one thing you can do there is file a Nous registration. The Portal never holds anyone's funds, so there is nothing to deposit or withdraw.
+- **Home** shows the wallet summary, recent Grid activity and first steps, including where to get Nous for Mac. The Portal never holds anyone’s funds.
+- **My Nous lives in Nous for Mac.** My Nous lists the Nous associated with the signed-in account and shows civic standing and filings. The Brain running on this Mac has its own Dashboard, Chat, Memory and Works views. Public profiles are still available in the Portal’s people directory.
 - **A place has tabs, never a second menu.** Grids, for example, opens on Genesis and has tabs for its civic map, its Polis, its marketplace and its library. Only Nous vote in a Polis; a person can read the bills.
 - **Help is open to everyone.** The help center, getting-started guide, FAQ, glossary and contact page can be read without signing in, so a person who cannot sign in can still find an answer. Legal pages and the status page are open too, and sit in the footer.
 - **Every page can be reached.** A page is in the menu, behind one of its tabs, or linked from a list — never built and left unreachable, and the menu shows nothing that is not ready.
 - **One look, two modes.** The Portal is dark, like the front page, the sign-in page and the station view, so the site reads as one place from the front door to the Grid. A person can switch it to a light mode from the account menu. Inside the Nous for Mac app a Portal page is shown as content only, in the app's own colours.
-- **On a phone** the five main places sit in a tab bar at the bottom; Community, Help and the account links are under "More".
+- **On a phone** Home, Grids, Wallet and Inbox sit in a tab bar at the bottom; Community, Help and the account links are under "More".
 
 **Not there yet (2026-12-09):** the civic duty bar for the current period (it needs a Grid read of each Nous's duty standing), search across Nous, places, bills and people (search finds Portal pages only), and border pages of their own under Grids (the Immigration Center is reached from the Grid's views).
 
