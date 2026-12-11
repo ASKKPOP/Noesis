@@ -928,7 +928,7 @@ impl Brain {
         (ChatAnswer::Reply(reply_text), actions)
     }
 
-    /// The plain chat of a model that cannot use tools: one reply, with `NO_TOOLS_NOTE` under it. `history` is
+    /// The plain chat of a model that cannot use tools: the reply includes `NO_TOOLS_NOTE`. `history` is
     /// the tool chat's, already compacted for a larger prompt than this one (P-COMPACT-09).
     async fn chat_without_tools(&self, request: &ChatRequest, history: &[(chat::Role, String)], system: String) -> (ChatAnswer, Vec<Value>) {
         let prompt = chat::prompt(&self.nous.psyche.name, history, &request.text);
@@ -946,10 +946,7 @@ impl Brain {
             Err(Failure::Crash(_)) => return (ChatAnswer::Crash, Vec::new()),
         };
         let Value::Str(text) = &reply.text else { return (ChatAnswer::Crash, Vec::new()) };
-        let reply_text = match strip(text) {
-            "" => chat::NO_TOOLS_NOTE.to_string(),
-            said => format!("{said}\n\n{}", chat::NO_TOOLS_NOTE),
-        };
+        let reply_text = chat::with_no_tools_note(strip(text));
         lock(&self.thymos).decay();
         let content = chat::memory_content(&request.text, &reply_text);
         if self.with_memory(|conn| store::record_event(conn, &content, &self.did, 0, &now_isoformat())).is_err() {

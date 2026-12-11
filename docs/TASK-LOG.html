@@ -65,6 +65,15 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>2026-12-11 · Visual and fuller answers in Nous for Mac</h2>
+  <p class="sub">Class B for diagram decoding and display selection. A visual request can return a parcel schematic or a step-by-step flowchart. Class C for the removal of the fixed sentence limit in the Rust Brain prompt.</p>
+  <table>
+    <tr><th>Property</th><th>TLA+ (TLC 1.7.4)</th><th>Lean theorem</th><th>Generated tests</th><th>Deliberate defect caught</th></tr>
+    <tr><td>P-CHATVIZ-01</td><td rowspan="2">Three Boolean checks and two prose values. Two runs each reached 17 distinct states out of 273 generated. Depth 3.</td><td><code>showsDiagramWithProse</code></td><td>2,000 valid inputs × 2 Swift seeds</td><td>Removing the terminal fence hypothesis left the Lean proof incomplete.</td></tr>
+    <tr><td>P-CHATVIZ-02</td><td><code>keepsMalformedReply</code></td><td>2,000 invalid inputs × 2 Swift seeds</td><td>TLC caught acceptance of a nonterminal block. Swift caught acceptance of an oversized block.</td></tr>
+  </table>
+  <p class="note">SwiftUI rendered both diagram types with local fixtures. The model chooses the content of each diagram.</p>
+
   <h2>2026-12-10 · Repair OpenAI chat on the Grid</h2>
   <p class="sub">Class B. An attached Brain offered 168 tools. OpenAI Chat Completions accepts at most 128. The Brain sends the first 128 tools and checks model calls against that request’s tool list.</p>
   <table>

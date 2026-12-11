@@ -2,8 +2,8 @@
 //! `BrainHandler.local_chat` in the Python Brain).
 //!
 //! The request is checked before the model is asked; the texts of the 400 answers are
-//! Python's. The prompt and the memory a turn leaves are written character for character
-//! as Python writes them (`brain/parity/fixtures/local_chat.json`).
+//! Python's. The memory a turn leaves follows `brain/parity/fixtures/local_chat.json`.
+//! The Rust chat prompt also supports visual replies in Nous for Mac.
 
 use noesis_brain::json::{self, Value};
 use noesis_brain::pytext::strip;
@@ -109,11 +109,24 @@ pub fn transcript(name: &str, history: &[(Role, String)], text: &str) -> String 
     lines.join("\n")
 }
 
+/// Match the depth to what the human asked.
+pub const REPLY_STYLE: &str = "Answer simple questions directly. For explanations, tradeoffs, or multi-part questions, give enough detail to cover the reasoning, relevant evidence, and all requested parts.";
+
+/// Optional reply format rendered by Nous for Mac.
+pub const VISUAL_REPLY_NOTE: &str = r#"If the human explicitly asks for a visual, give a prose answer first.
+Then append one final block with ```nous-visual and ``` on their own lines and one JSON object between them. Put nothing after the closing fence.
+For a process or diagram, use {"kind":"flow","title":"Review","steps":["Complaint","Review","Decision"]} with 2 to 8 steps in order.
+For a Grid parcel location or request to show one, use {"kind":"parcel","title":"B-01-d1","ring":2,"sector":0,"level":0,"details":["Genesis Business","Open venue"]}.
+Ring and level are integers from 0 to 99. Sector is a number in degrees, at least 0 and less than 360. Details are 0 to 6 labels.
+Use plain text for the title and all labels, 1 to 120 UTF-8 bytes each. For a parcel map, read civic_parcel when available and draw only coordinates confirmed by the Grid.
+A parcel map is a schematic. If you cannot verify the location or the requested visual does not fit either format, reply in prose only.
+For ordinary replies, use prose only."#;
+
 /// The prompt `local_chat` gives the model: the conversation so far, then what to do.
 pub fn prompt(name: &str, history: &[(Role, String)], text: &str) -> String {
     format!(
         "Your human is talking with you privately, on their own machine. The conversation so far:\n\n{}\n\n\
-         Reply to their last message in character as {name}. Plain prose, 1-4 sentences. Give only your reply.",
+         Reply to their last message in character as {name}. {REPLY_STYLE}\n\n{VISUAL_REPLY_NOTE}",
         transcript(name, history, text)
     )
 }
@@ -123,7 +136,7 @@ pub fn prompt(name: &str, history: &[(Role, String)], text: &str) -> String {
 pub fn tool_prompt(name: &str, history: &[(Role, String)], text: &str, on_grid: bool) -> String {
     format!(
         "Your human is talking with you privately, on their own machine. The conversation so far:\n\n{}\n\n\
-         Use your {} tools if their last message needs it, then reply in character as {name}. Plain prose, 1-4 sentences. Give only your reply.",
+         Use your {} tools if their last message needs it, then reply in character as {name}. {REPLY_STYLE}\n\n{VISUAL_REPLY_NOTE}",
         transcript(name, history, text),
         if on_grid { "Grid" } else { "own" }
     )
@@ -132,12 +145,29 @@ pub fn tool_prompt(name: &str, history: &[(Role, String)], text: &str, on_grid: 
 /// `CHAT_OWN_TOOLS_NOTE`, added to the system prompt of a chat turn off a Grid (or whose Grid
 /// catalog cannot be read) in place of [`tools_note`].
 /// `CHAT_RECAP_NOTE`, `CHAT_PLAN_NOTE`: added after either note on a turn with tools.
-pub const RECAP_NOTE: &str = " When you finish a job you did with tools, end with a short recap: what is now true and what is not done.";
+pub const RECAP_NOTE: &str = " When you finish a job you did with tools, include a short recap in your prose before any visual block: what is now true and what remains to do.";
 /// `CHAT_RESEARCH_NOTE`: added after either note when the turn has the built-in research tools
 /// (owner 2026-12-06).
 pub const RESEARCH_NOTE: &str = " You can also search the web, read web pages and run Python code with your research tools: use them when your human asks for something that needs them, and report what they returned, never what you guess they would.";
-/// `CHAT_NO_TOOLS_NOTE`: added under the reply when the model cannot use tools.
+/// `CHAT_NO_TOOLS_NOTE`: shown when the model cannot use tools.
 pub const NO_TOOLS_NOTE: &str = "(My model cannot use tools, so I only talked: I looked nothing up and did nothing.)";
+
+/// Ordinary replies keep the note at the bottom. A visual fence must remain terminal.
+pub(crate) fn with_no_tools_note(reply: &str) -> String {
+    if reply.is_empty() {
+        return NO_TOOLS_NOTE.to_string();
+    }
+    // Match the desktop's newline separators, including CRLF and pasted Unicode text.
+    let mut lines = reply.rsplit(['\n', '\r', '\u{000b}', '\u{000c}', '\u{0085}', '\u{2028}', '\u{2029}']);
+    let has_terminal_visual = lines.next() == Some("```")
+        && lines.take_while(|line| line.trim_end() != "```").any(|line| line == "```nous-visual");
+    if has_terminal_visual {
+        format!("{NO_TOOLS_NOTE}\n\n{reply}")
+    } else {
+        format!("{reply}\n\n{NO_TOOLS_NOTE}")
+    }
+}
+
 pub const PLAN_NOTE: &str = " For a job of three or more steps, show them with plan_set before you start (in the same turn as your first tool is fine) and send the list again as steps finish.";
 
 pub const OWN_TOOLS_NOTE: &str = "\n\nYou can look after your own goals, memories and reminders with your own tools. Your Grid tools \

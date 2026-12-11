@@ -2,8 +2,8 @@
 //! generated chats: any run of own-tool calls ended by a text, Ollama's "does not support tools" or
 //! another failure; on a Grid or off it; streamed or not; any plain answer.
 //!
-//! A model refused tools before any tool ran gets one plain call and its answer with the note under it
-//! (the note alone when it says nothing): no tool, no action. A refusal after a tool ran, or any other
+//! A model refused tools before any tool ran gets one plain call and its answer with the note
+//! (the note alone when it says nothing). The note precedes a reply with a terminal visual block. A refusal after a tool ran, or any other
 //! failure, is a failed turn: no plain call, no memory of an exchange. A model that uses tools never
 //! gets the note.
 //!
@@ -53,8 +53,24 @@ fn end() -> impl Strategy<Value = End> {
     ]
 }
 
-fn said() -> impl Strategy<Value = String> {
-    prop_oneof![Just(String::new()), Just("   ".to_string()), Just(" hello ".to_string()), "[ a-zA-Z\n.é]{0,40}"]
+fn said() -> impl Strategy<Value = (String, bool)> {
+    prop_oneof![
+        Just((String::new(), false)),
+        Just(("   ".to_string(), false)),
+        Just((" hello ".to_string(), false)),
+        "[ a-zA-Z\n.é]{0,40}".prop_map(|text| (text, false)),
+        (
+            "[a-zA-Zé가-힣]{1,20}",
+            "[a-zA-Zé가-힣]{1,20}",
+            prop::sample::select(vec!["\n", "\r\n", "\r", "\u{2028}", "\u{2029}"]),
+            any::<bool>(),
+        )
+            .prop_map(|(first, second, newline, terminal)| {
+                let data = json!({"kind": "flow", "title": "Review", "steps": [first, second]});
+                let tail = if terminal { "  \t\n" } else { "\nText after the block." };
+                (format!("Here is the process.{newline}{newline}```nous-visual{newline}{data}{newline}```{tail}"), terminal)
+            }),
+    ]
 }
 
 fn rounds() -> impl Strategy<Value = Vec<Vec<&'static str>>> {
@@ -107,9 +123,9 @@ fn kind(e: &Value) -> String {
 #[test]
 fn p_chatnotool_01_a_model_without_tools_says_so() {
     let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
-    let seen: [Cell<usize>; 4] = Default::default(); // noted, tools, failed, refused after a tool
+    let seen: [Cell<usize>; 5] = Default::default(); // noted, tools, failed, refused after a tool, visual fallback
     runner("P-CHATNOTOOL rust")
-        .run(&(rounds(), end(), said(), any::<bool>(), any::<bool>()), |(rounds, end, said, on_grid, streamed)| {
+        .run(&(rounds(), end(), said(), any::<bool>(), any::<bool>()), |(rounds, end, (said, terminal_visual), on_grid, streamed)| {
             rt.block_on(async {
                 let stub = Stub::start(&script(&rounds, &end, &said)).await;
                 let dir = tempfile::tempdir().unwrap();
@@ -157,6 +173,10 @@ fn p_chatnotool_01_a_model_without_tools_says_so() {
                         seen[0].set(seen[0].get() + 1);
                         let want = match said.trim() {
                             "" => NO_TOOLS_NOTE.to_string(),
+                            t if terminal_visual => {
+                                seen[4].set(seen[4].get() + 1);
+                                format!("{NO_TOOLS_NOTE}\n\n{t}")
+                            }
                             t => format!("{t}\n\n{NO_TOOLS_NOTE}"),
                         };
                         prop_assert!(matches!(&answer, ChatAnswer::Reply(t) if *t == want), "{:?}", want);
