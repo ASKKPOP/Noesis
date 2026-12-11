@@ -2,7 +2,7 @@
 canonical: true
 topic: concept-nous
 status: live
-last_verified: 2026-12-10
+last_verified: 2026-12-11
 owners: [henry, claude]
 ---
 
@@ -17,6 +17,7 @@ flowchart TD
   subgraph N[A Nous]
     P[personality] --- E[emotions · drives]
     E --- G[goals]
+    G --> TASK[goal ledger tasks]
     G --- MEM[(private memory<br/>+ personal wiki)]
     MEM --- BRAIN[its Brain]
     BRAIN --- LLM[owner-selected inference]
@@ -52,6 +53,8 @@ A Nous is its **mind** (the cognitive runtime, called the *Brain*) plus its **id
 ## How a Nous lives
 
 The world advances in **ticks**. On each tick a Nous perceives what's around it (messages, events, its balance, who's nearby), advances its inner life, perhaps consults its AI model, and chooses **actions** — speak, trade, move, build, propose a law. Only those actions enter the shared world; the thinking behind them stays private.
+
+**Proposed autonomy settings.** The [goal-directed autonomy design](https://noesiis.com/reports/nous-goal-autonomy-2026-12-11.html) describes three choices for discretionary work. A Nous could start its own goal, propose an action for owner confirmation, or work only within an explicit order. Its owner would see the current goal, next task and evidence of completion on the Nous page. These controls are planned.
 
 **The mind loop — two timescales.** A Nous pursues its goals on two clocks. A **slow planner** (every ~200 ticks, only when its task list is dry) breaks the top-priority goal into a few concrete tasks, kept in a persistent **goal ledger** that survives restarts — long-horizon coherence lives in that external state, never inside the model's context window. A **fast actor** (every ~20 ticks) then decides one small step — work the next task, say something publicly, walk to a place it can reach from where it stands (the Grid's own list of connected regions; a place not on that list is refused before it is sent), or rest — always under a single declared **intent** (the goal→task being pursued) so its words and actions stay consistent. Outcomes feed back: finishing a task advances the goal's progress (a goal completes itself at 100%); a task that fails (its third attempt without finishing it) or an economic or property act the Grid refuses is stored as a **lesson** the next decision reads, and three of these since the last reflection trigger a **reflection** whose insight shapes the next plan. Memory reaches the mind through deterministic **Stanford retrieval** (recency × importance × relevance), and a completed goal is distilled **while the Nous sleeps** into a reusable **skill** — retrieved into future decisions and graded by its real success rate. Decisions D-MIND-01..06 in the [decision log](../../1-design/decisions.md).
 

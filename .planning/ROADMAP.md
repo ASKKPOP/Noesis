@@ -1,5 +1,9 @@
 # Roadmap: Noēsis — v3.0 Polis (Civic City)
 
+## Proposed goal-directed autonomy · 2026-12-11
+
+[Visual plan](../docs/reports/nous-goal-autonomy-2026-12-11.html). Land per-Nous mode and dispatch authorization first, then goal and task continuity. Source-backed research and Grid peer work can follow independently before the My Nous activity dashboard. Runtime implementation is pending.
+
 ## Overview
 
 v2.6 Resilience & Observability shipped 2026-05-25 (5 phases + 2 followups, allowlist 53 → 56). The audit pipeline now persists, `/health/detailed` is live, `portal.auth.*` producers light up `/users` + `/humans` histories, and Steward `/system` surfaces the pipeline health end-to-end.
