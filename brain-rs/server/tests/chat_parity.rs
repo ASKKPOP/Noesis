@@ -3,6 +3,7 @@
 //! model server, byte for byte apart from the desktop chat guidance, and every reply or
 //! failure read the same way.
 
+mod desktop_chat_fixture;
 mod stub;
 
 use std::sync::Arc;
@@ -12,13 +13,13 @@ use axum::http::Request;
 use http_body_util::BodyExt;
 use noesis_brain::identity::nous_did;
 use noesis_brain_server::brain::{Brain, Settings};
-use noesis_brain_server::chat::{RECAP_NOTE, REPLY_STYLE, VISUAL_REPLY_NOTE};
 use noesis_brain_server::env::llm_settings;
 use noesis_brain_server::http::{router, App};
 use noesis_brain_server::transcribe::Cohere;
 use noesis_brain_server::llm::{Adapter, Claude, Failure, Ollama, Options, Outcome, Reply, Router};
 use rusqlite::Connection;
 use serde_json::{json, Value as J};
+use desktop_chat_fixture::desktop_chat_requests;
 use stub::{closed_port_url, from_json, mask_now, to_json, Stub};
 use tower::ServiceExt;
 
@@ -180,27 +181,6 @@ fn request(req: &J) -> Request<Body> {
         builder = builder.header("Content-Length", body.len());
     }
     builder.body(Body::from(body)).unwrap()
-}
-
-/// The desktop chat guidance is Rust-specific. Compare the rest of the wire exchange to Python.
-fn desktop_chat_requests(recorded: &J) -> J {
-    let escape = |text: &str| {
-        let encoded = serde_json::to_string(text).unwrap();
-        encoded[1..encoded.len() - 1].to_string()
-    };
-    let reply_style = escape(&format!("{REPLY_STYLE}\n\n{VISUAL_REPLY_NOTE}"));
-    let recap = escape(RECAP_NOTE);
-    let mut expected = recorded.clone();
-    for request in expected.as_array_mut().unwrap() {
-        if request["method"] != "POST" {
-            continue;
-        }
-        let body = request["body"].as_str().unwrap();
-        request["body"] = J::String(body
-            .replace("Plain prose, 1-4 sentences. Give only your reply.", &reply_style)
-            .replace(" When you finish a job you did with tools, end with a short recap: what is now true and what is not done.", &recap));
-    }
-    expected
 }
 
 #[tokio::test]
