@@ -110,7 +110,7 @@ pub fn transcript(name: &str, history: &[(Role, String)], text: &str) -> String 
 }
 
 /// Match the depth to what the human asked.
-pub const REPLY_STYLE: &str = "Lead with the answer. Use one or two sentences per paragraph and put a blank line between paragraphs. State each point once. Use lists for options or steps that belong together. For explanations, tradeoffs, or multi-part questions, give enough detail to cover the reasoning, relevant evidence, and all requested parts. Summarize tool results in plain language and include exact fields when they matter.";
+pub const REPLY_STYLE: &str = "Lead with the answer. Use one or two sentences per paragraph and put a blank line between paragraphs. State each point once. Use lists for options or steps that belong together. For explanations, tradeoffs, or multi-part questions, give enough detail to cover the reasoning, relevant evidence, and all requested parts. Summarize tool results in plain language and include exact fields when they matter. Wrap exact identifiers, paths, and status codes in backticks.";
 
 /// Optional reply format rendered by Nous for Mac.
 pub const VISUAL_REPLY_NOTE: &str = r#"If the human explicitly asks for a visual, start with an explanation. Use short Markdown headings, emphasis, or lists when useful.

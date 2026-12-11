@@ -471,20 +471,42 @@ private struct PlanList: View {
     let steps: [PlanStep]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            ForEach(Array(steps.enumerated()), id: \.offset) { _, s in
-                HStack(spacing: 6) {
-                    Image(systemName: s.state == .done ? "checkmark.circle.fill" : (s.state == .doing ? "circle.dotted" : "circle"))
-                        .foregroundStyle(s.state == .done ? Color.secondary : coral)
-                    Text(s.text).strikethrough(s.state == .done)
+        VStack(alignment: .leading, spacing: 2) {
+            ForEach(Array(steps.enumerated()), id: \.offset) { _, step in
+                let active = step.state == .doing
+                let (icon, status): (String, Text) = switch step.state {
+                case .done: ("checkmark.circle", Text("Completed"))
+                case .doing: ("circle.inset.filled", Text("In progress"))
+                case .todo: ("circle", Text("Upcoming"))
                 }
-                .font(.caption)
-                .foregroundStyle(s.state == .todo ? Color.secondary.opacity(0.7) : Color.secondary)
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: icon)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(active ? coral : Color.secondary)
+                        .frame(width: 18)
+                        .padding(.top, 2)
+                    Text(verbatim: step.text)
+                        .font(.callout.weight(active ? .semibold : .regular))
+                        .foregroundStyle(step.state == .done ? .secondary : .primary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 6)
+                .background(active ? coral.opacity(0.12) : Color.clear, in: RoundedRectangle(cornerRadius: 7))
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(verbatim: step.text))
+                .accessibilityValue(status)
             }
         }
-        .padding(.horizontal, 10).padding(.vertical, 7)
-        .background(Color.secondary.opacity(0.07), in: RoundedRectangle(cornerRadius: 8))
-        .accessibilityElement(children: .combine)
+        .padding(8)
+        .frame(maxWidth: 640, alignment: .leading)
+        .background(Color.secondary.opacity(0.06), in: RoundedRectangle(cornerRadius: 12))
+        .overlay {
+            RoundedRectangle(cornerRadius: 12).strokeBorder(Color.secondary.opacity(0.2))
+        }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .contain)
     }
 }
 
