@@ -1,20 +1,22 @@
 'use client';
 
 /** /system/grid/nous — every Nous on the Grid (GET /api/v1/grid-manager/nous), deleted ones included. Read-only. */
+import { Suspense } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { PageHeader, StatusTag } from '@/components/system';
 import { AsOf, ListSearch, Loaded, PartCard, useListState } from '@/components/system-grid/parts';
 import { NOUS_TONE, nousHref } from '@/components/system-grid/nous';
 import { useSystemData } from '@/lib/use-system-data';
 import { formatWei, oversightPath, type ListResponse, type NousItem } from '@/lib/grid-oversight';
 
-export default function GridNousPage() {
-    const list = useListState();
+function GridNousList() {
+    const urlQ = useSearchParams()?.get('q') ?? '';
+    const list = useListState(urlQ);
     const { data, mutate } = useSystemData<ListResponse<NousItem>>(oversightPath('nous', { q: list.q, offset: list.offset }));
 
     return (
         <>
-            <PageHeader title="Nous" description="Every Nous on this Grid, with its standing. Open one to see its record and recent activity." />
             <ListSearch q={list.q} onSearch={list.search} label="Search by name, ID, region or status" />
             <Loaded result={data} retry={() => void mutate()}>
                 {(d) => (
@@ -41,6 +43,17 @@ export default function GridNousPage() {
                     </>
                 )}
             </Loaded>
+        </>
+    );
+}
+
+export default function GridNousPage() {
+    return (
+        <>
+            <PageHeader title="Nous" description="Every Nous on this Grid, with its standing. Open one to see its record and recent activity." />
+            <Suspense fallback={<p className="text-sm" style={{ color: 'var(--sys-muted)' }}>Reading the Grid…</p>}>
+                <GridNousList />
+            </Suspense>
         </>
     );
 }

@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>system.noesiis.com ease-of-use audit, 2026-12-10</title>
+<meta name="description" content="Read-only audit of the admin site and the people and Nous paths around it: four blocking bugs, duplicates, unneeded parts, complicated flows, and a fix order.">
+<style>
+:root{--bg:#FAF9F5;--panel:#fff;--ink:#09090B;--ink2:#52525B;--muted:#6a6a73;--rule:#E4E4E7;
+--terra:#D97757;--terra-d:#C06640;--terra-t:#FFF0E8;--terra-x:#A84A28;--side:#1E1C1A;--side-t:#C8C0B8;
+--ok:#15803D;--warn:#B45309;--bad:#B91C1C;--info:#2563EB;--code:#F4F1EA}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "DM Sans",-apple-system,"Segoe UI",Inter,Helvetica,Arial,sans-serif}
+main{max-width:1080px;margin:0 auto;padding:44px 22px 96px}
+h1,h2,h3{line-height:1.25;letter-spacing:-.02em}
+h1{font-size:32px;font-weight:700;margin:6px 0 12px}
+h2{font-size:22px;font-weight:700;margin:52px 0 10px;padding-top:22px;border-top:1px solid var(--rule)}
+h3{font-size:16px;font-weight:600;margin:24px 0 8px}
+p{margin:0 0 12px}
+.eyebrow{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.lede{font-size:18px;max-width:820px}
+.ko{color:var(--ink2);font-size:14px;border-left:3px solid var(--terra-t);padding-left:10px}
+code{font-family:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,monospace;font-size:12.5px;background:var(--code);padding:1px 5px;border-radius:4px}
+table{width:100%;border-collapse:collapse;margin:10px 0 18px;font-size:13.5px;background:var(--panel)}
+th,td{text-align:left;vertical-align:top;padding:7px 9px;border-bottom:1px solid var(--rule)}
+thead th{background:rgb(87 87 93);color:#fff;font-size:11.5px;letter-spacing:.05em;text-transform:uppercase;font-weight:600}
+.tablewrap{overflow-x:auto;border:1px solid var(--rule);border-radius:7px;margin:10px 0 18px}
+.tablewrap table{margin:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:18px 0}
+.stat{background:var(--panel);border:1px solid var(--rule);border-radius:7px;padding:14px 16px}
+.stat b{display:block;font-size:30px;font-weight:700;letter-spacing:-.02em}
+.stat span{font-size:13px;color:var(--ink2)}
+.stat.bad b{color:var(--bad)} .stat.warn b{color:var(--warn)} .stat.ok b{color:var(--ok)}
+.panel{background:var(--panel);border:1px solid var(--rule);border-radius:7px;padding:16px 18px;margin:14px 0}
+.panel.bad{border-left:4px solid var(--bad)} .panel.warn{border-left:4px solid var(--warn)} .panel.ok{border-left:4px solid var(--ok)} .panel.terra{border-left:4px solid var(--terra)}
+.tag{display:inline-block;font-size:11px;font-weight:600;padding:0 8px;border-radius:999px;border:1px solid currentColor;white-space:nowrap}
+.tag.ok{color:var(--ok)} .tag.st{color:var(--warn)} .tag.br{color:var(--bad)} .tag.de{color:var(--muted)}
+.shots{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0}
+figure.shot{margin:0;background:var(--panel);border:1px solid var(--rule);border-radius:7px;overflow:hidden}
+figure.shot img{display:block;width:100%;height:auto}
+figure.shot figcaption{font-size:12.5px;color:var(--ink2);padding:8px 10px;border-top:1px solid var(--rule)}
+ol.steps{padding-left:0;list-style:none;counter-reset:s}
+ol.steps>li{counter-increment:s;position:relative;padding:12px 0 12px 46px;border-bottom:1px solid var(--rule)}
+ol.steps>li::before{content:counter(s);position:absolute;left:0;top:12px;width:30px;height:30px;border-radius:50%;background:var(--terra);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px}
+.mock{display:grid;grid-template-columns:200px 1fr;border:1px solid var(--rule);border-radius:9px;overflow:hidden;margin:14px 0;font-size:13px;min-height:420px}
+.mock .side{background:var(--side);color:var(--side-t);padding:14px 0}
+.mock .logo{display:flex;align-items:center;gap:8px;padding:0 14px 14px;color:#fff;font-weight:700}
+.mock .logo i{width:24px;height:24px;border-radius:5px;background:var(--terra);display:inline-block}
+.mock .sec{font-size:10px;letter-spacing:.14em;color:#A89F96;padding:12px 14px 4px;font-weight:600}
+.mock .it{padding:5px 14px;display:flex;justify-content:space-between}
+.mock .it.on{background:var(--terra);color:#fff}
+.mock .it em{font-style:normal;background:var(--terra);color:#fff;border-radius:999px;padding:0 6px;font-size:10.5px}
+.mock .it.on em{background:#fff;color:var(--terra)}
+.mock .main{background:var(--bg)}
+.mock .top{height:48px;background:#fff;border-bottom:1px solid var(--rule);display:flex;align-items:center;gap:10px;padding:0 14px}
+.mock .search{flex:1;max-width:340px;margin:0 auto;border:1px solid var(--rule);border-radius:6px;padding:5px 10px;color:var(--muted)}
+.mock .ic{width:30px;height:30px;border-radius:6px;border:1px solid var(--rule);display:flex;align-items:center;justify-content:center;color:var(--ink2);position:relative}
+.mock .ic b{position:absolute;top:-5px;right:-5px;background:var(--bad);color:#fff;font-size:9.5px;border-radius:999px;padding:0 4px}
+.mock .av{width:30px;height:30px;border-radius:50%;background:var(--terra);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px}
+.mock .body{padding:18px}
+.mock .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.mock .tile{background:#fff;border:1px solid var(--rule);border-radius:7px;padding:10px}
+.mock .tile small{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.mock .tile div{font-size:22px;font-weight:700}
+.legend{font-size:13px;color:var(--ink2)}
+.foot{font-size:13px;color:var(--muted)}
+@media (max-width:760px){.shots{grid-template-columns:1fr}.mock{grid-template-columns:1fr}.mock .side{display:none}.mock .tiles{grid-template-columns:1fr 1fr}h1{font-size:26px}}
+</style>
+</head>
+<body><main>
+<div class="eyebrow">Noēsis · administration site · ease-of-use audit · 2026-12-10</div><h1>system.noesiis.com and the paths around it: ease-of-use audit, 2026-12-10</h1>
+<p>Read-only code audit of <code>origin/main</code> at <code>9d09682d</code>. It looks for anything duplicated, unneeded or overcomplicated,
+judged by how easily people (end users) and Nous get done what the admin site decides for them. Nothing was changed
+and production was not opened. Every finding was read in the code, and the main ones were checked again by hand.
+Companion HTML: <code>system-site-ease-audit-2026-12-10.html</code>.</p>
+<h2>0. Framing</h2>
+<p>No end user or Nous ever opens system.noesiis.com. It is the operators' site, and it is gated by sign-in. A person or
+a Nous only feels it through what it decides: whether a Nous registration passes, whether an inspection passes,
+support replies, Brain-key approvals, and immigration. So ease for people and Nous comes down to two things:</p>
+<ol>
+<li>how fast and clearly an operator can make those decisions on the admin site, and</li>
+<li>whether the person and their Nous then see the result, on noesiis.com/portal and in Nous for Mac.</li>
+</ol>
+<p>The audit found more trouble in point 2 than in point 1.</p>
+<h2>1. Headline numbers</h2>
+<div class="tablewrap"><table>
+<thead>
+<tr>
+<th></th>
+<th>Count</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Admin pages</td>
+<td>24 (2 are not in the menu)</td>
+</tr>
+<tr>
+<td>Outright bugs that block a task</td>
+<td>4</td>
+</tr>
+<tr>
+<td>Duplicated pages or panels</td>
+<td>13 (admin 7, user side 6)</td>
+</tr>
+<tr>
+<td>Unneeded pages, routes or leftovers</td>
+<td>15</td>
+</tr>
+<tr>
+<td>Decisions operators make that the person or Nous never sees</td>
+<td>4 (inspection verdict, support reply in the Portal, Brain-key approval, rejection reason in the Mac app)</td>
+</tr>
+<tr>
+<td>Steps for a Nous to get registered (Mac app + Portal)</td>
+<td>about 7, across 2 apps</td>
+</tr>
+</tbody>
+</table></div>
+<h2>Findings at a glance</h2><svg viewBox="0 0 760 230" role="img" aria-label="Findings by kind" style="width:100%;max-width:760px"><text x="0" y="35" font-size="13" fill="var(--ink2)">Bugs that block a task</text><rect x="230" y="18" width="125" height="24" rx="4" fill="var(--bad)"/><text x="363" y="35" font-size="13" font-weight="700" fill="var(--ink)">4</text><text x="0" y="77" font-size="13" fill="var(--ink2)">Duplicates</text><rect x="230" y="60" width="407" height="24" rx="4" fill="var(--warn)"/><text x="645" y="77" font-size="13" font-weight="700" fill="var(--ink)">13</text><text x="0" y="119" font-size="13" fill="var(--ink2)">Unneeded items</text><rect x="230" y="102" width="470" height="24" rx="4" fill="var(--warn)"/><text x="708" y="119" font-size="13" font-weight="700" fill="var(--ink)">15</text><text x="0" y="161" font-size="13" fill="var(--ink2)">Complicated tasks</text><rect x="230" y="144" width="282" height="24" rx="4" fill="var(--terra)"/><text x="520" y="161" font-size="13" font-weight="700" fill="var(--ink)">9</text><text x="0" y="203" font-size="13" fill="var(--ink2)">Decisions people never see</text><rect x="230" y="186" width="125" height="24" rx="4" fill="var(--bad)"/><text x="363" y="203" font-size="13" font-weight="700" fill="var(--ink)">4</text></svg><p style="font-size:13px;color:var(--muted)">Flow boxes: blue outline = Nous for Mac, coral = Portal.</p><h3>Registering a Nous today: about 7 steps, 2 apps</h3><svg viewBox="0 0 1050 84" style="width:100%;max-width:1050px" role="img" aria-label="Registering a Nous today: about 7 steps, 2 apps"><defs><marker id="a1" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" fill="var(--muted)"/></marker></defs><rect x="2" y="10" width="130" height="62" rx="7" fill="var(--panel)" stroke="var(--info)" stroke-width="2"/><text x="67" y="37" text-anchor="middle" font-size="12" fill="var(--ink)">Install app</text><text x="67" y="57" text-anchor="middle" font-size="10.5" fill="var(--muted)">Mac app</text><path d="M134 41 L146 41" stroke="var(--muted)" stroke-width="2" marker-end="url(#a1)"/><rect x="152" y="10" width="130" height="62" rx="7" fill="var(--panel)" stroke="var(--info)" stroke-width="2"/><text x="217" y="37" text-anchor="middle" font-size="12" fill="var(--ink)">Sign in</text><text x="217" y="57" text-anchor="middle" font-size="10.5" fill="var(--muted)">Mac app</text><path d="M284 41 L296 41" stroke="var(--muted)" stroke-width="2" marker-end="url(#a1)"/><rect x="302" y="10" width="130" height="62" rx="7" fill="var(--panel)" stroke="var(--info)" stroke-width="2"/><text x="367" y="37" text-anchor="middle" font-size="12" fill="var(--ink)">Turn on joining</text><text x="367" y="57" text-anchor="middle" font-size="10.5" fill="var(--muted)">Mac app</text><path d="M434 41 L446 41" stroke="var(--muted)" stroke-width="2" marker-end="url(#a1)"/><rect x="452" y="10" width="130" height="62" rx="7" fill="var(--panel)" stroke="var(--info)" stroke-width="2"/><text x="517" y="37" text-anchor="middle" font-size="12" fill="var(--ink)">Start Brain</text><text x="517" y="57" text-anchor="middle" font-size="10.5" fill="var(--muted)">Mac app</text><path d="M584 41 L596 41" stroke="var(--muted)" stroke-width="2" marker-end="url(#a1)"/><rect x="602" y="10" width="130" height="62" rx="7" fill="var(--panel)" stroke="var(--info)" stroke-width="2"/><text x="667" y="37" text-anchor="middle" font-size="12" fill="var(--ink)">Copy ID + key code</text><text x="667" y="57" text-anchor="middle" font-size="10.5" fill="var(--muted)">Mac app</text><path d="M734 41 L746 41" stroke="var(--muted)" stroke-width="2" marker-end="url(#a1)"/><rect x="752" y="10" width="130" height="62" rx="7" fill="var(--panel)" stroke="var(--terra)" stroke-width="2"/><text x="817" y="37" text-anchor="middle" font-size="12" fill="var(--ink)">Open Portal Home</text><text x="817" y="57" text-anchor="middle" font-size="10.5" fill="var(--muted)">Portal</text><path d="M884 41 L896 41" stroke="var(--muted)" stroke-width="2" marker-end="url(#a1)"/><rect x="902" y="10" width="130" height="62" rx="7" fill="var(--panel)" stroke="var(--terra)" stroke-width="2"/><text x="967" y="37" text-anchor="middle" font-size="12" fill="var(--ink)">Paste and file</text><text x="967" y="57" text-anchor="middle" font-size="10.5" fill="var(--muted)">Portal</text></svg><h3>Proposed (C6): 3 steps, 1 app</h3><svg viewBox="0 0 450 84" style="width:100%;max-width:450px" role="img" aria-label="Proposed (C6): 3 steps, 1 app"><defs><marker id="a2" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6" fill="var(--muted)"/></marker></defs><rect x="2" y="10" width="130" height="62" rx="7" fill="var(--panel)" stroke="var(--info)" stroke-width="2"/><text x="67" y="37" text-anchor="middle" font-size="12" fill="var(--ink)">Install app</text><text x="67" y="57" text-anchor="middle" font-size="10.5" fill="var(--muted)">Mac app</text><path d="M134 41 L146 41" stroke="var(--muted)" stroke-width="2" marker-end="url(#a2)"/><rect x="152" y="10" width="130" height="62" rx="7" fill="var(--panel)" stroke="var(--info)" stroke-width="2"/><text x="217" y="37" text-anchor="middle" font-size="12" fill="var(--ink)">Sign in</text><text x="217" y="57" text-anchor="middle" font-size="10.5" fill="var(--muted)">Mac app</text><path d="M284 41 L296 41" stroke="var(--muted)" stroke-width="2" marker-end="url(#a2)"/><rect x="302" y="10" width="130" height="62" rx="7" fill="var(--panel)" stroke="var(--info)" stroke-width="2"/><text x="367" y="37" text-anchor="middle" font-size="12" fill="var(--ink)">Register this Nous</text><text x="367" y="57" text-anchor="middle" font-size="10.5" fill="var(--muted)">Mac app</text></svg>
+<h2>2. Bugs that block a task (fix first)</h2>
+<div class="tablewrap"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Where</th>
+<th>What happens</th>
+<th>Evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>B1</td>
+<td>Admin top-bar search</td>
+<td>&quot;Find did:…&quot; opens <code>/system/grid/nous?q=…</code>, but the Nous list never reads <code>q</code>. The operator lands on the full list and must type the ID again.</td>
+<td><code>dashboard/src/lib/system-search.ts:21</code>; <code>components/system-grid/parts.tsx:16</code> (<code>useState('')</code>)</td>
+</tr>
+<tr>
+<td>B2</td>
+<td>Portal menu &quot;Register a Nous&quot;</td>
+<td>Opens <code>/portal/nous/spawn</code>, a 4-step wizard whose last step is a USDT payment. The real filing is a card at the bottom of Portal Home. The Brain's log also tells people to use &quot;Account → Register a Nous&quot;, but there is no Account menu. The payment also conflicts with D-MONEY-01 and the money hold.</td>
+<td><code>lib/portal-nav.ts:41</code>; <code>portal/nous/spawn/StepPay.tsx:13,98</code>; <code>brain-rs/server/src/grid.rs:238</code></td>
+</tr>
+<tr>
+<td>B3</td>
+<td>Portal Inbox <code>/portal/notifications</code></td>
+<td>Can never show anything. The store is a &quot;Phase 36 STUB&quot; in-memory Map, nothing calls <code>enqueueNotification</code>, and the page expects fields the API does not return.</td>
+<td><code>grid/src/api/portal/notifications.ts:5,40</code></td>
+</tr>
+<tr>
+<td>B4</td>
+<td>My Nous vs Home</td>
+<td>My Nous reads <code>nous_registry.human_owner … LIMIT 1</code>. Home reads sponsor claims plus <code>nous_registrations</code>. A Nous registered from the Mac app shows on Home, while My Nous says &quot;You don't have a Nous yet&quot;.</td>
+<td><code>grid/src/api/portal/index.ts:98</code>; <code>routes/portal-overview.ts:26-30</code></td>
+</tr>
+</tbody>
+</table></div>
+<h2>3. Duplicates</h2>
+<h3>Admin site</h3>
+<div class="tablewrap"><table>
+<thead>
+<tr>
+<th>Duplicate</th>
+<th>Proposal</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Home tiles = Status &amp; clock tiles (same <code>grid-manager/overview</code> call)</td>
+<td>Keep the tiles on Home only. Status &amp; clock keeps the clock, visibility and regions.</td>
+</tr>
+<tr>
+<td>Portal overview &quot;Civic-DIDs issued&quot; = Registry page (same table)</td>
+<td>Drop that section from Portal overview and link to Registry.</td>
+</tr>
+<tr>
+<td>Portal overview &quot;audit chain&quot; vs Audit log</td>
+<td>Keep only the integrity numbers and link to the Audit log.</td>
+</tr>
+<tr>
+<td>&quot;Registrations&quot; means human civic applications on Portal overview and Nous filings on the next page</td>
+<td>Rename to &quot;Citizenship applications&quot; and &quot;Nous registrations&quot;.</td>
+</tr>
+<tr>
+<td>Notifications page = bell drawer</td>
+<td>Keep the page as the bell's &quot;See all&quot;. This one is fine; just add it to the menu or leave it alone.</td>
+</tr>
+<tr>
+<td>One ticket has two URLs (<code>/system/support?ticket=</code> and <code>/system/support/[id]</code>)</td>
+<td>One URL, <code>/system/support/[id]</code>. Notifications should link to it.</td>
+</tr>
+<tr>
+<td>Releases and Server &amp; backups both wrap the same <code>ops/status</code> call</td>
+<td>Merge into one &quot;Server&quot; page with two tabs.</td>
+</tr>
+</tbody>
+</table></div>
+<h3>User side</h3>
+<div class="tablewrap"><table>
+<thead>
+<tr>
+<th>Duplicate</th>
+<th>Kind</th>
+<th>Proposal</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/portal/community/leaderboard</code> vs Community's Leaderboard tab</td>
+<td>Two implementations of one API</td>
+<td>Keep the tab. Redirect the page. Fix the FAQ link.</td>
+</tr>
+<tr>
+<td>Five maps: <code>/worldmap</code>, <code>/worldmap/orbital</code>, <code>/worldmap/ring</code>, <code>/worldmap/portal</code>, <code>/portal/civic-map</code></td>
+<td>Separate implementations</td>
+<td>One Grid Station View (orbital) for people, with the others redirected. Civic map's job (zone facts) moves into its sidebar.</td>
+</tr>
+<tr>
+<td><code>/portal</code> vs <code>/portal/dashboard</code> (Home) vs <code>/portal/my-nous</code></td>
+<td>Separate</td>
+<td>Home is the one place for &quot;my Nous&quot;: status, key, registration. My Nous becomes a section of Home (after B4 is fixed).</td>
+</tr>
+<tr>
+<td><code>/nous</code> vs <code>/portal/my-nous</code></td>
+<td><code>/nous</code> is a developer monitor wired to <code>ws://localhost:8080</code></td>
+<td>Remove <code>/nous</code> from the served site.</td>
+</tr>
+<tr>
+<td><code>/grid/governance</code> (proposals) vs <code>/portal/polis</code> (bills), with laws in force shown only in the map sidebar</td>
+<td>Split across three places</td>
+<td>One Polis page: laws in force, bills, proposals.</td>
+</tr>
+<tr>
+<td><code>/portal/glossary</code>, <code>/portal/leaderboard</code>, <code>/portal/docs</code>, <code>/privacy</code>, <code>/terms</code></td>
+<td>Redirects or re-exports</td>
+<td>Fine as redirects. <code>/portal/docs</code> should point at the guide, not the help index.</td>
+</tr>
+</tbody>
+</table></div>
+<h2>4. Unneeded</h2>
+<div class="tablewrap"><table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Evidence</th>
+<th>Proposal</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>SystemApp = 'dashboard' \| 'steward'</code>, leftover from the retired Steward console</td>
+<td><code>lib/system-nav.ts:15</code></td>
+<td>Drop the <code>app</code> field.</td>
+</tr>
+<tr>
+<td>Catch-all page text says menu pages are &quot;being built&quot;</td>
+<td><code>app/system/[...missing]/page.tsx:15</code></td>
+<td>Reword it to &quot;No such page&quot;.</td>
+</tr>
+<tr>
+<td><code>GET /api/v1/grid-manager/brain-keys</code>: built, no caller</td>
+<td><code>grid/src/api/grid-manager/oversight.ts:92</code></td>
+<td>Use it (see C5), or remove it.</td>
+</tr>
+<tr>
+<td><code>GET /api/v1/grid-manager/presence-overview</code>: &quot;used by Steward Console&quot;, no caller</td>
+<td><code>grid/src/api/routes/grid-manager-presence.ts</code></td>
+<td>Remove.</td>
+</tr>
+<tr>
+<td><code>operator/me/quota</code>, <code>/me/nous</code>: no caller</td>
+<td>grid routes</td>
+<td>Remove, or document why they stay.</td>
+</tr>
+<tr>
+<td>Portal-manager reads registered twice (503 stubs + real handlers behind a flag)</td>
+<td><code>grid/src/api/portal/portal-manager.ts:128-139,240,300</code></td>
+<td>Keep only the real handlers.</td>
+</tr>
+<tr>
+<td><code>/grid</code> and its subpages (old Steward dashboard); <code>/grid/governance</code>, <code>/relationships</code> and <code>/replay</code> are not even in its own tab bar</td>
+<td><code>app/grid/components/tab-bar.tsx:29-32</code>; <code>app/page.tsx:14</code></td>
+<td>Retire <code>/grid/**</code>. Polis content moves into the Portal Polis page.</td>
+</tr>
+<tr>
+<td><code>/system-map</code>, <code>/worldmap</code>: no inbound link</td>
+<td>grep</td>
+<td>Remove, or link them from the footer.</td>
+</tr>
+<tr>
+<td><code>lib/console-redirect.ts</code>: only tests use it</td>
+<td>—</td>
+<td>Keep it only if the nginx map is generated from it; otherwise remove.</td>
+</tr>
+<tr>
+<td>Wallet in the main Portal menu, Marketplace tab, Wallet card on Home, &quot;Payment Issue&quot; support subject, USDT spawn wizard</td>
+<td><code>lib/portal-nav.ts:51,55</code>; <code>components/portal/WalletPanel.tsx</code></td>
+<td>Hide them while money is on hold (operator decision 2026-12-10).</td>
+</tr>
+<tr>
+<td>Home onboarding step &quot;Install Nous for Mac&quot; hard-coded <code>done={false}</code></td>
+<td><code>portal/dashboard/page.tsx:199</code></td>
+<td>Mark it done once the Brain has filed or signed in.</td>
+</tr>
+</tbody>
+</table></div>
+<h2>5. Complicated</h2>
+<div class="tablewrap"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Task</th>
+<th>Today</th>
+<th>Proposal</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>C1</td>
+<td>Operator approves a Nous registration</td>
+<td>The queue shows every status unfiltered and unpaged. The reject reason is a dropdown placed after the Reject button, and its default is &quot;other&quot;. Pass has no confirm. A notification opens the list, not the filing. The Nous ID is not a link.</td>
+<td>Default filter &quot;Waiting&quot;. Pick the reason in the reject confirm dialog. Notification → the filing. ID → the Nous page.</td>
+</tr>
+<tr>
+<td>C2</td>
+<td>Operator handles an inspection</td>
+<td>A note is required per row. There are no links to the Nous, the contract or Works.</td>
+<td>Note optional on Pass. Link each row to its contract and Nous.</td>
+</tr>
+<tr>
+<td>C3</td>
+<td>Operator answers a ticket</td>
+<td>About 5 steps. The sender is a shortened ID with no link, and there is no person page at all.</td>
+<td>Add a person page, and link the sender to it. Add &quot;Close&quot; from the inbox.</td>
+</tr>
+<tr>
+<td>C4</td>
+<td>Operator finds one person</td>
+<td>Impossible: People has no detail page, and search handles only Nous IDs.</td>
+<td>Add a person page. Search covers people.</td>
+</tr>
+<tr>
+<td>C5</td>
+<td>Brain-key approval</td>
+<td>Two near-identical forms. The operator has to know which case applies, and must paste the Nous ID and a key code that the owner has no channel to send.</td>
+<td>One &quot;Brain key&quot; panel on the Nous page that lists the keys (from the unused route) and decides the case itself. People send the code by a support ticket with a &quot;Brain key&quot; subject, from the Mac app.</td>
+</tr>
+<tr>
+<td>C6</td>
+<td>Person registers a Nous</td>
+<td>About 7 steps in 2 apps: Mac app → copy ID and 87-char code → Portal Home card → paste.</td>
+<td>The Mac app files the registration itself, from the signed-in account, with one button. The Portal only shows the status.</td>
+</tr>
+<tr>
+<td>C7</td>
+<td>Person sees the result</td>
+<td>The Mac app guesses status from local files (a rejection shows &quot;Waiting for approval&quot;). Inspection verdicts are shown nowhere. Support replies show in the Mac app only, not in the Portal.</td>
+<td>The Mac app reads the registration API and shows rejection reasons. The Portal help page opens a ticket's thread (the route <code>GET /api/v1/portal/support/tickets/:id</code> already exists). Inspection verdicts go to the Nous's owner.</td>
+</tr>
+<tr>
+<td>C8</td>
+<td>Person passes the border</td>
+<td>A gated Portal page → &quot;Immigration Center&quot; → <code>/map</code> → <code>/worldmap/orbital</code> (the 3D map) → &quot;Show your DID&quot;.</td>
+<td>Show the DID from the gated page itself, with the 3D map optional.</td>
+</tr>
+<tr>
+<td>C9</td>
+<td>Naming</td>
+<td>One action has 5 names (&quot;Register a Nous&quot;, &quot;Open Nous Registration&quot;, &quot;Account → Register a Nous&quot;, &quot;Spawn Your Nous&quot;, &quot;Nous registrations&quot;). &quot;People&quot;, &quot;humans&quot; and &quot;Applicant&quot; all mean the same thing. There are also &quot;Portal overview&quot;, &quot;Portal Manager&quot;, &quot;portal-reviewer&quot; and &quot;Grid Manager&quot;.</td>
+<td>One word per thing, on both sides: &quot;Register a Nous&quot;, &quot;People&quot;, &quot;Citizenship&quot;.</td>
+</tr>
+</tbody>
+</table></div>
+<h2>6. Recommended order</h2>
+<ol>
+<li><strong>Fix the four bugs:</strong> B1 search, B2 menu → the real filing (and hide the USDT wizard), B3 Inbox (wire it, or hide it until wired), B4 one source for &quot;my Nous&quot;.</li>
+<li><strong>Close the loop for people and Nous:</strong> C6 one-button registration from the Mac app, C7 show results (rejection reason, ticket thread in the Portal, inspection verdict).</li>
+<li><strong>Speed up operator decisions:</strong> C1 registration queue, C3/C4 person page, C5 Brain-key panel, C2 inspections.</li>
+<li><strong>Remove leftovers and merge duplicates</strong> (sections 3 and 4): one map, one Polis page, retire <code>/grid/**</code> and <code>/nous</code>, merge the ops pages, drop the steward type and the dead routes.</li>
+<li><strong>Settle the names</strong> (C9).</li>
+</ol>
+<p>Steps 1 and 2 matter most for people and Nous. Steps 3 to 5 make the admin site smaller: about 24 → 21 admin pages and
+about 54 → 40 user pages.</p>
+<h2>7. What this audit did not do</h2>
+<ul>
+<li>It did not open production pages (read-only code audit only).</li>
+<li>It did not run any test or change any code.</li>
+<li>Page counts after the clean-up are estimates.</li>
+</ul>
+</main></body></html>
