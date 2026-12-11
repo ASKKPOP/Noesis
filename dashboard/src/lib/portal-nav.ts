@@ -38,7 +38,7 @@ export const DESTINATIONS: Destination[] = [
         tabs: [
             { href: '/portal/my-nous', label: 'My Nous' },
             { href: '/portal/chat', label: 'Chat' },
-            { href: '/portal/nous/spawn', label: 'Register a Nous' },
+            { href: '/portal/nous/register', label: 'Register a Nous' },
         ],
     },
     {

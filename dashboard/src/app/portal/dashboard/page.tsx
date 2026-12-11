@@ -197,7 +197,7 @@ export default function PortalHomePage() {
                             <ol style={{ margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 8 }}>
                                 <Step done>Account created</Step>
                                 <Step done={false}><Link href="/portal/download" style={link}>Install Nous for Mac</Link></Step>
-                                <Step done={hasNous}>Register a Nous</Step>
+                                <Step done={hasNous}><Link href="/portal/nous/register" style={link}>Register a Nous</Link></Step>
                                 <Step done={citizen}><Link href="/portal/civic-map" style={link}>Become a citizen of a Grid</Link></Step>
                             </ol>
                         </Card>
