@@ -1261,3 +1261,17 @@ milestone; 56 non-home halls now 200–243 KB), and +419 post-expansion telemetr
 `commons-guest`, `court`, `immigration`, and `treasury` use dedicated civic sub-zones that disallow `pipe_run` (only
 `civic-center`, `commons-workshop`, and `power-plant` allow `pipe_run` among core/commons halls). Fresh 137-room
 `audit_355` confirmed 0 unlabeled non-light items and 0 new Earth words. No research page changed.
+
+## [2026-12-11] build | Genesis passes 356–412: GRAND FINALE (91,828 objects, 10/12 exterior exact 800/800) — overnight batch #7 (5c13eca → 99038c2)
+57 final passes concluding the autonomous overnight Genesis build marathon (**326 total passes**, `4623318` → `99038c2`;
+final `audit_final_412`: **91,828 indexed objects** — 79,626 items, 9,595 detail parts, 2,291 exterior blocks, **40/40
+exact schema maximum live orbiting craft**, 145 rooms, 127 parcels, 43 structures; draw **28.55/32.00 MW**, heat
+**81.59/86.10 MW** on 67,046 m² unfolded flat single-blade radiators, heaviest feeder wing F **5.60/6.00 MW**, blackout
+survival reserve **3,941.19 MWh / 138.02 h = 5.75 full days, 276× requirement**). Milestones: ALL 6 wings (`wing-A..F`)
+and ALL 4 Plant Modules (`plant-1..4`) reached exact **800/800** exterior schema maximum (`hub` 799/800, `spine` 796/800
+= **9,595/9,600 = 99.95%** D-V3-57/58/59 exterior capacity), 3D orthogonal transverse (`rotY=π/2`) & secondary ceiling
+0.000 W `cable_tray`/`pipe_run` grids (`0.00 m²` floor footprint), +357 elevated hall-sector wayfinding banners
+(`y=2.82 m`), 73/74 editable Wing B/C/E/F/P halls equalized to 233.8–242.8 KB with 0.85 m walkway clearance, and final
+100% `shelf` & `suppression_unit` telemetry re-sync. Final 137-room audit confirmed **0 unlabeled non-light items** and
+0 new Earth words. All 52 residential Development Bays remain untouched; `base-hall-1..8` untouched; not deployed to prod.
+No research page changed.
