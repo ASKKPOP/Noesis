@@ -3,7 +3,7 @@
 /**
  * PortalSidebar — the rail (redesign 2026-12-09, D-SITE-04).
  *
- * Six destinations from lib/portal-nav.ts: Home · My Nous · Grids · Wallet · Community · Inbox.
+ * Five destinations from lib/portal-nav.ts: Home · Grids · Wallet · Community · Inbox.
  * Desktop: beside the page, icons only under 1200 px. Mobile: the "More" sheet (the bottom tab
  * bar carries the main items), with Help, Nous for Mac and the account links. Signed out on a
  * public page there is no rail on desktop (class rail-guest); the sheet shows the public links.

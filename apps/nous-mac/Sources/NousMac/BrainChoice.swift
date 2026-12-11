@@ -1,13 +1,78 @@
 import Foundation
 
-/// What the Nous thinks with (operator 2026-12-01: "Nous brain can use Claude, chosen in settings";
-/// the owner sets it up in this app on their own Mac). Ollama on this Mac, or Anthropic's Claude.
-/// The Anthropic key lives only in this Mac's Keychain and goes only to the Brain this app starts:
-/// never into the settings file, a log, or the Grid.
+/// The inference provider selected in Settings → Brain.
 enum BrainProvider: String, Codable, CaseIterable, Identifiable {
-    case ollama, claude
+    case ollama, claude, openai
+
     var id: String { rawValue }
-    var label: String { self == .ollama ? "Local AI on this Mac (Ollama)" : "Claude (Anthropic)" }
+    var label: String {
+        switch self {
+        case .ollama: return "Local AI on this Mac (Ollama)"
+        case .claude: return "Claude (Anthropic)"
+        case .openai: return "OpenAI"
+        }
+    }
+
+    var apiKey: BrainAPIKey? {
+        switch self {
+        case .ollama: return nil
+        case .claude: return .anthropic
+        case .openai: return .openai
+        }
+    }
+
+    var simulationToolsOnly: Bool { self == .openai }
+}
+
+/// The model selection a launch actually passes to the Brain. Safe to save in the process record.
+struct BrainInference: Codable, Equatable {
+    let provider: BrainProvider
+    let model: String?
+
+    init(provider: BrainProvider, model: String?) {
+        self.provider = provider
+        self.model = model
+    }
+
+    init?(environment: [String: String]) {
+        let name = environment["LLM_PROVIDER"] ?? ""
+        guard let provider = BrainProvider(rawValue: name == "anthropic" ? "claude" : name) else { return nil }
+        self.init(provider: provider, model: environment["LLM_MODEL"])
+    }
+
+    var label: String {
+        switch provider {
+        case .ollama:
+            return model ?? "qwen3:4b"
+        case .claude:
+            let id = model ?? ""
+            return "Claude · " + (ClaudeModel.all.first { $0.id == id }?.label ?? id)
+        case .openai:
+            if let model, let known = OpenAIModel(rawValue: model) { return known.label }
+            return model ?? provider.label
+        }
+    }
+
+    var dataNotice: String? {
+        guard provider != .ollama else { return nil }
+        return "Prompts, relevant chat history and attached images go to \(provider.label) for inference."
+    }
+}
+
+/// OpenAI models that support the Brain's Chat Completions request, images and tools.
+enum OpenAIModel: String, Codable, CaseIterable, Identifiable {
+    case gpt54Mini = "gpt-5.4-mini"
+    case gpt54 = "gpt-5.4"
+    case gpt55 = "gpt-5.5"
+
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .gpt54Mini: return "GPT-5.4 mini"
+        case .gpt54: return "GPT-5.4"
+        case .gpt55: return "GPT-5.5"
+        }
+    }
 }
 
 /// The Claude models the owner may pick. Empty id = the Brain chooses by task (Haiku, Sonnet, Opus).
@@ -23,12 +88,30 @@ struct ClaudeModel: Identifiable, Equatable {
     static func known(_ id: String) -> Bool { all.contains { $0.id == id } }
 }
 
-enum AnthropicKey {
-    static let service = "com.noesiis.nous.anthropic"
-    static let account = "anthropic-api-key"
-    static func read() -> String? { Keychain.read(account: account, service: service) }
-    static func save(_ key: String) -> Bool { Keychain.save(key, account: account, service: service) }
-    static func forget() { Keychain.delete(account: account, service: service) }
+/// Each provider has its own Keychain entry. Keep the existing Anthropic entry's identifier.
+enum BrainAPIKey: String {
+    case anthropic, openai
+
+    static let appManagedCloudVariables = [BrainAPIKey.openai.variable]
+
+    var service: String { "com.noesiis.nous.\(rawValue)" }
+    var account: String { "\(rawValue)-api-key" }
+    var variable: String { "\(rawValue.uppercased())_API_KEY" }
+    var label: String {
+        switch self {
+        case .anthropic: return "Anthropic API key"
+        case .openai: return "OpenAI API key"
+        }
+    }
+
+    func read() -> String? { Keychain.read(account: account, service: service) }
+    func save(_ key: String) -> Bool { Keychain.save(key, account: account, service: service) }
+    func forget() { Keychain.delete(account: account, service: service) }
+}
+
+struct BrainCredential {
+    let key: BrainAPIKey
+    let value: String
 }
 
 /// The owner's Cohere API key for voice input (D-APP-14): in the Keychain, sent to the Brain this app starts with
@@ -57,24 +140,34 @@ enum BrainEnv {
         return ["BRAIN_OWN_CLOCK": "on"]
     }
 
-    static func llm(_ s: AppSettings, anthropicKey: String?) -> Result<[String: String], BrainEnvError> {
-        switch s.brainProvider {
-        case .ollama:
-            var env = ["LLM_PROVIDER": "ollama", "OLLAMA_HOST": s.ollamaHost]
-            if !s.model.isEmpty { env["LLM_MODEL"] = s.model }
-            return .success(env)
-        case .claude:
-            let key = (anthropicKey ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !key.isEmpty else { return .failure(.noKey) }
-            var env = ["LLM_PROVIDER": "claude", "ANTHROPIC_API_KEY": key]
-            // a model this app does not know is never passed on (an Ollama name would fail on Claude)
-            if !s.claudeModel.isEmpty, ClaudeModel.known(s.claudeModel) { env["LLM_MODEL"] = s.claudeModel }
-            return .success(env)
+    static func llm(_ s: AppSettings, credential: BrainCredential?) -> Result<[String: String], BrainEnvError> {
+        let provider = s.brainProvider
+        var env = ["LLM_PROVIDER": provider.rawValue]
+        if let kind = provider.apiKey {
+            guard let credential, credential.key == kind else { return .failure(.noKey(kind)) }
+            let key = credential.value.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !key.isEmpty else { return .failure(.noKey(kind)) }
+            env[kind.variable] = key
         }
+        switch provider {
+        case .ollama:
+            env["OLLAMA_HOST"] = s.ollamaHost
+            if !s.model.isEmpty { env["LLM_MODEL"] = s.model }
+        case .claude:
+            // An Ollama model passed to Claude would fail.
+            if !s.claudeModel.isEmpty, ClaudeModel.known(s.claudeModel) { env["LLM_MODEL"] = s.claudeModel }
+        case .openai:
+            env["LLM_MODEL"] = s.openAIModel.rawValue
+        }
+        return .success(env)
     }
 }
 
 enum BrainEnvError: Error, Equatable {
-    case noKey
-    var message: String { "Claude is chosen but no Anthropic API key is saved. Add it in Settings → Brain." }
+    case noKey(BrainAPIKey)
+    var message: String {
+        switch self {
+        case .noKey(let key): return "Add your \(key.label) in Settings → Brain before starting the Brain."
+        }
+    }
 }

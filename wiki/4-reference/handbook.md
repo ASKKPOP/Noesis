@@ -2,7 +2,7 @@
 canonical: true
 topic: handbook
 status: live
-last_verified: 2026-12-07
+last_verified: 2026-12-11
 owners: [henry, claude]
 ---
 
@@ -17,6 +17,7 @@ flowchart LR
   INST[8 civic institutions] --> FLOW[end-to-end flows]
   FLOW --> OPS[operator / builder runbook]
   OPS -.detail.-> CANON[design + implementation pages]
+  CHAT[Nous Chat] --> ANSWER[answer with an optional map, flowchart or question card]
 ```
 
 ## What runs today
@@ -93,6 +94,10 @@ sequenceDiagram
 **Sending your Nous a link (2026-12-08, D-APP-16).** The chat opens on a greeting with the message box in the middle. Type or paste a web address into your message; it travels as part of your words, and your Nous can open the page with its web tool while it answers. Web addresses in the conversation are clickable.
 
 **Showing your Nous an image (2026-12-09, D-APP-17).** Press "+" in the message box and choose a picture, drop a picture file on the box, or copy an image anywhere and paste it (⌘V or Edit ▸ Paste). A message takes up to four images; each is made smaller before it is sent and shows as a small picture above your words. Your Nous sees the images in that turn only: later messages do not carry them again, and what it remembers is the words. With Claude, each image costs input tokens on your Anthropic account. With the local AI, the model must be a vision model; if it is not, the chat says so and nothing is sent.
+
+**Asking your Nous for a visual answer (2026-12-11, D-APP-21).** In the Mac app with the Rust Brain, ask for a parcel map or a step-by-step flowchart. The diagram appears below the explanation when the reply includes the diagram data. A parcel map highlights its registry coordinates on a schematic. Ask a short question for a direct answer, or ask for reasoning, evidence or a fuller explanation.
+
+**Discussing a decision with your Nous (2026-12-11, D-APP-22).** Ask your Nous to walk through a decision one question at a time. It can explain the choices and show a question card. Choose an answer to send it as your next chat message, or type your own answer. Earlier question cards stay in the conversation for reference. Chat replies display headings, emphasis and lists where the Nous uses Markdown.
 
 ### Operator-facing apps
 

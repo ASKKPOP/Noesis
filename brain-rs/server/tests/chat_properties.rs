@@ -234,9 +234,9 @@ fn p_localchat_03_request_checks_and_history() {
                     prop_assert_eq!(&req.history[..], &given[given.len() - req.history.len()..]);
                     prop_assert_eq!(req.history.len(), given.len().min(CHAT_HISTORY_MAX));
                     let prompt = chat::prompt("Kai", &req.history, &req.text);
-                    let tail = "\n\nReply to their last message in character as Kai. Plain prose, 1-4 sentences. Give only your reply.";
+                    let tail = format!("\n\nReply to their last message in character as Kai. {}\n\n{}", chat::REPLY_STYLE, chat::VISUAL_REPLY_NOTE);
                     let head = "Your human is talking with you privately, on their own machine. The conversation so far:\n\n";
-                    prop_assert!(prompt.starts_with(head) && prompt.ends_with(tail));
+                    prop_assert!(prompt.starts_with(head) && prompt.ends_with(&tail));
                     let middle = format!("Your human: {}", req.text);
                     prop_assert!(prompt[..prompt.len() - tail.len()].ends_with(&middle));
                 }
@@ -591,4 +591,29 @@ fn p_localchat_02_05_stateful_turns() {
             Ok(())
         })
         .unwrap();
+}
+
+#[test]
+fn both_chat_prompts_offer_the_desktop_visual_formats() {
+    let prompt_variants = [
+        chat::prompt("Kai", &[], "Show me a diagram."),
+        chat::tool_prompt("Kai", &[], "Show me a diagram.", true),
+        chat::tool_prompt("Kai", &[], "Show me a diagram.", false),
+    ];
+    for prompt in prompt_variants {
+        assert!(prompt.ends_with(chat::VISUAL_REPLY_NOTE));
+        assert!(prompt.contains("Answer simple questions directly."));
+        assert!(prompt.contains("give enough detail to cover the reasoning, relevant evidence, and all requested parts."));
+        assert!(!prompt.contains("1-4 sentences"));
+        assert!(prompt.contains("explicitly asks for a visual"));
+        assert!(prompt.contains("```nous-visual"));
+        assert!(prompt.contains(r#"{"kind":"flow","title":"Review","steps":["Complaint","Review","Decision"]}"#));
+        assert!(prompt.contains(r#"{"kind":"parcel","title":"B-01-d1","ring":2,"sector":0,"level":0,"details":["Genesis Business","Open venue"]}"#));
+        assert!(prompt.contains("coordinates confirmed by the Grid"));
+        assert!(prompt.contains(r#"{"kind":"discussion","title":"Workshop access","question":"How should access work?","choices":["Keep it open","Make it invite-only","Compare the tradeoffs"]}"#));
+        assert!(prompt.contains("one decision at a time"));
+        assert!(prompt.contains("chosen label as their next message"));
+        assert!(prompt.contains("Keep using ask_owner for settings and other tool confirmations"));
+        assert!(prompt.contains("For ordinary replies, use prose only."));
+    }
 }

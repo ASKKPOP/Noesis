@@ -56,7 +56,7 @@ enum BrainLaunch {
         _ s: AppSettings,
         secret: String,
         nousName: String,
-        anthropicKey: String?,
+        credential: BrainCredential?,
         rustProgram: String?,
         base: [String: String],
         isExecutable: (String) -> Bool
@@ -75,7 +75,11 @@ enum BrainLaunch {
             guard !s.configPath.isEmpty else { return .failure(LaunchProblem(noConfig)) }
             (executable, arguments, directory, config) = (program, [], s.brainDataDir.path, configFile(s))
         }
-        var env = base
+        // API credentials for the new providers come from the selected Keychain entry.
+        let reserved = ["BRAIN_HTTP_HOST", "BRAIN_HTTP_PORT", "BRAIN_HTTP_SECRET"]
+            + BrainAPIKey.appManagedCloudVariables + (s.brainProvider.simulationToolsOnly
+            ? ["ANTHROPIC_API_KEY", "LLM_PROVIDER", "LLM_MODEL", "NOUS_TOOLS"] : [])
+        var env = base.filter { !reserved.contains($0.key) }
         env["BRAIN_HTTP_SECRET"] = secret
         env["BRAIN_HTTP_PORT"] = String(s.httpPort)
         env["BRAIN_HTTP_HOST"] = "127.0.0.1"   // this Mac only; the app talks to it on 127.0.0.1
@@ -87,19 +91,19 @@ enum BrainLaunch {
         env["NOUS_NAME"] = nousName.lowercased()
         // The Grid's clock when it joins a Grid, otherwise its own clock (one, never both; D-MIND-10).
         env.merge(BrainEnv.clock(joinGrid: s.joinGrid, grid: s.grid)) { _, clock in clock }
-        // what the Nous thinks with (Settings → Brain): Ollama here, or Claude with the owner's own key
-        switch BrainEnv.llm(s, anthropicKey: anthropicKey) {
+        // What the Nous thinks with is selected in Settings → Brain.
+        switch BrainEnv.llm(s, credential: credential) {
         case .failure(let why): return .failure(LaunchProblem(why.message))
         case .success(let llm): env.merge(llm) { _, chosen in chosen }
         }
         // The folders a shell has on its PATH, which an app opened from the Dock or Finder lacks: without
         // them the Brain's tools find no `docker` and offer no run_code (P-BRAINPATH-01…03).
         env["PATH"] = toolPath(base["PATH"])
-        env.merge(s.environment) { _, extra in extra }
+        env.merge(s.environment.filter { !reserved.contains($0.key) }) { _, extra in extra }
         // The Rust Brain's research tools (P4L step 5c; operator 2026-12-02: "Automatic"): the installed
         // Brain package's own tools, served by its `noesis-tools` connector. Without an installed Brain
         // the Rust Brain starts anyway, with no tools, and is restarted once the app has installed one.
-        if let tools = toolsCommand(s, isExecutable: isExecutable) {
+        if !s.brainProvider.simulationToolsOnly, let tools = toolsCommand(s, isExecutable: isExecutable) {
             env["NOUS_TOOLS"] = tools
         }
         return .success(BrainCommand(executable: executable, arguments: arguments, directory: directory, environment: env))
@@ -110,10 +114,10 @@ enum BrainLaunch {
     /// a shell) and the program file as it is on disk (`program`: its size and time, so an updated app counts as a
     /// change). Nil when the Brain could not be started at all. A hash: the secret in it cannot be read back.
     static func stamp(
-        _ s: AppSettings, secret: String, nousName: String, anthropicKey: String?, rustProgram: String?,
+        _ s: AppSettings, secret: String, nousName: String, credential: BrainCredential?, rustProgram: String?,
         isExecutable: (String) -> Bool, program: (String) -> String
     ) -> String? {
-        guard case .success(let c) = command(s, secret: secret, nousName: nousName, anthropicKey: anthropicKey,
+        guard case .success(let c) = command(s, secret: secret, nousName: nousName, credential: credential,
                                              rustProgram: rustProgram, base: [:], isExecutable: isExecutable) else { return nil }
         var parts = [c.executable, program(c.executable), c.directory, String(c.arguments.count)] + c.arguments
         for (key, value) in c.environment.sorted(by: { $0.key < $1.key }) { parts += [key, value] }

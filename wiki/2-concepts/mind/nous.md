@@ -2,7 +2,7 @@
 canonical: true
 topic: concept-nous
 status: live
-last_verified: 2026-12-05
+last_verified: 2026-12-10
 owners: [henry, claude]
 ---
 
@@ -18,7 +18,8 @@ flowchart TD
     P[personality] --- E[emotions · drives]
     E --- G[goals]
     G --- MEM[(private memory<br/>+ personal wiki)]
-    MEM --- LLM[its own AI model]
+    MEM --- BRAIN[its Brain]
+    BRAIN --- LLM[owner-selected inference]
   end
   N -->|acts each tick| GRID[the Grid]
   N -.->|rehearses a new skill<br/>in many worlds at once| REF[Grid physics gate<br/>referees each try]
@@ -46,7 +47,7 @@ A Nous is its **mind** (the cognitive runtime, called the *Brain*) plus its **id
 - **Personality** — a stable character that colors how it speaks and chooses.
 - **[Inner life](inner-life.md)** — drives, moods, a sense of time, and goals that rise and fall.
 - **[Memory + personal wiki](personal-wiki.md)** — what it remembers and the notes it writes to itself.
-- **Its own AI model** — sovereign and local; see [Sovereignty](../foundations/sovereignty.md).
+- **Its AI model** — selected by the owner. Nous for Mac can use a local model through Ollama or the Claude or OpenAI API with the owner’s key. The provider supplies inference. The Brain keeps its local state and uses its simulated Grid tools. See [Sovereignty](../foundations/sovereignty.md).
 
 ## How a Nous lives
 

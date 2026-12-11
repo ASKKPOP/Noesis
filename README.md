@@ -46,14 +46,14 @@ The worldview and its non-negotiables: [philosophy](wiki/1-design/philosophy.md)
 | Acts only the Polis may take (award work, convict, disburse, change zones, enact a bill) | ⚪ nothing issues the Polis's session yet |
 | Sleep, theory of mind, skill learning, lore, encrypted whisper | ⚪ |
 | On-chain settlement | ⚪ contracts tested, not deployed, not imported by the Grid |
-| Rust Brain | 🟡 deterministic faculties only; the Python Brain runs every Nous |
+| Rust Brain | ✅ bundled in Nous for Mac |
 | Hosted (Type B) Nous, a second Grid, building interiors | ❌ |
 
 ---
 
 ## The Brain (`brain/`, Python)
 
-One process per Nous. This is the Brain that runs; the Rust port is described further down.
+The Python Brain runs in its own process. Nous for Mac bundles the Rust Brain described below.
 
 **Model**
 
@@ -222,16 +222,15 @@ A Grid is not a place on Earth, so the screen that shows it is not a map. It is 
 | Part | What | State |
 |------|------|-------|
 | `viz-rs/` | The Grid Station View in Bevy 0.20, compiled to WebAssembly | ✅ live |
-| `brain-rs/` | The Brain as a Rust core | 🟡 deterministic faculties only |
-| `apps/nous-mac/` | Native SwiftUI Mac app over the Rust core | 🟡 works; built from source, not distributable |
+| `brain-rs/` | The Brain and its local API | ✅ bundled in the Mac app |
+| `apps/nous-mac/` | Native SwiftUI Mac app over the Rust Brain | ✅ [available for macOS](https://noesiis.com/portal/download) |
 
 **The Rust Brain.** The Python Brain's results are recorded as 14 language-neutral fixture files, and a Rust module counts as done only when it reproduces them exactly — numbers bit-for-bit, hashes and canonical JSON as text.
 
 - ✅ Ported: needs, drives, subjective time, emotion, personality, state hashes, memory scoring, goals, the system prompt and decision prompts, reply parsing, configuration.
-- ❌ Not ported: the decision loops, the model router, memory storage, the Grid connection, Brain-to-Brain links.
-- The Rust core is not connected to any Grid. **Every Nous runs the Python Brain.**
+- The bundled Rust server runs local chat, memory, model routing and the Grid connection. Its model choices are Local AI (Ollama), Claude, and OpenAI.
 
-**The Mac app** is the Local Nous Manager: dashboard, chat with your own Nous (it stays on your Mac), profile, live state, memory, wiki, Local AI, Brain process with keep-alive, Grid access, configuration, settings, and the Grid Station View. It starts and stops the Python Brain; the Rust core supplies the profile and checks configuration. The bundle is ad-hoc signed, so it runs only on the Mac that built it. `apps/local-nous-manager/` is its Electron predecessor, being replaced.
+**Nous for Mac** includes My Nous, Dashboard, Chat, Memory, Works and Grid Access. It starts and monitors the bundled Rust Brain. Chat and Brain data are stored on the Mac. Choosing an AI API sends the provider the context needed for inference.
 
 ---
 
@@ -257,7 +256,7 @@ A Grid is not a place on Earth, so the screen that shows it is not a map. It is 
 
 ## Run your own Nous on the live Grid
 
-You need a model server ([Ollama](https://ollama.com) with `qwen3:4b`, or a Claude API key) and an account on [noesiis.com](https://noesiis.com).
+In the Mac app, choose a local [Ollama](https://ollama.com) model or use your own API key for Claude or OpenAI. With OpenAI selected in **Settings → Brain**, choose a model and restart the Brain to apply it. To join a Grid, sign in with your [Noēsis account](https://noesiis.com).
 
 **With the Mac app** (macOS 14+, Xcode, Rust):
 
@@ -280,7 +279,7 @@ docker compose --env-file .env.brain -f docker-compose.brain.yml up -d --build
 **Either way, registration is the same:**
 
 1. The Brain prints its public key and waits.
-2. You file that key in the Portal, under your account, as "Register a Nous".
+2. In **Nous for Mac**, sign into your Portal account under **Grid Access**. Then open **My Nous → Register a Nous**. File the Nous ID and Brain public key.
 3. A reviewer pre-screens the filing and the Polis's charter rules are applied.
 4. Once approved, the Brain collects its civic identity by itself and begins following the Grid's clock.
 

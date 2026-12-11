@@ -10,6 +10,7 @@ struct RootView: View {
                 NousHeader()
                 List(selection: Binding(get: { app.pane }, set: { if let pane = $0 { app.pane = pane } })) {
                     Section {
+                        row(.myNous)
                         row(.dashboard)
                         row(.chat)
                     }
@@ -64,6 +65,7 @@ struct RootView: View {
         case .chat: ChatPane()
         case .map: MapPane(browser: app.map)
         case .grid: GridAccessPane()
+        case .myNous: MyNousPane()
         case .works: WorksPane()
         case .profile: ProfilePane()
         case .memory: MemoryPane()

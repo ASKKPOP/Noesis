@@ -14,6 +14,8 @@ struct BrainRecord: Codable, Equatable {
     var version: String
     /// How it was started (`BrainLaunch.stamp`, P-BGRUN-03); nil in a record an older app wrote.
     var launch: String? = nil
+    /// Provider and model from the launched environment, before any later Settings edits.
+    var inference: BrainInference? = nil
 
     static let fileName = "brain.run.json"
     static let logName = "brain.log"

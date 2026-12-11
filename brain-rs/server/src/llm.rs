@@ -17,6 +17,9 @@ use noesis_brain::json::{self, dumps_compact, Object, Value};
 use noesis_brain::pytext::{py_repr, strip, truthy};
 use reqwest::header::{HeaderMap, ACCEPT, CONTENT_TYPE, LOCATION};
 
+mod cloud;
+pub use cloud::{OpenAi, OPENAI_MODEL, OPENAI_MODELS};
+
 /// `GenerateOptions`. `purpose` only names the call in Python's logs, so it is not kept.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Options {
@@ -594,10 +597,11 @@ impl Claude {
 
 // ── The router ────────────────────────────────────────────────────────────────
 
-/// One model, on either server.
+/// One model and its inference adapter.
 pub enum Adapter {
     Ollama(Ollama),
     Claude(Claude),
+    OpenAi(OpenAi),
 }
 
 impl Adapter {
@@ -605,6 +609,7 @@ impl Adapter {
         match self {
             Adapter::Ollama(a) => a.generate(prompt, options).await,
             Adapter::Claude(a) => a.generate(prompt, options).await,
+            Adapter::OpenAi(a) => a.generate(prompt, options).await,
         }
     }
 
@@ -612,6 +617,7 @@ impl Adapter {
         match self {
             Adapter::Ollama(a) => a.is_available().await,
             Adapter::Claude(a) => a.is_available().await,
+            Adapter::OpenAi(a) => a.is_available().await,
         }
     }
 
@@ -619,6 +625,7 @@ impl Adapter {
         match self {
             Adapter::Ollama(a) => a.list_models().await,
             Adapter::Claude(_) => Ok(CLAUDE_MODELS.iter().map(|m| s(m)).collect()),
+            Adapter::OpenAi(adapter) => Ok(vec![s(adapter.model())]),
         }
     }
 }
@@ -631,11 +638,11 @@ pub struct Router {
 }
 
 impl Router {
-    /// Whether the model that answers a chat reads images: Claude does; a local model as its server
-    /// says (`None`: it does not say). Asked of the primary model.
+    /// Whether the model that answers a chat reads images: Claude and OpenAI do; a local model
+    /// follows what its server says (`None`: it does not say). Asked of the primary model.
     pub async fn sees_images(&self) -> Option<bool> {
         match &self.primary {
-            Adapter::Claude(_) => Some(true),
+            Adapter::Claude(_) | Adapter::OpenAi(_) => Some(true),
             Adapter::Ollama(a) => a.sees_images().await,
         }
     }
@@ -661,8 +668,16 @@ impl Router {
     /// one. A model that is not up is passed over; one that fails with an `LLMError` is
     /// passed over and remembered; any other failure ends the call.
     pub async fn generate(&self, prompt: &str, options: &Options) -> Outcome<Reply> {
+        // OpenAI requests carry conversation data and can bill. Use only the configured
+        // adapter for this turn and surface its failure directly.
+        if let Adapter::OpenAi(cloud) = &self.primary {
+            return cloud.generate(prompt, options).await;
+        }
         let mut last_error: Option<String> = None;
         for adapter in [&self.primary, &self.large] {
+            if matches!(adapter, Adapter::OpenAi(_)) {
+                continue;
+            }
             if !adapter.is_available().await {
                 continue;
             }
@@ -689,6 +704,7 @@ impl Router {
             match adapter {
                 Adapter::Ollama(a) => a.num_ctx = tokens,
                 Adapter::Claude(a) => a.window = tokens.map(|_| noesis_brain::compact::CLAUDE_WINDOW),
+                Adapter::OpenAi(a) => a.window = tokens,
             }
         }
     }
@@ -698,6 +714,7 @@ impl Router {
         match &self.primary {
             Adapter::Ollama(a) => a.num_ctx,
             Adapter::Claude(a) => a.window,
+            Adapter::OpenAi(a) => a.window,
         }
     }
 
@@ -980,16 +997,25 @@ impl Adapter {
         match self {
             Adapter::Ollama(a) => a.generate_with_tools(messages, tools, options).await,
             Adapter::Claude(a) => a.generate_with_tools(messages, tools, options).await,
+            Adapter::OpenAi(a) => a.generate_with_tools(messages, tools, options).await,
         }
     }
 }
 
 impl Router {
-    /// `ModelRouter.generate_with_tools`: the PRIMARY chain (both clients can use tools); a model
-    /// that is not up is passed over, an `LLMError` passed over and remembered, a crash ends it.
+    /// Run tool chat on the PRIMARY chain. OpenAI is called once. The existing Ollama and Claude
+    /// chain skips unavailable adapters and model errors; a crash ends it.
     pub async fn generate_with_tools(&self, messages: &Value, tools: &[ToolSpec], options: &Options) -> Outcome<ToolReply> {
+        // OpenAI requests carry conversation data and can bill. Use only the configured
+        // adapter for this turn and surface its failure directly.
+        if let Adapter::OpenAi(cloud) = &self.primary {
+            return cloud.generate_with_tools(messages, tools, options).await;
+        }
         let mut last_error: Option<String> = None;
         for adapter in [&self.primary, &self.large] {
+            if matches!(adapter, Adapter::OpenAi(_)) {
+                continue;
+            }
             if !adapter.is_available().await {
                 continue;
             }

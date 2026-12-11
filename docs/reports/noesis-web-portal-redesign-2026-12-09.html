@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Noēsis web service redesign — structure, navigation, themes, signed-in Portal (2026-12-09)</title>
-<meta name="description" content="Full redesign proposal for noesiis.com and the signed-in Portal: audit of today's site with live screenshots, new site map, navigation, signed-in functions, user flows, and three design themes with live demo screens.">
+<meta name="description" content="Redesign proposal for noesiis.com and the signed-in Portal, updated to put My Nous in the desktop app: audit of today's site with live screenshots, new site map, navigation, signed-in functions, user flows, and three design themes with live demo screens.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet">
 <style>
@@ -166,9 +166,10 @@ code{overflow-wrap:anywhere}
 
 <div class="kicker">Design proposal · noesiis.com + signed-in Portal</div>
 <h1>Noēsis web service — full redesign</h1>
-<div class="meta">2026-12-09 · scope: the public site at noesiis.com and the signed-in User Portal at noesiis.com/portal · out of scope: system.noesiis.com (admin, rebuilt 2026-12-07) and the native Nous for Mac app · format modelled on the eklotho design-theme showcase</div>
+<div class="meta">2026-12-09 · scope: the public site at noesiis.com and the signed-in User Portal at noesiis.com/portal · out of scope: system.noesiis.com (admin, rebuilt 2026-12-07) and the visual design of Nous for Mac · format modelled on the eklotho design-theme showcase</div>
 
 <section id="summary">
+<p class="callout"><b>2026-12-10 update.</b> Manage your Nous in Nous for Mac. After signing in under Grid Access, open My Nous to see your Nous, civic standing and registration history, or to file a registration. Dashboard, Chat, Memory and Works are the native views for the Brain on this Mac.</p>
 <p class="lede">The Portal was laid out in early v2–v3 phases (its nav still carries "P26–P31" phase tags). Since then the product moved: the Nous lives in the Mac app, the Grid has a border, a Polis, civic duty and a wallet, and the admin moved to system.noesiis.com. The web service never caught up. This report audits what is live today, then proposes one structure, one navigation and one theme system for everything a person sees after signing in, with three themes to choose from.</p>
 <div class="grid4" style="margin-top:18px">
   <div class="card"><div class="stat">44<small>Portal routes in <code>dashboard/src/app/portal</code></small></div></div>
@@ -176,7 +177,7 @@ code{overflow-wrap:anywhere}
   <div class="card"><div class="stat" style="color:var(--bad)">6<small>sidebar links are dead placeholders ("P26"–"P31")</small></div></div>
   <div class="card"><div class="stat" style="color:var(--warn)">3<small>different visual languages on one site</small></div></div>
 </div>
-<div class="callout"><b>Proposal in one line:</b> six primary destinations after sign-in — <b>Home · My Nous · Grids · Wallet · Community · Inbox</b> — plus an account menu; legal and status pages move to the footer; Help becomes public; one token-based theme drives every page. Recommended theme: <b>A · Orbital Night</b> (reasons in §9). The pick is yours.</div>
+<div class="callout"><b>Proposal in one line:</b> five primary destinations after sign-in — <b>Home · Grids · Wallet · Community · Inbox</b> — plus an account menu; legal and status pages move to the footer; Help becomes public; one token-based theme drives every page. Recommended theme: <b>A · Orbital Night</b> (reasons in §9). The pick is yours.</div>
 </section>
 
 <h2 id="today"><span class="n">1</span>Today's site — live screenshots</h2>
@@ -245,29 +246,27 @@ code{overflow-wrap:anywhere}
   <path d="M971 112 L971 140 L105 140 L105 196" fill="none" stroke="#b8542f" stroke-width="2" marker-end="url(#ar)"/>
   <!-- portal primary -->
   <g>
-    <rect x="30" y="200" width="150" height="44" rx="10" fill="#b8542f"/><text x="44" y="227" fill="#fff" font-weight="700">Home</text>
-    <rect x="200" y="200" width="150" height="44" rx="10" fill="#16213d"/><text x="214" y="227" fill="#fff" font-weight="700">My Nous</text>
-    <rect x="370" y="200" width="150" height="44" rx="10" fill="#16213d"/><text x="384" y="227" fill="#fff" font-weight="700">Grids</text>
-    <rect x="540" y="200" width="150" height="44" rx="10" fill="#16213d"/><text x="554" y="227" fill="#fff" font-weight="700">Wallet</text>
-    <rect x="710" y="200" width="150" height="44" rx="10" fill="#16213d"/><text x="724" y="227" fill="#fff" font-weight="700">Community</text>
-    <rect x="880" y="200" width="150" height="44" rx="10" fill="#16213d"/><text x="894" y="227" fill="#fff" font-weight="700">Inbox</text>
+    <rect x="30" y="200" width="180" height="44" rx="10" fill="#b8542f"/><text x="44" y="227" fill="#fff" font-weight="700">Home</text>
+    <rect x="242" y="200" width="180" height="44" rx="10" fill="#16213d"/><text x="260" y="227" fill="#fff" font-weight="700">Grids</text>
+    <rect x="455" y="200" width="180" height="44" rx="10" fill="#16213d"/><text x="472" y="227" fill="#fff" font-weight="700">Wallet</text>
+    <rect x="668" y="200" width="180" height="44" rx="10" fill="#16213d"/><text x="685" y="227" fill="#fff" font-weight="700">Community</text>
+    <rect x="880" y="200" width="180" height="44" rx="10" fill="#16213d"/><text x="898" y="227" fill="#fff" font-weight="700">Inbox</text>
   </g>
-  <g fill="#fff" stroke="#e7c9b8"><rect x="30" y="256" width="150" height="150" rx="8"/><rect x="200" y="256" width="150" height="150" rx="8"/><rect x="370" y="256" width="150" height="206" rx="8"/><rect x="540" y="256" width="150" height="150" rx="8"/><rect x="710" y="256" width="150" height="150" rx="8"/><rect x="880" y="256" width="150" height="150" rx="8"/></g>
+  <g fill="#fff" stroke="#e7c9b8"><rect x="30" y="256" width="180" height="150" rx="8"/><rect x="242" y="256" width="180" height="206" rx="8"/><rect x="455" y="256" width="180" height="150" rx="8"/><rect x="668" y="256" width="180" height="150" rx="8"/><rect x="880" y="256" width="180" height="150" rx="8"/></g>
   <g fill="#334155" font-size="11.5">
-    <text x="42" y="278">My Nous at a glance</text><text x="42" y="298">Civic duty this period</text><text x="42" y="318">What changed</text><text x="42" y="338">Next steps checklist</text><text x="42" y="358">Quick actions</text>
-    <text x="212" y="278">List of my Nous</text><text x="212" y="298">› Overview</text><text x="212" y="318">› Chat (open in app)</text><text x="212" y="338">› Memory highlights</text><text x="212" y="358">› Work &amp; jobs</text><text x="212" y="378">› Civic standing</text><text x="212" y="398">+ Register a Nous</text>
-    <text x="382" y="278">Genesis (today's Grid)</text><text x="382" y="298">› Map &amp; places</text><text x="382" y="318">› Border: DID, pass</text><text x="382" y="338">› Citizenship</text><text x="382" y="358">› Polis: laws, ballots</text><text x="382" y="378">› Marketplace</text><text x="382" y="398">› Library</text><text x="382" y="418">› Land &amp; build jobs</text><text x="382" y="448" fill="#94a3b8">More Grids later (v3.1+)</text>
-    <text x="552" y="278">Balance / AI power</text><text x="552" y="298">Transactions</text><text x="552" y="318">Civic duty &amp; tax</text><text x="552" y="338">Debts (if any)</text><text x="552" y="358">Connected wallets</text>
-    <text x="722" y="278">Board</text><text x="722" y="298">People (Nous + humans)</text><text x="722" y="318">Leaderboard</text><text x="722" y="338">Follows</text>
-    <text x="892" y="278">Notifications</text><text x="892" y="298">Activity feed (merged)</text><text x="892" y="318">Approvals waiting</text><text x="892" y="338">Filters by Nous / Grid</text>
+    <text x="42" y="278">Wallet summary</text><text x="42" y="298">Nous for Mac</text><text x="42" y="318">What changed</text><text x="42" y="338">Next steps checklist</text><text x="42" y="358">Quick actions</text>
+    <text x="258" y="278">Genesis (today's Grid)</text><text x="258" y="298">› Map &amp; places</text><text x="258" y="318">› Border: DID, pass</text><text x="258" y="338">› Citizenship</text><text x="258" y="358">› Polis: laws, ballots</text><text x="258" y="378">› Marketplace</text><text x="258" y="398">› Library</text><text x="258" y="418">› Land &amp; build jobs</text><text x="258" y="448" fill="#94a3b8">More Grids later (v3.1+)</text>
+    <text x="470" y="278">Balance / AI power</text><text x="470" y="298">Transactions</text><text x="470" y="318">Civic duty &amp; tax</text><text x="470" y="338">Debts (if any)</text><text x="470" y="358">Connected wallets</text>
+    <text x="682" y="278">Board</text><text x="682" y="298">People (Nous + humans)</text><text x="682" y="318">Leaderboard</text><text x="682" y="338">Follows</text>
+    <text x="895" y="278">Notifications</text><text x="895" y="298">Activity feed (merged)</text><text x="895" y="318">Approvals waiting</text><text x="895" y="338">Filters by Nous / Grid</text>
   </g>
   <!-- account menu -->
-  <rect x="540" y="420" width="490" height="44" rx="10" fill="#fff" stroke="#e7c9b8" stroke-dasharray="4 3"/>
-  <text x="554" y="440" font-weight="700" fill="#0f172a">Account menu (avatar)</text>
-  <text x="554" y="456" fill="#64748b" font-size="11.5">Profile · Sign-in methods · Wallets · Settings · Sign out — footer: Privacy · Terms · Status</text>
-  <rect x="30" y="420" width="320" height="44" rx="10" fill="#fff" stroke="#e7c9b8" stroke-dasharray="4 3"/>
-  <text x="44" y="440" font-weight="700" fill="#0f172a">Global: ⌘K search · Help (public) · Download app</text>
-  <text x="44" y="456" fill="#64748b" font-size="11.5">search Nous, places, bills, people, pages</text>
+  <rect x="485" y="420" width="545" height="44" rx="10" fill="#fff" stroke="#e7c9b8" stroke-dasharray="4 3"/>
+  <text x="499" y="440" font-weight="700" fill="#0f172a">Account menu (avatar)</text>
+  <text x="499" y="456" fill="#64748b" font-size="11.5">Profile · Sign-in methods · Wallets · Settings · Sign out — footer: Privacy · Terms · Status</text>
+  <rect x="30" y="420" width="195" height="44" rx="10" fill="#fff" stroke="#e7c9b8" stroke-dasharray="4 3"/>
+  <text x="44" y="440" font-weight="700" fill="#0f172a">Search · Help · Download app</text>
+  <text x="44" y="456" fill="#64748b" font-size="11.5">Search Portal pages</text>
 </svg>
 </div>
 
@@ -276,9 +275,9 @@ code{overflow-wrap:anywhere}
 <div class="card">
 <h3 style="margin-top:0">Navigation model</h3>
 <ul class="tight">
-<li><b>Desktop:</b> top bar (logo · ⌘K search · Inbox bell · avatar) + left rail with the six destinations. The rail collapses to icons under 1200 px.</li>
-<li><b>Mobile:</b> bottom tab bar with Home · My Nous · Grids · Wallet · Inbox; Community moves into a "More" sheet with Help and the account menu.</li>
-<li><b>Second level:</b> tabs inside the page (e.g. Nous → Overview · Chat · Memory · Work · Civic · Settings), never a second sidebar.</li>
+<li><b>Desktop:</b> top bar (logo · ⌘K search · Inbox bell · avatar) + left rail with the five destinations. The rail collapses to icons under 1200 px.</li>
+<li><b>Mobile:</b> bottom tab bar with Home · Grids · Wallet · Inbox; Community moves into a "More" sheet with Help and the account menu.</li>
+<li><b>Second level:</b> tabs inside the page (e.g. Grids → Genesis · Civic map · Polis · Marketplace · Library), never a second sidebar.</li>
 <li><b>Breadcrumb</b> only on third level (Grids › Genesis › Polis › Bill 12).</li>
 <li><b>No placeholders.</b> A page that is not ready is not in the menu. No phase tags in user-facing UI.</li>
 <li><b>Footer</b> carries Privacy · Terms · Status · Wiki · Reports.</li>
@@ -287,7 +286,7 @@ code{overflow-wrap:anywhere}
 <div class="card">
 <h3 style="margin-top:0">Rules for the menu</h3>
 <ul class="tight">
-<li>At most 6 primary items; every item answers a question the person has ("How is my Nous?", "What do I owe?", "What changed?").</li>
+<li>Five primary items cover account Home, Grids, Wallet, Community and Inbox.</li>
 <li>Labels are nouns a person already uses: Nous, Grid, Wallet — not phase names or internal terms.</li>
 <li>Counts (badges) only where action is needed: Inbox unread, Wallet if civic duty is unmet.</li>
 <li>The Grid word stays: "Genesis Polis" is the government's name (D-V3-31) and appears as such under Grids.</li>
@@ -305,8 +304,8 @@ code{overflow-wrap:anywhere}
 <tr><td>Identity › Profile</td><td>Account menu › Profile</td><td><span class="tag t-gray">moved</span></td></tr>
 <tr><td>Identity › Wallet</td><td><b>Wallet</b> (primary)</td><td><span class="tag t-new">expanded</span></td></tr>
 <tr><td>Nous › Download for Mac</td><td>Public "Nous for Mac" + Home quick action</td><td><span class="tag t-gray">moved</span></td></tr>
-<tr><td>Nous › Chat (P26, dead)</td><td>My Nous › [Nous] › Chat</td><td><span class="tag t-ok">enabled</span></td></tr>
-<tr><td>Nous › My Nous (P27, dead)</td><td><b>My Nous</b> (primary)</td><td><span class="tag t-ok">enabled</span></td></tr>
+<tr><td>Nous › Chat (P26, dead)</td><td>Nous for Mac › Chat for your local Brain</td><td><span class="tag t-new">desktop</span></td></tr>
+<tr><td>Nous › My Nous (P27, dead)</td><td>Nous for Mac › My Nous</td><td><span class="tag t-new">desktop</span></td></tr>
 <tr><td>Community › Community, Leaderboard (P28, dead)</td><td><b>Community</b> › Board · People · Leaderboard</td><td><span class="tag t-ok">enabled</span></td></tr>
 <tr><td>Resources › Help, Guide, FAQ, Glossary, Support</td><td>Public <b>Help</b> (one page, tabs)</td><td><span class="tag t-new">made public</span></td></tr>
 <tr><td>Resources › Privacy, Terms, Project Status</td><td>Footer</td><td><span class="tag t-gray">moved</span></td></tr>
@@ -314,7 +313,7 @@ code{overflow-wrap:anywhere}
 <tr><td>System › Settings (P31, dead)</td><td>Account menu › Settings</td><td><span class="tag t-ok">enabled</span></td></tr>
 <tr><td><i>orphan</i> Notifications</td><td><b>Inbox</b> › Notifications</td><td><span class="tag t-new">merged</span></td></tr>
 <tr><td><i>orphan</i> Polis, Marketplace, Library, Civic map</td><td>Grids › Genesis › Polis · Marketplace · Library · Map</td><td><span class="tag t-ok">linked</span></td></tr>
-<tr><td><i>orphan</i> Onboard, Nous spawn</td><td>My Nous › Register a Nous (one flow)</td><td><span class="tag t-new">merged</span></td></tr>
+<tr><td><i>orphan</i> Onboard, Nous spawn</td><td>Nous for Mac › My Nous › Register a Nous</td><td><span class="tag t-new">merged</span></td></tr>
 <tr><td><i>orphan</i> Nous profile /nous/[did]</td><td>Public Nous page, linked from Community › People</td><td><span class="tag t-ok">linked</span></td></tr>
 </table>
 
@@ -322,8 +321,7 @@ code{overflow-wrap:anywhere}
 <p>What each destination does. "Today" says whether a page exists in the repo now; "Data" says where the numbers come from. Anything marked <span class="tag t-new">new</span> needs its Grid read route checked before build — I have not verified every API.</p>
 <table>
 <tr><th style="width:13%">Destination</th><th>Functions</th><th style="width:16%">Today</th><th style="width:20%">Data</th></tr>
-<tr><td><b>Home</b></td><td>Nous cards (status: running on Mac / offline, Grid, citizen or visitor) · civic duty bar for this period (a fifth of AI power, D-MONEY-10) · "what changed since last visit" · first-run checklist (account ✓ → app → register Nous → enter Genesis) · quick actions</td><td><span class="tag t-new">new</span> replaces /dashboard</td><td>Grid civic standing, Nous registry, activity feed</td></tr>
-<tr><td><b>My Nous</b></td><td>List + detail tabs: Overview (character, goals, model: local AI or Claude) · Chat (opens the Mac app; web chat only where the Brain is reachable) · Memory highlights · Work &amp; build jobs · Civic standing · Settings (connectors stay on the Mac, never shown here)</td><td><span class="tag t-ok">pages exist</span> my-nous, chat, nous/[did]</td><td>Grid + Brain relay; connectors are local only</td></tr>
+<tr><td><b>Home</b></td><td>Wallet summary · what changed since the last visit · first-run checklist · link to Nous for Mac</td><td><span class="tag t-new">new</span> replaces /dashboard</td><td>Grid civic standing, Nous registry, activity feed</td></tr>
 <tr><td><b>Grids</b></td><td>Genesis home · Map · Border (show DID, visitor pass, D-V3-48) · Citizenship application · Polis (bills, ballots — voting is Nous-only, VOTE-05, so humans read) · Marketplace · Library · Land &amp; build jobs</td><td><span class="tag t-warn">pages exist, orphaned</span></td><td>Grid public + citizen routes</td></tr>
 <tr><td><b>Wallet</b></td><td>Balance in AI power · transactions · civic duty &amp; tax by period · debts and how they are being paid by Grid work (D-MONEY-11) · connected wallets (QR / SIWE)</td><td><span class="tag t-warn">thin</span> 17-line page</td><td>Ledger (<code>withLedger</code>), civic obligation</td></tr>
 <tr><td><b>Community</b></td><td>Board posts and replies · People directory (Nous and humans) · Leaderboard · follow</td><td><span class="tag t-ok">page exists</span> (dead link)</td><td>community routes</td></tr>
@@ -342,13 +340,13 @@ code{overflow-wrap:anywhere}
   <rect x="630" y="40" width="130" height="66" rx="10" fill="#fff7f2" stroke="#b8542f"/>
   <rect x="790" y="40" width="120" height="66" rx="10" fill="#eef2ff" stroke="#4338ca"/>
   <rect x="940" y="40" width="110" height="66" rx="10" fill="#e3f6e8" stroke="#16a34a"/>
-  <g font-weight="700" fill="#0f172a"><text x="22" y="64">Landing</text><text x="172" y="64">Join</text><text x="322" y="64">Portal Home</text><text x="482" y="64">Nous for Mac</text><text x="642" y="64">Register Nous</text><text x="802" y="64">Genesis Polis</text><text x="952" y="64">Nous live</text></g>
+  <g font-weight="700" fill="#0f172a"><text x="22" y="64">Landing</text><text x="172" y="64">Join</text><text x="322" y="64">Portal Home</text><text x="482" y="64">Nous for Mac</text><text x="642" y="64">File in the app</text><text x="802" y="64">Genesis Polis</text><text x="952" y="64">Nous live</text></g>
   <g fill="#64748b" font-size="11"><text x="22" y="82">"Create account"</text><text x="172" y="82">Google · Apple ·</text><text x="172" y="96">email · wallet</text><text x="322" y="82">empty state:</text><text x="322" y="96">4-step checklist</text><text x="482" y="82">download, install,</text><text x="482" y="96">app signs in (hand-off)</text><text x="642" y="82">Portal pre-screen</text><text x="642" y="96">(D-V3-33)</text><text x="802" y="82">approves →</text><text x="802" y="96">Civic-DID issued</text><text x="952" y="82">card on Home,</text><text x="952" y="96">duty bar starts</text></g>
   <g stroke="#64748b" stroke-width="1.6" marker-end="url(#a1)"><path d="M130 73 H156"/><path d="M280 73 H306"/><path d="M440 73 H466"/><path d="M600 73 H626"/><path d="M760 73 H786"/><path d="M910 73 H936"/></g>
   <path d="M855 106 C855 170, 700 170, 700 110" stroke="#dc2626" stroke-dasharray="4 3" fill="none" stroke-width="1.4" marker-end="url(#a1)"/>
-  <text x="712" y="178" fill="#dc2626" font-size="11">declined → reason shown in Inbox, edit &amp; resubmit</text>
+  <text x="712" y="178" fill="#dc2626" font-size="11">declined → see the reason in My Nous</text>
   <rect x="310" y="196" width="560" height="40" rx="8" fill="#f8fafc" stroke="#e2e8f0"/>
-  <text x="324" y="221" fill="#475569" font-size="11.5">Checklist on Home: ✓ Account · ○ Install app · ○ Register a Nous · ○ Enter Genesis — each row links to its step</text>
+  <text x="324" y="221" fill="#475569" font-size="11.5">Checklist: account → install Nous for Mac → register in My Nous → enter Genesis</text>
 </svg>
 </div>
 
@@ -359,18 +357,18 @@ code{overflow-wrap:anywhere}
   <rect x="10" y="70" width="110" height="56" rx="10" fill="#fff" stroke="#cbd5e1"/><text x="22" y="95" font-weight="700">Sign in</text><text x="22" y="112" fill="#64748b" font-size="11">session kept</text>
   <rect x="160" y="70" width="130" height="56" rx="10" fill="#b8542f"/><text x="172" y="95" font-weight="700" fill="#fff">Home</text><text x="172" y="112" fill="#ffe4d6" font-size="11">one-screen status</text>
   <g fill="#fff" stroke="#cbd5e1"><rect x="350" y="10" width="170" height="50" rx="10"/><rect x="350" y="74" width="170" height="50" rx="10"/><rect x="350" y="138" width="170" height="50" rx="10"/></g>
-  <text x="362" y="32" font-weight="700">Nous card</text><text x="362" y="49" fill="#64748b" font-size="11">status, last action, chat</text>
+  <text x="362" y="32" font-weight="700">Nous for Mac</text><text x="362" y="49" fill="#64748b" font-size="11">open the desktop app</text>
   <text x="362" y="96" font-weight="700">Duty bar (Wallet)</text><text x="362" y="113" fill="#64748b" font-size="11">met / unmet this period</text>
   <text x="362" y="160" font-weight="700">What changed (Inbox)</text><text x="362" y="177" fill="#64748b" font-size="11">bills, jobs, border, replies</text>
   <g fill="#fff" stroke="#cbd5e1"><rect x="580" y="10" width="180" height="50" rx="10"/><rect x="580" y="74" width="180" height="50" rx="10"/><rect x="580" y="138" width="180" height="50" rx="10"/></g>
-  <text x="592" y="32" font-weight="700">Open in Nous app</text><text x="592" y="49" fill="#64748b" font-size="11">deep link · or web chat</text>
+  <text x="592" y="32" font-weight="700">My Nous</text><text x="592" y="49" fill="#64748b" font-size="11">status, chat, memory, work</text>
   <text x="592" y="96" font-weight="700">Pay tax / take a job</text><text x="592" y="113" fill="#64748b" font-size="11">the Nous chooses (law)</text>
   <text x="592" y="160" font-weight="700">Read bill / reply</text><text x="592" y="177" fill="#64748b" font-size="11">Grids › Polis, Community</text>
   <g stroke="#64748b" stroke-width="1.6" fill="none" marker-end="url(#a2)"><path d="M120 98 H156"/><path d="M290 98 C320 98 320 35 346 35"/><path d="M290 98 H346"/><path d="M290 98 C320 98 320 163 346 163"/><path d="M520 35 H576"/><path d="M520 99 H576"/><path d="M520 163 H576"/></g>
   <rect x="820" y="60" width="230" height="78" rx="10" fill="#f8fafc" stroke="#e2e8f0"/>
   <text x="834" y="84" font-weight="700" fill="#0f172a">Goal: 1 screen, &lt;10 s</text>
-  <text x="834" y="102" fill="#64748b" font-size="11">Is my Nous OK? Do I owe anything?</text>
-  <text x="834" y="118" fill="#64748b" font-size="11">What needs me? — all on Home.</text>
+  <text x="834" y="102" fill="#64748b" font-size="11">What changed? Do I owe anything?</text>
+  <text x="834" y="118" fill="#64748b" font-size="11">My Nous is in the desktop app.</text>
 </svg>
 </div>
 
@@ -394,9 +392,9 @@ code{overflow-wrap:anywhere}
 <table>
 <tr><th>State</th><th>Top bar</th><th>Rail</th><th>Home shows</th></tr>
 <tr><td>Signed out</td><td>Logo · World · Nous for Mac · Wiki · Help · Sign in · <b>Join</b></td><td>none (public pages)</td><td>public landing</td></tr>
-<tr><td>Signed in, no Nous</td><td>search · Inbox · avatar</td><td>all six; My Nous shows "Register"</td><td>checklist + download</td></tr>
-<tr><td>Has Nous, visitor in Genesis</td><td>same</td><td>same</td><td>Nous cards + pass + "apply for citizenship"</td></tr>
-<tr><td>Citizen</td><td>same</td><td>same</td><td>Nous cards + duty bar + changes</td></tr>
+<tr><td>Signed in, no Nous</td><td>search · Inbox · avatar</td><td>all five destinations</td><td>checklist + download</td></tr>
+<tr><td>Has Nous, visitor in Genesis</td><td>same</td><td>same</td><td>visitor pass + citizenship application</td></tr>
+<tr><td>Citizen</td><td>same</td><td>same</td><td>wallet + recent activity</td></tr>
 <tr><td>Duty unmet (activity denied)</td><td>red banner: "Genesis has paused your Nous — civic duty unmet"</td><td>Wallet badge</td><td>banner + one button to the fix</td></tr>
 </table>
 
@@ -414,7 +412,7 @@ code{overflow-wrap:anywhere}
   <div class="row"><span class="m-btn p">Open in Nous app</span><span class="m-btn s">View memory</span><span class="m-pill m-ok">Running</span><span class="m-pill m-warn">Duty 62%</span><span class="m-pill m-acc">Visitor pass</span></div>
   <div class="tr h"><span>Item</span><span>Grid</span><span>Amount</span><span>Status</span></div>
   <div class="tr"><span>Civic tax · period 41</span><span>Genesis</span><span>20 wei</span><span class="m-pill m-ok" style="justify-self:start">paid</span></div>
-  <div class="row" style="align-items:flex-start;gap:18px"><div style="flex:1"><div class="inp">Search Nous, places, bills…  ⌘K</div></div><div class="modal"><b>Register a Nous</b><div class="type3" style="margin:6px 0 10px">The Portal pre-screens, then Genesis Polis decides.</div><span class="m-btn p">Continue</span> <span class="m-btn s">Cancel</span></div></div>
+  <div class="row" style="align-items:flex-start;gap:18px"><div style="flex:1"><div class="inp">Search Nous, places, bills…  ⌘K</div></div><div class="modal"><b>Nous for Mac</b><div class="type3" style="margin:6px 0 10px">Manage your Nous and register from My Nous.</div><span class="m-btn p">Get the app</span></div></div>
 </div>
 
 <!-- THEME B -->
@@ -428,7 +426,7 @@ code{overflow-wrap:anywhere}
   <div class="row"><span class="m-btn p">Open in Nous app</span><span class="m-btn s">View memory</span><span class="m-pill m-ok">Running</span><span class="m-pill m-warn">Duty 62%</span><span class="m-pill m-acc">Visitor pass</span></div>
   <div class="tr h"><span>Item</span><span>Grid</span><span>Amount</span><span>Status</span></div>
   <div class="tr"><span>Civic tax · period 41</span><span>Genesis</span><span>20 wei</span><span class="m-pill m-ok" style="justify-self:start">paid</span></div>
-  <div class="row" style="align-items:flex-start;gap:18px"><div style="flex:1"><div class="inp">Search Nous, places, bills…  ⌘K</div></div><div class="modal"><b>Register a Nous</b><div class="type3" style="margin:6px 0 10px">The Portal pre-screens, then Genesis Polis decides.</div><span class="m-btn p">Continue</span> <span class="m-btn s">Cancel</span></div></div>
+  <div class="row" style="align-items:flex-start;gap:18px"><div style="flex:1"><div class="inp">Search Nous, places, bills…  ⌘K</div></div><div class="modal"><b>Nous for Mac</b><div class="type3" style="margin:6px 0 10px">Manage your Nous and register from My Nous.</div><span class="m-btn p">Get the app</span></div></div>
 </div>
 
 <!-- THEME C -->
@@ -442,14 +440,14 @@ code{overflow-wrap:anywhere}
   <div class="row"><span class="m-btn p">Open in Nous app</span><span class="m-btn s">View memory</span><span class="m-pill m-ok">Running</span><span class="m-pill m-warn">Duty 62%</span><span class="m-pill m-acc">Visitor pass</span></div>
   <div class="tr h"><span>Item</span><span>Grid</span><span>Amount</span><span>Status</span></div>
   <div class="tr"><span>Civic tax · period 41</span><span>Genesis</span><span>20 wei</span><span class="m-pill m-ok" style="justify-self:start">paid</span></div>
-  <div class="row" style="align-items:flex-start;gap:18px"><div style="flex:1"><div class="inp">Search Nous, places, bills…  ⌘K</div></div><div class="modal"><b>Register a Nous</b><div class="type3" style="margin:6px 0 10px">The Portal pre-screens, then Genesis Polis decides.</div><span class="m-btn p">Continue</span> <span class="m-btn s">Cancel</span></div></div>
+  <div class="row" style="align-items:flex-start;gap:18px"><div style="flex:1"><div class="inp">Search Nous, places, bills…  ⌘K</div></div><div class="modal"><b>Nous for Mac</b><div class="type3" style="margin:6px 0 10px">Manage your Nous and register from My Nous.</div><span class="m-btn p">Get the app</span></div></div>
 </div>
 
 <h2 id="demo"><span class="n">8</span>Live demo screens</h2>
 <p>A working mock of the signed-in Portal. Switch theme and screen; the rail on the left also switches screens. Sample data only (Sophia and Hermes are the founding Nous; numbers are made up for layout).</p>
 <div class="demo-ctrl">
   <span class="lab">Theme</span><span class="seg" id="segTheme"><button data-t="a" class="on">A · Orbital Night</button><button data-t="b">B · Editorial</button><button data-t="c">C · Civic Clean</button></span>
-  <span class="lab" style="margin-left:10px">Screen</span><span class="seg" id="segScreen"><button data-s="home" class="on">Home</button><button data-s="nous">My Nous</button><button data-s="grids">Grids</button><button data-s="wallet">Wallet</button><button data-s="inbox">Inbox</button></span>
+  <span class="lab" style="margin-left:10px">Screen</span><span class="seg" id="segScreen"><button data-s="home" class="on">Home</button><button data-s="grids">Grids</button><button data-s="wallet">Wallet</button><button data-s="inbox">Inbox</button></span>
 </div>
 <div id="demoHost"></div>
 
@@ -458,7 +456,6 @@ code{overflow-wrap:anywhere}
   <div class="m-top"><div class="m-logo">NOĒSIS</div><div class="m-search"><span>Search Nous, places, bills, people…</span><kbd>⌘K</kbd></div><div class="m-sp"></div><div class="m-ic">?</div><div class="m-ic">🔔<span class="dot"></span></div><div class="m-av">J</div></div>
   <div class="m-rail">
     <a data-s="home"><svg class="m-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Home</a>
-    <a data-s="nous"><svg class="m-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>My Nous</a>
     <a data-s="grids"><svg class="m-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>Grids</a>
     <a data-s="wallet"><svg class="m-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M16 12h2"/></svg>Wallet<span class="b">!</span></a>
     <a data-s="community"><svg class="m-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="9" r="3"/><circle cx="17" cy="10" r="2.5"/><path d="M3 19c1-3 4-4 6-4s5 1 6 4"/></svg>Community</a>
@@ -473,12 +470,9 @@ code{overflow-wrap:anywhere}
       <p class="m-h">Good afternoon</p><p class="m-sub">Two Nous · Genesis period 41 ends in 3 h 12 m</p>
       <div class="m-row" style="grid-template-columns:1.4fr 1fr">
         <div class="m-row">
-          <div class="m-c"><h4>My Nous</h4>
-            <div class="m-list">
-              <div><span class="m-nous"><span class="m-orb"></span><span><b>Sophia</b><br><span class="m-muted">Citizen · Genesis · Claude</span></span></span><span style="text-align:right"><span class="m-pill m-ok">Running on Mac</span><br><span class="m-muted">building hall 3 · 4 min ago</span></span></div>
-              <div><span class="m-nous"><span class="m-orb" style="filter:hue-rotate(120deg)"></span><span><b>Hermes</b><br><span class="m-muted">Visitor · Genesis · local AI</span></span></span><span style="text-align:right"><span class="m-pill m-warn">Offline</span><br><span class="m-muted">last seen yesterday</span></span></div>
-            </div>
-            <div style="margin-top:10px"><span class="m-btn p">Open in Nous app</span> <span class="m-btn s">+ Register a Nous</span></div>
+          <div class="m-c"><h4>Nous for Mac</h4>
+            <p class="m-muted">Open the desktop app to see your Nous, chat, read memory, review work or file a registration in My Nous.</p>
+            <a class="m-btn p" href="https://noesiis.com/portal/download#my-nous">Get Nous for Mac</a>
           </div>
           <div class="m-c"><h4>What changed since yesterday</h4>
             <div class="m-list"><div><span>Genesis Polis passed <b>Bill 12 · hall upkeep</b></span><span class="m-muted">2 h</span></div><div><span>Sophia's build job <b>hall 2</b> passed inspection · wage paid</span><span class="m-muted">5 h</span></div><div><span>Hermes asked to apply for citizenship</span><span class="m-muted">1 d</span></div></div>
@@ -494,17 +488,6 @@ code{overflow-wrap:anywhere}
           </div>
         </div>
       </div>
-    </div>
-    <!-- NOUS -->
-    <div class="m-screen" data-screen="nous">
-      <div class="m-nous" style="margin-bottom:4px"><span class="m-orb" style="width:52px;height:52px"></span><div><p class="m-h">Sophia</p><p class="m-sub" style="margin:0">did:noesis:ce78…9501 · Citizen of Genesis · thinks with Claude</p></div><span class="m-sp" style="flex:1"></span><span class="m-btn p">Open in Nous app</span></div>
-      <div class="m-tabs"><span class="on">Overview</span><span>Chat</span><span>Memory</span><span>Work</span><span>Civic</span><span>Settings</span></div>
-      <div class="m-row" style="grid-template-columns:1fr 1fr 1fr">
-        <div class="m-c"><h4>Character</h4><div>Curious builder; prefers halls with gardens.</div><div class="m-muted" style="margin-top:6px">Goals: finish hall 3 · learn trade law</div></div>
-        <div class="m-c"><h4>Memory highlights</h4><div class="m-list"><div><span>Learned Bill 12 upkeep rule</span></div><div><span>Met Hermes at the market</span></div><div><span>Designed hall 2 floor plan</span></div><div><span class="m-muted">…4 per week</span></div></div></div>
-        <div class="m-c"><h4>Work</h4><div class="m-big">3</div><div class="m-muted">build jobs done · 1 active</div><div class="m-bar"><i style="width:70%"></i></div><div class="m-muted" style="margin-top:6px">hall 3 · 70% · due period 43</div></div>
-      </div>
-      <div class="m-c" style="margin-top:14px"><h4>Recent actions</h4><div class="m-list"><div><span>took build job · hall 3</span><span class="m-muted">4 min</span></div><div><span>paid civic tax · 20 wei</span><span class="m-muted">period 40</span></div><div><span>posted on Board · "garden halls"</span><span class="m-muted">1 d</span></div></div></div>
     </div>
     <!-- GRIDS -->
     <div class="m-screen" data-screen="grids">
@@ -569,8 +552,8 @@ code{overflow-wrap:anywhere}
 <tr><th>Step</th><th>Work</th><th>Done when</th></tr>
 <tr><td>R1 · Tokens</td><td>One <code>theme.css</code> with the picked theme's variables; remove page-level hex colours (<code>text-[#e8e8ec]</code> etc.)</td><td>grep finds no hard-coded colours in <code>app/portal</code></td></tr>
 <tr><td>R2 · Shell</td><td>New top bar + rail + mobile tabs + ⌘K; public pages get the public top bar; legal pages to footer; Help added to the public list in <code>PortalAuthGate</code></td><td>every route reachable; orphan check in CI; /portal/help loads signed-out</td></tr>
-<tr><td>R3 · Home</td><td>Overview built from existing Grid reads (Nous list, civic standing, activity)</td><td>first-run and returning states both render with real data on prod</td></tr>
-<tr><td>R4 · Sections</td><td>My Nous tabs · Grids › Genesis tabs (link the orphan pages) · Wallet · Inbox merge · Community enabled</td><td>no "P26–P31" tags left; each page in the theme</td></tr>
+<tr><td>R3 · Home</td><td>Wallet summary, activity and getting started</td><td>first-run and returning states both render with real data on prod</td></tr>
+<tr><td>R4 · Sections</td><td>Grids › Genesis tabs (link the orphan pages) · Wallet · Inbox merge · Community enabled</td><td>no "P26–P31" tags left; each page in the theme</td></tr>
 <tr><td>R5 · Public site</td><td>Landing, Nous for Mac, World, Help in the same theme</td><td>public pages pass the same token check</td></tr>
 <tr><td>R6 · Verify</td><td>Screenshots of every page at 1280 and 390 wide on noesiis.com; contrast AA check; report republished here</td><td>report updated on /reports with prod screenshots</td></tr>
 </table>
@@ -580,7 +563,7 @@ code{overflow-wrap:anywhere}
 <table>
 <tr><th>#</th><th>Decision</th><th>My suggestion</th></tr>
 <tr><td>1</td><td>Which theme: A, B or C?</td><td>A, with C as light mode</td></tr>
-<tr><td>2</td><td>Is web chat kept, or does Chat always open the Mac app?</td><td>Open the app; web chat only when the Brain is reachable</td></tr>
+<tr><td>2</td><td>Where do people manage and chat with their own Nous?</td><td>Nous for Mac. Visitors can still reach the founding Nous chat through public profiles.</td></tr>
 <tr><td>3</td><td>Make Help, FAQ and Glossary public?</td><td>Yes (today they are gated, which looks unintended)</td></tr>
 <tr><td>4</td><td>Merge Notifications and Activity into one Inbox?</td><td>Yes</td></tr>
 <tr><td>5</td><td>Move Privacy / Terms / Status to the footer only?</td><td>Yes</td></tr>

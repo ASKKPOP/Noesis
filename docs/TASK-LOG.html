@@ -78,6 +78,127 @@
     <tr><td>fast-check + Vitest</td><td><code>group-role-guard.property.test.ts</code> (10,000 pure + 2,000 stateful store sequences per seed) + <code>group-membership.test.ts</code> + <code>nous-runner-group.test.ts</code> (16 tests)</td><td>10 seeds (101..1010)</td><td>disabling the <code>member</code>/<code>affiliate</code> check caught by PBT</td></tr>
   </table>
 
+  <h2>studio — 2026-12-10 · Portal Inbox reads live registration decisions and support ticket threads (B3, P-INBOX-01)</h2>
+  <p class="sub">Operator: “Step by step from first one” (fixing blocking bug B3 from the 2026-12-10 ease-of-use audit). Class B (pure aggregation; TLA+ N/A per V-9.2). Branch <code>fix/portal-inbox-live</code>.</p>
+  <ul>
+    <li><b>What was wrong</b>: <code>/portal/notifications</code> fetched the empty Phase 36 in-memory stub <code>/portal/api/v1/notifications</code>, which nothing writes to and whose shape did not match the page.</li>
+    <li><b>Fixed</b>: added pure <code>buildInboxItems</code> in <code>dashboard/src/lib/portal-inbox.ts</code>; rewrote <code>dashboard/src/app/portal/notifications/page.tsx</code> to load real Nous registrations (<code>/api/v1/portal/me/overview</code>) and support tickets + expandable operator replies (<code>/api/v1/portal/support/tickets[/:id]</code>) via SWR (zero new <code>useEffect</code>s, Orbital Night tokens).</li>
+    <li><b>Docs</b>: <code>verification/PROPERTIES.md</code> (P-INBOX-01).</li>
+  </ul>
+  <table>
+    <tr><th>V-11 leg</th><th>What and bounds</th><th>Runs</th><th>Shown able to fail</th></tr>
+    <tr><td>TLA+</td><td>N/A (V-9.2, pure aggregation function, no state between calls)</td><td>—</td><td>—</td></tr>
+    <tr><td>Lean 4 (v4.15.0)</td><td><code>Verification/PortalInbox.lean</code>: <code>inbox_count_exact</code>, <code>inbox_empty_iff</code>, <code>inbox_rejected_shows_reason</code>, <code>inbox_ticket_replies</code>; standard axioms only</td><td>2 clean</td><td>dropping tickets from <code>buildInbox</code> fails <code>inbox_count_exact</code> and <code>inbox_empty_iff</code></td></tr>
+    <tr><td>fast-check + Vitest</td><td><code>portal-inbox.property.test.ts</code> (2,000 cases × 2) + <code>notifications/page.test.tsx</code> (3 tests) + full dashboard suite ×2</td><td>2 seeds (101, 202) + full suite ×2</td><td>dropping tickets in <code>buildInboxItems</code> caught by PBT and component tests</td></tr>
+  </table>
+
+  <h2>2026-12-11 · Guided discussions in Nous for Mac</h2>
+  <p class="sub">Classes A and B. The Nous can explain a decision and offer one question with clickable choices. The latest question is active. Choosing an answer continues the chat, and earlier cards remain readable. Assistant replies render Markdown headings, emphasis and lists.</p>
+  <table>
+    <tr><th>Property</th><th>TLA+ (TLC 1.7.4)</th><th>Lean theorem</th><th>Generated tests</th><th>Deliberate defect caught</th></tr>
+    <tr><td>P-CHATDISCUSS-01</td><td>Up to three question cards with two answers each. Two runs each reached 169 distinct states out of 338 generated.</td><td><code>displaysOnlyValidCards</code></td><td>2,000 valid and invalid pairs × 2 Swift seeds</td><td>Accept malformed card data.</td></tr>
+    <tr><td>P-CHATDISCUSS-02</td><td>Same three-card model, including stale or repeated selections.</td><td><code>selectionRequiresCurrentOffer</code></td><td>2,000 sequences of 16 events × 2 Swift seeds</td><td>Allow a stale or busy card to send an answer.</td></tr>
+    <tr><td>P-CHATDISCUSS-03</td><td>Five input lines with three styles and three link classes. Two runs each reached 146 distinct states out of 1,247 generated.</td><td><code>fencedLinesAreLiteral</code>, <code>proseKeepsStyleAndSafeLinks</code></td><td>1,200 formatting and 1,200 link cases × 2 Swift seeds</td><td>Make fenced or unsafe links clickable.</td></tr>
+    <tr><td>P-CHATDISCUSS-04</td><td>Same three-card model with ordinary and oversized histories.</td><td><code>historyKeepsContextWithinLimit</code></td><td>1,000 histories × 2 Swift seeds</td><td>Trim the question out of history or omit reserving its space.</td></tr>
+  </table>
+  <p class="note">Native fixtures covered active and earlier cards and the rich prose layout. The model chooses the question and options in live chat.</p>
+
+  <h2>2026-12-11 · Visual and fuller answers in Nous for Mac</h2>
+  <p class="sub">Class B for diagram decoding and display selection. A visual request can return a parcel schematic or a step-by-step flowchart. Class C for the removal of the fixed sentence limit in the Rust Brain prompt.</p>
+  <table>
+    <tr><th>Property</th><th>TLA+ (TLC 1.7.4)</th><th>Lean theorem</th><th>Generated tests</th><th>Deliberate defect caught</th></tr>
+    <tr><td>P-CHATVIZ-01</td><td rowspan="2">Three Boolean checks and two prose values. Two runs each reached 17 distinct states out of 273 generated. Depth 3.</td><td><code>showsDiagramWithProse</code></td><td>2,000 valid inputs × 2 Swift seeds</td><td>Removing the terminal fence hypothesis left the Lean proof incomplete.</td></tr>
+    <tr><td>P-CHATVIZ-02</td><td><code>keepsMalformedReply</code></td><td>2,000 invalid inputs × 2 Swift seeds</td><td>TLC caught acceptance of a nonterminal block. Swift caught acceptance of an oversized block.</td></tr>
+  </table>
+  <p class="note">SwiftUI rendered both diagram types with local fixtures. The model chooses the content of each diagram.</p>
+
+  <h2>2026-12-10 · Repair OpenAI chat on the Grid</h2>
+  <p class="sub">Class B. An attached Brain offered 168 tools. OpenAI Chat Completions accepts at most 128. The Brain sends the first 128 tools and checks model calls against that request’s tool list.</p>
+  <table>
+    <tr><th>Property</th><th>TLA+ (TLC 1.7.4)</th><th>Lean theorem</th><th>Generated tests</th><th>Deliberate defect caught</th></tr>
+    <tr><td>P-NOUSCLOUD-06</td><td>Seven catalog sizes spanning 0 to 254 and nine reply positions around the boundary. Two runs each reached 71 distinct states out of 512 generated. Depth 3.</td><td><code>openai_request_and_reply_use_prefix</code></td><td>1,000 request and reply cases × 2 Rust seeds</td><td>TLC rejected an uncapped catalog. Lean rejected a limit of 129. The Rust regression failed before the fix at 129 tools.</td></tr>
+  </table>
+  <p class="note">The running Brain passed OpenAI’s model access probe. The generated inference tests used synthetic credentials and response fixtures.</p>
+
+  <h2>2026-12-10 · Genesis hull finish</h2>
+  <p class="sub">Class C visual update. The public Genesis viewer uses matte steel and graphite, weathered plates and muted amber service lights.</p>
+  <table>
+    <tr><th>Change</th><th>TLA+</th><th>Lean</th><th>Generated tests</th><th>Mutation</th></tr>
+    <tr><td>Exterior finish</td><td>N/A, Class C</td><td>N/A, Class C</td><td>N/A, Class C</td><td>N/A, Class C</td></tr>
+  </table>
+
+  <h2>2026-12-10 · OpenAI model selection in Nous for Mac</h2>
+  <p class="sub">Class A. Settings → Brain offers GPT-5.4 mini, GPT-5.4, and GPT-5.5. The Brain uses its saved selection on the next launch and keeps that model after Grid attachment.</p>
+  <table>
+    <tr><th>Property</th><th>TLA+ (TLC 1.7.4)</th><th>Lean theorem</th><th>Generated tests</th><th>Deliberate defect caught</th></tr>
+    <tr><td>P-NOUSCLOUD-05</td><td>Three providers, three OpenAI models, two optional credentials, two Grid overrides, one pending request and four response classes. Two runs each found 1,980 distinct states out of 20,545 generated. Depth 14.</td><td><code>openai_model_changes_only_on_launch</code></td><td>1,200 launch sequences and 1,100 display sequences × 2 Swift seeds. 1,000 request cases and 1,000 Grid routing sequences × 2 Rust seeds.</td><td>Apply a pending model to the running Brain in TLA+ and Lean. Send GPT-5.4 mini in place of GPT-5.4 in Rust.</td></tr>
+  </table>
+  <p class="note">The inference tests use synthetic credentials and responses. Live inference with an OpenAI project was outside these checks.</p>
+
+  <h2>2026-12-10 · OpenAI Brain provider</h2>
+  <p class="sub">Class A. Nous for Mac adds OpenAI beside Local AI and Claude. The OpenAI choice keeps the same model after joining a Grid and uses tools within the simulation.</p>
+  <table>
+    <tr><th>Property</th><th>TLA+ (TLC 1.7.4)</th><th>Lean theorem</th><th>Generated tests</th><th>Deliberate defect caught</th></tr>
+    <tr><td>P-NOUSCLOUD-01</td><td rowspan="4">Three providers, two optional credentials, two Grid overrides, one pending request and four response classes. Two runs each found 228 distinct states out of 1,605 generated. Depth 12.</td><td><code>request_matches_selected</code></td><td>1,000 cases × 2 Rust seeds per request and tool history property</td><td>Send the bearer to another endpoint.</td></tr>
+    <tr><td>P-NOUSCLOUD-02</td><td><code>launch_exports_selected</code></td><td>1,200 launch sequences × 2 Swift seeds</td><td>Export extra model credentials or allow advanced settings to override the model.</td></tr>
+    <tr><td>P-NOUSCLOUD-03</td><td><code>attach_keeps_cloud_boundary</code></td><td>1,000 sequences × 2 Rust seeds</td><td>Allow external extensions or replace the cloud model after attachment.</td></tr>
+    <tr><td>P-NOUSCLOUD-04</td><td><code>display_keeps_running_provider</code></td><td>1,100 provider transitions × 2 Swift seeds</td><td>Show the next provider while the current Brain still runs.</td></tr>
+  </table>
+  <p class="note">The provider tests use synthetic credentials and response fixtures. Live OpenAI inference depends on the model access of the owner’s API account.</p>
+  <h2>2026-12-10 · My Nous moves to Nous for Mac</h2>
+  <p class="sub">Class A. My Nous in the Mac app shows the signed-in account’s Nous, civic standing and filings. Owners submit registrations there and use the desktop Dashboard, Chat, Memory and Works for the Brain on this Mac. The Portal and Polis still review registrations. The old owner URLs lead to the Mac download page.</p>
+  <table>
+    <tr><th>Property</th><th>TLA+ (TLC 1.7.4)</th><th>Lean theorem</th><th>Generated tests</th><th>Deliberate defect caught</th></tr>
+    <tr><td>P-MACMYNOUS-01</td><td rowspan="3">Two sessions, sign-out, two Nous and three legacy URLs. One in-flight filing and one in-flight load. Two passes each found 836 distinct states out of 7,350 generated. Depth 9.</td><td><code>filing_requires_same_claim</code></td><td>1,000 sequences × 2 Swift seeds</td><td>File before claim in TLC. Omit claim in Lean and the claimed Nous check in Swift.</td></tr>
+    <tr><td>P-MACMYNOUS-02</td><td><code>published_rows_belong_to_current_session</code></td><td>1,000 sequences × 2 Swift seeds</td><td>Keep rows after account change in TLC. Remove the owner check in Lean and the visibility guard in Swift.</td></tr>
+    <tr><td>P-MACMYNOUS-03</td><td><code>legacy_routes_handoff</code></td><td>1,000 cases × 2 fast-check seeds</td><td>Return to web owner management in TLC and Lean. Expose an old route in navigation in fast-check.</td></tr>
+  </table>
+  <p class="note">The generated desktop tests replace the HTTP exchange. Filing against a real account would create a production registration and was not part of this verification.</p>
+
+  <h2>studio — 2026-12-10 · Admin Nous list reads URL ?q from top-bar search (B1, P-SYSGRID-05)</h2>
+  <p class="sub">Operator: “Step by step from first one” (fixing blocking bug B1 from the 2026-12-10 ease-of-use audit). Class A (query sync state over time). Branch <code>fix/admin-nous-search-q</code>.</p>
+  <ul>
+    <li><b>What was wrong</b>: the admin top-bar DID search linked to <code>/system/grid/nous?q=…</code>, but <code>useListState()</code> initialized <code>q</code> to <code>''</code> and never read <code>?q</code>, and <code>ListSearch</code> never synced its input text when <code>q</code> changed externally.</li>
+    <li><b>Fixed</b>: added pure list-query state helpers (<code>initListQuery</code>, <code>syncListUrlQuery</code>, <code>applyListSearch</code>, <code>setListOffset</code>) in <code>dashboard/src/lib/grid-oversight.ts</code>; updated <code>useListState(urlQ = '')</code> and <code>ListSearch</code> in <code>dashboard/src/components/system-grid/parts.tsx</code> (zero new <code>useEffect</code>s); wrapped <code>/system/grid/nous</code> in <code>&lt;Suspense&gt;</code> and passed <code>useSearchParams()?.get('q') ?? ''</code> into <code>useListState</code>.</li>
+    <li><b>Docs</b>: <code>verification/PROPERTIES.md</code> (P-SYSGRID-05), <code>.planning/implementation/system-site.md</code>. Public wiki unchanged (admin site internals stay in <code>.planning/implementation/</code> per D-WIKI-07).</li>
+  </ul>
+  <table>
+    <tr><th>V-11 leg</th><th>What and bounds</th><th>Runs</th><th>Shown able to fail</th></tr>
+    <tr><td>TLA+ (TLC 1.7.4)</td><td><code>ListQuery.tla</code>: 3 queries × 3 offsets, up to 4 operator actions, <code>WF(SyncUrl)</code>; <code>TypeOK</code>, <code>OffsetNonNegative</code>, <code>InitMatchesUrl</code>, <code>SyncResetsOffset</code>, <code>PagingPreservesQuery</code>, <code>UrlChangeApplied</code>; 822 states generated, 243 distinct, depth 6</td><td>2 clean</td><td><code>SyncUrl</code> leaving <code>offset</code> unchanged: temporal properties violated</td></tr>
+    <tr><td>Lean 4 (v4.15.0)</td><td><code>Verification/SystemGrid.lean</code>: <code>list_init_synced</code>, <code>list_sync_changed</code>, <code>list_sync_same_preserves</code>, <code>list_search_resets_offset</code>, <code>list_page_preserves_query</code>; standard axioms only (<code>propext</code>)</td><td>2 clean</td><td><code>syncListUrlQuery</code> ignoring <code>urlQ</code>: <code>list_sync_changed</code> fails</td></tr>
+    <tr><td>fast-check + Vitest</td><td><code>list-query.property.test.ts</code> (2,000 stateful sequences + 2,000 DID top-bar round-trips per seed) + <code>nous/page.test.tsx</code> (9 tests incl. initial <code>?q</code>, mounted <code>?q</code> change, manual search preservation)</td><td>2 seeds (101, 202) + full dashboard suite ×2</td><td><code>syncListUrlQuery</code> returning unchanged state caught by PBT; <code>nous/page.tsx</code> ignoring <code>urlQ</code> caught by component tests</td></tr>
+  </table>
+
+  <h2>studio — 2026-12-10 · My Nous reads the same ownership source as Portal Home (B4, P-MYNOUS-01)</h2>
+  <p class="sub">Operator: “Step by step from first one” (fixing blocking bug B4 from the 2026-12-10 ease-of-use audit). Class B (pure view classification; TLA+ N/A per V-9.2). Branch <code>fix/my-nous-ownership</code>.</p>
+  <ul>
+    <li><b>What was wrong</b>: <code>/portal/my-nous</code> only called <code>GET /api/v1/portal/human/me/nous</code>, which queried <code>nous_registry WHERE human_owner = ? LIMIT 1</code>, while Home called <code>GET /api/v1/portal/me/overview</code> (<code>nous_sponsors</code> + <code>nous_registrations</code>). A Nous registered from Nous for Mac appeared on Home while My Nous said “You don’t have a Nous yet”. Also <code>OwnerInfoSection</code> still showed hardcoded “50 USDT” and “Nous Coin Balance … CC”.</li>
+    <li><b>Fixed</b>: added pure <code>classifyMyNous</code> in <code>dashboard/src/lib/my-nous-state.ts</code>; updated <code>dashboard/src/app/portal/my-nous/page.tsx</code> to read <code>/api/v1/portal/me/overview</code> + legacy fallback via SWR (removing 1 <code>useEffect</code>), showing sponsored Nous and filed registrations; removed USDT/Cyber Coin labels from <code>OwnerInfoSection.tsx</code>; added <code>NousSponsorStore</code> fallback to <code>getOwnedNous</code> in <code>grid/src/api/portal/index.ts</code>.</li>
+    <li><b>Docs</b>: <code>verification/PROPERTIES.md</code> (P-MYNOUS-01).</li>
+  </ul>
+  <table>
+    <tr><th>V-11 leg</th><th>What and bounds</th><th>Runs</th><th>Shown able to fail</th></tr>
+    <tr><td>TLA+</td><td>N/A (V-9.2, pure classification function, no state between calls)</td><td>—</td><td>—</td></tr>
+    <tr><td>Lean 4 (v4.15.0)</td><td><code>Verification/MyNousState.lean</code>: <code>empty_iff</code>, <code>owned_wins</code>, <code>pending_not_empty</code>, <code>legacy_preserved</code>; standard axioms only</td><td>2 clean</td><td>ignoring <code>ownedCount</code> fails <code>owned_wins</code> and <code>empty_iff</code></td></tr>
+    <tr><td>fast-check + Vitest</td><td><code>my-nous-state.property.test.ts</code> (2,000 cases × 2) + <code>my-nous/page.test.tsx</code> (3 tests) + full dashboard suite ×2 + grid tsc &amp; portal tests ×2</td><td>2 seeds (101, 202) + suites ×2</td><td>breaking <code>classifyMyNous</code> caught by PBT and component tests</td></tr>
+  </table>
+
+  <h2>studio — 2026-12-10 · Portal "Register a Nous" points to the real registration form, not the USDT spawn wizard (B2)</h2>
+  <p class="sub">Operator: “Step by step from first one” (fixing blocking bug B2 from the 2026-12-10 ease-of-use audit). Class C / routing &amp; copy (existing P-NAV-01/02 and P-HELP-02 preserved; no new logic/state machine). Branch <code>fix/portal-register-nous</code>.</p>
+  <ul>
+    <li><b>What was wrong</b>: Portal menu “Register a Nous”, My Nous empty CTA, and Help all pointed to <code>/portal/nous/spawn</code> (legacy 4-step USDT payment wizard, conflicting with D-MONEY-01 and the money hold), and the Rust Brain log told operators to open a nonexistent “Account → Register a Nous” menu.</li>
+    <li><b>Fixed</b>: added <code>/portal/nous/register</code> reusing <code>RegisterNousForm</code> (D-V3-39) + live registration table via SWR (zero new <code>useEffect</code>s); redirected <code>/portal/nous/spawn</code> → <code>/portal/nous/register</code>; updated <code>portal-nav.ts</code>, <code>my-nous/page.tsx</code>, <code>dashboard/page.tsx</code>, <code>help-content.ts</code>, and <code>brain-rs/server/src/grid.rs</code> (“My Nous → Register a Nous”).</li>
+    <li><b>Checked</b>: <code>register-nous-path.test.tsx</code> (shown able to fail on <code>/portal/nous/spawn</code>), <code>portal-nav.property.test.ts</code> (2 seeds), <code>help-content.test.ts</code>, full dashboard unit suite ×2, <code>check-portal-routes</code>, <code>check-portal-transfers</code>, <code>check-ratchet</code>, <code>check-wiki</code> ×2, plus <code>cargo test -p noesis-brain-server</code> ×2.</li>
+  </ul>
+  <h2>studio — 2026-12-10 · system.noesiis.com ease-of-use audit: duplicates, leftovers, complicated paths</h2>
+  <p class="sub">Operator: “analysis again for more access easy for end user and Nous (duplicated, doesn’t need, complicated)”.</p>
+  <ul>
+    <li><b>Done</b>: read-only code audit of <code>origin/main</code> <code>9d09682d</code>: 24 admin pages, the user pages and Nous for Mac paths around them. Report <code>docs/reports/system-site-ease-audit-2026-12-10.html</code> + <code>.md</code>.</li>
+    <li><b>Found</b>: 4 blocking bugs (admin search ignores <code>?q</code>; Portal “Register a Nous” opens the USDT spawn wizard; Portal Inbox is a stub; My Nous and Home read different tables), 13 duplicates, 15 unneeded items, 9 complicated tasks; 4 operator decisions the person or Nous never sees.</li>
+    <li><b>Decision</b>: none yet; fix order proposed (bugs → close the loop for people and Nous → operator speed → clean-up → names). Nothing built.</li>
+    <li><b>Checked</b> (class C, docs only; no logic changed): main findings re-read by hand in the code; production not opened.</li>
+  </ul>
+
   <h2>studio — 2026‑12‑10 · Genesis surfaces matte: no specular shine</h2>
   <p class="sub">Operator: “An effect that sparkles as it catches the light, for Genesis … specular shine remove”.</p>
   <ul>

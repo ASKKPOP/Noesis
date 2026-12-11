@@ -9,18 +9,36 @@ import { CloudOff, Search, SearchX } from 'lucide-react';
 import { Button, Card, DataTable, EmptyState, Pagination, type DataColumn } from '@/components/system';
 import type { SystemResult } from '@/lib/system-api';
 import { formatDateTime } from '@/lib/system-format';
-import { PAGE_SIZE, refusalText, type ListPart } from '@/lib/grid-oversight';
+import {
+    PAGE_SIZE, applyListSearch, initListQuery, refusalText, setListOffset, syncListUrlQuery, type ListPart,
+} from '@/lib/grid-oversight';
 
-/** A list page's state: the search the reader sent and the page they are on. A new search starts at the top. */
-export function useListState() {
-    const [q, setQuery] = useState('');
-    const [offset, setOffset] = useState(0);
-    return { q, offset, setOffset, search: (next: string) => { setQuery(next.trim()); setOffset(0); } };
+/**
+ * A list page's state: the search the reader sent and the page they are on. A new search starts at
+ * the top. When a URL `?q` parameter is passed in (e.g. from top-bar search), initial load and any
+ * subsequent URL `?q` change update the search and reset to page 0 without overwriting manual searches
+ * while the URL stays unchanged (P-SYSGRID-05).
+ */
+export function useListState(urlQ = '') {
+    const [state, setState] = useState(() => initListQuery(urlQ));
+    const synced = syncListUrlQuery(state, urlQ);
+    if (synced !== state) setState(synced);
+    return {
+        q: synced.q,
+        offset: synced.offset,
+        setOffset: (next: number) => setState((s) => setListOffset(s, next)),
+        search: (next: string) => setState((s) => applyListSearch(s, next)),
+    };
 }
 
 /** A search box sent with Enter or the button (no timer between keystrokes). */
 export function ListSearch({ q, onSearch, label }: { q: string; onSearch: (q: string) => void; label: string }) {
+    const [syncedQ, setSyncedQ] = useState(q);
     const [text, setText] = useState(q);
+    if (q !== syncedQ) {
+        setSyncedQ(q);
+        setText(q);
+    }
     function submit(e: FormEvent) { e.preventDefault(); onSearch(text); }
     return (
         <form role="search" onSubmit={submit} className="mb-4 flex w-full max-w-md items-center gap-2">

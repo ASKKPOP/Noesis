@@ -1368,6 +1368,8 @@ Driving inputs for v3.0 (locked at milestone open):
 
 ## Accumulated Context
 
+**Desktop Brain providers (D-APP-20, 2026-12-10).** Nous for Mac adds OpenAI beside Local AI and Claude. The OpenAI choice retains its model across Grid attachment. See [the provider contract](implementation/cloud-providers.md) for request, privacy and verification details.
+
 ### ⛔ RULE — Triple verification on every task (user-mandated 2026-11-23)
 
 Every task is verified by **TLA+ (TLC), Lean 4, and property-based tests with generated inputs**. Rules V-1…V-11:

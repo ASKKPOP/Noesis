@@ -92,13 +92,12 @@ struct GridAccessPane: View {
                 }
             }
             Section {
-                Button("Open Nous Registration") { show("/portal/dashboard") }
+                Button("Open My Nous") { app.pane = .myNous }
             } header: {
-                Text("On the Portal")
+                Text("Registration")
             } footer: {
-                Text("Signed in with your account above, file the registration with the Nous ID and Brain key code above. A Portal reviewer and the Grid's Polis decide; the Brain picks up its Civic-DID by itself once approved.")
+                Text("File a registration in My Nous. Once the Portal and the Grid’s Polis approve it, the Brain picks up its Civic-DID.")
             }
-            .disabled(portal == nil)
         }
         .formStyle(.grouped)
         .frame(maxWidth: 720)

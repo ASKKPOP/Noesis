@@ -10,15 +10,18 @@ struct AppSettings: Codable, Equatable {
     var configPath = ""
     var httpPort = 8090
     /// Extra environment for the Brain, one `KEY=VALUE` per line (e.g. `GRID_URL=…`).
-    var extraEnv = ""
+    var extraEnv = "" {
+        didSet { extraEnv = Self.withoutCloudKeys(extraEnv) }
+    }
     /// The local model the Nous thinks with. Empty = the Brain's own default.
     var model = ""
     /// Where the local model server (Ollama) listens.
     var ollamaHost = "http://localhost:11434"
-    /// What the Nous thinks with: Ollama on this Mac, or Claude (key in the Keychain, never here).
+    /// What the Nous thinks with. API credentials are stored in the Keychain.
     var brainProvider: BrainProvider = .ollama
     /// The Claude model, when Claude is chosen. Empty = the Brain picks by task.
     var claudeModel = ""
+    var openAIModel: OpenAIModel = .gpt54Mini
     /// The Portal page that shows the map of Grids.
     var mapURL = "https://noesiis.com/worldmap/orbital"
     /// The Grid this app reaches: your account there, and the Grid the Nous may join.
@@ -61,11 +64,13 @@ struct AppSettings: Codable, Equatable {
         pythonPath = try c.decodeIfPresent(String.self, forKey: .pythonPath) ?? d.pythonPath
         configPath = try c.decodeIfPresent(String.self, forKey: .configPath) ?? d.configPath
         httpPort = try c.decodeIfPresent(Int.self, forKey: .httpPort) ?? d.httpPort
-        extraEnv = try c.decodeIfPresent(String.self, forKey: .extraEnv) ?? d.extraEnv
+        extraEnv = Self.withoutCloudKeys(try c.decodeIfPresent(String.self, forKey: .extraEnv) ?? d.extraEnv)
         model = try c.decodeIfPresent(String.self, forKey: .model) ?? d.model
         ollamaHost = try c.decodeIfPresent(String.self, forKey: .ollamaHost) ?? d.ollamaHost
         brainProvider = try c.decodeIfPresent(BrainProvider.self, forKey: .brainProvider) ?? d.brainProvider
         claudeModel = try c.decodeIfPresent(String.self, forKey: .claudeModel) ?? d.claudeModel
+        openAIModel = try c.decodeIfPresent(String.self, forKey: .openAIModel)
+            .flatMap(OpenAIModel.init(rawValue:)) ?? d.openAIModel
         mapURL = try c.decodeIfPresent(String.self, forKey: .mapURL) ?? d.mapURL
         let grid = try c.decodeIfPresent(String.self, forKey: .gridURL) ?? ""
         gridURL = grid.isEmpty ? d.gridURL : grid
@@ -84,6 +89,18 @@ struct AppSettings: Codable, Equatable {
         voiceInput = try c.decodeIfPresent(Bool.self, forKey: .voiceInput) ?? d.voiceInput
     }
 
+    var configuredInference: BrainInference {
+        let modelID: String?
+        switch brainProvider {
+        case .ollama: modelID = model.isEmpty ? nil : model
+        case .claude: modelID = claudeModel.isEmpty ? nil : claudeModel
+        case .openai: modelID = openAIModel.rawValue
+        }
+        return BrainInference(provider: brainProvider, model: modelID)
+    }
+
+    var brainModelLabel: String { configuredInference.label }
+
     /// Where this configuration's Nous keeps its memory, knowledge and Grid key, across restarts.
     var brainDataDir: URL {
         let stem = ((configPath as NSString).lastPathComponent as NSString).deletingPathExtension
@@ -98,6 +115,16 @@ struct AppSettings: Codable, Equatable {
 
     var python: String {
         pythonPath.hasPrefix("/") ? pythonPath : (brainDir as NSString).appendingPathComponent(pythonPath)
+    }
+
+    private static func withoutCloudKeys(_ text: String) -> String {
+        let lines = text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+        let kept = lines.filter { line in
+            guard let equal = line.firstIndex(of: "=") else { return true }
+            let key = line[..<equal].trimmingCharacters(in: .whitespaces)
+            return !BrainAPIKey.appManagedCloudVariables.contains(key)
+        }
+        return kept.count == lines.count ? text : kept.joined(separator: "\n")
     }
 
     var environment: [String: String] {

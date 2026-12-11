@@ -171,7 +171,7 @@ enum ChatSetting {
         case ("model", _) where s.brainProvider == .claude:
             guard !value.isEmpty, ClaudeModel.known(value) else { return .failure(Refused(why: "“\(value)” is not a Claude model this app knows.")) }
             s.claudeModel = value
-        case ("model", _) where !value.isEmpty && !value.hasPrefix("claude-"): s.model = value
+        case ("model", _) where s.brainProvider == .ollama && !value.isEmpty && !value.hasPrefix("claude-"): s.model = value
         default: return .failure(Refused(why: "This app cannot change “\(setting)” to “\(value)”."))
         }
         return .success(s)

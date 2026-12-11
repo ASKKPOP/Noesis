@@ -795,29 +795,45 @@ function earthHiRes(mat) { // build a 2048×1024 texture a few rows at a time, t
   setTimeout(step, 400);
 }
 function cloudTexture() { return sphereTex(1024, 512, (x, y, z) => { const n = fbm(x * 3.6, y * 3.6, z * 3.6, 41, 5); const a = Math.max(0, (n - 0.56) * 2.6); return [255, 255, 255, Math.min(200, a * 255)]; }); }
-function panelTexture(base, seed) { // hull plates: subtle tone variation + seams
-  const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d');
-  g.fillStyle = base; g.fillRect(0, 0, 512, 512);
-  for (let i = 0; i < 64; i++) for (let j = 0; j < 16; j++) { const v = hash(i, j, seed, 2); g.fillStyle = 'rgba(' + (v > .5 ? '255,255,255' : '0,0,0') + ',' + (0.03 + 0.06 * Math.abs(v - .5)) + ')'; g.fillRect(j * 32, i * 8, 32, 8); }
-  g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 1.2;
-  for (let i = 0; i <= 512; i += 32) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 512); g.stroke(); }
-  for (let i = 0; i <= 512; i += 64) { g.beginPath(); g.moveTo(0, i); g.lineTo(512, i); g.stroke(); }
-  const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t;
+// The baked finish gives the matte steel recessed joints and worn edges under diffuse light.
+function panelTexture(base, seed, columns = 8, rows = 4) {
+  const size = 512, w = size / columns, h = size / rows;
+  const c = document.createElement('canvas'); c.width = c.height = size;
+  const g = c.getContext('2d');
+  g.fillStyle = base; g.fillRect(0, 0, size, size);
+  for (let j = 0; j < rows; j++) for (let i = 0; i < columns; i++) {
+    const x = i * w, y = j * h, tone = hash(i, j, seed, 2);
+    g.fillStyle = 'rgba(0,0,0,' + (0.22 * tone) + ')'; g.fillRect(x, y, w, h);
+    g.fillStyle = 'rgba(0,0,0,.52)'; g.fillRect(x, y, w, 3); g.fillRect(x, y, 3, h);
+    g.fillStyle = 'rgba(255,255,255,.19)'; g.fillRect(x + 3, y + 3, w - 3, 2); g.fillRect(x + 3, y + 5, 1, h - 5);
+
+    const detail = hash(i, j, seed, 5);
+    if (detail < 0.27) {
+      const vx = x + w * 0.18, vy = y + h * 0.28, vw = w * 0.64, vh = h * 0.44;
+      g.fillStyle = 'rgba(0,0,0,.42)'; g.fillRect(vx, vy, vw, vh);
+      g.fillStyle = 'rgba(255,255,255,.23)';
+      for (let k = 1; k <= 5; k++) g.fillRect(vx + 2, vy + vh * k / 6, vw - 4, 2);
+    } else if (detail < 0.58) {
+      g.strokeStyle = 'rgba(0,0,0,.38)'; g.lineWidth = 2;
+      g.strokeRect(x + w * 0.18, y + h * 0.21, w * 0.64, h * 0.58);
+      g.fillStyle = 'rgba(0,0,0,.4)';
+      g.fillRect(x + w * 0.38, y + h * 0.65, w * 0.24, 3);
+    }
+    g.fillStyle = 'rgba(0,0,0,.38)';
+    for (const dx of [7, w - 7]) for (const dy of [8, h - 7]) g.fillRect(x + dx, y + dy, 2, 2);
+  }
+  for (let y = 0; y < size; y += 2) for (let x = 0; x < size; x += 4) {
+    const wear = 0.22 * (vnoise(x / 22, y / 22, seed, 7) - 0.5)
+      + 0.07 * (hash(x, y, seed, 11) - 0.5);
+    g.fillStyle = 'rgba(' + (wear > 0 ? '255,255,255' : '0,0,0') + ',' + Math.abs(wear) + ')';
+    g.fillRect(x, y, 4, 2);
+  }
+  const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping;
+  t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t;
 }
-// the modules' own plating (operator 2026-12-08): white plates in slightly different tones with dark seams and a
-// service hatch on some, so a module's finish (its instance colour) shows through as plated hull, not flat paint
 let PLATE_TEX = null;
 function plateTexture() {
-  if (PLATE_TEX) return PLATE_TEX;
-  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), PW = 32, PH = 64;
-  g.fillStyle = '#ffffff'; g.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 8; i++) for (let j = 0; j < 4; j++) { const v = hash(i, j, 31, 4), x = i * PW, y = j * PH;
-    g.fillStyle = 'rgba(0,0,0,' + (0.22 * v) + ')'; g.fillRect(x, y, PW, PH);
-    if (v > 0.8) { g.fillStyle = 'rgba(0,0,0,.3)'; g.fillRect(x + 8, y + 20, 16, 24); } }
-  g.fillStyle = 'rgba(0,0,0,.45)';
-  for (let i = 0; i < 8; i++) g.fillRect(i * PW, 0, 2, 256);
-  for (let j = 0; j < 4; j++) g.fillRect(0, j * PH, 256, 2);
-  const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; PLATE_TEX = t; return t;
+  return PLATE_TEX ??= panelTexture('#e4e4e4', 31, 4, 2);
 }
 function foilTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
@@ -829,7 +845,7 @@ function foilTexture() {
 // red marker pips at each parcel wall. Nothing here is glass.
 function windowTexture(a, forceLit) {
   const W = 2048, H = 32 * a.decks, rowH = H / a.decks, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
-  g.fillStyle = '#54534c'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#4b5055'; g.fillRect(0, 0, W, H);
   for (let i = 0; i < W; i += 24) { g.fillStyle = 'rgba(0,0,0,' + (0.05 + 0.08 * hash(i, 1, 2, 3)) + ')'; g.fillRect(i, 0, 24, H); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(i, 0, 1, H); }
   for (let d = 0; d < a.decks; d++) { // canvas top = the floor side = deck 1; each deck cut to its own plan
     const n = a.nAt[d], per = W / n, y = d * rowH;
@@ -890,11 +906,11 @@ const EARTH_ROT = (() => {
 const geoWorld = (lat, lon) => geoLocal(lat, lon).applyQuaternion(EARTH_ROT); // a place's direction from Earth's centre, in the scene
 const sunWorld = utcMs => { const s = subsolar(utcMs); return geoWorld(s.lat, s.lon); };
 const SUN = sunWorld(Date.now()), SUN_D = EXT * 3.4;
-const sun = new T.DirectionalLight(0xfff4e6, 3.4); sun.position.copy(SUN).multiplyScalar(SUN_D); sun.castShadow = true;
+const sun = new T.DirectionalLight(0xfff5e9, 3.4); sun.position.copy(SUN).multiplyScalar(SUN_D); sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -EXT * 1.2, right: EXT * 1.2, top: EXT * 1.2, bottom: -EXT * 1.2, near: 10, far: SUN_D * 2.1 }); sun.shadow.camera.updateProjectionMatrix(); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.6;
 scene.add(sun, sun.target);
-const earthshine = new T.HemisphereLight(0x0a0c14, 0x2d5c96, 0.55); scene.add(earthshine); // dark sky above, blue Earthshine from below
-scene.add(new T.AmbientLight(0x202530, 0.25));
+const earthshine = new T.HemisphereLight(0x777a80, 0x9caaba, 0.72); scene.add(earthshine); // diffuse neutral fill and cool Earthshine
+scene.add(new T.AmbientLight(0xaaaeb3, 1.75));
 
 // Earth at real scale, 35,786 km below
 const RE = GEO.earthR, ALT = GEO.altM, EARTH_Y = -(RE + ALT);
@@ -959,19 +975,19 @@ const station = new T.Group(); scene.add(station);
 const PICK_PTS = [], SOLIDS = [];
 const tagNew = (parent, n0, info) => { for (let i = n0; i < parent.children.length; i++) parent.children[i].traverse(o => { if (o.isMesh && !o.isInstancedMesh) { o.userData.pick = info; SOLIDS.push(o); } }); };
 const M = {
-  hull: new T.MeshStandardMaterial({ color: 0xb0aa9d, map: panelTexture('#aaa497', 1), metalness: 0.55, roughness: 0.42 }),
-  hullDark: new T.MeshStandardMaterial({ color: 0x605f57, map: panelTexture('#58574f', 2), metalness: 0.6, roughness: 0.5 }),
+  hull: new T.MeshStandardMaterial({ map: panelTexture('#797d80', 1), roughness: 1 }),
+  hullDark: new T.MeshStandardMaterial({ map: panelTexture('#41454a', 2), roughness: 1 }),
   foil: new T.MeshStandardMaterial({ color: 0xffffff, map: foilTexture(), metalness: 1, roughness: 0.32, side: T.DoubleSide }),
-  truss: new T.MeshStandardMaterial({ color: 0x7a776d, metalness: 0.7, roughness: 0.38 }),
-  radiator: new T.MeshStandardMaterial({ color: 0xc9c3b6, metalness: 0.05, roughness: 0.75, side: T.DoubleSide }),
+  truss: new T.MeshStandardMaterial({ color: 0x65696c, metalness: 0.7, roughness: 0.38 }),
+  radiator: new T.MeshStandardMaterial({ color: 0x878b8d, metalness: 0.05, roughness: 0.75, side: T.DoubleSide }),
   reactor: new T.MeshStandardMaterial({ color: 0x0e2230, emissive: 0x6fd8ff, emissiveIntensity: 2.2 }),
   gen: new T.MeshStandardMaterial({ color: 0x241a33, emissive: 0xb48cff, emissiveIntensity: 1.4, metalness: 0.4, roughness: 0.3 }),
   car: new T.MeshStandardMaterial({ color: 0x333333, emissive: 0xffc070, emissiveIntensity: 2.5 }),
   navR: new T.MeshBasicMaterial({ color: 0xff3030 }), navG: new T.MeshBasicMaterial({ color: 0x6fd8ff }),
-  armour: new T.MeshStandardMaterial({ color: 0x3d3e39, map: panelTexture('#32332f', 3), metalness: 0.6, roughness: 0.46 }),
+  armour: new T.MeshStandardMaterial({ map: panelTexture('#363a3f', 3), roughness: 1 }),
   bronze: new T.MeshStandardMaterial({ color: 0xb08a5a, metalness: 0.75, roughness: 0.35 }),
-  deck: new T.MeshStandardMaterial({ color: 0xc9c3b6, map: panelTexture('#c4beb1', 4), metalness: 0.45, roughness: 0.5 }),
-  amber: new T.MeshBasicMaterial({ color: 0xff9a4a, toneMapped: false }), hallLit: new T.MeshBasicMaterial({ color: 0x6fd8ff, toneMapped: false }),
+  deck: new T.MeshStandardMaterial({ map: panelTexture('#878989', 4), roughness: 1 }),
+  amber: new T.MeshBasicMaterial({ color: 0xff9a4a, toneMapped: false }), hallLit: new T.MeshBasicMaterial({ color: 0xc49b60, toneMapped: false }),
 };
 // the operations ring's lit sections: one at each ring hall's angle round the spine (the hall's frame in the model)
 function ringHallAngles(halls, x0, x1) { return (halls || []).filter(h => h.frame && h.frame.origin && h.frame.origin[0] >= x0 && h.frame.origin[0] < x1).map(h => Math.atan2(h.frame.origin[2], h.frame.origin[1])); }
@@ -1095,20 +1111,17 @@ function deckTexture(base, seed, accent) {
     else if (v < 0.5) { g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(x + 7, y + P / 2 - 2, P - 14, 4); } }
   const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t;
 }
-M.deckIn = new T.MeshStandardMaterial({ color: 0xb0aa9d, map: deckTexture('#aaa497', 11), metalness: 0.55, roughness: 0.42 });
-// each wing's own hull skin (EXTERIOR.md): white plating on the home and office wings, weathered dark on the cargo wing,
-// gunmetal on the workshop wing, light grey on the plant wing; a wing not listed keeps the shared deck plating
-// (operator 2026-12-08: no two wings in the same paint) [plating, second finish]: A white ceramic and slate, B titanium
-// and gold foil, C weathered dark and oxide, D slate and ivory, E gunmetal and copper, F light grey and teal anodise
-const SKIN = { A: ['#c4beb1', '#605f57'], B: ['#a09a8e', '#2e2f2b'], C: ['#4a4a45', '#34352f'], D: ['#8a877c', '#c9c3b6'], E: ['#363732', '#2e2f2b'], F: ['#b0aa9d', '#3d3e39'] };
+M.deckIn = new T.MeshStandardMaterial({ map: deckTexture('#797d80', 11), roughness: 1 });
+// Each wing uses its own pair of steel and graphite finishes.
+const SKIN = { A: ['#85898b', '#464b50'], B: ['#737c83', '#30363e'], C: ['#575956', '#393b39'], D: ['#687178', '#8a8b85'], E: ['#51565b', '#303438'], F: ['#788084', '#414a51'] };
 const SKIN_MAT = new Map();
 function wingDeck(a, inner) {
   const base = Object.hasOwn(SKIN, a.id) ? SKIN[a.id] : null; if (!base) return inner ? M.deckIn : M.deckOut;
   const key = a.id + (inner ? 'i' : 'o'); if (!SKIN_MAT.has(key)) SKIN_MAT.set(key, new T.MeshStandardMaterial({ color: 0xffffff, map: deckTexture(base[0], inner ? 21 : 22, base[1]), metalness: 0.5, roughness: 0.45 }));
   return SKIN_MAT.get(key);
 }
-M.deckOut = new T.MeshStandardMaterial({ color: 0x8a877c, map: deckTexture('#827f74', 12), metalness: 0.6, roughness: 0.5 });
-M.trim = new T.MeshStandardMaterial({ color: 0xa59f93, metalness: 0.7, roughness: 0.3 });
+M.deckOut = new T.MeshStandardMaterial({ map: deckTexture('#51565b', 12), roughness: 1 });
+M.trim = new T.MeshStandardMaterial({ color: 0x74797d, roughness: 1 });
 function strip(pa, pb, uvA, uvB, mat) {
   const n = pa.length, pos = new Float32Array(n * 6), uv = new Float32Array(n * 4), idx = [];
   for (let i = 0; i < n; i++) { pos.set([pa[i].x, pa[i].y, pa[i].z, pb[i].x, pb[i].y, pb[i].z], i * 6); uv.set([uvA(i), 0, uvB(i), 1], i * 4); if (i < n - 1) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
@@ -1291,13 +1304,11 @@ function crustLayer(name, rows, k, rad, color, facade) {
 // line or on another part (P-VIEW-04). Colours are hull finishes, cargo colours (wing C only) or a light (glow);
 // never a window.
 const FORM_SKIRT = 0.55;
-const CARGO = [[0.3, 0.3, 0.28], [0.43, 0.42, 0.38], [0.76, 0.73, 0.67], [0.22, 0.19, 0.16], [0.21, 0.21, 0.2], [0.18, 0.18, 0.17], [0.56, 0.54, 0.49]];
-const BANDS = [[0.24, 0.24, 0.22], [0.42, 0.41, 0.37], [0.5, 0.46, 0.39], [0.18, 0.19, 0.17]];
-// operator 2026-12-09 (D-V3-58): no white and no light grey on any surface; every base colour is from the reference
-// image: sunlit sand, sand, taupe, umber, charcoal and soot, with rust and oxide red as the only accents
-const POD = [0.79, 0.76, 0.7], SHELL = [0.75, 0.72, 0.66], DARK = [0.18, 0.19, 0.17], GUN = [0.26, 0.27, 0.25], CYAN = [0.2, 0.21, 0.2], AMBER = [0.22, 0.22, 0.21], TANK = [0.73, 0.7, 0.64], FIN = [0.6, 0.58, 0.53];
-// hull finishes (the names are kept from D-V3-55; the tones are the image's): sand, warm titanium, umber, soot, rust, dust, oxide red, dark umber, taupe
-const IVORY = [0.7, 0.67, 0.61], TITAN = [0.64, 0.61, 0.55], SLATE = [0.42, 0.41, 0.37], CARBON = [0.12, 0.11, 0.1], COPPER = [0.24, 0.24, 0.22], GOLD = [0.58, 0.53, 0.45], OXIDE = [0.16, 0.16, 0.15], TEAL = [0.33, 0.33, 0.3], STEEL = [0.54, 0.53, 0.48];
+const CARGO = [[0.3, 0.32, 0.33], [0.43, 0.44, 0.43], [0.59, 0.58, 0.54], [0.30, 0.24, 0.20], [0.21, 0.21, 0.20], [0.18, 0.19, 0.20], [0.54, 0.55, 0.52]];
+const BANDS = [[0.24, 0.25, 0.27], [0.41, 0.42, 0.43], [0.48, 0.45, 0.41], [0.18, 0.19, 0.21]];
+// Weathered steel, iron and graphite. Keep the existing module finish roles and dark service inserts.
+const POD = [0.58, 0.59, 0.60], SHELL = [0.55, 0.57, 0.59], DARK = [0.18, 0.19, 0.21], GUN = [0.26, 0.28, 0.30], CYAN = [0.19, 0.20, 0.21], AMBER = [0.22, 0.22, 0.21], TANK = [0.52, 0.55, 0.57], FIN = [0.45, 0.48, 0.50];
+const IVORY = [0.57, 0.56, 0.53], TITAN = [0.49, 0.51, 0.54], SLATE = [0.38, 0.41, 0.44], CARBON = [0.13, 0.14, 0.16], COPPER = [0.28, 0.25, 0.22], GOLD = [0.48, 0.45, 0.39], OXIDE = [0.19, 0.18, 0.18], TEAL = [0.31, 0.36, 0.38], STEEL = [0.52, 0.54, 0.56];
 // per wing: the hull finishes, the trim finishes (ribs, caps, belts) and the light
 const FINISH = {
   A: { hull: [POD, IVORY, SLATE, TITAN, POD], trim: [GUN, COPPER, SLATE, DARK], glow: CYAN },
@@ -1491,12 +1502,12 @@ const HULL = { FACE_TALL: 0.5, SIDE_TALL: 1.6, wings: new Map() };
 {
   const box = new T.BoxGeometry(1, 1, 1), mat = new T.MeshStandardMaterial({ color: 0xffffff, map: plateTexture(), metalness: 0.45, roughness: 0.5 });
   const glowMat = new T.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
-  const X = new T.Vector3(1, 0, 0), LIGHT = new T.Color().setRGB(0.88, 0.93, 1, T.SRGBColorSpace);
+  const X = new T.Vector3(1, 0, 0), LIGHT = new T.Color().setRGB(0.67, 0.54, 0.35, T.SRGBColorSpace);
   const at = (c0, c1, c2, P) => { const m = new T.Matrix4().makeBasis(c0, c1, c2); if (m.determinant() < 0) m.makeBasis(c0, c1, c2.clone().negate()); return m.setPosition(P); };
   const fill = (rows, m) => { const mesh = new T.InstancedMesh(box, m, rows.length); rows.forEach(([mx, col], i) => { mesh.setMatrixAt(i, mx); mesh.setColorAt(i, col); });
     mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; mesh.frustumCulled = false; mesh.castShadow = mesh.receiveShadow = m === mat; return mesh; };
   WINGS.forEach(a => {
-    const skin = Object.hasOwn(SKIN, a.id) ? SKIN[a.id] : ['#aaa497', '#827f74'], base = new T.Color(skin[0]), code = a.id.charCodeAt(0);
+    const skin = Object.hasOwn(SKIN, a.id) ? SKIN[a.id] : ['#797d80', '#51565b'], base = new T.Color(skin[0]), code = a.id.charCodeAt(0);
     const tones = [base, base.clone().multiplyScalar(0.78), base.clone().multiplyScalar(1.15), new T.Color(skin[1]), new T.Color().setRGB(0.12, 0.11, 0.1, T.SRGBColorSpace)];
     const main = [], plus = [], glowMain = [], glowPlus = [];
     // a face: s along its arc at radius r, d across from x − W/2; the blocks stand along sg × the radius
@@ -1526,10 +1537,10 @@ const HULL = { FACE_TALL: 0.5, SIDE_TALL: 1.6, wings: new Map() };
 // origin on the hull surface - from a few shared primitives, and all parts of the same primitive and finish are
 // drawn as ONE instanced mesh (thousands of parts stay a few draw calls).
 const DM = { // finishes of the structure detail (colour per instance: the material colour is white)
-  plate: { mat: new T.MeshStandardMaterial({ color: 0xffffff, metalness: 0.55, roughness: 0.45 }), color: 0xb0aa9d },
-  dark: { mat: new T.MeshStandardMaterial({ color: 0xffffff, metalness: 0.6, roughness: 0.5 }), color: 0x54534c },
-  frame: { mat: new T.MeshStandardMaterial({ color: 0xffffff, metalness: 0.7, roughness: 0.38 }), color: 0x7a776d },
-  white: { mat: new T.MeshStandardMaterial({ color: 0xffffff, metalness: 0.05, roughness: 0.75, side: T.DoubleSide }), color: 0xc9c3b6 },
+  plate: { mat: new T.MeshStandardMaterial({ color: 0xffffff, metalness: 0.55, roughness: 0.45 }), color: 0x797d80 },
+  dark: { mat: new T.MeshStandardMaterial({ color: 0xffffff, metalness: 0.6, roughness: 0.5 }), color: 0x4b5055 },
+  frame: { mat: new T.MeshStandardMaterial({ color: 0xffffff, metalness: 0.7, roughness: 0.38 }), color: 0x65696c },
+  white: { mat: new T.MeshStandardMaterial({ color: 0xffffff, metalness: 0.05, roughness: 0.75, side: T.DoubleSide }), color: 0x878b8d },
   foil: { mat: new T.MeshStandardMaterial({ color: 0xffffff, map: M.foil.map, metalness: 1, roughness: 0.32 }), color: 0xffffff },
   nozzle: { mat: new T.MeshStandardMaterial({ color: 0xffffff, metalness: 0.8, roughness: 0.3, side: T.DoubleSide }), color: 0x3a3f46 },
   glow: { mat: new T.MeshBasicMaterial({ color: 0xffffff }), color: 0xffd9a0 },
@@ -1565,9 +1576,9 @@ const DETAIL = (() => {
       const n = Math.max(1, Math.round(a / 4)), w = a / n;
       for (let i = 0; i < n; i++) box(F, (i + (seg || 0)) % 2 ? 'plate' : 'dark', [-a / 2 + (i + 0.5) * w, 0, c / 2], [w * 0.96, b, c]);
     },
-    window_row(F, p, [a, b, c], lit) { // drawn as a thermal louvre (D-V3-50: no windows): a dark frame and slats whose cool glow is the heat behind them
+    window_row(F, p, [a, b, c], lit) { // drawn as a thermal louvre (D-V3-50: no windows): a dark frame and slats whose amber glow is the heat behind them
       box(F, 'dark', [0, 0, c * 0.3], [a, b * 1.3, c * 0.6]);
-      const rows = 4, col = glow(lit, 0x5fd4e6);
+      const rows = 4, col = glow(lit, 0xb78b51);
       for (let r = 0; r < rows; r++) box(F, 'glow', [0, -b / 2 + (r + 0.5) * b / rows, c * 0.65], [a * 0.96, b / rows * 0.35, c * 0.1], col);
     },
     antenna(F, p, [a, b, c]) { // mast with cross arms and a tip light
@@ -1637,9 +1648,9 @@ const DETAIL = (() => {
         cyl(F, 'tube', 'dark', [-(nx - 1) * cell / 2 + (i + (j % 2 && nx > 1 ? 0.5 : 0)) * cell, -(ny - 1) * cell / 2 + j * cell, c * 0.55], 'out', cell * 0.42, c * 0.5);
       }
     },
-    edge_light(F, p, [a, b, c], lit) { // a dark rail carrying one strip of cool light
+    edge_light(F, p, [a, b, c], lit) { // a dark rail carrying one strip of amber light
       box(F, 'dark', [0, 0, c * 0.25], [a, b, c * 0.5]);
-      box(F, 'glow', [0, 0, c * 0.6], [a * 0.98, b * 0.5, c * 0.2], glow(lit, 0xbfe9f2));
+      box(F, 'glow', [0, 0, c * 0.6], [a * 0.98, b * 0.5, c * 0.2], glow(lit, 0xcba267));
     },
     status_light(F, p, [a, b, c], lit) { // a small collar and a dim cyan lamp (no status green: operator, 2026-12-03)
       cyl(F, 'cyl', 'dark', [0, 0, c * 0.2], 'out', Math.min(a, b) * 0.45, c * 0.4);

@@ -5,7 +5,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-    claimNous, fetchReviewQueue, fileNousRegistration, prescreenRegistration, refusalText,
+    fetchReviewQueue, prescreenRegistration, refusalText,
 } from './nous-registration';
 
 function jsonResp(body: unknown, status = 200): Response {
@@ -23,42 +23,15 @@ afterEach(() => {
     vi.unstubAllEnvs();
 });
 
-describe('claimNous', () => {
-    it('POSTs the claim for an encoded Nous DID with the session cookie', async () => {
-        const call = stub(jsonResp({ ok: true }));
-        expect((await claimNous('did:noesis:hermes')).ok).toBe(true);
-        const [url, init] = call();
-        expect(url).toBe('http://grid.test/api/v1/portal/nous/did%3Anoesis%3Ahermes/claim');
-        expect(init.method).toBe('POST');
-        expect(init.credentials).toBe('include');
-    });
-});
-
-describe('fileNousRegistration', () => {
-    it('sends the Brain public key and returns the request id', async () => {
-        const call = stub(jsonResp({ status: 'requested', request_id: 'r1' }, 201));
-        const res = await fileNousRegistration('did:noesis:hermes', 'K'.repeat(43));
-        expect(res).toEqual({ ok: true, data: { status: 'requested', request_id: 'r1' } });
-        const [url, init] = call();
-        expect(url).toBe('http://grid.test/api/v1/portal/nous/did%3Anoesis%3Ahermes/registration');
-        expect(JSON.parse(init.body as string)).toEqual({ brain_public_key_x: 'K'.repeat(43) });
-    });
-
-    it('surfaces the Grid error code on a refusal', async () => {
-        stub(jsonResp({ error: 'founding_nous_operator_only' }, 403));
-        expect(await fileNousRegistration('did:noesis:hermes', 'K'.repeat(43))).toEqual({ ok: false, code: 'founding_nous_operator_only', status: 403 });
-    });
-
+describe('reviewer calls', () => {
     it('maps a fetch rejection to network and re-throws AbortError', async () => {
         vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch'); }));
-        expect(await fileNousRegistration('did:noesis:hermes', 'k')).toEqual({ ok: false, code: 'network' });
+        expect(await fetchReviewQueue()).toEqual({ ok: false, code: 'network' });
         const abort = Object.assign(new Error('aborted'), { name: 'AbortError' });
         vi.stubGlobal('fetch', vi.fn(async () => { throw abort; }));
         await expect(fetchReviewQueue()).rejects.toBe(abort);
     });
-});
 
-describe('reviewer calls', () => {
     it('fetchReviewQueue GETs the queue, optionally by status', async () => {
         const call = stub(jsonResp({ registrations: [] }));
         await fetchReviewQueue('requested');

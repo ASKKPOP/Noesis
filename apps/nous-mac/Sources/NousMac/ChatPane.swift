@@ -75,7 +75,7 @@ struct ChatPane: View {
                         LazyVStack(alignment: .leading, spacing: 18) {
                             ForEach(app.messages) { m in
                                 MessageRow(message: m, nousName: app.nousName,
-                                           answer: m.id == app.messages.last?.id && !app.waitingForReply ? { app.send($0) } : nil)
+                                           answer: m.id == app.messages.last?.id && !app.waitingForReply ? { app.chooseAnswer($0, from: m.id) } : nil)
                                     .id(m.id)
                             }
                             if app.waitingForReply {
@@ -197,13 +197,20 @@ struct ChatPane: View {
             HStack(spacing: 6) {
                 Label(app.settings.joinGrid ? "In the Grid" : "On this Mac", systemImage: app.settings.joinGrid ? "globe" : "desktopcomputer")
                 Spacer()
-                Text(modelLabel)
+                Text(inference?.label ?? "Running model unknown")
             }
             .font(.callout)
             .foregroundStyle(.secondary)
             .lineLimit(1)
             .padding(.horizontal, 10)
             .accessibilityElement(children: .combine)
+            if let notice = inference?.dataNotice {
+                Text(notice).font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 10)
+            } else if inference == nil {
+                Text("Restart the Brain to confirm where prompts will go.")
+                    .font(.caption).foregroundStyle(coral).padding(.horizontal, 10)
+            }
         }
         .frame(maxWidth: 760)
         .padding(.horizontal, 28)
@@ -211,16 +218,14 @@ struct ChatPane: View {
         .padding(.top, 8)
     }
 
-    /// Which model answers, as the Dashboard names it.
-    private var modelLabel: String {
-        if app.settings.brainProvider == .claude {
-            return "Claude · " + (ClaudeModel.all.first { $0.id == app.settings.claudeModel }?.label ?? app.settings.claudeModel)
-        }
-        return app.settings.model.isEmpty ? "qwen3:4b" : app.settings.model
+    private var inference: BrainInference? {
+        brain.displayedInference(configured: app.settings.configuredInference)
     }
 
     private var canSend: Bool {
-        (!draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !attached.isEmpty) && !app.waitingForReply
+        brain.runningRecord?.inference != nil
+            && (!draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !attached.isEmpty)
+            && !app.waitingForReply
     }
 
     private func send() {
@@ -390,9 +395,14 @@ private struct MessageRow: View {
                     ActionsLine(actions: actions)
                 }
                 if let plan = message.plan, !plan.isEmpty { PlanList(steps: plan) }
-                // A reply is plain text, after tool work too: no box (owner, 2026-12-06).
-                Text(ChatCompose.linked(message.text)).font(.system(.body)).lineSpacing(3).textSelection(.enabled)
-                if let choices = message.choices, !choices.isEmpty {
+                let reply = ChatVisual.parse(message.text)
+                if !reply.prose.isEmpty {
+                    ChatReplyProse(text: reply.prose)
+                }
+                if let visual = reply.visual, visual.discussionChoices == nil || message.legacyChoices == nil {
+                    ChatVisualView(visual: visual, answer: answer).padding(.top, 6)
+                }
+                if let choices = message.legacyChoices {
                     // D-MIND-16: the Nous asked; the first answer is its own pick.
                     FlowLayout(spacing: 8) {
                         ForEach(Array(choices.enumerated()), id: \.offset) { i, choice in

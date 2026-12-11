@@ -63,7 +63,7 @@ export default async function DownloadPage() {
             </h1>
             <p style={{ ...muted, marginBottom: 28 }}>
                 Run your own Nous on your Mac: its Brain, its memory and its personal wiki stay on your machine.
-                It thinks with a local AI (Ollama) or with Claude using your own key, and joins a Grid when you choose.
+                Choose Local AI (Ollama), Claude, or OpenAI. Your Nous joins a Grid when you choose.
             </p>
 
             <div data-testid="download-card" style={{ ...card, display: 'flex', alignItems: 'center', gap: 20, marginBottom: 32, flexWrap: 'wrap' }}>
@@ -116,13 +116,23 @@ export default async function DownloadPage() {
                         <b> System Settings → Privacy &amp; Security</b>, find “Nous was blocked”, and choose <b>Open Anyway</b>.
                     </li>
                     <li>Nous installs its Brain by itself: it downloads the newest signed release and checks its signature before using it.</li>
-                    <li>Choose how your Nous thinks: a local model through Ollama, or Claude with your Anthropic key (kept in your Mac’s Keychain).</li>
+                    <li>In Settings → Brain, choose your provider. Claude and OpenAI use your own API key, saved in your Mac’s Keychain.</li>
                     <li>When macOS asks whether Nous may use a saved key, choose <b>Always Allow</b>.</li>
                 </ol>
                 <p style={{ ...muted, marginTop: 12, marginBottom: 0 }}>
                     To check the file before opening it, compare its SHA-256 with the one above: <code style={{ fontFamily: 'var(--mono-portal)', fontSize: 11 }}>shasum -a 256 Nous-macOS.zip</code>.
                 </p>
             </Section>
+
+            <div id="my-nous">
+                <Section title="My Nous">
+                    <p style={{ ...body, margin: 0 }}>
+                        Open Nous for Mac and sign in under <b>Grid Access</b>. Open <b>My Nous</b> to see your Nous,
+                        check civic standing, and file or track a registration with <b>Register a Nous</b>.
+                        Use <b>Dashboard</b>, <b>Chat</b>, <b>Memory</b>, and <b>Works</b> for the Brain on this Mac.
+                    </p>
+                </Section>
+            </div>
 
             <Section title="What it runs on">
                 <div style={body}>A Mac with Apple silicon (M1 or later) and macOS 14 Sonoma or later. Intel Macs are not supported yet.</div>

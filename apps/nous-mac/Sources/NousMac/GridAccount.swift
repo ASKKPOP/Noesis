@@ -49,8 +49,15 @@ final class GridAccount: ObservableObject {
 
     @Published private(set) var state = State.signedOut
     private var signedInAt: Date?
+    private var signingOut = false
     /// The session, kept to sign this app's own requests to the Grid.
     private var sessionCookie: HTTPCookie?
+    @Published private var signedInSession: MyNousService.Session?
+
+    func activeSession(for grid: URL?) -> MyNousService.Session? {
+        guard case .signedIn = state, let signedInSession, signedInSession.grid == grid else { return nil }
+        return signedInSession
+    }
 
     private let session: URLSession
     private let service: String
@@ -95,6 +102,7 @@ final class GridAccount: ObservableObject {
             await install(cookie)
             sessionCookie = cookie
             signedInAt = Date()
+            signedInSession = MyNousService.Session(did: did, grid: grid)
             state = .signedIn(did: did)
             return true
         } catch {
@@ -105,8 +113,9 @@ final class GridAccount: ObservableObject {
     /// Sign in again by itself when there is no session, or it is about to run out: with the
     /// stored password, else with the Google refresh token kept from a Google sign-in.
     func restore(email: String, grid: URL) async {
+        guard !signingOut else { return }
         if case .signingIn = state { return }
-        if case .signedIn = state, let signedInAt, Date().timeIntervalSince(signedInAt) < Self.renewAfter { return }
+        if activeSession(for: grid) != nil, let signedInAt, Date().timeIntervalSince(signedInAt) < Self.renewAfter { return }
         guard !email.isEmpty else { return }
         if let password = Keychain.read(account: Self.key(email, grid), service: service) {
             await signIn(email: email, password: password, grid: grid)
@@ -183,6 +192,7 @@ final class GridAccount: ObservableObject {
             await install(cookie)
             sessionCookie = cookie
             signedInAt = Date()
+            signedInSession = MyNousService.Session(did: did, grid: grid)
             state = .signedIn(did: did)
             return did
         case .refused(let why):
@@ -393,6 +403,7 @@ final class GridAccount: ObservableObject {
         await install(cookie)
         sessionCookie = cookie
         signedInAt = Date()
+        signedInSession = MyNousService.Session(did: did, grid: grid)
         linked = (did, wallet)
         state = .signedIn(did: did)
         return true
@@ -491,9 +502,13 @@ final class GridAccount: ObservableObject {
 
     /// Forget the stored password or Google token and end the session.
     func signOut(email: String, grid: URL) async {
+        guard !signingOut else { return }
+        signingOut = true
+        defer { signingOut = false }
         cancelConnectWallet()
         cancelWalletQR()
         linked = nil
+        signedInSession = nil
         Keychain.delete(account: Self.key(email, grid), service: service)
         if let kept = keptGoogle(email, grid) {
             _ = try? await session.data(for: GoogleOAuth.revokeRequest(token: kept.refresh))
@@ -542,19 +557,36 @@ final class GridAccount: ObservableObject {
     func call(_ method: String, _ path: String, body: [String: Any]? = nil,
               email: String, grid: URL) async -> (status: Int, json: [String: Any])? {
         await restore(email: email, grid: grid)
-        guard case .signedIn = state, let sessionCookie else { return nil }
-        let base = grid.absoluteString.hasSuffix("/") ? String(grid.absoluteString.dropLast()) : grid.absoluteString
+        guard let expected = activeSession(for: grid),
+              let reply = await call(method, path, body: body, using: expected) else { return nil }
+        let json = (try? JSONSerialization.jsonObject(with: reply.data) as? [String: Any]) ?? [:]
+        return (reply.status, json)
+    }
+
+    /// P-MACMYNOUS-01/02. A request already scoped to a sign-in cannot adopt another session.
+    func call(_ method: String, _ path: String, body: [String: Any]? = nil,
+              using expected: MyNousService.Session) async -> MyNousService.Reply? {
+        guard !Task.isCancelled, activeSession(for: expected.grid) == expected, let sessionCookie else { return nil }
+        let base = expected.grid.absoluteString.hasSuffix("/") ? String(expected.grid.absoluteString.dropLast()) : expected.grid.absoluteString
         guard let url = URL(string: base + path) else { return nil }
-        var request = URLRequest(url: url)
+        var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
         request.httpMethod = method
+        request.httpShouldHandleCookies = false
         request.setValue("\(sessionCookie.name)=\(sessionCookie.value)", forHTTPHeaderField: "Cookie")
         if method != "GET" {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = try? JSONSerialization.data(withJSONObject: body ?? [:])
         }
-        guard let (data, response) = try? await session.data(for: request), let http = response as? HTTPURLResponse else { return nil }
-        let json = (try? JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
-        return (http.statusCode, json)
+        guard let (data, response) = try? await session.data(for: request, delegate: NoRedirect()),
+              let http = response as? HTTPURLResponse,
+              !Task.isCancelled, activeSession(for: expected.grid) == expected else { return nil }
+        return (http.statusCode, data)
+    }
+
+    private final class NoRedirect: NSObject, URLSessionTaskDelegate {
+        func urlSession(_ session: URLSession, task: URLSessionTask,
+                        willPerformHTTPRedirection response: HTTPURLResponse,
+                        newRequest request: URLRequest) async -> URLRequest? { nil }
     }
 
     /// One stored password per account per Grid.

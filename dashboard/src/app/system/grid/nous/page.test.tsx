@@ -1,9 +1,14 @@
-/** /system/grid/nous — the Nous list: paging, search, empty, not kept, refused. */
-import { afterEach, describe, expect, it, vi } from 'vitest';
+/** /system/grid/nous — the Nous list: paging, search, URL ?q sync (P-SYSGRID-05), empty, not kept, refused. */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { AS_OF, expectSessionOnly, installGrid, list, pending, renderPage } from '@/test/system-grid';
 
-vi.mock('next/navigation', () => ({ usePathname: () => '/system/grid/nous', useRouter: () => ({ push: vi.fn() }) }));
+const search = { current: '' };
+vi.mock('next/navigation', () => ({
+    usePathname: () => '/system/grid/nous',
+    useRouter: () => ({ push: vi.fn() }),
+    useSearchParams: () => new URLSearchParams(search.current),
+}));
 
 import GridNousPage from './page';
 
@@ -13,6 +18,7 @@ const nous = (i: number) => ({
     human_owner: null, quarantined: i === 1, hidden: false,
 });
 
+beforeEach(() => { search.current = ''; });
 afterEach(() => vi.unstubAllGlobals());
 
 describe('Nous', () => {
@@ -65,5 +71,41 @@ describe('Nous', () => {
         installGrid({ '/api/v1/grid-manager/nous': { status: 403, body: { error: 'system_user_required' } } });
         renderPage(<GridNousPage />);
         expect(await screen.findByText('Your account may not read this.')).toBeTruthy();
+    });
+
+    it('reads ?q from the URL on initial load and prefills the search box (B1 / P-SYSGRID-05)', async () => {
+        search.current = 'q=did%3Anoesis%3Ahermes';
+        const calls = installGrid({ '/api/v1/grid-manager/nous': list([nous(1)]) });
+        renderPage(<GridNousPage />);
+        await screen.findByRole('link', { name: 'Nous 1' });
+        expect(calls[0].path).toBe('/api/v1/grid-manager/nous?limit=50&offset=0&q=did%3Anoesis%3Ahermes');
+        expect((screen.getByLabelText('Search by name, ID, region or status') as HTMLInputElement).value).toBe('did:noesis:hermes');
+    });
+
+    it('updates search, input text, and resets offset when URL ?q changes while mounted', async () => {
+        search.current = 'q=did%3Anoesis%3Ahermes';
+        const items = Array.from({ length: 50 }, (_, i) => nous(i + 10));
+        const calls = installGrid({ '/api/v1/grid-manager/nous': { status: 200, body: { items, total: 120, as_of_ms: AS_OF } } });
+        const { rerender } = renderPage(<GridNousPage />);
+        const pager = await screen.findByRole('navigation', { name: 'Pages' });
+        fireEvent.click(within(pager).getByRole('button', { name: 'Next page' }));
+        await waitFor(() => expect(calls.at(-1)?.path).toBe('/api/v1/grid-manager/nous?limit=50&offset=50&q=did%3Anoesis%3Ahermes'));
+
+        // Top-bar navigation changes ?q to another DID while staying on /system/grid/nous
+        search.current = 'q=did%3Anoesis%3Asophia';
+        rerender(<GridNousPage />);
+        await waitFor(() => expect(calls.at(-1)?.path).toBe('/api/v1/grid-manager/nous?limit=50&offset=0&q=did%3Anoesis%3Asophia'));
+        expect((screen.getByLabelText('Search by name, ID, region or status') as HTMLInputElement).value).toBe('did:noesis:sophia');
+    });
+
+    it('keeps a manual search when URL ?q stays unchanged', async () => {
+        search.current = 'q=did%3Anoesis%3Ahermes';
+        const calls = installGrid({ '/api/v1/grid-manager/nous': list([]) });
+        renderPage(<GridNousPage />);
+        await screen.findByText('No Nous match “did:noesis:hermes”');
+        fireEvent.change(screen.getByLabelText('Search by name, ID, region or status'), { target: { value: 'themis' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+        await waitFor(() => expect(calls.at(-1)?.path).toBe('/api/v1/grid-manager/nous?limit=50&offset=0&q=themis'));
+        expect(await screen.findByText('No Nous match “themis”')).toBeTruthy();
     });
 });

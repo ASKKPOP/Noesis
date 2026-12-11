@@ -20,7 +20,7 @@ use rusqlite::Connection;
 use sha2::{Digest, Sha256};
 
 use crate::chat::{self, ChatRequest, CHAT_MAX_TOKENS, CHAT_TEMPERATURE, TRIGGER_INTENSITY};
-use crate::llm::{Adapter, Claude, Failure, Ollama, Options, Router, OLLAMA_DEFAULT_HOST};
+use crate::llm::{Adapter, Claude, Failure, Ollama, OpenAi, Options, Router, OLLAMA_DEFAULT_HOST, OPENAI_MODELS};
 use crate::store::{self, Databases, Fault};
 use crate::tick::{Mind, TickGuard};
 
@@ -98,12 +98,30 @@ fn expand_user(text: &str) -> PathBuf {
 }
 
 /// Which model server the Brain asks (`LLM_PROVIDER`).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub enum Provider {
     /// `OLLAMA_HOST`.
     Ollama { host: String },
     /// `ANTHROPIC_API_KEY`, and `ANTHROPIC_BASE_URL` when set.
     Claude { key: String, base_url: Option<String> },
+    OpenAi { key: String },
+}
+
+impl std::fmt::Debug for Provider {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Ollama { host } => f.debug_struct("Ollama").field("host", host).finish(),
+            Self::Claude { .. } => f.debug_struct("Claude").finish_non_exhaustive(),
+            Self::OpenAi { .. } => f.debug_struct("OpenAi").finish_non_exhaustive(),
+        }
+    }
+}
+
+impl Provider {
+    /// Only the existing providers start extensions that can reach outside the simulation.
+    pub fn allows_external_extensions(&self) -> bool {
+        !matches!(self, Self::OpenAi { .. })
+    }
 }
 
 /// The model settings from the environment.
@@ -115,6 +133,15 @@ pub struct LlmSettings {
 }
 
 pub const DEFAULT_MODEL: &str = "qwen3:4b";
+
+impl LlmSettings {
+    fn openai_tier_models(&self) -> Result<[Value; 3], String> {
+        if !OPENAI_MODELS.contains(&self.model.as_str()) {
+            return Err("[openai] Choose a supported OpenAI model.".into());
+        }
+        Ok(std::array::from_fn(|_| Value::Str(self.model.clone())))
+    }
+}
 
 impl Default for LlmSettings {
     fn default() -> Self {
@@ -139,15 +166,17 @@ pub struct Settings {
 /// On a Grid, `create_brain_app` takes the Grid's model choice (`models_for_provider`) as the
 /// tier overrides: an override that Python reads as false (`""`, `None`) — or, for Claude, the
 /// sentinel `qwen3:4b` — falls back to the configuration's `llm.models`, else the defaults.
+/// OpenAI keeps its supported model in all tiers even on a Grid.
 pub fn grid_tier_models(llm: &LlmSettings, section: &Object, overrides: &[Value; 3]) -> Result<[Value; 3], String> {
+    let (claude, defaults) = match llm.provider {
+        Provider::Ollama { .. } => (false, [DEFAULT_MODEL; 3]),
+        Provider::Claude { .. } => (true, ["claude-haiku-4-5-20251001", "claude-sonnet-4-6", "claude-opus-4-8"]),
+        Provider::OpenAi { .. } => return llm.openai_tier_models(),
+    };
     let models = match json::get(section, "models") {
         None => None,
         Some(Value::Object(m)) => Some(m),
         Some(_) => return Err("llm.models must be a mapping".to_string()),
-    };
-    let (claude, defaults) = match llm.provider {
-        Provider::Ollama { .. } => (false, [DEFAULT_MODEL; 3]),
-        Provider::Claude { .. } => (true, ["claude-haiku-4-5-20251001", "claude-sonnet-4-6", "claude-opus-4-8"]),
     };
     let mut out = [Value::Null, Value::Null, Value::Null];
     for (i, tier) in ["small", "primary", "large"].into_iter().enumerate() {
@@ -168,13 +197,13 @@ pub fn tier_models(llm: &LlmSettings, section: &Object) -> Result<[Value; 3], St
         Some(Value::Object(m)) => Ok(Some(m)),
         Some(_) => Err("llm.models must be a mapping".to_string()),
     };
-    let chosen = match llm.provider {
-        Provider::Ollama { .. } => !llm.model.is_empty(),
-        Provider::Claude { .. } => !llm.model.is_empty() && llm.model != DEFAULT_MODEL,
-    };
-    let defaults = match llm.provider {
-        Provider::Ollama { .. } => [DEFAULT_MODEL; 3],
-        Provider::Claude { .. } => ["claude-haiku-4-5-20251001", "claude-sonnet-4-6", "claude-opus-4-8"],
+    let (chosen, defaults) = match llm.provider {
+        Provider::Ollama { .. } => (!llm.model.is_empty(), [DEFAULT_MODEL; 3]),
+        Provider::Claude { .. } => (
+            !llm.model.is_empty() && llm.model != DEFAULT_MODEL,
+            ["claude-haiku-4-5-20251001", "claude-sonnet-4-6", "claude-opus-4-8"],
+        ),
+        Provider::OpenAi { .. } => return llm.openai_tier_models(),
     };
     let mut out = [Value::Null, Value::Null, Value::Null];
     for (i, tier) in ["small", "primary", "large"].into_iter().enumerate() {
@@ -232,6 +261,10 @@ pub fn build_router_with(llm: &LlmSettings, config: &Object, grid_tiers: Option<
         match &llm.provider {
             Provider::Ollama { host } => Ollama::new(model, host).map(Adapter::Ollama),
             Provider::Claude { key, base_url } => Claude::new(model, key, base_url.as_deref()).map(Adapter::Claude),
+            Provider::OpenAi { key } => match model {
+                Value::Str(model) => OpenAi::new(&model, key).map(Adapter::OpenAi),
+                _ => Err("the OpenAI model must be a string".into()),
+            },
         }
     };
     Ok(Router { small: make(small)?, primary: make(primary)?, large: make(large)? })
@@ -404,6 +437,14 @@ impl Brain {
         })
     }
 
+    pub(crate) fn uses_openai(&self) -> bool {
+        matches!(&self.llm.primary, Adapter::OpenAi(_))
+    }
+
+    pub fn allows_external_extensions(&self) -> bool {
+        !self.uses_openai()
+    }
+
     /// The models a call thinks with: the Grid's choice once the Nous joined its Grid, else the launch's (D-APP-19).
     pub fn router(&self) -> &Router {
         self.grid_llm.get().unwrap_or(&self.llm)
@@ -559,9 +600,11 @@ impl Brain {
         let fixed = crate::tool_loop::FixedTools { specs: lead.unwrap_or_default(), answers: Vec::new() };
         let offered: &dyn ToolSet = if self.team.get().is_some() { &fixed } else { &tools };
         // as the tool loop offers them: the home's `Skill` first when it has a skill (P-SKILLFILE-04)
+        let limit = if self.uses_openai() { OpenAi::TOOL_LIMIT } else { usize::MAX };
         let list = crate::tool_loop::WithSkill::new(self, offered)
             .specs()
             .into_iter()
+            .take(limit)
             .map(|s| {
                 let kind = crate::helpers::kind(&tools, &s.name);
                 Value::Object(vec![("name".into(), Value::Str(s.name)), ("kind".into(), Value::Str(kind)), ("description".into(), Value::Str(s.description))])
@@ -885,7 +928,7 @@ impl Brain {
         (ChatAnswer::Reply(reply_text), actions)
     }
 
-    /// The plain chat of a model that cannot use tools: one reply, with `NO_TOOLS_NOTE` under it. `history` is
+    /// The plain chat of a model that cannot use tools: the reply includes `NO_TOOLS_NOTE`. `history` is
     /// the tool chat's, already compacted for a larger prompt than this one (P-COMPACT-09).
     async fn chat_without_tools(&self, request: &ChatRequest, history: &[(chat::Role, String)], system: String) -> (ChatAnswer, Vec<Value>) {
         let prompt = chat::prompt(&self.nous.psyche.name, history, &request.text);
@@ -903,10 +946,7 @@ impl Brain {
             Err(Failure::Crash(_)) => return (ChatAnswer::Crash, Vec::new()),
         };
         let Value::Str(text) = &reply.text else { return (ChatAnswer::Crash, Vec::new()) };
-        let reply_text = match strip(text) {
-            "" => chat::NO_TOOLS_NOTE.to_string(),
-            said => format!("{said}\n\n{}", chat::NO_TOOLS_NOTE),
-        };
+        let reply_text = chat::with_no_tools_note(strip(text));
         lock(&self.thymos).decay();
         let content = chat::memory_content(&request.text, &reply_text);
         if self.with_memory(|conn| store::record_event(conn, &content, &self.did, 0, &now_isoformat())).is_err() {

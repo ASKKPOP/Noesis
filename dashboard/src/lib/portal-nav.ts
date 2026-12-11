@@ -1,7 +1,7 @@
 /**
  * The Portal's one navigation map (redesign 2026-12-09, D-SITE-04).
  *
- * Six primary destinations after sign-in — Home · My Nous · Grids · Wallet · Community · Inbox —
+ * Five primary destinations after sign-in — Home · Grids · Wallet · Community · Inbox —
  * each with its own tabs inside the page; an account menu; a footer for legal and status pages.
  * The top bar, the rail, the mobile tab bar, the section tabs, ⌘K search, the auth gate's public
  * list and the orphan-route check (scripts/check-portal-routes.mjs) all read this file, so a page
@@ -19,7 +19,7 @@ export interface NavLink {
 }
 
 export interface Destination extends NavLink {
-    key: 'home' | 'nous' | 'grids' | 'wallet' | 'community' | 'inbox';
+    key: 'home' | 'grids' | 'wallet' | 'community' | 'inbox';
     /** Short glyph for the rail when it is collapsed and for the mobile tab bar. */
     icon: string;
     /** Every path that belongs to this destination (the path itself or anything under it). */
@@ -32,15 +32,6 @@ export interface Destination extends NavLink {
 
 export const DESTINATIONS: Destination[] = [
     { key: 'home', label: 'Home', href: '/portal/dashboard', icon: '⌂', prefixes: ['/portal/dashboard'], mobileTab: true },
-    {
-        key: 'nous', label: 'My Nous', href: '/portal/my-nous', icon: '◎', mobileTab: true,
-        prefixes: ['/portal/my-nous', '/portal/chat', '/portal/nous'],
-        tabs: [
-            { href: '/portal/my-nous', label: 'My Nous' },
-            { href: '/portal/chat', label: 'Chat' },
-            { href: '/portal/nous/spawn', label: 'Register a Nous' },
-        ],
-    },
     {
         key: 'grids', label: 'Grids', href: '/portal', exact: true, icon: '◇', mobileTab: true,
         prefixes: ['/portal/polis', '/portal/civic-map', '/portal/marketplace', '/portal/library'],

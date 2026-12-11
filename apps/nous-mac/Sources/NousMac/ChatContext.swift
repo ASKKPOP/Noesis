@@ -2,7 +2,7 @@ import Foundation
 
 /// What one Chat reply is built from, as the Brain builds it (P-CHATCTX-01..03).
 ///
-/// The Brain (brain/src/noesis_brain/rpc/handler.py `local_chat`) sends the model two texts:
+/// The bundled Rust Brain’s plain chat sends the model two texts:
 /// the Nous's system prompt (who it is, its mood, its goals) and a request holding the
 /// conversation so far plus your new message. This mirrors that wording so the Chat panel can
 /// show what each reply carries. Characters are counted as Python counts them (Unicode scalars);
@@ -16,18 +16,29 @@ enum ChatContext {
     static let replyMaxTokens = 1024
 
     /// The conversation the app sends with a new message: the newest `historyMax` messages that
-    /// are part of the conversation (problems are not), oldest first, each cut to `textMax`.
+    /// are part of the conversation (problems are not), oldest first, each within `textMax`.
     static func history(_ messages: [ChatMessage]) -> [(human: Bool, text: String)] {
         messages.filter { $0.role != .problem }.suffix(historyMax)
-            .map { (human: $0.role == .human, text: cut($0.text)) }
+            .map { (human: $0.role == .human, text: historyText($0)) }
     }
 
-    /// `text` cut to `textMax` characters as Python counts them.
-    static func cut(_ text: String) -> String {
+    /// Keep the discussion context available when the next human turn is only a chosen label.
+    private static func historyText(_ message: ChatMessage) -> String {
+        guard length(message.text) > textMax else { return message.text }
+        guard message.role == .nous else { return cut(message.text) }
+        let reply = ChatVisual.parse(message.text)
+        guard case let .discussion(title, question, choices) = reply.visual else { return cut(message.text) }
+        let suffix = "\n\n\(title)\nDiscussion question: \(question)\nChoices:\n"
+            + choices.map { "- \($0)" }.joined(separator: "\n")
+        return cut(reply.prose, to: textMax - length(suffix)) + suffix
+    }
+
+    /// `text` cut to a scalar limit as Python counts it, defaulting to `textMax`.
+    static func cut(_ text: String, to limit: Int = textMax) -> String {
         let scalars = text.unicodeScalars
-        guard scalars.count > textMax else { return text }
+        guard scalars.count > limit else { return text }
         var s = String.UnicodeScalarView()
-        s.append(contentsOf: scalars.prefix(textMax))
+        s.append(contentsOf: scalars.prefix(limit))
         return String(s)
     }
 
@@ -38,8 +49,21 @@ enum ChatContext {
     static func tokens(_ chars: Int) -> Int { chars <= 0 ? 0 : (chars + 3) / 4 }
 
     static let requestHead = "Your human is talking with you privately, on their own machine. The conversation so far:\n\n"
+    static let replyStyle = "Answer simple questions directly. For explanations, tradeoffs, or multi-part questions, give enough detail to cover the reasoning, relevant evidence, and all requested parts."
+    static let visualReplyNote = """
+    If the human explicitly asks for a visual, start with an explanation. Use short Markdown headings, emphasis, or lists when useful.
+    When including a visual or discussion card, append one final block with ```nous-visual and ``` on their own lines and one JSON object between them. Put nothing after the closing fence.
+    For a process or diagram, use {"kind":"flow","title":"Review","steps":["Complaint","Review","Decision"]} with 2 to 8 steps in order.
+    For a Grid parcel location or request to show one, use {"kind":"parcel","title":"B-01-d1","ring":2,"sector":0,"level":0,"details":["Genesis Business","Open venue"]}.
+    Ring and level are integers from 0 to 99. Sector is a number in degrees, at least 0 and less than 360. Details are 0 to 6 labels.
+    A parcel map is a schematic. Read civic_parcel when available and draw only coordinates confirmed by the Grid. If you cannot verify the location, explain in prose.
+    For a guided discussion or a request to choose an answer, discuss one decision at a time. Explain the tradeoffs in prose and ask the next question with {"kind":"discussion","title":"Workshop access","question":"How should access work?","choices":["Keep it open","Make it invite-only","Compare the tradeoffs"]}.
+    The question is plain text, 1 to 400 UTF-8 bytes. Offer 2 to 4 distinct choices. Trim each choice and avoid choices beginning with __. Continue from their chosen label as their next message.
+    Treat the discussion as planning until the human asks you to act. Keep using ask_owner for settings and other tool confirmations when offered.
+    Use plain text for card titles, labels, and choices, 1 to 120 UTF-8 bytes each. For ordinary replies, use prose only.
+    """
     static func requestTail(_ name: String) -> String {
-        "\n\nReply to their last message in character as \(name). Plain prose, 1-4 sentences. Give only your reply."
+        "\n\nReply to their last message in character as \(name). \(replyStyle)\n\n\(visualReplyNote)"
     }
     static func line(human: Bool, text: String, name: String) -> String {
         "\(human ? "Your human" : name): \(text)"
