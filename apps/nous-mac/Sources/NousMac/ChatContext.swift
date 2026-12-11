@@ -49,7 +49,7 @@ enum ChatContext {
     static func tokens(_ chars: Int) -> Int { chars <= 0 ? 0 : (chars + 3) / 4 }
 
     static let requestHead = "Your human is talking with you privately, on their own machine. The conversation so far:\n\n"
-    static let replyStyle = "Answer simple questions directly. For explanations, tradeoffs, or multi-part questions, give enough detail to cover the reasoning, relevant evidence, and all requested parts."
+    static let replyStyle = "Lead with the answer. Use one or two sentences per paragraph and put a blank line between paragraphs. State each point once. Use lists for options or steps that belong together. For explanations, tradeoffs, or multi-part questions, give enough detail to cover the reasoning, relevant evidence, and all requested parts. Summarize tool results in plain language and include exact fields when they matter."
     static let visualReplyNote = """
     If the human explicitly asks for a visual, start with an explanation. Use short Markdown headings, emphasis, or lists when useful.
     When including a visual or discussion card, append one final block with ```nous-visual and ``` on their own lines and one JSON object between them. Put nothing after the closing fence.

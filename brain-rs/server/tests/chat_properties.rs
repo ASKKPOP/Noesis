@@ -602,7 +602,7 @@ fn both_chat_prompts_offer_the_desktop_visual_formats() {
     ];
     for prompt in prompt_variants {
         assert!(prompt.ends_with(chat::VISUAL_REPLY_NOTE));
-        assert!(prompt.contains("Answer simple questions directly."));
+        assert!(prompt.contains("Lead with the answer. Use one or two sentences per paragraph and put a blank line between paragraphs."));
         assert!(prompt.contains("give enough detail to cover the reasoning, relevant evidence, and all requested parts."));
         assert!(!prompt.contains("1-4 sentences"));
         assert!(prompt.contains("explicitly asks for a visual"));
