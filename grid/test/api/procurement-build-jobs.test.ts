@@ -408,11 +408,27 @@ describe('D-MONEY-12: important jobs are judged by the Portal administrator (the
         expect(h.db.accts.balanceOf(NOUS)).toBe(300n);
     });
 
-    it('the Portal cannot judge a routine job, and a note is required', async () => {
+    it('the Portal cannot judge a routine job; a note is required on a fail, not on a pass (P-INSPNOTE-01)', async () => {
         const id = await takeAndBuild();
-        expect((await decide(ADMIN, id, 'pass', '')).json()).toEqual({ error: 'invalid_note' });
+        expect((await decide(ADMIN, id, 'fail', '')).json()).toEqual({ error: 'invalid_note' });
+        expect((await decide(ADMIN, id, 'fail', '   ')).json()).toEqual({ error: 'invalid_note' });
+        expect((await decide(ADMIN, id, 'pass', 'x'.repeat(501))).json()).toEqual({ error: 'invalid_note' });
+        expect((await decide(ADMIN, id, 'pass', '')).json()).toEqual({ error: 'routine_job_crew_inspects' });
         expect((await decide(ADMIN, id, 'pass')).json()).toEqual({ error: 'routine_job_crew_inspects' });
         expect(h.db.contracts.get(id)!.status).toBe('built');
+    });
+
+    it('C2: a pass with no note is signed with the empty note, lists the holder, and checks out', async () => {
+        const id = await importantJob();
+        const list = await pm.app.inject({ method: 'GET', url: '/api/v1/portal-manager/inspections', headers: { 'x-test-operator': ADMIN } });
+        expect(list.json().jobs).toEqual([expect.objectContaining({ contract_id: id, winner_did: NOUS })]);
+        expect((await decide(ADMIN, id, 'pass', '')).json()).toMatchObject({ verdict: 'pass', paid_wei: '300' });
+        const c = h.db.contracts.get(id)!;
+        expect(String(c.inspection_note ?? '')).toBe('');
+        const published = (await pm.app.inject({ method: 'GET', url: '/api/v1/portal/inspector-key' })).json() as Record<string, unknown>;
+        const key = crewInspectorKeys(String(published.public_key), String(published.public_key_pq))!;
+        const stored = { gridName: 'genesis', contractId: id, verdict: 'pass' as const, timestamp: Number(c.inspection_ts), note: '' };
+        expect(checkInspection(key, stored, { signature: String(c.inspection_sig), signaturePq: String(c.inspection_sig_pq) }, stored.timestamp, 'portal')).toEqual({ ok: true, version: 2 });
     });
 
     it('D-MONEY-14: the Portal can never send a return, not even on an important job', async () => {

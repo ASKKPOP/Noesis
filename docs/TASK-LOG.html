@@ -80,6 +80,19 @@
     <tr><td>fast-check + Vitest</td><td><code>registration-queue.property.test.ts</code> (5 properties × 2,000 lists) + page tests (7) + grid notification property test</td><td>2 seeds (101, 202)</td><td>the same mutation in <code>viewQueue</code> caught by the focus property</td></tr>
   </table>
 
+  <h2>studio — 2026-12-11 · Inspections: no note needed to pass, links to the contract and the Nous (audit C2, P-INSPNOTE-01)</h2>
+  <p class="sub">Operator: “after finish then do D”. Class B (pure rule; TLA+ N/A per V-9.2); the verdict path and its signatures are unchanged. Branch <code>fix/c2-inspections</code>.</p>
+  <ul>
+    <li><b>What was wrong</b>: a note was required per row even to pass; rows had no links to the Nous, the contract or Works.</li>
+    <li><b>Fixed</b>: <code>portalVerdictNoteOk</code> (<code>grid/src/civic/inspection-note.ts</code>) — a pass may go with an empty note, a fail needs one; the Inspections list returns <code>winner_did</code>; each row links to <code>/system/grid/works?q=&lt;contract&gt;</code> and <code>/system/grid/nous/&lt;did&gt;</code>; Works reads <code>?q</code>.</li>
+  </ul>
+  <table>
+    <tr><th>V-11 leg</th><th>What and bounds</th><th>Runs</th><th>Shown able to fail</th></tr>
+    <tr><td>TLA+</td><td>N/A (V-9.2, pure predicate)</td><td>—</td><td>—</td></tr>
+    <tr><td>Lean 4 (v4.15.0)</td><td><code>Verification/InspectionNote.lean</code>: <code>pass_ok_iff</code>, <code>fail_ok_iff</code>, <code>empty_note</code>, <code>fail_implies_pass</code></td><td>2 clean</td><td>dropping the fail check breaks <code>fail_ok_iff</code> and <code>empty_note</code></td></tr>
+    <tr><td>fast-check + Vitest</td><td><code>inspection-note.property.test.ts</code> (4 × 5,000) + route tests (empty-note pass signed and checked) + view tests (5) + Works <code>?q</code></td><td>2 seeds (101, 202)</td><td>the same mutation caught by the PBT and the route test</td></tr>
+  </table>
+
   <h2>studio (G) — 2026-12-11 · Genesis passes 413–461: 120,128 INDEXED OBJECTS, 100.00% EXTERIOR (9,600/9,600), 6,270.21 MWh (9.14 DAYS) &amp; 84/84 HALLS AT 99.6% SCHEMA CAP — continuation batch #8 (07959e9 → b9ffa27)</h2>
   <p class="sub">49 consecutive Genesis continuation passes (<code>07959e9</code> → <code>b9ffa27</code>; <b>375 total passes since <code>4623318</code></b>), all APPEND ONLY, locally 3D-audited (0 errors), <code>crew check</code> twice, <code>crew verify</code> OK twice, and live-checked twice (<code>genesis.json</code> + 401 <code>genesis.inside.json</code>). Not deployed to prod (awaits explicit operator approval). Logged in builder PRs #197–#198.</p>
   <ul>

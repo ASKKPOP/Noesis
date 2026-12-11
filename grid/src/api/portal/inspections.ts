@@ -9,7 +9,7 @@
  * and ML-DSA-65, both required).
  *
  *   GET  /api/v1/portal-manager/inspections               — important jobs waiting (tier 5)
- *   POST /api/v1/portal-manager/inspections/:contractId   — {verdict: pass|fail, note} (tier 5)
+ *   POST /api/v1/portal-manager/inspections/:contractId   — {verdict: pass|fail, note} (tier 5; the note may be empty on a pass, P-INSPNOTE-01)
  *   GET  /api/v1/portal/inspector-key                     — the Portal's public inspector key (public)
  *
  * The Portal Manager flag (GRID_PORTAL_MANAGER_ENABLED) gates the two manager routes like the rest
@@ -25,6 +25,7 @@ import { applyVerdict } from '../routes/procurement.js';
 import { operatorScope } from '../preHandlers/operatorScope.js';
 import { resolveOperator } from '../preHandlers/operatorAuth.js';
 import { passOperatorLadder } from './portal-manager.js';
+import { portalVerdictNoteOk } from '../../civic/inspection-note.js';
 
 const nameOf = (key: import('node:crypto').KeyObject): string => {
     const suite = SUITES[suiteOfKeyObject(key)!];
@@ -63,7 +64,7 @@ export function registerPortalInspectionRoutes(app: FastifyInstance, services: G
             if (!(await passOperatorLadder(req, reply, services.operatorAllowlist ?? new Map()))) return reply;
             const { verdict, note } = req.body ?? {};
             if (verdict !== 'pass' && verdict !== 'fail') return reply.code(400).send({ error: 'invalid_verdict' });
-            if (typeof note !== 'string' || note.trim().length === 0 || note.length > 500) return reply.code(400).send({ error: 'invalid_note' });
+            if (!portalVerdictNoteOk(verdict, note)) return reply.code(400).send({ error: 'invalid_note' });
             // The ladder passed, so the session DID is an allowlisted tier-5 operator.
             const operatorDid = await operatorScope(req, reply);
             const grant = operatorDid ? resolveOperator(operatorDid, services.operatorAllowlist ?? new Map()) : undefined;
