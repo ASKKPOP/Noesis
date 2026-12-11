@@ -384,7 +384,7 @@ mod tests {
             if change_mode {
                 assert!(policy.change(Change { paused: Some(true), ..change(1) }, tick));
             }
-            assert!(!policy.authorize(1, tick + elapsed, "wrong action", "Send scoped request"));
+            assert!(!policy.authorize(1, tick, "wrong action", "Send scoped request"));
             assert_eq!(policy.authorize(1, tick + elapsed, &target, "Send scoped request"), !change_mode && elapsed < 60);
             assert!(!policy.authorize(1, tick + elapsed, &target, "Send scoped request"));
         }
