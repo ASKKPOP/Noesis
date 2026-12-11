@@ -68,6 +68,7 @@ struct MyNousService {
         let owner: Session
         let owned: [OwnedNous]
         let legacy: LegacyNous?
+        let legacyLookupFailed: Bool
         let registrations: [Registration]
 
         /// P-MACMYNOUS-02. Grid results are only visible under the session that requested them.
@@ -120,18 +121,20 @@ struct MyNousService {
         guard overview.humanDID == session.did else { return .failure(.changed) }
 
         var legacy: LegacyNous?
+        var legacyLookupFailed = false
         if overview.owned.isEmpty {
             struct LegacyAnswer: Decodable { let nous: LegacyNous? }
             let legacyAnswer = await send("GET", "/api/v1/portal/human/me/nous", nil)
             guard isCurrent else { return .failure(.changed) }
-            guard let legacyAnswer else { return .failure(.unreachable) }
-            guard legacyAnswer.status == 200 else { return .failure(.refusal(legacyAnswer)) }
-            guard let record = try? JSONDecoder().decode(LegacyAnswer.self, from: legacyAnswer.data) else {
-                return .failure(.unreadable)
+            if let legacyAnswer, legacyAnswer.status == 200,
+               let record = try? JSONDecoder().decode(LegacyAnswer.self, from: legacyAnswer.data) {
+                legacy = record.nous
+            } else {
+                legacyLookupFailed = true
             }
-            legacy = record.nous
         }
-        return .success(Snapshot(owner: session, owned: overview.owned, legacy: legacy, registrations: overview.registrations))
+        return .success(Snapshot(owner: session, owned: overview.owned, legacy: legacy,
+                                 legacyLookupFailed: legacyLookupFailed, registrations: overview.registrations))
     }
 
     // P-MACMYNOUS-01. File only after this session has claimed the same Nous.

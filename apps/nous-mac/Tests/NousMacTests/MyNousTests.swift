@@ -69,6 +69,7 @@ final class MyNousTests: XCTestCase {
             let wrongOwner = Bool.random(using: &g)
             let hasOwned = Bool.random(using: &g)
             let hasLegacy = Bool.random(using: &g)
+            let legacyFails = Bool.random(using: &g)
             let switchAt = Int.random(in: 0...3, using: &g)
             var current: MyNousService.Session? = owner
             let service = MyNousService(session: owner, currentSession: { current }) { method, route, _ in
@@ -86,6 +87,7 @@ final class MyNousTests: XCTestCase {
                 }
                 XCTAssertEqual(route, "/api/v1/portal/human/me/nous")
                 if switchAt == 2 { current = nil }
+                if legacyFails { return self.response(503, ["error": "unavailable"]) }
                 return self.response(200, ["nous": hasLegacy ? ["did": did, "name": "Legacy", "region": "Genesis"] : NSNull()])
             }
             let result = try? await service.load().get()
@@ -95,7 +97,8 @@ final class MyNousTests: XCTestCase {
             XCTAssertEqual(visible != nil, accepted, "seed=\(seed) switchAt=\(switchAt)")
             if accepted {
                 XCTAssertEqual(visible?.owned.map(\.did), hasOwned ? [did] : [])
-                XCTAssertEqual(visible?.legacy?.did, !hasOwned && hasLegacy ? did : nil)
+                XCTAssertEqual(visible?.legacy?.did, !hasOwned && !legacyFails && hasLegacy ? did : nil)
+                XCTAssertEqual(visible?.legacyLookupFailed, !hasOwned && legacyFails)
                 XCTAssertEqual(visible?.registrations.map(\.nousDID), [did])
             }
         }

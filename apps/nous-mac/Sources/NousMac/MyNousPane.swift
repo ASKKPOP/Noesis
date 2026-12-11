@@ -79,7 +79,10 @@ private struct MyNousAccountSections: View {
                                 .font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
                         }
                     }
-                    if visible.owned.isEmpty && visible.legacy == nil {
+                    if visible.legacyLookupFailed {
+                        Label("Could not check older Nous records. Try refreshing.", systemImage: "exclamationmark.triangle")
+                            .foregroundStyle(coral)
+                    } else if visible.owned.isEmpty && visible.legacy == nil {
                         Text("Your account has no Nous on this Grid yet.").foregroundStyle(.secondary)
                     }
                 } else if loadProblem == nil {

@@ -2,7 +2,7 @@
 canonical: true
 topic: decisions
 status: live
-last_verified: 2026-12-09
+last_verified: 2026-12-10
 owners: [henry, claude]
 ---
 
@@ -18,11 +18,13 @@ flowchart TD
   DEC --> NH[D-NH-*<br/>Nous House]
   DEC --> MON[D-MONEY-*<br/>money & settlement]
   DEC --> WK[D-WIKI-*<br/>documentation]
+  DEC --> SITE[D-SITE-*<br/>Portal and desktop app]
   DEC --> NAR[D-NARR-*<br/>narrative frame]
   V3 -. governs .-> SYS([the system])
   NH -. governs .-> SYS
   MON -. governs .-> SYS
   WK -. governs .-> SYS
+  SITE -. governs .-> SYS
   NAR -. frames .-> SYS
 ```
 
