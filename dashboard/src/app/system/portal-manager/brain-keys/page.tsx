@@ -67,7 +67,7 @@ export default function BrainKeysPage() {
                                                 ? <StatusTag tone="warn">PQ rebind waiting</StatusTag>
                                                 : t.has_pq_key
                                                     ? <StatusTag tone="good">ML-DSA bound</StatusTag>
-                                                    : <StatusTag tone="info">Ed25519 only</StatusTag>,
+                                                    : <StatusTag tone="info">Primary key only</StatusTag>,
                                     },
                                     { key: 'kem', header: 'ML-KEM', render: (t) => (t.has_kem_key ? 'Bound' : '—') },
                                     { key: 'issued', header: 'Issued', render: (t) => (t.issued_at_ms ? formatDateTime(t.issued_at_ms) : '—') },
@@ -102,7 +102,7 @@ export default function BrainKeysPage() {
                                     {
                                         key: 'pq',
                                         header: 'Post-quantum pin',
-                                        render: (a) => <StatusTag tone={a.pq_pinned ? 'good' : 'neutral'}>{a.pq_pinned ? 'ML-DSA pinned' : 'Ed25519'}</StatusTag>,
+                                        render: (a) => <StatusTag tone={a.pq_pinned ? 'good' : 'neutral'}>{a.pq_pinned ? 'ML-DSA pinned' : 'Primary key only'}</StatusTag>,
                                     },
                                     {
                                         key: 'pick',
