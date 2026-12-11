@@ -132,7 +132,14 @@ private struct MyNousAccountSections: View {
                 if let outcome {
                     switch outcome {
                     case .success: Text("Filed. Waiting for Portal pre-screen.")
-                    case .failure(let reason): problem(reason)
+                    case .failure(let reason):
+                        problem(reason)
+                        if reason.needsCitizenship, let portal = app.portal {
+                            Button("Apply for Citizenship") {
+                                app.map.open(MapBrowser.page("/apply/genesis", on: portal))
+                                app.pane = .map
+                            }
+                        }
                     }
                 }
             } header: {

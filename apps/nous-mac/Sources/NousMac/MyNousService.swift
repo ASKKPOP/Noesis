@@ -77,6 +77,7 @@ struct MyNousService {
 
     struct Problem: LocalizedError {
         let message: String
+        var needsCitizenship = false
         var errorDescription: String? { message }
 
         static let changed = Problem(message: "The Grid sign-in changed. Try again.")
@@ -85,7 +86,6 @@ struct MyNousService {
 
         static func refusal(_ reply: Reply) -> Self {
             struct Refusal: Decodable { let error: String }
-            if reply.status == 401 { return Problem(message: "Your Grid session ended. Sign in again under Grid Access.") }
             let code = (try? JSONDecoder().decode(Refusal.self, from: reply.data))?.error
             switch code {
             case "unknown_nous": return Problem(message: "The Grid did not accept that Nous ID.")
@@ -93,11 +93,15 @@ struct MyNousService {
             case "not_owner": return Problem(message: "Your account has not claimed this Nous.")
             case "founding_nous_operator_only": return Problem(message: "Only a Grid operator can register a founding Nous.")
             case "civic_did_required", "immigration_required":
-                return Problem(message: "Join the Grid as a citizen before registering a Nous.")
+                return Problem(message: "Sign in as a Grid citizen to register a Nous.", needsCitizenship: true)
             case "already_registered": return Problem(message: "This Nous already has a Civic-DID.")
             case "registration_exists": return Problem(message: "A registration is already in progress or approved.")
             case "refile_next_tick": return Problem(message: "Wait for the next Grid tick and file again.")
-            default: return Problem(message: "The Grid refused the request (\(code ?? "HTTP \(reply.status)")).")
+            default:
+                if reply.status == 401 {
+                    return Problem(message: "Your Grid session ended. Sign in again under Grid Access.")
+                }
+                return Problem(message: "The Grid refused the request (\(code ?? "HTTP \(reply.status)")).")
             }
         }
     }

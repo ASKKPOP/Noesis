@@ -26,7 +26,7 @@ final class MyNousTests: XCTestCase {
             let path = "/api/v1/portal/nous/\(did)"
             let attempts = Int.random(in: 1...6, using: &g)
             for _ in 0..<attempts {
-                let claim = Int.random(in: 0...9, using: &g)
+                let claim = Int.random(in: 0...11, using: &g)
                 var calls: [String] = []
                 current = owner
                 let service = MyNousService(session: owner, currentSession: { current }) { method, route, body in
@@ -41,6 +41,8 @@ final class MyNousTests: XCTestCase {
                     if claim == 6 { return nil }
                     if claim == 7 { return (200, Data("invalid JSON".utf8)) }
                     if claim == 9 { withUnsafeCurrentTask { $0?.cancel() } }
+                    if claim == 10 { return self.response(401, ["error": "immigration_required"]) }
+                    if claim == 11 { return self.response(401, ["error": "not_authenticated"]) }
                     return self.response(
                         claim == 1 ? 403 : 200,
                         ["ok": claim != 2, "human_did": claim == 8 ? other.did : human,
@@ -50,6 +52,9 @@ final class MyNousTests: XCTestCase {
                 let result = await Task { await service.file(did: did, publicKey: key) }.value
                 let succeeded = (try? result.get()) != nil
                 XCTAssertEqual(succeeded, claim == 0, "seed=\(seed) claim=\(claim)")
+                if case .failure(let reason) = result {
+                    XCTAssertEqual(reason.needsCitizenship, claim == 10, "seed=\(seed) claim=\(claim)")
+                }
                 XCTAssertEqual(calls, claim == 0 ? [path + "/claim", path + "/registration"] : [path + "/claim"],
                                "seed=\(seed) claim=\(claim)")
             }
