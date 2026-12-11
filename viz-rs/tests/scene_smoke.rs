@@ -193,6 +193,20 @@ fn lit_suns(app: &mut App) -> usize {
     q.iter(app.world()).filter(|(_, v)| **v != Visibility::Hidden).count()
 }
 
+/// Crew-view meshes (render layer 2) and how many of their materials could still glint in the sun.
+fn crew_shine(app: &mut App) -> (usize, usize) {
+    let crew = bevy::camera::visibility::RenderLayers::layer(2);
+    let mut q = app.world_mut().query::<(&MeshMaterial3d<StandardMaterial>, &bevy::camera::visibility::RenderLayers)>();
+    let handles: Vec<_> = q.iter(app.world()).filter(|(_, l)| **l == crew).map(|(m, _)| m.0.clone()).collect();
+    let mats = app.world().resource::<Assets<StandardMaterial>>();
+    let shiny = handles
+        .iter()
+        .filter_map(|h| mats.get(h))
+        .filter(|m| !m.unlit && (m.reflectance > 0.0 || m.metallic > 0.0 || m.perceptual_roughness < 1.0))
+        .count();
+    (handles.len(), shiny)
+}
+
 fn cstats() -> (bool, usize, usize, usize, usize) {
     noesis_viz::crew::CSTATS.with(|s| *s.borrow())
 }
@@ -221,6 +235,9 @@ fn crew_grid_opens_draws_picks_and_closes() {
     }
     assert_eq!(cstats(), (true, 6, 52, 12, 2291), "open: 6 wings, a cell per parcel, 12 spokes, every block");
     assert_eq!(lit_suns(&mut app), 1, "one directional light draws (WebGL2's limit): the crew view's sun");
+    let (lit, shiny) = crew_shine(&mut app);
+    assert!(lit > 0, "the crew view draws lit surfaces");
+    assert_eq!(shiny, 0, "no specular shine: every crew surface is matte (operator 2026-12-10)");
     assert_eq!(noesis_viz::crew::labels(app.world_mut()), 11, "a label per spine section (4), the hub, and each wing (6)");
     // camera presets: known names are taken; anything else is the overview
     for (name, want) in [("spine", "spine"), ("earth", "earth"), ("wing", "wing"), ("wing:C", "wing:C"), ("wing:Z", "overview"), ("wing:", "overview"), ("dock", "dock"), ("nowhere", "overview"), ("overview", "overview")] {
