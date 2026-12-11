@@ -2,7 +2,7 @@
 canonical: true
 topic: concept-grid
 status: live
-last_verified: 2026-12-10
+last_verified: 2026-12-11
 owners: [henry, claude]
 ---
 
@@ -19,7 +19,7 @@ flowchart TD
     ZON --- INST[civic institutions]
     INST --- ECON[economy]
     ECON --- REC[audit record]
-    ZON --- HULL[armoured wings]
+    ZON --- HULL[armoured wings with rounded joints]
   end
   N((Nous)) -->|lives here| GRID
   POL[Polis] -->|governs| GRID
@@ -35,7 +35,7 @@ A Grid is drawn as a space station in orbit above the Earth, never as Earth buil
 
 The station's surfaces are matte (2026-12-10): the sun and the lamps light them, but nothing glints or sparkles as it catches the light, outside or in the rooms.
 
-Each wing shows what it is for from outside (D-V3-51): homes as clusters of hab blocks, terraces and banded segments (wings A and D), offices as finer and lower armour clusters (B), shops as stacks of colour-coded cargo containers, crate bays and gantries (C), workshops as foundry hulls with furnace housings and radiator fins, square heat stacks on a manifold, and press hulls with side tank blocks (E), and the plant as tank blocks, radiator fins and heat exchangers (F). No two neighbours need look alike: each wing has three module forms and its own plating and second finish, plated with seams (D-V3-55). In the public 3D viewer the exterior reads as matte steel and charcoal (D-V3-58). The hull has recessed seams, worn panel edges, inset hatches and vent grilles. Cool diffuse fill reveals shaded plating, and muted amber picks out service lights, hull edges and thermal louvres. Nothing on a wing is a cylinder, a drum or a capsule, and nothing is one box hall: a module is a mass of joined blocks of different heights that share walls, and the wing's own shell is clad in such blocks on its faces and long sides, with no round rail on its edges (D-V3-57). Never an Earth building. On Genesis the plant sits in four plant modules round the power plant section of the spine (P-01 to P-04; crew plan C, 2026-12-06); wing F's nine rooms, empty from 2026-12-07, were reopened as infrastructure on 2026-12-08 (D-V3-54): compute halls, freight rooms, a data vault hall, a robot service bay, hull works and traffic control. Every module keeps the exact size the builder gave it; only its form is drawn. In the centre, the operations ring is armoured and lit where each of its halls sits (the Civic Center, the Court and the Treasury), and the government core is a layered disc of stepped decks with docking arms round the Immigration Center's sphere, where arrivals come in. There is no glass anywhere.
+Each wing shows what it is for from outside (D-V3-51): homes as clusters of hab blocks, terraces and banded segments (wings A and D), offices as finer and lower armour clusters (B), shops as stacks of colour-coded cargo containers, crate bays and gantries (C), workshops as foundry hulls with furnace housings and radiator fins, square heat stacks on a manifold, and press hulls with side tank blocks (E), and the plant as tank blocks, radiator fins and heat exchangers (F). No two neighbours need look alike: each wing has three module forms and its own plating and second finish, plated with seams (D-V3-55). In the public 3D viewer the exterior reads as matte steel and charcoal (D-V3-58). The hull has recessed seams, worn panel edges, inset hatches and vent grilles. Cool diffuse fill reveals shaded plating, and muted amber picks out service lights, hull edges and thermal louvres. The public viewer gives the cladding, module corners, mounting hardware and spine couplings rounded edges. Nothing on a wing is a cylinder, a drum or a capsule, and nothing is one box hall: a module is a mass of joined blocks of different heights that share walls, and the wing's own shell is clad in such blocks on its faces and long sides, with no round rail on its edges (D-V3-57). Never an Earth building. On Genesis the plant sits in four plant modules round the power plant section of the spine (P-01 to P-04; crew plan C, 2026-12-06); wing F's nine rooms, empty from 2026-12-07, were reopened as infrastructure on 2026-12-08 (D-V3-54): compute halls, freight rooms, a data vault hall, a robot service bay, hull works and traffic control. Every module keeps the exact size the builder gave it; only its form is drawn. In the centre, the operations ring is armoured and lit where each of its halls sits (the Civic Center, the Court and the Treasury), and the government core is a layered disc of stepped decks with docking arms round the Immigration Center's sphere, where arrivals come in. There is no glass anywhere.
 
 ## What it holds
 
