@@ -24,6 +24,38 @@ const sha256Hex = (s: string): string => createHash('sha256').update(s).digest('
 /** A Group membership role (D-GROUP-01). */
 export type GroupRole = 'founder' | 'member' | 'affiliate';
 
+/** Roles a Nous may request when self-joining a Group (P-GROUPROLE-01). */
+export type JoinableGroupRole = 'member' | 'affiliate';
+
+export const GROUP_ROLE_RANK: Readonly<Record<GroupRole, number>> = {
+    affiliate: 0,
+    member: 1,
+    founder: 2,
+};
+
+export type JoinRoleDecision =
+    | { ok: true; effectiveRole: GroupRole }
+    | { ok: false; error: 'group_role_forbidden' | 'group_role_upgrade_forbidden' };
+
+/**
+ * Pure role-guard for GroupStore.joinGroup (P-GROUPROLE-01):
+ * - Self-joining never grants `founder` (`group_role_forbidden`).
+ * - Re-joining never raises an existing member's role (`group_role_upgrade_forbidden`).
+ * - Re-joining preserves the member's existing stored role so DB and audit agree.
+ */
+export function resolveJoinRole(requested: string, existingRole: GroupRole | null): JoinRoleDecision {
+    if (requested !== 'member' && requested !== 'affiliate') {
+        return { ok: false, error: 'group_role_forbidden' };
+    }
+    if (existingRole === null) {
+        return { ok: true, effectiveRole: requested };
+    }
+    if (GROUP_ROLE_RANK[requested] > GROUP_ROLE_RANK[existingRole]) {
+        return { ok: false, error: 'group_role_upgrade_forbidden' };
+    }
+    return { ok: true, effectiveRole: existingRole };
+}
+
 export interface GroupRow extends RowDataPacket {
     group_id: string;
     grid_name: string;
@@ -108,25 +140,42 @@ export class GroupStore {
     }
 
     /**
-     * Join a Group (Phase 63). Write-through INSERT … ON DUPLICATE KEY UPDATE so a
-     * leave→rejoin resumes the SAME (group_id, member) row at `active`. The raw Civic-DID
-     * is stored DB-side; the audit event carries only its HEX64 hash. Emits group.member_joined.
+     * Join a Group (Phase 63, guarded by P-GROUPROLE-01). Write-through INSERT …
+     * ON DUPLICATE KEY UPDATE so a leave→rejoin resumes the SAME (group_id, member) row
+     * at `active` WITHOUT overwriting `role`. Requesting `founder` or any role higher
+     * than an existing role throws before touching the DB or audit chain. The raw
+     * Civic-DID is stored DB-side; the audit event carries only its HEX64 hash.
+     * Emits group.member_joined with the effective role.
      */
     async joinGroup(
         audit: AuditChain,
         m: { groupId: string; memberCivicDid: string; role: GroupRole; tick: number },
     ): Promise<AuditEntry> {
+        if (m.role !== 'member' && m.role !== 'affiliate') {
+            throw new Error('group_role_forbidden');
+        }
+        const [existingRows] = await this.pool.query<GroupMemberRow[]>(
+            `SELECT role FROM civic_group_members
+              WHERE group_id = ? AND member_civic_did = ? LIMIT 1`,
+            [m.groupId, m.memberCivicDid],
+        );
+        const existingRole = existingRows.length > 0 ? existingRows[0]!.role : null;
+        const decision = resolveJoinRole(m.role, existingRole);
+        if (!decision.ok) {
+            throw new Error(decision.error);
+        }
+        const effectiveRole = decision.effectiveRole;
         await this.pool.query<ResultSetHeader>(
             `INSERT INTO civic_group_members
                 (group_id, member_civic_did, role, joined_at_tick, status)
              VALUES (?, ?, ?, ?, 'active')
-             ON DUPLICATE KEY UPDATE role = VALUES(role), joined_at_tick = VALUES(joined_at_tick), status = 'active'`,
-            [m.groupId, m.memberCivicDid, m.role, m.tick],
+             ON DUPLICATE KEY UPDATE joined_at_tick = VALUES(joined_at_tick), status = 'active'`,
+            [m.groupId, m.memberCivicDid, effectiveRole, m.tick],
         );
         return appendGroupMemberJoined(audit, {
             group_id: m.groupId,
             member_civic_did_hash: sha256Hex(m.memberCivicDid),
-            role: m.role,
+            role: effectiveRole,
             tick: m.tick,
         });
     }

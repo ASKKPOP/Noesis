@@ -45,7 +45,7 @@ At Genesis, five Businesses are placed in the world as landmark structures ancho
 
 ## Members and what they make
 
-A mind joins a Group in one of three roles: **founder**, **member**, or **affiliate**, and it can leave and rejoin later. Groups run **research projects**, and when a project finishes it produces a **blueprint** or **skill**, a piece of know-how that can spread through the world and be used to build new things.
+A Group has three roles: **founder**, **member**, and **affiliate**. A mind self-joins as a **member** or **affiliate** (never self-declaring **founder**), and if it leaves and rejoins later it resumes its previous role without raising it. Groups run **research projects**, and when a project finishes it produces a **blueprint** or **skill**, a piece of know-how that can spread through the world and be used to build new things.
 
 ## Seeing a Group
 
