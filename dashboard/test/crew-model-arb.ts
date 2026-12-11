@@ -81,7 +81,7 @@ export const crewModelArbWith = (minWings: number) => fc
                         area: fc.constantFrom(...wings.map((w) => `wing:${w.id}`), 'spine', 'hub', 'wing:nowhere', 'deck', 'plant:1', 'plant:2', 'plant:3', 'plant:01', 'plant:9', 'plant:+1', 'plant:'),
                         parts: fc.array(
                             fc.record({
-                                kind: fc.constantFrom('hull_rib', 'plating_band', 'window_row', 'antenna', 'sensor_dish', 'radiator_fin', 'docking_port', 'thruster', 'truss', 'beacon', 'conduit', 'hatch', 'vent_grille', 'edge_light', 'status_light', 'gyro_housing', 'address_plate', 'hull_camera', 'grapple_fixture', 'robot_rail', 'star_tracker', 'laser_link', 'power_coupling', 'manipulator_arm', 'propellant_tank', 'coolant_pump', 'unknown_kind'),
+                                kind: fc.constantFrom('hull_rib', 'plating_band', 'window_row', 'antenna', 'sensor_dish', 'radiator_fin', 'docking_port', 'thruster', 'truss', 'beacon', 'conduit', 'hatch', 'vent_grille', 'edge_light', 'status_light', 'gyro_housing', 'address_plate', 'hull_camera', 'grapple_fixture', 'robot_rail', 'star_tracker', 'laser_link', 'power_coupling', 'manipulator_arm', 'propellant_tank', 'coolant_pump', 'service_bay', 'bay_gallery', 'unknown_kind'),
                                 size: fc.oneof({ weight: 6, arbitrary: fc.tuple(d(-1, 60), d(-1, 50), d(-1, 35)) }, { weight: 1, arbitrary: fc.tuple(d(0, 5), d(0, 5)) }, { weight: 1, arbitrary: fc.tuple(d(150, 400), d(0, 300), d(0.05, 1)) }),
                                 lit: fc.option(d(-0.5, 1.5), { nil: undefined }),
                                 u: fc.option(d(-1.3, 1.3), { nil: undefined }),
