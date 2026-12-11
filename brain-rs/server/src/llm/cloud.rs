@@ -24,7 +24,9 @@ fn check_status(status: StatusCode) -> Outcome<()> {
         return Ok(());
     }
     let message = match status.as_u16() {
-        401 | 403 => "The API denied access. Check your API key and model access.",
+        401 => "OpenAI rejected the authentication. Check the API key in Settings → Brain, then restart the Brain.",
+        403 | 404 => "Check whether your OpenAI project has access to this model.",
+        400 => "OpenAI rejected the request for this model.",
         429 => "The API rate limit or quota was reached.",
         _ => "The API did not complete the request.",
     };
@@ -40,6 +42,8 @@ pub struct OpenAi {
 }
 
 impl OpenAi {
+    pub(crate) const TOOL_LIMIT: usize = 128;
+
     pub fn new(model: &str, key: &str) -> Result<Self, String> {
         if !OPENAI_MODELS.contains(&model) {
             return Err("[openai] Choose a supported OpenAI model.".into());
@@ -83,7 +87,13 @@ impl OpenAi {
             .is_ok_and(|response| response.status().is_success())
     }
 
-    fn request(&self, messages: &Value, tools: &[ToolSpec], options: &Options) -> Outcome<Request> {
+    fn request<'a>(
+        &self,
+        messages: &Value,
+        tools: &'a [ToolSpec],
+        options: &Options,
+    ) -> Outcome<(Request, &'a [ToolSpec])> {
+        let offered = &tools[..tools.len().min(Self::TOOL_LIMIT)];
         let mut body = vec![
             ("model", s(self.model())),
             ("messages", Value::List(messages_for(messages, options)?)),
@@ -95,7 +105,7 @@ impl OpenAi {
                 Value::Int(options.max_tokens.clamp(1, 65_536)),
             ),
         ];
-        if options.json_mode && tools.is_empty() {
+        if options.json_mode && offered.is_empty() {
             body.push(("response_format", obj(vec![("type", s("json_object"))])));
         }
         if !options.stop_sequences.is_empty() {
@@ -104,21 +114,22 @@ impl OpenAi {
                 Value::List(options.stop_sequences.iter().map(|stop| s(stop)).collect()),
             ));
         }
-        if !tools.is_empty() {
+        if !offered.is_empty() {
             body.push((
                 "tools",
-                Value::List(tools.iter().map(function_spec).collect()),
+                Value::List(offered.iter().map(function_spec).collect()),
             ));
         }
         let body =
             dumps_compact(&obj(body)).ok_or_else(|| failed("The request could not be encoded."))?;
-        self.http
+        let request = self.http
             .post(format!("{OPENAI_API}/chat/completions"))
             .header(AUTHORIZATION, self.authorization.clone())
             .header(CONTENT_TYPE, "application/json")
             .body(body)
             .build()
-            .map_err(|_| failed("The request could not be prepared."))
+            .map_err(|_| failed("The request could not be prepared."))?;
+        Ok((request, offered))
     }
 
     pub(super) async fn generate(&self, prompt: &str, options: &Options) -> Outcome<Reply> {
@@ -138,7 +149,7 @@ impl OpenAi {
         tools: &[ToolSpec],
         options: &Options,
     ) -> Outcome<ToolReply> {
-        let request = self.request(messages, tools, options)?;
+        let (request, offered) = self.request(messages, tools, options)?;
         let response = self
             .http
             .execute(request)
@@ -149,7 +160,7 @@ impl OpenAi {
             .bytes()
             .await
             .map_err(|_| failed("Could not read the API response."))?;
-        read_reply(&body, tools, self.model())
+        read_reply(&body, offered, self.model())
     }
 }
 
@@ -449,7 +460,7 @@ mod tests {
                     ..Options::default()
                 };
                 let messages = Value::List(vec![message("user", s(&prompt))]);
-                let request = cloud.request(&messages, &[], &options).unwrap();
+                let (request, _) = cloud.request(&messages, &[], &options).unwrap();
                 prop_assert_eq!(
                     request.url().as_str(),
                     "https://api.openai.com/v1/chat/completions"
@@ -540,7 +551,7 @@ mod tests {
                     ("type", s("tool_result")), ("tool_use_id", s(&id)), ("content", s("seen")),
                 ])])),
             ]);
-            let request = cloud.request(&loop_history, &tools, &Options::default()).unwrap();
+            let (request, _) = cloud.request(&loop_history, &tools, &Options::default()).unwrap();
             let body: serde_json::Value = serde_json::from_slice(request.body().unwrap().as_bytes().unwrap()).unwrap();
             let wrapped = &body["messages"][1]["tool_calls"][0];
             prop_assert_eq!(&wrapped["id"], &id);
@@ -548,6 +559,39 @@ mod tests {
             prop_assert_eq!(&args["place"], &place);
             prop_assert_eq!(&body["messages"][2]["tool_call_id"], &id);
             prop_assert_eq!(&body["messages"][2]["content"], "seen");
+            Ok(())
+        }).unwrap();
+    }
+
+    // P-NOUSCLOUD-06: the HTTP body and reply validator share the provider-sized prefix.
+    #[test]
+    fn grid_catalog_stays_within_openai_tool_limit() {
+        let sizes = prop_oneof![Just(0usize), Just(127), Just(128), Just(129), Just(168), 0..255usize];
+        runner("P-NOUSCLOUD-06").run(&(sizes, any::<u16>()), |(size, offset)| {
+            let tools: Vec<_> = (0..size).map(|index| ToolSpec {
+                name: format!("grid_{offset}_{index}"),
+                ..tool()
+            }).collect();
+            let cloud = OpenAi::new(OPENAI_MODEL, "fixture-key").unwrap();
+            let messages = Value::List(vec![message("user", s("hi"))]);
+            let (request, offered) = cloud.request(&messages, &tools, &Options::default()).unwrap();
+            let body: serde_json::Value = serde_json::from_slice(request.body().unwrap().as_bytes().unwrap()).unwrap();
+            let encoded: Vec<_> = body["tools"].as_array().into_iter().flatten()
+                .map(|entry| entry["function"]["name"].as_str().unwrap()).collect();
+            prop_assert_eq!(encoded.len(), size.min(128));
+            prop_assert!(encoded.iter().copied().eq(tools.iter().take(128).map(|tool| tool.name.as_str())));
+            prop_assert!(encoded.iter().copied().eq(offered.iter().map(|tool| tool.name.as_str())));
+            let candidate = if size == 0 { 0 } else { usize::from(offset) % (size + 1) };
+            let boundary = size.min(128);
+            for index in [candidate, boundary.saturating_sub(1), boundary] {
+                let bytes = serde_json::to_vec(&json!({"choices": [{
+                    "finish_reason": "tool_calls",
+                    "message": {"tool_calls": [{"id": "call_test", "type": "function", "function": {
+                        "name": format!("grid_{offset}_{index}"), "arguments": "{}"
+                    }}]}
+                }]})).unwrap();
+                prop_assert_eq!(read_reply(&bytes, offered, OPENAI_MODEL).is_ok(), index < boundary);
+            }
             Ok(())
         }).unwrap();
     }

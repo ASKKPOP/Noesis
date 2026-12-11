@@ -1,5 +1,7 @@
 # OpenAI in the Nous Brain
 
+OpenAI request limit repair (Class B, 2026-12-10). P-NOUSCLOUD-06 covers selection, encoding and reply validation at the tool limit. The running Grid-connected Brain offered 168 tools. An uncapped request failed the generated provider-limit test at 129 tools. Chat Completions is limited to 128 functions. Send the first 128 in catalog order (Brain tools first), validate against the transmitted prefix, and list that same prefix in the desktop tool inventory. The running project passed the read-only model access probe for GPT-5.4. Credentials and raw provider error bodies stay out of diagnostics.
+
 Model selector update (Class A, 2026-12-10). P-NOUSCLOUD-05 tracks persistent selection, launch, Grid attachment and waiting for restart. Verify existing settings default to GPT-5.4 mini, eligible choices are consistent in Swift and Rust, and the running Brain reports and requests its launch model.
 
 Class A. Add an opt-in OpenAI provider to the desktop selector and the Rust Brain. The provider determines the credential and inference endpoint. The OpenAI model picker saves its own preference. The Brain uses the selected model for requests, availability probes, and model metadata from launch until restart. Existing installations retain the saved Local AI or Claude choice.

@@ -79,6 +79,21 @@
     <tr><td>fast-check + Vitest</td><td><code>portal-inbox.property.test.ts</code> (2,000 cases × 2) + <code>notifications/page.test.tsx</code> (3 tests) + full dashboard suite ×2</td><td>2 seeds (101, 202) + full suite ×2</td><td>dropping tickets in <code>buildInboxItems</code> caught by PBT and component tests</td></tr>
   </table>
 
+  <h2>2026-12-10 · Repair OpenAI chat on the Grid</h2>
+  <p class="sub">Class B. An attached Brain offered 168 tools. OpenAI Chat Completions accepts at most 128. The Brain sends the first 128 tools and checks model calls against that request’s tool list.</p>
+  <table>
+    <tr><th>Property</th><th>TLA+ (TLC 1.7.4)</th><th>Lean theorem</th><th>Generated tests</th><th>Deliberate defect caught</th></tr>
+    <tr><td>P-NOUSCLOUD-06</td><td>Seven catalog sizes spanning 0 to 254 and nine reply positions around the boundary. Two runs each reached 71 distinct states out of 512 generated. Depth 3.</td><td><code>openai_request_and_reply_use_prefix</code></td><td>1,000 request and reply cases × 2 Rust seeds</td><td>TLC rejected an uncapped catalog. Lean rejected a limit of 129. The Rust regression failed before the fix at 129 tools.</td></tr>
+  </table>
+  <p class="note">The running Brain passed OpenAI’s model access probe. The generated inference tests used synthetic credentials and response fixtures.</p>
+
+  <h2>2026-12-10 · Genesis hull finish</h2>
+  <p class="sub">Class C visual update. The public Genesis viewer uses matte steel and graphite, weathered plates and muted amber service lights.</p>
+  <table>
+    <tr><th>Change</th><th>TLA+</th><th>Lean</th><th>Generated tests</th><th>Mutation</th></tr>
+    <tr><td>Exterior finish</td><td>N/A, Class C</td><td>N/A, Class C</td><td>N/A, Class C</td><td>N/A, Class C</td></tr>
+  </table>
+
   <h2>2026-12-10 · OpenAI model selection in Nous for Mac</h2>
   <p class="sub">Class A. Settings → Brain offers GPT-5.4 mini, GPT-5.4, and GPT-5.5. The Brain uses its saved selection on the next launch and keeps that model after Grid attachment.</p>
   <table>
