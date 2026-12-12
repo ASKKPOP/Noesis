@@ -110,17 +110,18 @@ describe('crew detail properties', () => {
 // P-CREWDETAIL-02. The kinds the crew publishes (builder packages/model/src/detail.ts DETAIL_KINDS, 2026-12-11),
 // and the fewest pieces each one's builder draws whatever its sizes: the same table as `minPieces` in
 // verification/lean/Verification/CrewDetail.lean.
-const CREW_KINDS = ['hull_rib', 'plating_band', 'window_row', 'antenna', 'sensor_dish', 'radiator_fin', 'docking_port', 'thruster', 'truss', 'beacon', 'conduit', 'hatch', 'vent_grille', 'edge_light', 'status_light', 'gyro_housing', 'address_plate', 'hull_camera', 'grapple_fixture', 'robot_rail', 'star_tracker', 'laser_link', 'power_coupling', 'manipulator_arm', 'propellant_tank', 'coolant_pump', 'service_bay', 'bay_gallery'];
+const CREW_KINDS = ['hull_rib', 'plating_band', 'window_row', 'antenna', 'sensor_dish', 'radiator_fin', 'docking_port', 'thruster', 'truss', 'beacon', 'conduit', 'hatch', 'vent_grille', 'edge_light', 'status_light', 'gyro_housing', 'address_plate', 'hull_camera', 'grapple_fixture', 'robot_rail', 'star_tracker', 'laser_link', 'power_coupling', 'manipulator_arm', 'propellant_tank', 'coolant_pump', 'service_bay', 'bay_gallery', 'habitat_block', 'exchange_block', 'city_walk', 'garden_court', 'water_channel'];
 const MIN_PIECES: Record<DetailKind, number> = {
     hull_rib: 2, plating_band: 1, window_row: 2, antenna: 6, sensor_dish: 5, radiator_fin: 4, docking_port: 5, thruster: 5, truss: 9, beacon: 2, conduit: 3, hatch: 6,
     vent_grille: 6, edge_light: 2, status_light: 2, gyro_housing: 7, address_plate: 4, hull_camera: 4, grapple_fixture: 7, robot_rail: 4,
     star_tracker: 4, laser_link: 6, power_coupling: 5,
     manipulator_arm: 6, propellant_tank: 8, coolant_pump: 7,
     service_bay: 16, bay_gallery: 4,
+    habitat_block: 6, exchange_block: 7, city_walk: 5, garden_court: 7, water_channel: 4,
 };
 
 describe('P-CREWDETAIL-02: every kind the crew publishes is drawn', () => {
-    it('the view knows exactly the crew\'s 28 kinds', () => {
+    it('the view knows exactly the crew\'s 33 kinds', () => {
         expect([...DETAIL_KINDS].sort()).toEqual([...CREW_KINDS].sort());
     });
 
@@ -279,6 +280,78 @@ describe('P-DETAIL-BAY-01: the service bay and its gallery stay inside their par
                 const d = layoutDetails(l, files, new Map(m.wings.map((w) => [w.id, w.length])));
                 expect(d.built).toBe(2);
                 expect(d.frames).toHaveLength(Math.max(1, Math.ceil(ga / 6)) + 1);
+                expect(d.frames.every((f) => f.slot === 'inner')).toBe(true);
+            }),
+            opts,
+        );
+    });
+});
+
+type CityKind = 'habitat_block' | 'exchange_block' | 'city_walk' | 'garden_court' | 'water_channel';
+const CITY_SPECS: Record<CityKind, { count: number; max: [number, number, number] }> = {
+    habitat_block: { count: 6, max: [24, 16, 16] },
+    exchange_block: { count: 7, max: [28, 16, 12] },
+    city_walk: { count: 5, max: [140, 10, 2] },
+    garden_court: { count: 7, max: [28, 18, 2.5] },
+    water_channel: { count: 4, max: [140, 8, 1.5] },
+};
+
+function cityEnvelope(kind: CityKind, [a, b, c]: [number, number, number], lit: number): string | null {
+    const want = CITY_SPECS[kind].count;
+    const [p] = parseDetails([{ area: 'wing:A', parts: [{ kind, size: [a, b, c], face: 'inner', lit }] }])![0].parts;
+    const v = buildLocal(p, [a, b, c], lit);
+    if (v.length !== want) return `${kind} [${a},${b},${c}]: ${v.length} pieces, want ${want}`;
+    const env = [[-a / 2, a / 2], [-b / 2, b / 2], [0, c]];
+    const boxes: Aabb[] = [];
+    for (const [n, i] of v.entries()) {
+        if (![...i.m, ...i.color].every(Number.isFinite)) return `${kind} [${a},${b},${c}] piece ${n}: not finite`;
+        const bb = aabb(i);
+        if (!bb) return `${kind} [${a},${b},${c}] piece ${n}: not a box`;
+        for (let k = 0; k < 3; k++) {
+            if (!(bb[k][1] - bb[k][0] > 0)) return `${kind} [${a},${b},${c}] piece ${n}: axis ${k} not positive ${bb[k]}`;
+            if (bb[k][0] < env[k][0] - TOL || bb[k][1] > env[k][1] + TOL) return `${kind} [${a},${b},${c}] piece ${n}: axis ${k} ${bb[k]} outside ${env[k]}`;
+        }
+        boxes.push(bb);
+    }
+    for (let x = 0; x < boxes.length; x++) for (let y = x + 1; y < boxes.length; y++) {
+        const apart = [0, 1, 2].some((k) => Math.min(boxes[x][k][1], boxes[y][k][1]) - Math.max(boxes[x][k][0], boxes[y][k][0]) <= TOL);
+        if (!apart) return `${kind} [${a},${b},${c}]: pieces ${x} and ${y} overlap`;
+    }
+    return null;
+}
+
+describe('P-DETAIL-CITY-01: the 5 ring-interior AI city kinds stay inside their part as disjoint boxes', () => {
+    for (const [kind, spec] of Object.entries(CITY_SPECS) as [CityKind, { count: number; max: [number, number, number] }][]) {
+        it(`${kind}: exact count (${spec.count}), finite positive boxes inside envelope, all pairwise disjoint`, () => {
+            fc.assert(
+                fc.property(fc.tuple(dd(0.05, spec.max[0]), dd(0.05, spec.max[1]), dd(0.05, spec.max[2])), dd(0, 1), (size, lit) => {
+                    const bad = cityEnvelope(kind, size, lit);
+                    if (bad) throw new Error(bad);
+                }),
+                opts,
+            );
+        });
+    }
+
+    it('city_walk and water_channel follow the wing curve (ceil(a/6) frames); habitat, exchange and garden are one frame each', () => {
+        fc.assert(
+            fc.property(crewModelArbWith(1), dd(0.05, 140), dd(0.05, 140), (model, wa, ca) => {
+                const m = parseCrewModel({ model })!;
+                const l = layoutCrew(m);
+                const area = `wing:${l.wings[0].id}`;
+                const files = parseDetails([{
+                    area,
+                    parts: [
+                        { kind: 'city_walk', size: [wa, 4, 1], face: 'inner' },
+                        { kind: 'water_channel', size: [ca, 3, 1], face: 'inner' },
+                        { kind: 'habitat_block', size: [12, 10, 8], face: 'inner' },
+                        { kind: 'exchange_block', size: [14, 10, 8], face: 'inner' },
+                        { kind: 'garden_court', size: [12, 10, 1.5], face: 'inner' },
+                    ],
+                }])!;
+                const d = layoutDetails(l, files, new Map(m.wings.map((w) => [w.id, w.length])));
+                expect(d.built).toBe(5);
+                expect(d.frames).toHaveLength(Math.max(1, Math.ceil(wa / 6)) + Math.max(1, Math.ceil(ca / 6)) + 3);
                 expect(d.frames.every((f) => f.slot === 'inner')).toBe(true);
             }),
             opts,

@@ -67,6 +67,19 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio — 2026-12-11 · Ring-interior AI city pilot kinds on wing inner faces (D-V3-59, D-V3-61, P-DETAIL-CITY-01)</h2>
+  <p class="sub">Operator: “keep going build → 1 → A,B,C”. Class B (pure box-only geometry builders and disjointness invariant; TLA+ N/A per V-9.2). Branch <code>feat/ring-city-mirror</code> (mirrors builder PR #202).</p>
+  <ul>
+    <li><b>Decision (D-V3-61)</b>: reconciled the ring-interior city (D-V3-59) with the AI-only cyberspace canon: inner-face city districts hold Nous residences and AI trade exchanges (compute, data, models, skills, parts) only — no human goods — while green courts and water channels are pure visual scenery with zero agricultural or biological simulation.</li>
+    <li><b>Built</b>: mirrored the five <code>wing:inner</code> box-only detail kinds (<code>habitat_block</code>, <code>exchange_block</code>, <code>city_walk</code>, <code>garden_court</code>, <code>water_channel</code>; curved segmentation on <code>city_walk</code> and <code>water_channel</code>) across <code>dashboard/src/components/worldmap/crew-detail.ts</code>, <code>viz-rs/src/crew_detail.rs</code>, <code>viz-rs/fixtures/crew-parity.json</code>, <code>verification/lean/Verification/CrewDetail.lean</code>, and regenerated <code>docs/grids/index.html</code> from builder <code>0f61364</code>. Landed Wing A inner-face AI city pilot on Genesis <code>1129952</code> (run <code>syw7dsg5eqgc</code>, 54 parts across <code>A-01-d3..A-06-d3</code>, 2,698/2,698 checker rules, ≥ 22.25 m spoke clearance). Synced <code>wiki/1-design/decisions.md</code> and <code>wiki/2-concepts/city/grid.md</code>.</li>
+  </ul>
+  <table>
+    <tr><th>V-11 leg</th><th>What and bounds</th><th>Runs</th><th>Shown able to fail</th></tr>
+    <tr><td>TLA+</td><td>N/A (V-9.2, pure per-part geometry function)</td><td>—</td><td>—</td></tr>
+    <tr><td>Lean 4 (v4.15.0)</td><td><code>Verification/CrewDetail.lean</code>: 10 <code>city_*_inside</code> &amp; <code>city_*_apart</code> theorems across all 33 kinds; standard axioms only</td><td>2 clean</td><td>overlapping fascia height breaks <code>city_exchange_apart</code></td></tr>
+    <tr><td>fast-check + proptest</td><td><code>crew-detail.property.test.ts</code> (5 × 1,000) + <code>crew-layout-parity.test.ts</code> + <code>viz-rs</code> <code>city_kinds_in_their_box</code> &amp; <code>tests/parity.rs</code> (17/17)</td><td>2 seeds (101, 202)</td><td>shifted light-strip coordinate caught by PBT &amp; parity</td></tr>
+  </table>
+
   <h2>studio — 2026-12-11 · Show your DID directly from any gated page, with the 3D map optional (audit C8, P-IMMINLINE-01)</h2>
   <p class="sub">Operator: “after finish then do D”. Class B (pure border-answer classifier; TLA+ N/A per V-9.2). Branch <code>fix/c8-inline-border-did</code>.</p>
   <ul>

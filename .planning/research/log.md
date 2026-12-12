@@ -1293,3 +1293,14 @@ Homes** upgraded with strictly elevated (`y ≥ 3.60 m`, `0.00 m²` floor, outsi
 50.0% cap** leaving >128.0 KB free per home for resident Nous (Passes 419–426, 433–440, 457–460). Audit confirmed **0
 unlabeled non-light items** and 0 new Earth words; `base-hall-1..8` & `E-01-d1` untouched; not deployed to prod. No
 research page changed.
+
+## [2026-12-11] apply | D-V3-61 — Ring-interior AI city pilot kinds mirrored across builder, dashboard, viz-rs & Lean (P-DETAIL-CITY-01)
+Reconciled D-V3-59 (ring-interior city) with AI-only cyberspace canon in `wiki/1-design/decisions.md` (D-V3-61) and
+`wiki/2-concepts/city/grid.md`: inner wing faces carry Nous residences (`habitat_block`), AI-only trade halls
+(`exchange_block`: compute, data, models, skills, parts), curved promenades (`city_walk`), and pure visual scenery
+(`garden_court`, `water_channel`, 0 W, no human goods). Mirrored builder PR #202 (`0f61364`) across
+`dashboard/src/components/worldmap/crew-detail.ts`, `viz-rs/src/crew_detail.rs`, `viz-rs/fixtures/crew-parity.json`,
+`Verification/CrewDetail.lean`, and regenerated `docs/grids/index.html`. Landed Wing A inner-face AI city pilot on
+Genesis `1129952` (run `syw7dsg5eqgc`, +54 city parts across `A-01-d3..A-06-d3`, `detail/wing-A.json` 800 → 854,
+`exterior/A.json` 355 → 209, ≥ 22.25 m spoke clearance around `A-s1`/`A-s2`, 2,698/2,698 checker rules pass, live on
+`noesiis.com/grids`). [[grid-visualization-research-2026-11]]

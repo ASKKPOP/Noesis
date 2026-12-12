@@ -36,13 +36,14 @@ each kind's builder draws whatever its sizes (counted from the builders; the pro
 that every generated part reaches its minimum: dashboard/test/crew-detail.property.test.ts,
 viz-rs/src/crew_detail.rs `props`). -/
 
-/-- The 28 hull part kinds the crew publishes (builder packages/model/src/detail.ts, 2026-12-11). -/
+/-- The 33 hull part kinds the crew publishes (builder packages/model/src/detail.ts, 2026-12-11). -/
 inductive Kind
   | hull_rib | plating_band | window_row | antenna | sensor_dish | radiator_fin | docking_port | thruster
   | truss | beacon | conduit | hatch | vent_grille | edge_light | status_light | gyro_housing
   | address_plate | hull_camera | grapple_fixture | robot_rail
   | star_tracker | laser_link | power_coupling | manipulator_arm | propellant_tank | coolant_pump
   | service_bay | bay_gallery
+  | habitat_block | exchange_block | city_walk | garden_court | water_channel
   deriving DecidableEq, Repr
 
 open Kind in
@@ -51,7 +52,8 @@ def crewKinds : List Kind :=
   [hull_rib, plating_band, window_row, antenna, sensor_dish, radiator_fin, docking_port, thruster, truss, beacon,
    conduit, hatch, vent_grille, edge_light, status_light, gyro_housing, address_plate, hull_camera,
    grapple_fixture, robot_rail, star_tracker, laser_link, power_coupling,
-   manipulator_arm, propellant_tank, coolant_pump, service_bay, bay_gallery]
+   manipulator_arm, propellant_tank, coolant_pump, service_bay, bay_gallery,
+   habitat_block, exchange_block, city_walk, garden_court, water_channel]
 
 open Kind in
 /-- The kinds the station view draws. -/
@@ -59,7 +61,8 @@ def drawnKinds : List Kind :=
   [hull_rib, plating_band, window_row, antenna, sensor_dish, radiator_fin, docking_port, thruster, truss, beacon,
    conduit, hatch, vent_grille, edge_light, status_light, gyro_housing, address_plate, hull_camera,
    grapple_fixture, robot_rail, star_tracker, laser_link, power_coupling,
-   manipulator_arm, propellant_tank, coolant_pump, service_bay, bay_gallery]
+   manipulator_arm, propellant_tank, coolant_pump, service_bay, bay_gallery,
+   habitat_block, exchange_block, city_walk, garden_court, water_channel]
 
 /-- The fewest pieces a kind's builder draws, whatever its sizes. -/
 def minPieces : Kind → Nat
@@ -70,6 +73,7 @@ def minPieces : Kind → Nat
   | .star_tracker => 4 | .laser_link => 6 | .power_coupling => 5
   | .manipulator_arm => 6 | .propellant_tank => 8 | .coolant_pump => 7
   | .service_bay => 16 | .bay_gallery => 4
+  | .habitat_block => 6 | .exchange_block => 7 | .city_walk => 5 | .garden_court => 7 | .water_channel => 4
 
 /-- P-CREWDETAIL-02: the view draws every kind the crew publishes. -/
 theorem crew_kinds_drawn : ∀ k ∈ crewKinds, k ∈ drawnKinds := by decide
@@ -216,6 +220,110 @@ theorem gallery_rail_inside (b s : Int) (hb : 11 ≤ b) (hs : s = 1 ∨ s = -1) 
 0.36 m); in cm × 100: 72·c < 100·(c − 10). -/
 theorem gallery_post_positive (c : Int) (hc : 36 ≤ c) : 72 * c < 100 * (c - 10) := by omega
 
+/-! P-DETAIL-CITY-01: the 5 ring-interior AI city kinds (`habitat_block`, `exchange_block`, `city_walk`,
+`garden_court`, `water_channel`, D-V3-61). In 1/100th units (doubled envelope `[-50a,50a]×[-50b,50b]×[0,100c]`
+represented via `Bx.inside (50*a) (50*b) (50*c)`), every piece is positive on each axis, inside the envelope,
+and pairwise `Bx.apart` for all `a, b, c > 0`. -/
+
+def cityHabitat (a b c : Int) : List Bx :=
+  [⟨-50 * a, 50 * a, -50 * b, 50 * b, 0, 16 * c⟩,
+   ⟨-46 * a, 46 * a, -44 * b, 44 * b, 16 * c, 58 * c⟩,
+   ⟨-36 * a, 36 * a, -40 * b, 20 * b, 58 * c, 92 * c⟩,
+   ⟨-30 * a, 30 * a, -34 * b, 14 * b, 92 * c, 100 * c⟩,
+   ⟨-42 * a, 42 * a, 44 * b, 48 * b, 32 * c, 44 * c⟩,
+   ⟨-32 * a, 32 * a, 20 * b, 24 * b, 70 * c, 82 * c⟩]
+
+def cityExchange (a b c : Int) : List Bx :=
+  [⟨-50 * a, 50 * a, -50 * b, 50 * b, 0, 15 * c⟩,
+   ⟨-48 * a, -28 * a, -45 * b, 42 * b, 15 * c, 78 * c⟩,
+   ⟨28 * a, 48 * a, -45 * b, 42 * b, 15 * c, 78 * c⟩,
+   ⟨-28 * a, 28 * a, -45 * b, 24 * b, 15 * c, 78 * c⟩,
+   ⟨-48 * a, 48 * a, -45 * b, 45 * b, 78 * c, 92 * c⟩,
+   ⟨-40 * a, 40 * a, -38 * b, 30 * b, 92 * c, 100 * c⟩,
+   ⟨-42 * a, 42 * a, 45 * b, 49 * b, 80 * c, 90 * c⟩]
+
+def cityWalk (a b c : Int) : List Bx :=
+  [⟨-50 * a, 50 * a, -50 * b, 50 * b, 0, 45 * c⟩,
+   ⟨-50 * a, 50 * a, -42 * b, 42 * b, 45 * c, 72 * c⟩,
+   ⟨-50 * a, 50 * a, -50 * b, -42 * b, 45 * c, 100 * c⟩,
+   ⟨-50 * a, 50 * a, 42 * b, 50 * b, 45 * c, 100 * c⟩,
+   ⟨-48 * a, 48 * a, -5 * b, 5 * b, 72 * c, 82 * c⟩]
+
+def cityGarden (a b c : Int) : List Bx :=
+  [⟨-50 * a, 50 * a, -50 * b, 50 * b, 0, 30 * c⟩,
+   ⟨-50 * a, 50 * a, -50 * b, -42 * b, 30 * c, 58 * c⟩,
+   ⟨-50 * a, 50 * a, 42 * b, 50 * b, 30 * c, 58 * c⟩,
+   ⟨-50 * a, -42 * a, -42 * b, 42 * b, 30 * c, 58 * c⟩,
+   ⟨42 * a, 50 * a, -42 * b, 42 * b, 30 * c, 58 * c⟩,
+   ⟨-42 * a, 42 * a, -42 * b, 42 * b, 30 * c, 52 * c⟩,
+   ⟨-24 * a, 24 * a, -24 * b, 24 * b, 52 * c, 100 * c⟩]
+
+def cityWater (a b c : Int) : List Bx :=
+  [⟨-50 * a, 50 * a, -50 * b, 50 * b, 0, 35 * c⟩,
+   ⟨-50 * a, 50 * a, -50 * b, -38 * b, 35 * c, 100 * c⟩,
+   ⟨-50 * a, 50 * a, 38 * b, 50 * b, 35 * c, 100 * c⟩,
+   ⟨-50 * a, 50 * a, -38 * b, 38 * b, 35 * c, 78 * c⟩]
+
+theorem city_habitat_inside (a b c : Int) (ha : 0 < a) (hb : 0 < b) (hc : 0 < c) :
+    ∀ p ∈ cityHabitat a b c, p.inside (50 * a) (50 * b) (50 * c) := by
+  intro p hp; simp only [cityHabitat, List.mem_cons, List.not_mem_nil, or_false] at hp
+  rcases hp with rfl | rfl | rfl | rfl | rfl | rfl <;> simp only [Bx.inside] <;> omega
+
+theorem city_habitat_apart (a b c : Int) (_ha : 0 < a) (hb : 0 < b) (hc : 0 < c) :
+    (cityHabitat a b c).Pairwise Bx.apart := by
+  simp only [cityHabitat, List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false,
+    forall_eq_or_imp, forall_eq, List.Pairwise.nil, Bx.apart, and_true]
+  and_intros
+  all_goals first | omega | exact fun _ h => h.elim
+
+theorem city_exchange_inside (a b c : Int) (ha : 0 < a) (hb : 0 < b) (hc : 0 < c) :
+    ∀ p ∈ cityExchange a b c, p.inside (50 * a) (50 * b) (50 * c) := by
+  intro p hp; simp only [cityExchange, List.mem_cons, List.not_mem_nil, or_false] at hp
+  rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp only [Bx.inside] <;> omega
+
+theorem city_exchange_apart (a b c : Int) (ha : 0 < a) (hb : 0 < b) (hc : 0 < c) :
+    (cityExchange a b c).Pairwise Bx.apart := by
+  simp only [cityExchange, List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false,
+    forall_eq_or_imp, forall_eq, List.Pairwise.nil, Bx.apart, and_true]
+  and_intros
+  all_goals first | omega | exact fun _ h => h.elim
+
+theorem city_walk_inside (a b c : Int) (ha : 0 < a) (hb : 0 < b) (hc : 0 < c) :
+    ∀ p ∈ cityWalk a b c, p.inside (50 * a) (50 * b) (50 * c) := by
+  intro p hp; simp only [cityWalk, List.mem_cons, List.not_mem_nil, or_false] at hp
+  rcases hp with rfl | rfl | rfl | rfl | rfl <;> simp only [Bx.inside] <;> omega
+
+theorem city_walk_apart (a b c : Int) (_ha : 0 < a) (hb : 0 < b) (hc : 0 < c) :
+    (cityWalk a b c).Pairwise Bx.apart := by
+  simp only [cityWalk, List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false,
+    forall_eq_or_imp, forall_eq, List.Pairwise.nil, Bx.apart, and_true]
+  and_intros
+  all_goals first | omega | exact fun _ h => h.elim
+
+theorem city_garden_inside (a b c : Int) (ha : 0 < a) (hb : 0 < b) (hc : 0 < c) :
+    ∀ p ∈ cityGarden a b c, p.inside (50 * a) (50 * b) (50 * c) := by
+  intro p hp; simp only [cityGarden, List.mem_cons, List.not_mem_nil, or_false] at hp
+  rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp only [Bx.inside] <;> omega
+
+theorem city_garden_apart (a b c : Int) (ha : 0 < a) (hb : 0 < b) (hc : 0 < c) :
+    (cityGarden a b c).Pairwise Bx.apart := by
+  simp only [cityGarden, List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false,
+    forall_eq_or_imp, forall_eq, List.Pairwise.nil, Bx.apart, and_true]
+  and_intros
+  all_goals first | omega | exact fun _ h => h.elim
+
+theorem city_water_inside (a b c : Int) (ha : 0 < a) (hb : 0 < b) (hc : 0 < c) :
+    ∀ p ∈ cityWater a b c, p.inside (50 * a) (50 * b) (50 * c) := by
+  intro p hp; simp only [cityWater, List.mem_cons, List.not_mem_nil, or_false] at hp
+  rcases hp with rfl | rfl | rfl | rfl <;> simp only [Bx.inside] <;> omega
+
+theorem city_water_apart (a b c : Int) (_ha : 0 < a) (hb : 0 < b) (_hc : 0 < c) :
+    (cityWater a b c).Pairwise Bx.apart := by
+  simp only [cityWater, List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false,
+    forall_eq_or_imp, forall_eq, List.Pairwise.nil, Bx.apart, and_true]
+  and_intros
+  all_goals first | omega | exact fun _ h => h.elim
+
 end CrewDetail
 
 #print axioms CrewDetail.crew_kinds_drawn
@@ -234,3 +342,13 @@ end CrewDetail
 #print axioms CrewDetail.gallery_pieces
 #print axioms CrewDetail.gallery_rail_inside
 #print axioms CrewDetail.gallery_post_positive
+#print axioms CrewDetail.city_habitat_inside
+#print axioms CrewDetail.city_habitat_apart
+#print axioms CrewDetail.city_exchange_inside
+#print axioms CrewDetail.city_exchange_apart
+#print axioms CrewDetail.city_walk_inside
+#print axioms CrewDetail.city_walk_apart
+#print axioms CrewDetail.city_garden_inside
+#print axioms CrewDetail.city_garden_apart
+#print axioms CrewDetail.city_water_inside
+#print axioms CrewDetail.city_water_apart

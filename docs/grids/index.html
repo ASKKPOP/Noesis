@@ -681,7 +681,7 @@ else {
     if (!EMBED) try { GridGuide.mount(document.querySelector('.view'), data, { fetch: window.fetch.bind(window) }); } catch (e) { console.error('guide', e); } // guide.js: the top-left guide bar
     watch(grid, data.commit); // before the scene: a page without WebGL still tells you about new lands
     window.GRID_MODEL = data.model;
-    window.GRID_KINDS = {"detail":{"hull_rib":"Structural hoop round a wing or spine section that carries the hull loads between bulkheads.","plating_band":"Raised strip of armour plating that shields the hull from debris and micrometeoroids.","window_row":"Row of windows that lets the decks behind it see out; lit when the decks are in use.","antenna":"Communications mast for radio links to craft, Earth and the other Grids.","sensor_dish":"Dish antenna for high-gain links and tracking craft and debris.","radiator_fin":"Unfolded thermal radiator wing panel that sheds waste heat into space by infrared radiation.","docking_port":"Berth for craft: a collar that seals to a craft's hatch, with a guide light.","thruster":"Attitude thruster quad that holds the station's orientation and orbit.","truss":"Lattice beam that carries equipment and ties structure together.","beacon":"Navigation light that marks the hull's extent for craft (blinks).","conduit":"Pipe and cable run along the hull carrying coolant, power and data between sections.","hatch":"Service hatch for crews and robots to reach the hull and what is mounted on it.","vent_grille":"Relief vent: a grille of hexagonal cells that lets purge gas and pressure out of the hull space behind it.","edge_light":"Light strip along a hull edge that shows craft and service robots where the hull ends.","status_light":"Small lamp that shows the state of the hatch or equipment beside it.","gyro_housing":"Housing of a control-moment gyroscope, which turns the station without spending propellant.","address_plate":"Plate that carries a parcel's address on the hull, so craft and service robots find the parcel from outside.","hull_camera":"Camera pod that watches the hull and gives the rooms behind it their view outside.","grapple_fixture":"Fixture that a craft's or a service robot's arm holds on to while it works on the hull.","robot_rail":"Rail along the hull that service robots travel and anchor on.","star_tracker":"Small optical sensor that reads the station's attitude from the stars for the gyros.","laser_link":"Gimballed optical terminal that carries the Grid's data link to a relay or another Grid.","power_coupling":"Socket by a berth that feeds a docked craft from the station's bus.","manipulator_arm":"Jointed arm on the hull that moves cargo and parts between a berth and a hatch.","propellant_tank":"Tank that holds the propellant of the attitude thrusters beside it.","coolant_pump":"Pump unit that drives coolant through the conduits to the radiator fins."},"drawW":{"corridor_panel":0,"wall_rib":0,"window":0,"door":60,"seat":0,"light_ring":120,"light":40,"display_sheet":150,"round_wall":0,"compute_column":40000,"column_platform":0,"console_table":400,"reception_desk":200,"work_desk":300,"meeting_table":100,"partition":0,"counter":200,"shelf":0,"kiosk":500,"fabricator":25000,"workbench":800,"storage_rack":0,"robot_arm":4000,"server_rack":12000,"battery_bank":0,"life_support_unit":15000,"pipe_run":0,"assembly_seat":30,"speaker_dais":300,"vote_display":1000,"records_archive":500,"power_core":0,"turbine_generator":0,"switchgear":0,"control_console":1500,"library_stack":200,"service_desk":300,"police_desk":400,"info_wall":1200,"search_terminal":400,"passport_booth":600,"entry_gate":300,"floor_marking":0,"guard_rail":0,"cargo_crate":0,"gantry_crane":8000,"fan_housing":3000,"conveyor":1500,"truss_column":0,"cable_tray":0,"suppression_unit":0,"heat_exchanger":2000,"charging_dock":1500,"power_panel":0,"network_switch":300,"air_monitor":10,"data_vault":500,"tool_cabinet":0,"test_rig":1000,"pickup_locker":100,"coolant_tank":0,"access_reader":10,"valve_manifold":0,"raised_deck":0},"detailDrawW":{"hull_rib":0,"plating_band":0,"window_row":0,"antenna":400,"sensor_dish":1500,"radiator_fin":0,"docking_port":2000,"thruster":500,"truss":0,"beacon":100,"conduit":0,"hatch":0,"vent_grille":0,"edge_light":60,"status_light":5,"gyro_housing":3000,"address_plate":0,"hull_camera":20,"grapple_fixture":0,"robot_rail":0,"star_tracker":10,"laser_link":200,"power_coupling":0,"manipulator_arm":500,"propellant_tank":0,"coolant_pump":2000}};
+    window.GRID_KINDS = {"detail":{"hull_rib":"Structural hoop round a wing or spine section that carries the hull loads between bulkheads.","plating_band":"Raised strip of armour plating that shields the hull from debris and micrometeoroids.","window_row":"Row of windows that lets the decks behind it see out; lit when the decks are in use.","antenna":"Communications mast for radio links to craft, Earth and the other Grids.","sensor_dish":"Dish antenna for high-gain links and tracking craft and debris.","radiator_fin":"Unfolded thermal radiator wing panel that sheds waste heat into space by infrared radiation.","docking_port":"Berth for craft: a collar that seals to a craft's hatch, with a guide light.","thruster":"Attitude thruster quad that holds the station's orientation and orbit.","truss":"Lattice beam that carries equipment and ties structure together.","beacon":"Navigation light that marks the hull's extent for craft (blinks).","conduit":"Pipe and cable run along the hull carrying coolant, power and data between sections.","hatch":"Service hatch for crews and robots to reach the hull and what is mounted on it.","vent_grille":"Relief vent: a grille of hexagonal cells that lets purge gas and pressure out of the hull space behind it.","edge_light":"Light strip along a hull edge that shows craft and service robots where the hull ends.","status_light":"Small lamp that shows the state of the hatch or equipment beside it.","gyro_housing":"Housing of a control-moment gyroscope, which turns the station without spending propellant.","address_plate":"Plate that carries a parcel's address on the hull, so craft and service robots find the parcel from outside.","hull_camera":"Camera pod that watches the hull and gives the rooms behind it their view outside.","grapple_fixture":"Fixture that a craft's or a service robot's arm holds on to while it works on the hull.","robot_rail":"Rail along the hull that service robots travel and anchor on.","star_tracker":"Small optical sensor that reads the station's attitude from the stars for the gyros.","laser_link":"Gimballed optical terminal that carries the Grid's data link to a relay or another Grid.","power_coupling":"Socket by a berth that feeds a docked craft from the station's bus.","manipulator_arm":"Jointed arm on the hull that moves cargo and parts between a berth and a hatch.","propellant_tank":"Tank that holds the propellant of the attitude thrusters beside it.","coolant_pump":"Pump unit that drives coolant through the conduits to the radiator fins.","service_bay":"Service bay on the inner face: a raised wall block with one recessed doorway that crews and robots enter the decks by; its jambs and head are eased in steps, and a lamp over the door marks it.","bay_gallery":"Gallery along the inner face that links a run of service bays: a deck on brackets with a guard rail, for crews and robots moving between the doors.","habitat_block":"Nous residence block of the inner-ring AI city: stepped terraced mass with two warm occupancy light bands scaled by lit.","exchange_block":"AI trade frontage of the inner-ring city where Nous exchange compute, data, models, skills and parts, marked by a lit fascia band.","city_walk":"Curved promenade deck with low curbs and a centre wayfinding strip that joins habitat and exchange blocks along the wing inner face.","garden_court":"Scenery green court between inner-ring AI city blocks (D-V3-61 scenery exception; no crops or human goods).","water_channel":"Scenery water channel along the inner-ring walk between stone curbs (D-V3-61 scenery exception)."},"drawW":{"corridor_panel":0,"wall_rib":0,"window":0,"door":60,"seat":0,"light_ring":120,"light":40,"display_sheet":150,"round_wall":0,"compute_column":40000,"column_platform":0,"console_table":400,"reception_desk":200,"work_desk":300,"meeting_table":100,"partition":0,"counter":200,"shelf":0,"kiosk":500,"fabricator":25000,"workbench":800,"storage_rack":0,"robot_arm":4000,"server_rack":12000,"battery_bank":0,"life_support_unit":15000,"pipe_run":0,"assembly_seat":30,"speaker_dais":300,"vote_display":1000,"records_archive":500,"power_core":0,"turbine_generator":0,"switchgear":0,"control_console":1500,"library_stack":200,"service_desk":300,"police_desk":400,"info_wall":1200,"search_terminal":400,"passport_booth":600,"entry_gate":300,"floor_marking":0,"guard_rail":0,"cargo_crate":0,"gantry_crane":8000,"fan_housing":3000,"conveyor":1500,"truss_column":0,"cable_tray":0,"suppression_unit":0,"heat_exchanger":2000,"charging_dock":1500,"power_panel":0,"network_switch":300,"air_monitor":10,"data_vault":500,"tool_cabinet":0,"test_rig":1000,"pickup_locker":100,"coolant_tank":0,"access_reader":10,"valve_manifold":0,"raised_deck":0},"detailDrawW":{"hull_rib":0,"plating_band":0,"window_row":0,"antenna":400,"sensor_dish":1500,"radiator_fin":0,"docking_port":2000,"thruster":500,"truss":0,"beacon":100,"conduit":0,"hatch":0,"vent_grille":0,"edge_light":60,"status_light":5,"gyro_housing":3000,"address_plate":0,"hull_camera":20,"grapple_fixture":0,"robot_rail":0,"star_tracker":10,"laser_link":200,"power_coupling":0,"manipulator_arm":500,"propellant_tank":0,"coolant_pump":2000,"service_bay":5,"bay_gallery":0,"habitat_block":80,"exchange_block":120,"city_walk":40,"garden_court":0,"water_channel":0}};
     try {
       (function(){
 // ===================== Grid result — 3D view built from the landed model (three.js r160, MIT) =====================
@@ -1583,6 +1583,7 @@ const DETAIL = (() => {
     bins.get(key).push({ m: F.clone().multiply(L), c: color == null ? DM[fin].color : color });
   };
   const box = (F, fin, at, s, color) => emit(F, 'box', fin, at, null, s, color);
+  const span = (F, fin, x0, x1, y0, y1, z0, z1, color) => box(F, fin, [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], [x1 - x0, y1 - y0, z1 - z0], color); // a box spanning [x0, x1] × [y0, y1] × [z0, z1]
   const cyl = (F, prim, fin, at, axis, r, len, color) => emit(F, prim, fin, at, AX[axis], [2 * r, len, 2 * r], color);
   const glow = (lit, base) => new T.Color(base == null ? DM.glow.color : base).multiplyScalar(0.25 + 0.75 * lit);
   // one builder per detail kind; [a, b, c] = size along, across, out; lit 0..1
@@ -1772,6 +1773,73 @@ const DETAIL = (() => {
         cyl(F, 'cyl', 'nozzle', [a * 0.32, e * b * 0.25, c * 0.95], 'out', pr * 1.5, c * 0.1);
       }
     },
+    // inward service bays of wings E and F (operator, 2026-12-11; D-V3-60): every piece a box (D-V3-57), matte but the door lamp (D-V3-58)
+    service_bay(F, p, [a, b, c], lit) { // a raised wall block with one recessed doorway: piers, head and sill round it, the jambs and head eased in three steps on a quarter-cosine, a dark recess floor with its seam and an amber lamp over the door; always 16 pieces
+      const dw = Math.min(4, a * 0.4), dh = Math.min(6, b * 0.6), y0 = -b / 2 + Math.min(1, b * 0.12), y1 = y0 + dh;
+      const j = Math.min(0.9, dw * 0.25, (a - dw) / 4, b * 0.1), dep = c * 0.6, xl = -dw / 2 - j, xr = dw / 2 + j;
+      span(F, 'plate', -a / 2, xl, -b / 2, b / 2, 0, c); // left pier
+      span(F, 'plate', xr, a / 2, -b / 2, b / 2, 0, c); // right pier
+      span(F, 'plate', xl, xr, y1 + j, b / 2, 0, c); // head
+      span(F, 'plate', xl, xr, -b / 2, y0, 0, c); // sill
+      for (let k = 0; k < 3; k++) { // 15°, 45°, 75°
+        const top = c - dep * (1 - Math.cos((k + 0.5) * Math.PI / 6));
+        span(F, 'plate', xl + k * j / 3, xl + (k + 1) * j / 3, y0, y1 + j, 0, top); // left jamb step
+        span(F, 'plate', xr - (k + 1) * j / 3, xr - k * j / 3, y0, y1 + j, 0, top); // right jamb step
+        span(F, 'plate', -dw / 2, dw / 2, y1 + j - (k + 1) * j / 3, y1 + j - k * j / 3, 0, top); // head step
+      }
+      span(F, 'dark', -dw / 2, dw / 2, y0, y1, 0, c - dep); // recess floor
+      span(F, 'frame', -0.04, 0.04, y0, y1, c - dep, c - dep + 0.04); // door seam
+      span(F, 'glow', -dw * 0.4, dw * 0.4, y1 - 0.25, y1 - 0.1, c - dep, c - dep + 0.08, glow(lit, 0xffb45a)); // door lamp
+    },
+    bay_gallery(F, p, [a, b, c]) { // per piece along the wing's curve: a deck on dark brackets every ≈3 m, guard-rail posts every ≈2 m and a top rail on the edge `sign` picks (default +across)
+      const s = p.sign < 0 ? -1 : 1, e = s * (b / 2 - 0.06);
+      span(F, 'plate', -a / 2, a / 2, -b / 2, b / 2, c * 0.62, c * 0.72); // deck
+      const n = Math.max(1, Math.round(a / 3)), w = Math.min(0.3, a / 4);
+      for (let i = 0; i < n; i++) { const x = -a / 2 + (i + 0.5) * a / n; span(F, 'dark', x - w / 2, x + w / 2, -b * 0.45, b * 0.45, 0, c * 0.62); } // brackets
+      const m = Math.max(1, Math.round(a / 2));
+      for (let i = 0; i < m; i++) { const x = -a / 2 + (i + 0.5) * a / m; span(F, 'frame', x - 0.04, x + 0.04, e - 0.04, e + 0.04, c * 0.72, c - 0.1); } // posts
+      span(F, 'frame', -a / 2, a / 2, e - 0.05, e + 0.05, c - 0.1, c); // top rail
+    },
+    // ring-interior AI city pilot kinds (operator, 2026-12-11; D-V3-59, D-V3-61): every piece a disjoint box (D-V3-57)
+    habitat_block(F, p, [a, b, c], lit) { // stepped Nous residence block with two warm occupancy light bands; always 6 disjoint boxes
+      span(F, 'dark', -a / 2, a / 2, -b / 2, b / 2, 0, c * 0.16);
+      span(F, 'plate', -a * 0.46, a * 0.46, -b * 0.44, b * 0.44, c * 0.16, c * 0.58);
+      span(F, 'plate', -a * 0.36, a * 0.36, -b * 0.40, b * 0.20, c * 0.58, c * 0.92);
+      span(F, 'frame', -a * 0.30, a * 0.30, -b * 0.34, b * 0.14, c * 0.92, c);
+      span(F, 'glow', -a * 0.42, a * 0.42, b * 0.44, b * 0.48, c * 0.32, c * 0.44, glow(lit, 0xe8a85c));
+      span(F, 'glow', -a * 0.32, a * 0.32, b * 0.20, b * 0.24, c * 0.70, c * 0.82, glow(lit, 0xe8a85c));
+    },
+    exchange_block(F, p, [a, b, c], lit) { // AI trade exchange hall (compute, data, models, skills, parts) with piers, recessed hall, canopy and lit fascia; always 7 disjoint boxes
+      span(F, 'dark', -a / 2, a / 2, -b / 2, b / 2, 0, c * 0.15);
+      span(F, 'plate', -a * 0.48, -a * 0.28, -b * 0.45, b * 0.42, c * 0.15, c * 0.78);
+      span(F, 'plate', a * 0.28, a * 0.48, -b * 0.45, b * 0.42, c * 0.15, c * 0.78);
+      span(F, 'dark', -a * 0.28, a * 0.28, -b * 0.45, b * 0.24, c * 0.15, c * 0.78);
+      span(F, 'frame', -a * 0.48, a * 0.48, -b * 0.45, b * 0.45, c * 0.78, c * 0.92);
+      span(F, 'plate', -a * 0.40, a * 0.40, -b * 0.38, b * 0.30, c * 0.92, c);
+      span(F, 'glow', -a * 0.42, a * 0.42, b * 0.45, b * 0.49, c * 0.80, c * 0.90, glow(lit, 0xd8b46a));
+    },
+    city_walk(F, p, [a, b, c], lit) { // curved promenade deck with side curbs and a centre wayfinding strip; always 5 disjoint boxes per segment
+      span(F, 'dark', -a / 2, a / 2, -b / 2, b / 2, 0, c * 0.45);
+      span(F, 'plate', -a / 2, a / 2, -b * 0.42, b * 0.42, c * 0.45, c * 0.72);
+      span(F, 'frame', -a / 2, a / 2, -b / 2, -b * 0.42, c * 0.45, c);
+      span(F, 'frame', -a / 2, a / 2, b * 0.42, b / 2, c * 0.45, c);
+      span(F, 'glow', -a * 0.48, a * 0.48, -b * 0.05, b * 0.05, c * 0.72, c * 0.82, glow(lit, 0xcba267));
+    },
+    garden_court(F, p, [a, b, c]) { // scenery green court inside stone curbs (D-V3-61); always 7 disjoint boxes
+      span(F, 'dark', -a / 2, a / 2, -b / 2, b / 2, 0, c * 0.30);
+      span(F, 'frame', -a / 2, a / 2, -b / 2, -b * 0.42, c * 0.30, c * 0.58);
+      span(F, 'frame', -a / 2, a / 2, b * 0.42, b / 2, c * 0.30, c * 0.58);
+      span(F, 'frame', -a / 2, -a * 0.42, -b * 0.42, b * 0.42, c * 0.30, c * 0.58);
+      span(F, 'frame', a * 0.42, a / 2, -b * 0.42, b * 0.42, c * 0.30, c * 0.58);
+      span(F, 'plate', -a * 0.42, a * 0.42, -b * 0.42, b * 0.42, c * 0.30, c * 0.52, 0x4d5d44);
+      span(F, 'plate', -a * 0.24, a * 0.24, -b * 0.24, b * 0.24, c * 0.52, c, 0x5b6c4f);
+    },
+    water_channel(F, p, [a, b, c]) { // scenery water channel between stone embankments (D-V3-61); always 4 disjoint boxes per segment
+      span(F, 'dark', -a / 2, a / 2, -b / 2, b / 2, 0, c * 0.35);
+      span(F, 'frame', -a / 2, a / 2, -b / 2, -b * 0.38, c * 0.35, c);
+      span(F, 'frame', -a / 2, a / 2, b * 0.38, b / 2, c * 0.35, c);
+      span(F, 'plate', -a / 2, a / 2, -b * 0.38, b * 0.38, c * 0.35, c * 0.78, 0x385264);
+    },
   };
   // --- frames ---
   const basis = (e1, e3, at) => { const e2 = new T.Vector3().crossVectors(e3, e1).normalize(), e1o = new T.Vector3().crossVectors(e2, e3).normalize(); return new T.Matrix4().makeBasis(e1o, e2, e3).setPosition(at); };
@@ -1797,12 +1865,12 @@ const DETAIL = (() => {
   };
   const axisFrame = (r, angDeg, x) => { const ang = angDeg * DEG; return basis(XAX, new T.Vector3(0, Math.cos(ang), Math.sin(ang)), radial(r, ang, x)); };
   const SPINE_R = Math.max(1.5, HUB.radius * 0.34), HUB_XC = (HUB.x0 + HUB.x1) / 2;
-  const SEGMENTED = new Set(['plating_band', 'window_row', 'conduit', 'truss', 'radiator_fin', 'edge_light', 'robot_rail']); // long parts follow the wing's curve
+  const SEGMENTED = new Set(['plating_band', 'window_row', 'conduit', 'truss', 'radiator_fin', 'edge_light', 'robot_rail', 'bay_gallery', 'city_walk', 'water_channel']); // long parts follow the wing's curve
   const WRAPPED = new Set(['plating_band']); // wide plating follows the spine's and hub's round
   let built = 0, skipped = 0;
   const part = (fn) => { try { fn(); built++; } catch (e) { skipped++; console.warn('detail part skipped: ' + (e && e.message)); } };
   for (const d of MODEL.details || []) {
-    const parts = Array.isArray(d.parts) ? d.parts.slice(0, 800) : [];
+    const parts = Array.isArray(d.parts) ? d.parts.slice(0, 1000) : [];
     const wingId = /^wing:(.+)$/.exec(d.area || ''), a = wingId ? WING_BY.get(wingId[1]) : null;
     if (wingId && !a) continue;
     const plantNo = /^plant:([1-9][0-9]*)$/.exec(d.area || ''), pm = plantNo ? PLANT_M.get(Number(plantNo[1])) : null;
