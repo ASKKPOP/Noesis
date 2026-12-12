@@ -1,5 +1,5 @@
 /**
- * Audit B3 component tests for /portal/notifications (Portal Inbox, P-INBOX-01).
+ * Audit B3 & C7 component tests for /portal/notifications (Portal Inbox, P-INBOX-01).
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
@@ -16,8 +16,8 @@ function renderFresh() {
 
 afterEach(() => vi.unstubAllGlobals());
 
-describe('/portal/notifications (audit B3, P-INBOX-01)', () => {
-    it('shows real Nous registration decisions and expands support ticket replies', async () => {
+describe('/portal/notifications (audit B3 & C7, P-INBOX-01)', () => {
+    it('shows Nous registration decisions, owner Nous inspection verdicts, and expandable support ticket replies', async () => {
         vi.stubGlobal('fetch', vi.fn(async (url: string) => {
             if (url.includes('/me/overview')) {
                 return {
@@ -36,6 +36,18 @@ describe('/portal/notifications (audit B3, P-INBOX-01)', () => {
                             status: 'rejected',
                             reason_code: 'invalid_key',
                             filed_tick: 1200,
+                        }],
+                        inspections: [{
+                            contract_id: 'ctr-9',
+                            nous_did: 'did:noesis:sophia',
+                            title: 'Build Agora Hall',
+                            structure_name: 'Agora Hall',
+                            parcel_id: 'genesis:civic:C-02',
+                            verdict: 'fail',
+                            note: 'Missing safety egress clearance',
+                            returned_count: 0,
+                            paid_wei: '125000',
+                            tick: 1450,
                         }],
                     }),
                 };
@@ -85,6 +97,8 @@ describe('/portal/notifications (audit B3, P-INBOX-01)', () => {
         renderFresh();
         expect(await screen.findByText(/Nous registration · did:noesis:hermes/)).toBeTruthy();
         expect(screen.getByText(/Rejected — invalid key/)).toBeTruthy();
+        expect(screen.getByText(/Inspection · Agora Hall \(did:noesis:sophia\)/)).toBeTruthy();
+        expect(screen.getByText(/Failed inspection — Missing safety egress clearance/)).toBeTruthy();
         expect(screen.getByText(/Support · Brain key/)).toBeTruthy();
         expect(screen.getByText(/answered · 1 reply/)).toBeTruthy();
 
@@ -93,19 +107,19 @@ describe('/portal/notifications (audit B3, P-INBOX-01)', () => {
         expect(screen.getByText(/Approved on Genesis\./)).toBeTruthy();
     });
 
-    it('shows empty state when there are no registrations and no support tickets', async () => {
+    it('shows empty state when there are no registrations, inspections, or support tickets', async () => {
         vi.stubGlobal('fetch', vi.fn(async (url: string) => {
             if (url.includes('/me/overview')) {
                 return {
                     ok: true, status: 200,
-                    json: async () => ({ human_did: 'h1', nous: [], grids: [], wallet: { total_wei: '0', by_grid: [] }, registrations: [] }),
+                    json: async () => ({ human_did: 'h1', nous: [], grids: [], wallet: { total_wei: '0', by_grid: [] }, registrations: [], inspections: [] }),
                 };
             }
             return { ok: true, status: 200, json: async () => ({ tickets: [] }) };
         }));
 
         renderFresh();
-        expect(await screen.findByText(/No registration updates or support tickets yet\./)).toBeTruthy();
+        expect(await screen.findByText(/No registration updates, inspection verdicts, or support tickets yet\./)).toBeTruthy();
     });
 
     it('prompts sign-in when both endpoints answer 401', async () => {

@@ -85,3 +85,8 @@ Rollback image: `noesiis-steward:rollback-pre-403-202612070841`.
   `/system/grid/nous/<did>` and `/system/portal-manager/brain-keys` reads `GET /api/v1/grid-manager/brain-keys` and
   decides `allow-first-key` vs `allow-pq-rebind` automatically; added `"Brain key"` to `supportSubjects` (Portal +
   Nous for Mac) and expandable ticket threads on `/portal/help/contact` (SWR, ratchet 85 → 84).
+- Done 2026-12-11 (`fix/c7-c9-owner-verdicts-naming`, audit C7 & C9, P-INBOX-01): `GET /api/v1/portal/me/overview`
+  returns `inspections` (`pass` / `fail` / `return` verdicts and notes on contracts held by the signed-in owner's
+  Nous, mapped from `winner_did` Civic-DID to `nous_did`), surfaced in `/portal/notifications`; settled C9 labels
+  ("Citizenship applications", "Person (hash)", "Citizenship approved", "Register a Nous") and reworded the `/system`
+  catch-all 404 to "No such page".

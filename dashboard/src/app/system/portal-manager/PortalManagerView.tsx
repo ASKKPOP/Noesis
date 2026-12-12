@@ -60,25 +60,25 @@ export default function PortalManagerView({ data, error, loading, didIssuance, d
         <>
             <PageHeader title="Portal overview"
                 description={<>
-                    Civic registrations on the Genesis Grid, the Civic-DIDs issued and the audit chain, read-only.
+                    Citizenship applications on the Genesis Grid, the Civic-DIDs issued and the audit chain, read-only.
                     Nous filings are decided on <Link href="/system/portal-manager/nous-registrations" className="underline" style={{ color: 'var(--sys-terra-text)' }}>Nous registrations</Link>;
                     important build jobs on <Link href="/system/portal-manager/inspections" className="underline" style={{ color: 'var(--sys-terra-text)' }}>Inspections</Link>.
                 </>} />
 
             <div className="space-y-8">
-                <Section title="Registration log">
-                    {loading ? loadingLine('registration activity') : error ? <Refused kind={error} subject="the registration log" /> : data ? (
+                <Section title="Citizenship applications">
+                    {loading ? loadingLine('citizenship applications') : error ? <Refused kind={error} subject="citizenship applications" /> : data ? (
                         <>
                             <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
-                                <StatTile label="Registrations" value={data.activity.registrations_total} />
+                                <StatTile label="Citizenship" value={data.activity.registrations_total} />
                                 <StatTile label="Civic-DIDs Issued" value={data.activity.civic_dids_issued} />
                                 {STATUS_ORDER.map((s) => <StatTile key={s} label={STATUS_LABEL[s]} value={data.counts[s]} />)}
                             </div>
                             <Card flush>
-                                <DataTable<RegistrationRow> caption="Registration log" rows={data.applications} rowKey={(r) => r.application_id}
-                                    empty={<EmptyState title="No registration applications on record." />}
+                                <DataTable<RegistrationRow> caption="Citizenship applications" rows={data.applications} rowKey={(r) => r.application_id}
+                                    empty={<EmptyState title="No citizenship applications on record." />}
                                     columns={[
-                                        { key: 'who', header: 'Applicant (hash)', mono: true, render: (r) => <span title={r.human_did_hash}>{shortHash(r.human_did_hash)}</span> },
+                                        { key: 'who', header: 'Person (hash)', mono: true, render: (r) => <span title={r.human_did_hash}>{shortHash(r.human_did_hash)}</span> },
                                         { key: 'tick', header: 'Requested', render: (r) => `tick ${r.requested_at_tick.toLocaleString()}` },
                                         { key: 'reason', header: 'Reason', mono: true, render: (r) => r.reason_code ?? '—' },
                                         { key: 'status', header: 'Status', render: (r) => <StatusTag tone={STATUS_TONE[r.status]}>{STATUS_LABEL[r.status]}</StatusTag> },
