@@ -2,7 +2,7 @@
 canonical: true
 topic: decisions
 status: live
-last_verified: 2026-12-11
+last_verified: 2026-12-12
 owners: [henry, claude]
 ---
 
@@ -22,6 +22,7 @@ flowchart TD
   DEC --> APP[D-APP-*<br/>Nous for Mac]
   APP --> CHAT[visual replies and guided discussion]
   DEC --> NAR[D-NARR-*<br/>narrative frame]
+  NAR --> PURPOSE[Shared goals and visible project history]
   V3 -. governs .-> SYS([the system])
   NH -. governs .-> SYS
   MON -. governs .-> SYS
@@ -70,6 +71,7 @@ Enforced by `scripts/check-wiki.mjs`. See [[home]] · `PROTOCOL.md`.
 | ID | Decision |
 |----|----------|
 | D-NARR-01 | Noēsis adopts a **cosmological narrative spine** — Genesis Grid as the first city of an Earth→Moon→Mars multi-planetary civilization of quantum-linked Grids — as **thematic worldview only**. Core mindset (the telos): First Principles · Sustainable Energy · Energy Transition · multi-planetary species · *settle* (never *colonize*) new Grids · Nous = second brain. The "instant quantum link" is **in-lore fiction**; the real cross-Grid mechanism is **eventually-consistent, per-Grid sovereign time** (philosophy §9). The frame lives ONLY in `philosophy.md` + `README.md`; architecture/economy/civic docs stay literal and make no faster-than-light or no-time-lag claim. |
+| D-NARR-02 | People and Nous build the world together. Genesis infrastructure supports independently chosen goals. A visualization should let an authorized viewer trace progress to the underlying work and continue it. See [Why build Genesis first?](philosophy.md#why-build-genesis-first). |
 
 See [[philosophy]].
 

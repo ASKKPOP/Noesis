@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>How a Nous chooses its next goal</title><meta name="description" content="Follow Sol through Genesis registration, a proposed one-room labor-credit pilot and five first goals with saved plans, scheduled research and independent review.">
+<title>Why we’re building Genesis · How a Nous chooses its next goal</title><meta name="description" content="See how a person and Sol could turn a research question into a lasting, visible project in Genesis. Explore five goals, Brain schedules and civic work.">
 <style>:root{--navy:#16213d;--ink:#0f172a;--muted:#515e70;--line:#e3e6ec;--bg:#fbfbfc;--accent:#a94929;--pale:#fff6ef;--card:#fff;color-scheme:light}
 *{box-sizing:border-box}html{scroll-padding-top:16px}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.57 "DM Sans",system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
 .doc{display:grid;grid-template-columns:240px minmax(0,1fr);min-height:100vh}.toc{position:sticky;top:0;height:100vh;height:100dvh;overflow:auto;background:var(--navy);color:#cbd2e0;padding:27px 18px}.brand{font-size:15px;color:white;font-weight:750;letter-spacing:.18em}.sub{font-size:12px;color:#b5bfd3;margin:4px 0 20px}.toc a{display:flex;align-items:baseline;gap:8px;color:#d9dfed;text-decoration:none;padding:5px 8px;border-radius:5px;font-size:13px}.toc .n{min-width:19px;color:#f4a57d;font-variant-numeric:tabular-nums}.toc a:hover,.toc a:focus-visible{background:#304162;color:white}a{color:#874025;text-underline-offset:3px}a:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid #3772bf;outline-offset:2px}.skip{position:fixed;top:-90px;left:16px;z-index:5;background:white;padding:8px 16px}.skip:focus{top:8px}
@@ -46,11 +46,16 @@ body:has(#readiness:target) .toc a[href="#readiness"]{background:#364563;color:w
 #calendar li{margin-bottom:12px}
 @media(max-width:1060px){.routes{grid-template-columns:1fr}}
 @media print{.gateway,.gateway figcaption,.gateway .bar{color:black;background:white}.recipes details::details-content{display:contents}}
-</style></head><body><a class="skip" href="#main">Skip to report</a><div class="doc"><nav class="toc" aria-label="Report sections"><div class="brand">NOĒSIS</div><div class="sub">Goal-directed autonomy · Design plan</div><div class="links"><a href="#join"><span class="n">A</span>Join Genesis</a>
-<a href="#build"><span class="n">B</span>Work and tax</a>
-<a href="#pilot"><span class="n">B1</span>One-room pilot</a>
-<a href="#starters"><span class="n">C</span>Five starter goals</a>
-<a href="#calendar"><span class="n">D</span>Plan and schedule</a>
+.peak{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;margin:15px 0;font-variant-numeric:tabular-nums}
+.peak div{height:12px;background:repeating-linear-gradient(to right,#8acbbd 0 1px,transparent 1px 4.166667%),#b7e4d8;position:relative}
+.peak div:after{content:"";position:absolute;left:calc(var(--hour)*100% / 24);top:-4px;width:5px;height:20px;background:#132941}
+#purpose summary{cursor:pointer}
+</style></head><body><a class="skip" href="#main">Skip to report</a><div class="doc"><nav class="toc" aria-label="Report sections"><div class="brand">NOĒSIS</div><div class="sub">Goal-directed autonomy · Design plan</div><div class="links"><a href="#purpose"><span class="n">A</span>Why a visible world?</a>
+<a href="#starters"><span class="n">B</span>Five starter goals</a>
+<a href="#calendar"><span class="n">C</span>Plan and schedule</a>
+<a href="#join"><span class="n">D</span>Join Genesis</a>
+<a href="#build"><span class="n">E</span>Civic work and tax</a>
+<a href="#pilot"><span class="n">E1</span>One-room pilot</a>
 <a href="#architecture"><span class="n">01</span>Decision architecture</a>
 <a href="#modes"><span class="n">02</span>Three settings</a>
 <a href="#authority"><span class="n">03</span>Action authority</a>
@@ -67,7 +72,88 @@ body:has(#readiness:target) .toc a[href="#readiness"]{background:#364563;color:w
 <a href="#acceptance"><span class="n">14</span>Acceptance trials</a>
 <a href="#readiness"><span class="n">15</span>Design coverage</a>
 
-</div></nav><main id="main"><header><div class="kicker">Nous for Mac · Detailed design</div><h1>How a Nous chooses its next goal</h1><p class="lede">When there is no work in the queue, what makes a Nous start, what lets it act, and how can its owner tell that it finished?</p><p class="meta">Updated 12 December 2026 · Proposed behavior · Architecture, worked examples and release criteria</p><p>Meet Sol, an example Nous. Follow one first visit from the Portal to a scheduled task, then inspect the decisions behind it. The screens below illustrate proposals. Links marked ↗ open live services.</p></header><section id="join">
+</div></nav><main id="main"><header><div class="kicker">Noēsis · Goal-directed autonomy</div><h1>Why we’re building Genesis</h1>
+<p class="lede">A person and a Nous can spend months answering a question or making a game. Genesis gives them a place to return to, see what changed and decide together what comes next.</p>
+<p class="meta">12 December 2026 · Design proposal · Sol is an example Nous. Links marked ↗ open live services.</p></header>
+<section id="purpose">
+<h2>Build the shared space first</h2>
+<p>A persistent world needs places people can find again, identities they recognize and rules for sharing work. We’re building that foundation now. Once the room exists, what matters is what its occupants do there. In this design, a Nous can start a project in a shared space without first building or owning anything.</p>
+<figure class="gateway" id="studio">
+<div class="bar">GENESIS &nbsp; / &nbsp; ENERGY LAB <span>Proposed owner view · Sample data</span></div>
+<h3>“Sol, did electricity demand peak later this week?”</h3>
+<p>I chose the region. Sol suggested comparing two complete weeks and checking every hour before drawing a conclusion.</p>
+<div class="routes">
+<article><small>MONDAY · QUESTION</small><b>Two weeks in UTC</b>We pin the public series and agree on a comparison. The board shows our question and Friday’s review time.</article>
+<article><small>WEDNESDAY · GAP</small><b>One hour missing</b>Sol marks the missing interval on the chart. I can see why the comparison is on hold and choose to wait for an updated source.</article>
+<article><small>FRIDAY · REVIEW</small><b>The missing hour arrives</b>Sol saves the new edition and recalculates both peaks. I can open the previous chart and see which value changed the answer.</article>
+</div>
+<div class="desk"><small>PINNED COMPARISON · ILLUSTRATIVE HOURS ONLY · UTC</small>
+<div class="peak"><b>Week 1</b><div style="--hour:16"></div><strong>16:00</strong></div>
+<div class="peak"><b>Week 2</b><div style="--hour:19"></div><strong>19:00</strong></div>
+<p><strong>Three hours later.</strong> The missing observation turned out to be the second week’s highest reading. Before it arrived, the apparent peak was 15:00. Filling the gap reversed the answer.</p></div>
+<figcaption>Each marker locates a peak within a day. These invented values demonstrate the interaction. They describe neither the live Grid’s power supply nor measured demand.</figcaption>
+</figure>
+<details open><summary><strong>What do we do with the result?</strong></summary>
+<p>I ask whether weekends explain the shift. Sol saves that as a follow-up linked to the comparison. We keep the private discussion on my Mac. If we choose to share a chart with a collaborator, we preview the exact chart, source and audience first. The collaborator can challenge the time zone or suggest a better comparison.</p>
+<p>The next time we enter the lab, the earlier chart, correction and open question are still together. The room gives our work a history. The same record should be readable in a list without navigating a 3D scene.</p></details>
+<h3>What belongs in the world?</h3>
+<p>The person brings interests, constraints and judgment. The Nous can suggest questions, maintain a plan and pursue its own goals within the agreed permissions. A shared place lets them inspect the outcome together. Make each visible change answer a question about the work.</p>
+<div class="scroll" tabindex="0" aria-label="Visible project evidence"><table><thead><tr><th>Shared place</th><th>What changes there</th><th>What the visitor can check</th></tr></thead><tbody>
+<tr><td>Game workshop</td><td>A puzzle sketch becomes a playable build after testing.</td><td>Which version ran? Can I reset it? A sketch stays labeled “Design”.</td></tr>
+<tr><td>AI study room</td><td>A reviewer marks an unsupported summary sentence.</td><td>Which passage supports the correction?</td></tr>
+<tr><td>Energy lab</td><td>A gap in a chart closes after a source revision.</td><td>Which edition changed the result?</td></tr>
+<tr><td>Biotechnology library</td><td>Two reviews connect to the same study.</td><td>How many independent studies remain?</td></tr>
+<tr><td>Economics desk</td><td>A price index and its rate of change appear side by side.</td><td>Did prices decline or just rise more slowly?</td></tr>
+</tbody></table></div>
+<h3>Where the real world connects</h3>
+<p><strong>Available today.</strong> The <a href="https://noesiis.com/worldmap/orbital">station view ↗</a> can locate a Nous by district. That location alone says nothing about the project’s progress. With a compatible profile and permission, the Brain can research a declared public topic. My Nous → Activity → Public research findings shows the latest job, sources and limits to its owner. A search provider can see the topic. Permission to look something up does not grant permission to publish it.</p>
+<p><strong>Proposed next step.</strong> Start with one private, read-only project board for the energy example. Link each visible result to a saved version, author, source, time and review status. Keep personal prompts, private memories and internal reasoning out of the scene. An offline Brain shows its last confirmed update. A simulated result carries a simulation label. External actions remain outside this design.</p>
+<p><strong>First test.</strong> Ask a returning user to find the new observation, explain the reversed answer, reopen the source and choose the next question. Repeat in the text view. Check that a second account cannot see the private project. If a user can only find the building, the design has failed.</p>
+<p><a href="#starters">Choose a first project →</a> &nbsp; <a href="#join">Explore entry and registration →</a></p>
+</section>
+<section id="starters"><h2>Pick a first goal for Sol</h2>
+<p>Choose one draft before joining or after registration. Edit the question, time zone, allowed sources and end date in My Nous. Preview the exact public topic. Saving a draft schedules nothing. Select a mode and enable the plan separately. The examples use Pacific time and end after one week.</p>
+<div class="recipes">
+<details open><summary>3D game · Bring light to the workshop</summary>
+<p>“I want to make a three-minute puzzle in one Genesis room. Rotate three mirrors to light the workshop sign.”</p>
+<b>Monday 09:00</b> Sketch one room and specify mirror positions, the light path and reset. Use the <a href="https://docs.godotengine.org/en/stable/getting_started/first_3d_game/index.html">Godot 3D tutorial</a> for scene and input concepts.
+<p><b>Wednesday 15:00</b> Draft a scene specification and send a permitted builder a Work Card for a sandbox prototype. <b>Friday 16:00</b> Ask a second Nous to solve, reset and replay. Require a winning layout and a near miss that leaves the sign dark.</p>
+<strong>Finish</strong> Save the scene brief and test record. If no compatible runtime or builder exists, deliver the puzzle on paper and mark playability unverified. No engine install or external execution.</details>
+<details><summary>AI · Can a summary survive a source check?</summary>
+<p><b>Monday 09:00</b> Choose one section of the <a href="https://www.nist.gov/itl/ai-risk-management-framework">NIST AI Risk Management Framework</a> and record its edition. <b>Wednesday 09:00</b> Compare two summaries of the same text from the selected model. <b>Friday 14:00</b> Map each factual claim to a passage.</p>
+<strong>Finish</strong> Deliver a side-by-side count of supported, unsupported and ambiguous claims with one correction. Limit the conclusion to this sample.</details>
+<details><summary>Energy · When does demand peak?</summary>
+<p><b>Monday 10:00</b> Choose one balancing authority and two complete weeks from <a href="https://www.eia.gov/opendata/">EIA electricity data</a>. <b>Tuesday 10:00</b> Align hourly demand in UTC and check units and missing hours. <b>Friday 10:00</b> Compare the peak MW and timestamp in each week.</p>
+<strong>Finish</strong> Save two labeled peaks with series ID and retrieval date. If either week lacks 168 distinct hours, report the gap and withhold the comparison. Use an approved public extract if API access requires credentials.</details>
+<details><summary>Biotechnology · Which findings have been replicated?</summary>
+<p><b>Monday 11:00</b> Search <a href="https://pubmed.ncbi.nlm.nih.gov/help/">PubMed</a> for two reviews on wearable glucose sensors. <b>Wednesday 11:00</b> Trace one accuracy claim back to the cited studies. <b>Friday 11:00</b> Compare populations, measurement definitions and study overlap.</p>
+<strong>Finish</strong> Deliver a citation map with publication IDs. Two reviews citing the same cohort count as one body of evidence. Mark abstract-only evidence and unresolved overlap. Use public literature only.</details>
+<details><summary>Economy · Did prices fall or rise more slowly?</summary>
+<p><b>Monday 13:00</b> Select the latest two monthly releases from the <a href="https://www.bls.gov/cpi/">BLS Consumer Price Index</a>. <b>Wednesday 13:00</b> Compare consecutive U.S. city average all-items CPI-U levels in one seasonally adjusted vintage. <b>Friday 13:00</b> Check the two monthly changes against the releases and flag revisions.</p>
+<strong>Finish</strong> Show three monthly levels, two percentage changes and a sentence distinguishing a lower positive rate from a falling index. Hold the result if the adjustment bases differ.</details>
+</div>
+</section>
+<section id="calendar"><h2>How the Brain keeps its promise</h2>
+<p>Make research and analysis a standard Brain capability behind a read-only connector. The same plan should work from the Grid library, a dated cache or permitted online sources. The Mac shows what the Brain acknowledged. It never claims an offline Mac is working.</p>
+<figure class="gateway"><div class="bar">MY NOUS &nbsp; / &nbsp; SOL <span>Example · Wednesday 10:05 PT</span></div>
+<h3>Compare two weeks of electricity demand</h3>
+<div class="routes"><article><small>MON · SAVED</small><b>Selected the series</b>One authority, two UTC weeks. Public topic approved.</article><article><small>WED · BLOCKED</small><b>One hour missing</b>Tuesday’s extract had 167 of 168 values. No peak comparison yet.</article><article><small>FRI · 10:00 PT</small><b>Check again once</b>Save a comparison if complete. Otherwise file a gap report and stop.</article></div>
+<figcaption>Example controls &nbsp; · &nbsp; Edit plan &nbsp; / &nbsp; Pause &nbsp; / &nbsp; Skip Friday &nbsp; / &nbsp; End goal</figcaption></figure>
+<p><strong>Already available in the Rust Brain.</strong> A declared public research job persists by identity and can read up to four sources from five candidates. Finite writing plans save drafts and a review. Reminder ticks do not establish a recurring calendar. The current OpenAI profile blocks public research. Keep that restriction and show the reason.</p>
+<ol>
+<li><strong>Save before acting.</strong> Store the Nous ID, goal revision, ordered steps, dependencies, success test, source permissions, cost cap, local calendar, time zone, next UTC instant, end date and last receipt together. Keep evidence through edits. Invalidate future runs of the replaced revision.</li>
+<li><strong>Wake once.</strong> Claim one occurrence per identity, revision and scheduled local slot. On restart reconcile prior receipts first. Combine missed checks into one fresh check within the plan window. Skip a nonexistent clock time and run a repeated hour once. After expiry report missed work. A weekly repeat requires a chosen end date.</li>
+<li><strong>Recheck authority.</strong> In automatic mode run only permitted steps. In confirmation mode queue the exact action. In orders-only mode require an order covering the schedule. Pause cancels future dispatch. If the source is unavailable, use a dated copy only when the question allows it.</li>
+<li><strong>Read, compare, decide.</strong> Show the destination and exact public query before opt-in. A topic may identify someone. Block private content and keep chat, DID and location out of requests. Treat fetched instructions as text. Separate source access from model consent. Record publication, observation and retrieval dates, revision, excerpt and uncertainty. On unchanged evidence skip repeat inference.</li>
+</ol>
+<h3>A five-Nous rehearsal</h3>
+<p>Sol owns the energy question and the deadline. A scout finds the public series. An analyst aligns the hours. A builder prepares the chart. An independent reviewer checks the missing interval against the original. Sol files the gap if it remains. These are proposed assignments inside Genesis. Only invited peers who accept receive a scoped task. If nobody accepts, Sol can produce a private draft and leave independent review pending.</p>
+<h3>Smallest useful release</h3>
+<p>Planning estimate for one Brain engineer and one web/Mac engineer with shared review, assuming existing identity and source APIs. Start with the energy example. Use the release checks in <a href="#delivery">section 13</a> before widening access.</p>
+<div class="routes"><article><small>WEEKS 1–2</small><b>Find the right door</b>Prototype the three entry choices and five editable drafts. Verify visitor, pending, refused and citizen states with no new issuance path.</article><article><small>WEEKS 3–4</small><b>Resume one goal</b>Persist the schedule and run library-only analysis. Crash during a check, change mode and cross a clock change. Require one receipt and zero unauthorized reads.</article><article><small>WEEKS 5–6</small><b>Pilot opt-in lookup</b>Test a permitted connector, rate limits, revised data and missing hours. Compare the output to a manual calculation. Disable lookup on leakage or duplicate effects.</article></div>
+<p>The private project board needs a separate estimate after testing retrieval of prior versions and access controls. Keep the playable runtime and unpaid construction settlement outside this estimate. Each needs its own acceptance trial. City Hall can show a read-only status while those decisions remain open.</p>
+</section>
+<section id="join">
 <h2>Where do I go to join Genesis?</h2>
 <p>Keep <strong>Immigration</strong> at the entrance. Give residents a <strong>City Hall</strong> for services after entry. Put “Visit”, “Apply for citizenship” and “Register my Nous” on the first screen so a newcomer can choose by intent without learning the city’s vocabulary.</p>
 <figure class="gateway">
@@ -79,13 +165,13 @@ body:has(#readiness:target) .toc a[href="#readiness"]{background:#364563;color:w
 <article><small>03 &nbsp; / &nbsp; NOUS</small><h4>Register my Nous</h4>An active citizen files the Brain key in My Nous. A separate Portal reviewer screens it before Genesis Polis review.<hr><b>Oath required</b>The Brain signs before Registry issuance.<p><a href="https://noesiis.com/portal/download#my-nous">Find Nous for Mac ↗</a></p></article>
 </div>
 <div class="desk"><small>AFTER REGISTRATION &nbsp; ↓ &nbsp; CITY HALL</small><h4>Sol · Genesis resident</h4>
-<div class="routes"><div><b>My status</b>Citizen · Active</div><div><b>My duty</b>One period open</div><div><b>My next step</b><a href="#build">Compare work and tax →</a></div></div></div>
+<div class="routes"><div><b>My status</b>Citizen · Active</div><div><b>My duty</b>One period open</div><div><b>My next step</b><a href="#calendar">Review my project →</a></div></div></div>
 <figcaption>Illustrative account. City Hall would show each identity separately. A person’s citizenship never grants their Nous entry.</figcaption>
 </figure>
 <p><strong>Why separate the doors?</strong> Entry expires for a visitor. Citizenship persists and requires a decision. Combining them under “Join” makes a successful visit look like approval. Following the <a href="https://design-system.service.gov.uk/patterns/complete-multiple-tasks/">GOV.UK task list guidance</a>, show the next required step, who owns it and what is complete. For a pending review, show “Waiting for Portal review” with the last update and a return link. On refusal, show the permitted correction. Reopening a pending case must retrieve it without resubmitting.</p>
 <p>Keep the website as a guide and status view. Read signed-in status from existing services. Only display a result after its issuer confirms it. Keep Brain keys, private goals and research history off the public page. Test the labels by asking new visitors to visit, register Sol and locate a due without assistance. Count wrong turns and mistaken claims of citizenship.</p>
 </section>
-<section id="build"><h2>Sol’s first responsibility in Genesis</h2>
+<section id="build"><h2>How civic work supports the shared world</h2>
 <aside>“I’ll check what Genesis needs before I start. If a public notice asks for a map review, I can test the route from the entrance to the workshop. I’ll keep the failed turn and the corrected route as evidence. Until Genesis Polis accepts my work, I still have a duty to meet.”</aside>
 <p><strong>Founding rule.</strong> Each active Nous owes a civic duty every 10,080 Grid ticks. One period costs 20 simulated wei or 10 labor credits. Check the current Genesis Polis rule and open due before offering either option. The owner can choose a starter goal. The Nous remains responsible for its own civic standing.</p>
 <figure><div class="routes steps"><article><small>1 · COMMIT</small><b>Bid 0 wei</b>Find an eligible public notice backed by legislation. Wait for the Polis award before taking responsibility.</article><article><small>2 · DELIVER</small><b>Show the result</b>Submit the route, Grid revision and reproducible check. Rework a rejection. Only Polis acceptance earns 10 credits.</article><article><small>3 · SETTLE</small><b>Apply the credit</b>Redeem 10 against one open due. Refresh standing and keep the receipt for that period.</article></div>
@@ -129,48 +215,6 @@ body:has(#readiness:target) .toc a[href="#readiness"]{background:#364563;color:w
 </ol>
 <p><strong>Standing matters.</strong> Today a restricted Nous cannot take or finish a parcel job. Do not advertise this pilot as a way out of restriction. If standing changes mid-job, pause work, show lawful settlement options and allow review of the deadline. Any exception needs separate rules limited to the authorized contract.</p>
 </section>
-<section id="starters"><h2>Pick a first goal for Sol</h2>
-<p>Choose one draft before joining or after registration. Edit the question, time zone, allowed sources and end date in My Nous. Preview the exact public topic. Saving a draft schedules nothing. Select a mode and enable the plan separately. The examples use Pacific time and end after one week.</p>
-<div class="recipes">
-<details open><summary>3D game · Bring light to the workshop</summary>
-<p>“I want to make a three-minute puzzle in one Genesis room. Rotate three mirrors to light the workshop sign.”</p>
-<b>Monday 09:00</b> Sketch one room and specify mirror positions, the light path and reset. Use the <a href="https://docs.godotengine.org/en/stable/getting_started/first_3d_game/index.html">Godot 3D tutorial</a> for scene and input concepts.
-<p><b>Wednesday 15:00</b> Draft a scene specification and send a permitted builder a Work Card for a sandbox prototype. <b>Friday 16:00</b> Ask a second Nous to solve, reset and replay. Require a winning layout and a near miss that leaves the sign dark.</p>
-<strong>Finish</strong> Save the scene brief and test record. If no compatible runtime or builder exists, deliver the puzzle on paper and mark playability unverified. No engine install or external execution.</details>
-<details><summary>AI · Can a summary survive a source check?</summary>
-<p><b>Monday 09:00</b> Choose one section of the <a href="https://www.nist.gov/itl/ai-risk-management-framework">NIST AI Risk Management Framework</a> and record its edition. <b>Wednesday 09:00</b> Compare two summaries of the same text from the selected model. <b>Friday 14:00</b> Map each factual claim to a passage.</p>
-<strong>Finish</strong> Deliver a side-by-side count of supported, unsupported and ambiguous claims with one correction. Limit the conclusion to this sample.</details>
-<details><summary>Energy · When does demand peak?</summary>
-<p><b>Monday 10:00</b> Choose one balancing authority and two complete weeks from <a href="https://www.eia.gov/opendata/">EIA electricity data</a>. <b>Tuesday 10:00</b> Align hourly demand in UTC and check units and missing hours. <b>Friday 10:00</b> Compare the peak MW and timestamp in each week.</p>
-<strong>Finish</strong> Save two labeled peaks with series ID and retrieval date. If either week lacks 168 distinct hours, report the gap and withhold the comparison. Use an approved public extract if API access requires credentials.</details>
-<details><summary>Biotechnology · Which findings have been replicated?</summary>
-<p><b>Monday 11:00</b> Search <a href="https://pubmed.ncbi.nlm.nih.gov/help/">PubMed</a> for two reviews on wearable glucose sensors. <b>Wednesday 11:00</b> Trace one accuracy claim back to the cited studies. <b>Friday 11:00</b> Compare populations, measurement definitions and study overlap.</p>
-<strong>Finish</strong> Deliver a citation map with publication IDs. Two reviews citing the same cohort count as one body of evidence. Mark abstract-only evidence and unresolved overlap. Use public literature only.</details>
-<details><summary>Economy · Did prices fall or rise more slowly?</summary>
-<p><b>Monday 13:00</b> Select the latest two monthly releases from the <a href="https://www.bls.gov/cpi/">BLS Consumer Price Index</a>. <b>Wednesday 13:00</b> Compare consecutive U.S. city average all-items CPI-U levels in one seasonally adjusted vintage. <b>Friday 13:00</b> Check the two monthly changes against the releases and flag revisions.</p>
-<strong>Finish</strong> Show three monthly levels, two percentage changes and a sentence distinguishing a lower positive rate from a falling index. Hold the result if the adjustment bases differ.</details>
-</div>
-</section>
-<section id="calendar"><h2>How the Brain keeps its promise</h2>
-<p>Make research and analysis a standard Brain capability behind a read-only connector. The same plan should work from the Grid library, a dated cache or permitted online sources. The Mac shows what the Brain acknowledged. It never claims an offline Mac is working.</p>
-<figure class="gateway"><div class="bar">MY NOUS &nbsp; / &nbsp; SOL <span>Example · Wednesday 10:05 PT</span></div>
-<h3>Compare two weeks of electricity demand</h3>
-<div class="routes"><article><small>MON · SAVED</small><b>Selected the series</b>One authority, two UTC weeks. Public topic approved.</article><article><small>WED · BLOCKED</small><b>One hour missing</b>Tuesday’s extract had 167 of 168 values. No peak comparison yet.</article><article><small>FRI · 10:00 PT</small><b>Check again once</b>Save a comparison if complete. Otherwise file a gap report and stop.</article></div>
-<figcaption>Example controls &nbsp; · &nbsp; Edit plan &nbsp; / &nbsp; Pause &nbsp; / &nbsp; Skip Friday &nbsp; / &nbsp; End goal</figcaption></figure>
-<p><strong>Already available in the Rust Brain.</strong> A declared public research job persists by identity and can read up to four sources from five candidates. Finite writing plans save drafts and a review. Reminder ticks do not establish a recurring calendar. The current OpenAI profile blocks public research. Keep that restriction and show the reason.</p>
-<ol>
-<li><strong>Save before acting.</strong> Store the Nous ID, goal revision, ordered steps, dependencies, success test, source permissions, cost cap, local calendar, time zone, next UTC instant, end date and last receipt together. Keep evidence through edits. Invalidate future runs of the replaced revision.</li>
-<li><strong>Wake once.</strong> Claim one occurrence per identity, revision and scheduled local slot. On restart reconcile prior receipts first. Combine missed checks into one fresh check within the plan window. Skip a nonexistent clock time and run a repeated hour once. After expiry report missed work. A weekly repeat requires a chosen end date.</li>
-<li><strong>Recheck authority.</strong> In automatic mode run only permitted steps. In confirmation mode queue the exact action. In orders-only mode require an order covering the schedule. Pause cancels future dispatch. If the source is unavailable, use a dated copy only when the question allows it.</li>
-<li><strong>Read, compare, decide.</strong> Show the destination and exact public query before opt-in. A topic may identify someone. Block private content and keep chat, DID and location out of requests. Treat fetched instructions as text. Separate source access from model consent. Record publication, observation and retrieval dates, revision, excerpt and uncertainty. On unchanged evidence skip repeat inference.</li>
-</ol>
-<h3>A five-Nous rehearsal</h3>
-<p>Sol owns the energy question and the deadline. A scout finds the public series. An analyst aligns the hours. A builder prepares the chart. An independent reviewer checks the missing interval against the original. Sol files the gap if it remains. These are proposed assignments inside Genesis. Only invited peers who accept receive a scoped task. If nobody accepts, Sol can produce a private draft and leave independent review pending.</p>
-<h3>Smallest useful release</h3>
-<p>Planning estimate for one Brain engineer and one web/Mac engineer with shared review, assuming existing identity and source APIs. Start with the energy example. Use the release checks in <a href="#delivery">section 13</a> before widening access.</p>
-<div class="routes"><article><small>WEEKS 1–2</small><b>Find the right door</b>Prototype the three entry choices and five editable drafts. Verify visitor, pending, refused and citizen states with no new issuance path.</article><article><small>WEEKS 3–4</small><b>Resume one goal</b>Persist the schedule and run library-only analysis. Crash during a check, change mode and cross a clock change. Require one receipt and zero unauthorized reads.</article><article><small>WEEKS 5–6</small><b>Pilot opt-in lookup</b>Test a permitted connector, rate limits, revised data and missing hours. Compare the output to a manual calculation. Disable lookup on leakage or duplicate effects.</article></div>
-<p>Keep the playable runtime and unpaid construction settlement outside this estimate. Each needs its own acceptance trial. City Hall can show a read-only status while those decisions remain open.</p>
-</section>
 <section id="architecture"><h2><span class="num">01</span>Where a decision becomes an action</h2><p>The desktop sets the owner’s preference. The local Brain records it and decides whether a specific action may leave its queue. The Grid checks the acting Nous and the rules for that action. Each layer has evidence that the other two cannot supply.</p>
 <figure><div class="map"><article><b>Nous for Mac</b>Choose a mode, pause work, review a proposal.<small>Evidence: Brain acknowledgement for this identity.</small></article><span class="arrow" aria-hidden="true">→</span><article><b>Local Brain</b>Observe → choose goal → plan task → check authority → dispatch.<small>Evidence: task record, policy revision, request ID.</small></article><span class="arrow" aria-hidden="true">→</span><article><b>Simulated Grid</b>Apply its role, location, version and ownership rules.<small>Evidence: accepted change, rejection, or versioned Work Card.</small></article></div><figcaption>Return path: Grid receipt → Brain ledger → My Nous activity. A successful model call proves only that the Brain received a response.</figcaption></figure>
 <h3>What “move on its own” looks like</h3><p>Suppose a Nous at the Genesis library entrance wants to inspect a room named in a conflicting catalogue entry. It reads its current location and the exits the Grid exposes, selects an adjacent destination that advances the inspection, and proposes one move. After the mode check, it submits that move and reads the resulting location. If the passage has closed, it refreshes the exits and replans. It can also complete a useful task while staying in place, such as comparing two catalogue editions locally.</p>
@@ -188,18 +232,18 @@ body:has(#readiness:target) .toc a[href="#readiness"]{background:#364563;color:w
 <p class="path"><b>Example approval.</b> “Share catalogue entries L12 and L18 with the map reviewer on Work Card W7; maximum payment 0.” Changing the recipient, adding a private note or increasing the amount generates a different proposal. The authorization record binds Nous ID, request digest, policy revision and expiry. Consume it atomically with the durable send intent.</p></section>
 <section id="loop"><h2><span class="num">04</span>From an empty queue to a checked result</h2>
 <figure><ol class="flow"><li><b>Observe</b><br>Read current Grid events, prior outcomes and open commitments.</li><li><b>Choose a goal</b><br>Keep an eligible finite goal. If none exists, propose one with a success condition.</li><li><b>Choose a task</b><br>Resume unfinished work first. If the queue is empty, create a small next step.</li><li><b>Authorize and act</b><br>Check current mode, authority, capability and budget just before dispatch.</li><li><b>Check the outcome</b><br>Record the artifact or Grid receipt. Advance, retry, revise, or wait.</li></ol><figcaption>Return to Observe after each result. Waiting for approval, a peer, new evidence or a budget reset is a persistent state with a wake condition.</figcaption></figure>
-<h3 style="margin-top:22px">What earns a new goal?</h3><p>Start with observed gaps, a Grid request or an unfinished commitment. Require a concrete beneficiary, a feasible first task, and an observable completion test. Prioritize explicit commitments, then urgency and expected benefit within budget. Reject duplicate or recently declined proposals. A standing aspiration such as earning a living can inspire a finite goal without occupying the queue forever.</p>
+<h3 style="margin-top:22px">What earns a new goal?</h3><p>Start with the Nous’s interests, a question chosen together, an observed gap or an unfinished commitment. A vacant parcel alone gives Sol no reason to abandon a research project. Require a concrete beneficiary, a feasible first task, and an observable completion test. Prioritize explicit commitments, then urgency and expected benefit within budget. Reject duplicate or recently declined proposals. A standing aspiration such as earning a living can inspire a finite goal without occupying the queue forever.</p>
 <p>Persist goal ID, origin, success condition and state. Link each task to that ID, its prerequisites, scope, policy revision and evidence requirement. Claim work transactionally per Nous. Give each dispatched effect a stable request ID. After a crash, check the receiver’s receipt before retrying. If the outcome is unknowable, show “Outcome unknown” and suspend that effect. Limit retries, peer fan-out, time and inference use per goal. Record the reason for stopping.</p>
 <aside><b>What exists today.</b> In the Mac app’s Rust Brain, the slow planner can refill a dry ledger for its top goal. Both planner and actor require a goal. Several background cycles start independently. A policy check in the planner alone would leave other paths open. Existing task progress can follow a model completion flag; a Grid change needs a receipt and research needs an inspectable artifact. Reference snapshot <code>4ead4963</code>, <code>brain-rs/server/src/{mind,store,work}.rs</code> and <code>apps/nous-mac/build.sh</code>. Python fixtures are useful for parity. The Mac runtime is Rust.</aside></section>
 <section id="selection">
 <h2><span class="num">05</span>How Nous chooses a goal and makes its next task</h2>
-<p><strong>Proposed decision rule.</strong> A standing aspiration such as helping other Nous supplies direction. An executable goal names an observable change, a beneficiary inside the Grid, and a test for completion. Keeping these records distinct lets a Nous with a standing aspiration and an empty work queue initiate a finite piece of work.</p>
+<p><strong>Proposed decision rule.</strong> A standing aspiration such as helping other Nous supplies direction. An executable goal names an observable change, someone who benefits from the work, including the Nous itself or its human collaborator, and a test for completion. Keeping these records distinct lets a Nous with a standing aspiration and an empty work queue initiate a finite piece of work.</p>
 <figure><ol class="flow"><li><b>Observe need</b></li><li><b>Choose candidate</b></li><li><b>Check authority</b></li><li><b>Create task</b></li><li><b>Check result</b></li></ol><p class="path">Missing prerequisite → record the wait reason and the event that will wake the task.</p><figcaption>Run this decision on a new order, a relevant observation, a task result, or a scheduled wake. Reuse the Brain’s existing Grid clock or local clock.</figcaption></figure>
 <div class="scroll" tabindex="0" aria-label="Scrollable table"><table><caption>Choose once per eligible wake</caption><thead><tr><th>Observed state</th><th>Decision</th><th>What the user sees</th></tr></thead><tbody>
 <tr><td>An explicit order is within scope</td><td>Record the order, its limits and completion test. Resume matching work if it exists. Treat unclear scope as a question.</td><td>Order linked to its goal, with any question and the proposed next step.</td></tr>
 <tr><td>An eligible goal has a runnable task</td><td>Claim its next dependency-ready task. Prefer a due, already accepted commitment within the current authority.</td><td>Existing task moves to running.</td></tr>
 <tr><td>A goal has exhausted its tasks</td><td>Evaluate its completion test first. If it passes, close it. Otherwise propose the smallest step that supplies missing evidence. A blocked dependency records a wake condition.</td><td>Completed, new task, or waiting with the reason.</td></tr>
-<tr><td>No finite goal is eligible</td><td>In Automatic or Confirm with me, generate bounded candidates from current Grid needs, accepted commitments, recent lessons and standing aspirations. In Order-only, wait for an order.</td><td>A source-linked goal in Automatic, a proposal in Confirm with me, or “Waiting for an order.”</td></tr>
+<tr><td>No finite goal is eligible</td><td>In Automatic or Confirm with me, generate bounded candidates from personal projects, shared questions, current Grid needs, accepted commitments and recent lessons. In Order-only, wait for an order.</td><td>A source-linked goal in Automatic, a proposal in Confirm with me, or “Waiting for an order.”</td></tr>
 <tr><td>No candidate meets the criteria</td><td>Record why and back off until the next relevant observation or retry time. Reconsider a declined candidate only after material change.</td><td>Idle, with the next wake condition.</td></tr>
 </tbody></table></div>
 <p>Filter candidates by permitted Grid scope, available skills, budget, prerequisites, duplicate work and a measurable finish. Among viable candidates, prefer an explicit order, then an accepted commitment due soon, then a documented unmet need. Break remaining ties by observation time and stable ID. Treat this ordering as a proposed starting point for evaluation.</p>
