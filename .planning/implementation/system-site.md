@@ -78,6 +78,9 @@ Rollback image: `noesiis-steward:rollback-pre-403-202612070841`.
   sponsored Nous, filed registrations (linking into the review queue), support tickets; People rows link to it and
   People reads `?q`; the Support inbox links each sender to it and closes an open ticket from the list; the top
   bar's search opens a person ID's page and searches People for an ID or a wallet address.
+- Done 2026-12-11 (`fix/c8-inline-border-did`, audit C8, P-IMMINLINE-01): `InsideGridNotice` offers "Show your DID"
+  directly on any gated Portal, Grid or admin page (`POST /api/v1/immigration/admit`), reloading once admitted and
+  offering a direct Portal sign-in link on 401, with `/map` optional.
 - Done 2026-12-11 (`fix/c5-brain-key-panel`, audit C5 & C7, P-BRAINKEYUI-01): one `NousBrainKeyPanel` on
   `/system/grid/nous/<did>` and `/system/portal-manager/brain-keys` reads `GET /api/v1/grid-manager/brain-keys` and
   decides `allow-first-key` vs `allow-pq-rebind` automatically; added `"Brain key"` to `supportSubjects` (Portal +

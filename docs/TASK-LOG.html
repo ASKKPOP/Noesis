@@ -80,6 +80,19 @@
     <tr><td>fast-check + Vitest</td><td><code>brain-key-decision.property.test.ts</code> (3 × 3,000) + <code>brain-keys/page.test.tsx</code> (3) + <code>nous/[did]/page.test.tsx</code> (5) + <code>portal/help/contact/page.test.tsx</code> (2) + <code>support.property.test.ts</code></td><td>2 seeds (101, 202)</td><td>routing unregistered Nous to <code>pq_rebind</code> caught by PBT</td></tr>
   </table>
 
+  <h2>studio — 2026-12-11 · Show your DID directly from any gated page, with the 3D map optional (audit C8, P-IMMINLINE-01)</h2>
+  <p class="sub">Operator: “after finish then do D”. Class B (pure border-answer classifier; TLA+ N/A per V-9.2). Branch <code>fix/c8-inline-border-did</code>.</p>
+  <ul>
+    <li><b>What was wrong</b>: every gated page sent the person through <code>/map</code> → 3D view → “Show your DID” before returning.</li>
+    <li><b>Fixed</b>: added pure <code>decideInlineAdmit</code> (<code>dashboard/src/lib/inline-border-admit.ts</code>) and updated <code>InsideGridNotice.tsx</code> so “Show your DID” posts <code>/api/v1/immigration/admit</code> directly and reloads once admitted, offers Portal sign-in on 401, keeps sanction privacy (<code>frozen</code> / <code>exiled</code> indistinguishable), and leaves <code>/map</code> optional. Synced <code>wiki/2-concepts/city/portal.md</code>.</li>
+  </ul>
+  <table>
+    <tr><th>V-11 leg</th><th>What and bounds</th><th>Runs</th><th>Shown able to fail</th></tr>
+    <tr><td>TLA+</td><td>N/A (V-9.2, pure per-response classifier)</td><td>—</td><td>—</td></tr>
+    <tr><td>Lean 4 (v4.15.0)</td><td><code>Verification/InlineBorder.lean</code>: <code>admitted_iff</code>, <code>signin_iff</code>, <code>sanction_indistinguishable</code>; standard axioms only</td><td>2 clean</td><td>distinct message for <code>exiled</code> breaks <code>sanction_indistinguishable</code></td></tr>
+    <tr><td>fast-check + Vitest</td><td><code>inline-border-admit.property.test.ts</code> (3 × 3,000) + <code>InsideGridNotice.test.tsx</code> (4) + <code>immigration-pages.test.tsx</code> (58)</td><td>2 seeds (101, 202)</td><td>distinct <code>exiled</code> string caught by PBT</td></tr>
+  </table>
+
   <h2>studio — 2026-12-11 · A page for each person; tickets link their sender and close from the inbox; search finds people (audit C3/C4, P-PERSON-01, P-SEARCH-02)</h2>
   <p class="sub">Operator: “after finish then do D”. Class B (read-only route and a pure search rule; TLA+ N/A per V-9.2). Branch <code>fix/c3-c4-person-page</code>.</p>
   <ul>
