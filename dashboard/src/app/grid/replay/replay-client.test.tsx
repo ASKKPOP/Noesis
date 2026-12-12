@@ -298,6 +298,20 @@ describe('ReplayClient — tier reset on unmount (D-13-07)', () => {
         window.dispatchEvent(new Event('pagehide'));
         expect(agencyStore.setTier).toHaveBeenCalledWith('H1');
     });
+
+    it('renders H3 replay shell standalone without an outer <StoresProvider> (matches /grid/replay App Router tree)', () => {
+        mockAgencyTier('H3');
+        render(
+            <ReplayClient
+                entries={EMPTY_ENTRIES as never}
+                startTick={0}
+                endTick={50}
+                gridId="test-grid"
+            />,
+        );
+        expect(screen.getByTestId('replay-badge')).toBeTruthy();
+        expect(screen.getByLabelText('Event firehose')).toBeTruthy();
+    });
 });
 
 describe('ReplayClient — wall-clock grep gate (D-13-05)', () => {
