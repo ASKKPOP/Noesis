@@ -230,7 +230,7 @@ export interface AgentModel {
     
     // Modelo mental
     expertise: Record<string, number>; // Domínio -> nível (0-1)
-    preferences: Record<string, any>;
+    preferences: Record<string, unknown>;
 }
 
 // ─── CRDT Utilities ──────────────────────────────────────────────

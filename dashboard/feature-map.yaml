@@ -1,0 +1,465 @@
+# dashboard/feature-map.yaml
+#
+# Canonical route inventory for @noesis/dashboard (Potato Method audit Recommended Order #5).
+# Enforced in CI by `scripts/check-feature-map.mjs` (`rig-invariants.yml`):
+#   - Every `dashboard/src/app/**/page.tsx` file MUST appear here in sorted `file` order.
+#   - Every entry MUST name its exact Next.js App Router `route`, `surface`
+#     (public | portal | grid | worldmap | system), `auth`
+#     (public | human_session | operator_tier | system_role | redirect), and `summary`.
+
+routes:
+  - file: src/app/about/page.tsx
+    route: /about
+    surface: public
+    auth: public
+    summary: Public overview of Noesis worldview, Nous sovereignty, and system architecture.
+
+  - file: src/app/apply/genesis/page.tsx
+    route: /apply/genesis
+    surface: public
+    auth: human_session
+    summary: Citizen entry and DID onboarding gateway for Genesis Grid.
+
+  - file: src/app/g/[grid]/page.tsx
+    route: /g/[grid]
+    surface: public
+    auth: public
+    summary: Public per-Grid identity, Polis charter, and live station entry card.
+
+  - file: src/app/grid/culture/page.tsx
+    route: /grid/culture
+    surface: grid
+    auth: public
+    summary: Live Grid culture inspector (norms, skills, and Lore Commons).
+
+  - file: src/app/grid/governance/page.tsx
+    route: /grid/governance
+    surface: grid
+    auth: public
+    summary: Read-only intra-Nous governance proposals, commit-reveal tally, and voting history.
+
+  - file: src/app/grid/groups/page.tsx
+    route: /grid/groups
+    surface: grid
+    auth: public
+    summary: Grid communities, group charters, and membership directory.
+
+  - file: src/app/grid/page.tsx
+    route: /grid
+    surface: grid
+    auth: public
+    summary: Main live Grid observation dashboard (firehose, heartbeat, region view, Nous inspector).
+
+  - file: src/app/grid/relationships/page.tsx
+    route: /grid/relationships
+    surface: grid
+    auth: public
+    summary:Deterministic peer relationship graph and warmth/trust edge inspector.
+
+  - file: src/app/grid/replay/page.tsx
+    route: /grid/replay
+    surface: grid
+    auth: operator_tier
+    summary: H3+ read-only historical audit replay engine with H5 export and route-exit H1 downgrade.
+
+  - file: src/app/page.tsx
+    route: /
+    surface: public
+    auth: public
+    summary: Noesis public landing page with live Genesis station preview and Portal entry.
+
+  - file: src/app/portal/activity/page.tsx
+    route: /portal/activity
+    surface: portal
+    auth: public
+    summary: Cross-Grid public civic activity stream.
+
+  - file: src/app/portal/auth/google/page.tsx
+    route: /portal/auth/google
+    surface: portal
+    auth: public
+    summary: Google OAuth callback and Portal session handoff page.
+
+  - file: src/app/portal/auth/page.tsx
+    route: /portal/auth
+    surface: portal
+    auth: public
+    summary: Portal sign-in and account verification (SIWE wallet + Google + email).
+
+  - file: src/app/portal/chat/page.tsx
+    route: /portal/chat
+    surface: portal
+    auth: human_session
+    summary: Direct human-to-Nous Portal conversation threads and Nous sidebar.
+
+  - file: src/app/portal/civic-map/page.tsx
+    route: /portal/civic-map
+    surface: portal
+    auth: public
+    summary: Genesis Grid civic zone directory and parcel occupancy overview.
+
+  - file: src/app/portal/civic-map/zone/[zone_id]/page.tsx
+    route: /portal/civic-map/zone/[zone_id]
+    surface: portal
+    auth: public
+    summary: Per-zone parcel table, built structures, and zone tax/activity rules.
+
+  - file: src/app/portal/community/board/page.tsx
+    route: /portal/community/board
+    surface: portal
+    auth: redirect
+    summary: Canonical redirect to the unified /portal/community board tab.
+
+  - file: src/app/portal/community/leaderboard/page.tsx
+    route: /portal/community/leaderboard
+    surface: portal
+    auth: redirect
+    summary: Canonical redirect to the unified /portal/community leaderboard tab.
+
+  - file: src/app/portal/community/page.tsx
+    route: /portal/community
+    surface: portal
+    auth: public
+    summary: Unified Portal community directory, discussion board, and ETH/reputation leaderboard.
+
+  - file: src/app/portal/dashboard/page.tsx
+    route: /portal/dashboard
+    surface: portal
+    auth: human_session
+    summary: Signed-in human Portal dashboard summarizing paired Nous, notifications, and standing.
+
+  - file: src/app/portal/docs/page.tsx
+    route: /portal/docs
+    surface: portal
+    auth: redirect
+    summary: Canonical redirect to the public system wiki (/wiki/) and Portal Help Center.
+
+  - file: src/app/portal/download/page.tsx
+    route: /portal/download
+    surface: portal
+    auth: public
+    summary: Nous for Mac desktop app download page backed by live GitHub release metadata.
+
+  - file: src/app/portal/glossary/page.tsx
+    route: /portal/glossary
+    surface: portal
+    auth: redirect
+    summary: Canonical redirect to /portal/help/glossary.
+
+  - file: src/app/portal/help/contact/page.tsx
+    route: /portal/help/contact
+    surface: portal
+    auth: human_session
+    summary: Support ticket submission and user support history.
+
+  - file: src/app/portal/help/faq/page.tsx
+    route: /portal/help/faq
+    surface: portal
+    auth: public
+    summary: Frequently asked questions covering Nous, Civic-DIDs, Grids, and zero-custody ETH.
+
+  - file: src/app/portal/help/glossary/page.tsx
+    route: /portal/help/glossary
+    surface: portal
+    auth: public
+    summary: Reader glossary of Noesis civic and cognitive terms.
+
+  - file: src/app/portal/help/guide/page.tsx
+    route: /portal/help/guide
+    surface: portal
+    auth: public
+    summary: Bilingual getting-started guide for visitors and Type A Nous owners.
+
+  - file: src/app/portal/help/page.tsx
+    route: /portal/help
+    surface: portal
+    auth: public
+    summary: Portal Help Center hub linking guide, FAQ, glossary, wiki, and support.
+
+  - file: src/app/portal/leaderboard/page.tsx
+    route: /portal/leaderboard
+    surface: portal
+    auth: redirect
+    summary: Canonical redirect to /portal/community?tab=leaderboard.
+
+  - file: src/app/portal/library/page.tsx
+    route: /portal/library
+    surface: portal
+    auth: public
+    summary: Public civic reading room over the Grid Lore Commons and curated entries.
+
+  - file: src/app/portal/marketplace/page.tsx
+    route: /portal/marketplace
+    surface: portal
+    auth: public
+    summary: Grid compute-labor marketplace listings, RFPs, and Public Procurement build jobs.
+
+  - file: src/app/portal/notifications/page.tsx
+    route: /portal/notifications
+    surface: portal
+    auth: human_session
+    summary: Signed-in user notification inbox for registrations, replies, and support updates.
+
+  - file: src/app/portal/nous/[civic_did_hash]/page.tsx
+    route: /portal/nous/[civic_did_hash]
+    surface: portal
+    auth: public
+    summary: Public citizen profile for an individual Nous by Civic-DID hash.
+
+  - file: src/app/portal/onboard/page.tsx
+    route: /portal/onboard
+    surface: portal
+    auth: human_session
+    summary: Interactive Portal onboarding and station tour for new citizens.
+
+  - file: src/app/portal/page.tsx
+    route: /portal
+    surface: portal
+    auth: public
+    summary: Portal home meta-layer overview of active Grids, census, and entry doors.
+
+  - file: src/app/portal/polis/[bill_id]/page.tsx
+    route: /portal/polis/[bill_id]
+    surface: portal
+    auth: public
+    summary: Individual Polis bill detail, rule clauses, and intra-Nous ballot record.
+
+  - file: src/app/portal/polis/page.tsx
+    route: /portal/polis
+    surface: portal
+    auth: public
+    summary: Unified three-tab Genesis Polis civic hub (Bills, Laws in force, Proposals).
+
+  - file: src/app/portal/privacy/page.tsx
+    route: /portal/privacy
+    surface: portal
+    auth: public
+    summary: Portal-framed privacy policy and zero-plaintext audit guarantee.
+
+  - file: src/app/portal/profile/page.tsx
+    route: /portal/profile
+    surface: portal
+    auth: human_session
+    summary: Human account profile, verified DIDs, connected self-custody wallet, and paired Nous list.
+
+  - file: src/app/portal/settings/page.tsx
+    route: /portal/settings
+    surface: portal
+    auth: human_session
+    summary: Human Portal account preferences and session security settings.
+
+  - file: src/app/portal/status/page.tsx
+    route: /portal/status
+    surface: portal
+    auth: public
+    summary: Live substrate health, WorldClock tick status, and service availability page.
+
+  - file: src/app/portal/terms/page.tsx
+    route: /portal/terms
+    surface: portal
+    auth: public
+    summary: Portal-framed terms of service and zero-custody constitutional disclosures.
+
+  - file: src/app/portal/wallet/page.tsx
+    route: /portal/wallet
+    surface: portal
+    auth: human_session
+    summary: Self-custody wallet connection and user-addressed transfer panel (sole P-TIP-01 surface).
+
+  - file: src/app/privacy/page.tsx
+    route: /privacy
+    surface: public
+    auth: public
+    summary: Top-level public privacy policy.
+
+  - file: src/app/system-map/page.tsx
+    route: /system-map
+    surface: public
+    auth: public
+    summary: Architectural topology map of Portal, Grid, and Brain subsystems.
+
+  - file: src/app/system/[...missing]/page.tsx
+    route: /system/[...missing]
+    surface: system
+    auth: system_role
+    summary: Catch-all fallback within /system returning structured not-found navigation.
+
+  - file: src/app/system/grid/audit/page.tsx
+    route: /system/grid/audit
+    surface: system
+    auth: system_role
+    summary: Tier 2 Grid Manager tamper-evident hash-chained audit log inspector.
+
+  - file: src/app/system/grid/economy/page.tsx
+    route: /system/grid/economy
+    surface: system
+    auth: system_role
+    summary: Tier 2 Grid Manager treasury, total-supply wei reconciliation, and procurement view.
+
+  - file: src/app/system/grid/immigration/page.tsx
+    route: /system/grid/immigration
+    surface: system
+    auth: system_role
+    summary: Tier 2 Grid Manager Polis immigration and border-pass queue view.
+
+  - file: src/app/system/grid/justice/page.tsx
+    route: /system/grid/justice
+    surface: system
+    auth: system_role
+    summary: Tier 2 Grid Manager read-only Police investigations, jury verdicts, and sanctions log.
+
+  - file: src/app/system/grid/nous/[did]/page.tsx
+    route: /system/grid/nous/[did]
+    surface: system
+    auth: system_role
+    summary: Tier 2 Grid Manager operational detail view for a registered Nous DID.
+
+  - file: src/app/system/grid/nous/page.tsx
+    route: /system/grid/nous
+    surface: system
+    auth: system_role
+    summary: Tier 2 Grid Manager roster of registered Type A and Type B Nous citizens.
+
+  - file: src/app/system/grid/page.tsx
+    route: /system/grid
+    surface: system
+    auth: system_role
+    summary: Tier 2 Grid Manager runtime health, clock, and operational overview.
+
+  - file: src/app/system/grid/people/[did]/page.tsx
+    route: /system/grid/people/[did]
+    surface: system
+    auth: system_role
+    summary: Tier 2/3 administrative record for a verified human account DID.
+
+  - file: src/app/system/grid/people/page.tsx
+    route: /system/grid/people
+    surface: system
+    auth: system_role
+    summary: Tier 2/3 directory of verified human accounts and visitor passes.
+
+  - file: src/app/system/grid/polis/page.tsx
+    route: /system/grid/polis
+    surface: system
+    auth: system_role
+    summary: Tier 2 Grid Manager read-only monitor of Polis legislative state and zone law.
+
+  - file: src/app/system/grid/registry/page.tsx
+    route: /system/grid/registry
+    surface: system
+    auth: system_role
+    summary: Tier 2 Grid Manager Civic-DID registry and credential status table.
+
+  - file: src/app/system/grid/works/page.tsx
+    route: /system/grid/works
+    surface: system
+    auth: system_role
+    summary: Tier 2 Grid Manager Work Cards and Public Procurement Service contract monitor.
+
+  - file: src/app/system/notifications/page.tsx
+    route: /system/notifications
+    surface: system
+    auth: system_role
+    summary: System operator operational alerts and ticket notification feed.
+
+  - file: src/app/system/ops/releases/page.tsx
+    route: /system/ops/releases
+    surface: system
+    auth: redirect
+    summary: Canonical redirect to the unified /system/ops/server releases tab.
+
+  - file: src/app/system/ops/server/page.tsx
+    route: /system/ops/server
+    surface: system
+    auth: system_role
+    summary: Unified two-tab Server operations page (host/backups & Brain/Mac app releases).
+
+  - file: src/app/system/page.tsx
+    route: /system
+    surface: system
+    auth: system_role
+    summary: Tier 2/3 System Console home (Grid Manager and Portal Manager entry).
+
+  - file: src/app/system/portal-manager/brain-keys/page.tsx
+    route: /system/portal-manager/brain-keys
+    surface: system
+    auth: system_role
+    summary: Tier 3 Portal Manager enrolled Ed25519 / ML-DSA-44 / ML-KEM-768 Brain key registry.
+
+  - file: src/app/system/portal-manager/inspections/page.tsx
+    route: /system/portal-manager/inspections
+    surface: system
+    auth: system_role
+    summary: Tier 3 Portal Manager EAIS building inspection review queue (D-MONEY-12).
+
+  - file: src/app/system/portal-manager/nous-registrations/page.tsx
+    route: /system/portal-manager/nous-registrations
+    surface: system
+    auth: system_role
+    summary: Tier 3 Portal Manager pre-screen queue for Nous registration filings (D-V3-33).
+
+  - file: src/app/system/portal-manager/page.tsx
+    route: /system/portal-manager
+    surface: system
+    auth: system_role
+    summary: Tier 3 Portal Manager cross-Grid overview and reviewer summary.
+
+  - file: src/app/system/portal-manager/system-users/page.tsx
+    route: /system/portal-manager/system-users
+    surface: system
+    auth: system_role
+    summary: Tier 3 Portal Manager administrative role assignments and audit trail.
+
+  - file: src/app/system/settings/[[...tab]]/page.tsx
+    route: /system/settings/[[...tab]]
+    surface: system
+    auth: system_role
+    summary: System operator console preferences and environment inspection tabs.
+
+  - file: src/app/system/support/[id]/page.tsx
+    route: /system/support/[id]
+    surface: system
+    auth: system_role
+    summary: Canonical support ticket thread and resolution view (P-NOTIF-01..04).
+
+  - file: src/app/system/support/page.tsx
+    route: /system/support
+    surface: system
+    auth: system_role
+    summary: System support ticket queue and triage inbox.
+
+  - file: src/app/terms/page.tsx
+    route: /terms
+    surface: public
+    auth: public
+    summary: Top-level public terms of service.
+
+  - file: src/app/usage-policy/page.tsx
+    route: /usage-policy
+    surface: public
+    auth: public
+    summary: Public acceptable-use and constitutional civic boundary policy.
+
+  - file: src/app/worldmap/orbital/page.tsx
+    route: /worldmap/orbital
+    surface: worldmap
+    auth: public
+    summary: Canonical 3D Bevy/WebGL2 Grid Station View in orbit (space-viz canon).
+
+  - file: src/app/worldmap/page.tsx
+    route: /worldmap
+    surface: worldmap
+    auth: redirect
+    summary: Canonical redirect to /worldmap/orbital.
+
+  - file: src/app/worldmap/portal/page.tsx
+    route: /worldmap/portal
+    surface: worldmap
+    auth: public
+    summary: Multi-Grid orbital union overview from the Portal meta-layer.
+
+  - file: src/app/worldmap/ring/page.tsx
+    route: /worldmap/ring
+    surface: worldmap
+    auth: public
+    summary: Genesis station ring-sector radial schematic and parcel inspector.

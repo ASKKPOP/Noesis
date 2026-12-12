@@ -164,11 +164,11 @@ export function getDomainPolicy(domain: PersonaDomain): DomainPolicy {
     return DOMAIN_POLICIES[domain] || DOMAIN_POLICIES.general;
 }
 
-export function redactByDomain<T extends Record<string, any>>(domain: PersonaDomain, data: T): T {
+export function redactByDomain<T extends object>(domain: PersonaDomain, data: T): T {
     return redactByDomainOperation(domain, data, 'share');
 }
 
-export function redactByDomainOperation<T extends Record<string, any>>(
+export function redactByDomainOperation<T extends object>(
     domain: PersonaDomain,
     data: T,
     operation: PersonaRedactionOperation

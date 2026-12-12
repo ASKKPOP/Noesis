@@ -208,9 +208,9 @@ export class AutoConfigurator {
   /**
    * Detect if machine has public IP
    */
-  private detectPublicIP(interfaces: Record<string, any[]>): boolean {
+  private detectPublicIP(interfaces: ReturnType<typeof networkInterfaces>): boolean {
     for (const [name, addrs] of Object.entries(interfaces)) {
-      if (name.startsWith('lo')) continue;
+      if (name.startsWith('lo') || !addrs) continue;
       for (const addr of addrs) {
         if (addr.internal) continue;
         if (addr.family !== 'IPv4') continue;
