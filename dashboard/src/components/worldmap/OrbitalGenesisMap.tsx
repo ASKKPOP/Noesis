@@ -58,6 +58,15 @@ export interface ParcelFeedEntry {
     bound_shop?: boolean; // a shop structure bound to this parcel
     roles?: RoleEdgeView[]; // granted staff/guest edges (owner is implicit)
     board?: BoardSummary; // co-work board status counts (no task text)
+    // Optional orbital/frontier display metadata attached by orbital-station-scene / orbital-bevy
+    future?: boolean;
+    name?: string;
+    body?: string;
+    isObject?: boolean;
+    object_id?: string;
+    function_type?: string;
+    output_rate?: string;
+    physics_spec?: { altitude_km?: number } | null;
     ious?: IouView[]; // outstanding bilateral IOU balances
     // Phase 61 HOUSE-4 (D-61-09): optional construction surfaces the Grid feed
     // MAY serve for an owned parcel. All privacy-safe — held blueprint hashes

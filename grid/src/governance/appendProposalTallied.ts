@@ -125,7 +125,7 @@ export async function appendProposalTallied(
     }
 
     // 9. Privacy gate — belt-and-suspenders.
-    const privacy = payloadPrivacyCheck(payload as unknown as Record<string, unknown>);
+    const privacy = payloadPrivacyCheck({ ...payload });
     if (!privacy.ok) {
         throw new Error(`proposal.tallied: privacy violation — path=${privacy.offendingPath}, keyword=${privacy.offendingKeyword}`);
     }
@@ -149,7 +149,7 @@ export async function appendProposalTallied(
     });
 
     // 11. Audit append (sole-producer line)
-    audit.append('proposal.tallied', input.proposal_id, payload as unknown as Record<string, unknown>);
+    audit.append('proposal.tallied', input.proposal_id, { ...payload });
 
     // 11. On outcome === 'passed': parse body_text as Law and trigger law.triggered
     if (tally.outcome === 'passed') {

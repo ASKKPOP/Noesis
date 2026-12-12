@@ -92,11 +92,11 @@ export async function appendLawTriggered(
     }
 
     // 5. Privacy gate — belt-and-suspenders.
-    const privacy = payloadPrivacyCheck(payload as unknown as Record<string, unknown>);
+    const privacy = payloadPrivacyCheck({ ...payload });
     if (!privacy.ok) {
         throw new Error(`law.triggered: privacy violation — path=${privacy.offendingPath}, keyword=${privacy.offendingKeyword}`);
     }
 
     // 6. Audit append (sole producer line)
-    audit.append('law.triggered', lawId, payload as unknown as Record<string, unknown>);
+    audit.append('law.triggered', lawId, { ...payload });
 }

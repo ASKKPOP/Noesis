@@ -16,13 +16,13 @@
 
 import type { FastifyInstance } from 'fastify';
 import type { GridServices } from '../server.js';
-import type { GenesisLauncher } from '../../genesis/launcher.js';
+import type { HealthWatchdog } from '../../diagnostics/health-watchdog.js';
 import type { ApiError } from '../types.js';
 
 export function registerHealthDetailedRoute(
     app: FastifyInstance,
     _services: GridServices,
-    launcher: GenesisLauncher,
+    launcher: { readonly healthWatchdog?: HealthWatchdog },
 ): void {
     app.get('/health/detailed', async (_req, reply) => {
         if (!launcher.healthWatchdog) {

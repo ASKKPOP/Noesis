@@ -160,5 +160,18 @@ export async function fetchCognitiveSnapshot(
         throw new BrainMalformedResponseError('skill_titles_topk must be an array of strings');
     }
 
-    return rec as unknown as BrainCognitiveSnapshot;
+    const drives = driveLevels as Record<string, number>;
+    return {
+        drive_levels: {
+            hunger: drives['hunger'],
+            curiosity: drives['curiosity'],
+            safety: drives['safety'],
+            boredom: drives['boredom'],
+            loneliness: drives['loneliness'],
+        },
+        last_sleep_tick: rec['last_sleep_tick'] as number,
+        reflexion_count: rec['reflexion_count'] as number,
+        rule_count: rec['rule_count'] as number,
+        skill_titles_topk: skillTitles,
+    };
 }

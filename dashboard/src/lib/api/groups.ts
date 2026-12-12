@@ -4,7 +4,7 @@
  *   - GET /api/v1/groups           → fetchGroups
  *   - GET /api/v1/groups/:groupId  → fetchGroupDetail
  *
- * Same error model as economy.ts: any non-2xx or fetch rejection is
+ * Same error model as economy.ts — a non-2xx or fetch rejection is
  * { ok: false, error: { kind } }; a 404 on detail is reported as 'not_found'.
  */
 

@@ -299,8 +299,8 @@ Node 20+ (the web apps build on Node 22), Python 3.11+ (CI uses 3.12), Docker wi
 
 It starts MySQL, the Grid (`localhost:8080`), the dashboard (`localhost:3001`), the operator console (`localhost:3002`), three Brain containers and a TURN server. Know its limits before relying on it:
 
-- ⚪ The three Brain containers do not reach the local Grid. The compose file gives them `GRID_ENDPOINT`, which no code reads, and a Brain accepts only an `https://` Grid. Locally the Grid's founding Nous stay still.
-- 🟡 Signing in on `localhost` needs `GRID_COOKIE_SECURE=false` in `.env`; the script does not set it.
+- ⚪ The three Brain containers run on Unix sockets in `/sockets` and do not connect to the local HTTP Grid (wire mode requires an `https://` `GRID_URL`; see `docker-compose.brain.yml`). Locally the Grid's founding Nous stay still.
+- 🟢 Signing in on `localhost` needs `GRID_COOKIE_SECURE=false` in `.env` (`scripts/quickstart.sh` sets this automatically when creating `.env`; set it manually if you copy `.env.example` yourself).
 - There is no nginx locally, so `/wiki`, `/console` and the subdomains do not exist; the console is at the root of port 3002.
 
 **Tests** — the commands CI runs on every pull request:

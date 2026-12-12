@@ -69,12 +69,12 @@ export class LibraryStore {
         if (p.category) { where.push('category = ?'); params.push(p.category); }
         if (p.search) { where.push('title LIKE ?'); params.push(`%${p.search}%`); }
         params.push(p.limit, p.offset);
-        const [rows] = await this.pool.query<RowDataPacket[]>(
+        const [rows] = await this.pool.query<(LibraryEntrySummary & RowDataPacket)[]>(
             `SELECT entry_id, title, category, contributor_civic_did, citation_count, contributed_tick, content_hash
                FROM library_entries WHERE ${where.join(' AND ')} ORDER BY contributed_tick DESC LIMIT ? OFFSET ?`,
             params,
         );
-        return rows as unknown as LibraryEntrySummary[];
+        return rows;
     }
 
     // ── CIVLIB-03 — curation council ────────────────────────────────────────────
@@ -94,12 +94,12 @@ export class LibraryStore {
 
     /** The active curation council (visitor-readable). */
     async listCurators(gridName: string): Promise<CuratorRow[]> {
-        const [rows] = await this.pool.query<RowDataPacket[]>(
+        const [rows] = await this.pool.query<(CuratorRow & RowDataPacket)[]>(
             `SELECT curator_civic_did, term_start_tick, term_end_tick, status FROM library_curators
                WHERE grid_name = ? AND status = 'active' ORDER BY elected_at_tick DESC LIMIT 100`,
             [gridName],
         );
-        return rows as unknown as CuratorRow[];
+        return rows;
     }
 
     /** Is this Civic-DID an active curator whose term covers `tick`? */
@@ -108,7 +108,7 @@ export class LibraryStore {
             `SELECT 1 FROM library_curators WHERE grid_name = ? AND curator_civic_did = ? AND status = 'active' AND term_end_tick > ? LIMIT 1`,
             [gridName, civicDid, tick],
         );
-        return (rows as unknown as unknown[]).length > 0;
+        return rows.length > 0;
     }
 
     /** Apply a curation action (pin/flag/categorize/link) + emit library.entry_curated.
@@ -134,12 +134,11 @@ export class LibraryStore {
 
     /** CIVLIB-01 — per-entry deep link: full content (visitor-readable when published). */
     async getEntry(gridName: string, entryId: string): Promise<LibraryEntryFull | null> {
-        const [rows] = await this.pool.query<RowDataPacket[]>(
+        const [rows] = await this.pool.query<(LibraryEntryFull & RowDataPacket)[]>(
             `SELECT entry_id, title, body, category, status, contributor_civic_did, citation_count, contributed_tick, content_hash
                FROM library_entries WHERE grid_name = ? AND entry_id = ? LIMIT 1`,
             [gridName, entryId],
         );
-        const r = rows as unknown as LibraryEntryFull[];
-        return r.length ? r[0] : null;
+        return rows[0] ?? null;
     }
 }

@@ -237,13 +237,13 @@ export class MySqlGovBillStore implements GovBillStore {
     }
 
     async listBills(): Promise<BillRow[]> {
-        const [rows] = await this.pool.query<RowDataPacket[]>(
+        const [rows] = await this.pool.query<(BillRow & RowDataPacket)[]>(
             `SELECT bill_id, grid_name, author_civic_did, title, title_hash, body_text, body_hash, category,
                     status, cosponsor_count, proposal_id, created_at_tick
              FROM gov_bills WHERE grid_name = ? ORDER BY created_at_tick DESC`,
             [this.gridName],
         );
-        return rows as unknown as BillRow[];
+        return rows;
     }
 
     async addCosponsor(input: { bill_id: string; cosponsor_civic_did: string; cosponsored_at_tick: number }): Promise<number> {
@@ -337,12 +337,12 @@ export class MySqlGovBillStore implements GovBillStore {
     }
 
     async getActiveLaws(): Promise<LawRow[]> {
-        const [rows] = await this.pool.query<RowDataPacket[]>(
+        const [rows] = await this.pool.query<(LawRow & RowDataPacket)[]>(
             `SELECT law_id, grid_name, bill_id, enacted_at_tick, status, supersedes_law_id, repealed_at_tick, repealing_bill_id
              FROM gov_laws WHERE grid_name = ? AND status = 'active' ORDER BY enacted_at_tick ASC LIMIT 500`,
             [this.gridName],
         );
-        return rows as unknown as LawRow[];
+        return rows;
     }
 
     async getLaw(law_id: string): Promise<LawRow | null> {

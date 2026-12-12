@@ -105,6 +105,17 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio — 2026-12-12 · Zero <code>type-escape</code>s across <code>dashboard/src</code> &amp; <code>grid/src</code> (<code>120 → 0</code>), dead <code>GRID_ENDPOINT</code> compose cleanup &amp; 4-way <code>brain-rs</code> CI split</h2>
+  <p class="sub">Operator: “keep going until tomorrow / without my confirm”. Class C — typed MySQL <code>RowDataPacket</code> queries, Fastify handlers, orbital <code>ParcelFeedEntry</code> metadata, and <code>Window</code> test hooks across 58 files so zero <code>type-escape</code> occurrences remain in <code>dashboard/src</code> or <code>grid/src</code>; removed unread <code>GRID_ENDPOINT</code> from <code>docker-compose.yml</code>, synced <code>README.md</code>, and split <code>brain-rs</code> CI <code>g*</code> into two disjoint halves so no shard hits the 35-minute GitHub Actions timeout (V-9.1).</p>
+  <ul>
+    <li><b>Zero <code>type-escape</code>s in <code>dashboard/src</code> (<code>18 → 0</code>) &amp; <code>grid/src</code> (<code>102 → 0</code>)</b>: replaced <code>as unknown as</code> / <code>as any</code> casts with <code>mysql2/promise</code> <code>(Row &amp; RowDataPacket)[]</code> generics, typed <code>FastifyRequest</code> / <code>FastifyReply</code> auth helpers in <code>grid/src/api/portal/spawn.ts</code>, typed <code>GridServices</code> injection fields, declared global <code>Window</code> inspection/E2E hooks, narrowed <code>TelosRefinedPayload</code> via <code>isValidPayload</code>, assigned <code>OrbitalStation3D</code> <code>sceneState.current</code> during render (<code>react-use-effect: 71 → 70</code>), and ratcheted <code>type-escape: 548 → 428</code> in <code>scripts/ratchet-baseline.json</code> (remaining 428 are in unused <code>protocol/src</code>).</li>
+    <li><b>Compose &amp; CI hardening</b>: removed dead <code>GRID_ENDPOINT: http://grid:8080</code> from <code>nous-{sophia,hermes,themis}</code> in <code>docker-compose.yml</code>, updated <code>README.md</code> local-stack notes (including <code>quickstart.sh</code> <code>GRID_COOKIE_SECURE=false</code>), and split <code>.github/workflows/tests.yml</code> <code>brain-rs</code> from 3 to 4 exhaustive disjoint parts (splitting the 26 <code>grid_*</code> binaries 12 / 14).</li>
+  </ul>
+  <table>
+    <tr><th>V-11 leg</th><th>What and bounds</th><th>Runs</th><th>Shown able to fail</th></tr>
+    <tr><td>TLA+ / Lean / PBT</td><td>Class C (V-9.1); verified by <code>tsc</code> (<code>grid</code> + <code>dashboard</code>), <code>check-ratchet</code>, <code>check-rig-invariants</code>, <code>check-wiki</code>, <code>lint-research-wiki</code>, full <code>dashboard</code> Vitest (185 suites) &amp; <code>grid</code> Vitest</td><td>2 clean each</td><td>re-introducing any <code>as any</code> / <code>as unknown as</code> in <code>dashboard/src</code> or <code>grid/src</code> fails <code>check-ratchet</code></td></tr>
+  </table>
+
   <h2>studio — 2026-12-12 · Zero TypeScript/ESLint suppressions across <code>grid/src</code>, <code>dashboard/src</code> &amp; <code>protocol/src</code> (<code>14 → 0</code>) and lower <code>react-use-effect</code> / <code>type-escape</code> ratchets</h2>
   <p class="sub">Operator: “keep going until tomorrow / without my confirm”. Class C — fixed underlying types and hook dependency arrays across 9 files so zero TS/ESLint suppressions remain in product code (V-9.1).</p>
   <ul>

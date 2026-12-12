@@ -4,7 +4,7 @@
  * Phase 54 calls this on issuance; idempotent per (grid, civic_did).
  */
 import { createHash } from 'node:crypto';
-import type { Pool } from 'mysql2/promise';
+import type { Pool, RowDataPacket } from 'mysql2/promise';
 import type { AuditChain } from '../audit/chain.js';
 import { appendZoningResidenceAssigned } from '../audit/append-zoning-residence-assigned.js';
 
@@ -58,9 +58,9 @@ export class ResidenceStore {
     /** P-IMMINFO-02: how many of this Grid's active Civic-DIDs hold a residence. A count only; a read error throws.
      *  Two reads (not one transaction): a residence assigned between them shows on the next read. */
     async countResidentsHoused(gridName: string): Promise<number> {
-        const [housed] = await this.pool.query(RESIDENTS_SQL.housed, [gridName]);
-        const [civic] = await this.pool.query(RESIDENTS_SQL.civic, [gridName]);
+        const [housed] = await this.pool.query<(HousedRow & RowDataPacket)[]>(RESIDENTS_SQL.housed, [gridName]);
+        const [civic] = await this.pool.query<(CivicStatusRow & RowDataPacket)[]>(RESIDENTS_SQL.civic, [gridName]);
         if (!Array.isArray(housed) || !Array.isArray(civic)) throw new Error('bad residence read');
-        return residentsHoused(housed as unknown as HousedRow[], civic as unknown as CivicStatusRow[]);
+        return residentsHoused(housed, civic);
     }
 }

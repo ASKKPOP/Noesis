@@ -34,7 +34,7 @@ export const DUE_DEADLINE_TICKS = CIVIC_DUTY_PERIOD_TICKS; // due within one per
  * know the difference between "nobody owes" and "could not look".
  */
 export async function listDutyMembers(pool: Pool, gridName: string, withoutDueFor?: string): Promise<string[]> {
-    const [rows] = await pool.query<RowDataPacket[]>(
+    const [rows] = await pool.query<({ civic_did: string } & RowDataPacket)[]>(
         `SELECT r.civic_did FROM civic_did_registry r
          WHERE r.grid_name = ? AND r.status = 'active' AND r.existence_did NOT LIKE 'did:noesis:human:%'` +
         (withoutDueFor === undefined ? '' : `
@@ -42,7 +42,7 @@ export async function listDutyMembers(pool: Pool, gridName: string, withoutDueFo
                            WHERE d.grid_name = r.grid_name AND d.civic_did = r.civic_did AND d.period = ?)`),
         withoutDueFor === undefined ? [gridName] : [gridName, withoutDueFor],
     );
-    return (rows as unknown as { civic_did: string }[]).map((r) => String(r.civic_did));
+    return rows.map((r) => String(r.civic_did));
 }
 
 /**
@@ -115,13 +115,13 @@ export async function runDueDelinquencySweep(
     try {
         // Only dues charged to a civic identity: older rows name a registry id that no
         // caller can act under, and are left as they are.
-        const [rows] = await pool.query<RowDataPacket[]>(
+        const [rows] = await pool.query<({ due_id: string } & RowDataPacket)[]>(
             `SELECT due_id FROM civic_dues
              WHERE grid_name = ? AND status = 'assessed' AND due_tick < ? AND civic_did LIKE 'did:civic:%' LIMIT 500`,
             [gridName, tick + ticksBeforeStart],
         );
         const store = new CivicDueStore(pool, audit);
-        for (const r of rows as unknown as { due_id: string }[]) {
+        for (const r of rows) {
             try {
                 await store.markDelinquent({ gridName, dueId: r.due_id, currentTick: tick });
             } catch {

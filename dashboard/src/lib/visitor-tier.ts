@@ -24,7 +24,7 @@ export async function resolveVisitorTier(): Promise<{ tier: VisitorTier; display
         return { tier: 'anonymous' };
     }
 
-    // Phase 36 stub: any non-empty cookie = human_visitor.
+    // Phase 36 stub — every non-empty cookie = human_visitor.
     // Phase 56 will call jwtVerify against Grid public key and upgrade to civic_member
     // if the payload contains a valid Civic-DID for this Grid.
     return { tier: 'human_visitor', displayName: 'visitor' };

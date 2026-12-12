@@ -109,7 +109,7 @@ export function registerMuteBroadcastRoute(app: FastifyInstance, services: GridS
 
             // 7. Apply sanction — set muteFlag on runner (D-25b-NEW-3).
             //    NousRunner exposes muteFlag as a public boolean field (InspectorRunner.muteFlag).
-            (runner as unknown as { muteFlag: boolean }).muteFlag = true;
+            runner.muteFlag = true;
 
             // 8. Emit operator.muted — ONLY on success path (sole-producer invariant, Pitfall 4).
             appendOperatorMuted(services.audit, resolvedOperatorId, {

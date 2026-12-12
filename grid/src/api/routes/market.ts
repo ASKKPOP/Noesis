@@ -20,7 +20,7 @@
  *  9. POST /api/v1/police/investigate                      civic_did_required (D-44-05 stub)
  */
 import type { FastifyInstance } from 'fastify';
-import type { RowDataPacket } from 'mysql2/promise'; // used for pool.query<RowDataPacket[]> calls
+import type { ResultSetHeader, RowDataPacket } from 'mysql2/promise'; // used for pool.query<RowDataPacket[]> calls
 import type { GridServices } from '../server.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { appendMarketListingCreated } from '../../audit/append-market-listing-created.js';
@@ -303,11 +303,11 @@ export async function registerMarketRoutes(
             return reply.code(403).send({ error: 'not_seller' });
         }
 
-        const [result] = await pool.query(
+        const [result] = await pool.query<ResultSetHeader>(
             `UPDATE marketplace_bids SET status='rejected'
              WHERE bid_id = ? AND listing_id = ? AND grid_name = ? AND status = 'pending'`,
             [bidId, req.params.id, services.gridName],
-        ) as unknown as [{ affectedRows: number }, unknown];
+        );
         if (result.affectedRows === 0) {
             return reply.code(409).send({ error: 'bid_not_pending' });
         }

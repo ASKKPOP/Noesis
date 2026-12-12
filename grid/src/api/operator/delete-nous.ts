@@ -74,7 +74,7 @@ export function registerDeleteNousRoute(
     // Allow injectable deps for tests via the `_deleteNousDeps` escape hatch.
     // Production callers pass `deps` explicitly; test fakes use the cast field.
     const resolvedDeps: DeleteNousDeps | undefined =
-        deps ?? (services as unknown as { _deleteNousDeps?: DeleteNousDeps })._deleteNousDeps;
+        deps ?? services._deleteNousDeps;
 
     app.post<{ Params: { did: string }; Body: never }>(
         '/api/v1/operator/nous/:did/delete',

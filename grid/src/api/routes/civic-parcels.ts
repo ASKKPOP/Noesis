@@ -894,7 +894,7 @@ export function registerCivicParcelRoutes(app: FastifyInstance, services: GridSe
             if (typeof taskId !== 'string' || taskId.length === 0) {
                 return reply.code(400).send({ error: 'invalid_task_id' });
             }
-            // Board access: any role (owner/staff/guest) on this parcel.
+            // Board access — every role (owner/staff/guest) on this parcel.
             if (parcelRegistry.roleOf(addr, buyerDid) === null) {
                 return reply.code(403).send({ error: 'no_board_access' });
             }

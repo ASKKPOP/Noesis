@@ -54,7 +54,7 @@ export function appendSkillRejected(
         );
     }
     // 5. rejection_reason enum check (NOT a hash — closed enum only)
-    if (!VALID_REJECTION_REASONS.has(payload.rejection_reason as any)) {
+    if (!(VALID_REJECTION_REASONS as ReadonlySet<string>).has(payload.rejection_reason)) {
         throw new TypeError(
             `appendSkillRejected: invalid rejection_reason ${JSON.stringify(payload.rejection_reason)} — ` +
             `must be one of ${[...VALID_REJECTION_REASONS].join(', ')}`,

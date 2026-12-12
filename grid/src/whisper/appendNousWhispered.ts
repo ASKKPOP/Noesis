@@ -149,7 +149,7 @@ export function appendNousWhispered(
     //     Uses WHISPER_FORBIDDEN_KEYS exact matching, NOT the global payloadPrivacyCheck
     //     substring pattern, because 'ciphertext_hash' legitimately contains 'text'
     //     as a substring. Per broadcast-allowlist.ts comment on WHISPER_FORBIDDEN_KEYS.
-    const privacy = whisperPrivacyCheck(cleanPayload as unknown as Record<string, unknown>);
+    const privacy = whisperPrivacyCheck({ ...cleanPayload });
     if (!privacy.ok) {
         throw new TypeError(
             `appendNousWhispered: privacy violation — path=${privacy.offendingPath}, keyword=${privacy.offendingKeyword}`,

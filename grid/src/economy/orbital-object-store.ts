@@ -170,20 +170,20 @@ export class OrbitalObjectStore {
 
     /** Active objects for a grid (the L4 render reads this). */
     async listObjects(gridName: string): Promise<OrbitalObjectRow[]> {
-        const [rows] = await this.pool.query<RowDataPacket[]>(
+        const [rows] = await this.pool.query<(OrbitalObjectRow & RowDataPacket)[]>(
             `SELECT object_id, grid_name, owner_did, builder_did, build_cost_wei, function_type, output_rate, physics_spec, provenance_contract_id, zone, status, level
              FROM orbital_objects WHERE grid_name = ? AND status = 'active' ORDER BY created_at ASC LIMIT 500`,
             [gridName],
         );
-        return rows as unknown as OrbitalObjectRow[];
+        return rows;
     }
 
     async getObject(gridName: string, objectId: string): Promise<OrbitalObjectRow | undefined> {
-        const [rows] = await this.pool.query<RowDataPacket[]>(
+        const [rows] = await this.pool.query<(OrbitalObjectRow & RowDataPacket)[]>(
             `SELECT object_id, grid_name, owner_did, builder_did, build_cost_wei, function_type, output_rate, physics_spec, provenance_contract_id, zone, status, level
              FROM orbital_objects WHERE grid_name = ? AND object_id = ?`,
             [gridName, objectId],
         );
-        return rows[0] as unknown as OrbitalObjectRow | undefined;
+        return rows[0];
     }
 }

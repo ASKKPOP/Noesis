@@ -15,7 +15,7 @@
  */
 
 import { generateNodeKeyPair } from '../../crypto/suite.js';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { ApiError } from '../types.js';
 import { COOKIE_NAME, verifySession } from './auth.js';
 import { appendNousSpawnedByHuman } from '../../audit/append-nous-spawned-by-human.js';
@@ -78,22 +78,22 @@ interface SpawnBody {
 }
 
 /** Extract and verify the human DID from the JWT cookie. Returns null and sends the error reply on failure. */
-async function requireAuth(req: { cookies: Record<string, string | undefined> }, reply: { status: (code: number) => { send: (body: ApiError) => unknown } }): Promise<string | null> {
-    const token = req.cookies[COOKIE_NAME];
+async function requireAuth(req: FastifyRequest, reply: FastifyReply): Promise<string | null> {
+    const token = (req.cookies ?? {})[COOKIE_NAME];
     if (!token) {
-        reply.status(401).send({ error: 'not_authenticated' });
+        await reply.status(401).send({ error: 'not_authenticated' } satisfies ApiError);
         return null;
     }
     try {
         const { payload } = await verifySession(token);
         const did = payload['did'];
         if (typeof did !== 'string' || !did.startsWith('did:noesis:human:')) {
-            reply.status(401).send({ error: 'invalid_token' });
+            await reply.status(401).send({ error: 'invalid_token' } satisfies ApiError);
             return null;
         }
         return did;
     } catch {
-        reply.status(401).send({ error: 'invalid_token' });
+        await reply.status(401).send({ error: 'invalid_token' } satisfies ApiError);
         return null;
     }
 }
@@ -136,10 +136,7 @@ export async function registerSpawnRoutes(app: FastifyInstance, deps: SpawnHuman
         }
 
         // 2. Auth
-        const humanDid = await requireAuth(
-            req as unknown as { cookies: Record<string, string | undefined> },
-            reply as unknown as { status: (code: number) => { send: (body: ApiError) => unknown } },
-        );
+        const humanDid = await requireAuth(req, reply);
         if (!humanDid) return;
 
         // 3. Body validation
@@ -202,10 +199,7 @@ export async function registerSpawnRoutes(app: FastifyInstance, deps: SpawnHuman
     app.get<{ Params: { txHash: string } }>(
         '/api/v1/portal/nous/spawn/status/:txHash',
         async (req, reply) => {
-            const humanDid = await requireAuth(
-                req as unknown as { cookies: Record<string, string | undefined> },
-                reply as unknown as { status: (code: number) => { send: (body: ApiError) => unknown } },
-            );
+            const humanDid = await requireAuth(req, reply);
             if (!humanDid) return;
 
             const { txHash } = req.params;
@@ -220,10 +214,7 @@ export async function registerSpawnRoutes(app: FastifyInstance, deps: SpawnHuman
 
     // GET /api/v1/portal/nous/spawn/config
     app.get('/api/v1/portal/nous/spawn/config', async (req, reply) => {
-        const humanDid = await requireAuth(
-            req as unknown as { cookies: Record<string, string | undefined> },
-            reply as unknown as { status: (code: number) => { send: (body: ApiError) => unknown } },
-        );
+        const humanDid = await requireAuth(req, reply);
         if (!humanDid) return;
 
         const cost_usdt = process.env['SPAWN_COST_USDT'] ?? '50';
@@ -235,10 +226,7 @@ export async function registerSpawnRoutes(app: FastifyInstance, deps: SpawnHuman
     app.get<{ Querystring: { name?: string } }>(
         '/api/v1/portal/nous/spawn/check-name',
         async (req, reply) => {
-            const humanDid = await requireAuth(
-                req as unknown as { cookies: Record<string, string | undefined> },
-                reply as unknown as { status: (code: number) => { send: (body: ApiError) => unknown } },
-            );
+            const humanDid = await requireAuth(req, reply);
             if (!humanDid) return;
 
             const name = req.query.name;
@@ -253,10 +241,7 @@ export async function registerSpawnRoutes(app: FastifyInstance, deps: SpawnHuman
 
     // GET /api/v1/portal/human/me/nous (SPAWN-05)
     app.get('/api/v1/portal/human/me/nous', async (req, reply) => {
-        const humanDid = await requireAuth(
-            req as unknown as { cookies: Record<string, string | undefined> },
-            reply as unknown as { status: (code: number) => { send: (body: ApiError) => unknown } },
-        );
+        const humanDid = await requireAuth(req, reply);
         if (!humanDid) return;
 
         const nous = await deps.getOwnedNous(humanDid);

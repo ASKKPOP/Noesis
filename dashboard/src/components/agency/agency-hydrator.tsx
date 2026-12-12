@@ -19,6 +19,12 @@
 import { useEffect } from 'react';
 import { agencyStore } from '@/lib/stores/agency-store';
 
+declare global {
+    interface Window {
+        __testTriggerH4Force?: () => void;
+    }
+}
+
 export function AgencyHydrator(): null {
     useEffect(() => {
         agencyStore.hydrateFromStorage();
@@ -26,8 +32,7 @@ export function AgencyHydrator(): null {
         // Playwright-only test hook (Plan 06-06 / SC#4). Guarded by the
         // E2E test-hook env flag; dead-code eliminated in production builds.
         if (typeof window !== 'undefined' && process.env.NEXT_PUBLIC_E2E_TESTHOOKS === '1') {
-            interface TestHook { __testTriggerH4Force?: () => void }
-            (window as unknown as TestHook).__testTriggerH4Force = (): void => {
+            window.__testTriggerH4Force = (): void => {
                 const origin = process.env.NEXT_PUBLIC_GRID_ORIGIN ?? 'http://127.0.0.1:8080';
                 void fetch(
                     `${origin}/api/v1/operator/nous/did:noesis:alice/telos/force`,

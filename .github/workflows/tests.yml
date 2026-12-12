@@ -183,10 +183,10 @@ jobs:
         run: uv run --frozen pytest -q ${{ matrix.tests }}
 
   # The property suites run ~1,000 generated cases each. In one job they passed 35 minutes on
-  # 2026-12-07, so the test files run in three parts at once, split by first letter. The three
-  # sets of patterns cover every file name exactly once: a new file lands in a part by itself.
+  # 2026-12-07, and `g*` alone (26 grid_* binaries) hit 35 minutes on 2026-12-12, so the test files
+  # run in four disjoint, exhaustive parts at once. Every file name lands in exactly one part.
   brain-rs:
-    name: brain-rs (cargo test, part ${{ matrix.part }} of 3)
+    name: brain-rs (cargo test, part ${{ matrix.part }} of 4)
     runs-on: ubuntu-latest
     timeout-minutes: 35
     strategy:
@@ -196,8 +196,10 @@ jobs:
           - part: 1
             targets: --lib --bins --test '[!g-z]*' --test '[i-m]*'
           - part: 2
-            targets: --test 'g*'
+            targets: --test 'g????[!r-z]*'
           - part: 3
+            targets: --test 'g????[r-z]*'
+          - part: 4
             targets: --test 'h*' --test '[n-z]*'
     steps:
       - uses: actions/checkout@v4

@@ -23,21 +23,20 @@ export class NousSponsorStore {
 
     /** The Nous existence-DIDs a human owns. */
     async sponsorsOf(gridName: string, humanDid: string): Promise<string[]> {
-        const [rows] = await this.pool.query<RowDataPacket[]>(
+        const [rows] = await this.pool.query<({ nous_did: string } & RowDataPacket)[]>(
             `SELECT nous_did FROM nous_sponsors WHERE grid_name = ? AND human_did = ? LIMIT 200`,
             [gridName, humanDid],
         );
-        return (rows as unknown as { nous_did: string }[]).map((r) => r.nous_did);
+        return rows.map((r) => r.nous_did);
     }
 
     /** The human who owns a Nous, or null. */
     async sponsorOf(gridName: string, nousDid: string): Promise<string | null> {
-        const [rows] = await this.pool.query<RowDataPacket[]>(
+        const [rows] = await this.pool.query<({ human_did: string } & RowDataPacket)[]>(
             `SELECT human_did FROM nous_sponsors WHERE grid_name = ? AND nous_did = ? LIMIT 1`,
             [gridName, nousDid],
         );
-        const r = rows as unknown as { human_did: string }[];
-        return r.length ? r[0].human_did : null;
+        return rows.length ? rows[0].human_did : null;
     }
 
     /** Does this human own this Nous? (the authorization check for S3 recommendations) */
@@ -46,6 +45,6 @@ export class NousSponsorStore {
             `SELECT 1 FROM nous_sponsors WHERE grid_name = ? AND human_did = ? AND nous_did = ? LIMIT 1`,
             [gridName, humanDid, nousDid],
         );
-        return (rows as unknown as unknown[]).length > 0;
+        return rows.length > 0;
     }
 }

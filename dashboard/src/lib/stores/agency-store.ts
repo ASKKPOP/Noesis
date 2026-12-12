@@ -102,8 +102,14 @@ export const agencyStore = new AgencyStore();
  * through a globally-exposed reference. No production callsite reads
  * `window.__agencyStore`; removing the flag makes the hook disappear.
  */
+declare global {
+    interface Window {
+        __agencyStore?: AgencyStore;
+    }
+}
+
 if (typeof window !== 'undefined' && process.env.NEXT_PUBLIC_E2E_TESTHOOKS === '1') {
-    (window as unknown as { __agencyStore?: AgencyStore }).__agencyStore = agencyStore;
+    window.__agencyStore = agencyStore;
 }
 
 /**

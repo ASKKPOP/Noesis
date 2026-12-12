@@ -15,6 +15,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { GENESIS_SEED, type ParcelFeedEntry } from './OrbitalGenesisMap';
 import { mountOrbitalStation, type OrbitalHandle, type OrbitalObjectEntry } from './orbital-station-scene';
 import { mountOrbitalBevy, rendererChoice, type OrbitalRenderer } from './orbital-bevy';
+
+declare global {
+    interface Window {
+        __forestScene?: OrbitalHandle;
+    }
+}
 import { pickerEntries, type PickerEntry, type PortalGrid } from './grid-picker';
 import { gridEntryHref } from '@/lib/grid-host';
 import GridCard from './GridCard';
@@ -92,7 +98,7 @@ export function OrbitalStation3D({ portal = false, backHref }: { portal?: boolea
 
     // The latest feed state, so a scene that mounts late (Bevy loads asynchronously) starts current.
     const sceneState = useRef({ parcels: GENESIS_SEED, zones: TEMPLATE_ZONES as readonly GridZoneView[], objects: [] as OrbitalObjectEntry[] });
-    useEffect(() => { sceneState.current = { parcels, zones, objects }; }, [parcels, zones, objects]);
+    sceneState.current = { parcels, zones, objects };
 
     // Mount the scene once (WebGL — client only): Bevy/WASM (option C, viz-rs), or the
     // three.js scene when Bevy cannot run here or `?renderer=three` asks for it.
@@ -106,7 +112,7 @@ export function OrbitalStation3D({ portal = false, backHref }: { portal?: boolea
             const now = sceneState.current;
             h.setParcels(now.parcels); h.setZones(now.zones); h.setObjects(now.objects);
             setRenderer(kind);
-            (window as unknown as { __forestScene?: OrbitalHandle }).__forestScene = h;
+            window.__forestScene = h;
         };
         const three = (): void => { if (!cancelled) attach(mountOrbitalStation(canvas, opts), 'three'); };
         if (rendererChoice(window.location.search) === 'three') three();
@@ -237,7 +243,7 @@ export function OrbitalStation3D({ portal = false, backHref }: { portal?: boolea
         setTimeout(() => setRecMsg(null), 4500);
     };
 
-    const isFuture = (p: ParcelFeedEntry | null): boolean => !!p && (p as unknown as { future?: boolean }).future === true;
+    const isFuture = (p: ParcelFeedEntry | null): boolean => !!p && p.future === true;
     const { purchasable, civic } = landCounts(parcels, zones);
 
     /** The zone an event happened in, by its Polis's label: from the event, else from its lot. */
@@ -340,18 +346,18 @@ export function OrbitalStation3D({ portal = false, backHref }: { portal?: boolea
             {/* DID-gated info panel */}
             {picked && (
                 <div style={{ ...hud, top: 60, right: 18, width: 250, background: 'rgba(2,6,16,.82)', border: '1px solid rgba(0,212,255,.22)', borderRadius: 12, padding: '16px 18px', backdropFilter: 'blur(14px)', fontSize: 11.5, lineHeight: 1.7, color: '#8a93a6', pointerEvents: 'auto' }}>
-                    {(picked as unknown as { isObject?: boolean }).isObject ? (
+                    {picked.isObject ? (
                         <>
-                            <div style={{ color: '#e7c878', fontSize: 13, marginBottom: 8 }}>{(picked as unknown as { function_type?: string }).function_type ?? t('orbitalObject')} · {t('built')}</div>
+                            <div style={{ color: '#e7c878', fontSize: 13, marginBottom: 8 }}>{picked.function_type ?? t('orbitalObject')} · {t('built')}</div>
                             <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>{t('status')}</span><b style={{ color: '#f5f0ea' }}>{picked.status}</b></div>
-                            {(picked as unknown as { output_rate?: string }).output_rate && (
-                                <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>{t('output')}</span><b style={{ color: '#f5f0ea' }}>{(picked as unknown as { output_rate?: string }).output_rate}</b></div>
+                            {picked.output_rate && (
+                                <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>{t('output')}</span><b style={{ color: '#f5f0ea' }}>{picked.output_rate}</b></div>
                             )}
                             <div style={{ marginTop: 11, color: '#da7a4e', fontSize: 11, borderTop: '1px solid rgba(0,212,255,.16)', paddingTop: 10 }}>{t('objectNote')}</div>
                         </>
                     ) : isFuture(picked) ? (
                         <>
-                            <div style={{ color: '#3fa6bd', fontSize: 13, marginBottom: 8 }}>{(picked as unknown as { name?: string }).name ?? t('frontierGrid')} · {t('empty')}</div>
+                            <div style={{ color: '#3fa6bd', fontSize: 13, marginBottom: 8 }}>{picked.name ?? t('frontierGrid')} · {t('empty')}</div>
                             <div style={{ color: '#da7a4e', fontSize: 11, lineHeight: 1.6 }}>{t('frontierNote')}</div>
                         </>
                     ) : (

@@ -75,6 +75,12 @@ const EARTH_MAX_W = 2048;
 export const READY_TIMEOUT_MS = 20000;
 const CANVAS_ID = 'noesis-bevy-canvas';
 
+declare global {
+    interface Window {
+        __noesisViz?: { stats(): unknown; district(): unknown; crew(): unknown };
+    }
+}
+
 let webgl2Available = (): boolean => {
     try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; }
 };
@@ -97,7 +103,7 @@ function loadModule(): Promise<VizModule> {
         const mod = await importGlue();
         await mod.default();
         // For inspection (like window.__forestScene): what the Bevy scene holds.
-        (window as unknown as { __noesisViz?: { stats(): unknown; district(): unknown; crew(): unknown } }).__noesisViz = { stats: () => JSON.parse(mod.stats()), district: () => JSON.parse(mod.district_stats()), crew: () => JSON.parse(mod.crew_stats()) };
+        window.__noesisViz = { stats: () => JSON.parse(mod.stats()), district: () => JSON.parse(mod.district_stats()), crew: () => JSON.parse(mod.crew_stats()) };
         return mod;
     })();
     modPromise.catch(() => { modPromise = null; });

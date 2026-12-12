@@ -55,22 +55,22 @@ export class ApprovalStore {
 
     /** The human's pending queue (for the Portal/Steward UI). */
     async listPending(gridName: string, humanDid: string): Promise<PendingApprovalRow[]> {
-        const [rows] = await this.pool.query<RowDataPacket[]>(
+        const [rows] = await this.pool.query<(PendingApprovalRow & RowDataPacket)[]>(
             `SELECT approval_id, grid_name, nous_did, human_did, kind, summary, payload, status, created_tick, deadline_tick, resolved_tick
              FROM pending_approvals WHERE grid_name = ? AND human_did = ? AND status = 'pending' ORDER BY created_tick ASC LIMIT 200`,
             [gridName, humanDid],
         );
-        return rows as unknown as PendingApprovalRow[];
+        return rows;
     }
 
     /** Read one approval (the caller reads status + payload to execute the held action). */
     async getApproval(gridName: string, approvalId: string): Promise<PendingApprovalRow | undefined> {
-        const [rows] = await this.pool.query<RowDataPacket[]>(
+        const [rows] = await this.pool.query<(PendingApprovalRow & RowDataPacket)[]>(
             `SELECT approval_id, grid_name, nous_did, human_did, kind, summary, payload, status, created_tick, deadline_tick, resolved_tick
              FROM pending_approvals WHERE grid_name = ? AND approval_id = ?`,
             [gridName, approvalId],
         );
-        return rows[0] as unknown as PendingApprovalRow | undefined;
+        return rows[0];
     }
 
     /** The human approves — pending → approved (resolve-once). */

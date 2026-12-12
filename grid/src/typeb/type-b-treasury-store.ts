@@ -73,12 +73,11 @@ export class TypeBTreasuryStore {
     }
 
     async get(gridName: string, typeBDid: string): Promise<TypeBTreasuryRow | null> {
-        const [rows] = await this.pool.query<RowDataPacket[]>(
+        const [rows] = await this.pool.query<(TypeBTreasuryRow & RowDataPacket)[]>(
             `SELECT bios_balance, status, runway_months FROM type_b_treasury WHERE grid_name = ? AND type_b_did = ? LIMIT 1`,
             [gridName, typeBDid],
         );
-        const r = rows as unknown as TypeBTreasuryRow[];
-        return r.length ? r[0] : null;
+        return rows[0] ?? null;
     }
 
     /** Treasury hit zero → dormancy. Brain stops, identity preserved indefinitely. */
