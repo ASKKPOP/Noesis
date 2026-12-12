@@ -1310,3 +1310,13 @@ Built and landed `service_bay` and `bay_gallery` (`wing:inner`, all-box stepped 
 
 ## [2026-12-11] build | Inward service bays extended to all six Genesis wings A–F (D-V3-60, run zv837lpxvqvv)
 Extended `service_bay` and `bay_gallery` from E/F to Wings A, B, C, and D via 4-helper crew run `zv837lpxvqvv` (`f858499` A -> `335f5d1` D -> `d16e485` B -> `4857252` C): paired 4-bay runs + curved galleries + plain-hull courts on B, C, D (48.25–54.25 m spoke clearance) and four 2-bay spoke-approach gateway pairs + 4 galleries APPEND ONLY on Wing A (`A-02-d3`/`A-05-d3`, preserving 100% of Wing A's 54 AI city parts). All 6 wings A–F now carry 48 `service_bay` + 14 `bay_gallery` = 62 parts (9,716 structure detail parts, 0 skipped, 2,698/2,698 checker pass, live `genesis.json` `4857252`). Distilled to `wiki/1-design/decisions.md` (D-V3-60) and `wiki/2-concepts/city/grid.md`.
+
+## [2026-12-12] build | Ring-interior AI city extended across all six Genesis wings A–F (D-V3-59, D-V3-61, runs lad9ewz5c6mv + gq4s5u8u0eg1)
+Extended Wing A's inner-face AI city (`1129952`, 54 parts) across Wings D (`bf1f671`), C (`c6a3129`), E (`93b2406`),
+F (`bec2ebe`), and B (`d1d6a23`) — +58 zone-themed AI city parts per wing (+290 new; 344 AI city parts total across
+all 6 wings A–F; `detail/wing-A..F.json` at 866–868/1,000 parts each), APPEND ONLY on `detail/wing-D..F.json` so 100%
+of all 48 `service_bay` and 14 `bay_gallery` portals (`D-V3-60`), outer exterior blocks, and 7–9 inner spoke-collar
+framing bulkheads per wing remain intact (`≥ 14.75 m` spoke clearance, zero human goods). Checker 2,698/2,698 pass
+(draw 26.51/32.00 MW, heat 75.74/86.10 MW, heaviest feeder wing F 5.30/6.00 MW, reserve 1,340.01 MWh / 50.55 h);
+`crew verify` OK twice; live `genesis.json` `d1d6a23` verified twice. Distilled to `wiki/1-design/decisions.md`
+(D-V3-61) and `wiki/2-concepts/city/grid.md`. [[grid-visualization-research-2026-11]]
