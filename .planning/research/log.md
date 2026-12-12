@@ -1323,3 +1323,14 @@ framing bulkheads per wing remain intact (`≥ 14.75 m` spoke clearance, zero hu
 
 ## [2026-12-12] build | Hub, Spine & charter-distinct Plant Modules 1–4 completed to 1,000/1,000 hull parts (12,000/12,000 station-wide)
 Four APPEND-ONLY crew runs (`domfk4e84hk9`, `h48ouyin5qpe`, `4ptba18tb5or`, `zj2r848ftmuy` → Genesis `6f09f9a`) brought `detail/hub.json` (`2f75cad`), `detail/spine.json` (`6b4b3db`), and charter-distinct `detail/plant-1..4.json` (`4097249`, `11b78d6`, `6f09f9a`, `163da61`) from 800 to exact 1,000/1,000 functional hull parts each (12,000/12,000 across all 12 hull files, 0% filler, ≤ 245.3 KB/file): CMG attitude gyro rings/quads, 100% coupled & cargo-armed Hub (26/26) and Spine (28/28) berths, forward Spine vernier attitude thrusters & paired tanks, continuous service robot rails, spine-facing armour/clearance lights/umbilical headers clear of the `s = ±30 m` plant strut feet, and charter-tailored `P-01` N₂/O₂ reserve tanks & purge vents, `P-02` secondary coolant pump skids & water surge tanks, `P-03` feeder bus power couplings & sync star trackers, and `P-04` 34 optical backbone laser links, relay masts & tracking dishes. Verified twice: 2,698/2,698 checker pass (26.72/32.00 MW power, 76.33/86.10 MW heat, 50.16 h reserve), Three.js `scene.js` runtime audit `built 12000, skipped 0, logs 0`, live `genesis.json` `6f09f9a`. Distilled to `wiki/2-concepts/city/grid.md`; no private synthesis page changed. [[grid-visualization-research-2026-11]]
+
+## [2026-12-12] build | Wings A–F 6,000/6,000 hull completion + Pass 11 interior collision clearance & interior.fixture_clear rule (P-FIXCLEAR-01)
+Completed `detail/wing-A..F.json` to exact 1,000/1,000 parts each (run `7iy56eh34fzq` → Genesis `f4594c1`, +794 parts:
++47 inner-ring AI city pocket courts & compact residences → 391 AI city parts across A–F, +747 port/starboard side-hull
+optical cameras, star trackers, relief vents, EVA grapples & inspection hatches). Executed `build-queue.md` Pass 11:
+audited all 145 Genesis rooms (35,165 items) for >1 cm 3D OBB penetrations, cleared all 44 pre-existing
+fixture-into-solid/fixture collisions across 32 rooms in Genesis `2b39f10` (run `uob8cia9en2k`, 0 items added/removed,
+exact JSON indents preserved, 48,885 meta objects unchanged, verified twice live), implemented Triple-Verified checker
+rule `interior.fixture_clear` (`P-FIXCLEAR-01`: Lean `Verification/FixtureClear.lean` + fast-check
+`fixture-clear.property.test.ts` 1,000 cases × 2 seeds), and synced Building Act Articles 15 & 22 in
+`wiki/2-concepts/city/building-act.md`. [[grid-visualization-research-2026-11]]
