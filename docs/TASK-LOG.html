@@ -105,6 +105,19 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio — 2026-12-12 · Retire orphaned mainnet-USDT spawn wizard (<code>P-TIP-01</code> sole-allowed transfer tightening) and align Philosophy §8 &amp; Profile with <code>D-MONEY-01</code></h2>
+  <p class="sub">Operator: “keep going until tomorrow / without my confirm”. Class A money-transfer gate tightening (<code>P-TIP-01</code> / <code>P-TIP-02</code>, TLA+ N/A per V-9.2 pure function, 10 seeds).</p>
+  <ul>
+    <li><b>Closed the last <code>D-MONEY-01</code> exception in <code>scripts/check-portal-transfers.mjs</code> (<code>P-TIP-01</code>)</b>: removed the 9 orphaned dead client files under <code>dashboard/src/app/portal/nous/spawn/</code> (left behind without a <code>page.tsx</code> after PR #524 redirected <code>/portal/nous/spawn</code> → <code>/portal/download#my-nous</code>) and removed <code>StepPay.tsx</code> from <code>ALLOWED</code>, leaving <code>WalletPanel.tsx</code> (where the user types the recipient address) as the sole allowed wallet-transfer file in the Portal; lowered ratchet baselines further.</li>
+    <li><b><code>D-MONEY-01</code> terminology &amp; wiki alignment</b>: updated <code>wiki/1-design/philosophy.md</code> §8 (“Zero Custody Of Human Funds”) and <code>dashboard/src/app/portal/profile/page.tsx</code> (<code>profile-page.test.ts</code>) to replace stale “Cyber Coin” / USDT spawn payment wording with <code>D-MONEY-01</code> zero-custody ETH + compute-labor and <code>D-V3-39</code> zero-fee Nous registration.</li>
+  </ul>
+  <table>
+    <tr><th>V-11 leg</th><th>What and bounds</th><th>Runs</th><th>Shown able to fail</th></tr>
+    <tr><td>TLA+</td><td>N/A (V-9.2, pure source-scanner function removing an allowlist exception)</td><td>—</td><td>—</td></tr>
+    <tr><td>Lean 4 (v4.15.0)</td><td><code>Verification/PortalTransfers.lean</code>: <code>flagged_iff</code>, <code>violation_iff</code>, <code>allowed_never_violates</code>, <code>clean_files_pass</code>, <code>more_files_keep_violations</code> (178/178 modules)</td><td>2 clean</td><td>weakening <code>!allowed.contains f.1</code> breaks <code>violation_iff</code></td></tr>
+    <tr><td>fast-check + Vitest</td><td><code>portal-transfers.property.test.ts</code> (6 × 10,000 cases per seed) + <code>profile-page.test.ts</code> + <code>immigration-pages.test.tsx</code></td><td>10 seeds (1..10)</td><td>re-adding <code>StepPay.tsx</code> to <code>ALLOWED</code> caught by regression test</td></tr>
+  </table>
+
   <h2>studio — 2026-12-12 · Ease-of-use audit Step 4 (part 2): unified Polis page, single-registered Portal-manager handlers, and <code>/worldmap</code> orbital redirect</h2>
   <p class="sub">Operator: “keep going until tomorrow / without my confirm”. Class C — UI consolidation, redirect retirement, and route handler deduplication (<code>docs/reports/system-site-ease-audit-2026-12-10.md</code> §3–§4; V-9.1).</p>
   <ul>

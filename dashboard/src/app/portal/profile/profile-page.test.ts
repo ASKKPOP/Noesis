@@ -12,7 +12,7 @@ import path from 'node:path';
  *
  * Tests verify:
  *   1. 'Current Region' dt label present
- *   2. 'Cyber Coin' dt label present
+ *   2. 'Wallet' dt label present (D-MONEY-01: Cyber Coin retired)
  *   3. '→ Wallet' link pointing to /portal/wallet present
  *   4. 'Member Since' dt label present
  *   5. Current Region row shows '—' fallback for null/undefined
@@ -37,8 +37,9 @@ describe('Profile page — new rows (source-text contract)', () => {
         expect(source).toContain('Current Region');
     });
 
-    it('renders "Cyber Coin" dt label', () => {
-        expect(source).toContain('Cyber Coin');
+    it('renders "Wallet" dt label (and no retired "Cyber Coin" label)', () => {
+        expect(source).toContain('<dt style={newDtStyle}>Wallet</dt>');
+        expect(source).not.toContain('Cyber Coin');
     });
 
     it('renders → Wallet link pointing to /portal/wallet', () => {
@@ -82,18 +83,17 @@ describe('Profile page — wagmi hook imports (source-text contract)', () => {
     });
 
     it('new dt labels use fontWeight: 600 (not 500)', () => {
-        // The new rows (Current Region, Cyber Coin, Member Since) render dt
+        // The new rows (Current Region, Wallet, Member Since) render dt
         // via a shared newDtStyle constant that must contain fontWeight: 600.
         // Verify the constant is defined with 600 and referenced by the new rows.
         expect(source).toContain('fontWeight: 600');
-        // The newDtStyle constant must appear before Cyber Coin in source
+        // The newDtStyle constant must appear before the Wallet dt row in source
         const fwIdx = source.indexOf('fontWeight: 600');
-        const cyberIdx = source.indexOf('Cyber Coin');
+        const walletIdx = source.indexOf('<dt style={newDtStyle}>Wallet</dt>');
         expect(fwIdx).toBeGreaterThan(-1);
-        expect(cyberIdx).toBeGreaterThan(-1);
-        // The dt for Cyber Coin must use newDtStyle (not a literal 500)
-        // Verify no fontWeight: 500 appears in the Cyber Coin row block
-        const cyberBlock = source.slice(cyberIdx - 200, cyberIdx + 400);
-        expect(cyberBlock).not.toContain('fontWeight: 500');
+        expect(walletIdx).toBeGreaterThan(-1);
+        // The dt for Wallet must use newDtStyle (not a literal 500)
+        const walletBlock = source.slice(walletIdx - 200, walletIdx + 400);
+        expect(walletBlock).not.toContain('fontWeight: 500');
     });
 });

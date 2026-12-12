@@ -76,9 +76,10 @@ describe('P-TIP-01 violations', () => {
 });
 
 describe('regression', () => {
-    it('the removed tip panel would fail the gate', () => {
+    it('the removed tip panel and retired USDT spawn step both fail the gate', () => {
         const src = "const { writeContract } = useWriteContract(); writeContract({ args: [TREASURY_ADDRESS] });";
         expect(violations([['dashboard/src/app/portal/chat/TipPanelInner.tsx', src]]).length).toBe(1);
+        expect(violations([['dashboard/src/app/portal/nous/spawn/StepPay.tsx', src]]).length).toBe(1);
     });
     it('an aliased hook is still caught by its hook name', () => {
         expect(transferWords('const { writeContract: w } = useWriteContract(); w({})')).toEqual(['writeContract', 'useWriteContract']);

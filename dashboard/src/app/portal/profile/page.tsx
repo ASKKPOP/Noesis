@@ -217,9 +217,9 @@ function ProfilePage() {
                         <dd style={newDdStyle}>{regionValue}</dd>
                     </div>
 
-                    {/* Cyber Coin balance row — inline Link requires separate row */}
+                    {/* Wallet balance row — inline Link requires separate row (D-MONEY-01) */}
                     <div style={newRowStyle}>
-                        <dt style={newDtStyle}>Cyber Coin</dt>
+                        <dt style={newDtStyle}>Wallet</dt>
                         <dd style={{
                             ...newDdStyle,
                             display: 'flex',

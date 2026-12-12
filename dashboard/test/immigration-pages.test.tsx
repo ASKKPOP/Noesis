@@ -220,12 +220,6 @@ describe('client pages', () => {
             data: 'myth', credentials: '/api/v1/portal/nous/n1/lore',
         },
         {
-            name: 'portal/nous/spawn (pay step)',
-            bodies: { '/api/v1/portal/nous/spawn/config': { cost_usdt: '77', treasury_address: '0xabc' } },
-            ui: async () => { const { default: StepPay } = await import('@/app/portal/nous/spawn/StepPay'); return <StepPay name="zed" seed="Explorer" region="r" onBack={() => {}} onSuccess={() => {}} onAlreadyOwns={() => {}} />; },
-            data: /77/, credentials: '/api/v1/portal/nous/spawn/config',
-        },
-        {
             name: 'system/portal-manager/nous-registrations',
             bodies: { '/api/v1/portal-reviewer/nous-registrations': { registrations: [] } },
             ui: async () => { const { default: Page } = await import('@/app/system/portal-manager/nous-registrations/page'); return <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}><Page /></SWRConfig>; },
@@ -249,18 +243,6 @@ describe('client pages', () => {
             expect(read?.init?.credentials).toBe('include');
         });
     }
-
-    it('portal/nous/spawn (name step): refused → the notice; answered → no notice', async () => {
-        const { default: StepName } = await import('@/app/portal/nous/spawn/StepName');
-        fakeGrid('refuse', {});
-        const a = render(<StepName initial="zeddy" onNext={() => {}} />);
-        await waitFor(() => expect(notice()).toBeTruthy(), { timeout: 2000 });
-        a.unmount();
-        fakeGrid('answer', { '/api/v1/portal/nous/spawn/check-name': { available: false } });
-        render(<StepName initial="zeddy" onNext={() => {}} />);
-        await waitFor(() => expect(screen.getByText(/already taken/)).toBeTruthy(), { timeout: 2000 });
-        expect(notice()).toBeNull();
-    });
 
     it('portal/chat: refused → the notice in place of the conversation', async () => {
         const { default: ChatPage } = await import('@/app/portal/chat/page');
