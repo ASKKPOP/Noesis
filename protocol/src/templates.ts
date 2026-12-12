@@ -1063,7 +1063,7 @@ export function getTemplate(id: string): Template {
     return template;
 }
 
-export function listTemplates(category?: Template['category']): Template[] {
+export function listTemplates(category?: Template['category'] | string): Template[] {
     const templates = Object.values(TEMPLATES);
     if (category) {
         return templates.filter(t => t.category === category);

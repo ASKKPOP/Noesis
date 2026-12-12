@@ -11,8 +11,20 @@ import path from 'path';
 import fs from 'fs';
 import os from 'os';
 import * as sqliteVec from 'sqlite-vec';
-import type { TaskOutcome } from './reputation.js';
-import type { Artifact } from './swp.js';
+import type { TaskOutcome, ReputationMetrics, SpecialtyScore } from './reputation.js';
+import type { Artifact, StepRequirements } from './swp.js';
+import type { ChainStatus, StepStatus } from './coc.js';
+import type { Federation, FederationPolicy } from './federation.js';
+import type { KnowledgeCard, KnowledgeSpace, KnowledgeLink, CollectiveUnconscious } from './knowledge.js';
+import type { CoCKnowledgeBinding, FederationRoom } from './integration.js';
+import type {
+    PersonaVault,
+    PersonaNode,
+    PersonaEdge,
+    PersonaHyperEdge,
+    CapabilityCaveats,
+} from './persona/types.js';
+import type { LifecycleState } from './persona/lifecycle.js';
 
 const SCHEMA_VERSION = 14;
 
@@ -38,7 +50,7 @@ export interface PersonaVaultRecord {
     createdAt: number;
     updatedAt: number;
     settings?: Record<string, unknown>;
-    lifecycle?: Record<string, unknown>;
+    lifecycle?: LifecycleState;
 }
 
 export interface PersonaNodeRecord {
@@ -98,7 +110,7 @@ export interface PersonaCapabilityRecord {
     vaultId: string;
     serviceDid: string;
     scope: string;
-    caveats: Record<string, unknown>;
+    caveats: CapabilityCaveats & Record<string, unknown> | CapabilityCaveats | Record<string, unknown>;
     tokenHash: string;
     status: PersonaCapabilityStatus;
     issuedAt: number;
@@ -213,7 +225,7 @@ export interface FederationBridgeRecord {
     localFederationId: string;
     localRoomId: string;
     remoteRoomId: string;
-    rules: Record<string, unknown>;
+    rules: object;
     status: FederationBridgeStatus;
     eventsIn: number;
     eventsOut: number;
@@ -295,10 +307,10 @@ export interface SwarmWorkerRecord {
     peerId?: string;
     roomId: string;
     hostId: string;
-    runtime: string;
+    runtime: 'nanobot' | 'docker' | 'ollama' | 'custom';
     specialties: string[];
     capabilities: string[];
-    kinds: string[];
+    kinds: Array<'task' | 'review' | 'synthesis' | 'verification'>;
     maxConcurrency: number;
     load: number;
     health: 'healthy' | 'degraded' | 'unhealthy';
@@ -310,6 +322,412 @@ export interface SwarmWorkerRecord {
     queueDepth?: number;
     lastSeen?: number;
     metadata?: Record<string, unknown>;
+}
+
+export interface IdentityRow {
+    did: string;
+    private_key_hex: string;
+    public_key_hex: string;
+    display_name: string;
+    created_at?: number;
+}
+
+export interface RoomRow {
+    room_id: string;
+    name: string;
+    created_by: string;
+    created_at: number;
+}
+
+export interface RoomMemberRow {
+    member_did: string;
+    display_name: string | null;
+}
+
+export interface MessageRow {
+    id: string;
+    room_id: string;
+    from_did: string;
+    from_name: string | null;
+    text: string;
+    reply_to?: string | null;
+    ts: number;
+    received_at?: number;
+}
+
+export interface PresenceRow {
+    peer_did: string;
+    peer_name: string | null;
+    status: string;
+    capabilities: string | null;
+    load?: number | null;
+    last_seen: number;
+    room_id?: string | null;
+}
+
+export interface AdapterRow {
+    adapter_id: string;
+    runtime: string;
+    display_name: string;
+    specialties: string;
+    kinds: string;
+    max_concurrency: number;
+    endpoint: string;
+    auth_type?: string;
+    registered_at?: number;
+    last_seen?: number | null;
+    owner_did?: string | null;
+    room_id?: string | null;
+    mission_tags?: string | null;
+    health?: 'healthy' | 'degraded' | 'unhealthy';
+    queue_depth?: number | null;
+    success_rate?: number | null;
+    last_heartbeat_at?: number | null;
+    host_id?: string | null;
+    peer_id?: string | null;
+}
+
+export interface CocChainRow {
+    chain_id: string;
+    room_id: string;
+    goal: string;
+    template_id: string | null;
+    status: ChainStatus;
+    priority: 'low' | 'normal' | 'high' | 'critical';
+    created_by: string;
+    created_at: number;
+    closed_at: number | null;
+    timeout_at: number | null;
+    final_report: string | null;
+}
+
+export interface CocStepRow {
+    step_id: string;
+    chain_id: string;
+    kind: 'task' | 'review' | 'merge' | 'decision' | 'synthesis' | 'verification';
+    title: string;
+    description: string | null;
+    depends_on: string | null;
+    requirements_json: string | null;
+    assignee_did: string | null;
+    status: StepStatus;
+    lease_ms: number | null;
+    lease_started_at: number | null;
+    timeout_ms: number | null;
+    memo: string | null;
+    artifacts_json: string | null;
+    metrics_json: string | null;
+    retry_count: number;
+    created_at: number;
+    updated_at: number;
+}
+
+export interface AssignedCocStepRow extends CocStepRow {
+    room_id: string;
+}
+
+export interface CocEventRow {
+    event_id: string;
+    chain_id: string;
+    step_id: string | null;
+    event_type: string;
+    actor_did: string | null;
+    data: string | null;
+    ts: number;
+}
+
+export interface ReputationRow {
+    did: string;
+    display_name?: string;
+    overall_score: number;
+    trust_tier: 'unverified' | 'bronze' | 'silver' | 'gold' | 'platinum';
+    metrics_json: string | null;
+    specialties_json: string | null;
+    first_seen: number;
+    last_updated: number;
+    version: number;
+}
+
+export interface ArtifactRow {
+    artifact_id: string;
+    artifact_type: string;
+    content_hash: string;
+    size_bytes: number;
+    storage_path: string | null;
+    inline_content: string | null;
+    metadata_json: string | null;
+    created_by: string | null;
+    created_at: number;
+}
+
+export interface CocKnowledgeBindingRow {
+    coc_id: string;
+    knowledge_space_id: string;
+    auto_index_steps: number | boolean;
+    index_artifacts: number | boolean;
+    index_decisions: number | boolean;
+    created_at: number;
+}
+
+export interface FederationProposalRecord {
+    proposal_id: string;
+    federation_id: string;
+    proposer_did: string;
+    policy_json: string;
+    policy: FederationPolicy;
+    status: 'open' | 'approved' | 'rejected';
+    created_at: number;
+    closed_at: number | null;
+}
+
+interface DataBlobRow {
+    data: string;
+}
+
+interface SwarmWorkerRow {
+    worker_did: string;
+    peer_id: string | null;
+    room_id: string;
+    host_id: string;
+    runtime: string;
+    specialties_json: string | null;
+    capabilities_json: string | null;
+    kinds_json: string | null;
+    max_concurrency: number;
+    load: number | null;
+    health: 'healthy' | 'degraded' | 'unhealthy';
+    mission_tags_json: string | null;
+    adapter_id: string | null;
+    display_name: string | null;
+    endpoint: string | null;
+    success_rate: number | null;
+    queue_depth: number | null;
+    last_seen: number | null;
+    metadata_json: string | null;
+}
+
+interface ProactiveMissionRow {
+    mission_id: string;
+    room_id: string;
+    goal: string;
+    mission_type: string;
+    template_id: string | null;
+    mode: string;
+    status: string;
+    leader_did: string;
+    cadence_ms: number;
+    policy_json: string | null;
+    research_json: string | null;
+    knowledge_json: string | null;
+    active_chain_ids: string | null;
+    last_tick_at: number | null;
+    next_tick_at: number | null;
+    created_at: number;
+    updated_at: number;
+}
+
+interface MissionLeaseRow {
+    mission_id: string;
+    holder_instance_id: string;
+    holder_did: string;
+    expires_at: number;
+    updated_at: number;
+}
+
+interface MissionCheckpointRow {
+    checkpoint_id: string;
+    mission_id: string;
+    summary: string;
+    frontier_json: string | null;
+    knowledge_json: string | null;
+    created_at: number;
+}
+
+interface TaskOutcomeRow {
+    did: string;
+    chain_id: string;
+    step_id: string;
+    status: TaskOutcome['status'];
+    quality_score?: number;
+    latency_ms: number;
+    lease_ms: number;
+    accepted: number | boolean;
+    tokens_used?: number;
+    cost_usd?: number;
+    specialties_json: string | null;
+    timestamp: number;
+}
+
+interface FederationProposalRow {
+    proposal_id: string;
+    federation_id: string;
+    proposer_did: string;
+    policy_json: string;
+    status: 'open' | 'approved' | 'rejected';
+    created_at: number;
+    closed_at: number | null;
+}
+
+interface FederationPeeringRow {
+    peering_id: string;
+    source_federation_id: string;
+    source_federation_did: string;
+    target_federation_did: string;
+    policy_json: string;
+    status: FederationPeeringStatus;
+    reason: string | null;
+    created_at: number;
+    updated_at: number;
+    responded_at: number | null;
+}
+
+interface FederationBridgeRow {
+    bridge_id: string;
+    peering_id: string;
+    local_federation_id: string;
+    local_room_id: string;
+    remote_room_id: string;
+    rules_json: string;
+    status: FederationBridgeStatus;
+    events_in: number;
+    events_out: number;
+    last_sync_at: number | null;
+    created_at: number;
+    updated_at: number;
+}
+
+interface FederationSyncCursorRow {
+    bridge_id: string;
+    direction: FederationSyncDirection;
+    cursor_id: string;
+    updated_at: number;
+}
+
+interface FederationSyncLogRow {
+    id: number;
+    bridge_id: string;
+    envelope_id: string;
+    direction: FederationSyncDirection;
+    message_type: string;
+    from_federation_id: string | null;
+    to_federation_id: string | null;
+    status: 'processed' | 'rejected' | 'failed';
+    error: string | null;
+    ts: number;
+}
+
+interface PersonaCrdtDocRow {
+    doc_id: string;
+    vault_id: string;
+    domain: string;
+    data_json: string;
+    clock_json: string;
+    updated_at: number;
+}
+
+interface PersonaEmbeddingRow {
+    node_id: string;
+    vault_id: string;
+    model: string;
+    dim: number;
+    data_json: string | null;
+    updated_at: number;
+    vec_rowid: number | null;
+}
+
+interface PersonaCapabilityRow {
+    id: string;
+    vault_id: string;
+    service_did: string;
+    scope: string;
+    caveats_json: string;
+    token_hash: string;
+    status: PersonaCapabilityStatus;
+    issued_at: number;
+    expires_at: number | null;
+    revoked_at: number | null;
+    parent_token_id: string | null;
+}
+
+interface PersonaAccessLogRow {
+    id: number;
+    vault_id: string;
+    token_id: string | null;
+    service_did: string;
+    operation: string;
+    resource: string;
+    result: 'allowed' | 'denied';
+    details_json: string | null;
+    ts: number;
+    signature: string | null;
+    signer_did: string | null;
+    sig_alg: string | null;
+}
+
+interface PersonaSyncStateRow {
+    peer_did: string;
+    vault_id: string;
+    cursor_id: string;
+    clock_json: string;
+    updated_at: number;
+}
+
+interface PersonaRetentionStateRow {
+    vault_id: string;
+    domain: string;
+    last_cleanup_at: number;
+}
+
+interface PersonaGraphCacheRow {
+    vault_id: string;
+    domain: string;
+    graph_version: string;
+    ppr_blob: string;
+    updated_at: number;
+}
+
+interface PersonaMetricRow {
+    ts: number;
+    metric: string;
+    value: number;
+    labels_json: string | null;
+}
+
+interface PersonaClaimRow {
+    id: string;
+    vault_id: string;
+    subject_did: string;
+    issuer_did: string | null;
+    schema: string;
+    payload_enc: string;
+    status: 'active' | 'revoked' | 'expired';
+    issued_at: number;
+    expires_at: number | null;
+    revoked_at: number | null;
+    signature: string;
+}
+
+interface PersonaZkpProofRow {
+    id: string;
+    vault_id: string;
+    circuit_id: string;
+    proof_blob: string;
+    public_inputs_json: string;
+    claim_ids_json: string;
+    created_at: number;
+    expires_at: number | null;
+}
+
+interface PersonaZkpCircuitRow {
+    circuit_id: string;
+    version: string;
+    vk_blob: string | null;
+    metadata_json: string | null;
+    active: number | boolean;
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+    return typeof value === 'object' && value !== null;
 }
 
 export class Storage {
@@ -336,7 +754,7 @@ export class Storage {
         if (encryptionKey) {
             this.db.pragma(`key = '${String(encryptionKey).replace(/'/g, "''")}'`);
             this.db.pragma('cipher_compatibility = 4');
-            const cipherVersion = this.db.pragma('cipher_version', { simple: true }) as unknown as string | undefined;
+            const cipherVersion = this.db.pragma('cipher_version', { simple: true });
             if (!cipherVersion || String(cipherVersion).trim().length === 0) {
                 throw new Error('SQLCipher is required but cipher_version is unavailable.');
             }
@@ -347,9 +765,10 @@ export class Storage {
         }
 
         try {
+            const defaultExport = Reflect.get(sqliteVec, 'default');
             const loader =
-                (sqliteVec as any)?.load ||
-                (sqliteVec as any)?.default?.load;
+                Reflect.get(sqliteVec, 'load') ||
+                (isPlainObject(defaultExport) ? Reflect.get(defaultExport, 'load') : undefined);
             if (typeof loader !== 'function') {
                 throw new Error('sqlite-vec load() not available');
             }
@@ -1262,8 +1681,8 @@ export class Storage {
         this.db.prepare('DELETE FROM kv_store WHERE key = ?').run(key);
     }
 
-    query(sql: string, params: any[] = []): any[] {
-        return this.db.prepare(sql).all(...params);
+    query<T = Record<string, unknown>>(sql: string, params: unknown[] = []): T[] {
+        return this.db.prepare<unknown[], T>(sql).all(...params);
     }
 
     // ─── Identity CRUD ────────────────────────────────────────────
@@ -1277,8 +1696,8 @@ export class Storage {
             .run(did, privateKeyHex, publicKeyHex, displayName);
     }
 
-    getIdentity(): { did: string; private_key_hex: string; public_key_hex: string; display_name: string } | undefined {
-        return this.db.prepare('SELECT * FROM identity LIMIT 1').get() as any;
+    getIdentity(): IdentityRow | undefined {
+        return this.db.prepare<[], IdentityRow>('SELECT * FROM identity LIMIT 1').get();
     }
 
     // ─── Rooms CRUD ───────────────────────────────────────────────
@@ -1289,8 +1708,8 @@ export class Storage {
             .run(roomId, name, createdBy);
     }
 
-    getRooms(): Array<{ room_id: string; name: string; created_by: string; created_at: number }> {
-        return this.db.prepare('SELECT * FROM rooms ORDER BY created_at DESC').all() as any;
+    getRooms(): RoomRow[] {
+        return this.db.prepare<[], RoomRow>('SELECT * FROM rooms ORDER BY created_at DESC').all();
     }
 
     // ─── Room Members ─────────────────────────────────────────────
@@ -1303,10 +1722,10 @@ export class Storage {
             .run(roomId, memberDid, displayName ?? null);
     }
 
-    getRoomMembers(roomId: string): Array<{ member_did: string; display_name: string | null }> {
+    getRoomMembers(roomId: string): RoomMemberRow[] {
         return this.db
-            .prepare('SELECT member_did, display_name FROM room_members WHERE room_id = ?')
-            .all(roomId) as any;
+            .prepare<[string], RoomMemberRow>('SELECT member_did, display_name FROM room_members WHERE room_id = ?')
+            .all(roomId);
     }
 
     // ─── Messages CRUD ────────────────────────────────────────────
@@ -1328,17 +1747,10 @@ export class Storage {
             .run(id, roomId, fromDid, fromName, text, replyTo, ts);
     }
 
-    getMessages(roomId: string, limit = 100): Array<{
-        id: string;
-        room_id: string;
-        from_did: string;
-        from_name: string | null;
-        text: string;
-        ts: number;
-    }> {
+    getMessages(roomId: string, limit = 100): MessageRow[] {
         return this.db
-            .prepare('SELECT * FROM messages WHERE room_id = ? ORDER BY ts DESC LIMIT ?')
-            .all(roomId, limit) as any;
+            .prepare<[string, number], MessageRow>('SELECT * FROM messages WHERE room_id = ? ORDER BY ts DESC LIMIT ?')
+            .all(roomId, limit);
     }
 
     // ─── Presence CRUD ────────────────────────────────────────────
@@ -1366,16 +1778,10 @@ export class Storage {
             );
     }
 
-    getOnlinePeers(staleSeconds = 30): Array<{
-        peer_did: string;
-        peer_name: string | null;
-        status: string;
-        capabilities: string | null;
-        last_seen: number;
-    }> {
+    getOnlinePeers(staleSeconds = 30): PresenceRow[] {
         return this.db
-            .prepare('SELECT * FROM presence WHERE last_seen > (unixepoch() - ?)')
-            .all(staleSeconds) as any;
+            .prepare<[number], PresenceRow>('SELECT * FROM presence WHERE last_seen > (unixepoch() - ?)')
+            .all(staleSeconds);
     }
 
     // ─── Replay Cache ─────────────────────────────────────────────
@@ -1448,20 +1854,12 @@ export class Storage {
             );
     }
 
-    getAdapters(): Array<{
-        adapter_id: string;
-        runtime: string;
-        display_name: string;
-        specialties: string;
-        kinds: string;
-        max_concurrency: number;
-        endpoint: string;
-    }> {
-        return this.db.prepare('SELECT * FROM adapters').all() as any;
+    getAdapters(): AdapterRow[] {
+        return this.db.prepare<[], AdapterRow>('SELECT * FROM adapters').all();
     }
 
-    getAdapter(adapterId: string): any | undefined {
-        return this.db.prepare('SELECT * FROM adapters WHERE adapter_id = ?').get(adapterId) as any;
+    getAdapter(adapterId: string): AdapterRow | undefined {
+        return this.db.prepare<[string], AdapterRow>('SELECT * FROM adapters WHERE adapter_id = ?').get(adapterId);
     }
 
     updateAdapterHeartbeat(
@@ -1513,26 +1911,26 @@ export class Storage {
 
     getSwarmWorker(workerDid: string): SwarmWorkerRecord | undefined {
         const row = this.db
-            .prepare('SELECT * FROM swarm_workers WHERE worker_did = ?')
-            .get(workerDid) as any;
+            .prepare<[string], SwarmWorkerRow>('SELECT * FROM swarm_workers WHERE worker_did = ?')
+            .get(workerDid);
         return row ? this.mapSwarmWorker(row) : undefined;
     }
 
     getVisibleWorkers(roomId?: string, maxAgeMs = 60_000): SwarmWorkerRecord[] {
         const minLastSeen = Date.now() - maxAgeMs;
         const rows = roomId
-            ? this.db.prepare('SELECT * FROM swarm_workers WHERE room_id = ? AND last_seen >= ? ORDER BY last_seen DESC').all(roomId, minLastSeen)
-            : this.db.prepare('SELECT * FROM swarm_workers WHERE last_seen >= ? ORDER BY last_seen DESC').all(minLastSeen);
-        return (rows as any[]).map((row) => this.mapSwarmWorker(row));
+            ? this.db.prepare<[string, number], SwarmWorkerRow>('SELECT * FROM swarm_workers WHERE room_id = ? AND last_seen >= ? ORDER BY last_seen DESC').all(roomId, minLastSeen)
+            : this.db.prepare<[number], SwarmWorkerRow>('SELECT * FROM swarm_workers WHERE last_seen >= ? ORDER BY last_seen DESC').all(minLastSeen);
+        return rows.map((row) => this.mapSwarmWorker(row));
     }
 
-    private mapSwarmWorker(row: any): SwarmWorkerRecord {
+    private mapSwarmWorker(row: SwarmWorkerRow): SwarmWorkerRecord {
         return {
             did: row.worker_did,
             peerId: row.peer_id ?? undefined,
             roomId: row.room_id,
             hostId: row.host_id,
-            runtime: row.runtime,
+            runtime: row.runtime as SwarmWorkerRecord['runtime'],
             specialties: row.specialties_json ? JSON.parse(row.specialties_json) : [],
             capabilities: row.capabilities_json ? JSON.parse(row.capabilities_json) : [],
             kinds: row.kinds_json ? JSON.parse(row.kinds_json) : [],
@@ -1595,15 +1993,15 @@ export class Storage {
     }
 
     getMission(missionId: string): MissionRecord | undefined {
-        const row = this.db.prepare('SELECT * FROM proactive_missions WHERE mission_id = ?').get(missionId) as any;
+        const row = this.db.prepare<[string], ProactiveMissionRow>('SELECT * FROM proactive_missions WHERE mission_id = ?').get(missionId);
         return row ? this.mapMission(row) : undefined;
     }
 
     listMissions(roomId?: string): MissionRecord[] {
         const rows = roomId
-            ? this.db.prepare('SELECT * FROM proactive_missions WHERE room_id = ? ORDER BY updated_at DESC').all(roomId)
-            : this.db.prepare('SELECT * FROM proactive_missions ORDER BY updated_at DESC').all();
-        return (rows as any[]).map((row) => this.mapMission(row));
+            ? this.db.prepare<[string], ProactiveMissionRow>('SELECT * FROM proactive_missions WHERE room_id = ? ORDER BY updated_at DESC').all(roomId)
+            : this.db.prepare<[], ProactiveMissionRow>('SELECT * FROM proactive_missions ORDER BY updated_at DESC').all();
+        return rows.map((row) => this.mapMission(row));
     }
 
     updateMissionStatus(
@@ -1616,7 +2014,7 @@ export class Storage {
         } = {}
     ): void {
         const fields = ['status = ?', 'updated_at = ?'];
-        const values: any[] = [status, Date.now()];
+        const values: Array<string | number> = [status, Date.now()];
         if (updates.activeChainIds !== undefined) {
             fields.push('active_chain_ids = ?');
             values.push(JSON.stringify(updates.activeChainIds));
@@ -1644,14 +2042,14 @@ export class Storage {
     findMissionByChain(chainId: string): MissionRecord | undefined {
         try {
             const row = this.db
-                .prepare(
+                .prepare<[string], ProactiveMissionRow>(
                     `SELECT m.*
                      FROM proactive_missions m
                      JOIN json_each(m.active_chain_ids) AS j
                      WHERE j.value = ?
                      LIMIT 1`
                 )
-                .get(chainId) as any;
+                .get(chainId);
             return row ? this.mapMission(row) : undefined;
         } catch {
             return this.listMissions().find((mission) => mission.activeChainIds.includes(chainId));
@@ -1678,7 +2076,7 @@ export class Storage {
                  WHERE mission_leases.holder_instance_id = excluded.holder_instance_id
                     OR mission_leases.expires_at <= ?`
             )
-            .run(missionId, holderInstanceId, holderDid, expiresAt, now, now) as unknown as { changes?: number };
+            .run(missionId, holderInstanceId, holderDid, expiresAt, now, now);
         return (result.changes || 0) > 0;
     }
 
@@ -1699,19 +2097,19 @@ export class Storage {
                    AND holder_did = ?
                    AND expires_at > ?`
             )
-            .run(expiresAt, now, missionId, holderInstanceId, holderDid, now) as unknown as { changes?: number };
+            .run(expiresAt, now, missionId, holderInstanceId, holderDid, now);
         return (result.changes || 0) > 0;
     }
 
     releaseMissionLease(missionId: string, holderInstanceId: string): boolean {
         const result = this.db
             .prepare('DELETE FROM mission_leases WHERE mission_id = ? AND holder_instance_id = ?')
-            .run(missionId, holderInstanceId) as unknown as { changes?: number };
+            .run(missionId, holderInstanceId);
         return (result.changes || 0) > 0;
     }
 
     getMissionLease(missionId: string): MissionLeaseRecord | undefined {
-        const row = this.db.prepare('SELECT * FROM mission_leases WHERE mission_id = ?').get(missionId) as any;
+        const row = this.db.prepare<[string], MissionLeaseRow>('SELECT * FROM mission_leases WHERE mission_id = ?').get(missionId);
         return row
             ? {
                 missionId: row.mission_id,
@@ -1761,8 +2159,8 @@ export class Storage {
 
     getLatestMissionCheckpoint(missionId: string): MissionCheckpointRecord | undefined {
         const row = this.db
-            .prepare('SELECT * FROM mission_checkpoints WHERE mission_id = ? ORDER BY created_at DESC LIMIT 1')
-            .get(missionId) as any;
+            .prepare<[string], MissionCheckpointRow>('SELECT * FROM mission_checkpoints WHERE mission_id = ? ORDER BY created_at DESC LIMIT 1')
+            .get(missionId);
         return row
             ? {
                 checkpointId: row.checkpoint_id,
@@ -1814,7 +2212,7 @@ export class Storage {
             );
     }
 
-    private mapMission(row: any): MissionRecord {
+    private mapMission(row: ProactiveMissionRow): MissionRecord {
         return {
             missionId: row.mission_id,
             roomId: row.room_id,
@@ -1862,7 +2260,7 @@ export class Storage {
         title: string,
         description: string | null,
         dependsOn: string[],
-        requirements?: Record<string, unknown>,
+        requirements?: StepRequirements | Record<string, unknown>,
         timeoutMs?: number
     ): void {
         this.db
@@ -1887,7 +2285,7 @@ export class Storage {
         } = {}
     ): void {
         const fields: string[] = ['status = ?', 'updated_at = unixepoch()'];
-        const values: any[] = [status];
+        const values: Array<string | number | null> = [status];
 
         if (updates.assigneeDid !== undefined) {
             fields.push('assignee_did = ?');
@@ -1940,21 +2338,21 @@ export class Storage {
             .run(eventId, chainId, stepId, eventType, actorDid, data ? JSON.stringify(data) : null);
     }
 
-    getChain(chainId: string): any | undefined {
-        return this.db.prepare('SELECT * FROM coc_chains WHERE chain_id = ?').get(chainId);
+    getChain(chainId: string): CocChainRow | undefined {
+        return this.db.prepare<[string], CocChainRow>('SELECT * FROM coc_chains WHERE chain_id = ?').get(chainId);
     }
 
-    getChainSteps(chainId: string): any[] {
-        return this.db.prepare('SELECT * FROM coc_steps WHERE chain_id = ?').all(chainId);
+    getChainSteps(chainId: string): CocStepRow[] {
+        return this.db.prepare<[string], CocStepRow>('SELECT * FROM coc_steps WHERE chain_id = ?').all(chainId);
     }
 
-    getStepRecord(stepId: string): any | undefined {
-        return this.db.prepare('SELECT * FROM coc_steps WHERE step_id = ?').get(stepId);
+    getStepRecord(stepId: string): CocStepRow | undefined {
+        return this.db.prepare<[string], CocStepRow>('SELECT * FROM coc_steps WHERE step_id = ?').get(stepId);
     }
 
-    getAssignedStepsForDid(assigneeDid: string): any[] {
+    getAssignedStepsForDid(assigneeDid: string): AssignedCocStepRow[] {
         return this.db
-            .prepare(
+            .prepare<[string], AssignedCocStepRow>(
                 `SELECT s.*, c.room_id
                  FROM coc_steps s
                  JOIN coc_chains c ON c.chain_id = s.chain_id
@@ -1965,8 +2363,8 @@ export class Storage {
             .all(assigneeDid);
     }
 
-    getChainEvents(chainId: string): any[] {
-        return this.db.prepare('SELECT * FROM coc_events WHERE chain_id = ? ORDER BY ts ASC').all(chainId);
+    getChainEvents(chainId: string): CocEventRow[] {
+        return this.db.prepare<[string], CocEventRow>('SELECT * FROM coc_events WHERE chain_id = ? ORDER BY ts ASC').all(chainId);
     }
 
     // ─── Reputation CRUD ──────────────────────────────────────────
@@ -1975,8 +2373,8 @@ export class Storage {
         did: string;
         overall: number;
         trust_tier: string;
-        metrics: Record<string, unknown>;
-        specialties: Array<Record<string, unknown>>;
+        metrics: ReputationMetrics | Record<string, unknown>;
+        specialties: Array<SpecialtyScore | Record<string, unknown>>;
         first_seen: number;
         version: number;
     }): void {
@@ -1997,8 +2395,8 @@ export class Storage {
             );
     }
 
-    getReputationRecord(did: string): any | undefined {
-        return this.db.prepare('SELECT * FROM reputation WHERE did = ?').get(did);
+    getReputationRecord(did: string): ReputationRow | undefined {
+        return this.db.prepare<[string], ReputationRow>('SELECT * FROM reputation WHERE did = ?').get(did);
     }
 
     saveTaskOutcome(outcome: TaskOutcome): void {
@@ -2029,8 +2427,8 @@ export class Storage {
 
     getAllTaskOutcomes(did: string): TaskOutcome[] {
         const rows = this.db
-            .prepare('SELECT * FROM task_outcomes WHERE did = ? ORDER BY timestamp DESC')
-            .all(did) as any[];
+            .prepare<[string], TaskOutcomeRow>('SELECT * FROM task_outcomes WHERE did = ? ORDER BY timestamp DESC')
+            .all(did);
         
         return rows.map(row => ({
             did: row.did,
@@ -2051,8 +2449,8 @@ export class Storage {
     getTaskOutcomes(did: string, days: number): TaskOutcome[] {
         const cutoff = Date.now() - (days * 24 * 60 * 60 * 1000);
         const rows = this.db
-            .prepare('SELECT * FROM task_outcomes WHERE did = ? AND timestamp > ? ORDER BY timestamp DESC')
-            .all(did, cutoff) as any[];
+            .prepare<[string, number], TaskOutcomeRow>('SELECT * FROM task_outcomes WHERE did = ? AND timestamp > ? ORDER BY timestamp DESC')
+            .all(did, cutoff);
         
         return rows.map(row => ({
             did: row.did,
@@ -2092,8 +2490,8 @@ export class Storage {
 
     getPeerReviews(subjectDid: string): Array<{ rating: number; timestamp: number }> {
         return this.db
-            .prepare('SELECT rating, timestamp FROM peer_reviews WHERE subject_did = ? ORDER BY timestamp DESC')
-            .all(subjectDid) as any;
+            .prepare<[string], { rating: number; timestamp: number }>('SELECT rating, timestamp FROM peer_reviews WHERE subject_did = ? ORDER BY timestamp DESC')
+            .all(subjectDid);
     }
 
     // ─── Artifact CRUD ────────────────────────────────────────────
@@ -2131,14 +2529,14 @@ export class Storage {
         }
     }
 
-    getArtifact(artifactId: string): any | undefined {
-        return this.db.prepare('SELECT * FROM artifacts WHERE artifact_id = ?').get(artifactId);
+    getArtifact(artifactId: string): ArtifactRow | undefined {
+        return this.db.prepare<[string], ArtifactRow>('SELECT * FROM artifacts WHERE artifact_id = ?').get(artifactId);
     }
 
     getArtifactLineage(artifactId: string): string[] {
         const rows = this.db
-            .prepare('SELECT parent_artifact_id FROM artifact_lineage WHERE child_artifact_id = ?')
-            .all(artifactId) as any[];
+            .prepare<[string], { parent_artifact_id: string }>('SELECT parent_artifact_id FROM artifact_lineage WHERE child_artifact_id = ?')
+            .all(artifactId);
         return rows.map(r => r.parent_artifact_id);
     }
 
@@ -2157,11 +2555,11 @@ export class Storage {
 
     getExpiredLeases(): Array<{ chain_id: string; step_id: string; assignee_did: string }> {
         return this.db
-            .prepare(
+            .prepare<[number], { chain_id: string; step_id: string; assignee_did: string }>(
                 `SELECT chain_id, step_id, assignee_did FROM lease_monitor
                  WHERE expiry_at < ? AND notified = FALSE`
             )
-            .all(Date.now()) as any;
+            .all(Date.now());
     }
 
     /**
@@ -2195,83 +2593,83 @@ export class Storage {
 
     // ─── Federation Storage ───────────────────────────────────────
 
-    saveFederation(federation: any): void {
+    saveFederation(federation: Federation): void {
         this.db.prepare(`
             INSERT OR REPLACE INTO federations 
             (id, data, updated_at) VALUES (?, ?, ?)
         `).run(federation.id, this.encode(federation), Date.now());
     }
 
-    getFederations(): any[] {
-        const rows = this.db.prepare('SELECT data FROM federations').all() as any[];
-        return rows.map(r => this.decode(r.data));
+    getFederations(): Federation[] {
+        const rows = this.db.prepare<[], DataBlobRow>('SELECT data FROM federations').all();
+        return rows.map(r => this.decode<Federation>(r.data));
     }
 
     // ─── Knowledge Storage ────────────────────────────────────────
 
-    saveKnowledgeCard(card: any): void {
+    saveKnowledgeCard(card: KnowledgeCard): void {
         this.db.prepare(`
             INSERT OR REPLACE INTO knowledge_cards 
             (id, space_id, data, updated_at) VALUES (?, ?, ?, ?)
         `).run(card.id, card.spaceId, this.encode(card), Date.now());
     }
 
-    saveKnowledgeSpace(space: any): void {
+    saveKnowledgeSpace(space: KnowledgeSpace): void {
         this.db.prepare(`
             INSERT OR REPLACE INTO knowledge_spaces 
             (id, data, updated_at) VALUES (?, ?, ?)
         `).run(space.id, this.encode(space), Date.now());
     }
 
-    getKnowledgeSpaces(): any[] {
+    getKnowledgeSpaces(): KnowledgeSpace[] {
         try {
-            const rows = this.db.prepare('SELECT data FROM knowledge_spaces').all() as any[];
-            return rows.map(r => this.decode(r.data));
+            const rows = this.db.prepare<[], DataBlobRow>('SELECT data FROM knowledge_spaces').all();
+            return rows.map(r => this.decode<KnowledgeSpace>(r.data));
         } catch {
             return [];
         }
     }
 
-    getKnowledgeCards(spaceId?: string): any[] {
+    getKnowledgeCards(spaceId?: string): KnowledgeCard[] {
         try {
             const rows = spaceId
-                ? this.db.prepare('SELECT data FROM knowledge_cards WHERE space_id = ?').all(spaceId) as any[]
-                : this.db.prepare('SELECT data FROM knowledge_cards').all() as any[];
-            return rows.map(r => this.decode(r.data));
+                ? this.db.prepare<[string], DataBlobRow>('SELECT data FROM knowledge_cards WHERE space_id = ?').all(spaceId)
+                : this.db.prepare<[], DataBlobRow>('SELECT data FROM knowledge_cards').all();
+            return rows.map(r => this.decode<KnowledgeCard>(r.data));
         } catch {
             return [];
         }
     }
 
-    saveKnowledgeLink(link: any): void {
+    saveKnowledgeLink(link: KnowledgeLink): void {
         this.db.prepare(`
             INSERT OR REPLACE INTO knowledge_links 
             (id, data) VALUES (?, ?)
         `).run(link.id, this.encode(link));
     }
 
-    getKnowledgeLinks(): any[] {
+    getKnowledgeLinks(): KnowledgeLink[] {
         try {
-            const rows = this.db.prepare('SELECT data FROM knowledge_links').all() as any[];
-            return rows.map(r => this.decode(r.data));
+            const rows = this.db.prepare<[], DataBlobRow>('SELECT data FROM knowledge_links').all();
+            return rows.map(r => this.decode<KnowledgeLink>(r.data));
         } catch {
             return [];
         }
     }
 
-    saveCollectiveUnconscious(cu: any): void {
+    saveCollectiveUnconscious(cu: CollectiveUnconscious): void {
         this.db.prepare(`
             INSERT OR REPLACE INTO collective_unconscious 
             (id, space_id, data, updated_at) VALUES (?, ?, ?, ?)
         `).run(cu.id, cu.spaceId, this.encode(cu), Date.now());
     }
 
-    getCollectiveUnconscious(spaceId?: string): any[] {
+    getCollectiveUnconscious(spaceId?: string): CollectiveUnconscious[] {
         try {
             const rows = spaceId
-                ? this.db.prepare('SELECT data FROM collective_unconscious WHERE space_id = ?').all(spaceId) as any[]
-                : this.db.prepare('SELECT data FROM collective_unconscious').all() as any[];
-            return rows.map(r => this.decode(r.data));
+                ? this.db.prepare<[string], DataBlobRow>('SELECT data FROM collective_unconscious WHERE space_id = ?').all(spaceId)
+                : this.db.prepare<[], DataBlobRow>('SELECT data FROM collective_unconscious').all();
+            return rows.map(r => this.decode<CollectiveUnconscious>(r.data));
         } catch {
             return [];
         }
@@ -2279,7 +2677,7 @@ export class Storage {
 
     // ─── Integration Storage ──────────────────────────────────────
 
-    saveCoCKnowledgeBinding(binding: any): void {
+    saveCoCKnowledgeBinding(binding: CoCKnowledgeBinding): void {
         this.db.prepare(`
             INSERT OR REPLACE INTO coc_knowledge_bindings
             (coc_id, knowledge_space_id, auto_index_steps, index_artifacts, index_decisions)
@@ -2293,21 +2691,21 @@ export class Storage {
         );
     }
 
-    getCoCKnowledgeBinding(cocId: string): any | undefined {
-        return this.db.prepare('SELECT * FROM coc_knowledge_bindings WHERE coc_id = ?').get(cocId);
+    getCoCKnowledgeBinding(cocId: string): CocKnowledgeBindingRow | undefined {
+        return this.db.prepare<[string], CocKnowledgeBindingRow>('SELECT * FROM coc_knowledge_bindings WHERE coc_id = ?').get(cocId);
     }
 
-    saveFederationRoom(federationId: string, roomId: string, data: any): void {
+    saveFederationRoom(federationId: string, roomId: string, data: FederationRoom): void {
         this.db.prepare(`
             INSERT OR REPLACE INTO federation_rooms
             (federation_id, room_id, data, updated_at) VALUES (?, ?, ?, ?)
         `).run(federationId, roomId, JSON.stringify(data), Date.now());
     }
 
-    getFederationRooms(federationId: string): any[] {
+    getFederationRooms(federationId: string): FederationRoom[] {
         try {
-            const rows = this.db.prepare('SELECT data FROM federation_rooms WHERE federation_id = ?').all(federationId) as any[];
-            return rows.map(r => JSON.parse(r.data));
+            const rows = this.db.prepare<[string], DataBlobRow>('SELECT data FROM federation_rooms WHERE federation_id = ?').all(federationId);
+            return rows.map(r => JSON.parse(r.data) as FederationRoom);
         } catch {
             return [];
         }
@@ -2319,7 +2717,7 @@ export class Storage {
         proposalId: string,
         federationId: string,
         proposerDid: string,
-        policy: any,
+        policy: FederationPolicy,
         status: string = 'open'
     ): void {
         this.db.prepare(`
@@ -2344,22 +2742,22 @@ export class Storage {
         `).run(status, Date.now(), proposalId);
     }
 
-    getFederationProposal(proposalId: string): any | undefined {
-        const row = this.db.prepare('SELECT * FROM federation_proposals WHERE proposal_id = ?').get(proposalId) as any;
+    getFederationProposal(proposalId: string): FederationProposalRecord | undefined {
+        const row = this.db.prepare<[string], FederationProposalRow>('SELECT * FROM federation_proposals WHERE proposal_id = ?').get(proposalId);
         if (!row) return undefined;
         return {
             ...row,
-            policy: this.decode(row.policy_json),
+            policy: this.decode<FederationPolicy>(row.policy_json),
         };
     }
 
-    getFederationProposals(federationId?: string): any[] {
+    getFederationProposals(federationId?: string): FederationProposalRecord[] {
         const rows = federationId
-            ? this.db.prepare('SELECT * FROM federation_proposals WHERE federation_id = ?').all(federationId) as any[]
-            : this.db.prepare('SELECT * FROM federation_proposals').all() as any[];
+            ? this.db.prepare<[string], FederationProposalRow>('SELECT * FROM federation_proposals WHERE federation_id = ?').all(federationId)
+            : this.db.prepare<[], FederationProposalRow>('SELECT * FROM federation_proposals').all();
         return rows.map((row) => ({
             ...row,
-            policy: this.decode(row.policy_json),
+            policy: this.decode<FederationPolicy>(row.policy_json),
         }));
     }
 
@@ -2382,12 +2780,17 @@ export class Storage {
         voting_power: number;
         voted_at: number;
     }> {
-        return this.db.prepare(`
+        return this.db.prepare<[string], {
+            voter_did: string;
+            vote: 'yes' | 'no' | 'abstain';
+            voting_power: number;
+            voted_at: number;
+        }>(`
             SELECT voter_did, vote, voting_power, voted_at
             FROM federation_votes
             WHERE proposal_id = ?
             ORDER BY voted_at ASC
-        `).all(proposalId) as any;
+        `).all(proposalId);
     }
 
     // ─── Federation Mesh Storage ─────────────────────────────────
@@ -2436,14 +2839,14 @@ export class Storage {
     }
 
     getFederationPeering(peeringId: string): FederationPeeringRecord | undefined {
-        const row = this.db.prepare('SELECT * FROM federation_peerings WHERE peering_id = ?').get(peeringId) as any;
+        const row = this.db.prepare<[string], FederationPeeringRow>('SELECT * FROM federation_peerings WHERE peering_id = ?').get(peeringId);
         if (!row) return undefined;
         return {
             peeringId: row.peering_id,
             sourceFederationId: row.source_federation_id,
             sourceFederationDid: row.source_federation_did,
             targetFederationDid: row.target_federation_did,
-            policy: this.decode(row.policy_json),
+            policy: this.decode<Record<string, unknown>>(row.policy_json),
             status: row.status,
             reason: row.reason ?? undefined,
             createdAt: row.created_at,
@@ -2458,7 +2861,7 @@ export class Storage {
         federationDid?: string
     ): FederationPeeringRecord[] {
         const clauses: string[] = [];
-        const params: any[] = [];
+        const params: string[] = [];
 
         if (federationId && federationDid) {
             clauses.push('(source_federation_id = ? OR target_federation_did = ?)');
@@ -2477,18 +2880,18 @@ export class Storage {
         }
 
         const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
-        const rows = this.db.prepare(`
+        const rows = this.db.prepare<string[], FederationPeeringRow>(`
             SELECT * FROM federation_peerings
             ${where}
             ORDER BY updated_at DESC
-        `).all(...params) as any[];
+        `).all(...params);
 
         return rows.map((row) => ({
             peeringId: row.peering_id,
             sourceFederationId: row.source_federation_id,
             sourceFederationDid: row.source_federation_did,
             targetFederationDid: row.target_federation_did,
-            policy: this.decode(row.policy_json),
+            policy: this.decode<Record<string, unknown>>(row.policy_json),
             status: row.status,
             reason: row.reason ?? undefined,
             createdAt: row.created_at,
@@ -2566,7 +2969,7 @@ export class Storage {
     }
 
     getFederationBridge(bridgeId: string): FederationBridgeRecord | undefined {
-        const row = this.db.prepare('SELECT * FROM federation_bridges WHERE bridge_id = ?').get(bridgeId) as any;
+        const row = this.db.prepare<[string], FederationBridgeRow>('SELECT * FROM federation_bridges WHERE bridge_id = ?').get(bridgeId);
         if (!row) return undefined;
         return {
             bridgeId: row.bridge_id,
@@ -2574,7 +2977,7 @@ export class Storage {
             localFederationId: row.local_federation_id,
             localRoomId: row.local_room_id,
             remoteRoomId: row.remote_room_id,
-            rules: this.decode(row.rules_json),
+            rules: this.decode<Record<string, unknown>>(row.rules_json),
             status: row.status,
             eventsIn: row.events_in,
             eventsOut: row.events_out,
@@ -2589,7 +2992,7 @@ export class Storage {
         status?: FederationBridgeStatus
     ): FederationBridgeRecord[] {
         const clauses: string[] = [];
-        const params: any[] = [];
+        const params: string[] = [];
 
         if (federationId) {
             clauses.push('local_federation_id = ?');
@@ -2602,11 +3005,11 @@ export class Storage {
         }
 
         const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
-        const rows = this.db.prepare(`
+        const rows = this.db.prepare<string[], FederationBridgeRow>(`
             SELECT * FROM federation_bridges
             ${where}
             ORDER BY updated_at DESC
-        `).all(...params) as any[];
+        `).all(...params);
 
         return rows.map((row) => ({
             bridgeId: row.bridge_id,
@@ -2614,7 +3017,7 @@ export class Storage {
             localFederationId: row.local_federation_id,
             localRoomId: row.local_room_id,
             remoteRoomId: row.remote_room_id,
-            rules: this.decode(row.rules_json),
+            rules: this.decode<Record<string, unknown>>(row.rules_json),
             status: row.status,
             eventsIn: row.events_in,
             eventsOut: row.events_out,
@@ -2636,11 +3039,11 @@ export class Storage {
         bridgeId: string,
         direction: FederationSyncDirection
     ): FederationSyncCursorRecord | undefined {
-        const row = this.db.prepare(`
+        const row = this.db.prepare<[string, FederationSyncDirection], FederationSyncCursorRow>(`
             SELECT bridge_id, direction, cursor_id, updated_at
             FROM federation_sync_cursor
             WHERE bridge_id = ? AND direction = ?
-        `).get(bridgeId, direction) as any;
+        `).get(bridgeId, direction);
 
         if (!row) return undefined;
         return {
@@ -2692,14 +3095,14 @@ export class Storage {
     }
 
     listFederationSyncLog(bridgeId: string, limit = 100): FederationSyncLogRecord[] {
-        const rows = this.db.prepare(`
+        const rows = this.db.prepare<[string, number], FederationSyncLogRow>(`
             SELECT id, bridge_id, envelope_id, direction, message_type,
                    from_federation_id, to_federation_id, status, error, ts
             FROM federation_sync_log
             WHERE bridge_id = ?
             ORDER BY ts DESC
             LIMIT ?
-        `).all(bridgeId, limit) as any[];
+        `).all(bridgeId, limit);
 
         return rows.map((row) => ({
             id: row.id,
@@ -2723,7 +3126,13 @@ export class Storage {
         lastSyncAt?: number;
     } {
         const where = federationId ? 'WHERE local_federation_id = ?' : '';
-        const row = this.db.prepare(`
+        const row = this.db.prepare<string[], {
+            bridge_count: number;
+            active_bridges: number | null;
+            events_in: number;
+            events_out: number;
+            last_sync_at: number | null;
+        }>(`
             SELECT
                 COUNT(*) AS bridge_count,
                 SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) AS active_bridges,
@@ -2732,7 +3141,7 @@ export class Storage {
                 MAX(last_sync_at) AS last_sync_at
             FROM federation_bridges
             ${where}
-        `).get(...(federationId ? [federationId] : [])) as any;
+        `).get(...(federationId ? [federationId] : []));
 
         return {
             bridgeCount: row?.bridge_count ?? 0,
@@ -2745,7 +3154,7 @@ export class Storage {
 
     // ─── Persona Vault Storage ────────────────────────────────────
 
-    savePersonaVault(vault: any): void {
+    savePersonaVault(vault: PersonaVault | PersonaVaultRecord): void {
         const createdAt = vault.createdAt || Date.now();
         const updatedAt = vault.updatedAt || Date.now();
         this.db.prepare(`
@@ -2762,20 +3171,20 @@ export class Storage {
         );
     }
 
-    getPersonaVault(vaultId: string): any | undefined {
-        const row = this.db.prepare('SELECT data FROM persona_vaults WHERE id = ?').get(vaultId) as any;
+    getPersonaVault(vaultId: string): (PersonaVault & PersonaVaultRecord) | undefined {
+        const row = this.db.prepare<[string], DataBlobRow>('SELECT data FROM persona_vaults WHERE id = ?').get(vaultId);
         if (!row) return undefined;
-        return this.decode(row.data);
+        return this.decode<PersonaVault & PersonaVaultRecord>(row.data);
     }
 
-    getPersonaVaults(ownerDid?: string): any[] {
+    getPersonaVaults(ownerDid?: string): Array<PersonaVault & PersonaVaultRecord> {
         const rows = ownerDid
-            ? this.db.prepare('SELECT data FROM persona_vaults WHERE owner_did = ? ORDER BY updated_at DESC').all(ownerDid) as any[]
-            : this.db.prepare('SELECT data FROM persona_vaults ORDER BY updated_at DESC').all() as any[];
-        return rows.map((r) => this.decode(r.data));
+            ? this.db.prepare<[string], DataBlobRow>('SELECT data FROM persona_vaults WHERE owner_did = ? ORDER BY updated_at DESC').all(ownerDid)
+            : this.db.prepare<[], DataBlobRow>('SELECT data FROM persona_vaults ORDER BY updated_at DESC').all();
+        return rows.map((r) => this.decode<PersonaVault & PersonaVaultRecord>(r.data));
     }
 
-    upsertPersonaNode(node: any): void {
+    upsertPersonaNode(node: PersonaNode | PersonaNodeRecord): void {
         this.db.prepare(`
             INSERT OR REPLACE INTO persona_nodes
             (
@@ -2817,10 +3226,10 @@ export class Storage {
         );
     }
 
-    getPersonaNode(nodeId: string): any | undefined {
-        const row = this.db.prepare('SELECT data FROM persona_nodes WHERE id = ?').get(nodeId) as any;
+    getPersonaNode(nodeId: string): PersonaNode | undefined {
+        const row = this.db.prepare<[string], DataBlobRow>('SELECT data FROM persona_nodes WHERE id = ?').get(nodeId);
         if (!row) return undefined;
-        return this.decode(row.data);
+        return this.decode<PersonaNode>(row.data);
     }
 
     listPersonaNodes(
@@ -2832,9 +3241,9 @@ export class Storage {
             types?: string[];
             tags?: string[];
         } = {}
-    ): any[] {
+    ): PersonaNode[] {
         const clauses: string[] = ['vault_id = ?'];
-        const params: any[] = [vaultId];
+        const params: string[] = [vaultId];
 
         if (!options.includeDeleted) {
             clauses.push('deleted_at IS NULL');
@@ -2859,32 +3268,32 @@ export class Storage {
         }
 
         const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
-        const rows = this.db.prepare(`
+        const rows = this.db.prepare<string[], DataBlobRow>(`
             SELECT data
             FROM persona_nodes
             ${where}
             ORDER BY updated_at DESC
-        `).all(...params) as any[];
+        `).all(...params);
 
-        return rows.map((r) => this.decode(r.data));
+        return rows.map((r) => this.decode<PersonaNode>(r.data));
     }
 
     searchPersonaNodes(vaultId: string, query: string, limit = 20): Array<{ id: string; score: number }> {
         try {
-            const rows = this.db.prepare(`
+            const rows = this.db.prepare<[string, string, number], { node_id: string; rank: number }>(`
                 SELECT node_id, bm25(persona_fts) AS rank
                 FROM persona_fts
                 WHERE vault_id = ? AND persona_fts MATCH ?
                 ORDER BY rank
                 LIMIT ?
-            `).all(vaultId, query, limit) as any[];
+            `).all(vaultId, query, limit);
 
             return rows.map((row) => ({
                 id: row.node_id,
                 score: Math.max(0, 1 / (1 + Math.abs(row.rank || 1))),
             }));
         } catch {
-            const rows = this.db.prepare(`
+            const rows = this.db.prepare<[string, string, string, string, number], { id: string; title: string; content: string }>(`
                 SELECT id, title, content
                 FROM persona_nodes
                 WHERE vault_id = ? AND deleted_at IS NULL AND (
@@ -2892,7 +3301,7 @@ export class Storage {
                 )
                 ORDER BY updated_at DESC
                 LIMIT ?
-            `).all(vaultId, `%${query}%`, `%${query}%`, `%${query}%`, limit) as any[];
+            `).all(vaultId, `%${query}%`, `%${query}%`, `%${query}%`, limit);
 
             return rows.map((row) => ({
                 id: row.id,
@@ -2909,7 +3318,7 @@ export class Storage {
         `).run(deletedAt, Date.now(), nodeId);
     }
 
-    upsertPersonaEdge(edge: any): void {
+    upsertPersonaEdge(edge: PersonaEdge | PersonaEdgeRecord): void {
         this.db.prepare(`
             INSERT OR REPLACE INTO persona_edges
             (
@@ -2945,20 +3354,20 @@ export class Storage {
         );
     }
 
-    getPersonaEdge(edgeId: string): any | undefined {
-        const row = this.db.prepare('SELECT data FROM persona_edges WHERE id = ?').get(edgeId) as any;
+    getPersonaEdge(edgeId: string): PersonaEdge | undefined {
+        const row = this.db.prepare<[string], DataBlobRow>('SELECT data FROM persona_edges WHERE id = ?').get(edgeId);
         if (!row) return undefined;
-        return this.decode(row.data);
+        return this.decode<PersonaEdge>(row.data);
     }
 
-    listPersonaEdges(vaultId: string): any[] {
-        const rows = this.db.prepare(`
+    listPersonaEdges(vaultId: string): PersonaEdge[] {
+        const rows = this.db.prepare<[string], DataBlobRow>(`
             SELECT data
             FROM persona_edges
             WHERE vault_id = ?
             ORDER BY updated_at DESC
-        `).all(vaultId) as any[];
-        return rows.map((r) => this.decode(r.data));
+        `).all(vaultId);
+        return rows.map((r) => this.decode<PersonaEdge>(r.data));
     }
 
     softDeletePersonaEdge(edgeId: string, deletedAt = Date.now()): void {
@@ -2969,7 +3378,7 @@ export class Storage {
         `).run(deletedAt, Date.now(), edgeId);
     }
 
-    upsertPersonaHyperEdge(edge: any): void {
+    upsertPersonaHyperEdge(edge: PersonaHyperEdge | PersonaHyperEdgeRecord): void {
         this.db.prepare(`
             INSERT OR REPLACE INTO persona_hyperedges
             (
@@ -2995,17 +3404,17 @@ export class Storage {
         );
     }
 
-    listPersonaHyperEdges(vaultId: string): any[] {
-        const rows = this.db.prepare(`
+    listPersonaHyperEdges(vaultId: string): PersonaHyperEdge[] {
+        const rows = this.db.prepare<[string], DataBlobRow>(`
             SELECT data
             FROM persona_hyperedges
             WHERE vault_id = ?
             ORDER BY updated_at DESC
-        `).all(vaultId) as any[];
-        return rows.map((r) => this.decode(r.data));
+        `).all(vaultId);
+        return rows.map((r) => this.decode<PersonaHyperEdge>(r.data));
     }
 
-    upsertPersonaCrdtDoc(doc: any): void {
+    upsertPersonaCrdtDoc(doc: PersonaCrdtDocRecord): void {
         this.db.prepare(`
             INSERT OR REPLACE INTO persona_crdt_docs
             (doc_id, vault_id, domain, data_json, clock_json, updated_at)
@@ -3020,19 +3429,19 @@ export class Storage {
         );
     }
 
-    getPersonaCrdtDoc(docId: string): any | undefined {
-        const row = this.db.prepare(`
+    getPersonaCrdtDoc(docId: string): PersonaCrdtDocRecord | undefined {
+        const row = this.db.prepare<[string], PersonaCrdtDocRow>(`
             SELECT doc_id, vault_id, domain, data_json, clock_json, updated_at
             FROM persona_crdt_docs
             WHERE doc_id = ?
-        `).get(docId) as any;
+        `).get(docId);
         if (!row) return undefined;
         return {
             docId: row.doc_id,
             vaultId: row.vault_id,
             domain: row.domain,
-            data: this.decode(row.data_json),
-            clock: this.decode(row.clock_json),
+            data: this.decode<Record<string, unknown>>(row.data_json),
+            clock: this.decode<Record<string, number>>(row.clock_json),
             updatedAt: row.updated_at,
         };
     }
@@ -3069,11 +3478,11 @@ export class Storage {
     }
 
     deletePersonaEmbedding(nodeId: string): void {
-        const row = this.db.prepare(`
+        const row = this.db.prepare<[string], { vec_rowid: number | null }>(`
             SELECT vec_rowid
             FROM persona_embeddings
             WHERE node_id = ?
-        `).get(nodeId) as any;
+        `).get(nodeId);
         if (row?.vec_rowid) {
             try {
                 this.db.prepare('DELETE FROM persona_vec WHERE rowid = ?').run(row.vec_rowid);
@@ -3085,13 +3494,13 @@ export class Storage {
     }
 
     getPersonaEmbedding(nodeId: string): PersonaEmbeddingRecord | undefined {
-        const row = this.db.prepare(`
+        const row = this.db.prepare<[string], PersonaEmbeddingRow>(`
             SELECT node_id, vault_id, model, dim, data_json, updated_at, vec_rowid
             FROM persona_embeddings
             WHERE node_id = ?
-        `).get(nodeId) as any;
+        `).get(nodeId);
         if (!row) return undefined;
-        const parsed = row.data_json ? this.decode(row.data_json) : {};
+        const parsed = row.data_json ? this.decode<{ vector?: number[] }>(row.data_json) : {};
         return {
             nodeId: row.node_id,
             vaultId: row.vault_id,
@@ -3109,16 +3518,16 @@ export class Storage {
         limit = 20
     ): Array<{ nodeId: string; distance: number; score: number }> {
         const query = `[${vector.join(',')}]`;
-        let rows: any[] = [];
+        let rows: Array<{ node_id: string; distance: number }> = [];
         try {
-            rows = this.db.prepare(`
+            rows = this.db.prepare<[string, string, number], { node_id: string; distance: number }>(`
                 SELECT e.node_id, v.distance
                 FROM persona_vec v
                 JOIN persona_embeddings e ON e.vec_rowid = v.rowid
                 WHERE e.vault_id = ? AND v.embedding MATCH ?
                 ORDER BY v.distance ASC
                 LIMIT ?
-            `).all(vaultId, query, limit) as any[];
+            `).all(vaultId, query, limit);
         } catch {
             return [];
         }
@@ -3129,7 +3538,7 @@ export class Storage {
         }));
     }
 
-    savePersonaCapability(capability: any): void {
+    savePersonaCapability(capability: PersonaCapabilityRecord): void {
         this.db.prepare(`
             INSERT OR REPLACE INTO persona_capabilities
             (
@@ -3176,20 +3585,20 @@ export class Storage {
         `).run(status, revokedAt, reason ?? null, tokenId);
     }
 
-    getPersonaCapabilityByHash(tokenHash: string): any | undefined {
-        const row = this.db.prepare(`
+    getPersonaCapabilityByHash(tokenHash: string): PersonaCapabilityRecord | undefined {
+        const row = this.db.prepare<[string], PersonaCapabilityRow>(`
             SELECT *
             FROM persona_capabilities
             WHERE token_hash = ?
             LIMIT 1
-        `).get(tokenHash) as any;
+        `).get(tokenHash);
         if (!row) return undefined;
         return {
             id: row.id,
             vaultId: row.vault_id,
             serviceDid: row.service_did,
             scope: row.scope,
-            caveats: this.decode(row.caveats_json),
+            caveats: this.decode<CapabilityCaveats & Record<string, unknown>>(row.caveats_json),
             tokenHash: row.token_hash,
             status: row.status,
             issuedAt: row.issued_at,
@@ -3199,20 +3608,20 @@ export class Storage {
         };
     }
 
-    getPersonaCapability(tokenId: string): any | undefined {
-        const row = this.db.prepare(`
+    getPersonaCapability(tokenId: string): PersonaCapabilityRecord | undefined {
+        const row = this.db.prepare<[string], PersonaCapabilityRow>(`
             SELECT *
             FROM persona_capabilities
             WHERE id = ?
             LIMIT 1
-        `).get(tokenId) as any;
+        `).get(tokenId);
         if (!row) return undefined;
         return {
             id: row.id,
             vaultId: row.vault_id,
             serviceDid: row.service_did,
             scope: row.scope,
-            caveats: this.decode(row.caveats_json),
+            caveats: this.decode<CapabilityCaveats & Record<string, unknown>>(row.caveats_json),
             tokenHash: row.token_hash,
             status: row.status,
             issuedAt: row.issued_at,
@@ -3222,19 +3631,19 @@ export class Storage {
         };
     }
 
-    listPersonaCapabilities(vaultId: string): any[] {
-        const rows = this.db.prepare(`
+    listPersonaCapabilities(vaultId: string): PersonaCapabilityRecord[] {
+        const rows = this.db.prepare<[string], PersonaCapabilityRow>(`
             SELECT *
             FROM persona_capabilities
             WHERE vault_id = ?
             ORDER BY issued_at DESC
-        `).all(vaultId) as any[];
+        `).all(vaultId);
         return rows.map((row) => ({
             id: row.id,
             vaultId: row.vault_id,
             serviceDid: row.service_did,
             scope: row.scope,
-            caveats: this.decode(row.caveats_json),
+            caveats: this.decode<CapabilityCaveats & Record<string, unknown>>(row.caveats_json),
             tokenHash: row.token_hash,
             status: row.status,
             issuedAt: row.issued_at,
@@ -3277,13 +3686,13 @@ export class Storage {
     }
 
     listPersonaAccessLogs(vaultId: string, limit = 100): PersonaAccessLogRecord[] {
-        const rows = this.db.prepare(`
+        const rows = this.db.prepare<[string, number], PersonaAccessLogRow>(`
             SELECT *
             FROM persona_access_log
             WHERE vault_id = ?
             ORDER BY ts DESC
             LIMIT ?
-        `).all(vaultId, limit) as any[];
+        `).all(vaultId, limit);
         return rows.map((row) => ({
             id: row.id,
             vaultId: row.vault_id,
@@ -3292,7 +3701,7 @@ export class Storage {
             operation: row.operation,
             resource: row.resource,
             result: row.result,
-            details: row.details_json ? this.decode(row.details_json) : undefined,
+            details: row.details_json ? this.decode<Record<string, unknown>>(row.details_json) : undefined,
             ts: row.ts,
             signature: row.signature ?? undefined,
             signerDid: row.signer_did ?? undefined,
@@ -3301,12 +3710,12 @@ export class Storage {
     }
 
     getPersonaAccessLog(logId: number): PersonaAccessLogRecord | undefined {
-        const row = this.db.prepare(`
+        const row = this.db.prepare<[number], PersonaAccessLogRow>(`
             SELECT *
             FROM persona_access_log
             WHERE id = ?
             LIMIT 1
-        `).get(logId) as any;
+        `).get(logId);
         if (!row) return undefined;
         return {
             id: row.id,
@@ -3316,7 +3725,7 @@ export class Storage {
             operation: row.operation,
             resource: row.resource,
             result: row.result,
-            details: row.details_json ? this.decode(row.details_json) : undefined,
+            details: row.details_json ? this.decode<Record<string, unknown>>(row.details_json) : undefined,
             ts: row.ts,
             signature: row.signature ?? undefined,
             signerDid: row.signer_did ?? undefined,
@@ -3339,17 +3748,17 @@ export class Storage {
     }
 
     getPersonaSyncState(peerDid: string, vaultId: string): PersonaSyncStateRecord | undefined {
-        const row = this.db.prepare(`
+        const row = this.db.prepare<[string, string], PersonaSyncStateRow>(`
             SELECT peer_did, vault_id, cursor_id, clock_json, updated_at
             FROM persona_sync_state
             WHERE peer_did = ? AND vault_id = ?
-        `).get(peerDid, vaultId) as any;
+        `).get(peerDid, vaultId);
         if (!row) return undefined;
         return {
             peerDid: row.peer_did,
             vaultId: row.vault_id,
             cursorId: row.cursor_id,
-            clock: this.decode(row.clock_json),
+            clock: this.decode<Record<string, number>>(row.clock_json),
             updatedAt: row.updated_at,
         };
     }
@@ -3367,12 +3776,12 @@ export class Storage {
     }
 
     hasPersonaSyncApplied(fromDid: string, deltaId: string): boolean {
-        const row = this.db.prepare(`
+        const row = this.db.prepare<[string, string], Record<string, unknown>>(`
             SELECT 1
             FROM persona_sync_applied
             WHERE from_did = ? AND delta_id = ?
             LIMIT 1
-        `).get(fromDid, deltaId) as any;
+        `).get(fromDid, deltaId);
         return !!row;
     }
 
@@ -3385,12 +3794,12 @@ export class Storage {
     }
 
     getPersonaRetentionState(vaultId: string, domain: string): PersonaRetentionStateRecord | undefined {
-        const row = this.db.prepare(`
+        const row = this.db.prepare<[string, string], PersonaRetentionStateRow>(`
             SELECT vault_id, domain, last_cleanup_at
             FROM persona_retention_state
             WHERE vault_id = ? AND domain = ?
             LIMIT 1
-        `).get(vaultId, domain) as any;
+        `).get(vaultId, domain);
         if (!row) return undefined;
         return {
             vaultId: row.vault_id,
@@ -3401,17 +3810,17 @@ export class Storage {
 
     listPersonaRetentionStates(vaultId?: string): PersonaRetentionStateRecord[] {
         const rows = vaultId
-            ? this.db.prepare(`
+            ? this.db.prepare<[string], PersonaRetentionStateRow>(`
                 SELECT vault_id, domain, last_cleanup_at
                 FROM persona_retention_state
                 WHERE vault_id = ?
                 ORDER BY domain ASC
-            `).all(vaultId) as any[]
-            : this.db.prepare(`
+            `).all(vaultId)
+            : this.db.prepare<[], PersonaRetentionStateRow>(`
                 SELECT vault_id, domain, last_cleanup_at
                 FROM persona_retention_state
                 ORDER BY vault_id ASC, domain ASC
-            `).all() as any[];
+            `).all();
         return rows.map((row) => ({
             vaultId: row.vault_id,
             domain: row.domain,
@@ -3438,18 +3847,18 @@ export class Storage {
         domain: string,
         graphVersion: string
     ): PersonaGraphCacheRecord | undefined {
-        const row = this.db.prepare(`
+        const row = this.db.prepare<[string, string, string], PersonaGraphCacheRow>(`
             SELECT vault_id, domain, graph_version, ppr_blob, updated_at
             FROM persona_graph_cache
             WHERE vault_id = ? AND domain = ? AND graph_version = ?
             LIMIT 1
-        `).get(vaultId, domain, graphVersion) as any;
+        `).get(vaultId, domain, graphVersion);
         if (!row) return undefined;
         return {
             vaultId: row.vault_id,
             domain: row.domain,
             graphVersion: row.graph_version,
-            ppr: this.decode(row.ppr_blob),
+            ppr: this.decode<Record<string, number>>(row.ppr_blob),
             updatedAt: row.updated_at,
         };
     }
@@ -3481,26 +3890,26 @@ export class Storage {
 
     listPersonaMetrics(metric: string, limit = 100, sinceTs?: number): PersonaMetricRecord[] {
         const rows = sinceTs !== undefined
-            ? this.db.prepare(`
+            ? this.db.prepare<[string, number, number], PersonaMetricRow>(`
                 SELECT ts, metric, value, labels_json
                 FROM persona_metrics
                 WHERE metric = ? AND ts >= ?
                 ORDER BY ts DESC
                 LIMIT ?
-            `).all(metric, sinceTs, limit) as any[]
-            : this.db.prepare(`
+            `).all(metric, sinceTs, limit)
+            : this.db.prepare<[string, number], PersonaMetricRow>(`
                 SELECT ts, metric, value, labels_json
                 FROM persona_metrics
                 WHERE metric = ?
                 ORDER BY ts DESC
                 LIMIT ?
-            `).all(metric, limit) as any[];
+            `).all(metric, limit);
 
         return rows.map((row) => ({
             ts: row.ts,
             metric: row.metric,
             value: row.value,
-            labels: row.labels_json ? this.decode(row.labels_json) : undefined,
+            labels: row.labels_json ? this.decode<Record<string, unknown>>(row.labels_json) : undefined,
         }));
     }
 
@@ -3525,12 +3934,12 @@ export class Storage {
     }
 
     getPersonaClaim(claimId: string): PersonaClaimRecord | undefined {
-        const row = this.db.prepare(`
+        const row = this.db.prepare<[string], PersonaClaimRow>(`
             SELECT *
             FROM persona_claims
             WHERE id = ?
             LIMIT 1
-        `).get(claimId) as any;
+        `).get(claimId);
         if (!row) return undefined;
         return {
             id: row.id,
@@ -3552,18 +3961,18 @@ export class Storage {
         options: { includeRevoked?: boolean } = {}
     ): PersonaClaimRecord[] {
         const rows = options.includeRevoked
-            ? this.db.prepare(`
+            ? this.db.prepare<[string], PersonaClaimRow>(`
                 SELECT *
                 FROM persona_claims
                 WHERE vault_id = ?
                 ORDER BY issued_at DESC
-            `).all(vaultId) as any[]
-            : this.db.prepare(`
+            `).all(vaultId)
+            : this.db.prepare<[string], PersonaClaimRow>(`
                 SELECT *
                 FROM persona_claims
                 WHERE vault_id = ? AND status = 'active'
                 ORDER BY issued_at DESC
-            `).all(vaultId) as any[];
+            `).all(vaultId);
         return rows.map((row) => ({
             id: row.id,
             vaultId: row.vault_id,
@@ -3605,39 +4014,39 @@ export class Storage {
     }
 
     getPersonaZkpProof(proofId: string): PersonaZkpProofRecord | undefined {
-        const row = this.db.prepare(`
+        const row = this.db.prepare<[string], PersonaZkpProofRow>(`
             SELECT *
             FROM persona_zkp_proofs
             WHERE id = ?
             LIMIT 1
-        `).get(proofId) as any;
+        `).get(proofId);
         if (!row) return undefined;
         return {
             id: row.id,
             vaultId: row.vault_id,
             circuitId: row.circuit_id,
             proofBlob: row.proof_blob,
-            publicInputs: this.decode(row.public_inputs_json),
-            claimIds: this.decode(row.claim_ids_json),
+            publicInputs: this.decode<Record<string, unknown>>(row.public_inputs_json),
+            claimIds: this.decode<string[]>(row.claim_ids_json),
             createdAt: row.created_at,
             expiresAt: row.expires_at ?? undefined,
         };
     }
 
     listPersonaZkpProofs(vaultId: string): PersonaZkpProofRecord[] {
-        const rows = this.db.prepare(`
+        const rows = this.db.prepare<[string], PersonaZkpProofRow>(`
             SELECT *
             FROM persona_zkp_proofs
             WHERE vault_id = ?
             ORDER BY created_at DESC
-        `).all(vaultId) as any[];
+        `).all(vaultId);
         return rows.map((row) => ({
             id: row.id,
             vaultId: row.vault_id,
             circuitId: row.circuit_id,
             proofBlob: row.proof_blob,
-            publicInputs: this.decode(row.public_inputs_json),
-            claimIds: this.decode(row.claim_ids_json),
+            publicInputs: this.decode<Record<string, unknown>>(row.public_inputs_json),
+            claimIds: this.decode<string[]>(row.claim_ids_json),
             createdAt: row.created_at,
             expiresAt: row.expires_at ?? undefined,
         }));
@@ -3658,33 +4067,33 @@ export class Storage {
     }
 
     getPersonaZkpCircuit(circuitId: string): PersonaZkpCircuitRecord | undefined {
-        const row = this.db.prepare(`
+        const row = this.db.prepare<[string], PersonaZkpCircuitRow>(`
             SELECT *
             FROM persona_zkp_circuits
             WHERE circuit_id = ?
             LIMIT 1
-        `).get(circuitId) as any;
+        `).get(circuitId);
         if (!row) return undefined;
         return {
             circuitId: row.circuit_id,
             version: row.version,
             vkBlob: row.vk_blob ?? undefined,
-            metadata: row.metadata_json ? this.decode(row.metadata_json) : {},
+            metadata: row.metadata_json ? this.decode<Record<string, unknown>>(row.metadata_json) : {},
             active: !!row.active,
         };
     }
 
     listPersonaZkpCircuits(): PersonaZkpCircuitRecord[] {
-        const rows = this.db.prepare(`
+        const rows = this.db.prepare<[], PersonaZkpCircuitRow>(`
             SELECT *
             FROM persona_zkp_circuits
             ORDER BY circuit_id ASC
-        `).all() as any[];
+        `).all();
         return rows.map((row) => ({
             circuitId: row.circuit_id,
             version: row.version,
             vkBlob: row.vk_blob ?? undefined,
-            metadata: row.metadata_json ? this.decode(row.metadata_json) : {},
+            metadata: row.metadata_json ? this.decode<Record<string, unknown>>(row.metadata_json) : {},
             active: !!row.active,
         }));
     }
@@ -3722,11 +4131,11 @@ export class Storage {
         return JSON.stringify(this.toStorable(value));
     }
 
-    private decode(value: string): any {
-        return this.fromStorable(JSON.parse(value));
+    private decode<T = unknown>(value: string): T {
+        return this.fromStorable(JSON.parse(value)) as T;
     }
 
-    private toStorable(value: any): any {
+    private toStorable(value: unknown): unknown {
         if (value instanceof Map) {
             return {
                 __societyType: 'Map',
@@ -3742,8 +4151,8 @@ export class Storage {
         if (Array.isArray(value)) {
             return value.map((v) => this.toStorable(v));
         }
-        if (value && typeof value === 'object') {
-            const out: Record<string, any> = {};
+        if (isPlainObject(value)) {
+            const out: Record<string, unknown> = {};
             for (const [k, v] of Object.entries(value)) {
                 out[k] = this.toStorable(v);
             }
@@ -3752,29 +4161,29 @@ export class Storage {
         return value;
     }
 
-    private fromStorable(value: any): any {
-        if (!value || typeof value !== 'object') {
+    private fromStorable(value: unknown): unknown {
+        if (!isPlainObject(value)) {
             return value;
         }
 
         if (value.__societyType === 'Map' && Array.isArray(value.entries)) {
             return new Map(
-                value.entries.map((entry: [any, any]) => [
-                    this.fromStorable(entry[0]),
-                    this.fromStorable(entry[1]),
-                ])
+                value.entries.map((entry: unknown) => {
+                    const pair = Array.isArray(entry) ? entry : [undefined, undefined];
+                    return [this.fromStorable(pair[0]), this.fromStorable(pair[1])];
+                })
             );
         }
 
         if (value.__societyType === 'Set' && Array.isArray(value.values)) {
-            return new Set(value.values.map((v: any) => this.fromStorable(v)));
+            return new Set(value.values.map((v: unknown) => this.fromStorable(v)));
         }
 
         if (Array.isArray(value)) {
-            return value.map((v) => this.fromStorable(v));
+            return value.map((v: unknown) => this.fromStorable(v));
         }
 
-        const out: Record<string, any> = {};
+        const out: Record<string, unknown> = {};
         for (const [k, v] of Object.entries(value)) {
             out[k] = this.fromStorable(v);
         }

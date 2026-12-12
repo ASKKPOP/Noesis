@@ -281,6 +281,13 @@ export interface ScoreBreakdown {
     final: number;
 }
 
+export type PersonaSyncPayload =
+    | PersonaNode
+    | PersonaEdge
+    | PersonaClaim
+    | ZkProofBundle
+    | Record<string, unknown>;
+
 export interface PersonaSyncOperation {
     type:
         | 'node_upsert'
@@ -292,7 +299,7 @@ export interface PersonaSyncOperation {
         | 'claim_upsert'
         | 'claim_revoke'
         | 'zkp_proof_upsert';
-    payload: Record<string, unknown>;
+    payload: PersonaSyncPayload;
 }
 
 export interface PersonaSyncDelta {

@@ -115,15 +115,15 @@ export class ProactiveWatcher extends EventEmitter {
         // Never respond to system messages (presence, etc.)
         if (envelope.t !== 'chat.msg') return;
 
-        const body = envelope.body as unknown as { text: string };
-        if (!body.text) return;
+        const text = typeof envelope.body.text === 'string' ? envelope.body.text : '';
+        if (!text) return;
 
         // Throttle: respect minimum interval
         const lastTime = this.lastResponse.get(roomId) || 0;
         if (Date.now() - lastTime < this.config.throttleMs) return;
 
         // Run the 5-stage pipeline
-        const decision = await this.evaluate(roomId, body.text, envelope.from.name || envelope.from.did);
+        const decision = await this.evaluate(roomId, text, envelope.from.name || envelope.from.did);
 
         if (decision.shouldRespond && decision.response) {
             // Send the response
@@ -204,8 +204,8 @@ Respond ONLY with valid JSON, no markdown.`
             return {
                 shouldRespond: parsed.shouldRespond === true && relevanceScore >= threshold,
                 relevanceScore,
-                response: parsed.response,
-                reasoning: parsed.reasoning,
+                response: typeof parsed.response === 'string' ? parsed.response : undefined,
+                reasoning: typeof parsed.reasoning === 'string' ? parsed.reasoning : undefined,
                 triggeredBy: trigger.matchedKeywords[0],
             };
         } catch {
@@ -282,7 +282,7 @@ Respond ONLY with valid JSON, no markdown.`
         return json.response;
     }
 
-    private parseJsonResponse(text: string): any {
+    private parseJsonResponse<T = Record<string, unknown>>(text: string): T | null {
         let cleaned = text.replace(/<think>[\s\S]*?<\/think>/g, '').trim();
         cleaned = cleaned.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
         try {

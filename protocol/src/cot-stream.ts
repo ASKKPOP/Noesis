@@ -656,44 +656,36 @@ export class CotStreamEngine extends EventEmitter {
 
     private bindEvents(): void {
         // Handle incoming CoT stream events from other agents
-        this.rooms.on('cot:stream:start', (_roomId: string, envelope: SwpEnvelope) => {
-            const body = envelope.body as unknown as CotStreamStartBody;
-            this.handleRemoteStreamStart(envelope.room, body, envelope.from.did);
+        this.rooms.on('cot:stream:start', (_roomId: string, envelope: SwpEnvelope<CotStreamStartBody>) => {
+            this.handleRemoteStreamStart(envelope.room, envelope.body, envelope.from.did);
         });
 
-        this.rooms.on('cot:stream:token', (_roomId: string, envelope: SwpEnvelope) => {
-            const body = envelope.body as unknown as CotStreamTokenBody;
-            this.handleRemoteToken(body, envelope.from.did);
+        this.rooms.on('cot:stream:token', (_roomId: string, envelope: SwpEnvelope<CotStreamTokenBody>) => {
+            this.handleRemoteToken(envelope.body, envelope.from.did);
         });
 
-        this.rooms.on('cot:stream:insight', (_roomId: string, envelope: SwpEnvelope) => {
-            const body = envelope.body as unknown as CotStreamInsightBody;
-            this.handleRemoteInsight(body, envelope.from.did);
+        this.rooms.on('cot:stream:insight', (_roomId: string, envelope: SwpEnvelope<CotStreamInsightBody>) => {
+            this.handleRemoteInsight(envelope.body, envelope.from.did);
         });
 
-        this.rooms.on('cot:stream:question', (_roomId: string, envelope: SwpEnvelope) => {
-            const body = envelope.body as unknown as CotStreamQuestionBody;
-            this.handleRemoteQuestion(body, envelope.from.did);
+        this.rooms.on('cot:stream:question', (_roomId: string, envelope: SwpEnvelope<CotStreamQuestionBody>) => {
+            this.handleRemoteQuestion(envelope.body, envelope.from.did);
         });
 
-        this.rooms.on('cot:stream:answer', (_roomId: string, envelope: SwpEnvelope) => {
-            const body = envelope.body as unknown as CotStreamAnswerBody;
-            this.handleRemoteAnswer(body, envelope.from.did);
+        this.rooms.on('cot:stream:answer', (_roomId: string, envelope: SwpEnvelope<CotStreamAnswerBody>) => {
+            this.handleRemoteAnswer(envelope.body, envelope.from.did);
         });
 
-        this.rooms.on('cot:stream:branch', (_roomId: string, envelope: SwpEnvelope) => {
-            const body = envelope.body as unknown as CotStreamBranchBody;
-            this.handleRemoteBranch(body, envelope.from.did);
+        this.rooms.on('cot:stream:branch', (_roomId: string, envelope: SwpEnvelope<CotStreamBranchBody>) => {
+            this.handleRemoteBranch(envelope.body, envelope.from.did);
         });
 
-        this.rooms.on('cot:stream:merge', (_roomId: string, envelope: SwpEnvelope) => {
-            const body = envelope.body as unknown as CotStreamMergeBody;
-            this.handleRemoteMerge(body, envelope.from.did);
+        this.rooms.on('cot:stream:merge', (_roomId: string, envelope: SwpEnvelope<CotStreamMergeBody>) => {
+            this.handleRemoteMerge(envelope.body, envelope.from.did);
         });
 
-        this.rooms.on('cot:stream:end', (_roomId: string, envelope: SwpEnvelope) => {
-            const body = envelope.body as unknown as CotStreamEndBody;
-            this.handleRemoteStreamEnd(body, envelope.from.did);
+        this.rooms.on('cot:stream:end', (_roomId: string, envelope: SwpEnvelope<CotStreamEndBody>) => {
+            this.handleRemoteStreamEnd(envelope.body, envelope.from.did);
         });
     }
 

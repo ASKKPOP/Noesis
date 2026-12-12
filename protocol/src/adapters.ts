@@ -12,7 +12,7 @@
 
 import express from 'express';
 import { ulid } from 'ulid';
-import { type Storage } from './storage.js';
+import { type Storage, type CocStepRow } from './storage.js';
 import { InputValidator } from './prompt-guard.js';
 import { type CocEngine } from './coc.js';
 import { EventEmitter } from 'events';
@@ -640,7 +640,7 @@ export class AdapterHost extends EventEmitter {
                 kind: s.kind,
                 title: s.title,
                 description: s.description,
-                requirements: s.requirements,
+                requirements: s.requirements_json ? JSON.parse(s.requirements_json) : undefined,
                 timeout_ms: s.timeout_ms,
             })),
             adapter: {
@@ -730,9 +730,7 @@ export class AdapterHost extends EventEmitter {
         }
 
         // Get step info
-        const step = this.storage.db
-            .prepare('SELECT * FROM coc_steps WHERE step_id = ?')
-            .get(step_id) as any;
+        const step = this.storage.getStepRecord(step_id);
 
         if (!step) {
             res.status(404).json({ error: 'Step not found' });
@@ -776,9 +774,7 @@ export class AdapterHost extends EventEmitter {
     private handleGetStep(req: express.Request, res: express.Response): void {
         const step_id = this.getParam(req.params.step_id);
 
-        const step = this.storage.db
-            .prepare('SELECT * FROM coc_steps WHERE step_id = ?')
-            .get(step_id) as any;
+        const step = this.storage.getStepRecord(step_id);
 
         if (!step) {
             res.status(404).json({ error: 'Step not found' });
@@ -847,7 +843,7 @@ export class AdapterHost extends EventEmitter {
 
     private setupEventListeners(): void {
         // Listen for step unlocks to notify matching adapters
-        this.coc.on('step:unlocked', (chainId: string, stepId: string, step: any) => {
+        this.coc.on('step:unlocked', (chainId: string, stepId: string, step: CocStepRow & { requirements?: { capabilities?: string[] } }) => {
             this.notifyMatchingAdapters(step);
         });
 
@@ -864,7 +860,7 @@ export class AdapterHost extends EventEmitter {
         });
     }
 
-    private findMatchingSteps(adapter: AdapterRegistration, limit: number): any[] {
+    private findMatchingSteps(adapter: AdapterRegistration, limit: number): CocStepRow[] {
         // Query for proposed steps matching adapter capabilities
         const kinds = adapter.profile.kinds;
         const specialties = adapter.profile.specialties || [];
@@ -879,10 +875,10 @@ export class AdapterHost extends EventEmitter {
             LIMIT ?
         `;
 
-        return this.storage.db.prepare(query).all(...kinds, limit);
+        return this.storage.db.prepare<unknown[], CocStepRow>(query).all(...kinds, limit);
     }
 
-    private notifyMatchingAdapters(step: any): void {
+    private notifyMatchingAdapters(step: CocStepRow & { requirements?: { capabilities?: string[] } }): void {
         // Find adapters that can handle this step
         for (const [adapterId, adapter] of this.adapters) {
             if (adapter.profile.kinds.includes(step.kind)) {
@@ -902,7 +898,7 @@ export class AdapterHost extends EventEmitter {
         }
     }
 
-    private async sendWebhookNotification(adapter: AdapterRegistration, step: any): Promise<void> {
+    private async sendWebhookNotification(adapter: AdapterRegistration, step: CocStepRow): Promise<void> {
         try {
             await fetch(adapter.profile.endpoint, {
                 method: 'POST',

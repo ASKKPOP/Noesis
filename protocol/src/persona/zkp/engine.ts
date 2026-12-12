@@ -106,12 +106,12 @@ export class PersonaZkpEngine {
     listCircuits(): ZkCircuitDefinition[] {
         const rows = this.storage.listPersonaZkpCircuits?.() || [];
         if (rows.length === 0) return DEFAULT_CIRCUITS;
-        return rows.map((row: any) => ({
+        return rows.map((row) => ({
             circuitId: row.circuitId as ZkCircuitId,
             version: row.version,
             description: String(row.metadata?.description || ''),
-            publicInputs: Array.isArray(row.metadata?.publicInputs) ? row.metadata.publicInputs : [],
-            privateInputs: Array.isArray(row.metadata?.privateInputs) ? row.metadata.privateInputs : [],
+            publicInputs: Array.isArray(row.metadata?.publicInputs) ? (row.metadata.publicInputs as string[]) : [],
+            privateInputs: Array.isArray(row.metadata?.privateInputs) ? (row.metadata.privateInputs as string[]) : [],
             active: !!row.active,
         }));
     }
@@ -206,9 +206,9 @@ export class PersonaZkpEngine {
             return { valid: false, reason: 'Invalid proof MAC', circuitId: bundle.circuitId };
         }
 
-        let payload: any;
+        let payload: { publicInputs?: Record<string, unknown> };
         try {
-            payload = JSON.parse(Buffer.from(payloadEncoded, 'base64url').toString('utf8'));
+            payload = JSON.parse(Buffer.from(payloadEncoded, 'base64url').toString('utf8')) as { publicInputs?: Record<string, unknown> };
         } catch {
             return { valid: false, reason: 'Invalid proof payload', circuitId: bundle.circuitId };
         }
@@ -221,7 +221,7 @@ export class PersonaZkpEngine {
         if (bundle.claimIds.length > 0) {
             const claims = this.storage.listPersonaClaims?.(bundle.vaultId, { includeRevoked: false }) || [];
             if (claims.length > 0) {
-                const claimSet = new Set(claims.map((c: any) => c.id));
+                const claimSet = new Set(claims.map((c) => c.id));
                 for (const claimId of bundle.claimIds) {
                     if (!claimSet.has(claimId)) {
                         return { valid: false, reason: `Claim not active: ${claimId}`, circuitId: bundle.circuitId };

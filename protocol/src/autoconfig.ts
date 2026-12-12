@@ -293,7 +293,7 @@ export class AutoConfigurator {
 
     return {
       type,
-      cloudProvider: type === 'cloud' ? cloudProvider as any : undefined,
+      cloudProvider: type === 'cloud' && cloudProvider !== 'local' ? cloudProvider : undefined,
       hasPublicIP: resources.network.hasPublicIP,
       behindNAT: !resources.network.hasPublicIP,
       canBeRelay
@@ -382,7 +382,8 @@ export class AutoConfigurator {
     return new Promise((resolve, reject) => {
       const server = net.createServer();
       server.listen(0, '127.0.0.1', () => {
-        const port = (server.address() as any).port;
+        const addr = server.address();
+        const port = typeof addr === 'object' && addr !== null ? addr.port : 0;
         server.close(() => resolve(port));
       });
       server.once('error', reject);

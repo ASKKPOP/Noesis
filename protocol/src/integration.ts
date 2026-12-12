@@ -13,18 +13,29 @@ import { ulid } from 'ulid';
 import {
     type FederationEngine,
     type Federation,
+    type FederationMember,
     type FederationPeering,
     type FederationPeeringPolicy
 } from './federation.js';
 import { type RoomManager } from './rooms.js';
-import { type KnowledgePool, type KnowledgeCard, type KnowledgeSpace } from './knowledge.js';
+import { type KnowledgePool, type KnowledgeCard, type KnowledgeId, type KnowledgeSpace } from './knowledge.js';
 import { type CocEngine, type CocChain, type CocStep } from './coc.js';
-import { type SkillsEngine } from './skills/engine.js';
+import { type SkillsEngine, type SkillRuntime } from './skills/engine.js';
 import { type SecurityManager, type SecurityContext } from './security.js';
-import { type Storage } from './storage.js';
+import { type Storage, type CocKnowledgeBindingRow, type CocStepRow } from './storage.js';
 import { type Identity } from './identity.js';
 import { type SwpEnvelope } from './swp.js';
-import { type PersonaVaultEngine, type PersonaSyncDelta } from './persona/index.js';
+import {
+    type PersonaVaultEngine,
+    type PersonaSyncDelta,
+    type PersonaSyncOperation,
+    type PersonaNode,
+    type PersonaEdge,
+    type PersonaClaim,
+    type CapabilityToken,
+    type CapabilityCaveats,
+    type ZkProofBundle,
+} from './persona/index.js';
 import { type CotStreamEngine, type CotInsight } from './cot-stream.js';
 
 // ─── Types ───────────────────────────────────────────────────────
@@ -118,7 +129,7 @@ class IntegrationEngine extends EventEmitter {
         this.personaHooksBound = true;
 
         const publishDelta = async (
-            operations: Array<{ type: any; payload: Record<string, unknown> }>,
+            operations: PersonaSyncOperation[],
             vaultId?: string
         ) => {
             const resolvedVaultId = vaultId || this.storage.getPersonaVaults?.(this.identity.did)?.[0]?.id;
@@ -132,38 +143,38 @@ class IntegrationEngine extends EventEmitter {
                 rooms.map((roomId) =>
                     this.roomManager.sendMessage(
                         roomId,
-                        delta as unknown as Record<string, unknown>,
+                        delta,
                         'persona.sync.delta'
                     )
                 )
             );
         };
 
-        engine.on('persona:memory:added', (node: any) => {
+        engine.on('persona:memory:added', (node: PersonaNode) => {
             publishDelta([{ type: 'node_upsert', payload: node }], node.vaultId).catch(() => {});
         });
-        engine.on('persona:memory:updated', (node: any) => {
+        engine.on('persona:memory:updated', (node: PersonaNode) => {
             publishDelta([{ type: 'node_upsert', payload: node }], node.vaultId).catch(() => {});
         });
-        engine.on('persona:memory:deleted', (evt: any) => {
+        engine.on('persona:memory:deleted', (evt: { nodeId: string; vaultId?: string }) => {
             publishDelta([{ type: 'node_delete', payload: { nodeId: evt.nodeId } }], evt.vaultId).catch(() => {});
         });
-        engine.on('persona:edge:upserted', (edge: any) => {
+        engine.on('persona:edge:upserted', (edge: PersonaEdge) => {
             publishDelta([{ type: 'edge_upsert', payload: edge }], edge.vaultId).catch(() => {});
         });
-        engine.on('persona:capability:revoked', (evt: any) => {
+        engine.on('persona:capability:revoked', (evt: { tokenId: string; reason?: string }) => {
             publishDelta([{ type: 'capability_revoke', payload: { tokenId: evt.tokenId, reason: evt.reason } }]).catch(() => {});
         });
-        engine.on('persona:capability:attenuated', (cap: any) => {
+        engine.on('persona:capability:attenuated', (cap: CapabilityToken) => {
             publishDelta([{ type: 'capability_attenuate', payload: { tokenId: cap.parentTokenId, caveatsPatch: cap.caveats } }], cap.vaultId).catch(() => {});
         });
-        engine.on('persona:claim:issued', (claim: any) => {
+        engine.on('persona:claim:issued', (claim: PersonaClaim) => {
             publishDelta([{ type: 'claim_upsert', payload: claim }], claim.vaultId).catch(() => {});
         });
-        engine.on('persona:claim:revoked', (evt: any) => {
+        engine.on('persona:claim:revoked', (evt: { claimId: string }) => {
             publishDelta([{ type: 'claim_revoke', payload: { claimId: evt.claimId } }]).catch(() => {});
         });
-        engine.on('persona:zkp:generated', (proof: any) => {
+        engine.on('persona:zkp:generated', (proof: ZkProofBundle) => {
             publishDelta([{ type: 'zkp_proof_upsert', payload: proof }], proof.vaultId).catch(() => {});
         });
     }
@@ -195,7 +206,7 @@ class IntegrationEngine extends EventEmitter {
         });
 
         // Hook: CoC step unlocked → notify CoT engine for potential auto-stream
-        this.cocEngine.on('step:unlocked', (chainId: string, stepId: string, step: any) => {
+        this.cocEngine.on('step:unlocked', (chainId: string, stepId: string, step: CocStepRow) => {
             this.emit('cot:step:available', chainId, stepId, step);
         });
     }
@@ -215,7 +226,7 @@ class IntegrationEngine extends EventEmitter {
             visibility?: 'public' | 'private';
             requireInvitation?: boolean;
         }
-    ): Promise<{ room: any; federationRoom: FederationRoom }> {
+    ): Promise<{ room: { room_id: string; name: string }; federationRoom: FederationRoom }> {
         // Verificar se federação existe
         const federation = this.federationEngine.getFederation(federationId);
         if (!federation) {
@@ -312,8 +323,8 @@ class IntegrationEngine extends EventEmitter {
                     did,
                     'Unknown' // Nome será atualizado depois
                 );
-            } catch (err: any) {
-                return { allowed: false, reason: err.message };
+            } catch (err: unknown) {
+                return { allowed: false, reason: (err as Error).message };
             }
         }
 
@@ -475,7 +486,7 @@ class IntegrationEngine extends EventEmitter {
         try {
             await this.roomManager.sendMessage(
                 bridge.remoteRoomId,
-                payload as unknown as Record<string, unknown>,
+                payload,
                 'federation.bridge.sync'
             );
 
@@ -701,9 +712,10 @@ class IntegrationEngine extends EventEmitter {
         knowledgeCardId: string
     ): Promise<void> {
         // Criar link no knowledge graph
+        const targetId: KnowledgeId = artifactId;
         await this.knowledgePool.linkCards(
             knowledgeCardId,
-            artifactId as any, // Artifact como pseudo-card
+            targetId,
             'depends-on',
             0.9
         );
@@ -751,12 +763,12 @@ class IntegrationEngine extends EventEmitter {
      */
     async executeIntegratedSkill(
         skillId: string,
-        inputs: Record<string, any>,
+        inputs: Record<string, unknown>,
         context?: {
             roomId?: string;
             federationId?: string;
         }
-    ): Promise<any> {
+    ): Promise<SkillRuntime> {
         // Criar contexto de segurança
         const securityContext: SecurityContext = {
             identity: this.identity,
@@ -810,9 +822,9 @@ class IntegrationEngine extends EventEmitter {
      * Enriquecer inputs de skill com contexto do sistema
      */
     private async enrichSkillInputs(
-        inputs: Record<string, any>,
+        inputs: Record<string, unknown>,
         context?: { roomId?: string; federationId?: string }
-    ): Promise<Record<string, any>> {
+    ): Promise<Record<string, unknown>> {
         const enriched = { ...inputs };
 
         // Adicionar contexto compartilhado se room especificada
@@ -942,7 +954,7 @@ class IntegrationEngine extends EventEmitter {
         });
 
         // Hook: Federation member joined → Adicionar às rooms
-        this.federationEngine.on('federation:member:joined', async (federationId: string, member: any) => {
+        this.federationEngine.on('federation:member:joined', async (federationId: string, member: FederationMember) => {
             const rooms = this.getFederationRooms(federationId);
             for (const room of rooms) {
                 if (!room.requiresInvitation) {
@@ -985,7 +997,7 @@ class IntegrationEngine extends EventEmitter {
 
         // CoC knowledge bindings
         try {
-            const bindings = this.storage.query(
+            const bindings = this.storage.query<CocKnowledgeBindingRow>(
                 'SELECT coc_id, knowledge_space_id, auto_index_steps, index_artifacts, index_decisions FROM coc_knowledge_bindings'
             );
             for (const row of bindings) {
@@ -1029,7 +1041,7 @@ class IntegrationEngine extends EventEmitter {
             localFederationId: bridge.localFederationId,
             localRoomId: bridge.localRoomId,
             remoteRoomId: bridge.remoteRoomId,
-            rules: bridge.rules as unknown as Record<string, unknown>,
+            rules: bridge.rules,
             status: bridge.status,
             eventsIn: bridge.eventsIn,
             eventsOut: bridge.eventsOut,
@@ -1230,7 +1242,10 @@ class IntegrationEngine extends EventEmitter {
         if (!this.personaVault) return;
 
         if (envelope.t === 'persona.sync.delta') {
-            const body = envelope.body as unknown as PersonaSyncDelta;
+            const body: PersonaSyncDelta = Object.assign(
+                { id: '', vaultId: '', fromDid: envelope.from.did, operations: [], vectorClock: {}, createdAt: envelope.ts },
+                envelope.body
+            );
             const result = await this.personaVault.applySyncDelta(body);
             this.emit('persona:sync:applied', {
                 roomId,
@@ -1318,11 +1333,11 @@ class IntegrationEngine extends EventEmitter {
                     vaultId: snapshot.vaultId,
                     operations: snapshot.nodes.map((node) => ({
                         type: 'node_upsert' as const,
-                        payload: node as unknown as Record<string, unknown>,
+                        payload: node,
                     })),
                     cursor: body.cursor,
                 });
-                await this.roomManager.sendMessage(roomId, delta as unknown as Record<string, unknown>, 'persona.sync.delta');
+                await this.roomManager.sendMessage(roomId, delta, 'persona.sync.delta');
             }
             return;
         }
@@ -1336,18 +1351,22 @@ class IntegrationEngine extends EventEmitter {
         }
 
         if (envelope.t === 'persona.capability.attenuate') {
-            const body = envelope.body as { token_id?: string; caveats_patch?: Record<string, unknown> };
+            const body = envelope.body as { token_id?: string; caveats_patch?: Partial<CapabilityCaveats> };
             if (body.token_id) {
                 await this.personaVault.attenuateCapability({
                     tokenId: body.token_id,
-                    caveatsPatch: (body.caveats_patch || {}) as any,
+                    caveatsPatch: body.caveats_patch || {},
                 });
             }
             return;
         }
 
         if (envelope.t === 'persona.memory.upsert') {
-            const body = envelope.body as any;
+            const body = envelope.body as {
+                vaultId: string;
+                node: PersonaNode;
+                vectorClock?: Record<string, number>;
+            };
             await this.personaVault.applySyncDelta({
                 id: `delta_${envelope.id}`,
                 vaultId: body.vaultId,
@@ -1360,7 +1379,11 @@ class IntegrationEngine extends EventEmitter {
         }
 
         if (envelope.t === 'persona.claim.upsert') {
-            const body = envelope.body as any;
+            const body = envelope.body as {
+                vaultId: string;
+                claim: PersonaClaim;
+                vectorClock?: Record<string, number>;
+            };
             await this.personaVault.applySyncDelta({
                 id: `delta_${envelope.id}`,
                 vaultId: body.vaultId,
@@ -1373,7 +1396,11 @@ class IntegrationEngine extends EventEmitter {
         }
 
         if (envelope.t === 'persona.claim.revoke') {
-            const body = envelope.body as any;
+            const body = envelope.body as {
+                vaultId: string;
+                claimId: string;
+                vectorClock?: Record<string, number>;
+            };
             await this.personaVault.applySyncDelta({
                 id: `delta_${envelope.id}`,
                 vaultId: body.vaultId,
@@ -1386,7 +1413,11 @@ class IntegrationEngine extends EventEmitter {
         }
 
         if (envelope.t === 'persona.zkp.proof') {
-            const body = envelope.body as any;
+            const body = envelope.body as {
+                vaultId: string;
+                proof: ZkProofBundle;
+                vectorClock?: Record<string, number>;
+            };
             await this.personaVault.applySyncDelta({
                 id: `delta_${envelope.id}`,
                 vaultId: body.vaultId,
@@ -1399,7 +1430,11 @@ class IntegrationEngine extends EventEmitter {
         }
 
         if (envelope.t === 'persona.edge.upsert') {
-            const body = envelope.body as any;
+            const body = envelope.body as {
+                vaultId: string;
+                edge: PersonaEdge;
+                vectorClock?: Record<string, number>;
+            };
             await this.personaVault.applySyncDelta({
                 id: `delta_${envelope.id}`,
                 vaultId: body.vaultId,
@@ -1412,7 +1447,11 @@ class IntegrationEngine extends EventEmitter {
         }
 
         if (envelope.t === 'persona.memory.delete') {
-            const body = envelope.body as any;
+            const body = envelope.body as {
+                vaultId: string;
+                nodeId: string;
+                vectorClock?: Record<string, number>;
+            };
             await this.personaVault.applySyncDelta({
                 id: `delta_${envelope.id}`,
                 vaultId: body.vaultId,
@@ -1458,13 +1497,13 @@ export function requireFederationPermission(
     action: 'read' | 'write' | 'execute' | 'admin'
 ) {
     return function (
-        target: any,
+        target: object,
         propertyKey: string,
         descriptor: PropertyDescriptor
     ) {
-        const originalMethod = descriptor.value;
+        const originalMethod = descriptor.value as (...methodArgs: unknown[]) => unknown;
 
-        descriptor.value = async function (...args: any[]) {
+        descriptor.value = async function (...args: unknown[]) {
             // Verificação de permissão seria feita aqui
             // usando o integrationEngine da instância
             return originalMethod.apply(this, args);

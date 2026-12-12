@@ -59,13 +59,19 @@ export type ChannelMessageType =
     | 'consent_response'  // Human → Nous granting/denying
     | 'heartbeat';
 
-export interface ChannelMessage {
+export interface BaseChannelMessage {
     type: ChannelMessageType;
     humanId: string;
     nousDid: string;
     payload: Record<string, unknown>;
     timestamp: number;
 }
+
+export type ChannelMessage =
+    | BaseChannelMessage
+    | WhisperMessage
+    | InterventionMessage
+    | ActivityEvent;
 
 export interface WhisperMessage {
     type: 'whisper';

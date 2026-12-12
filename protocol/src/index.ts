@@ -37,7 +37,7 @@ import { Command } from 'commander';
 import readline from 'readline';
 import { toString as uint8ToString } from 'uint8arrays';
 import { generateIdentity, restoreIdentity, type Identity } from './identity.js';
-import { Storage } from './storage.js';
+import { Storage, type CocStepRow } from './storage.js';
 import { P2PNode } from './p2p.js';
 import { RoomManager } from './rooms.js';
 import { CocEngine } from './coc.js';
@@ -54,8 +54,8 @@ import { IntegrationEngine } from './integration.js';
 import { PersonaVaultEngine } from './persona/index.js';
 import { ProactiveMissionEngine } from './proactive/engine.js';
 import { ProactiveWatcher } from './proactive/watcher.js';
-import type { SwpEnvelope, ChatMsgBody, CocDagNode, Artifact } from './swp.js';
-import { spawn, execSync } from 'child_process';
+import type { SwpEnvelope, ChatMsgBody, PresenceBody, CocDagNode, Artifact } from './swp.js';
+import { spawn, execSync, type ChildProcess } from 'child_process';
 import { fileURLToPath } from 'url';
 import { resolve } from 'path';
 import { realpathSync } from 'fs';
@@ -303,15 +303,15 @@ program
             console.log(`  Identity: ${dim('Not initialized yet. Run:')} ${cyan('npx society')}`);
         }
 
-        const rooms = storage.query('SELECT DISTINCT room_id FROM rooms') as any[];
+        const rooms = storage.query<{ room_id: string }>('SELECT DISTINCT room_id FROM rooms');
         if (rooms.length > 0) {
-            console.log(`  Rooms:    ${rooms.map((r: any) => r.room_id).join(', ')}`);
+            console.log(`  Rooms:    ${rooms.map((r) => r.room_id).join(', ')}`);
         }
 
-        const chains = storage.query('SELECT COUNT(*) as count FROM chains') as any[];
+        const chains = storage.query<{ count: number }>('SELECT COUNT(*) as count FROM chains');
         console.log(`  Chains:   ${chains[0]?.count || 0} total`);
 
-        const steps = storage.query("SELECT COUNT(*) as count FROM steps WHERE status = 'completed'") as any[];
+        const steps = storage.query<{ count: number }>("SELECT COUNT(*) as count FROM steps WHERE status = 'completed'");
         console.log(`  Steps:    ${steps[0]?.count || 0} completed`);
 
         console.log('');
@@ -399,9 +399,9 @@ program
             const child = spawn('npx', args, { stdio: 'inherit', cwd: resolve(realpathSync(fileURLToPath(import.meta.url)), '../../../dashboard') });
             child.on('error', (err) => { console.error('Failed to start dashboard:', err.message); process.exit(1); });
             child.on('exit', (code) => process.exit(code || 0));
-        } catch (err: any) {
+        } catch (err: unknown) {
             console.error('Dashboard not found. Run from the society repo root or install society-dashboard.');
-            console.error(err.message);
+            console.error((err as Error).message);
             process.exit(1);
         }
     });
@@ -594,7 +594,7 @@ worker
         process.stdin.resume();
     });
 
-async function runInitWizard(options: any) {
+async function runInitWizard(options: { quick?: boolean; name?: string; room?: string; template?: string }) {
     const rl = readline.createInterface({
         input: process.stdin,
         output: process.stdout
@@ -883,8 +883,8 @@ async function startNode(options: NodeOptions) {
             if (bootstrapAddrs.length > 0) {
                 console.log(`[bootstrap] Discovered ${bootstrapAddrs.length} bootstrap addresses`);
             }
-        } catch (err: any) {
-            console.warn(`[bootstrap] Discovery unavailable: ${err?.message || 'unknown error'}`);
+        } catch (err: unknown) {
+            console.warn(`[bootstrap] Discovery unavailable: ${(err as Error)?.message || 'unknown error'}`);
             console.warn('[bootstrap] Continuing with local discovery only (mDNS/DHT).');
         }
     }
@@ -1012,8 +1012,8 @@ async function startNode(options: NodeOptions) {
 
     // ─── Event Listeners ────────────────────────────────────────
 
-    rooms.on('chat:message', (_roomId: string, envelope: SwpEnvelope) => {
-        const body = envelope.body as unknown as ChatMsgBody;
+    rooms.on('chat:message', (_roomId: string, envelope: SwpEnvelope<ChatMsgBody>) => {
+        const body = envelope.body;
         const time = new Date(envelope.ts).toLocaleTimeString();
         process.stdout.write('\r\x1b[K');
         
@@ -1024,9 +1024,9 @@ async function startNode(options: NodeOptions) {
         rl.prompt(true);
     });
 
-    rooms.on('presence:update', (_roomId: string, envelope: SwpEnvelope) => {
+    rooms.on('presence:update', (_roomId: string, envelope: SwpEnvelope<Partial<PresenceBody>>) => {
         if (envelope.from.did === identity.did) return; // Skip own presence
-        const body = envelope.body as any;
+        const body = envelope.body;
         if (body.status === 'online') {
             process.stdout.write('\r\x1b[K');
             console.log(`  ${dim('→')} ${green(envelope.from.name)} is online`);
@@ -1065,7 +1065,7 @@ async function startNode(options: NodeOptions) {
         rl.prompt(true);
     });
 
-    coc.on('step:unlocked', (chainId: string, stepId: string, step: any) => {
+    coc.on('step:unlocked', (chainId: string, stepId: string, step: CocStepRow) => {
         process.stdout.write('\r\x1b[K');
         console.log(`  ${bold(yellow('🔓 Step Unlocked'))}: [${stepId}] ${step.title}`);
         rl.prompt(true);
@@ -1125,7 +1125,7 @@ async function startNode(options: NodeOptions) {
 
     rl.prompt();
 
-    let cloudflaredProc: any = null;
+    let cloudflaredProc: ChildProcess | null = null;
 
     // Start relay if requested
     if (options.relay) {
@@ -1254,7 +1254,7 @@ interface CommandContext {
     exporter: CapsuleExporter;
     federation: FederationEngine;
     integration: IntegrationEngine;
-    knowledge?: any; // KnowledgePool if initialized
+    knowledge?: KnowledgePool; // KnowledgePool if initialized
     proactiveWatcher?: ProactiveWatcher;
     roomId: string;
     DEBUG: boolean;
@@ -1536,8 +1536,8 @@ async function handleCommand(input: string, ctx: CommandContext) {
                 // Publish plan
                 await ctx.coc.publishPlan(ctx.roomId, chainId, planResult.dag, `${planResult.provider}/${planResult.model}`);
                 
-            } catch (err: any) {
-                console.error(`  ${red('Error:')} ${err.message}`);
+            } catch (err: unknown) {
+                console.error(`  ${red('Error:')} ${(err as Error).message}`);
             }
             break;
         }
@@ -1560,8 +1560,8 @@ async function handleCommand(input: string, ctx: CommandContext) {
                 const dag = template.generate(goal);
                 await ctx.coc.publishPlan(ctx.roomId, chainId, dag, `template/${templateId}`);
                 
-            } catch (err: any) {
-                console.error(`  ${red('Error:')} ${err.message}`);
+            } catch (err: unknown) {
+                console.error(`  ${red('Error:')} ${(err as Error).message}`);
             }
             break;
         }
@@ -1629,7 +1629,7 @@ async function handleCommand(input: string, ctx: CommandContext) {
                 
                 if (!chainId) {
                     // Try storage
-                    const step = ctx.storage.db.prepare('SELECT chain_id FROM coc_steps WHERE step_id = ?').get(stepId) as any;
+                    const step = ctx.storage.getStepRecord(stepId);
                     if (step) chainId = step.chain_id;
                 }
                 
@@ -1642,8 +1642,8 @@ async function handleCommand(input: string, ctx: CommandContext) {
                 await ctx.coc.submitStep(ctx.roomId, chainId, stepId, status, memo, artifacts);
                 console.log(`  ${green('✓')} Step ${stepId} marked as ${status}`);
                 
-            } catch (err: any) {
-                console.error(`  ${red('Error:')} ${err.message}`);
+            } catch (err: unknown) {
+                console.error(`  ${red('Error:')} ${(err as Error).message}`);
             }
             break;
         }
@@ -1672,7 +1672,9 @@ async function handleCommand(input: string, ctx: CommandContext) {
             const [stepId, decision] = args;
             const notes = args.slice(2).join(' ') || 'Reviewed';
             
-            if (!stepId || !['approved', 'rejected', 'needs_revision'].includes(decision)) {
+            const validDecisions = ['approved', 'rejected', 'needs_revision'] as const;
+            type ReviewDecision = (typeof validDecisions)[number];
+            if (!stepId || !validDecisions.includes(decision as ReviewDecision)) {
                 console.log('  Usage: /review <step_id> <approved|rejected|needs_revision> [notes...]');
                 break;
             }
@@ -1685,7 +1687,7 @@ async function handleCommand(input: string, ctx: CommandContext) {
                 break;
             }
             
-            await ctx.coc.reviewStep(ctx.roomId, chain.chain_id, stepId, decision as any, notes);
+            await ctx.coc.reviewStep(ctx.roomId, chain.chain_id, stepId, decision as ReviewDecision, notes);
             console.log(`  ${green('✓')} Reviewed ${stepId} as ${decision}`);
             break;
         }
@@ -1714,8 +1716,8 @@ async function handleCommand(input: string, ctx: CommandContext) {
                 const outputPath = await ctx.exporter.export(chainId, process.cwd());
                 console.log(`  ${bold(green('✅ Export Complete!'))}`);
                 console.log(`  ${cyan(outputPath)}`);
-            } catch (err: any) {
-                console.error(`  ${red('Export Error:')} ${err.message}`);
+            } catch (err: unknown) {
+                console.error(`  ${red('Export Error:')} ${(err as Error).message}`);
             }
             break;
         }
@@ -1747,12 +1749,12 @@ async function handleCommand(input: string, ctx: CommandContext) {
                 const body = { type: 'artifact.offer', manifest };
                 const swp = await import('./swp.js');
                 const envelope = swp.createEnvelope(
-                    ctx.identity, 'artifact.offer' as any, ctx.roomId, body
+                    ctx.identity, 'artifact.offer', ctx.roomId, body
                 );
                 const data = new TextEncoder().encode(JSON.stringify(envelope));
                 await ctx.p2p.publish(`${ctx.roomId}/artifacts`, data);
-            } catch (err: any) {
-                console.log(`  Error: ${err.message}`);
+            } catch (err: unknown) {
+                console.log(`  Error: ${(err as Error).message}`);
             }
             break;
         }
@@ -1772,8 +1774,8 @@ async function handleCommand(input: string, ctx: CommandContext) {
                         console.log(`    ${f.fileName} (${sizeKB}KB) — ${dim(date)} — CID: ${dim(f.rootCid.slice(0, 12))}...`);
                     }
                 }
-            } catch (err: any) {
-                console.log(`  Error: ${err.message}`);
+            } catch (err: unknown) {
+                console.log(`  Error: ${(err as Error).message}`);
             }
             break;
         }
@@ -1839,7 +1841,7 @@ async function handleCommand(input: string, ctx: CommandContext) {
         }
 
         case '/quit':
-            process.emit('SIGINT' as any, 'SIGINT');
+            process.emit('SIGINT');
             break;
 
         default:

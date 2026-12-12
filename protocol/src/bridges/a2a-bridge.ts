@@ -328,7 +328,7 @@ export class A2ABridge extends EventEmitter {
                     return {
                         jsonrpc: '2.0',
                         id,
-                        result: await this.handleTaskSend(params as unknown as A2ATaskSendParams),
+                        result: await this.handleTaskSend(Object.assign({ id: '', message: { role: 'user' as const, parts: [] } }, params)),
                     };
                 case 'tasks/get':
                     const task = this.getTask(params?.id as string);
@@ -466,7 +466,7 @@ export class A2ABridge extends EventEmitter {
             }
         });
 
-        this.coc.on('step:submitted', (chainId: string, stepId: string, submission: any) => {
+        this.coc.on('step:submitted', (chainId: string, stepId: string, submission: { memo: string; artifacts?: Array<{ artifact_type: string; content?: string }> } | undefined) => {
             for (const mapping of this.taskMappings.values()) {
                 if (mapping.chainId === chainId && submission) {
                     const message = this.stepToA2AMessage(submission);

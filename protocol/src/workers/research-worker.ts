@@ -1,5 +1,6 @@
 import type { SocietyClient } from '../sdk/client.js';
 import type { ResearchWorkerConfig } from '../proactive/types.js';
+import type { Artifact } from '../swp.js';
 
 export class ResearchWorkerNode {
     private timer?: ReturnType<typeof setInterval>;
@@ -90,7 +91,7 @@ export class ResearchWorkerNode {
         let result: {
             status: 'completed' | 'failed' | 'partial';
             output: string;
-            artifacts?: Array<{ artifact_id?: string; artifact_type?: string; content?: string; content_hash?: string }>;
+            artifacts?: Artifact[];
         };
 
         try {
@@ -116,7 +117,7 @@ export class ResearchWorkerNode {
         await this.client.submitStep(step.id, {
             status: result.status,
             output: result.output,
-            artifacts: result.artifacts as any,
+            artifacts: result.artifacts,
         });
         this.recentlySubmitted.set(step.id, Date.now());
         await this.heartbeat();

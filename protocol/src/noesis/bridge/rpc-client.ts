@@ -62,7 +62,7 @@ export class RPCClient {
         });
     }
 
-    async call(method: string, params?: Record<string, unknown>): Promise<unknown> {
+    async call(method: string, params?: object): Promise<unknown> {
         if (!this.socket) {
             throw new Error('Not connected to brain');
         }
@@ -88,7 +88,7 @@ export class RPCClient {
         });
     }
 
-    notify(method: string, params?: Record<string, unknown>): void {
+    notify(method: string, params?: object): void {
         if (!this.socket) return;
 
         const request: RPCRequest = {

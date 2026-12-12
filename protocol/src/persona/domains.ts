@@ -179,21 +179,21 @@ export function redactByDomainOperation<T extends Record<string, any>>(
         return data;
     }
 
-    const clone: Record<string, any> = { ...data };
+    const clone: Record<string, unknown> = { ...(data as Record<string, unknown>) };
     for (const field of redactionFields) {
         const parts = field.split('.');
         if (parts.length === 1) {
             if (parts[0] in clone) clone[parts[0]] = '[REDACTED]';
             continue;
         }
-        let cursor: any = clone;
+        let cursor: unknown = clone;
         for (let i = 0; i < parts.length - 1; i++) {
-            cursor = cursor?.[parts[i]];
+            cursor = typeof cursor === 'object' && cursor !== null ? (cursor as Record<string, unknown>)[parts[i]] : undefined;
             if (!cursor || typeof cursor !== 'object') break;
         }
         const leaf = parts[parts.length - 1];
         if (cursor && typeof cursor === 'object' && leaf in cursor) {
-            cursor[leaf] = '[REDACTED]';
+            (cursor as Record<string, unknown>)[leaf] = '[REDACTED]';
         }
     }
 

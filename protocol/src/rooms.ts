@@ -191,15 +191,12 @@ export class RoomManager extends EventEmitter {
 
     async sendMessage(
         roomId: string, 
-        textOrBody: string | Record<string, unknown> | any, 
+        textOrBody: string | object, 
         type: MessageType = 'chat.msg'
     ): Promise<SwpEnvelope> {
-        let body: Record<string, unknown>;
-        if (typeof textOrBody === 'string') {
-            body = { text: textOrBody };
-        } else {
-            body = textOrBody as Record<string, unknown>;
-        }
+        const body: object = typeof textOrBody === 'string'
+            ? { text: textOrBody }
+            : textOrBody;
 
         const envelope = createEnvelope(this.identity, type, roomId, body);
         const data = serializeEnvelope(envelope);
@@ -292,7 +289,7 @@ export class RoomManager extends EventEmitter {
             peer_id: this.p2p.getPeerId(),
         };
 
-        const envelope = createEnvelope(this.identity, 'presence.heartbeat', roomId, body as unknown as Record<string, unknown>);
+        const envelope = createEnvelope(this.identity, 'presence.heartbeat', roomId, body);
         const data = serializeEnvelope(envelope);
 
         this.applyEnvelope(envelope, `self:${this.p2p.getPeerId()}`);
@@ -337,7 +334,7 @@ export class RoomManager extends EventEmitter {
     }
 
     async publishAdapterCapabilities(roomId: string, capabilities: AdapterCapabilities & { worker_did?: string }): Promise<void> {
-        await this.sendMessage(roomId, capabilities as Record<string, unknown>, 'adapter.capabilities');
+        await this.sendMessage(roomId, capabilities, 'adapter.capabilities');
     }
 
     async publishMissionEvent(
@@ -547,13 +544,17 @@ export class RoomManager extends EventEmitter {
         }
     }
 
-    private handleChatMessage(envelope: SwpEnvelope): void {
-        const body = envelope.body as unknown as ChatMsgBody;
+    private handleChatMessage(envelope: SwpEnvelope<Partial<ChatMsgBody>>): void {
+        const body = envelope.body;
         const roomId = envelope.room;
+        let text = body.text ?? '';
 
         // Validate chat text against prompt injection
-        if (this.validator && body.text) {
-            try { body.text = this.validator.validateMessage(body.text, envelope.from.did); } catch { /* log but don't block chat */ }
+        if (this.validator && text) {
+            try {
+                text = this.validator.validateMessage(text, envelope.from.did);
+                body.text = text;
+            } catch { /* log but don't block chat */ }
         }
 
         // Store message
@@ -562,7 +563,7 @@ export class RoomManager extends EventEmitter {
             roomId,
             envelope.from.did,
             envelope.from.name,
-            body.text,
+            text,
             body.reply_to ?? null,
             envelope.ts
         );
@@ -573,7 +574,7 @@ export class RoomManager extends EventEmitter {
                 id: envelope.id,
                 sender: envelope.from.did,
                 senderName: envelope.from.name,
-                content: body.text,
+                content: text,
                 timestamp: envelope.ts,
                 roomId,
             };
@@ -586,9 +587,9 @@ export class RoomManager extends EventEmitter {
         this.emit('chat:message', roomId, envelope);
     }
 
-    private handleKnowledgeContextSync(envelope: SwpEnvelope): void {
+    private handleKnowledgeContextSync(envelope: SwpEnvelope<{ data?: unknown }>): void {
         if (!this.knowledgePool) return;
-        const body = envelope.body as unknown as { data: string };
+        const body = envelope.body;
         if (body.data) {
             const data = new TextEncoder().encode(
                 typeof body.data === 'string' ? body.data : JSON.stringify(body.data)
@@ -597,9 +598,9 @@ export class RoomManager extends EventEmitter {
         }
     }
 
-    private handleKnowledgeSync(envelope: SwpEnvelope): void {
+    private handleKnowledgeSync(envelope: SwpEnvelope<{ card?: unknown }>): void {
         if (!this.knowledgePool) return;
-        const body = envelope.body as unknown as { card: string };
+        const body = envelope.body;
         if (body.card) {
             const data = new TextEncoder().encode(
                 typeof body.card === 'string' ? body.card : JSON.stringify(body.card)
@@ -608,15 +609,15 @@ export class RoomManager extends EventEmitter {
         }
     }
 
-    private handlePresenceMessage(envelope: SwpEnvelope): void {
-        const body = envelope.body as unknown as PresenceBody;
+    private handlePresenceMessage(envelope: SwpEnvelope<Partial<PresenceBody>>): void {
+        const body = envelope.body;
         const roomId = envelope.room;
 
         // Update presence in storage
         this.storage.upsertPresence(
             envelope.from.did,
             envelope.from.name,
-            body.status,
+            body.status || 'online',
             body.caps || [],
             body.load ?? null,
             roomId
@@ -728,25 +729,26 @@ export class RoomManager extends EventEmitter {
             this.identity,
             'identity.proof',
             roomId,
-            proof as unknown as Record<string, unknown>
+            proof
         );
         const data = serializeEnvelope(envelope);
         await this.p2p.publish(chatTopic(roomId), data);
     }
 
-    private handleIdentityProof(roomId: string, envelope: SwpEnvelope): void {
-        const proof = envelope.body as unknown as IdentityProof;
+    private handleIdentityProof(roomId: string, envelope: SwpEnvelope<Partial<IdentityProof>>): void {
+        const proof = envelope.body;
         if (!proof.did || !proof.proof) return;
 
-        const result = verifyIdentityProof(proof);
+        const fullProof = proof as IdentityProof;
+        const result = verifyIdentityProof(fullProof);
         if (result.valid) {
             if (!this.verifiedPeers.has(roomId)) {
                 this.verifiedPeers.set(roomId, new Map());
             }
-            this.verifiedPeers.get(roomId)!.set(proof.did, proof);
-            this.emit('identity:verified', { roomId, did: proof.did });
+            this.verifiedPeers.get(roomId)!.set(fullProof.did, fullProof);
+            this.emit('identity:verified', { roomId, did: fullProof.did });
         } else {
-            this.emit('identity:rejected', { roomId, did: proof.did, reason: result.reason });
+            this.emit('identity:rejected', { roomId, did: fullProof.did, reason: result.reason });
         }
     }
 

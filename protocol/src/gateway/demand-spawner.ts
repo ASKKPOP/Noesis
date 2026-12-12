@@ -290,7 +290,9 @@ export class DemandSpawner extends EventEmitter {
             did,
             hostId: `host_${agentId}`,
             roomId: team.roomId,
-            runtime: this.config.defaultRuntime === 'process' ? 'custom' : this.config.defaultRuntime as any,
+            runtime: this.config.defaultRuntime === 'ollama' || this.config.defaultRuntime === 'docker'
+                ? this.config.defaultRuntime
+                : 'custom',
             specialties: role.specialties,
             capabilities: role.capabilities,
             kinds: [role.kind],
@@ -344,8 +346,8 @@ export class DemandSpawner extends EventEmitter {
     /**
      * Execute the team's tasks using Ollama or other runtimes.
      */
-    private async executeTeam(team: SpawnedTeam): Promise<Map<string, any>> {
-        const results = new Map<string, any>();
+    private async executeTeam(team: SpawnedTeam): Promise<Map<string, unknown>> {
+        const results = new Map<string, unknown>();
 
         // Get steps for the chain
         const chain = this.storage.getChain(team.chainId!);
@@ -411,7 +413,7 @@ export class DemandSpawner extends EventEmitter {
     private async executeAgentTask(
         agent: SpawnedAgent,
         goal: string,
-        step: any,
+        step: { title?: string; kind?: string },
         previousContext: string
     ): Promise<string> {
         const prompt = this.buildAgentPrompt(agent, goal, step, previousContext);
@@ -432,7 +434,7 @@ export class DemandSpawner extends EventEmitter {
     private buildAgentPrompt(
         agent: SpawnedAgent,
         goal: string,
-        step: any,
+        step: { title?: string; kind?: string },
         previousContext: string
     ): string {
         const parts = [
@@ -482,7 +484,7 @@ export class DemandSpawner extends EventEmitter {
             throw new Error(`Ollama error: ${response.status} ${response.statusText}`);
         }
 
-        const data = await response.json() as any;
+        const data = await response.json() as { response?: string };
         return data?.response || '';
     }
 
@@ -506,7 +508,7 @@ export class DemandSpawner extends EventEmitter {
             throw new Error(`HTTP agent error: ${response.status}`);
         }
 
-        const data = await response.json() as any;
+        const data = await response.json() as { result?: string; response?: string };
         return data?.result || data?.response || JSON.stringify(data);
     }
 

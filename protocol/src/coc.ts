@@ -326,7 +326,7 @@ export class CocEngine extends EventEmitter {
                 node.title,
                 node.description || null,
                 node.depends_on,
-                node.requirements as unknown as Record<string, unknown> | undefined,
+                node.requirements,
                 node.timeout_ms
             );
         }
@@ -520,9 +520,7 @@ export class CocEngine extends EventEmitter {
         // Record quality score for reputation
         if (this.reputation && body.quality_score !== undefined) {
             // Find the assignee of this step
-            const step = this.storage.db
-                .prepare('SELECT assignee_did FROM coc_steps WHERE step_id = ?')
-                .get(body.step_id) as any;
+            const step = this.storage.getStepRecord(body.step_id);
             
             if (step?.assignee_did) {
                 this.reputation.recordPeerReview(
@@ -727,7 +725,7 @@ export class CocEngine extends EventEmitter {
 
             const deps = JSON.parse(step.depends_on || '[]');
             return deps.every((depId: string) => {
-                const dep = steps.find((s: any) => s.step_id === depId);
+                const dep = steps.find((s) => s.step_id === depId);
                 return dep && (dep.status === 'merged' || dep.status === 'submitted');
             });
         });
@@ -739,12 +737,12 @@ export class CocEngine extends EventEmitter {
 
         // Check if all steps are done
         const terminalStatuses = ['merged', 'submitted', 'rejected', 'cancelled'];
-        const allDone = steps.length > 0 && steps.every((s: any) => 
+        const allDone = steps.length > 0 && steps.every((s) => 
             terminalStatuses.includes(s.status)
         );
 
         if (allDone) {
-            const allSuccessful = steps.every((s: any) => 
+            const allSuccessful = steps.every((s) => 
                 s.status === 'merged' || s.status === 'submitted'
             );
 
@@ -775,9 +773,7 @@ export class CocEngine extends EventEmitter {
             }
 
             // Get current handoff count
-            const step = this.storage.db
-                .prepare('SELECT retry_count FROM coc_steps WHERE step_id = ?')
-                .get(lease.step_id) as any;
+            const step = this.storage.getStepRecord(lease.step_id);
 
             const handoffCount = step?.retry_count || 0;
 
@@ -891,7 +887,7 @@ export class CocEngine extends EventEmitter {
             closed_at: row.closed_at,
             timeout_at: row.timeout_at,
             final_report: row.final_report,
-            steps: steps.map((s: any) => ({
+            steps: steps.map((s) => ({
                 step_id: s.step_id,
                 chain_id: s.chain_id,
                 kind: s.kind,
@@ -922,7 +918,7 @@ export class CocEngine extends EventEmitter {
         
         // Procurar no storage
         try {
-            const row = this.storage.db.prepare('SELECT * FROM coc_steps WHERE step_id = ?').get(stepId) as any;
+            const row = this.storage.getStepRecord(stepId);
             if (row) {
                 return {
                     step_id: row.step_id,

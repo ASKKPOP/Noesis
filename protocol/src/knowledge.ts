@@ -1256,7 +1256,14 @@ Produce a JSON response with these fields:
 Respond ONLY with valid JSON, no markdown.`
             );
 
-            const parsed = this.parseJsonResponse(response);
+            const parsed = this.parseJsonResponse<{
+                contextSummary?: string;
+                activeTopics?: string[];
+                keyConcepts?: string[];
+                decisions?: string[];
+                openQuestions?: string[];
+                recurringThemes?: string[];
+            }>(response);
             if (parsed) {
                 cu.workingMemory.contextWindow = parsed.contextSummary || previousContext;
                 cu.workingMemory.activeTopics = parsed.activeTopics || cu.workingMemory.activeTopics;
@@ -1506,8 +1513,15 @@ Produce a JSON array of knowledge items to store. Each item should have:
 Respond ONLY with a valid JSON array.`
             );
 
-            const parsed = this.parseJsonResponse(response);
-            const items = Array.isArray(parsed) ? parsed : (parsed?.items || []);
+            interface DistilledItem {
+                type?: KnowledgeType;
+                title?: string;
+                content?: string;
+                tags?: string[];
+                confidence?: number;
+            }
+            const parsed = this.parseJsonResponse<DistilledItem[] | { items?: DistilledItem[] }>(response);
+            const items: DistilledItem[] = Array.isArray(parsed) ? parsed : (parsed?.items || []);
 
             for (const item of items.slice(0, 5)) {
                 if (!item.title || !item.content) continue;
@@ -1628,7 +1642,7 @@ Respond ONLY with a valid JSON array. Return empty array [] if nothing useful.`
     /**
      * Parse JSON from LLM response (handles markdown code blocks).
      */
-    private parseJsonResponse(text: string): any {
+    private parseJsonResponse<T = Record<string, unknown>>(text: string): T | null {
         // Strip thinking tags if present
         let cleaned = text.replace(/<think>[\s\S]*?<\/think>/g, '').trim();
         // Strip markdown code blocks
@@ -1754,7 +1768,7 @@ Respond ONLY with a valid JSON array. Return empty array [] if nothing useful.`
         }
 
         const links = this.storage.getKnowledgeLinks?.() || [];
-        this.links = links.map((link: any) => this.normalizeLink(link));
+        this.links = links.map((link) => this.normalizeLink(link));
         // Rebuild link indexes for O(1) graph traversal
         this.linksBySource.clear();
         this.linksByTarget.clear();
@@ -1776,7 +1790,7 @@ Respond ONLY with a valid JSON array. Return empty array [] if nothing useful.`
         }
     }
 
-    private normalizeSpace(rawSpace: any): KnowledgeSpace {
+    private normalizeSpace(rawSpace: Omit<KnowledgeSpace, 'cards'> & { cards?: Set<KnowledgeId> | KnowledgeId[] }): KnowledgeSpace {
         const cards = rawSpace.cards instanceof Set
             ? rawSpace.cards
             : new Set(Array.isArray(rawSpace.cards) ? rawSpace.cards : []);
@@ -1795,7 +1809,7 @@ Respond ONLY with a valid JSON array. Return empty array [] if nothing useful.`
         };
     }
 
-    private normalizeCard(rawCard: any): KnowledgeCard {
+    private normalizeCard(rawCard: Partial<KnowledgeCard> & Pick<KnowledgeCard, 'id' | 'spaceId'>): KnowledgeCard {
         const now = Date.now();
         return {
             ...rawCard,
@@ -1811,7 +1825,7 @@ Respond ONLY with a valid JSON array. Return empty array [] if nothing useful.`
         } as KnowledgeCard;
     }
 
-    private normalizeLink(rawLink: any): KnowledgeLink {
+    private normalizeLink(rawLink: Partial<KnowledgeLink> & Pick<KnowledgeLink, 'id' | 'source' | 'target' | 'type'>): KnowledgeLink {
         return {
             ...rawLink,
             strength: typeof rawLink.strength === 'number' ? rawLink.strength : 0.5

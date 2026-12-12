@@ -1,4 +1,4 @@
-import type { AdapterProfile } from '../swp.js';
+import type { AdapterProfile, Artifact } from '../swp.js';
 
 export type MissionType = 'scientific_research';
 export type MissionTemplateId = 'literature_review_continuous' | 'hypothesis_swarm' | 'research_monitor';
@@ -135,7 +135,7 @@ export interface ResearchWorkerConfig {
     }) => Promise<{
         status: 'completed' | 'failed' | 'partial';
         output: string;
-        artifacts?: Array<{ artifact_id?: string; artifact_type?: string; content?: string; content_hash?: string }>;
+        artifacts?: Artifact[];
     }>;
 }
 

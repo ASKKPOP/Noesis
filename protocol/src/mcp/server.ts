@@ -20,6 +20,87 @@ import {
 } from '@modelcontextprotocol/sdk/types.js';
 import { type SocietyClient } from '../sdk/client.js';
 import { InputValidator, InputValidationError } from '../prompt-guard.js';
+import type { FederationPeeringPolicy, FederationPeeringStatus } from '../federation.js';
+import type { MeshBridgeRules } from '../integration.js';
+import type { MissionTemplateId, ResearchWorkerConfig } from '../proactive/types.js';
+import type { Artifact } from '../swp.js';
+import type {
+    CapabilityCaveats,
+    PersonaDomain,
+    PersonaNodeType,
+    ZkCircuitDefinition,
+    ZkCircuitId,
+    ZkProofBundle,
+} from '../persona/index.js';
+
+interface MCPToolArgs {
+    room_id?: string;
+    goal?: string;
+    result?: string;
+    message?: string;
+    reply_to?: string;
+    notes?: string;
+    content?: string;
+    title?: string;
+    source_federation_id?: string;
+    target_federation_did?: string;
+    policy?: Partial<FederationPeeringPolicy>;
+    federation_id?: string;
+    status?: string;
+    peering_id?: string;
+    local_room_id?: string;
+    remote_room_id?: string;
+    rules?: Partial<MeshBridgeRules>;
+    template?: MissionTemplateId;
+    priority?: 'low' | 'normal' | 'high' | 'critical';
+    cadence_ms?: number;
+    mission_id?: string;
+    reason?: string;
+    host_id?: string;
+    runtime?: ResearchWorkerConfig['runtime'];
+    specialties?: string[];
+    capabilities?: string[];
+    chain_id?: string;
+    step_id?: string;
+    artifacts?: Artifact[];
+    decision?: 'approved' | 'rejected' | 'needs_revision';
+    did?: string;
+    category?: string;
+    output_path?: string;
+    capability_token?: string;
+    zkp_proofs?: ZkProofBundle[];
+    vault_id?: string;
+    domain?: PersonaDomain;
+    type?: PersonaNodeType;
+    tags?: string[];
+    confidence?: number;
+    query?: string;
+    limit?: number;
+    root_node_id?: string;
+    max_depth?: number;
+    key?: string;
+    value?: unknown;
+    service_did?: string;
+    scope?: string;
+    caveats?: CapabilityCaveats;
+    token_id?: string;
+    caveats_patch?: Partial<CapabilityCaveats>;
+    schema?: string;
+    payload?: Record<string, unknown>;
+    subject_did?: string;
+    issuer_did?: string;
+    issuer_signature?: string;
+    expires_at?: number;
+    circuit_id?: ZkCircuitId;
+    private_inputs?: Record<string, unknown>;
+    public_inputs?: Record<string, unknown>;
+    claim_ids?: string[];
+    proof_bundle?: ZkProofBundle;
+    node_ids?: string[];
+    include_neighbors?: boolean;
+    log_id?: number | string;
+    dry_run?: boolean;
+}
 
 export interface MCPServerConfig {
     client: SocietyClient;
@@ -884,8 +965,9 @@ export class SocietyMCPServer {
         ];
     }
 
-    private validateToolArgs(name: string, args: any): any {
-        if (!args) return args;
+    private validateToolArgs(name: string, rawArgs: Record<string, unknown> | undefined): MCPToolArgs {
+        const args: MCPToolArgs = (rawArgs ?? {}) as MCPToolArgs;
+        if (!rawArgs) return args;
         try {
             switch (name) {
                 case 'society_summon':
@@ -916,8 +998,8 @@ export class SocietyMCPServer {
         return args;
     }
 
-    private async handleToolCall(name: string, args: any): Promise<any> {
-        args = this.validateToolArgs(name, args);
+    private async handleToolCall(name: string, rawArgs: Record<string, unknown> | undefined): Promise<unknown> {
+        const args = this.validateToolArgs(name, rawArgs);
         switch (name) {
             case 'society_get_status':
                 return this.handleGetStatus();
@@ -1008,7 +1090,7 @@ export class SocietyMCPServer {
 
     // ─── Tool Handlers ────────────────────────────────────────────
 
-    private async handleGetStatus(): Promise<any> {
+    private async handleGetStatus(): Promise<unknown> {
         return {
             identity: this.client.getIdentity(),
             network: {
@@ -1020,26 +1102,26 @@ export class SocietyMCPServer {
         };
     }
 
-    private async handleJoinRoom(args: any): Promise<any> {
+    private async handleJoinRoom(args: MCPToolArgs): Promise<unknown> {
         await this.client.joinRoom(args.room_id);
         return { success: true, room_id: args.room_id };
     }
 
-    private async handleLeaveRoom(args: any): Promise<any> {
+    private async handleLeaveRoom(args: MCPToolArgs): Promise<unknown> {
         await this.client.leaveRoom(args.room_id);
         return { success: true, room_id: args.room_id };
     }
 
-    private async handleListRooms(): Promise<any> {
+    private async handleListRooms(): Promise<unknown> {
         return { rooms: this.client.getJoinedRooms() };
     }
 
-    private async handleGetPeers(args: any): Promise<any> {
+    private async handleGetPeers(args: MCPToolArgs): Promise<unknown> {
         const peers = await this.client.getPeers(args.room_id);
         return { room_id: args.room_id, peers };
     }
 
-    private async handleRequestPeering(args: any): Promise<any> {
+    private async handleRequestPeering(args: MCPToolArgs): Promise<unknown> {
         const peering = await this.client.createPeering(
             args.source_federation_id,
             args.target_federation_did,
@@ -1048,12 +1130,12 @@ export class SocietyMCPServer {
         return { peering };
     }
 
-    private async handleListPeerings(args: any): Promise<any> {
-        const peerings = this.client.listPeerings(args.federation_id, args.status);
+    private async handleListPeerings(args: MCPToolArgs): Promise<unknown> {
+        const peerings = this.client.listPeerings(args.federation_id, args.status as FederationPeeringStatus | undefined);
         return { peerings };
     }
 
-    private async handleOpenBridge(args: any): Promise<any> {
+    private async handleOpenBridge(args: MCPToolArgs): Promise<unknown> {
         const bridge = await this.client.openBridge(
             args.peering_id,
             args.local_room_id,
@@ -1063,13 +1145,13 @@ export class SocietyMCPServer {
         return { bridge };
     }
 
-    private async handleListBridges(args: any): Promise<any> {
+    private async handleListBridges(args: MCPToolArgs): Promise<unknown> {
         const bridges = this.client.listBridges(args.federation_id);
         const stats = this.client.getMeshStats(args.federation_id);
         return { bridges, stats };
     }
 
-    private async handleSummon(args: any): Promise<any> {
+    private async handleSummon(args: MCPToolArgs): Promise<unknown> {
         const chain = await this.client.summon({
             goal: args.goal,
             roomId: args.room_id,
@@ -1079,7 +1161,7 @@ export class SocietyMCPServer {
         return { chain_id: chain.id, steps: chain.steps.length };
     }
 
-    private async handleStartMission(args: any): Promise<any> {
+    private async handleStartMission(args: MCPToolArgs): Promise<unknown> {
         const mission = await this.client.startMission({
             roomId: args.room_id,
             goal: args.goal,
@@ -1118,32 +1200,32 @@ export class SocietyMCPServer {
         return { mission };
     }
 
-    private async handlePauseMission(args: any): Promise<any> {
+    private async handlePauseMission(args: MCPToolArgs): Promise<unknown> {
         await this.client.pauseMission(args.mission_id);
         return { success: true, mission_id: args.mission_id };
     }
 
-    private async handleResumeMission(args: any): Promise<any> {
+    private async handleResumeMission(args: MCPToolArgs): Promise<unknown> {
         await this.client.resumeMission(args.mission_id);
         return { success: true, mission_id: args.mission_id };
     }
 
-    private async handleStopMission(args: any): Promise<any> {
+    private async handleStopMission(args: MCPToolArgs): Promise<unknown> {
         await this.client.stopMission(args.mission_id, args.reason);
         return { success: true, mission_id: args.mission_id };
     }
 
-    private async handleListMissions(args: any): Promise<any> {
+    private async handleListMissions(args: MCPToolArgs): Promise<unknown> {
         const missions = await this.client.listMissions(args.room_id);
         return { missions };
     }
 
-    private async handleGetSwarmStatus(args: any): Promise<any> {
+    private async handleGetSwarmStatus(args: MCPToolArgs): Promise<unknown> {
         const swarm = await this.client.getSwarmStatus(args.room_id);
         return { swarm };
     }
 
-    private async handleStartResearchSwarm(args: any): Promise<any> {
+    private async handleStartResearchSwarm(args: MCPToolArgs): Promise<unknown> {
         await this.client.startResearchWorker({
             roomId: args.room_id,
             hostId: args.host_id,
@@ -1154,62 +1236,62 @@ export class SocietyMCPServer {
         return { success: true, room_id: args.room_id, host_id: args.host_id };
     }
 
-    private async handleListChains(args: any): Promise<any> {
+    private async handleListChains(args: MCPToolArgs): Promise<unknown> {
         const chains = await this.client.listChains(args.room_id);
         return { chains };
     }
 
-    private async handleGetChain(args: any): Promise<any> {
+    private async handleGetChain(args: MCPToolArgs): Promise<unknown> {
         const chain = await this.client.getChain(args.chain_id);
         return { chain };
     }
 
-    private async handleGetPendingSteps(): Promise<any> {
+    private async handleGetPendingSteps(): Promise<unknown> {
         const steps = await this.client.getPendingSteps();
         return { steps, count: steps.length };
     }
 
-    private async handleSubmitStep(args: any): Promise<any> {
+    private async handleSubmitStep(args: MCPToolArgs): Promise<unknown> {
         await this.client.submitStep(args.step_id, {
-            status: args.status,
+            status: args.status as 'completed' | 'failed' | 'partial',
             output: args.result,
             artifacts: args.artifacts,
         });
         return { success: true, step_id: args.step_id };
     }
 
-    private async handleReviewStep(args: any): Promise<any> {
+    private async handleReviewStep(args: MCPToolArgs): Promise<unknown> {
         await this.client.reviewStep(args.step_id, args.decision, args.notes);
         return { success: true, step_id: args.step_id };
     }
 
-    private async handleCancelChain(args: any): Promise<any> {
+    private async handleCancelChain(args: MCPToolArgs): Promise<unknown> {
         await this.client.cancelChain(args.chain_id, args.reason);
         return { success: true, chain_id: args.chain_id };
     }
 
-    private async handleGetReputation(args: any): Promise<any> {
+    private async handleGetReputation(args: MCPToolArgs): Promise<unknown> {
         const did = args.did || this.client.getIdentity().did;
         const rep = await this.client.getReputation(did);
         return { did, reputation: rep };
     }
 
-    private async handleSendMessage(args: any): Promise<any> {
+    private async handleSendMessage(args: MCPToolArgs): Promise<unknown> {
         await this.client.sendMessage(args.room_id, args.message, args.reply_to);
         return { success: true };
     }
 
-    private async handleListTemplates(args: any): Promise<any> {
+    private async handleListTemplates(args: MCPToolArgs): Promise<unknown> {
         const templates = this.client.listTemplates(args.category);
         return { templates };
     }
 
-    private async handleExportCapsule(args: any): Promise<any> {
+    private async handleExportCapsule(args: MCPToolArgs): Promise<unknown> {
         const path = await this.client.exportCapsule(args.chain_id, args.output_path);
         return { success: true, path };
     }
 
-    private async handlePersonaAddMemory(args: any): Promise<any> {
+    private async handlePersonaAddMemory(args: MCPToolArgs): Promise<unknown> {
         return this.client.addMemory({
             capabilityToken: args.capability_token,
             zkpProofs: args.zkp_proofs,
@@ -1224,7 +1306,7 @@ export class SocietyMCPServer {
         });
     }
 
-    private async handlePersonaSearchMemories(args: any): Promise<any> {
+    private async handlePersonaSearchMemories(args: MCPToolArgs): Promise<unknown> {
         return this.client.queryMemories({
             capabilityToken: args.capability_token,
             zkpProofs: args.zkp_proofs,
@@ -1235,7 +1317,7 @@ export class SocietyMCPServer {
         });
     }
 
-    private async handlePersonaQueryGraph(args: any): Promise<any> {
+    private async handlePersonaQueryGraph(args: MCPToolArgs): Promise<unknown> {
         return this.client.queryGraph({
             capabilityToken: args.capability_token,
             zkpProofs: args.zkp_proofs,
@@ -1247,7 +1329,7 @@ export class SocietyMCPServer {
         });
     }
 
-    private async handlePersonaUpdatePreference(args: any): Promise<any> {
+    private async handlePersonaUpdatePreference(args: MCPToolArgs): Promise<unknown> {
         return this.client.updatePreference({
             capabilityToken: args.capability_token,
             zkpProofs: args.zkp_proofs,
@@ -1259,7 +1341,7 @@ export class SocietyMCPServer {
         });
     }
 
-    private async handlePersonaIssueCapability(args: any): Promise<any> {
+    private async handlePersonaIssueCapability(args: MCPToolArgs): Promise<unknown> {
         return this.client.issueCapability({
             capabilityToken: args.capability_token,
             zkpProofs: args.zkp_proofs,
@@ -1270,7 +1352,7 @@ export class SocietyMCPServer {
         });
     }
 
-    private async handlePersonaRevokeCapability(args: any): Promise<any> {
+    private async handlePersonaRevokeCapability(args: MCPToolArgs): Promise<unknown> {
         await this.client.revokeCapability(args.token_id, args.reason, {
             capabilityToken: args.capability_token,
             zkpProofs: args.zkp_proofs,
@@ -1278,7 +1360,7 @@ export class SocietyMCPServer {
         return { success: true, token_id: args.token_id };
     }
 
-    private async handlePersonaAttenuateCapability(args: any): Promise<any> {
+    private async handlePersonaAttenuateCapability(args: MCPToolArgs): Promise<unknown> {
         const token = await this.client.attenuateCapability(
             args.token_id,
             args.caveats_patch || {},
@@ -1290,7 +1372,7 @@ export class SocietyMCPServer {
         return { token };
     }
 
-    private async handlePersonaIssueClaim(args: any): Promise<any> {
+    private async handlePersonaIssueClaim(args: MCPToolArgs): Promise<unknown> {
         return this.client.issuePersonaClaim({
             capabilityToken: args.capability_token,
             zkpProofs: args.zkp_proofs,
@@ -1304,7 +1386,7 @@ export class SocietyMCPServer {
         });
     }
 
-    private async handlePersonaGenerateZkProof(args: any): Promise<any> {
+    private async handlePersonaGenerateZkProof(args: MCPToolArgs): Promise<unknown> {
         return this.client.generatePersonaZkProof({
             capabilityToken: args.capability_token,
             vaultId: args.vault_id,
@@ -1316,7 +1398,7 @@ export class SocietyMCPServer {
         });
     }
 
-    private async handlePersonaVerifyZkProof(args: any): Promise<any> {
+    private async handlePersonaVerifyZkProof(args: MCPToolArgs): Promise<unknown> {
         return this.client.verifyPersonaZkProof({
             capabilityToken: args.capability_token,
             vaultId: args.vault_id,
@@ -1324,7 +1406,7 @@ export class SocietyMCPServer {
         });
     }
 
-    private async handlePersonaShareSubgraph(args: any): Promise<any> {
+    private async handlePersonaShareSubgraph(args: MCPToolArgs): Promise<unknown> {
         return this.client.shareSubgraph({
             capabilityToken: args.capability_token,
             zkpProofs: args.zkp_proofs,
@@ -1335,14 +1417,14 @@ export class SocietyMCPServer {
         });
     }
 
-    private async handlePersonaGetProfile(args: any): Promise<any> {
+    private async handlePersonaGetProfile(args: MCPToolArgs): Promise<unknown> {
         return this.client.getPersonaProfile(args.vault_id, {
             capabilityToken: args.capability_token,
             zkpProofs: args.zkp_proofs,
         });
     }
 
-    private async handlePersonaVerifyAccessLog(args: any): Promise<any> {
+    private async handlePersonaVerifyAccessLog(args: MCPToolArgs): Promise<unknown> {
         return this.client.verifyPersonaAccessLog({
             logId: Number(args.log_id),
             capabilityToken: args.capability_token,
@@ -1350,7 +1432,7 @@ export class SocietyMCPServer {
         });
     }
 
-    private async handlePersonaRunRetentionSweep(args: any): Promise<any> {
+    private async handlePersonaRunRetentionSweep(args: MCPToolArgs): Promise<unknown> {
         if (this.enableReadOnly) {
             throw new Error('Tool not available in read-only mode: persona_run_retention_sweep');
         }
@@ -1363,7 +1445,7 @@ export class SocietyMCPServer {
         });
     }
 
-    private async handleReadResource(uri: string): Promise<any> {
+    private async handleReadResource(uri: string): Promise<unknown> {
         if (!uri) throw new Error('Resource URI is required');
 
         if (uri === 'persona://profile') {
@@ -1387,9 +1469,9 @@ export class SocietyMCPServer {
         }
 
         if (uri.startsWith('persona://graph/')) {
-            const domain = uri.slice('persona://graph/'.length);
+            const domain = uri.slice('persona://graph/'.length) as PersonaDomain;
             return this.client.queryGraph({
-                domain: domain as any,
+                domain,
                 limit: 200,
             });
         }
@@ -1438,7 +1520,13 @@ export class SocietyMCPServer {
         throw new Error(`Unsupported resource URI: ${uri}`);
     }
 
-    private async handleGetPrompt(name?: string, args: Record<string, string> = {}): Promise<any> {
+    private async handleGetPrompt(name?: string, args: Record<string, string> = {}): Promise<{
+        description: string;
+        messages: Array<{
+            role: 'user' | 'assistant';
+            content: { type: 'text'; text: string };
+        }>;
+    }> {
         switch (name) {
             case 'persona_context': {
                 const profile = await this.client.getPersonaProfile(args.vault_id);
@@ -1495,7 +1583,7 @@ export class SocietyMCPServer {
             }
             case 'persona_zkp_challenge': {
                 const circuits = this.client.listPersonaZkCircuits();
-                const circuit = circuits.find((item: any) => item.circuitId === args.circuit_id);
+                const circuit = circuits.find((item: ZkCircuitDefinition) => item.circuitId === args.circuit_id);
                 if (!circuit) {
                     throw new Error(`Unknown circuit: ${args.circuit_id}`);
                 }
@@ -1523,8 +1611,8 @@ export class SocietyMCPServer {
 
     // ─── Lifecycle ───────────────────────────────────────────────
 
-    async connect(transport: { start?: () => Promise<void>; close?: () => Promise<void> }): Promise<void> {
-        await this.server.connect(transport as any);
+    async connect(transport: Parameters<Server['connect']>[0] | { start?: () => Promise<void>; close?: () => Promise<void> }): Promise<void> {
+        await Reflect.apply(this.server.connect, this.server, [transport]);
     }
 
     async run(): Promise<void> {
