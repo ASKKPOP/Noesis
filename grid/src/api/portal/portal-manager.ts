@@ -124,25 +124,11 @@ export function registerPortalManagerRoutes(
     // read/write routes (which stay on GRID_ADMIN_ENABLED). When disabled the route
     // 503s and the real handler is never wired.
     const portalManagerEnabled = process.env.GRID_PORTAL_MANAGER_ENABLED === 'true';
-    if (!portalManagerEnabled) {
-        app.get('/api/v1/portal-manager/registrations', async (_req, reply) => {
-            reply.code(503);
-            return { error: 'portal_manager_disabled' };
-        });
-        app.get('/api/v1/portal-manager/did-issuance', async (_req, reply) => {
-            reply.code(503);
-            return { error: 'portal_manager_disabled' };
-        });
-        app.get('/api/v1/portal-manager/audit-chain', async (_req, reply) => {
-            reply.code(503);
-            return { error: 'portal_manager_disabled' };
-        });
-        return;
-    }
 
     app.get<{ Querystring: { status?: string } }>(
         '/api/v1/portal-manager/registrations',
         async (req, reply) => {
+            if (!portalManagerEnabled) return reply.code(503).send({ error: 'portal_manager_disabled' });
             // 0. Server-trusted identity + authorization — operatorDid comes from the
             //    validated Portal session (requirePortalSession ran in the central hook),
             //    NOT from headers, and must be an allowlisted operator at tier >= 5.
@@ -238,6 +224,7 @@ export function registerPortalManagerRoutes(
     // existence_did / credential_json / nous did+human_owner are NEVER selected —
     // the only identity-bearing value returned is the intentionally-public civic_did.
     app.get('/api/v1/portal-manager/did-issuance', async (req, reply) => {
+        if (!portalManagerEnabled) return reply.code(503).send({ error: 'portal_manager_disabled' });
         // Identical server-trusted operator gate as the registrations handler.
         if (!(await passOperatorLadder(req, reply, services.operatorAllowlist ?? new Map()))) return;
 
@@ -298,6 +285,7 @@ export function registerPortalManagerRoutes(
     // verbatim from the canonical watchdog snapshot (divergence-based; the SAME
     // signal /health/detailed + system-map.ts use). verify() is NEVER called.
     app.get('/api/v1/portal-manager/audit-chain', async (req, reply) => {
+        if (!portalManagerEnabled) return reply.code(503).send({ error: 'portal_manager_disabled' });
         // Identical server-trusted operator gate as the registrations handler.
         if (!(await passOperatorLadder(req, reply, services.operatorAllowlist ?? new Map()))) return;
 

@@ -105,6 +105,18 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio — 2026-12-12 · Ease-of-use audit Step 4 (part 2): unified Polis page, single-registered Portal-manager handlers, and <code>/worldmap</code> orbital redirect</h2>
+  <p class="sub">Operator: “keep going until tomorrow / without my confirm”. Class C — UI consolidation, redirect retirement, and route handler deduplication (<code>docs/reports/system-site-ease-audit-2026-12-10.md</code> §3–§4; V-9.1).</p>
+  <ul>
+    <li><b>Unified Polis page (§3 User.5)</b>: expanded <code>/portal/polis</code> (<code>dashboard/src/app/portal/polis/page.tsx</code>) into a single server-rendered three-tab Polis page covering <b>Bills</b>, <b>Laws in force</b> (<code>GET /api/v1/governance/laws</code> via <code>parseLaws</code>), and <b>Proposals</b> (<code>GET /api/v1/governance/proposals</code> aggregate summaries, preserving <code>VOTE-05</code> ballot/body privacy and <code>D-V3-48</code> border refusal notices), plus <code>PolisPage.test.tsx</code>.</li>
+    <li><b>Canonical orbital map redirect (§3 User.2 &amp; §4.8)</b>: redirected unlinked <code>/worldmap</code> to <code>/worldmap/orbital</code> and removed the legacy 22×22 isometric tile canvas <code>CyberWorldMap.tsx</code> (<code>D-V3-50</code>), further lowering the ratchet baseline.</li>
+    <li><b>Portal-manager single-registration &amp; operator-me notes (§4.5 &amp; §4.6)</b>: removed the duplicate three-route 503 stub registrations in <code>grid/src/api/portal/portal-manager.ts</code> (evaluating <code>GRID_PORTAL_MANAGER_ENABLED</code> at the top of each real handler like <code>inspections.ts</code> and <code>system-operators.ts</code>) and documented why <code>operator/me/nous</code> and <code>operator/me/quota</code> stay as TENANT-02/03 &amp; border-pass contract surfaces.</li>
+  </ul>
+  <table>
+    <tr><th>V-11 leg</th><th>What and bounds</th><th>Runs</th><th>Shown able to fail</th></tr>
+    <tr><td>TLA+ / Lean / PBT</td><td>Class C (UI/route deduplication, V-9.1); verified by all <code>rig-invariants</code> gates, <code>PolisPage.test.tsx</code>, 184-file <code>dashboard</code> Vitest suite, and 5 <code>portal-manager</code>/<code>operator-me</code> Grid suites</td><td>2 clean each</td><td><code>GRID_PORTAL_MANAGER_ENABLED</code> unset → 503 <code>portal_manager_disabled</code>; border 401 → <code>InsideGridNotice</code></td></tr>
+  </table>
+
   <h2>studio — 2026-12-12 · Ease-of-use audit Step 4: merge admin/Portal duplicates and retire Steward &amp; dev-monitor leftovers</h2>
   <p class="sub">Operator: “keep going until tomorrow / without my confirm”. Class B on pure nav/notification-link specs (<code>P-SYSNAV-01..03</code>, <code>P-NOTIF-01..04</code>) &amp; Class C on UI route redirects/merges (<code>docs/reports/system-site-ease-audit-2026-12-10.md</code> §3–§4, §6 Step 4).</p>
   <ul>

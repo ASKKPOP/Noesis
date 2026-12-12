@@ -2,6 +2,10 @@
  * Phase 39 — GET /api/v1/operator/me/quota
  * Returns per-operator quota usage + limits (D-39-04 / D-39-08).
  * Policy: portal_session_required (D-39-05).
+ *
+ * Kept intentionally (ease-of-use audit §4, 2026-12-12): serves as the TENANT-03 per-operator
+ * quota contract endpoint and D-V3-48 `portal_session_required` vs visitor-pass boundary surface
+ * (exercised by operator-me-quota, citizen-pass, and pass-not-session suites).
  */
 import type { FastifyInstance } from 'fastify';
 import type { GridServices } from '../../server.js';
