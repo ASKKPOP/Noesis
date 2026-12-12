@@ -79,7 +79,7 @@ export interface SpawnedTeam {
     chainId?: string;
     roomId: string;
     status: 'assembling' | 'working' | 'completed' | 'failed' | 'dissolved';
-    results: Map<string, any>;
+    results: Map<string, unknown>;
     createdAt: number;
     completedAt?: number;
 }
@@ -88,7 +88,7 @@ export interface SpawnResult {
     teamId: string;
     chainId: string;
     status: 'completed' | 'failed';
-    results: Record<string, any>;
+    results: Record<string, unknown>;
     agents: Array<{ id: string; role: string; runtime: SpawnRuntime; status: string }>;
     durationMs: number;
 }

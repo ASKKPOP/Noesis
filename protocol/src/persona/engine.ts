@@ -1126,9 +1126,9 @@ export class PersonaVaultEngine extends EventEmitter {
         const docId = `crdt_${input.vaultId}_${input.domain}`;
         const current = this.storage.getPersonaCrdtDoc?.(docId);
         const currentDoc = current?.data
-            ? Automerge.from<Record<string, any>>(current.data as Record<string, any>)
+            ? Automerge.from<Record<string, unknown>>(current.data as Record<string, unknown>)
             : undefined;
-        const merged = mergeDomainDoc(currentDoc, input.patch as Record<string, any>);
+        const merged = mergeDomainDoc(currentDoc, input.patch);
         const mergedClock: Record<string, number> = { ...(current?.clock || {}) };
         for (const [did, counter] of Object.entries(input.clock || {})) {
             mergedClock[did] = Math.max(mergedClock[did] || 0, counter);

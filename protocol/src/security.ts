@@ -66,7 +66,7 @@ export interface AuditEvent {
     resource: string;
     action: string;
     result: 'success' | 'failure' | 'blocked';
-    details: Record<string, any>;
+    details: Record<string, unknown>;
     ip?: string;
     sessionId?: string;
     signature?: string;

@@ -135,6 +135,12 @@ jobs:
       - name: Deploy script guardrails (nous-*, retired steward, nginx --no-deps)
         run: node scripts/check-deploy-script.mjs
 
+      - name: D-V3-40 zone code keys on kind, never template zone names
+        run: node scripts/check-zone-kind-only.mjs
+
+      - name: Dashboard feature-map covers every App Router page.tsx route
+        run: node scripts/check-feature-map.mjs
+
       - name: Every scripts/check-*.mjs gate is run by a workflow
         run: node scripts/check-gates-wired.mjs
 

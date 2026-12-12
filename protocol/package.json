@@ -27,7 +27,7 @@
     "test:benchmark": "vitest run test/benchmark --reporter=verbose",
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",
-    "lint": "tsc --noEmit",
+    "lint": "tsc --noEmit && eslint src/",
     "clean": "rm -rf dist/"
   },
   "dependencies": {

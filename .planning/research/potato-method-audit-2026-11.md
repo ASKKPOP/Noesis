@@ -46,14 +46,14 @@ one exists.
 | Money axiom D-MONEY-01 (memory) | ✅ `check-ledger-b-money` + `check-ousia-money-copy` (2026-12-12) | — |
 | Audit key privacy (memory) | ✅ runtime `FORBIDDEN_KEY_PATTERN` | — |
 | Mock-Pool SQL gap (memory) | ✅ `real-mysql-migrations.yml` | Extend to every new store |
-| Zone code keys on `kind`, never name (D-V3-40, CLAUDE.md) | ❌ prose | Gate: zone-name string literals compared outside the template file |
+| Zone code keys on `kind`, never name (D-V3-40, CLAUDE.md) | ✅ `check-zone-kind-only` across 1,206 product files (2026-12-12) | — |
 | Polis naming (D-V3-31, CLAUDE.md) | ✅ `check-polis-naming` (2026-12-12) | — |
 | No mock/hardcode in product (memory) | ❌ prose. `fork-nous.ts` had a placeholder existence-DID and a stub credential. **Correction:** no production manifest ever carried them, because the fork route's ownership check is also unwired, so production refuses every fork (403). **Fixed 2026-11-23**: both values now come from the civic registry record | Enable forks in production (wire ownership), then ban placeholder DIDs in src |
 | Allowlist baseline re-pin (memory) | ✅ `check-relationship-graph-deps` checks `scripts/broadcast-allowlist-snapshot.json` member set (2026-12-12) | — |
 | nginx force-recreate after deploy (memory) | ✅ `deploy.sh` runs `docker compose … up -d --no-deps --force-recreate nginx` + `check-deploy-script` (2026-12-12) | — |
 | Deploy never includes nous-* (memory) | ✅ `deploy.sh` refuses `steward` and refuses `nous-*` without `NOESIS_ALLOW_NOUS_DEPLOY=1` + remote `BRAIN_HTTP_SECRET` (`check-deploy-script`, 2026-12-12) | — |
 | Wiki updated with every task (memory) | ⚠️ `check-wiki` checks page integrity, not coverage | Gate: a change to a `src/` subsystem must touch its wiki page or say why not |
-| Copied anti-patterns (new) | ✅ **`check-ratchet` (2026-11-23)** + **`grid/eslint.config.cjs` in CI (2026-12-12)** | Lower the baselines as the cleanup lands |
+| Copied anti-patterns (new) | ✅ **`check-ratchet` (2026-11-23)** + **ESLint 9 flat configs across `grid`, `protocol` & `dashboard` in CI (2026-12-12)** | Lower the baselines as the cleanup lands |
 | Brain undefined names / dead code (new) | ✅ **ruff in CI (2026-11-23)** + **`check_mypy_ratchet.py` in CI at `0` errors across 183 files (2026-12-12)** | — |
 
 ## Applied 2026-11-23 (Potato rule 7: block new occurrences first, clean up second)
@@ -80,10 +80,10 @@ one exists.
    lowercase-only were flipped. Grid 4519 pass.
 2. ~~Drop the fork placeholders.~~ **Done 2026-11-23**: the identity and credential come from `civicDidStore.get`; an unknown Civic-DID gets 404 and a missing registry gets 503. **Still open:** production refuses every fork because `checkOperatorOwnsNous` is not wired. The wiki now says so on `civic-architecture.md`.
 3. ~~**ESLint flat config** with `@typescript-eslint` (already installed), carrying the ratchet rules
-   as real lint rules.~~ **Done 2026-12-12.** Added `grid/eslint.config.cjs` (`@typescript-eslint/ban-ts-comment: 'error'`, `@typescript-eslint/no-explicit-any: 'error'`, `no-debugger`, `no-duplicate-case`, `no-unsafe-negation`) so `npm run lint -w grid` runs cleanly on ESLint 9 in `.github/workflows/tests.yml`.
+   as real lint rules.~~ **Done 2026-12-12.** Added `grid/eslint.config.cjs`, `protocol/eslint.config.cjs`, and `dashboard/eslint.config.cjs` (`@typescript-eslint/ban-ts-comment: 'error'`, `@typescript-eslint/no-explicit-any: 'error'`, `no-debugger`, `no-duplicate-case`, `no-unsafe-negation`) so `npm run lint` runs cleanly on ESLint 9 across all three TypeScript workspaces in `.github/workflows/tests.yml` (eliminating the final 13 nested `Record<string, any>` / `Map<string, any>` occurrences in `protocol/src`).
 4. ~~**Replace the allowlist line-count gate** with a member-set snapshot.~~ **Done 2026-12-12.** Replaced `ALLOWLIST_BASELINE_LINES = 1171` in `scripts/check-relationship-graph-deps.mjs` and `grid/test/relationships/allowlist-frozen.test.ts` with `scripts/broadcast-allowlist-snapshot.json` (183 `ALLOWLIST_MEMBERS`, 16 runtime `exports`, and `FORBIDDEN_KEY_PATTERN` source & flags). Comment edits in `broadcast-allowlist.ts` no longer trip CI while any unapproved member/export/regex drift fails immediately.
 5. **Feature map + driver** (`dashboard/feature-map.yaml` with a gate that every `page.tsx` route is
-   listed), and Playwright evidence screenshots per route.
+   listed), and Playwright evidence screenshots per route. **Route inventory gate done 2026-12-12:** added `dashboard/feature-map.yaml` cataloguing all 76 `dashboard/src/app/**/page.tsx` routes (`file`, `route`, `surface`, `auth`, `summary`) and `scripts/check-feature-map.mjs` wired into `.github/workflows/rig-invariants.yml` (42/42 wired gates). Per-route Playwright evidence screenshot driver remains open.
 6. **Property tests** for the economy and settlement invariants (fast-check is already installed),
    and a statechart for the Portal→Polis registration flow.
 7. **Only then** automate the outer loop (agent-merged PRs per category, by revert rate).

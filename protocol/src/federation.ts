@@ -147,7 +147,7 @@ export interface SocialManifest {
         name: string;
         type: 'allow' | 'deny' | 'require';
         resource: string;
-        conditions?: Record<string, any>;
+        conditions?: Record<string, unknown>;
     }>;
     roles: Array<{
         name: string;
@@ -647,7 +647,7 @@ export class FederationEngine extends EventEmitter {
         federation: Federation,
         action: string,
         actorDid: string,
-        context?: Record<string, any>
+        context?: Record<string, unknown>
     ): { allowed: boolean; reason?: string } {
         // Buscar políticas aplicáveis
         const policies = federation.policies.filter(p => 
