@@ -1,27 +1,22 @@
 #!/usr/bin/env node
 /**
  * D-9-08: no client-side graph layout libs. Server emits {x, y}; client reads them.
- * SC#5: grid/src/audit/broadcast-allowlist.ts line count MUST match pre-Phase-9 baseline.
+ * SC#5: grid/src/audit/broadcast-allowlist.ts member set, runtime export surface, and
+ *       FORBIDDEN_KEY_PATTERN MUST match scripts/broadcast-allowlist-snapshot.json.
  *
- * Fails CI if either invariant breaks.
+ * Replaced the brittle line-count stand-in (ALLOWLIST_BASELINE_LINES) on 2026-12-12
+ * (Potato Method audit Recommended Order #4): editing comments or formatting in
+ * broadcast-allowlist.ts no longer trips CI, while adding, removing, or reordering any
+ * allowlisted event, changing the exported surface, or altering FORBIDDEN_KEY_PATTERN
+ * fails with an exact diff.
  *
- * Gate A — D-9-08 runtime-dep allowlist:
- *   Scans dashboard/package.json and grid/package.json for banned graph layout libs.
- *   Fails with an explicit remediation message if any banned lib is found.
- *
- * Gate B — SC#5 broadcast-allowlist.ts line-count invariant:
- *   The weakest of three SC#5 layers (the strongest is allowlist-frozen.test.ts
- *   which asserts ALLOWLIST.size === 18 and no relationship.* members).
- *   This gate catches structural edits (comments, whitespace churn, new exports)
- *   that would not change the array size but would indicate unauthorised edits.
- *
- * Baseline recorded during Plan 06 Task 3 execution:
- *   wc -l grid/src/audit/broadcast-allowlist.ts → 146 lines
+ * Run:     node scripts/check-relationship-graph-deps.mjs
+ * Re-pin:  node scripts/check-relationship-graph-deps.mjs --update  (after sanctioned phase addition)
  */
 
-import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const repoRoot  = resolve(__dirname, '..');
@@ -40,43 +35,9 @@ const TARGETS = [
     resolve(repoRoot, 'grid/package.json'),
 ];
 
-// SC#5 — broadcast-allowlist.ts baseline line count.
-// Updated 2026-04-27 (Phase 13 gap-closure): Phase 12 added proposal.opened + ballot.committed +
-// ballot.revealed + proposal.tallied (+4 entries); Phase 13 added operator.exported (+1 entry).
-// Each addition was approved in its own CONTEXT.md.
-// Update ONLY when a deliberate post-Phase-9 change is made AND the plan-checker
-// approves the amendment of D-9-13. Do NOT update to suppress a failing gate.
-// History: Phase 9 baseline = 147, Phase 10b post-ship = 213, Phase 11 post-ship = 266,
-//          Phase 12 post-ship = 321 (4 governance events), Phase 13 Wave 3 = 321 (operator.exported).
-//          Phase 16 post-ship = 379 (HYPNOS_FORBIDDEN_KEYS + extended FORBIDDEN_KEY_PATTERN +
-//          corrected stub comments for positions 31-32; approved in 16-01-PLAN.md D-16-05).
-//          Phase 20 post-ship = 458 (lore.contributed + lore.cited + LORE_FORBIDDEN_KEYS;
-//          approved in 20-PLAN.md).
-//          Phases 22-46 grew the file to 680 (portal/registry/market/irs/gov additions) without
-//          re-pinning this SC#5 baseline — reconciled here.
-//          Phase 48b post-ship = 701 (LAND-01..05: +5 zoning.*/treasury.* members + comment block;
-//          approved in docs/plans/2026-06-05-civic-land-and-property-design.md).
-//          2026-06-22 = 880: the Economic Reality Loop / Organs / Loop-Wiring programs (Phases 80+,
-//          allowlist 86→120 via due.*/procurement.*/orbital.*/human.approval.*) + W4 model-first
-//          endowment (portal.account_endowed, 121, D-MONEY-09) grew the file via the sanctioned
-//          per-event allowlist-addition mechanism (CLAUDE.md) — re-pinned here.
-//          2026-06-25 = 891: Phase 47 Police v3 (+2: police.complaint_filed, police.investigation_opened)
-//          + comment block (allowlist 121 → 123) — re-pinned via the same sanctioned mechanism.
 const ALLOWLIST_FILE = resolve(repoRoot, 'grid/src/audit/broadcast-allowlist.ts');
-// W-C3 (2026-07-04): +7 lines for orbital.object_upgraded (allowlist 157 → 158). Re-pinned.
-// 2026-07-06: re-pinned 1063 → 1065 to match merged QA commits (+2 lines); allowlist members unchanged.
-// 2026-11-17: +8 lines for zoning.zone_set_changed (allowlist 159 → 160, D-V3-40 free zones). Re-pinned.
-// 2026-11-25: +8 lines for work.stage_changed (allowlist 161 → 162, Work Card). Re-pinned.
-// 2026-11-29: +16 lines for the five immigration.* events (allowlist 162 → 167, D-V3-48). Re-pinned.
-// 2026-12-01: +7 lines for treasury.founding_grant (allowlist 167 → 168, D-MONEY-11 founding base). Re-pinned.
-// 2026-12-04: +8 lines for police.officer_appointed / police.officer_removed (allowlist 168 → 170, D-POL-01). Re-pinned.
-// 2026-12-04: +6 lines for court.jury_drawn / court.verdict (allowlist 170 → 172, D-POL-03). Re-pinned.
-// 2026-12-06: +6 lines for portal.brain_pq_rebind_allowed (allowlist 172 → 173, D-PQC-08). Re-pinned.
-// 2026-12-07: +6 lines for portal.brain_first_key_allowed (allowlist 173 → 174, D-SEC-13). Re-pinned.
-// 2026-12-06: +8 lines for operator.system_operator_added / _removed (allowlist 174 → 176, D-SITE-02). Re-pinned.
-// 2026-12-07: +12 lines for the five D-SITE-03 operator events (allowlist 176 → 181). Re-pinned.
-// 2026-12-08: +7 lines for procurement.design_sent / design_returned (allowlist 181 → 183, D-MONEY-14). Re-pinned.
-const ALLOWLIST_BASELINE_LINES = 1171;
+const SNAPSHOT_FILE  = resolve(repoRoot, 'scripts/broadcast-allowlist-snapshot.json');
+const updateSnapshot = process.argv.includes('--update');
 
 let hadError = false;
 
@@ -103,19 +64,88 @@ for (const target of TARGETS) {
     }
 }
 
-// ── Gate B — SC#5 broadcast-allowlist.ts line-count invariant ────────────────
+// ── Gate B — SC#5 broadcast-allowlist.ts member-set & pattern snapshot ───────
+
+function extractAllowlistFromSource(src) {
+    const startIdx = src.indexOf('export const ALLOWLIST_MEMBERS');
+    if (startIdx === -1) throw new Error('ALLOWLIST_MEMBERS export not found');
+    const openBracket = src.indexOf('[', startIdx);
+    const closeBracket = src.indexOf('\n];', openBracket);
+    if (openBracket === -1 || closeBracket === -1) throw new Error('ALLOWLIST_MEMBERS array bounds not found');
+    const arrayBody = src
+        .slice(openBracket + 1, closeBracket)
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .replace(/\/\/.*$/gm, '');
+    const members = [...arrayBody.matchAll(/['"]([^'"]+)['"]/g)].map((m) => m[1]);
+
+    const exports = [...src.matchAll(/^export\s+(?:const|function)\s+([A-Za-z0-9_]+)/gm)]
+        .map((m) => m[1])
+        .sort();
+
+    const patLine = src.split('\n').find((l) => l.startsWith('export const FORBIDDEN_KEY_PATTERN = /'));
+    const patMatch = patLine?.match(/^export const FORBIDDEN_KEY_PATTERN = \/(.+)\/([a-z]*);$/);
+    if (!patMatch) throw new Error('FORBIDDEN_KEY_PATTERN declaration not found');
+
+    return {
+        members,
+        exports,
+        forbiddenKeyPattern: { source: patMatch[1], flags: patMatch[2] },
+    };
+}
+
+async function loadCurrentAllowlist() {
+    try {
+        const mod = await import(pathToFileURL(ALLOWLIST_FILE).href);
+        return {
+            members: [...mod.ALLOWLIST_MEMBERS],
+            exports: Object.keys(mod).sort(),
+            forbiddenKeyPattern: {
+                source: mod.FORBIDDEN_KEY_PATTERN.source,
+                flags: mod.FORBIDDEN_KEY_PATTERN.flags,
+            },
+        };
+    } catch {
+        return extractAllowlistFromSource(readFileSync(ALLOWLIST_FILE, 'utf8'));
+    }
+}
 
 if (existsSync(ALLOWLIST_FILE)) {
-    const contents  = readFileSync(ALLOWLIST_FILE, 'utf8');
-    const lineCount = contents.split('\n').length;
-    if (lineCount !== ALLOWLIST_BASELINE_LINES) {
-        console.error(`[check-relationship-graph-deps] SC#5 VIOLATION: broadcast-allowlist.ts line count changed.`);
-        console.error(`  baseline: ${ALLOWLIST_BASELINE_LINES} lines`);
-        console.error(`  actual:   ${lineCount} lines`);
-        console.error(`  Phase 9 invariant: broadcast allowlist is frozen (D-9-13). No additions, no structural edits.`);
-        console.error(`  If this is intentional (e.g. a post-Phase-9 plan unfroze it), update ALLOWLIST_BASELINE_LINES`);
-        console.error(`  in this script AND obtain plan-checker approval first.`);
+    const actual = await loadCurrentAllowlist();
+    if (updateSnapshot) {
+        writeFileSync(SNAPSHOT_FILE, JSON.stringify(actual, null, 4) + '\n');
+        console.log(`[check-relationship-graph-deps] Updated ${SNAPSHOT_FILE} (${actual.members.length} members).`);
+    } else if (!existsSync(SNAPSHOT_FILE)) {
+        console.error(`[check-relationship-graph-deps] SC#5 ERROR: snapshot missing at ${SNAPSHOT_FILE}`);
         hadError = true;
+    } else {
+        const expected = JSON.parse(readFileSync(SNAPSHOT_FILE, 'utf8'));
+        const expSet = new Set(expected.members);
+        const actSet = new Set(actual.members);
+        const added = actual.members.filter((m) => !expSet.has(m));
+        const removed = expected.members.filter((m) => !actSet.has(m));
+        const orderChanged =
+            added.length === 0 &&
+            removed.length === 0 &&
+            JSON.stringify(actual.members) !== JSON.stringify(expected.members);
+        const exportsChanged = JSON.stringify(actual.exports) !== JSON.stringify(expected.exports);
+        const patternChanged =
+            actual.forbiddenKeyPattern.source !== expected.forbiddenKeyPattern.source ||
+            actual.forbiddenKeyPattern.flags !== expected.forbiddenKeyPattern.flags;
+
+        if (added.length > 0 || removed.length > 0 || orderChanged || exportsChanged || patternChanged) {
+            console.error('[check-relationship-graph-deps] SC#5 VIOLATION: broadcast-allowlist.ts drifted from snapshot.');
+            if (added.length > 0) console.error(`  added members (${added.length}): ${added.join(', ')}`);
+            if (removed.length > 0) console.error(`  removed members (${removed.length}): ${removed.join(', ')}`);
+            if (orderChanged) console.error('  member order changed without membership delta.');
+            if (exportsChanged) {
+                console.error(`  expected exports: ${expected.exports.join(', ')}`);
+                console.error(`  actual exports:   ${actual.exports.join(', ')}`);
+            }
+            if (patternChanged) console.error('  FORBIDDEN_KEY_PATTERN changed.');
+            console.error('  If a sanctioned phase amended the allowlist, re-pin with:');
+            console.error('    node scripts/check-relationship-graph-deps.mjs --update');
+            hadError = true;
+        }
     }
 } else {
     console.warn(`[check-relationship-graph-deps] SC#5 WARNING: ${ALLOWLIST_FILE} not found; SC#5 gate skipped.`);
@@ -163,5 +193,5 @@ if (!existsSync(CULTURE_DIR)) {
 if (hadError) {
     process.exit(1);
 }
-console.log('[check-relationship-graph-deps] OK — no banned graph libs; broadcast-allowlist.ts at baseline line count.');
+console.log('[check-relationship-graph-deps] OK — no banned graph libs; broadcast-allowlist.ts matches member-set snapshot.');
 process.exit(0);

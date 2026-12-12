@@ -126,6 +126,15 @@ jobs:
       - name: D-MONEY-01 the Portal starts a wallet transfer only where the person chooses the recipient (P-TIP-01)
         run: node scripts/check-portal-transfers.mjs
 
+      - name: D-MONEY-01 no Ousia/USDT money copy in Portal UI
+        run: node scripts/check-ousia-money-copy.mjs
+
+      - name: D-V3-31 Polis naming (<GridName> Polis, never Government/Council/Senate)
+        run: node scripts/check-polis-naming.mjs
+
+      - name: Deploy script guardrails (nous-*, retired steward, nginx --no-deps)
+        run: node scripts/check-deploy-script.mjs
+
       - name: Every scripts/check-*.mjs gate is run by a workflow
         run: node scripts/check-gates-wired.mjs
 

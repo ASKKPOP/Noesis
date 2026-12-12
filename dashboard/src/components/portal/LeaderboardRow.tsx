@@ -1,14 +1,17 @@
 /**
  * LeaderboardRow — single entry in the community leaderboard.
- * Shows rank badge, wallet address, ousia balance, Nous name, Nous contribution score.
+ * Shows rank badge, wallet address, ETH balance (from balance_wei, D-MONEY-01),
+ * Nous name, and Nous contribution score.
  */
 'use client';
+
+import { formatWei } from '@/lib/api/portal-overview';
 
 interface LeaderboardRowProps {
     rank: number;
     did: string;
     eth_address: string | null;
-    ousia: number;
+    balance_wei?: string | number | null;
     nous_name: string | null;
     nous_score: number;
 }
@@ -18,15 +21,12 @@ function truncateAddress(address: string): string {
     return `${address.slice(0, 6)}…${address.slice(-4)}`;
 }
 
-function formatOusia(n: number): string {
-    // ISSUE-009 (2026-07-09): the community API returns `balance_wei`, not `ousia`,
-    // so this prop can arrive undefined until the Phase 66 money-rename wires the
-    // field through. Guard so we render 0 (the real balance) instead of the literal
-    // string "undefined".
-    if (!Number.isFinite(n)) return '0';
-    if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
-    if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
-    return String(n);
+function formatBalanceWei(raw?: string | number | null): string {
+    try {
+        return formatWei(String(raw ?? '0'));
+    } catch {
+        return '0';
+    }
 }
 
 /** Rank badge color: gold (#1), silver (#2), bronze (#3), muted (rest). */
@@ -37,7 +37,7 @@ function rankColor(rank: number): string {
     return 'var(--muted)';
 }
 
-export function LeaderboardRow({ rank, did, eth_address, ousia, nous_name, nous_score }: LeaderboardRowProps) {
+export function LeaderboardRow({ rank, did, eth_address, balance_wei, nous_name, nous_score }: LeaderboardRowProps) {
     const displayAddress = eth_address ?? did.split(':').pop() ?? did;
     const badgeColor = rankColor(rank);
 
@@ -94,7 +94,7 @@ export function LeaderboardRow({ rank, did, eth_address, ousia, nous_name, nous_
                 )}
             </div>
 
-            {/* Ousia */}
+            {/* Balance (ETH from balance_wei, D-MONEY-01) */}
             <div style={{
                 fontFamily: 'var(--mono-portal)',
                 fontSize: 14,
@@ -103,8 +103,8 @@ export function LeaderboardRow({ rank, did, eth_address, ousia, nous_name, nous_
                 textAlign: 'right',
                 flexShrink: 0,
             }}>
-                {formatOusia(ousia)}
-                <div style={{ fontSize: 10, color: 'var(--muted)', fontWeight: 400, marginTop: 2 }}>ousia</div>
+                {formatBalanceWei(balance_wei)}
+                <div style={{ fontSize: 10, color: 'var(--muted)', fontWeight: 400, marginTop: 2 }}>ETH</div>
             </div>
         </div>
     );
