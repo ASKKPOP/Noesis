@@ -105,6 +105,17 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio — 2026-12-12 · Zero <code>inline-id-regex</code> ratchet (<code>2 → 0</code>), cross-package ID-pattern drift guard, <code>quickstart.sh</code> HTTP cookie fix, and Economy wiki sync</h2>
+  <p class="sub">Operator: “keep going until tomorrow / without my confirm”. Class C — shared regex deduplication with drift test, dev script fix, and wiki sync (V-9.1).</p>
+  <ul>
+    <li><b>Eliminated all remaining <code>inline-id-regex</code> violations (<code>2 → 0</code>)</b>: introduced <code>dashboard/src/lib/id-patterns.ts</code> + <code>id-patterns.drift.test.ts</code> (asserting byte-identical source &amp; flags against <code>grid/src/util/id-patterns.ts</code> and <code>grid/src/audit/append-telos-refined.ts</code>), wired <code>selection-store.ts</code>, <code>use-refined-telos-history.ts</code> (fixing its lowercase-only <code>HEX64_RE</code> drift against the case-insensitive Grid producer), and <code>use-firehose-filter.ts</code>, and ratcheted <code>inline-id-regex</code> to <code>0</code> in <code>scripts/ratchet-baseline.json</code>.</li>
+    <li><b>Localhost sign-in &amp; Economy wiki sync</b>: added <code>GRID_COOKIE_SECURE=false</code> to <code>scripts/quickstart.sh</code> so plain-HTTP <code>localhost</code> sessions send their auth cookie, and updated <code>wiki/1-design/economy.md</code> to record that <code>WalletPanel.tsx</code> is now the sole allowed transfer file under <code>P-TIP-01</code>.</li>
+  </ul>
+  <table>
+    <tr><th>V-11 leg</th><th>What and bounds</th><th>Runs</th><th>Shown able to fail</th></tr>
+    <tr><td>TLA+ / Lean / PBT</td><td>Class C (V-9.1); verified by <code>id-patterns.drift.test.ts</code>, <code>selection-store.test.ts</code>, <code>use-refined-telos-history.test.ts</code>, <code>telos-refined-badge.test.tsx</code>, <code>check-ratchet</code> (<code>inline-id-regex: 0</code>), and <code>check-wiki</code></td><td>2 clean each</td><td>case-flag mismatch between dashboard and grid <code>HEX64_RE</code> caught by drift test</td></tr>
+  </table>
+
   <h2>studio — 2026-12-12 · Retire orphaned mainnet-USDT spawn wizard (<code>P-TIP-01</code> sole-allowed transfer tightening) and align Philosophy §8 &amp; Profile with <code>D-MONEY-01</code></h2>
   <p class="sub">Operator: “keep going until tomorrow / without my confirm”. Class A money-transfer gate tightening (<code>P-TIP-01</code> / <code>P-TIP-02</code>, TLA+ N/A per V-9.2 pure function, 10 seeds).</p>
   <ul>

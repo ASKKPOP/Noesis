@@ -23,9 +23,7 @@
  */
 import { useMemo } from 'react';
 import { useFirehose } from '@/app/grid/hooks';
-
-const DIALOGUE_ID_RE = /^[0-9a-f]{16}$/;
-const HEX64_RE = /^[0-9a-f]{64}$/;
+import { DIALOGUE_ID_RE, HEX64_RE } from '@/lib/id-patterns';
 
 interface TelosRefinedPayload {
     did: string;
