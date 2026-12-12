@@ -1,18 +1,9 @@
-'use client';
-
 /**
- * /worldmap — Noēsis Cyber Grid, full-screen isometric city view.
- * 22×22 tile grid with 7 district types, animated packets, matrix rain,
- * pan/zoom, night mode toggle, and district detail panels.
+ * /worldmap — redirects to the canonical orbital Grid Station View (/worldmap/orbital;
+ * ease-of-use audit §3 & §4, D-V3-50).
  */
+import { redirect } from 'next/navigation';
 
-import dynamic from 'next/dynamic';
-
-const CyberWorldMap = dynamic(
-    () => import('@/components/worldmap/CyberWorldMap'),
-    { ssr: false },
-);
-
-export default function WorldmapPage(): React.ReactElement {
-    return <CyberWorldMap />;
+export default function WorldmapPage() {
+    redirect('/worldmap/orbital');
 }

@@ -9,6 +9,10 @@
  * civic_did_registry.existence_did → business_did_registry.civic_did.
  * NOTE: civic_did_registry does NOT have an operator_did column (schema v23–v32);
  * the bridge is brain_tokens (schema v27: operator_did column).
+ *
+ * Kept intentionally (ease-of-use audit §4, 2026-12-12): serves as the TENANT-02 per-operator
+ * fleet-isolation contract endpoint and D-V3-48 `portal_session_required` vs visitor-pass
+ * boundary surface (exercised by operator-me-nous, inside-gate, and pass-not-session suites).
  */
 import type { FastifyInstance } from 'fastify';
 import type { GridServices } from '../../server.js';
