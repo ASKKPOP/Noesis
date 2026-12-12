@@ -170,6 +170,12 @@ impl Brain {
             ..Options::default()
         };
         let Some(raw) = raw else {
+            let options = Options {
+                ollama_schema: noesis_brain::json::parse(&format!(
+                    r#"{{"type":"object","additionalProperties":false,"required":["tasks"],"properties":{{"tasks":{{"type":"array","maxItems":{MAX_DRAFT_STEPS},"items":{{"type":"string","minLength":1,"maxLength":{MAX_STEP_CHARS}}}}}}}}}"#
+                )),
+                ..options
+            };
             let prompt = format!(
                 "Break the goal below into one to four distinct writing tasks, each at most 100 characters. A final review task will be added automatically. You have no tools. The tasks can only make progress within a local written deliverable. If that cannot satisfy the goal, reply {{\"tasks\":[]}}. Otherwise reply only {{\"tasks\":[\"first step\",\"second step\"]}}.\n\nGoal:\n{}",
                 work.goal,
@@ -307,6 +313,8 @@ mod tests {
                 let answer = match calls.fetch_add(1, Ordering::SeqCst) {
                     0 => {
                         assert!(prompt.contains("Break the goal below"));
+                        assert_eq!(request["format"]["required"], json!(["tasks"]));
+                        assert_eq!(request["format"]["properties"]["tasks"]["maxItems"], 4);
                         json!({"tasks": ["Draft an opening paragraph"]})
                     }
                     1 => {
