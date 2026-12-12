@@ -7,19 +7,32 @@
 
 import { EventEmitter } from 'events';
 import { generateIdentity, restoreIdentity, type Identity } from '../identity.js';
-import { Storage } from '../storage.js';
+import { Storage, type AssignedCocStepRow, type PersonaCapabilityRecord } from '../storage.js';
 import { P2PNode } from '../p2p.js';
 import { RoomManager } from '../rooms.js';
 import { CocEngine, type CocChain } from '../coc.js';
 import { ReputationEngine, type ReputationScore } from '../reputation.js';
 import { Planner, type PlannerProvider } from '../planner.js';
 import { CapsuleExporter } from '../capsules.js';
-import { FederationEngine, type FederationPeeringPolicy, type FederationPeeringStatus } from '../federation.js';
-import { KnowledgePool } from '../knowledge.js';
+import {
+    FederationEngine,
+    type Federation,
+    type FederationPeering,
+    type FederationPeeringPolicy,
+    type FederationPeeringStatus,
+} from '../federation.js';
+import {
+    KnowledgePool,
+    type KnowledgeCard,
+    type KnowledgeLink,
+    type KnowledgeSpace,
+    type KnowledgeType,
+    type LinkType,
+} from '../knowledge.js';
 import { SkillsEngine } from '../skills/engine.js';
 import { SecurityManager } from '../security.js';
 import { InputValidator } from '../prompt-guard.js';
-import { IntegrationEngine, type MeshBridgeRules } from '../integration.js';
+import { IntegrationEngine, type FederationMeshBridge, type MeshBridgeRules } from '../integration.js';
 import { listTemplates, type Template } from '../templates.js';
 import type { CocDagNode, Artifact, AdapterCapabilities, AdapterHeartbeatBody, AdapterProfile } from '../swp.js';
 import { ProactiveMissionEngine } from '../proactive/engine.js';
@@ -35,19 +48,29 @@ import {
     PersonaVaultEngine,
     type AddMemoryInput,
     type CapabilityCaveats,
+    type CapabilityToken,
     type UpdateMemoryInput,
     type MemoryQueryInput,
+    type MemoryQueryResult,
     type GraphQueryInput,
+    type GraphQueryResult,
     type UpdatePreferenceInput,
     type IssueCapabilityInput,
     type IssueClaimInput,
     type GenerateZkProofInput,
     type VerifyZkProofInput,
+    type ZkCircuitDefinition,
     type ZkCircuitId,
     type ZkProofBundle,
+    type ZkVerifyResult,
     type ExportSubgraphInput,
+    type PortableSubgraph,
+    type PersonaClaim,
+    type PersonaNode,
+    type PersonaVault,
     type PersonaSyncDelta,
     type PersonaDomain,
+    type SyncApplyResult,
 } from '../persona/index.js';
 
 // ─── Types ──────────────────────────────────────────────────────
@@ -515,7 +538,7 @@ export class SocietyClient extends EventEmitter {
         this.ensureConnected();
 
         const rows = this.storage.getAssignedStepsForDid(this.identity.did);
-        return rows.map((step: any) => ({
+        return rows.map((step: AssignedCocStepRow) => ({
             id: step.step_id,
             chainId: step.chain_id,
             kind: step.kind,
@@ -583,7 +606,7 @@ export class SocietyClient extends EventEmitter {
     // ─── Templates ────────────────────────────────────────────────
 
     listTemplates(category?: string): Template[] {
-        return listTemplates(category as any);
+        return listTemplates(category);
     }
 
     // ─── Capsules ─────────────────────────────────────────────────
@@ -700,17 +723,17 @@ export class SocietyClient extends EventEmitter {
         name: string,
         description: string,
         visibility: 'public' | 'private' | 'invite-only' = 'private',
-    ): Promise<any> {
+    ): Promise<Federation> {
         this.ensureConnected();
         return this.federation.createFederation(name, description, visibility);
     }
 
-    listFederations(): any[] {
+    listFederations(): Federation[] {
         this.ensureConnected();
         return this.federation.getMemberFederations(this.identity.did);
     }
 
-    getFederation(federationId: string): any {
+    getFederation(federationId: string): Federation | undefined {
         this.ensureConnected();
         return this.federation.getFederation(federationId);
     }
@@ -730,14 +753,14 @@ export class SocietyClient extends EventEmitter {
         name: string,
         description: string,
         type: 'personal' | 'team' | 'federation' | 'public' = 'team',
-    ): Promise<any> {
+    ): Promise<KnowledgeSpace> {
         this.ensureConnected();
         return this.knowledge.createSpace(name, description, type);
     }
 
     async createKnowledgeCard(
         spaceId: string,
-        type: string,
+        type: KnowledgeType,
         title: string,
         content: string,
         options?: {
@@ -746,23 +769,23 @@ export class SocietyClient extends EventEmitter {
             domain?: string[];
             confidence?: number;
         },
-    ): Promise<any> {
+    ): Promise<KnowledgeCard> {
         this.ensureConnected();
-        return this.knowledge.createCard(spaceId, type as any, title, content, options);
+        return this.knowledge.createCard(spaceId, type, title, content, options);
     }
 
     queryKnowledgeCards(options: {
         spaceId?: string;
-        type?: string;
+        type?: KnowledgeType;
         tags?: string[];
         query?: string;
         limit?: number;
-    }): any[] {
+    }): KnowledgeCard[] {
         this.ensureConnected();
-        return this.knowledge.queryCards(options as any);
+        return this.knowledge.queryCards(options);
     }
 
-    getKnowledgeGraph(spaceId: string): any {
+    getKnowledgeGraph(spaceId: string): ReturnType<KnowledgePool['getKnowledgeGraph']> {
         this.ensureConnected();
         return this.knowledge.getKnowledgeGraph(spaceId);
     }
@@ -770,11 +793,11 @@ export class SocietyClient extends EventEmitter {
     async linkKnowledgeCards(
         sourceId: string,
         targetId: string,
-        type: string,
+        type: LinkType,
         strength?: number,
-    ): Promise<any> {
+    ): Promise<KnowledgeLink> {
         this.ensureConnected();
-        return this.knowledge.linkCards(sourceId, targetId, type as any, strength);
+        return this.knowledge.linkCards(sourceId, targetId, type, strength);
     }
 
     // ─── Federation Mesh ─────────────────────────────────────────
@@ -783,27 +806,27 @@ export class SocietyClient extends EventEmitter {
         sourceFederationId: string,
         targetFederationDid: string,
         policy?: Partial<FederationPeeringPolicy>
-    ): Promise<any> {
+    ): Promise<FederationPeering> {
         this.ensureConnected();
         return this.federation.requestPeering(sourceFederationId, targetFederationDid, policy || {});
     }
 
-    async acceptPeering(peeringId: string, reason?: string): Promise<any> {
+    async acceptPeering(peeringId: string, reason?: string): Promise<FederationPeering> {
         this.ensureConnected();
         return this.federation.respondPeering(peeringId, true, reason);
     }
 
-    async rejectPeering(peeringId: string, reason?: string): Promise<any> {
+    async rejectPeering(peeringId: string, reason?: string): Promise<FederationPeering> {
         this.ensureConnected();
         return this.federation.respondPeering(peeringId, false, reason);
     }
 
-    async revokePeering(peeringId: string, reason?: string): Promise<any> {
+    async revokePeering(peeringId: string, reason?: string): Promise<FederationPeering> {
         this.ensureConnected();
         return this.federation.revokePeering(peeringId, reason);
     }
 
-    listPeerings(federationId: string, status?: FederationPeeringStatus): any[] {
+    listPeerings(federationId: string, status?: FederationPeeringStatus): FederationPeering[] {
         this.ensureConnected();
         return this.federation.listPeerings(federationId, status);
     }
@@ -813,7 +836,7 @@ export class SocietyClient extends EventEmitter {
         localRoomId: string,
         remoteRoomId: string,
         rules?: Partial<MeshBridgeRules>
-    ): Promise<any> {
+    ): Promise<FederationMeshBridge> {
         this.ensureConnected();
         return this.integration.openMeshBridge(peeringId, localRoomId, remoteRoomId, rules);
     }
@@ -823,24 +846,24 @@ export class SocietyClient extends EventEmitter {
         await this.integration.closeMeshBridge(bridgeId);
     }
 
-    listBridges(federationId?: string): any[] {
+    listBridges(federationId?: string): FederationMeshBridge[] {
         this.ensureConnected();
         return this.integration.listMeshBridges(federationId);
     }
 
-    getMeshStats(federationId?: string): any {
+    getMeshStats(federationId?: string): ReturnType<IntegrationEngine['getMeshStats']> {
         this.ensureConnected();
         return this.integration.getMeshStats(federationId);
     }
 
     // ─── Persona Vault ───────────────────────────────────────────
 
-    async createPersonaVault(input: { name: string; ownerDid?: string }): Promise<any> {
+    async createPersonaVault(input: { name: string; ownerDid?: string }): Promise<PersonaVault> {
         this.ensureConnected();
         return this.persona.createVault(input);
     }
 
-    async addMemory(input: AddMemoryInput & { capabilityToken?: string; zkpProofs?: ZkProofBundle[] }): Promise<any> {
+    async addMemory(input: AddMemoryInput & { capabilityToken?: string; zkpProofs?: ZkProofBundle[] }): Promise<PersonaNode> {
         this.ensureConnected();
         const { capabilityToken, zkpProofs, ...payload } = input;
         const auth = await this.authorizePersonaAccess({
@@ -880,7 +903,7 @@ export class SocietyClient extends EventEmitter {
         nodeId: string,
         patch: UpdateMemoryInput,
         options?: { capabilityToken?: string; domain?: PersonaDomain; zkpProofs?: ZkProofBundle[] }
-    ): Promise<any> {
+    ): Promise<PersonaNode> {
         this.ensureConnected();
         const current = this.storage.getPersonaNode?.(nodeId);
         const domain = options?.domain || current?.domain;
@@ -959,7 +982,7 @@ export class SocietyClient extends EventEmitter {
         }
     }
 
-    async queryMemories(input: MemoryQueryInput & { capabilityToken?: string; zkpProofs?: ZkProofBundle[] }): Promise<any> {
+    async queryMemories(input: MemoryQueryInput & { capabilityToken?: string; zkpProofs?: ZkProofBundle[] }): Promise<MemoryQueryResult> {
         this.ensureConnected();
         const { capabilityToken, zkpProofs, ...payload } = input;
         const auth = await this.authorizePersonaAccess({
@@ -1018,7 +1041,7 @@ export class SocietyClient extends EventEmitter {
         }
     }
 
-    async queryGraph(input: GraphQueryInput & { capabilityToken?: string; zkpProofs?: ZkProofBundle[] }): Promise<any> {
+    async queryGraph(input: GraphQueryInput & { capabilityToken?: string; zkpProofs?: ZkProofBundle[] }): Promise<GraphQueryResult> {
         this.ensureConnected();
         const { capabilityToken, zkpProofs, ...payload } = input;
         const auth = await this.authorizePersonaAccess({
@@ -1078,7 +1101,7 @@ export class SocietyClient extends EventEmitter {
         }
     }
 
-    async updatePreference(input: UpdatePreferenceInput & { capabilityToken?: string; zkpProofs?: ZkProofBundle[] }): Promise<any> {
+    async updatePreference(input: UpdatePreferenceInput & { capabilityToken?: string; zkpProofs?: ZkProofBundle[] }): Promise<PersonaNode> {
         this.ensureConnected();
         const { capabilityToken, zkpProofs, ...payload } = input;
         const domain = payload.domain || 'preferences';
@@ -1115,7 +1138,7 @@ export class SocietyClient extends EventEmitter {
         }
     }
 
-    async issueCapability(input: IssueCapabilityInput & { capabilityToken?: string; zkpProofs?: ZkProofBundle[] }): Promise<any> {
+    async issueCapability(input: IssueCapabilityInput & { capabilityToken?: string; zkpProofs?: ZkProofBundle[] }): Promise<CapabilityToken> {
         this.ensureConnected();
         const { capabilityToken, zkpProofs, ...payload } = input;
         const auth = await this.authorizePersonaAccess({
@@ -1156,7 +1179,7 @@ export class SocietyClient extends EventEmitter {
         tokenId: string,
         caveatsPatch: Partial<CapabilityCaveats>,
         options?: { capabilityToken?: string; zkpProofs?: ZkProofBundle[] }
-    ): Promise<any> {
+    ): Promise<CapabilityToken> {
         this.ensureConnected();
         const auth = await this.authorizePersonaAccess({
             capabilityToken: options?.capabilityToken,
@@ -1226,7 +1249,7 @@ export class SocietyClient extends EventEmitter {
         }
     }
 
-    async shareSubgraph(input: ExportSubgraphInput & { capabilityToken?: string; zkpProofs?: ZkProofBundle[] }): Promise<any> {
+    async shareSubgraph(input: ExportSubgraphInput & { capabilityToken?: string; zkpProofs?: ZkProofBundle[] }): Promise<PortableSubgraph> {
         this.ensureConnected();
         const { capabilityToken, zkpProofs, ...payload } = input;
         const domain = payload.domain;
@@ -1278,7 +1301,7 @@ export class SocietyClient extends EventEmitter {
         }
     }
 
-    async getPersonaProfile(vaultId?: string, options?: { capabilityToken?: string; zkpProofs?: ZkProofBundle[] }): Promise<any> {
+    async getPersonaProfile(vaultId?: string, options?: { capabilityToken?: string; zkpProofs?: ZkProofBundle[] }): Promise<Record<string, unknown>> {
         this.ensureConnected();
         const auth = await this.authorizePersonaAccess({
             capabilityToken: options?.capabilityToken,
@@ -1292,8 +1315,10 @@ export class SocietyClient extends EventEmitter {
                 const preferences = Array.isArray(profile.preferences) ? profile.preferences : [];
                 const identity = Array.isArray(profile.identity) ? profile.identity : [];
                 profile.preferences = auth.domains.includes('preferences') ? preferences : [];
-                profile.identity = identity.filter((entry: any) =>
-                    auth.domains!.includes(entry?.domain as PersonaDomain)
+                profile.identity = identity.filter((entry: unknown) =>
+                    typeof entry === 'object' &&
+                    entry !== null &&
+                    auth.domains!.includes((entry as { domain?: PersonaDomain }).domain as PersonaDomain)
                 );
             }
             await this.auditPersonaAccess({
@@ -1319,19 +1344,19 @@ export class SocietyClient extends EventEmitter {
         }
     }
 
-    async listPersonaCapabilities(vaultId?: string): Promise<any[]> {
+    async listPersonaCapabilities(vaultId?: string): Promise<PersonaCapabilityRecord[]> {
         this.ensureConnected();
         const resolvedVaultId = vaultId || this.storage.getPersonaVaults?.(this.identity.did)?.[0]?.id;
         if (!resolvedVaultId) return [];
         return this.storage.listPersonaCapabilities?.(resolvedVaultId) || [];
     }
 
-    async getPersonaCapability(tokenId: string, vaultId?: string): Promise<any | undefined> {
+    async getPersonaCapability(tokenId: string, vaultId?: string): Promise<PersonaCapabilityRecord | undefined> {
         const all = await this.listPersonaCapabilities(vaultId);
         return all.find((item) => item.id === tokenId);
     }
 
-    async issuePersonaClaim(input: IssueClaimInput & { capabilityToken?: string; zkpProofs?: ZkProofBundle[] }): Promise<any> {
+    async issuePersonaClaim(input: IssueClaimInput & { capabilityToken?: string; zkpProofs?: ZkProofBundle[] }): Promise<PersonaClaim> {
         this.ensureConnected();
         const { capabilityToken, zkpProofs, ...payload } = input;
         const auth = await this.authorizePersonaAccess({
@@ -1378,7 +1403,7 @@ export class SocietyClient extends EventEmitter {
 
     async generatePersonaZkProof(
         input: GenerateZkProofInput & { capabilityToken?: string }
-    ): Promise<any> {
+    ): Promise<ZkProofBundle> {
         this.ensureConnected();
         const { capabilityToken, ...payload } = input;
         const auth = await this.authorizePersonaAccess({
@@ -1401,7 +1426,7 @@ export class SocietyClient extends EventEmitter {
 
     async verifyPersonaZkProof(
         input: VerifyZkProofInput & { capabilityToken?: string }
-    ): Promise<any> {
+    ): Promise<ZkVerifyResult> {
         this.ensureConnected();
         const { capabilityToken, ...payload } = input;
         const auth = await this.authorizePersonaAccess({
@@ -1422,27 +1447,27 @@ export class SocietyClient extends EventEmitter {
         return result;
     }
 
-    async listPersonaClaims(vaultId?: string, includeRevoked = false): Promise<any[]> {
+    async listPersonaClaims(vaultId?: string, includeRevoked = false): Promise<PersonaClaim[]> {
         this.ensureConnected();
         return this.persona.listClaims(vaultId, includeRevoked);
     }
 
-    async getPersonaClaim(claimId: string): Promise<any> {
+    async getPersonaClaim(claimId: string): Promise<PersonaClaim | undefined> {
         this.ensureConnected();
         return this.persona.getClaim(claimId);
     }
 
-    listPersonaZkCircuits(): any[] {
+    listPersonaZkCircuits(): ZkCircuitDefinition[] {
         this.ensureConnected();
         return this.persona.listZkCircuits();
     }
 
-    listPersonaZkProofs(vaultId?: string): any[] {
+    listPersonaZkProofs(vaultId?: string): ZkProofBundle[] {
         this.ensureConnected();
         return this.persona.listZkProofs(vaultId);
     }
 
-    getPersonaZkProof(proofId: string): any | undefined {
+    getPersonaZkProof(proofId: string): ZkProofBundle | undefined {
         this.ensureConnected();
         return this.persona.getZkProof(proofId);
     }
@@ -1497,7 +1522,7 @@ export class SocietyClient extends EventEmitter {
         return result;
     }
 
-    async applyPersonaSyncDelta(delta: PersonaSyncDelta, options?: { capabilityToken?: string; zkpProofs?: ZkProofBundle[] }): Promise<any> {
+    async applyPersonaSyncDelta(delta: PersonaSyncDelta, options?: { capabilityToken?: string; zkpProofs?: ZkProofBundle[] }): Promise<SyncApplyResult> {
         this.ensureConnected();
         const auth = await this.authorizePersonaAccess({
             capabilityToken: options?.capabilityToken,

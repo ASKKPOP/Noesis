@@ -12,7 +12,8 @@
  * - Threat detection
  */
 
-import { createHash, randomBytes, createCipheriv, createDecipheriv } from 'crypto';
+import { createHash, randomBytes, createCipheriv, createDecipheriv, type webcrypto } from 'crypto';
+type CryptoKeyPair = webcrypto.CryptoKeyPair;
 import { promisify } from 'util';
 import { InputValidator } from './prompt-guard.js';
 import { type SwpEnvelope } from './swp.js';
@@ -86,7 +87,7 @@ export interface ThreatIntel {
 // ─── End-to-End Encryption ───────────────────────────────────────
 
 export class E2EEncryption {
-    private keys = new Map<string, any>();
+    private keys = new Map<string, CryptoKeyPair>();
     private sharedSecrets = new Map<string, Uint8Array>();
     private config: EncryptionConfig;
 
@@ -104,7 +105,7 @@ export class E2EEncryption {
     /**
      * Gerar par de chaves X25519 para Diffie-Hellman
      */
-    async generateKeyPair(identityId: string): Promise<any> {
+    async generateKeyPair(identityId: string): Promise<CryptoKeyPair> {
         // Usar Web Crypto API
         const keyPair = await crypto.subtle.generateKey(
             {
@@ -112,7 +113,7 @@ export class E2EEncryption {
             },
             true,  // extractable
             ['deriveBits']
-        );
+        ) as CryptoKeyPair;
 
         this.keys.set(identityId, keyPair);
         return keyPair;
@@ -874,7 +875,7 @@ export class SecurityManager {
 
     // ─── Compatibility Wrappers ───────────────────────────────────
 
-    async generateKeyPair(identityId?: string): Promise<any> {
+    async generateKeyPair(identityId?: string): Promise<CryptoKeyPair> {
         const id = identityId || this.localEncryptionId || this.identity?.did || `sec_${Date.now()}`;
         const keyPair = await this.encryption.generateKeyPair(id);
 
@@ -890,6 +891,10 @@ export class SecurityManager {
         }
 
         return keyPair;
+    }
+
+    getLocalEncryptionPublicKey(): Uint8Array | undefined {
+        return this.localEncryptionPublicKey;
     }
 
     async sign(message: Uint8Array): Promise<Uint8Array> {

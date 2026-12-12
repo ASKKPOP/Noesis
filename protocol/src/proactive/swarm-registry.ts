@@ -20,8 +20,8 @@ export class P2PSwarmRegistry {
         });
     }
 
-    private handlePresence(roomId: string, envelope: SwpEnvelope): void {
-        const body = envelope.body as unknown as PresenceBody & { peer_id?: string };
+    private handlePresence(roomId: string, envelope: SwpEnvelope<Partial<PresenceBody> & { peer_id?: string }>): void {
+        const body = envelope.body;
         const caps = body.caps || [];
         const workerLike = caps.includes('worker') || caps.includes('research') || caps.includes('runtime');
         if (!workerLike) return;
@@ -43,10 +43,23 @@ export class P2PSwarmRegistry {
         });
     }
 
-    private handleAdapter(roomId: string, envelope: SwpEnvelope): void {
+    private handleAdapter(
+        roomId: string,
+        envelope: SwpEnvelope<
+            Partial<AdapterOfferBody> &
+            Partial<AdapterHeartbeatBody> & {
+                profile?: SwarmWorkerAnnouncement;
+                room_id?: string;
+                worker_did?: string;
+                capabilities?: string[];
+                specialties?: string[];
+                kinds?: string[];
+            }
+        >
+    ): void {
+        const body = envelope.body;
         switch (envelope.t) {
             case 'adapter.register': {
-                const body = envelope.body as unknown as { profile?: SwarmWorkerAnnouncement };
                 const profile = body.profile;
                 if (!profile) return;
                 this.storage.upsertSwarmWorker({
@@ -72,21 +85,19 @@ export class P2PSwarmRegistry {
                 break;
             }
             case 'adapter.offer': {
-                const body = envelope.body as unknown as AdapterOfferBody & { room_id?: string; worker_did?: string };
                 const workerDid = body.worker_did || envelope.from.did;
                 const existing = this.storage.getSwarmWorker(workerDid);
                 if (!existing) return;
                 this.storage.upsertSwarmWorker({
                     ...existing,
                     roomId: body.room_id || roomId,
-                    load: body.current_load,
+                    load: body.current_load ?? existing.load,
                     queueDepth: body.active_tasks,
                     lastSeen: envelope.ts,
                 });
                 break;
             }
             case 'adapter.heartbeat': {
-                const body = envelope.body as unknown as AdapterHeartbeatBody & { worker_did?: string; room_id?: string };
                 const workerDid = body.worker_did || envelope.from.did;
                 const existing = this.storage.getSwarmWorker(workerDid);
                 if (!existing) return;
@@ -94,7 +105,7 @@ export class P2PSwarmRegistry {
                     ...existing,
                     roomId: body.room_id || roomId,
                     load: Math.min(1, (body.active_tasks || 0) / Math.max(1, existing.maxConcurrency || 1)),
-                    health: body.health,
+                    health: body.health || existing.health,
                     queueDepth: body.queue_depth,
                     successRate: body.metrics?.success_rate,
                     lastSeen: envelope.ts,
@@ -102,7 +113,6 @@ export class P2PSwarmRegistry {
                 break;
             }
             case 'adapter.capabilities': {
-                const body = envelope.body as unknown as { worker_did?: string; room_id?: string; capabilities?: string[]; specialties?: string[]; kinds?: string[] };
                 const workerDid = body.worker_did || envelope.from.did;
                 const existing = this.storage.getSwarmWorker(workerDid);
                 if (!existing) return;
@@ -120,6 +130,6 @@ export class P2PSwarmRegistry {
     }
 
     getWorkers(roomId?: string): SwarmWorkerProfile[] {
-        return this.storage.getVisibleWorkers(roomId) as unknown as SwarmWorkerProfile[];
+        return this.storage.getVisibleWorkers(roomId);
     }
 }

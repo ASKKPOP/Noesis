@@ -5,7 +5,7 @@
 export interface RPCRequest {
     jsonrpc: '2.0';
     method: string;
-    params?: Record<string, unknown>;
+    params?: object;
     id?: number | string;
 }
 

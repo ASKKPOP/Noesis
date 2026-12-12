@@ -2,7 +2,11 @@ import { EventEmitter } from 'events';
 import crypto from 'crypto';
 import * as Automerge from '@automerge/automerge';
 import { ulid } from 'ulid';
-import type { Storage } from '../storage.js';
+import type {
+    Storage,
+    PersonaClaimRecord,
+    PersonaZkpProofRecord,
+} from '../storage.js';
 import { publicKeyFromDid, verify as verifySignature } from '../identity.js';
 import { DOMAIN_POLICIES, getDomainPolicy, redactByDomainOperation } from './domains.js';
 import { PersonaLifecycle, type LifecycleState } from './lifecycle.js';
@@ -11,6 +15,7 @@ import { PersonaEmbeddingService } from './embeddings.js';
 import { computePersonalizedPageRank, rankMemories } from './retrieval.js';
 import { createPersonaDelta, mergeDomainDoc, mergeEdgeWeighted, mergeNodeLww } from './sync.js';
 import { PersonaZkpEngine } from './zkp/engine.js';
+import type { ZkCircuitDefinition } from './zkp/types.js';
 import type {
     AddMemoryInput,
     CapabilityCaveats,
@@ -31,6 +36,8 @@ import type {
     PersonaHyperEdge,
     PersonaNode,
     PersonaSyncDelta,
+    PersonaSyncOperation,
+    PersonaSyncPayload,
     PersonaVault,
     PortableSubgraph,
     RunRetentionSweepInput,
@@ -41,9 +48,34 @@ import type {
     VerifyZkProofInput,
     UpdateMemoryInput,
     UpdatePreferenceInput,
+    ZkCircuitId,
     ZkProofBundle,
     ZkVerifyResult,
 } from './types.js';
+
+function isSyncRecord(payload: PersonaSyncPayload): payload is Record<string, unknown> {
+    return typeof payload === 'object' && payload !== null;
+}
+
+function isPersonaNodePayload(payload: PersonaSyncPayload): payload is PersonaNode {
+    return isSyncRecord(payload) && typeof payload.id === 'string' && typeof payload.domain === 'string' && typeof payload.content === 'string';
+}
+
+function isPersonaEdgePayload(payload: PersonaSyncPayload): payload is PersonaEdge {
+    return isSyncRecord(payload) && typeof payload.id === 'string' && typeof payload.sourceNodeId === 'string' && typeof payload.targetNodeId === 'string';
+}
+
+function isPersonaClaimPayload(payload: PersonaSyncPayload): payload is PersonaClaim {
+    return isSyncRecord(payload) && typeof payload.id === 'string' && typeof payload.schema === 'string';
+}
+
+function isZkProofBundlePayload(payload: PersonaSyncPayload): payload is ZkProofBundle {
+    return isSyncRecord(payload) && typeof payload.id === 'string' && typeof payload.proof === 'string';
+}
+
+function payloadField(payload: PersonaSyncPayload, key: string): unknown {
+    return isSyncRecord(payload) ? payload[key] : undefined;
+}
 
 export interface PersonaEngineConfig {
     defaultVaultName?: string;
@@ -645,8 +677,12 @@ export class PersonaVaultEngine extends EventEmitter {
         for (const op of delta.operations) {
             switch (op.type) {
                 case 'node_upsert': {
-                    const incoming = op.payload as unknown as PersonaNode;
-                    const local = this.storage.getPersonaNode?.(incoming.id) as PersonaNode | undefined;
+                    if (!isPersonaNodePayload(op.payload)) {
+                        ignored += 1;
+                        break;
+                    }
+                    const incoming = op.payload;
+                    const local = this.storage.getPersonaNode?.(incoming.id);
                     const merged = mergeNodeLww(local, incoming);
                     this.storage.upsertPersonaNode?.(merged);
                     await this.indexEmbedding(merged);
@@ -669,12 +705,12 @@ export class PersonaVaultEngine extends EventEmitter {
                     break;
                 }
                 case 'node_delete': {
-                    const nodeId = String(op.payload.nodeId || '');
+                    const nodeId = String(payloadField(op.payload, 'nodeId') || '');
                     if (!nodeId) {
                         ignored += 1;
                         break;
                     }
-                    const existing = this.storage.getPersonaNode?.(nodeId) as PersonaNode | undefined;
+                    const existing = this.storage.getPersonaNode?.(nodeId);
                     this.storage.softDeletePersonaNode?.(nodeId, Date.now());
                     this.storage.deletePersonaEmbedding?.(nodeId);
                     if (existing) {
@@ -696,11 +732,15 @@ export class PersonaVaultEngine extends EventEmitter {
                     break;
                 }
                 case 'edge_upsert': {
-                    const incoming = op.payload as unknown as PersonaEdge;
-                    const local = this.storage.getPersonaEdge?.(incoming.id) as PersonaEdge | undefined;
+                    if (!isPersonaEdgePayload(op.payload)) {
+                        ignored += 1;
+                        break;
+                    }
+                    const incoming = op.payload;
+                    const local = this.storage.getPersonaEdge?.(incoming.id);
                     const merged = mergeEdgeWeighted(local, incoming);
                     this.storage.upsertPersonaEdge?.(merged);
-                    const sourceNode = this.storage.getPersonaNode?.(merged.sourceNodeId) as PersonaNode | undefined;
+                    const sourceNode = this.storage.getPersonaNode?.(merged.sourceNodeId);
                     this.mergeCrdtDomainDoc({
                         vaultId: merged.vaultId,
                         domain: sourceNode?.domain || 'general',
@@ -722,15 +762,15 @@ export class PersonaVaultEngine extends EventEmitter {
                     break;
                 }
                 case 'edge_delete': {
-                    const edgeId = String(op.payload.edgeId || '');
+                    const edgeId = String(payloadField(op.payload, 'edgeId') || '');
                     if (!edgeId) {
                         ignored += 1;
                         break;
                     }
-                    const existing = this.storage.getPersonaEdge?.(edgeId) as PersonaEdge | undefined;
+                    const existing = this.storage.getPersonaEdge?.(edgeId);
                     this.storage.softDeletePersonaEdge?.(edgeId, Date.now());
                     if (existing) {
-                        const sourceNode = this.storage.getPersonaNode?.(existing.sourceNodeId) as PersonaNode | undefined;
+                        const sourceNode = this.storage.getPersonaNode?.(existing.sourceNodeId);
                         this.mergeCrdtDomainDoc({
                             vaultId: existing.vaultId,
                             domain: sourceNode?.domain || 'general',
@@ -749,8 +789,8 @@ export class PersonaVaultEngine extends EventEmitter {
                     break;
                 }
                 case 'capability_revoke': {
-                    const tokenId = String(op.payload.tokenId || '');
-                    const reason = String(op.payload.reason || 'sync-revocation');
+                    const tokenId = String(payloadField(op.payload, 'tokenId') || '');
+                    const reason = String(payloadField(op.payload, 'reason') || 'sync-revocation');
                     if (!tokenId) {
                         ignored += 1;
                         break;
@@ -760,8 +800,8 @@ export class PersonaVaultEngine extends EventEmitter {
                     break;
                 }
                 case 'capability_attenuate': {
-                    const tokenId = String(op.payload.tokenId || '');
-                    const caveatsPatch = (op.payload.caveatsPatch || {}) as Partial<CapabilityCaveats>;
+                    const tokenId = String(payloadField(op.payload, 'tokenId') || '');
+                    const caveatsPatch = (payloadField(op.payload, 'caveatsPatch') || {}) as Partial<CapabilityCaveats>;
                     if (!tokenId) {
                         ignored += 1;
                         break;
@@ -771,11 +811,11 @@ export class PersonaVaultEngine extends EventEmitter {
                     break;
                 }
                 case 'claim_upsert': {
-                    const claim = op.payload as unknown as PersonaClaim;
-                    if (!claim?.id) {
+                    if (!isPersonaClaimPayload(op.payload)) {
                         ignored += 1;
                         break;
                     }
+                    const claim = op.payload;
                     this.storage.savePersonaClaim?.({
                         id: claim.id,
                         vaultId: claim.vaultId,
@@ -808,7 +848,7 @@ export class PersonaVaultEngine extends EventEmitter {
                     break;
                 }
                 case 'claim_revoke': {
-                    const claimId = String(op.payload.claimId || '');
+                    const claimId = String(payloadField(op.payload, 'claimId') || '');
                     if (!claimId) {
                         ignored += 1;
                         break;
@@ -832,11 +872,11 @@ export class PersonaVaultEngine extends EventEmitter {
                     break;
                 }
                 case 'zkp_proof_upsert': {
-                    const proof = op.payload as unknown as ZkProofBundle;
-                    if (!proof?.id) {
+                    if (!isZkProofBundlePayload(op.payload)) {
                         ignored += 1;
                         break;
                     }
+                    const proof = op.payload;
                     this.storage.savePersonaZkpProof?.({
                         id: proof.id,
                         vaultId: proof.vaultId,
@@ -935,7 +975,7 @@ export class PersonaVaultEngine extends EventEmitter {
     async listClaims(vaultId?: string, includeRevoked = false): Promise<PersonaClaim[]> {
         const resolvedVaultId = await this.resolveVaultId(vaultId);
         const claims = this.storage.listPersonaClaims?.(resolvedVaultId, { includeRevoked }) || [];
-        return claims.map((record: any) => this.inflateClaim(record));
+        return claims.map((record: PersonaClaimRecord) => this.inflateClaim(record));
     }
 
     async getClaim(claimId: string): Promise<PersonaClaim | undefined> {
@@ -948,10 +988,10 @@ export class PersonaVaultEngine extends EventEmitter {
         const resolvedVaultId = vaultId || this.storage.getPersonaVaults?.(this.identityDid)?.[0]?.id;
         if (!resolvedVaultId) return [];
         const rows = this.storage.listPersonaZkpProofs?.(resolvedVaultId) || [];
-        return rows.map((row: any) => ({
+        return rows.map((row: PersonaZkpProofRecord) => ({
             id: row.id,
             vaultId: row.vaultId,
-            circuitId: row.circuitId,
+            circuitId: row.circuitId as ZkCircuitId,
             proof: row.proofBlob,
             publicInputs: row.publicInputs || {},
             claimIds: row.claimIds || [],
@@ -967,7 +1007,7 @@ export class PersonaVaultEngine extends EventEmitter {
         return {
             id: row.id,
             vaultId: row.vaultId,
-            circuitId: row.circuitId as any,
+            circuitId: row.circuitId as ZkCircuitId,
             proof: row.proofBlob,
             publicInputs: row.publicInputs || {},
             claimIds: row.claimIds || [],
@@ -977,25 +1017,13 @@ export class PersonaVaultEngine extends EventEmitter {
         };
     }
 
-    listZkCircuits(): any[] {
+    listZkCircuits(): ZkCircuitDefinition[] {
         return this.zkp.listCircuits();
     }
 
     buildSyncDelta(input: {
         vaultId: string;
-        operations: Array<{
-            type:
-                | 'node_upsert'
-                | 'node_delete'
-                | 'edge_upsert'
-                | 'edge_delete'
-                | 'capability_revoke'
-                | 'capability_attenuate'
-                | 'claim_upsert'
-                | 'claim_revoke'
-                | 'zkp_proof_upsert';
-            payload: Record<string, unknown>;
-        }>;
+        operations: PersonaSyncOperation[];
         cursor?: string;
         proofs?: ZkProofBundle[];
     }): PersonaSyncDelta {
@@ -1031,7 +1059,7 @@ export class PersonaVaultEngine extends EventEmitter {
 
     private bumpLifecycle(vaultId: string, node: PersonaNode): void {
         const vault = this.storage.getPersonaVault?.(vaultId);
-        const state = (vault?.lifecycle as unknown as LifecycleState | undefined) || undefined;
+        const state = vault?.lifecycle || undefined;
         const domainPolicy = getDomainPolicy(node.domain);
         const next = this.lifecycle.update(state, node, {
             shortTermWindow: domainPolicy.pamu.shortTermWindow,
@@ -1223,7 +1251,7 @@ export class PersonaVaultEngine extends EventEmitter {
         return decrypted.toString('utf8');
     }
 
-    private inflateClaim(record: any): PersonaClaim {
+    private inflateClaim(record: PersonaClaimRecord): PersonaClaim {
         let payload: Record<string, unknown> = {};
         try {
             const encrypted = JSON.parse(record.payloadEnc);

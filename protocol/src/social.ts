@@ -94,7 +94,7 @@ export class SocialEngine extends EventEmitter {
     // ─── Database ────────────────────────────────────────────────
 
     /** Helper: run parameterized write statement */
-    private run(sql: string, params: any[] = []): void {
+    private run(sql: string, params: unknown[] = []): void {
         this.storage.db.prepare(sql).run(...params);
     }
 
@@ -149,9 +149,21 @@ export class SocialEngine extends EventEmitter {
     }
 
     private loadFromStorage(): void {
-        const profiles = this.storage.query(
+        const profiles = this.storage.query<{
+            did: string;
+            display_name: string;
+            bio?: string;
+            avatar?: string;
+            website?: string;
+            github?: string;
+            specialties: string | null;
+            tags: string | null;
+            status: AgentProfile['status'];
+            joined_at: number;
+            updated_at: number;
+        }>(
             'SELECT * FROM social_profiles'
-        ) as any[];
+        );
         for (const row of profiles) {
             this.profiles.set(row.did, {
                 did: row.did,
@@ -168,9 +180,14 @@ export class SocialEngine extends EventEmitter {
             });
         }
 
-        const follows = this.storage.query(
+        const follows = this.storage.query<{
+            id: string;
+            follower_did: string;
+            followee_did: string;
+            created_at: number;
+        }>(
             'SELECT * FROM social_follows'
-        ) as any[];
+        );
         for (const row of follows) {
             this.follows.set(row.id, {
                 id: row.id,
@@ -180,9 +197,19 @@ export class SocialEngine extends EventEmitter {
             });
         }
 
-        const invites = this.storage.query(
+        const invites = this.storage.query<{
+            code: string;
+            type: InviteCode['type'];
+            target_id: string;
+            creator_did: string;
+            max_uses: number;
+            used_count: number;
+            expires_at?: number;
+            created_at: number;
+            role?: string;
+        }>(
             'SELECT * FROM social_invites WHERE used_count < max_uses'
-        ) as any[];
+        );
         for (const row of invites) {
             this.invites.set(row.code, {
                 code: row.code,

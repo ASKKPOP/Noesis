@@ -63,9 +63,11 @@ one exists.
    would crash the sweep instead of falling back. Deleted the second copies of 5 identical
    `BrainHandler` methods (verified by comparing ASTs). Removed 19 unused imports and 6 dead
    variables. Added `TYPE_CHECKING` imports for the lazily imported SDKs. 1542 brain tests pass.
-2. **`scripts/check-ratchet.mjs`**, a count that may only go down. Baselines: inline-id-regex 201,
-   react-use-effect 119, type-escape 553, suppression 109, ui-timer 21. Each failure message tells
-   the agent what to do instead.
+2. **`scripts/check-ratchet.mjs`**, a count that may only go down. Initial baselines (2026-11-23):
+   inline-id-regex 201, react-use-effect 119, type-escape 553, suppression 109, ui-timer 21. Each
+   failure message tells the agent what to do instead. **Updated 2026-12-12:** inline-id-regex 0,
+   type-escape 0, suppression 80 (0 in TypeScript/JavaScript across `dashboard/src`, `grid/src`, and
+   `protocol/src`; 80 in Python `brain/src`), react-use-effect 70, ui-timer 11.
 3. **`grid/src/util/id-patterns.ts`** is the single home for id regexes. `civic/blueprint.ts` was
    migrated (same lowercase pattern, no behaviour change).
 

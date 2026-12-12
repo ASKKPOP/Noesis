@@ -23,6 +23,7 @@ import { ulid } from 'ulid';
 import type { RoomManager } from './rooms.js';
 import type { Storage } from './storage.js';
 import type { Identity } from './identity.js';
+import type { SwpEnvelope } from './swp.js';
 
 // ─── Types ───────────────────────────────────────────────────────
 
@@ -135,10 +136,27 @@ export class LatentSpaceEngine extends EventEmitter {
     }
 
     private bindEvents(): void {
-        this.rooms.on('latent:thought', (roomId: string, envelope: any) => {
+        this.rooms.on('latent:thought', (roomId: string, envelope: SwpEnvelope<{
+            thought_id?: string;
+            embedding?: string;
+            dimensions?: number;
+            latent_depth?: number;
+            semantic_label?: string;
+            confidence?: number;
+            architecture?: string;
+            chain_id?: string;
+            step_id?: string;
+            alignment?: LatentThought['alignment'];
+        }>) => {
             this.handleIncomingThought(roomId, envelope).catch(() => {});
         });
-        this.rooms.on('latent:architecture', (roomId: string, envelope: any) => {
+        this.rooms.on('latent:architecture', (roomId: string, envelope: SwpEnvelope<{
+            architecture?: string;
+            hidden_dimension?: number;
+            vocab_size?: number;
+            num_layers?: number;
+            supports_kv_transfer?: boolean;
+        }>) => {
             this.handleArchitectureAnnouncement(roomId, envelope);
         });
     }
@@ -202,7 +220,7 @@ export class LatentSpaceEngine extends EventEmitter {
             chain_id: thought.chainId,
             step_id: thought.stepId,
             alignment: thought.alignment,
-        }, 'latent.thought' as any);
+        }, 'latent.thought');
 
         this.emit('thought:shared', roomId, thought);
         return thought;
@@ -278,7 +296,7 @@ export class LatentSpaceEngine extends EventEmitter {
             vocab_size: info.vocabSize,
             num_layers: info.numLayers,
             supports_kv_transfer: info.supportsKvTransfer,
-        }, 'latent.architecture' as any);
+        }, 'latent.architecture');
     }
 
     /**
@@ -437,7 +455,18 @@ export class LatentSpaceEngine extends EventEmitter {
 
     // ─── Private Methods ────────────────────────────────────────
 
-    private async handleIncomingThought(roomId: string, envelope: any): Promise<void> {
+    private async handleIncomingThought(roomId: string, envelope: SwpEnvelope<{
+        thought_id?: string;
+        embedding?: string;
+        dimensions?: number;
+        latent_depth?: number;
+        semantic_label?: string;
+        confidence?: number;
+        architecture?: string;
+        chain_id?: string;
+        step_id?: string;
+        alignment?: LatentThought['alignment'];
+    }>): Promise<void> {
         const body = envelope.body;
         if (!body?.thought_id || !body?.embedding) return;
 
@@ -449,7 +478,7 @@ export class LatentSpaceEngine extends EventEmitter {
             chainId: body.chain_id,
             stepId: body.step_id,
             embedding: body.embedding,
-            dimensions: body.dimensions,
+            dimensions: body.dimensions || 0,
             latentDepth: body.latent_depth || 1,
             semanticLabel: body.semantic_label || '',
             confidence: body.confidence || 0.5,
@@ -461,7 +490,13 @@ export class LatentSpaceEngine extends EventEmitter {
         this.emit('thought:received', roomId, thought);
     }
 
-    private handleArchitectureAnnouncement(roomId: string, envelope: any): void {
+    private handleArchitectureAnnouncement(roomId: string, envelope: SwpEnvelope<{
+        architecture?: string;
+        hidden_dimension?: number;
+        vocab_size?: number;
+        num_layers?: number;
+        supports_kv_transfer?: boolean;
+    }>): void {
         const body = envelope.body;
         if (!body?.architecture) return;
 

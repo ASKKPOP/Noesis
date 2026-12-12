@@ -1,6 +1,6 @@
 import { ulid } from 'ulid';
 import type { Identity } from '../identity.js';
-import type { Storage } from '../storage.js';
+import type { Storage, CocStepRow, MissionRecord } from '../storage.js';
 import type { RoomManager } from '../rooms.js';
 import type { CocEngine } from '../coc.js';
 import type { Planner } from '../planner.js';
@@ -13,6 +13,7 @@ import { SwarmScheduler } from './scheduler.js';
 import type {
     MissionInfo,
     MissionStatus,
+    MissionTemplateId,
     ProactiveMissionSpec,
     SwarmStatus,
 } from './types.js';
@@ -234,7 +235,8 @@ export class ProactiveMissionEngine {
                 openSteps++;
                 const decision = this.scheduler.selectWorker(workers, step);
                 if (!decision) continue;
-                const leaseMs = (mission.policy as any)?.swarm?.leaseMs || DEFAULT_POLICY.swarm.leaseMs;
+                const swarmPolicy = mission.policy.swarm as { leaseMs?: number } | undefined;
+                const leaseMs = swarmPolicy?.leaseMs || DEFAULT_POLICY.swarm.leaseMs;
                 await this.coc.assignStep(chain.room_id, chain.chain_id, step.step_id, decision.worker.did, leaseMs);
                 assignedAny = true;
             }
@@ -285,7 +287,7 @@ export class ProactiveMissionEngine {
             return;
         }
 
-        const subdomainsPerCycle = Number((mission.research as any)?.subdomainsPerCycle || DEFAULT_RESEARCH.subdomainsPerCycle);
+        const subdomainsPerCycle = Number((mission.research.subdomainsPerCycle as number | undefined) || DEFAULT_RESEARCH.subdomainsPerCycle);
         const dag = await this.buildMissionDag(mission.goal, mission.templateId || 'literature_review_continuous', subdomainsPerCycle);
         const chainId = await this.coc.openChain(mission.roomId, `${mission.goal} [cycle ${mission.activeChainIds.length + 1}]`, {
             priority: 'high',
@@ -313,7 +315,7 @@ export class ProactiveMissionEngine {
         return plan.dag;
     }
 
-    private isRunnableStep(steps: any[], step: any): boolean {
+    private isRunnableStep(steps: CocStepRow[], step: CocStepRow): boolean {
         if (step.status !== 'proposed') return false;
         const deps = JSON.parse(step.depends_on || '[]');
         return deps.every((depId: string) => {
@@ -424,7 +426,7 @@ export class ProactiveMissionEngine {
         this.leaseTimers.delete(missionId);
     }
 
-    private toMissionInfo(mission: any): MissionInfo {
+    private toMissionInfo(mission: MissionRecord): MissionInfo {
         const workers = this.registry.getWorkers(mission.roomId);
         let openSteps = 0;
         for (const chainId of mission.activeChainIds) {
@@ -434,7 +436,7 @@ export class ProactiveMissionEngine {
             missionId: mission.missionId,
             roomId: mission.roomId,
             goal: mission.goal,
-            status: mission.status,
+            status: mission.status as MissionStatus,
             leaderDid: mission.leaderDid,
             activeChainIds: mission.activeChainIds,
             cadenceMs: mission.cadenceMs,
@@ -443,7 +445,7 @@ export class ProactiveMissionEngine {
             degradedWorkers: workers.filter((worker) => worker.health === 'degraded').length,
             lastTickAt: mission.lastTickAt,
             nextTickAt: mission.nextTickAt,
-            templateId: mission.templateId,
+            templateId: mission.templateId as MissionTemplateId | undefined,
         };
     }
 

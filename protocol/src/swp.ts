@@ -126,7 +126,7 @@ export interface SwpSender {
     name: string;
 }
 
-export interface SwpEnvelope {
+export interface SwpEnvelope<TBody = Record<string, unknown>> {
     v: string;
     id: string;
     t: MessageType;
@@ -134,7 +134,7 @@ export interface SwpEnvelope {
     from: SwpSender;
     ts: number;
     ttl: number;
-    body: Record<string, unknown>;
+    body: TBody;
     sig: string;
     // Optional encryption
     enc?: {
@@ -576,13 +576,13 @@ export interface CotStreamEndBody {
 
 // ─── Envelope Creation ──────────────────────────────────────────
 
-export function createEnvelope(
+export function createEnvelope<TBody extends object = Record<string, unknown>>(
     identity: Identity,
     type: MessageType,
     room: string,
-    body: Record<string, unknown>,
+    body: TBody,
     ttl: number = DEFAULT_TTL_MS
-): SwpEnvelope {
+): SwpEnvelope<Record<string, unknown>> {
     // Normalize payload before signing so signature input matches serialized wire payload.
     const normalizedBody = JSON.parse(JSON.stringify(body ?? {})) as Record<string, unknown>;
     const envelope: Omit<SwpEnvelope, 'sig'> = {

@@ -57,10 +57,10 @@ export function mergeEdgeWeighted(local: PersonaEdge | undefined, incoming: Pers
 }
 
 export function mergeDomainDoc(
-    current: Automerge.Doc<Record<string, any>> | undefined,
-    patch: Record<string, any>
-): Automerge.Doc<Record<string, any>> {
-    const base = current || Automerge.from<Record<string, any>>({});
+    current: Automerge.Doc<Record<string, unknown>> | undefined,
+    patch: Record<string, unknown>
+): Automerge.Doc<Record<string, unknown>> {
+    const base = current || Automerge.from<Record<string, unknown>>({});
     return Automerge.change(base, (doc) => {
         for (const [k, v] of Object.entries(patch)) {
             doc[k] = cloneForAutomerge(mergeValue(doc[k], v));
@@ -72,13 +72,13 @@ export function emptyApplyResult(cursor: string): SyncApplyResult {
     return { applied: 0, ignored: 0, cursor };
 }
 
-function mergeValue(local: any, incoming: any): any {
+function mergeValue(local: unknown, incoming: unknown): unknown {
     if (local === undefined || local === null) return incoming;
     if (incoming === undefined || incoming === null) return local;
 
     if (Array.isArray(local) && Array.isArray(incoming)) {
         const seen = new Set<string>();
-        const out: any[] = [];
+        const out: unknown[] = [];
         for (const item of [...local, ...incoming]) {
             const key = typeof item === 'string' ? item : JSON.stringify(item);
             if (seen.has(key)) continue;
@@ -88,16 +88,18 @@ function mergeValue(local: any, incoming: any): any {
         return out;
     }
 
-    if (typeof local === 'object' && typeof incoming === 'object') {
-        const localUpdated = Number(local.updatedAt || local.updated_at || 0);
-        const incomingUpdated = Number(incoming.updatedAt || incoming.updated_at || 0);
+    if (typeof local === 'object' && typeof incoming === 'object' && !Array.isArray(local) && !Array.isArray(incoming)) {
+        const localRec = local as Record<string, unknown>;
+        const incomingRec = incoming as Record<string, unknown>;
+        const localUpdated = Number(localRec.updatedAt || localRec.updated_at || 0);
+        const incomingUpdated = Number(incomingRec.updatedAt || incomingRec.updated_at || 0);
         if ((localUpdated > 0 || incomingUpdated > 0) && incomingUpdated !== localUpdated) {
             return incomingUpdated > localUpdated ? incoming : local;
         }
 
-        const out: Record<string, any> = { ...local };
-        for (const [k, v] of Object.entries(incoming)) {
-            out[k] = mergeValue(local[k], v);
+        const out: Record<string, unknown> = { ...localRec };
+        for (const [k, v] of Object.entries(incomingRec)) {
+            out[k] = mergeValue(localRec[k], v);
         }
         return out;
     }
@@ -105,8 +107,8 @@ function mergeValue(local: any, incoming: any): any {
     return incoming;
 }
 
-function cloneForAutomerge(value: any): any {
+function cloneForAutomerge<T>(value: T): T {
     if (value === null || value === undefined) return value;
     if (typeof value !== 'object') return value;
-    return JSON.parse(JSON.stringify(value));
+    return JSON.parse(JSON.stringify(value)) as T;
 }

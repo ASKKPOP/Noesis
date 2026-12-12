@@ -59,6 +59,12 @@ export interface SummaryResult {
 
 // ─── Message Compression ─────────────────────────────────────────
 
+interface CodecModule {
+    init?: () => Promise<void>;
+    compress(data: Uint8Array): ArrayLike<number>;
+    decompress(data: Uint8Array): ArrayLike<number>;
+}
+
 export class MessageCompressor {
     private config: CompressionConfig;
 
@@ -210,8 +216,8 @@ export class MessageCompressor {
         };
     }
 
-    private async dynamicImport(moduleName: string): Promise<any> {
-        return import(moduleName);
+    private async dynamicImport<T = CodecModule>(moduleName: string): Promise<T> {
+        return import(moduleName) as Promise<T>;
     }
 
     getCompressionStats(original: number, compressed: number): {
@@ -262,7 +268,7 @@ export class ContextOptimizer {
         });
 
         // Selecionar mensagens até atingir o limite
-        const selected: any[] = [];
+        const selected: Array<ContextWindow['messages'][number]> = [];
         let tokenCount = 0;
 
         for (const msg of scoredMessages) {
@@ -315,7 +321,7 @@ export class ContextOptimizer {
         // Estimar tokens (regra geral: ~4 chars/token)
         const estimatedTokens = Math.ceil(compressed.length / 4);
 
-        const result: any = {
+        const result: ContextWindow['messages'][0] = {
             ...msg,
             content: compressed,
             tokens: estimatedTokens,

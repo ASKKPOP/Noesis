@@ -184,16 +184,62 @@ const MAX_SEEN_MESSAGES = 10_000;
 const MAX_CONNECTION_POOL = 100;
 const CONNECTION_IDLE_MS = 5 * 60 * 1000; // 5 minutes
 
+type ProtocolStream = Awaited<ReturnType<Libp2p['dialProtocol']>>;
+
+interface GossipMessageEvent {
+    detail?: {
+        topic?: string;
+        data?: Uint8Array;
+        from?: { toString?: () => string };
+        msg?: {
+            topic?: string;
+            data?: Uint8Array;
+            from?: { toString?: () => string };
+        };
+    };
+    topic?: string;
+    data?: Uint8Array;
+    from?: { toString?: () => string };
+    msg?: {
+        topic?: string;
+        data?: Uint8Array;
+        from?: { toString?: () => string };
+    };
+}
+
+interface SocietyLibp2pServices extends Record<string, unknown> {
+    pubsub?: {
+        addEventListener(type: 'message', listener: (evt: GossipMessageEvent) => void): void;
+        addEventListener(type: 'subscription-change', listener: (evt: unknown) => void): void;
+        subscribe(topic: string): Promise<void> | void;
+        unsubscribe(topic: string): Promise<void> | void;
+        publish(topic: string, data: Uint8Array): Promise<unknown>;
+    };
+    dht?: {
+        provide(key: Uint8Array): Promise<void>;
+        findProviders(
+            key: Uint8Array,
+            options?: { maxNum?: number }
+        ): AsyncIterable<{ name: string; peerId: { toString(): string } }>;
+        findPeer(
+            peer: ReturnType<typeof peerIdFromString>
+        ): Promise<{ multiaddrs: Array<{ toString(): string }> }>;
+    };
+    ping?: {
+        ping(peer: ReturnType<typeof peerIdFromString>): Promise<number>;
+    };
+}
+
 export class P2PNode extends EventEmitter {
     private static inProcessTopicSubscribers = new Map<string, Set<P2PNode>>();
 
-    public node!: Libp2p;
+    public node!: Libp2p<SocietyLibp2pServices>;
     private config: P2PConfig;
     private subscribedTopics = new Set<string>();
     private seenMessages = new LRUCache<string, number>(MAX_SEEN_MESSAGES);
     private messageHandlers = new Map<string, ((data: Uint8Array, from: string) => void)>();
     private peerLatencies = new Map<string, number>();
-    private connectionPool = new LRUCache<string, { stream: any; lastUsed: number }>(MAX_CONNECTION_POOL);
+    private connectionPool = new LRUCache<string, { stream: ProtocolStream; lastUsed: number }>(MAX_CONNECTION_POOL);
     private gossipsubAvailable = false; // Detected at runtime
     private security?: SecurityManager;
     private encryptedTopics = new Set<string>(); // Topics that require encryption
@@ -225,7 +271,7 @@ export class P2PNode extends EventEmitter {
         const privateKey = await generateKeyPair('Ed25519');
 
         // Build peer discovery
-        const peerDiscovery: any[] = [];
+        const peerDiscovery: NonNullable<Parameters<typeof createLibp2p>[0]>['peerDiscovery'] = [];
         if (this.config.enableMdns) {
             peerDiscovery.push(mdns({
                 interval: 10000, // 10 second interval
@@ -233,33 +279,33 @@ export class P2PNode extends EventEmitter {
         }
 
         // Build services
-        const services: any = {
+        const services: Record<string, unknown> = {
             identify: identify(),
             ping: ping(),
         };
 
         if (this.config.enableDht) {
-            services.dht = kadDHT({
-                clientMode: false,
-                // @ts-ignore - protocol option exists in runtime
-                protocols: ['/society/kad/1.0.0'],
-            });
+            services.dht = kadDHT(Object.assign(
+                { clientMode: false },
+                { protocols: ['/society/kad/1.0.0'] }
+            ));
         }
 
         if (this.config.enableGossipsub) {
-            services.pubsub = gossipsub({
-                emitSelf: false,
-                // @ts-ignore - gossipIncoming option exists in runtime
-                gossipIncoming: true,
-                fallbackToFloodsub: true,
-                floodPublish: true,
-                signedMessages: true,
-                allowPublishToZeroTopicPeers: true,
-                ...GOSSIPSUB_CONFIG,
-            });
+            services.pubsub = gossipsub(Object.assign(
+                {
+                    emitSelf: false,
+                    fallbackToFloodsub: true,
+                    floodPublish: true,
+                    signedMessages: true,
+                    allowPublishToZeroTopicPeers: true,
+                    ...GOSSIPSUB_CONFIG,
+                },
+                { gossipIncoming: true }
+            ));
         }
 
-        this.node = await createLibp2p({
+        this.node = await createLibp2p<SocietyLibp2pServices>({
             privateKey,
             addresses: {
                 listen: [
@@ -274,13 +320,14 @@ export class P2PNode extends EventEmitter {
             connectionEncrypters: [noise()],
             streamMuxers: [yamux()],
             peerDiscovery,
-            services,
-            connectionManager: {
-                // @ts-ignore - minConnections exists in runtime
-                minConnections: 3,
-                maxConnections: 50,
-                inboundConnectionThreshold: 10,
-            },
+            services: services as NonNullable<Parameters<typeof createLibp2p<SocietyLibp2pServices>>[0]>['services'],
+            connectionManager: Object.assign(
+                {
+                    maxConnections: 50,
+                    inboundConnectionThreshold: 10,
+                },
+                { minConnections: 3 }
+            ),
         });
 
         // Set up protocol handler for direct streams
@@ -289,13 +336,11 @@ export class P2PNode extends EventEmitter {
         // Set up GossipSub message handler (detect compatibility at runtime)
         if (this.config.enableGossipsub) {
             try {
-                // @ts-ignore - pubsub exists in runtime
-                this.node.services.pubsub.addEventListener('message', (evt: any) => {
+                this.node.services.pubsub!.addEventListener('message', (evt: GossipMessageEvent) => {
                     this.handleGossipMessage(evt);
                 });
 
-                // @ts-ignore - pubsub exists in runtime
-                this.node.services.pubsub.addEventListener('subscription-change', (evt: any) => {
+                this.node.services.pubsub!.addEventListener('subscription-change', (evt: unknown) => {
                     this.emit('subscription:change', evt);
                 });
 
@@ -349,8 +394,7 @@ export class P2PNode extends EventEmitter {
 
         if (this.gossipsubAvailable) {
             try {
-                // @ts-ignore - pubsub exists in runtime
-                await this.node.services.pubsub.subscribe(topic);
+                await this.node.services.pubsub!.subscribe(topic);
             } catch {
                 // GossipSub subscribe failed — continue with direct protocol
             }
@@ -374,8 +418,7 @@ export class P2PNode extends EventEmitter {
 
         if (this.gossipsubAvailable) {
             try {
-                // @ts-ignore - pubsub exists in runtime
-                await this.node.services.pubsub.unsubscribe(topic);
+                await this.node.services.pubsub!.unsubscribe(topic);
             } catch {
                 // GossipSub unsubscribe failed — ignore
             }
@@ -403,8 +446,7 @@ export class P2PNode extends EventEmitter {
 
         if (this.gossipsubAvailable) {
             try {
-                // @ts-ignore - pubsub exists in runtime
-                await this.node.services.pubsub.publish(topic, data);
+                await this.node.services.pubsub!.publish(topic, data);
             } catch {
                 // GossipSub may fail if mesh is not formed — fall through to direct
             }
@@ -497,8 +539,7 @@ export class P2PNode extends EventEmitter {
         if (!this.config.enableDht) return;
         
         const keyBuf = new TextEncoder().encode(key);
-        // @ts-ignore - dht exists in runtime
-        await this.node.services.dht.provide(keyBuf);
+        await this.node.services.dht!.provide(keyBuf);
     }
 
     async findProviders(key: string, maxNum = 3): Promise<string[]> {
@@ -507,8 +548,7 @@ export class P2PNode extends EventEmitter {
         const keyBuf = new TextEncoder().encode(key);
         const providers = [];
 
-        // @ts-ignore - dht exists in runtime
-        for await (const event of this.node.services.dht.findProviders(keyBuf, { maxNum })) {
+        for await (const event of this.node.services.dht!.findProviders(keyBuf, { maxNum })) {
             if (event.name === 'PROVIDER') {
                 providers.push(event.peerId.toString());
             }
@@ -522,9 +562,8 @@ export class P2PNode extends EventEmitter {
 
         try {
             const peer = peerIdFromString(peerId);
-            // @ts-ignore - dht exists in runtime
-            const result = await this.node.services.dht.findPeer(peer);
-            return result.multiaddrs.map((ma: any) => ma.toString());
+            const result = await this.node.services.dht!.findPeer(peer);
+            return result.multiaddrs.map((ma: { toString(): string }) => ma.toString());
         } catch {
             return [];
         }
@@ -603,7 +642,10 @@ export class P2PNode extends EventEmitter {
     // ─── Handlers ─────────────────────────────────────────────────
 
     // libp2p 3.x handler: (stream, connection) as separate args
-    private async handleProtocolStream(stream: any, connection?: any): Promise<void> {
+    private async handleProtocolStream(
+        stream: ProtocolStream,
+        connection?: { remotePeer?: { toString(): string } }
+    ): Promise<void> {
         const remotePeer = connection?.remotePeer?.toString() || 'unknown';
         let buffer = '';
 
@@ -611,7 +653,7 @@ export class P2PNode extends EventEmitter {
             for await (const chunk of stream) {
                 const bytes = chunk instanceof Uint8Array
                     ? chunk
-                    : (chunk.subarray ? chunk.subarray() : new Uint8Array(chunk));
+                    : chunk.subarray();
 
                 buffer += new TextDecoder().decode(bytes);
 
@@ -673,7 +715,7 @@ export class P2PNode extends EventEmitter {
         }
     }
 
-    private handleGossipMessage(evt: any): void {
+    private handleGossipMessage(evt: GossipMessageEvent): void {
         const detail = evt?.detail ?? evt;
         const topic = detail?.topic ?? detail?.msg?.topic;
         const data = detail?.data ?? detail?.msg?.data;
@@ -735,8 +777,7 @@ export class P2PNode extends EventEmitter {
         try {
             const peer = peerIdFromString(peerId);
             const start = Date.now();
-            // @ts-ignore - ping exists in runtime
-            await this.node.services.ping.ping(peer);
+            await this.node.services.ping!.ping(peer);
             const latency = Date.now() - start;
             this.peerLatencies.set(peerId, latency);
         } catch {
@@ -807,7 +848,7 @@ export class P2PNode extends EventEmitter {
     async getEncryptionPublicKey(): Promise<Uint8Array | undefined> {
         if (!this.security) return undefined;
         await this.security.generateKeyPair();
-        return (this.security as any).localEncryptionPublicKey;
+        return this.security.getLocalEncryptionPublicKey();
     }
 
     async stop(): Promise<void> {

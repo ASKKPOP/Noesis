@@ -24,13 +24,32 @@ function hashEmbedding(text: string, dim = DEFAULT_DIM): number[] {
     return normalize(out);
 }
 
+export interface OnnxTensorLike {
+    type?: string;
+    dims?: readonly number[] | number[];
+    data?: ArrayLike<number | bigint>;
+}
+
+export interface OnnxSessionLike {
+    inputNames?: readonly string[] | string[];
+    outputNames?: readonly string[] | string[];
+    run(feeds: Record<string, OnnxTensorLike>): Promise<Record<string, OnnxTensorLike>>;
+}
+
+interface OnnxRuntimeLike {
+    InferenceSession: {
+        create(modelPath: string): Promise<OnnxSessionLike>;
+    };
+    Tensor?: new (type: string, data: BigInt64Array, dims: number[]) => OnnxTensorLike;
+}
+
 export interface EmbeddingServiceConfig {
     modelId?: string;
     dim?: number;
     onnxModelPath?: string;
     onnxVocabPath?: string;
     maxTokens?: number;
-    onnxSession?: any;
+    onnxSession?: OnnxSessionLike;
     tokenizer?: {
         encode(text: string, maxTokens: number): {
             inputIds: number[];
@@ -53,8 +72,8 @@ export class PersonaEmbeddingService {
     private readonly onnxModelPath?: string;
     private readonly onnxVocabPath?: string;
     private readonly maxTokens: number;
-    private onnxSession: any | null = null;
-    private ort: any | null = null;
+    private onnxSession: OnnxSessionLike | null = null;
+    private ort: OnnxRuntimeLike | null = null;
     private tokenizer:
         | {
               encode(text: string, maxTokens: number): {
@@ -111,7 +130,7 @@ export class PersonaEmbeddingService {
             if (this.onnxSession && this.tokenizer) {
                 return;
             }
-            const dynamicImport = new Function('m', 'return import(m)') as (m: string) => Promise<any>;
+            const dynamicImport = new Function('m', 'return import(m)') as (m: string) => Promise<OnnxRuntimeLike>;
             const ort = await dynamicImport('onnxruntime-node');
             if (!this.onnxModelPath) {
                 throw new Error('SOCIETY_PERSONA_ONNX_MODEL not configured');
@@ -123,7 +142,7 @@ export class PersonaEmbeddingService {
                 );
             }
             this.ort = ort;
-            this.onnxSession = await (ort as any).InferenceSession.create(this.onnxModelPath);
+            this.onnxSession = await ort.InferenceSession.create(this.onnxModelPath);
             this.tokenizer = createWordPieceTokenizer(vocabPath);
         } catch (error) {
             const isProd = process.env.NODE_ENV === 'production';
@@ -148,7 +167,7 @@ export class PersonaEmbeddingService {
         return undefined;
     }
 
-    private makeIntTensor(values: number[]): any {
+    private makeIntTensor(values: number[]): OnnxTensorLike {
         if (!this.ort?.Tensor) {
             return {
                 type: 'int64',
@@ -168,7 +187,7 @@ export class PersonaEmbeddingService {
         const inputNames: string[] = Array.isArray(this.onnxSession.inputNames)
             ? this.onnxSession.inputNames
             : ['input_ids', 'attention_mask', 'token_type_ids'];
-        const feeds: Record<string, any> = {};
+        const feeds: Record<string, OnnxTensorLike> = {};
 
         for (const name of inputNames) {
             const lower = String(name).toLowerCase();
@@ -210,11 +229,11 @@ function fitAndNormalize(values: number[], dim: number): number[] {
     return normalize(out);
 }
 
-function poolEmbedding(tensor: any, attentionMask: number[]): number[] {
+function poolEmbedding(tensor: OnnxTensorLike | undefined, attentionMask: number[]): number[] {
     const dataRaw = tensor?.data;
     const dimsRaw = tensor?.dims;
-    const data = Array.from(dataRaw || []) as number[];
-    const dims = Array.isArray(dimsRaw) ? dimsRaw.map((d: any) => Number(d)) : [];
+    const data = Array.from(dataRaw || [], (v) => Number(v));
+    const dims = Array.isArray(dimsRaw) ? dimsRaw.map((d: unknown) => Number(d)) : [];
 
     if (dims.length === 3) {
         const seq = dims[1];

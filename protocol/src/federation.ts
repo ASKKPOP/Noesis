@@ -1018,7 +1018,7 @@ export class FederationEngine extends EventEmitter {
         }
     }
 
-    private hydrateFederation(raw: any): Federation {
+    private hydrateFederation(raw: Omit<Federation, 'members'> & { members?: unknown }): Federation {
         const members = this.normalizeMembers(raw.members);
         return {
             ...raw,
@@ -1028,15 +1028,15 @@ export class FederationEngine extends EventEmitter {
         } as Federation;
     }
 
-    private normalizeMembers(rawMembers: any): Map<string, FederationMember> {
+    private normalizeMembers(rawMembers: unknown): Map<string, FederationMember> {
         if (rawMembers instanceof Map) {
-            return rawMembers;
+            return rawMembers as Map<string, FederationMember>;
         }
         if (Array.isArray(rawMembers)) {
-            return new Map(rawMembers);
+            return new Map(rawMembers as Array<[string, FederationMember]>);
         }
         if (rawMembers && typeof rawMembers === 'object') {
-            return new Map(Object.entries(rawMembers));
+            return new Map(Object.entries(rawMembers as Record<string, FederationMember>));
         }
         return new Map();
     }

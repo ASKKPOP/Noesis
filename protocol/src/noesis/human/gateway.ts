@@ -77,7 +77,7 @@ export class HumanGateway {
             timestamp: Date.now(),
         };
 
-        this.dispatch(session.nousDid, msg as unknown as ChannelMessage);
+        this.dispatch(session.nousDid, msg);
         return msg;
     }
 
@@ -102,7 +102,7 @@ export class HumanGateway {
             timestamp: Date.now(),
         };
 
-        this.dispatch(session.nousDid, msg as unknown as ChannelMessage);
+        this.dispatch(session.nousDid, msg);
         return msg;
     }
 
@@ -115,7 +115,7 @@ export class HumanGateway {
             }
         }
         if (count > 0) {
-            this.dispatch(event.nousDid, event as unknown as ChannelMessage);
+            this.dispatch(event.nousDid, event);
         }
         return count;
     }

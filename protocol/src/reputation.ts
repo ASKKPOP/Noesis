@@ -510,15 +510,7 @@ export class ReputationEngine extends EventEmitter {
         const score = await this.calculateReputation(did);
         this.cache.set(did, score);
         this.dirtyDids.delete(did);
-        this.storage.saveReputation(score as unknown as {
-            did: string;
-            overall: number;
-            trust_tier: string;
-            metrics: Record<string, unknown>;
-            specialties: Record<string, unknown>[];
-            first_seen: number;
-            version: number;
-        });
+        this.storage.saveReputation(score);
         this.emit('reputation:updated', score);
     }
 

@@ -385,7 +385,7 @@ export class MCPBridge extends EventEmitter {
     // ─── Event Forwarding ────────────────────────────────────────
 
     private setupEventForwarding(): void {
-        this.coc.on('step:unlocked', (chainId: string, stepId: string, step: any) => {
+        this.coc.on('step:unlocked', (chainId: string, stepId: string, step: { kind?: string; title?: string }) => {
             this.emit('mcp:notification', {
                 method: 'society/stepUnlocked',
                 params: { chainId, stepId, kind: step.kind, title: step.title },
@@ -399,7 +399,7 @@ export class MCPBridge extends EventEmitter {
             });
         });
 
-        this.rooms.on('chat:message', (roomId: string, envelope: any) => {
+        this.rooms.on('chat:message', (roomId: string, envelope: { from: unknown; body?: { text?: string } }) => {
             this.emit('mcp:notification', {
                 method: 'society/chatMessage',
                 params: {

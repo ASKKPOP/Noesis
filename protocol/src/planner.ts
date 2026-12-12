@@ -367,7 +367,10 @@ These steps should be inserted after ${triggerStepId}.
             throw new Error(`OpenAI API error: ${response.status} ${await response.text()}`);
         }
 
-        const data = await response.json() as any;
+        const data = await response.json() as {
+            choices: Array<{ message?: { content?: string } }>;
+            usage?: { total_tokens?: number };
+        };
         const content = data.choices[0]?.message?.content;
         
         if (!content) {
@@ -417,7 +420,10 @@ These steps should be inserted after ${triggerStepId}.
             throw new Error(`Anthropic API error: ${response.status} ${await response.text()}`);
         }
 
-        const data = await response.json() as any;
+        const data = await response.json() as {
+            content: Array<{ text?: string }>;
+            usage?: { input_tokens?: number; output_tokens?: number };
+        };
         const content = data.content[0]?.text;
 
         if (!content) {
@@ -429,6 +435,7 @@ These steps should be inserted after ${triggerStepId}.
         const jsonStr = jsonMatch ? jsonMatch[1] : content;
         const parsed = JSON.parse(jsonStr);
         const dag = parsed.steps as CocDagNode[];
+        const totalTokens = (data.usage?.input_tokens ?? 0) + (data.usage?.output_tokens ?? 0);
 
         return {
             dag,
@@ -436,8 +443,8 @@ These steps should be inserted after ${triggerStepId}.
             model: this.config.anthropicModel,
             confidence: parsed.confidence || 0.8,
             latencyMs: Date.now() - startTime,
-            tokensUsed: data.usage?.input_tokens + data.usage?.output_tokens,
-            costUsd: this.estimateCost('anthropic', (data.usage?.input_tokens + data.usage?.output_tokens) || 0),
+            tokensUsed: totalTokens || undefined,
+            costUsd: this.estimateCost('anthropic', totalTokens),
             cached: false,
             reasoning: parsed.reasoning,
         };
@@ -486,7 +493,7 @@ These steps should be inserted after ${triggerStepId}.
             throw new Error(`Ollama API error: ${response.status}`);
         }
 
-        const data = await response.json() as any;
+        const data = await response.json() as { response: string };
         const parsed = JSON.parse(data.response);
         const dag = parsed.steps as CocDagNode[];
 
@@ -524,7 +531,7 @@ These steps should be inserted after ${triggerStepId}.
             throw new Error(`Custom API error: ${response.status}`);
         }
 
-        const data = await response.json() as any;
+        const data = await response.json() as { steps: CocDagNode[]; confidence?: number };
 
         return {
             dag: data.steps as CocDagNode[],

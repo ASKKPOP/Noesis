@@ -46,7 +46,7 @@ export interface SkillManifest {
         name: string;
         type: 'string' | 'number' | 'boolean' | 'url' | 'file' | 'json' | 'markdown';
         required?: boolean;
-        default?: any;
+        default?: unknown;
         description?: string;
         validation?: {
             pattern?: string;
@@ -89,12 +89,31 @@ export interface SkillManifest {
     documentation?: string; // Markdown content
 }
 
+export interface SkillSocietyClient {
+    summon(options: {
+        goal: string;
+        roomId: string;
+        template?: string;
+        priority?: 'low' | 'normal' | 'high' | 'critical';
+    }): Promise<SkillExecutedChain>;
+}
+
+export interface SkillExecutedChain {
+    id: string;
+    steps?: Array<{
+        status?: string;
+        memo?: string;
+        [key: string]: unknown;
+    }>;
+    [key: string]: unknown;
+}
+
 export interface SkillExecutionContext {
     skill: SkillManifest;
-    inputs: Record<string, any>;
-    config: Record<string, any>;
+    inputs: Record<string, unknown>;
+    config: Record<string, unknown>;
     society: {
-        client: any;
+        client: SkillSocietyClient;
         room: string;
     };
     logger: {
@@ -249,9 +268,9 @@ export class SkillExecutor {
 
     async execute(
         manifest: SkillManifest,
-        inputs: Record<string, any>,
-        society: { client: any; room: string }
-    ): Promise<Record<string, any>> {
+        inputs: Record<string, unknown>,
+        society: { client: SkillSocietyClient; room: string }
+    ): Promise<Record<string, unknown>> {
         // Validar inputs
         this.validateInputs(manifest, inputs);
 
@@ -294,7 +313,7 @@ export class SkillExecutor {
 
     private validateInputs(
         manifest: SkillManifest,
-        inputs: Record<string, any>
+        inputs: Record<string, unknown>
     ): void {
         if (!manifest.inputs) return;
 
@@ -345,7 +364,7 @@ export class SkillExecutor {
             }
 
             // Validar opções
-            if (input.validation?.options && !input.validation.options.includes(value)) {
+            if (input.validation?.options && !input.validation.options.includes(String(value))) {
                 throw new Error(
                     `Invalid value for ${input.name}: must be one of ${input.validation.options.join(', ')}`
                 );
@@ -353,7 +372,7 @@ export class SkillExecutor {
         }
     }
 
-    private buildGoal(manifest: SkillManifest, inputs: Record<string, any>): string {
+    private buildGoal(manifest: SkillManifest, inputs: Record<string, unknown>): string {
         // Construir goal a partir da descrição e inputs
         let goal = manifest.skill.description;
 
@@ -384,9 +403,9 @@ export class SkillExecutor {
 
     private collectOutputs(
         manifest: SkillManifest,
-        chain: any
-    ): Record<string, any> {
-        const outputs: Record<string, any> = {};
+        chain: SkillExecutedChain
+    ): Record<string, unknown> {
+        const outputs: Record<string, unknown> = {};
 
         if (!manifest.outputs) return outputs;
 
@@ -410,15 +429,15 @@ export class SkillExecutor {
         return outputs;
     }
 
-    private extractMarkdownOutput(chain: any): string {
+    private extractMarkdownOutput(chain: SkillExecutedChain): string {
         // Extrair output markdown da chain
         return chain.steps
-            ?.filter((s: any) => s.status === 'merged')
-            .map((s: any) => s.memo)
+            ?.filter((s) => s.status === 'merged')
+            .map((s) => s.memo ?? '')
             .join('\n\n---\n\n') || '';
     }
 
-    private extractJsonOutput(chain: any): any {
+    private extractJsonOutput(chain: SkillExecutedChain): unknown {
         try {
             return JSON.parse(this.extractMarkdownOutput(chain));
         } catch {
@@ -426,7 +445,7 @@ export class SkillExecutor {
         }
     }
 
-    private extractFileOutput(chain: any, path?: string): string {
+    private extractFileOutput(chain: SkillExecutedChain, path?: string): string {
         // Lógica para extrair arquivo
         return path || `./output-${chain.id}.md`;
     }

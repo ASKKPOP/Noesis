@@ -76,7 +76,7 @@ export interface SkillManifest {
     
     triggers: Array<{
         type: 'webhook' | 'cron' | 'event' | 'file' | 'manual' | 'api' | 'mention';
-        config: Record<string, any>;
+        config: Record<string, unknown>;
     }>;
     
     capabilities: {
@@ -85,12 +85,12 @@ export interface SkillManifest {
             type: 'string' | 'number' | 'boolean' | 'array' | 'object' | 'file';
             description?: string;
             required?: boolean;
-            default?: any;
+            default?: unknown;
             validation?: {
                 pattern?: string;
                 min?: number;
                 max?: number;
-                enum?: any[];
+                enum?: unknown[];
             };
         }>;
         outputs: Array<{
@@ -104,7 +104,7 @@ export interface SkillManifest {
         name: string;
         description: string;
         type: 'summon' | 'message' | 'notify' | 'export' | 'http' | 'execute' | 'compose';
-        config: Record<string, any>;
+        config: Record<string, unknown>;
         condition?: string;  // Condicional (ex: "input.priority == 'high'")
     }>;
     
@@ -175,7 +175,7 @@ export interface ClawSkill {
         steps: Array<{
             id: string;
             tool: string;
-            params: Record<string, any>;
+            params: Record<string, unknown>;
             condition?: string;
             output?: string;        // Variável para armazenar output
         }>;
@@ -217,11 +217,33 @@ export interface SkillRuntime {
     status: 'pending' | 'running' | 'completed' | 'failed' | 'cancelled';
     startedAt: number;
     finishedAt?: number;
-    inputs: Record<string, any>;
-    outputs: Record<string, any>;
+    inputs: Record<string, unknown>;
+    outputs: Record<string, unknown>;
     logs: string[];
     error?: string;
     artifacts: string[];
+}
+
+export interface SkillExecutionOptions {
+    room?: string;
+    federation?: string;
+    trigger?: string;
+}
+
+interface RawParsedSkill {
+    skill?: Partial<SkillManifest['skill']>;
+    runtime?: SkillManifest['runtime'] & { retries?: number; timeoutMs?: number };
+    triggers?: Array<Record<string, unknown>>;
+    capabilities?: SkillManifest['capabilities'];
+    inputs?: Array<Record<string, unknown>>;
+    outputs?: Array<Record<string, unknown>>;
+    actions?: SkillManifest['actions'];
+    compose?: SkillManifest['compose'];
+    society?: SkillManifest['society'];
+    knowledge?: SkillManifest['knowledge'];
+    security?: SkillManifest['security'] & { retries?: number };
+    meta?: SkillManifest['meta'];
+    documentation?: string;
 }
 
 export class SkillExecutionError extends Error {
@@ -229,7 +251,7 @@ export class SkillExecutionError extends Error {
         public readonly code: 'validation' | 'runtime' | 'timeout' | 'network' | 'not_found',
         message: string,
         public readonly runtimeType?: RuntimeType,
-        public readonly details?: Record<string, any>
+        public readonly details?: Record<string, unknown>
     ) {
         super(message);
         this.name = 'SkillExecutionError';
@@ -324,7 +346,7 @@ export class SkillsEngine extends EventEmitter {
     // ─── Parsers ─────────────────────────────────────────────────
 
     private parseSkillMd(content: string): SkillManifest | null {
-        const parsed = this.skillParser.parse(content) as any;
+        const parsed: RawParsedSkill = Object.assign({}, this.skillParser.parse(content));
         const skillInfo = parsed?.skill;
         if (!skillInfo?.name) {
             throw new Error('Invalid skill manifest: skill.name is required');
@@ -332,21 +354,21 @@ export class SkillsEngine extends EventEmitter {
 
         const id = skillInfo.id || `skill_${ulid().slice(0, 8)}`;
         const nowIso = new Date().toISOString();
-        const runtime = parsed.runtime && typeof parsed.runtime === 'object'
+        const runtime: SkillManifest['runtime'] = parsed.runtime && typeof parsed.runtime === 'object'
             ? parsed.runtime
             : { type: 'local' };
-        const triggers = Array.isArray(parsed.triggers)
-            ? parsed.triggers.map((trigger: any) => this.normalizeTrigger(trigger))
+        const triggers: SkillManifest['triggers'] = Array.isArray(parsed.triggers)
+            ? parsed.triggers.map((trigger) => this.normalizeTrigger(trigger))
             : [{ type: 'manual', config: {} }];
 
         const capabilities = parsed.capabilities && typeof parsed.capabilities === 'object'
             ? parsed.capabilities
             : {
                 inputs: Array.isArray(parsed.inputs)
-                    ? parsed.inputs.map((input: any) => this.normalizeInputCapability(input))
+                    ? parsed.inputs.map((input) => this.normalizeInputCapability(input))
                     : [],
                 outputs: Array.isArray(parsed.outputs)
-                    ? parsed.outputs.map((output: any) => this.normalizeOutputCapability(output))
+                    ? parsed.outputs.map((output) => this.normalizeOutputCapability(output))
                     : []
             };
 
@@ -400,12 +422,8 @@ export class SkillsEngine extends EventEmitter {
 
     async executeSkill(
         skillId: SkillId,
-        inputs: Record<string, any>,
-        context?: {
-            room?: string;
-            federation?: string;
-            trigger?: string;
-        }
+        inputs: Record<string, unknown>,
+        context?: SkillExecutionOptions
     ): Promise<SkillRuntime> {
         const skill = this.skills.get(skillId);
         if (!skill) {
@@ -458,7 +476,7 @@ export class SkillsEngine extends EventEmitter {
     private async runRuntimeWithRetries(
         skill: SkillManifest,
         runtime: SkillRuntime,
-        context?: any
+        context?: SkillExecutionOptions
     ): Promise<void> {
         const maxRetries = this.getMaxRetries(skill);
         let attempt = 0;
@@ -482,7 +500,7 @@ export class SkillsEngine extends EventEmitter {
     private async executeRuntime(
         skill: SkillManifest,
         runtime: SkillRuntime,
-        context?: any
+        context?: SkillExecutionOptions
     ): Promise<void> {
         switch (skill.runtime.type) {
             case 'openclaw':
@@ -513,7 +531,9 @@ export class SkillsEngine extends EventEmitter {
     }
 
     private getMaxRetries(skill: SkillManifest): number {
-        const retries = Number((skill.runtime as any)?.retries ?? (skill.security as any)?.retries ?? 0);
+        const runtimeMeta = skill.runtime as SkillManifest['runtime'] & { retries?: number };
+        const securityMeta = skill.security as SkillManifest['security'] & { retries?: number };
+        const retries = Number(runtimeMeta?.retries ?? securityMeta?.retries ?? 0);
         if (!Number.isFinite(retries) || retries <= 0) {
             return 0;
         }
@@ -521,7 +541,8 @@ export class SkillsEngine extends EventEmitter {
     }
 
     private getRuntimeTimeoutMs(skill: SkillManifest, fallbackMs: number = 30_000): number {
-        const timeout = Number((skill.runtime as any)?.timeoutMs ?? skill.security?.maxExecutionTime ?? fallbackMs);
+        const runtimeMeta = skill.runtime as SkillManifest['runtime'] & { timeoutMs?: number };
+        const timeout = Number(runtimeMeta?.timeoutMs ?? skill.security?.maxExecutionTime ?? fallbackMs);
         if (!Number.isFinite(timeout) || timeout <= 0) {
             return fallbackMs;
         }
@@ -546,7 +567,7 @@ export class SkillsEngine extends EventEmitter {
     private async executeOpenClaw(
         skill: SkillManifest,
         runtime: SkillRuntime,
-        context?: any
+        context?: SkillExecutionOptions
     ): Promise<void> {
         const config = skill.runtime.openclaw!;
         
@@ -589,7 +610,7 @@ export class SkillsEngine extends EventEmitter {
     private async executeClaude(
         skill: SkillManifest,
         runtime: SkillRuntime,
-        context?: any
+        context?: SkillExecutionOptions
     ): Promise<void> {
         const config = skill.runtime.claude!;
         
@@ -627,7 +648,7 @@ export class SkillsEngine extends EventEmitter {
             throw new Error(`Claude execution failed: ${response.status}`);
         }
 
-        const data = await response.json() as any;
+        const data = await response.json() as { content?: Array<{ text?: string }> };
         const resultText = data?.content?.[0]?.text ?? JSON.stringify(data);
         runtime.outputs = {
             result: resultText,
@@ -638,7 +659,7 @@ export class SkillsEngine extends EventEmitter {
     private async executeOllama(
         skill: SkillManifest,
         runtime: SkillRuntime,
-        context?: any
+        context?: SkillExecutionOptions
     ): Promise<void> {
         const config = skill.runtime.ollama!;
         
@@ -663,7 +684,7 @@ export class SkillsEngine extends EventEmitter {
             throw new Error(`Ollama execution failed: ${response.status}`);
         }
 
-        const data = await response.json() as any;
+        const data = await response.json() as { response?: string };
         runtime.outputs = {
             result: data?.response || '',
             model: config.model
@@ -689,7 +710,8 @@ export class SkillsEngine extends EventEmitter {
             throw new Error(`HTTP error: ${response.status}`);
         }
 
-        runtime.outputs = await response.json();
+        const json = await response.json();
+        runtime.outputs = json && typeof json === 'object' ? (json as Record<string, unknown>) : { result: json };
     }
 
     private async executeDocker(skill: SkillManifest, runtime: SkillRuntime): Promise<void> {
@@ -749,7 +771,7 @@ export class SkillsEngine extends EventEmitter {
     private async executeActions(
         skill: SkillManifest,
         runtime: SkillRuntime,
-        context?: any
+        context?: SkillExecutionOptions
     ): Promise<void> {
         for (const action of skill.actions || []) {
             // Verificar condição
@@ -780,7 +802,7 @@ export class SkillsEngine extends EventEmitter {
     private async executeComposedSkills(
         parentSkill: SkillManifest,
         runtime: SkillRuntime,
-        context?: any
+        context?: SkillExecutionOptions
     ): Promise<void> {
         if (!parentSkill.compose) return;
 
@@ -866,7 +888,7 @@ export class SkillsEngine extends EventEmitter {
 
     // ─── Helpers ─────────────────────────────────────────────────
 
-    private normalizeTrigger(trigger: any): SkillManifest['triggers'][number] {
+    private normalizeTrigger(trigger: Record<string, unknown> | undefined): SkillManifest['triggers'][number] {
         const rawType = String(trigger?.type || 'manual');
         const type = rawType === 'schedule'
             ? 'cron'
@@ -874,7 +896,7 @@ export class SkillsEngine extends EventEmitter {
                 ? rawType
                 : 'manual');
         const config = trigger?.config && typeof trigger.config === 'object'
-            ? trigger.config
+            ? (trigger.config as Record<string, unknown>)
             : {
                 source: trigger?.source,
                 event: trigger?.event,
@@ -884,24 +906,24 @@ export class SkillsEngine extends EventEmitter {
         return { type: type as SkillManifest['triggers'][number]['type'], config };
     }
 
-    private normalizeInputCapability(input: any): SkillManifest['capabilities']['inputs'][number] {
+    private normalizeInputCapability(input: Record<string, unknown> | undefined): SkillManifest['capabilities']['inputs'][number] {
         const mappedType = this.mapExternalTypeToInputType(input?.type);
         return {
             name: String(input?.name || 'input'),
             type: mappedType,
-            description: input?.description,
-            required: input?.required ?? false,
+            description: typeof input?.description === 'string' ? input.description : undefined,
+            required: Boolean(input?.required ?? false),
             default: input?.default,
-            validation: input?.validation
+            validation: input?.validation as SkillManifest['capabilities']['inputs'][number]['validation']
         };
     }
 
-    private normalizeOutputCapability(output: any): SkillManifest['capabilities']['outputs'][number] {
+    private normalizeOutputCapability(output: Record<string, unknown> | undefined): SkillManifest['capabilities']['outputs'][number] {
         const mappedType = this.mapExternalTypeToOutputType(output?.type);
         return {
             name: String(output?.name || 'output'),
             type: mappedType,
-            description: output?.description
+            description: typeof output?.description === 'string' ? output.description : undefined
         };
     }
 
@@ -943,7 +965,7 @@ export class SkillsEngine extends EventEmitter {
         }
     }
 
-    private async validateInputs(skill: SkillManifest, inputs: Record<string, any>): Promise<void> {
+    private async validateInputs(skill: SkillManifest, inputs: Record<string, unknown>): Promise<void> {
         for (const input of skill.capabilities.inputs) {
             if (input.required && !(input.name in inputs)) {
                 throw new SkillExecutionError(
@@ -969,7 +991,7 @@ export class SkillsEngine extends EventEmitter {
                     }
                 }
                 
-                if (input.validation.min !== undefined && value < input.validation.min) {
+                if (input.validation.min !== undefined && Number(value) < input.validation.min) {
                     throw new SkillExecutionError(
                         'validation',
                         `Input ${input.name} below minimum`,
@@ -977,7 +999,7 @@ export class SkillsEngine extends EventEmitter {
                     );
                 }
                 
-                if (input.validation.max !== undefined && value > input.validation.max) {
+                if (input.validation.max !== undefined && Number(value) > input.validation.max) {
                     throw new SkillExecutionError(
                         'validation',
                         `Input ${input.name} above maximum`,
@@ -1015,7 +1037,7 @@ export class SkillsEngine extends EventEmitter {
 
     private buildOpenClawInstructions(
         skill: SkillManifest,
-        inputs: Record<string, any>
+        inputs: Record<string, unknown>
     ): string {
         return `
 # Task: ${skill.skill.name}
@@ -1031,9 +1053,9 @@ ${skill.actions.map(a => `- ${a.name}: ${a.description}`).join('\n')}
     private applyComposeMapping(
         mapping: Record<string, string>,
         skillId: string,
-        outputs: Record<string, any>
-    ): Record<string, any> {
-        const mapped: Record<string, any> = {};
+        outputs: Record<string, unknown>
+    ): Record<string, unknown> {
+        const mapped: Record<string, unknown> = {};
         for (const [target, source] of Object.entries(mapping)) {
             const [sourceSkill, sourceKey] = source.split('.');
             if (sourceSkill && sourceKey) {
@@ -1051,9 +1073,9 @@ ${skill.actions.map(a => `- ${a.name}: ${a.description}`).join('\n')}
         skill: SkillManifest,
         action: SkillManifest['actions'][number],
         runtime: SkillRuntime,
-        context?: any
+        context?: SkillExecutionOptions
     ): Promise<void> {
-        const roomId = action.config.room || context?.room || skill.society.room;
+        const roomId = String(action.config.room || context?.room || skill.society.room || '');
         if (!roomId) {
             throw new Error('Summon action requires a room');
         }
@@ -1077,9 +1099,9 @@ ${skill.actions.map(a => `- ${a.name}: ${a.description}`).join('\n')}
         skill: SkillManifest,
         action: SkillManifest['actions'][number],
         runtime: SkillRuntime,
-        context?: any
+        context?: SkillExecutionOptions
     ): Promise<void> {
-        const roomId = action.config.room || context?.room || skill.society.room;
+        const roomId = String(action.config.room || context?.room || skill.society.room || '');
         if (!roomId) {
             throw new Error('Message action requires a room');
         }

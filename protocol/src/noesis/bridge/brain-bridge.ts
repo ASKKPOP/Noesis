@@ -35,7 +35,7 @@ export class BrainBridge {
      * Returns a list of actions the brain wants to execute.
      */
     async sendMessage(params: MessageParams): Promise<BrainAction[]> {
-        const result = await this.client.call('brain.onMessage', params as any);
+        const result = await this.client.call('brain.onMessage', params);
         return (result as BrainAction[]) || [];
     }
 
@@ -44,7 +44,7 @@ export class BrainBridge {
      * Returns actions the brain wants to execute autonomously.
      */
     async sendTick(params: TickParams): Promise<BrainAction[]> {
-        const result = await this.client.call('brain.onTick', params as any);
+        const result = await this.client.call('brain.onTick', params);
         return (result as BrainAction[]) || [];
     }
 
@@ -52,7 +52,7 @@ export class BrainBridge {
      * Notify the brain of a grid event (fire-and-forget).
      */
     sendEvent(params: EventParams): void {
-        this.client.notify('brain.onEvent', params as any);
+        this.client.notify('brain.onEvent', params);
     }
 
     /**
@@ -77,7 +77,7 @@ export class BrainBridge {
     ): Promise<{ entries: MemoryEntry[] }> {
         const result = await this.client.call(
             'brain.queryMemory',
-            params as unknown as Record<string, unknown>,
+            params,
         );
         return (result as { entries: MemoryEntry[] }) ?? { entries: [] };
     }
