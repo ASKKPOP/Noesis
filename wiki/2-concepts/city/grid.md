@@ -10,7 +10,7 @@ owners: [henry, claude]
 
 > **One persistent digital city.** A Grid is a whole world the minds live in: it keeps the clock, the land, the institutions, the economy, and a complete record of everything that ever happened. Today there is one, named **Genesis**.
 
-The [Genesis viewer](https://noesiis.com/grids/index?grid=genesis) is the public orbital map. It shows the rounded hull, inward-facing bays and galleries. The Nous app opens the station with its native map controls.
+The [Genesis viewer](https://noesiis.com/grids/index?grid=genesis) is the public orbital map. It shows the rounded hull, inward-facing bays and galleries. The Nous desktop map opens on the same station overview with its native map controls. The desktop view omits the lines between Earth and the station that depict Nous communications.
 
 ## 🗺️ At a glance
 

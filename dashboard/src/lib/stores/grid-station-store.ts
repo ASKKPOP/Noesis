@@ -29,7 +29,7 @@ import { gridTarget, type CrewGrid } from '@/components/worldmap/crew-grids';
 import { keyDir, mapOwnsKey, panDrag, PanHold, realClock, type PanDir, type Schedule } from '@/components/worldmap/map-pan';
 import { insideOpen, INITIAL_BORDER, roomsOpen, type BorderState } from '@/components/worldmap/border-state';
 import { BorderStore, borderStore, resetBorderStores, type BorderSource } from './border-store';
-import { cameraLabel } from '@/components/worldmap/app-bridge';
+import { cameraLabel, inApp } from '@/components/worldmap/app-bridge';
 
 export type GridLoad = { kind: 'loading' } | { kind: 'ok'; data: GridData } | { kind: 'none'; why: string };
 /**
@@ -83,6 +83,7 @@ export class GridStationStore {
         /** The clock of the arrows' hold-to-repeat (map-pan.ts). */
         schedule: Schedule = realClock,
     ) {
+        if (inApp()) this.snap.camera = 'overview';
         this.border = border ?? new BorderStore(gridOrigin, fetchFn);
         this.hold = new PanHold(this.pan, schedule);
     }
@@ -135,12 +136,17 @@ export class GridStationStore {
         this.step({ type: 'detached' });
     };
 
+    /** Native Genesis views use the crew renderer. The dock, other-wing presets and forming Grids use Bevy's navigation. */
+    showsBevy(s: GridStationSnapshot): boolean {
+        return bevyShown(s.outside) && (!inApp() || s.grid !== 'genesis' || s.camera === 'dock' || s.camera.startsWith('wing:'));
+    }
+
     /** Ease Bevy's camera to a preset (the viewer's Overview, Along the spine, With Earth, Close to wing A; Bevy's own arrival dock and the other wings). */
     cameraPreset = (name: CameraPreset): void => {
         this.handle?.camera(name);
         // the viewer's own camera button, when the viewer draws the outside (it has no arrival-dock or other-wing preset)
-        if (!bevyShown(this.snap.outside) && name !== 'dock' && !name.startsWith('wing:')) pressViewer(this.frame, 'gCam', cameraLabel(name, this.snap.load.kind === 'ok' ? this.snap.load.data.model.wings[0]?.id : undefined));
-        this.set({ camera: name, grid: 'genesis' }); // the presets are Genesis's
+        this.set({ camera: name, grid: 'genesis' });
+        if (!this.showsBevy(this.snap) && name !== 'dock' && !name.startsWith('wing:')) pressViewer(this.frame, 'gCam', cameraLabel(name, this.snap.load.kind === 'ok' ? this.snap.load.data.model.wings[0]?.id : undefined));
     };
 
     /**
@@ -162,7 +168,7 @@ export class GridStationStore {
      */
     pan = (dir: PanDir): void => {
         const [dx, dy] = panDrag(dir);
-        if (this.handle && bevyShown(this.snap.outside)) { this.handle.pan(dx, dy); return; }
+        if (this.handle && this.showsBevy(this.snap)) { this.handle.pan(dx, dy); return; }
         viewerPanBy(this.frame)?.(dx, dy);
     };
 
@@ -206,6 +212,13 @@ export class GridStationStore {
      */
     viewerLoaded = (): void => {
         hideViewerPanel(this.frame);
+        if (inApp()) {
+            const viewer = viewerDoc(this.frame)?.defaultView as (Window & {
+                __gridScene?: { traffic?: { trafficLines?: { visible: boolean } } };
+            }) | null;
+            const lines = viewer?.__gridScene?.traffic?.trafficLines;
+            if (lines) lines.visible = false;
+        }
         this.syncViewerLabels(this.snap.labels);
     };
 
@@ -230,7 +243,7 @@ export class GridStationStore {
         if ((Object.keys(s) as (keyof GridStationSnapshot)[]).every((k) => s[k] === this.snap[k])) return;
         this.snap = s;
         // Bevy draws only while it shows (a room open in the viewer hides it)
-        const show = bevyShown(s.outside);
+        const show = this.showsBevy(s);
         if (this.handle && show !== this.shown) { this.shown = show; this.handle.show(show); }
         // one renderer draws: the viewer's loop is paused exactly while Bevy shows the outside
         if (show !== this.viewerPaused) { this.viewerPaused = show; this.post(pauseMessage(show)); }
@@ -324,7 +337,7 @@ export class GridStationStore {
             this.fail(`the Bevy app stopped (${why})`);
         }, (g) => {
             // a click on a forming Grid in Bevy: its camera is already going there (the click told the page empty space first)
-            if (this.handle === null || !bevyShown(this.snap.outside)) return; // as a pick: only on a showing Bevy
+            if (this.handle === null || !this.showsBevy(this.snap)) return; // as a pick: only on a showing Bevy
             if (g === 'genesis') this.set({ camera: 'overview', grid: 'genesis' }); else this.set({ grid: g });
         }).then(
             (h) => {

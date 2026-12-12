@@ -18,7 +18,7 @@ import { connectApp, inApp } from './app-bridge';
 import { translator } from './map-i18n';
 import { INITIAL_BORDER } from './border-state';
 import { GRID_ID, INITIAL_MAP_STATE } from './grid-model';
-import { bevyShown, INITIAL_OUTSIDE } from './crew-view';
+import { INITIAL_OUTSIDE } from './crew-view';
 import MapPanControls from './MapPanControls';
 import MapSidebar from './MapSidebar';
 
@@ -36,7 +36,7 @@ export default function GridStationModel({ grid = 'genesis' }: { grid?: string }
     // ref callbacks, not effects: the store learns which window is the viewer's and where Bevy draws
     const frameRef = useCallback((el: HTMLIFrameElement | null) => store.setFrame(el?.contentWindow ?? null), [store]);
     const bevyRef = store.setBevyHost;
-    const bevyOn = bevyShown(snap.outside);
+    const bevyOn = store.showsBevy(snap);
 
     // D-APP-11: inside the Nous app, the app draws the side panel; the page sends it the state and takes its commands.
     const app = useMemo(() => inApp(), []);
