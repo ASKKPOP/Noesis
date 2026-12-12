@@ -177,3 +177,4 @@ import Verification.BrainKeyPanel
 import Verification.ReplayTier
 import Verification.BrainStartupToken
 import Verification.BrainRpcDispatch
+import Verification.PortalPolisRegistration
