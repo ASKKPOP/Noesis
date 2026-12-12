@@ -196,7 +196,7 @@ jobs:
           - part: 1
             targets: --lib --bins --test '[!g-z]*' --test '[i-m]*'
           - part: 2
-            targets: --test 'g' --test 'g?' --test 'g??' --test 'g???' --test 'g????' --test 'g????[!r-z]*'
+            targets: --test 'g????[!r-z]*'
           - part: 3
             targets: --test 'g????[r-z]*'
           - part: 4
