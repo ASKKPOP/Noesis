@@ -1,4 +1,8 @@
 import Verification.NousAutonomy
+import Verification.NousWritingPlan
+import Verification.ResearchFindings
+import Verification.NousPeerInvitation
+import Verification.ResearchGrant
 import Verification.VectorClock
 import Verification.SocialPeers
 import Verification.PeerMessages

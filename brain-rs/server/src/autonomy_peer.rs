@@ -7,7 +7,10 @@ use noesis_brain::{
 };
 
 use crate::work::works;
+
+mod invitations;
 use crate::{brain::Brain, grid::GridLink};
+pub(crate) use invitations::is_peer_goal;
 
 const GOAL: &str = "Check the Grid clock";
 const CHECK: &str = "Record the observed Grid tick";
@@ -25,10 +28,13 @@ fn reading(fields: &noesis_brain::json::Object) -> Option<i64> {
     }
 }
 
-async fn read_clock(link: &GridLink) -> Option<i64> {
+async fn read_clock(link: &GridLink, expected_epoch: Option<i64>) -> Option<i64> {
     let (200, Value::Object(fields)) = link.get_json(CLOCK).await? else {
         return None;
     };
+    if expected_epoch.is_some_and(|epoch| get(&fields, "epoch") != Some(&Value::Int(epoch))) {
+        return None;
+    }
     reading(&fields)
 }
 
@@ -37,13 +43,16 @@ impl Brain {
         self: &Arc<Self>,
         tick: i64,
     ) -> Option<tokio::task::JoinHandle<()>> {
-        if self.autonomy.orders_mode() || tick % 20 != 0 {
-            return None;
-        }
         let revision = self.autonomy.planning()?;
         let link = self.grid.get()?.clone();
-        if self.work_inflight.swap(true, Ordering::SeqCst) {
-            return None;
+        {
+            let mut mind = self.lock_mind();
+            if tick.saturating_sub(mind.last_work_tick) < 20
+                || self.work_inflight.swap(true, Ordering::SeqCst)
+            {
+                return None;
+            }
+            mind.last_work_tick = tick;
         }
         let brain = self.clone();
         Some(tokio::spawn(async move {
@@ -53,11 +62,19 @@ impl Brain {
     }
 
     async fn configured_peer_step(&self, link: &GridLink, tick: i64, revision: u64) {
+        let progressed = self.configured_invitation_step(link, tick, revision).await;
+        if progressed || self.autonomy.orders_mode() {
+            return;
+        }
         for card in works(link).await {
             let Value::Object(fields) = &card else {
                 continue;
             };
-            if get(fields, "goal") != Some(&text(GOAL)) {
+            let Some(Value::Str(goal)) = get(fields, "goal") else {
+                continue;
+            };
+            let expected_epoch = invitations::title_epoch(goal);
+            if goal != GOAL && expected_epoch.is_none() {
                 continue;
             }
             let Some(step) = work_logic::my_step(&card, link.tokens.civic_did()) else {
@@ -69,7 +86,7 @@ impl Brain {
             let Some(version) = work_logic::card_version(&card) else {
                 continue;
             };
-            let Some(mut body) = peer_body(link, fields, step).await else {
+            let Some(mut body) = peer_body(link, fields, step, expected_epoch).await else {
                 continue;
             };
             body.push(("version".into(), version));
@@ -100,6 +117,7 @@ async fn peer_body(
     link: &GridLink,
     fields: &noesis_brain::json::Object,
     step: Step,
+    expected_epoch: Option<i64>,
 ) -> Option<noesis_brain::json::Object> {
     let pair = |key: &str, value| (key.to_string(), value);
     let card = Value::Object(fields.clone());
@@ -107,16 +125,21 @@ async fn peer_body(
         return None;
     }
     Some(match step {
-        Step::Answer => vec![
-            pair("accept", Value::Bool(true)),
-            pair("reason", text(NOTE)),
-        ],
+        Step::Answer => {
+            if expected_epoch.is_some() {
+                read_clock(link, expected_epoch).await?;
+            }
+            vec![
+                pair("accept", Value::Bool(true)),
+                pair("reason", text(NOTE)),
+            ]
+        }
         Step::Build => {
             let todo = work_logic::next_plan_step(&card)?;
             if todo.text != CHECK {
                 return None;
             }
-            read_clock(link).await?;
+            read_clock(link, expected_epoch).await?;
             vec![
                 pair("step", Value::Int(todo.number)),
                 pair("note", text(NOTE)),
@@ -128,7 +151,7 @@ async fn peer_body(
             let Some(Value::Int(built_tick)) = get(fields, "updated_tick") else {
                 return None;
             };
-            if read_clock(link).await? < *built_tick {
+            if read_clock(link, expected_epoch).await? < *built_tick {
                 return None;
             }
             vec![
@@ -155,7 +178,7 @@ async fn peer_body(
                 .strip_suffix('.')?
                 .parse::<i64>()
                 .ok()?;
-            if claimed < 0 || read_clock(link).await? < claimed {
+            if claimed < 0 || read_clock(link, expected_epoch).await? < claimed {
                 return None;
             }
             vec![

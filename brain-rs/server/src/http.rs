@@ -339,7 +339,7 @@ async fn handle(State(app): State<Arc<App>>, request: Request) -> Response {
     let path = unquote(request.uri().path(), false);
     let method = request.method().clone();
     let secret_ok = secret_matches(request.headers().get("X-Brain-Secret"), &app.secret);
-    if path == "/local/autonomy" || path == "/local/autonomy/order" {
+    if matches!(path.as_str(), "/local/autonomy" | "/local/autonomy/order" | "/local/autonomy/research" | "/local/autonomy/research-topic") {
         if !secret_ok {
             return unauthorized();
         }
@@ -451,6 +451,8 @@ async fn handle(State(app): State<Arc<App>>, request: Request) -> Response {
 
 async fn autonomy(brain: &Brain, path: &str, method: Method, request: Request) -> Response {
     let order = path.ends_with("/order");
+    let research = path.ends_with("/research");
+    let topic = path.ends_with("/research-topic");
     if method == Method::POST {
         let body = match read_body_up_to(request, 4096).await {
             Ok(body) => body,
@@ -461,6 +463,16 @@ async fn autonomy(brain: &Brain, path: &str, method: Method, request: Request) -
                 Ok(cmd) if cmd.did == brain.did => brain.autonomy.submit_order(cmd),
                 _ => return text(StatusCode::BAD_REQUEST, "Invalid order or Nous identity".into()),
             }
+        } else if topic {
+            match serde_json::from_slice::<crate::autonomy::ResearchTopic>(&body) {
+                Ok(cmd) if cmd.did == brain.did => brain.autonomy.submit_research_topic(cmd),
+                _ => return text(StatusCode::BAD_REQUEST, "Invalid public topic or Nous identity".into()),
+            }
+        } else if research {
+            match serde_json::from_slice::<crate::autonomy::ResearchAccess>(&body) {
+                Ok(cmd) if cmd.did == brain.did => brain.autonomy.change_research_access(cmd),
+                _ => return text(StatusCode::BAD_REQUEST, "Invalid research setting or Nous identity".into()),
+            }
         } else {
             match serde_json::from_slice::<crate::autonomy::Change>(&body) {
                 Ok(cmd) if cmd.did == brain.did => brain.autonomy.change(cmd, brain.seen_tick()),
@@ -470,8 +482,8 @@ async fn autonomy(brain: &Brain, path: &str, method: Method, request: Request) -
         if !applied {
             return text(StatusCode::CONFLICT, "The autonomy state changed or does not permit that command".into());
         }
-    } else if order || (method != Method::GET && method != Method::HEAD) {
-        return method_not_allowed(if order { "POST" } else { "GET,HEAD,POST" });
+    } else if order || research || topic || (method != Method::GET && method != Method::HEAD) {
+        return method_not_allowed(if order || research || topic { "POST" } else { "GET,HEAD,POST" });
     }
 
     let (goal, task) = brain.autonomy_goal_task();
@@ -479,6 +491,12 @@ async fn autonomy(brain: &Brain, path: &str, method: Method, request: Request) -
         return internal_error();
     };
     snapshot["outcome"] = serde_json::json!(brain.autonomy_outcome().or_else(|| brain.autonomy_research_outcome()));
+    snapshot["public_research_activity"] = serde_json::json!(brain.public_research_activity());
+    snapshot["peer_activity"] = serde_json::json!(brain.peer_autonomy_activity());
+    snapshot["plan_progress"] = snapshot["goal"].as_str()
+        .and_then(|goal| brain.autonomy_plan_progress(goal))
+        .map(|(completed, total)| serde_json::json!({ "completed": completed, "total": total }))
+        .unwrap_or(serde_json::Value::Null);
     let Ok(history) = brain.autonomy_history() else { return internal_error() };
     snapshot["history"] = serde_json::Value::Array(history);
     snapshot["tick"] = serde_json::json!(brain.seen_tick());

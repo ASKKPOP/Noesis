@@ -1,5 +1,8 @@
 //! A configured Nous can retrieve a curated public reference through the
 //! first-party tools connector. The task never supplies a model-generated URL.
+mod public;
+pub(crate) use public::is_public_research_goal;
+
 use std::sync::{
     atomic::{AtomicBool, Ordering},
     Arc,
@@ -21,6 +24,10 @@ const RETRY_COOLDOWN_TICKS: i64 = 200;
 pub(crate) enum PublicReference {
     W3cProvenance,
     IetfRobots,
+}
+
+pub(crate) fn is_research_goal(goal: &str) -> bool {
+    is_public_research_goal(goal) || PublicReference::from_goal(goal).is_some()
 }
 
 impl PublicReference {
@@ -62,10 +69,14 @@ pub(crate) struct PublicEvidence {
 
 impl PublicEvidence {
     fn read(reference: PublicReference, raw: &str) -> Option<Self> {
+        Self::read_url(reference.url(), raw)
+    }
+
+    fn read_url(url: &str, raw: &str) -> Option<Self> {
         let evidence: Self = serde_json::from_str(raw).ok()?;
         let length = evidence.excerpt.chars().count();
         (evidence.status == "retrieved"
-            && evidence.requested_url == reference.url()
+            && evidence.requested_url == url
             && !evidence.fetched_at.is_empty()
             && evidence.body_sha256.len() == 64
             && evidence.body_sha256.bytes().all(|b| b.is_ascii_hexdigit())
@@ -99,7 +110,7 @@ impl Brain {
         self.autonomy.configured()
             && self.allows_external_extensions()
             && !matches!(&self.router().primary, Adapter::OpenAi(_))
-            && std::env::var("NOUS_AUTONOMOUS_RESEARCH").as_deref() == Ok("on")
+            && self.autonomy.public_research_enabled()
             && self.tools.get().is_some_and(|tools| {
                 tools.specs().iter().any(|spec| {
                     let Value::Object(schema) = &spec.input_schema else {
@@ -195,6 +206,10 @@ impl Brain {
     }
 
     pub(crate) fn start_autonomous_research(self: &Arc<Self>, tick: i64) -> Option<JoinHandle<()>> {
+        let revision = self.autonomy.planning()?;
+        if let Some(job) = self.declared_research_goal(revision) {
+            return self.start_declared_research(job, tick, revision);
+        }
         if !self.autonomous_research_enabled() {
             return None;
         }
@@ -260,7 +275,8 @@ impl Brain {
                 }
                 Err(ResearchError::Unavailable | ResearchError::MissingEvidence)
                     if brain.autonomy.current(revision)
-                        && store::mark_attempt(&brain.lock_ledger(), task.task_id, tick).unwrap_or(false) =>
+                        && store::mark_attempt(&brain.lock_ledger(), task.task_id, tick)
+                            .unwrap_or(false) =>
                 {
                     brain.update_reference_goal(&goal, Some("failed"), tick);
                     brain.remember("Public reference unavailable after three attempts", tick);

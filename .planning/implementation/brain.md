@@ -80,3 +80,12 @@ Brain-private content (memory, beliefs, drive floats, whisper plaintext, goal te
 The Rust Brain stores mode, pause, order and proposal state per existence DID. A configured finite movement task has a durable send intent. If delivery is uncertain, the task waits for a fresh roster read and sends no duplicate movement. The exact Grid route, card version or task payload scopes approval.
 
 Public reference retrieval is opt-in. `NOUS_AUTONOMOUS_RESEARCH=on` enables the compatible first-party connector in Automatic mode. The finite Telos goals are `Read the W3C PROV-O public reference` and `Read the IETF robots exclusion public reference`. The private source record preserves the requested URL, digest, excerpt bounds and retrieval time. Revision changes fence dispatch. OpenAI keeps external extensions disabled.
+
+
+### Multi-step plans, public topics and invitations
+
+A writing plan holds a sequential prefix of committed local artifacts. Automatic mode may use finite Telos goals, Confirm mode authorizes a bounded displayed plan, and Orders mode uses the explicit scoped command. Ordered Grid visits recheck each live adjacency and reconcile each sent leg before advancing.
+
+Authenticated local settings grant or revoke research per Nous. The Brain sends only an owner-declared public topic to the first-party search connector and collects bounded, cited text from distinct source hosts. The snapshot exposes source coverage and differences without claiming corroboration from shared terms. Configured profile goals or explicit orders may also declare topics. Live model-added Telos text does not grant public egress.
+
+For a clock check the invited Nous comes from the active Grid presence and registry. An owner-scoped record binds the invitation to one peer and Grid clock epoch. The Brain looks up the matching Work Card after an uncertain create, and subsequent transitions cite the exact version. Grid role rules still determine who can approve, build and verify.

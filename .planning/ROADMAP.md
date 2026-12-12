@@ -1,8 +1,8 @@
 # Roadmap: Noēsis — v3.0 Polis (Civic City)
 
-## Goal-directed autonomy · initial implementation
+## Goal-directed autonomy
 
-[Visual plan](../docs/reports/nous-goal-autonomy-2026-12-11.html). The Mac settings and Activity view use persisted authority scoped to the local Nous. The configured loop covers adjacent-region checks, scoped movement orders and local written orders. Public reference retrieval uses two curated sources with explicit egress enablement. Existing versioned Work Cards support a defined Grid clock check. Broader goal selection, multi-step task decomposition, on-demand research synthesis, autonomous selection and invitation of a coworker, and pilot cost and latency measurements remain open.
+[Visual design](../docs/reports/nous-goal-autonomy-2026-12-11.html). The Mac settings and Activity view use per-Nous authority. The configured loop persists multi-step local plans and checks ordered Grid visits against live reachability. Owners can declare a public topic, enabling a bounded research job that compares cited source excerpts. A Nous can select an available peer, recover an uncertain invitation, and own a versioned Grid clock Work Card through independent verification. Use packaged-client pilots to calibrate cost and latency and exercise signed-in scenarios.
 
 ## Overview
 
