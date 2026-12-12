@@ -196,9 +196,9 @@ describe('client pages', () => {
             data: 'Hello Genesis', credentials: '/api/v1/portal/community/posts',
         },
         {
-            name: 'portal/community/leaderboard',
+            name: 'portal/community (leaderboard tab)',
             bodies: { '/api/v1/portal/community/leaderboard': { entries: [{ did: 'did:noesis:a', eth_address: null, ousia: 5, created_at: '', nous_name: 'Zed', nous_did: null, nous_score: 1 }] } },
-            ui: async () => { const { default: LeaderboardPage } = await import('@/app/portal/community/leaderboard/page'); return <LeaderboardPage />; },
+            ui: async () => { const { CommunityView } = await import('@/app/portal/community/page'); return <CommunityView initialTab="leaderboard" />; },
             data: /Zed/, credentials: '/api/v1/portal/community/leaderboard',
         },
         {

@@ -12,7 +12,7 @@ import NotificationsPage from './page';
 
 const NOTES = {
     items: [
-        { id: 'n1', kind: 'support.ticket_opened', title: 'Support ticket opened', body: 'New ticket: Cannot sign in.', link: '/system/support?ticket=t1', created_at_ms: 2, read: false },
+        { id: 'n1', kind: 'support.ticket_opened', title: 'Support ticket opened', body: 'New ticket: Cannot sign in.', link: '/system/support/t1', created_at_ms: 2, read: false },
         { id: 'n2', kind: 'grid.started', title: 'Grid started', body: 'The Genesis Grid started.', link: null, created_at_ms: 1, read: true },
     ],
     unread_count: 1,
@@ -63,7 +63,7 @@ describe('NotificationsView', () => {
         view();
         await waitFor(() => expect(items()).toHaveLength(2));
         fireEvent.click(within(items()[0]!).getByText('Support ticket opened', { selector: 'span.block' }));
-        await waitFor(() => expect(push).toHaveBeenCalledWith('/system/support?ticket=t1'));
+        await waitFor(() => expect(push).toHaveBeenCalledWith('/system/support/t1'));
         expect(calls.some((c) => c.method === 'POST' && c.url.endsWith('/notifications/n1/read'))).toBe(true);
     });
 

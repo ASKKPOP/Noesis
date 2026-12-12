@@ -9,10 +9,7 @@
 export type SystemIcon =
     | 'home' | 'portal' | 'registrations' | 'inspections' | 'keys' | 'immigration'
     | 'grid' | 'nous' | 'people' | 'polis' | 'economy' | 'justice' | 'works' | 'registry' | 'audit'
-    | 'support' | 'releases' | 'server' | 'users' | 'settings';
-
-/** Which app serves the page. A link into the other app is a plain link (full page load), never lit. */
-export type SystemApp = 'dashboard' | 'steward';
+    | 'support' | 'server' | 'users' | 'settings';
 
 /** A count shown beside an entry: the key of `counts` in GET /api/v1/grid-manager/overview. */
 export type SystemBadge = 'open_registrations' | 'open_inspections' | 'open_tickets';
@@ -21,7 +18,6 @@ export interface SystemNavItem {
     label: string;
     href: string;
     icon: SystemIcon;
-    app: SystemApp;
     badge?: SystemBadge;
 }
 
@@ -29,53 +25,52 @@ export const SYSTEM_NAV: readonly { section: string; items: readonly SystemNavIt
     {
         section: 'OVERVIEW',
         items: [
-            { label: 'Home', href: '/system', icon: 'home', app: 'dashboard' },
+            { label: 'Home', href: '/system', icon: 'home' },
         ],
     },
     {
         section: 'PORTAL',
         items: [
-            { label: 'Portal overview', href: '/system/portal-manager', icon: 'portal', app: 'dashboard' },
-            { label: 'Nous registrations', href: '/system/portal-manager/nous-registrations', icon: 'registrations', app: 'dashboard', badge: 'open_registrations' },
-            { label: 'Inspections', href: '/system/portal-manager/inspections', icon: 'inspections', app: 'dashboard', badge: 'open_inspections' },
-            { label: 'Brain keys', href: '/system/portal-manager/brain-keys', icon: 'keys', app: 'dashboard' },
-            { label: 'Immigration', href: '/system/grid/immigration', icon: 'immigration', app: 'dashboard' },
+            { label: 'Portal overview', href: '/system/portal-manager', icon: 'portal' },
+            { label: 'Nous registrations', href: '/system/portal-manager/nous-registrations', icon: 'registrations', badge: 'open_registrations' },
+            { label: 'Inspections', href: '/system/portal-manager/inspections', icon: 'inspections', badge: 'open_inspections' },
+            { label: 'Brain keys', href: '/system/portal-manager/brain-keys', icon: 'keys' },
+            { label: 'Immigration', href: '/system/grid/immigration', icon: 'immigration' },
         ],
     },
     {
         section: 'GRID · GENESIS',
         items: [
-            { label: 'Status & clock', href: '/system/grid', icon: 'grid', app: 'dashboard' },
-            { label: 'Nous', href: '/system/grid/nous', icon: 'nous', app: 'dashboard' },
-            { label: 'People', href: '/system/grid/people', icon: 'people', app: 'dashboard' },
-            { label: 'Polis & law', href: '/system/grid/polis', icon: 'polis', app: 'dashboard' },
-            { label: 'Economy', href: '/system/grid/economy', icon: 'economy', app: 'dashboard' },
-            { label: 'Justice', href: '/system/grid/justice', icon: 'justice', app: 'dashboard' },
-            { label: 'Works', href: '/system/grid/works', icon: 'works', app: 'dashboard' },
-            { label: 'Registry', href: '/system/grid/registry', icon: 'registry', app: 'dashboard' },
-            { label: 'Audit log', href: '/system/grid/audit', icon: 'audit', app: 'dashboard' },
+            { label: 'Status & clock', href: '/system/grid', icon: 'grid' },
+            { label: 'Nous', href: '/system/grid/nous', icon: 'nous' },
+            { label: 'People', href: '/system/grid/people', icon: 'people' },
+            { label: 'Polis & law', href: '/system/grid/polis', icon: 'polis' },
+            { label: 'Economy', href: '/system/grid/economy', icon: 'economy' },
+            { label: 'Justice', href: '/system/grid/justice', icon: 'justice' },
+            { label: 'Works', href: '/system/grid/works', icon: 'works' },
+            { label: 'Registry', href: '/system/grid/registry', icon: 'registry' },
+            { label: 'Audit log', href: '/system/grid/audit', icon: 'audit' },
         ],
     },
     {
         section: 'OPERATIONS',
         items: [
-            { label: 'Support inbox', href: '/system/support', icon: 'support', app: 'dashboard', badge: 'open_tickets' },
-            { label: 'Releases', href: '/system/ops/releases', icon: 'releases', app: 'dashboard' },
-            { label: 'Server & backups', href: '/system/ops/server', icon: 'server', app: 'dashboard' },
+            { label: 'Support inbox', href: '/system/support', icon: 'support', badge: 'open_tickets' },
+            { label: 'Server', href: '/system/ops/server', icon: 'server' },
         ],
     },
     {
         section: 'ADMIN',
         items: [
-            { label: 'System users', href: '/system/portal-manager/system-users', icon: 'users', app: 'dashboard' },
-            { label: 'Settings', href: '/system/settings', icon: 'settings', app: 'dashboard' },
+            { label: 'System users', href: '/system/portal-manager/system-users', icon: 'users' },
+            { label: 'Settings', href: '/system/settings', icon: 'settings' },
         ],
     },
 ];
 
-/** The hrefs of the entries one app serves: the only entries that app may light. */
-export function appHrefs(app: SystemApp): string[] {
-    return SYSTEM_NAV.flatMap((s) => s.items.filter((i) => i.app === app).map((i) => i.href));
+/** Every href in the administration menu. */
+export function systemNavHrefs(): string[] {
+    return SYSTEM_NAV.flatMap((s) => s.items.map((i) => i.href));
 }
 
 /** An entry matches the path when the path is the entry or lies under it. */

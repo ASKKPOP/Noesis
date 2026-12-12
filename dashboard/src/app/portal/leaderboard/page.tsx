@@ -1,9 +1,8 @@
 /**
- * Leaderboard redirect — Phase 29 moves leaderboard to /portal/community.
- * The community hub has a Leaderboard tab; deep-link to the standalone page.
+ * /portal/leaderboard — redirects straight to the Leaderboard tab of /portal/community.
  */
 import { redirect } from 'next/navigation';
 
 export default function OldLeaderboardPage() {
-    redirect('/portal/community/leaderboard');
+    redirect('/portal/community?tab=leaderboard');
 }

@@ -1,17 +1,17 @@
 'use client';
 
 /**
- * /system/support — the Support inbox. A notification links to /system/support?ticket=<id>: with
- * that query the page opens the ticket itself (the same view as /system/support/<id>).
+ * /system/support — the Support inbox. One ticket has one URL (/system/support/<id>); an older
+ * notification link carrying ?ticket=<id> redirects there immediately.
  */
 import { Suspense } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { redirect, useSearchParams } from 'next/navigation';
 import SupportInbox from './SupportInbox';
-import TicketView from './TicketView';
 
 function SupportRoute() {
     const ticket = useSearchParams()?.get('ticket');
-    return ticket ? <TicketView id={ticket} /> : <SupportInbox />;
+    if (ticket) redirect(`/system/support/${encodeURIComponent(ticket)}`);
+    return <SupportInbox />;
 }
 
 export default function SupportPage() {

@@ -1,8 +1,8 @@
-'use client';
-
-/** /system/ops/releases — what runs on the server now: the commit, each container, the latest Brain and app releases. */
-import ReleasesView from './ReleasesView';
+/**
+ * /system/ops/releases — merged into the Releases tab of /system/ops/server (ease-of-use audit §3).
+ */
+import { redirect } from 'next/navigation';
 
 export default function ReleasesPage() {
-    return <ReleasesView />;
+    redirect('/system/ops/server?tab=releases');
 }

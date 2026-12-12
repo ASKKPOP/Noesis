@@ -6,7 +6,7 @@
  */
 import Link from 'next/link';
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
-import { SYSTEM_NAV, activeHref, appHrefs, type SystemBadge } from '@/lib/system-nav';
+import { SYSTEM_NAV, activeHref, systemNavHrefs, type SystemBadge } from '@/lib/system-nav';
 import { SYSTEM_ICONS } from './system-icons';
 
 export interface SidebarProps {
@@ -22,7 +22,7 @@ export interface SidebarProps {
 const SIDE = { borderColor: 'var(--sys-sidebar-hover)' };
 
 export function Sidebar({ pathname, collapsed, counts, onToggle, onNavigate }: SidebarProps) {
-    const lit = activeHref(pathname, appHrefs('dashboard'));
+    const lit = activeHref(pathname, systemNavHrefs());
     const row = collapsed ? 'justify-center px-0' : 'justify-start px-4';
 
     return (

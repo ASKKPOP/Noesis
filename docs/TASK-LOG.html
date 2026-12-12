@@ -105,6 +105,19 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio — 2026-12-12 · Ease-of-use audit Step 4: merge admin/Portal duplicates and retire Steward &amp; dev-monitor leftovers</h2>
+  <p class="sub">Operator: “keep going until tomorrow / without my confirm”. Class B on pure nav/notification-link specs (<code>P-SYSNAV-01..03</code>, <code>P-NOTIF-01..04</code>) &amp; Class C on UI route redirects/merges (<code>docs/reports/system-site-ease-audit-2026-12-10.md</code> §3–§4, §6 Step 4).</p>
+  <ul>
+    <li><b>Admin site deduplication &amp; clean-up (§3 &amp; §4)</b>: dropped retired <code>SystemApp = 'dashboard' | 'steward'</code> &amp; <code>app</code> field from <code>dashboard/src/lib/system-nav.ts</code> (<code>systemNavHrefs()</code>); merged <code>Releases</code> and <code>Server &amp; backups</code> into one two-tab <code>Server</code> page at <code>/system/ops/server</code> (redirecting <code>/system/ops/releases</code> → <code>/system/ops/server?tab=releases</code>); removed duplicate Home overview tiles from <code>Status &amp; clock</code> (<code>/system/grid</code>); dropped duplicate <code>Civic-DIDs issued</code> and <code>Recent civic audit events</code> tables from <code>Portal overview</code> (<code>/system/portal-manager</code>) in favour of direct links to <code>Registry</code> and <code>Audit log</code>; unified support ticket URLs on <code>/system/support/[id]</code> (notifications link directly; legacy <code>?ticket=</code> redirects); and removed the unused Steward Console route <code>GET /api/v1/grid-manager/presence-overview</code>.</li>
+    <li><b>Portal clean-up &amp; ratchet drop (§3 &amp; §4)</b>: redirected standalone <code>/portal/community/leaderboard</code> and <code>/portal/leaderboard</code> to the Leaderboard tab on <code>/portal/community?tab=leaderboard</code> and updated the FAQ entry; pointed <code>/portal/docs</code> directly at <code>/portal/help/guide</code>; removed the unlinked <code>/nous</code> local <code>ws://localhost:8080</code> developer monitor; and lowered ratchet baselines (<code>react-use-effect</code> <code>84 → 80</code>, <code>ui-timer</code> <code>20 → 17</code>).</li>
+  </ul>
+  <table>
+    <tr><th>V-11 leg</th><th>What and bounds</th><th>Runs</th><th>Shown able to fail</th></tr>
+    <tr><td>TLA+</td><td><code>verification/tlaplus/OperatorNotifications.tla</code> (existing <code>P-NOTIF-01..04</code>); <code>P-SYSNAV-01..03</code> N/A (V-9.2 pure function)</td><td>CI TLC + local</td><td>existing notification producer invariants</td></tr>
+    <tr><td>Lean 4 (v4.15.0)</td><td><code>Verification/SystemNav.lean</code> &amp; <code>Verification/OperatorNotifications.lean</code> (178/178 modules, standard axioms only)</td><td>2 clean</td><td>inverting specificity order breaks <code>P-SYSNAV-02</code></td></tr>
+    <tr><td>fast-check + Vitest</td><td><code>system-nav.property.test.ts</code> (10,000 cases × 2 seeds), <code>notifications.property.test.ts</code> (1,000 cases × 2 seeds), full 183-file dashboard suite (1,406/1,406)</td><td>2 seeds (101, 202)</td><td>mutating <code>activeHref</code> to shortest-match and <code>support.ticket_opened</code> link to <code>?ticket=</code> both caught</td></tr>
+  </table>
+
   <h2>studio — 2026-12-12 · Wings A–F 6,000/6,000 hull completion + Pass 11 interior fixture-collision clearance &amp; <code>interior.fixture_clear</code> rule (P-FIXCLEAR-01)</h2>
   <p class="sub">Operator: “keep going until tomorrow / without my confirm”. Class B on builder (<code>P-FIXCLEAR-01</code>, TLA+ N/A per V-9.2) &amp; Class C on Noēsis (Building Act wiki &amp; log sync; V-9.1). Genesis runs <code>7iy56eh34fzq</code> (<code>f4594c1</code>) and <code>uob8cia9en2k</code> (<code>2b39f10</code>).</p>
   <ul>

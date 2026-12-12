@@ -45,14 +45,14 @@ describe('Status & clock', () => {
         await waitFor(() => expect(calls.filter((c) => c.path.startsWith('/api/v1/grid-manager/overview')).length).toBe(2));
     });
 
-    it('shows the clock, the counts (— for a store not wired), the regions and the as-of time', async () => {
+    it('shows the clock, visibility, regions and as-of time (without duplicating Home tiles)', async () => {
         const calls = grid();
         me.current = { tier: 1 };
         renderPage(<GridStatusPage />);
         expect(await screen.findByText('4,321')).toBeTruthy();
         expect(screen.getByText('Running')).toBeTruthy();
         expect(screen.getByText('1 h 1 min')).toBeTruthy();
-        expect(screen.getByText('— bills open')).toBeTruthy();
+        expect(screen.queryByText('Laws in force')).toBeNull();
         expect(await screen.findByText('Agora')).toBeTruthy();
         expect(screen.getByTestId('as-of').textContent).toMatch(/^As of /);
         expect(await screen.findByText('Public')).toBeTruthy();

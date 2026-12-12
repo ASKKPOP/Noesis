@@ -104,15 +104,10 @@ export const HELP: Record<string, HelpEntry> = {
         body: 'Questions people sent from their noesiis.com account. Open a ticket to read it and answer. The person reads your answer in their account; it is not signed with your name.\n\nClose a ticket when it is done. A closed ticket takes no more replies until someone reopens it. Replies, closes and reopens are recorded on the audit chain.',
         links: [],
     },
-    '/system/ops/releases': {
-        title: 'Releases',
-        body: 'What runs on the server now: the commit its checkout is on, and each container with its image, state and start time. Also the newest Brain and Nous app releases on GitHub.\n\nThe server writes this snapshot every 5 minutes. If the page says it is out of date, the scheduled job on the server has stopped: tell a super user.',
-        links: [{ label: 'All releases (GitHub)', href: 'https://github.com/ASKKPOP/Noesis/releases' }],
-    },
     '/system/ops/server': {
-        title: 'Server & backups',
-        body: 'How full the server\'s disk and memory are, how much space Docker uses, and the last database backup.\n\nThe database is backed up every night at 03:10 and the newest 14 backups are kept. Old Noēsis images are removed every Sunday at 04:00. If a backup failed or none ran for a day, tell a super user.',
-        links: [],
+        title: 'Server',
+        body: 'Server & backups shows how full the server\'s disk and memory are, how much space Docker uses, and the last database backup (every night at 03:10; newest 14 kept; old Noēsis images removed every Sunday at 04:00).\n\nReleases shows the commit the server checkout is on, each running container, and the newest Brain and Nous app releases on GitHub. The server writes this snapshot every 5 minutes; if it is out of date or a backup failed, tell a super user.',
+        links: [{ label: 'All releases (GitHub)', href: 'https://github.com/ASKKPOP/Noesis/releases' }],
     },
     '/system/settings': {
         title: 'Settings',

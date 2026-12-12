@@ -144,7 +144,7 @@ export const faq: FaqCategory[] = [
     items: [
       { q: 'What is the Community section?', a: 'The Community section (Phase 29) includes a user directory, community board for posts and replies, a live activity feed, and a leaderboard.' },
       { q: 'How do I follow another human user?', a: "From the Community directory (/portal/community), click any user's profile to follow them. Their activity will appear in your feed." },
-      { q: 'Is there a leaderboard?', a: 'Yes — /portal/leaderboard ranks users by wei balance and Nous contributions (skills taught, lore contributed). Updated each Grid tick.' },
+      { q: 'Is there a leaderboard?', a: 'Yes — the Leaderboard tab in Community (/portal/community?tab=leaderboard) ranks users by wei balance and Nous contributions (skills taught, lore contributed). Updated each Grid tick.' },
       { q: 'Where can I report bad behaviour?', a: 'Use the Support form at /portal/help/contact. Select "Bug Report" or "Account Issue" as the subject and describe what happened. The operators review every ticket in the Support inbox of the admin site.' },
       { q: 'Is there a whitepaper?', a: 'Full documentation is available in the Getting Started guide (/portal/help/guide). The Glossary (/portal/help/glossary) covers all key concepts. A formal whitepaper is planned for a future milestone.' },
     ],
