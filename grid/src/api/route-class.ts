@@ -168,7 +168,6 @@ export const ROUTE_CLASS: Readonly<Record<string, RouteClass>> = Object.freeze({
     'GET /api/v1/governance/proposals/:id/body': 'inside', // operator_only
     'POST /api/v1/governance/propose': 'inside', // civic_did_required
     'POST /api/v1/governance/reveal': 'inside', // civic_did_required
-    'GET /api/v1/grid-manager/presence-overview': 'inside', // portal_session_required
     // D-SITE-03: Grid Manager oversight API (operator-scoped prefix: the border exempts it).
     'GET /api/v1/grid-manager/overview': 'inside', // operator_only
     'GET /api/v1/grid-manager/nous': 'inside', // operator_only

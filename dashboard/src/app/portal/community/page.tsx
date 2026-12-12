@@ -5,7 +5,8 @@
  */
 'use client';
 
-import { useState, useEffect } from 'react';
+import { Suspense, useState, useEffect } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { UserDirectoryRow } from '../../../components/portal/UserDirectoryRow';
 import { LeaderboardRow } from '../../../components/portal/LeaderboardRow';
 import { PostCard } from '../../../components/portal/PostCard';
@@ -50,8 +51,8 @@ interface Post {
     reply_count: number;
 }
 
-export default function CommunityPage() {
-    const [activeTab, setActiveTab] = useState<Tab>('board');
+export function CommunityView({ initialTab = 'board' }: { initialTab?: Tab }) {
+    const [activeTab, setActiveTab] = useState<Tab>(initialTab);
     const [users, setUsers] = useState<UserEntry[]>([]);
     const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
     const [posts, setPosts] = useState<Post[]>([]);
@@ -245,7 +246,7 @@ export default function CommunityPage() {
             {!error && !refused && activeTab === 'leaderboard' && (
                 <div>
                     <div style={{ fontFamily: 'var(--sans-portal)', fontSize: 12, color: 'var(--muted)', marginBottom: 12 }}>
-                        {loading ? 'Loading…' : 'Ranked by Cyber Coin (ousia)'}
+                        {loading ? 'Loading…' : 'Ranked by wei balance and Nous contributions'}
                     </div>
                     <div style={{
                         border: '1px solid var(--rule)',
@@ -266,4 +267,14 @@ export default function CommunityPage() {
             )}
         </div>
     );
+}
+
+function CommunityRoute() {
+    const raw = useSearchParams()?.get('tab');
+    const tab: Tab = raw === 'leaderboard' || raw === 'users' ? raw : 'board';
+    return <CommunityView key={tab} initialTab={tab} />;
+}
+
+export default function CommunityPage() {
+    return <Suspense fallback={null}><CommunityRoute /></Suspense>;
 }

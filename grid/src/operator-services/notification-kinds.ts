@@ -27,7 +27,7 @@ export const NOTIFICATION_KINDS = {
     'support.ticket_opened': spec<{ ticket_id: string; subject: string }>({
         title: () => 'Support ticket opened',
         body: (p) => `New ticket: ${p.subject}.`,
-        link: (p) => `/system/support?ticket=${encodeURIComponent(p.ticket_id)}`,
+        link: (p) => `/system/support/${encodeURIComponent(p.ticket_id)}`,
     }),
     'system_user.added': spec<{ operator_id: string; tier: number }>({
         title: () => 'System user added',

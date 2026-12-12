@@ -4,10 +4,12 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { SWRConfig } from 'swr';
 
 const push = vi.fn();
+const redirectMock = vi.fn((url: string) => { throw new Error(`NEXT_REDIRECT:${url}`); });
 let search = new URLSearchParams();
 let params: Record<string, string> = {};
 vi.mock('next/navigation', () => ({
     usePathname: () => '/system/support', useRouter: () => ({ push }), useSearchParams: () => search, useParams: () => params,
+    redirect: (url: string) => redirectMock(url),
 }));
 vi.mock('@/lib/system-redirect', () => ({ goSignIn: vi.fn() }));
 
@@ -31,6 +33,7 @@ let calls: { method: string; url: string; body: unknown }[];
 let replies: Record<string, { status: number; body: unknown }>;
 beforeEach(() => {
     push.mockReset();
+    redirectMock.mockClear();
     search = new URLSearchParams();
     params = {};
     calls = [];
@@ -107,11 +110,10 @@ describe('Support inbox', () => {
         expect(calls.at(-1)!.url).toMatch(/status=closed&limit=25&offset=0$/);
     });
 
-    it('?ticket=<id> (the notification link) opens that ticket', async () => {
+    it('legacy ?ticket=<id> redirects to the canonical /system/support/<id> URL', () => {
         search = new URLSearchParams('ticket=t1');
-        wrap(<SupportPage />);
-        expect(await screen.findByRole('heading', { name: 'Subject 1' })).toBeTruthy();
-        expect(screen.getByText('We are looking.')).toBeTruthy();
+        expect(() => wrap(<SupportPage />)).toThrow('NEXT_REDIRECT:/system/support/t1');
+        expect(redirectMock).toHaveBeenCalledWith('/system/support/t1');
     });
 });
 

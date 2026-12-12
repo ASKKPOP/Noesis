@@ -8,7 +8,7 @@
  */
 import { useState } from 'react';
 import { Eye, EyeOff, Pause, Play } from 'lucide-react';
-import { Button, Card, Modal, PageHeader, StatTile, StatusTag, toast, useSystemUser } from '@/components/system';
+import { Button, Card, Modal, PageHeader, StatusTag, toast, useSystemUser } from '@/components/system';
 import { AsOf, Loaded, PartCard } from '@/components/system-grid/parts';
 import { useSystemData } from '@/lib/use-system-data';
 import { formatDuration } from '@/lib/system-format';
@@ -18,8 +18,6 @@ import { actionRefusalText, setClock, setGridVisibility } from '@/lib/grid-opera
 
 const OVERVIEW = '/api/v1/grid-manager/overview';
 const GRIDS = '/api/v1/portal/grids';
-
-const count = (n: number | null) => (n === null ? '—' : n.toLocaleString());
 
 function ClockCard({ o, onChanged }: { o: Overview; onChanged: () => void }) {
     const me = useSystemUser();
@@ -122,16 +120,10 @@ export default function GridStatusPage() {
 
     return (
         <>
-            <PageHeader title="Status & clock" description="How the Grid is running, how big each part of it is, and its clock." />
+            <PageHeader title="Status & clock" description="How the Grid is running, its clock, visibility and regions." />
             <Loaded result={data} retry={() => void mutate()}>
                 {(o) => (
                     <div className="space-y-6">
-                        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-                            <StatTile label="Nous" value={count(o.counts.nous)} href="/system/grid/nous" />
-                            <StatTile label="People" value={count(o.counts.humans)} hint={`${count(o.counts.citizens)} citizens`} href="/system/grid/people" />
-                            <StatTile label="Laws in force" value={count(o.counts.laws)} hint={`${count(o.counts.open_bills)} bills open`} href="/system/grid/polis" />
-                            <StatTile label="Open registrations" value={count(o.counts.open_registrations)} href="/system/portal-manager/nous-registrations" />
-                        </div>
                         <div className="grid gap-6 lg:grid-cols-2">
                             <ClockCard o={o} onChanged={() => void mutate()} />
                             <VisibilityCard gridName={o.grid.name} />

@@ -1,9 +1,17 @@
-/** Releases and Server & backups: read-only views of the status snapshot (GET /api/v1/operator/ops/status). */
+/** Server (/system/ops/server): two-tab read-only view of GET /api/v1/operator/ops/status, plus /system/ops/releases redirect. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { SWRConfig } from 'swr';
 
-vi.mock('next/navigation', () => ({ usePathname: () => '/system/ops/releases', useRouter: () => ({ push: vi.fn() }) }));
+const redirectMock = vi.fn((url: string) => { throw new Error(`NEXT_REDIRECT:${url}`); });
+let search = new URLSearchParams();
+
+vi.mock('next/navigation', () => ({
+    usePathname: () => '/system/ops/server',
+    useRouter: () => ({ push: vi.fn() }),
+    useSearchParams: () => search,
+    redirect: (url: string) => redirectMock(url),
+}));
 vi.mock('@/lib/system-redirect', () => ({ goSignIn: vi.fn() }));
 
 import ReleasesPage from './releases/page';
@@ -27,6 +35,8 @@ const snapshot = (over: Record<string, unknown> = {}) => ({
 
 let answer: { status: number; body: unknown };
 beforeEach(() => {
+    redirectMock.mockClear();
+    search = new URLSearchParams();
     answer = { status: 200, body: { available: true, snapshot: snapshot() } };
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
         expect(String(url)).toMatch(/\/api\/v1\/operator\/ops\/status$/);
@@ -37,9 +47,15 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 const wrap = (el: React.ReactElement) => render(<SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>{el}</SWRConfig>);
 
-describe('Releases', () => {
-    it('shows the commit, each container and the latest release tags', async () => {
-        wrap(<ReleasesPage />);
+describe('Server — Releases tab & legacy redirect', () => {
+    it('redirects /system/ops/releases to /system/ops/server?tab=releases', () => {
+        expect(() => ReleasesPage()).toThrow('NEXT_REDIRECT:/system/ops/server?tab=releases');
+        expect(redirectMock).toHaveBeenCalledWith('/system/ops/server?tab=releases');
+    });
+
+    it('shows the commit, each container and the latest release tags on ?tab=releases', async () => {
+        search = new URLSearchParams('tab=releases');
+        wrap(<ServerPage />);
         expect(await screen.findByText('454554e8aabb')).toBeTruthy();
         expect(screen.getByText('Merge pull request #382')).toBeTruthy();
         const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1).map((r) => r.textContent ?? '');
@@ -51,19 +67,20 @@ describe('Releases', () => {
     });
 
     it('says when there is no snapshot, or it is out of date', async () => {
+        search = new URLSearchParams('tab=releases');
         answer = { status: 200, body: { available: false, reason: 'missing' } };
-        wrap(<ReleasesPage />);
+        wrap(<ServerPage />);
         expect(await screen.findByText('No status snapshot on the server yet')).toBeTruthy();
         cleanup();
         answer = { status: 200, body: { available: true, snapshot: snapshot({ generated_at_ms: Date.now() - 60 * 60_000, releases: null }) } };
-        wrap(<ReleasesPage />);
+        wrap(<ServerPage />);
         expect((await screen.findByRole('alert')).textContent).toContain('scheduled job may have stopped');
         expect(screen.getByText(/Release tags are not in this snapshot/)).toBeTruthy();
     });
 });
 
-describe('Server & backups', () => {
-    it('shows disk, memory, Docker space and the last backup', async () => {
+describe('Server — Server & backups tab', () => {
+    it('shows disk, memory, Docker space and the last backup by default', async () => {
         wrap(<ServerPage />);
         expect(await screen.findByText('80%')).toBeTruthy();
         expect(screen.getByText(/9\.60 GB free of 48\.0 GB/)).toBeTruthy();

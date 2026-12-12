@@ -114,7 +114,6 @@ import { NOUS_OR_SYSTEM_DID_RE } from '../util/id-patterns.js';
 import { registerCivicConversationInboxRoutes } from './routes/civic-conversation-inbox.js';
 import { registerPoliceRoutes } from './routes/police.js';
 import { registerCourtRoutes } from './routes/court.js';
-import { registerGridManagerPresenceRoute } from './routes/grid-manager-presence.js';
 import { registerGridManagerOversightRoutes } from './grid-manager/oversight.js';
 import { registerP2pRoutes } from './routes/p2p.js';
 import { registerForkNousRoute } from './operator/fork-nous.js';
@@ -958,10 +957,6 @@ export function buildServerWithHub(
     registerCivicConversationInboxRoutes(app, services);
     registerPoliceRoutes(app, services);
     registerCourtRoutes(app, services, (req) => mayReadInside(req, services.immigration, (ctx) => citizenStateOf(ctx, gateCitizenDeps)));
-
-    // --- Phase 41 SLEEP-02: Grid Manager presence overview (Steward Console Section 4) ---
-    // GET /api/v1/grid-manager/presence-overview — portal_session_required (D-V3-36 Tier-2).
-    void registerGridManagerPresenceRoute(app, services);
 
     // --- D-SITE-03: Grid Manager oversight API (read-only, operator_only, any system user) ---
     // GET /api/v1/grid-manager/{overview,nous,nous/:did,humans,laws,proposals,bills,economy,justice,

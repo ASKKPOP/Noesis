@@ -5,7 +5,7 @@
  */
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { SYSTEM_NAV, activeHref, appHrefs, navMatches } from './system-nav';
+import { SYSTEM_NAV, activeHref, navMatches, systemNavHrefs } from './system-nav';
 
 const SEED = process.env.FC_SEED ? Number(process.env.FC_SEED) : Math.floor(Math.random() * 2 ** 31);
 const RUNS = 10_000;
@@ -59,9 +59,8 @@ describe('P-SYSNAV-03 nothing lit when nothing matches', () => {
         expect(activeHref('/system/settings/profile', realHrefs)).toBe('/system/settings');
         // A page outside the menu (Notifications) lights Home, its nearest parent.
         expect(activeHref('/system/notifications', realHrefs)).toBe('/system');
-        // Every entry is served by the dashboard now; the steward lights nothing.
-        expect(appHrefs('steward')).toEqual([]);
-        expect(appHrefs('dashboard')).toEqual(realHrefs);
-        expect(activeHref('/console/nous', appHrefs('dashboard'))).toBeNull();
+        // Every entry is served by the dashboard; retired /console paths light nothing.
+        expect(systemNavHrefs()).toEqual(realHrefs);
+        expect(activeHref('/console/nous', systemNavHrefs())).toBeNull();
     });
 });

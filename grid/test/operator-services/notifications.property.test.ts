@@ -252,7 +252,7 @@ describe('P-NOTIF-04 — each producer raises exactly one notification of its ki
         expect(res.statusCode).toBe(201);
         const items = await all(h.services);
         expect(items).toHaveLength(1);
-        expect(items[0]).toMatchObject({ kind: 'support.ticket_opened', link: `/system/support?ticket=${res.json().id}` });
+        expect(items[0]).toMatchObject({ kind: 'support.ticket_opened', link: `/system/support/${res.json().id}` });
         // A refused ticket raises none.
         expect((await h.call(p1, 'POST', '/api/v1/portal/support/tickets', { subject: 'Nope', message: 'x' })).statusCode).toBe(400);
         expect(await all(h.services)).toHaveLength(1);
