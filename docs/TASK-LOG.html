@@ -67,17 +67,30 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
-  <h2>studio (inner-bays) — 2026-12-11 · Inward service bays &amp; curved galleries on Genesis Wings E and F (D-V3-60, P-DETAIL-BAY-01)</h2>
-  <p class="sub">Operator: build connected inward-facing service bays on wings E and F with stepped/rounded jambs, recessed amber doorways, continuous curved gallery, plain hull between groups, and preserved spoke sightlines. Class B (pure drawing &amp; layout functions; TLA+ N/A per V-9.2). Builder PR #200 (<code>54e7d70</code>), Noēsis PR #553, Genesis crew run <code>3t0uxfaw70zk</code> (<code>c814d27</code> Wing F, <code>3488b74</code> Wing E).</p>
+  <h2>studio — 2026-12-11 · One Brain-key panel on Nous &amp; Brain keys, "Brain key" support subject, and expandable Portal help ticket threads (audit C5 &amp; C7, P-BRAINKEYUI-01)</h2>
+  <p class="sub">Operator: “after finish then do D”. Class B (pure key-state classification; TLA+ N/A per V-9.2). Branch <code>fix/c5-brain-key-panel</code>.</p>
   <ul>
-    <li><b>Audit baseline</b>: 935 inner vs 1,356 outer hull blocks across A–F; Wings E and F had only 8 inner <code>plating_band</code> parts each (at the old 800-part file cap) and a 12–14 m center module ridge obscuring low surface detail at cross-ring distance.</li>
-    <li><b>Built &amp; landed</b>: Added <code>wing:inner</code> detail kinds <code>service_bay</code> (16 box pieces, 3-step quarter-cosine jambs/head per D-V3-57, amber doorway lamp per D-V3-58, 5 W draw) and <code>bay_gallery</code> (segmented curved deck + brackets + posts + rail), raised <code>MAX_DETAIL_PARTS</code> 800 → 1,000 across builder, dashboard <code>crew-detail.ts</code>, Bevy <code>viz-rs</code>, and Lean <code>CrewDetail.lean</code>, regenerated <code>docs/grids/index.html</code>, and landed two 4-bay runs + curved galleries per wing on <code>E-02-d3</code>/<code>E-03-d3</code> and <code>F-01-d3</code>/<code>F-02-d3</code> with 36 m plain hull between groups and 48.25 m spoke sightline clearance (<a href="../wiki/1-design/decisions.md">D-V3-60</a>, <a href="../wiki/2-concepts/city/grid.md">grid.md</a>). Checker: 2,698/2,698 pass (0 failed); viewer runtime: 9,620 built, 0 skipped.</li>
+    <li><b>What was wrong</b>: Brain keys had two near-identical forms forcing the operator to guess the case and paste the Nous ID, owners had no dedicated support subject to send a Brain key code, and <code>/portal/help/contact</code> listed ticket headers without opening their thread.</li>
+    <li><b>Fixed</b>: added pure <code>classifyBrainKey</code> / <code>canSubmitBrainKey</code> (<code>dashboard/src/lib/brain-key-decision.ts</code>) and unified <code>NousBrainKeyPanel</code> on <code>/system/grid/nous/[did]</code> and <code>/system/portal-manager/brain-keys</code> (listing live tokens &amp; allowances from <code>GET /api/v1/grid-manager/brain-keys</code>); added <code>"Brain key"</code> to <code>supportSubjects</code> (served to Nous for Mac via <code>/portal/help/content.json</code>) and Grid <code>VALID_SUBJECTS</code>; made <code>/portal/help/contact</code> open ticket threads via SWR (1 fewer <code>useEffect</code>, ratchet 85 → 84).</li>
   </ul>
   <table>
     <tr><th>V-11 leg</th><th>What and bounds</th><th>Runs</th><th>Shown able to fail</th></tr>
-    <tr><td>TLA+</td><td>N/A (V-9.2: pure drawing functions, no state over time)</td><td>—</td><td>—</td></tr>
-    <tr><td>Lean 4 (v4.15.0)</td><td>Builder <code>Verification/BayLayout.lean</code> (<code>bay_count</code>, <code>bay_inside</code>, <code>bay_disjoint</code>, <code>pitch_inside</code>, <code>rail_inside</code>, <code>gallery_count</code>); Noēsis <code>Verification/CrewDetail.lean</code> (28 kinds, <code>minPieces</code> 16 / 4, cap 1,000)</td><td>2 clean</td><td>weakening <code>band</code> in <code>BayLayout.lean</code> produces 8 Lean errors (reverted)</td></tr>
-    <tr><td>fast-check + proptest</td><td>Builder <code>detail-bay.property.test.ts</code> on real Three.js <code>scene.js</code> (1,000 × 2 seeds: 20261211, 4049); dashboard <code>crew-detail.property.test.ts</code> (1,000 × 2 seeds: 751858573, 20261211); <code>viz-rs/src/crew_detail.rs</code> proptest (1,000 × 2 seeds: 20261207, 777) + TS = Rust parity fixture</td><td>2 seeds each</td><td>extending left pier outside <code>-a/2</code> caught immediately by Three.js, TS, and Rust PBTs (reverted)</td></tr>
+    <tr><td>TLA+</td><td>N/A (V-9.2, pure classification of one Grid answer)</td><td>—</td><td>—</td></tr>
+    <tr><td>Lean 4 (v4.15.0)</td><td><code>Verification/BrainKeyPanel.lean</code>: <code>no_token_uses_first_key</code>, <code>pq_token_uses_rebind</code>, <code>blocked_cases_never_submit</code>, <code>submit_requires_valid_inputs</code></td><td>2 clean</td><td>routing <code>none</code> to <code>pqRebind</code> breaks <code>no_token_uses_first_key</code></td></tr>
+    <tr><td>fast-check + Vitest</td><td><code>brain-key-decision.property.test.ts</code> (3 × 3,000) + <code>brain-keys/page.test.tsx</code> (3) + <code>nous/[did]/page.test.tsx</code> (5) + <code>portal/help/contact/page.test.tsx</code> (2) + <code>support.property.test.ts</code></td><td>2 seeds (101, 202)</td><td>routing unregistered Nous to <code>pq_rebind</code> caught by PBT</td></tr>
+  </table>
+
+  <h2>studio — 2026-12-11 · Show your DID directly from any gated page, with the 3D map optional (audit C8, P-IMMINLINE-01)</h2>
+  <p class="sub">Operator: “after finish then do D”. Class B (pure border-answer classifier; TLA+ N/A per V-9.2). Branch <code>fix/c8-inline-border-did</code>.</p>
+  <ul>
+    <li><b>What was wrong</b>: every gated page sent the person through <code>/map</code> → 3D view → “Show your DID” before returning.</li>
+    <li><b>Fixed</b>: added pure <code>decideInlineAdmit</code> (<code>dashboard/src/lib/inline-border-admit.ts</code>) and updated <code>InsideGridNotice.tsx</code> so “Show your DID” posts <code>/api/v1/immigration/admit</code> directly and reloads once admitted, offers Portal sign-in on 401, keeps sanction privacy (<code>frozen</code> / <code>exiled</code> indistinguishable), and leaves <code>/map</code> optional. Synced <code>wiki/2-concepts/city/portal.md</code>.</li>
+  </ul>
+  <table>
+    <tr><th>V-11 leg</th><th>What and bounds</th><th>Runs</th><th>Shown able to fail</th></tr>
+    <tr><td>TLA+</td><td>N/A (V-9.2, pure per-response classifier)</td><td>—</td><td>—</td></tr>
+    <tr><td>Lean 4 (v4.15.0)</td><td><code>Verification/InlineBorder.lean</code>: <code>admitted_iff</code>, <code>signin_iff</code>, <code>sanction_indistinguishable</code>; standard axioms only</td><td>2 clean</td><td>distinct message for <code>exiled</code> breaks <code>sanction_indistinguishable</code></td></tr>
+    <tr><td>fast-check + Vitest</td><td><code>inline-border-admit.property.test.ts</code> (3 × 3,000) + <code>InsideGridNotice.test.tsx</code> (4) + <code>immigration-pages.test.tsx</code> (58)</td><td>2 seeds (101, 202)</td><td>distinct <code>exiled</code> string caught by PBT</td></tr>
   </table>
 
   <h2>studio — 2026-12-11 · A page for each person; tickets link their sender and close from the inbox; search finds people (audit C3/C4, P-PERSON-01, P-SEARCH-02)</h2>
@@ -117,6 +130,19 @@
     <tr><td>TLA+</td><td>N/A (V-9.2, pure predicate)</td><td>—</td><td>—</td></tr>
     <tr><td>Lean 4 (v4.15.0)</td><td><code>Verification/InspectionNote.lean</code>: <code>pass_ok_iff</code>, <code>fail_ok_iff</code>, <code>empty_note</code>, <code>fail_implies_pass</code></td><td>2 clean</td><td>dropping the fail check breaks <code>fail_ok_iff</code> and <code>empty_note</code></td></tr>
     <tr><td>fast-check + Vitest</td><td><code>inspection-note.property.test.ts</code> (4 × 5,000) + route tests (empty-note pass signed and checked) + view tests (5) + Works <code>?q</code></td><td>2 seeds (101, 202)</td><td>the same mutation caught by the PBT and the route test</td></tr>
+  </table>
+
+  <h2>studio (inner-bays) — 2026-12-11 · Inward service bays &amp; curved galleries on Genesis Wings E and F (D-V3-60, P-DETAIL-BAY-01)</h2>
+  <p class="sub">Operator: build connected inward-facing service bays on wings E and F with stepped/rounded jambs, recessed amber doorways, continuous curved gallery, plain hull between groups, and preserved spoke sightlines. Class B (pure drawing &amp; layout functions; TLA+ N/A per V-9.2). Builder PR #200 (<code>54e7d70</code>), Noēsis PR #553, Genesis crew run <code>3t0uxfaw70zk</code> (<code>c814d27</code> Wing F, <code>3488b74</code> Wing E).</p>
+  <ul>
+    <li><b>Audit baseline</b>: 935 inner vs 1,356 outer hull blocks across A–F; Wings E and F had only 8 inner <code>plating_band</code> parts each (at the old 800-part file cap) and a 12–14 m center module ridge obscuring low surface detail at cross-ring distance.</li>
+    <li><b>Built &amp; landed</b>: Added <code>wing:inner</code> detail kinds <code>service_bay</code> (16 box pieces, 3-step quarter-cosine jambs/head per D-V3-57, amber doorway lamp per D-V3-58, 5 W draw) and <code>bay_gallery</code> (segmented curved deck + brackets + posts + rail), raised <code>MAX_DETAIL_PARTS</code> 800 → 1,000 across builder, dashboard <code>crew-detail.ts</code>, Bevy <code>viz-rs</code>, and Lean <code>CrewDetail.lean</code>, regenerated <code>docs/grids/index.html</code>, and landed two 4-bay runs + curved galleries per wing on <code>E-02-d3</code>/<code>E-03-d3</code> and <code>F-01-d3</code>/<code>F-02-d3</code> with 36 m plain hull between groups and 48.25 m spoke sightline clearance (<a href="../wiki/1-design/decisions.md">D-V3-60</a>, <a href="../wiki/2-concepts/city/grid.md">grid.md</a>). Checker: 2,698/2,698 pass (0 failed); viewer runtime: 9,620 built, 0 skipped.</li>
+  </ul>
+  <table>
+    <tr><th>V-11 leg</th><th>What and bounds</th><th>Runs</th><th>Shown able to fail</th></tr>
+    <tr><td>TLA+</td><td>N/A (V-9.2: pure drawing functions, no state over time)</td><td>—</td><td>—</td></tr>
+    <tr><td>Lean 4 (v4.15.0)</td><td>Builder <code>Verification/BayLayout.lean</code> (<code>bay_count</code>, <code>bay_inside</code>, <code>bay_disjoint</code>, <code>pitch_inside</code>, <code>rail_inside</code>, <code>gallery_count</code>); Noēsis <code>Verification/CrewDetail.lean</code> (28 kinds, <code>minPieces</code> 16 / 4, cap 1,000)</td><td>2 clean</td><td>weakening <code>band</code> in <code>BayLayout.lean</code> produces 8 Lean errors (reverted)</td></tr>
+    <tr><td>fast-check + proptest</td><td>Builder <code>detail-bay.property.test.ts</code> on real Three.js <code>scene.js</code> (1,000 × 2 seeds: 20261211, 4049); dashboard <code>crew-detail.property.test.ts</code> (1,000 × 2 seeds: 751858573, 20261211); <code>viz-rs/src/crew_detail.rs</code> proptest (1,000 × 2 seeds: 20261207, 777) + TS = Rust parity fixture</td><td>2 seeds each</td><td>extending left pier outside <code>-a/2</code> caught immediately by Three.js, TS, and Rust PBTs (reverted)</td></tr>
   </table>
 
   <h2>studio (G) — 2026-12-11 · Genesis passes 413–461: 120,128 INDEXED OBJECTS, 100.00% EXTERIOR (9,600/9,600), 6,270.21 MWh (9.14 DAYS) &amp; 84/84 HALLS AT 99.6% SCHEMA CAP — continuation batch #8 (07959e9 → b9ffa27)</h2>

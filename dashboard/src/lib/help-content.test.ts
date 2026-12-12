@@ -31,7 +31,7 @@ describe('help content (P-HELP-02)', () => {
     });
 
     it('has the five support subjects and the support address', () => {
-        expect([...supportSubjects]).toEqual(['Bug Report', 'Feature Request', 'Account Issue', 'Payment Issue', 'Other']);
+        expect([...supportSubjects]).toEqual(['Bug Report', 'Feature Request', 'Account Issue', 'Payment Issue', 'Brain key', 'Other']);
         expect(supportEmail).toMatch(/^[^@\s]+@[^@\s]+\.[a-z]+$/);
     });
 

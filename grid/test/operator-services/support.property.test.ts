@@ -28,7 +28,7 @@ type Caller = Acc | 'none';
 interface MReply { id: string; author_id: string; body: string }
 interface MTicket { id: string; owner: Person; subject: string; message: string; status: TicketStatus; created: number; activity: number; replies: MReply[] }
 
-const SUBJECTS = ['Bug Report', 'Feature Request', 'Account Issue', 'Payment Issue', 'Other'];
+const SUBJECTS = ['Bug Report', 'Feature Request', 'Account Issue', 'Payment Issue', 'Brain key', 'Other'];
 // Mostly system users on real tickets with valid bodies, so the lifecycle is walked deep; the rest
 // probes the gate and the refusals.
 const callerArb: fc.Arbitrary<Caller> = fc.oneof(
