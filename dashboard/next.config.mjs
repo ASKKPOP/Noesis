@@ -22,8 +22,8 @@ const nextConfig = {
             // The Nous app supplies app=1 for its native controls and bridge.
             {
                 source: '/worldmap/orbital',
-                missing: [{ type: 'query', key: 'app', value: '1' }],
-                destination: '/grids/index?grid=genesis',
+                missing: [{ type: 'query', key: 'app', value: '1' }, { type: 'query', key: 'renderer' }],
+                destination: '/worldmap/orbital?renderer=three',
                 permanent: false,
             },
             { source: '/map', destination: '/worldmap/orbital', permanent: false },
