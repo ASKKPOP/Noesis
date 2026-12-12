@@ -28,7 +28,7 @@ type Tab = 'board' | 'users' | 'leaderboard';
 interface UserEntry {
     did: string;
     eth_address: string | null;
-    ousia: number;
+    balance_wei?: string | number | null;
     created_at: string;
     nous_name: string | null;
 }
@@ -36,7 +36,7 @@ interface UserEntry {
 interface LeaderboardEntry {
     did: string;
     eth_address: string | null;
-    ousia: number;
+    balance_wei?: string | number | null;
     created_at: string;
     nous_name: string | null;
     nous_did: string | null;

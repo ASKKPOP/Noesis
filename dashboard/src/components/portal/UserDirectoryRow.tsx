@@ -1,14 +1,16 @@
 /**
  * UserDirectoryRow — single row in the community user directory.
  * Shows blockie avatar (gradient from address), truncated address,
- * Nous name (if any), ousia balance, and join date.
+ * Nous name (if any), ETH balance (from balance_wei, D-MONEY-01), and join date.
  */
 'use client';
+
+import { formatWei } from '@/lib/api/portal-overview';
 
 interface UserDirectoryRowProps {
     did: string;
     eth_address: string | null;
-    ousia: number;
+    balance_wei?: string | number | null;
     created_at: string;
     nous_name: string | null;
 }
@@ -29,16 +31,13 @@ function truncateAddress(address: string): string {
     return `${address.slice(0, 6)}…${address.slice(-4)}`;
 }
 
-/** Format ousia as a readable number. */
-function formatOusia(n: number): string {
-    // ISSUE-009 (2026-07-09): the community API returns `balance_wei`, not `ousia`,
-    // so this prop can arrive undefined until the Phase 66 money-rename wires the
-    // field through. Guard so we render 0 (the real balance) instead of the literal
-    // string "undefined".
-    if (!Number.isFinite(n)) return '0';
-    if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
-    if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
-    return String(n);
+/** Format decimal wei string/number as exact ETH (up to 6 fractional digits). */
+function formatBalanceWei(raw?: string | number | null): string {
+    try {
+        return formatWei(String(raw ?? '0'));
+    } catch {
+        return '0';
+    }
 }
 
 /** Format join date as "May 2026". */
@@ -47,7 +46,7 @@ function formatDate(iso: string): string {
     return d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
 }
 
-export function UserDirectoryRow({ did, eth_address, ousia, created_at, nous_name }: UserDirectoryRowProps) {
+export function UserDirectoryRow({ did, eth_address, balance_wei, created_at, nous_name }: UserDirectoryRowProps) {
     const displayAddress = eth_address ?? did.split(':').pop() ?? did;
     const color1 = addressToColor(displayAddress);
     const color2 = addressToColor(displayAddress + '1');
@@ -93,7 +92,7 @@ export function UserDirectoryRow({ did, eth_address, ousia, created_at, nous_nam
                 )}
             </div>
 
-            {/* Ousia */}
+            {/* Balance (ETH from balance_wei, D-MONEY-01) */}
             <div style={{
                 fontFamily: 'var(--mono-portal)',
                 fontSize: 13,
@@ -101,8 +100,8 @@ export function UserDirectoryRow({ did, eth_address, ousia, created_at, nous_nam
                 textAlign: 'right',
                 flexShrink: 0,
             }}>
-                {formatOusia(ousia)}
-                <div style={{ fontSize: 10, color: 'var(--muted)', marginTop: 2 }}>ousia</div>
+                {formatBalanceWei(balance_wei)}
+                <div style={{ fontSize: 10, color: 'var(--muted)', marginTop: 2 }}>ETH</div>
             </div>
 
             {/* Join date */}

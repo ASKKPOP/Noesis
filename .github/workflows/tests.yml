@@ -61,6 +61,9 @@ jobs:
       - name: Type-check and build grid (tsc)
         run: npm run build -w grid
 
+      - name: Lint grid (eslint flat config)
+        run: npm run lint -w grid
+
       - name: Grid tests
         run: npm test -w grid
 
@@ -129,6 +132,10 @@ jobs:
       - name: Brain lint (ruff — undefined names, shadowed methods, dead code)
         working-directory: brain
         run: uv run --frozen ruff check src
+
+      - name: Brain type ratchet (mypy strict error count may only go down)
+        working-directory: brain
+        run: uv run --frozen python scripts/check_mypy_ratchet.py
 
       # The live Python-vs-Rust tests skip here (no Rust programs named); the job below runs them.
       # A test past 120 s prints every thread's stack and ends the run (brain/test/conftest.py).
