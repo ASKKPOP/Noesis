@@ -84,7 +84,7 @@ Public reference retrieval is opt-in. `NOUS_AUTONOMOUS_RESEARCH=on` enables the 
 
 ### Multi-step plans, public topics and invitations
 
-A writing plan holds a sequential prefix of committed local artifacts. Automatic mode may use finite Telos goals, Confirm mode authorizes a bounded displayed plan, and Orders mode uses the explicit scoped command. Ordered Grid visits recheck each live adjacency and reconcile each sent leg before advancing.
+A writing plan holds a sequential prefix of committed local artifacts. For local Ollama, plan generation sends a task-list JSON schema. The Brain still checks the returned steps before saving the plan. Cloud-backed and remote Ollama preserve their existing JSON request shape. Automatic mode may use finite Telos goals, Confirm mode authorizes a bounded displayed plan, and Orders mode uses the explicit scoped command. Ordered Grid visits recheck each live adjacency and reconcile each sent leg before advancing.
 
 Authenticated local settings grant or revoke research per Nous. The Brain sends only an owner-declared public topic to the first-party search connector and collects bounded, cited text from distinct source hosts. The snapshot exposes source coverage and differences without claiming corroboration from shared terms. Configured profile goals or explicit orders may also declare topics. Live model-added Telos text does not grant public egress.
 

@@ -147,6 +147,7 @@ fn p_compact_06_num_ctx_bodies() {
             system_prompt,
             stop_sequences,
             json_mode,
+            ollama_schema: None,
             think,
             images: Vec::new(),
         });

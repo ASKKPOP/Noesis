@@ -28,6 +28,7 @@ pub struct Options {
     pub system_prompt: Option<String>,
     pub stop_sequences: Vec<String>,
     pub json_mode: bool,
+    pub ollama_schema: Option<Value>,
     pub think: Option<bool>,
     /// Images for the first user message (chat, D-APP-17); none sends the request as before.
     pub images: Vec<crate::chat_images::Image>,
@@ -35,7 +36,7 @@ pub struct Options {
 
 impl Default for Options {
     fn default() -> Self {
-        Options { temperature: 0.7, max_tokens: 2048, system_prompt: None, stop_sequences: Vec::new(), json_mode: false, think: None, images: Vec::new() }
+        Options { temperature: 0.7, max_tokens: 2048, system_prompt: None, stop_sequences: Vec::new(), json_mode: false, ollama_schema: None, think: None, images: Vec::new() }
     }
 }
 
@@ -191,7 +192,8 @@ impl Ollama {
     }
 
     pub async fn generate(&self, prompt: &str, options: &Options) -> Outcome<Reply> {
-        let body = ollama_chat_body(&self.model, prompt, options, self.num_ctx)?;
+        let schema = local_schema_supported(&self.base, &self.model);
+        let body = ollama_chat_body_with_schema(&self.model, prompt, options, self.num_ctx, schema)?;
         let url = self.url("api/chat");
         let sent = self.http.post(url.clone()).header(CONTENT_TYPE, "application/json").header(ACCEPT, "*/*").body(body).send().await;
         let answer = match sent {
@@ -236,9 +238,33 @@ impl Ollama {
     }
 }
 
+fn local_schema_supported(base: &url::Url, model: &Value) -> bool {
+    if !matches!(model, Value::Str(name) if !name.ends_with("-cloud") && !name.ends_with(":cloud")) {
+        return false;
+    }
+    match base.host() {
+        Some(url::Host::Domain(host)) => host.eq_ignore_ascii_case("localhost"),
+        Some(url::Host::Ipv4(ip)) => ip.is_loopback(),
+        Some(url::Host::Ipv6(ip)) => ip.is_loopback(),
+        None => false,
+    }
+}
+
+fn ollama_format(options: &Options, schema_supported: bool) -> Option<Value> {
+    options.json_mode.then(|| {
+        options.ollama_schema.as_ref().filter(|_| schema_supported).cloned().unwrap_or_else(|| s("json"))
+    })
+}
+
 /// The `/api/chat` request body `OllamaAdapter.generate` sends; with `num_ctx` (D-MIND-15, P-COMPACT-06) the
 /// options end with it, otherwise the body is Python's.
 pub fn ollama_chat_body(model: &Value, prompt: &str, options: &Options, num_ctx: Option<usize>) -> Outcome<String> {
+    ollama_chat_body_with_schema(model, prompt, options, num_ctx, false)
+}
+
+fn ollama_chat_body_with_schema(
+    model: &Value, prompt: &str, options: &Options, num_ctx: Option<usize>, schema_supported: bool,
+) -> Outcome<String> {
     let mut messages = Vec::new();
     if let Some(system) = options.system_prompt.as_deref().filter(|p| !p.is_empty()) {
         messages.push(obj(vec![("role", s("system")), ("content", s(system))]));
@@ -270,8 +296,8 @@ pub fn ollama_chat_body(model: &Value, prompt: &str, options: &Options, num_ctx:
         ("options", obj(model_options)),
         ("think", think),
     ];
-    if options.json_mode {
-        payload.push(("format", s("json")));
+    if let Some(format) = ollama_format(options, schema_supported) {
+        payload.push(("format", format));
     }
     dumps_compact(&obj(payload)).ok_or(Failure::Crash("ValueError"))
 }
@@ -1029,5 +1055,36 @@ impl Router {
             "[router] no tool-capable provider available. Last error: {}",
             last_error.as_deref().unwrap_or("None")
         )))
+    }
+}
+
+#[cfg(test)]
+mod structured_output_tests {
+    use super::*;
+    use proptest::prelude::*;
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(1000))]
+        // P-NAUTO-08: a local schema augments only a JSON turn that supports it.
+        #[test]
+        fn schema_is_local_and_opt_in(
+            json_mode in any::<bool>(),
+            cloud in any::<bool>(),
+            host_case in 0..4usize,
+            required in "[a-z]{1,12}",
+        ) {
+            let hosts = ["http://localhost:11434", "http://127.0.0.1:11434", "http://[::1]:11434", "https://ollama.example"];
+            let host = url::Url::parse(hosts[host_case]).unwrap();
+            let model = s(if cloud { "example:4b-cloud" } else { "example:4b" });
+            let schema = obj(vec![("required", Value::List(vec![s(&required)]))]);
+            let options = Options { json_mode, ollama_schema: Some(schema.clone()), ..Options::default() };
+            let supported = local_schema_supported(&host, &model);
+            let body = ollama_chat_body_with_schema(&model, "plan", &options, None, supported).unwrap();
+            let Some(Value::Object(body)) = noesis_brain::json::parse(&body) else {
+                panic!("invalid request JSON");
+            };
+            let expected = json_mode.then(|| if host_case < 3 && !cloud { schema } else { s("json") });
+            prop_assert_eq!(noesis_brain::json::get(&body, "format").cloned(), expected);
+        }
     }
 }
