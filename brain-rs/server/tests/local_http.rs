@@ -260,8 +260,36 @@ async fn autonomy_http_checks_identity_revision_and_reopens_saved_order() {
     let order = serde_json::json!({"goal":"Visit the library","revision":1,"did":did});
     assert_eq!(call(&app, "POST", "/local/autonomy/order", secret, order).await.0, 200);
     drop(app);
-    let (_, persisted) = call(&open(), "GET", path, secret, J::Null).await;
+    let app = open();
+    let (_, persisted) = call(&app, "GET", path, secret, J::Null).await;
     assert_eq!(persisted["mode"], "orders");
     assert_eq!(persisted["goal"], "Visit the library");
     assert_eq!(persisted["revision"], 2);
+
+    let research = "/local/autonomy/research";
+    let topic = "/local/autonomy/research-topic";
+    let grant = |enabled, revision| serde_json::json!({ "did": did, "revision": revision, "enabled": enabled });
+    let submit = |revision| serde_json::json!({ "did": did, "revision": revision, "topic": "Robots exclusion protocol" });
+    assert_eq!(call(&app, "POST", research, "wrong", grant(true, 2)).await.0, 401);
+    assert_eq!(call(&app, "POST", research, secret, grant(true, 1)).await.0, 409);
+    let (code, enabled) = call(&app, "POST", research, secret, grant(true, 2)).await;
+    assert_eq!(code, 200);
+    assert_eq!(enabled["public_research"], true);
+    assert_eq!(enabled["status"], "waiting_for_order");
+    assert_eq!(call(&app, "POST", topic, secret, submit(3)).await.0, 409);
+    let automatic = serde_json::json!({ "did": did, "revision": 3, "mode": "automatic" });
+    assert_eq!(call(&app, "POST", path, secret, automatic).await.0, 200);
+    let (code, queued) = call(&app, "POST", topic, secret, submit(4)).await;
+    assert_eq!(code, 200);
+    assert_eq!(queued["public_topic"], "Robots exclusion protocol");
+    assert_eq!(queued["revision"], 5);
+    drop(app);
+    let app = open();
+    let (_, queued) = call(&app, "GET", path, secret, J::Null).await;
+    assert_eq!(queued["public_topic"], "Robots exclusion protocol");
+    let (code, disabled) = call(&app, "POST", research, secret, grant(false, 5)).await;
+    assert_eq!(code, 200);
+    assert_eq!(disabled["public_research"], false);
+    assert!(disabled["public_topic"].is_null());
+    assert_eq!(call(&app, "POST", topic, secret, submit(6)).await.0, 409);
 }

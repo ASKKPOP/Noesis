@@ -74,6 +74,8 @@ struct Policy {
     revision: u64,
     order: Option<String>,
     proposal: Option<Proposal>,
+    public_research: Option<bool>,
+    public_topic: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -93,6 +95,22 @@ pub(crate) struct Order {
     pub did: String,
     pub revision: u64,
     pub goal: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct ResearchAccess {
+    pub did: String,
+    pub revision: u64,
+    pub enabled: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct ResearchTopic {
+    pub did: String,
+    pub revision: u64,
+    pub topic: String,
 }
 
 pub struct Autonomy(Mutex<Connection>);
@@ -142,6 +160,87 @@ impl Autonomy {
         .ok()?;
         tx.commit().ok()?;
         Some(outcome)
+    }
+
+    pub fn public_research_enabled(&self) -> bool {
+        self.policy()
+            .is_some_and(|policy| Self::research_enabled(&policy))
+    }
+
+    fn research_enabled(policy: &Policy) -> bool {
+        policy
+            .public_research
+            .unwrap_or_else(|| std::env::var("NOUS_AUTONOMOUS_RESEARCH").as_deref() == Ok("on"))
+    }
+
+    pub(crate) fn change_research_access(&self, command: ResearchAccess) -> bool {
+        self.update(|policy| {
+            if !policy.configured || policy.revision != command.revision {
+                return None;
+            }
+            if policy.public_research != Some(command.enabled) {
+                policy.revision = policy.revision.checked_add(1)?;
+                policy.public_research = Some(command.enabled);
+                policy.proposal = None;
+                policy.order = None;
+                if !command.enabled {
+                    policy.public_topic = None;
+                }
+            }
+            Some(())
+        })
+        .is_some()
+    }
+
+    pub(crate) fn submit_research_topic(&self, command: ResearchTopic) -> bool {
+        let topic = command.topic.trim();
+        if topic.is_empty()
+            || topic.chars().count() > 240
+            || topic.chars().any(char::is_control)
+            || topic.contains("://")
+            || topic.contains('@')
+        {
+            return false;
+        }
+        self.update(|policy| {
+            if !policy.configured
+                || policy.paused
+                || policy.mode == Mode::Orders
+                || policy.revision != command.revision
+                || !Self::research_enabled(policy)
+                || policy.public_topic.is_some()
+            {
+                return None;
+            }
+            policy.revision = policy.revision.checked_add(1)?;
+            policy.proposal = None;
+            policy.public_topic = Some(topic.to_owned());
+            Some(())
+        })
+        .is_some()
+    }
+
+    pub fn public_research_goal(&self) -> Option<String> {
+        let policy = self.policy()?;
+        if policy.paused || policy.mode == Mode::Orders || !Self::research_enabled(&policy) {
+            return None;
+        }
+        policy
+            .public_topic
+            .map(|topic| format!("Research public: {topic}"))
+    }
+
+    pub(crate) fn complete_public_research(&self, revision: u64, goal: &str) {
+        let Some(topic) = goal.strip_prefix("Research public: ") else {
+            return;
+        };
+        self.update(|policy| {
+            if policy.revision != revision || policy.public_topic.as_deref() != Some(topic) {
+                return None;
+            }
+            policy.public_topic = None;
+            Some(())
+        });
     }
 
     pub fn configured(&self) -> bool {
@@ -219,12 +318,13 @@ impl Autonomy {
         } else {
             "planning"
         };
+        let public_research = Self::research_enabled(&p);
         let proposal = p.proposal.filter(|v| {
             v.live(tick) && matches!(v.decision, Decision::Pending | Decision::Approved)
         });
         Some(serde_json::json!({
             "did": did, "configured": p.configured, "mode": p.mode, "paused": p.paused,
-            "revision": p.revision, "status": status, "proposal": proposal, "goal": p.order.or(goal), "task": task,
+            "revision": p.revision, "public_research": public_research, "public_topic": p.public_topic, "status": status, "proposal": proposal, "goal": p.order.or(goal), "task": task,
         }))
     }
 
@@ -295,6 +395,10 @@ impl Autonomy {
         if self.current(revision) {
             return true;
         }
+        // Approval requires the complete, bounded action description.
+        if summary.chars().count() > 2_000 {
+            return false;
+        }
         let id = format!("{:x}", Sha256::digest(format!("{revision}\0{action}")));
         self.update(|p| {
             if p.paused || p.revision != revision || p.mode != Mode::Confirm {
@@ -316,7 +420,7 @@ impl Autonomy {
             }
             p.proposal = Some(Proposal {
                 id,
-                summary: summary.chars().take(500).collect(),
+                summary: summary.to_owned(),
                 issued_tick: tick,
                 expires_tick: tick.saturating_add(60),
                 decision: Decision::Pending,
@@ -388,5 +492,28 @@ mod tests {
             assert_eq!(policy.authorize(1, tick + elapsed, &target, "Send scoped request"), !change_mode && elapsed < 60);
             assert!(!policy.authorize(1, tick + elapsed, &target, "Send scoped request"));
         }
+        // P-NAUTO-07: a durable connector switch invalidates reservations and stale UI commands.
+        #[test]
+        fn research_grant_is_revision_scoped(reopen in any::<bool>(), steps in proptest::collection::vec(any::<bool>(), 1..16)) {
+            let dir = tempfile::tempdir().unwrap();
+            let mut policy = Autonomy::open(Some(dir.path()), "research-user").unwrap();
+            assert!(policy.change(Change { mode: Some(Mode::Automatic), ..change(0) }, 0));
+            let mut revision = 1;
+            let mut previous = None;
+            for enabled in steps {
+                let old = revision;
+                assert!(policy.change_research_access(ResearchAccess { did:"research-user".into(), revision, enabled }));
+                if previous != Some(enabled) { revision += 1; }
+                previous = Some(enabled);
+                if reopen { policy = Autonomy::open(Some(dir.path()), "research-user").unwrap(); }
+                assert_eq!(policy.public_research_enabled(), enabled);
+                assert_eq!(policy.planning(), Some(revision));
+                if old != revision {
+                    assert!(!policy.planning_current(old));
+                    assert!(!policy.change_research_access(ResearchAccess { did:"research-user".into(), revision:old, enabled:!enabled }));
+                }
+            }
+        }
+
     }
 }

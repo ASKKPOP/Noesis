@@ -10,12 +10,14 @@ use std::sync::Arc;
 use noesis_brain::json::{self, Value};
 use noesis_brain::prompts::Places;
 use noesis_brain::pytext::strip;
+use noesis_brain::telos::{GoalDomain, GoalType};
 use rusqlite::{params, Connection, OptionalExtension};
+use sha2::{Digest, Sha256};
 
-use super::{first, step_action, DECIDE_EVERY};
+use super::{step_action, DECIDE_EVERY};
 use crate::brain::Brain;
 use crate::grid_tools::{GridCaller, Request};
-use crate::llm::Options;
+mod writing;
 
 const SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS autonomous_tasks (
@@ -174,9 +176,32 @@ fn pick_visit(
     Ok(())
 }
 
+/// The visit command is explicit. Region labels are exact as in a single visit.
+fn itinerary(order: &str) -> Option<Vec<&str>> {
+    let targets: Vec<_> = order
+        .strip_prefix("Visit ")?
+        .split(" then ")
+        .map(strip)
+        .collect();
+    (1..=4).contains(&targets.len()).then_some(())?;
+    if targets.iter().any(|target| target.is_empty()) {
+        return None;
+    }
+    Some(targets)
+}
+
+fn terminal(status: &str) -> bool {
+    matches!(status, "done" | "blocked")
+}
+
+fn reserved_goal(goal: &str) -> bool {
+    crate::autonomy_research::is_research_goal(goal) || crate::autonomy_peer::is_peer_goal(goal)
+}
+
 impl Brain {
     pub(crate) fn init_autonomous_tasks(ledger: &Connection) -> rusqlite::Result<()> {
-        ledger.execute_batch(SCHEMA)
+        ledger.execute_batch(SCHEMA)?;
+        ledger.execute_batch(writing::SCHEMA)
     }
 
     /// Compact disclosure for the authenticated local activity view.
@@ -190,7 +215,22 @@ impl Brain {
             } else {
                 "observation".to_string()
             };
-            work_for(&ledger, &origin).ok().flatten()
+            work_for(&ledger, &origin).ok().flatten().or_else(|| {
+                if self.autonomy.orders_mode() {
+                    return None;
+                }
+                ledger
+                    .query_row(
+                        "SELECT task_id, origin, goal, task, from_region, to_region, status
+                     FROM autonomous_tasks WHERE origin LIKE 'goal:%' AND status = 'ready'
+                     ORDER BY task_id LIMIT 1",
+                        [],
+                        read_work,
+                    )
+                    .optional()
+                    .ok()
+                    .flatten()
+            })
         });
         match work {
             Some(work) if work.status == "dispatch_recorded" => (
@@ -208,13 +248,15 @@ impl Brain {
             "SELECT task_id, task, status FROM autonomous_tasks
              ORDER BY task_id DESC LIMIT 8",
         )?;
-        let entries = query.query_map([], |row| {
-            Ok(serde_json::json!({
-                "id": row.get::<_, i64>(0)?,
-                "task": row.get::<_, String>(1)?,
-                "state": row.get::<_, String>(2)?,
-            }))
-        })?.collect();
+        let entries = query
+            .query_map([], |row| {
+                Ok(serde_json::json!({
+                    "id": row.get::<_, i64>(0)?,
+                    "task": row.get::<_, String>(1)?,
+                    "state": row.get::<_, String>(2)?,
+                }))
+            })?
+            .collect();
         entries
     }
 
@@ -231,9 +273,24 @@ impl Brain {
         tick: i64,
     ) -> Option<tokio::task::JoinHandle<()>> {
         let revision = self.autonomy.planning()?;
+        let local_turn = if self.autonomy.orders_mode() {
+            self.autonomy
+                .order()
+                .is_some_and(|goal| !reserved_goal(&goal))
+        } else {
+            self.lock_ledger()
+                .query_row(
+                    "SELECT EXISTS (SELECT 1 FROM autonomous_tasks
+                 WHERE origin LIKE 'goal:%' AND status = 'ready')",
+                    [],
+                    |row| row.get(0),
+                )
+                .unwrap_or(false)
+        };
+        let cooldown = if local_turn { 1 } else { DECIDE_EVERY };
         {
             let mut mind = self.lock_mind();
-            if tick - mind.last_decision_tick < DECIDE_EVERY
+            if tick - mind.last_decision_tick < cooldown
                 || self.mind_step_inflight.swap(true, Ordering::SeqCst)
             {
                 return None;
@@ -267,56 +324,149 @@ impl Brain {
         }
         let uncertain_work = uncertain(&self.lock_ledger())?;
         if let Some(work) = uncertain_work {
-            self.reconcile_visit(&work, &origin, tick, revision).await?;
+            self.reconcile_visit(&work, tick).await?;
             return Ok(());
         }
-        let previous = work_for(&self.lock_ledger(), &origin)?;
-        let work = match previous {
-            Some(work) => work,
-            None => {
-                self.create_autonomous_work(&origin, order.as_deref(), revision)
-                    .await?;
-                let Some(work) = work_for(&self.lock_ledger(), &origin)? else {
-                    if origin.starts_with("order:") {
-                        let completed: bool = self.lock_ledger().query_row(
-                            "SELECT EXISTS (SELECT 1 FROM autonomous_tasks WHERE origin = ? AND status = 'done')",
-                            [&origin],
-                            |row| row.get(0),
-                        )?;
-                        if completed {
-                            self.autonomy.complete_order(revision);
-                        }
-                    }
-                    return Ok(());
-                };
-                work
+        if order.as_deref().is_some_and(reserved_goal) {
+            return Ok(());
+        }
+        let route = order.as_deref().and_then(itinerary);
+        if let Some(order) = order.as_deref().filter(|order| order.starts_with("Visit ")) {
+            let Some(stops) = &route else {
+                self.block_itinerary(
+                    &origin,
+                    order,
+                    "Use one to four nonempty stops separated by ' then '.",
+                )?;
+                self.autonomy.complete_order(revision);
+                return Ok(());
+            };
+            let blocked = self
+                .writing_status(&origin)?
+                .is_some_and(|status| status == "blocked");
+            if blocked || self.arrived_stops(&origin)? == stops.len() {
+                self.autonomy.complete_order(revision);
+                return Ok(());
             }
+        }
+        let existing = work_for(&self.lock_ledger(), &origin)?;
+        let work = if let Some(existing) = existing {
+            Some(existing)
+        } else if let Some(candidate) = if order.is_none() && !self.autonomy.orders_mode() {
+            self.next_telos_work(tick)?
+        } else {
+            None
+        } {
+            Some(candidate)
+        } else {
+            self.create_autonomous_work(&origin, order.as_deref(), route.as_deref(), revision)
+                .await?;
+            work_for(&self.lock_ledger(), &origin)?
+        };
+        let Some(work) = work else {
+            if order.is_some()
+                && route.is_none()
+                && self
+                    .writing_status(&origin)?
+                    .is_some_and(|status| terminal(&status))
+            {
+                self.autonomy.complete_order(revision);
+            }
+            return Ok(());
         };
         if work.movement.is_some() {
-            self.visit_region(&work, &origin, order.as_deref(), tick, revision)
+            self.visit_region(&work, order.as_deref(), tick, revision)
                 .await?;
         } else {
-            self.finish_local_order(&work, tick, revision).await?;
+            self.advance_writing(&work, order.as_deref(), tick, revision)
+                .await?;
+            if let Some(status) = self
+                .writing_status(&work.origin)?
+                .filter(|status| terminal(status))
+            {
+                if order.is_some() {
+                    self.autonomy.complete_order(revision);
+                } else {
+                    self.project_telos(&work.goal, &status, tick);
+                }
+            }
         }
         Ok(())
+    }
+
+    fn writing_status(&self, origin: &str) -> rusqlite::Result<Option<String>> {
+        self.lock_ledger().query_row(
+            "SELECT status FROM autonomous_tasks WHERE origin = ? ORDER BY task_id DESC LIMIT 1",
+            [origin],
+            |row| row.get(0),
+        ).optional()
+    }
+
+    fn project_telos(&self, goal: &str, status: &str, tick: i64) {
+        let mut telos = self.lock_telos();
+        if let Some(active) = telos
+            .goals
+            .iter_mut()
+            .find(|entry| entry.is_active() && entry.description == goal)
+        {
+            if status == "done" {
+                active.advance(1.0, Some(tick));
+            } else {
+                active.block();
+            }
+        }
+    }
+
+    fn next_telos_work(&self, tick: i64) -> rusqlite::Result<Option<Work>> {
+        let mut candidates: Vec<_> = self
+            .lock_telos()
+            .goals
+            .iter()
+            .filter(|g| {
+                g.is_active()
+                    && g.domain == GoalDomain::General
+                    && g.goal_type != GoalType::LongTerm
+                    && !g.description.starts_with("Visit ")
+                    && !reserved_goal(&g.description)
+            })
+            .map(|g| (g.priority, g.description.clone()))
+            .collect();
+        candidates.sort_by(|a, b| b.0.total_cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+        for (_, goal) in candidates {
+            let origin = format!("goal:{:x}", Sha256::digest(goal.as_bytes()));
+            if let Some(status) = self
+                .writing_status(&origin)?
+                .filter(|status| terminal(status))
+            {
+                // Restore the durable terminal observation after a process restart.
+                self.project_telos(&goal, &status, tick);
+                continue;
+            }
+            let ledger = self.lock_ledger();
+            insert_work(&ledger, &origin, &goal, "Plan a local deliverable", None)?;
+            return work_for(&ledger, &origin);
+        }
+        Ok(None)
     }
 
     async fn create_autonomous_work(
         &self,
         origin: &str,
         order: Option<&str>,
+        route: Option<&[&str]>,
         revision: u64,
     ) -> rusqlite::Result<()> {
-        let visit = order
-            .and_then(|order| order.strip_prefix("Visit "))
-            .map(strip);
-        if let Some(order) = order.filter(|_| visit.is_none()) {
+        let visit = match route {
+            Some(stops) => stops.get(self.arrived_stops(origin)?).copied(),
+            None => None,
+        };
+        if let Some(order) = order.filter(|_| route.is_none()) {
             if self.autonomy.planning_current(revision) {
                 insert_work(
                     &self.lock_ledger(),
                     origin,
                     order,
-                    "Prepare a local response to the order",
+                    "Plan a local deliverable for this order",
                     None,
                 )?;
             }
@@ -328,16 +478,45 @@ impl Brain {
         let Some(places) = link.see_places(&self.did).await else {
             return Ok(());
         };
-        if self.autonomy.planning_current(revision) {
-            pick_visit(&self.lock_ledger(), &places, visit, origin)?;
+        if !self.autonomy.planning_current(revision) {
+            return Ok(());
         }
+        pick_visit(&self.lock_ledger(), &places, visit, origin)?;
+        if let (Some(order), Some(target)) = (order, visit) {
+            let ready = work_for(&self.lock_ledger(), origin)?.is_some();
+            if !ready {
+                self.block_itinerary(
+                    origin,
+                    order,
+                    &format!("The stop '{target}' did not resolve to one reachable next region."),
+                )?;
+                self.autonomy.complete_order(revision);
+            }
+        }
+        Ok(())
+    }
+
+    fn arrived_stops(&self, origin: &str) -> rusqlite::Result<usize> {
+        self.lock_ledger().query_row(
+            "SELECT COUNT(*) FROM autonomous_tasks
+             WHERE origin = ? AND to_region IS NOT NULL AND status = 'done'",
+            [origin],
+            |row| row.get(0),
+        )
+    }
+
+    fn block_itinerary(&self, origin: &str, order: &str, reason: &str) -> rusqlite::Result<()> {
+        self.lock_ledger().execute(
+            "INSERT OR IGNORE INTO autonomous_tasks (origin, goal, task, status, evidence)
+             VALUES (?, ?, 'Resolve the next visit', 'blocked', ?)",
+            params![origin, order, reason],
+        )?;
         Ok(())
     }
 
     async fn visit_region(
         &self,
         work: &Work,
-        origin: &str,
         order: Option<&str>,
         tick: i64,
         revision: u64,
@@ -418,16 +597,10 @@ impl Brain {
             )?;
             return Ok(());
         }
-        self.reconcile_visit(work, origin, tick, revision).await
+        self.reconcile_visit(work, tick).await
     }
 
-    async fn reconcile_visit(
-        &self,
-        work: &Work,
-        origin: &str,
-        tick: i64,
-        revision: u64,
-    ) -> rusqlite::Result<()> {
+    async fn reconcile_visit(&self, work: &Work, tick: i64) -> rusqlite::Result<()> {
         let Some((_, to)) = &work.movement else {
             return Ok(());
         };
@@ -444,52 +617,7 @@ impl Brain {
             );
             self.record_work(work.id, "done", &evidence)?;
             self.remember(&evidence, tick);
-            if origin.starts_with("order:") && work.origin == origin {
-                self.autonomy.complete_order(revision);
-            }
         }
-        Ok(())
-    }
-
-    async fn finish_local_order(
-        &self,
-        work: &Work,
-        tick: i64,
-        revision: u64,
-    ) -> rusqlite::Result<()> {
-        let prompt = format!(
-            "Respond to this owner's order with a local written deliverable. You have no tools.              Do not claim that you read online sources, changed the Grid, or contacted anyone.              If the order needs any of those steps, reply with the exact text NEEDS_MORE_SCOPE.             \n\nOrder:\n{}", work.goal
-        );
-        let options = Options {
-            max_tokens: 512,
-            ..Options::default()
-        };
-        let response = self.ask(&prompt, &options).await;
-        if !self.autonomy.planning_current(revision) {
-            return Ok(());
-        }
-        if let Some(response) = response.as_deref().map(strip).filter(|s| !s.is_empty()) {
-            let output = first(response, 2_000);
-            if output != "NEEDS_MORE_SCOPE" {
-                self.record_work(work.id, "done", &output)?;
-                self.remember(&format!("Order response: {output}"), tick);
-                self.autonomy.complete_order(revision);
-                return Ok(());
-            }
-            self.record_work(
-                work.id,
-                "blocked",
-                "The order requires a capability outside this local task.",
-            )?;
-            return Ok(());
-        }
-        self.lock_ledger().execute(
-            "UPDATE autonomous_tasks SET attempts = attempts + 1,
-             status = CASE WHEN attempts + 1 >= 3 THEN 'blocked' ELSE status END,
-             evidence = 'The model did not return a local deliverable.'
-             WHERE task_id = ? AND status = 'ready'",
-            [work.id],
-        )?;
         Ok(())
     }
 
@@ -732,6 +860,70 @@ mod grid_tests {
             brain.autonomy_outcome().as_deref(),
             Some("Grid roster confirmed location Garden at tick 13.")
         );
+        server.abort();
+    }
+
+    #[tokio::test]
+    async fn visit_itinerary_resumes_only_the_next_reachable_leg() {
+        use crate::autonomy::Order;
+        let state = Arc::new(GridState::default());
+        let app = Router::new()
+            .route("/api/v1/grid/nous", axum::routing::get(|State(grid): State<Arc<GridState>>| async move {
+                let region = ["a", "b", "c"][grid.location.load(Ordering::SeqCst)];
+                json!({"nous":[{"did":DID,"region":region}]}).to_string()
+            }))
+            .route("/api/v1/grid/regions", axum::routing::get(|| async {
+                json!({
+                    "regions":[{"id":"a","name":"Entrance"},{"id":"b","name":"Garden"},{"id":"c","name":"Gallery"}],
+                    "connections":[{"fromRegion":"a","toRegion":"b","bidirectional":true},{"fromRegion":"b","toRegion":"c","bidirectional":true}]
+                }).to_string()
+            }))
+            .route("/api/v1/brain/actions", axum::routing::post(
+                |State(grid): State<Arc<GridState>>, request: String| async move {
+                    let body: Value = serde_json::from_str(&request).unwrap();
+                    let at = grid.location.load(Ordering::SeqCst);
+                    assert_eq!(body["actions"][0]["metadata"]["region"], ["b", "c"][at]);
+                    grid.actions.fetch_add(1, Ordering::SeqCst);
+                    grid.location.store(at + 1, Ordering::SeqCst);
+                    StatusCode::OK
+                }
+            )).with_state(state.clone());
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let dir = tempfile::tempdir().unwrap();
+        let mut brain = open(dir.path(), &url);
+        assert!(brain.autonomy.change(
+            Change {
+                did: DID.into(),
+                revision: 0,
+                mode: Some(Mode::Orders),
+                paused: None,
+                approve: None,
+                decline: None,
+            },
+            0
+        ));
+        let itinerary = "Visit Garden then Gallery";
+        assert!(brain.autonomy.submit_order(Order {
+            did: DID.into(),
+            revision: 1,
+            goal: itinerary.into(),
+        }));
+        brain.configured_work(1, 2).await.unwrap();
+        assert_eq!(state.actions.load(Ordering::SeqCst), 1);
+        assert_eq!(brain.arrived_stops("order:2").unwrap(), 1);
+        assert_eq!(brain.autonomy.order().as_deref(), Some(itinerary));
+        drop(brain);
+
+        brain = open(dir.path(), &url);
+        brain.configured_work(2, 2).await.unwrap();
+        assert_eq!(brain.arrived_stops("order:2").unwrap(), 2);
+        assert_eq!(state.actions.load(Ordering::SeqCst), 2);
+        brain.configured_work(3, 2).await.unwrap();
+        assert_eq!(brain.autonomy.order(), None);
+        brain.configured_work(4, 2).await.unwrap();
+        assert_eq!(state.actions.load(Ordering::SeqCst), 2);
         server.abort();
     }
 }

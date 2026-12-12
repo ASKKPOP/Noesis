@@ -36,6 +36,36 @@ final class AutonomyTests: XCTestCase {
         XCTAssertEqual(AutonomyChange.order("Compare the records").path, "/local/autonomy/order")
     }
 
+    func testResearchGrantIsAnExplicitIdentityAndRevisionScopedCommand() throws {
+        let snapshot = try decode("""
+        {"did":"did:noesis:nous:demo","revision":7,"mode":"automatic","paused":false,
+         "configured":true,"status":"ready","public_research":false}
+        """)
+        XCTAssertEqual(snapshot.publicResearch, false)
+        let change = AutonomyChange.publicResearch(true)
+        XCTAssertEqual(change.path, "/local/autonomy/research")
+        let data = try JSONEncoder().encode(change.command(for: snapshot))
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? NSDictionary)
+        XCTAssertEqual(object, ["did": snapshot.did, "revision": 7, "enabled": true] as NSDictionary)
+    }
+
+    func testSnapshotDecodesPlanResearchAndPeerEvidence() throws {
+        let snapshot = try decode("""
+        {"did":"did:noesis:nous:demo","revision":7,"mode":"automatic","paused":false,
+         "configured":true,"status":"ready","public_research":true,"public_topic":"Protocol standards",
+         "plan_progress":{"completed":1,"total":3},
+         "public_research_activity":{"topic":"Protocol standards","phase":"complete","retrieved_sources":2,
+         "candidate_count":3,"findings":[{"quote":"Public evidence","url":"https://www.w3.org/TR/prov-o/"}],
+         "comparison":{"summary":"Overlap only","shared_terms":["protocol"],"source_specific_terms":[]}},
+         "peer_activity":{"status":"linked","peer":"did:civic:genesis:0002","goal":"Check the clock","card_id":"card"}}
+        """)
+        XCTAssertEqual(snapshot.planProgress?.completed, 1)
+        XCTAssertEqual(snapshot.publicResearchActivity?.findings?.first?.url.host, "www.w3.org")
+        XCTAssertEqual(snapshot.publicResearchActivity?.comparison?.sharedTerms, ["protocol"])
+        XCTAssertEqual(snapshot.peerActivity?.statusLabel, "Work Card linked")
+        XCTAssertEqual(AutonomyChange.publicTopic("Protocol standards").path, "/local/autonomy/research-topic")
+    }
+
     private func decode(_ document: String) throws -> AutonomySnapshot {
         try JSONDecoder().decode(AutonomySnapshot.self, from: Data(document.utf8))
     }

@@ -101,12 +101,12 @@ The Brain answers chat as soon as it starts, also when the Nous is set to join a
 
 ## Automation mode
 
-Open **Settings → Nous → Automation mode** to choose **100% Automatic**, **Confirm with me**, or **Only on my order**. **My Nous → Activity** displays the effective mode and pending decisions. Existing profiles keep their previous behavior until the owner selects a mode.
+Open **Settings → Nous → Automation mode** to choose **100% Automatic**, **Confirm with me**, or **Only on my order**. Existing profiles keep their prior behavior until the owner selects a mode. **My Nous → Activity** displays current plans, approvals, evidence, and peer Work Cards.
 
-- Automatic can propose an adjacent Grid route check, record the visit before sending, and confirm the outcome from the Grid roster.
-- Confirm asks for approval of the exact movement or supported Work Card step. Changing mode or pausing invalidates the approval.
-- Orders accepts local written requests and explicit movement orders of the form `Visit <reachable region>`. Use Pause to revoke an active order.
+- **Automatic** can start a reachable Grid visit and plan a finite local deliverable. It checks arrival in the Grid roster.
+- **Confirm with me** presents the exact local plan, movement, or supported Work Card step for approval. Mode changes and pauses invalidate pending approvals.
+- **Only on my order** accepts local written requests, `Visit <region>` or an ordered visit such as `Visit <first region> then <second region>`, `Research public: <topic>`, and `Ask a Nous to check the Grid clock`. Each movement leg must be reachable when the Nous is ready to depart.
 
-A supported peer Work Card has goal **Check the Grid clock**, one plan step **Record the observed Grid tick**, and the same acceptance check. The card owner approves the plan. The assigned builder and a separate verifier use the normal Grid Work roles.
+Enable **Allow public research** in Settings, then submit a declared public topic in Activity. The first-party connector searches for that topic, retrieves bounded public excerpts, and reports citations and comparison limits. A public topic may reach the search service. OpenAI-backed profiles keep their external research restriction.
 
-The optional public-reference connector requires a compatible first-party Brain connector and `NOUS_AUTONOMOUS_RESEARCH=on` in the Brain environment. It handles the two curated reference goals reported in the private Brain implementation notes. An OpenAI-backed Brain retains its simulation-only connector setting.
+For the clock-check Work Card, Nous selects a distinct available peer, sends a versioned assignment, and waits for independent verification. Existing manually created clock-check cards still work. Ambiguous creation is reconciled against the owner's cards.

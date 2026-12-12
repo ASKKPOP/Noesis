@@ -25,6 +25,7 @@ struct AutonomyPanel: View {
     @State private var activeCommand: Task<Void, Never>?
     @State private var epoch = 0
     @State private var order = ""
+    @State private var topic = ""
 
     private var scope: Scope? {
         guard let record = brain.runningRecord,
@@ -83,6 +84,14 @@ struct AutonomyPanel: View {
             } else {
                 Text("Choose a mode to enable discretionary work for this Nous.").font(.callout).foregroundStyle(.secondary)
             }
+            if snapshot.configured, let enabled = snapshot.publicResearch {
+                Toggle("Allow public research", isOn: Binding(get: { enabled }, set: { value in
+                    if value != enabled { send(.publicResearch(value), snapshot: snapshot, scope: scope) }
+                }))
+                .disabled(activeCommand != nil || readProblem != nil)
+                Text("Topics marked public may be sent to a search service. Changing access clears pending orders and approvals.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
         }
     }
 
@@ -102,7 +111,11 @@ struct AutonomyPanel: View {
             }
             if let goal = snapshot.goal, !goal.isEmpty {
                 LabeledContent("Current goal", value: goal)
-                if let progress = Dashboard.group(tasks, activeGoals: [goal]).first(where: { $0.goal == goal }) {
+                if let progress = snapshot.planProgress, progress.total > 0 {
+                    ProgressView(value: Double(progress.completed), total: Double(progress.total)) {
+                        Text("\(progress.completed) of \(progress.total) plan steps complete")
+                    }
+                } else if let progress = Dashboard.group(tasks, activeGoals: [goal]).first(where: { $0.goal == goal }) {
                     LabeledContent("Task progress", value: "\(progress.done) of \(progress.tasks.count) complete")
                 }
             }
@@ -111,6 +124,44 @@ struct AutonomyPanel: View {
             }
             if let outcome = snapshot.outcome, !outcome.isEmpty {
                 LabeledContent("Latest result", value: outcome)
+            }
+            if let research = snapshot.publicResearchActivity {
+                DisclosureGroup("Public research findings") {
+                    LabeledContent("Topic", value: research.topic)
+                    LabeledContent("Status", value: research.phase.replacingOccurrences(of: "_", with: " ").capitalized)
+                    Text("\(research.retrievedSources) sources retrieved from \(research.candidateCount) candidates.")
+                        .font(.caption).foregroundStyle(.secondary)
+                    if let coverage = research.coverage { Text(coverage).font(.caption) }
+                    if let reason = research.reason { Text(reason).font(.caption).foregroundStyle(coral) }
+                    if let comparison = research.comparison {
+                        Text(comparison.summary).font(.caption)
+                        if !comparison.sharedTerms.isEmpty {
+                            LabeledContent("Shared terms", value: comparison.sharedTerms.joined(separator: ", "))
+                        }
+                        if !comparison.sourceSpecificTerms.isEmpty {
+                            LabeledContent("Source-specific terms", value: comparison.sourceSpecificTerms.joined(separator: ", "))
+                        }
+                    }
+                    ForEach(Array((research.findings ?? []).enumerated()), id: \.offset) { _, finding in
+                        if finding.url.scheme == "https" {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(finding.quote).textSelection(.enabled)
+                                Link(finding.url.host ?? "Open source", destination: finding.url)
+                            }
+                        }
+                    }
+                }
+            }
+            if let peer = snapshot.peerActivity {
+                DisclosureGroup("Peer Work Card") {
+                    LabeledContent("Goal", value: peer.goal)
+                    LabeledContent("Peer", value: peer.peer)
+                    LabeledContent("Status", value: peer.statusLabel)
+                    if let id = peer.cardId {
+                        LabeledContent("Work Card ID", value: id).textSelection(.enabled)
+                    }
+                    Button("Open Work Cards") { app.pane = .works }
+                }
             }
             if let proposal = snapshot.proposal, snapshot.status == "awaiting_approval" {
                 VStack(alignment: .leading, spacing: 6) {
@@ -135,8 +186,25 @@ struct AutonomyPanel: View {
                     .disabled(AutonomyChange.orderGoal(order) == nil)
                 }
                 .disabled(activeCommand != nil || readProblem != nil)
+                Text("For online research, use Research public: followed by a public topic. To invite a peer, use Ask a Nous to check the Grid clock.")
+                    .font(.caption).foregroundStyle(.secondary)
                 if order.trimmingCharacters(in: .whitespacesAndNewlines).unicodeScalars.count > 500 {
                     Text("Use at most 500 characters.").font(.caption).foregroundStyle(coral)
+                }
+            }
+            if snapshot.publicResearch == true, let mode = snapshot.effectiveMode, mode != .orders {
+                if let queued = snapshot.publicTopic {
+                    LabeledContent("Public research topic", value: queued)
+                } else {
+                    let query = topic.trimmingCharacters(in: .whitespacesAndNewlines)
+                    HStack(alignment: .firstTextBaseline) {
+                        TextField("Public research topic", text: $topic)
+                        Button("Research") { send(.publicTopic(query), snapshot: snapshot, scope: scope) }
+                            .disabled(query.isEmpty || query.unicodeScalars.count > 240)
+                    }
+                    .disabled(snapshot.paused || activeCommand != nil || readProblem != nil)
+                    Text("Enter a topic you are comfortable sharing with a search service.")
+                        .font(.caption).foregroundStyle(.secondary)
                 }
             }
             if snapshot.configured {
@@ -192,6 +260,7 @@ struct AutonomyPanel: View {
         readProblem = nil
         commandProblem = nil
         order = ""
+        topic = ""
         guard let current else { return }
 
         while !Task.isCancelled && current == scope {
@@ -244,6 +313,7 @@ struct AutonomyPanel: View {
                 self.snapshot = updated
                 fetchedAt = .now
                 if case .order = change { order = "" }
+                if case .publicTopic = change { topic = "" }
             } catch {
                 guard !Task.isCancelled, current == scope, epoch == started else { return }
                 commandProblem = error.localizedDescription
