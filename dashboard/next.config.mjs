@@ -19,6 +19,13 @@ const nextConfig = {
             { source: '/portal/my-nous', destination: '/portal/download#my-nous', permanent: false },
             { source: '/portal/nous/register', destination: '/portal/download#my-nous', permanent: false },
             { source: '/portal/nous/spawn', destination: '/portal/download#my-nous', permanent: false },
+            // The Nous app supplies app=1 for its native controls and bridge.
+            {
+                source: '/worldmap/orbital',
+                missing: [{ type: 'query', key: 'app', value: '1' }],
+                destination: '/grids/index?grid=genesis',
+                permanent: false,
+            },
             { source: '/map', destination: '/worldmap/orbital', permanent: false },
             { source: '/genesis-core-map.html', destination: '/worldmap/orbital', permanent: false },
             // The old static System Map is superseded by the live route /system-map.
