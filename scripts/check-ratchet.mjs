@@ -27,7 +27,7 @@ const RULES = [
         roots: TS_ROOTS,
         ext: TS_EXT,
         pattern: /\b(?:const|let)\s+[A-Z0-9_]*(?:DID|HEX64|ADDRESS)[A-Z0-9_]*\s*=\s*\/\^/,
-        skip: ['grid/src/util/id-patterns.ts'],
+        skip: ['grid/src/util/id-patterns.ts', 'dashboard/src/lib/id-patterns.ts'],
         fix:
             'Do not define a DID / HEX64 / address regex inline: copies drift (a dozen DID shapes, two case rules ' +
             'for HEX64, before 2026-11-23). Import the named pattern from grid/src/util/id-patterns.ts ' +

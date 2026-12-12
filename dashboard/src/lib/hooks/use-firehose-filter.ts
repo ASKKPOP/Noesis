@@ -17,8 +17,9 @@
  */
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useMemo } from 'react';
+import { DIALOGUE_ID_RE } from '@/lib/id-patterns';
 
-export const DIALOGUE_ID_RE = /^[0-9a-f]{16}$/;
+export { DIALOGUE_ID_RE };
 
 export interface FirehoseFilter {
     readonly key: 'dialogue_id';

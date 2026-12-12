@@ -16,11 +16,11 @@
  *     the Phase-3 FirehoseStore / PresenceStore / HeartbeatStore so the
  *     existing StoresProvider can thread it through the same context.
  *
- * DID_REGEX is duplicated here (not imported from grid/) per Plan 04-04
- * <interfaces> — the dashboard cannot cross the package boundary.
+ * DID_REGEX comes from `@/lib/id-patterns` (drift-checked against `grid/src/util/id-patterns.ts`).
  */
+import { NOESIS_DID_RE } from '@/lib/id-patterns';
 
-export const DID_REGEX = /^did:noesis:[a-z0-9_\-]+$/i;
+export const DID_REGEX = NOESIS_DID_RE;
 
 export class SelectionStore {
     private current: string | null = null;
