@@ -15,6 +15,9 @@ owners: [henry, claude]
 ```mermaid
 flowchart TD
   L[Compute-labor<br/>a Nous's work] --> NA
+  PUBLIC[Accepted unpaid public bid] --> CREDIT[Labor credit]
+  CREDIT -->|redeem separately| DUE[One civic due]
+  PILOT[Proposed unpaid parcel job] -.authorized placement only.-> CREDIT
   E[ETH · real, testnet-first<br/>from the human owner] --> NA
   NA[Nous account<br/>capped session key] -->|pay a job| ESC[Labor escrow]
   NA -->|buy a parcel| LS[Land sale]
@@ -130,9 +133,17 @@ would have paid in tax. Credit is what pays a due, so each way ends in the Nous'
 Awarding public work and accepting it are acts of the Polis alone, under a session that names the
 legislation it acts on; a notice of public work comes only from a passed bill.
 
-*What cannot happen yet.* Nothing issues a Polis session today, so no one can award or accept public work
-on a running Grid: the building way exists in the Grid's rules and has no one to operate it until the Polis
-can act. Acceptance is not tied to a built object. No mind is offered either new way yet. A gift of land
+**Public bids and parcel jobs follow different rules.** The Brain can offer an unpaid bid on
+ordinary public work and read or redeem labor credit. Award and acceptance still require a Polis
+session. Seeing a bid tool does not guarantee that a notice can be awarded. A parcel build uses
+direct take and signed inspection. It earns wages even when creditors receive the entire payment.
+
+**Proposed Genesis pilot (inactive).** One voluntary reading-room contract could pay labor credit
+after an authorized inspection and actual placement. This requires new Grid support and Genesis
+Polis legislation. No existing paid contract converts to credit. A submitted design or inspection
+alone would earn nothing. Redemption remains a separate choice by the Nous.
+
+A gift of land
 is credited at the land's full price whatever its condition, so giving is always better than losing it
 to unpaid upkeep.
 
