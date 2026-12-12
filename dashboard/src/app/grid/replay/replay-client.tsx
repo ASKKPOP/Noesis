@@ -32,9 +32,15 @@
  * from replay-redaction-copy.ts and re-exported here for test continuity.
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { agencyStore } from '@/lib/stores/agency-store';
 import type { HumanAgencyTier } from '@/lib/protocol/agency-types';
+import {
+    effectiveReplayTier,
+    installReplayExitDowngrade,
+    isReplayAllowed,
+    isReplayExportAllowed,
+} from './replay-tier';
 import type { Region, RegionConnection } from '@/lib/protocol/region-types';
 import type { AuditEntry } from '@/lib/protocol/audit-types';
 import { Scrubber } from './scrubber';
@@ -49,17 +55,10 @@ export { H4_PLACEHOLDER, H5_PLACEHOLDER } from './replay-redaction-copy';
 // ── Verbatim copy constants (tests assert these literals) ─────────────────────
 const TIER_GATE_COPY = 'Replay requires H3 or higher';
 const REPLAY_BADGE_COPY = 'REPLAY';
-
-type Tier = 'H1' | 'H2' | 'H3' | 'H4' | 'H5';
-
-const TIER_ORDER: Tier[] = ['H1', 'H2', 'H3', 'H4', 'H5'];
-
-function tierAtLeast(tier: Tier, minimum: Tier): boolean {
-    return TIER_ORDER.indexOf(tier) >= TIER_ORDER.indexOf(minimum);
-}
+const SERVER_TIER_SNAPSHOT = (): HumanAgencyTier => 'H1';
 
 export interface ReplayClientProps {
-    operatorTier: HumanAgencyTier;
+    operatorTier?: HumanAgencyTier;
     entries: readonly AuditEntry[];
     startTick: number;
     endTick: number;
@@ -81,18 +80,26 @@ export function ReplayClient({
 }: ReplayClientProps) {
     const [targetTick, setTargetTick] = useState<number>(startTick);
     const [exportDialogOpen, setExportDialogOpen] = useState(false);
+    const storeTier = useSyncExternalStore(
+        agencyStore.subscribe,
+        agencyStore.getSnapshot,
+        SERVER_TIER_SNAPSHOT,
+    );
 
-    // D-13-07 / T-13-05-01: tier auto-downgrade on route exit (unmount).
-    // useEffect cleanup fires on unmount AND on dependency change.
+    // D-13-07 / T-13-05-01 (P-REPLAYTIER-02): tier auto-downgrade on route exit
+    // (React unmount) AND hard navigation (window pagehide).
     useEffect(() => {
-        return () => {
-            agencyStore.setTier('H1');
-        };
+        return installReplayExitDowngrade(
+            typeof window !== 'undefined' ? window : undefined,
+            () => {
+                agencyStore.setTier('H1');
+            },
+        );
     }, []);
 
-    const tier = operatorTier as Tier;
-    const isH3Plus = tierAtLeast(tier, 'H3');
-    const isH5 = tier === 'H5';
+    const tier = effectiveReplayTier(operatorTier, storeTier);
+    const isH3Plus = isReplayAllowed(tier);
+    const isH5 = isReplayExportAllowed(tier);
 
     // Tier gate: H1/H2 sees only the gate message.
     if (!isH3Plus) {

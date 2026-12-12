@@ -32,10 +32,12 @@
  * outer context but no Heartbeat <component> mounts inside this subtree.
  */
 
-import { createElement, useRef, type ReactNode } from 'react';
+import { createElement, useContext, useRef, type ReactNode } from 'react';
 import { FirehoseStore } from '@/lib/stores/firehose-store';
+import { HeartbeatStore } from '@/lib/stores/heartbeat-store';
 import { PresenceStore } from '@/lib/stores/presence-store';
-import { StoresContext, useStores } from '../use-stores';
+import { selectionStore } from '@/lib/stores/selection-store';
+import { StoresContext } from '../use-stores';
 import type { AuditEntry } from '@/lib/protocol/audit-types';
 
 export interface ReplayStoresProviderProps {
@@ -44,23 +46,26 @@ export interface ReplayStoresProviderProps {
 }
 
 export function ReplayStoresProvider({ entries, children }: ReplayStoresProviderProps): ReactNode {
-    // Read the outer stores so we inherit heartbeat + selection. The parent
-    // /grid tree's StoresProvider mounts higher up; useStores() throws if no
-    // ancestor exists. ReplayClient is mounted under /grid/replay which
-    // inherits /grid's StoresProvider, so this contract holds.
-    const outer = useStores();
+    // Inherit outer heartbeat + selection when nested inside <StoresProvider>,
+    // or fall back to standalone instances when /grid/replay mounts directly
+    // under /grid/layout.tsx (which does not mount /grid/page.tsx's StoresProvider).
+    const outer = useContext(StoresContext);
 
     // useRef lazy-init: store instances are mutable and have their own
     // subscriber protocol — React must not treat them as reactive.
     const firehoseRef = useRef<FirehoseStore | null>(null);
     const presenceRef = useRef<PresenceStore | null>(null);
+    const heartbeatRef = useRef<HeartbeatStore | null>(null);
     // Track the last seeded entries reference to detect when re-seeding is needed.
     const seededEntriesRef = useRef<readonly AuditEntry[] | null>(null);
 
     if (firehoseRef.current === null) firehoseRef.current = new FirehoseStore();
     if (presenceRef.current === null) presenceRef.current = new PresenceStore();
+    if (heartbeatRef.current === null) heartbeatRef.current = new HeartbeatStore();
     const firehose = firehoseRef.current;
     const presence = presenceRef.current;
+    const heartbeat = outer?.heartbeat ?? heartbeatRef.current;
+    const selection = outer?.selection ?? selectionStore;
 
     // Seed synchronously during render so the FIRST render sees replay data.
     // FirehoseStore.ingest dedupes by id — re-seeding with the same entries
@@ -73,9 +78,7 @@ export function ReplayStoresProvider({ entries, children }: ReplayStoresProvider
         seededEntriesRef.current = entries;
     }
 
-    // Spread outer first, then override firehose + presence. heartbeat +
-    // selection pass through unchanged.
-    const value = { ...outer, firehose, presence };
+    const value = { heartbeat, selection, firehose, presence };
 
     // createElement keeps this file JSX-free at the JSX boundary level so the
     // .tsx extension is for type imports, not for rendering JSX. Either form

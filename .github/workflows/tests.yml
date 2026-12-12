@@ -104,13 +104,9 @@ jobs:
         working-directory: dashboard
         run: npx playwright install --with-deps chromium
 
-      # QUARANTINE — one test is skipped because the PRODUCT is wrong, not the
-      # test: grid/replay/page.tsx passes operatorTier="H1" as a constant, so
-      # /grid/replay never leaves the tier gate at any tier. Fix the page, then
-      # delete --grep-invert.
       - name: Dashboard e2e
         working-directory: dashboard
-        run: npx playwright test --grep-invert "tier auto-downgrade on /grid/replay route exit"
+        run: npx playwright test
 
   brain:
     name: brain (pytest, parity fixtures)

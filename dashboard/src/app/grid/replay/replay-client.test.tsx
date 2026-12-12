@@ -267,6 +267,51 @@ describe('ReplayClient — tier reset on unmount (D-13-07)', () => {
         unmount();
         expect(agencyStore.setTier).toHaveBeenCalledWith('H1');
     });
+
+    it('live store mode (no operatorTier prop) follows agencyStore and resets to H1 on window pagehide', () => {
+        mockAgencyTier('H1');
+        const { unmount: unmountH1 } = render(
+            <ReplayClient
+                entries={EMPTY_ENTRIES as never}
+                startTick={0}
+                endTick={50}
+                gridId="test-grid"
+            />,
+            { wrapper: Wrapper },
+        );
+        expect(screen.getByText(/Replay requires H3/i)).toBeTruthy();
+        unmountH1();
+        cleanup();
+
+        vi.mocked(agencyStore.setTier).mockClear();
+        mockAgencyTier('H3');
+        render(
+            <ReplayClient
+                entries={EMPTY_ENTRIES as never}
+                startTick={0}
+                endTick={50}
+                gridId="test-grid"
+            />,
+            { wrapper: Wrapper },
+        );
+        expect(screen.getByTestId('replay-badge')).toBeTruthy();
+        window.dispatchEvent(new Event('pagehide'));
+        expect(agencyStore.setTier).toHaveBeenCalledWith('H1');
+    });
+
+    it('renders H3 replay shell standalone without an outer <StoresProvider> (matches /grid/replay App Router tree)', () => {
+        mockAgencyTier('H3');
+        render(
+            <ReplayClient
+                entries={EMPTY_ENTRIES as never}
+                startTick={0}
+                endTick={50}
+                gridId="test-grid"
+            />,
+        );
+        expect(screen.getByTestId('replay-badge')).toBeTruthy();
+        expect(screen.getByLabelText('Event firehose')).toBeTruthy();
+    });
 });
 
 describe('ReplayClient — wall-clock grep gate (D-13-05)', () => {
