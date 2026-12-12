@@ -105,6 +105,19 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio — 2026-12-12 · Wings A–F 6,000/6,000 hull completion + Pass 11 interior fixture-collision clearance &amp; <code>interior.fixture_clear</code> rule (P-FIXCLEAR-01)</h2>
+  <p class="sub">Operator: “keep going until tomorrow / without my confirm”. Class B on builder (<code>P-FIXCLEAR-01</code>, TLA+ N/A per V-9.2) &amp; Class C on Noēsis (Building Act wiki &amp; log sync; V-9.1). Genesis runs <code>7iy56eh34fzq</code> (<code>f4594c1</code>) and <code>uob8cia9en2k</code> (<code>2b39f10</code>).</p>
+  <ul>
+    <li><b>Wings A–F 6,000/6,000 (<code>f4594c1</code>)</b>: completed <code>detail/wing-A..F.json</code> to exact 1,000/1,000 parts each (+794 parts: +47 inner-ring AI city pocket courts &amp; compact residences → 391 AI city parts across A–F, plus +747 port/starboard side-hull cameras, star trackers, relief vents, EVA grapples &amp; inspection hatches; ≤ 248 KB/file).</li>
+    <li><b>Pass 11 (<code>2b39f10</code> + builder <code>interior.fixture_clear</code>)</b>: audited all 145 rooms (35,165 items) for &gt;1 cm 3D oriented-box penetrations, cleared all 44 pre-existing fixture-into-solid/fixture collisions across 32 rooms in Genesis <code>2b39f10</code> with 0 items added/removed and exact JSON indents preserved, then implemented Triple-Verified checker rule <code>interior.fixture_clear</code> (<code>P-FIXCLEAR-01</code>) and synced Building Act Articles 15 &amp; 22 in <code>wiki/2-concepts/city/building-act.md</code>.</li>
+  </ul>
+  <table>
+    <tr><th>V-11 leg</th><th>What and bounds</th><th>Runs</th><th>Shown able to fail</th></tr>
+    <tr><td>TLA+</td><td>N/A (V-9.2, pure per-room geometric predicate)</td><td>—</td><td>—</td></tr>
+    <tr><td>Lean 4 (v4.15.0)</td><td><code>Verification/FixtureClear.lean</code>: <code>tray_junction_exempt</code>, <code>solid_solid_exempt</code>, <code>flush_mount_clear_z</code>, <code>sunk_fixture_caught</code>, <code>checkedHit_symm</code>; standard axioms only</td><td>2 clean</td><td>removing <code>.tray, .tray =&gt; false</code> breaks <code>tray_junction_exempt</code></td></tr>
+    <tr><td>fast-check + Vitest</td><td><code>fixture-clear.property.test.ts</code> (3 × 1,000 cases) + full 31-file checker suite + 145-room Genesis verification (44 caught at <code>6f09f9a</code>, 0 at <code>2b39f10</code>)</td><td>2 seeds (101, 202)</td><td>removing <code>cable_tray × cable_tray</code> guard caught by PBT</td></tr>
+  </table>
+
   <h2>studio — 2026-12-12 · Ring-interior AI city extended across all six Genesis wings A–F (D-V3-59, D-V3-61, P-DETAIL-CITY-01)</h2>
   <p class="sub">Operator: “keep going until tomorrow / without my confirm”. Class C on Noēsis (wiki &amp; log sync; V-9.1); Genesis crew runs <code>lad9ewz5c6mv</code> + <code>gq4s5u8u0eg1</code> checked by 2,698/2,698 checker rules.</p>
   <ul>
