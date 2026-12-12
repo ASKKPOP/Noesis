@@ -2,6 +2,10 @@ name: verification
 
 # The model legs of the Triple Verification Rule: TLC on every TLA+ spec and a
 # clean Lean build. The property-based tests run in tests.yml with each package.
+#
+# Parallelized on 2026-12-12 after the serial 120-spec + 176-file Lean run reached
+# 57m13s against the 60m timeout: TLC runs in 4 disjoint round-robin shards while
+# Lean builds in parallel in its own job (~12–15m wall-clock total).
 on:
   pull_request:
   push:
@@ -15,11 +19,14 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  models:
-    name: TLA+ (TLC) and Lean
+  tla:
+    name: TLA+ (TLC, part ${{ matrix.part }} of 4)
     runs-on: ubuntu-latest
-    # Every spec is checked on every run; a run on main took 37 minutes on 2026-12-05.
-    timeout-minutes: 60
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
 
@@ -28,10 +35,20 @@ jobs:
           distribution: temurin
           java-version: '21'
 
+      - name: TLC on shard ${{ matrix.part }}/4
+        run: ./verification/run.sh --mode tla --shard ${{ matrix.part }}/4
+
+  lean:
+    name: Lean (lake build + axiom check)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
       - name: Install elan (Lean toolchain manager)
         run: |
           curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
 
-      - name: TLC on every spec, then lake build with axiom check
-        run: ./verification/run.sh
+      - name: lake build with axiom check
+        run: ./verification/run.sh --mode lean

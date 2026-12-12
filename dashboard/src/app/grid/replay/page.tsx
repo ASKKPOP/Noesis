@@ -95,7 +95,6 @@ export default async function ReplayPage(): Promise<React.ReactElement> {
 
     return (
         <ReplayClient
-            operatorTier="H1"
             entries={[]}
             startTick={initialBounds.startTick}
             endTick={initialBounds.endTick}
