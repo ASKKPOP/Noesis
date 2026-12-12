@@ -496,6 +496,45 @@ fn build_kind(o: &mut Out, f: &M4, p: &DetailPart, s: V3, lit: f64, seg: usize) 
             }
             o.span(f, Finish::Frame, [-a / 2.0, a / 2.0], [ry - 0.05, ry + 0.05], [c - 0.1, c], None);
         }
+        "habitat_block" => {
+            o.span(f, Finish::Dark, [-a / 2.0, a / 2.0], [-b / 2.0, b / 2.0], [0.0, c * 0.16], None);
+            o.span(f, Finish::Plate, [-a * 0.46, a * 0.46], [-b * 0.44, b * 0.44], [c * 0.16, c * 0.58], None);
+            o.span(f, Finish::Plate, [-a * 0.36, a * 0.36], [-b * 0.40, b * 0.20], [c * 0.58, c * 0.92], None);
+            o.span(f, Finish::Frame, [-a * 0.30, a * 0.30], [-b * 0.34, b * 0.14], [c * 0.92, c], None);
+            o.span(f, Finish::Glow, [-a * 0.42, a * 0.42], [b * 0.44, b * 0.48], [c * 0.32, c * 0.44], Some(glow(lit, 0xe8a85c)));
+            o.span(f, Finish::Glow, [-a * 0.32, a * 0.32], [b * 0.20, b * 0.24], [c * 0.70, c * 0.82], Some(glow(lit, 0xe8a85c)));
+        }
+        "exchange_block" => {
+            o.span(f, Finish::Dark, [-a / 2.0, a / 2.0], [-b / 2.0, b / 2.0], [0.0, c * 0.15], None);
+            o.span(f, Finish::Plate, [-a * 0.48, -a * 0.28], [-b * 0.45, b * 0.42], [c * 0.15, c * 0.78], None);
+            o.span(f, Finish::Plate, [a * 0.28, a * 0.48], [-b * 0.45, b * 0.42], [c * 0.15, c * 0.78], None);
+            o.span(f, Finish::Dark, [-a * 0.28, a * 0.28], [-b * 0.45, b * 0.24], [c * 0.15, c * 0.78], None);
+            o.span(f, Finish::Frame, [-a * 0.48, a * 0.48], [-b * 0.45, b * 0.45], [c * 0.78, c * 0.92], None);
+            o.span(f, Finish::Plate, [-a * 0.40, a * 0.40], [-b * 0.38, b * 0.30], [c * 0.92, c], None);
+            o.span(f, Finish::Glow, [-a * 0.42, a * 0.42], [b * 0.45, b * 0.49], [c * 0.80, c * 0.90], Some(glow(lit, 0xd8b46a)));
+        }
+        "city_walk" => {
+            o.span(f, Finish::Dark, [-a / 2.0, a / 2.0], [-b / 2.0, b / 2.0], [0.0, c * 0.45], None);
+            o.span(f, Finish::Plate, [-a / 2.0, a / 2.0], [-b * 0.42, b * 0.42], [c * 0.45, c * 0.72], None);
+            o.span(f, Finish::Frame, [-a / 2.0, a / 2.0], [-b / 2.0, -b * 0.42], [c * 0.45, c], None);
+            o.span(f, Finish::Frame, [-a / 2.0, a / 2.0], [b * 0.42, b / 2.0], [c * 0.45, c], None);
+            o.span(f, Finish::Glow, [-a * 0.48, a * 0.48], [-b * 0.05, b * 0.05], [c * 0.72, c * 0.82], Some(glow(lit, 0xcba267)));
+        }
+        "garden_court" => {
+            o.span(f, Finish::Dark, [-a / 2.0, a / 2.0], [-b / 2.0, b / 2.0], [0.0, c * 0.30], None);
+            o.span(f, Finish::Frame, [-a / 2.0, a / 2.0], [-b / 2.0, -b * 0.42], [c * 0.30, c * 0.58], None);
+            o.span(f, Finish::Frame, [-a / 2.0, a / 2.0], [b * 0.42, b / 2.0], [c * 0.30, c * 0.58], None);
+            o.span(f, Finish::Frame, [-a / 2.0, -a * 0.42], [-b * 0.42, b * 0.42], [c * 0.30, c * 0.58], None);
+            o.span(f, Finish::Frame, [a * 0.42, a / 2.0], [-b * 0.42, b * 0.42], [c * 0.30, c * 0.58], None);
+            o.span(f, Finish::Plate, [-a * 0.42, a * 0.42], [-b * 0.42, b * 0.42], [c * 0.30, c * 0.52], Some(hex_linear(0x4d5d44, 1.0)));
+            o.span(f, Finish::Plate, [-a * 0.24, a * 0.24], [-b * 0.24, b * 0.24], [c * 0.52, c], Some(hex_linear(0x5b6c4f, 1.0)));
+        }
+        "water_channel" => {
+            o.span(f, Finish::Dark, [-a / 2.0, a / 2.0], [-b / 2.0, b / 2.0], [0.0, c * 0.35], None);
+            o.span(f, Finish::Frame, [-a / 2.0, a / 2.0], [-b / 2.0, -b * 0.38], [c * 0.35, c], None);
+            o.span(f, Finish::Frame, [-a / 2.0, a / 2.0], [b * 0.38, b / 2.0], [c * 0.35, c], None);
+            o.span(f, Finish::Plate, [-a / 2.0, a / 2.0], [-b * 0.38, b * 0.38], [c * 0.35, c * 0.78], Some(hex_linear(0x385264, 1.0)));
+        }
         _ => {}
     }
 }
@@ -562,12 +601,13 @@ pub fn axis_frame(r: f64, ang_deg: f64, x: f64) -> M4 {
     basis(XAX, [0.0, ang.cos(), ang.sin()], radial(r, ang, x))
 }
 
-/// The 28 kinds the crew publishes (builder model/src/detail.ts), all drawn (P-CREWDETAIL-02).
-pub const KINDS: [&str; 28] = [
+/// The 33 kinds the crew publishes (builder model/src/detail.ts), all drawn (P-CREWDETAIL-02).
+pub const KINDS: [&str; 33] = [
     "hull_rib", "plating_band", "window_row", "antenna", "sensor_dish", "radiator_fin", "docking_port", "thruster", "truss", "beacon", "conduit", "hatch",
     "vent_grille", "edge_light", "status_light", "gyro_housing", "address_plate", "hull_camera", "grapple_fixture", "robot_rail",
     "star_tracker", "laser_link", "power_coupling", "manipulator_arm", "propellant_tank", "coolant_pump",
     "service_bay", "bay_gallery",
+    "habitat_block", "exchange_block", "city_walk", "garden_court", "water_channel",
 ];
 
 /// Every part of every file, placed and built (crew-detail.ts `layoutDetails`). Pure.
@@ -576,7 +616,7 @@ pub fn layout_details(l: &CrewLayout, details: &[DetailFile], lengths: &HashMap<
     let (mut built, mut skipped) = (0, 0);
     let wings: HashMap<&str, &WingLayout> = l.wings.iter().map(|w| (w.id.as_str(), w)).collect();
     let (spine_r, hub_r, hub_xc) = (l.spine.2, l.hub.r, (l.hub.x0 + l.hub.x1) / 2.0);
-    let segmented = |k: &str| matches!(k, "plating_band" | "window_row" | "conduit" | "truss" | "radiator_fin" | "edge_light" | "robot_rail" | "bay_gallery");
+    let segmented = |k: &str| matches!(k, "plating_band" | "window_row" | "conduit" | "truss" | "radiator_fin" | "edge_light" | "robot_rail" | "bay_gallery" | "city_walk" | "water_channel");
     let wrapped = |k: &str| matches!(k, "plating_band");
     for d in details {
         let wing_id = d.area.strip_prefix("wing:").filter(|s| !s.is_empty());
@@ -662,12 +702,13 @@ mod props {
     use proptest::prelude::*;
     use proptest::test_runner::RngSeed;
 
-    const MIN_PIECES: [(&str, usize); 28] = [
+    const MIN_PIECES: [(&str, usize); 33] = [
         ("hull_rib", 2), ("plating_band", 1), ("window_row", 2), ("antenna", 6), ("sensor_dish", 5), ("radiator_fin", 4), ("docking_port", 5), ("thruster", 5), ("truss", 9), ("beacon", 2), ("conduit", 3), ("hatch", 6),
         ("vent_grille", 6), ("edge_light", 2), ("status_light", 2), ("gyro_housing", 7), ("address_plate", 4), ("hull_camera", 4), ("grapple_fixture", 7), ("robot_rail", 4),
         ("star_tracker", 4), ("laser_link", 6), ("power_coupling", 5),
         ("manipulator_arm", 6), ("propellant_tank", 8), ("coolant_pump", 7),
         ("service_bay", 16), ("bay_gallery", 4),
+        ("habitat_block", 6), ("exchange_block", 7), ("city_walk", 5), ("garden_court", 7), ("water_channel", 4),
     ];
     const ID: M4 = [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0];
 
@@ -717,6 +758,17 @@ mod props {
         #[test]
         fn bay_gallery_in_its_box(a in 0.08f64..=120.0, b in 0.11f64..=3.0, c in 0.36f64..=6.0, s in prop_oneof![Just(-1.0f64), Just(1.0f64)]) {
             if let Err(e) = bay_envelope("bay_gallery", a, b, c, s) { prop_assert!(false, "{}", e); }
+        }
+
+        /// P-DETAIL-CITY-01: every one of the 5 ring-interior AI city kinds is an exact count of disjoint axis-aligned boxes
+        /// inside [-a/2,a/2]x[-b/2,b/2]x[0,c] for any positive size.
+        #[test]
+        fn city_kinds_in_their_box(idx in 0usize..5, a in 0.05f64..=140.0, b in 0.05f64..=18.0, c in 0.05f64..=16.0, lit in 0.0f64..=1.0) {
+            const CITY: [(&str, usize); 5] = [
+                ("habitat_block", 6), ("exchange_block", 7), ("city_walk", 5), ("garden_court", 7), ("water_channel", 4),
+            ];
+            let (kind, want) = CITY[idx];
+            if let Err(e) = city_envelope(kind, want, a, b, c, lit) { prop_assert!(false, "{}", e); }
         }
 
         /// The marks of a plate depend on its label alone.
@@ -793,6 +845,42 @@ mod props {
                     if !apart {
                         return Err(format!("service_bay [{a},{b},{c}]: pieces {x} and {y} overlap"));
                     }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    pub(super) fn city_envelope(kind: &str, want: usize, a: f64, b: f64, c: f64, lit: f64) -> Result<(), String> {
+        const TOL: f64 = 1e-9;
+        let p = DetailPart { kind: kind.into(), size: [a, b, c], lit, u: 0.0, across: 0.0, face: Some("inner".into()), sign: 1.0, x: 0.0, angle: 0.0, mark: String::new() };
+        let mut v = Vec::new();
+        build_kind(&mut Out(&mut v), &ID, &p, [a, b, c], lit, 0);
+        if v.len() != want {
+            return Err(format!("{kind} [{a},{b},{c}]: {} pieces, want {want}", v.len()));
+        }
+        let env = [[-a / 2.0, a / 2.0], [-b / 2.0, b / 2.0], [0.0, c]];
+        let mut boxes = Vec::new();
+        for (n, i) in v.iter().enumerate() {
+            if !i.m.iter().chain(i.color.iter()).all(|x| x.is_finite()) {
+                return Err(format!("{kind} [{a},{b},{c}] piece {n}: not finite"));
+            }
+            let bb = aabb(i).ok_or_else(|| format!("{kind} [{a},{b},{c}] piece {n}: not a box"))?;
+            for k in 0..3 {
+                if bb[k][1] - bb[k][0] <= 0.0 {
+                    return Err(format!("{kind} [{a},{b},{c}] piece {n}: axis {k} not positive {:?}", bb[k]));
+                }
+                if bb[k][0] < env[k][0] - TOL || bb[k][1] > env[k][1] + TOL {
+                    return Err(format!("{kind} [{a},{b},{c}] piece {n}: axis {k} {:?} outside {:?}", bb[k], env[k]));
+                }
+            }
+            boxes.push(bb);
+        }
+        for x in 0..boxes.len() {
+            for y in x + 1..boxes.len() {
+                let apart = (0..3).any(|k| boxes[x][k][1].min(boxes[y][k][1]) - boxes[x][k][0].max(boxes[y][k][0]) <= TOL);
+                if !apart {
+                    return Err(format!("{kind} [{a},{b},{c}]: pieces {x} and {y} overlap"));
                 }
             }
         }
