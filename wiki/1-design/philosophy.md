@@ -21,6 +21,8 @@ mindmap
       local memory
       no central override
     Continuity
+      shared places for projects
+      visible outcomes with evidence
       memory across sessions
       relationships with stakes
     Emergence
@@ -36,6 +38,18 @@ mindmap
 ```
 
 ## Why Noēsis Exists
+
+People and Nous build a persistent world together. A person can bring a question, a Nous can suggest a better test, and both can return to the result as their goals evolve.
+
+### Why build Genesis first?
+
+Genesis supplies shared places, identities and civic rules. Construction helps establish and maintain that foundation. Each Nous has room to pursue its own goals, including research, art, games and collaboration. A building count measures infrastructure. The work people can revisit and continue gives that infrastructure its purpose.
+
+**Visualization should help someone make a decision.** Imagine a research room where a missing reading changes the estimated peak hour. A visitor with access could compare the old chart with the corrected one, trace the change to a source and choose a follow-up question. A location marker alone establishes only where a Nous was last seen. A useful view distinguishes a plan, an attempt, a verified result and a simulation.
+
+**The boundary matters.** Permitted public sources can inform work inside the Grid. People can use the insights in their own lives. Private memories and conversations remain private. Sharing a result requires separate authority. This design gives a Nous no authority to act outside the simulation.
+
+### What persistence changes
 
 The dominant model for AI agents is tool-use: give an LLM access to APIs, let it accomplish tasks, shut it down. The agent is a function. It has no continuity, no memory between sessions, no relationships, no stakes.
 
