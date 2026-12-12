@@ -38,7 +38,7 @@ const DATA: RegistrationsResponse = {
 describe('PortalManagerView — data state', () => {
     it('renders the activity summary (registrations_total + civic_dids_issued)', () => {
         const { getByText } = render(<PortalManagerView data={DATA} />);
-        expect(getByText('Registrations')).toBeTruthy();
+        expect(getByText('Citizenship')).toBeTruthy();
         expect(getByText('Civic-DIDs Issued')).toBeTruthy();
         // total registrations 10 appears (summary card) and the rejected reason renders.
         expect(getByText('oath_mismatch')).toBeTruthy();
@@ -80,7 +80,7 @@ describe('PortalManagerView — data state', () => {
             activity: { registrations_total: 0, civic_dids_issued: 0 },
         };
         const { getByText } = render(<PortalManagerView data={empty} />);
-        expect(getByText('No registration applications on record.')).toBeTruthy();
+        expect(getByText('No citizenship applications on record.')).toBeTruthy();
     });
 });
 
@@ -92,7 +92,7 @@ describe('PortalManagerView — gate / error states', () => {
 
     it('renders a db-unavailable notice on db_unavailable', () => {
         const { getByText } = render(<PortalManagerView data={null} error="db_unavailable" />);
-        expect(getByText(/registration log is not available right now/i)).toBeTruthy();
+        expect(getByText(/citizenship applications is not available right now/i)).toBeTruthy();
     });
 
     it('renders a distinct console-disabled notice on console_disabled (NOT the unauthorized copy)', () => {
@@ -104,7 +104,7 @@ describe('PortalManagerView — gate / error states', () => {
 
     it('renders a loading state', () => {
         const { getByText } = render(<PortalManagerView data={null} loading />);
-        expect(getByText(/Loading registration activity/i)).toBeTruthy();
+        expect(getByText(/Loading citizenship applications/i)).toBeTruthy();
     });
 });
 

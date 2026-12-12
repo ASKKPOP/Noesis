@@ -322,6 +322,8 @@ pub struct HttpGrid {
     pub client: reqwest::Client,
 }
 
+fn method_writes(method: &str) -> bool { !matches!(method, "GET" | "HEAD") }
+
 impl GridCaller for HttpGrid {
     fn call(&self, request: Request) -> BoxFuture<Result<(i64, String), String>> {
         let url = format!("{}{}", self.base_url.trim_end_matches('/'), request.path);
@@ -334,6 +336,9 @@ impl GridCaller for HttpGrid {
             }
             if let Some(body) = &request.body {
                 builder = builder.header("content-type", "application/json").body(dumps_compact(body).unwrap_or_default());
+            }
+            if method_writes(&request.method) && !crate::autonomy::legacy_dispatch_allowed() {
+                return Ok((409, "Automation policy changed before dispatch".into()));
             }
             let response = builder.send().await.map_err(|e| format!("the Grid could not be reached: {e}"))?;
             let status = i64::from(response.status().as_u16());

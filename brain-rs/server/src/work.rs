@@ -228,7 +228,7 @@ impl Brain {
 }
 
 /// `WorkCycle._cards`: the Works this Nous builds, then the ones waiting for a verifier; each once.
-async fn works(link: &GridLink) -> Vec<Value> {
+pub(crate) async fn works(link: &GridLink) -> Vec<Value> {
     let mut seen = HashSet::new();
     let mut cards = Vec::new();
     for role in ["builder", "verify"] {

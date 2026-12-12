@@ -8,7 +8,7 @@ enum SettingsSectionID: String, CaseIterable {
 /// One setting. The Settings window draws a control for every case (an exhaustive switch), so a row
 /// in the catalog is always drawn and nothing is drawn without a row (P-SETTINGS-02).
 enum SettingsRowID: String, CaseIterable {
-    case configFile, nousName
+    case configFile, nousName, automationMode
     case gridAddress, account, joinGrid
     case appearance, font, textSize
     case brainEngine, brainStatus, thinksWith, claudeModel, anthropicKey, cloudModel, openAIKey
@@ -41,6 +41,7 @@ enum SettingsCatalog {
         SettingsSection(id: .nous, title: "Nous", symbol: "brain.head.profile", rows: [
             SettingsRow(id: .configFile, title: "Configuration file", detail: "The Nous's YAML file. This app manages the Nous it names."),
             SettingsRow(id: .nousName, title: "Nous name", detail: "Read from the configuration file."),
+            SettingsRow(id: .automationMode, title: "Automation mode", detail: "Choose who starts work for this Nous. Manage approvals and orders under My Nous."),
         ]),
         SettingsSection(id: .account, title: "Account", symbol: "person.crop.circle", rows: [
             SettingsRow(id: .gridAddress, title: "Grid address", detail: "Your account and the Grid the Nous may join. It must start with https://."),

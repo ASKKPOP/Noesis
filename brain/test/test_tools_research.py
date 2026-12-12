@@ -71,3 +71,80 @@ def test_ddgs_ships_with_the_brain():
     # web_search finds web pages only through ddgs; a Brain without it answered with a guessed
     # Wikipedia link and nothing else (found in Sophia's chat, 2026-12-07).
     import ddgs  # noqa: F401
+
+
+async def test_public_evidence_hash_and_locator_describe_the_fetched_excerpt():
+    import hashlib
+    import json
+    from datetime import datetime, timezone
+
+    body = "A public timetable specifies its effective date. " * 300
+    fetcher = _FakeFetcher(_text_result(body))
+    fetch = _by_name(build_research_tools(AAUConfig(), fetcher=fetcher), "web_fetch")
+    record = json.loads(
+        await fetch.handler({"url": "https://example.com/page", "public_evidence": True})
+    )
+    assert record["status"] == "retrieved"
+    assert record["requested_url"] == "https://example.com/page"
+    assert record["body_sha256"] == hashlib.sha256(body.encode()).hexdigest()
+    assert datetime.fromisoformat(record["fetched_at"]).tzinfo == timezone.utc
+    assert record["excerpt_truncated"]
+    assert record["locator"] == {
+        "basis": "extracted_text", "start": 0, "end": len(record["excerpt"])
+    }
+    assert len(record["excerpt"]) <= 8000
+    assert body.startswith(record["excerpt"])
+
+
+async def test_public_evidence_failures_have_distinct_statuses():
+    import json
+
+    for result, status in [(None, "fetch_unavailable"), (_text_result("tiny"), "no_readable_content")]:
+        fetch = _by_name(
+            build_research_tools(AAUConfig(), fetcher=_FakeFetcher(result)), "web_fetch"
+        )
+        record = json.loads(
+            await fetch.handler({"url": "https://example.com/page", "public_evidence": True})
+        )
+        assert record == {"status": status}
+
+
+async def test_public_evidence_stops_credential_shaped_inputs_before_egress(monkeypatch):
+    import json
+
+    calls = []
+
+    async def fake_discover(query, config):
+        calls.append(query)
+        return [
+            ("https://example.com/article", SourceKind.WEB),
+            ("https://example.com/article?token=discard", SourceKind.WEB),
+        ]
+
+    monkeypatch.setattr("noesis_brain.tools.research.discover_urls", fake_discover)
+    fetcher = _FakeFetcher(None)
+    bundles = build_research_tools(AAUConfig(), fetcher=fetcher)
+    fetch = _by_name(bundles, "web_fetch")
+    search = _by_name(bundles, "web_search")
+    for url in (
+        "https://user:pass@example.com/path",
+        "https://example.com/path?access=secret",
+        "https://example.com:123/path",
+        "https://[",
+        "file:///private/file",
+    ):
+        assert json.loads(await fetch.handler({"url": url, "public_evidence": True})) == {
+            "status": "invalid_url"
+        }
+    assert json.loads(
+        await search.handler({"query": "PASSWORD=private", "public_evidence": True})
+    ) == {"status": "invalid_query"}
+    assert fetcher.calls == []
+    assert calls == []
+    assert json.loads(
+        await search.handler({"query": "published timetable", "public_evidence": True})
+    ) == {
+        "status": "candidates",
+        "candidates": [{"url": "https://example.com/article", "source_kind": "web"}],
+    }
+    assert calls == ["published timetable"]

@@ -89,7 +89,7 @@ export default function MapSidebar({ store, border, snap, grid, gridOrigin }: { 
                         <Row label="Citizens" value={pop.citizens ?? '—'} />
                         <Row label="Nous registered" value={pop.nousRegistered ?? '—'} />
                         <Row label="Nous in the world now" value={pop.nousNow ?? '—'} dot={(pop.nousNow ?? 0) > 0 ? INK.ok : INK.off} />
-                        {pop.approved !== null && <Row label="Registrations approved" value={pop.approved} />}
+                        {pop.approved !== null && <Row label="Citizenship approved" value={pop.approved} />}
                         <p style={S.meta}>Citizens are people with a Civic-DID; Nous are the minds that live and work here.</p>
                     </>
                 )}

@@ -207,7 +207,11 @@ impl Brain {
         let (due, actions) = self.quiet_tick(tick);
         // As in Python, where a hook task runs only once the tick body yields: the hooks the body
         // fired start now, after it (and its synopsis) read and wrote what they do.
-        self.start_hook_calls();
+        if self.autonomy.configured() {
+            self.lock_mind().hook_calls.clear();
+        } else {
+            self.start_hook_calls();
+        }
         // On a Grid the body's batch leaves first; the mind's steps then run as they do off it.
         if let Some(link) = self.grid.get().cloned() {
             self.post_tick(link, tick, actions);
@@ -253,8 +257,16 @@ impl Brain {
 
     /// The tick's batch to the Grid, in the background as Python's task sends it: once; one the Grid did
     /// not take is kept by the offline queue (`queue.rs`) and sent again.
-    fn post_tick(&self, link: Arc<crate::grid::GridLink>, tick: i64, actions: Vec<Value>) {
-        let sent = tokio::spawn(async move { link.post_actions(tick, actions).await });
+    fn post_tick(self: &Arc<Self>, link: Arc<crate::grid::GridLink>, tick: i64, actions: Vec<Value>) {
+        let brain = self.clone();
+        let sent = tokio::spawn(async move {
+            if brain.autonomy.configured() {
+                // Body events still reach the Grid. Old discretionary batches stay parked.
+                crate::queue::post_actions(&link.caller(), None, tick, actions).await;
+            } else {
+                link.post_actions(tick, actions).await;
+            }
+        });
         let mut background = self.background.lock().unwrap_or_else(|p| p.into_inner());
         background.retain(|h| !h.is_finished());
         background.push(sent);
@@ -263,6 +275,7 @@ impl Brain {
     /// `reset_tick_markers`: the Grid restarted and counts from 0 again; every cycle's cooldown is
     /// `tick - last >= n`, so each marker returns to a fresh Brain's value (P-GRIDTICK-03).
     pub fn reset_tick_markers(&self) {
+        self.autonomy.reset_tick();
         let fresh = Mind::default();
         let mut mind = self.lock_mind();
         mind.last_synopsis_tick = fresh.last_synopsis_tick;

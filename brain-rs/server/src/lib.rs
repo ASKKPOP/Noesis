@@ -9,6 +9,9 @@
 //! planner, decision, reflection and tool cycles on a Grid (`ticks_grid_mind.json`). The cycles that
 //! deal with others on a Grid are not ported yet.
 
+pub mod autonomy;
+mod autonomy_peer;
+mod autonomy_research;
 pub mod board;
 pub mod brain;
 pub mod brain_hooks;

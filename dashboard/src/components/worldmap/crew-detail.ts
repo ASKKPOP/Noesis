@@ -27,6 +27,8 @@ export const DETAIL_KINDS = [
     'manipulator_arm', 'propellant_tank', 'coolant_pump',
     // the inward service bays of wings E and F (studio (inner-bays), 2026-12-11; D-V3-60)
     'service_bay', 'bay_gallery',
+    // the ring-interior AI city pilot kinds (studio (ring-city), 2026-12-11; D-V3-59, D-V3-61)
+    'habitat_block', 'exchange_block', 'city_walk', 'garden_court', 'water_channel',
 ] as const;
 export type DetailKind = (typeof DETAIL_KINDS)[number];
 /** At most this many parts of one detail file are read (the crew's MAX_DETAIL_PARTS; the viewer slices too). */
@@ -373,6 +375,55 @@ function builders(emit: Emit) {
             for (let i = 0; i < m; i++) { const x = -a / 2 + ((i + 0.5) * a) / m; span('frame', x - 0.04, x + 0.04, ry - 0.04, ry + 0.04, c * 0.72, c - 0.1); }
             span('frame', -a / 2, a / 2, ry - 0.05, ry + 0.05, c - 0.1, c);
         },
+        habitat_block(F: M4, _p: DetailPart, [a, b, c]: V3, lit: number): void { // stepped Nous residence block with two warm occupancy light bands (D-V3-61, P-DETAIL-CITY-01)
+            const span = (fin: Finish, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, color?: V3): void =>
+                box(F, fin, [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], [x1 - x0, y1 - y0, z1 - z0], color);
+            span('dark', -a / 2, a / 2, -b / 2, b / 2, 0, c * 0.16);
+            span('plate', -a * 0.46, a * 0.46, -b * 0.44, b * 0.44, c * 0.16, c * 0.58);
+            span('plate', -a * 0.36, a * 0.36, -b * 0.40, b * 0.20, c * 0.58, c * 0.92);
+            span('frame', -a * 0.30, a * 0.30, -b * 0.34, b * 0.14, c * 0.92, c);
+            span('glow', -a * 0.42, a * 0.42, b * 0.44, b * 0.48, c * 0.32, c * 0.44, glow(lit, 0xe8a85c));
+            span('glow', -a * 0.32, a * 0.32, b * 0.20, b * 0.24, c * 0.70, c * 0.82, glow(lit, 0xe8a85c));
+        },
+        exchange_block(F: M4, _p: DetailPart, [a, b, c]: V3, lit: number): void { // AI trade exchange hall (compute, data, models, skills, parts) with piers, recessed hall, canopy and lit fascia (D-V3-61, P-DETAIL-CITY-01)
+            const span = (fin: Finish, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, color?: V3): void =>
+                box(F, fin, [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], [x1 - x0, y1 - y0, z1 - z0], color);
+            span('dark', -a / 2, a / 2, -b / 2, b / 2, 0, c * 0.15);
+            span('plate', -a * 0.48, -a * 0.28, -b * 0.45, b * 0.42, c * 0.15, c * 0.78);
+            span('plate', a * 0.28, a * 0.48, -b * 0.45, b * 0.42, c * 0.15, c * 0.78);
+            span('dark', -a * 0.28, a * 0.28, -b * 0.45, b * 0.24, c * 0.15, c * 0.78);
+            span('frame', -a * 0.48, a * 0.48, -b * 0.45, b * 0.45, c * 0.78, c * 0.92);
+            span('plate', -a * 0.40, a * 0.40, -b * 0.38, b * 0.30, c * 0.92, c);
+            span('glow', -a * 0.42, a * 0.42, b * 0.45, b * 0.49, c * 0.80, c * 0.90, glow(lit, 0xd8b46a));
+        },
+        city_walk(F: M4, _p: DetailPart, [a, b, c]: V3, lit: number): void { // curved promenade deck with side curbs and centre wayfinding strip (D-V3-61, P-DETAIL-CITY-01)
+            const span = (fin: Finish, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, color?: V3): void =>
+                box(F, fin, [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], [x1 - x0, y1 - y0, z1 - z0], color);
+            span('dark', -a / 2, a / 2, -b / 2, b / 2, 0, c * 0.45);
+            span('plate', -a / 2, a / 2, -b * 0.42, b * 0.42, c * 0.45, c * 0.72);
+            span('frame', -a / 2, a / 2, -b / 2, -b * 0.42, c * 0.45, c);
+            span('frame', -a / 2, a / 2, b * 0.42, b / 2, c * 0.45, c);
+            span('glow', -a * 0.48, a * 0.48, -b * 0.05, b * 0.05, c * 0.72, c * 0.82, glow(lit, 0xcba267));
+        },
+        garden_court(F: M4, _p: DetailPart, [a, b, c]: V3): void { // scenery green court inside stone curbs (D-V3-61, P-DETAIL-CITY-01)
+            const span = (fin: Finish, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, color?: V3): void =>
+                box(F, fin, [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], [x1 - x0, y1 - y0, z1 - z0], color);
+            span('dark', -a / 2, a / 2, -b / 2, b / 2, 0, c * 0.30);
+            span('frame', -a / 2, a / 2, -b / 2, -b * 0.42, c * 0.30, c * 0.58);
+            span('frame', -a / 2, a / 2, b * 0.42, b / 2, c * 0.30, c * 0.58);
+            span('frame', -a / 2, -a * 0.42, -b * 0.42, b * 0.42, c * 0.30, c * 0.58);
+            span('frame', a * 0.42, a / 2, -b * 0.42, b * 0.42, c * 0.30, c * 0.58);
+            span('plate', -a * 0.42, a * 0.42, -b * 0.42, b * 0.42, c * 0.30, c * 0.52, hexLinear(0x4d5d44));
+            span('plate', -a * 0.24, a * 0.24, -b * 0.24, b * 0.24, c * 0.52, c, hexLinear(0x5b6c4f));
+        },
+        water_channel(F: M4, _p: DetailPart, [a, b, c]: V3): void { // scenery water channel between stone embankments (D-V3-61, P-DETAIL-CITY-01)
+            const span = (fin: Finish, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, color?: V3): void =>
+                box(F, fin, [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], [x1 - x0, y1 - y0, z1 - z0], color);
+            span('dark', -a / 2, a / 2, -b / 2, b / 2, 0, c * 0.35);
+            span('frame', -a / 2, a / 2, -b / 2, -b * 0.38, c * 0.35, c);
+            span('frame', -a / 2, a / 2, b * 0.38, b / 2, c * 0.35, c);
+            span('plate', -a / 2, a / 2, -b * 0.38, b * 0.38, c * 0.35, c * 0.78, hexLinear(0x385264));
+        },
     } satisfies Record<DetailKind, (F: M4, p: DetailPart, s: V3, lit: number, seg: number) => void>;
 }
 
@@ -407,7 +458,7 @@ export function axisFrame(r: number, angDeg: number, x: number): M4 {
     return basis(XAX, [0, Math.cos(ang), Math.sin(ang)], radial(r, ang, x));
 }
 
-const SEGMENTED = new Set<DetailKind>(['plating_band', 'window_row', 'conduit', 'truss', 'radiator_fin', 'edge_light', 'robot_rail', 'bay_gallery']); // long parts follow the wing's curve
+const SEGMENTED = new Set<DetailKind>(['plating_band', 'window_row', 'conduit', 'truss', 'radiator_fin', 'edge_light', 'robot_rail', 'bay_gallery', 'city_walk', 'water_channel']); // long parts follow the wing's curve
 const WRAPPED = new Set<DetailKind>(['plating_band']);
 
 export type DetailLayout = {

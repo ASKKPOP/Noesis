@@ -1294,5 +1294,16 @@ Homes** upgraded with strictly elevated (`y ≥ 3.60 m`, `0.00 m²` floor, outsi
 unlabeled non-light items** and 0 new Earth words; `base-hall-1..8` & `E-01-d1` untouched; not deployed to prod. No
 research page changed.
 
+## [2026-12-11] apply | D-V3-61 — Ring-interior AI city pilot kinds mirrored across builder, dashboard, viz-rs & Lean (P-DETAIL-CITY-01)
+Reconciled D-V3-59 (ring-interior city) with AI-only cyberspace canon in `wiki/1-design/decisions.md` (D-V3-61) and
+`wiki/2-concepts/city/grid.md`: inner wing faces carry Nous residences (`habitat_block`), AI-only trade halls
+(`exchange_block`: compute, data, models, skills, parts), curved promenades (`city_walk`), and pure visual scenery
+(`garden_court`, `water_channel`, 0 W, no human goods). Mirrored builder PR #202 (`0f61364`) across
+`dashboard/src/components/worldmap/crew-detail.ts`, `viz-rs/src/crew_detail.rs`, `viz-rs/fixtures/crew-parity.json`,
+`Verification/CrewDetail.lean`, and regenerated `docs/grids/index.html`. Landed Wing A inner-face AI city pilot on
+Genesis `1129952` (run `syw7dsg5eqgc`, +54 city parts across `A-01-d3..A-06-d3`, `detail/wing-A.json` 800 → 854,
+`exterior/A.json` 355 → 209, ≥ 22.25 m spoke clearance around `A-s1`/`A-s2`, 2,698/2,698 checker rules pass, live on
+`noesiis.com/grids`). [[grid-visualization-research-2026-11]]
+
 ## [2026-12-11] build | Inward service bays on Genesis wings E and F (D-V3-60, P-DETAIL-BAY-01)
 Built and landed `service_bay` and `bay_gallery` (`wing:inner`, all-box stepped cosine jambs per D-V3-57, matte plate + 5 W amber doorway lamp per D-V3-58, `MAX_DETAIL_PARTS` 800 → 1,000) across `noesis-grid-builder` (#200, `54e7d70`) and `Noesis` (#553 + regenerated `docs/grids/index.html`). Crew run `3t0uxfaw70zk` (`h1` Wing E `3488b74`, `h2` Wing F `c814d27`) placed two 4-bay runs (`12 × 16 × 6 m`) + lower curved galleries (`52 × 3 × 3.65 m`) per wing on `E-02-d3`/`E-03-d3` and `F-01-d3`/`F-02-d3`, clearing the 14 m center module ridge across `s ∈ [-86, +86]` for plain-hull breaks between groups while keeping 48.25 m spoke sightline clearance; 2,698/2,698 checker rules pass, published live at `genesis.json` `3488b74`. Distilled to public `wiki/1-design/decisions.md` (D-V3-60) and `wiki/2-concepts/city/grid.md`; no private research synthesis page changed.

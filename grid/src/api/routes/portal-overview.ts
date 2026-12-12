@@ -1,12 +1,13 @@
 /**
- * Phase 56 (PORTAL-07/08) — the Portal user's account overview.
+ * Phase 56 (PORTAL-07/08) & audit C7 — the Portal user's account overview.
  *
  *   GET /api/v1/portal/me/overview
- *     → { human_did, nous[], grids[], wallet{ total_wei, by_grid[] }, registrations[] }
+ *     → { human_did, nous[], grids[], wallet{ total_wei, by_grid[] }, registrations[], inspections[] }
  *
- * One read that backs the Portal dashboard: the Nous the signed-in human owns
+ * One read that backs the Portal dashboard and Inbox: the Nous the signed-in human owns
  * (NousSponsorStore), each one's Civic-DID status + presence + wei balance, the
- * Grids those Nous live in, and Nous registrations still in the pipeline.
+ * Grids those Nous live in, Nous registrations still in the pipeline, and build-job
+ * inspection verdicts (pass / fail / return) on contracts held by those Nous (audit C7).
  * Auth is the Portal session cookie; a human only ever sees their own account.
  *
  * Money is wei (D-MONEY-01) and travels as a decimal string. v3.0 runs one Grid
@@ -45,10 +46,12 @@ export function registerPortalOverviewRoute(app: FastifyInstance, services: Grid
         const owned = await new NousSponsorStore(pool).sponsorsOf(grid, humanDid);
         const civicStore = services.civicDidStore ?? new CivicDidStore(pool);
         const accounts = new NousAccountStore(pool);
+        const civicToNous = new Map<string, string>();
 
         let total = 0n;
         const nous = await Promise.all(owned.map(async (nousDid) => {
             const civic = await civicStore.getByExistenceDid(grid, nousDid);
+            if (civic) civicToNous.set(civic.civicDid, nousDid);
             const balance = civic ? await accounts.getBalance(grid, civic.civicDid) : 0n;
             total += balance;
             return {
@@ -71,6 +74,26 @@ export function registerPortalOverviewRoute(app: FastifyInstance, services: Grid
             [humanDid, ...owned],
         );
 
+        // Audit C7: inspection verdicts (pass / fail / return) on contracts held by the caller's Nous.
+        const civicDids = [...civicToNous.keys()];
+        const cMarks = civicDids.map(() => '?').join(',');
+        const [insRows] = civicDids.length
+            ? await pool.query<RowDataPacket[]>(
+                `SELECT c.contract_id, c.winner_did, n.title, n.structure_name, n.parcel_id,
+                        c.status, c.inspection_note, c.design_note, c.returned_count, c.paid_wei,
+                        c.attested_tick, c.updated_at
+                   FROM procurement_contracts c
+                   JOIN procurement_notices n ON n.notice_id = c.notice_id
+                  WHERE c.grid_name = ?
+                    AND c.winner_did IN (${cMarks})
+                    AND (c.status IN ('settled', 'fired') OR c.returned_count > 0)
+                  ORDER BY COALESCE(c.attested_tick, c.updated_at) DESC, c.contract_id DESC LIMIT 100`,
+                [grid, ...civicDids],
+            )
+            : [[] as RowDataPacket[]];
+
+        const strOrNull = (v: unknown): string | null => (v === null || v === undefined ? null : String(v));
+
         return reply.send({
             human_did: humanDid,
             nous,
@@ -84,6 +107,26 @@ export function registerPortalOverviewRoute(app: FastifyInstance, services: Grid
                 target_grid: r['target_grid'], status: r['status'], reason_code: r['reason_code'] ?? null,
                 filed_tick: Number(r['filed_tick']),
             })),
+            inspections: insRows.map((r) => {
+                const status = String(r['status']);
+                const verdict: 'pass' | 'fail' | 'return' =
+                    status === 'settled' ? 'pass' : status === 'fired' ? 'fail' : 'return';
+                const note = verdict === 'return' ? strOrNull(r['design_note']) : strOrNull(r['inspection_note']);
+                const tick = Number(r['attested_tick'] ?? r['updated_at'] ?? 0);
+                const winnerCivic = String(r['winner_did']);
+                return {
+                    contract_id: String(r['contract_id']),
+                    nous_did: civicToNous.get(winnerCivic) ?? winnerCivic,
+                    title: String(r['title']),
+                    structure_name: strOrNull(r['structure_name']),
+                    parcel_id: strOrNull(r['parcel_id']),
+                    verdict,
+                    note,
+                    returned_count: Number(r['returned_count'] ?? 0),
+                    paid_wei: strOrNull(r['paid_wei']),
+                    tick,
+                };
+            }),
         });
     });
 }

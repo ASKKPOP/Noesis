@@ -1,7 +1,8 @@
 /**
- * Phase 56 (PORTAL-07/08) — GET /api/v1/portal/me/overview.
- * One session-authed read that backs the Portal user dashboard: the caller's
- * Nous, the Grids they live in, wei balances per Grid, and registrations in flight.
+ * Phase 56 (PORTAL-07/08) & audit C7 — GET /api/v1/portal/me/overview.
+ * One session-authed read that backs the Portal user dashboard and Inbox: the caller's
+ * Nous, the Grids they live in, wei balances per Grid, registrations in flight,
+ * and build-job inspection verdicts (pass / fail / return) on contracts held by those Nous.
  */
 import { describe, it, expect, vi } from 'vitest';
 import type { Pool } from 'mysql2/promise';
@@ -32,6 +33,29 @@ function pool(): Pool {
         if (sql.includes('nous_registrations')) {
             return Promise.resolve([[{ request_id: 'r-1', nous_type: 'A', registrant_did: HUMAN, nous_did: 'did:noesis:bob', target_grid: 'genesis', status: 'polis_pending', reason_code: null, filed_tick: 9 }], {}]);
         }
+        if (sql.includes('procurement_contracts')) {
+            expect(params).toEqual(['genesis', 'did:civic:noesis:alice']);
+            return Promise.resolve([[
+                {
+                    contract_id: 'c-pass', winner_did: 'did:civic:noesis:alice',
+                    title: 'Build Agora Hall', structure_name: 'Agora Hall', parcel_id: 'genesis:civic:C-01',
+                    status: 'settled', inspection_note: '', design_note: null, returned_count: 0,
+                    paid_wei: '5000', attested_tick: 45, updated_at: 45,
+                },
+                {
+                    contract_id: 'c-ret', winner_did: 'did:civic:noesis:alice',
+                    title: 'Build Relay Room', structure_name: 'Relay Room', parcel_id: 'genesis:civic:C-02',
+                    status: 'active', inspection_note: null, design_note: 'Aisle narrower than 1.2 m', returned_count: 1,
+                    paid_wei: null, attested_tick: null, updated_at: 42,
+                },
+                {
+                    contract_id: 'c-fail', winner_did: 'did:civic:noesis:alice',
+                    title: 'Build Archive', structure_name: null, parcel_id: 'genesis:civic:C-03',
+                    status: 'fired', inspection_note: 'Failed load test', design_note: null, returned_count: 0,
+                    paid_wei: '1000', attested_tick: 30, updated_at: 30,
+                },
+            ], {}]);
+        }
         return Promise.resolve([[], {}]);
     });
     return { query } as unknown as Pool;
@@ -45,7 +69,7 @@ function makeApp(p?: Pool): FastifyInstance {
     });
 }
 
-describe('GET /api/v1/portal/me/overview (Phase 56)', () => {
+describe('GET /api/v1/portal/me/overview (Phase 56 & audit C7)', () => {
     it('401 without a Portal session', async () => {
         const app = makeApp(pool());
         expect((await app.inject({ method: 'GET', url: URL })).statusCode).toBe(401);
@@ -59,7 +83,7 @@ describe('GET /api/v1/portal/me/overview (Phase 56)', () => {
         await app.close();
     });
 
-    it('returns owned Nous with civic status and balance, wallet totals, and registrations', async () => {
+    it('returns owned Nous with civic status and balance, wallet totals, registrations, and owner inspection verdicts', async () => {
         const app = makeApp(pool());
         const res = await app.inject({ method: 'GET', url: URL, cookies: { [COOKIE_NAME]: await cookie() } });
         expect(res.statusCode).toBe(200);
@@ -75,14 +99,33 @@ describe('GET /api/v1/portal/me/overview (Phase 56)', () => {
         expect(body.registrations).toEqual([
             { request_id: 'r-1', nous_did: 'did:noesis:bob', nous_type: 'A', target_grid: 'genesis', status: 'polis_pending', reason_code: null, filed_tick: 9 },
         ]);
+        expect(body.inspections).toEqual([
+            {
+                contract_id: 'c-pass', nous_did: 'did:noesis:alice',
+                title: 'Build Agora Hall', structure_name: 'Agora Hall', parcel_id: 'genesis:civic:C-01',
+                verdict: 'pass', note: '', returned_count: 0, paid_wei: '5000', tick: 45,
+            },
+            {
+                contract_id: 'c-ret', nous_did: 'did:noesis:alice',
+                title: 'Build Relay Room', structure_name: 'Relay Room', parcel_id: 'genesis:civic:C-02',
+                verdict: 'return', note: 'Aisle narrower than 1.2 m', returned_count: 1, paid_wei: null, tick: 42,
+            },
+            {
+                contract_id: 'c-fail', nous_did: 'did:noesis:alice',
+                title: 'Build Archive', structure_name: null, parcel_id: 'genesis:civic:C-03',
+                verdict: 'fail', note: 'Failed load test', returned_count: 0, paid_wei: '1000', tick: 30,
+            },
+        ]);
         await app.close();
     });
 
-    it('an account with no Nous gets empty sections, not an error', async () => {
-        const empty = { query: vi.fn().mockResolvedValue([[], {}]) } as unknown as Pool;
+    it('an account with no Nous gets empty sections, not an error, and skips procurement query', async () => {
+        const query = vi.fn().mockResolvedValue([[], {}]);
+        const empty = { query } as unknown as Pool;
         const app = makeApp(empty);
         const res = await app.inject({ method: 'GET', url: URL, cookies: { [COOKIE_NAME]: await cookie() } });
-        expect(res.json()).toMatchObject({ nous: [], grids: [], registrations: [], wallet: { total_wei: '0', by_grid: [] } });
+        expect(res.json()).toMatchObject({ nous: [], grids: [], registrations: [], inspections: [], wallet: { total_wei: '0', by_grid: [] } });
+        expect(query.mock.calls.some((c) => String(c[0]).includes('procurement_contracts'))).toBe(false);
         await app.close();
     });
 });
