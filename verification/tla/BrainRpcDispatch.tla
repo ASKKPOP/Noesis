@@ -71,9 +71,14 @@ ProcessRequest(m, reqId, beh) ==
             "err_internal"
     /\ serverAlive' = TRUE
 
+Done ==
+    /\ step = MaxSteps
+    /\ UNCHANGED vars
+
 Next ==
-    \E m \in AllMethods, reqId \in ReqIds, beh \in HandlerBehaviors :
+    \/ \E m \in AllMethods, reqId \in ReqIds, beh \in HandlerBehaviors :
         ProcessRequest(m, reqId, beh)
+    \/ Done
 
 Spec == Init /\ [][Next]_vars
 
