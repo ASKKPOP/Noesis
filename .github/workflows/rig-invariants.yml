@@ -141,6 +141,9 @@ jobs:
       - name: Dashboard feature-map covers every App Router page.tsx route
         run: node scripts/check-feature-map.mjs
 
+      - name: No placeholder/stub DIDs or 64-zero hashes in product source
+        run: node scripts/check-no-placeholder-dids.mjs
+
       - name: Every scripts/check-*.mjs gate is run by a workflow
         run: node scripts/check-gates-wired.mjs
 
