@@ -12,7 +12,7 @@ import hashlib
 import hmac
 import re
 import secrets
-from typing import Literal
+from typing import Literal, TypeGuard
 
 BallotChoice = Literal["yes", "no", "abstain"]
 
@@ -21,6 +21,10 @@ NONCE_HEX_LEN = 32  # 16 bytes hex
 # person's. Same as the Grid's GOVERNANCE_DID_RE (grid/src/util/id-patterns.ts), 2026-12-01.
 DID_RE = re.compile(r"^did:noesis:(?:[a-z0-9_\-]+|nous:[a-z0-9_\-][a-z0-9_:\-]*)$", re.IGNORECASE)
 CHOICE_VALUES = ("yes", "no", "abstain")
+
+
+def is_ballot_choice(value: str) -> TypeGuard[BallotChoice]:
+    return value in CHOICE_VALUES
 
 
 def generate_nonce() -> str:

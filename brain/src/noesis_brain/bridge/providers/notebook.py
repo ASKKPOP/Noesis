@@ -28,8 +28,8 @@ _ALLOWED_EXTS = _TEXT_EXTS | {_PDF_EXT}
 
 def _pdf_available() -> bool:
     try:
-        import pypdf  # noqa: F401
-        return True
+        import pypdf
+        return pypdf is not None
     except Exception:
         return False
 

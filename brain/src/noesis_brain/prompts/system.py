@@ -332,7 +332,7 @@ def _context_section(
     if bios_snapshot is not None:
         # bios_snapshot is a NeedState; access .levels dict keyed by NeedName.
         # Import here to avoid circular import at module load (bios → prompts → bios).
-        from noesis_brain.bios.types import NeedName  # noqa: PLC0415
+        from noesis_brain.bios.types import NeedName
         energy_level = bios_snapshot.levels.get(NeedName.ENERGY)
         sustenance_level = bios_snapshot.levels.get(NeedName.SUSTENANCE)
         lines.append("\n## Your body (Bios)")

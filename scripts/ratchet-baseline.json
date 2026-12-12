@@ -2,6 +2,6 @@
     "inline-id-regex": 0,
     "react-use-effect": 70,
     "type-escape": 0,
-    "suppression": 80,
+    "suppression": 0,
     "ui-timer": 11
 }

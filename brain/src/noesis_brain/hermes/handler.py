@@ -123,7 +123,7 @@ class HermesBrainHandler:
         # Import here (not at module top) — hermes-agent has ~240 ms of imports
         # and we only want them when actually using a Hermes brain.
         try:
-            from run_agent import AIAgent  # type: ignore[import-not-found]
+            from run_agent import AIAgent
         except ImportError as e:
             raise RuntimeError(
                 f"Cannot import hermes-agent from {_HERMES_DIR!r}. "
@@ -184,7 +184,7 @@ class HermesBrainHandler:
         # Inject live Grid context so nous_status() can report it
         _ensure_hermes_on_path()
         try:
-            from tools.noesis_grid_tools import _grid_context  # type: ignore
+            from tools.noesis_grid_tools import _grid_context
             ctx_token = _grid_context.set({
                 "name": self.psyche.name,
                 "did": self.did,
@@ -200,7 +200,7 @@ class HermesBrainHandler:
         if tick % tick_cadence != 0:
             if ctx_token is not None:
                 try:
-                    from tools.noesis_grid_tools import _grid_context  # type: ignore
+                    from tools.noesis_grid_tools import _grid_context
                     _grid_context.reset(ctx_token)
                 except Exception:
                     pass
@@ -216,7 +216,7 @@ class HermesBrainHandler:
 
         if ctx_token is not None:
             try:
-                from tools.noesis_grid_tools import _grid_context  # type: ignore
+                from tools.noesis_grid_tools import _grid_context
                 _grid_context.reset(ctx_token)
             except Exception:
                 pass
@@ -259,7 +259,7 @@ class HermesBrainHandler:
             return {"entries": []}
         try:
             _ensure_hermes_on_path()
-            from hermes_state import SessionDB  # type: ignore[import-not-found]
+            from hermes_state import SessionDB
             import os
             db = SessionDB(os.path.join(os.path.expanduser("~/.hermes"), "sessions.db"))
             results = db.search(query, limit=limit)
@@ -308,7 +308,7 @@ class HermesBrainHandler:
     ) -> list[dict[str, Any]]:
         """Run Hermes AIAgent for one turn; return accumulated Grid actions."""
         _ensure_hermes_on_path()
-        from tools.noesis_grid_tools import pending_actions  # type: ignore
+        from tools.noesis_grid_tools import pending_actions
 
         actions: list[dict[str, Any]] = []
         token = pending_actions.set(actions)

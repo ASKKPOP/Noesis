@@ -174,3 +174,5 @@ import Verification.RegistrationQueue
 import Verification.PersonPage
 import Verification.InlineBorder
 import Verification.BrainKeyPanel
+import Verification.ReplayTier
+import Verification.BrainStartupToken

@@ -315,7 +315,7 @@ class ObservationalLearner:
                     len(reflection),
                 )
             return reflection
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             logger.debug("ObservationalLearner: reflexion failed: %s", exc)
             return None
 
@@ -328,7 +328,7 @@ class ObservationalLearner:
             for page in pages:
                 if peer_did in page.source and page.confidence >= MIN_PEER_CONFIDENCE:
                     return True
-        except Exception:  # noqa: BLE001
+        except Exception:
             pass
         return False
 
@@ -360,6 +360,6 @@ class ObservationalLearner:
                 logger.debug("ObservationalLearner: LLM returned too-short skill text")
                 return None
             return text[:800]
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             logger.debug("ObservationalLearner: LLM extraction failed: %s", exc)
             return None

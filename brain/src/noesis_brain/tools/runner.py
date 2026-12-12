@@ -9,10 +9,13 @@ from __future__ import annotations
 
 import hashlib
 from dataclasses import dataclass, field
-from typing import Any, Awaitable, Callable
+from typing import TYPE_CHECKING, Any, Awaitable, Callable
 
 from noesis_brain.llm.base import LLMAdapter
 from noesis_brain.llm.types import GenerateOptions
+
+if TYPE_CHECKING:
+    from noesis_brain.tools.registry import ToolRegistry
 
 
 @dataclass(frozen=True)
@@ -141,7 +144,3 @@ class ToolRunner:
                 return RunResult(final_text="", trace=trace, truncated=True, stopped=True)
 
         return RunResult(final_text="", trace=trace, truncated=True)
-
-
-# Imported lazily for the type hint above without a hard import cycle.
-from noesis_brain.tools.registry import ToolRegistry  # noqa: E402

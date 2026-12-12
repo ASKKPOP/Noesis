@@ -117,12 +117,12 @@ class BrainP2PClient:
         # D-PQC-09: our ML-KEM-768 key when the Grid holds it bound (then only hybrid blobs open)
         self._kem_key = kem_key
         # Lazy per-peer public-key cache (peer_did → JWK dict)
-        self._peer_pubkey_cache: dict[str, dict] = {}  # type: ignore[type-arg]
+        self._peer_pubkey_cache: dict[str, dict[str, Any]] = {}
         # D-PQC-09: per-peer ML-KEM-768 JWK from the key directory (None: the peer has none)
         self._peer_kem_cache: dict[str, Optional[dict[str, Any]]] = {}
         # Active connections: connection_id → RTCPeerConnection
         # (deferred import — aiortc adds ~80MB; only import when first used)
-        self._active_connections: dict[str, object] = {}
+        self._active_connections: dict[str, Any] = {}
 
     async def announce(self, tick: int) -> None:
         """POST /api/v1/p2p/announce — 5-min heartbeat (separate cadence from presence 60s)."""
@@ -141,14 +141,15 @@ class BrainP2PClient:
         except Exception as exc:
             log.warning("[Brain] p2p announce error: %s", exc)
 
-    async def get_peer_status(self, peer_did: str) -> dict:  # type: ignore[type-arg]
+    async def get_peer_status(self, peer_did: str) -> dict[str, Any]:
         """GET /api/v1/p2p/peers/<did> — public, no auth required."""
         try:
             resp = await self._client.get(f"{self._base_url}/api/v1/p2p/peers/{peer_did}")
             if resp.status_code == 404:
                 return {"status": "offline"}
             if 200 <= resp.status_code < 300:
-                return resp.json()  # type: ignore[no-any-return]
+                data = resp.json()
+                return data if isinstance(data, dict) else {"status": "offline"}
             log.warning(
                 "[Brain] get_peer_status non-2xx: status=%s did=%s", resp.status_code, peer_did
             )
@@ -157,7 +158,7 @@ class BrainP2PClient:
             log.warning("[Brain] get_peer_status error: %s did=%s", exc, peer_did)
             return {"status": "offline"}
 
-    async def get_peer_public_key(self, peer_did: str) -> Optional[dict]:  # type: ignore[type-arg]
+    async def get_peer_public_key(self, peer_did: str) -> Optional[dict[str, Any]]:
         """GET /api/v1/registry/civic-did/<did> — extract existencePublicKeyJwk from VC.
 
         Returns None when:
@@ -183,7 +184,7 @@ class BrainP2PClient:
             vc = resp.json()
             subject = vc.get("credentialSubject", {})
             jwk = subject.get("existencePublicKeyJwk")
-            if not jwk:
+            if not isinstance(jwk, dict) or not jwk:
                 log.info(
                     "[Brain] peer %s has no existencePublicKeyJwk "
                     "(pre-Phase-42 registration — P2P unavailable for this DID)",
@@ -191,7 +192,7 @@ class BrainP2PClient:
                 )
                 return None
             self._peer_pubkey_cache[peer_did] = jwk
-            return jwk  # type: ignore[no-any-return]
+            return jwk
         except Exception as exc:
             log.warning("[Brain] get_peer_public_key error: %s did=%s", exc, peer_did)
             return None
@@ -276,7 +277,7 @@ class BrainP2PClient:
             return None
 
         try:
-            from aiortc import RTCPeerConnection, RTCConfiguration, RTCIceServer  # type: ignore[import]
+            from aiortc import RTCPeerConnection, RTCConfiguration, RTCIceServer
         except ImportError as exc:
             log.warning("[Brain] aiortc not installed: %s", exc)
             return None
@@ -326,7 +327,7 @@ class BrainP2PClient:
             log.warning("[Brain] initiate_connection error: %s", exc)
             return None
 
-    async def handle_signal_received(self, frame: dict) -> None:  # type: ignore[type-arg]
+    async def handle_signal_received(self, frame: dict[str, Any]) -> None:
         """Called when WSS frame type='p2p.signal_received' arrives.
 
         Fetches encrypted blob from inbox, decrypts, handles offer (generate answer)
@@ -369,7 +370,7 @@ class BrainP2PClient:
         If connection_id already in _active_connections → incoming answer (set remote on existing pc).
         """
         try:
-            from aiortc import RTCPeerConnection, RTCSessionDescription  # type: ignore[import]
+            from aiortc import RTCPeerConnection, RTCSessionDescription
         except ImportError:
             return
 
@@ -404,12 +405,12 @@ class BrainP2PClient:
                 log.warning("[Brain] answer POST error: %s", exc)
         else:
             # Incoming answer — set remote on existing pc
-            pc = self._active_connections[connection_id]  # type: ignore[assignment]
-            await pc.setRemoteDescription(  # type: ignore[attr-defined]
+            pc = self._active_connections[connection_id]
+            await pc.setRemoteDescription(
                 RTCSessionDescription(sdp=sdp_string, type="answer")
             )
 
-    async def get_turn_credentials(self) -> Optional[dict]:  # type: ignore[type-arg]
+    async def get_turn_credentials(self) -> Optional[dict[str, Any]]:
         """GET /api/v1/p2p/turn-credentials — Civic-DID auth, returns TURN credential dict.
 
         Response shape: {username, password, ttl, realm, uris: [turn:..., stun:...]}
@@ -426,7 +427,8 @@ class BrainP2PClient:
                     "[Brain] turn-credentials non-2xx: status=%s", resp.status_code
                 )
                 return None
-            return resp.json()  # type: ignore[no-any-return]
+            data = resp.json()
+            return data if isinstance(data, dict) else None
         except Exception as exc:
             log.warning("[Brain] turn-credentials error: %s", exc)
             return None
@@ -435,7 +437,7 @@ class BrainP2PClient:
         """Close all active RTCPeerConnections (best-effort)."""
         for connection_id, pc in list(self._active_connections.items()):
             try:
-                await pc.close()  # type: ignore[attr-defined]
+                await pc.close()
             except Exception as exc:
                 log.warning("[Brain] close(%s) error: %s", connection_id, exc)
         self._active_connections.clear()

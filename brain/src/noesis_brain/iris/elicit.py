@@ -22,7 +22,7 @@ from typing import Any, Protocol
 
 from noesis_brain.iris.config import IRIS_ELICIT_COOLDOWN, IRIS_CONTRADICTION_THRESHOLD
 from noesis_brain.iris.store import IrisStore
-from noesis_brain.iris.types import Belief, DIMENSION_VALUES
+from noesis_brain.iris.types import Belief, is_dimension
 
 log = logging.getLogger(__name__)
 
@@ -151,7 +151,7 @@ class IrisRuntime:
         dimension, content, confidence = parsed
 
         # Validate dimension — closed enum gate.
-        if dimension not in DIMENSION_VALUES:
+        if not is_dimension(dimension):
             log.warning(
                 "iris.elicit: LLM returned invalid dimension %r for (%s, %s) — discarding",
                 dimension, nous_did, target_did,
@@ -196,7 +196,7 @@ class IrisRuntime:
             id=None,
             nous_did=nous_did,
             target_did=target_did,
-            dimension=dimension,  # type: ignore[arg-type]
+            dimension=dimension,
             content=content,
             confidence=confidence,
             superseded_by=None,

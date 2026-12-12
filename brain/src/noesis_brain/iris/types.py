@@ -6,7 +6,7 @@ Only content_hash (sha256 hex) is audit-chain visible.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Literal
+from typing import Literal, TypeGuard
 
 # Closed dimension enum — locked for v2.3.
 # 2nd-order ("about what X believes about Y") deferred to v2.4.
@@ -15,6 +15,16 @@ Dimension = Literal["belief", "desire", "intention", "knowledge", "emotion"]
 DIMENSION_VALUES: frozenset[str] = frozenset({
     "belief", "desire", "intention", "knowledge", "emotion"
 })
+
+
+def is_dimension(value: object) -> TypeGuard[Dimension]:
+    return isinstance(value, str) and value in DIMENSION_VALUES
+
+
+def parse_dimension(value: object) -> Dimension:
+    if is_dimension(value):
+        return value
+    raise ValueError(f"Invalid Iris dimension: {value!r}")
 
 
 @dataclass(frozen=True)

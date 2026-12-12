@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import logging
 import os
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Awaitable, Callable
 
 from aiohttp import web
 
@@ -49,7 +49,10 @@ def _civic_unavailable_response() -> web.Response:
 
 
 @web.middleware
-async def civic_action_gate(request: web.Request, handler) -> web.StreamResponse:  # type: ignore[type-arg]
+async def civic_action_gate(
+    request: web.Request,
+    handler: Callable[[web.Request], Awaitable[web.StreamResponse]],
+) -> web.StreamResponse:
     """Intercept civic-action requests in standalone mode and return 503.
 
     Phase 43 D-43-01: CIVIC_ACTION_PATHS is currently empty (no civic endpoints on Brain HTTP
@@ -90,10 +93,10 @@ class BrainHttpServer:
         self._app = web.Application(middlewares=[civic_action_gate])
 
         # Import handlers here to keep circular-import surface minimal.
-        from .cognitive_snapshot import handle_cognitive_snapshot  # noqa: PLC0415
-        from .skills_lookup import handle_skills_lookup  # noqa: PLC0415
-        from .local_ai import handle_local_ai_models, handle_local_ai_status  # noqa: PLC0415
-        from .local_inspect import (  # noqa: PLC0415
+        from .cognitive_snapshot import handle_cognitive_snapshot
+        from .skills_lookup import handle_skills_lookup
+        from .local_ai import handle_local_ai_models, handle_local_ai_status
+        from .local_inspect import (
             handle_local_memory_recent,
             handle_local_state,
             handle_local_wiki_pages,
@@ -126,7 +129,7 @@ class BrainHttpServer:
             return await handle_local_wiki_pages(req, _h, _s)
 
         # Tier-1 chat: the operator talking to their own Nous. Local only — never reaches the Grid.
-        from .local_chat import handle_local_chat, handle_local_chat_stop, handle_local_chat_stream, handle_local_grid, handle_local_tools  # noqa: PLC0415
+        from .local_chat import handle_local_chat, handle_local_chat_stop, handle_local_chat_stream, handle_local_grid, handle_local_tools
 
         async def _local_chat_route(req: web.Request) -> web.Response:
             return await handle_local_chat(req, _h, _s)

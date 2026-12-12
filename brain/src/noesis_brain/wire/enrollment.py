@@ -48,7 +48,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
-from nacl.signing import SigningKey  # type: ignore[import]
+from nacl.signing import SigningKey
 
 from noesis_brain.crypto import suite
 from noesis_brain.wire.token_manager import (

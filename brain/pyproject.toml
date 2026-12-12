@@ -48,6 +48,17 @@ line-length = 100
 python_version = "3.12"
 strict = true
 
+[[tool.mypy.overrides]]
+module = [
+    "nacl.*",
+    "aiortc.*",
+    "yaml",
+    "run_agent",
+    "hermes_state",
+    "tools.noesis_grid_tools",
+]
+ignore_missing_imports = true
+
 [dependency-groups]
 dev = [
     "pytest>=8.0",

@@ -105,7 +105,7 @@ async def follow_grid_clock(client: Any, handler: Any, *, sleep: Sleep = asyncio
             wait = await follow_once(client, handler, state, sleep=sleep)
         except asyncio.CancelledError:
             raise
-        except Exception as exc:  # noqa: BLE001 — the mind must keep its clock
+        except Exception as exc:  # the mind must keep its clock
             log.warning("[Brain] clock follower iteration failed: %s", exc)
             wait = ERROR_WAIT_SECONDS
         await sleep(wait)

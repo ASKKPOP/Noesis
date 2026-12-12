@@ -18,7 +18,7 @@ import asyncio
 import json
 import logging
 import random
-from typing import Awaitable, Callable, Optional
+from typing import Any, Awaitable, Callable, Optional
 
 import websockets
 
@@ -56,7 +56,7 @@ class WssSubscriber:
         *,
         grid_url: str,
         token_manager: TokenManager,
-        on_frame: Callable[[dict], Awaitable[None]],  # type: ignore[type-arg]
+        on_frame: Callable[[dict[str, Any]], Awaitable[None]],
         queue: Optional[WireQueue] = None,
     ) -> None:
         # Accept https:// or wss:// — internally always wss.
@@ -73,7 +73,7 @@ class WssSubscriber:
         self._on_frame = on_frame
         self._queue = queue
         self._stop = asyncio.Event()
-        self._task: Optional[asyncio.Task] = None  # type: ignore[type-arg]
+        self._task: Optional[asyncio.Task[None]] = None
 
     async def start(self) -> None:
         """Launch the background reconnect loop.

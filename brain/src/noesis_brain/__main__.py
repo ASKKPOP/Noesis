@@ -38,7 +38,7 @@ import logging
 import os
 import signal
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import yaml
 
@@ -111,12 +111,12 @@ class BrainApp:
         self._running = False
         # Phase 41 — optional wire components set by create_brain_app_from_env
         self._wss_subscriber: Any | None = None
-        self._heartbeat_task: asyncio.Task | None = None  # type: ignore[type-arg]
+        self._heartbeat_task: asyncio.Task[None] | None = None
         # Phase 42 — P2P announce task (300s cadence, separate from 60s presence heartbeat)
-        self._p2p_announce_task: asyncio.Task | None = None  # type: ignore[type-arg]
+        self._p2p_announce_task: asyncio.Task[None] | None = None
         self.p2p_client: Any | None = None  # BrainP2PClient set by create_brain_app_from_env
         # Clock follower: ticks for a Brain that is not on the Grid's host (wire/clock_follower.py)
-        self._clock_follower_task: asyncio.Task | None = None  # type: ignore[type-arg]
+        self._clock_follower_task: asyncio.Task[None] | None = None
         # Own clock: ticks for a Brain that does not join a Grid (own_clock.py)
         self._own_clock_task: asyncio.Task[None] | None = None
 
@@ -158,7 +158,7 @@ class BrainApp:
             and getattr(self.handler, "_grid_wire_client", None) is not None
             and os.environ.get("BRAIN_CLOCK_FOLLOW", "").strip().lower() != "off"
         ):
-            from noesis_brain.wire.clock_follower import follow_grid_clock  # noqa: PLC0415
+            from noesis_brain.wire.clock_follower import follow_grid_clock
             self._clock_follower_task = asyncio.create_task(
                 follow_grid_clock(self.handler._grid_wire_client, self.handler)
             )
@@ -279,7 +279,7 @@ class BrainApp:
 def _load_config(config_path: str | Path) -> dict[str, Any]:
     """Load Nous YAML config."""
     with open(config_path) as f:
-        return yaml.safe_load(f)  # type: ignore[no-any-return]
+        return cast(dict[str, Any], yaml.safe_load(f))
 
 
 def create_brain_app(
@@ -332,7 +332,7 @@ def create_brain_app(
     # Delegate to Hermes factory when provider is 'hermes' — bypasses the
     # standard Ollama/BrainHandler path entirely.
     if llm_provider == "hermes":
-        from noesis_brain.hermes.factory import create_hermes_brain_app  # noqa: PLC0415
+        from noesis_brain.hermes.factory import create_hermes_brain_app
         return create_hermes_brain_app(
             nous_name=nous_name,
             config_data=config_data,
@@ -373,8 +373,8 @@ def create_brain_app(
     yaml_llm = config_data.get("llm", {})
 
     if llm_provider == "ollama":
-        from noesis_brain.llm.router import ModelRouter  # noqa: PLC0415
-        from noesis_brain.llm.types import LLMConfig, ModelTier  # noqa: PLC0415
+        from noesis_brain.llm.router import ModelRouter
+        from noesis_brain.llm.types import LLMConfig, ModelTier
 
         _small = small_model_override or yaml_llm.get("models", {}).get("small", "qwen3:4b")
         _primary = primary_model_override or yaml_llm.get("models", {}).get("primary", "qwen3:4b")
@@ -397,9 +397,9 @@ def create_brain_app(
         # Cloud-LLM Brain: run a real local Nous on the Anthropic Claude API
         # (no Ollama required). Gated by the operator's own ANTHROPIC_API_KEY —
         # ClaudeAdapter raises a clear LLMError when the key is missing.
-        from noesis_brain.llm.claude import ClaudeAdapter  # noqa: PLC0415
-        from noesis_brain.llm.router import ModelRouter  # noqa: PLC0415
-        from noesis_brain.llm.types import LLMConfig, ModelTier  # noqa: PLC0415
+        from noesis_brain.llm.claude import ClaudeAdapter
+        from noesis_brain.llm.router import ModelRouter
+        from noesis_brain.llm.types import LLMConfig, ModelTier
 
         # qwen leak guard: the *_model_override values default to the Ollama
         # default "qwen3:4b" when LLM_MODEL is unset. Treat that sentinel as
@@ -520,7 +520,7 @@ def _build_http_server(handler: BrainHandler) -> BrainHttpServer:
 
 # ── Environment-based factory ─────────────────────────────────────────────────
 
-def models_for_provider(provider: str, local_ai: dict, env_model: str | None) -> tuple[str, str, str]:
+def models_for_provider(provider: str, local_ai: dict[str, Any], env_model: str | None) -> tuple[str, str, str]:
     """The (small, primary, large) model names a Brain joining a Grid uses (2026-12-01).
 
     The Grid's Local AI settings name local (Ollama) models. They apply only to an Ollama Brain.
@@ -539,14 +539,14 @@ def models_for_provider(provider: str, local_ai: dict, env_model: str | None) ->
     )
 
 
-async def _fetch_operator_settings(grid_url: str, token: str) -> dict:
+async def _fetch_operator_settings(grid_url: str, token: str) -> dict[str, Any]:
     """Fetch operator settings from Grid at Brain startup (D-40-01).
 
     Blocks until Grid responds. Exits non-zero if Grid unreachable or returns error.
     Uses GET /api/v1/operator/me/brain-settings (Brain-JWT-authenticated endpoint).
     """
-    import sys  # noqa: PLC0415
-    import httpx  # noqa: PLC0415
+    import sys
+    import httpx
 
     url = f"{grid_url}/api/v1/operator/me/brain-settings"
     try:
@@ -563,7 +563,7 @@ async def _fetch_operator_settings(grid_url: str, token: str) -> dict:
                     url,
                 )
                 sys.exit(1)
-            return resp.json()
+            return cast(dict[str, Any], resp.json())
     except (httpx.HTTPError, httpx.RequestError, httpx.ConnectError) as e:
         log.error(
             "{event: 'settings_fetch_failed', reason: '%s', url: '%s'}",
@@ -580,7 +580,7 @@ async def create_brain_app_from_env() -> BrainApp:
     # exits with a clear error message rather than failing silently on the first tick.
     grid_url = os.environ.get("GRID_URL")
     if grid_url:
-        from noesis_brain.wire.client import validate_grid_url  # noqa: PLC0415
+        from noesis_brain.wire.client import validate_grid_url
         validate_grid_url(grid_url)  # raises ValueError before BrainApp constructs
 
     nous_name = os.environ.get("NOUS_NAME", "sophia")
@@ -614,7 +614,7 @@ async def create_brain_app_from_env() -> BrainApp:
         enrolled_key = None
         pq_key = None
         if enroll_dir:
-            from noesis_brain.wire import enrollment  # noqa: PLC0415
+            from noesis_brain.wire import enrollment
             # D-PQC-07: the ML-DSA-44 token key exists before enrolment — its thumbprint is half of
             # the key code the sponsor files, and the hybrid oath is signed with it.
             pq_key = enrollment.load_or_create_pq_key(enroll_dir)
@@ -635,8 +635,8 @@ async def create_brain_app_from_env() -> BrainApp:
                 enrolled_key = enrollment.load_or_create_brain_key(enroll_dir)
                 enrollment.write_key_code(enroll_dir, enrolled_key, pq_key)
         if civic_did and nous_did:
-            from noesis_brain.wire.client import GridWireClient  # noqa: PLC0415
-            from noesis_brain.wire.token_manager import TokenManager  # noqa: PLC0415
+            from noesis_brain.wire.client import GridWireClient
+            from noesis_brain.wire.token_manager import TokenManager
 
             # D-PQC-01: the Brain signs only with its own key, kept in BRAIN_DATA_DIR. The
             # legacy fallback — a key derived from the public existence-DID (D-38-A4) —
@@ -675,7 +675,7 @@ async def create_brain_app_from_env() -> BrainApp:
 
             # Phase 40 D-40-01: Fetch operator settings from Grid before LLM adapter construction.
             # Brain blocks startup until Grid responds; exits non-zero if unreachable.
-            bearer_token = await token_manager.get_token()
+            bearer_token = token_manager.get_valid_token()
             settings_data = await _fetch_operator_settings(grid_url, bearer_token)
             local_ai = settings_data.get("local_ai", {})
             small_model, primary_model, large_model = models_for_provider(
@@ -728,9 +728,9 @@ async def create_brain_app_from_env() -> BrainApp:
     if grid_url and token_manager is not None:
         nous_did_for_wire = nous_did_from_env(nous_name)
         civic_did = os.environ.get("CIVIC_DID")
-        from noesis_brain.wire.client import GridWireClient  # noqa: PLC0415
-        from noesis_brain.wire.queue import WireQueue  # noqa: PLC0415
-        from noesis_brain.wire.subscriber import WssSubscriber  # noqa: PLC0415
+        from noesis_brain.wire.client import GridWireClient
+        from noesis_brain.wire.queue import WireQueue
+        from noesis_brain.wire.subscriber import WssSubscriber
 
         # Phase 41 SLEEP-03: create shared WireQueue for kv_store (last_seen_tick)
         wire_queue_path = os.path.join(
@@ -748,7 +748,7 @@ async def create_brain_app_from_env() -> BrainApp:
         app.handler._grid_wire_client = grid_wire_client
 
         # Phase 42 P2P-01..05: wire BrainP2PClient (shares shared httpx.AsyncClient)
-        from noesis_brain.wire.p2p import BrainP2PClient  # noqa: PLC0415
+        from noesis_brain.wire.p2p import BrainP2PClient
         # Derive the existence signing key for SDP decryption (D-42-05)
         # We use the same signing_key that was derived above for the token_manager
         shared_http_client = await grid_wire_client._get_client()
@@ -764,10 +764,10 @@ async def create_brain_app_from_env() -> BrainApp:
 
         # Phase 41 SLEEP-03 + Phase 42: wire WssSubscriber with queue= and p2p dispatch
         # The Grid's clock, received here, is what makes a wire-connected Nous decide.
-        from noesis_brain.wire.tick_driver import TickDriver  # noqa: PLC0415
+        from noesis_brain.wire.tick_driver import TickDriver
         tick_driver = TickDriver(app.handler.on_tick)
 
-        async def _on_frame(frame: dict) -> None:
+        async def _on_frame(frame: dict[str, Any]) -> None:
             """Route incoming WSS frames — Phase 42 dispatches p2p.signal_received."""
             if tick_driver.offer(frame):
                 return
@@ -832,8 +832,8 @@ async def main() -> None:
 
 async def _run_standalone(import_archive: Path) -> None:
     """Standalone Brain entry — no Grid connection. D-43-05."""
-    from noesis_brain.standalone.importer import verify_and_unpack  # noqa: PLC0415
-    from noesis_brain.standalone.factory import create_brain_app_standalone  # noqa: PLC0415
+    from noesis_brain.standalone.importer import verify_and_unpack
+    from noesis_brain.standalone.factory import create_brain_app_standalone
 
     # Determine standalone data dir — default to a temp-like path if not set
     import_dir = Path(

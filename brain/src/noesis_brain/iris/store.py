@@ -16,7 +16,7 @@ import sqlite3
 from pathlib import Path
 
 from noesis_brain.iris.config import IRIS_BELIEFS_CAP, IRIS_CONTEXT_TOP_K
-from noesis_brain.iris.types import Belief, DIMENSION_VALUES
+from noesis_brain.iris.types import Belief, DIMENSION_VALUES, parse_dimension
 
 
 def _did_safe(nous_did: str) -> str:
@@ -212,7 +212,7 @@ class IrisStore:
                 id=r["id"],
                 nous_did=r["nous_did"],
                 target_did=r["target_did"],
-                dimension=r["dimension"],  # type: ignore[arg-type]
+                dimension=parse_dimension(r["dimension"]),
                 content=r["content"],
                 confidence=r["confidence"],
                 superseded_by=r["superseded_by"],
