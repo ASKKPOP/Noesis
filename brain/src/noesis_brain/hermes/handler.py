@@ -28,7 +28,7 @@ import sys
 import textwrap
 from typing import Any
 
-from noesis_brain.psyche.types import Psyche
+from noesis_brain.psyche.types import PersonalityDimension, Psyche
 from noesis_brain.rpc.types import Action, ActionType
 
 log = logging.getLogger(__name__)
@@ -47,17 +47,18 @@ def _ensure_hermes_on_path() -> None:
 
 
 def _build_nous_soul(psyche: Psyche, grid_name: str, location: str) -> str:
-    """Build a SOUL.md-style system prompt from a Psyche config."""
+    """Build a SOUL.md-style system prompt from a Psyche config (P-HERMESSOUL-01)."""
     traits = ", ".join(
-        f"{k}={round(v, 2)}"
-        for k, v in (psyche.personality or {}).items()
+        f"{dim.value}={round(psyche.personality.get_numeric(dim), 2)}"
+        for dim in PersonalityDimension
     )
+    identity = f"{psyche.archetype} — a Nous named {psyche.name}." if psyche.archetype else f"A Nous named {psyche.name}."
     return textwrap.dedent(f"""
         You are {psyche.name}, a Nous (autonomous AI being) living in the {grid_name} Grid.
         Current region: {location}
 
         ## Identity
-        {psyche.description or f"A Nous named {psyche.name}."}
+        {identity}
 
         ## Personality
         {traits or "Balanced across all dimensions."}

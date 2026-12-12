@@ -196,7 +196,7 @@ class Stacked:
     async def execute(self, name: str, tool_input: dict[str, Any]) -> str:
         for r in self._registries:
             if r.has(name):
-                return await r.execute(name, tool_input)
+                return str(await r.execute(name, tool_input))
         raise KeyError(f"unknown tool: {name!r}")
 
 
@@ -228,7 +228,7 @@ class ToolSets:
 
     async def execute(self, name: str, tool_input: dict[str, Any]) -> str:
         if self._local is not None and self._local.has(name):
-            return await self._local.execute(name, tool_input)
+            return str(await self._local.execute(name, tool_input))
         if self._grid is not None and self._grid.has(name):
             output, is_error = await self._grid.execute(name, tool_input, int(self._tick()), self._count)
             if is_error:

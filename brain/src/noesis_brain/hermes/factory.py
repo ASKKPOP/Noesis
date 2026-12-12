@@ -28,7 +28,7 @@ def create_hermes_brain_app(
     hermes_model: str = "",
     hermes_api_key: str | None = None,
     socket_dir: str = "/tmp",
-) -> BrainApp:
+) -> BrainApp[HermesBrainHandler]:
     """Create a Hermes-powered BrainApp ready to serve a Nous.
 
     Args:

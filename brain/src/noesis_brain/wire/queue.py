@@ -33,6 +33,7 @@ import sqlite3
 import time
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any, Callable
 
 __all__ = ["WireQueue", "QueuedEvent", "derive_idempotency_key", "QUEUE_CAPACITY"]
 
@@ -53,7 +54,7 @@ QUEUE_CAPACITY = 10_000
 # in brain_event_ingest.
 
 
-def _canonical_json(payload: dict) -> str:
+def _canonical_json(payload: dict[str, Any]) -> str:
     """Deterministic JSON serialisation: sorted keys, no whitespace."""
     return json.dumps(payload, sort_keys=True, separators=(",", ":"))
 
@@ -63,7 +64,7 @@ def derive_idempotency_key(
     brain_did: str,
     tick: int,
     event_type: str,
-    payload: dict,
+    payload: dict[str, Any],
 ) -> str:
     """Return a 64-char lowercase hex string uniquely identifying this event.
 
@@ -87,7 +88,7 @@ class QueuedEvent:
     brain_did: str
     tick: int
     event_type: str
-    payload: dict
+    payload: dict[str, Any]
     enqueued_at: int  # Unix seconds
 
 
@@ -151,8 +152,8 @@ class WireQueue:
         brain_did: str,
         tick: int,
         event_type: str,
-        payload: dict,
-        _clock=None,  # injectable for tests; defaults to time.time
+        payload: dict[str, Any],
+        _clock: Callable[[], float] | None = None,  # injectable for tests; defaults to time.time
     ) -> str:
         """Insert one event into the queue. Returns the idempotency_key.
 

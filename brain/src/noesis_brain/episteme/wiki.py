@@ -70,7 +70,9 @@ class PersonalWiki:
         """Create or update a wiki page."""
         existing = self._store.get_wiki_page(title)
         if existing:
-            return self._store.update_wiki_page(title, content, confidence, source)
+            updated = self._store.update_wiki_page(title, content, confidence, source)
+            if updated is not None:
+                return updated
         return self.write(title, category, content, confidence, source)
 
     def delete(self, title: str) -> bool:
@@ -96,8 +98,7 @@ class PersonalWiki:
     def format_for_prompt(self, titles: list[str] | None = None, max_pages: int = 5) -> str:
         """Format wiki pages for inclusion in an LLM prompt."""
         if titles:
-            pages = [self.read(t) for t in titles]
-            pages = [p for p in pages if p is not None]
+            pages = [p for t in titles if (p := self.read(t)) is not None]
         else:
             pages = self._store.all_wiki_pages()[:max_pages]
 

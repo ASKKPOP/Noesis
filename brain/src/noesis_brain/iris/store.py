@@ -14,6 +14,7 @@ import hashlib
 import re
 import sqlite3
 from pathlib import Path
+from typing import Any
 
 from noesis_brain.iris.config import IRIS_BELIEFS_CAP, IRIS_CONTEXT_TOP_K
 from noesis_brain.iris.types import Belief, DIMENSION_VALUES, parse_dimension
@@ -121,7 +122,8 @@ class IrisStore:
                 tick, belief.source_event_hash,
             ),
         )
-        new_id = cursor.lastrowid
+        assert cursor.lastrowid is not None
+        new_id = int(cursor.lastrowid)
         self._conn.commit()
 
         # Enforce LRU cap — evict lowest-score beliefs if over cap.
@@ -187,7 +189,7 @@ class IrisStore:
         This is a PURE READ — no side effects, no writes.
         """
         where_parts = ["target_did=?"]
-        params: list = [target_did]
+        params: list[Any] = [target_did]
 
         if dimension is not None:
             where_parts.append("dimension=?")

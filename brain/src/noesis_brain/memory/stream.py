@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sqlite3
 
 from noesis_brain.memory.types import Memory, MemoryType
 from noesis_brain.memory.sqlite_store import MemoryStore
@@ -17,7 +18,7 @@ class MemoryStream:
         self._store = store
 
     @property
-    def _conn(self):
+    def _conn(self) -> sqlite3.Connection:
         """The mind's own database connection. The lore, skill and quarantine
         stores open their tables on it, and look for it under this name."""
         return self._store._conn

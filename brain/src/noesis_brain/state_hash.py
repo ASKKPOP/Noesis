@@ -77,6 +77,10 @@ def hash_thymos(handler: "BrainHandler") -> str:
     })
 
 
+def _goal_sort_key(goal: dict[str, Any]) -> str:
+    return str(goal["description"])
+
+
 def hash_telos(handler: "BrainHandler") -> str:
     """Hash of the active-goals set, sorted by description for determinism.
 
@@ -91,7 +95,7 @@ def hash_telos(handler: "BrainHandler") -> str:
             }
             for g in handler.telos.active_goals()
         ),
-        key=lambda g: g["description"],
+        key=_goal_sort_key,
     )
     return _sha256_canonical({"active_goals": goals})
 
