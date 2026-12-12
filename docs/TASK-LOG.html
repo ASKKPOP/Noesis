@@ -171,6 +171,16 @@
     <tr><td>fast-check + Vitest</td><td><code>inspection-note.property.test.ts</code> (4 × 5,000) + route tests (empty-note pass signed and checked) + view tests (5) + Works <code>?q</code></td><td>2 seeds (101, 202)</td><td>the same mutation caught by the PBT and the route test</td></tr>
   </table>
 
+  <h2>studio (inner-bays) — 2026-12-11 · Inward service bays extended to all six Genesis wings A–F, preserving Wing A's AI city (D-V3-60)</h2>
+  <p class="sub">Operator (“first request doing always”, stack #1635): extend the E/F inward service bay &amp; curved gallery design to Wings A–D with parcel-specific placement, spoke clearance, and 100% preservation of Wing A's landed AI city. Class C (Genesis model data pass using existing verified <code>service_bay</code> &amp; <code>bay_gallery</code> kinds; no logic changed). Multi-agent crew run <code>zv837lpxvqvv</code> (<code>f858499</code> Wing A, <code>335f5d1</code> Wing D, <code>d16e485</code> Wing B, <code>4857252</code> Wing C).</p>
+  <ul>
+    <li><b>Built &amp; published</b>: Wings B (<code>B-02-d3</code>/<code>B-03-d3</code>, <code>s = ±44 m</code>), C (<code>C-02-d3</code>/<code>C-03-d3</code>, <code>s = ±44 m</code>), and 6-section Wing D (<code>D-03-d3</code>/<code>D-04-d3</code>, <code>s = ±40 m</code>, <code>11 × 16 × 6 m</code> bays) each received paired 4-bay runs + 2 lower curved galleries with central plain-hull courts (48.25–54.25 m spoke clearance). Wing A (<code>detail/wing-A.json</code> APPEND ONLY 854 → 866 parts, <code>exterior/A.json</code> untouched, all 54 AI city parts 100% preserved) received four 2-bay spoke-approach gateway portals + 4 galleries on <code>A-02-d3</code>/<code>A-05-d3</code> (<code>s = ±99.6 m</code>, ≥12.65 m spoke clearance, meeting <code>city_walk</code>). All 6 wings now total 48 <code>service_bay</code> + 14 <code>bay_gallery</code> = 62 parts (9,716 detail parts station-wide, 0 skipped; 2,698/2,698 checker rules pass; live <code>genesis.json</code> <code>4857252</code>). Synced <a href="../wiki/1-design/decisions.md">D-V3-60</a> and <a href="../wiki/2-concepts/city/grid.md">grid.md</a>.</li>
+  </ul>
+  <table>
+    <tr><th>V-11 leg</th><th>What and bounds</th><th>Runs</th><th>Shown able to fail</th></tr>
+    <tr><td>Class C · model data only</td><td>Existing P-DETAIL-BAY-01 kinds; <code>crew check</code> twice per wing + <code>crew verify zv837lpxvqvv</code> twice + Three.js runtime <code>DETAIL.skipped = 0</code> twice</td><td>2 clean each</td><td>N/A · V-9.1 (no code/logic changed)</td></tr>
+  </table>
+
   <h2>studio (inner-bays) — 2026-12-11 · Inward service bays &amp; curved galleries on Genesis Wings E and F (D-V3-60, P-DETAIL-BAY-01)</h2>
   <p class="sub">Operator: build connected inward-facing service bays on wings E and F with stepped/rounded jambs, recessed amber doorways, continuous curved gallery, plain hull between groups, and preserved spoke sightlines. Class B (pure drawing &amp; layout functions; TLA+ N/A per V-9.2). Builder PR #200 (<code>54e7d70</code>), Noēsis PR #553, Genesis crew run <code>3t0uxfaw70zk</code> (<code>c814d27</code> Wing F, <code>3488b74</code> Wing E).</p>
   <ul>
