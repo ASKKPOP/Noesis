@@ -133,6 +133,24 @@ struct BrainAPI {
         try JSONDecoder().decode(JSON.self, from: try await request(path, timeout: 10))
     }
 
+    func autonomy(for did: String) async throws -> AutonomySnapshot {
+        try await readAutonomy("/local/autonomy", did: did)
+    }
+
+    func changeAutonomy(_ change: AutonomyChange, from snapshot: AutonomySnapshot) async throws -> AutonomySnapshot {
+        let body = try JSONEncoder().encode(change.command(for: snapshot))
+        return try await readAutonomy(change.path, did: snapshot.did, body: body)
+    }
+
+    private func readAutonomy(_ path: String, did: String, body: Data? = nil) async throws -> AutonomySnapshot {
+        let data = try await request(path, body: body, timeout: 5)
+        let snapshot = try JSONDecoder().decode(AutonomySnapshot.self, from: data)
+        guard snapshot.did == did else {
+            throw BrainAPIError(message: "The running Brain belongs to a different Nous. Open its configuration or restart the Brain for this Nous.")
+        }
+        return snapshot
+    }
+
     /// Say something to the Nous and wait for its reply. `history` is the conversation so
     /// far, oldest first, as (said by the human?, text). Stays on this machine.
     /// The same turn as `chat`, as it happens (D-MIND-16): each event is handed to `onEvent` as it

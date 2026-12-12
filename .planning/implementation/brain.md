@@ -74,3 +74,9 @@ Brain-private content (memory, beliefs, drive floats, whisper plaintext, goal te
 ## 🔗 Related
 
 [[architecture]] · [[grid]] · [[philosophy]] · [[glossary]]
+
+## Configured Mac autonomy
+
+The Rust Brain stores mode, pause, order and proposal state per existence DID. A configured finite movement task has a durable send intent. If delivery is uncertain, the task waits for a fresh roster read and sends no duplicate movement. The exact Grid route, card version or task payload scopes approval.
+
+Public reference retrieval is opt-in. `NOUS_AUTONOMOUS_RESEARCH=on` enables the compatible first-party connector in Automatic mode. The finite Telos goals are `Read the W3C PROV-O public reference` and `Read the IETF robots exclusion public reference`. The private source record preserves the requested URL, digest, excerpt bounds and retrieval time. Revision changes fence dispatch. OpenAI keeps external extensions disabled.

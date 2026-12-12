@@ -1,0 +1,182 @@
+//! Versioned peer work for a bounded, inspectable Grid-only task.
+use std::{sync::atomic::Ordering, sync::Arc};
+
+use noesis_brain::{
+    json::{self, get, Value},
+    work_logic::{self, Step},
+};
+
+use crate::work::works;
+use crate::{brain::Brain, grid::GridLink};
+
+const GOAL: &str = "Check the Grid clock";
+const CHECK: &str = "Record the observed Grid tick";
+const CLOCK: &str = "/api/v1/grid/clock";
+const NOTE: &str = "Read the Grid clock at its authenticated endpoint.";
+
+fn text(value: &str) -> Value {
+    Value::Str(value.into())
+}
+
+fn reading(fields: &noesis_brain::json::Object) -> Option<i64> {
+    match get(fields, "tick") {
+        Some(Value::Int(n)) if *n >= 0 => Some(*n),
+        _ => None,
+    }
+}
+
+async fn read_clock(link: &GridLink) -> Option<i64> {
+    let (200, Value::Object(fields)) = link.get_json(CLOCK).await? else {
+        return None;
+    };
+    reading(&fields)
+}
+
+impl Brain {
+    pub(crate) fn start_configured_peer_work(
+        self: &Arc<Self>,
+        tick: i64,
+    ) -> Option<tokio::task::JoinHandle<()>> {
+        if self.autonomy.orders_mode() || tick % 20 != 0 {
+            return None;
+        }
+        let revision = self.autonomy.planning()?;
+        let link = self.grid.get()?.clone();
+        if self.work_inflight.swap(true, Ordering::SeqCst) {
+            return None;
+        }
+        let brain = self.clone();
+        Some(tokio::spawn(async move {
+            brain.configured_peer_step(&link, tick, revision).await;
+            brain.work_inflight.store(false, Ordering::SeqCst);
+        }))
+    }
+
+    async fn configured_peer_step(&self, link: &GridLink, tick: i64, revision: u64) {
+        for card in works(link).await {
+            let Value::Object(fields) = &card else {
+                continue;
+            };
+            if get(fields, "goal") != Some(&text(GOAL)) {
+                continue;
+            }
+            let Some(step) = work_logic::my_step(&card, link.tokens.civic_did()) else {
+                continue;
+            };
+            let Some(Value::Str(id)) = get(fields, "work_id") else {
+                continue;
+            };
+            let Some(version) = work_logic::card_version(&card) else {
+                continue;
+            };
+            let Some(mut body) = peer_body(link, fields, step).await else {
+                continue;
+            };
+            body.push(("version".into(), version));
+            let Some(encoded) = json::dumps_compact(&Value::Object(body.clone())) else {
+                continue;
+            };
+            let fingerprint = format!("work:{id}:{}:{encoded}", step.as_str());
+            let summary = format!("{} on Work Card {id}. Payload {}", step.as_str(), encoded);
+            if !self
+                .autonomy
+                .authorize(revision, tick, &fingerprint, &summary)
+                || !self.autonomy.planning_current(revision)
+            {
+                continue;
+            }
+            if link.post_work_step(id, step, body).await {
+                self.remember(
+                    &format!("Grid acknowledged {} on Work Card {id}.", step.as_str()),
+                    tick,
+                );
+            }
+            return;
+        }
+    }
+}
+
+async fn peer_body(
+    link: &GridLink,
+    fields: &noesis_brain::json::Object,
+    step: Step,
+) -> Option<noesis_brain::json::Object> {
+    let pair = |key: &str, value| (key.to_string(), value);
+    let card = Value::Object(fields.clone());
+    if step != Step::Answer && get(fields, "checks") != Some(&Value::List(vec![text(CHECK)])) {
+        return None;
+    }
+    Some(match step {
+        Step::Answer => vec![
+            pair("accept", Value::Bool(true)),
+            pair("reason", text(NOTE)),
+        ],
+        Step::Build => {
+            let todo = work_logic::next_plan_step(&card)?;
+            if todo.text != CHECK {
+                return None;
+            }
+            read_clock(link).await?;
+            vec![
+                pair("step", Value::Int(todo.number)),
+                pair("note", text(NOTE)),
+            ]
+        }
+        Step::Test => {
+            // Derive the evidence from the card's own fixed version so the
+            // approval payload stays exact as the Grid clock advances.
+            let Some(Value::Int(built_tick)) = get(fields, "updated_tick") else {
+                return None;
+            };
+            if read_clock(link).await? < *built_tick {
+                return None;
+            }
+            vec![
+                pair("check", Value::Int(1)),
+                pair("passed", Value::Bool(true)),
+                pair(
+                    "evidence",
+                    text(&format!("{CLOCK} reached at least tick {built_tick}.")),
+                ),
+            ]
+        }
+        Step::Verify => {
+            let Some(Value::List(results)) = get(fields, "results") else {
+                return None;
+            };
+            let [Value::Object(result)] = results.as_slice() else {
+                return None;
+            };
+            let Some(Value::Str(evidence)) = get(result, "evidence") else {
+                return None;
+            };
+            let claimed = evidence
+                .strip_prefix(&format!("{CLOCK} reached at least tick "))?
+                .strip_suffix('.')?
+                .parse::<i64>()
+                .ok()?;
+            if claimed < 0 || read_clock(link).await? < claimed {
+                return None;
+            }
+            vec![
+                pair("confirm", Value::Bool(true)),
+                pair(
+                    "reason",
+                    text("Independently read the Grid clock at or beyond the recorded tick."),
+                ),
+            ]
+        }
+        Step::Deploy => vec![
+            pair("where", text("This Work Card's test evidence")),
+            pair(
+                "changed",
+                text("Recorded and independently checked a Grid clock reading."),
+            ),
+        ],
+        Step::Notice => vec![
+            pair("goal_info", text(GOAL)),
+            pair("guide", text("Read the test evidence on this Work Card.")),
+            pair("presentation", text("Grid clock reading checked.")),
+        ],
+    })
+}

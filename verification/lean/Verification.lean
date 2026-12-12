@@ -1,3 +1,4 @@
+import Verification.NousAutonomy
 import Verification.VectorClock
 import Verification.SocialPeers
 import Verification.PeerMessages

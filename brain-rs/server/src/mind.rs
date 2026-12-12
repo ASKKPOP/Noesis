@@ -25,6 +25,8 @@ use crate::llm::{Options, Reply};
 use crate::store::{self, LedgerTask};
 use crate::tick::py_text;
 
+mod autonomous;
+
 /// `_PLAN_COOLDOWN_TICKS`, `_DECISION_COOLDOWN_TICKS`.
 pub const PLAN_EVERY: i64 = 200;
 pub const DECIDE_EVERY: i64 = 20;
@@ -132,6 +134,20 @@ impl Brain {
     /// conversation cycle starts after every prompt of this tick is read: it asks the Grid who
     /// waits before it needs the model. The peer inbox cycle starts last and needs no model.
     pub(crate) async fn start_mind(self: &Arc<Self>, tick: i64, due: MindDue) {
+        if self.autonomy.configured() {
+            let work = self.start_autonomous_research(tick).or_else(|| self.start_configured_work(tick));
+            let peer = self.start_configured_peer_work(tick);
+            let reveal = self.reveal_due(tick).map(|link| {
+                self.lock_mind().last_reveal_tick = tick;
+                let brain = self.clone();
+                tokio::spawn(async move { brain.reveal_cycle(tick, link).await })
+            });
+            let mut background = self.background.lock().unwrap_or_else(|p| p.into_inner());
+            background.retain(|handle| !handle.is_finished());
+            background.extend(work.into_iter().chain(peer).chain(reveal));
+            return;
+        }
+        let Some(revision) = self.autonomy.started() else { return };
         let converse = self.conversation_due(tick);
         let inbox = self.inbox_due(tick);
         let work = self.work_due(tick);
@@ -140,6 +156,9 @@ impl Brain {
         let property = self.property_due(tick);
         let wanted = due.tool || due.plan || due.decide || due.reflect || work.is_some() || social.is_some() || economic.is_some() || property.is_some();
         let awake = if wanted { Some(self.router().is_available().await) } else { None };
+        if !self.autonomy.current(revision) || self.autonomy.configured() {
+            return;
+        }
         // With no model the Nous rests; the body went on without it.
         let due = if awake == Some(true) { due } else { MindDue::default() };
         let work = work.filter(|_| awake == Some(true));
@@ -151,17 +170,17 @@ impl Brain {
             self.lock_mind().last_tool_tick = tick;
             let topic = self.tool_topic(); // read when the cycle starts, as Python's task does
             let brain = self.clone();
-            started.push(tokio::spawn(async move { brain.tool_cycle(tick, topic).await }));
+            started.push(tokio::spawn(async move { brain.clone().autonomy_legacy_scope(revision, brain.tool_cycle(tick, topic)).await }));
         }
         if let Some(link) = economic {
             self.start_economic(tick);
             let brain = self.clone();
-            started.push(tokio::spawn(async move { brain.economic_cycle(tick, link).await }));
+            started.push(tokio::spawn(async move { brain.clone().autonomy_legacy_scope(revision, brain.economic_cycle(tick, link)).await }));
         }
         if let Some(link) = property {
             self.start_property(tick);
             let brain = self.clone();
-            started.push(tokio::spawn(async move { brain.property_cycle(tick, link).await }));
+            started.push(tokio::spawn(async move { brain.clone().autonomy_legacy_scope(revision, brain.property_cycle(tick, link)).await }));
         }
         if due.plan || due.decide {
             {
@@ -178,11 +197,13 @@ impl Brain {
             let step = if due.plan { self.prepare_plan(tick).map(Step::Plan) } else { self.prepare_decision(tick).map(Step::Decide) };
             let brain = self.clone();
             started.push(tokio::spawn(async move {
-                match step {
-                    Some(Step::Plan(p)) => brain.finish_plan(tick, p).await,
-                    Some(Step::Decide(d)) => brain.finish_decision(tick, d).await,
-                    None => {}
-                }
+                brain.clone().autonomy_legacy_scope(revision, async {
+                    match step {
+                        Some(Step::Plan(p)) => brain.finish_plan(tick, p).await,
+                        Some(Step::Decide(d)) => brain.finish_decision(tick, d).await,
+                        None => {}
+                    }
+                }).await;
                 brain.mind_step_inflight.store(false, Ordering::SeqCst);
             }));
         }
@@ -192,7 +213,7 @@ impl Brain {
             let brain = self.clone();
             started.push(tokio::spawn(async move {
                 if let Some(prompt) = prompt {
-                    brain.finish_reflection(tick, &prompt).await;
+                    brain.clone().autonomy_legacy_scope(revision, brain.finish_reflection(tick, &prompt)).await;
                 }
                 // Never spin: the counters reset whatever happened.
                 let mut mind = brain.lock_mind();
@@ -205,7 +226,7 @@ impl Brain {
         if let Some(link) = social {
             self.start_social(tick);
             let brain = self.clone();
-            started.push(tokio::spawn(async move { brain.social_cycle(tick, link).await }));
+            started.push(tokio::spawn(async move { brain.clone().autonomy_legacy_scope(revision, brain.social_cycle(tick, link)).await }));
         }
         if let Some(link) = self.reveal_due(tick) {
             self.lock_mind().last_reveal_tick = tick;
@@ -214,16 +235,16 @@ impl Brain {
         }
         if let Some(link) = converse {
             let brain = self.clone();
-            started.push(tokio::spawn(async move { brain.conversation_cycle(tick, link, awake).await }));
+            started.push(tokio::spawn(async move { brain.clone().autonomy_legacy_scope(revision, brain.conversation_cycle(tick, link, awake)).await }));
         }
         if let Some(link) = work {
             self.start_work(tick);
             let brain = self.clone();
-            started.push(tokio::spawn(async move { brain.work_cycle(tick, link).await }));
+            started.push(tokio::spawn(async move { brain.clone().autonomy_legacy_scope(revision, brain.work_cycle(tick, link)).await }));
         }
         if let Some(link) = inbox {
             let brain = self.clone();
-            started.push(tokio::spawn(async move { brain.inbox_cycle(tick, link).await }));
+            started.push(tokio::spawn(async move { brain.clone().autonomy_legacy_scope(revision, brain.inbox_cycle(tick, link)).await }));
         }
         let mut background = self.background.lock().unwrap_or_else(|p| p.into_inner());
         background.retain(|h| !h.is_finished()); // keep only steps still running
