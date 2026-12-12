@@ -39,6 +39,19 @@ export interface AuditItem {
 
 export interface NousDetail { nous: NousItem; audit: ListPart<AuditItem>; as_of_ms: number }
 
+export interface BrainKeyTokenItem {
+    brain_did: string; operator_did: string; issued_at_ms: number | null; expires_at_ms: number | null;
+    revoked: boolean; revoked_at_tick: number | null; has_pq_key: boolean; has_kem_key: boolean; pq_rebind_allowed: boolean;
+}
+
+export interface FirstKeyAllowanceItem { brain_did: string; pq_pinned: boolean }
+
+export interface BrainKeysResponse {
+    tokens: ListPart<BrainKeyTokenItem>;
+    first_key_allowances: ListPart<FirstKeyAllowanceItem>;
+    as_of_ms: number;
+}
+
 export interface HumanItem { did: string; eth_address: string | null; region: string; created_at_ms: number }
 
 /** One person (GET /api/v1/grid-manager/humans/:did; audit C3/C4, P-PERSON-01). A null part: its store is not wired. */
