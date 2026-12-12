@@ -30,7 +30,6 @@ export const TRANSFER_WORDS = [
 /** Paths relative to the repo root, "/"-separated. */
 export const ALLOWED = new Map([
     ['dashboard/src/components/portal/WalletPanel.tsx', 'the person types the recipient address and signs in their own wallet'],
-    ['dashboard/src/app/portal/nous/spawn/StepPay.tsx', 'spawn fee in mainnet USDT to a configured treasury: known D-MONEY-01 conflict, its own fix'],
 ]);
 
 const IDENT = /[A-Za-z0-9_$]/;

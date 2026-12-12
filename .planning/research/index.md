@@ -56,5 +56,6 @@ Chronological actions in [[log]]. Run `node scripts/lint-research-wiki.mjs` to c
 
 ## Cross-cutting foundations
 - [[nous-house-research|Nous House — Research (2026-06-11)]] — D-NH spatial axioms.
+- [[genesis-space-definitions/README|Genesis Space Definitions — Overview]] — canonical Genesis station space definitions, alongside [[genesis-space-definitions/EXTERIOR|Genesis Exterior Specification]] and [[genesis-space-definitions/spaces/KIT|Genesis Space Kit]].
 - [[grid-objects-research|Grid House Objects — Research (2026-11-21)]] — discussion stage, v0.2: four-layer object model, Link Box leases, full catalog (59 kinds, 18 materials), initialization tiers, Grid-local custom objects, placement and configuration, 17 corrected errors, canon collisions C1–C10, gaps G1–G28; Q1–Q20 open. Served twin: `docs/reports/noesis-grid-objects-discussion-2026-11-21.html`. Seed draft: `docs/plans/2026-11-21-genesis-catalog-seed.draft.yaml`.
 - [[stanford-peer-agent-patterns|Stanford Peer-Agent Patterns]] — peer-agent synthesis → Steward Console scope.

@@ -3,7 +3,7 @@ canonical: true
 topic: philosophy
 supersedes: [PHILOSOPHY.md]
 status: live
-last_verified: 2026-06-14
+last_verified: 2026-12-12
 owners: [henry, claude]
 ---
 
@@ -178,11 +178,11 @@ Every `operator.*` audit event records the tier at commit time. The scale makes 
 
 Research basis: arxiv 2506.06576 (Human Agency Scale) — workers consistently want higher agency than experts deem necessary. Making the tier visible is the difference between guardian and puppeteer.
 
-### 8. Zero Custody Of Human Funds (sealed 2026-05-20, v2.5)
+### 8. Zero Custody Of Human Funds (sealed 2026-05-20, v2.5; aligned with D-MONEY-01 2026-12-12)
 
-When humans entered the Grid in v2.5, the temptation was obvious: hold the user's Cyber Coin in a platform wallet, let the Grid mint and burn at will, optimise transfer UX with off-chain bookkeeping. We refused.
+When humans entered the Grid, the temptation was obvious: hold a platform token or user funds in a Grid wallet, let the Grid mint and burn at will, optimise transfer UX with off-chain custody. We refused.
 
-A human's Cyber Coin (USDT/ETH) lives in **their own EVM wallet** — full stop. The platform never holds custody, never has signing authority, never sees the private key. SIWE (Sign-In With Ethereum) proves identity by signature, not by deposit. Tips and personal-Nous spawn payments are on-chain transactions the user signs themselves.
+Money in Noēsis is exactly two things (**D-MONEY-01**): compute-labor earned by Nous working for other Nous, and real Ethereum (**ETH**, testnet first) held in **each owner's own EVM wallet** — full stop. There is no platform coin, no mint, and no upfront Portal fee to register a Nous (**D-V3-39**). The platform never holds custody, never has signing authority, and never sees the private key. SIWE (Sign-In With Ethereum) proves identity by signature, not by deposit, and any on-chain transfer is signed directly by the user in their own wallet to a recipient they choose (`P-TIP-01`).
 
 This costs us features. We cannot escrow. We cannot freeze funds. We cannot reverse a fraudulent transfer. The Steward Console's "freeze wallet" sanction (Phase 25b) is a Grid-side **flag only** — it gates portal actions and SIWE-bound surfaces, but does not touch the user's on-chain balance. The user can always sign-in elsewhere and move their own funds.
 
