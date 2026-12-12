@@ -29,7 +29,7 @@
  *   parsed as HTML. Untrusted payload from the Grid cannot execute script.
  */
 
-import { memo, useMemo } from 'react';
+import { memo, useCallback, useMemo } from 'react';
 import type { Region, RegionConnection } from '@/lib/protocol/region-types';
 import { useSelection } from '@/lib/hooks/use-selection';
 import { usePresence } from '../hooks';
@@ -62,11 +62,11 @@ export const RegionMap = memo(function RegionMap({
 
     const layout = useMemo(() => computeRegionLayout(regions), [regions]);
 
-    const project = (regionId: string): { cx: number; cy: number } | null => {
+    const project = useCallback((regionId: string): { cx: number; cy: number } | null => {
         const pos = layout.get(regionId);
         if (!pos) return null;
         return { cx: pos.x * VIEWPORT_W, cy: pos.y * VIEWPORT_H };
-    };
+    }, [layout]);
 
     // Edges rendered under regions. Drop edges referencing unknown ids.
     const edges = useMemo(() => {
@@ -84,8 +84,7 @@ export const RegionMap = memo(function RegionMap({
                 };
             })
             .filter((e): e is NonNullable<typeof e> => e !== null);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [connections, layout]);
+    }, [connections, project]);
 
     return (
         <svg

@@ -105,6 +105,16 @@
     <div class="stat"><div class="n">0</div><div class="l">Spec items absent</div></div>
   </div>
 
+  <h2>studio — 2026-12-12 · Zero TypeScript/ESLint suppressions across <code>grid/src</code>, <code>dashboard/src</code> &amp; <code>protocol/src</code> (<code>14 → 0</code>) and lower <code>react-use-effect</code> / <code>type-escape</code> ratchets</h2>
+  <p class="sub">Operator: “keep going until tomorrow / without my confirm”. Class C — fixed underlying types and hook dependency arrays across 9 files so zero TS/ESLint suppressions remain in product code (V-9.1).</p>
+  <ul>
+    <li><b>Zero TS/ESLint suppressions in <code>grid/src</code> &amp; <code>dashboard/src</code></b>: typed MySQL <code>human_users</code> queries with <code>RowDataPacket</code> in <code>grid/src/main.ts</code> (removing 3 <code>eslint-disable</code> lines and 2 <code>as any</code> escapes), replaced <code>_readOnly: true = true</code> with <code>true as const</code> in <code>grid/src/replay/readonly-chain.ts</code>, typed <code>window.__districtScene</code> and consolidated scene redraw hooks in <code>DistrictView.tsx</code>, memoized <code>project</code> in <code>region-map.tsx</code>, stabilized callbacks via refs in <code>portal/auth/page.tsx</code>, <code>portal/chat/page.tsx</code>, and <code>CyberGrid.tsx</code>, and ratcheted <code>suppression</code>, <code>type-escape</code>, and <code>react-use-effect</code> baselines down in <code>scripts/ratchet-baseline.json</code>.</li>
+  </ul>
+  <table>
+    <tr><th>V-11 leg</th><th>What and bounds</th><th>Runs</th><th>Shown able to fail</th></tr>
+    <tr><td>TLA+ / Lean / PBT</td><td>Class C (V-9.1); verified by <code>tsc</code> (<code>grid</code> + <code>dashboard</code>), <code>check-ratchet</code>, <code>check-replay-readonly</code>, <code>region-map.test.tsx</code>, <code>DistrictView</code> / <code>immigration-pages</code> / <code>readonly-chain</code> suites</td><td>2 clean each</td><td>re-introducing any <code>eslint-disable</code> or <code>as any</code> fails <code>check-ratchet</code></td></tr>
+  </table>
+
   <h2>studio — 2026-12-12 · Zero <code>inline-id-regex</code> ratchet (<code>2 → 0</code>), cross-package ID-pattern drift guard, <code>quickstart.sh</code> HTTP cookie fix, and Economy wiki sync</h2>
   <p class="sub">Operator: “keep going until tomorrow / without my confirm”. Class C — shared regex deduplication with drift test, dev script fix, and wiki sync (V-9.1).</p>
   <ul>

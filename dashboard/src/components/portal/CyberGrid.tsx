@@ -154,9 +154,7 @@ export default function CyberGrid({ highlightDistrict, hideHud }: CyberGridProps
     const rainRef     = useRef(true);
     const rotateRef   = useRef(false);
     const highlightDistrictRef = useRef<DistrictId | null>(highlightDistrict ?? null);
-    useEffect(() => {
-        highlightDistrictRef.current = highlightDistrict ?? null;
-    }, [highlightDistrict]);
+    highlightDistrictRef.current = highlightDistrict ?? null;
 
     const [stats,   setStats]   = useState({ nodes: 3, pps: 0, uptime: '00:00:00' });
     const [tooltip, setTooltip] = useState<TooltipState | null>(null);
@@ -504,7 +502,6 @@ export default function CyberGrid({ highlightDistrict, hideHud }: CyberGridProps
             canvas.removeEventListener('wheel', onWheel);
             canvas.removeEventListener('mouseleave', onLeave);
         };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
     // ── Render ────────────────────────────────────────────────────────────────

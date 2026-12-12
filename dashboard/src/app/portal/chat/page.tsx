@@ -102,12 +102,14 @@ export default function ChatPage() {
     }, [selectedNousId, isLoading, awaitingBrain]);
 
     // ?nous= param pre-selection (D-13 / D-01)
+    const selectNousRef = useRef(handleSelectNous);
+    selectNousRef.current = handleSelectNous;
+    const initialNousRef = useRef(searchParams.get('nous'));
     useEffect(() => {
-        const nousParam = searchParams.get('nous');
+        const nousParam = initialNousRef.current;
         if (nousParam && ['sophia', 'hermes', 'themis'].includes(nousParam)) {
-            handleSelectNous(nousParam);
+            selectNousRef.current(nousParam);
         }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []); // Run once on mount only
 
     const handleSendMessage = useCallback(async (text: string) => {

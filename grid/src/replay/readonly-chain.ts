@@ -36,8 +36,7 @@ export class ReadOnlyAuditChain extends AuditChain {
      * (Object.freeze() was considered but rejected because it breaks bound
      * `this` references on subclass methods in strict mode.)
      */
-    // eslint-disable-next-line @typescript-eslint/no-inferrable-types
-    private readonly _readOnly: true = true;
+    private readonly _readOnly = true as const;
 
     /**
      * Construct a ReadOnlyAuditChain, restoring the given entries silently.
