@@ -46,7 +46,7 @@ flowchart LR
   S1["spoke joint (kept clear)"] --- M1["modules"] --- G1["bay run: 4 bays + gallery"] --- M2["modules between runs"] --- G2["bay run: 4 bays + gallery"] --- M3["modules"] --- S2["spoke joint (kept clear)"]
 ```
 
-On the inner face of Wing A, the first ring-interior AI city pilot opens (D-V3-59, D-V3-61): curved promenade walks and water channels link stepped Nous habitat blocks, AI trade exchange blocks (for compute, data, models, skills and parts) and moss-olive garden courts, all built of joined boxes clear of the spoke joints, with no human goods.
+Across the inner faces of all six wings A–F, the ring-interior AI city (D-V3-59, D-V3-61) weaves curved promenade walks and water channels around the inward service bays, linking stepped Nous habitat blocks, zone-themed AI trade exchange blocks (for compute, contracts, model weights, datasets, skills, schematics, robotic/hull parts and infrastructure bandwidth) and moss-olive garden courts — all built of joined boxes clear of the spoke joints, with no human goods.
 
 ## What it holds
 
