@@ -5,7 +5,8 @@
  * grid-description.ts). It asks the Grid for its status, clock and identity profile
  * when it opens; the registry entry, zones and land come from the map.
  */
-import { useEffect, useState } from 'react';
+import { useId } from 'react';
+import useSWR from 'swr';
 import { parseGridProfile, type GridProfile } from '@/lib/grid-profile';
 import { describeGrid, parseGridClock, parseGridStatus, type GridClockView, type GridStatusView } from './grid-description';
 import type { PortalGrid } from './grid-picker';
@@ -28,32 +29,40 @@ export interface GridCardProps {
 }
 
 export default function GridCard({ origin, name, grid, registryLoaded, zoneLabels, land, top, t, onClose }: GridCardProps): React.ReactElement {
-    const [live, setLive] = useState<Live>(NOTHING);
+    const instanceId = useId();
+    const open = !!grid && !grid.locked;
     // Status, clock, profile, zones and land are this server's own Grid; another Grid
     // in the registry is described by its registry entry alone.
-    const [home, setHome] = useState(false);
-    const open = !!grid && !grid.locked;
-
-    useEffect(() => {
-        setLive(NOTHING); setHome(false);
-        if (!open) return;
-        let cancelled = false;
-        const get = async (path: string): Promise<{ status: number; body: unknown }> => {
-            try {
-                const res = await fetch(`${origin}${path}`, { cache: 'no-store', credentials: 'include' });
-                return { status: res.status, body: res.ok ? await res.json() : null };
-            } catch { return { status: 0, body: null }; }
-        };
-        (async () => {
+    const { data } = useSWR<{ home: boolean; live: Live }>(
+        open ? ['worldmap-grid-card', instanceId, origin, name] : null,
+        async () => {
+            const get = async (path: string): Promise<{ status: number; body: unknown }> => {
+                try {
+                    const res = await fetch(`${origin}${path}`, { cache: 'no-store', credentials: 'include' });
+                    return { status: res.status, body: res.ok ? await res.json() : null };
+                } catch {
+                    return { status: 0, body: null };
+                }
+            };
             const status = parseGridStatus((await get('/api/v1/grid/status')).body);
-            if (cancelled || !status || status.name.toLowerCase() !== name.toLowerCase()) return;
+            if (!status || status.name.toLowerCase() !== name.toLowerCase()) {
+                return { home: false, live: NOTHING };
+            }
             const [clock, profile] = await Promise.all([get('/api/v1/grid/clock'), get('/api/v1/grid/profile')]);
-            if (cancelled) return;
-            setHome(true);
-            setLive({ status, clock: parseGridClock(clock.body), profile: parseGridProfile(profile.body), profileNeedsSignIn: profile.status === 401 });
-        })();
-        return () => { cancelled = true; };
-    }, [origin, name, open]);
+            return {
+                home: true,
+                live: {
+                    status,
+                    clock: parseGridClock(clock.body),
+                    profile: parseGridProfile(profile.body),
+                    profileNeedsSignIn: profile.status === 401,
+                },
+            };
+        },
+        { revalidateOnFocus: false, shouldRetryOnError: false },
+    );
+    const home = open && (data?.home ?? false);
+    const live = open ? (data?.live ?? NOTHING) : NOTHING;
 
     const d = describeGrid(name, { grid, registryLoaded, ...live, zoneLabels: home ? zoneLabels : [], land: home ? land : null }, Date.now(), t);
     return (

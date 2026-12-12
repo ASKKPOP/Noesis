@@ -73,22 +73,16 @@ export function ExportConsentDialog({
         }
     }, [open, gridId]);
 
-    // Close event listener — single source for onCancel across ALL close paths
+    // Close event handler — single source for onCancel across ALL close paths
     // (ESC, backdrop click, Cancel button click, programmatic .close()).
     // Also auto-downgrades tier to H1 on any close (D-13-07).
-    useEffect(() => {
-        const dlg = dialogRef.current;
-        if (!dlg) return;
-        const handleClose = () => {
-            // Restore focus to opener
-            openerRef?.current?.focus();
-            // D-13-07: auto-downgrade tier to H1 on any close path
-            agencyStore.setTier('H1');
-            onCancel();
-        };
-        dlg.addEventListener('close', handleClose);
-        return () => dlg.removeEventListener('close', handleClose);
-    }, [onCancel, openerRef]);
+    const handleDialogClose = () => {
+        // Restore focus to opener
+        openerRef?.current?.focus();
+        // D-13-07: auto-downgrade tier to H1 on any close path
+        agencyStore.setTier('H1');
+        onCancel();
+    };
 
     // Backdrop click: native <dialog> fires click events on the dialog element
     // itself when the backdrop is clicked (event.target === dialog node).
@@ -105,6 +99,7 @@ export function ExportConsentDialog({
     return (
         <dialog
             ref={dialogRef}
+            onClose={handleDialogClose}
             role="alertdialog"
             aria-labelledby={titleId}
             aria-describedby={warnId}

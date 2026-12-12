@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useId } from 'react';
+import useSWR from 'swr';
 import { ACTIVITY_COLOR, driftLine, parseGridProfile, percent, type GridProfile } from '@/lib/grid-profile';
 
 const GRID_ORIGIN = process.env.NEXT_PUBLIC_GRID_ORIGIN ?? 'http://localhost:8080';
@@ -11,20 +12,20 @@ const GRID_ORIGIN = process.env.NEXT_PUBLIC_GRID_ORIGIN ?? 'http://localhost:808
  * plainly when the record holds no actions yet.
  */
 export default function GridIdentity({ gridName }: { gridName: string }): React.ReactElement | null {
-    const [profile, setProfile] = useState<GridProfile | null>(null);
-
-    useEffect(() => {
-        let cancelled = false;
-        (async () => {
+    const instanceId = useId();
+    const { data: profile = null } = useSWR<GridProfile | null>(
+        ['grid-identity-profile', instanceId, gridName],
+        async () => {
             try {
                 const res = await fetch(`${GRID_ORIGIN}/api/v1/grid/profile`, { cache: 'no-store', credentials: 'include' });
-                if (!res.ok) return;
-                const p = parseGridProfile(await res.json());
-                if (!cancelled) setProfile(p);
-            } catch { /* profile unreachable — show nothing rather than guess */ }
-        })();
-        return () => { cancelled = true; };
-    }, []);
+                if (!res.ok) return null;
+                return parseGridProfile(await res.json());
+            } catch {
+                return null;
+            }
+        },
+        { revalidateOnFocus: false, shouldRetryOnError: false },
+    );
 
     if (!profile) return null;
     const drift = driftLine(profile);

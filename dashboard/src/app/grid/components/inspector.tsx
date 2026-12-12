@@ -109,8 +109,18 @@ export function Inspector({ replayMode: _replayMode = false }: InspectorProps = 
     const { selectedDid, clear } = useSelection();
     const [state, setState] = useState<DrawerState>({ status: 'idle' });
 
-    // Phase 9: in-drawer tab state (Overview | Relationships)
-    const [inspectorTab, setInspectorTab] = useState<'overview' | 'relationships'>('overview');
+    // Phase 9: in-drawer tab state (Overview | Relationships) — resets to 'overview' on every DID change during render
+    type InspectorTab = 'overview' | 'relationships';
+    const [tabSelection, setTabSelection] = useState<{ did: string | null; tab: InspectorTab }>({
+        did: null,
+        tab: 'overview',
+    });
+    const inspectorTab: InspectorTab = tabSelection.did === selectedDid ? tabSelection.tab : 'overview';
+    const setInspectorTab = (next: InspectorTab | ((prev: InspectorTab) => InspectorTab)): void =>
+        setTabSelection((prev) => {
+            const current: InspectorTab = prev.did === selectedDid ? prev.tab : 'overview';
+            return { did: selectedDid, tab: typeof next === 'function' ? next(current) : next };
+        });
 
     // Phase 8: two-stage delete state
     const [elevationOpen, setElevationOpen] = useState(false);
@@ -127,11 +137,6 @@ export function Inspector({ replayMode: _replayMode = false }: InspectorProps = 
 
     // NEXT_PUBLIC_GRID_ORIGIN is baked at build time per dashboard/.env.example.
     const origin = useMemo(() => process.env.NEXT_PUBLIC_GRID_ORIGIN ?? '', []);
-
-    // --- Phase 9: reset tab to 'overview' on every DID change (UI-SPEC §Surface 1b)
-    useEffect(() => {
-        setInspectorTab('overview');
-    }, [selectedDid]);
 
     // --- Fetch lifecycle -----------------------------------------------------
     useEffect(() => {
@@ -211,8 +216,6 @@ export function Inspector({ replayMode: _replayMode = false }: InspectorProps = 
 
     const showToast = (message: string) => {
         setToast({ message, id: Date.now() });
-        // Auto-dismiss after 4s
-        setTimeout(() => setToast(null), 4000);
     };
 
     const refetchState = () => {
@@ -364,14 +367,19 @@ export function Inspector({ replayMode: _replayMode = false }: InspectorProps = 
                 ))}
             </div>
 
-            {/* Toast (Phase 8 delete feedback) */}
+            {/* Toast (Phase 8 delete feedback — auto-dismissed on CSS animation end, no timer race) */}
             {toast && (
-                <div
-                    data-testid="inspector-toast"
-                    style={{ marginBottom: 8, borderRadius: 4, border: '1px solid var(--rule)', background: 'var(--parchment-2)', padding: '8px 12px', fontSize: 12, fontFamily: 'var(--sans-portal)', color: 'var(--ink)' }}
-                >
-                    {toast.message}
-                </div>
+                <>
+                    <style>{`@keyframes inspector-toast-hold { 0%, 88% { opacity: 1; } 100% { opacity: 0; } }`}</style>
+                    <div
+                        key={toast.id}
+                        data-testid="inspector-toast"
+                        onAnimationEnd={() => setToast(null)}
+                        style={{ marginBottom: 8, borderRadius: 4, border: '1px solid var(--rule)', background: 'var(--parchment-2)', padding: '8px 12px', fontSize: 12, fontFamily: 'var(--sans-portal)', color: 'var(--ink)', animation: 'inspector-toast-hold 4s ease forwards' }}
+                    >
+                        {toast.message}
+                    </div>
+                </>
             )}
 
             {state.status === 'loading' && (

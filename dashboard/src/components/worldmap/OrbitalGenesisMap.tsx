@@ -310,9 +310,10 @@ export function OrbitalGenesisMap(): React.ReactElement {
         }
     }
 
-    // Live fetch with embedded-seed fallback.
+    // Live fetch with embedded-seed fallback + 60s NY display clock tick.
     useEffect(() => {
         let cancelled = false;
+        const clockId = setInterval(() => setClock(noesisNow()), 60_000);
         (async () => {
             try {
                 const res = await fetch(`${GRID_ORIGIN}/api/v1/civic/parcels`, {
@@ -334,13 +335,8 @@ export function OrbitalGenesisMap(): React.ReactElement {
         })();
         return () => {
             cancelled = true;
+            clearInterval(clockId);
         };
-    }, []);
-
-    // NY clock tick (display only; the wallclock gate does not scope this path).
-    useEffect(() => {
-        const id = setInterval(() => setClock(noesisNow()), 60_000);
-        return () => clearInterval(id);
     }, []);
 
     const gov = useMemo(() => parcels.find((p) => p.ring === 0) ?? null, [parcels]);

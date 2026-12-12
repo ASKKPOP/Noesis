@@ -1,19 +1,23 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useId } from 'react';
 import Link from 'next/link';
+import useSWR from 'swr';
 import { STEP_DONE, steps, type HelpProgress } from '@/lib/help-content';
 
 export default function GuidePage() {
-  const [progress, setProgress] = useState<HelpProgress | null>(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    fetch('/api/v1/portal/human/me/progress', { credentials: 'include' })
-      .then(r => r.ok ? r.json() : null)
-      .then((data: HelpProgress | null) => setProgress(data))
-      .catch(() => setProgress(null))
-      .finally(() => setLoading(false));
-  }, []);
+  const instanceId = useId();
+  const { data: progress = null, isLoading: loading } = useSWR<HelpProgress | null>(
+    ['portal-help-guide-progress', instanceId],
+    async () => {
+      try {
+        const r = await fetch('/api/v1/portal/human/me/progress', { credentials: 'include' });
+        return r.ok ? ((await r.json()) as HelpProgress) : null;
+      } catch {
+        return null;
+      }
+    },
+    { revalidateOnFocus: false, shouldRetryOnError: false },
+  );
 
   const completedCount = progress
     ? steps.filter(s => STEP_DONE[s.mark](progress)).length

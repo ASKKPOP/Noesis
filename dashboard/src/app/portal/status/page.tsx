@@ -13,7 +13,8 @@
  * A read the Grid does not answer is shown as unanswered, never filled in.
  */
 
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { useId, type CSSProperties, type ReactNode } from 'react';
+import useSWR from 'swr';
 import { fetchRoster, type EconomyResult, type RosterResponse } from '@/lib/api/economy';
 import { InsideGridNotice } from '@/components/immigration/InsideGridNotice';
 import {
@@ -234,48 +235,34 @@ function vitalRows(health: GridHealth | null, status: GridStatus | null): { name
 }
 
 export default function StatusPage() {
-    const [snap, setSnap] = useState<Snapshot | null>(null);
-
-    useEffect(() => {
-        let cancelled = false;
-        let controller: AbortController | undefined;
-
-        const poll = async () => {
-            controller = new AbortController();
-            const { signal } = controller;
+    const instanceId = useId();
+    const { data: snap = null } = useSWR<Snapshot>(
+        ['portal-project-status', instanceId],
+        async () => {
             // A rejected read (AbortError, or anything unexpected) is just "no answer".
             const settle = <T,>(p: Promise<{ ok: true; data: T } | { ok: false }>): Promise<T | null> =>
                 p.then((r) => (r.ok ? r.data : null), () => null);
 
             const rosterRead: Promise<EconomyResult<RosterResponse> | null> =
-                fetchRoster(process.env.NEXT_PUBLIC_GRID_ORIGIN ?? '', signal).catch(() => null);
+                fetchRoster(process.env.NEXT_PUBLIC_GRID_ORIGIN ?? '').catch(() => null);
             const [health, status, map, rosterResult] = await Promise.all([
-                settle(fetchGridHealth(signal)),
-                settle(fetchGridStatus(signal)),
-                settle(fetchSystemMap(signal)),
+                settle(fetchGridHealth()),
+                settle(fetchGridStatus()),
+                settle(fetchSystemMap()),
                 rosterRead,
             ]);
             const roster = rosterResult && rosterResult.ok ? rosterResult.data : null;
             const rosterRefused = !!rosterResult && !rosterResult.ok && rosterResult.error.kind === 'immigration_required';
-            if (cancelled) return;
-            setSnap({
+            return {
                 health,
                 status,
                 map,
                 phases: roster ? countByLifecyclePhase(roster.nous) : null,
                 rosterRefused,
-            });
-        };
-
-        void poll();
-        const id = setInterval(() => void poll(), POLL_MS);
-
-        return () => {
-            cancelled = true;
-            controller?.abort();
-            clearInterval(id);
-        };
-    }, []);
+            };
+        },
+        { refreshInterval: POLL_MS, revalidateOnFocus: false, shouldRetryOnError: false },
+    );
 
     const { tone, text } = banner(snap);
     const gridName = snap?.status?.name ?? snap?.map?.grid_name;

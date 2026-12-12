@@ -1,5 +1,6 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useId, useState } from 'react';
+import useSWR from 'swr';
 import { InsideGridNotice } from '@/components/immigration/InsideGridNotice';
 import { isImmigrationRequiredError, throwIfRefused } from '@/lib/immigration-refusal';
 
@@ -62,46 +63,48 @@ function LoreRow({ entry, isLast }: { entry: LoreEntry; isLast: boolean }) {
 }
 
 export default function LoreTab({ nousId }: LoreTabProps) {
-    const [entries, setEntries] = useState<LoreEntry[]>([]);
-    const [cursor, setCursor] = useState<number | null>(null);
-    const [hasMore, setHasMore] = useState(false);
-    const [loading, setLoading] = useState(true);
-    /** D-V3-48: refused at the border (immigration_required). */
-    const [refused, setRefused] = useState(false);
-
+    const instanceId = useId();
     const gridBase = process.env.NEXT_PUBLIC_GRID_ORIGIN ?? 'http://localhost:8080';
+    const [paged, setPaged] = useState<{ nousId: string; extra: LoreEntry[]; nextCursor: number | null | undefined }>({
+        nousId,
+        extra: [],
+        nextCursor: undefined,
+    });
 
-    useEffect(() => {
-        setLoading(true);
-        fetch(`${gridBase}/api/v1/portal/nous/${nousId}/lore`, { credentials: 'include' })
-            .then(async (r) => { await throwIfRefused(r); return r.ok ? r.json() : { entries: [], cursor: null }; })
-            .then((data: { entries: LoreEntry[]; cursor?: number | null }) => {
-                setEntries(data.entries ?? []);
-                if (data.cursor != null) {
-                    setCursor(data.cursor);
-                    setHasMore(true);
-                } else {
-                    setCursor(null);
-                    setHasMore(false);
-                }
-            })
-            .catch((e) => { setRefused(isImmigrationRequiredError(e)); setEntries([]); })
-            .finally(() => setLoading(false));
-    }, [nousId, gridBase]);
+    const { data, isLoading: loading } = useSWR<{ entries: LoreEntry[]; cursor: number | null; refused: boolean }>(
+        ['portal-nous-lore', instanceId, nousId, gridBase],
+        async () => {
+            try {
+                const r = await fetch(`${gridBase}/api/v1/portal/nous/${nousId}/lore`, { credentials: 'include' });
+                await throwIfRefused(r);
+                const payload: { entries?: LoreEntry[]; cursor?: number | null } = r.ok ? await r.json() : { entries: [], cursor: null };
+                return { entries: payload.entries ?? [], cursor: payload.cursor ?? null, refused: false };
+            } catch (e) {
+                return { entries: [], cursor: null, refused: isImmigrationRequiredError(e) };
+            }
+        },
+        { revalidateOnFocus: false, shouldRetryOnError: false },
+    );
+
+    const activePaged = paged.nousId === nousId ? paged : { nousId, extra: [], nextCursor: undefined };
+    const entries = [...(data?.entries ?? []), ...activePaged.extra];
+    const cursor = activePaged.nextCursor !== undefined ? activePaged.nextCursor : (data?.cursor ?? null);
+    const hasMore = cursor != null;
+    const refused = data?.refused ?? false;
 
     function loadMore() {
         if (!cursor) return;
         fetch(`${gridBase}/api/v1/portal/nous/${nousId}/lore?cursor=${cursor}`, { credentials: 'include' })
             .then(r => r.ok ? r.json() : { entries: [], cursor: null })
-            .then((data: { entries: LoreEntry[]; cursor?: number | null }) => {
-                setEntries(prev => [...prev, ...(data.entries ?? [])]);
-                if (data.cursor != null) {
-                    setCursor(data.cursor);
-                    setHasMore(true);
-                } else {
-                    setCursor(null);
-                    setHasMore(false);
-                }
+            .then((more: { entries?: LoreEntry[]; cursor?: number | null }) => {
+                setPaged((prev) => {
+                    const baseExtra = prev.nousId === nousId ? prev.extra : [];
+                    return {
+                        nousId,
+                        extra: [...baseExtra, ...(more.entries ?? [])],
+                        nextCursor: more.cursor ?? null,
+                    };
+                });
             })
             .catch(() => null);
     }

@@ -67,7 +67,7 @@ one exists.
    inline-id-regex 201, react-use-effect 119, type-escape 553, suppression 109, ui-timer 21. Each
    failure message tells the agent what to do instead. **Updated 2026-12-12:** inline-id-regex 0,
    type-escape 0, suppression 0 (zero across `dashboard/src`, `grid/src`, `protocol/src`, and
-   `brain/src`), react-use-effect 70, ui-timer 11.
+   `brain/src`), react-use-effect 37, ui-timer 7.
 3. **`grid/src/util/id-patterns.ts`** is the single home for id regexes. `civic/blueprint.ts` was
    migrated (same lowercase pattern, no behaviour change).
 

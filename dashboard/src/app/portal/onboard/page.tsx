@@ -84,7 +84,14 @@ function PortalOnboardPage() {
             <div style={{ position: 'relative', zIndex: 2, width: '100%', maxWidth: 520 }}>
                 <WizardStepIndicator currentStep={step} />
                 {step === 1 && <StepWelcome onContinue={() => setStep(2)} />}
-                {step === 2 && <StepRegistrationGuide onContinue={() => setStep(3)} />}
+                {step === 2 && (
+                    <StepRegistrationGuide
+                        onContinue={() => {
+                            setCurrentDistrict(DISTRICT_ORDER[0] ?? null);
+                            setStep(3);
+                        }}
+                    />
+                )}
                 {step === 3 && (
                     <StepWorldTour
                         districtOrder={DISTRICT_ORDER}

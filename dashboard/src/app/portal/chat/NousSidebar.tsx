@@ -2,7 +2,8 @@
 
 import { InsideGridNotice } from '@/components/immigration/InsideGridNotice';
 import { responseIsRefusal } from '@/lib/immigration-refusal';
-import { useState, useEffect } from 'react';
+import { useId } from 'react';
+import useSWR from 'swr';
 import NousCard, { type NousRosterEntry } from './NousCard';
 
 interface NousSidebarProps {
@@ -20,39 +21,43 @@ const NOUS_IDS = ['sophia', 'hermes', 'themis'] as const;
 
 const gridBase = process.env.NEXT_PUBLIC_GRID_ORIGIN ?? 'http://localhost:8080';
 
+type RosterState = {
+    statusMap: Record<string, 'online' | 'busy' | 'offline'>;
+    refused: boolean;
+};
+
+const OFFLINE_ROSTER: Record<string, 'online' | 'busy' | 'offline'> = {
+    sophia: 'offline',
+    hermes: 'offline',
+    themis: 'offline',
+};
+
 export default function NousSidebar({ selectedNousId, onSelect }: NousSidebarProps) {
-    const [rosterStatus, setRosterStatus] = useState<Record<string, 'online' | 'busy' | 'offline'>>({
-        sophia: 'offline',
-        hermes: 'offline',
-        themis: 'offline',
-    });
-
-    const [refused, setRefused] = useState(false);
-
-    useEffect(() => {
-        let cancelled = false;
-        fetch(`${gridBase}/api/v1/grid/nous`, { credentials: 'include' })
-            .then(async (r) => {
+    const instanceId = useId();
+    const { data } = useSWR<RosterState>(
+        ['portal-chat-nous-roster', instanceId],
+        async () => {
+            try {
+                const r = await fetch(`${gridBase}/api/v1/grid/nous`, { credentials: 'include' });
                 // D-V3-48: refused at the border — say so; the cards stay offline.
-                if (await responseIsRefusal(r)) { if (!cancelled) setRefused(true); return []; }
-                return r.ok ? r.json() : [];
-            })
-            .then((data: Array<{ id: string; status: string }>) => {
-                if (cancelled) return;
-                const statusMap: Record<string, 'online' | 'busy' | 'offline'> = {};
-                for (const entry of data) {
-                    const s = entry.status as 'online' | 'busy' | 'offline';
+                if (await responseIsRefusal(r)) return { statusMap: OFFLINE_ROSTER, refused: true };
+                const rows: Array<{ id: string; status: string }> = r.ok ? await r.json() : [];
+                const statusMap: Record<string, 'online' | 'busy' | 'offline'> = { ...OFFLINE_ROSTER };
+                for (const entry of rows) {
+                    const s = entry.status;
                     if (entry.id && (s === 'online' || s === 'busy' || s === 'offline')) {
                         statusMap[entry.id] = s;
                     }
                 }
-                if (Object.keys(statusMap).length > 0) {
-                    setRosterStatus(prev => ({ ...prev, ...statusMap }));
-                }
-            })
-            .catch(() => {/* fallback: keep all offline */});
-        return () => { cancelled = true; };
-    }, []);
+                return { statusMap, refused: false };
+            } catch {
+                return { statusMap: OFFLINE_ROSTER, refused: false };
+            }
+        },
+        { revalidateOnFocus: false, shouldRetryOnError: false },
+    );
+    const rosterStatus = data?.statusMap ?? OFFLINE_ROSTER;
+    const refused = data?.refused ?? false;
 
     const nousEntries: NousRosterEntry[] = NOUS_IDS.map(id => ({
         id,

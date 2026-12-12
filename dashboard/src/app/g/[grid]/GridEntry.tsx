@@ -1,7 +1,8 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { useEffect, useState } from 'react';
+import { useId } from 'react';
+import useSWR from 'swr';
 import type { PortalGrid } from '@/components/worldmap/grid-picker';
 import { gridEntryState } from '@/lib/grid-host';
 import GridIdentity from './GridIdentity';
@@ -27,21 +28,22 @@ const link = (primary: boolean): React.CSSProperties => ({
 });
 
 export default function GridEntry({ gridId }: { gridId: string }): React.ReactElement {
+    const instanceId = useId();
     // undefined = loading, null = the Grid registry could not be reached.
-    const [grids, setGrids] = useState<PortalGrid[] | null | undefined>(undefined);
-
-    useEffect(() => {
-        let cancelled = false;
-        (async () => {
+    const { data: grids } = useSWR<PortalGrid[] | null>(
+        ['grid-entry-portal-grids', instanceId],
+        async () => {
             try {
                 const res = await fetch(`${GRID_ORIGIN}/api/v1/portal/grids`, { cache: 'no-store', credentials: 'include' });
-                if (!res.ok) throw new Error(`grids ${res.status}`);
+                if (!res.ok) return null;
                 const payload = (await res.json()) as { grids?: PortalGrid[] };
-                if (!cancelled) setGrids(Array.isArray(payload.grids) ? payload.grids : null);
-            } catch { if (!cancelled) setGrids(null); }
-        })();
-        return () => { cancelled = true; };
-    }, []);
+                return Array.isArray(payload.grids) ? payload.grids : null;
+            } catch {
+                return null;
+            }
+        },
+        { revalidateOnFocus: false, shouldRetryOnError: false },
+    );
 
     const state = gridEntryState(grids, gridId);
 

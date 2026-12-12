@@ -7,9 +7,10 @@
  */
 
 import dynamic from 'next/dynamic';
-import { useEffect, useState } from 'react';
+import { useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import useSWR from 'swr';
 
 const CyberGridBg = dynamic(() => import('@/components/portal/CyberGrid'), { ssr: false });
 
@@ -42,39 +43,46 @@ const cardStyle: React.CSSProperties = {
 };
 
 function ApplyGenesisPage() {
+    const instanceId = useId();
     const router = useRouter();
-    const [loading, setLoading] = useState(true);
-    const [oathText, setOathText] = useState('');
-    const [application, setApplication] = useState<ApplicationInfo>(null);
+    const [submittedApp, setApplication] = useState<ApplicationInfo | undefined>(undefined);
     const [oathAccepted, setOathAccepted] = useState(false);
     const [statement, setStatement] = useState('');
     const [submitting, setSubmitting] = useState(false);
-    const [error, setError] = useState<string | null>(null);
+    const [submitError, setError] = useState<string | null>(null);
 
-    useEffect(() => {
-        let cancelled = false;
-        (async () => {
+    const { data: initial, isLoading: loading } = useSWR<{
+        oathText: string;
+        application: ApplicationInfo;
+        loadError: string | null;
+    }>(
+        ['portal-civic-application', instanceId],
+        async () => {
             try {
                 const res = await fetch(`${GRID_BASE}/api/v1/portal/civic/application`, {
                     credentials: 'include',
                 });
                 if (res.status === 401) {
                     router.replace('/portal/auth');
-                    return;
+                    return { oathText: '', application: null, loadError: null };
                 }
                 if (!res.ok) throw new Error('unavailable');
-                const data = await res.json() as { oath_text: string; application: ApplicationInfo };
-                if (cancelled) return;
-                setOathText(data.oath_text);
-                setApplication(data.application);
+                const data = (await res.json()) as { oath_text: string; application: ApplicationInfo };
+                return { oathText: data.oath_text, application: data.application, loadError: null };
             } catch {
-                if (!cancelled) setError('The registration service is unavailable right now — please try again later.');
-            } finally {
-                if (!cancelled) setLoading(false);
+                return {
+                    oathText: '',
+                    application: null,
+                    loadError: 'The registration service is unavailable right now — please try again later.',
+                };
             }
-        })();
-        return () => { cancelled = true; };
-    }, [router]);
+        },
+        { revalidateOnFocus: false, shouldRetryOnError: false },
+    );
+
+    const oathText = initial?.oathText ?? '';
+    const application = submittedApp !== undefined ? submittedApp : (initial?.application ?? null);
+    const error = submitError ?? initial?.loadError ?? null;
 
     async function handleSubmit(e: React.FormEvent) {
         e.preventDefault();

@@ -12,6 +12,7 @@
  * live fetch. Mounted ssr:false (WebGL is client-only).
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
+import useSWR from 'swr';
 import { GENESIS_SEED, type ParcelFeedEntry } from './OrbitalGenesisMap';
 import { mountOrbitalStation, type OrbitalHandle, type OrbitalObjectEntry } from './orbital-station-scene';
 import { mountOrbitalBevy, rendererChoice, type OrbitalRenderer } from './orbital-bevy';
@@ -66,8 +67,20 @@ export function OrbitalStation3D({ portal = false, backHref }: { portal?: boolea
     // The Grid whose description is open: set when the map zooms to a Grid.
     const [described, setDescribed] = useState<string | null>(null);
     const [clock, setClock] = useState(nyClock);
-    const [recMsg, setRecMsg] = useState<string | null>(null);
-    const [grids, setGrids] = useState<PortalGrid[] | null>(null);
+    const [recToast, setRecToast] = useState<{ msg: string; id: number } | null>(null);
+    const showRecMsg = (msg: string): void => setRecToast({ msg, id: Date.now() });
+    // The Grid registry — which Grids exist, and which are private / locked for this viewer (D-V3-41).
+    const { data: loadedGrids } = useSWR<PortalGrid[] | null>(
+        'orbital-portal-grids',
+        async () => {
+            const res = await fetch(`${GRID_ORIGIN}/api/v1/portal/grids`, { cache: 'no-store', credentials: 'include' });
+            if (!res.ok) return null;
+            const payload = (await res.json()) as { grids?: PortalGrid[] };
+            return Array.isArray(payload.grids) ? payload.grids : null;
+        },
+        { revalidateOnMount: true, dedupingInterval: 0, revalidateOnFocus: false, shouldRetryOnError: false },
+    );
+    const grids = loadedGrids ?? null;
     // The Grid's zone set (D-V3-40). The six-zone template is the offline fallback.
     const [zones, setZones] = useState<readonly GridZoneView[]>(TEMPLATE_ZONES);
     // English until the browser is read (the page is prerendered in English).
@@ -80,17 +93,11 @@ export function OrbitalStation3D({ portal = false, backHref }: { portal?: boolea
     // The Grid's Nous: who they are and which region each is in (no balances).
     const [nous, setNous] = useState<NousView[]>([]);
     const nousRef = useRef<NousView[]>([]);
-    useEffect(() => { nousRef.current = nous; }, [nous]);
+    nousRef.current = nous;
     // Which renderer draws the station (null until one has mounted).
     const [renderer, setRenderer] = useState<OrbitalRenderer | null>(null);
     const [lang, setLang] = useState<Lang>('en');
     const t = translator(lang);
-
-    useEffect(() => {
-        let saved: string | null = null;
-        try { saved = window.localStorage.getItem(LANG_KEY); } catch { /* storage blocked — use the browser's language */ }
-        setLang(pickLang(saved, navigator.languages ?? []));
-    }, []);
     const chooseLang = (next: Lang): void => {
         setLang(next);
         try { window.localStorage.setItem(LANG_KEY, next); } catch { /* storage blocked — the choice lasts for this visit */ }
@@ -100,11 +107,15 @@ export function OrbitalStation3D({ portal = false, backHref }: { portal?: boolea
     const sceneState = useRef({ parcels: GENESIS_SEED, zones: TEMPLATE_ZONES as readonly GridZoneView[], objects: [] as OrbitalObjectEntry[] });
     sceneState.current = { parcels, zones, objects };
 
-    // Mount the scene once (WebGL — client only): Bevy/WASM (option C, viz-rs), or the
-    // three.js scene when Bevy cannot run here or `?renderer=three` asks for it.
+    // Mount the scene once (WebGL — client only), initialize saved language, and run the 60s clock tick.
     useEffect(() => {
+        let saved: string | null = null;
+        try { saved = window.localStorage.getItem(LANG_KEY); } catch { /* storage blocked — use the browser's language */ }
+        setLang(pickLang(saved, navigator.languages ?? []));
+        const clockId = setInterval(() => setClock(nyClock()), 60000);
+
         const canvas = canvasRef.current;
-        if (!canvas) return;
+        if (!canvas) return () => clearInterval(clockId);
         let cancelled = false;
         const opts = { onPick: setPicked, onFocusLabel: setFocusLabel, onFocusGrid: (name: string) => { setActiveGrid(name); setDescribed(name); } };
         const attach = (h: OrbitalHandle, kind: OrbitalRenderer): void => {
@@ -117,7 +128,7 @@ export function OrbitalStation3D({ portal = false, backHref }: { portal?: boolea
         const three = (): void => { if (!cancelled) attach(mountOrbitalStation(canvas, opts), 'three'); };
         if (rendererChoice(window.location.search) === 'three') three();
         else mountOrbitalBevy(canvas, opts, three).then((h) => { if (cancelled) h.dispose(); else attach(h, 'bevy'); }).catch(three);
-        return () => { cancelled = true; handleRef.current?.dispose(); handleRef.current = null; };
+        return () => { cancelled = true; clearInterval(clockId); handleRef.current?.dispose(); handleRef.current = null; };
     }, []);
 
     // Live parcels — the same source of truth the Nous act on. Seed = offline fallback.
@@ -160,12 +171,11 @@ export function OrbitalStation3D({ portal = false, backHref }: { portal?: boolea
         } catch { /* unreachable — the roster keeps what it last had */ }
     }, []);
 
-    useEffect(() => { void loadParcels(); void loadZones(); void loadObjects(); void loadNous(); }, [loadParcels, loadZones, loadObjects, loadNous]);
-
-    // The scene feed (D-V3-43): what has happened in the Grid, as it happens. Each new
-    // event is listed, pulses the place it happened, and makes the map re-read whatever
+    // The scene feed (D-V3-43): load initial world state and poll what has happened in the Grid.
+    // Each new event is listed, pulses the place it happened, and makes the map re-read whatever
     // it changed. The first answer is recent history: listed, but not replayed.
     useEffect(() => {
+        void loadParcels(); void loadZones(); void loadObjects(); void loadNous();
         let stopped = false;
         let cursor: number | null = null;
         const ask = async (): Promise<void> => {
@@ -198,49 +208,34 @@ export function OrbitalStation3D({ portal = false, backHref }: { portal?: boolea
         return () => { stopped = true; clearInterval(id); };
     }, [loadParcels, loadObjects, loadZones, loadNous]);
 
-    // The Grid registry — which Grids exist, and which are private / locked for this
-    // viewer (D-V3-41). Session cookie included so a member sees their Grid unlocked.
     useEffect(() => {
-        let cancelled = false;
-        (async () => {
-            try {
-                const res = await fetch(`${GRID_ORIGIN}/api/v1/portal/grids`, { cache: 'no-store', credentials: 'include' });
-                if (!res.ok) return;
-                const payload = (await res.json()) as { grids?: PortalGrid[] };
-                if (!cancelled && Array.isArray(payload.grids)) setGrids(payload.grids);
-            } catch { /* registry unreachable — the picker keeps the scene's own Grids */ }
-        })();
-        return () => { cancelled = true; };
-    }, []);
-
-    useEffect(() => { handleRef.current?.setParcels(parcels); }, [parcels]);
-    useEffect(() => { handleRef.current?.setObjects(objects); }, [objects]);
-    useEffect(() => { handleRef.current?.setZones(zones); }, [zones]);
-    useEffect(() => { const id = setInterval(() => setClock(nyClock()), 60000); return () => clearInterval(id); }, []);
+        handleRef.current?.setParcels(parcels);
+        handleRef.current?.setObjects(objects);
+        handleRef.current?.setZones(zones);
+    }, [parcels, objects, zones]);
 
     const entries = pickerEntries(grids);
     const activeEntry = entries.find((e) => e.name === activeGrid);
     const focus = (e: PickerEntry): void => {
         handleRef.current?.focusGrid(e.name); setActiveGrid(e.name); setDescribed(e.name);
-        if (e.locked) { setRecMsg(t('toastPrivate', { name: e.name })); setTimeout(() => setRecMsg(null), 4500); }
+        if (e.locked) showRecMsg(t('toastPrivate', { name: e.name }));
     };
 
     // Join-a-Grid S3 — a signed-in User recommends the focused Grid to their owned Nous.
     // Advisory: the Nous reads it and decides. Server resolves which Nous from the session.
     const recommend = async (): Promise<void> => {
-        setRecMsg(t('recommending'));
+        setRecToast({ msg: t('recommending'), id: Date.now() });
         try {
             const res = await fetch(`${GRID_ORIGIN}/api/v1/portal/grid-recommendations`, {
                 method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' },
                 body: JSON.stringify({ grid_id: activeGrid.toLowerCase() }),
             });
             const j = (await res.json().catch(() => ({}))) as { recommended_to?: number; error?: string };
-            if (res.status === 401) setRecMsg(t('signInToRecommend'));
-            else if (res.ok) setRecMsg(t('recommended', { name: activeGrid, n: j.recommended_to ?? 0 }));
-            else if (j.error === 'no_owned_nous') setRecMsg(t('noOwnedNous'));
-            else setRecMsg(t('couldNotRecommend'));
-        } catch { setRecMsg(t('couldNotRecommend')); }
-        setTimeout(() => setRecMsg(null), 4500);
+            if (res.status === 401) showRecMsg(t('signInToRecommend'));
+            else if (res.ok) showRecMsg(t('recommended', { name: activeGrid, n: j.recommended_to ?? 0 }));
+            else if (j.error === 'no_owned_nous') showRecMsg(t('noOwnedNous'));
+            else showRecMsg(t('couldNotRecommend'));
+        } catch { showRecMsg(t('couldNotRecommend')); }
     };
 
     const isFuture = (p: ParcelFeedEntry | null): boolean => !!p && p.future === true;
@@ -320,8 +315,15 @@ export function OrbitalStation3D({ portal = false, backHref }: { portal?: boolea
             </div>
 
             {/* Join-a-Grid S3 — recommendation feedback toast */}
-            {recMsg && (
-                <div style={{ ...hud, bottom: 104, left: '50%', transform: 'translateX(-50%)', background: 'rgba(2,6,16,.9)', border: '1px solid rgba(127,224,160,.35)', borderRadius: 999, padding: '6px 14px', fontSize: 11, color: '#7fe0a0', backdropFilter: 'blur(14px)', whiteSpace: 'nowrap' }}>{recMsg}</div>
+            {recToast && (
+                <>
+                    <style>{`@keyframes orbital-toast-hold { 0%, 88% { opacity: 1; } 100% { opacity: 0; } }`}</style>
+                    <div
+                        key={recToast.id}
+                        onAnimationEnd={() => setRecToast(null)}
+                        style={{ ...hud, bottom: 104, left: '50%', transform: 'translateX(-50%)', background: 'rgba(2,6,16,.9)', border: '1px solid rgba(127,224,160,.35)', borderRadius: 999, padding: '6px 14px', fontSize: 11, color: '#7fe0a0', backdropFilter: 'blur(14px)', whiteSpace: 'nowrap', animation: 'orbital-toast-hold 4.5s ease forwards' }}
+                    >{recToast.msg}</div>
+                </>
             )}
 
             {/* top right: the language switch, then the Portal entry links or the way back */}

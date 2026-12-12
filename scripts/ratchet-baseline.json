@@ -1,7 +1,7 @@
 {
     "inline-id-regex": 0,
-    "react-use-effect": 70,
+    "react-use-effect": 37,
     "type-escape": 0,
     "suppression": 0,
-    "ui-timer": 11
+    "ui-timer": 7
 }

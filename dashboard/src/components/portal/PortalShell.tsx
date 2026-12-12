@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { PortalSidebar } from './PortalSidebar';
@@ -78,11 +78,11 @@ export function PortalShell({ children }: { children: ReactNode }) {
     const pathname = usePathname() ?? '/portal';
     const router = useRouter();
     const { currentUser } = useHumanAuthStore();
-    const [menuOpen, setMenuOpen] = useState(false);
+    const [menuOpenAtPath, setMenuOpenAtPath] = useState<string | null>(null);
+    // Close the rail sheet automatically whenever the route changes (Pitfall 6 — derived during render)
+    const menuOpen = menuOpenAtPath === pathname;
     const embedded = useEmbeddedPortal();
     const [mode] = usePortalMode();
-    // Close the rail sheet when the person navigates to a new route (Pitfall 6)
-    useEffect(() => { setMenuOpen(false); }, [pathname]);
 
     // Auth and onboard pages are full-screen — no rail or top bar.
     if (pathname === '/portal/auth' || pathname === '/portal/onboard') {
@@ -108,16 +108,16 @@ export function PortalShell({ children }: { children: ReactNode }) {
 
     return (
         <div className="portal-theme flex h-screen flex-col overflow-hidden" data-portal-mode={mode} style={{ background: 'var(--vellum)' }}>
-            <PortalHeader onMenuOpen={() => setMenuOpen(true)} />
+            <PortalHeader onMenuOpen={() => setMenuOpenAtPath(pathname)} />
             <div className="flex flex-1 overflow-hidden" style={{ minHeight: 0 }}>
-                <PortalSidebar isOpen={menuOpen} onClose={() => setMenuOpen(false)} />
+                <PortalSidebar isOpen={menuOpen} onClose={() => setMenuOpenAtPath(null)} />
                 <main className="portal-main flex-1 overflow-y-auto" style={{ background: 'var(--vellum)', minWidth: 0 }}>
                     <SectionTabs pathname={pathname} />
                     {children}
                     <PortalFooter />
                 </main>
             </div>
-            {currentUser && <MobileTabs pathname={pathname} onMore={() => setMenuOpen(true)} />}
+            {currentUser && <MobileTabs pathname={pathname} onMore={() => setMenuOpenAtPath(pathname)} />}
         </div>
     );
 }
