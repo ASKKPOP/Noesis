@@ -80,6 +80,32 @@
     <tr><td>fast-check + proptest</td><td><code>crew-detail.property.test.ts</code> (5 × 1,000) + <code>crew-layout-parity.test.ts</code> + <code>viz-rs</code> <code>city_kinds_in_their_box</code> &amp; <code>tests/parity.rs</code> (17/17)</td><td>2 seeds (101, 202)</td><td>shifted light-strip coordinate caught by PBT &amp; parity</td></tr>
   </table>
 
+  <h2>studio — 2026-12-11 · Owner inspection verdicts in Portal Inbox &amp; unified naming (audit C7 &amp; C9, P-INBOX-01)</h2>
+  <p class="sub">Operator: “after finish then do D”. Class B for C7 (read-only overview extension + pure inbox aggregation; TLA+ N/A per V-9.2) and Class C for C9 (copy/label unification; V-9.1). Branch <code>fix/c7-c9-owner-verdicts-naming</code>.</p>
+  <ul>
+    <li><b>What was wrong</b>: build-job inspection verdicts (pass, fail, or returned for revision) on a person's Nous were shown nowhere on the Portal (C7), and human citizenship vs Nous registration labels still mixed "Registrations", "Applicant", and "Spawn Your Nous" (C9).</li>
+    <li><b>Fixed</b>: extended <code>GET /api/v1/portal/me/overview</code> to query <code>procurement_contracts</code> for the owner's Nous Civic-DIDs and map verdicts back to <code>nous_did</code>, feeding them into <code>buildInboxItems</code> on <code>/portal/notifications</code>; unified C9 labels ("Citizenship applications", "Person (hash)", "Citizenship approved", "Register a Nous") and updated the <code>/system</code> missing-route catch-all to "No such page". Synced <code>wiki/2-concepts/city/portal.md</code>.</li>
+  </ul>
+  <table>
+    <tr><th>V-11 leg</th><th>What and bounds</th><th>Runs</th><th>Shown able to fail</th></tr>
+    <tr><td>TLA+</td><td>N/A (V-9.2, stateless read + pure aggregation)</td><td>—</td><td>—</td></tr>
+    <tr><td>Lean 4 (v4.15.0)</td><td><code>Verification/PortalInbox.lean</code>: <code>inbox_count_exact</code>, <code>inbox_empty_iff</code>, <code>inbox_rejected_shows_reason</code>, <code>inbox_inspection_shows_note</code>, <code>inbox_ticket_replies</code>; standard axioms only</td><td>2 clean</td><td>dropping <code>i.note.isSome</code> in <code>inspToItem</code> breaks <code>inbox_inspection_shows_note</code></td></tr>
+    <tr><td>fast-check + Vitest</td><td><code>portal-inbox.property.test.ts</code> (2,000 triples/seed) + <code>portal-overview-route.test.ts</code> (4) + <code>notifications/page.test.tsx</code> (3) + full dashboard suite</td><td>2 seeds (101, 202)</td><td>dropping inspection note from <code>detail</code> caught by PBT</td></tr>
+  </table>
+
+  <h2>studio — 2026-12-11 · One Brain-key panel on Nous &amp; Brain keys, "Brain key" support subject, and expandable Portal help ticket threads (audit C5 &amp; C7, P-BRAINKEYUI-01)</h2>
+  <p class="sub">Operator: “after finish then do D”. Class B (pure key-state classification; TLA+ N/A per V-9.2). Branch <code>fix/c5-brain-key-panel</code>.</p>
+  <ul>
+    <li><b>What was wrong</b>: Brain keys had two near-identical forms forcing the operator to guess the case and paste the Nous ID, owners had no dedicated support subject to send a Brain key code, and <code>/portal/help/contact</code> listed ticket headers without opening their thread.</li>
+    <li><b>Fixed</b>: added pure <code>classifyBrainKey</code> / <code>canSubmitBrainKey</code> (<code>dashboard/src/lib/brain-key-decision.ts</code>) and unified <code>NousBrainKeyPanel</code> on <code>/system/grid/nous/[did]</code> and <code>/system/portal-manager/brain-keys</code> (listing live tokens &amp; allowances from <code>GET /api/v1/grid-manager/brain-keys</code>); added <code>"Brain key"</code> to <code>supportSubjects</code> (served to Nous for Mac via <code>/portal/help/content.json</code>) and Grid <code>VALID_SUBJECTS</code>; made <code>/portal/help/contact</code> open ticket threads via SWR (1 fewer <code>useEffect</code>, ratchet 85 → 84).</li>
+  </ul>
+  <table>
+    <tr><th>V-11 leg</th><th>What and bounds</th><th>Runs</th><th>Shown able to fail</th></tr>
+    <tr><td>TLA+</td><td>N/A (V-9.2, pure classification of one Grid answer)</td><td>—</td><td>—</td></tr>
+    <tr><td>Lean 4 (v4.15.0)</td><td><code>Verification/BrainKeyPanel.lean</code>: <code>no_token_uses_first_key</code>, <code>pq_token_uses_rebind</code>, <code>blocked_cases_never_submit</code>, <code>submit_requires_valid_inputs</code></td><td>2 clean</td><td>routing <code>none</code> to <code>pqRebind</code> breaks <code>no_token_uses_first_key</code></td></tr>
+    <tr><td>fast-check + Vitest</td><td><code>brain-key-decision.property.test.ts</code> (3 × 3,000) + <code>brain-keys/page.test.tsx</code> (3) + <code>nous/[did]/page.test.tsx</code> (5) + <code>portal/help/contact/page.test.tsx</code> (2) + <code>support.property.test.ts</code></td><td>2 seeds (101, 202)</td><td>routing unregistered Nous to <code>pq_rebind</code> caught by PBT</td></tr>
+  </table>
+
   <h2>studio — 2026-12-11 · Show your DID directly from any gated page, with the 3D map optional (audit C8, P-IMMINLINE-01)</h2>
   <p class="sub">Operator: “after finish then do D”. Class B (pure border-answer classifier; TLA+ N/A per V-9.2). Branch <code>fix/c8-inline-border-did</code>.</p>
   <ul>

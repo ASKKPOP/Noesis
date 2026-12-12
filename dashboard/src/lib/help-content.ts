@@ -9,7 +9,7 @@ export const HELP_CONTENT_VERSION = 1;
 
 export const supportEmail = 'support@noesis.ai';
 
-export const supportSubjects = ['Bug Report', 'Feature Request', 'Account Issue', 'Payment Issue', 'Other'] as const;
+export const supportSubjects = ['Bug Report', 'Feature Request', 'Account Issue', 'Payment Issue', 'Brain key', 'Other'] as const;
 export type SupportSubject = typeof supportSubjects[number];
 
 /** What a person has done, as GET /api/v1/portal/human/me/progress answers. */

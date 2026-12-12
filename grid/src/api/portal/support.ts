@@ -88,6 +88,7 @@ export function registerSupportRoutes(
         'Feature Request',
         'Account Issue',
         'Payment Issue',
+        'Brain key',
         'Other',
     ]);
 
