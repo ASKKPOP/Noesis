@@ -479,6 +479,9 @@ export interface GridServices {
      * notifications through it (operator-services/notifications.ts `notify`).
      */
     operatorServices?: import('../operator-services/index.js').OperatorServices;
+    /** Optional test/bootstrap injection hooks for operator delete/spawn routes (D-03). */
+    _deleteNousDeps?: import('./operator/delete-nous.js').DeleteNousDeps;
+    _spawnNousDeps?: import('./operator/spawn-system-nous.js').SpawnNousDeps;
 }
 
 export interface WsHubOverrides {
@@ -576,7 +579,7 @@ export function buildServerWithHub(
     // Phase 36 VIS-02/VIS-04: global policy enforcement hook.
     // Uses onRequest (not preHandler) so it fires for ALL requests, including routes
     // that are not yet registered (e.g., future Plan 05 visitor routes). This ensures
-    // default-deny: any unregistered route that matches civic_did_required will 401
+    // default-deny — every unregistered route that matches civic_did_required will 401
     // before Fastify can return a 404.
     // Registration order: after cookie plugin so cookies are parsed, before route registration.
     void app.addHook('onRequest', async (req, reply) => {
@@ -1159,10 +1162,10 @@ export function buildServerWithHub(
         typeof services.launcher.attachFirehoseHub === 'function' &&
         services.launcher.clock !== undefined
     ) {
-        const launcher = services.launcher as unknown as import('../genesis/launcher.js').GenesisLauncher;
+        const launcher = services.launcher;
         const healthWatchdog = new HealthWatchdog({
             auditReconcile: launcher.auditReconcile,
-            clockState: () => ({ tick: launcher.clock.currentTick, running: launcher.clock.running }),
+            clockState: () => ({ tick: launcher.clock?.currentTick ?? 0, running: launcher.clock?.running ?? false }),
             // Phase 34.1 + 34.2 FOLLOWUP-34-01/02/04: pass the live AuditChain ref so
             // in_memory_length reads chain.length (not the persistedMaxId fallback that made
             // divergence permanently 0), lastPersistError merges tick-time failures from
@@ -1195,8 +1198,8 @@ export function buildServerWithHub(
                 ? parseInt(process.env.GRID_TICK_RATE_MS, 10)
                 : 30_000),
         });
-        launcher.attachHealthWatchdog(healthWatchdog);
-        launcher.attachFirehoseHub(firehoseHub);
+        launcher.attachHealthWatchdog?.(healthWatchdog);
+        launcher.attachFirehoseHub?.(firehoseHub);
         registerHealthDetailedRoute(app, services, launcher);
     }
 

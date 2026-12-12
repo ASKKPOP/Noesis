@@ -38,12 +38,11 @@ export class MobilityStore {
     }
 
     async getRecord(gridName: string, nousDid: string): Promise<MobilityRow | null> {
-        const [rows] = await this.pool.query<RowDataPacket[]>(
+        const [rows] = await this.pool.query<(MobilityRow & RowDataPacket)[]>(
             `SELECT nous_did, status, abandoned_by_human_did, window_end_tick FROM mobility_records WHERE grid_name = ? AND nous_did = ? LIMIT 1`,
             [gridName, nousDid],
         );
-        const r = rows as unknown as MobilityRow[];
-        return r.length ? r[0] : null;
+        return rows[0] ?? null;
     }
 
     /** Adopt an abandoned Nous. ALWAYS emits mobility.adoption_attempted (transparency).

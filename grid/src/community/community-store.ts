@@ -59,13 +59,12 @@ export class CommunityStore {
     }
 
     async getCommunity(gridName: string, communityId: string): Promise<CommunityRow | null> {
-        const [rows] = await this.pool.query<RowDataPacket[]>(
+        const [rows] = await this.pool.query<(CommunityRow & RowDataPacket)[]>(
             `SELECT community_id, founder_civic_did, name, charter_json, charter_hash, status, founded_tick
                FROM communities WHERE grid_name = ? AND community_id = ? LIMIT 1`,
             [gridName, communityId],
         );
-        const r = rows as unknown as CommunityRow[];
-        return r.length ? r[0] : null;
+        return rows[0] ?? null;
     }
 
     /** COMM-03 — add a member. `active` emits community.joined; `pending` (approval flow)
@@ -88,7 +87,7 @@ export class CommunityStore {
             `SELECT 1 FROM community_members WHERE grid_name = ? AND community_id = ? AND member_civic_did = ? AND status = 'active' LIMIT 1`,
             [gridName, communityId, memberDid],
         );
-        return (rows as unknown as unknown[]).length > 0;
+        return rows.length > 0;
     }
 
     /** COMM-04 — a member posts (body off-chain) + emit community.posted. */
@@ -113,10 +112,10 @@ export class CommunityStore {
     }
 
     async memberCount(gridName: string, communityId: string): Promise<number> {
-        const [rows] = await this.pool.query<RowDataPacket[]>(
+        const [rows] = await this.pool.query<({ n: number } & RowDataPacket)[]>(
             `SELECT COUNT(*) AS n FROM community_members WHERE grid_name = ? AND community_id = ? AND status = 'active'`,
             [gridName, communityId],
         );
-        return Number((rows as unknown as { n: number }[])[0]?.n ?? 0);
+        return Number(rows[0]?.n ?? 0);
     }
 }

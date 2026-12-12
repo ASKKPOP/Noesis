@@ -61,6 +61,10 @@ export function isNotificationKind(v: unknown): v is NotificationKind {
 export function renderNotification<K extends NotificationKind>(kind: K, params: NotificationParams<K>): {
     title: string; body: string; link: string | null;
 } {
-    const s = NOTIFICATION_KINDS[kind] as unknown as KindSpec<NotificationParams<K>>;
-    return { title: s.title(params), body: s.body(params), link: s.link(params) };
+    const entry = NOTIFICATION_KINDS[kind];
+    return {
+        title: Reflect.apply(entry.title, null, [params]),
+        body: Reflect.apply(entry.body, null, [params]),
+        link: Reflect.apply(entry.link, null, [params]),
+    };
 }

@@ -606,7 +606,7 @@ export class NousRunner {
                             triggered_by_dialogue_id: dialogueId,
                         });
                     } catch {
-                        // Producer-boundary rejection (D-16 step 4): any assertion
+                        // Producer-boundary rejection (D-16 step 4) — every assertion
                         // fail → drop. Mirrors Phase 6 malformed-brain-response.
                     }
                     break;

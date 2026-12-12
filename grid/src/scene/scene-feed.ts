@@ -84,8 +84,9 @@ export function projectSceneEvent(entry: AuditEntry, nameOf: NameOf): SceneEvent
         if (!name) return null;
         event.actor = { did: entry.actorDid, name };
     }
-    for (const [key, value] of Object.entries(rule.fields?.(entry.payload ?? {}) ?? {})) {
-        if (value !== undefined) (event as unknown as Record<string, unknown>)[key] = value;
+    const extra = rule.fields?.(entry.payload ?? {});
+    if (extra) {
+        Object.assign(event, Object.fromEntries(Object.entries(extra).filter(([, v]) => v !== undefined)));
     }
     return event;
 }

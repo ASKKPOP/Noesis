@@ -194,7 +194,7 @@ export class ParcelRegistry {
         const p = this.parcels.get(address);
         if (p) return this.clone(p);
         if (this.seeded || !this.isWellFormedAddress(address)) return undefined;
-        const provisioned = this.provisionParcel(address, null as unknown as string);
+        const provisioned = this.provisionParcel(address, null);
         this.parcels.set(address, provisioned);
         return provisioned; // live reference (never-seeded fixture path only)
     }
@@ -720,7 +720,7 @@ export class ParcelRegistry {
     }
 
     /** Build a minimal owned parcel for an address (used by lazy interior provisioning). */
-    private provisionParcel(address: string, ownerDid: string): Parcel {
+    private provisionParcel(address: string, ownerDid: string | null): Parcel {
         const zoneId = this.zoneForAddress(address);
         return {
             id: address,

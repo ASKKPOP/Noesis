@@ -226,9 +226,7 @@ export class WsClient {
             case 'event': {
                 // QA ISSUE-010: normalize the frame entry (operator frames are
                 // camelCase; the visitor firehose sends a snake_case projection).
-                const entry = normalizeAuditEntry(
-                    (frame as EventFrame).entry as unknown as Record<string, unknown>,
-                );
+                const entry = normalizeAuditEntry((frame as EventFrame).entry);
                 if (typeof entry.id === 'number' && entry.id > this.state_.lastSeenId) {
                     this.state_.lastSeenId = entry.id;
                 }
@@ -253,7 +251,7 @@ export class WsClient {
                 this.emit('bye', frame as ByeFrame);
                 break;
             default: {
-                // Exhaustiveness: any future frame type will land here.
+                // Exhaustiveness — future frame types will land here.
                 const _exhaustive: never = frame;
                 this.emitError(new Error(`Unknown frame type: ${JSON.stringify(_exhaustive)}`));
             }

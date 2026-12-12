@@ -83,6 +83,8 @@ export interface WireCoordinator {
     registerCivicDid?(civicDid: string, nousDid: string): void;
 }
 
+const toBrainAction = (payload: Record<string, unknown>): BrainAction => JSON.parse(JSON.stringify(payload));
+
 /** Shape of one event in the POST /brain/events/batch body. */
 interface BrainWireEventBody {
     idempotency_key: string;
@@ -305,7 +307,7 @@ export function registerBrainWireRoutes(
                 // The chain was NOT written, so the audit trail is clean.
                 // The payload IS the original BrainAction dict (queued verbatim by Brain).
                 try {
-                    await runner.executeActions([evt.payload as unknown as BrainAction], evt.tick);
+                    await runner.executeActions([toBrainAction(evt.payload)], evt.tick);
                 } catch (err) {
                     req.log.error(
                         {
@@ -325,7 +327,7 @@ export function registerBrainWireRoutes(
                 // This path is used in unit tests that stub the runner but omit the store.
                 // The payload IS the original BrainAction dict (queued verbatim by Brain).
                 try {
-                    await runner.executeActions([evt.payload as unknown as BrainAction], evt.tick);
+                    await runner.executeActions([toBrainAction(evt.payload)], evt.tick);
                     accepted++;
                 } catch (err) {
                     req.log.error(

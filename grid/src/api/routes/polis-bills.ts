@@ -99,13 +99,13 @@ type PublicKey = (typeof PUBLIC_KEYS)[number];
  * voter_did, or any ballot-related field) are structurally excluded.
  */
 function toPublicBill(raw: Record<string, unknown>): PolisBill {
-    const bill = {} as Record<PublicKey, unknown>;
+    const bill: Record<string, unknown> = {};
     for (const key of PUBLIC_KEYS) {
         if (key in raw) {
             bill[key] = raw[key];
         }
     }
-    return bill as unknown as PolisBill;
+    return JSON.parse(JSON.stringify(bill));
 }
 
 export function registerPolisBillsRoute(

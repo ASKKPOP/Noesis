@@ -101,7 +101,7 @@ export async function appendBallotRevealed(
     }
 
     // 10. Privacy gate — belt-and-suspenders.
-    const privacy = payloadPrivacyCheck(payload as unknown as Record<string, unknown>);
+    const privacy = payloadPrivacyCheck({ ...payload });
     if (!privacy.ok) {
         throw new Error(`ballot.revealed: privacy violation — path=${privacy.offendingPath}, keyword=${privacy.offendingKeyword}`);
     }
@@ -116,5 +116,5 @@ export async function appendBallotRevealed(
     });
 
     // 12. Audit append (sole-producer line)
-    audit.append('ballot.revealed', input.voter_did, payload as unknown as Record<string, unknown>);
+    audit.append('ballot.revealed', input.voter_did, { ...payload });
 }

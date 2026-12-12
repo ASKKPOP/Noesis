@@ -30,21 +30,20 @@ export class TypeBRegistryStore {
     constructor(private readonly pool: Pool, private readonly audit: AuditChain) {}
 
     private async get(gridName: string, reqId: string): Promise<RegistryRequestRow | null> {
-        const [rows] = await this.pool.query<RowDataPacket[]>(
+        const [rows] = await this.pool.query<(RegistryRequestRow & RowDataPacket)[]>(
             `SELECT request_id, ceremony, status, type_b_did, sponsor_did, eligible_tick, bond_amount, filed_tick FROM type_b_registry WHERE grid_name = ? AND request_id = ? LIMIT 1`,
             [gridName, reqId],
         );
-        const r = rows as unknown as RegistryRequestRow[];
-        return r.length ? r[0] : null;
+        return rows[0] ?? null;
     }
 
     /** Polis-α charters filed this quarter (rate-limit basis). */
     async alphaThisQuarter(gridName: string, tick: number): Promise<number> {
-        const [rows] = await this.pool.query<RowDataPacket[]>(
+        const [rows] = await this.pool.query<({ n: number } & RowDataPacket)[]>(
             `SELECT COUNT(*) AS n FROM type_b_registry WHERE grid_name = ? AND ceremony = 'alpha' AND filed_tick >= ?`,
             [gridName, tick - CHARTER_QUARTER_TICKS],
         );
-        return Number((rows as unknown as { n: number }[])[0]?.n ?? 0);
+        return Number(rows[0]?.n ?? 0);
     }
 
     /** File a Polis-α charter (no event yet — review pending). Returns null if quarter rate-limited. */
@@ -74,11 +73,11 @@ export class TypeBRegistryStore {
 
     /** Active (issued) Type B count — drives the nonlinear bond. */
     async activeTypeBCount(gridName: string): Promise<number> {
-        const [rows] = await this.pool.query<RowDataPacket[]>(
+        const [rows] = await this.pool.query<({ n: number } & RowDataPacket)[]>(
             `SELECT COUNT(*) AS n FROM type_b_registry WHERE grid_name = ? AND status = 'issued'`,
             [gridName],
         );
-        return Number((rows as unknown as { n: number }[])[0]?.n ?? 0);
+        return Number(rows[0]?.n ?? 0);
     }
 
     /** Post a Polis-β bond → opens the 7-day comment window + registry.sponsorship_bond_posted.

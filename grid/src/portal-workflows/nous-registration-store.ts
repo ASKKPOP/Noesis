@@ -42,12 +42,11 @@ export class NousRegistrationStore {
     }
 
     async get(requestId: string): Promise<NousRegRow | null> {
-        const [rows] = await this.pool.query<RowDataPacket[]>(
+        const [rows] = await this.pool.query<(NousRegRow & RowDataPacket)[]>(
             `SELECT request_id, nous_type, registrant_did, nous_did, target_grid, status FROM nous_registrations WHERE request_id = ? LIMIT 1`,
             [requestId],
         );
-        const r = rows as unknown as NousRegRow[];
-        return r.length ? r[0] : null;
+        return rows[0] ?? null;
     }
 
     /**
@@ -55,23 +54,22 @@ export class NousRegistrationStore {
      * hold at most one live registration — the filing route refuses a second.
      */
     async liveForNous(gridName: string, nousDid: string): Promise<NousRegRow | null> {
-        const [rows] = await this.pool.query<RowDataPacket[]>(
+        const [rows] = await this.pool.query<(NousRegRow & RowDataPacket)[]>(
             `SELECT request_id, nous_type, registrant_did, nous_did, target_grid, \`status\` FROM nous_registrations
              WHERE target_grid = ? AND nous_did = ? AND \`status\` <> 'rejected' LIMIT 1`,
             [gridName, nousDid],
         );
-        const r = rows as unknown as NousRegRow[];
-        return r.length ? r[0] : null;
+        return rows[0] ?? null;
     }
 
     /** The Portal reviewer queue for a Grid, newest first, optionally one status. */
     async listForReview(gridName: string, status?: NousRegStatus): Promise<NousRegListRow[]> {
-        const [rows] = await this.pool.query<RowDataPacket[]>(
+        const [rows] = await this.pool.query<(NousRegListRow & RowDataPacket)[]>(
             `SELECT request_id, nous_type, registrant_did, nous_did, target_grid, \`status\`, reason_code, filed_tick FROM nous_registrations
              WHERE target_grid = ?${status ? ' AND `status` = ?' : ''} ORDER BY filed_tick DESC LIMIT 200`,
             status ? [gridName, status] : [gridName],
         );
-        return rows as unknown as NousRegListRow[];
+        return rows;
     }
 
     /**
@@ -91,12 +89,11 @@ export class NousRegistrationStore {
      * Ed25519 key alone) — or `undefined` when there is no approved registration.
      */
     async approvedBrainKeys(gridName: string, nousDid: string): Promise<{ x: string | null; pqKid: string | null } | undefined> {
-        const [rows] = await this.pool.query<RowDataPacket[]>(
+        const [rows] = await this.pool.query<({ brain_key_x: string | null; brain_pq_kid?: string | null } & RowDataPacket)[]>(
             `SELECT brain_key_x, brain_pq_kid FROM nous_registrations WHERE target_grid = ? AND nous_did = ? AND status = 'approved' LIMIT 1`,
             [gridName, nousDid],
         );
-        const r = rows as unknown as { brain_key_x: string | null; brain_pq_kid?: string | null }[];
-        return r.length ? { x: r[0].brain_key_x ?? null, pqKid: r[0].brain_pq_kid ?? null } : undefined;
+        return rows.length ? { x: rows[0].brain_key_x ?? null, pqKid: rows[0].brain_pq_kid ?? null } : undefined;
     }
 
     /**
@@ -105,13 +102,12 @@ export class NousRegistrationStore {
      * so they never name a sponsor here.
      */
     async approvedSponsor(gridName: string, nousDid: string): Promise<string | null> {
-        const [rows] = await this.pool.query<RowDataPacket[]>(
+        const [rows] = await this.pool.query<({ registrant_did?: string } & RowDataPacket)[]>(
             `SELECT registrant_did FROM nous_registrations
              WHERE target_grid = ? AND nous_did = ? AND status = 'approved' AND brain_key_x IS NOT NULL LIMIT 1`,
             [gridName, nousDid],
         );
-        const r = rows as unknown as { registrant_did?: string }[];
-        return r.length ? (r[0].registrant_did ?? null) : null;
+        return rows.length ? (rows[0].registrant_did ?? null) : null;
     }
 
     /** Portal pre-screen. Pass → forward to Polis (polis.registration_pending). Fail → rejected. */

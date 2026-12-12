@@ -455,7 +455,7 @@ export function generateNodeKeyPair(role: Role, suite: SuiteId = DEFAULT_SUITES[
     if (suite === 'es256') return generateKeyPairSync('ec', { namedCurve: SUITES.es256.crv });
     if (suite === 'ed25519') return generateKeyPairSync('ed25519');
     // ML-DSA key types (Node ≥ 24.6) are newer than this @types/node's overloads.
-    return (generateKeyPairSync as unknown as (type: string) => { privateKey: KeyObject; publicKey: KeyObject })(SUITES[suite].node);
+    return Reflect.apply(generateKeyPairSync, null, [SUITES[suite].node]);
 }
 
 /** The suite of a node:crypto key, or null when it is none we know. */

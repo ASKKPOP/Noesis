@@ -121,11 +121,11 @@ export function registerQuarantineRoute(app: FastifyInstance, services: GridServ
             //    Operators must re-apply quarantine after any restart.
             if (services.registry) {
                 const record = services.registry.get(targetDid);
-                if (!record || (record as unknown as { status?: string }).status === 'deleted') {
+                if (!record || record.status === 'deleted') {
                     reply.code(410);
                     return { error: 'gone' } satisfies ApiError;
                 }
-                (record as unknown as { quarantineFlag: boolean }).quarantineFlag = true;
+                record.quarantineFlag = true;
             }
 
             // 8. Emit operator.quarantined — ONLY on success path (sole-producer invariant, Pitfall 4).

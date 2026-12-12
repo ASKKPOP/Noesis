@@ -31,14 +31,14 @@ export class GridRecommendationStore {
 
     /** Pending recommendations for a Nous (by its existence-DID) — what it reads as sight. */
     async pendingForNous(gridName: string, nousDid: string): Promise<GridRecommendationRow[]> {
-        const [rows] = await this.pool.query<RowDataPacket[]>(
+        const [rows] = await this.pool.query<(GridRecommendationRow & RowDataPacket)[]>(
             `SELECT recommendation_id, nous_did, target_grid_id, status
                FROM grid_join_recommendations
               WHERE grid_name = ? AND nous_did = ? AND status = 'pending'
               ORDER BY created_at DESC LIMIT 50`,
             [gridName, nousDid],
         );
-        return rows as unknown as GridRecommendationRow[];
+        return rows;
     }
 
     /** Mark a recommendation seen (the Nous has noted it). */

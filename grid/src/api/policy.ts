@@ -1,6 +1,6 @@
 /**
  * VIS-04 enforcement table — single source of truth for ROUTE_DID_POLICY per D-36-17.
- * Default-deny: any unlisted route resolves to civic_did_required.
+ * Default-deny — every unlisted route resolves to civic_did_required.
  * Routes are keyed as "METHOD /path" strings.
  *
  * BACKWARD COMPATIBILITY NOTE:
@@ -10,7 +10,7 @@
  * migrate these routes to stricter policies as the Civic-DID auth layer matures.
  */
 
-// Default-deny: any route NOT in this Record is treated as 'civic_did_required' by the policy lookup helper.
+// Default-deny — every route NOT in this Record is treated as 'civic_did_required' by the policy lookup helper.
 
 export const ROUTE_DID_POLICY_VALUES = [
     'public',
@@ -490,7 +490,7 @@ export const ROUTE_DID_POLICY: Readonly<Record<string, RouteDIDPolicy>> = Object
 
     // W — Approval routes: consult-your-human gate (de-orphan ApprovalStore).
     // All four routes require a Civic-DID bearer. Ownership enforced per-handler:
-    //   request: any Civic-DID may call (caller = nous_did)
+    //   request — every Civic-DID may call (caller = nous_did)
     //   list/approve/reject: caller must equal the approval's human_did (403 not_your_approval)
     'POST /api/v1/civic/approvals':                   'civic_did_required',
     'GET /api/v1/civic/approvals':                    'civic_did_required',

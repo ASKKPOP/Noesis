@@ -134,7 +134,7 @@ export function registerSlashCoinRoute(app: FastifyInstance, services: GridServi
             //     audit event if the Nous was tombstoned between step 3 and here.
             if (services.registry) {
                 const record = services.registry.get(targetDid);
-                if (!record || (record as unknown as { status?: string }).status === 'deleted') {
+                if (!record || record.status === 'deleted') {
                     reply.code(410);
                     return { error: 'gone' } satisfies ApiError;
                 }

@@ -34,12 +34,12 @@ export class ConversationStore {
      * their tick there instead, so they sort first, human turn before nous reply.
      */
     async listThread(gridName: string, humanDid: string, nousDid: string, limit = 200): Promise<ConversationMessageRow[]> {
-        const [rows] = await this.pool.query<RowDataPacket[]>(
+        const [rows] = await this.pool.query<(ConversationMessageRow & RowDataPacket)[]>(
             `SELECT message_id, sender, text, tick FROM conversation_messages
              WHERE grid_name = ? AND human_did = ? AND nous_did = ? ORDER BY created_at ASC, sender ASC LIMIT ?`,
             [gridName, humanDid, nousDid, limit],
         );
-        return rows as unknown as ConversationMessageRow[];
+        return rows;
     }
 
     /** Has this human ever written to this Nous? (a Nous may only answer an opened thread) */
@@ -58,7 +58,7 @@ export class ConversationStore {
      * Bounded to the most recent 500 messages for that Nous.
      */
     async awaitingNous(gridName: string, nousDid: string, history = 12): Promise<{ human_did: string; messages: { sender: 'human' | 'nous'; text: string; tick: number }[] }[]> {
-        const [rows] = await this.pool.query<RowDataPacket[]>(
+        const [rows] = await this.pool.query<({ human_did: string; sender: 'human' | 'nous'; text: string; tick: number } & RowDataPacket)[]>(
             `SELECT human_did, sender, text, tick FROM (
                  SELECT human_did, sender, text, tick, created_at FROM conversation_messages
                  WHERE grid_name = ? AND nous_did = ? ORDER BY created_at DESC, sender DESC LIMIT 500
@@ -66,7 +66,7 @@ export class ConversationStore {
             [gridName, nousDid],
         );
         const byHuman = new Map<string, { sender: 'human' | 'nous'; text: string; tick: number }[]>();
-        for (const r of rows as unknown as { human_did: string; sender: 'human' | 'nous'; text: string; tick: number }[]) {
+        for (const r of rows) {
             const list = byHuman.get(r.human_did) ?? [];
             list.push({ sender: r.sender, text: r.text, tick: Number(r.tick) });
             byHuman.set(r.human_did, list);
@@ -78,10 +78,10 @@ export class ConversationStore {
 
     /** The distinct Nous a human has conversed with (for a conversation list). */
     async listPartners(gridName: string, humanDid: string): Promise<string[]> {
-        const [rows] = await this.pool.query<RowDataPacket[]>(
+        const [rows] = await this.pool.query<({ nous_did: string } & RowDataPacket)[]>(
             `SELECT DISTINCT nous_did FROM conversation_messages WHERE grid_name = ? AND human_did = ? LIMIT 200`,
             [gridName, humanDid],
         );
-        return (rows as unknown as { nous_did: string }[]).map((r) => r.nous_did);
+        return rows.map((r) => r.nous_did);
     }
 }

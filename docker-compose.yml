@@ -111,7 +111,7 @@ services:
       NOUS_NAME: sophia
       NOUS_CONFIG: /app/data/nous/sophia.yaml
       GRID_NAME: ${GRID_NAME:-Genesis}
-      GRID_ENDPOINT: http://grid:8080
+      # Standalone socket mode locally (remote wire mode uses https:// GRID_URL in docker-compose.brain.yml)
       NOUS_REGION: agora
       LLM_PROVIDER: ${LLM_PROVIDER:-ollama}
       OLLAMA_HOST: ${OLLAMA_HOST:-http://host.docker.internal:11434}
@@ -136,7 +136,6 @@ services:
       NOUS_NAME: hermes
       NOUS_CONFIG: /app/data/nous/hermes.yaml
       GRID_NAME: ${GRID_NAME:-Genesis}
-      GRID_ENDPOINT: http://grid:8080
       NOUS_REGION: market
       LLM_PROVIDER: ${LLM_PROVIDER:-ollama}
       OLLAMA_HOST: ${OLLAMA_HOST:-http://host.docker.internal:11434}
@@ -161,7 +160,6 @@ services:
       NOUS_NAME: themis
       NOUS_CONFIG: /app/data/nous/themis.yaml
       GRID_NAME: ${GRID_NAME:-Genesis}
-      GRID_ENDPOINT: http://grid:8080
       NOUS_REGION: council
       LLM_PROVIDER: ${LLM_PROVIDER:-ollama}
       OLLAMA_HOST: ${OLLAMA_HOST:-http://host.docker.internal:11434}

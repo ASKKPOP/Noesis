@@ -46,16 +46,16 @@ export class ZoneRegistry {
 
     /** The Grid's current zone set: template zones it has not removed + zones it added. */
     async listZones(gridName: string): Promise<GridZone[]> {
-        const [zoneRows] = await this.pool.query<RowDataPacket[]>(
+        const [zoneRows] = await this.pool.query<(GridZoneRow & RowDataPacket)[]>(
             `SELECT zone_id, label, zone_kind, tax_modifier_bps, allowed_activities, active FROM grid_zones WHERE grid_name = ?`,
             [gridName],
         );
-        const [taxRows] = await this.pool.query<RowDataPacket[]>(
+        const [taxRows] = await this.pool.query<({ zone_id: string; tax_modifier_bps: number } & RowDataPacket)[]>(
             `SELECT zone_id, tax_modifier_bps FROM zone_config WHERE grid_name = ?`,
             [gridName],
         );
-        const law = new Map((zoneRows as unknown as GridZoneRow[]).map((r) => [r.zone_id, r]));
-        const amended = new Map((taxRows as unknown as { zone_id: string; tax_modifier_bps: number }[]).map((o) => [o.zone_id, o.tax_modifier_bps]));
+        const law = new Map(zoneRows.map((r) => [r.zone_id, r]));
+        const amended = new Map(taxRows.map((o) => [o.zone_id, o.tax_modifier_bps]));
 
         const fromRow = (r: GridZoneRow, template: boolean): GridZone => {
             const kind = (ZONE_KINDS as readonly string[]).includes(r.zone_kind) ? (r.zone_kind as ZoneKind) : 'business';
@@ -88,12 +88,11 @@ export class ZoneRegistry {
 
     /** Current tax modifier (amended override, else the zone's own default). */
     async taxModifierBps(gridName: string, zoneId: string): Promise<number> {
-        const [rows] = await this.pool.query<RowDataPacket[]>(
+        const [rows] = await this.pool.query<({ tax_modifier_bps: number } & RowDataPacket)[]>(
             `SELECT tax_modifier_bps FROM zone_config WHERE grid_name = ? AND zone_id = ? LIMIT 1`,
             [gridName, zoneId],
         );
-        const r = rows as unknown as { tax_modifier_bps: number }[];
-        if (r.length) return r[0].tax_modifier_bps;
+        if (rows.length) return rows[0].tax_modifier_bps;
         if (isZoneType(zoneId)) return CANONICAL_ZONES[zoneId].tax_modifier_bps;
         return (await this.getZone(gridName, zoneId))?.tax_modifier_bps ?? 0;
     }
@@ -162,8 +161,8 @@ export class ZoneRegistry {
     }
 
     private async count(sql: string, params: unknown[]): Promise<number> {
-        const [rows] = await this.pool.query<RowDataPacket[]>(sql, params);
-        return Number((rows as unknown as { n: number }[])[0]?.n ?? 0);
+        const [rows] = await this.pool.query<({ n: number } & RowDataPacket)[]>(sql, params);
+        return Number(rows[0]?.n ?? 0);
     }
 
     private async upsert(gridName: string, z: Pick<GridZone, 'zone_id' | 'label' | 'kind' | 'tax_modifier_bps' | 'allowed_activities'>, active: boolean, tick: number): Promise<void> {

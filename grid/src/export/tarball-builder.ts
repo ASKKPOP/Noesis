@@ -122,7 +122,7 @@ export async function buildExportTarball(input: ExportTarballInputs): Promise<Ex
     };
 
     // Build JSONL: one canonical-JSON line per entry, LF-separated, no trailing newline.
-    const jsonl = sortedEntries.map((e) => canonicalStringify(stripUndefined(e as unknown as Record<string, unknown>))).join('\n');
+    const jsonl = sortedEntries.map((e) => canonicalStringify(stripUndefined({ ...e }))).join('\n');
 
     // Build snapshot JSON files.
     const snapshotStartJson = canonicalStringify(input.startSnapshot);

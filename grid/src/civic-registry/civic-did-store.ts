@@ -90,12 +90,12 @@ export class CivicDidStore implements ReissueRegistry {
      * Returns null for pre-Phase-42 registrations (NULL = P2P unavailable for that DID).
      */
     async getPublicKey(gridName: string, civicDid: string): Promise<object | null> {
-        const [rows] = await this.pool.query(
+        const [rows] = await this.pool.query<({ existence_public_key_jwk: string | object | null } & RowDataPacket)[]>(
             `SELECT existence_public_key_jwk FROM civic_did_registry
              WHERE grid_name = ? AND civic_did = ? LIMIT 1`,
             [gridName, civicDid],
         );
-        const r = (rows as any[])[0];
+        const r = rows[0];
         if (!r || !r.existence_public_key_jwk) return null;
         // MySQL JSON column returns parsed object already; guard string form too
         const v = r.existence_public_key_jwk;

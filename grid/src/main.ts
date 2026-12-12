@@ -713,9 +713,8 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
         // launcher.p2pService is populated by launcher.start() and accessible here for GridServices wiring.
         // Wired unconditionally — P2PService is in-memory and requires no DB connection.
         ...(launcher.p2pService ? { p2pService: launcher.p2pService } : {}),
-        // D-03: inject spawnNousDeps via _spawnNousDeps escape hatch (see spawn-system-nous.ts line 89).
-        // Cast required because _spawnNousDeps is not on the public GridServices interface.
-        ...({ _spawnNousDeps: spawnNousDeps } as unknown as { _spawnNousDeps: SpawnNousDeps }),
+        // D-03: inject spawnNousDeps via GridServices._spawnNousDeps.
+        _spawnNousDeps: spawnNousDeps,
         // Plan 04-03: runner lookup for the inspector proxy. Runners are
         // constructed by a future sub-plan that wires GridCoordinator here;
         // until then the lookup always returns undefined → 404 unknown_nous.

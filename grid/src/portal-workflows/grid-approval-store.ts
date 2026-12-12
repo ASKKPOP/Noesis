@@ -33,20 +33,19 @@ export class GridApprovalStore {
     }
 
     private async get(requestId: string): Promise<GridRequestRow | null> {
-        const [rows] = await this.pool.query<RowDataPacket[]>(
+        const [rows] = await this.pool.query<(GridRequestRow & RowDataPacket)[]>(
             `SELECT request_id, proposed_name, requester_did, status FROM grid_creation_requests WHERE request_id = ? LIMIT 1`,
             [requestId],
         );
-        const r = rows as unknown as GridRequestRow[];
-        return r.length ? r[0] : null;
+        return rows[0] ?? null;
     }
 
     async approvalsThisQuarter(tick: number): Promise<number> {
-        const [rows] = await this.pool.query<RowDataPacket[]>(
+        const [rows] = await this.pool.query<({ n: number } & RowDataPacket)[]>(
             `SELECT COUNT(*) AS n FROM grid_creation_requests WHERE status = 'approved' AND decided_tick >= ?`,
             [tick - GRID_QUARTER_TICKS],
         );
-        return Number((rows as unknown as { n: number }[])[0]?.n ?? 0);
+        return Number(rows[0]?.n ?? 0);
     }
 
     /** Reviewer-panel decision. Approve is rate-limited ≤2/quarter. Emits approved/rejected. */

@@ -314,7 +314,7 @@ export function mountOrbitalStation(canvas: HTMLCanvasElement, opts: MountOpts):
         for (const rr of [PR[1], PR[2]]) { const t = new THREE.Mesh(new THREE.TorusGeometry(rr, 0.26, 8, 100), new THREE.MeshBasicMaterial({ color: o.sign, transparent: true, opacity: 0.34 })); t.rotation.x = Math.PI / 2; grp.add(t); }
         { const tilt = new THREE.Group(); tilt.rotation.x = INCL; const t = new THREE.Mesh(new THREE.TorusGeometry(PR[3], 0.26, 8, 100), new THREE.MeshBasicMaterial({ color: 0x5a84c4, transparent: true, opacity: 0.32 })); t.rotation.x = Math.PI / 2; tilt.add(t); grp.add(tilt); }
         for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; const dot = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 8), new THREE.MeshBasicMaterial({ color: o.sign, transparent: true, opacity: 0.45 })); dot.position.set(Math.cos(a) * PR[2], 0, Math.sin(a) * PR[2]); grp.add(dot); }
-        const meta = { id: o.name.toLowerCase() + ':grid:empty', name: o.name + ' Grid', body: o.name, zone: 'frontier_grid', ring: -1, sector: 0, level: 0, status: 'empty', price_bios: 0, owner_civic_did_hash: null, structure: null, occupant_count: 0, future: true } as unknown as ParcelFeedEntry;
+        const meta: ParcelFeedEntry = { id: o.name.toLowerCase() + ':grid:empty', name: o.name + ' Grid', body: o.name, zone: 'frontier_grid', ring: -1, sector: 0, level: 0, status: 'empty', price_bios: 0, owner_civic_did_hash: null, structure: null, occupant_count: 0, future: true };
         const hit = new THREE.Mesh(new THREE.SphereGeometry(55, 12, 10), new THREE.MeshBasicMaterial({ visible: false })); hit.position.set(0, o.bodyOffset.y / 2, 0); hit.userData = meta; grp.add(hit); meshes.push(hit);
         const s1 = neonSign(o.name.toUpperCase() + ' GRID', o.sign); s1.position.set(0, 44, 0); grp.add(s1);
         const s2 = neonSign('EMPTY · AWAITING CHARTER', 0x6a7686); s2.position.set(0, 35, 0); s2.scale.set(20, 5, 1); grp.add(s2);
@@ -349,7 +349,8 @@ export function mountOrbitalStation(canvas: HTMLCanvasElement, opts: MountOpts):
             // little solar wings
             for (const sgn of [-1, 1]) { const w = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.18, 1.5), new THREE.MeshStandardMaterial({ color: 0x2b3a52, emissive: col, emissiveIntensity: 0.25, metalness: 0.6, roughness: 0.4 })); w.position.x = sgn * 3.0; sat.add(w); }
             sat.position.set(Math.cos(th) * rad, y, Math.sin(th) * rad);
-            sat.userData = { ...o, id: o.object_id, zone: o.zone ?? 'orbital', status: o.status ?? 'active', isObject: true } as unknown as ParcelFeedEntry;
+            const objMeta: ParcelFeedEntry = { ...o, id: o.object_id, zone: o.zone ?? 'orbital', ring: 0, sector: 0, level: 0, status: o.status ?? 'active', price_bios: 0, owner_civic_did_hash: null, structure: null, occupant_count: 0, isObject: true };
+            sat.userData = objMeta;
             objectsGroup.add(sat); objectMeshes.push(sat); meshes.push(core);
             core.userData = sat.userData;
         });

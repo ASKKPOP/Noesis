@@ -367,22 +367,23 @@ export function createInMemoryStore(gridName = 'test-grid'): GovernanceStore {
         async query<T = unknown>(sql: string, values?: unknown[]): Promise<T[]> {
             const s = sql.replace(/\s+/g, ' ');
             const v = values ?? [];
+            const cloneRows = (rows: unknown[]): T[] => JSON.parse(JSON.stringify(rows));
             // COUNT ballot exists
             if (/SELECT COUNT/.test(s) && /governance_ballots/.test(s)) {
                 const key = `${v[1] as string}::${v[2] as string}`;
                 const cnt = ballots.has(key) ? 1 : 0;
-                return [{ cnt } as unknown as T];
+                return cloneRows([{ cnt }]);
             }
             // SELECT open proposals
             if (/SELECT.*FROM governance_proposals.*status = 'open'/.test(s)) {
                 const open = [...proposals.values()].filter(p => p.status === 'open');
-                return open as unknown as T[];
+                return cloneRows(open);
             }
             // SELECT revealed ballots
             if (/SELECT.*FROM governance_ballots.*revealed = 1/.test(s)) {
                 const pid = v[1] as string;
                 const revealed = [...ballots.values()].filter(b => b.proposal_id === pid && b.revealed === 1);
-                return revealed as unknown as T[];
+                return cloneRows(revealed);
             }
             // SELECT all committed voter_dids
             if (/SELECT voter_did FROM governance_ballots/.test(s)) {
@@ -390,18 +391,18 @@ export function createInMemoryStore(gridName = 'test-grid'): GovernanceStore {
                 const dids = [...ballots.values()]
                     .filter(b => b.proposal_id === pid)
                     .map(b => ({ voter_did: b.voter_did }));
-                return dids as unknown as T[];
+                return cloneRows(dids);
             }
             // SELECT single proposal
             if (/SELECT.*FROM governance_proposals.*proposal_id = \?/.test(s)) {
                 const row = proposals.get(v[1] as string);
-                return (row ? [row] : []) as unknown as T[];
+                return cloneRows(row ? [row] : []);
             }
             // SELECT single ballot
             if (/SELECT.*FROM governance_ballots.*voter_did = \?/.test(s)) {
                 const key = `${v[1] as string}::${v[2] as string}`;
                 const row = ballots.get(key);
-                return (row ? [row] : []) as unknown as T[];
+                return cloneRows(row ? [row] : []);
             }
             return [];
         },

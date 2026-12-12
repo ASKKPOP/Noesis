@@ -128,7 +128,7 @@ export function createAgreement(input: CoworkAgreementInput): CoworkAgreement {
 export const postTask = createAgreement;
 
 /**
- * Claim a posted task: any role with board access. Sets parties[1] = worker and the
+ * Claim a posted task — every role with board access. Sets parties[1] = worker and the
  * status to `claimed`. Throws on an unknown id or a non-postable status (closed ladder).
  */
 /** Take an agreement off the board again (a post the database refused never happened). */

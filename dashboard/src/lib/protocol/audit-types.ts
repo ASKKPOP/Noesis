@@ -41,14 +41,15 @@ export interface AuditQuery {
  * `undefined.startsWith(...)`. Accept either shape and fill safe defaults so the
  * page never white-screens on the projection.
  */
-export function normalizeAuditEntry(raw: Record<string, unknown>): AuditEntry {
-    const pick = (camel: string, snake: string): unknown => raw[camel] ?? raw[snake];
+export function normalizeAuditEntry(raw: AuditEntry | Record<string, unknown>): AuditEntry {
+    const rec: Record<string, unknown> = { ...raw };
+    const pick = (camel: string, snake: string): unknown => rec[camel] ?? rec[snake];
     return {
-        id: raw.id as number | undefined,
+        id: rec.id as number | undefined,
         eventType: (pick('eventType', 'event_type') as string | undefined) ?? '',
         actorDid: (pick('actorDid', 'actor_did') as string | undefined) ?? '',
         targetDid: pick('targetDid', 'target_did') as string | undefined,
-        payload: (raw.payload as Record<string, unknown> | undefined) ?? {},
+        payload: (rec.payload as Record<string, unknown> | undefined) ?? {},
         prevHash: (pick('prevHash', 'prev_hash') as string | undefined) ?? '',
         eventHash: (pick('eventHash', 'event_hash') as string | undefined) ?? '',
         createdAt: (pick('createdAt', 'created_at') as number | undefined) ?? 0,

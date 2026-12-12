@@ -87,7 +87,7 @@ export function registerSpawnSystemNousRoute(
 ): void {
     // Allow injectable deps for tests via the `_spawnNousDeps` escape hatch on services.
     const resolvedDeps: SpawnNousDeps | undefined =
-        deps ?? (services as unknown as { _spawnNousDeps?: SpawnNousDeps })._spawnNousDeps;
+        deps ?? services._spawnNousDeps;
 
     app.post<{ Body: SpawnBody }>(
         '/api/v1/operator/spawn-system-nous',

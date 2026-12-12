@@ -62,18 +62,20 @@ export function useRefinedTelosHistory(did: string | null): RefinedTelosHistory 
     const snap = useFirehose();
     return useMemo<RefinedTelosHistory>(() => {
         if (!did) return EMPTY;
-        const matches = snap.entries.filter(
-            (e) => e.eventType === 'telos.refined' && isValidPayload(e.payload, did),
-        );
+        const matches: TelosRefinedPayload[] = [];
+        for (const e of snap.entries) {
+            if (e.eventType === 'telos.refined' && isValidPayload(e.payload, did)) {
+                matches.push(e.payload);
+            }
+        }
         if (matches.length === 0) return EMPTY;
         const last = matches[matches.length - 1]!;
         const hashes = new Set<string>();
         for (const m of matches) {
-            hashes.add((m.payload as unknown as TelosRefinedPayload).after_goal_hash);
+            hashes.add(m.after_goal_hash);
         }
         return {
-            lastRefinedDialogueId: (last.payload as unknown as TelosRefinedPayload)
-                .triggered_by_dialogue_id,
+            lastRefinedDialogueId: last.triggered_by_dialogue_id,
             refinedCount: matches.length,
             refinedAfterHashes: hashes,
         };

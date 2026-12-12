@@ -118,13 +118,12 @@ export class PoliceStore {
 
     /** Look up a complaint (for ownership / existence checks). */
     async getComplaint(gridName: string, complaintId: string): Promise<ComplaintRow | null> {
-        const [rows] = await this.pool.query<RowDataPacket[]>(
+        const [rows] = await this.pool.query<(ComplaintRow & RowDataPacket)[]>(
             `SELECT complaint_id, accused_civic_did, cited_law_id, status, filed_at_tick
                FROM police_complaints WHERE grid_name = ? AND complaint_id = ? LIMIT 1`,
             [gridName, complaintId],
         );
-        const r = rows as unknown as ComplaintRow[];
-        return r.length ? r[0] : null;
+        return rows[0] ?? null;
     }
 
     /** POL-03 — file formal charges with the Government court (after an investigation).
@@ -153,13 +152,12 @@ export class PoliceStore {
     }
 
     async getCharge(gridName: string, chargeId: string): Promise<ChargeRow | null> {
-        const [rows] = await this.pool.query<RowDataPacket[]>(
+        const [rows] = await this.pool.query<(ChargeRow & RowDataPacket)[]>(
             `SELECT charge_id, investigation_id, accused_civic_did, alleged_law_id, recommended_sanction, status, gov_session_id
                FROM police_charges WHERE grid_name = ? AND charge_id = ? LIMIT 1`,
             [gridName, chargeId],
         );
-        const r = rows as unknown as ChargeRow[];
-        return r.length ? r[0] : null;
+        return rows[0] ?? null;
     }
 
     /** POL-04 — record an executed sanction (the material effect — freeze — is applied by the
@@ -291,13 +289,12 @@ export class PoliceStore {
     }
 
     async getSanction(gridName: string, sanctionId: string): Promise<SanctionRow | null> {
-        const [rows] = await this.pool.query<RowDataPacket[]>(
+        const [rows] = await this.pool.query<(SanctionRow & RowDataPacket)[]>(
             `SELECT sanction_id, charge_id, accused_civic_did, sanction_type
                FROM police_sanctions WHERE grid_name = ? AND sanction_id = ? LIMIT 1`,
             [gridName, sanctionId],
         );
-        const r = rows as unknown as SanctionRow[];
-        return r.length ? r[0] : null;
+        return rows[0] ?? null;
     }
 
     /** POL-04 appeals — a sanctioned party appeals an executed sanction. One per sanction
@@ -313,13 +310,12 @@ export class PoliceStore {
     }
 
     async getAppeal(gridName: string, appealId: string): Promise<AppealRow | null> {
-        const [rows] = await this.pool.query<RowDataPacket[]>(
+        const [rows] = await this.pool.query<(AppealRow & RowDataPacket)[]>(
             `SELECT appeal_id, sanction_id, appellant_civic_did, status
                FROM police_appeals WHERE grid_name = ? AND appeal_id = ? LIMIT 1`,
             [gridName, appealId],
         );
-        const r = rows as unknown as AppealRow[];
-        return r.length ? r[0] : null;
+        return rows[0] ?? null;
     }
 
     /** List complaints, newest first — optionally filtered by accused DID or status. */
@@ -327,11 +323,11 @@ export class PoliceStore {
         const where = ['grid_name = ?']; const params: unknown[] = [gridName];
         if (opts.accusedDid) { where.push('accused_civic_did = ?'); params.push(opts.accusedDid); }
         if (opts.status) { where.push('status = ?'); params.push(opts.status); }
-        const [rows] = await this.pool.query<RowDataPacket[]>(
+        const [rows] = await this.pool.query<(ComplaintRow & RowDataPacket)[]>(
             `SELECT complaint_id, accused_civic_did, cited_law_id, status, filed_at_tick
                FROM police_complaints WHERE ${where.join(' AND ')} ORDER BY filed_at_tick DESC LIMIT 100`,
             params,
         );
-        return rows as unknown as ComplaintRow[];
+        return rows;
     }
 }
