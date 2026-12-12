@@ -4,7 +4,8 @@
  */
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useId, useState } from 'react';
+import useSWR from 'swr';
 
 const GRID_ORIGIN = process.env.NEXT_PUBLIC_GRID_ORIGIN ?? 'http://localhost:8080';
 
@@ -37,18 +38,24 @@ function relativeTime(iso: string): string {
 }
 
 export function ReplyThread({ postId }: ReplyThreadProps) {
-    const [replies, setReplies] = useState<Reply[]>([]);
-    const [loading, setLoading] = useState(true);
+    const instanceId = useId();
     const [replyContent, setReplyContent] = useState('');
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
-    useEffect(() => {
-        fetch(`${GRID_ORIGIN}/api/v1/portal/community/posts/${postId}/replies`, { credentials: 'include' })
-            .then(r => r.json())
-            .then((d: { replies?: Reply[] }) => { setReplies(d.replies ?? []); setLoading(false); })
-            .catch(() => setLoading(false));
-    }, [postId]);
+    const { data: replies = [], isLoading: loading, mutate } = useSWR<Reply[]>(
+        ['community-post-replies', instanceId, postId],
+        async () => {
+            try {
+                const r = await fetch(`${GRID_ORIGIN}/api/v1/portal/community/posts/${postId}/replies`, { credentials: 'include' });
+                const d = (await r.json()) as { replies?: Reply[] };
+                return d.replies ?? [];
+            } catch {
+                return [];
+            }
+        },
+        { revalidateOnFocus: false, shouldRetryOnError: false },
+    );
 
     const remaining = MAX_REPLY_CHARS - replyContent.length;
     const overLimit = remaining < 0;
@@ -70,9 +77,7 @@ export function ReplyThread({ postId }: ReplyThreadProps) {
                 return;
             }
             // Refresh replies after successful post
-            const fresh = await fetch(`${GRID_ORIGIN}/api/v1/portal/community/posts/${postId}/replies`, { credentials: 'include' });
-            const freshData = await fresh.json() as { replies?: Reply[] };
-            setReplies(freshData.replies ?? []);
+            await mutate();
             setReplyContent('');
         } catch {
             setError('Network error — try again');

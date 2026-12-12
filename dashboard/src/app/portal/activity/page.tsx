@@ -6,7 +6,8 @@
  */
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useId } from 'react';
+import useSWR from 'swr';
 import { ActivityEventCard } from '../../../components/portal/ActivityEventCard';
 
 interface ActivityEvent {
@@ -17,41 +18,43 @@ interface ActivityEvent {
     created_at: string;
 }
 
+type FeedSnapshot = {
+    events: ActivityEvent[];
+    error: string | null;
+    lastUpdated: Date | null;
+};
+
 const POLL_INTERVAL = 10_000;
 
 export default function ActivityPage() {
-    const [events, setEvents] = useState<ActivityEvent[]>([]);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState<string | null>(null);
-    const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
-    const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
-    async function fetchFeed() {
-        try {
-            const res = await fetch('/api/v1/portal/activity', { credentials: 'include' });
-            if (!res.ok) {
-                if (res.status === 401) { setError('Sign in to view activity'); return; }
-                setError('Failed to load feed');
-                return;
+    const instanceId = useId();
+    const { data, isLoading: loading } = useSWR<FeedSnapshot>(
+        ['portal-activity-feed', instanceId],
+        async () => {
+            try {
+                const res = await fetch('/api/v1/portal/activity', { credentials: 'include' });
+                if (!res.ok) {
+                    return {
+                        events: [],
+                        error: res.status === 401 ? 'Sign in to view activity' : 'Failed to load feed',
+                        lastUpdated: null,
+                    };
+                }
+                const payload = (await res.json()) as { events?: ActivityEvent[] };
+                return {
+                    events: payload.events ?? [],
+                    error: null,
+                    lastUpdated: new Date(),
+                };
+            } catch {
+                return { events: [], error: 'Network error — retrying…', lastUpdated: null };
             }
-            const data = await res.json() as { events: ActivityEvent[] };
-            setEvents(data.events ?? []);
-            setLastUpdated(new Date());
-            setError(null);
-        } catch {
-            setError('Network error — retrying…');
-        } finally {
-            setLoading(false);
-        }
-    }
-
-    useEffect(() => {
-        void fetchFeed();
-        intervalRef.current = setInterval(() => void fetchFeed(), POLL_INTERVAL);
-        return () => {
-            if (intervalRef.current) clearInterval(intervalRef.current);
-        };
-    }, []);
+        },
+        { refreshInterval: POLL_INTERVAL, revalidateOnFocus: false, shouldRetryOnError: false },
+    );
+    const events = data?.events ?? [];
+    const error = data?.error ?? null;
+    const lastUpdated = data?.lastUpdated ?? null;
 
     function formatLastUpdated(d: Date): string {
         return d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' });

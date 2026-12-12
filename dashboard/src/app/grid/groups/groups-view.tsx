@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useId } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import useSWR from 'swr';
 import { fetchGroups, fetchGroupDetail, type GroupDetail, type GroupSummary, type GroupsResult } from '@/lib/api/groups';
 import { InsideGridNotice } from '@/components/immigration/InsideGridNotice';
 
@@ -20,28 +21,26 @@ const label: React.CSSProperties = {
 const cell: React.CSSProperties = { padding: '8px 10px', borderBottom: '1px solid var(--rule)', textAlign: 'left', fontSize: 14 };
 
 export function GroupsView(): React.ReactElement {
+    const instanceId = useId();
     const router = useRouter();
     const selectedId = useSearchParams().get('id');
-    const [groups, setGroups] = useState<Load<GroupSummary[]>>({ state: 'loading' });
-    const [detail, setDetail] = useState<Load<GroupDetail> | null>(null);
 
-    useEffect(() => {
-        const ac = new AbortController();
-        fetchGroups(ac.signal)
-            .then((r) => setGroups(toLoad(r)))
-            .catch(() => undefined);
-        return () => ac.abort();
-    }, []);
+    const { data: groups = { state: 'loading' } as Load<GroupSummary[]> } = useSWR<Load<GroupSummary[]>>(
+        ['grid-groups-list', instanceId],
+        async () => toLoad(await fetchGroups()),
+        { revalidateOnFocus: false, shouldRetryOnError: false },
+    );
 
-    useEffect(() => {
-        if (!selectedId) { setDetail(null); return; }
-        const ac = new AbortController();
-        setDetail({ state: 'loading' });
-        fetchGroupDetail(selectedId, ac.signal)
-            .then((r) => setDetail(toLoad(r)))
-            .catch(() => undefined);
-        return () => ac.abort();
-    }, [selectedId]);
+    const { data: loadedDetail, isLoading: detailLoading } = useSWR<Load<GroupDetail>>(
+        selectedId ? ['grid-group-detail', instanceId, selectedId] : null,
+        async () => toLoad(await fetchGroupDetail(selectedId!)),
+        { revalidateOnFocus: false, shouldRetryOnError: false },
+    );
+    const detail: Load<GroupDetail> | null = !selectedId
+        ? null
+        : detailLoading && !loadedDetail
+            ? { state: 'loading' }
+            : (loadedDetail ?? { state: 'loading' });
 
     if (groups.state === 'loading') return <p style={{ color: 'var(--muted)' }}>Loading Groups…</p>;
     if (groups.state === 'refused') return <InsideGridNotice />;

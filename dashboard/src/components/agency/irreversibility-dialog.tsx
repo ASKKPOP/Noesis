@@ -73,21 +73,13 @@ export function IrreversibilityDialog({
         }
     }, [open, targetDid]);
 
-    // Close event listener — single source for onCancel across ALL close paths
+    // Close event handler — single source for onCancel across ALL close paths
     // (ESC, backdrop click, Cancel button click, programmatic .close()).
-    // Registering on the close event prevents double-fire that would occur
-    // if individual handlers each called onCancel.
-    useEffect(() => {
-        const dlg = dialogRef.current;
-        if (!dlg) return;
-        const handleClose = () => {
-            // Restore focus to opener (Phase 6 D-07 pattern)
-            openerRef?.current?.focus();
-            onCancel();
-        };
-        dlg.addEventListener('close', handleClose);
-        return () => dlg.removeEventListener('close', handleClose);
-    }, [onCancel, openerRef]);
+    const handleDialogClose = () => {
+        // Restore focus to opener (Phase 6 D-07 pattern)
+        openerRef?.current?.focus();
+        onCancel();
+    };
 
     // Backdrop click: native <dialog> fires click events on the dialog element
     // itself when the backdrop is clicked (event.target === dialog node).
@@ -105,6 +97,7 @@ export function IrreversibilityDialog({
     return (
         <dialog
             ref={dialogRef}
+            onClose={handleDialogClose}
             role="alertdialog"
             aria-labelledby={titleId}
             aria-describedby={warnId}

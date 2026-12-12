@@ -7,8 +7,9 @@
  * Shows the account wallet, recent Grid activity, and links to get started.
  */
 
-import { useEffect, useState } from 'react';
+import { useId } from 'react';
 import Link from 'next/link';
+import useSWR from 'swr';
 import {
     fetchPortalOverview, formatWei, type PortalOverview,
 } from '@/lib/api/portal-overview';
@@ -54,20 +55,28 @@ function ago(iso: string): string {
 }
 
 export default function PortalHomePage() {
-    const [load, setLoad] = useState<Load>({ state: 'loading' });
-    const [events, setEvents] = useState<ActivityEvent[] | null>(null);
-
-    useEffect(() => {
-        const ac = new AbortController();
-        fetchPortalOverview(ac.signal)
-            .then((r) => setLoad(r.ok ? { state: 'ready', data: r.data } : { state: 'error', kind: r.error.kind }))
-            .catch(() => undefined);
-        fetch('/api/v1/portal/activity', { credentials: 'include', signal: ac.signal })
-            .then((r) => (r.ok ? r.json() : { events: [] }))
-            .then((d: { events?: ActivityEvent[] }) => setEvents((d.events ?? []).slice(0, 5)))
-            .catch(() => { if (!ac.signal.aborted) setEvents([]); });
-        return () => ac.abort();
-    }, []);
+    const instanceId = useId();
+    const { data: load = { state: 'loading' } as Load } = useSWR<Load>(
+        ['portal-home-overview', instanceId],
+        async () => {
+            const r = await fetchPortalOverview();
+            return r.ok ? { state: 'ready', data: r.data } : { state: 'error', kind: r.error.kind };
+        },
+        { revalidateOnFocus: false, shouldRetryOnError: false },
+    );
+    const { data: events = null } = useSWR<ActivityEvent[]>(
+        ['portal-home-activity', instanceId],
+        async () => {
+            try {
+                const r = await fetch('/api/v1/portal/activity', { credentials: 'include' });
+                const d: { events?: ActivityEvent[] } = r.ok ? await r.json() : { events: [] };
+                return (d.events ?? []).slice(0, 5);
+            } catch {
+                return [];
+            }
+        },
+        { revalidateOnFocus: false, shouldRetryOnError: false },
+    );
 
     const hour = new Date().getHours();
     const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';

@@ -5,7 +5,8 @@
  * read-only (D-V3-36). Civic-DIDs issued live on Registry (/system/grid/registry); full audit
  * events live on Audit log (/system/grid/audit).
  */
-import { useEffect, useState } from 'react';
+import { useId } from 'react';
+import useSWR from 'swr';
 import {
     fetchAuditChain, fetchRegistrations,
     type AuditChainResponse, type PortalManagerErrorKind, type PortalManagerResult, type RegistrationsResponse,
@@ -16,21 +17,21 @@ type Slice<T> = { data: T | null; error?: PortalManagerErrorKind };
 const slice = <T,>(r: PortalManagerResult<T>): Slice<T> => (r.ok ? { data: r.data } : { data: null, error: r.error.kind });
 
 export default function PortalManagerPage() {
-    const [loading, setLoading] = useState(true);
-    const [reg, setReg] = useState<Slice<RegistrationsResponse>>({ data: null });
-    const [audit, setAudit] = useState<Slice<AuditChainResponse>>({ data: null });
-
-    useEffect(() => {
-        const ac = new AbortController();
-        Promise.all([fetchRegistrations(undefined, ac.signal), fetchAuditChain(ac.signal)])
-            .then(([r, a]) => { setReg(slice(r)); setAudit(slice(a)); setLoading(false); })
-            .catch((err) => {
-                if ((err as { name?: string })?.name === 'AbortError') return;
-                setReg({ data: null, error: 'network' }); setAudit({ data: null, error: 'network' });
-                setLoading(false);
-            });
-        return () => ac.abort();
-    }, []);
+    const instanceId = useId();
+    const { data, isLoading: loading } = useSWR<{ reg: Slice<RegistrationsResponse>; audit: Slice<AuditChainResponse> }>(
+        ['system-portal-manager-overview', instanceId],
+        async () => {
+            try {
+                const [r, a] = await Promise.all([fetchRegistrations(), fetchAuditChain()]);
+                return { reg: slice(r), audit: slice(a) };
+            } catch {
+                return { reg: { data: null, error: 'network' }, audit: { data: null, error: 'network' } };
+            }
+        },
+        { revalidateOnFocus: false, shouldRetryOnError: false },
+    );
+    const reg = data?.reg ?? { data: null };
+    const audit = data?.audit ?? { data: null };
 
     return (
         <PortalManagerView loading={loading}

@@ -47,24 +47,6 @@ export function EdgeEventsModal({
     const [isLoading, setIsLoading] = useState(true);
 
     // -----------------------------------------------------------------------
-    // showModal on mount; close on ESC (native event)
-    // -----------------------------------------------------------------------
-
-    useEffect(() => {
-        const dlg = dialogRef.current;
-        if (!dlg) return;
-        if (!dlg.open) dlg.showModal();
-
-        const handleClose = (): void => {
-            onClose();
-        };
-        dlg.addEventListener('close', handleClose);
-        return () => {
-            dlg.removeEventListener('close', handleClose);
-        };
-    }, [onClose]);
-
-    // -----------------------------------------------------------------------
     // Backdrop click closes the dialog
     // -----------------------------------------------------------------------
 
@@ -79,17 +61,20 @@ export function EdgeEventsModal({
     // -----------------------------------------------------------------------
 
     const handleClose = (): void => {
-        dialogRef.current?.close();
-        // onClose is also fired by the native 'close' event listener above,
-        // but calling it here ensures immediate React state update.
-        onClose();
+        if (dialogRef.current?.open) {
+            dialogRef.current.close();
+        } else {
+            onClose();
+        }
     };
 
     // -----------------------------------------------------------------------
-    // Fetch edge events with AbortController (D-9-06 canonical GET route)
+    // Open dialog & fetch edge events with AbortController (D-9-06 canonical GET route)
     // -----------------------------------------------------------------------
 
     useEffect(() => {
+        const dlg = dialogRef.current;
+        if (dlg && !dlg.open) dlg.showModal();
         if (!edgeKey) return;
         const ac = new AbortController();
         setIsLoading(true);
@@ -121,6 +106,7 @@ export function EdgeEventsModal({
     return (
         <dialog
             ref={dialogRef}
+            onClose={onClose}
             role="dialog"
             aria-labelledby="edge-events-title"
             data-testid="edge-events-modal"

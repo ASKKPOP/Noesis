@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 type DistrictId = 'AI_CORE' | 'HUB' | 'DATA' | 'DARKWEB' | 'RESIDENTIAL';
 
@@ -22,12 +22,22 @@ export default function StepWorldTour({ districtOrder, onDistrictChange, onCompl
     const isLast = index === districtOrder.length - 1;
     const isFirst = index === 0;
 
-    useEffect(() => { onDistrictChange(current); }, [current, onDistrictChange]);
-
     function goNext() {
-        if (isLast) { onComplete(); } else { setIndex(i => i + 1); }
+        if (isLast) {
+            onComplete();
+        } else {
+            const next = index + 1;
+            setIndex(next);
+            onDistrictChange(districtOrder[next]!);
+        }
     }
-    function goPrev() { if (!isFirst) setIndex(i => i - 1); }
+    function goPrev() {
+        if (!isFirst) {
+            const prev = index - 1;
+            setIndex(prev);
+            onDistrictChange(districtOrder[prev]!);
+        }
+    }
 
     const info = DISTRICT_INFO[current];
 

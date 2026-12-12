@@ -94,18 +94,6 @@ export function VotingHistoryModal({ isOpen, proposalId, onClose }: VotingHistor
         }
     }, [isOpen, proposalId]);
 
-    // ── Register close event listener (Esc key + programmatic close) ──────────
-    useEffect(() => {
-        const dialog = dialogRef.current;
-        if (!dialog) return;
-
-        const handleClose = () => {
-            onClose();
-        };
-        dialog.addEventListener('close', handleClose);
-        return () => dialog.removeEventListener('close', handleClose);
-    }, [onClose]);
-
     // ── Backdrop click handler ────────────────────────────────────────────────
     const handleDialogClick = (ev: React.MouseEvent<HTMLDialogElement>) => {
         // Only fire onClose when clicking exactly on the <dialog> backdrop
@@ -119,6 +107,7 @@ export function VotingHistoryModal({ isOpen, proposalId, onClose }: VotingHistor
     return (
         <dialog
             ref={dialogRef}
+            onClose={onClose}
             onClick={handleDialogClick}
             className="bg-neutral-900 text-neutral-100 rounded p-6 max-w-2xl w-full backdrop:bg-black/60"
             aria-labelledby="modal-title"

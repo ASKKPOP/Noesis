@@ -1,5 +1,6 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useId } from 'react';
+import useSWR from 'swr';
 import { InsideGridNotice } from '@/components/immigration/InsideGridNotice';
 import { isImmigrationRequiredError, throwIfRefused } from '@/lib/immigration-refusal';
 
@@ -95,23 +96,24 @@ function NormRow({ norm, isLast }: { norm: NormEntry; isLast: boolean }) {
 }
 
 export default function NormsTab({ nousId }: NormsTabProps) {
-    const [norms, setNorms] = useState<NormEntry[]>([]);
-    const [loading, setLoading] = useState(true);
-    /** D-V3-48: refused at the border (immigration_required). */
-    const [refused, setRefused] = useState(false);
-
+    const instanceId = useId();
     const gridBase = process.env.NEXT_PUBLIC_GRID_ORIGIN ?? 'http://localhost:8080';
-
-    useEffect(() => {
-        setLoading(true);
-        fetch(`${gridBase}/api/v1/portal/nous/${nousId}/norms`, { credentials: 'include' })
-            .then(async (r) => { await throwIfRefused(r); return r.ok ? r.json() : { norms: [] }; })
-            .then((data: { norms: NormEntry[] }) => {
-                setNorms(data.norms ?? []);
-            })
-            .catch((e) => { setRefused(isImmigrationRequiredError(e)); setNorms([]); })
-            .finally(() => setLoading(false));
-    }, [nousId, gridBase]);
+    const { data, isLoading: loading } = useSWR<{ norms: NormEntry[]; refused: boolean }>(
+        ['portal-nous-norms', instanceId, nousId, gridBase],
+        async () => {
+            try {
+                const r = await fetch(`${gridBase}/api/v1/portal/nous/${nousId}/norms`, { credentials: 'include' });
+                await throwIfRefused(r);
+                const payload: { norms?: NormEntry[] } = r.ok ? await r.json() : { norms: [] };
+                return { norms: payload.norms ?? [], refused: false };
+            } catch (e) {
+                return { norms: [], refused: isImmigrationRequiredError(e) };
+            }
+        },
+        { revalidateOnFocus: false, shouldRetryOnError: false },
+    );
+    const norms = data?.norms ?? [];
+    const refused = data?.refused ?? false;
 
     if (!loading && refused) return <InsideGridNotice compact />;
 

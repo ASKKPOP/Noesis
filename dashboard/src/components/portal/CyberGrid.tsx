@@ -491,7 +491,7 @@ export default function CyberGrid({ highlightDistrict, hideHud }: CyberGridProps
         canvas.addEventListener('wheel', onWheel, { passive: false });
         canvas.addEventListener('mouseleave', onLeave);
 
-        rafRef.current = requestAnimationFrame(loop);
+        loop();
 
         return () => {
             cancelAnimationFrame(rafRef.current);

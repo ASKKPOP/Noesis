@@ -14,7 +14,7 @@
  *      filter chips) — all subscribed to the shared stores.
  *
  * Lifecycle invariants:
- *   - useEffect([origin, stores]) owns the WsClient — cleanup runs on unmount
+ *   - The [origin, stores] effect owns the WsClient — cleanup runs on unmount
  *     and calls client.close() + abort.abort() so StrictMode's double-invoke
  *     in development does not leak a second socket (T-03-19 mitigation).
  *   - The AbortController cancels any in-flight refill fetch when the page
