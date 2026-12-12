@@ -144,7 +144,7 @@ class MemoryStore:
             try:
                 self._conn.execute(_stmt)
                 self._conn.commit()
-            except Exception:  # noqa: BLE001
+            except Exception:
                 pass  # column already exists — skip silently
 
     # ── Memory operations ───────────────────────────────────

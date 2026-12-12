@@ -21,7 +21,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Callable, Optional
 
-from nacl.signing import SigningKey  # type: ignore[import]
+from nacl.signing import SigningKey
 
 from noesis_brain.crypto import suite
 
@@ -122,7 +122,7 @@ class TokenManager:
         """Return True when the token has entered the rotation window (≥23h old)."""
         return now >= record.expires_at - ROTATE_BEFORE_EXPIRY_SECONDS
 
-    def public_jwk(self) -> dict:  # type: ignore[type-arg]
+    def public_jwk(self) -> dict[str, str]:
         """Return the verify key as a JWK dict suitable for registration (crypto/suite.py:
         kty, crv, x, alg; "x" is the public key, base64url without padding)."""
         return suite.public_jwk(self._signing_key)

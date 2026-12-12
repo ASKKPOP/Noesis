@@ -1437,7 +1437,7 @@ class BrainHandler:
         to show or the read fails — a failed look at the ledger must not stop the cycle."""
         try:
             data = await wire.fetch_ious()
-        except Exception:  # noqa: BLE001 — sight never breaks the cycle
+        except Exception:  # sight never breaks the cycle
             return []
         rows = data.get("i_owe") if isinstance(data, dict) else None
         return [r for r in rows if isinstance(r, dict)] if isinstance(rows, list) else []

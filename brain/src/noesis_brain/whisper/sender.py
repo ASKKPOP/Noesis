@@ -42,6 +42,7 @@ See: 11-CONTEXT.md D-11-06, D-11-19, T-10-06. WHISPER-01.
 """
 
 import base64
+from typing import Any, Protocol, cast
 
 import httpx
 
@@ -67,6 +68,16 @@ _counter_state: dict[tuple[str, int], int] = {}
 _COUNTER_AUTO = -1  # sentinel: use automatic per-(sender, tick) tracking
 
 
+class _IrisElicitor(Protocol):
+    def elicit(
+        self,
+        nous_did: str,
+        target_did: str,
+        context: dict[str, Any],
+        tick: int,
+    ) -> Any: ...
+
+
 async def send_whisper(
     *,
     keyring: Keyring,
@@ -77,8 +88,8 @@ async def send_whisper(
     counter: int = _COUNTER_AUTO,
     grid_base_url: str = "http://127.0.0.1:8080",
     http_client: httpx.AsyncClient | None = None,
-    iris_runtime: object | None = None,
-) -> dict:
+    iris_runtime: _IrisElicitor | None = None,
+) -> dict[str, Any]:
     """Encrypt plaintext and POST to Grid /whisper/send.
 
     Args:
@@ -160,7 +171,7 @@ async def send_whisper(
             json=body,
         )
         resp.raise_for_status()
-        result = resp.json()
+        result = cast(dict[str, Any], resp.json())
     finally:
         if owns_client:
             await client.aclose()
@@ -169,7 +180,7 @@ async def send_whisper(
     # Informs ToM with purpose='whisper_compose'. No-op when iris_runtime is None.
     if iris_runtime is not None:
         try:
-            iris_runtime.elicit(  # type: ignore[union-attr]
+            iris_runtime.elicit(
                 nous_did=sender_did,
                 target_did=recipient_did,
                 context={"purpose": "whisper_compose", "tick": tick},

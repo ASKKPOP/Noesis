@@ -433,9 +433,8 @@ class GridWireClient:
         lists on any error."""
         nous = await self._econ_get("/api/v1/grid/nous")
         regions = await self._econ_get("/api/v1/grid/regions")
-        pick = lambda data, key: (  # noqa: E731
-            data[key] if isinstance(data, dict) and isinstance(data.get(key), list) else []
-        )
+        def pick(data: Any, key: str) -> list[dict[str, Any]]:
+            return data[key] if isinstance(data, dict) and isinstance(data.get(key), list) else []
         return {
             "roster": pick(nous, "nous"),
             "regions": pick(regions, "regions"),
@@ -689,7 +688,7 @@ class GridWireClient:
                 err = payload.get("error") if isinstance(payload, dict) else None
                 if isinstance(err, str) and _ERROR_CODE_RE.fullmatch(err):
                     code = err
-            except Exception:  # noqa: BLE001 — a proxy error page is not JSON; the status is the code
+            except Exception:  # a proxy error page is not JSON; the status is the code
                 pass
             log.warning(
                 "[Brain] civic-land action %s refused: status=%s code=%s",

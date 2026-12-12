@@ -33,7 +33,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.asymmetric.mldsa import MLDSA44PrivateKey
 from cryptography.hazmat.primitives.asymmetric.mlkem import MLKEM768PrivateKey, MLKEM768PublicKey
 from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption, PrivateFormat
-from nacl.signing import SigningKey  # type: ignore[import]
+from nacl.signing import SigningKey
 
 SUITES: dict[str, dict[str, str]] = {
     "ed25519": {"alg": "EdDSA", "kty": "OKP", "crv": "Ed25519"},

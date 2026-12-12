@@ -119,7 +119,7 @@ class PeerSkillFilter:
         if self._trust_fn is not None:
             try:
                 weight: float = float(self._trust_fn(source_did))
-            except Exception:  # noqa: BLE001
+            except Exception:
                 weight = 0.0
             if weight < TRUST_THRESHOLD_SKILL:
                 logger.debug(
@@ -178,18 +178,18 @@ class PeerSkillFilter:
         any are promoted out of quarantine.
         """
         try:
-            active = self._store._conn.execute(  # noqa: SLF001
+            active = self._store._conn.execute(
                 "SELECT COUNT(*) FROM skills WHERE source_did = ?", (source_did,)
             ).fetchone()
             active_count = int(active[0]) if active else 0
-        except Exception:  # noqa: BLE001
+        except Exception:
             active_count = 0
         try:
-            quarantine = self._store._conn.execute(  # noqa: SLF001
+            quarantine = self._store._conn.execute(
                 "SELECT COUNT(*) FROM skills_quarantine WHERE source_did = ?", (source_did,)
             ).fetchone()
             quarantine_count = int(quarantine[0]) if quarantine else 0
-        except Exception:  # noqa: BLE001
+        except Exception:
             # skills_quarantine may not exist (offline / pre-Phase-18 DB) — ignore
             quarantine_count = 0
         return active_count + quarantine_count

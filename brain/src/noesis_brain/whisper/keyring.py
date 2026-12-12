@@ -29,8 +29,8 @@ SECURITY:
     - Private key material is never logged or printed.
 """
 
-from nacl.bindings import crypto_box, crypto_box_open, crypto_scalarmult_base  # type: ignore[import]
-from nacl.signing import SigningKey, VerifyKey  # type: ignore[import]
+from nacl.bindings import crypto_box, crypto_box_open, crypto_scalarmult_base
+from nacl.signing import SigningKey, VerifyKey
 
 from noesis_brain.crypto import hybrid, suite
 

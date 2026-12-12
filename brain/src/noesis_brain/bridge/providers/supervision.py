@@ -24,8 +24,8 @@ FrameSource = Callable[[], Any]
 
 def _cv2_available() -> bool:
     try:
-        import cv2  # noqa: F401
-        return True
+        import cv2
+        return cv2 is not None
     except Exception:
         return False
 

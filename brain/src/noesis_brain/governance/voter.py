@@ -26,6 +26,7 @@ from noesis_brain.governance.commit_reveal import (
     CHOICE_VALUES,
     compute_commit_hash,
     generate_nonce,
+    is_ballot_choice,
 )
 from noesis_brain.governance.state import GovernanceState
 from noesis_brain.rpc.types import Action, ActionType
@@ -56,13 +57,13 @@ def build_commit_action(
     Raises:
         ValueError: if choice is not in {'yes', 'no', 'abstain'}.
     """
-    if choice not in CHOICE_VALUES:
+    if not is_ballot_choice(choice):
         raise ValueError(
             f"voter: choice must be one of {CHOICE_VALUES!r}, got {choice!r}"
         )
 
     nonce = generate_nonce()
-    commit_hash = compute_commit_hash(choice, nonce, voter_did)  # type: ignore[arg-type]
+    commit_hash = compute_commit_hash(choice, nonce, voter_did)
 
     # Persist BEFORE returning — state must survive even if caller drops the Action.
     state.remember(proposal_id, choice, nonce)

@@ -141,3 +141,41 @@ class TestRecoveryDetection:
 
         assert result is True
         assert "local_ai_recovered" in caplog.text
+
+
+class TestGridStartupTokenFetch:
+    @pytest.mark.asyncio
+    async def test_create_brain_app_from_env_uses_real_token_manager_get_valid_token(
+        self, tmp_path: pytest.TempPathFactory
+    ) -> None:
+        """create_brain_app_from_env() mints a real bearer JWT via TokenManager.get_valid_token()
+        before calling _fetch_operator_settings()."""
+        import os
+        from noesis_brain import __main__ as main_mod
+
+        captured_token: list[str] = []
+
+        class _Done(Exception):
+            pass
+
+        async def fake_fetch_settings(grid_url: str, token: str) -> dict[str, object]:
+            captured_token.append(token)
+            raise _Done
+
+        env = {
+            "GRID_URL": "https://grid.example.com",
+            "CIVIC_DID": "did:civic:noesis:test1",
+            "NOUS_DID": "did:noesis:nous:test1",
+            "BRAIN_DATA_DIR": str(tmp_path),
+        }
+        with (
+            patch.dict(os.environ, env, clear=False),
+            patch("noesis_brain.wire.enrollment.bind_pq_key", new=AsyncMock(return_value=False)),
+            patch("noesis_brain.wire.enrollment.bind_kem_key", new=AsyncMock(return_value=False)),
+            patch.object(main_mod, "_fetch_operator_settings", side_effect=fake_fetch_settings),
+        ):
+            with pytest.raises(_Done):
+                await main_mod.create_brain_app_from_env()
+
+        assert len(captured_token) == 1
+        assert captured_token[0].count(".") == 2

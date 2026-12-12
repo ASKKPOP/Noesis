@@ -20,13 +20,13 @@ concurrency:
 
 jobs:
   tla:
-    name: TLA+ (TLC, part ${{ matrix.part }} of 4)
+    name: TLA+ (TLC, part ${{ matrix.part }} of 8)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4]
+        part: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@v4
 
@@ -35,8 +35,8 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: TLC on shard ${{ matrix.part }}/4
-        run: ./verification/run.sh --mode tla --shard ${{ matrix.part }}/4
+      - name: TLC on shard ${{ matrix.part }}/8
+        run: ./verification/run.sh --mode tla --shard ${{ matrix.part }}/8
 
   lean:
     name: Lean (lake build + axiom check)

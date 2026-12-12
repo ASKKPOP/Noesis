@@ -42,7 +42,7 @@ def tick_of(frame: dict[str, Any]) -> Optional[dict[str, int]]:
 class TickDriver:
     def __init__(self, on_tick: Callable[[dict[str, Any]], Awaitable[Any]]) -> None:
         self._on_tick = on_tick
-        self._task: Optional[asyncio.Task] = None  # type: ignore[type-arg]
+        self._task: Optional[asyncio.Task[None]] = None
 
     def offer(self, frame: dict[str, Any]) -> bool:
         """Start a decision for this frame if it is a clock tick and the Nous is free.

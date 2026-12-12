@@ -83,7 +83,8 @@ def places_from(
         to = b if a == here else a if (b == here and c.get("bidirectional")) else None
         if isinstance(to, str) and to in by_id and to != here and to not in ids:
             ids.append(to)
-    name = lambda rid: str(by_id.get(rid, {}).get("name") or rid)  # noqa: E731
+    def name(rid: str) -> str:
+        return str(by_id.get(rid, {}).get("name") or rid)
     return {
         "here": here,
         "here_name": name(here),

@@ -139,8 +139,8 @@ jobs:
         run: uv run --frozen pytest -q -p no:faulthandler --capture=sys
 
   # The live differential tests run the Python Brain and the Rust programs side by side on generated
-  # inputs (1,000 cases each). Together they no longer fit in the brain job's 15 minutes, so they run
-  # here, in two groups at once.
+  # inputs (1,000 cases each). Together they no longer fit in the brain job's 15 minutes, and the 3
+  # tools suites alone took 21m35s in one job on 2026-12-12, so they run in four balanced groups.
   brain-differential:
     name: brain vs brain-rs (${{ matrix.group }})
     runs-on: ubuntu-latest
@@ -149,10 +149,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - group: reads, quiet tick, mind, hooks
-            tests: test/test_local_http_properties.py test/test_quiet_tick_properties.py test/test_local_mind_properties.py test/test_hooks_wired_properties.py
-          - group: tools
-            tests: test/test_llm_tools_properties.py test/test_tool_cycle_properties.py test/test_tools_connector_properties.py
+          - group: reads & quiet tick
+            tests: test/test_local_http_properties.py test/test_quiet_tick_properties.py
+          - group: mind & hooks
+            tests: test/test_local_mind_properties.py test/test_hooks_wired_properties.py
+          - group: llm & connector tools
+            tests: test/test_llm_tools_properties.py test/test_tools_connector_properties.py
+          - group: tool cycle
+            tests: test/test_tool_cycle_properties.py
     steps:
       - uses: actions/checkout@v4
 
