@@ -97,7 +97,6 @@ function GridLayout({ origin, initialRegions, initialError }: GridClientProps): 
             onError: (err) => {
                 // Non-fatal — log for developer visibility. Reconnect loop
                 // inside WsClient handles transient failures.
-                // eslint-disable-next-line no-console
                 console.error('[GridClient] WsClient error', err);
             },
         });
@@ -149,7 +148,6 @@ function GridLayout({ origin, initialRegions, initialError }: GridClientProps): 
                         client.bumpLastSeenId(frame.latestId);
                     }
                 } catch (err) {
-                    // eslint-disable-next-line no-console
                     console.error('[GridClient] refill failed', err);
                 }
             })();

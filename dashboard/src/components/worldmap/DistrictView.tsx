@@ -12,6 +12,12 @@ import { mountDistrict, type DistrictHandle, type DistrictNous } from './distric
 import { mountBevyDistrict, rendererChoice } from './orbital-bevy';
 import type { Translate } from './map-i18n';
 
+declare global {
+    interface Window {
+        __districtScene?: DistrictHandle;
+    }
+}
+
 export interface DistrictViewProps {
     zoneId: string;
     zoneLabel: string;
@@ -33,32 +39,34 @@ export default function DistrictView({ zoneId, zoneLabel, color, parcels, reside
     const lots = layoutDistrict(parcels, zoneId);
     const counts = districtCounts(lots);
 
-    // The latest lots and Nous, so a scene that takes over (Bevy stopped) starts current.
+    // The latest lots, Nous, and handle callback, so a scene that takes over (Bevy stopped) starts current.
     const now = useRef({ lots, residents });
     now.current = { lots, residents };
+    const onHandleRef = useRef(onHandle);
+    onHandleRef.current = onHandle;
 
     useEffect(() => {
         const canvas = canvasRef.current; const overlay = overlayRef.current;
         if (!canvas || !overlay) return;
         let h: DistrictHandle;
         const attach = (next: DistrictHandle): void => {
-            h = next; handleRef.current = next; onHandle(next);
-            (window as unknown as { __districtScene?: DistrictHandle }).__districtScene = next; // for inspection, like __forestScene
+            h = next; handleRef.current = next; onHandleRef.current(next);
+            window.__districtScene = next; // for inspection, like __forestScene
             next.setLots(now.current.lots); next.setNous(now.current.residents);
         };
         // Bevy when it draws the station (option C, D-V3-45); three.js otherwise, or if Bevy stops.
         const bevy = rendererChoice(window.location.search) === 'three' ? null : mountBevyDistrict(overlay, canvas, color, () => attach(mountDistrict(canvas, color)));
         attach(bevy ?? mountDistrict(canvas, color));
-        return () => { onHandle(null); h.dispose(); handleRef.current = null; };
-        // eslint-disable-next-line react-hooks/exhaustive-deps -- one scene per opened district
+        return () => { onHandleRef.current(null); h.dispose(); handleRef.current = null; };
     }, [zoneId, color]);
 
-    // Redraw when the Grid's lots change (a purchase, a new building, someone entering).
+    // Redraw when the Grid's lots or residents change (a purchase, a new building, someone entering).
     const signature = lots.map((l) => `${l.id}:${l.kind}:${l.condition}:${l.occupied ? 1 : 0}`).join('|');
-    useEffect(() => { handleRef.current?.setLots(lots); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [signature, zoneId]);
-
     const who = residents.map((n) => `${n.did}:${n.asleep ? 1 : 0}`).join('|');
-    useEffect(() => { handleRef.current?.setNous(residents); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [who, zoneId]);
+    useEffect(() => {
+        handleRef.current?.setLots(now.current.lots);
+        handleRef.current?.setNous(now.current.residents);
+    }, [signature, who, zoneId]);
 
     const mono = '"DM Sans", "Inter Tight", sans-serif';
     return (

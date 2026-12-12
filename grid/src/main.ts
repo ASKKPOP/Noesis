@@ -17,6 +17,7 @@ import { GridCoordinator } from './integration/grid-coordinator.js';
 import { NousRunner } from './integration/nous-runner.js';
 import type { IBrainBridge } from './integration/types.js';
 import { LoreStorage } from './lore/LoreStorage.js';
+import type { RowDataPacket } from 'mysql2/promise';
 import {
     AuditStore,
     DatabaseConnection,
@@ -196,7 +197,6 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
     // Any future code path that instantiates NousRunner instances must pass this reviewer in via
     // NousRunnerConfig.reviewer. The getRunner() stub below currently returns undefined — when
     // runners land in main.ts (sub-plan future), inject `reviewer` at each construction site.
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const reviewer = new Reviewer(launcher.audit, launcher.registry);
 
     // Restore Nous from DB if available, otherwise seed fresh
@@ -236,9 +236,8 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
         const pool = dbConn.getPool();
         return {
             async existsByDid(did: string): Promise<boolean> {
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                const [rows] = await pool.query('SELECT did FROM human_users WHERE did = ? LIMIT 1', [did]) as any;
-                return (rows as Array<{ did: string }>).length > 0;
+                const [rows] = await pool.query<RowDataPacket[]>('SELECT did FROM human_users WHERE did = ? LIMIT 1', [did]);
+                return rows.length > 0;
             },
             async setBanned(did: string): Promise<void> {
                 await pool.query('UPDATE human_users SET banned = 1 WHERE did = ?', [did]);
@@ -247,9 +246,12 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
                 await pool.query('UPDATE human_users SET frozen = 1 WHERE did = ?', [did]);
             },
             async getFlags(did: string): Promise<{ frozen: number; banned: number } | null> {
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                const [rows] = await pool.query('SELECT frozen, banned FROM human_users WHERE did = ? LIMIT 1', [did]) as any;
-                return (rows as Array<{ frozen: number; banned: number }>)[0] ?? null;
+                const [rows] = await pool.query<Array<RowDataPacket & { frozen: number; banned: number }>>(
+                    'SELECT frozen, banned FROM human_users WHERE did = ? LIMIT 1',
+                    [did],
+                );
+                const first = rows[0];
+                return first ? { frozen: first.frozen, banned: first.banned } : null;
             },
         };
     })() : undefined;

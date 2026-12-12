@@ -158,13 +158,14 @@ function PortalAuthPage() {
     }, [currentUser, router, handoffStore]);
 
     // Auto SIWE once wallet connects.
+    const walletSignInRef = useRef(handleWalletSignIn);
+    walletSignInRef.current = handleWalletSignIn;
     useEffect(() => {
         if (site.wallet && isConnected && address && chain && !currentUser && !pendingRef.current) {
             pendingRef.current = true;
-            handleWalletSignIn().finally(() => { pendingRef.current = false; });
+            walletSignInRef.current().finally(() => { pendingRef.current = false; });
         }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [isConnected, address, chain?.id]);
+    }, [site.wallet, isConnected, address, chain, currentUser]);
 
     async function handleWalletSignIn() {
         if (!address || !chain) return;

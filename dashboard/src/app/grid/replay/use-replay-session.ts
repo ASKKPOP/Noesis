@@ -71,7 +71,6 @@ export function useReplaySession(
             }
         })();
         return () => ac.abort();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [origin, startTick, endTick]);
 
     const setTargetTick = useCallback((t: number) => {
