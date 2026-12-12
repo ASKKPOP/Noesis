@@ -26,6 +26,7 @@ from noesis_brain.scheduler import ScheduledTask, TaskQueue
 from noesis_brain.state_hash import compute_pre_deletion_state_hash
 from noesis_brain.telos.hashing import compute_active_telos_hash
 from noesis_brain.telos.manager import TelosManager
+from noesis_brain.telos.types import Goal
 from noesis_brain.thymos.tracker import ThymosTracker
 from noesis_brain.thymos.types import Emotion
 from noesis_brain.rpc.types import Action, ActionType, build_civic_land_action, build_economic_action
@@ -382,7 +383,7 @@ class BrainHandler:
         # World-model sight cache (2026-06-25): the live map (parcels + built objects)
         # the Nous shares with users. Refreshed every ~20 prompt builds so ambient world
         # sight doesn't cost a GET per response. None until first fetch.
-        self._world_sight_cache: "dict | None" = None
+        self._world_sight_cache: "dict[str, Any] | None" = None
         self._world_sight_counter: int = 0
         # Phase 20 — Lore Commons (D-20-01, D-20-06, D-20-09)
         _lore_capacity = int(getattr(memory, "lore_capacity", 50)) if memory is not None else 50
@@ -390,8 +391,8 @@ class BrainHandler:
         self._lore_store: "Any | None" = None
         self._lore_poll_interval: int = _lore_poll_interval
         self._lore_capacity: int = _lore_capacity
-        self._pending_actions: list = []
-        self._cached_lore_entries: "list | None" = None
+        self._pending_actions: list[Action] = []
+        self._cached_lore_entries: "list[Any] | None" = None
         # LoreStore initialized lazily on first on_tick() when memory._conn is available
 
     async def on_message(self, params: dict[str, Any]) -> list[dict[str, Any]]:
@@ -527,7 +528,7 @@ class BrainHandler:
         # Phase 17 D-17-16: gather Theory of Mind context for sender at prompt-build time.
         # ToM is tick-driven; on_message() passes the most recent stored beliefs.
         # context_for() is PURE READ — no elicit() here (elicit is tick-driven only).
-        msg_tom_contexts: list = []
+        msg_tom_contexts: list[Any] = []
         if self._iris_runtime is not None and sender_did:
             try:
                 tom_ctx = context_for(
@@ -570,10 +571,10 @@ class BrainHandler:
             epoch_since_spawn=epoch_since_spawn,
             subjective_multiplier=subjective_multiplier,
             tom_context=msg_tom_contexts if msg_tom_contexts else None,   # Phase 17 D-17-16
-            **({"ltm_memories": ltm_memories} if ltm_memories else {}),
-            **({"peer_voices": peer_voices} if peer_voices else {}),
-            **({"lore_entries": self._cached_lore_entries} if self._cached_lore_entries else {}),
-            **({"world_state": world_sight} if world_sight else {}),
+            ltm_memories=ltm_memories or None,
+            peer_voices=peer_voices or None,
+            lore_entries=self._cached_lore_entries or None,
+            world_state=world_sight or None,
         )
 
         # 3. Build user prompt with message context
@@ -624,7 +625,7 @@ class BrainHandler:
 
             async def _fire_message_actions(
                 client: "Any" = self._grid_wire_client,
-                acts: list = list(result_actions),
+                acts: list[dict[str, Any]] = list(result_actions),
             ) -> None:
                 try:
                     # post_actions returns None and logs a rejection, or queues the actions, itself.
@@ -671,6 +672,7 @@ class BrainHandler:
                 on_event({"type": "connector", **connector})
                 reply_text = f"I asked the app to {connector['action']} the connector {connector['name']}."
             else:
+                assert pending is not None
                 setting, value = pending
                 on_event({"type": "setting", "setting": setting, "value": value})
                 reply_text = (f"I asked the app to turn {setting.removeprefix('connector_')} the connector {value}."
@@ -1075,7 +1077,7 @@ class BrainHandler:
             self._mind_awake_cache = True
             return True
         try:
-            available = await probe()
+            available = bool(await probe())
         except Exception:  # a probe that ERRORS (e.g. connection refused) → substrate is down
             available = False
         if available and self._resting:
@@ -1130,7 +1132,7 @@ class BrainHandler:
             top = self.telos.top_priority(1)
             topic = top[0].description if top else "something useful to your goals"
             system = "You are an autonomous Nous. Research and compute concisely using your tools."
-            registry = self._tool_registry
+            registry: Any = self._tool_registry
             grid_tools = await self._chat_grid_tools()
             if grid_tools is not None:
                 registry = ToolSets(registry, grid_tools, tick=lambda: max(self._last_tick_seen, tick))
@@ -1189,13 +1191,14 @@ class BrainHandler:
             ]
             # Phase 76 — notebook bridge: when the operator granted `notebook`,
             # fold real documents from their configured directory into synthesis.
-            notebook = self._bridge.get(BridgeCapability.NOTEBOOK) if self._bridge else None
-            if notebook is not None:
+            bridge = self._bridge
+            notebook = bridge.get(BridgeCapability.NOTEBOOK) if bridge is not None else None
+            if bridge is not None and notebook is not None:
                 try:
                     docs = notebook.ingest()
                     if docs:
                         sources.extend(docs)
-                        self._bridge.record(BridgeDeed(
+                        bridge.record(BridgeDeed(
                             capability=BridgeCapability.NOTEBOOK.value, verb="ingest",
                             tick=tick, ok=True, digest=notebook.digest(docs),
                         ))
@@ -1216,11 +1219,12 @@ class BrainHandler:
         call routes through the provider's allowlist + money-guard + dry-run and is
         journaled. Returns the BridgeResult as a dict; a no-grant is a clean deny.
         """
-        provider = self._bridge.get(BridgeCapability.SIM_USE) if self._bridge else None
-        if provider is None:
+        bridge = self._bridge
+        provider = bridge.get(BridgeCapability.SIM_USE) if bridge is not None else None
+        if bridge is None or provider is None:
             return {"ok": False, "reason": "not_granted", "dry_run": False}
         result = provider.execute(verb, params, tick)
-        self._bridge.record(BridgeDeed(
+        bridge.record(BridgeDeed(
             capability=BridgeCapability.SIM_USE.value, verb=verb, tick=tick,
             ok=result.ok, digest=result.digest, reason=result.reason,
         ))
@@ -1284,7 +1288,7 @@ class BrainHandler:
             return False
         return (tick - self._last_econ_tick) >= self._ECON_COOLDOWN_TICKS
 
-    async def _get_world_sight(self) -> "dict | None":
+    async def _get_world_sight(self) -> "dict[str, Any] | None":
         """Cached ambient world sight — the live map (parcels + built objects) the Nous
         shares with users. Refreshed every ~20 calls so injecting world sight into every
         prompt build does NOT cost a GET per response. Returns None when no wire client.
@@ -1377,7 +1381,7 @@ class BrainHandler:
                     "debts": owed,
                 },
                 grids_in_reach=grids_in_reach,
-                **({"world_state": world_sight} if world_sight else {}),
+                world_state=world_sight or None,
             )
             user_prompt = build_economic_decision_prompt(account, due, open_rfps, debts, jobs)
             response = await self.llm.generate(
@@ -1493,8 +1497,13 @@ class BrainHandler:
         return notice.get("parcel_id") is None
 
     def _economic_action_from_decision(
-        self, decision: "dict | None", due: "dict | None", open_rfps: list, balance: int,
-        debts: "list | None" = None, jobs: "list | None" = None,
+        self,
+        decision: "dict[str, Any] | None",
+        due: "dict[str, Any] | None",
+        open_rfps: list[dict[str, Any]],
+        balance: int,
+        debts: "list[dict[str, Any]] | None" = None,
+        jobs: "list[dict[str, Any]] | None" = None,
     ) -> "Action | None":
         """Turn a parsed decision into a validated economic Action, or None.
 
@@ -1601,6 +1610,8 @@ class BrainHandler:
 
             interior = None
             if stage.name == "furnish":
+                if stage.parcel is None:
+                    return
                 interior = await wire.fetch_interior(stage.parcel["id"])
                 if interior is None or property_logic.interior_count(interior) >= property_logic.FURNISH_CAP:
                     return  # cannot see the rooms, or they are full
@@ -1654,7 +1665,7 @@ class BrainHandler:
             verb_wire, parcel_id, metadata = chosen
             action_type = ActionType(verb_wire)
             # The name the Nous was offered the verb under ("furnish", not "extend_interior").
-            verb = decision.get("action")
+            verb = decision.get("action") if decision is not None else verb_wire
             action = build_civic_land_action(action_type, **metadata)
             ok, code = await wire.post_civic_land_action(action, parcel_id)
             if ok:
@@ -1686,7 +1697,7 @@ class BrainHandler:
     _PLAN_COOLDOWN_TICKS = 200
     _DECISION_COOLDOWN_TICKS = 20
 
-    def _top_goal(self):
+    def _top_goal(self) -> Goal | None:
         top = self.telos.top_priority(1)
         return top[0] if top else None
 
@@ -1883,8 +1894,9 @@ class BrainHandler:
                     action = Action(action_type=ActionType.MOVE, metadata={"region": dest["id"]})
                     await self._grid_wire_client.post_actions([action.to_dict()], tick=tick)
                     if self.memory is not None and hasattr(self.memory, "record_event"):
+                        here_name = places["here_name"] if places is not None else self.location
                         self.memory.record_event(
-                            content=f"Walked from {places['here_name']} to {dest['name']}",
+                            content=f"Walked from {here_name} to {dest['name']}",
                             source_did=self.did, tick=tick,
                         )
             elif act == "use_grid" and grid_tools is not None:
@@ -2073,7 +2085,7 @@ class BrainHandler:
                 reply_text = response.text.strip()
                 if not reply_text:
                     continue
-                if await wire.post_conversation_reply(human_did, reply_text):
+                if wire is not None and await wire.post_conversation_reply(human_did, reply_text):
                     if self.memory is not None and hasattr(self.memory, "record_event"):
                         self.memory.record_event(
                             content=f"A human told me: \"{messages[-1]['text']}\" — I answered: \"{reply_text}\"",
@@ -2233,7 +2245,7 @@ class BrainHandler:
                         "tick": tick,
                         "via": "peer_inbox",
                     })
-                    if actions:
+                    if actions and wire is not None:
                         await wire.post_actions(actions, tick=tick)
                 except Exception:
                     log.warning("[Brain] peer inbox: message %s failed in on_message", mid, exc_info=True)
@@ -2371,7 +2383,7 @@ class BrainHandler:
                 except Exception:
                     ties = []
             peers = trusted_peers(self._cached_peer_weights, ties, self.did)
-            skills: list = []
+            skills: list[Any] = []
             if self._skill_store is not None:
                 try:
                     goal = self._top_goal()
@@ -2387,7 +2399,7 @@ class BrainHandler:
                 and self._governance_state.recall(str(p.get("proposal_id", ""))) is None
             ]
             # W-B4: group join-sight (guarded — older wire mocks may lack it).
-            groups: list = []
+            groups: list[dict[str, Any]] = []
             fetch_groups = getattr(wire, "fetch_groups_list", None)
             if fetch_groups is not None:
                 try:
@@ -2529,10 +2541,11 @@ class BrainHandler:
         if hooks is None:
             return {}
 
-        async def pre(name: str, tool_input: dict) -> str | None:
-            return await hooks.pre_tool(name, tool_input, tick)
+        async def pre(name: str, tool_input: dict[str, Any]) -> str | None:
+            res = await hooks.pre_tool(name, tool_input, tick)
+            return str(res) if res is not None else None
 
-        def post(name: str, tool_input: dict, output: str, is_error: bool) -> None:
+        def post(name: str, tool_input: dict[str, Any], output: str, is_error: bool) -> None:
             hooks.post_tool(name, tool_input, output, is_error, tick)
 
         return {"pre_tool": pre, "post_tool": post}
@@ -2667,8 +2680,9 @@ class BrainHandler:
         # Phase 76 — supervision bridge: when the operator granted `supervision`,
         # a real camera frame becomes a coarse percept alongside in-world sight.
         # Same memory/curiosity path as aisthesis; Brain-local, digest-only audit.
-        supervision = self._bridge.get(BridgeCapability.SUPERVISION) if self._bridge else None
-        if supervision is not None:
+        bridge = self._bridge
+        supervision = bridge.get(BridgeCapability.SUPERVISION) if bridge is not None else None
+        if bridge is not None and supervision is not None:
             try:
                 percept = supervision.observe(tick)
                 if percept is not None:
@@ -2677,7 +2691,7 @@ class BrainHandler:
                             content=percept.describe()[:300], source_did=self.did, tick=tick,
                         )
                     self.thymos.feel(Emotion.CURIOSITY, min(0.3, percept.salience), trigger="supervision")
-                self._bridge.record(BridgeDeed(
+                bridge.record(BridgeDeed(
                     capability=BridgeCapability.SUPERVISION.value, verb="observe",
                     tick=tick, ok=True, digest=supervision.digest(percept),
                 ))
@@ -2817,8 +2831,10 @@ class BrainHandler:
                 # Async sleep task; SLEEP_COMPLETED hash stored in _pending_sleep_completed.
                 import asyncio as _asyncio
 
+                hypnos_rt = self._hypnos_runtime
+
                 def _make_sleep_task(
-                    rt: HypnosRuntime = self._hypnos_runtime,
+                    rt: HypnosRuntime = hypnos_rt,
                     t: int = tick,
                 ) -> None:
                     async def _run() -> None:
@@ -2924,7 +2940,7 @@ class BrainHandler:
             # Phase 17 D-17-16: context_for() + IRIS_CONTEXT_INVOKED.
             # Called AFTER elicit() so belief_count reflects newly written beliefs.
             # D-17-12: up to 3 most-recently-interacted peers.
-            tom_contexts: list = []
+            tom_contexts: list[Any] = []
             seen_peers: list[str] = []
             for ctx in dialogue_ctxs:
                 if not isinstance(ctx, dict):
@@ -2962,11 +2978,11 @@ class BrainHandler:
             import asyncio as _asyncio
 
             def _make_lore_poll(
-                lore_store=self._lore_store,
+                lore_store: Any = self._lore_store,
                 t: int = tick,
                 did: str = self.did,
                 base_url: str = getattr(self, "_grid_base_url", ""),
-                pending_actions: list = self._pending_actions,
+                pending_actions: list[Action] = self._pending_actions,
             ) -> None:
                 async def _poll() -> None:
                     import httpx as _httpx
@@ -3065,7 +3081,7 @@ class BrainHandler:
 
             async def _fire_and_forward(
                 client: "Any" = self._grid_wire_client,
-                acts: list = list(actions),
+                acts: list[dict[str, Any]] = list(actions),
                 t: int = int(params.get("tick", 0)),
             ) -> None:
                 try:
@@ -3180,7 +3196,7 @@ class BrainHandler:
             actions: The Nous's chosen action list. Read-only from this
                 function's perspective.
         """
-        chosen_types = {a.get("action_type") for a in actions}
+        chosen_types = {str(t) for a in actions if (t := a.get("action_type")) is not None}
         for drive, matching_action in self._DIVERGENCE_HEURISTIC.items():
             # Defensive .get — state.levels should always have all 5 drives
             # (DriveState invariant), but we never want a KeyError in a

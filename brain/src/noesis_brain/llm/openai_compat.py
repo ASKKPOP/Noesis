@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import os
 import time
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from noesis_brain.llm.base import LLMAdapter, LLMError
 from noesis_brain.llm.types import GenerateOptions, LLMResponse
@@ -41,7 +41,7 @@ class OpenAICompatAdapter(LLMAdapter):
         if self._client is None:
             import openai
 
-            kwargs: dict = {"api_key": self._api_key or "not-needed"}
+            kwargs: dict[str, Any] = {"api_key": self._api_key or "not-needed"}
             if self._base_url:
                 kwargs["base_url"] = self._base_url
             self._client = openai.AsyncOpenAI(**kwargs)
@@ -60,12 +60,12 @@ class OpenAICompatAdapter(LLMAdapter):
         start = time.monotonic()
         client = self._get_client()
 
-        messages: list[dict] = []
+        messages: list[dict[str, Any]] = []
         if opts.system_prompt:
             messages.append({"role": "system", "content": opts.system_prompt})
         messages.append({"role": "user", "content": prompt})
 
-        kwargs: dict = {
+        kwargs: dict[str, Any] = {
             "model": self._model,
             "messages": messages,
             "temperature": opts.temperature,

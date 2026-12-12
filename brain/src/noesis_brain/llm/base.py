@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from typing import Any
 
 from noesis_brain.llm.types import GenerateOptions, LLMResponse, ToolSpec
 
@@ -41,7 +42,7 @@ class LLMAdapter(ABC):
 
     async def generate_with_tools(
         self,
-        messages: list[dict],
+        messages: list[dict[str, Any]],
         tools: list[ToolSpec],
         options: GenerateOptions | None = None,
     ) -> LLMResponse:

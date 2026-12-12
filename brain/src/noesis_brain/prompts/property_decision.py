@@ -72,7 +72,8 @@ def build_property_decision_prompt(
 
     else:  # furnish
         parcel = stage.parcel or {}
-        structure = parcel.get("structure") if isinstance(parcel.get("structure"), dict) else {}
+        raw_struct = parcel.get("structure")
+        structure: dict[str, Any] = raw_struct if isinstance(raw_struct, dict) else {}
         lines.append(f"You own a {structure.get('type')} on the parcel {parcel.get('id')}.")
         summary = interior_summary(interior)
         if summary:

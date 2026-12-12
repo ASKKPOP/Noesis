@@ -63,6 +63,7 @@ class BridgeJournal:
             ),
         )
         self._conn.commit()
+        assert cur.lastrowid is not None
         return int(cur.lastrowid)
 
     def recent(self, limit: int = 10) -> list[BridgeDeed]:

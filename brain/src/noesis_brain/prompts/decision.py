@@ -112,9 +112,10 @@ def build_decision_prompt(
     if lessons:
         lines += ["", "Lessons from past failures:"]
         lines += [f"- {lesson}" for lesson in lessons]
-    reachable = (places or {}).get("reachable") or []
+    places_map = places or {}
+    reachable = places_map.get("reachable") or []
     if reachable:
-        lines += ["", f"YOU ARE AT: {places['here_name']}", "Places you can walk to from here:"]
+        lines += ["", f"YOU ARE AT: {places_map['here_name']}", "Places you can walk to from here:"]
         lines += [
             f"- {p['id']}: {p['name']}" + (f" — {p['description'][:120]}" if p.get("description") else "")
             for p in reachable

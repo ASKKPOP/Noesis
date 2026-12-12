@@ -16,7 +16,7 @@ import json
 import os
 import sqlite3
 from dataclasses import dataclass
-from typing import Callable
+from typing import Any, Callable
 
 from noesis_brain.skills.peer_filter import TRUST_THRESHOLD_SKILL
 
@@ -188,7 +188,7 @@ class QuarantineStore:
     def _promote(
         self,
         skill_hash: str,
-        payload: dict,
+        payload: dict[str, Any],
         current_tick: int,
         parent_hash: str,
     ) -> bool:

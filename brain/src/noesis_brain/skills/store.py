@@ -169,7 +169,7 @@ class SkillStore:
 
     def count(self) -> int:
         row = self._conn.execute("SELECT COUNT(*) FROM skills").fetchone()
-        return row[0]
+        return int(row[0])
 
     def list_all(self) -> list[Skill]:
         return self._all_skills()

@@ -316,7 +316,8 @@ class BrainP2PClient:
             resp = await self._post_signal(peer_did, ciphertext)
             if resp is None or not (200 <= resp.status_code < 300):
                 log.warning(
-                    "[Brain] initiate_connection signal POST non-2xx: status=%s", resp.status_code
+                    "[Brain] initiate_connection signal POST non-2xx: status=%s",
+                    resp.status_code if resp is not None else "none",
                 )
                 await pc.close()
                 return None

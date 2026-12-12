@@ -31,6 +31,7 @@ See: 11-CONTEXT.md D-11-06. receiver.py for the call site.
 
 import base64
 import hashlib
+from typing import Any
 
 
 from noesis_brain.whisper.key_directory import KeyDirectory, UnknownWhisperKey
@@ -47,7 +48,9 @@ class DecryptVerificationError(Exception):
     """
 
 
-def decrypt_envelope(envelope: dict, *, keyring: Keyring, directory: KeyDirectory) -> str:
+def decrypt_envelope(
+    envelope: dict[str, Any], *, keyring: Keyring, directory: KeyDirectory
+) -> str:
     """Decrypt a whisper envelope and return the plaintext string.
 
     Args:

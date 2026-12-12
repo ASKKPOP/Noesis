@@ -78,7 +78,7 @@ class PersonalityProfile:
     ambition: str = "medium"
 
     def get_level(self, dimension: PersonalityDimension) -> str:
-        return getattr(self, dimension.value)
+        return str(getattr(self, dimension.value))
 
     def get_numeric(self, dimension: PersonalityDimension) -> float:
         return LEVEL_MAP.get(self.get_level(dimension), 0.5)
