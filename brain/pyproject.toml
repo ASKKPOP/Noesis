@@ -56,6 +56,10 @@ module = [
     "run_agent",
     "hermes_state",
     "tools.noesis_grid_tools",
+    "pyautogui",
+    "pypdf",
+    "cv2",
+    "arxiv",
 ]
 ignore_missing_imports = true
 

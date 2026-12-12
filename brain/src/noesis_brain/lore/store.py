@@ -135,7 +135,7 @@ class LoreStore:
     def count(self) -> int:
         """Return current number of stored lore entries."""
         row = self._conn.execute("SELECT COUNT(*) FROM lore_entries").fetchone()
-        return row[0]
+        return int(row[0])
 
     def retrieve_by_hash(self, content_hash: str) -> LoreEntry | None:
         """Return the stored LoreEntry for the given content_hash, or None if not held.

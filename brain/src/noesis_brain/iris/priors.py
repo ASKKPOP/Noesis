@@ -53,7 +53,7 @@ _WARMTH_DEFAULT: float = 0.5
 
 class _Dispatcher(Protocol):
     """Minimal dispatcher interface used by seed_priors."""
-    def emit(self, action_type: str, metadata: dict) -> None: ...
+    def emit(self, action_type: str, metadata: dict[str, Any]) -> None: ...
 
 
 # ---------------------------------------------------------------------------

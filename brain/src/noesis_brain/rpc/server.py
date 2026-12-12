@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import asyncio
+import inspect
 import json
 import logging
 from pathlib import Path
-from typing import Any, Callable, Awaitable
+from typing import Any, Callable
 
 from noesis_brain.rpc.types import (
     RPCRequest,
@@ -19,8 +20,8 @@ from noesis_brain.rpc.types import (
 
 log = logging.getLogger(__name__)
 
-# Method handler type: async fn(params) -> result
-MethodHandler = Callable[[dict[str, Any]], Awaitable[Any]]
+# Method handler type: sync or async fn(params) -> result (P-BRAINRPC-01)
+MethodHandler = Callable[[dict[str, Any]], Any]
 
 
 class RPCServer:
@@ -122,8 +123,11 @@ class RPCServer:
             ).to_dict()
 
     async def _dispatch(self, request: RPCRequest) -> Any:
-        """Dispatch a request to the registered handler."""
+        """Dispatch a request to the registered sync or async handler."""
         handler = self._methods.get(request.method)
         if handler is None:
             raise ValueError(f"Method not found: {request.method}")
-        return await handler(request.params)
+        result = handler(request.params)
+        if inspect.isawaitable(result):
+            return await result
+        return result

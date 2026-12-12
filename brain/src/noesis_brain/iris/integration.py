@@ -22,6 +22,7 @@ No HTTP calls from this module.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 
 from noesis_brain.iris.config import IRIS_CONTEXT_TOP_K
 from noesis_brain.iris.store import IrisStore
@@ -109,7 +110,7 @@ def context_for(
 
 def predict_vote(
     target_did: str,
-    ballot: dict,
+    ballot: dict[str, Any],
     store: IrisStore,
 ) -> VotePrediction:
     """Estimate how target_did might vote given stored intentions/desires.

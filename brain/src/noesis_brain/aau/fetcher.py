@@ -24,6 +24,7 @@ from typing import TYPE_CHECKING
 from noesis_brain.aau.types import FetchResult, SourceKind
 
 if TYPE_CHECKING:
+    import httpx
     from noesis_brain.aau.config import AAUConfig
 
 logger = logging.getLogger(__name__)
@@ -137,7 +138,9 @@ class AAUFetcher:
 
         return None
 
-    async def _get_following(self, client, url: str, headers: dict):
+    async def _get_following(
+        self, client: "httpx.AsyncClient", url: str, headers: dict[str, str]
+    ) -> "httpx.Response | None":
         """GET url, following up to MAX_REDIRECTS redirects by hand; every hop must be http(s) and,
         when private addresses are blocked, public. Returns the final response, or None (refused)."""
         current = url
@@ -179,9 +182,9 @@ class AAUFetcher:
                 if r.status_code == 200:
                     rp.parse(r.text.splitlines())
                 else:
-                    rp.allow_all = True
+                    rp.parse(["User-agent: *", "Allow: /"])
             except Exception:
-                rp.allow_all = True
+                rp.parse(["User-agent: *", "Allow: /"])
             self._robots_cache[domain] = rp
         rp = self._robots_cache[domain]
         return rp.can_fetch(self._config.user_agent, url)

@@ -87,6 +87,7 @@ class TaskQueue:
             (self._nous_did, kind, json.dumps(payload), int(due_tick), int(priority)),
         )
         self._conn.commit()
+        assert cur.lastrowid is not None
         return int(cur.lastrowid)
 
     def due(self, current_tick: int) -> list[ScheduledTask]:

@@ -54,7 +54,7 @@ one exists.
 | Deploy never includes nous-* (memory) | ✅ `deploy.sh` refuses `steward` and refuses `nous-*` without `NOESIS_ALLOW_NOUS_DEPLOY=1` + remote `BRAIN_HTTP_SECRET` (`check-deploy-script`, 2026-12-12) | — |
 | Wiki updated with every task (memory) | ⚠️ `check-wiki` checks page integrity, not coverage | Gate: a change to a `src/` subsystem must touch its wiki page or say why not |
 | Copied anti-patterns (new) | ✅ **`check-ratchet` (2026-11-23)** + **`grid/eslint.config.cjs` in CI (2026-12-12)** | Lower the baselines as the cleanup lands |
-| Brain undefined names / dead code (new) | ✅ **ruff in CI (2026-11-23)** + **`check_mypy_ratchet.py` in CI (2026-12-12, baseline 172)** | Drive `mypy-baseline.json` from 172 → 0 |
+| Brain undefined names / dead code (new) | ✅ **ruff in CI (2026-11-23)** + **`check_mypy_ratchet.py` in CI at `0` errors across 183 files (2026-12-12)** | — |
 
 ## Applied 2026-11-23 (Potato rule 7: block new occurrences first, clean up second)
 

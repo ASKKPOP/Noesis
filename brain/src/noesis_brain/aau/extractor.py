@@ -164,7 +164,7 @@ class AAUExtractor:
             return None
 
         # Wikipedia REST API summary
-        if "extract" in data:
+        if "extract" in data and isinstance(data["extract"], str):
             return data["extract"]
 
         # Generic: flatten top-level string values

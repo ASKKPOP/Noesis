@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import time
+from typing import Any
 
 import httpx
 
@@ -57,7 +58,7 @@ class OllamaAdapter(LLMAdapter):
             messages.append({"role": "system", "content": opts.system_prompt})
         messages.append({"role": "user", "content": prompt})
 
-        payload: dict = {
+        payload: dict[str, Any] = {
             "model": self._model,
             "messages": messages,
             "stream": False,
@@ -109,13 +110,15 @@ class OllamaAdapter(LLMAdapter):
         )
 
     @staticmethod
-    def _to_ollama_messages(messages: list[dict], system_prompt: str | None) -> list[dict]:
+    def _to_ollama_messages(
+        messages: list[dict[str, Any]], system_prompt: str | None
+    ) -> list[dict[str, Any]]:
         """Translate the loop's Anthropic-style messages to Ollama /api/chat format.
 
         tool_use blocks → assistant message with tool_calls; tool_result blocks →
         role='tool' messages (Ollama's tool-result convention).
         """
-        out: list[dict] = []
+        out: list[dict[str, Any]] = []
         if system_prompt:
             out.append({"role": "system", "content": system_prompt})
         for m in messages:
@@ -143,13 +146,13 @@ class OllamaAdapter(LLMAdapter):
 
     async def generate_with_tools(
         self,
-        messages: list[dict],
+        messages: list[dict[str, Any]],
         tools: list[ToolSpec],
         options: GenerateOptions | None = None,
     ) -> LLMResponse:
         opts = options or GenerateOptions()
         start = time.monotonic()
-        payload: dict = {
+        payload: dict[str, Any] = {
             "model": self._model,
             "messages": self._to_ollama_messages(messages, opts.system_prompt),
             "tools": [

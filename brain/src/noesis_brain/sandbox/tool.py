@@ -7,6 +7,7 @@ output_sha256 digest is recorded (Phase 72b `tool.code_run`).
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 
 from noesis_brain.llm.types import ToolSpec
 from noesis_brain.sandbox.executor import docker_available, run_python
@@ -29,7 +30,7 @@ def build_code_tool(config: SandboxConfig | None = None) -> CodeTool | None:
         return None
     cfg = config or SandboxConfig()
 
-    async def run_code(tool_input: dict) -> str:
+    async def run_code(tool_input: dict[str, Any]) -> str:
         code = str(tool_input.get("code", "")).strip()
         if not code:
             return "(empty code)"

@@ -6,6 +6,7 @@ Wall-clock FORBIDDEN in this module.
 from __future__ import annotations
 
 from collections import deque
+from typing import Any
 
 from noesis_brain.hypnos.types import Episode
 
@@ -18,7 +19,7 @@ class WorkingMemory:
     def __init__(self) -> None:
         self._buf: deque[Episode] = deque(maxlen=self.CAP)
 
-    def set_episodes(self, memories: list) -> None:
+    def set_episodes(self, memories: list[Any]) -> None:
         """Replace buffer contents from tick-ordered MemoryStore results.
 
         Takes the first CAP items from memories (caller already fetched limit=7).

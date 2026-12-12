@@ -11,9 +11,10 @@ import hashlib
 import json
 import tarfile
 from pathlib import Path
+from typing import Any
 
 
-def verify_and_unpack(import_archive: Path, data_dir: Path) -> dict:
+def verify_and_unpack(import_archive: Path, data_dir: Path) -> dict[str, Any]:
     """Unpack fork .tar.gz to data_dir; verify manifest.export_hash; return manifest dict.
 
     Raises:
@@ -48,6 +49,8 @@ def verify_and_unpack(import_archive: Path, data_dir: Path) -> dict:
     if not manifest_path.exists():
         raise ValueError("Import package missing manifest.json — not a valid fork package")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if not isinstance(manifest, dict):
+        raise ValueError("manifest.json must contain a JSON object")
 
     expected_hash = manifest.get("export_hash")
     if not isinstance(expected_hash, str) or len(expected_hash) != 64:

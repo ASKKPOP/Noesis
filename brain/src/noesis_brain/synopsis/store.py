@@ -61,6 +61,7 @@ class SynopsisStore:
             ),
         )
         self._conn.commit()
+        assert cur.lastrowid is not None
         return int(cur.lastrowid)
 
     def latest(self, limit: int = 5) -> list[Synopsis]:

@@ -9,13 +9,18 @@ from __future__ import annotations
 
 import hashlib
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Awaitable, Callable
+from typing import Any, Awaitable, Callable, Protocol
 
 from noesis_brain.llm.base import LLMAdapter
-from noesis_brain.llm.types import GenerateOptions
+from noesis_brain.llm.types import GenerateOptions, ToolSpec
 
-if TYPE_CHECKING:
-    from noesis_brain.tools.registry import ToolRegistry
+
+class ToolRegistryLike(Protocol):
+    """Common structural interface satisfied by ToolRegistry, Stacked, and ToolSets."""
+
+    def specs(self) -> list[ToolSpec]: ...
+    def has(self, name: str) -> bool: ...
+    async def execute(self, name: str, tool_input: dict[str, Any]) -> str: ...
 
 
 @dataclass(frozen=True)
@@ -46,11 +51,11 @@ class ToolRunner:
     def __init__(
         self,
         adapter: LLMAdapter,
-        registry: "ToolRegistry",
+        registry: ToolRegistryLike,
         max_iterations: int = 8,
         *,
-        pre_tool: "Callable[[str, dict], Awaitable[str | None]] | None" = None,
-        post_tool: "Callable[[str, dict, str, bool], None] | None" = None,
+        pre_tool: "Callable[[str, dict[str, Any]], Awaitable[str | None]] | None" = None,
+        post_tool: "Callable[[str, dict[str, Any], str, bool], None] | None" = None,
         on_event: "Callable[[dict[str, Any]], None] | None" = None,
         should_stop: "Callable[[], bool] | None" = None,
         on_call: "Callable[[ToolTrace], None] | None" = None,
@@ -76,7 +81,7 @@ class ToolRunner:
         return self._should_stop is not None and self._should_stop()
 
     async def run(self, *, system: str, user: str) -> RunResult:
-        messages: list[dict] = [{"role": "user", "content": user}]
+        messages: list[dict[str, Any]] = [{"role": "user", "content": user}]
         opts = GenerateOptions(system_prompt=system, purpose="tool_loop")
         trace: list[ToolTrace] = []
 

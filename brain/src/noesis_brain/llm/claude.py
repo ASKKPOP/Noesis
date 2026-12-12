@@ -83,7 +83,7 @@ class ClaudeAdapter(LLMAdapter):
         start = time.monotonic()
         client = self._get_client()
 
-        kwargs: dict = {
+        kwargs: dict[str, Any] = {
             "model": self._model,
             "max_tokens": opts.max_tokens,
             "temperature": opts.temperature,
@@ -115,7 +115,7 @@ class ClaudeAdapter(LLMAdapter):
 
     async def generate_with_tools(
         self,
-        messages: list[dict],
+        messages: list[dict[str, Any]],
         tools: list[ToolSpec],
         options: GenerateOptions | None = None,
     ) -> LLMResponse:
@@ -123,7 +123,7 @@ class ClaudeAdapter(LLMAdapter):
         start = time.monotonic()
         client = self._get_client()
 
-        kwargs: dict = {
+        kwargs: dict[str, Any] = {
             "model": self._model,
             "max_tokens": opts.max_tokens,
             "temperature": opts.temperature,

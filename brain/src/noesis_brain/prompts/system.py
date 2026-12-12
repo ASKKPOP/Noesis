@@ -39,29 +39,29 @@ def build_system_prompt(
     # Phase 17 additive-widening: Theory of Mind context for up to 3 peers.
     # tom_context: list of ToMContext objects, one per peer with active beliefs.
     # None when Iris disabled; empty list when enabled but no beliefs yet.
-    tom_context: "list | None" = None,
+    tom_context: "list[Any] | None" = None,
     # Phase 20 additive-widening: Lore Commons top-k entries from LoreStore.retrieve().
     # None = LoreStore disabled; [] = enabled but empty; list = entries to inject.
-    lore_entries: "list | None" = None,
+    lore_entries: "list[Any] | None" = None,
     # Phase 58 additive-widening (D-58-10): the Nous's owned-land state.
     # my_places: list of {parcel, structure_type?, structure_name?} dicts.
     # None/[] → block omitted (no land yet). Smallville Lesson 2: home anchors
     # routine, so ownership enters prompt context to ground daily behaviour.
-    my_places: "list | None" = None,
+    my_places: "list[dict[str, Any]] | None" = None,
     # W3b additive-widening (D-MONEY-09): the Nous's economic position — wei balance,
     # the single outstanding civic due (if any), and open RFPs it could bid on. None →
     # block omitted (economically blind, prior behaviour). Gives the LLM the SIGHT it
     # needs to choose to pay/bid; the decision cycle supplies it each economic tick.
-    economic_state: "dict | None" = None,
+    economic_state: "dict[str, Any] | None" = None,
     # Join-a-Grid additive-widening (2026-06-25): the Portal join-list of Grids the
     # Nous could consider joining (name, Polis, status, environment), plus any pending
     # join recommendations from its paired human. None/[] → block omitted. This is how
     # a Nous KNOWS a Grid before deciding to join (User recommends; Nous decides).
-    grids_in_reach: "list | None" = None,
+    grids_in_reach: "list[dict[str, Any]] | None" = None,
     # World-model sight additive-widening (2026-06-25): a COMPACT view of the live
     # world map — {parcels: [...], objects: [...]} — so the Nous always "sees" the
     # world (logical data), the same world the User sees visually. None → omitted.
-    world_state: "dict | None" = None,
+    world_state: "dict[str, Any] | None" = None,
     # W-A1 (Mind) additive-widening (2026-07-02): the single current intent —
     # the goal→task the decision cycle is pursuing (PIANO bottleneck). Keeps
     # words and actions coherent across modules. None → block omitted.
@@ -191,15 +191,15 @@ _TEMPLATE_ZONE_KIND = {
 }
 
 
-def _zone_kind(parcel: "dict") -> "str | None":
+def _zone_kind(parcel: "dict[str, Any]") -> "str | None":
     """What a parcel's zone is for: 'home', 'business' or 'civic' (None if unknown)."""
     kind = parcel.get("zone_kind")
-    if kind in ("home", "business", "civic"):
+    if isinstance(kind, str) and kind in ("home", "business", "civic"):
         return kind
     return _TEMPLATE_ZONE_KIND.get(str(parcel.get("zone")))
 
 
-def _world_section(state: "dict") -> str:
+def _world_section(state: "dict[str, Any]") -> str:
     """Render a COMPACT view of the world model — the same parcels + built objects the
     world map shows — so the Nous always 'sees' the world, not only its own land. A
     summary (counts + zone tally + built objects), not the full parcel list. '' when empty."""
@@ -234,7 +234,7 @@ def _world_section(state: "dict") -> str:
     return "\n".join(lines)
 
 
-def _grids_in_reach_section(grids: "list") -> str:
+def _grids_in_reach_section(grids: "list[dict[str, Any]]") -> str:
     """Render the Portal join-list a Nous can consider — one line per Grid (name,
     Polis, status, body), so the Nous KNOWS a Grid before any join decision. A
     recommendation from its paired human (rec=True) is flagged. '' when empty."""
@@ -254,7 +254,7 @@ def _grids_in_reach_section(grids: "list") -> str:
 _DEBTS_SHOWN = 20  # the Grid bounds what a Nous may owe by amount, not by count
 
 
-def _economic_section(state: "dict") -> str:
+def _economic_section(state: "dict[str, Any]") -> str:
     """Render the Nous's economic position (W3b sight) — balance, outstanding due,
     debts to other Nous, open RFPs. Returns '' when there is nothing economic to say."""
     balance = state.get("balance_wei")
@@ -430,7 +430,7 @@ def _peer_voices_section(peer_voices: "list[tuple[str, str]]") -> str:
     return "\n".join(lines)
 
 
-def _theory_of_mind_section(tom_contexts: list) -> str:
+def _theory_of_mind_section(tom_contexts: list[Any]) -> str:
     """Build Theory of Mind section for up to 3 peers (D-17-11, D-17-12).
 
     Brain-private: belief content never leaves Brain. This section is in the
@@ -460,7 +460,7 @@ def _theory_of_mind_section(tom_contexts: list) -> str:
     return result if len(lines) > 1 else ""
 
 
-def _lore_commons_section(lore_entries: list) -> str:
+def _lore_commons_section(lore_entries: list[Any]) -> str:
     """Format lore entries for system prompt injection (Phase 20 D-20-02).
 
     Brain-private: lore body text never crosses the Brain↔Grid wire. D-20-11.
@@ -472,7 +472,7 @@ def _lore_commons_section(lore_entries: list) -> str:
     return "## Lore Commons\n\n" + "\n\n".join(blocks)
 
 
-def _upkeep_suffix(place: dict) -> str:
+def _upkeep_suffix(place: dict[str, Any]) -> str:
     """Render the upkeep-pressure suffix for a built My Places line (D-59-10).
 
     Surfaces ``condition`` (maintained/worn/derelict) and the pending
@@ -493,7 +493,7 @@ def _upkeep_suffix(place: dict) -> str:
     return f" ({', '.join(parts)})" if parts else ""
 
 
-def _commerce_suffix(place: dict) -> str:
+def _commerce_suffix(place: dict[str, Any]) -> str:
     """Render the commercial-relationship suffix for a My Places line (D-60-13).
 
     Phase 60 Wave 6 (R-60-13): so the Nous FEELS its commercial relationships,
@@ -543,7 +543,7 @@ def _commerce_suffix(place: dict) -> str:
     return f" [{'; '.join(parts)}]" if parts else ""
 
 
-def _construction_suffix(place: dict) -> str:
+def _construction_suffix(place: dict[str, Any]) -> str:
     """Render the skill-construction suffix for a My Places line (D-61-09).
 
     Phase 61 Wave 4 (R-61-09): so the Nous FEELS its construction capabilities,
@@ -586,7 +586,7 @@ def _construction_suffix(place: dict) -> str:
     return f" <{'; '.join(parts)}>" if parts else ""
 
 
-def build_my_places_section(my_places: "list | None") -> str:
+def build_my_places_section(my_places: "list[dict[str, Any]] | None") -> str:
     """Render the Nous's owned-land block (Phase 58 D-58-10).
 
     Smallville Lesson 2: home is the anchor for daily routine, so the Nous's

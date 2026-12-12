@@ -27,16 +27,25 @@ from __future__ import annotations
 import hashlib as _hashlib
 import logging
 import re as _re_ol
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Protocol
 
+from noesis_brain.llm.base import LLMAdapter
+from noesis_brain.llm.types import GenerateOptions
 from noesis_brain.memory.sqlite_store import MemoryStore
 from noesis_brain.memory.types import WikiCategory
 from noesis_brain.skills.store import SkillStore
 from noesis_brain.skills.types import Skill
 
 if TYPE_CHECKING:
-    from noesis_brain.llm.types import LLMCaller
+    from noesis_brain.rpc.types import Action
     from noesis_brain.skills.quarantine import QuarantineStore
+
+
+class _CompleteCaller(Protocol):
+    async def complete(self, prompt: str, *, max_tokens: int = 120) -> str: ...
+
+
+LLMCaller = LLMAdapter | _CompleteCaller
 
 # Phase 18 (D-18-05): DID-value and numeric-literal filter for OL-extracted skill text.
 # Rejects skills containing DID references (would replay adversarial peer identity) or
@@ -123,7 +132,7 @@ class ObservationalLearner:
         seller_did: str,
         item: str,
         tick: int = 0,
-    ) -> Skill | None:
+    ) -> Skill | Action | None:
         """Process a witnessed trade.settled event for a non-self pair.
 
         Returns the newly stored Skill if extraction succeeded, else None.
@@ -309,12 +318,12 @@ class ObservationalLearner:
 
         try:
             reflection = await reflexion_buffer.reflect(situation, outcome, tick)
-            if reflection:
+            if isinstance(reflection, str) and reflection:
                 logger.info(
                     "ObservationalLearner: peer reflexion stored (%d chars)",
                     len(reflection),
                 )
-            return reflection
+            return reflection if isinstance(reflection, str) else None
         except Exception as exc:
             logger.debug("ObservationalLearner: reflexion failed: %s", exc)
             return None
@@ -353,9 +362,16 @@ class ObservationalLearner:
         )
 
         try:
-            # LLMCaller.complete() returns a plain string (see llm/adapter.py)
-            text = await llm.complete(prompt, max_tokens=120)
-            text = (text or "").strip()
+            if isinstance(llm, LLMAdapter):
+                resp = await llm.generate(
+                    prompt,
+                    GenerateOptions(max_tokens=120, purpose="observational_skill"),
+                )
+                raw_text: str | None = resp.text
+            else:
+                # Legacy/test stub interface: LLMCaller.complete() returns a plain string
+                raw_text = await llm.complete(prompt, max_tokens=120)
+            text = (raw_text or "").strip()
             if len(text) < 20:
                 logger.debug("ObservationalLearner: LLM returned too-short skill text")
                 return None

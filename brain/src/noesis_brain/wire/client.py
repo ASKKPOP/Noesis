@@ -573,7 +573,8 @@ class GridWireClient:
                 f"{self._base_url}/api/v1/physics/check", json={"spec": spec, "env": env},
             )
             if 200 <= resp.status_code < 300:
-                return resp.json()
+                body = resp.json()
+                return body if isinstance(body, dict) else None
             log.warning("[Brain] physics check non-2xx: status=%s", resp.status_code)
         except Exception as exc:
             log.warning("[Brain] physics check error: %s", exc)

@@ -4,6 +4,7 @@ with automatic fallback to cloud providers."""
 from __future__ import annotations
 
 import logging
+from typing import Any, overload
 
 from noesis_brain.llm.base import LLMAdapter, LLMError
 from noesis_brain.llm.types import GenerateOptions, LLMConfig, LLMResponse, ModelTier, ToolSpec
@@ -38,10 +39,26 @@ class ModelRouter(LLMAdapter):
         """Set the cloud fallback adapter."""
         self._fallback = adapter
 
+    @overload
     async def generate(
         self,
         prompt: str,
-        tier: ModelTier | GenerateOptions = ModelTier.PRIMARY,
+        options: GenerateOptions | None = None,
+    ) -> LLMResponse: ...
+
+    @overload
+    async def generate(
+        self,
+        prompt: str,
+        tier: ModelTier = ModelTier.PRIMARY,
+        options: GenerateOptions | None = None,
+    ) -> LLMResponse: ...
+
+    async def generate(
+        self,
+        prompt: str,
+        *args: ModelTier | GenerateOptions | None,
+        tier: ModelTier | None = None,
         options: GenerateOptions | None = None,
     ) -> LLMResponse:
         """Generate using the specified tier with automatic fallback.
@@ -55,15 +72,23 @@ class ModelRouter(LLMAdapter):
             3. Cloud fallback adapter
             4. Raise LLMError
         """
-        if isinstance(tier, GenerateOptions):
-            tier, options = ModelTier.PRIMARY, tier
-        opts = options or GenerateOptions(
+        resolved_tier: ModelTier = tier if tier is not None else ModelTier.PRIMARY
+        resolved_opts: GenerateOptions | None = options
+        if len(args) >= 1:
+            first = args[0]
+            if isinstance(first, GenerateOptions):
+                resolved_opts = first
+            elif isinstance(first, ModelTier):
+                resolved_tier = first
+        if len(args) >= 2 and isinstance(args[1], GenerateOptions):
+            resolved_opts = args[1]
+        opts = resolved_opts or GenerateOptions(
             temperature=self._config.temperature,
             max_tokens=self._config.max_tokens,
         )
 
         # Build fallback chain
-        chain = self._build_fallback_chain(tier)
+        chain = self._build_fallback_chain(resolved_tier)
 
         last_error: Exception | None = None
         for adapter in chain:
@@ -92,7 +117,7 @@ class ModelRouter(LLMAdapter):
                     provider=response.provider,
                     usage=response.usage,
                     latency_ms=response.latency_ms,
-                    tier=tier,
+                    tier=resolved_tier,
                 )
             except LLMError as e:
                 log.warning("Provider %s failed: %s", adapter.provider_name, e)
@@ -101,7 +126,7 @@ class ModelRouter(LLMAdapter):
 
         raise LLMError(
             "router",
-            f"All providers exhausted for tier={tier.value}. "
+            f"All providers exhausted for tier={resolved_tier.value}. "
             f"Last error: {last_error}",
         )
 
@@ -115,7 +140,7 @@ class ModelRouter(LLMAdapter):
 
     async def generate_with_tools(
         self,
-        messages: list[dict],
+        messages: list[dict[str, Any]],
         tools: list[ToolSpec],
         options: GenerateOptions | None = None,
     ) -> LLMResponse:

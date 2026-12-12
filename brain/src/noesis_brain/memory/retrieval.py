@@ -59,7 +59,7 @@ class RetrievalScorer:
         if mem_time.tzinfo is None:
             mem_time = mem_time.replace(tzinfo=timezone.utc)
         hours_ago = (effective_now - mem_time).total_seconds() / 3600.0
-        return self._decay_rate ** max(0, hours_ago)
+        return float(self._decay_rate ** max(0.0, hours_ago))
 
     def recency_score_by_tick(self, memory: Memory, current_tick: int) -> float:
         """Tick-based recency — deterministic replacement for wall-clock (CHRONOS-02).

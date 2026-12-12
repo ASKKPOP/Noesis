@@ -38,7 +38,7 @@ import logging
 import os
 import signal
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, Generic, TypeVar, cast
 
 import yaml
 
@@ -94,17 +94,20 @@ async def _heartbeat_loop(client: "GridWireClient") -> None:
         await asyncio.sleep(60)
 
 
-class BrainApp:
+_H = TypeVar("_H")
+
+
+class BrainApp(Generic[_H]):
     """Container for the running Brain application."""
 
     def __init__(
         self,
-        handler: BrainHandler,
+        handler: _H,
         rpc: RPCServer,
         nous_name: str,
         http_server: BrainHttpServer | None = None,
     ) -> None:
-        self.handler = handler
+        self.handler: _H = handler
         self.rpc = rpc
         self.nous_name = nous_name
         self.http_server = http_server
@@ -141,13 +144,14 @@ class BrainApp:
         if self._wss_subscriber is not None:
             await self._wss_subscriber.start()
             log.info("[Brain:%s] WssSubscriber started", self.nous_name)
-        if self._heartbeat_task is None and hasattr(self.handler, "_grid_wire_client") and self.handler._grid_wire_client is not None:
+        wire_client = getattr(self.handler, "_grid_wire_client", None)
+        if self._heartbeat_task is None and wire_client is not None:
             self._heartbeat_task = asyncio.create_task(
-                _heartbeat_loop(self.handler._grid_wire_client)
+                _heartbeat_loop(wire_client)
             )
             log.info("[Brain:%s] presence heartbeat task started (60s interval)", self.nous_name)
         # Phase 42: start P2P announce task (300s — separate from 60s presence)
-        if self._p2p_announce_task is None and hasattr(self.handler, "_grid_wire_client") and self.handler._grid_wire_client is not None:
+        if self._p2p_announce_task is None and wire_client is not None:
             self._p2p_announce_task = asyncio.create_task(self._p2p_announce_loop())
             log.info("[Brain:%s] p2p announce task started (300s interval)", self.nous_name)
         # A Brain wired to a Grid over HTTPS gets no tick from a socket bridge unless it
@@ -155,12 +159,13 @@ class BrainApp:
         # is delivering ticks too, the follower stands back (see clock_follower.py).
         if (
             self._clock_follower_task is None
-            and getattr(self.handler, "_grid_wire_client", None) is not None
+            and wire_client is not None
+            and isinstance(self.handler, BrainHandler)
             and os.environ.get("BRAIN_CLOCK_FOLLOW", "").strip().lower() != "off"
         ):
             from noesis_brain.wire.clock_follower import follow_grid_clock
             self._clock_follower_task = asyncio.create_task(
-                follow_grid_clock(self.handler._grid_wire_client, self.handler)
+                follow_grid_clock(wire_client, self.handler)
             )
             log.info("[Brain:%s] clock follower started (following the Grid's clock)", self.nous_name)
         self._start_hooks()
@@ -179,13 +184,20 @@ class BrainApp:
         if config.empty:
             return
         handler = self.handler
+        nous_did = str(getattr(handler, "did", ""))
 
         def remember(text: str, tick: int) -> None:
             memory = getattr(handler, "memory", None)
             if memory is not None and hasattr(memory, "record_event"):
-                memory.record_event(content=text, source_did=handler.did, tick=tick)
+                memory.record_event(content=text, source_did=nous_did, tick=tick)
 
-        engine = HookEngine(config, home, nous=handler.did, model=lambda: handler.llm, remember=remember)
+        engine = HookEngine(
+            config,
+            home,
+            nous=nous_did,
+            model=lambda: getattr(handler, "llm", None),
+            remember=remember,
+        )
         attach(engine)
         engine.fire("BrainStart", "", max(getattr(handler, "_last_tick_seen", 0), 0), {})
         log.info("[Brain:%s] hooks loaded from %s", self.nous_name, home / "hooks.json")
@@ -202,10 +214,14 @@ class BrainApp:
         if not use_own_clock():
             log.warning("[Brain:%s] BRAIN_OWN_CLOCK=on ignored: joined to a Grid, the Grid's clock runs", self.nous_name)
             return
+        own_tick_fn = getattr(self.handler, "own_tick", None)
+        if own_tick_fn is None:
+            log.warning("[Brain:%s] BRAIN_OWN_CLOCK=on, but this Brain cannot keep its own clock", self.nous_name)
+            return
         period = parse_period(os.environ.get("BRAIN_OWN_CLOCK_SECONDS"))
         data_dir = os.environ.get(BRAIN_DATA_DIR_ENV)
         path = Path(data_dir) / "clock.json" if data_dir else None
-        self._own_clock_task = asyncio.create_task(run_own_clock(self.handler.own_tick, path, period))
+        self._own_clock_task = asyncio.create_task(run_own_clock(own_tick_fn, path, period))
         log.info("[Brain:%s] own clock started (a tick every %ss)", self.nous_name, period)
 
     async def stop(self) -> None:
@@ -306,7 +322,7 @@ def create_brain_app(
     # Phase 43 D-43-06: data directory for SQLite persistence.
     # None → ":memory:" (in-process, ephemeral). A path → writes nous.db there.
     data_dir: str | Path | None = None,
-) -> BrainApp:
+) -> BrainApp[Any]:
     """Create a BrainApp from config.
 
     Args:
@@ -573,7 +589,7 @@ async def _fetch_operator_settings(grid_url: str, token: str) -> dict[str, Any]:
         sys.exit(1)
 
 
-async def create_brain_app_from_env() -> BrainApp:
+async def create_brain_app_from_env() -> BrainApp[Any]:
     """Create BrainApp from environment variables."""
     # Phase 38 WIRE-01 (Pitfall 5): validate GRID_URL scheme at config-load time,
     # BEFORE BrainApp construction. Raises ValueError synchronously so the process

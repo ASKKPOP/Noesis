@@ -29,6 +29,8 @@ SECURITY:
     - Private key material is never logged or printed.
 """
 
+from typing import Any
+
 from nacl.bindings import crypto_box, crypto_box_open, crypto_scalarmult_base
 from nacl.signing import SigningKey, VerifyKey
 
@@ -47,7 +49,7 @@ class HybridRequired(ValueError):
     """A classical whisper reached a Nous whose ML-KEM-768 key is bound: refused (D-PQC-09)."""
 
 
-def whisper_public_key_from_jwk(jwk: dict) -> bytes:
+def whisper_public_key_from_jwk(jwk: dict[str, Any]) -> bytes:
     """The X25519 whisper public key of a Brain, from its Ed25519 JWK held by the Grid.
 
     The JWK is the one a Brain registers at POST /api/v1/brain/token/register

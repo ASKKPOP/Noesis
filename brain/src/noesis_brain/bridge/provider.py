@@ -10,11 +10,16 @@ registry's journal.
 
 from __future__ import annotations
 
-from typing import Any, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Literal, Protocol, overload, runtime_checkable
 
 from noesis_brain.bridge.consent import ConsentGate
 from noesis_brain.bridge.journal import BridgeJournal
 from noesis_brain.bridge.types import BridgeCapability, BridgeDeed
+
+if TYPE_CHECKING:
+    from noesis_brain.bridge.providers.notebook import NotebookProvider
+    from noesis_brain.bridge.providers.sim_use import SimUseProvider
+    from noesis_brain.bridge.providers.supervision import SupervisionProvider
 
 
 @runtime_checkable
@@ -46,6 +51,18 @@ class BridgeRegistry:
             return False
         self._providers[provider.capability] = provider
         return True
+
+    @overload
+    def get(self, capability: Literal[BridgeCapability.NOTEBOOK]) -> "NotebookProvider | None": ...
+
+    @overload
+    def get(self, capability: Literal[BridgeCapability.SIM_USE]) -> "SimUseProvider | None": ...
+
+    @overload
+    def get(self, capability: Literal[BridgeCapability.SUPERVISION]) -> "SupervisionProvider | None": ...
+
+    @overload
+    def get(self, capability: BridgeCapability) -> BridgeProvider | None: ...
 
     def get(self, capability: BridgeCapability) -> BridgeProvider | None:
         """The provider for a capability, only if granted AND available."""

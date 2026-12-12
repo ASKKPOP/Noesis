@@ -12,13 +12,14 @@ import json
 import re
 import sys
 from dataclasses import dataclass, replace
+from typing import Any, Protocol
 from urllib.parse import urlsplit
 
 from noesis_brain.aau.config import AAUConfig
 from noesis_brain.aau.discovery import discover_urls
 from noesis_brain.aau.extractor import AAUExtractor
 from noesis_brain.aau.fetcher import AAUFetcher
-from noesis_brain.aau.types import SourceKind
+from noesis_brain.aau.types import FetchResult, SourceKind
 from noesis_brain.llm.types import ToolSpec
 from noesis_brain.tools.registry import ToolHandler
 
@@ -64,15 +65,19 @@ class ResearchTool:
     handler: ToolHandler
 
 
-def build_research_tools(config: AAUConfig, fetcher: object | None = None) -> list[ResearchTool]:
+class _FetcherLike(Protocol):
+    async def fetch(self, url: str, source_kind: SourceKind) -> FetchResult | None: ...
+
+
+def build_research_tools(config: AAUConfig, fetcher: _FetcherLike | None = None) -> list[ResearchTool]:
     """Build the web_search + web_fetch tool bundles bound to one AAUConfig."""
-    fetch_client = fetcher if fetcher is not None else AAUFetcher(config)
+    fetch_client: _FetcherLike = fetcher if fetcher is not None else AAUFetcher(config)
     extractor = AAUExtractor(config)
     # The evidence handler applies its own bound after extraction, so it can report truncation.
     evidence_extractor = AAUExtractor(replace(config, max_content_chars=sys.maxsize))
     credentials = [re.compile(pattern, re.IGNORECASE) for pattern in config.credential_patterns]
 
-    async def web_search(tool_input: dict) -> str:
+    async def web_search(tool_input: dict[str, Any]) -> str:
         evidence = tool_input.get("public_evidence") is True
         raw_query = tool_input.get("query", "")
         if evidence and not isinstance(raw_query, str):
@@ -99,7 +104,7 @@ def build_research_tools(config: AAUConfig, fetcher: object | None = None) -> li
             return f"(no results for {query!r})"
         return "\n".join(f"- {url} [{kind.value}]" for url, kind in pairs)
 
-    async def web_fetch(tool_input: dict) -> str:
+    async def web_fetch(tool_input: dict[str, Any]) -> str:
         evidence = tool_input.get("public_evidence") is True
         raw_url = tool_input.get("url", "")
         if evidence and (not isinstance(raw_url, str) or not _public_url(raw_url)):

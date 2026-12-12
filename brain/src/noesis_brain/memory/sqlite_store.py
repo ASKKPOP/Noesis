@@ -208,7 +208,7 @@ class MemoryStore:
     def memory_count(self) -> int:
         """Total number of memories."""
         row = self._conn.execute("SELECT COUNT(*) FROM memories").fetchone()
-        return row[0]
+        return int(row[0])
 
     def all_memories(self) -> list[Memory]:
         """Get all memories (for retrieval scoring)."""
@@ -280,7 +280,7 @@ class MemoryStore:
     def wiki_page_count(self) -> int:
         """Total number of wiki pages."""
         row = self._conn.execute("SELECT COUNT(*) FROM wiki_pages").fetchone()
-        return row[0]
+        return int(row[0])
 
     def delete_wiki_page(self, title: str) -> bool:
         """Delete a wiki page. Returns True if deleted."""
