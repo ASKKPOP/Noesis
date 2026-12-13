@@ -1,5 +1,29 @@
 import SwiftUI
 
+/// The three worlds shown by the Portal map. Genesis is the only chartered Grid today.
+enum DesktopGrid: String, CaseIterable, Identifiable {
+    case genesis = "Genesis"
+    case moon = "Moon"
+    case mars = "Mars"
+
+    var id: Self { self }
+
+    // P-MACGRID-01
+    var hasCivicSections: Bool { self == .genesis }
+}
+
+struct GridPicker: View {
+    @Binding var selection: DesktopGrid
+
+    var body: some View {
+        Picker("Grid", selection: $selection) {
+            ForEach(DesktopGrid.allCases) { grid in
+                Text(grid.rawValue).tag(grid)
+            }
+        }
+    }
+}
+
 enum GridSection: String, CaseIterable, Identifiable {
     case genesis, civicMap = "civic-map", polis, marketplace, library, projects
 
@@ -22,6 +46,23 @@ struct GridExplorerPane: View {
     @State private var section = GridSection.genesis
 
     var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                GridPicker(selection: $app.selectedGrid).fixedSize()
+                Spacer()
+            }
+            .padding(12)
+            Divider()
+            if app.selectedGrid.hasCivicSections {
+                civicSections
+            } else {
+                Notice(symbol: "globe", title: app.selectedGrid.rawValue,
+                       message: "Awaiting charter. Civic services are available in Genesis.")
+            }
+        }
+    }
+
+    private var civicSections: some View {
         VStack(spacing: 0) {
             HStack {
                 Picker("Grid section", selection: $section) {

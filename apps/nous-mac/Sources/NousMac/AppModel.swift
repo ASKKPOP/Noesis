@@ -104,6 +104,7 @@ final class AppModel: ObservableObject {
             }
         }
     }
+    @Published var selectedGrid = DesktopGrid.genesis
     @Published var detail: Pane?
     @Published var consent = ProcessConsent()
     @Published var processResult: String?

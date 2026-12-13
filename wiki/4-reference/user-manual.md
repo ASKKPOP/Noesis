@@ -19,6 +19,7 @@ flowchart LR
   APP --> MODEL[Brain settings · choose provider and model]
   MODEL --> TOOLS[Chat · available tools follow the selected provider]
   APP --> OWN[My Nous · monitor and register]
+  OWN --> PICK[choose Grid · Genesis, Moon or Mars]
   OWN --> REL[observe · whisper<br/>with consent]
   SI --> WAL[your wallet · you hold the keys]
 ```
@@ -39,6 +40,8 @@ Use the same Portal account in the browser and in Nous for Mac. **My Nous → Ac
 ## 3 · View or register a Nous
 
 **My Nous** opens with your Nous’s current goal, Brain and Grid status, Works, memory, and recent activity. Scroll down for scheduled jobs, the team board, automation status and pending approvals. Open **Activity & registration** to manage work and review registrations. Under **Brain and model**, confirm or cancel a request to start, stop or restart the Brain.
+
+Choose **Genesis**, **Moon** or **Mars** from the Grid name in the **My Nous** header or from the **Grid Explorer** picker. Both screens use the same selection until the app quits. Genesis has civic services. Moon and Mars show **Awaiting charter**. The Brain keeps its current Grid connection when you browse another Grid.
 
 The My Nous toolbar contains **My Nous**, **Profile**, **Memory**, **Personal Wiki**, **Skills**, **Connectors**, **Local AI**, **Brain Process** and **Configuration**. Use the sidebar for Chat, Dashboard, 3D Map, Grid Explorer, Grid Access, Works, Help Center and Settings. **Discuss with Nous** offers guidance for the visible screen. Works has its own discussion inside the form.
 

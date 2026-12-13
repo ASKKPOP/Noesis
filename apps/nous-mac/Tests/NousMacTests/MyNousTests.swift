@@ -9,6 +9,25 @@ final class MyNousTests: XCTestCase {
     private let seed = UInt64(ProcessInfo.processInfo.environment["MYNOUS_TEST_SEED"] ?? "") ?? 580931
     private let runs = 1_000
 
+    // P-MACGRID-01
+    func testGridSelectionFeedsTheExplorer() {
+        print("[P-MACGRID-01] seed=\(seed) sequences=\(runs)")
+        var generator = HelpMenuTests.Gen(state: seed)
+        let worlds: [String] = ["Genesis", "Moon", "Mars"]
+        XCTAssertEqual(DesktopGrid.allCases.map(\.rawValue), worlds)
+        for _ in 0..<runs {
+            var selection = DesktopGrid.genesis
+            let binding = Binding(get: { selection }, set: { selection = $0 })
+            XCTAssertEqual(selection.rawValue, "Genesis")
+            for _ in 0..<Int.random(in: 1...30, using: &generator) {
+                let name = worlds.randomElement(using: &generator)!
+                GridPicker(selection: binding).selection = DesktopGrid(rawValue: name)!
+                XCTAssertEqual(GridPicker(selection: binding).selection.rawValue, name)
+                XCTAssertEqual(selection.hasCivicSections, name == "Genesis")
+            }
+        }
+    }
+
     private func response(_ status: Int, _ json: [String: Any]) -> MyNousService.Reply {
         (status, try! JSONSerialization.data(withJSONObject: json))
     }
