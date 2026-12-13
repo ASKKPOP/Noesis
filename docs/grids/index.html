@@ -638,6 +638,7 @@ function embedBridge(grid, commit) {
   const sc = window.__gridScene, pick = $('pick');
   const state = () => tell({ type: 'state', grid, commit, inside: sc.state().inside });
   pick.addEventListener('change', () => setTimeout(state, 0));
+  if (sc.setBoardHandler) sc.setBoardHandler((b) => { if (b && typeof b.space === 'string' && typeof b.slot === 'string') tell({ type: 'open_board', grid, space: b.space, slot: b.slot }); });
   window.addEventListener('message', (e) => {
     if (e.origin !== location.origin || e.source !== window.parent) return;
     const m = e.data;
@@ -2842,7 +2843,7 @@ function buildRoom(p) {
 }
 function fillRoom(p, a, g, L, Wd, H, doc, items) {
   const fr = roomFrame(p); g.matrix.copy(fr ? frameMatrix(fr) : parcelFrame(a, p));
-  const ctx = { lights: [], seed: 0 }, room = { p, a, g, doc, lights: ctx.lights, env: null };
+  const ctx = { lights: [], seed: 0 }, room = { p, a, g, doc, lights: ctx.lights, env: null, boards: [] };
   // the planner's shell: floor, ceiling, walls between parcels; an empty shell is closed on all sides with one door
   const floor = mesh(new T.BoxGeometry(L, 0.1, Wd), new T.MeshStandardMaterial({ map: LAB.floorTex, roughness: 0.12, metalness: 0.4 }), g, 0, -0.05, 0);
   floor.material.map = LAB.floorTex.clone(); floor.material.map.repeat.set(L / 8, Wd / 8); floor.material.map.needsUpdate = true; floor.material.userData.env = 0.4;
@@ -2885,6 +2886,7 @@ function fillRoom(p, a, g, L, Wd, H, doc, items) {
     try { if (fn) { k.rotation.y = it.rotY || 0; fn(k, it, size, ctx); if (p.id === 'court' && it.kind === 'display_sheet' && it.label === COURT_LABEL) attachCourtBoard(k, size); } else roundWall(k, it, size, items, it.color); }
     catch (e) { g.remove(k); ctx.lights.length = nLights; console.warn('item ' + it.kind + ' skipped: ' + (e && e.message)); return; } // one bad item never takes the room down
     built++;
+    if (it.kind === 'display_sheet' && typeof it.slot === 'string' && it.slot.length > 0) room.boards.push({ group: k, slot: it.slot, space: p.id });
     if (it.kind === 'compute_column' && !target) { target = new T.Vector3(it.pos[0], 1.4, it.pos[2]); envPos = k.userData.envPos.clone().add(k.position).setY(1.8); }
     if (it.kind === 'door' && !door) door = new T.Vector3(it.pos[0], 1.62, it.pos[2]);
   });
@@ -3020,7 +3022,13 @@ function craftAt(clientX, clientY) {
   for (const c of CRAFT) { _pv.copy(c.mesh.position).project(camera); if (_pv.z >= 1) continue; const d = Math.hypot((_pv.x + 1) / 2 * r.width + (r.left || 0) - clientX, (1 - _pv.y) / 2 * r.height + (r.top || 0) - clientY); if (d <= bd) { bd = d; best = c; } }
   return best;
 }
-canvas.addEventListener('pointerup', e => { const t = tap; tap = null; endPtr(e); if (t && !inside && Math.hypot(e.clientX - t.x, e.clientY - t.y) < 5) selectAt(e.clientX, e.clientY); });
+canvas.addEventListener('pointerup', e => {
+  const t = tap; tap = null; endPtr(e);
+  if (t && Math.hypot(e.clientX - t.x, e.clientY - t.y) < 5) {
+    if (!inside) selectAt(e.clientX, e.clientY);
+    else if (typeof onBoardPick === 'function') { const hit = boardAt(e.clientX, e.clientY); if (hit) onBoardPick(hit); }
+  }
+});
 canvas.addEventListener('pointercancel', e => { tap = null; endPtr(e); });
 canvas.addEventListener('wheel', onWheel, { passive: false });
 
@@ -3161,6 +3169,23 @@ function selectAt(clientX, clientY) {
   if (p.info.type === 'craft') pickCraft(p.info.c); else pickCraft(null);
   showDetail(p.info, p.at); return p;
 }
+let onBoardPick = null;
+function setBoardHandler(fn) { onBoardPick = typeof fn === 'function' ? fn : null; }
+function boardAt(clientX, clientY) {
+  if (!inside || !inside.boards || !inside.boards.length) return null;
+  const r = canvas.getBoundingClientRect();
+  if (!r.width || !r.height) return null;
+  _ndc.set(((clientX - (r.left || 0)) / r.width) * 2 - 1, -((clientY - (r.top || 0)) / r.height) * 2 + 1);
+  camera.updateMatrixWorld(); station.updateMatrixWorld(true); _ray.setFromCamera(_ndc, camera);
+  const hits = _ray.intersectObjects(inside.boards.map(b => b.group), true);
+  if (!hits.length) return null;
+  const byGroup = new Map(inside.boards.map(b => [b.group, b]));
+  for (let o = hits[0].object; o; o = o.parent) {
+    const b = byGroup.get(o);
+    if (b) return { space: inside.p.id, slot: b.slot };
+  }
+  return null;
+}
 
 // ---------- controls ----------
 const groups = [];
@@ -3271,7 +3296,7 @@ function frame(now) {
 }
 setPreset('overview'); requestAnimationFrame(frame);
 // read-only handle for tests and debugging
-window.__gridScene = { forms: { blockForm, hullCells, HULL, FORMS, ringHallAngles, coreDecks, FORM_SKIRT }, earth: { GEO, subsolar, geoWorld, sunWorld, EARTH_ROT, EARTH_STATE, EARTH_IMG, SUN, EC, RE, ALT, orbitGroup, earthTilt }, traffic: { setTraffic, TRAFFIC, trafficLines, trafficPlan, TRAFFIC_URL, TRAFFIC_MINUTES, TRAFFIC_MAX }, court: { setCourt, COURT, courtLines, attachCourtBoard, COURT_URL, COURT_LABEL }, controls: { CAM, zoomBy, panBy, onWheel, easeZoom, zoomTo: () => zoomTo, setPreset, ZOOM_PER_PX, PINCH_PER_PX, ZOOM_EASE, clampD, camera, canvas }, pickApi: { PICK_PTS, SOLIDS, describe, detailHtml, pickAt, selectAt, clearSelection, parcelOnWing, panel, selected: () => selected }, CRUST, LOOK_LAYERS, LOOK_SWAPS, rbGeometry, rbPlace, enter, setPaused, setUnseen, setQuality, quality: () => quality, BUILD, DETAIL, PICKS, ROOMS, station, WINGS, CRAFT, pickCraft, craftAt, craftText, state: () => ({ inside: inside ? inside.p.id : null, cam, pick: pick.value, paused, craft: craftPick ? craftPick.doc.id : null }) };
+window.__gridScene = { forms: { blockForm, hullCells, HULL, FORMS, ringHallAngles, coreDecks, FORM_SKIRT }, earth: { GEO, subsolar, geoWorld, sunWorld, EARTH_ROT, EARTH_STATE, EARTH_IMG, SUN, EC, RE, ALT, orbitGroup, earthTilt }, traffic: { setTraffic, TRAFFIC, trafficLines, trafficPlan, TRAFFIC_URL, TRAFFIC_MINUTES, TRAFFIC_MAX }, court: { setCourt, COURT, courtLines, attachCourtBoard, COURT_URL, COURT_LABEL }, controls: { CAM, zoomBy, panBy, onWheel, easeZoom, zoomTo: () => zoomTo, setPreset, ZOOM_PER_PX, PINCH_PER_PX, ZOOM_EASE, clampD, camera, canvas }, pickApi: { PICK_PTS, SOLIDS, describe, detailHtml, pickAt, selectAt, clearSelection, parcelOnWing, panel, selected: () => selected }, CRUST, LOOK_LAYERS, LOOK_SWAPS, rbGeometry, rbPlace, enter, setPaused, setUnseen, setQuality, quality: () => quality, setBoardHandler, boardAt, BUILD, DETAIL, PICKS, ROOMS, station, WINGS, CRAFT, pickCraft, craftAt, craftText, state: () => ({ inside: inside ? inside.p.id : null, cam, pick: pick.value, paused, craft: craftPick ? craftPick.doc.id : null }) };
 
       })();
       embedBridge(grid, data.commit);
