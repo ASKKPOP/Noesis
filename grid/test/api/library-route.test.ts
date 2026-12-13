@@ -67,6 +67,27 @@ describe('GET /api/v1/library/entries (public reading room)', () => {
         }
     });
 
+    it('finds the Genesis packet by topical phrases used for each research track', async () => {
+        const a = app({ ctx: null });
+        try {
+            for (const query of [
+                'Dongguk lithium vanadium oxide thin-film anode-less',
+                'crack-resistant silicon-anode electrolyte controls',
+                'direct cathode regeneration of spent NCM622',
+                'KAIST battery AI engineering and factory manufacturing',
+            ]) {
+                const path = `/api/v1/library/entries?search=${encodeURIComponent(query)}&limit=1`;
+                const response = await a.inject(path);
+                expect(response.statusCode).toBe(200);
+                expect(response.json().entries[0]?.entry_id, query).toBe('genesis-battery-sources-2026-12-13');
+            }
+            const unrelated = await a.inject('/api/v1/library/entries?search=Grid%20settlement%20rules&limit=1');
+            expect(unrelated.json().entries).toEqual([]);
+        } finally {
+            await a.close();
+        }
+    });
+
     it('returns published entries (no auth needed)', async () => {
         const a = app({ ctx: null, rows: [{ entry_id: 'e1', title: 'On Minds', category: 'synthesis', contributor_civic_did: ALICE, citation_count: 0, contributed_tick: 1, content_hash: 'b'.repeat(64) }] });
         const res = await a.inject({ method: 'GET', url: '/api/v1/library/entries?category=synthesis&search=On%20Minds' });

@@ -11,6 +11,12 @@ const referenceId = 'genesis-battery-sources-2026-12-13';
 const referenceCategory = 'synthesis';
 const text = fc.string({ unit: 'grapheme', maxLength: 100 });
 const gridName = fc.oneof(fc.constantFrom('genesis', 'Genesis', 'genesis ', 'other'), text);
+const topicWords = fc.constantFrom('BATTERIES', 'Dongguk', 'thin film', 'silicon anodes', 'electrolyte',
+    'cathode regeneration', 'direct recycling', 'NCM622', 'KAIST');
+const topicalQuery = fc.tuple(topicWords, fc.constantFrom(' ', '-', '   ', ' / '), fc.nat()).map(
+    ([topic, separator, suffix]) => `source ${topic.replaceAll(' ', separator)} comparison ${suffix}`,
+);
+const unrelatedQuery = fc.nat().map(value => `genesis civic rules ${value}`);
 
 it('P-GENREF-01: the stable reference ID resolves only on Genesis', () => {
     const ids = fc.oneof(fc.constantFrom(referenceId, referenceId.toUpperCase(), `${referenceId}/`, ''), text);
@@ -30,12 +36,13 @@ it('P-GENREF-02: the reading room paginates the combined list without shifting u
     const reference = referenceEntry('genesis', referenceId);
     assert.ok(reference);
     const queries = fc.oneof(
-        fc.constantFrom(undefined, 'BATTERY', 'battery', 'research', 'overview', '⚡'),
+        fc.constantFrom(undefined, 'BATTERY', 'battery', 'research').map(search => ({ search, matches: true })),
         fc.tuple(fc.nat(), fc.nat()).map(([from, length]) => {
             const start = from % reference.title.length;
-            return reference.title.slice(start, start + 1 + length % reference.title.length).toUpperCase();
+            return { search: reference.title.slice(start, start + 1 + length % reference.title.length).toUpperCase(), matches: true };
         }),
-        text,
+        topicalQuery.map(search => ({ search, matches: true })),
+        unrelatedQuery.map(search => ({ search, matches: false })),
     );
     const categories = fc.oneof(fc.constantFrom(undefined, referenceCategory, 'SYNTHESIS', 'observation'), text);
     const limits = fc.oneof(fc.constantFrom(1, 2, 100), fc.integer({ min: 1, max: 100 }));
@@ -43,11 +50,9 @@ it('P-GENREF-02: the reading room paginates the combined list without shifting u
     const civicRows = fc.array(fc.string({ unit: 'grapheme', maxLength: 10 }), { maxLength: 100 });
 
     fc.assert(fc.property(gridName, queries, categories, limits, offsets, civicRows,
-        (grid, search, category, limit, offset, rows) => {
+        (grid, { search, matches }, category, limit, offset, rows) => {
             const civicIds = rows.map((row, position) => `civic-${position}-${row}`);
-            const includesReference = grid === 'genesis'
-                && (!search || reference.title.toLowerCase().includes(search.toLowerCase()))
-                && (!category || category === referenceCategory);
+            const includesReference = grid === 'genesis' && matches && (!category || category === referenceCategory);
             const combined = includesReference ? [referenceId, ...civicIds] : civicIds;
             const plan = referencePage(grid, search, category, limit, offset);
             assert.ok(plan.limit >= 0 && plan.offset >= 0);
@@ -62,6 +67,19 @@ it('P-GENREF-02: the reading room paginates the combined list without shifting u
         seed,
         numRuns,
         // Seed 26121301 shrank the unadjusted offset to one civic row on page two.
-        examples: [['genesis', undefined, undefined, 1, 1, ['']]],
+        examples: [['genesis', { search: undefined, matches: true }, undefined, 1, 1, ['']]],
+    });
+});
+
+it('P-GENREF-03: subject words find the packet inside a longer search with punctuation', () => {
+    fc.assert(fc.property(topicalQuery, unrelatedQuery, topicWords, (topical, unrelated, topic) => {
+        assert.equal(referencePage('genesis', topical, undefined, 1, 0).entry?.entry_id, referenceId);
+        assert.equal(referencePage('genesis', unrelated, undefined, 1, 0).entry, undefined);
+        const withinWord = `guide x${topic.replaceAll(' ', '')}x reference`;
+        assert.equal(referencePage('genesis', withinWord, undefined, 1, 0).entry, undefined);
+    }), {
+        seed,
+        numRuns,
+        examples: [['source BATTERIES comparison 0', 'genesis civic rules 0', 'BATTERIES']],
     });
 });
