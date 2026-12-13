@@ -12,8 +12,29 @@
  *
  * No Date.now / Math.random — every tick comes from the caller (request boundary).
  */
-import type { Pool, RowDataPacket } from 'mysql2/promise';
+import type { Pool, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import type { SessionOutcome } from './types.js';
+
+const MAX_BILLS_LIST = 500;
+
+const govPoolLocks = new WeakMap<object, Promise<void>>();
+
+async function withGovPoolLock<T>(pool: Pool, fn: () => Promise<T>): Promise<T> {
+    const prev = govPoolLocks.get(pool) ?? Promise.resolve();
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    const tail = prev.then(() => gate);
+    govPoolLocks.set(pool, tail);
+    await prev;
+    try {
+        return await fn();
+    } finally {
+        release();
+        if (govPoolLocks.get(pool) === tail) {
+            govPoolLocks.delete(pool);
+        }
+    }
+}
 
 export type BillStatus = 'drafted' | 'cosponsored' | 'in_session' | 'enacted' | 'rejected' | 'withdrawn';
 export type SessionStatus = 'open' | 'closed';
@@ -123,6 +144,7 @@ export class InMemoryGovBillStore implements GovBillStore {
     async listBills(): Promise<BillRow[]> {
         return [...this.bills.values()]
             .sort((a, b) => b.created_at_tick - a.created_at_tick)
+            .slice(0, MAX_BILLS_LIST)
             .map(b => ({ ...b }));
     }
 
@@ -181,6 +203,24 @@ export class InMemoryGovBillStore implements GovBillStore {
     }
 
     async enactLaw(input: { law_id: string; bill_id: string; enacted_at_tick: number; supersedes_law_id: string | null }): Promise<void> {
+        const bill = this.bills.get(input.bill_id);
+        if (!bill) throw new Error('bill_not_found');
+        if (bill.status === 'enacted') throw new Error('already_enacted');
+        if (bill.status !== 'in_session') throw new Error('bill_not_eligible_for_enactment');
+
+        let supLaw: LawRow | undefined;
+        if (input.supersedes_law_id !== null) {
+            if (input.supersedes_law_id === input.law_id) throw new Error('superseded_law_not_active');
+            supLaw = this.laws.get(input.supersedes_law_id);
+            if (!supLaw || supLaw.status !== 'active') throw new Error('superseded_law_not_active');
+        }
+
+        bill.status = 'enacted';
+        if (supLaw) {
+            supLaw.status = 'repealed';
+            supLaw.repealing_bill_id = input.bill_id;
+            supLaw.repealed_at_tick = input.enacted_at_tick;
+        }
         this.laws.set(input.law_id, {
             law_id: input.law_id,
             grid_name: this.gridName,
@@ -204,11 +244,11 @@ export class InMemoryGovBillStore implements GovBillStore {
 
     async repealLaw(input: { law_id: string; repealing_bill_id: string; repealed_at_tick: number }): Promise<void> {
         const l = this.laws.get(input.law_id);
-        if (l) {
-            l.status = 'repealed';
-            l.repealing_bill_id = input.repealing_bill_id;
-            l.repealed_at_tick = input.repealed_at_tick;
-        }
+        if (!l) throw new Error('law_not_found');
+        if (l.status !== 'active') throw new Error('law_not_active');
+        l.status = 'repealed';
+        l.repealing_bill_id = input.repealing_bill_id;
+        l.repealed_at_tick = input.repealed_at_tick;
     }
 }
 
@@ -240,7 +280,7 @@ export class MySqlGovBillStore implements GovBillStore {
         const [rows] = await this.pool.query<(BillRow & RowDataPacket)[]>(
             `SELECT bill_id, grid_name, author_civic_did, title, title_hash, body_text, body_hash, category,
                     status, cosponsor_count, proposal_id, created_at_tick
-             FROM gov_bills WHERE grid_name = ? ORDER BY created_at_tick DESC`,
+             FROM gov_bills WHERE grid_name = ? ORDER BY created_at_tick DESC LIMIT ${MAX_BILLS_LIST}`,
             [this.gridName],
         );
         return rows;
@@ -329,11 +369,46 @@ export class MySqlGovBillStore implements GovBillStore {
     }
 
     async enactLaw(input: { law_id: string; bill_id: string; enacted_at_tick: number; supersedes_law_id: string | null }): Promise<void> {
-        await this.pool.query(
-            `INSERT INTO gov_laws (law_id, grid_name, bill_id, enacted_at_tick, status, supersedes_law_id)
-             VALUES (?, ?, ?, ?, 'active', ?)`,
-            [input.law_id, this.gridName, input.bill_id, input.enacted_at_tick, input.supersedes_law_id],
-        );
+        return withGovPoolLock(this.pool, async () => {
+            const conn = await this.pool.getConnection();
+            try {
+                await conn.beginTransaction();
+                const [billClaim] = await conn.query<ResultSetHeader>(
+                    `UPDATE gov_bills SET status = 'enacted'
+                     WHERE grid_name = ? AND bill_id = ? AND status = 'in_session'`,
+                    [this.gridName, input.bill_id],
+                );
+                if (billClaim.affectedRows !== 1) {
+                    const [bRows] = await conn.query<RowDataPacket[]>(
+                        `SELECT status FROM gov_bills WHERE grid_name = ? AND bill_id = ? LIMIT 1`,
+                        [this.gridName, input.bill_id],
+                    );
+                    if (!bRows[0]) throw new Error('bill_not_found');
+                    if (bRows[0].status === 'enacted') throw new Error('already_enacted');
+                    throw new Error('bill_not_eligible_for_enactment');
+                }
+                if (input.supersedes_law_id !== null) {
+                    if (input.supersedes_law_id === input.law_id) throw new Error('superseded_law_not_active');
+                    const [supClaim] = await conn.query<ResultSetHeader>(
+                        `UPDATE gov_laws SET status = 'repealed', repealing_bill_id = ?, repealed_at_tick = ?
+                         WHERE grid_name = ? AND law_id = ? AND status = 'active'`,
+                        [input.bill_id, input.enacted_at_tick, this.gridName, input.supersedes_law_id],
+                    );
+                    if (supClaim.affectedRows !== 1) throw new Error('superseded_law_not_active');
+                }
+                await conn.query(
+                    `INSERT INTO gov_laws (law_id, grid_name, bill_id, enacted_at_tick, status, supersedes_law_id)
+                     VALUES (?, ?, ?, ?, 'active', ?)`,
+                    [input.law_id, this.gridName, input.bill_id, input.enacted_at_tick, input.supersedes_law_id],
+                );
+                await conn.commit();
+            } catch (err) {
+                try { await conn.rollback(); } catch { /* ignore rollback error */ }
+                throw err;
+            } finally {
+                conn.release();
+            }
+        });
     }
 
     async getActiveLaws(): Promise<LawRow[]> {
@@ -355,10 +430,17 @@ export class MySqlGovBillStore implements GovBillStore {
     }
 
     async repealLaw(input: { law_id: string; repealing_bill_id: string; repealed_at_tick: number }): Promise<void> {
-        await this.pool.query(
-            `UPDATE gov_laws SET status = 'repealed', repealing_bill_id = ?, repealed_at_tick = ?
-             WHERE grid_name = ? AND law_id = ?`,
-            [input.repealing_bill_id, input.repealed_at_tick, this.gridName, input.law_id],
-        );
+        return withGovPoolLock(this.pool, async () => {
+            const [res] = await this.pool.query<ResultSetHeader>(
+                `UPDATE gov_laws SET status = 'repealed', repealing_bill_id = ?, repealed_at_tick = ?
+                 WHERE grid_name = ? AND law_id = ? AND status = 'active'`,
+                [input.repealing_bill_id, input.repealed_at_tick, this.gridName, input.law_id],
+            );
+            if (res.affectedRows !== 1) {
+                const existing = await this.getLaw(input.law_id);
+                if (!existing) throw new Error('law_not_found');
+                throw new Error('law_not_active');
+            }
+        });
     }
 }

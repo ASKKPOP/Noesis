@@ -73,7 +73,23 @@ export class MarketplaceStore {
             `SELECT config_value FROM grid_config WHERE grid_name = ? AND config_key = ?`,
             [gridName, key],
         );
-        return rows[0] ? String(rows[0].config_value) : null;
+        const raw: unknown = rows[0]?.config_value;
+        if (raw === null || raw === undefined) return null;
+        if (typeof raw === 'number') return Number.isFinite(raw) ? String(raw) : null;
+        if (typeof raw === 'string') {
+            const trimmed = raw.trim();
+            if (trimmed.startsWith('"') && trimmed.endsWith('"')) {
+                try {
+                    const parsed: unknown = JSON.parse(trimmed);
+                    if (typeof parsed === 'string' || typeof parsed === 'number') return String(parsed);
+                    return trimmed;
+                } catch {
+                    return trimmed;
+                }
+            }
+            return raw;
+        }
+        return JSON.stringify(raw);
     }
 
     // ── Listings ─────────────────────────────────────────────────────────────────────

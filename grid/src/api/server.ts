@@ -112,7 +112,9 @@ import { registerSceneRoutes } from './routes/scene.js';
 import { registerPortalOverviewRoute } from './routes/portal-overview.js';
 import { registerPortalTrafficRoute } from './portal/traffic.js';
 import { trafficCounter } from '../traffic/traffic-counter.js';
-import { NOUS_OR_SYSTEM_DID_RE } from '../util/id-patterns.js';
+import { CIVIC_HUMAN_DID_PREFIX_RE, HUMAN_DID_RE, NOUS_OR_SYSTEM_DID_RE } from '../util/id-patterns.js';
+import { COOKIE_NAME } from './portal/auth.js';
+import { sessionHumanDid } from './portal/check-frozen.js';
 import { registerCivicConversationInboxRoutes } from './routes/civic-conversation-inbox.js';
 import { registerPoliceRoutes } from './routes/police.js';
 import { registerCourtRoutes } from './routes/court.js';
@@ -586,6 +588,24 @@ export function buildServerWithHub(
     // default-deny — every unregistered route that matches civic_did_required will 401
     // before Fastify can return a 404.
     // Registration order: after cookie plugin so cookies are parsed, before route registration.
+    // P-BANENFORCE-03: auth & logout endpoints that either allow sanctioned users to sign out /
+    // clear cookies or run their own pre-session status checks (preserving exact auth status codes).
+    const PUBLIC_AUTH_SANCTION_EXEMPT: ReadonlySet<string> = new Set([
+        'POST /api/v1/portal/auth/logout',
+        'GET /api/v1/portal/auth/nonce',
+        'POST /api/v1/portal/auth/verify',
+        'POST /api/v1/portal/auth/email/signup',
+        'POST /api/v1/portal/auth/email/signin',
+        'POST /api/v1/portal/auth/handoff/start',
+        'POST /api/v1/portal/auth/handoff/complete',
+        'GET /api/v1/portal/auth/handoff/:handoff',
+        'POST /portal/auth/siwe',
+        'POST /portal/auth/email/signup',
+        'POST /portal/auth/email/signin',
+        'POST /portal/auth/oauth/google',
+        'POST /portal/auth/oauth/apple',
+    ]);
+
     void app.addHook('onRequest', async (req, reply) => {
         // CORS preflight requests must pass through — they carry no auth and are handled
         // by @fastify/cors before reaching any route handler.
@@ -604,6 +624,30 @@ export function buildServerWithHub(
                 passes,
             });
             req.didContext = ctx;
+            // P-BANENFORCE-03: enforce human_banned & human_frozen across all non-exempt 'public'
+            // routes when the request carries an authenticated human identity (session cookie or
+            // human Civic-DID bearer), closing all unguarded 'public' portal-cookie write routes.
+            if (services.humanSanctionStore && !PUBLIC_AUTH_SANCTION_EXEMPT.has(`${req.method} ${routePath}`)) {
+                const cookies = req.cookies as Record<string, string | undefined> | undefined;
+                let humanDid = [ctx?.operatorDid, ctx?.did].find(
+                    (d): d is string => typeof d === 'string' && HUMAN_DID_RE.test(d),
+                ) ?? (cookies?.[COOKIE_NAME] ? await sessionHumanDid(req) : null);
+                if (!humanDid && ctx?.tier === 'civic_member' && CIVIC_HUMAN_DID_PREFIX_RE.test(ctx.did) && services.civicDidStore) {
+                    const rec = await services.civicDidStore.get(services.gridName, ctx.did);
+                    if (rec && HUMAN_DID_RE.test(rec.existenceDid)) {
+                        humanDid = rec.existenceDid;
+                    }
+                }
+                if (humanDid) {
+                    const flags = await services.humanSanctionStore.getFlags(humanDid);
+                    if (flags?.banned === 1) {
+                        return reply.code(403).send({ error: 'human_banned' });
+                    }
+                    if (flags?.frozen === 1 && req.method !== 'GET' && req.method !== 'HEAD') {
+                        return reply.code(403).send({ error: 'human_frozen' });
+                    }
+                }
+            }
             // D-V3-41: a private Grid's public reads are for members only. The Portal
             // layer (sign-in, the Grid list, a person's own account) stays open.
             if (req.method === 'GET'
@@ -681,10 +725,12 @@ export function buildServerWithHub(
         // visitor_pass_or_civic_did (Plan 05/06 layer the sub-tier checks; this plan enforces
         // civic_did_required minimum)
         // Phase 41 T-41-04: pass presenceService so frozen Civic-DIDs get 409.
+        const isAppealRoute = req.method === 'POST' && routePath === '/api/v1/gov/appeal';
         const requireDidServices: RequireDidServices = {
             didStore: services.didStore,
             brainTokenStore: services.brainTokenStore,
             presenceService: services.presenceService,
+            allowFrozen: isAppealRoute,
             // SECURITY (D-SEC-06): civic registry binds a Brain JWT's sub to its iss.
             civicDidStore: services.civicDidStore,
             gridName: services.gridName,
@@ -725,7 +771,13 @@ export function buildServerWithHub(
             mode: immigration.mode,
             citizenState: (ctx) => citizenStateOf(ctx, gateCitizenDeps),
         });
-        if (outcome.enforced && !outcome.verdict.allow) {
+        const allowFrozenAppeal =
+            req.method === 'POST'
+            && routePath === '/api/v1/gov/appeal'
+            && req.didContext?.tier === 'civic_member'
+            && !outcome.verdict.allow
+            && outcome.verdict.error === 'civic_did_frozen';
+        if (outcome.enforced && !outcome.verdict.allow && !allowFrozenAppeal) {
             return reply.code(outcome.verdict.status).send({ error: outcome.verdict.error, border: BORDER_PATH });
         }
     });

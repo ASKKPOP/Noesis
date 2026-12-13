@@ -18,6 +18,7 @@ import { randomUUID, createHash } from 'node:crypto';
 import type { AuditChain } from '../audit/chain.js';
 import { appendMarketDisputed } from '../audit/append-market-disputed.js';
 import { MarketplaceStore } from './marketplace-store.js';
+import { normalizeGridConfigNumber, parseGridConfigNumber } from '../util/grid-config-value.js';
 import { logger } from '../util/logger.js';
 
 const DEFAULT_TIMEOUT_TICKS = 7;
@@ -50,9 +51,9 @@ export async function checkSettlementTimeouts(
 
     // Read configured timeout OUTSIDE any transaction (Pitfall 1 from RESEARCH.md).
     const raw = await store.getConfigValue(gridName, 'market_settlement_timeout_ticks');
-    const parsed = raw !== null ? Number.parseInt(raw, 10) : DEFAULT_TIMEOUT_TICKS;
-    const effectiveTimeout = Number.isInteger(parsed) && parsed > 0 ? parsed : DEFAULT_TIMEOUT_TICKS;
-    if (raw !== null && (!Number.isInteger(parsed) || parsed <= 0)) {
+    const parsed = raw !== null ? parseGridConfigNumber(raw) : DEFAULT_TIMEOUT_TICKS;
+    const effectiveTimeout = normalizeGridConfigNumber(raw, DEFAULT_TIMEOUT_TICKS, { integer: true, min: 1 });
+    if (raw !== null && (parsed === null || !Number.isSafeInteger(parsed) || parsed <= 0)) {
         log.warn({ raw, parsed }, 'invalid_market_settlement_timeout_ticks_using_default');
     }
 

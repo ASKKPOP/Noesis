@@ -17,6 +17,7 @@ import { planDonation, type TreasuryStatus } from './donation.js';
 import { planEndowment } from './endowment.js';
 import { planStipend } from './stipend.js';
 import { creditTreasuryWeiOnConn, debitAccountOnConn, debitTreasuryWeiOnConn } from '../economy/wei-ops.js';
+import { HUMAN_DID_RE } from '../util/id-patterns.js';
 
 const sha256Hex = (s: string): string => createHash('sha256').update(s).digest('hex');
 
@@ -32,8 +33,11 @@ export class TypeBTreasuryStore {
      *  nothing changes. treasury.endowment_granted is emitted only after the commit.
      *  P-ENDOW-01..04. */
     async endow(p: { gridName: string; typeBDid: string; amountWei: bigint; runwayMonths?: number; tick: number }): Promise<{ balance: bigint; treasuryBalance: bigint }> {
-        if (p.amountWei <= 0n) throw new Error('invalid_amount');
+        if (p.amountWei <= 0n || p.amountWei > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error('invalid_amount');
+        if (HUMAN_DID_RE.test(p.typeBDid)) throw new Error('invalid_type_b_did');
         const runway = p.runwayMonths ?? ENDOWMENT_RUNWAY_MONTHS;
+        if (!Number.isSafeInteger(runway) || runway < 1 || runway > 1200) throw new Error('invalid_runway_months');
+        if (!Number.isInteger(p.tick) || p.tick < 0) throw new Error('invalid_tick');
         const conn = await this.pool.getConnection();
         let result: { balance: bigint; treasuryBalance: bigint };
         try {

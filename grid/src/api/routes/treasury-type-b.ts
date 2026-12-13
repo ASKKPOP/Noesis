@@ -10,7 +10,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { GridServices } from '../server.js';
 import { TypeBTreasuryStore } from '../../typeb/type-b-treasury-store.js';
-import { NOESIS_DID_WITH_COLONS_RE as TYPE_B_DID_RE } from '../../util/id-patterns.js';
+import { HUMAN_DID_RE, NOESIS_DID_WITH_COLONS_RE as TYPE_B_DID_RE } from '../../util/id-patterns.js';
 
 export function registerTreasuryTypeBRoutes(app: FastifyInstance, services: GridServices): void {
     const grid = services.gridName ?? 'genesis';
@@ -22,10 +22,15 @@ export function registerTreasuryTypeBRoutes(app: FastifyInstance, services: Grid
             if (req.didContext?.tier !== 'government') return reply.code(403).send({ error: 'government_required' });
             const pool = services.pool; const audit = services.audit;
             if (!pool || !audit) return reply.code(503).send({ error: 'treasury_unavailable' });
+            if (HUMAN_DID_RE.test(req.params.typeBDid)) return reply.code(400).send({ error: 'invalid_type_b_did' });
             if (!TYPE_B_DID_RE.test(req.params.typeBDid)) return reply.code(404).send({ error: 'unknown_nous' });
             const amount = req.body?.amount;
             if (typeof amount !== 'number' || !Number.isSafeInteger(amount) || amount <= 0) return reply.code(400).send({ error: 'invalid_amount' });
-            const runwayMonths = typeof req.body?.runway_months === 'number' ? Math.floor(req.body.runway_months) : undefined;
+            const rawRunway = req.body?.runway_months;
+            if (rawRunway !== undefined && (typeof rawRunway !== 'number' || !Number.isSafeInteger(rawRunway) || rawRunway < 1 || rawRunway > 1200)) {
+                return reply.code(400).send({ error: 'invalid_runway_months' });
+            }
+            const runwayMonths = rawRunway;
             let result;
             try {
                 result = await new TypeBTreasuryStore(pool, audit).endow({ gridName: grid, typeBDid: req.params.typeBDid, amountWei: BigInt(amount), runwayMonths, tick: tick() });
@@ -49,6 +54,7 @@ export function registerTreasuryTypeBRoutes(app: FastifyInstance, services: Grid
             if (req.didContext?.tier !== 'government') return reply.code(403).send({ error: 'government_required' });
             const pool = services.pool; const audit = services.audit;
             if (!pool || !audit) return reply.code(503).send({ error: 'treasury_unavailable' });
+            if (HUMAN_DID_RE.test(req.params.typeBDid)) return reply.code(400).send({ error: 'invalid_type_b_did' });
             if (!TYPE_B_DID_RE.test(req.params.typeBDid)) return reply.code(404).send({ error: 'unknown_nous' });
             const amount = req.body?.stipend_amount;
             if (typeof amount !== 'number' || !Number.isSafeInteger(amount) || amount <= 0) return reply.code(400).send({ error: 'invalid_amount' });
@@ -68,6 +74,7 @@ export function registerTreasuryTypeBRoutes(app: FastifyInstance, services: Grid
             if (req.didContext?.tier !== 'civic_member' || !donor) return reply.code(401).send({ error: 'civic_did_required' });
             const pool = services.pool; const audit = services.audit;
             if (!pool || !audit) return reply.code(503).send({ error: 'treasury_unavailable' });
+            if (HUMAN_DID_RE.test(req.params.typeBDid)) return reply.code(400).send({ error: 'invalid_type_b_did' });
             if (!TYPE_B_DID_RE.test(req.params.typeBDid)) return reply.code(404).send({ error: 'unknown_nous' });
             const amount = req.body?.amount;
             if (typeof amount !== 'number' || !Number.isSafeInteger(amount) || amount <= 0) return reply.code(400).send({ error: 'invalid_amount' });

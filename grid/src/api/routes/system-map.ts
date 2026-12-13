@@ -29,6 +29,7 @@
  * reserved-word SQL errors — backticking avoids a real-MySQL crash-loop on deploy).
  */
 import { formatEther } from 'ethers';
+import { normalizeGridConfigNumber } from '../../util/grid-config-value.js';
 import type { FastifyInstance } from 'fastify';
 import type { RowDataPacket, Pool } from 'mysql2/promise';
 import type { GridServices } from '../server.js';
@@ -284,8 +285,11 @@ export function registerSystemMapRoute(app: FastifyInstance, services: GridServi
                     [grid],
                 );
                 const balanceWei = String(bal[0]?.balance_wei ?? 0); // BIGINT safety
-                const feePresent = rate[0]?.config_value !== undefined;
-                const feeRatePercent = feePresent ? Number.parseFloat(String(rate[0].config_value)) * 100 : 0;
+                const feePresent = rate[0]?.config_value !== undefined && rate[0]?.config_value !== null;
+                const feeRate = feePresent
+                    ? normalizeGridConfigNumber(rate[0]?.config_value, 0.02, { min: 0, max: 1 })
+                    : 0;
+                const feeRatePercent = Number((feeRate * 100).toFixed(6));
                 const hasBalance = balanceWei !== '0' && balanceWei !== '';
                 const status: InstitutionStatus = hasBalance || feePresent ? 'active' : 'empty';
                 // Money speaks wei (D-MONEY-07); "Bios" is the body-drive, never money.

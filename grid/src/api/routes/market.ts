@@ -30,6 +30,7 @@ import { appendMarketDisputed } from '../../audit/append-market-disputed.js';
 import { appendIrsTaxCollected } from '../../audit/append-irs-tax-collected.js';
 import { appendTreasuryStructureRevenue } from '../../audit/append-treasury-structure-revenue.js';
 import { MarketplaceStore, MIN_LISTING_PRICE_WEI } from '../../marketplace/marketplace-store.js';
+import { parseGridConfigNumber } from '../../util/grid-config-value.js';
 import { NousAccountStore } from '../../economy/nous-account-store.js';
 import { structureRevenueDue, getZoneTaxBps } from '../../civic/founding-law.js';
 import { CIVIC_DID_RE } from '../../util/id-patterns.js';
@@ -375,10 +376,10 @@ export async function registerMarketRoutes(
         if (!bothConfirmed) return reply.code(200).send({ settled: false, both_confirmed: false });
 
         // Both confirmed — read irs_fee_rate OUTSIDE the settle transaction (Pitfall 1).
-        // D-44-02 spec range: irs_fee_rate ∈ [0.01, 0.03].
+        // D-44-02 spec range: irs_fee_rate ∈ [0.01, 0.03]. P-GRIDCFG-01 unwraps JSON-quoted strings.
         const rawRate = await store.getConfigValue(services.gridName, 'irs_fee_rate');
-        const irsFeeRate = rawRate !== null ? Number.parseFloat(rawRate) : 0.02;
-        if (!Number.isFinite(irsFeeRate)) {
+        const irsFeeRate = rawRate !== null ? parseGridConfigNumber(rawRate) : 0.02;
+        if (irsFeeRate === null || !Number.isFinite(irsFeeRate)) {
             req.log.error({ rawRate }, 'invalid_irs_fee_rate_not_finite');
             return reply.code(500).send({ error: 'invalid_irs_fee_rate' });
         }

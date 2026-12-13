@@ -18,7 +18,7 @@ import type { GridServices } from '../server.js';
 import { COOKIE_NAME, verifySession } from '../portal/auth.js';
 import { NousAlreadyClaimedError, NousClaimForbiddenError, NousSponsorStore } from '../../economy/nous-sponsor-store.js';
 import { GridRecommendationStore } from '../../economy/grid-recommendation-store.js';
-import { NOESIS_DID_WITH_COLONS_RE as NOUS_DID_RE } from '../../util/id-patterns.js';
+import { HUMAN_DID_RE, NOESIS_DID_WITH_COLONS_RE as NOUS_DID_RE } from '../../util/id-patterns.js';
 
 const GRID_ID_RE = /^[a-z0-9][a-z0-9_-]{0,62}$/i;
 
@@ -29,7 +29,7 @@ async function humanFromSession(req: FastifyRequest, reply: FastifyReply): Promi
     try {
         const { payload } = await verifySession(token);
         const did = payload['did'];
-        if (typeof did !== 'string' || !did.startsWith('did:noesis:')) { await reply.code(401).send({ error: 'invalid_token' }); return null; }
+        if (typeof did !== 'string' || !HUMAN_DID_RE.test(did)) { await reply.code(401).send({ error: 'invalid_token' }); return null; }
         return did;
     } catch { await reply.code(401).send({ error: 'invalid_token' }); return null; }
 }

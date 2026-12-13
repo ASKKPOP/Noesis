@@ -65,6 +65,12 @@ export class ComplaintNotOpenError extends Error {
     constructor() { super('complaint_not_open'); this.name = 'ComplaintNotOpenError'; }
 }
 
+/** P-APPEAL-01: a second appeal was filed on a sanction that already has an appeal (UNIQUE). */
+export class DuplicateAppealError extends Error {
+    readonly code = 'duplicate_appeal' as const;
+    constructor() { super('duplicate_appeal'); this.name = 'DuplicateAppealError'; }
+}
+
 export interface AppealRow {
     appeal_id: string; sanction_id: string; appellant_civic_did: string; status: string;
 }
@@ -367,11 +373,23 @@ export class PoliceStore {
      *  (UNIQUE); pending until the Government resolves it. No broadcast event (+0). */
     async fileAppeal(p: { gridName: string; sanctionId: string; appellantDid: string; grounds: string; tick: number }): Promise<string> {
         const appealId = randomUUID();
-        await this.pool.query(
-            `INSERT INTO police_appeals (appeal_id, grid_name, sanction_id, appellant_civic_did, grounds, status, filed_at_tick)
-             VALUES (?, ?, ?, ?, ?, 'pending', ?)`,
-            [appealId, p.gridName, p.sanctionId, p.appellantDid, p.grounds.slice(0, 4000), p.tick],
-        );
+        try {
+            await this.pool.query(
+                `INSERT INTO police_appeals (appeal_id, grid_name, sanction_id, appellant_civic_did, grounds, status, filed_at_tick)
+                 VALUES (?, ?, ?, ?, ?, 'pending', ?)`,
+                [appealId, p.gridName, p.sanctionId, p.appellantDid, p.grounds.slice(0, 4000), p.tick],
+            );
+        } catch (err) {
+            const dbErr = err as { code?: string; errno?: number; message?: string };
+            if (
+                dbErr.code === 'ER_DUP_ENTRY'
+                || dbErr.errno === 1062
+                || (typeof dbErr.message === 'string' && /duplicate appeal/i.test(dbErr.message))
+            ) {
+                throw new DuplicateAppealError();
+            }
+            throw err;
+        }
         return appealId;
     }
 

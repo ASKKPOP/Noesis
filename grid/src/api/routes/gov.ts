@@ -35,6 +35,7 @@ import { GOV_SESSION_ISSUER_DID } from '../../civic-registry/government-session.
 import { MySqlGovBillStore, type GovBillStore } from '../../gov/gov-bill-store.js';
 import type { SessionOutcome } from '../../gov/types.js';
 import { CIVIC_DID_RE } from '../../util/id-patterns.js';
+import { normalizeGridConfigNumber } from '../../util/grid-config-value.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CATEGORY_RE = /^[a-z0-9_-]{1,63}$/i;
@@ -62,7 +63,7 @@ function resolveStore(services: GridServices): GovBillStore | null {
     return null;
 }
 
-/** Read an integer grid_config value; falls back to dflt when pool/config is absent. */
+/** Read an integer grid_config value; falls back to dflt when pool/config is absent (P-GRIDCFG-01). */
 async function readConfigInt(services: GridServices, key: string, dflt: number): Promise<number> {
     const pool = services.pool;
     if (!pool) return dflt;
@@ -70,9 +71,7 @@ async function readConfigInt(services: GridServices, key: string, dflt: number):
         `SELECT config_value FROM grid_config WHERE grid_name = ? AND config_key = ?`,
         [services.gridName, key],
     );
-    const raw = rows[0]?.config_value;
-    const n = raw != null ? Number.parseInt(String(raw), 10) : NaN;
-    return Number.isFinite(n) && n > 0 ? n : dflt;
+    return normalizeGridConfigNumber(rows[0]?.config_value, dflt, { integer: true, min: 1 });
 }
 
 export async function registerGovRoutes(
@@ -335,8 +334,16 @@ export async function registerGovRoutes(
 
         const lawId = randomUUID();
         const currentTick = tickFn();
-        await store.enactLaw({ law_id: lawId, bill_id: body.bill_id, enacted_at_tick: currentTick, supersedes_law_id: supersedes });
-        await store.setBillStatus(body.bill_id, 'enacted');
+        try {
+            await store.enactLaw({ law_id: lawId, bill_id: body.bill_id, enacted_at_tick: currentTick, supersedes_law_id: supersedes });
+        } catch (err) {
+            const msg = err instanceof Error ? err.message : 'enact_failed';
+            if (msg === 'bill_not_found') return reply.code(404).send({ error: 'bill_not_found' });
+            if (msg === 'already_enacted') return reply.code(409).send({ error: 'already_enacted' });
+            if (msg === 'superseded_law_not_active') return reply.code(422).send({ error: 'superseded_law_not_active' });
+            if (msg === 'bill_not_eligible_for_enactment') return reply.code(422).send({ error: 'bill_not_eligible_for_enactment' });
+            throw err;
+        }
 
         appendGovLawEnacted(audit, {
             bill_id: body.bill_id,
@@ -367,7 +374,14 @@ export async function registerGovRoutes(
         if (!repealingBill) return reply.code(404).send({ error: 'repealing_bill_not_found' });
 
         const currentTick = tickFn();
-        await store.repealLaw({ law_id: req.params.id, repealing_bill_id: body.repealing_bill_id, repealed_at_tick: currentTick });
+        try {
+            await store.repealLaw({ law_id: req.params.id, repealing_bill_id: body.repealing_bill_id, repealed_at_tick: currentTick });
+        } catch (err) {
+            const msg = err instanceof Error ? err.message : 'repeal_failed';
+            if (msg === 'law_not_found') return reply.code(404).send({ error: 'law_not_found' });
+            if (msg === 'law_not_active') return reply.code(422).send({ error: 'law_not_active' });
+            throw err;
+        }
 
         appendGovLawRepealed(audit, {
             law_id: req.params.id,

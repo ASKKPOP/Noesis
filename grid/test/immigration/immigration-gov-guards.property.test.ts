@@ -509,6 +509,9 @@ describe('P-GOV-ENACT-01..02 — Government v3 legislative state machine guards'
                                 b.status = 'enacted';
                                 b.enactCount += 1;
                                 expect(b.enactCount).toBe(1);
+                                if (supLaw) {
+                                    supLaw.status = 'repealed';
+                                }
                                 laws.push({ id: res.json().law_id as string, billId: b.id, status: 'active' });
                             }
                         } else if (cmd.k === 'repeal') {
