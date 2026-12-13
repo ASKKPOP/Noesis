@@ -39,7 +39,7 @@ interface LedgerState {
     treasury: bigint;                    // civic_treasury.balance_wei
     endowments: Array<{ civic_did: string; amount_wei: bigint }>;
     dues: Map<string, { status: string; amount_wei: string; civic_did: string }>;
-    notices: Map<string, { status: string; budget_wei: string }>;
+    notices: Map<string, { status: string; budget_wei: string; deadline_tick: number }>;
     bids: Map<string, { status: string; price_wei: string; notice_id: string; bidder_did: string }>;
     contracts: Map<string, { status: string; winner_did: string; award_wei: string; escrow_id: string }>;
     escrows: Map<string, { status: string; amount_wei: bigint }>;
@@ -69,7 +69,12 @@ function makeLedgerPool(): { pool: Pool; s: LedgerState; totalWei: () => bigint;
         }
         // ── nous_accounts (wei-ops account rail) ──
         if (/^INSERT INTO nous_accounts/i.test(sql)) {
-            const did = p[1] as string; s.accounts.set(did, acc(did) + BigInt(p[2] as string));
+            const did = p[1] as string;
+            if (/ON DUPLICATE KEY UPDATE updated_at = updated_at/i.test(sql)) {
+                if (!s.accounts.has(did)) s.accounts.set(did, 0n);
+                return [{}, {}];
+            }
+            s.accounts.set(did, acc(did) + BigInt(p[2] as string));
             return [{}, {}];
         }
         if (/SELECT balance_wei FROM nous_accounts/i.test(sql)) {
@@ -101,11 +106,11 @@ function makeLedgerPool(): { pool: Pool; s: LedgerState; totalWei: () => bigint;
         }
         // ── procurement_notices ──
         if (/^INSERT INTO procurement_notices/i.test(sql)) {
-            s.notices.set(p[0] as string, { status: 'open', budget_wei: p[5] as string }); return [{}, {}];
+            s.notices.set(p[0] as string, { status: 'open', budget_wei: p[5] as string, deadline_tick: Number(p[p.length - 3]) }); return [{}, {}];
         }
         if (/SELECT status, deadline_tick(, parcel_id)? FROM procurement_notices/i.test(sql)) {
             const n = s.notices.get(p[0] as string);
-            return [n ? [{ status: n.status, deadline_tick: 0 }] : [], {}];
+            return [n ? [{ status: n.status, deadline_tick: n.deadline_tick }] : [], {}];
         }
         if (/SELECT status, budget_wei(, parcel_id)? FROM procurement_notices/i.test(sql)) {
             const n = s.notices.get(p[0] as string);

@@ -144,4 +144,19 @@ describe('EndowmentStore.endow (D-MONEY-09)', () => {
         expect(calls.indexOf('insert_ledger')).toBeGreaterThan(calls.indexOf('begin'));
         expect(calls.indexOf('credit')).toBeLessThan(calls.indexOf('commit'));
     });
+
+    it('acquires canonical nous_accounts PK lock (upsert + FOR UPDATE) before summing account_endowments (P-ENDOW-CONC-01)', async () => {
+        const { pool, conn } = makePool();
+        const store = new EndowmentStore(pool);
+        await store.endow({ gridName: GRID, civicDid: DID, amountWei: 1000n, currentTick: 7 });
+
+        const sqls = conn.query.mock.calls.map((c) => String(c[0]).replace(/\s+/g, ' ').trim());
+        const upsertLockIdx = sqls.findIndex((s) => /INSERT INTO nous_accounts .* ON DUPLICATE KEY UPDATE updated_at = updated_at/i.test(s));
+        const selectLockIdx = sqls.findIndex((s) => /SELECT balance_wei FROM nous_accounts .* FOR UPDATE/i.test(s));
+        const sumIdx = sqls.findIndex((s) => /SUM\(amount_wei\)/i.test(s));
+
+        expect(upsertLockIdx).toBeGreaterThanOrEqual(0);
+        expect(selectLockIdx).toBeGreaterThan(upsertLockIdx);
+        expect(sumIdx).toBeGreaterThan(selectLockIdx);
+    });
 });

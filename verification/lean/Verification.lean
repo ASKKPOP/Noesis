@@ -180,6 +180,7 @@ import Verification.ReplayTier
 import Verification.BrainStartupToken
 import Verification.BrainRpcDispatch
 import Verification.PortalPolisRegistration
+import Verification.LaborEscrow
 import Verification.GenesisBoard
 import Verification.ProjectReview
 import Verification.EiaDemand
@@ -199,3 +200,11 @@ import Verification.PortalAuthHandoff
 import Verification.ProtocolSecurityGuards
 import Verification.BrainWireChatGuards
 import Verification.CatalogAndEdgeGuards
+import Verification.NousSponsor
+import Verification.ProcurementGroupBrainGuards
+import Verification.TypeBRefund
+import Verification.OrbitalUpgradeGuards
+import Verification.IrsAuditPrecision
+import Verification.ParcelTallyCliGuards
+import Verification.FrozenAndBrainIngestGuards
+import Verification.EndowmentConcurrencyGuards

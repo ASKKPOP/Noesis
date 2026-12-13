@@ -11,7 +11,7 @@
  */
 import { describe, it, expect, vi } from 'vitest';
 import Fastify, { type FastifyInstance } from 'fastify';
-import type { Pool, RowDataPacket } from 'mysql2/promise';
+import type { Pool, PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import { buildServer } from '../../src/api/server.js';
 import { WorldClock } from '../../src/clock/ticker.js';
 import { SpatialMap } from '../../src/space/map.js';
@@ -21,16 +21,75 @@ import { COOKIE_NAME, startSession } from '../../src/api/portal/auth.js';
 import { registerPortalJoinGridRoutes } from '../../src/api/routes/portal-join-grid.js';
 import type { GridServices } from '../../src/api/server.js';
 import type { DIDContext } from '../../src/api/preHandlers/types.js';
+import { NousSponsorStore } from '../../src/economy/nous-sponsor-store.js';
 
-const HUMAN = 'did:noesis:human:0xabc';
+const HUMAN_A = 'did:noesis:human:0xabc';
+const HUMAN_B = 'did:noesis:human:0xdef';
 const NOUS = 'did:noesis:nous:alice';
 
-async function cookie(did = HUMAN): Promise<string> {
+async function cookie(did = HUMAN_A): Promise<string> {
     return startSession({ did, eth_address: '0xabc', grid_name: 'genesis' }, 3600);
 }
+
 function poolReturning(rows: unknown[]): Pool {
-    return { query: vi.fn().mockResolvedValue([rows as RowDataPacket[], {}]) } as unknown as Pool;
+    const query = vi.fn().mockResolvedValue([rows as RowDataPacket[], {}]);
+    const conn = {
+        beginTransaction: vi.fn(async () => undefined),
+        commit: vi.fn(async () => undefined),
+        rollback: vi.fn(async () => undefined),
+        release: vi.fn(() => undefined),
+        query,
+    } as unknown as PoolConnection;
+    return {
+        query,
+        getConnection: vi.fn(async () => conn),
+    } as unknown as Pool;
 }
+
+/** Stateful transactional mock pool enforcing UNIQUE (grid_name, nous_did) for claim/ownership tests. */
+function statefulSponsorPool(): Pool {
+    const sponsors = new Map<string, string>(); // `${grid}\0${nous}` -> humanDid
+    const exec = async (sql: string, params: unknown[] = []): Promise<[unknown, unknown]> => {
+        if (/SELECT human_did FROM nous_sponsors WHERE grid_name = \? AND nous_did = \?/i.test(sql)) {
+            const owner = sponsors.get(`${String(params[0])}\0${String(params[1])}`);
+            return [owner ? [{ human_did: owner }] : [], {}];
+        }
+        if (/INSERT INTO nous_sponsors/i.test(sql)) {
+            const k = `${String(params[0])}\0${String(params[2])}`;
+            if (sponsors.has(k)) {
+                throw Object.assign(new Error('Duplicate entry'), { code: 'ER_DUP_ENTRY', errno: 1062 });
+            }
+            sponsors.set(k, String(params[1]));
+            return [{ affectedRows: 1 } as ResultSetHeader, {}];
+        }
+        if (/SELECT 1 FROM nous_sponsors WHERE grid_name = \? AND human_did = \? AND nous_did = \?/i.test(sql)) {
+            const owner = sponsors.get(`${String(params[0])}\0${String(params[2])}`);
+            return [owner === String(params[1]) ? [{ '1': 1 }] : [], {}];
+        }
+        if (/SELECT nous_did FROM nous_sponsors WHERE grid_name = \? AND human_did = \?/i.test(sql)) {
+            const prefix = `${String(params[0])}\0`;
+            const human = String(params[1]);
+            const out: { nous_did: string }[] = [];
+            for (const [k, owner] of sponsors.entries()) {
+                if (k.startsWith(prefix) && owner === human) out.push({ nous_did: k.slice(prefix.length) });
+            }
+            return [out, {}];
+        }
+        return [[], {}];
+    };
+    const conn = {
+        beginTransaction: vi.fn(async () => undefined),
+        commit: vi.fn(async () => undefined),
+        rollback: vi.fn(async () => undefined),
+        release: vi.fn(() => undefined),
+        query: vi.fn((sql: string, params?: unknown[]) => exec(sql, params)),
+    } as unknown as PoolConnection;
+    return {
+        query: vi.fn((sql: string, params?: unknown[]) => exec(sql, params)),
+        getConnection: vi.fn(async () => conn),
+    } as unknown as Pool;
+}
+
 function makeApp(pool?: Pool): FastifyInstance {
     return buildServer({
         clock: new WorldClock({ tickRateMs: 100_000 }), space: new SpatialMap(),
@@ -45,9 +104,59 @@ describe('S2 — POST /api/v1/portal/nous/:nousId/claim', () => {
         const app = makeApp(pool);
         const res = await app.inject({ method: 'POST', url: `/api/v1/portal/nous/${NOUS}/claim`, cookies: { [COOKIE_NAME]: await cookie() } });
         expect(res.statusCode).toBe(200);
-        expect(res.json()).toMatchObject({ ok: true, human_did: HUMAN, nous_did: NOUS });
+        expect(res.json()).toMatchObject({ ok: true, human_did: HUMAN_A, nous_did: NOUS });
         const insert = (pool.query as ReturnType<typeof vi.fn>).mock.calls.find((c) => /INSERT INTO nous_sponsors/i.test(c[0]));
-        expect((insert![1] as unknown[]).map(String)).toEqual(expect.arrayContaining([HUMAN, NOUS]));
+        expect((insert![1] as unknown[]).map(String)).toEqual(expect.arrayContaining([HUMAN_A, NOUS]));
+        await app.close();
+    });
+
+    it('returns 409 nous_already_claimed when another human tries to hijack an owned Nous, and allows idempotent self-reclaim', async () => {
+        const pool = statefulSponsorPool();
+        const app = makeApp(pool);
+        const store = new NousSponsorStore(pool);
+
+        // humanA claims NOUS -> 200
+        const first = await app.inject({
+            method: 'POST',
+            url: `/api/v1/portal/nous/${NOUS}/claim`,
+            cookies: { [COOKIE_NAME]: await cookie(HUMAN_A) },
+        });
+        expect(first.statusCode).toBe(200);
+        expect(await store.owns('genesis', HUMAN_A, NOUS)).toBe(true);
+
+        // humanA re-claims NOUS -> 200 (idempotent)
+        const reclaim = await app.inject({
+            method: 'POST',
+            url: `/api/v1/portal/nous/${NOUS}/claim`,
+            cookies: { [COOKIE_NAME]: await cookie(HUMAN_A) },
+        });
+        expect(reclaim.statusCode).toBe(200);
+        expect(reclaim.json()).toMatchObject({ ok: true, human_did: HUMAN_A, nous_did: NOUS });
+
+        // humanB tries to hijack NOUS -> 409 nous_already_claimed
+        const hijack = await app.inject({
+            method: 'POST',
+            url: `/api/v1/portal/nous/${NOUS}/claim`,
+            cookies: { [COOKIE_NAME]: await cookie(HUMAN_B) },
+        });
+        expect(hijack.statusCode).toBe(409);
+        expect(hijack.json()).toMatchObject({ error: 'nous_already_claimed' });
+        expect(typeof hijack.json().message).toBe('string');
+
+        // Ownership invariants remain intact
+        expect(await store.owns('genesis', HUMAN_B, NOUS)).toBe(false);
+        expect(await store.owns('genesis', HUMAN_A, NOUS)).toBe(true);
+
+        // humanB still cannot recommend to humanA's Nous
+        const recRes = await app.inject({
+            method: 'POST',
+            url: '/api/v1/portal/grid-recommendations',
+            cookies: { [COOKIE_NAME]: await cookie(HUMAN_B) },
+            payload: { grid_id: 'genesis', nous_did: NOUS },
+        });
+        expect(recRes.statusCode).toBe(403);
+        expect(recRes.json().error).toBe('not_your_nous');
+
         await app.close();
     });
 
