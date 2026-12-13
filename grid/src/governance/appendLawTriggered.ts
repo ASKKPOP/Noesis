@@ -58,6 +58,12 @@ export async function appendLawTriggered(
     audit: AuditChain,
     input: AppendLawTriggeredInput,
 ): Promise<void> {
+    // 0. Guard against non-object bills (P-TALLYBILL-01): `null`, primitives, or arrays must
+    //    never crash with `TypeError: Cannot read properties of null` when reading `law.id` or hashing.
+    if (input.law === null || typeof input.law !== 'object' || Array.isArray(input.law)) {
+        throw new Error(`law.triggered: bill must be a non-null JSON object for proposal ${input.proposalId}`);
+    }
+
     // 1. Add law to LogosEngine BEFORE audit.append (DB-write-first pattern). Only a law: other
     //    bills (police, decks, procurement) pass through here and the Grid applies them itself.
     //    The law is stored (D-LAW-02) before the audit says it was enacted; a failed write rejects here.
