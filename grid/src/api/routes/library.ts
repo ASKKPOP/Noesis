@@ -190,7 +190,7 @@ export function registerLibraryRoutes(app: FastifyInstance, services: GridServic
             const t = tick();
             for (const c of curators) {
                 appendIrsDisbursementAuthorized(audit, {
-                    amount_wei: Number(rate), authorized_by_civic_did_hash: sha256Hex(GOV_SESSION_ISSUER_DID),
+                    amount_wei: rate, authorized_by_civic_did_hash: sha256Hex(GOV_SESSION_ISSUER_DID),
                     grid_name: grid, legislation_ref_hash: sha256Hex(`curator-pay:${c.curator_civic_did}`), tick: t,
                 });
             }
@@ -209,7 +209,7 @@ export function registerLibraryRoutes(app: FastifyInstance, services: GridServic
             }
             for (let i = 0; i < curators.length; i++) {
                 appendIrsDisbursementExecuted(audit, {
-                    amount_wei: Number(rate), cause: 'government_disbursement', civic_did: TREASURY_CIVIC_DID, grid_name: grid, tick: t,
+                    amount_wei: rate, cause: 'government_disbursement', civic_did: TREASURY_CIVIC_DID, grid_name: grid, tick: t,
                 });
             }
             const paid = curators.length;
