@@ -599,9 +599,6 @@ export function registerCivicParcelRoutes(app: FastifyInstance, services: GridSe
             if (typeof shopId !== 'string' || shopId.length === 0) {
                 return reply.code(400).send({ error: 'invalid_shop_id' });
             }
-            if (!services.shops && shopId !== buyerDid) {
-                return reply.code(403).send({ error: 'not_shop_owner' });
-            }
             const result = parcelRegistry.bindShop(addr, shopId, buyerDid);
             if (!result.ok) {
                 if (result.reason === 'not_owner') return reply.code(403).send({ error: 'not_owner' });
