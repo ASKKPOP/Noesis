@@ -231,3 +231,4 @@ import Verification.WaveF2InfraGates
 import Verification.WaveF3GridIntegrity
 import Verification.WaveG1ProtocolMesh
 import Verification.WaveG2GridAdminWhisper
+import Verification.WaveH1BrainSecurity

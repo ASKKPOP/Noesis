@@ -138,9 +138,20 @@ class RuleStore:
     # ── Internal ─────────────────────────────────────────────────────────────
 
     def _next_title(self) -> str:
-        """Generate a unique sequential title for the next rule."""
+        """Generate a unique monotonically increasing sequential title for the next rule (P-RULESTORE-01)."""
         existing = self._store.wiki_pages_by_category(WikiCategory.SELF_MODEL)
-        return f"{_RULE_TITLE_PREFIX}{len(existing) + 1:04d}"
+        next_num = (
+            max(
+                (
+                    int(m.group(1))
+                    for p in existing
+                    if (m := re.fullmatch(r"self_model_rule_(\d+)", p.title))
+                ),
+                default=0,
+            )
+            + 1
+        )
+        return f"{_RULE_TITLE_PREFIX}{next_num:04d}"
 
     def _prune_weakest(self, rules: list[WikiPage]) -> None:
         """Remove the rule with the lowest confidence to make room."""
