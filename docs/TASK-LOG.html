@@ -52,6 +52,17 @@
 <body>
 <div class="wrap">
 <section>
+  <h2>13 December 2026 · NousRegistrationStore transactional TOCTOU &amp; target_grid scope</h2>
+  <p>Class A. Wrapped <code>NousRegistrationStore.preScreen</code> and <code>polisReview</code> in explicit transactions with <code>SELECT ... FOR UPDATE</code>, guarded <code>UPDATE ... WHERE request_id = ? AND target_grid = ? AND status = ?</code>, <code>affectedRows === 1</code> checks (<code>NousRegistrationConflictError</code> on conflict), and <code>target_grid</code> scoping across <code>get</code> and all route callers.</p>
+  <table><thead><tr><th>Property</th><th>TLC bounds and states</th><th>Lean theorem</th><th>Generated sequences × seeds</th><th>Mutation caught</th></tr></thead><tbody>
+    <tr><td>P-REGFLOW-04</td><td rowspan="4">2 grids, 2 filings, 2 concurrent reviewers, 6 steps (<code>Done</code> stuttering, no <code>-deadlock</code>). 11,248 generated, 1,387 distinct, depth 7 × 2.</td><td><code>terminal_immutable_prescreen</code>, <code>terminal_immutable_polisreview</code></td><td rowspan="4">1,000 stateful sequences + 1,000 barrier-interleaved concurrent races × 10 seeds (20261213..20261222).</td><td>TLC caught unguarded <code>CommitPolisReview</code> overwriting <code>rejected</code> with <code>approved</code> at State 7.</td></tr>
+    <tr><td>P-REGFLOW-05</td><td><code>prescreen_valid_transition</code>, <code>polisreview_valid_transition</code>, <code>guarded_update_zero_preserves</code>, <code>guarded_update_deterministic</code></td><td>Lean rejected dropping <code>f.status = expected</code> in <code>guardedUpdate</code>.</td></tr>
+    <tr><td>P-REGFLOW-06</td><td><code>cross_grid_get_none</code>, <code>cross_grid_prescreen_noninterference</code>, <code>cross_grid_polisreview_noninterference</code></td><td>fast-check caught dropping <code>AND target_grid = ?</code> in <code>NousRegistrationStore.get</code> on test 1.</td></tr>
+    <tr><td>P-REGFLOW-07</td><td><code>concurrent_prescreen_single_winner</code>, <code>concurrent_polisreview_single_winner</code></td><td>Both TLC and Lean rejected concurrent double-commit; barrier-interleaved PBT verified exactly 1 winner and 1 conflict.</td></tr>
+  </tbody></table>
+  <p>All 8 headline Lean theorems depend only on <code>[propext]</code>. Unit, route, and property tests pass 2×; lint, <code>tsc --noEmit</code>, verification, ratchet, and wiki gates pass 2×.</p>
+</section>
+<section>
   <h2>12 December 2026 · Joined Grid Work Card evidence</h2>
   <p>Class A. Grid Access controls the Brain's destination. Grid-only Build and Test accept public evidence from that Grid and record a versioned receipt on the same card.</p>
   <table><thead><tr><th>Property</th><th>TLC bounds and states</th><th>Lean theorem</th><th>Generated sequences</th><th>Mutation caught</th></tr></thead><tbody>
