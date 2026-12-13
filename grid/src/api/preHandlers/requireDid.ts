@@ -15,6 +15,12 @@ export interface RequireDidServices extends TryDidServices {
     presenceService?: import('../../civic-presence/presence-service.js').PresenceService;
 }
 
+export interface RequirePortalSessionServices extends TryDidServices {
+    humanSanctionStore?: {
+        getFlags(did: string): Promise<{ frozen: number; banned: number } | null>;
+    };
+}
+
 /**
  * requireDid — enforce civic_did_required policy.
  *
@@ -59,7 +65,7 @@ export async function requireDid(
 export async function requirePortalSession(
     req: FastifyRequest,
     reply: FastifyReply,
-    services?: TryDidServices,
+    services?: RequirePortalSessionServices,
 ): Promise<DIDContext | null> {
     const ctx = await tryDid(req, services);
     // D-V3-48: a visitor pass is not a Portal session (nor an operator identity, D-V3-36).
@@ -69,6 +75,25 @@ export async function requirePortalSession(
             accepted_methods: ['portal_session'],
         });
         return null;
+    }
+    // P-BANENFORCE-02: enforce banned/frozen sanctions on portal_session_required routes.
+    // Banned humans fail closed on ALL methods (403 human_banned, priority over frozen).
+    // Frozen humans remain allowed on read-only GET/HEAD, and fail non-GET/HEAD writes (403 human_frozen).
+    if (services?.humanSanctionStore) {
+        const humanDid = ctx.operatorDid ?? ctx.did;
+        if (humanDid.startsWith('did:noesis:human:')) {
+            const flags = await services.humanSanctionStore.getFlags(humanDid);
+            if (flags) {
+                if (flags.banned === 1) {
+                    await reply.code(403).send({ error: 'human_banned' });
+                    return null;
+                }
+                if (flags.frozen === 1 && req.method !== 'GET' && req.method !== 'HEAD') {
+                    await reply.code(403).send({ error: 'human_frozen' });
+                    return null;
+                }
+            }
+        }
     }
     return ctx;
 }

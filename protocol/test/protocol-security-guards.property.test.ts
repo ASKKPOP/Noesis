@@ -140,7 +140,7 @@ describe('Protocol Security Guards (1,000 cases x 10 seeds)', () => {
         });
     });
 
-    it('P-IDPROOF-02: RoomManager rejects any proof with mismatched roomId or sender DID', () => {
+    it('P-IDPROOF-02: RoomManager rejects any proof with mismatched roomId or sender DID', async () => {
         const proofRoomA = createIdentityProof(alice, 'room-A', 600_000);
         const proofRoomB = createIdentityProof(alice, 'room-B', 600_000);
         const envCache = new Map<string, Uint8Array>();
@@ -160,45 +160,53 @@ describe('Protocol Security Guards (1,000 cases x 10 seeds)', () => {
             senderIsAlice: fc.boolean(),
         });
 
-        forAllSeeds(arb, ({ targetRoom, proofRoom, senderIsAlice }) => {
-            const p2pMock = Object.assign(new EventEmitter(), {
-                getPeerId: () => 'peer-local',
-                subscribe: async () => {},
-                unsubscribe: async () => {},
-                publish: async () => {},
-                enableEncryption: () => {},
-                disableEncryption: () => {},
-            });
-            const replays = new Set<string>();
-            const storageMock = {
-                hasReplay: (did: string, id: string) => replays.has(`${did}:${id}`),
-                addReplay: (did: string, id: string) => {
-                    replays.add(`${did}:${id}`);
-                },
-                addRoomMember: () => {},
-                pruneReplayCache: () => {},
-            };
-            const manager = new RoomManager(
-                bob,
-                p2pMock as unknown as P2PNode,
-                storageMock as unknown as Storage
-            );
-            try {
-                const proof = proofRoom === 'room-A' ? proofRoomA : proofRoomB;
-                const sender = senderIsAlice ? alice : bob;
-                const key = `${targetRoom}|${proofRoom}|${senderIsAlice}`;
-                const data = getSerialized(key, () =>
-                    createEnvelope(sender, 'identity.proof', targetRoom, proof, 600_000)
-                );
-                globalReplayCache.clear();
-                p2pMock.emit('message', `/society/1.0/room/${targetRoom}/chat`, data, 'peer-remote');
+        for (const seed of seeds) {
+            await fc.assert(
+                fc.asyncProperty(arb, async ({ targetRoom, proofRoom, senderIsAlice }) => {
+                    const p2pMock = Object.assign(new EventEmitter(), {
+                        getPeerId: () => 'peer-local',
+                        subscribe: async () => {},
+                        unsubscribe: async () => {},
+                        publish: async () => {},
+                        enableEncryption: () => {},
+                        disableEncryption: () => {},
+                    });
+                    const replays = new Set<string>();
+                    const storageMock = {
+                        hasReplay: (did: string, id: string) => replays.has(`${did}:${id}`),
+                        addReplay: (did: string, id: string) => {
+                            replays.add(`${did}:${id}`);
+                        },
+                        createRoom: () => {},
+                        addRoomMember: () => {},
+                        upsertPresence: () => {},
+                        pruneReplayCache: () => {},
+                    };
+                    const manager = new RoomManager(
+                        bob,
+                        p2pMock as unknown as P2PNode,
+                        storageMock as unknown as Storage
+                    );
+                    try {
+                        await manager.joinRoom(targetRoom);
+                        const proof = proofRoom === 'room-A' ? proofRoomA : proofRoomB;
+                        const sender = senderIsAlice ? alice : bob;
+                        const key = `${targetRoom}|${proofRoom}|${senderIsAlice}`;
+                        const data = getSerialized(key, () =>
+                            createEnvelope(sender, 'identity.proof', targetRoom, proof, 600_000)
+                        );
+                        globalReplayCache.clear();
+                        p2pMock.emit('message', `/society/1.0/room/${targetRoom}/chat`, data, 'peer-remote');
 
-                const shouldVerify = targetRoom === proofRoom && senderIsAlice;
-                expect(manager.isVerifiedPeer(targetRoom, alice.did)).toBe(shouldVerify);
-            } finally {
-                manager.destroy();
-            }
-        });
+                        const shouldVerify = targetRoom === proofRoom && senderIsAlice;
+                        expect(manager.isVerifiedPeer(targetRoom, alice.did)).toBe(shouldVerify);
+                    } finally {
+                        manager.destroy();
+                    }
+                }),
+                { seed, numRuns }
+            );
+        }
     }, 60_000);
 
     it('P-SWP-01: validateEnvelope rejects malformed id/did/ts/ttl, non-finite numbers, unbounded TTL, future ts, and expired envelopes', () => {

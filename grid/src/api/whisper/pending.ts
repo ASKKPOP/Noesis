@@ -18,6 +18,7 @@
 import type { FastifyRequest, FastifyReply } from 'fastify';
 import type { WhisperRouteDeps } from './routes.js';
 import { NOESIS_DID_CASE_SENSITIVE_PREFIX_RE as DID_RE } from '../../util/id-patterns.js';
+import { verifyWhisperCallerOwner } from './send.js';
 
 /**
  * Build Fastify handler for GET /api/v1/nous/:did/whispers/pending.
@@ -33,6 +34,12 @@ export function pendingHandler(deps: WhisperRouteDeps) {
         if (!DID_RE.test(did)) {
             reply.code(400);
             return { error: 'invalid_did' };
+        }
+
+        const ownerCheck = verifyWhisperCallerOwner(req, did);
+        if (!ownerCheck.ok) {
+            reply.code(ownerCheck.status);
+            return { error: ownerCheck.error };
         }
 
         const envelopes = deps.pendingStore.drainFor(did);

@@ -24,7 +24,7 @@ import { type SkillsEngine, type SkillRuntime } from './skills/engine.js';
 import { type SecurityManager, type SecurityContext } from './security.js';
 import { type Storage, type CocKnowledgeBindingRow, type CocStepRow } from './storage.js';
 import { type Identity } from './identity.js';
-import { type SwpEnvelope } from './swp.js';
+import { validateEnvelope, type SwpEnvelope } from './swp.js';
 import {
     type PersonaVaultEngine,
     type PersonaSyncDelta,
@@ -1149,10 +1149,48 @@ class IntegrationEngine extends EventEmitter {
         return envelope;
     }
 
+    private isAuthorizedPeeringRevoker(peeringId: string, senderDid: string): boolean {
+        if (!peeringId || !senderDid) return false;
+        const peering = this.federationEngine.getPeering(peeringId);
+        if (!peering) return false;
+        if (
+            senderDid === this.identity.did ||
+            senderDid === peering.requestedBy ||
+            senderDid === peering.sourceFederationDid ||
+            senderDid === peering.targetFederationDid
+        ) {
+            return true;
+        }
+        const sourceFed = this.federationEngine.getFederation(peering.sourceFederationId);
+        if (sourceFed && this.federationEngine.hasPermission(sourceFed, senderDid, 'federation:peer:revoke')) {
+            return true;
+        }
+        return false;
+    }
+
+    private isAuthorizedVaultSender(vaultId: string | undefined, senderDid: string): boolean {
+        if (!vaultId || !senderDid) return false;
+        if (typeof this.storage.getPersonaVault === 'function') {
+            const vault = this.storage.getPersonaVault(vaultId);
+            return Boolean(vault && vault.ownerDid === senderDid);
+        }
+        return senderDid === this.identity.did;
+    }
+
+    private isAuthorizedCapabilitySender(tokenId: string | undefined, senderDid: string): boolean {
+        if (!tokenId || !senderDid) return false;
+        if (typeof this.storage.getPersonaCapability === 'function') {
+            const capability = this.storage.getPersonaCapability(tokenId);
+            if (!capability) return false;
+            return this.isAuthorizedVaultSender(capability.vaultId, senderDid);
+        }
+        return senderDid === this.identity.did;
+    }
+
     private async handleMeshEnvelope(envelope: SwpEnvelope): Promise<void> {
         if (envelope.t === 'federation.peer.revoke') {
             const body = envelope.body as { peering_id?: string };
-            if (body.peering_id) {
+            if (body.peering_id && this.isAuthorizedPeeringRevoker(body.peering_id, envelope.from.did)) {
                 for (const bridge of this.meshBridges.values()) {
                     if (bridge.peeringId === body.peering_id && bridge.status === 'active') {
                         await this.closeMeshBridge(bridge.id);
@@ -1184,6 +1222,35 @@ class IntegrationEngine extends EventEmitter {
             return;
         }
 
+        if (body.peering_id && body.peering_id !== bridge.peeringId) {
+            return;
+        }
+
+        const peering = this.federationEngine.getPeering(bridge.peeringId);
+        if (!peering || peering.status !== 'active') {
+            await this.closeMeshBridge(bridge.id);
+            return;
+        }
+
+        if (body.envelope !== undefined) {
+            if (
+                !body.envelope ||
+                typeof body.envelope !== 'object' ||
+                typeof body.envelope.id !== 'string' ||
+                body.envelope.id.trim().length === 0 ||
+                typeof body.envelope.t !== 'string' ||
+                body.envelope.t.trim().length === 0
+            ) {
+                return;
+            }
+            if (!body.envelope.from?.did || body.envelope.from.did !== envelope.from.did) {
+                const innerValidation = validateEnvelope(body.envelope, { skipReplayCheck: true });
+                if (!innerValidation.valid) {
+                    return;
+                }
+            }
+        }
+
         const innerEnvelope = body.envelope || envelope;
         const envelopeId = innerEnvelope.id || body.cursor || envelope.id;
         const messageType = innerEnvelope.t || 'federation.bridge.sync';
@@ -1204,6 +1271,10 @@ class IntegrationEngine extends EventEmitter {
                 error: `type ${messageType} blocked by mesh policy`,
                 ts: Date.now()
             });
+            return;
+        }
+
+        if (!this.consumeBridgeRateLimit(bridge)) {
             return;
         }
 
@@ -1242,10 +1313,22 @@ class IntegrationEngine extends EventEmitter {
         if (!this.personaVault) return;
 
         if (envelope.t === 'persona.sync.delta') {
-            const body: PersonaSyncDelta = Object.assign(
-                { id: '', vaultId: '', fromDid: envelope.from.did, operations: [], vectorClock: {}, createdAt: envelope.ts },
-                envelope.body
-            );
+            const rawBody =
+                envelope.body && typeof envelope.body === 'object'
+                    ? (envelope.body as Partial<PersonaSyncDelta>)
+                    : {};
+            const body: PersonaSyncDelta = {
+                id: typeof rawBody.id === 'string' ? rawBody.id : '',
+                vaultId: typeof rawBody.vaultId === 'string' ? rawBody.vaultId : '',
+                operations: Array.isArray(rawBody.operations) ? rawBody.operations : [],
+                vectorClock:
+                    rawBody.vectorClock && typeof rawBody.vectorClock === 'object'
+                        ? rawBody.vectorClock
+                        : {},
+                createdAt: typeof rawBody.createdAt === 'number' ? rawBody.createdAt : envelope.ts,
+                ...rawBody,
+                fromDid: envelope.from.did,
+            };
             const result = await this.personaVault.applySyncDelta(body);
             this.emit('persona:sync:applied', {
                 roomId,
@@ -1262,7 +1345,10 @@ class IntegrationEngine extends EventEmitter {
                     applied: result.applied,
                     ignored: result.ignored,
                     cursor: result.cursor,
-                    need_snapshot: result.applied === 0 && result.ignored > 0
+                    need_snapshot:
+                        this.isAuthorizedVaultSender(body.vaultId, envelope.from.did) &&
+                        result.applied === 0 &&
+                        result.ignored > 0
                 },
                 'persona.sync.ack'
             );
@@ -1324,7 +1410,11 @@ class IntegrationEngine extends EventEmitter {
                 cursor?: string;
                 reason?: string;
             };
-            if (body.need_snapshot && body.vault_id) {
+            if (
+                body.need_snapshot &&
+                body.vault_id &&
+                this.isAuthorizedVaultSender(body.vault_id, envelope.from.did)
+            ) {
                 const snapshot = await this.personaVault.exportSubgraph({
                     vaultId: body.vault_id,
                     includeNeighbors: true,
@@ -1344,7 +1434,7 @@ class IntegrationEngine extends EventEmitter {
 
         if (envelope.t === 'persona.capability.revoke') {
             const body = envelope.body as { token_id?: string; reason?: string };
-            if (body.token_id) {
+            if (body.token_id && this.isAuthorizedCapabilitySender(body.token_id, envelope.from.did)) {
                 await this.personaVault.revokeCapability(body.token_id, body.reason || 'remote-revoke');
             }
             return;
@@ -1352,7 +1442,7 @@ class IntegrationEngine extends EventEmitter {
 
         if (envelope.t === 'persona.capability.attenuate') {
             const body = envelope.body as { token_id?: string; caveats_patch?: Partial<CapabilityCaveats> };
-            if (body.token_id) {
+            if (body.token_id && this.isAuthorizedCapabilitySender(body.token_id, envelope.from.did)) {
                 await this.personaVault.attenuateCapability({
                     tokenId: body.token_id,
                     caveatsPatch: body.caveats_patch || {},

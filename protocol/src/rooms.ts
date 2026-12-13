@@ -90,6 +90,7 @@ export class RoomManager extends EventEmitter {
         this.replayCachePruneInterval = setInterval(() => {
             try { this.storage.pruneReplayCache(86400); } catch { /* ignore */ }
         }, 3_600_000);
+        this.replayCachePruneInterval.unref?.();
     }
 
     /**
@@ -360,6 +361,9 @@ export class RoomManager extends EventEmitter {
     private handleIncomingMessage(topic: string, data: Uint8Array, from: string): void {
         try {
             const envelope = deserializeEnvelope(data);
+            if (!envelope.room || !this.joinedRooms.has(envelope.room)) {
+                return;
+            }
             if (this.storage.hasReplay(envelope.from.did, envelope.id)) {
                 return;
             }
@@ -691,6 +695,7 @@ export class RoomManager extends EventEmitter {
         const interval = setInterval(() => {
             this.sendPresence(roomId, 'online').catch(() => {});
         }, 10_000);
+        interval.unref?.();
 
         this.heartbeatIntervals.set(roomId, interval);
     }

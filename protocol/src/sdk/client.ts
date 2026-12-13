@@ -208,8 +208,10 @@ export class SocietyClient extends EventEmitter {
             // Initialize reputation
             this.reputation = new ReputationEngine(this.storage);
 
-            // Initialize P2P
+            // Initialize security + P2P and wire E2E SecurityManager before network traffic
+            this.security = new SecurityManager(this.identity);
             this.p2p = new P2PNode();
+            this.p2p.setSecurityManager(this.security);
             await this.p2p.start({
                 port: this.config.network?.port,
                 bootstrapAddrs: this.config.network?.bootstrap,
@@ -228,7 +230,6 @@ export class SocietyClient extends EventEmitter {
             this.federation = new FederationEngine(this.storage, this.identity);
             this.knowledge = new KnowledgePool(this.storage, this.identity);
             this.skills = new SkillsEngine(this.storage, this.identity);
-            this.security = new SecurityManager(this.identity);
             this.integration = new IntegrationEngine(
                 this.storage,
                 this.identity,
@@ -283,6 +284,7 @@ export class SocietyClient extends EventEmitter {
             this.emit('connected');
         } catch (err) {
             // Clean up partially-initialized resources to prevent leaks
+            this.security?.destroy?.();
             await this.p2p?.stop?.().catch(() => {});
             this.rooms?.destroy?.();
             this.storage?.close?.();
@@ -299,6 +301,7 @@ export class SocietyClient extends EventEmitter {
         this.proactive?.destroy?.();
         this.coc.destroy();
         this.rooms.destroy();
+        this.security?.destroy?.();
         await this.p2p.stop();
         this.storage.close();
 

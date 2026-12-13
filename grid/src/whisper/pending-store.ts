@@ -39,15 +39,44 @@ export interface AuditOnAppend {
     onAppend(cb: (entry: AuditEntry) => void): () => void;
 }
 
+export const DEFAULT_MAX_PENDING_PER_RECIPIENT = 64;
+export const DEFAULT_MAX_PENDING_GLOBAL = 4_096;
+
+export interface PendingStoreOptions {
+    /** Maximum queued envelopes per recipient DID before oldest is FIFO-evicted (default 64). */
+    readonly maxPerRecipient?: number;
+    /** Maximum total queued envelopes across all recipients before oldest is FIFO-evicted (default 4,096). */
+    readonly maxGlobal?: number;
+}
+
+interface QueuedEnvelope {
+    readonly seq: number;
+    readonly env: Envelope;
+}
+
+function normalizePositiveCap(val: number | undefined, fallback: number): number {
+    if (typeof val === 'number' && Number.isInteger(val) && val >= 1) {
+        return val;
+    }
+    return fallback;
+}
+
 export class PendingStore {
-    private readonly store = new Map<string, Envelope[]>();
+    private readonly store = new Map<string, QueuedEnvelope[]>();
+    private readonly globalOrder = new Map<number, string>();
+    private nextSeq = 0;
+    private readonly maxPerRecipient: number;
+    private readonly maxGlobal: number;
     private readonly unsubscribe: () => void;
 
     /**
      * @param audit - injected audit chain; used to subscribe to bios.death events
      *   for GC of tombstoned DIDs. Pass the shared AuditChain instance.
+     * @param opts - optional per-recipient and global FIFO capacity caps (P-WHISPER-04).
      */
-    constructor(audit: AuditOnAppend) {
+    constructor(audit: AuditOnAppend, opts: PendingStoreOptions = {}) {
+        this.maxPerRecipient = normalizePositiveCap(opts.maxPerRecipient, DEFAULT_MAX_PENDING_PER_RECIPIENT);
+        this.maxGlobal = normalizePositiveCap(opts.maxGlobal, DEFAULT_MAX_PENDING_GLOBAL);
         this.unsubscribe = audit.onAppend((entry: AuditEntry) => {
             if (
                 entry.eventType === 'bios.death' &&
@@ -60,16 +89,48 @@ export class PendingStore {
     }
 
     /**
-     * Append envelope to the recipient's queue.
+     * Append envelope to the recipient's queue with per-recipient and global FIFO bounds (P-WHISPER-04).
      * Creates a new array if the recipient has no queued envelopes.
      */
     enqueue(env: Envelope): void {
         const existing = this.store.get(env.to_did);
-        if (existing) {
-            existing.push(env);
-        } else {
-            this.store.set(env.to_did, [env]);
+        while (existing && existing.length >= this.maxPerRecipient) {
+            const oldestForRecipient = existing.shift();
+            if (oldestForRecipient) {
+                this.globalOrder.delete(oldestForRecipient.seq);
+            }
         }
+        if (existing && existing.length === 0) {
+            this.store.delete(env.to_did);
+        }
+
+        while (this.globalOrder.size >= this.maxGlobal) {
+            const oldestGlobal = this.globalOrder.entries().next();
+            if (oldestGlobal.done) break;
+            const [oldSeq, oldRecipient] = oldestGlobal.value;
+            this.globalOrder.delete(oldSeq);
+            const oldQueue = this.store.get(oldRecipient);
+            if (oldQueue) {
+                if (oldQueue[0]?.seq === oldSeq) {
+                    oldQueue.shift();
+                } else {
+                    const idx = oldQueue.findIndex((item) => item.seq === oldSeq);
+                    if (idx !== -1) oldQueue.splice(idx, 1);
+                }
+                if (oldQueue.length === 0) {
+                    this.store.delete(oldRecipient);
+                }
+            }
+        }
+
+        const seq = ++this.nextSeq;
+        const target = this.store.get(env.to_did);
+        if (target) {
+            target.push({ seq, env });
+        } else {
+            this.store.set(env.to_did, [{ seq, env }]);
+        }
+        this.globalOrder.set(seq, env.to_did);
     }
 
     /**
@@ -79,7 +140,7 @@ export class PendingStore {
     drainFor(recipientDid: string): readonly Envelope[] {
         const envs = this.store.get(recipientDid);
         if (!envs || envs.length === 0) return Object.freeze([]);
-        return Object.freeze([...envs]);
+        return Object.freeze(envs.map((item) => item.env));
     }
 
     /**
@@ -89,13 +150,20 @@ export class PendingStore {
     ackDelete(recipientDid: string, envelopeIds: ReadonlySet<string>): number {
         const envs = this.store.get(recipientDid);
         if (!envs) return 0;
-        const before = envs.length;
-        const filtered = envs.filter(e => !envelopeIds.has(e.envelope_id));
-        const deleted = before - filtered.length;
-        if (filtered.length === 0) {
+        const kept: QueuedEnvelope[] = [];
+        let deleted = 0;
+        for (const item of envs) {
+            if (envelopeIds.has(item.env.envelope_id)) {
+                this.globalOrder.delete(item.seq);
+                deleted += 1;
+            } else {
+                kept.push(item);
+            }
+        }
+        if (kept.length === 0) {
             this.store.delete(recipientDid);
-        } else {
-            this.store.set(recipientDid, filtered);
+        } else if (deleted > 0) {
+            this.store.set(recipientDid, kept);
         }
         return deleted;
     }
@@ -109,18 +177,33 @@ export class PendingStore {
      */
     evictDid(did: string): void {
         // Clear the recipient queue for the tombstoned DID.
-        this.store.delete(did);
+        const direct = this.store.get(did);
+        if (direct) {
+            for (const item of direct) {
+                this.globalOrder.delete(item.seq);
+            }
+            this.store.delete(did);
+        }
 
         // Scrub sender-side: remove envelopes from_did === did from all queues.
         // WR-01: collect mutations in a first pass, apply after iteration to avoid
         // mutating the Map while it is being iterated (fragile / spec edge case).
         const toDelete: string[] = [];
-        const toSet: [string, Envelope[]][] = [];
+        const toSet: [string, QueuedEnvelope[]][] = [];
         for (const [recipient, envs] of this.store) {
-            const filtered = envs.filter(e => e.from_did !== did);
-            if (filtered.length !== envs.length) {
-                if (filtered.length === 0) toDelete.push(recipient);
-                else toSet.push([recipient, filtered]);
+            const kept: QueuedEnvelope[] = [];
+            let changed = false;
+            for (const item of envs) {
+                if (item.env.from_did === did) {
+                    this.globalOrder.delete(item.seq);
+                    changed = true;
+                } else {
+                    kept.push(item);
+                }
+            }
+            if (changed) {
+                if (kept.length === 0) toDelete.push(recipient);
+                else toSet.push([recipient, kept]);
             }
         }
         for (const k of toDelete) this.store.delete(k);
@@ -132,11 +215,7 @@ export class PendingStore {
      * For the Wave 3 metrics endpoint GET /api/v1/operator/whisper/queues.
      */
     size(): number {
-        let n = 0;
-        for (const envs of this.store.values()) {
-            n += envs.length;
-        }
-        return n;
+        return this.globalOrder.size;
     }
 
     /**

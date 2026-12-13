@@ -34,11 +34,30 @@ import type { FastifyInstance } from 'fastify';
 import type { GridServices } from '../server.js';
 import type { ApiError } from '../types.js';
 import { appendOperatorHumanBanned } from '../../audit/append-operator-human-banned.js';
+import { listSessionsOf, revokeSessionHash } from '../portal/session-store.js';
 import { createHash } from 'node:crypto';
 import { NOESIS_DID_WITH_COLONS_RE as HUMAN_DID_REGEX } from '../../util/id-patterns.js';
 
 interface BanHumanBody {
     reason?: unknown;  // plaintext; NEVER enters audit payload (D-25b-11)
+}
+
+/**
+ * P-BANENFORCE-01: immediately revoke all active Portal sessions for a banned human.
+ * Guards cleanly if the underlying session backend is unavailable in unit harnesses.
+ */
+async function revokeAllPortalSessions(
+    targetDid: string,
+    log: { warn(obj: Record<string, unknown>, msg: string): void },
+): Promise<void> {
+    try {
+        const active = await listSessionsOf(targetDid);
+        for (const sess of active) {
+            await revokeSessionHash(sess.idHash);
+        }
+    } catch (err) {
+        log.warn({ err, targetDid }, 'failed to revoke active portal sessions on ban');
+    }
 }
 
 export function registerBanHumanRoute(app: FastifyInstance, services: GridServices): void {
@@ -80,6 +99,7 @@ export function registerBanHumanRoute(app: FastifyInstance, services: GridServic
             //     without emitting a duplicate audit event. Repeated calls are safe.
             const currentFlags = await services.humanSanctionStore.getFlags(targetDid);
             if (currentFlags && currentFlags.banned === 1) {
+                await revokeAllPortalSessions(targetDid, req.log);
                 return { ok: true };
             }
 
@@ -105,8 +125,9 @@ export function registerBanHumanRoute(app: FastifyInstance, services: GridServic
                 });
             }
 
-            // 6. Apply sanction — set banned=1 in human_users (D-25b-NEW-5).
+            // 6. Apply sanction — set banned=1 in human_users (D-25b-NEW-5) and revoke live sessions (P-BANENFORCE-01).
             await services.humanSanctionStore.setBanned(targetDid);
+            await revokeAllPortalSessions(targetDid, req.log);
 
             // 7. Emit operator.human_banned — ONLY on success path (sole-producer invariant, Pitfall 4).
             appendOperatorHumanBanned(services.audit, resolvedOperatorId, {

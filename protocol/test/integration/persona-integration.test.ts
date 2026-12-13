@@ -144,7 +144,7 @@ describe('Persona IntegrationEngine routing', () => {
         expect(prefs.nodes.some((node) => node.title === 'hijacked_theme')).toBe(false);
     });
 
-    it('triggers snapshot repair when persona.sync.ack requests snapshot and has vault_id', async () => {
+    it('triggers snapshot repair when persona.sync.ack requests snapshot from vault owner and blocks foreign DIDs', async () => {
         const vault = await persona.createVault({ name: 'Repair Vault' });
         await persona.addMemory({
             vaultId: vault.id,
@@ -156,9 +156,22 @@ describe('Persona IntegrationEngine routing', () => {
 
         sendMessageMock.mockClear();
         await (integration as any).handlePersonaEnvelope('room_repair', {
-            id: 'env_repair',
+            id: 'env_repair_spoof',
             t: 'persona.sync.ack',
             from: { did: 'did:key:remote-repair', name: 'remote' },
+            ts: Date.now(),
+            body: {
+                need_snapshot: true,
+                vault_id: vault.id,
+                cursor: 'cursor_spoof',
+            },
+        });
+        expect(sendMessageMock).not.toHaveBeenCalled();
+
+        await (integration as any).handlePersonaEnvelope('room_repair', {
+            id: 'env_repair',
+            t: 'persona.sync.ack',
+            from: { did: identity.did, name: 'owner-replica' },
             ts: Date.now(),
             body: {
                 need_snapshot: true,

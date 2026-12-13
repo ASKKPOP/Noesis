@@ -82,15 +82,47 @@ export async function registerOperatorMeBrainSettingsRoutes(
         if (!rec) {
             return reply.code(401).send({ error: 'unknown_brain_did' });
         }
+        if (rec.revoked) {
+            return reply.code(401).send({ error: 'brain_token_revoked' });
+        }
+        // P-OPME-01: enforce brain_tokens row expiry (unix seconds).
+        const nowSec = Math.floor(Date.now() / 1000);
+        if (!(typeof rec.expiresAt === 'number' && Number.isFinite(rec.expiresAt) && rec.expiresAt > nowSec)) {
+            return reply.code(401).send({ error: 'brain_token_expired' });
+        }
 
         // Step 4: Verify the signature against the stored public key (alg and kid: P-SUITE-01).
+        let sub: string | null = null;
         try {
             // D-PQC-06: its ML-DSA-44 key once bound, else its Ed25519 key (P-BRAINPQ-01).
             const held = await brainBearerKeyring(rec);
             if (!held) throw new Error('stored key is not a Brain key');
-            await verifyJwtWith(held, token);
+            const verified = await verifyJwtWith(held, token);
+            sub = typeof verified.payload.sub === 'string' ? verified.payload.sub : null;
         } catch {
             return reply.code(401).send({ error: 'invalid_brain_token' });
+        }
+
+        // Step 4b (P-OPME-01 / D-SEC-06 / T-41-04): enforce Civic-DID binding, revocation, and frozen gate when wired.
+        let resolvedCivicDid: string | null = sub;
+        if (services.civicDidStore) {
+            if (!services.gridName) {
+                return reply.code(401).send({ error: 'invalid_brain_token' });
+            }
+            const civic = await services.civicDidStore.getByExistenceDid(services.gridName, iss);
+            if (!civic || civic.status !== 'active') {
+                return reply.code(403).send({ error: 'civic_did_inactive' });
+            }
+            if (!sub || civic.civicDid !== sub) {
+                return reply.code(401).send({ error: 'invalid_brain_token' });
+            }
+            resolvedCivicDid = civic.civicDid;
+        }
+        if (services.didStore && resolvedCivicDid && (await services.didStore.isRevoked(resolvedCivicDid))) {
+            return reply.code(403).send({ error: 'civic_did_revoked' });
+        }
+        if (services.presenceService && resolvedCivicDid && (await services.presenceService.isFrozen(resolvedCivicDid))) {
+            return reply.code(409).send({ error: 'civic_did_frozen' });
         }
 
         // Step 5: Extract operator DID from the brain_tokens row (Phase 39 ownership link).
