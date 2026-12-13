@@ -374,16 +374,20 @@ export class NousRunner {
                         }));
                         break;
                     }
-                    const targetDid = action.metadata?.['target_did'] as string | undefined;
+                    const targetDid = action.metadata?.['target_did'];
+                    if (typeof targetDid !== 'string' || targetDid.length === 0) {
+                        console.warn(JSON.stringify({
+                            event: 'peer_message.rejected', did: this.nousDid, reason: 'missing_target_did', tick,
+                        }));
+                        break;
+                    }
                     // P-DM-05: the audit record says who wrote to whom. It never carries the text.
                     this.audit.append('nous.direct_message', this.nousDid, {
                         targetDid,
                         channel: action.channel,
                         tick,
                     });
-                    if (typeof targetDid === 'string') {
-                        await this.deliverPeerMessage(targetDid, action.channel, action.text, tick);
-                    }
+                    await this.deliverPeerMessage(targetDid, action.channel, action.text, tick);
                     break;
                 }
 

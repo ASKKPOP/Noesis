@@ -119,13 +119,14 @@ describe('Grid API', () => {
     // limit-bounded sliding window. A no-DID request gets redacted entries
     // {tick, event_type, actor_did(family), payload:{}}. There is no `total`, no `type`
     // filter, and no offset pagination (those were the pre-Phase-36 contract).
-    it('GET /api/v1/audit/trail returns the redacted recent window', async () => {
+    it('GET /api/v1/audit/trail returns the redacted recent allowlisted window', async () => {
         const res = await app.inject({ method: 'GET', url: '/api/v1/audit/trail' });
         expect(res.statusCode).toBe(200);
         const body = res.json();
-        expect(body.entries).toHaveLength(2);
+        // P-AUDITPRIV-01: non-allowlisted 'domain.register' is filtered out; allowlisted 'grid.started' remains.
+        expect(body.entries).toHaveLength(1);
         const types = body.entries.map((e: { event_type: string }) => e.event_type);
-        expect(types).toContain('domain.register');
+        expect(types).not.toContain('domain.register');
         expect(types).toContain('grid.started');
     });
 
@@ -135,8 +136,9 @@ describe('Grid API', () => {
             url: '/api/v1/audit/trail?type=domain.register',
         });
         const body = res.json();
-        // The visitor trail ignores an unsupported `type` param and returns the window.
-        expect(body.entries).toHaveLength(2);
+        // The visitor trail ignores an unsupported `type` param and returns only allowlisted entries.
+        expect(body.entries).toHaveLength(1);
+        expect(body.entries[0].event_type).toBe('grid.started');
     });
 
     it('GET /api/v1/audit/trail limit returns the most recent entries', async () => {

@@ -16,7 +16,7 @@
 import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import type { GridServices } from '../server.js';
 import { COOKIE_NAME, verifySession } from '../portal/auth.js';
-import { NousAlreadyClaimedError, NousSponsorStore } from '../../economy/nous-sponsor-store.js';
+import { NousAlreadyClaimedError, NousClaimForbiddenError, NousSponsorStore } from '../../economy/nous-sponsor-store.js';
 import { GridRecommendationStore } from '../../economy/grid-recommendation-store.js';
 import { NOESIS_DID_WITH_COLONS_RE as NOUS_DID_RE } from '../../util/id-patterns.js';
 
@@ -55,6 +55,14 @@ export function registerPortalJoinGridRoutes(app: FastifyInstance, services: Gri
                     return reply.code(409).send({
                         error: 'nous_already_claimed',
                         message: 'This Nous is already claimed by another sponsor.',
+                    });
+                }
+                if (err instanceof NousClaimForbiddenError) {
+                    return reply.code(403).send({
+                        error: err.code,
+                        message: err.code === 'type_b_forbidden'
+                            ? 'Type B Nous cannot be claimed by a human sponsor.'
+                            : 'This Nous is registered to a different sponsor.',
                     });
                 }
                 throw err;

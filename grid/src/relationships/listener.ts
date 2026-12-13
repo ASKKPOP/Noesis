@@ -37,6 +37,7 @@ export class RelationshipListener {
      * Enforced by producer-boundary.test.ts grep gate.
      */
     private edges: Map<string, Edge> = new Map();
+    private lastObservedTick = 0;
 
     constructor(audit: AuditChain, config: RelationshipConfig) {
         this.audit = audit;
@@ -130,6 +131,7 @@ export class RelationshipListener {
      */
     public reset(): void {
         this.edges.clear();
+        this.lastObservedTick = 0;
     }
 
     /**
@@ -155,6 +157,10 @@ export class RelationshipListener {
     // ─────────────────────────────── internals ────────────────────────────────────
 
     private handleEntry(entry: AuditEntry): void {
+        const observedTick = entry.payload['tick'];
+        if (typeof observedTick === 'number' && Number.isFinite(observedTick) && observedTick >= 0) {
+            this.lastObservedTick = observedTick;
+        }
         switch (entry.eventType) {
             case 'nous.spoke': {
                 // actorDid = speaker; payload has {name, channel, text, tick}.
@@ -270,9 +276,14 @@ export class RelationshipListener {
             return;  // D-9-11 self-loop silent-reject
         }
 
-        const tick = entry.payload['tick'] as number;  // D-9-12 authoritative tick; no wall-clock
-
         const existing = this.edges.get(key);
+        const rawTick = entry.payload['tick'];
+        // D-9-12 + P-REL-TICK-01: authoritative chain tick only; fall back to existing recency_tick or lastObservedTick when omitted.
+        const tick = typeof rawTick === 'number' && Number.isFinite(rawTick) && rawTick >= 0
+            ? rawTick
+            : (existing !== undefined && Number.isFinite(existing.recency_tick) && existing.recency_tick >= 0
+                ? existing.recency_tick
+                : this.lastObservedTick);
         let edge: Edge;
 
         if (!existing) {

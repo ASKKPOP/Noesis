@@ -55,13 +55,16 @@ export class RelationshipStorage {
         for (const edge of rows) {
             // edge_key is the sorted DID pair joined by '|' (listener already sorted did_a < did_b)
             const edgeKey = `${edge.did_a}|${edge.did_b}`;
+            const safeRecencyTick = Number.isFinite(edge.recency_tick)
+                ? Math.max(0, Math.trunc(edge.recency_tick))
+                : 0;
             params.push(
                 edgeKey,
                 edge.did_a,
                 edge.did_b,
                 edge.valence,   // mysql2 DECIMAL(4,3) binds numeric literals correctly
                 edge.weight,
-                edge.recency_tick,
+                safeRecencyTick,
                 edge.last_event_hash,
                 snapshotTick,
             );

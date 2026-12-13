@@ -21,6 +21,8 @@
 import type { FastifyInstance } from 'fastify';
 import type { GridServices } from '../server.js';
 import type { AuditEntry } from '../../audit/types.js';
+import { isAllowlisted } from '../../audit/broadcast-allowlist.js';
+import { isRelevantFor } from '../../audit/firehose-filter.js';
 
 /** Audit entry shape for civic_member tier. */
 export interface FullAuditEntry {
@@ -84,16 +86,35 @@ export function registerVisitorAuditTrailRoute(
             const rawLimit = parseInt(req.query.limit ?? '100', 10);
             const limit = Math.min(Number.isFinite(rawLimit) && rawLimit > 0 ? rawLimit : 100, 1000);
 
-            // Fetch last `limit` events from the chain (sliding window per D-36-06).
-            const total = services.audit.length;
-            const offset = Math.max(0, total - limit);
-            const raw = services.audit.query({ limit, offset });
+            // Fetch last `limit` allowlisted events from the chain (sliding window per D-36-06,
+            // filtered through isAllowlisted per P-AUDITPRIV-01 so chain-only events never leak).
+            const raw: AuditEntry[] = [];
+            if (typeof services.audit.at === 'function') {
+                for (let i = services.audit.length - 1; i >= 0 && raw.length < limit; i--) {
+                    const entry = services.audit.at(i);
+                    if (entry && isAllowlisted(entry.eventType)) {
+                        raw.push(entry);
+                    }
+                }
+                raw.reverse();
+            } else {
+                const allAllowlisted = services.audit.query().filter((e) => isAllowlisted(e.eventType));
+                raw.push(...allAllowlisted.slice(Math.max(0, allAllowlisted.length - limit)));
+            }
 
-            const isCivicMember = req.didContext?.tier === 'civic_member';
+            const ctx = req.didContext ?? null;
+            const isFrozen =
+                ctx?.tier === 'civic_member' && Boolean(ctx.did) && Boolean(await services.presenceService?.isFrozen(ctx.did));
+            const activeCtx = isFrozen ? null : ctx;
+            const isCivicMember = activeCtx?.tier === 'civic_member';
 
-            const entries: VisitorAuditEntry[] = isCivicMember
-                ? raw.map(toFullEntry)
-                : raw.map(toRedactedEntry);
+            // P-AUDITPRIV-01..02: frozen civic_member is demoted to redacted view; active civic_member
+            // receives full payload ONLY for events relevant to their own DID (isRelevantFor).
+            const entries: VisitorAuditEntry[] = raw.map((e) =>
+                isCivicMember && isRelevantFor(e, activeCtx)
+                    ? toFullEntry(e)
+                    : toRedactedEntry(e),
+            );
 
             return { entries };
         },

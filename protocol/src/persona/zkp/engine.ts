@@ -68,6 +68,16 @@ function canonical(value: unknown): string {
     return `{${keys.map((k) => `${JSON.stringify(k)}:${canonical(obj[k])}`).join(',')}}`;
 }
 
+interface ProofPayload {
+    vaultId?: string;
+    circuitId?: string;
+    publicInputs?: Record<string, unknown>;
+    claimIds?: string[];
+    witnessSalt?: string;
+    witnessCommitment?: string;
+    issuedAt?: number;
+}
+
 export class PersonaZkpEngine {
     private signingSecret: string;
     private providerMode: 'mock-noir-bb' | 'noir-bb';
@@ -80,10 +90,11 @@ export class PersonaZkpEngine {
         private identityDid: string,
         secret?: string
     ) {
-        this.signingSecret =
-            secret ||
-            process.env.SOCIETY_PERSONA_ZKP_SECRET ||
-            crypto.createHash('sha256').update('persona-zkp-shared-v1').digest('hex');
+        const configuredSecret = secret || process.env.SOCIETY_PERSONA_ZKP_SECRET;
+        if (!configuredSecret && process.env.NODE_ENV === 'production') {
+            throw new Error('SOCIETY_PERSONA_ZKP_SECRET (or explicit signingSecret) is required in production.');
+        }
+        this.signingSecret = configuredSecret || crypto.randomBytes(32).toString('hex');
         this.providerMode =
             (process.env.SOCIETY_PERSONA_ZKP_PROVIDER as 'mock-noir-bb' | 'noir-bb') ||
             (process.env.NODE_ENV === 'production' ? 'noir-bb' : 'mock-noir-bb');
@@ -127,8 +138,18 @@ export class PersonaZkpEngine {
     }
 
     generateProof(vaultId: string, input: GenerateZkProofInput): ZkProofBundle {
-        this.assertCircuitActive(input.circuitId);
+        if (!vaultId || typeof vaultId !== 'string') {
+            throw new Error('Valid vaultId is required for ZKP proof generation');
+        }
+        const circuit = this.assertCircuitActive(input.circuitId);
         const issuedAt = Date.now();
+        this.evaluateCircuitPredicate(
+            circuit,
+            input.privateInputs || {},
+            input.publicInputs || {},
+            issuedAt
+        );
+
         const noirBundle = this.tryGenerateWithNoir(vaultId, input, issuedAt);
         if (noirBundle) {
             this.storage.savePersonaZkpProof?.({
@@ -144,16 +165,25 @@ export class PersonaZkpEngine {
             return noirBundle;
         }
 
-        const payload = {
+        const witnessSalt = crypto.randomBytes(16).toString('hex');
+        const witnessCommitment = crypto
+            .createHmac('sha256', witnessSalt)
+            .update(canonical(input.privateInputs || {}))
+            .digest('hex');
+
+        const payload: ProofPayload = {
+            vaultId,
             circuitId: input.circuitId,
             publicInputs: input.publicInputs || {},
-            privateInputs: input.privateInputs || {},
             claimIds: input.claimIds || [],
+            witnessSalt,
+            witnessCommitment,
             issuedAt,
         };
         const payloadStr = canonical(payload);
-        const mac = crypto.createHmac('sha256', this.signingSecret).update(payloadStr).digest('base64url');
-        const proof = `${Buffer.from(payloadStr, 'utf8').toString('base64url')}.${mac}`;
+        const payloadEncoded = Buffer.from(payloadStr, 'utf8').toString('base64url');
+        const mac = crypto.createHmac('sha256', this.signingSecret).update(payloadEncoded).digest('base64url');
+        const proof = `${payloadEncoded}.${mac}`;
 
         const bundle: ZkProofBundle = {
             id: `zkp_${ulid()}`,
@@ -185,32 +215,58 @@ export class PersonaZkpEngine {
         const bundle = input.proofBundle;
         this.assertCircuitActive(bundle.circuitId);
 
-        if (bundle.expiresAt && Date.now() > bundle.expiresAt) {
+        if (input.vaultId !== undefined && input.vaultId !== bundle.vaultId) {
+            return { valid: false, reason: 'Vault ID mismatch', circuitId: bundle.circuitId };
+        }
+
+        if (bundle.expiresAt !== undefined && (!Number.isFinite(bundle.expiresAt) || Date.now() > bundle.expiresAt)) {
             return { valid: false, reason: 'Proof expired', circuitId: bundle.circuitId };
         }
 
         const noirResult = this.tryVerifyWithNoir(bundle);
         if (noirResult) {
-            return noirResult;
+            if (!noirResult.valid) {
+                return noirResult;
+            }
+            return this.verifyClaimBacking(bundle);
         }
 
         const parts = bundle.proof.split('.');
-        if (parts.length !== 2) {
+        if (parts.length !== 2 || !parts[0] || !parts[1]) {
             return { valid: false, reason: 'Malformed proof', circuitId: bundle.circuitId };
         }
 
         const payloadEncoded = parts[0];
         const mac = parts[1];
-        const expected = crypto.createHmac('sha256', this.signingSecret).update(Buffer.from(payloadEncoded, 'base64url')).digest('base64url');
-        if (expected !== mac) {
+        const expected = crypto
+            .createHmac('sha256', this.signingSecret)
+            .update(payloadEncoded)
+            .digest('base64url');
+        const expectedBuf = Buffer.from(expected, 'utf8');
+        const actualBuf = Buffer.from(mac, 'utf8');
+        if (expectedBuf.length !== actualBuf.length || !crypto.timingSafeEqual(expectedBuf, actualBuf)) {
             return { valid: false, reason: 'Invalid proof MAC', circuitId: bundle.circuitId };
         }
 
-        let payload: { publicInputs?: Record<string, unknown> };
+        let payload: ProofPayload & Record<string, unknown>;
         try {
-            payload = JSON.parse(Buffer.from(payloadEncoded, 'base64url').toString('utf8')) as { publicInputs?: Record<string, unknown> };
+            const parsed: unknown = JSON.parse(Buffer.from(payloadEncoded, 'base64url').toString('utf8'));
+            if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+                return { valid: false, reason: 'Invalid proof payload', circuitId: bundle.circuitId };
+            }
+            payload = parsed as ProofPayload & Record<string, unknown>;
         } catch {
             return { valid: false, reason: 'Invalid proof payload', circuitId: bundle.circuitId };
+        }
+
+        if ('privateInputs' in payload) {
+            return { valid: false, reason: 'Cleartext witness rejected', circuitId: bundle.circuitId };
+        }
+        if (typeof payload.witnessCommitment !== 'string' || payload.witnessCommitment.length !== 64) {
+            return { valid: false, reason: 'Missing witness commitment', circuitId: bundle.circuitId };
+        }
+        if (payload.circuitId !== bundle.circuitId || payload.vaultId !== bundle.vaultId) {
+            return { valid: false, reason: 'Proof circuit or vault binding mismatch', circuitId: bundle.circuitId };
         }
 
         const samePublicInputs = canonical(payload.publicInputs || {}) === canonical(bundle.publicInputs || {});
@@ -218,22 +274,137 @@ export class PersonaZkpEngine {
             return { valid: false, reason: 'Public inputs mismatch', circuitId: bundle.circuitId };
         }
 
-        if (bundle.claimIds.length > 0) {
-            const claims = this.storage.listPersonaClaims?.(bundle.vaultId, { includeRevoked: false }) || [];
-            if (claims.length > 0) {
-                const claimSet = new Set(claims.map((c) => c.id));
-                for (const claimId of bundle.claimIds) {
-                    if (!claimSet.has(claimId)) {
-                        return { valid: false, reason: `Claim not active: ${claimId}`, circuitId: bundle.circuitId };
-                    }
+        const payloadClaimIds = Array.isArray(payload.claimIds) ? payload.claimIds : [];
+        if (canonical(payloadClaimIds) !== canonical(bundle.claimIds || [])) {
+            return { valid: false, reason: 'Claim IDs mismatch', circuitId: bundle.circuitId };
+        }
+
+        return this.verifyClaimBacking(bundle);
+    }
+
+    private verifyClaimBacking(bundle: ZkProofBundle): ZkVerifyResult {
+        const claimIds = bundle.claimIds || [];
+        const isClaimCircuit = bundle.circuitId === 'domain_membership';
+        if (claimIds.length === 0 && !isClaimCircuit) {
+            return { valid: true, circuitId: bundle.circuitId };
+        }
+
+        if (typeof this.storage.listPersonaClaims !== 'function') {
+            return { valid: false, reason: 'Claim storage unavailable', circuitId: bundle.circuitId };
+        }
+
+        const now = Date.now();
+        const rawClaims = this.storage.listPersonaClaims(bundle.vaultId, { includeRevoked: false }) || [];
+        const activeClaims = rawClaims.filter(
+            (c) =>
+                c.vaultId === bundle.vaultId &&
+                c.status === 'active' &&
+                c.revokedAt === undefined &&
+                (c.expiresAt === undefined || now <= c.expiresAt)
+        );
+        const subjectDid =
+            typeof bundle.publicInputs?.subjectDid === 'string' ? bundle.publicInputs.subjectDid : undefined;
+
+        if (claimIds.length > 0) {
+            const claimMap = new Map(activeClaims.map((c) => [c.id, c]));
+            for (const claimId of claimIds) {
+                const claim = claimMap.get(claimId);
+                if (!claim || (subjectDid !== undefined && claim.subjectDid !== subjectDid)) {
+                    return { valid: false, reason: `Claim not active: ${claimId}`, circuitId: bundle.circuitId };
                 }
             }
+            return { valid: true, circuitId: bundle.circuitId };
+        }
+
+        const hasMatchingClaim = activeClaims.some(
+            (c) => subjectDid === undefined || c.subjectDid === subjectDid
+        );
+        if (!hasMatchingClaim) {
+            return { valid: false, reason: 'No active claim for domain_membership', circuitId: bundle.circuitId };
         }
 
         return { valid: true, circuitId: bundle.circuitId };
     }
 
-    private assertCircuitActive(circuitId: ZkCircuitId): void {
+    private evaluateCircuitPredicate(
+        circuit: ZkCircuitDefinition,
+        privateInputs: Record<string, unknown>,
+        publicInputs: Record<string, unknown>,
+        issuedAt: number
+    ): void {
+        for (const requiredKey of circuit.privateInputs) {
+            const val = privateInputs[requiredKey];
+            if (
+                val === undefined ||
+                val === null ||
+                (typeof val === 'string' && val.trim().length === 0) ||
+                (val instanceof Uint8Array && val.byteLength === 0)
+            ) {
+                throw new Error(`Missing required private input '${requiredKey}' for circuit ${circuit.circuitId}`);
+            }
+        }
+
+        if (circuit.circuitId === 'age_over_18') {
+            const dobRaw = privateInputs.dob;
+            const dobDate =
+                typeof dobRaw === 'string' || typeof dobRaw === 'number' ? new Date(dobRaw) : new Date(Number.NaN);
+            if (Number.isNaN(dobDate.getTime())) {
+                throw new Error('Invalid dob private input for age_over_18');
+            }
+            const refRaw = publicInputs.referenceDate;
+            const refDate =
+                refRaw !== undefined && (typeof refRaw === 'string' || typeof refRaw === 'number')
+                    ? new Date(refRaw)
+                    : new Date(issuedAt);
+            if (Number.isNaN(refDate.getTime())) {
+                throw new Error('Invalid referenceDate public input for age_over_18');
+            }
+            const minAgeRaw = publicInputs.minAge;
+            const minAge =
+                minAgeRaw !== undefined ? Number(minAgeRaw) : 18;
+            if (!Number.isFinite(minAge) || minAge < 0) {
+                throw new Error('Invalid minAge public input for age_over_18');
+            }
+            let age = refDate.getUTCFullYear() - dobDate.getUTCFullYear();
+            const monthDiff = refDate.getUTCMonth() - dobDate.getUTCMonth();
+            if (monthDiff < 0 || (monthDiff === 0 && refDate.getUTCDate() < dobDate.getUTCDate())) {
+                age -= 1;
+            }
+            if (dobDate.getTime() > refDate.getTime() || age < minAge) {
+                throw new Error(`ZKP predicate unsatisfied: age ${age} < ${minAge}`);
+            }
+        } else if (circuit.circuitId === 'domain_membership') {
+            if (
+                typeof privateInputs.membershipClaimSecret !== 'string' ||
+                privateInputs.membershipClaimSecret.trim().length === 0
+            ) {
+                throw new Error('Invalid membershipClaimSecret for domain_membership');
+            }
+            if (
+                publicInputs.domain !== undefined &&
+                (typeof publicInputs.domain !== 'string' || publicInputs.domain.trim().length === 0)
+            ) {
+                throw new Error('Invalid domain public input for domain_membership');
+            }
+        } else if (circuit.circuitId === 'capability_possession') {
+            if (
+                typeof privateInputs.capabilityToken !== 'string' ||
+                privateInputs.capabilityToken.trim().length === 0
+            ) {
+                throw new Error('Invalid capabilityToken for capability_possession');
+            }
+        } else if (circuit.circuitId === 'did_ownership') {
+            const pk = privateInputs.privateKey;
+            const validPk =
+                (typeof pk === 'string' && pk.trim().length > 0) ||
+                (pk instanceof Uint8Array && pk.byteLength > 0);
+            if (!validPk) {
+                throw new Error('Invalid privateKey for did_ownership');
+            }
+        }
+    }
+
+    private assertCircuitActive(circuitId: ZkCircuitId): ZkCircuitDefinition {
         const circuit = this.listCircuits().find((c) => c.circuitId === circuitId);
         if (!circuit) {
             throw new Error(`Unknown ZKP circuit: ${circuitId}`);
@@ -241,6 +412,7 @@ export class PersonaZkpEngine {
         if (!circuit.active) {
             throw new Error(`ZKP circuit is inactive: ${circuitId}`);
         }
+        return circuit;
     }
 
     private seedCircuits(): void {
