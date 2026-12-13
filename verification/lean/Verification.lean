@@ -193,6 +193,7 @@ import Verification.MyNousNavigation
 import Verification.DesktopGridSelection
 import Verification.ProjectReviewEnd
 import Verification.JoinedWorkEvidence
+import Verification.GenesisReference
 import Verification.PortalAuthHandoff
 import Verification.ProtocolSecurityGuards
 import Verification.BrainWireChatGuards

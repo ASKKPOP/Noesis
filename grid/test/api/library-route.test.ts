@@ -24,7 +24,7 @@ const registry = (frozen: string[] = []) => ({
     get: async (_g: string, did: string) => ({ status: 'active', frozen: frozen.includes(did) }),
 });
 
-function app(opts: { ctx?: DIDContext | null; rows?: unknown[]; treasuryBios?: string }): FastifyInstance {
+function app(opts: { ctx?: DIDContext | null; rows?: unknown[]; treasuryBios?: string; gridName?: string }): FastifyInstance {
     const conn = {
         beginTransaction: vi.fn(async () => {}),
         query: vi.fn(async () => [[{ balance_wei: opts.treasuryBios ?? '1000000' }]]),
@@ -34,7 +34,7 @@ function app(opts: { ctx?: DIDContext | null; rows?: unknown[]; treasuryBios?: s
         query: vi.fn().mockResolvedValue([(opts.rows ?? []) as RowDataPacket[], {}]),
         getConnection: vi.fn(async () => conn),
     } as unknown as Pool;
-    const services = { gridName: 'genesis', currentTick: () => 5, pool, audit: new AuditChain(), civicDidStore: registry() } as unknown as GridServices;
+    const services = { gridName: opts.gridName ?? 'genesis', currentTick: () => 5, pool, audit: new AuditChain(), civicDidStore: registry() } as unknown as GridServices;
     const a = Fastify({ logger: false });
     if (opts.ctx !== undefined) a.addHook('onRequest', async (req) => { req.didContext = opts.ctx ?? undefined; });
     registerLibraryRoutes(a, services);
@@ -42,9 +42,34 @@ function app(opts: { ctx?: DIDContext | null; rows?: unknown[]; treasuryBios?: s
 }
 
 describe('GET /api/v1/library/entries (public reading room)', () => {
+    it('finds and opens the Genesis research packet through the existing reading-room calls', async () => {
+        const a = app({ ctx: null });
+        const other = app({ ctx: null, gridName: 'other' });
+        try {
+            const path = '/api/v1/library/entries?category=synthesis&search=battery&limit=1';
+            const list = await a.inject(path);
+            expect(list.statusCode).toBe(200);
+            const { entries } = list.json();
+            expect(entries).toHaveLength(1);
+            expect(entries[0]).toMatchObject({ publisher: 'Genesis Library' });
+            expect(entries[0]).not.toHaveProperty('body');
+            expect(entries[0]).not.toHaveProperty('contributor_civic_did');
+            const detail = `/api/v1/library/entries/${entries[0].entry_id}`;
+            const content = await a.inject(detail);
+            expect(content.statusCode).toBe(200);
+            expect(content.json().entry).toMatchObject(entries[0]);
+            expect(content.json().entry.body).toContain('https://doi.org/10.1126/sciadv.adx0930');
+            expect((await other.inject(path)).json().entries).toEqual([]);
+            expect((await other.inject(detail)).statusCode).toBe(404);
+        } finally {
+            await a.close();
+            await other.close();
+        }
+    });
+
     it('returns published entries (no auth needed)', async () => {
-        const a = app({ ctx: null, rows: [{ entry_id: 'e1', title: 'T', category: 'synthesis', contributor_civic_did: ALICE, citation_count: 0, contributed_tick: 1, content_hash: 'b'.repeat(64) }] });
-        const res = await a.inject({ method: 'GET', url: '/api/v1/library/entries?category=synthesis&search=T' });
+        const a = app({ ctx: null, rows: [{ entry_id: 'e1', title: 'On Minds', category: 'synthesis', contributor_civic_did: ALICE, citation_count: 0, contributed_tick: 1, content_hash: 'b'.repeat(64) }] });
+        const res = await a.inject({ method: 'GET', url: '/api/v1/library/entries?category=synthesis&search=On%20Minds' });
         expect(res.statusCode).toBe(200);
         expect(res.json().count).toBe(1);
         await a.close();
