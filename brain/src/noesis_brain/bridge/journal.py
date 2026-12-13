@@ -12,10 +12,11 @@ import sqlite3
 from pathlib import Path
 
 from noesis_brain.bridge.types import BridgeDeed
+from noesis_brain.identity import did_safe_stem
 
 
 def _did_safe(did: str) -> str:
-    return did.replace(":", "_") if did else "unknown"
+    return did_safe_stem(did, empty="unknown")
 
 
 class BridgeJournal:

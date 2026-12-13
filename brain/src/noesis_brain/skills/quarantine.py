@@ -196,14 +196,17 @@ class QuarantineStore:
 
         Returns True on success, False on error (non-fatal).
         Uses INSERT OR IGNORE so a skill already in active store is dropped cleanly.
+        Omits created_at/last_used_at so SQLite populates its ISO-8601 UTC schema
+        DEFAULT (datetime('now')) rather than storing integer current_tick (P-QUARSKILL-01).
         """
+        _ = current_tick
         try:
             self._conn.execute(
                 """INSERT OR IGNORE INTO skills
                    (name, description, instructions, triggers, tags,
                     usage_count, success_rate, source_did, peer_verified,
-                    lineage_parent_hash, created_at, last_used_at)
-                   VALUES (?, ?, ?, ?, ?, 0, 0.0, ?, 1, ?, ?, ?)""",
+                    lineage_parent_hash)
+                   VALUES (?, ?, ?, ?, ?, 0, 0.0, ?, 1, ?)""",
                 (
                     payload.get("name", ""),
                     payload.get("description", ""),
@@ -212,8 +215,6 @@ class QuarantineStore:
                     json.dumps(payload.get("tags", [])),
                     payload.get("source_did", ""),
                     parent_hash,
-                    current_tick,
-                    current_tick,
                 ),
             )
             self._conn.execute(

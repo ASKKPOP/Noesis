@@ -9,9 +9,12 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import tarfile
 from pathlib import Path
 from typing import Any
+
+from noesis_brain.identity import validate_manifest_did
 
 
 def verify_and_unpack(import_archive: Path, data_dir: Path) -> dict[str, Any]:
@@ -19,14 +22,15 @@ def verify_and_unpack(import_archive: Path, data_dir: Path) -> dict[str, Any]:
 
     Raises:
         FileNotFoundError: import_archive does not exist.
-        ValueError: manifest.json missing, export_hash mismatch, or path-traversal detected.
+        ValueError: manifest.json missing, export_hash mismatch, invalid DID, or unsafe tar member.
     """
     if not import_archive.exists():
         raise FileNotFoundError(f"Import file not found: {import_archive}")
-    data_dir.mkdir(parents=True, exist_ok=True)
+    data_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+    os.chmod(data_dir, 0o700)
     data_dir_resolved = data_dir.resolve()
 
-    # ── Extract with explicit path-traversal guard (T-43-slip) ──
+    # ── Extract with explicit path-traversal & member-type guard (T-43-slip, P-FORKIMP-02) ──
     with tarfile.open(import_archive, "r:gz") as tf:
         for member in tf.getmembers():
             # Reject absolute paths, '..' segments, or anything that resolves outside data_dir.
@@ -41,8 +45,13 @@ def verify_and_unpack(import_archive: Path, data_dir: Path) -> dict[str, Any]:
                 raise ValueError(
                     f"Symbolic/hard links not permitted in fork archive: {member.name!r}"
                 )
-        # Safe to extract — all members validated
-        tf.extractall(data_dir)
+            if not (member.isfile() or member.isdir()):
+                raise ValueError(
+                    f"Unsupported tar member type in fork archive: {member.name!r}"
+                )
+        # Safe to extract — all members validated + Python data filter enforced
+        tf.extractall(data_dir, filter="data")
+    os.chmod(data_dir, 0o700)
 
     # ── Read manifest ──
     manifest_path = data_dir / "manifest.json"
@@ -51,6 +60,8 @@ def verify_and_unpack(import_archive: Path, data_dir: Path) -> dict[str, Any]:
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     if not isinstance(manifest, dict):
         raise ValueError("manifest.json must contain a JSON object")
+
+    validate_manifest_did(manifest.get("nous_existence_did"))
 
     expected_hash = manifest.get("export_hash")
     if not isinstance(expected_hash, str) or len(expected_hash) != 64:
