@@ -8,14 +8,14 @@ import { useHumanAuthStore } from '@/lib/stores/human-auth-store';
 import { LockKeyhole } from 'lucide-react';
 import type { Input } from './energy';
 import Editor from './Editor';
-import { Changes, Comparison, WeeklyReview, type Schedule } from './Comparison';
+import { Changes, Comparison, WeeklyReview, type ReviewMode, type Schedule } from './Comparison';
 import styles from './board.module.css';
 
 type Summary = { id: string; owner: boolean; nousDid: string; savedAt: string; revisionId: string };
 type Index = { boards: Summary[]; nous: string[] };
 type Revision = Input & { savedAt: string; revisionId: string; authorDid: string; hash: string };
 type Detail = { board: Summary; revisions: Revision[]; readers: string[]; schedule: Schedule };
-type Update = { did: string; grant: boolean } | { enabled: boolean; revisionId: string };
+type Update = { did: string; grant: boolean } | { enabled: boolean; revisionId: string; mode?: ReviewMode };
 
 async function request<T>(signal: AbortSignal, path: string, body?: object): Promise<T> {
     const api = (process.env.NEXT_PUBLIC_GRID_ORIGIN ?? '') + '/api/v1/portal/project-boards';
@@ -142,7 +142,10 @@ function SessionBoard() {
                     </div>
                     <Comparison data={selected} />
                     {!revision && detail.schedule && <WeeklyReview data={selected} schedule={detail.schedule}
-                        onChange={board.owner ? enabled => load(board.id, undefined, { enabled, revisionId: selected.revisionId }) : undefined} />}
+                        canEnableNous={board.owner && !!index?.nous.includes(board.nousDid)}
+                        onChange={board.owner ? (enabled, mode) => load(board.id, undefined, {
+                            enabled, mode, revisionId: selected.revisionId,
+                        }) : undefined} />}
                     {previous && <Changes old={previous} current={selected} />}
                     <details><summary>Revision record</summary>
                         <p>Saved by {selected.authorDid} · {selected.savedAt}</p>

@@ -246,7 +246,7 @@ routes:
     route: /portal/projects
     surface: portal
     auth: human_session
-    summary: Private energy comparisons, EIA demand imports, weekly weekday reviews and source history.
+    summary: Private energy comparisons, owner-controlled Nous research, weekly weekday reviews and source history.
 
   - file: src/app/portal/settings/page.tsx
     route: /portal/settings

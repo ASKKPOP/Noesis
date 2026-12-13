@@ -1,5 +1,6 @@
 //! A configured Nous can retrieve a curated public reference through the
 //! first-party tools connector. The task never supplies a model-generated URL.
+pub(crate) mod eia;
 mod public;
 pub(crate) use public::is_public_research_goal;
 

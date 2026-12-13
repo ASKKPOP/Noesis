@@ -137,6 +137,7 @@ impl Brain {
         if self.autonomy.configured() {
             let work = self.start_autonomous_research(tick).or_else(|| self.start_configured_work(tick));
             let peer = self.start_configured_peer_work(tick);
+            let eia = self.start_eia_research();
             let reveal = self.reveal_due(tick).map(|link| {
                 self.lock_mind().last_reveal_tick = tick;
                 let brain = self.clone();
@@ -144,7 +145,7 @@ impl Brain {
             });
             let mut background = self.background.lock().unwrap_or_else(|p| p.into_inner());
             background.retain(|handle| !handle.is_finished());
-            background.extend(work.into_iter().chain(peer).chain(reveal));
+            background.extend(work.into_iter().chain(peer).chain(reveal).chain(eia));
             return;
         }
         let Some(revision) = self.autonomy.started() else { return };

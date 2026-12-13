@@ -19,12 +19,12 @@ const running = {
     result: { revisionId: 'v2', isSimulation: true, peaks: [16, 187], counts: [120, 120] },
 };
 
-function setup(owner: boolean, schedule: object = off) {
-    const board = { id: 'project', owner, nousDid: '', revisionId: 'v2', savedAt: '2026-01-20' };
+function setup(owner: boolean, schedule: object = off, nousDid = '', verified: string[] = []) {
+    const board = { id: 'project', owner, nousDid, revisionId: 'v2', savedAt: '2026-01-20' };
     const revisions = [true, false].map((complete, i) => ({
         ...example(complete), hash: 'private-hash', revisionId: i ? 'v1' : 'v2', savedAt: board.savedAt,
     }));
-    const api = vi.fn().mockResolvedValueOnce(Response.json({ boards: [board], nous: [] }))
+    const api = vi.fn().mockResolvedValueOnce(Response.json({ boards: [board], nous: verified }))
         .mockResolvedValueOnce(Response.json({ board, revisions, schedule, readers: owner ? ['did:reader'] : [] }));
     vi.stubGlobal('fetch', api);
     render(<ProjectBoard />);
@@ -249,4 +249,29 @@ test('P-GREV-02 missing weekday readings suppress the shift', async () => {
     setup(false, { ...running, result: { ...running.result, counts: [120, 119], peaks: [16, null] } });
     await screen.findByText(/119\/120 weekday hours/);
     expect(screen.queryByText(/Weekday peak moved/)).toBeNull();
+});
+
+test('only the owner with a currently verified project Nous can start EIA research', async () => {
+    const did = 'did:noesis:nous:researcher';
+    const api = setup(true, off, did, [did]);
+    api.mockResolvedValueOnce(new Response(null, { status: 409 }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Start Nous EIA research' }));
+    expect(JSON.parse(api.mock.calls[2][1].body)).toEqual({
+        enabled: true, mode: 'nous_eia', revisionId: 'v2',
+    });
+    await screen.findByRole('alert');
+});
+
+test('readers can see who runs the review without changing the schedule', async () => {
+    const did = 'did:noesis:nous:researcher';
+    setup(false, { ...running, mode: 'nous_eia' }, did, []);
+    await screen.findByText(/assigned Nous fetches/);
+    expect(screen.queryByRole('button', { name: 'Start Nous EIA research' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Pause weekly review' })).toBeNull();
+});
+
+test('an unverified project Nous cannot be granted automated saves from Projects', async () => {
+    setup(true, off, 'did:noesis:nous:unverified');
+    await screen.findByRole('button', { name: 'Start weekly review' });
+    expect(screen.queryByRole('button', { name: 'Start Nous EIA research' })).toBeNull();
 });

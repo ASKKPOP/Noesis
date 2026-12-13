@@ -359,6 +359,7 @@ pub struct Brain {
     pub(crate) ballots: Mutex<crate::reveal::Ballots>,
     /// The mind's background steps still running (`mind.rs`).
     pub background: Mutex<Vec<tokio::task::JoinHandle<()>>>,
+    pub(crate) eia_poll: Arc<tokio::sync::Mutex<crate::autonomy_research::eia::Poll>>,
     /// The Nous's hooks (D-MIND-11), from `NOUS_HOME/hooks.json`; none without a valid file.
     pub hooks: std::sync::OnceLock<crate::hooks::HookEngine>,
     /// The tools the Nous may use (`tool_loop.rs`); none, no tool cycle.
@@ -416,6 +417,7 @@ impl Brain {
             property_enabled: AtomicBool::new(std::env::var("BRAIN_PROPERTY_CYCLE").is_ok_and(|v| v.trim().to_lowercase() == "on")),
             ballots: Mutex::new(crate::reveal::Ballots::open(settings.data_dir.as_deref())),
             background: Mutex::new(Vec::new()),
+            eia_poll: Default::default(),
             hooks: std::sync::OnceLock::new(),
             tools: std::sync::OnceLock::new(),
             grid: std::sync::OnceLock::new(),

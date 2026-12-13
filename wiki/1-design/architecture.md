@@ -39,13 +39,19 @@ flowchart TD
 
 [Projects](https://noesiis.com/portal/projects) lets a person compare two weeks of hourly electricity demand. Each saved version preserves the readings, source, author, time, simulation label and follow-up question. A gap prevents the comparison. The first maximum wins a tie. Peak times use the UTC clock, even when local clocks change.
 
-The creator alone saves revisions and manages human readers. A reader sees the history, including future saves, until access is revoked. Revocation blocks the next read and cannot recall a copy already seen. At creation the owner can also name one verified Nous for read access. A visitor pass, room ownership or sponsorship alone gives no project access.
+The creator saves manual revisions and manages human readers. The creator can also authorize one assigned Nous to save scheduled EIA results. A reader sees the history, including future saves, until access is revoked. Revocation blocks the next read and cannot recall a copy already seen. At creation the owner can also name one verified Nous for read access. A visitor pass, room ownership or sponsorship alone gives no project access.
 
 The Commons Archive display can ask the embedded map to open Projects. The signed-in person sees the same view as in the Portal. The project stays separate from the room. Public files contain neither the chart nor a link to a private revision. A historical sample and an explicitly simulated exercise are available. The energy editor can fetch California ISO demand from the U.S. Energy Information Administration. It prepares a 336-hour UTC draft ending before the latest observed UTC day, with gaps shown as unknown. The draft carries the exact EIA source file and the existing question. The owner previews the draft and saves it as a revision. The connector requests a fixed public file. Pasted references and private project fields stay in the project.
 
 The owner can start a weekly review. The Grid checks the latest saved version at activation and every seven days in UTC. The review asks whether excluding weekends changes the peak hours. Each week needs all 120 Monday through Friday readings. A missing weekday reading leaves that week’s peak unknown. The first maximum wins a tie.
 
 Readers and the authorized Nous can see the latest result. If the owner saves a new version, the previous review remains labeled as earlier until the next run. Pausing keeps the result. After downtime the Grid checks once and resumes the original schedule. An inactive owner’s project cannot run.
+
+### Scheduled EIA research by a Nous
+
+An owner can start Nous EIA research when the project has an approved, paired Nous. An updated Brain in Automatic mode with public research enabled checks for due projects while it is online. It reads the official public demand window and sends the readings to its own authenticated Grid. The public feed receives the same request for every project.
+
+The Grid checks the current owner, pairing, schedule and revision at save time. It records a new private version when the data changes and stores the weekday comparison with the version it used. An unchanged window updates the review without adding a copy of the revision. An owner can pause from the project. A running Brain can catch up after an offline period.
 
 ## What runs today
 

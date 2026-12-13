@@ -162,6 +162,13 @@ impl Autonomy {
         Some(outcome)
     }
 
+    pub(crate) fn scheduled_research_revision(&self) -> Option<u64> {
+        let policy = self.policy()?;
+        (policy.configured && !policy.paused && policy.mode == Mode::Automatic
+            && Self::research_enabled(&policy))
+            .then_some(policy.revision)
+    }
+
     pub fn public_research_enabled(&self) -> bool {
         self.policy()
             .is_some_and(|policy| Self::research_enabled(&policy))

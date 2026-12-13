@@ -4,14 +4,19 @@ import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 import type { GridServices } from '../server.js';
 import { COOKIE_NAME, verifySession } from '../portal/auth.js';
 import { HUMAN_DID_RE, NOUS_EXISTENCE_DID_RE } from '../../util/id-patterns.js';
+import { verifyJwtWith } from '../../crypto/suite.js';
+import { brainBearerKeyring } from '../brain-bearer-key.js';
+import { decideEiaRun, eiaSeries, isEiaSource, parseEiaSubmission } from '../../project-eia.js';
+import { review } from '../../project-review.js';
 import { changeSchedule, lockSchedule } from '../../project-schedule.js';
-import { type Board, canRead, changeReaders, makeRevision, parseSave } from '../../project-boards.js';
+import { type Board, buildRevision, canRead, changeReaders, makeRevision, parseSave } from '../../project-boards.js';
 
 // A claim alone is self-service. A private board needs the approved sponsor, a live
 // pairing and the registered Brain key. Recheck all three on every Brain read.
-async function pairs(db: PoolConnection, grid: string, did: string, brain: boolean) {
+async function pairs(db: PoolConnection, grid: string, did: string, brain: boolean, lock?: Board) {
     const [rows] = await db.execute<RowDataPacket[]>(`
-        SELECT DISTINCT r.registrant_did AS ownerDid, r.nous_did AS nousDid
+        SELECT ${lock ? '' : 'DISTINCT'} r.registrant_did AS ownerDid, r.nous_did AS nousDid
+        ${lock ? ', c.civic_did, t.public_key_jwk, t.pq_public_key_jwk, t.pq_rebind_kid' : ''}
         FROM nous_registrations r
         JOIN nous_sponsors s ON s.grid_name = r.target_grid AND BINARY s.human_did = r.registrant_did
             AND BINARY s.nous_did = r.nous_did
@@ -23,8 +28,27 @@ async function pairs(db: PoolConnection, grid: string, did: string, brain: boole
         JOIN human_users h ON h.grid_name = r.target_grid AND BINARY h.did = r.registrant_did
             AND h.banned = 0 AND h.frozen = 0
         WHERE r.target_grid = ? AND r.status = 'approved' AND r.nous_type = 'A'
-            AND BINARY ${brain ? 'r.nous_did' : 'r.registrant_did'} = ?`, [grid, did]);
+            AND BINARY ${brain ? 'r.nous_did' : 'r.registrant_did'} = ?
+        ${lock ? 'AND BINARY r.registrant_did = ? AND BINARY r.nous_did = ? FOR SHARE' : ''}`,
+        lock ? [grid, did, lock.ownerDid, lock.nousDid] : [grid, did]);
     return rows.filter(row => NOUS_EXISTENCE_DID_RE.test(row.nousDid));
+}
+
+async function verifyLockedBrain(row: RowDataPacket, authorization: string | undefined, board: Board, civicDid: string) {
+    if (!authorization?.startsWith('Bearer ') || row.civic_did !== civicDid) return false;
+    try {
+        const decode = (jwk: unknown) => typeof jwk === 'string' ? JSON.parse(jwk) : jwk;
+        const held = await brainBearerKeyring({
+            publicKeyJwk: decode(row.public_key_jwk),
+            pqPublicKeyJwk: decode(row.pq_public_key_jwk),
+            pqRebindKid: row.pq_rebind_kid,
+        });
+        if (!held) return false;
+        const { payload } = await verifyJwtWith(held, authorization.slice('Bearer '.length));
+        return payload.iss === board.nousDid && payload.sub === civicDid;
+    } catch {
+        return false;
+    }
 }
 
 async function activeHuman(db: PoolConnection, grid: string, did: string): Promise<boolean> {
@@ -42,11 +66,14 @@ export function registerProjectBoardRoutes(app: FastifyInstance, services: GridS
     const portal = '/api/v1/portal/project-boards';
     const schedulePath = portal + '/:id/schedule';
     const brainPath = '/api/v1/project-boards';
+    const eiaPath = brainPath + '/:id/eia';
 
     async function handle(req: FastifyRequest, reply: FastifyReply) {
         reply.header('Cache-Control', 'private, no-store');
         const fail = (status: number, error: string) => reply.code(status).send({ error });
         const brain = req.routeOptions.url?.startsWith(brainPath) === true;
+        const eiaWrite = req.routeOptions.url === eiaPath;
+        if (eiaWrite && grid !== 'genesis') return fail(404, 'board_not_found');
         const ctx = req.didContext;
         const did = brain ? ctx?.operatorDid : ctx?.did;
         if (!did || (brain ? ctx?.tier !== 'civic_member' || !NOUS_EXISTENCE_DID_RE.test(did) || !services.civicDidStore
@@ -66,13 +93,24 @@ export function registerProjectBoardRoutes(app: FastifyInstance, services: GridS
             if (req.method === 'GET' || req.method === 'HEAD') {
                 const verified = await pairs(db, grid, did, brain);
                 const [rows] = await db.execute<(Board & RowDataPacket)[]>(
-                    `SELECT id, ownerDid, nousDid, readers, revisionId, savedAt FROM project_boards
-                     WHERE grid_name = ? AND ${id !== undefined ? 'id = ?' : brain
-                        ? 'nousDid = ?' : '(ownerDid = ? OR JSON_CONTAINS(readers, JSON_QUOTE(?)))'}
-                     ORDER BY savedAt DESC`, id !== undefined ? [grid, id] : brain ? [grid, did] : [grid, did, did]);
+                    `SELECT b.id, b.ownerDid, b.nousDid, b.readers, b.revisionId, b.savedAt,
+                            s.researchMode, s.researchNextRun, s.researchGrantId, s.nextRun
+                     FROM project_boards b
+                     LEFT JOIN project_board_schedules s ON s.grid_name = b.grid_name AND s.board_id = b.id
+                     WHERE b.grid_name = ? AND ${id !== undefined ? 'b.id = ?' : brain
+                        ? 'b.nousDid = ?' : '(b.ownerDid = ? OR JSON_CONTAINS(b.readers, JSON_QUOTE(?)))'}
+                     ORDER BY b.savedAt DESC`, id !== undefined ? [grid, id] : brain ? [grid, did] : [grid, did, did]);
                 const visible = rows.filter(b => canRead(b, did, brain && verified.some(p => p.ownerDid === b.ownerDid)));
                 if (id === undefined) return {
-                    boards: visible.map(b => summary(b, did)), nous: brain ? [] : verified.map(r => r.nousDid),
+                    boards: visible.map(b => brain ? {
+                        ...summary(b, did),
+                        schedule: {
+                            mode: b.researchMode ?? 'saved',
+                            nextRun: (b.researchMode === 'nous_eia' ? b.researchNextRun : b.nextRun) ?? null,
+                            grantId: b.researchGrantId ?? null,
+                        },
+                    } : summary(b, did)),
+                    nous: brain ? [] : verified.map(r => r.nousDid),
                 };
                 const board = visible[0];
                 if (!board) return fail(404, 'board_not_found');
@@ -80,10 +118,12 @@ export function registerProjectBoardRoutes(app: FastifyInstance, services: GridS
                     'SELECT revision FROM project_board_revisions WHERE grid_name = ? AND board_id = ? ORDER BY seq DESC',
                     [grid, id]);
                 const [rowsDue] = await db.execute<RowDataPacket[]>(
-                    'SELECT nextRun, lastRun, result FROM project_board_schedules WHERE grid_name = ? AND board_id = ?',
+                    'SELECT lastRun, result FROM project_board_schedules WHERE grid_name = ? AND board_id = ?',
                     [grid, id]);
-                const { nextRun = null, lastRun = null, result = null } = rowsDue[0] ?? {};
-                return { schedule: { enabled: nextRun !== null, nextRun, lastRun, result },
+                const { lastRun = null, result = null } = rowsDue[0] ?? {};
+                const mode = board.researchMode ?? 'saved';
+                const nextRun = (mode === 'nous_eia' ? board.researchNextRun : board.nextRun) ?? null;
+                return { schedule: { enabled: nextRun !== null, mode, nextRun, lastRun, result },
                     board: summary(board, did), revisions: history.map(row => JSON.parse(row.revision)),
                     readers: board.ownerDid === did ? board.readers : [] };
             }
@@ -96,21 +136,71 @@ export function registerProjectBoardRoutes(app: FastifyInstance, services: GridS
                 const [rows] = await db.execute<(Board & RowDataPacket)[]>(
                     'SELECT * FROM project_boards WHERE grid_name = ? AND id = ? FOR UPDATE', [grid, boardId]);
                 board = rows[0];
-                if (!board || board.ownerDid !== did) return fail(404, 'board_not_found');
+                if (!board || (eiaWrite ? board.nousDid : board.ownerDid) !== did) return fail(404, 'board_not_found');
             }
+            if (board && eiaWrite) {
+                const now = Date.now();
+                const input = parseEiaSubmission(req.body, now);
+                if (!input) return fail(400, 'invalid_eia_result');
+                const schedule = await lockSchedule(db, grid, boardId, board.ownerDid);
+                const [pair] = await pairs(db, grid, did, true, board);
+                if (!pair || !ctx || !await verifyLockedBrain(pair, req.headers.authorization, board, ctx.did))
+                    return fail(404, 'board_not_found');
+
+                const [history] = await db.execute<RowDataPacket[]>(
+                    'SELECT revision FROM project_board_revisions WHERE grid_name = ? AND board_id = ? ORDER BY seq DESC LIMIT 1',
+                    [grid, boardId]);
+                const head = JSON.parse(history[0].revision) as ReturnType<typeof buildRevision>;
+                if (head.revisionId !== board.revisionId) throw new Error('Revision mismatch');
+                const prior = head.series === eiaSeries && !head.isSimulation && isEiaSource(head.sourceUrl);
+                const next = decideEiaRun({
+                    ...schedule, revisionId: board.revisionId, previousStartUtc: prior ? head.startUtc : undefined,
+                }, input, now);
+                if (!next) return fail(409, 'schedule_or_revision_changed');
+
+                const changed = !prior || head.startUtc !== input.startUtc || head.sourceUrl !== input.sourceUrl
+                    || input.values.some((value, i) => value !== head.values[i]);
+                const revision = changed ? buildRevision(did, {
+                    ...input, nousDid: board.nousDid, series: eiaSeries, isSimulation: false, nextQuestion: head.nextQuestion,
+                }) : head;
+                if (changed) {
+                    await db.execute('UPDATE project_boards SET revisionId = ?, savedAt = ? WHERE grid_name = ? AND id = ?',
+                        [revision.revisionId, revision.savedAt, grid, boardId]);
+                    await db.execute('INSERT INTO project_board_revisions (grid_name, board_id, revision) VALUES (?, ?, ?)',
+                        [grid, boardId, JSON.stringify(revision)]);
+                }
+                await db.execute(
+                    'UPDATE project_board_schedules SET researchNextRun = ?, lastRun = ?, result = ? WHERE grid_name = ? AND board_id = ?',
+                    [next, new Date(now).toISOString(), JSON.stringify(review(revision)), grid, boardId]);
+                await db.commit();
+                committed = true;
+                return { id: boardId, revisionId: revision.revisionId, changed };
+            }
+
             if (board && req.routeOptions.url === schedulePath) {
-                const body = req.body as { enabled?: unknown; revisionId?: unknown } | null;
-                if (typeof body?.enabled !== 'boolean' || typeof body.revisionId !== 'string')
+                const body = req.body as { enabled?: unknown; revisionId?: unknown; mode?: unknown } | null;
+                if (typeof body?.enabled !== 'boolean' || typeof body.revisionId !== 'string'
+                    || (body.mode !== undefined && body.mode !== 'saved' && body.mode !== 'nous_eia'))
                     return fail(400, 'invalid_schedule');
-                const { active, nextRun } = await lockSchedule(db, grid, boardId, board.ownerDid);
-                const change = changeSchedule(nextRun, board,
-                    { did, active, revisionId: body.revisionId, enabled: body.enabled }, Date.now());
+                const current = await lockSchedule(db, grid, boardId, board.ownerDid);
+                const mode = body.enabled ? body.mode ?? 'saved' : current.mode;
+                const sameMode = mode === current.mode;
+                const change = changeSchedule(sameMode ? current.nextRun : null, board,
+                    { did, active: current.active, revisionId: body.revisionId, enabled: body.enabled }, Date.now());
                 if (typeof change === 'string')
                     return fail(change === 'stale_parent' ? 409 : change === 'inactive_account' ? 403 : 404, change);
-                const next = change.nextRun;
+                if (body.enabled && mode === 'nous_eia'
+                    && (grid !== 'genesis' || !board.nousDid || !(await pairs(db, grid, did, false, board)).length))
+                    return fail(403, 'not_your_nous');
+                const grant = body.enabled && mode === 'nous_eia'
+                    ? (sameMode ? current.grantId : null) ?? randomUUID() : null;
+                const next = mode === 'saved' ? change.nextRun : null;
+                const researchNext = mode === 'nous_eia' ? change.nextRun : null;
                 await db.execute(`
-                    INSERT INTO project_board_schedules (grid_name, board_id, nextRun) VALUES (?, ?, ?)
-                    ON DUPLICATE KEY UPDATE nextRun = ?`, [grid, boardId, next, next]);
+                    INSERT INTO project_board_schedules (grid_name, board_id, nextRun, researchMode, researchGrantId, researchNextRun)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    ON DUPLICATE KEY UPDATE nextRun = ?, researchMode = ?, researchGrantId = ?, researchNextRun = ?`,
+                    [grid, boardId, next, mode, grant, researchNext, next, mode, grant, researchNext]);
                 await db.commit();
                 committed = true;
                 return { ok: true };
@@ -164,4 +254,5 @@ export function registerProjectBoardRoutes(app: FastifyInstance, services: GridS
     app.post(schedulePath, handle);
     app.get(brainPath, handle);
     app.get(brainPath + '/:id', handle);
+    app.post(eiaPath, handle);
 }

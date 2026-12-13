@@ -149,6 +149,7 @@ export const ROUTE_DID_POLICY: Readonly<Record<string, RouteDIDPolicy>> = Object
     'POST /api/v1/portal/project-boards/:id/schedule': 'portal_session_required',
     'GET /api/v1/project-boards': 'civic_did_required',
     'GET /api/v1/project-boards/:id': 'civic_did_required',
+    'POST /api/v1/project-boards/:id/eia': 'civic_did_required',
 
     // Traffic counts for the live view (operator 2026-11-30): signed-in people only, counts only
     'GET /api/v1/portal/traffic': 'portal_session_required',

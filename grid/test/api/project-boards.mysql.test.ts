@@ -79,10 +79,10 @@ it.runIf(process.env.BOARD_MYSQL_TEST === '1')('private board lifecycle through 
         expect(shared.json().readers).toEqual([]);
         expect((await get(theirs)).json().boards[0].owner).toBe(false);
         expect((await post(theirs, { did: owner, grant: true }, portal + path + '/readers')).statusCode).toBe(404);
-        const schedule = (enabled: boolean, head = revisionId, user = mine) =>
-            post(user, { enabled, revisionId: head }, portal + path + '/schedule');
+        const schedule = (enabled: boolean, head = revisionId, user = mine, mode?: string) =>
+            post(user, { enabled, revisionId: head, mode }, portal + path + '/schedule');
         const details = async () => (await get(mine, path)).json().schedule;
-        expect(shared.json().schedule).toEqual({ enabled: false, nextRun: null, lastRun: null, result: null });
+        expect(shared.json().schedule).toEqual({ enabled: false, mode: 'saved', nextRun: null, lastRun: null, result: null });
         expect((await schedule(true, revisionId, theirs)).statusCode).toBe(404);
         expect((await post(mine, { enabled: 'yes', revisionId }, portal + path + '/schedule')).statusCode).toBe(400);
         expect((await schedule(true)).statusCode).toBe(200);
@@ -96,7 +96,7 @@ it.runIf(process.env.BOARD_MYSQL_TEST === '1')('private board lifecycle through 
         expect(await runDueReviews(pool, gridName, due - 1)).toBe(0);
         const race = await Promise.all([runDueReviews(pool, gridName, due), runDueReviews(pool, gridName, due)]);
         expect(race.sort()).toEqual([0, 1]);
-        const completed = { enabled: true, lastRun: first.nextRun, nextRun: new Date(due + week).toISOString(),
+        const completed = { enabled: true, mode: 'saved', lastRun: first.nextRun, nextRun: new Date(due + week).toISOString(),
             result: { revisionId, counts: [120, 120], peaks: [0, 168], isSimulation: true } };
         expect(await details()).toEqual(completed);
         expect((await readBrain(path)).json().schedule).toEqual(completed);
@@ -129,11 +129,69 @@ it.runIf(process.env.BOARD_MYSQL_TEST === '1')('private board lifecycle through 
         expect(await runDueReviews(pool, gridName, due + 5 * week)).toBe(0);
         expect(await details()).toEqual({ ...latest, enabled: false, nextRun: null });
         expect((await get(mine, path)).json().revisions).toEqual(revisions);
+        const eia = {
+            parentId: head, startUtc: '2024-03-04T00:00:00Z',
+            sourceUrl: 'https://www.eia.gov/electricity/gridmonitor/sixMonthFiles/EIA930_BALANCE_2024_Jan_Jun.csv',
+            values: Array(336).fill(9),
+        };
+        const eiaReq = (payload: object, target = path) => app.inject({
+            method: 'POST', url: brain + target + '/eia', payload, headers: { authorization: 'Bearer ' + jwt },
+        });
+        const research = async () => (await readBrain('')).json().boards.find(b => b.id === id).schedule;
+        const revealDue = async () => {
+            const slot = new Date(Date.now() - 1000).toISOString();
+            await db.execute('UPDATE project_board_schedules SET researchNextRun = ? WHERE grid_name = ? AND board_id = ?',
+                [slot, gridName, id]);
+            return slot;
+        };
+        expect((await post(mine, { enabled: true, revisionId: solo.json().revisionId, mode: 'nous_eia' },
+            portal + '/' + solo.json().id + '/schedule')).statusCode).toBe(403);
+        expect((await schedule(true, head, theirs, 'nous_eia')).statusCode).toBe(404);
+        expect((await schedule(true, head, mine, 'nous_eia')).statusCode).toBe(200);
+        const armed = await research();
+        expect(armed).toEqual({ mode: 'nous_eia', nextRun: expect.any(String), grantId: expect.any(String) });
+        expect((await schedule(true, head, mine, 'nous_eia')).statusCode).toBe(200);
+        expect(await research()).toEqual(armed);
+        expect(await runDueReviews(pool, gridName, Date.now() + week)).toBe(0);
+
+        expect((await schedule(false, head)).statusCode).toBe(200);
+        const submission = { ...eia, nextRun: armed.nextRun, grantId: armed.grantId };
+        expect((await eiaReq(submission)).statusCode).toBe(409);
+        expect((await schedule(true, head, mine, 'nous_eia')).statusCode).toBe(200);
+        expect((await research()).grantId).not.toBe(armed.grantId);
+        const start = await revealDue();
+        const live = { ...submission, ...(await research()) };
+        const active = { ...submission, nextRun: live.nextRun, grantId: live.grantId };
+        expect((await eiaReq({ ...active, grantId: armed.grantId })).statusCode).toBe(409);
+        expect((await eiaReq({ ...active, parentId: revisionId })).statusCode).toBe(409);
+        expect((await eiaReq({ ...active, sourceUrl: eia.sourceUrl + '?extra=value' })).statusCode).toBe(400);
+        expect((await eiaReq(active, '/' + solo.json().id)).statusCode).toBe(404);
+        expect((await post(mine, active, brain + path + '/eia')).statusCode).toBe(401);
+        await db.execute('DELETE FROM nous_sponsors WHERE human_did = ?', [owner]);
+        expect((await eiaReq(active)).statusCode).toBe(404);
+        await db.execute('INSERT INTO nous_sponsors VALUES (?, ?, ?, 0)', [gridName, owner, nous]);
+        const attempts = await Promise.all([eiaReq(active), eiaReq(active)]);
+        expect(attempts.map(result => result.statusCode).sort(), attempts.map(result => result.body).join(', ')).toEqual([200, 409]);
+        const imported = attempts.find(result => result.statusCode === 200)?.json();
+        expect(imported).toMatchObject({ id, revisionId: expect.any(String), changed: true });
+        const withEia = (await get(mine, path)).json();
+        expect(withEia.revisions).toHaveLength(3);
+        expect(withEia.revisions[0]).toMatchObject({ revisionId: imported.revisionId, parentId: head, authorDid: nous,
+            sourceUrl: eia.sourceUrl, values: eia.values, isSimulation: false, nextQuestion: revisions[0].nextQuestion });
+        expect(withEia.revisions.slice(1)).toEqual(revisions);
+        expect(withEia.schedule.result).toMatchObject({ revisionId: imported.revisionId, counts: [120, 120], isSimulation: false });
+        expect(withEia.schedule.nextRun).toBe(new Date(Date.parse(start) + week).toISOString());
+
+        const current = { ...active, parentId: imported.revisionId, nextRun: await revealDue() };
+        expect((await eiaReq({ ...current, startUtc: '2024-03-03T00:00:00Z' })).statusCode).toBe(409);
+        expect((await eiaReq(current)).json()).toEqual({ id, revisionId: imported.revisionId, changed: false });
+        expect((await get(mine, path)).json().revisions).toEqual(withEia.revisions);
+
         // A malformed head must not block another due board, even if it sorts first.
         const soloId = solo.json().id;
         const damaged = [soloId, id].sort()[0];
         const healthy = damaged === id ? soloId : id;
-        expect((await schedule(true, head)).statusCode).toBe(200);
+        expect((await schedule(true, imported.revisionId)).statusCode).toBe(200);
         const activate = await post(mine, { enabled: true, revisionId: solo.json().revisionId },
             portal + '/' + soloId + '/schedule');
         expect(activate.statusCode).toBe(200);
