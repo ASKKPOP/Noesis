@@ -7,7 +7,8 @@ import { cleanup, render, screen } from '@testing-library/react';
 
 vi.mock('@/lib/border-cookies', () => ({ borderCookieHeaders: async () => ({ Cookie: 'noesis_pass=p1' }) }));
 
-import PolisPage, { resolvePolisTab } from './page';
+import PolisPage from './page';
+import { resolvePolisTab } from './tab';
 
 function stubGrid(routes: Record<string, { status: number; body: unknown }>) {
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {

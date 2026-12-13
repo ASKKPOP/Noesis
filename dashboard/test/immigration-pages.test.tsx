@@ -13,8 +13,9 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { SWRConfig } from 'swr';
 
 vi.mock('@/lib/border-cookies', () => ({ borderCookieHeaders: async () => ({ Cookie: 'noesis_pass=p1' }) }));
+let query = 'nous=sophia';
 vi.mock('next/navigation', () => ({
-    useSearchParams: () => new URLSearchParams('nous=sophia'),
+    useSearchParams: () => new URLSearchParams(query),
     useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
     usePathname: () => '/',
 }));
@@ -52,6 +53,7 @@ function fakeGrid(mode: Mode, bodies: Record<string, unknown>): void {
 }
 
 beforeEach(() => {
+    query = 'nous=sophia';
     calls.length = 0;
     Element.prototype.scrollIntoView = vi.fn(); // jsdom has none (chat's ConversationPane scrolls)
 });
@@ -75,7 +77,7 @@ describe('server pages', () => {
         { name: 'portal/marketplace', bodies: MARKET, render: async () => (await import('@/app/portal/marketplace/page')).default(), data: 'Copper Lamp' },
         { name: 'portal/nous/[civic_did_hash]', bodies: PROFILE, render: async () => (await import('@/app/portal/nous/[civic_did_hash]/page')).default({ params: Promise.resolve({ civic_did_hash: 'h1' }) }), data: 'Sophia Test' },
         { name: 'portal/civic-map/zone/[zone_id]', bodies: ZONE, render: async () => (await import('@/app/portal/civic-map/zone/[zone_id]/page')).default({ params: Promise.resolve({ zone_id: 'business' }) }), data: 'Where trade happens' },
-        { name: 'portal/polis', bodies: BILLS, render: async () => (await import('@/app/portal/polis/page')).default(), data: 'Clean Air Bill' },
+        { name: 'portal/polis', bodies: BILLS, render: async () => (await import('@/app/portal/polis/page')).default({}), data: 'Clean Air Bill' },
         { name: 'portal/polis/[bill_id]', bodies: BILL, render: async () => (await import('@/app/portal/polis/[bill_id]/page')).default({ params: Promise.resolve({ bill_id: 'b1' }) }), data: 'Clean Air Bill' },
         { name: 'grid', bodies: REGIONS, render: async () => (await import('@/app/grid/page')).default(), data: 'grid client' },
         { name: 'grid/replay', bodies: REGIONS, render: async () => (await import('@/app/grid/replay/page')).default(), data: 'replay client' },
@@ -198,7 +200,7 @@ describe('client pages', () => {
         {
             name: 'portal/community (leaderboard tab)',
             bodies: { '/api/v1/portal/community/leaderboard': { entries: [{ did: 'did:noesis:a', eth_address: null, ousia: 5, created_at: '', nous_name: 'Zed', nous_did: null, nous_score: 1 }] } },
-            ui: async () => { const { CommunityView } = await import('@/app/portal/community/page'); return <CommunityView initialTab="leaderboard" />; },
+            ui: async () => { query = 'tab=leaderboard'; const { default: CommunityPage } = await import('@/app/portal/community/page'); return <CommunityPage />; },
             data: /Zed/, credentials: '/api/v1/portal/community/leaderboard',
         },
         {
