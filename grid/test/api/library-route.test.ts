@@ -297,3 +297,80 @@ describe('POST /api/v1/library/curators/pay — each curator receives the pay', 
         await a.close();
     });
 });
+
+/**
+ * Regression (2026-12-13, P-LIB-CURATOR-01/02): listCurators() previously omitted `term_end_tick > ?`,
+ * so expired curators were still listed and paid, and a frozen/revoked expired curator permanently
+ * DoSed payroll for active curators.
+ */
+describe('Library curator term-expiry filter (P-LIB-CURATOR-01/02)', () => {
+    const BOB = 'did:civic:noesis:bob';
+    interface CuratorRec { curator_civic_did: string; term_start_tick: number; term_end_tick: number; status: 'active' | 'expired'; }
+    function termAwareApp(opts: { curators: CuratorRec[]; currentTick: number; treasury: bigint; frozen?: string[] }) {
+        const db = makeAccountsPool({
+            otherQuery: (sql, params) => {
+                if (/FROM library_curators/i.test(sql)) {
+                    const hasTermFilter = /term_end_tick\s*>\s*\?/i.test(sql);
+                    const tickParam = hasTermFilter ? Number((params ?? [])[1]) : -Infinity;
+                    const rows = opts.curators.filter((c) => c.status === 'active' && (!hasTermFilter || c.term_end_tick > tickParam));
+                    return [rows as unknown as RowDataPacket[], {}];
+                }
+                return [[], {}];
+            },
+        });
+        db.seedTreasury(opts.treasury);
+        const audit = new AuditChain();
+        const services = {
+            gridName: 'genesis',
+            currentTick: () => opts.currentTick,
+            pool: db.pool,
+            audit,
+            civicDidStore: registry(opts.frozen ?? []),
+        } as unknown as GridServices;
+        const a = Fastify({ logger: false });
+        a.addHook('onRequest', async (req) => { req.didContext = govCtx(); });
+        registerLibraryRoutes(a, services);
+        return { a, db, audit };
+    }
+
+    it('excludes expired curators (currentTick >= term_end_tick) from GET /curators and never pays them', async () => {
+        const { a, db } = termAwareApp({
+            curators: [
+                { curator_civic_did: ALICE, term_start_tick: 1, term_end_tick: 100, status: 'active' },
+                { curator_civic_did: BOB, term_start_tick: 1, term_end_tick: 50, status: 'active' }, // expired at tick 50
+            ],
+            currentTick: 50,
+            treasury: 1000n,
+        });
+        const listRes = await a.inject({ method: 'GET', url: '/api/v1/library/curators' });
+        expect(listRes.statusCode).toBe(200);
+        expect(listRes.json().curators.map((c: { curator_civic_did: string }) => c.curator_civic_did)).toEqual([ALICE]);
+
+        const payRes = await a.inject({ method: 'POST', url: '/api/v1/library/curators/pay', payload: { rate_bios: '250' } });
+        expect(payRes.statusCode).toBe(200);
+        expect(payRes.json().paid).toBe(1);
+        expect(db.balanceOf(ALICE)).toBe(250n);
+        expect(db.balanceOf(BOB)).toBe(0n);
+        expect(db.treasuryOf()).toBe(750n);
+        await a.close();
+    });
+
+    it('a frozen/revoked expired curator does NOT block active curators from being paid', async () => {
+        const { a, db } = termAwareApp({
+            curators: [
+                { curator_civic_did: ALICE, term_start_tick: 10, term_end_tick: 200, status: 'active' },
+                { curator_civic_did: BOB, term_start_tick: 1, term_end_tick: 40, status: 'active' }, // expired & frozen
+            ],
+            currentTick: 50,
+            treasury: 1000n,
+            frozen: [BOB],
+        });
+        const payRes = await a.inject({ method: 'POST', url: '/api/v1/library/curators/pay', payload: { rate_bios: '300' } });
+        expect(payRes.statusCode).toBe(200);
+        expect(payRes.json().paid).toBe(1);
+        expect(db.balanceOf(ALICE)).toBe(300n);
+        expect(db.balanceOf(BOB)).toBe(0n);
+        expect(db.treasuryOf()).toBe(700n);
+        await a.close();
+    });
+});

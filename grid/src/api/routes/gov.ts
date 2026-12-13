@@ -143,6 +143,9 @@ export async function registerGovRoutes(
 
         const bill = await store.getBill(req.params.id);
         if (!bill) return reply.code(404).send({ error: 'bill_not_found' });
+        if (bill.status !== 'drafted' && bill.status !== 'cosponsored') {
+            return reply.code(422).send({ error: 'bill_not_open_for_cosponsor' });
+        }
         if (bill.author_civic_did === civicDid) return reply.code(422).send({ error: 'self_cosponsor' });
 
         const currentTick = tickFn();
@@ -312,6 +315,23 @@ export async function registerGovRoutes(
         }
         const bill = await store.getBill(body.bill_id);
         if (!bill) return reply.code(404).send({ error: 'bill_not_found' });
+        if (bill.status === 'enacted') return reply.code(409).send({ error: 'already_enacted' });
+        if (bill.status !== 'in_session' || !bill.proposal_id) {
+            return reply.code(422).send({ error: 'bill_not_eligible_for_enactment' });
+        }
+        const govProposalStore = services.governance?.store;
+        if (govProposalStore) {
+            const proposal = await govProposalStore.getProposal(bill.proposal_id);
+            if (!proposal || proposal.status !== 'tallied' || proposal.outcome !== 'passed') {
+                return reply.code(422).send({ error: 'proposal_not_passed' });
+            }
+        }
+        if (supersedes !== null) {
+            const oldLaw = await store.getLaw(supersedes);
+            if (!oldLaw || oldLaw.status !== 'active') {
+                return reply.code(422).send({ error: 'superseded_law_not_active' });
+            }
+        }
 
         const lawId = randomUUID();
         const currentTick = tickFn();
@@ -343,6 +363,8 @@ export async function registerGovRoutes(
         const law = await store.getLaw(req.params.id);
         if (!law) return reply.code(404).send({ error: 'law_not_found' });
         if (law.status !== 'active') return reply.code(422).send({ error: 'law_not_active' });
+        const repealingBill = await store.getBill(body.repealing_bill_id);
+        if (!repealingBill) return reply.code(404).send({ error: 'repealing_bill_not_found' });
 
         const currentTick = tickFn();
         await store.repealLaw({ law_id: req.params.id, repealing_bill_id: body.repealing_bill_id, repealed_at_tick: currentTick });
