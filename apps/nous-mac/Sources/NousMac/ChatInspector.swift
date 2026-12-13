@@ -1,9 +1,17 @@
 import SwiftUI
 
-/// The panel beside Chat: where the Nous runs, what it thinks with, what each reply carries,
-/// what it keeps, and what it is connected to. Reads only this Mac: the running Brain's local
-/// routes, the Rust core's reading of the configuration, and this app's settings.
+/// Restart the inspector's local reads on process changes. A reply from the old Brain
+/// must never replace a reading from its successor.
 struct ChatInspector: View {
+    @EnvironmentObject private var brain: BrainProcess
+    let draft: String?
+
+    var body: some View {
+        InspectorContent(draft: draft).id(brain.runningRecord?.startedAt)
+    }
+}
+
+private struct InspectorContent: View {
     @EnvironmentObject private var app: AppModel
     @EnvironmentObject private var brain: BrainProcess
     @EnvironmentObject private var viewer: ViewerModel
@@ -29,6 +37,11 @@ struct ChatInspector: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
+                if draft != nil {
+                    MyNousMonitor(state: state, memory: memory, wiki: wiki, inference: inference,
+                                   skillCount: homeSkills.filter { $0.enabled && $0.problem == nil }.count)
+                    Divider()
+                }
                 environment
                 Divider()
                 modelSection
@@ -53,12 +66,23 @@ struct ChatInspector: View {
         .background(Color(nsColor: .windowBackgroundColor))
         .task(id: brain.isRunning) {
             guard brain.isRunning else { state.clear(); memory.clear(); wiki.clear(); return }
-            async let a: Void = state.poll("/local/state", every: 3) { app.api }
-            async let b: Void = memory.poll("/local/memory/recent?limit=1", every: 5) { app.api }
-            async let c: Void = wiki.poll("/local/wiki/pages", every: 10) { app.api }
+            let api = BrainAPI(port: brain.runningRecord?.port ?? app.settings.httpPort, secret: app.secret)
+            async let a: Void = state.poll("/local/state", every: 3) { api }
+            async let b: Void = memory.poll("/local/memory/recent?limit=1", every: 5) { api }
+            async let c: Void = wiki.poll("/local/wiki/pages", every: 10) { api }
             _ = await (a, b, c)
         }
-        .task(id: app.settings.ollamaHost) { models = try? await LocalModels.installed(host: app.settings.ollamaHost) }
+        .task(id: app.settings.ollamaHost) {
+            let host = app.settings.ollamaHost
+            models = nil
+            while !Task.isCancelled {
+                let installed = try? await LocalModels.installed(host: host)
+                guard !Task.isCancelled else { return }
+                models = installed
+                guard draft != nil else { return }
+                try? await Task.sleep(for: .seconds(15))
+            }
+        }
         .task(id: "\(app.settings.brainProvider.rawValue)-\(brain.isRunning)") {
             savedBrainKeys = Set(BrainProvider.allCases.compactMap(\.apiKey).filter { $0.read() != nil })
         }
@@ -107,7 +131,7 @@ struct ChatInspector: View {
             if off > 0 { Text("\(off) off or invalid").font(.caption).foregroundStyle(.secondary) }
             Text("Names and descriptions sit in context; a skill's instructions load when \(app.nousName) uses it.")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            Button("Skills") { app.pane = .skills }.buttonStyle(.link)
+            Button("Skills") { app.openDetail(.skills) }.buttonStyle(.link)
         }
     }
 
@@ -156,12 +180,11 @@ struct ChatInspector: View {
 
     private var environment: some View {
         InspectorSection("Environment") {
-            Row(symbol: "laptopcomputer", title: "This Mac", detail: brain.isRunning ? "127.0.0.1:\(app.settings.httpPort)" : "Brain stopped",
+            Row(symbol: "laptopcomputer", title: "This Mac", detail: brain.isRunning ? "127.0.0.1:\(brain.runningRecord?.port ?? app.settings.httpPort)" : "Brain stopped",
                 dot: brain.isRunning ? .green : .secondary)
             Row(symbol: "brain", title: "Brain", detail: app.settings.managedBrainVersion.isEmpty ? "your folder" : app.settings.managedBrainVersion)
             Row(symbol: "person.text.rectangle", title: NousID.did(name: app.nousName, override: app.settings.environment["NOUS_DID"]) ?? "—", detail: "")
-            Row(symbol: "globe", title: "Grid", detail: app.settings.joinGrid ? host(app.settings.gridURL) : "not joined",
-                dot: app.settings.joinGrid ? .green : .secondary)
+            Row(symbol: "globe", title: "Grid setting", detail: app.settings.joinGrid ? host(app.settings.gridURL) : "off")
         }
     }
 
@@ -235,12 +258,12 @@ struct ChatInspector: View {
                 Text("Start the Brain to see what it keeps.").font(.callout).foregroundStyle(.secondary)
             } else {
                 let latest = memory.value?["memories"].items.first
-                Row(symbol: "tray.full", title: "Latest memory", detail: latest.map { "tick \($0["tick"].text)" } ?? "none yet")
+                Row(symbol: "tray.full", title: "Latest memory", detail: latest.map { "tick \($0["tick"].text)" } ?? (memory.value == nil ? "—" : "none yet"))
                 if let latest { Text(latest["content"].text).font(.caption).lineLimit(3).foregroundStyle(.secondary) }
                 Row(symbol: "book.closed", title: "Wiki pages", detail: wiki.value.map { $0["count"].text } ?? "—")
-                Text("Each exchange is kept as a memory. Memories and wiki pages are not read when the Nous answers in Chat.")
+                Text("The monitor reads recent memories on this Mac. The Brain can search memories when answering a question.")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                Button("Memory") { app.pane = .memory }.buttonStyle(.link)
+                Button("Memory") { app.openDetail(.memory) }.buttonStyle(.link)
             }
         }
     }
@@ -253,7 +276,7 @@ struct ChatInspector: View {
             }
             Row(symbol: "cpu", title: "Ollama", detail: models.map { "\($0.count) models" } ?? "not answering",
                 dot: models == nil ? .secondary : .green)
-            Row(symbol: "globe", title: "Grid", detail: app.settings.joinGrid ? "joins" : "off", dot: app.settings.joinGrid ? .green : .secondary)
+            Row(symbol: "globe", title: "Grid setting", detail: app.settings.joinGrid ? "joins" : "off")
             if showsExternalTools {
                 ForEach(connectorList) { c in
                     let missing = missingKeys.contains(c.name)
@@ -261,7 +284,7 @@ struct ChatInspector: View {
                         dot: missing ? coral : .green)
                 }
             }
-            Button("Connectors") { app.pane = .connectors }.buttonStyle(.link)
+            Button("Connectors") { app.openDetail(.connectors) }.buttonStyle(.link)
         }
     }
 
@@ -278,7 +301,7 @@ struct ChatInspector: View {
         }
     }
 
-    private func host(_ url: String) -> String { URL(string: url)?.host ?? url }
+    private func host(_ url: String) -> String { URL(string: url)?.host ?? "Unknown" }
 
     private func format(_ n: Int) -> String {
         n >= 1000 ? String(format: "%.1fK", Double(n) / 1000) : String(n)

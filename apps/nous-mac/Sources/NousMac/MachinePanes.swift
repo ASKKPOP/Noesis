@@ -10,8 +10,8 @@ struct LogsPane: View {
             HStack(spacing: 12) {
                 Text(brain.isRunning ? "Running (process \(String(brain.pid ?? 0)))" : app.settings.keepBrainRunning ? "Restarting" : "Stopped").font(.headline)
                 Spacer()
-                Button("Start") { app.startBrain() }.disabled(brain.isRunning).buttonStyle(.borderedProminent)
-                Button("Stop") { app.stopBrain() }.disabled(!brain.isRunning && !app.settings.keepBrainRunning)
+                Button("Start") { app.processButton(.start) }.disabled(brain.isRunning).buttonStyle(.borderedProminent)
+                Button("Stop") { app.processButton(.stop) }.disabled(!brain.isRunning && !app.settings.keepBrainRunning)
             }
             .padding(16)
             if let problem = app.startProblem {

@@ -70,7 +70,7 @@ struct RootView: View {
         case .chat: ChatPane()
         case .map: MapPane(browser: app.map)
         case .grid: GridAccessPane()
-        case .myNous: MyNousPane()
+        case .myNous: ChatPane()
         case .works: WorksPane()
         case .profile: ProfilePane()
         case .memory: MemoryPane()
@@ -101,10 +101,12 @@ private struct NousHeader: View {
                 Circle().fill(brain.isRunning ? Color.green : Color.secondary.opacity(0.5)).frame(width: 8, height: 8)
                 Text(brain.isRunning ? "Brain running" : app.settings.keepBrainRunning ? "Brain restarting" : "Brain stopped").font(.callout).foregroundStyle(.secondary)
                 Spacer()
-                if brain.isRunning || app.settings.keepBrainRunning {
-                    Button("Stop") { app.stopBrain() }.controlSize(.small)
+                if app.executingProcess != nil {
+                    ProgressView().controlSize(.small)
+                } else if brain.isRunning || app.settings.keepBrainRunning {
+                    Button("Stop") { app.processButton(.stop) }.controlSize(.small)
                 } else {
-                    Button("Start") { app.startBrain() }.controlSize(.small).buttonStyle(.borderedProminent)
+                    Button("Start") { app.processButton(.start) }.controlSize(.small).buttonStyle(.borderedProminent)
                 }
             }
             if let problem = app.startProblem {

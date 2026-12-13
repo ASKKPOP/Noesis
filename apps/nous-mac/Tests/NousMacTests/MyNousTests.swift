@@ -109,3 +109,38 @@ final class MyNousTests: XCTestCase {
         }
     }
 }
+
+extension MyNousTests {
+    // P-MYNCTRL-01
+    func testProcessConsent() async {
+        print("[P-MYNCTRL-01] seed=\(seed) sequences=\(runs)")
+        var random = HelpMenuTests.Gen(state: seed)
+        for _ in 0..<runs {
+            var consent = ProcessConsent()
+            var expected: ProcessCommand?
+            for _ in 0..<32 {
+                switch Int.random(in: 0...4, using: &random) {
+                case 0:
+                    XCTAssertEqual(consent.confirm(), expected)
+                    expected = nil
+                case 1:
+                    consent.cancel()
+                    expected = nil
+                default:
+                    let command = ProcessCommand.allCases.randomElement(using: &random)!
+                    consent.request(command)
+                    expected = expected ?? command
+                }
+                XCTAssertEqual(consent.pending, expected)
+            }
+        }
+    }
+
+    func testLocalCommands() async {
+        XCTAssertEqual(DesktopCommand.parse(" Please restart your Brain. "), .process(.restart))
+        XCTAssertEqual(DesktopCommand.parse("Open Grid Access"), .detail(.grid))
+        XCTAssertEqual(DesktopCommand.parse("Show my works"), .detail(.works))
+        XCTAssertNil(DesktopCommand.parse("Do not stop the Brain"))
+        XCTAssertNil(DesktopCommand.parse("Stop the Brain and delete all memories"))
+    }
+}

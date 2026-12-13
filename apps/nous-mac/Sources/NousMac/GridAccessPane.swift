@@ -92,7 +92,7 @@ struct GridAccessPane: View {
                 }
             }
             Section {
-                Button("Open My Nous") { app.pane = .myNous }
+                Button("Open My Nous") { app.openRegistration() }
             } header: {
                 Text("Registration")
             } footer: {

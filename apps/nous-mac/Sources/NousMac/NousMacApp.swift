@@ -92,8 +92,10 @@ private struct NousMenu: View {
         Divider()
         if brain.isRunning || app.settings.keepBrainRunning {
             Button("Stop \(app.nousName)") { app.stopBrain() }
+                .disabled(app.executingProcess != nil || app.consent.pending != nil)
         } else {
             Button("Start \(app.nousName)") { app.startBrain() }
+                .disabled(app.executingProcess != nil || app.consent.pending != nil)
         }
         Divider()
         Button(app.settings.keepNousRunningAfterQuit && brain.isRunning ? "Quit the App (\(app.nousName) keeps running)" : "Quit Nous") {
