@@ -52,6 +52,15 @@
 <body>
 <div class="wrap">
 <section>
+  <h2>13 December 2026 · Court Verdict Tally TOCTOU Fix &amp; SQL Guards (P-COURT-09..11)</h2>
+  <p>Class A (correctness-critical). Eliminated the TOCTOU race between <code>CourtService.maybeDecide()</code> and concurrent juror votes by locking <code>court_cases</code> and <code>court_jurors</code> (<code>FOR UPDATE</code>) inside <code>CourtStore.decide()</code>, recomputing <code>votes_cast</code>, <code>votes_for</code>, and <code>outcome</code> from locked juror rows, and enforcing <code>grid_name</code> and <code>vote_deadline</code> SQL guards in <code>CourtStore.castVote()</code> and <code>CourtStore.decide()</code>.</p>
+  <table><thead><tr><th>Property</th><th>TLC bounds and states</th><th>Lean theorem</th><th>Generated sequences × seeds</th><th>V-6 mutation caught</th></tr></thead><tbody>
+    <tr><td>P-COURT-09</td><td rowspan="3">3 jurors, 2 Grids (g1/g2), Deadline=2, MaxTick=3, MaxSteps=6, trial &amp; appeal, stuttering <code>Done</code> (no <code>-deadlock</code>). 28,368 generated / 3,400 distinct states × 2.</td><td><code>tally_faithful_on_decide</code>, <code>accepted_vote_counted_in_verdict</code>, <code>decided_immutable_under_decide</code>, <code>decided_immutable_under_vote</code></td><td rowspan="3">1,000 stateful concurrent sequences × 10 seeds (<code>20261213..20261222</code>) over real <code>CourtService</code> + <code>CourtStore</code> + <code>makePoliceDb()</code>.</td><td>Dropping <code>FOR UPDATE</code> in <code>CourtStore.decide()</code> triggered a lost-vote counterexample in 3 PBT tests (<code>expected +0 to be 1</code>).</td></tr>
+    <tr><td>P-COURT-10</td><td><code>cross_grid_vote_rejected</code>, <code>cross_grid_decide_rejected</code></td><td>Dropping <code>reqGrid ≠ s.gridName</code> in <code>castVoteStep</code> failed <code>lake build Verification.CourtVerdictTally</code> (4 unsolved goals).</td></tr>
+    <tr><td>P-COURT-11</td><td><code>post_deadline_vote_rejected</code>, <code>post_verdict_vote_rejected</code></td><td>Dropping <code>tick &lt; Deadline</code> in <code>CourtVerdictTally.tla</code> violated <code>DeadlineAndPostVerdictSafe</code> in TLC.</td></tr>
+  </tbody></table>
+</section>
+<section>
   <h2>12 December 2026 · Joined Grid Work Card evidence</h2>
   <p>Class A. Grid Access controls the Brain's destination. Grid-only Build and Test accept public evidence from that Grid and record a versioned receipt on the same card.</p>
   <table><thead><tr><th>Property</th><th>TLC bounds and states</th><th>Lean theorem</th><th>Generated sequences</th><th>Mutation caught</th></tr></thead><tbody>
