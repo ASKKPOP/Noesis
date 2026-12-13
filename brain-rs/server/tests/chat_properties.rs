@@ -627,7 +627,8 @@ fn p_discuss_01_advice_only() {
     let rt = rt();
     let tmp = tempfile::tempdir().unwrap();
     let stub = rt.block_on(Stub::start(&json!({})));
-    let app = brain(tmp.path(), &stub);
+    let mut app = brain(tmp.path(), &stub);
+    Arc::get_mut(&mut Arc::get_mut(&mut app).unwrap().brain).unwrap().llm.set_context(Some(32768));
     assert!(app.brain.home.set(noesis_brain::skills::Home {
         nous_md: "private-home-note".into(), skills: vec![],
     }).is_ok());
@@ -669,6 +670,7 @@ fn p_discuss_01_advice_only() {
                 prop_assert!(input.get("tools").is_none());
                 prop_assert!(input["messages"].as_array().unwrap().iter().all(|m| m["role"] == "user"));
                 prop_assert!(!input.to_string().contains("private-home-note"));
+                prop_assert_eq!(input["options"]["num_predict"].as_i64(), Some(8192));
                 prop_assert_eq!(input["think"].as_bool(), Some(true));
                 let prompt = input["messages"].to_string();
                 prop_assert!(prompt.contains("Kai") && prompt.contains(&word) && !prompt.contains("private-model"));

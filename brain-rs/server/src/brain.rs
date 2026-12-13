@@ -538,7 +538,11 @@ impl Brain {
         let fixed = chat::transcript(name, &visible, text);
         // Qwen3 can put unfinished analysis in the answer when its separate thinking channel is off.
         let qwen = matches!(&self.router().primary, Adapter::Ollama(o) if matches!(&o.model, Value::Str(m) if m == DEFAULT_MODEL));
-        let max_tokens = if qwen && self.router().window().unwrap_or(0) >= 8192 { 4096 } else { CHAT_MAX_TOKENS };
+        // Reasoning shares the output budget. Leave at least half the normal window for the conversation.
+        let max_tokens = match (qwen, self.router().window()) {
+            (true, Some(window)) => ((window / 2) as i64).clamp(CHAT_MAX_TOKENS, 8192),
+            _ => CHAT_MAX_TOKENS,
+        };
         visible.extend(self.chat_history(turns, &[&fixed], max_tokens).await);
         let prompt = chat::transcript(name, &visible, text);
         let options = Options {
