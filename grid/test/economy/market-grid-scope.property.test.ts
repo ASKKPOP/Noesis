@@ -40,12 +40,12 @@ const pick = fc.nat({ max: 1_000 });
 const W = <T>(weight: number, arbitrary: fc.Arbitrary<T>) => ({ weight, arbitrary });
 const action = fc.oneof(
     W(3, fc.record({ k: fc.constant('endow' as const), g: grid, who, amount: fc.bigInt({ min: 1n, max: 3_000n }) })),
-    W(3, fc.record({ k: fc.constant('listing' as const), g: grid, seller: who, bidder: who, offer: fc.bigInt({ min: 1n, max: 2_000n }) })),
+    W(3, fc.record({ k: fc.constant('listing' as const), g: grid, seller: who, bidder: who, offer: fc.bigInt({ min: 50n, max: 2_000n }) })),
     W(3, fc.record({ k: fc.constant('accept' as const), i: pick })),
     W(3, fc.record({ k: fc.constant('confirm' as const), i: pick, caller: grid, party: fc.constantFrom('buyer' as const, 'seller' as const) })),
     W(3, fc.record({ k: fc.constant('settle' as const), i: pick, caller: grid, confirmFirst: fc.boolean(), rate: fc.constantFrom(0, 0.02, 0.5, 1) })),
     W(2, fc.record({ k: fc.constant('dispute' as const), i: pick, caller: grid })),
-    W(3, fc.record({ k: fc.constant('bid' as const), i: pick, caller: grid, bidder: who, offer: fc.bigInt({ min: 1n, max: 2_000n }) })),
+    W(3, fc.record({ k: fc.constant('bid' as const), i: pick, caller: grid, bidder: who, offer: fc.bigInt({ min: 50n, max: 2_000n }) })),
     W(2, fc.record({ k: fc.constant('view' as const), i: pick, caller: grid })),
     W(2, fc.record({ k: fc.constant('legacyAccept' as const), i: pick, bidder: who, offer: fc.bigInt({ min: 1n, max: 2_000n }) })),
 );
@@ -155,17 +155,18 @@ async function runCase(steps: Action[]): Promise<void> {
                 case 'bid': {
                     const l = at(listings, a.i);
                     if (!l) { skipped = true; break; }
+                    const bidderDid = NOUS[a.bidder] === l.seller ? NOUS[(a.bidder + 1) % NOUS.length]! : NOUS[a.bidder]!;
                     wrongGrid = GRIDS[a.caller] !== l.g;
                     wrongErr = 'listing_not_found';
                     wasLive = true; // the old code wrote any bid
                     const st = ldb.db.prepare('SELECT status FROM marketplace_listings WHERE listing_id = ?').get(l.id) as { status: string };
                     inactive = !wrongGrid && st.status !== 'active';
-                    const bidId = await market.placeBid({ listingId: l.id, gridName: GRIDS[a.caller], bidderCivicDid: NOUS[a.bidder]!, offerPriceWei: a.offer, placedAtTick: tick });
+                    const bidId = await market.placeBid({ listingId: l.id, gridName: GRIDS[a.caller], bidderCivicDid: bidderDid, offerPriceWei: a.offer, placedAtTick: tick });
                     expect(wrongGrid).toBe(false);
                     expect(inactive).toBe(false);
                     const row = ldb.db.prepare('SELECT grid_name, status FROM marketplace_bids WHERE bid_id = ?').get(bidId) as { grid_name: string; status: string };
                     expect(row).toEqual({ grid_name: l.g, status: 'pending' });
-                    listings.push({ ...l, bidId, bidder: NOUS[a.bidder]! });
+                    listings.push({ ...l, bidId, bidder: bidderDid });
                     break;
                 }
                 case 'view': {

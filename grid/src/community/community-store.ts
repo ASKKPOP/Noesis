@@ -4,7 +4,7 @@
  * Raw DIDs/charter live in the tables; the audit chain carries only hashes.
  */
 import { randomUUID, createHash } from 'node:crypto';
-import type { Pool, RowDataPacket } from 'mysql2/promise';
+import type { Pool, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import type { AuditChain } from '../audit/chain.js';
 import { appendCommunityFounded } from '../audit/append-community-founded.js';
 import { appendCommunityJoined } from '../audit/append-community-joined.js';
@@ -68,12 +68,13 @@ export class CommunityStore {
     }
 
     /** COMM-03 — add a member. `active` emits community.joined; `pending` (approval flow)
-     *  is queued silently (the event fires only on actual membership). */
+     *  is queued silently (the event fires only on actual membership).
+     *  P-COMM-01: an already-active member is NEVER downgraded to `pending` on duplicate key. */
     async addMember(p: { gridName: string; communityId: string; memberDid: string; status: 'active' | 'pending'; tick: number }): Promise<void> {
         await this.pool.query(
             `INSERT INTO community_members (grid_name, community_id, member_civic_did, role, status, joined_tick)
              VALUES (?, ?, ?, 'member', ?, ?)
-             ON DUPLICATE KEY UPDATE status = VALUES(status)`,
+             ON DUPLICATE KEY UPDATE status = CASE WHEN status = 'active' THEN 'active' ELSE VALUES(status) END`,
             [p.gridName, p.communityId, p.memberDid, p.status, p.tick],
         );
         if (p.status === 'active') {
@@ -102,13 +103,17 @@ export class CommunityStore {
         return postId;
     }
 
-    /** COMM-05 — dissolve a community (founding Bios stays in the treasury, D-V3-09). */
-    async dissolve(p: { gridName: string; communityId: string; byDid: string; tick: number }): Promise<void> {
-        await this.pool.query(
+    /** COMM-05 — dissolve a community (founding Bios stays in the treasury, D-V3-09).
+     *  P-COMM-03: returns true and emits community.dissolved ONLY when affectedRows === 1
+     *  (atomic active → dissolved transition), preventing concurrent double-dissolve audit emission. */
+    async dissolve(p: { gridName: string; communityId: string; byDid: string; tick: number }): Promise<boolean> {
+        const [res] = await this.pool.query<ResultSetHeader>(
             `UPDATE communities SET status = 'dissolved' WHERE grid_name = ? AND community_id = ? AND status = 'active'`,
             [p.gridName, p.communityId],
         );
+        if (res.affectedRows !== 1) return false;
         appendCommunityDissolved(this.audit, { community_id: p.communityId, dissolved_by_did_hash: sha256Hex(p.byDid), tick: p.tick });
+        return true;
     }
 
     async memberCount(gridName: string, communityId: string): Promise<number> {

@@ -123,6 +123,26 @@ describe('POST /api/v1/police/complaint/:id/investigate (POL-02, officer only �
         expect(res.statusCode).toBe(409);
         await a.close();
     });
+    it('🔒 P-POLICE-08: N concurrent investigate calls on the same complaint yield exactly one 201 and N-1 409s', async () => {
+        const db = officerDb(); db.seedComplaint({ complaint_id: CID, accused: BOB });
+        const a = dbApp(db, aliceCtx());
+        const N = 5;
+        const settled = await Promise.allSettled(
+            Array.from({ length: N }, () => a.inject({ method: 'POST', url: `/api/v1/police/complaint/${CID}/investigate` })),
+        );
+        const responses = settled.map((r) => {
+            expect(r.status).toBe('fulfilled');
+            return (r as PromiseFulfilledResult<Awaited<ReturnType<FastifyInstance['inject']>>>).value;
+        });
+        const ok = responses.filter((r) => r.statusCode === 201);
+        const conflicts = responses.filter((r) => r.statusCode === 409);
+        expect(ok).toHaveLength(1);
+        expect(conflicts).toHaveLength(N - 1);
+        for (const r of conflicts) expect(r.json().error).toBe('complaint_not_open');
+        expect(db.investigations.size).toBe(1);
+        expect(db.complaints.get(CID)?.status).toBe('investigating');
+        await a.close();
+    });
 });
 
 describe('GET /api/v1/police/complaints', () => {
@@ -202,6 +222,27 @@ describe('POST /api/v1/police/charge (POL-03, officer only — D-POL-01)', () =>
         const a = dbApp(ready(), aliceCtx());
         const res = await a.inject({ method: 'POST', url: '/api/v1/police/charge', payload: { ...body(), recommended_sanction: 'execute' } });
         expect(res.statusCode).toBe(400);
+        await a.close();
+    });
+    it('🔒 P-POLICE-07: N concurrent POST /api/v1/police/charge on the same investigation yield exactly one 201 and N-1 409s (no double jeopardy)', async () => {
+        const db = ready();
+        const a = dbApp(db, aliceCtx());
+        const N = 5;
+        const settled = await Promise.allSettled(
+            Array.from({ length: N }, () => a.inject({ method: 'POST', url: '/api/v1/police/charge', payload: body() })),
+        );
+        const responses = settled.map((r) => {
+            expect(r.status).toBe('fulfilled');
+            return (r as PromiseFulfilledResult<Awaited<ReturnType<FastifyInstance['inject']>>>).value;
+        });
+        const ok = responses.filter((r) => r.statusCode === 201);
+        const conflicts = responses.filter((r) => r.statusCode === 409);
+        expect(ok).toHaveLength(1);
+        expect(conflicts).toHaveLength(N - 1);
+        for (const r of conflicts) expect(r.json().error).toBe('investigation_not_open');
+        expect(db.charges.size).toBe(1);
+        expect(db.investigations.get(INV)?.status).toBe('closed');
+        expect(db.complaints.get(CID)?.status).toBe('charged');
         await a.close();
     });
 });

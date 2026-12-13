@@ -7,7 +7,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { GridServices } from '../../server.js';
 import { operatorScope } from '../../preHandlers/operatorScope.js';
-import { setOwner, countActiveByOperator } from '../../../operator/data/operator-brain-store.js';
+import { claimBrainWithinQuota } from '../../../operator/data/operator-brain-store.js';
 import { getQuotaLimit } from '../../../operator/data/operator-quota-store.js';
 import { NOUS_OR_SYSTEM_DID_RE as BRAIN_DID_RE } from '../../../util/id-patterns.js';
 
@@ -35,22 +35,18 @@ export async function registerOperatorMeBrainsRoute(
             if (!rec) return reply.code(404).send({ error: 'unknown_brain_did' });
         }
 
-        // DB-authoritative quota check (D-39-06) — cannot be gamed by concurrency
-        const currentCount = await countActiveByOperator(pool, gridName, operatorDid);
+        // DB-authoritative transactional quota check + claim (D-39-06 / P-BRAINQUOTA-01)
         const limit = await getQuotaLimit(pool, gridName, operatorDid);
-        if (currentCount >= limit) {
-            return reply.code(429).send({
-                error: 'quota_exceeded',
-                resource: 'brain_processes',
-                current: currentCount,
-                limit,
-            });
-        }
-
-        // Atomic claim — UPDATE WHERE operator_did IS NULL
-        // If affectedRows === 0, someone else already claimed this brain_did
-        const claimed = await setOwner(pool, gridName, operatorDid, brainDid);
-        if (!claimed) {
+        const claim = await claimBrainWithinQuota(pool, gridName, operatorDid, brainDid, limit);
+        if (!claim.ok) {
+            if (claim.reason === 'quota_exceeded') {
+                return reply.code(429).send({
+                    error: 'quota_exceeded',
+                    resource: 'brain_processes',
+                    current: claim.current,
+                    limit: claim.limit,
+                });
+            }
             return reply.code(409).send({ error: 'already_claimed', brain_did: brainDid });
         }
 

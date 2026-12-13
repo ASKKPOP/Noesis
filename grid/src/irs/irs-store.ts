@@ -9,10 +9,12 @@
  * Pitfall 1 (Phase 44 carry-forward): config values must be read OUTSIDE transactions.
  * Pitfall 4 (this phase): audit history must enumerate event_type explicitly (not LIKE 'irs.%').
  *
- * NOTE (Phase 45 carry-forward to Plan 03): audit_trail has no simulation-tick column —
- * created_at is a BIGINT millisecond epoch (AuditChain stamps Date.now()). getAuditHistory
- * therefore filters created_at by the [fromTick, toTick] params AS PROVIDED; the route layer
- * (Plan 03) owns the :period → range semantics and any tick↔epoch reconciliation.
+ * NOTE: audit_trail has no dedicated simulation-tick column — created_at is a BIGINT
+ * millisecond epoch (AuditChain stamps Date.now()). Every IRS audit event (irs.tax_collected,
+ * irs.disbursement_authorized, irs.disbursement_executed) records its simulation tick as
+ * top-level JSON integer `$.tick` in `payload`. getAuditHistory filters directly on
+ * `CAST(JSON_EXTRACT(payload, '$.tick') AS UNSIGNED)` so tick-range queries are invariant
+ * to wall-clock created_at (P-IRS-AUDIT-01).
  */
 import type { Pool, RowDataPacket } from 'mysql2/promise';
 import { creditAccountOnConn, debitTreasuryWeiOnConn } from '../economy/wei-ops.js';
@@ -143,7 +145,8 @@ export class IrsStore {
              FROM audit_trail
              WHERE grid_name = ?
                AND event_type IN (?, ?, ?)
-               AND created_at >= ? AND created_at <= ?
+               AND CAST(JSON_EXTRACT(payload, '$.tick') AS UNSIGNED) >= ?
+               AND CAST(JSON_EXTRACT(payload, '$.tick') AS UNSIGNED) <= ?
              ORDER BY id ASC
              LIMIT 500`,
             [params.gridName, IRS_EVENT_TYPES[0], IRS_EVENT_TYPES[1], IRS_EVENT_TYPES[2], params.fromTick, params.toTick],

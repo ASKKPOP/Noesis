@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -95,6 +96,7 @@ struct ChatMessage: Codable, Identifiable, Equatable {
 /// Everything the window shows: settings, the Brain process, and the conversation.
 @MainActor
 final class AppModel: ObservableObject {
+    let discussionEdits = PassthroughSubject<DiscussionEdit, Never>()
     @Published var pane: Pane = .myNous {
         didSet {
             if pane != oldValue {

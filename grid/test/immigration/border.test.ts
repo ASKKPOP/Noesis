@@ -181,6 +181,7 @@ describe('border routes', () => {
         h.standing.set(NOUS, {});
         expect((await nousAdmit(h, NOUS, brainKey())).res.statusCode).toBe(401);
         const other = 'did:noesis:nous:other';
+        h.brains.add(other, brainKey());
         const ch = await h.app.inject({ method: 'POST', url: '/api/v1/immigration/challenge', payload: { existence_did: other } });
         const nonce = ch.json().nonce as string;
         const { challengeMessage } = await import('../../src/immigration/challenge.js');
@@ -244,9 +245,9 @@ describe('border routes', () => {
         expect((await h.app.inject({ method: 'GET', url: '/api/v1/immigration/pass/check', cookies: { [COOKIE_NAME]: await sessionCookie(citizen) } })).statusCode).toBe(204);
     });
 
-    it('challenge rejects a malformed DID', async () => {
+    it('challenge rejects a malformed or non-Nous DID', async () => {
         h = makeHarness();
-        for (const d of ['', 'did:civic:noesis:x', 'did:noesis:sophia', 'x'.repeat(300)]) {
+        for (const d of ['', 'did:civic:noesis:x', 'did:noesis:sophia', HUMAN, 'x'.repeat(300)]) {
             expect((await h.app.inject({ method: 'POST', url: '/api/v1/immigration/challenge', payload: { existence_did: d } })).statusCode).toBe(400);
         }
     });
