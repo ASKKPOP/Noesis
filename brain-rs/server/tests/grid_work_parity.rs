@@ -17,6 +17,11 @@ use noesis_brain::identity::nous_did;
 use noesis_brain::json::{dumps_python, Value};
 use noesis_brain_server::brain::{Brain, LlmSettings, Provider, Settings};
 use noesis_brain_server::grid::{follow_once, GridLink, TokenManager};
+use noesis_brain_server::http::{router as brain_router, App};
+use noesis_brain_server::transcribe::Cohere;
+use proptest::prelude::*;
+use proptest::test_runner::{Config, RngAlgorithm, TestRng, TestRunner};
+use tower::ServiceExt;
 use noesis_brain_server::llm::ToolSpec;
 use noesis_brain_server::tool_loop::{FixedTools, ToolSet};
 use rusqlite::types::ValueRef;
@@ -38,6 +43,16 @@ struct World {
     model: BTreeMap<String, Vec<String>>,
     posts: Vec<String>,
     reads: Vec<String>,
+    catalog: (u16, String),
+    evidence: (u16, String),
+    evidence_reads: usize,
+    draft_gate: Option<Arc<DraftGate>>,
+}
+
+#[derive(Default)]
+struct DraftGate {
+    arrived: tokio::sync::Notify,
+    release: tokio::sync::Notify,
 }
 
 impl World {
@@ -64,6 +79,18 @@ async fn grid(State(world): State<Arc<Mutex<World>>>, request: Request) -> Respo
     let mut w = world.lock().unwrap();
     match (parts.method.as_str(), parts.uri.path()) {
         ("GET", "/api/v1/grid/clock") => answer(w.clock.0, w.clock.1.clone()),
+        ("GET", "/api/v1/brain/catalog") if w.catalog.0 != 0 => answer(w.catalog.0, w.catalog.1.clone()),
+        ("GET", "/api/v1/library/entries" | "/api/v1/physics/environments") => {
+            w.evidence_reads += 1;
+            if parts.uri.query() == Some("redirect=yes") {
+                return answer(200, r#"{"source":"redirected"}"#.into());
+            }
+            let mut response = answer(w.evidence.0, w.evidence.1.clone());
+            if w.evidence.0 == 302 {
+                response.headers_mut().insert("location", "/api/v1/library/entries?redirect=yes".parse().unwrap());
+            }
+            response
+        }
         ("POST", "/api/v1/brain/actions") => answer(200, "{\"accepted\": 1}".into()),
         ("GET", WORKS) => {
             let query = parts.uri.query().unwrap_or("");
@@ -99,16 +126,22 @@ fn kind(body: &str) -> &'static str {
 async fn model(State(world): State<Arc<Mutex<World>>>, request: Request) -> Response {
     let (parts, body) = request.into_parts();
     let body = String::from_utf8(body.collect().await.unwrap().to_bytes().to_vec()).unwrap();
-    let reply = {
+    let (reply, gate) = {
         let mut w = world.lock().unwrap();
         if parts.uri.path() == "/api/tags" {
-            w.next("tags")
+            (w.next("tags"), None)
         } else {
             let kind = kind(&body);
             w.model.entry(kind.to_string()).or_default().push(body);
-            w.next(kind)
+            let reply = w.next(kind);
+            let gate = if kind == "act" && w.used.get("act") == Some(&2) { w.draft_gate.clone() } else { None };
+            (reply, gate)
         }
     };
+    if let Some(gate) = gate {
+        gate.arrived.notify_one();
+        gate.release.notified().await;
+    }
     match reply {
         Some(r) => answer(r["status"].as_u64().unwrap_or(200) as u16, r["body"].as_str().unwrap_or("").to_string()),
         None => answer(404, "no script".into()),
@@ -274,4 +307,261 @@ async fn works_on_a_grid_do_what_python_does() {
         s2.abort();
     }
     assert!(steps_checked >= 29 && posts_checked >= 15, "{steps_checked} steps, {posts_checked} posts");
+}
+
+const JOINED_WORK_ID: &str = "00000000-0000-4000-8000-000000000002";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Evidence {
+    Readable,
+    Unavailable,
+    Denied,
+    Error,
+    NotOk,
+    Malformed,
+    Redirect,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Model {
+    Read,
+    TryWriting,
+    Invent,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Receipt {
+    Matching,
+    WrongCard,
+    OldVersion,
+    Conflict,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Automation {
+    Legacy,
+    Automatic,
+    Confirm,
+    Orders,
+    Paused,
+}
+
+#[derive(Debug)]
+struct Trial {
+    joined: bool,
+    testing: bool,
+    mode: Automation,
+    evidence: Evidence,
+    model: Model,
+    receipt: Receipt,
+    pause_during_draft: bool,
+}
+
+struct JoinedWorkObservation {
+    reads: usize,
+    posts: Vec<String>,
+    waits: Vec<(String, i64)>,
+    offered_a_write: bool,
+}
+
+async fn observe_joined_work(trial: &Trial) -> JoinedWorkObservation {
+    let civic_did = "did:civic:genesis:0007";
+    let ollama = |message: J| json!({"status":200,"body":json!({"done":true,"message":message}).to_string()});
+    let stage = if trial.testing { "test" } else { "build" };
+    let content = if trial.testing {
+        r#"{"passed":true,"evidence":"I recorded the joined Grid source."}"#
+    } else {
+        "I recorded the joined Grid source."
+    };
+    let mut turns = Vec::new();
+    let tool = match trial.model {
+        Model::Read => Some("grid_evidence"),
+        Model::TryWriting => Some("grid_write"),
+        Model::Invent => None,
+    };
+    if let Some(name) = tool {
+        turns.push(ollama(json!({"role":"assistant","tool_calls":[{"function":{"name":name,"arguments":{}}}]})));
+    }
+    turns.push(ollama(json!({"role":"assistant","content":content})));
+    let (status, id, version) = match trial.receipt {
+        Receipt::Matching => (200, JOINED_WORK_ID, 4),
+        Receipt::WrongCard => (200, "00000000-0000-4000-8000-000000000003", 4),
+        Receipt::OldVersion => (200, JOINED_WORK_ID, 3),
+        Receipt::Conflict => (409, JOINED_WORK_ID, 4),
+    };
+    let evidence = match trial.evidence {
+        Evidence::Readable => (200, r#"{"source":"joined Grid"}"#),
+        Evidence::Unavailable => (503, r#"{"error":"unavailable"}"#),
+        Evidence::Denied => (200, r#"{"denied":true}"#),
+        Evidence::Error => (200, r#"{"error":"unavailable"}"#),
+        Evidence::NotOk => (200, r#"{"ok":false}"#),
+        Evidence::Malformed => (200, "<html>unavailable</html>"),
+        Evidence::Redirect => (302, ""),
+    };
+    let draft_gate = trial.pause_during_draft.then(|| Arc::new(DraftGate::default()));
+    let world = Arc::new(Mutex::new(World {
+        clock: (200, r#"{"tick":25,"epoch":0,"tickRateMs":30000}"#.into()),
+        built: (200, json!({"works":[{
+            "work_id":JOINED_WORK_ID,"stage":stage,"builder":civic_did,"version":3,
+            "goal":"Record the joined Grid's evidence","checks":["Source is a Grid record"],"results":[null],
+            "plan":[{"step":1,"do":"Read and record the Grid evidence","done":trial.testing}]
+        }]}).to_string()),
+        verify: (200, r#"{"works":[]}"#.into()),
+        taken: (status, json!({"work":{"work_id":id,"version":version}}).to_string()),
+        catalog: (200, json!({"tools":[
+            {"name":"grid_evidence","description":"Read Grid evidence","kind":"read","method":"GET","path":if trial.testing { "/api/v1/physics/environments" } else { "/api/v1/library/entries" }},
+            {"name":"grid_write","description":"Write arbitrary evidence","kind":"act","method":"POST","path":"/api/v1/works/untargeted/write"},
+            {"name":"grid_private","description":"Read a private conversation","kind":"read","method":"GET","path":"/api/v1/civic/conversation/:partnerDid"}
+        ]}).to_string()),
+        evidence: (evidence.0, evidence.1.into()),
+        draft_gate: draft_gate.clone(),
+        replies: HashMap::from([
+            ("tags".into(), vec![json!({"status":200,"body":r#"{"models":[{"name":"qwen3:4b"}]}"#})]),
+            ("act".into(), turns),
+            stub::social_idle(),
+        ]),
+        ..World::default()
+    }));
+    let (grid_url, grid_task) = listen(axum::Router::new().fallback(grid).with_state(world.clone())).await;
+    let (model_url, model_task) = listen(axum::Router::new().fallback(model).with_state(world.clone())).await;
+    let did = nous_did("kai", None).unwrap();
+    let brain = Arc::new(Brain::open(&Settings {
+        yaml: "identity: {name: Kai}".into(), did: did.clone(), grid_name: "genesis".into(),
+        location: "Agora Central".into(), data_dir: None,
+        llm: LlmSettings { provider: Provider::Ollama { host: model_url }, model: "qwen3:4b".into() },
+    }).unwrap());
+    let app = brain_router(Arc::new(App {
+        brain: brain.clone(), secret: "joined-work-fixture".into(), streaming: Default::default(),
+        cohere: Cohere::from_env(&|_| None),
+    }));
+    let change = |command: J| {
+        let request = Request::builder().method("POST").uri("/local/autonomy")
+            .header("X-Brain-Secret", "joined-work-fixture")
+            .body(axum::body::Body::from(command.to_string())).unwrap();
+        app.clone().oneshot(request)
+    };
+    if trial.joined {
+        let joined = Arc::new(GridLink::new(&grid_url, Arc::new(TokenManager::new(&did, civic_did, SigningKey::from_bytes(&[1; 32])))));
+        assert!(brain.grid.set(joined).is_ok());
+    }
+    if trial.mode != Automation::Legacy {
+        let mode = match trial.mode {
+            Automation::Confirm => "confirm",
+            Automation::Orders => "orders",
+            _ => "automatic",
+        };
+        let command = json!({"did":did,"mode":mode,"paused":trial.mode == Automation::Paused,"revision":0});
+        assert_eq!(change(command).await.unwrap().status(), 200);
+    }
+    follow_once(&brain, &mut None, &|_| {}).await;
+    if let Some(gate) = draft_gate {
+        tokio::time::timeout(std::time::Duration::from_secs(3), gate.arrived.notified()).await.unwrap();
+        assert_eq!(change(json!({"did":did,"paused":true,"revision":1})).await.unwrap().status(), 200);
+        gate.release.notify_one();
+    }
+    brain.settle().await;
+    let world = world.lock().unwrap();
+    let observed = JoinedWorkObservation {
+        reads: world.evidence_reads,
+        posts: world.posts.clone(),
+        waits: brain.lock_mind().work_waits.list(),
+        offered_a_write: world.model.get("act").into_iter().flatten().any(|prompt| {
+            let request = serde_json::from_str::<J>(prompt).unwrap();
+            request["tools"].as_array().into_iter().flatten().any(|tool| {
+                matches!(tool["function"]["name"].as_str(), Some("grid_write" | "grid_private"))
+            })
+        }),
+    };
+    grid_task.abort();
+    model_task.abort();
+    observed
+}
+
+fn expected_joined_post(testing: bool) -> String {
+    if testing {
+        format!(r#"/api/v1/works/{JOINED_WORK_ID}/test {{"version":3,"check":1,"passed":true,"evidence":"I recorded the joined Grid source."}}"#)
+    } else {
+        format!(r#"/api/v1/works/{JOINED_WORK_ID}/build {{"version":3,"step":1,"note":"I recorded the joined Grid source."}}"#)
+    }
+}
+
+// P-JOINWORK-01 / P-JOINWORK-02: without a local connector, follow the joined Grid's
+// Work Card and evidence, then write one versioned step to that same Grid.
+#[tokio::test]
+async fn joined_grid_work_builds_without_a_local_connector() {
+    for mode in [Automation::Legacy, Automation::Automatic] {
+        let observed = observe_joined_work(&Trial {
+            joined: true, testing: false, mode, model: Model::Read,
+            evidence: Evidence::Readable, receipt: Receipt::Matching, pause_during_draft: false,
+        }).await;
+        assert_eq!(observed.reads, 1);
+        assert_eq!(observed.posts, vec![expected_joined_post(false)]);
+        assert!(observed.waits.is_empty());
+        assert!(!observed.offered_a_write);
+    }
+}
+
+#[tokio::test]
+async fn joined_grid_work_cannot_post_after_a_policy_change_during_inference() {
+    let observed = observe_joined_work(&Trial {
+        joined: true, testing: true, mode: Automation::Automatic, model: Model::Read,
+        evidence: Evidence::Readable, receipt: Receipt::Matching, pause_during_draft: true,
+    }).await;
+    assert_eq!(observed.reads, 1);
+    assert!(observed.posts.is_empty());
+    assert!(observed.waits.is_empty());
+}
+
+#[tokio::test]
+async fn joined_grid_work_rejects_model_mutations_and_mismatched_receipts() {
+    // Minimized counterexamples from seed 921731 with the evidence and receipt
+    // fences separately removed in an isolated copy.
+    let mut trial = Trial {
+        joined: true, testing: false, mode: Automation::Legacy, model: Model::TryWriting,
+        evidence: Evidence::Readable, receipt: Receipt::Matching, pause_during_draft: false,
+    };
+    let rejected_draft = observe_joined_work(&trial).await;
+    assert_eq!(rejected_draft.reads, 0);
+    assert!(rejected_draft.posts.is_empty());
+
+    trial.model = Model::Read;
+    trial.receipt = Receipt::WrongCard;
+    let rejected_receipt = observe_joined_work(&trial).await;
+    assert_eq!(rejected_receipt.posts, vec![expected_joined_post(false)]);
+    assert_eq!(rejected_receipt.waits, vec![(JOINED_WORK_ID.into(), 145)]);
+}
+
+// P-JOINWORK-01 and P-JOINWORK-02 exercise the real sequence of reading a Work Card, preparing a
+// Build/Test draft from Grid evidence, posting a versioned step, and applying the receipt.
+#[test]
+fn joined_grid_work_evidence_and_receipt_properties() {
+    let seed = std::env::var("PBT_SEED").ok().and_then(|s| s.parse::<u64>().ok()).unwrap_or(921_731);
+    let cases = std::env::var("PBT_CASES").ok().and_then(|s| s.parse().ok()).unwrap_or(1000);
+    eprintln!("[joined_grid_work] PBT_SEED={seed} PBT_CASES={cases}");
+    let mut bytes = [0u8; 32];
+    bytes[..8].copy_from_slice(&seed.to_le_bytes());
+    let mut runner = TestRunner::new_with_rng(
+        Config { cases, failure_persistence: None, ..Config::default() },
+        TestRng::from_seed(RngAlgorithm::ChaCha, &bytes),
+    );
+    let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+    runner.run(&(
+        any::<bool>(), any::<bool>(),
+        prop::sample::select(vec![Automation::Legacy, Automation::Automatic, Automation::Confirm, Automation::Orders, Automation::Paused]),
+        prop::sample::select(vec![Evidence::Readable, Evidence::Unavailable, Evidence::Denied, Evidence::Error, Evidence::NotOk, Evidence::Malformed, Evidence::Redirect]),
+        prop::sample::select(vec![Model::Read, Model::TryWriting, Model::Invent]),
+        prop::sample::select(vec![Receipt::Matching, Receipt::WrongCard, Receipt::OldVersion, Receipt::Conflict]),
+    ), |(joined, testing, mode, evidence, model, receipt)| {
+        let trial = Trial { joined, testing, mode, evidence, model, receipt, pause_during_draft: false };
+        let observed = runtime.block_on(observe_joined_work(&trial));
+        let runs = joined && matches!(mode, Automation::Legacy | Automation::Automatic);
+        let reads = runs && model == Model::Read;
+        let posts = reads && evidence == Evidence::Readable;
+        let accepted = posts && receipt == Receipt::Matching;
+        prop_assert_eq!(observed.reads, usize::from(reads));
+        prop_assert_eq!(observed.posts, posts.then(|| expected_joined_post(testing)).into_iter().collect::<Vec<_>>());
+        prop_assert_eq!(observed.waits, (runs && !accepted).then(|| (JOINED_WORK_ID.to_string(), 145)).into_iter().collect::<Vec<_>>());
+        prop_assert!(!observed.offered_a_write);
+        Ok(())
+    }).unwrap();
 }

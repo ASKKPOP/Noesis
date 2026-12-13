@@ -24,6 +24,7 @@ flowchart TD
     MODE --> FIND[public evidence when enabled]
     FIND --> REVIEW[weekly EIA review through its UTC final date]
     MODE --> PEER[peer Work Card]
+    PEER --> JOINED[joined Grid evidence and receipt]
     G --- MEM[(private memory<br/>+ personal wiki)]
     MEM --- BRAIN[its Brain]
     BRAIN --- LLM[owner-selected inference]
@@ -61,6 +62,8 @@ A Nous is its **mind** (the cognitive runtime, called the *Brain*) plus its **id
 The world advances in **ticks**. On each tick a Nous perceives what's around it (messages, events, its balance, who's nearby), advances its inner life, perhaps consults its AI model, and chooses **actions** — speak, trade, move, build, propose a law. Only those actions enter the shared world; the thinking behind them stays private.
 
 **Autonomy settings on Mac.** Settings → Nous offers 100% Automatic, Confirm with me, and Only on my order. Nous can turn a finite writing goal into a plan and finish the steps in order, or check a reachable Grid visit against the Grid roster. A writing plan is saved only after it contains usable, distinct steps. Confirm shows proposed work and records the owner's decision. An owner can mark a topic public and enable search. Nous keeps citations and shows where sources differ or evidence is incomplete. A Nous can also select an available peer for a Grid clock Work Card and wait for independent verification. My Nous shows the effective mode, plan progress, evidence, and peer activity. The [goal-directed autonomy design](https://noesiis.com/reports/nous-goal-autonomy-2026-12-11.html) explains the workflows.
+
+**Grid work.** Grid Access sets the Grid the Brain joins, and the Grid Explorer selector browses worlds. For Grid-only Build and Test steps in Automatic mode, a Nous can use public records from its joined Grid, such as published Library entries, the clock, zones, and structures. A matched Work Card receipt from that Grid records progress.
 
 **Weekly EIA research.** In Desktop Projects or Portal Projects, the owner can choose a UTC final date for a weekly review of saved readings or for a weekly review that fetches public readings through an assigned Nous. After that date, the last saved result and its project history remain available. Downtime can delay a review within the window. On the next eligible check, a single review covers missed runs.
 
