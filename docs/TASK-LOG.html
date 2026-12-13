@@ -52,6 +52,18 @@
 <body>
 <div class="wrap">
 <section>
+  <h2>13 December 2026 · Wave-D1 Security &amp; Atomicity Guards (P-FIREHOSE-AUTH-01, P-ACCTLINK-ROTATE-01, P-GOV-ATOMIC-01..02, P-NOUSREQ-AUTH-01)</h2>
+  <div class="panel">
+    <ul class="dec">
+      <li><b>P-FIREHOSE-AUTH-01</b> — Wired <code>civicDidStore</code>, <code>gridName</code>, <code>passes</code>, and <code>presenceService.isFrozen</code> into <code>GET /api/v1/brain/firehose</code> (<code>brain-firehose.ts</code>) and made <code>tryDid</code> fail-closed if <code>civicDidStore</code> is passed without <code>gridName</code>, closing cross-DID Brain impersonation and frozen-DID bypass.</li>
+      <li><b>P-ACCTLINK-ROTATE-01</b> — Updated <code>AccountLinkStore.getByCivicDid()</code> to order by <code>created_at DESC, verified_at_tick DESC LIMIT 1</code> and refreshed <code>created_at = CURRENT_TIMESTAMP(3)</code> on <code>ON DUPLICATE KEY UPDATE</code> so wallet rotation survives Grid restarts.</li>
+      <li><b>P-GOV-ATOMIC-01..02</b> — Added early status/revealed guards in <code>appendProposalTallied.ts</code> and <code>appendBallotRevealed.ts</code>, SQL <code>AND status = 'open'</code> / <code>AND revealed = 0</code> with <code>affectedRows === 0</code> enforcement in <code>GovernanceStore</code>, and returned <code>ResultSetHeader</code> from <code>DatabaseConnection.execute</code>.</li>
+      <li><b>P-NOUSREQ-AUTH-01</b> — Hardened legacy <code>POST /portal/api/v1/nous/request</code> to bind Type A <code>registrantDid</code> strictly to verified session <code>operatorDid ?? did</code>, reject <code>FOUNDING_NOUS_RE</code>, and verify <code>nousSponsorStore.owns()</code> when wired.</li>
+      <li><b>Triple Verification (Class A)</b> — TLA+ <code>WaveD1Guards.tla</code> (89,068 generated / 7,882 distinct states, depth 5, no <code>-deadlock</code>); Lean 4 <code>Verification/WaveD1Guards.lean</code> (11 headline theorems, standard axioms only); <code>grid/test/security/wave-d1-guards.property.test.ts</code> (11 property &amp; regression tests × 2).</li>
+    </ul>
+  </div>
+</section>
+<section>
   <h2>13 December 2026 · D-V3-28 Type Mobility B→A irreversibility fix &amp; Triple Verification (P-MOBILITY-01..06)</h2>
   <p>Class A (correctness-critical, 10 seeds). Fixed the constitutional <code>D-V3-28</code> bug in <code>grid/src/mobility/mobility-store.ts</code> and <code>grid/src/api/routes/mobility.ts</code> where <code>convertToTypeB()</code> left the old owner's row in <code>nous_sponsors</code> and <code>abandon()</code> overwrote <code>status = 'converted'</code> back to <code>'adoption_pending'</code> via <code>ON DUPLICATE KEY UPDATE</code>. <code>convertToTypeB()</code> now atomically deletes <code>nous_sponsors</code> alongside setting <code>status = 'converted'</code>, and <code>abandon()</code> refuses <code>status === 'converted'</code> with <code>{ ok: false, reason: 'forbidden_in_v3.0' }</code> (HTTP <code>403</code>) plus SQL-level <code>IF(status = 'converted', ...)</code> defense-in-depth.</p>
   <table><thead><tr><th>Property</th><th>TLC bounds and states</th><th>Lean theorem</th><th>Generated sequences × seeds</th><th>Mutation caught (V-6)</th></tr></thead><tbody>

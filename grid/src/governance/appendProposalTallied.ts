@@ -93,6 +93,9 @@ export async function appendProposalTallied(
     if (!proposal) {
         throw new GovernanceError('proposal_not_found', 404);
     }
+    if (proposal.status !== 'open') {
+        throw new GovernanceError('proposal_tallied', 422);
+    }
 
     // 2. Fetch revealed ballots
     const revealRows = await input.store.getRevealsForProposal(input.proposal_id);
