@@ -45,7 +45,7 @@ describe('postOperatorAction', () => {
         if (result.ok) expect(result.data).toEqual({ ok: true, tier_echo: 'H3' });
     });
 
-    it('sends method=POST with content-type and accept=application/json and JSON-stringified body', async () => {
+    it('sends method=POST with credentials=include, content-type and accept=application/json, and JSON-stringified body', async () => {
         const fetchMock = vi.fn((_url: string, _init?: RequestInit) =>
             Promise.resolve(jsonResp({ ok: true }, 200)),
         );
@@ -57,6 +57,7 @@ describe('postOperatorAction', () => {
         expect(fetchMock).toHaveBeenCalledTimes(1);
         const [, init] = fetchMock.mock.calls[0]!;
         expect(init?.method).toBe('POST');
+        expect(init?.credentials).toBe('include');
         const headers = init?.headers as Record<string, string>;
         expect(headers['content-type']).toBe('application/json');
         expect(headers.accept).toBe('application/json');
@@ -192,7 +193,7 @@ describe('deleteNous', () => {
         }
     });
 
-    it('sends POST to /api/operator/nous/:did/delete', async () => {
+    it('sends POST to /api/v1/operator/nous/:encodedDid/delete with credentials=include', async () => {
         const fetchMock = vi.fn((_url: string, _init?: RequestInit) =>
             Promise.resolve(jsonResp({ tombstoned_at_tick: 1, pre_deletion_state_hash: HASH }, 200)),
         );
@@ -200,8 +201,25 @@ describe('deleteNous', () => {
         await deleteNous(DID, BASE);
         expect(fetchMock).toHaveBeenCalledTimes(1);
         const [url, init] = fetchMock.mock.calls[0]!;
-        expect(url).toBe(`${BASE}/api/operator/nous/${DID}/delete`);
+        expect(url).toBe(`${BASE}/api/v1/operator/nous/${encodeURIComponent(DID)}/delete`);
         expect(init?.method).toBe('POST');
+        expect(init?.credentials).toBe('include');
+    });
+
+    it('URL-encodes DID to prevent path traversal or query/fragment injection', async () => {
+        const fetchMock = vi.fn((_url: string, _init?: RequestInit) =>
+            Promise.resolve(jsonResp({ tombstoned_at_tick: 1, pre_deletion_state_hash: HASH }, 200)),
+        );
+        vi.stubGlobal('fetch', fetchMock);
+        const maliciousDid = 'did:noesis:../../clock/pause?x=1#y';
+        await deleteNous(maliciousDid, BASE);
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        const [url, init] = fetchMock.mock.calls[0]!;
+        expect(url).toBe(`${BASE}/api/v1/operator/nous/${encodeURIComponent(maliciousDid)}/delete`);
+        expect(url).not.toContain('../');
+        expect(url).not.toContain('?');
+        expect(url).not.toContain('#');
+        expect(init?.credentials).toBe('include');
     });
 
     it('forwards AbortSignal to fetch options', async () => {

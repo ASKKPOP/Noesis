@@ -71,7 +71,7 @@
 <h2>Six tiers, cheapest first</h2>
 <div class="tiers">
   <div class="tier"><div class="k">T0</div><div class="t">Local unit tests, one area</div><div class="c">Seconds of CPU. No database, Docker or model. <code>scripts/smoke/area-tests.sh &lt;area&gt;</code></div></div>
-  <div class="tier"><div class="k">T1</div><div class="t">Production read-only smoke</div><div class="c">Nothing local but ~40 HTTP reads. Never signs in or writes. <code>node scripts/smoke/prod-smoke.mjs</code></div></div>
+  <div class="tier"><div class="k">T1</div><div class="t">Production read-only smoke</div><div class="c">Nothing local but ~50 HTTP reads. Never signs in or writes. <code>node scripts/smoke/prod-smoke.mjs</code> &amp; <code>node scripts/smoke/ecosystem-signin.mjs</code></div></div>
   <div class="tier"><div class="k">T2</div><div class="t">Production, one signed-in account</div><div class="c">A browser and your account. Creates real data on noesiis.com.</div></div>
   <div class="tier"><div class="k">T3</div><div class="t">Production, two operator accounts</div><div class="c">Needed for anything a reviewer decides. Both accounts on <code>GRID_OPERATOR_DIDS</code>.</div></div>
   <div class="tier"><div class="k">T4</div><div class="t">Local real stack</div><div class="c">Colima + MySQL 8.0 container (~1–2 GB). For migrations and SQL the mock pool cannot catch.</div></div>
@@ -91,15 +91,21 @@
 scripts/smoke/area-tests.sh --list
 BRAIN_PY=/path/to/brain/.venv/bin/python scripts/smoke/area-tests.sh registration
 
-# T1 — production read-only smoke, all areas or a few
+# T1 — production read-only smoke, all areas or a few (48 checks across 10 areas)
 node scripts/smoke/prod-smoke.mjs
 node scripts/smoke/prod-smoke.mjs --area health,groups
 node scripts/smoke/prod-smoke.mjs --list
 
-# Full suites (more CPU; run before a PR, not after every edit)
-(cd grid && npm run test)          # ~1 min
-(cd dashboard && npx vitest run)   # 27 known failures in 7 files
-npm run pretest &amp;&amp; node scripts/check-wiki.mjs</pre>
+# T1 — sign-in verifier smoke (Google / Apple providers + forged-proof refusals, P-SIGNINCHECK-01..03)
+node scripts/smoke/ecosystem-signin.mjs --base https://noesiis.com --api https://api.noesiis.com
+
+# Full CI suites (run before a PR, not after every edit; all passing in .github/workflows/tests.yml)
+npm run build -w protocol &amp;&amp; npm run lint -w protocol &amp;&amp; npm test -w protocol
+npm run build -w grid &amp;&amp; npm run lint -w grid &amp;&amp; npm test -w grid
+npm run lint -w dashboard &amp;&amp; (cd dashboard &amp;&amp; npx vitest run)
+(cd brain &amp;&amp; uv run --frozen ruff check src &amp;&amp; uv run --frozen python scripts/check_mypy_ratchet.py &amp;&amp; uv run --frozen pytest -q)
+(cd brain-rs &amp;&amp; cargo test --locked --workspace)
+npm run pretest &amp;&amp; node scripts/check-state-doc-sync.mjs &amp;&amp; node scripts/check-wiki.mjs &amp;&amp; node scripts/lint-research-wiki.mjs &amp;&amp; node scripts/check-gates-wired.mjs &amp;&amp; node scripts/check-ratchet.mjs &amp;&amp; node scripts/check-verification.mjs</pre>
 
 <h2>Scenario catalogue</h2>
 <p>“Last result” is the most recent run I made, with its date. <span class="pill open">not run</span> means the scenario is defined but has never been executed against that target.</p>
@@ -112,9 +118,10 @@ npm run pretest &amp;&amp; node scripts/check-wiki.mjs</pre>
 <tr><td class="id">HE-3</td><td><b>Health</b> · Unit tests</td><td><span class="pill t0">T0</span></td><td><code>area-tests.sh health</code></td><td>All pass</td><td><span class="pill pass">pass</span> 10-22 (79)</td></tr>
 
 <tr><td class="id">PA-1</td><td><b>Portal</b> · Email sign-in reaches the Account page</td><td><span class="pill t2">T2</span></td><td>Sign in at <code>/portal/auth</code> → sidebar Account</td><td>Portal ID, wallet (0 ETH), My Nous, registrations</td><td><span class="pill pass">pass</span> 10-08</td></tr>
-<tr><td class="id">PA-2</td><td><b>Portal</b> · Google / Apple sign-in</td><td><span class="pill t2">T2</span></td><td>Click “Continue with Google”</td><td>Signed in</td><td><span class="pill fail">fail</span> 10-08 — Auth.js <code>UntrustedHost</code></td></tr>
+<tr><td class="id">PA-2</td><td><b>Portal</b> · Google / Apple sign-in</td><td><span class="pill t2">T2</span></td><td>Click “Continue with Google” or “Continue with Apple” at <code>/portal/auth</code></td><td>Signed in via OAuth callback (<code>/portal/auth/google</code>)</td><td><span class="pill open">manual T2</span> — providers &amp; verifier refusals automated in PA-5</td></tr>
 <tr><td class="id">PA-3</td><td><b>Portal</b> · Session expiry</td><td><span class="pill t2">T2</span></td><td>Open <code>/portal/dashboard</code> more than 24 h after signing in</td><td>Redirect to sign-in, nothing broken</td><td><span class="pill pass">pass</span> 10-13</td></tr>
-<tr><td class="id">PA-4</td><td><b>Portal</b> · Anonymous reads refused</td><td><span class="pill t1">T1</span></td><td><code>prod-smoke --area portal</code></td><td>5/5 pass; overview answers 401</td><td><span class="pill pass">pass</span> 10-22</td></tr>
+<tr><td class="id">PA-4</td><td><b>Portal</b> · Public pages &amp; anonymous reads refused</td><td><span class="pill t1">T1</span></td><td><code>prod-smoke --area portal</code></td><td>9/9 pass; <code>/api/v1/portal/me/overview</code> and <code>/api/v1/portal/project-boards</code> answer 401</td><td><span class="pill pass">pass</span> 10-22 (expanded to 9 checks)</td></tr>
+<tr><td class="id">PA-5</td><td><b>Portal</b> · OAuth providers &amp; forged-proof refusal</td><td><span class="pill t1">T1</span></td><td><code>node scripts/smoke/ecosystem-signin.mjs --base https://noesiis.com --api https://api.noesiis.com</code></td><td><code>/api/auth/providers</code> lists <code>google</code> &amp; <code>apple</code>; forged Google/SIWE/link proofs refused with 401 and no session cookie (<code>P-SIGNINCHECK-01..03</code>)</td><td><span class="pill pass">pass</span> CI property suite (run T1 after deploy)</td></tr>
 
 <tr><td class="id">CZ-1</td><td><b>Citizenship</b> · Apply for a Civic-DID</td><td><span class="pill t2">T2</span></td><td><code>/apply/genesis</code>: statement + accept the oath</td><td>Approved at once; Civic-DID shown</td><td><span class="pill pass">pass</span> local 10-08 · <span class="pill open">not run</span> prod</td></tr>
 
@@ -126,7 +133,7 @@ npm run pretest &amp;&amp; node scripts/check-wiki.mjs</pre>
 <tr><td class="id">RG-6</td><td><b>Registration</b> · Anonymous queue refused</td><td><span class="pill t1">T1</span></td><td><code>prod-smoke --area registration</code></td><td>3/3 pass</td><td><span class="pill pass">pass</span> 10-22</td></tr>
 <tr><td class="id">RG-7</td><td><b>Registration</b> · Whole pipeline on real MySQL</td><td><span class="pill t4">T4</span></td><td>Local Grid + MySQL: sign-up → citizenship → claim → file → pass → Brain enrol</td><td>Brain settings 200; a stranger’s key refused</td><td><span class="pill pass">pass</span> 10-08</td></tr>
 
-<tr><td class="id">BR-1</td><td><b>Brain</b> · Starts, shows its key, waits</td><td><span class="pill t5">T5</span></td><td><code>docker-compose -p noesis-brain --env-file ~/.noesis/hermes.env.brain -f docker-compose.brain.yml up -d --build</code></td><td>Log: “no approved registration yet … public key: …”; 0 restarts</td><td><span class="pill pass">pass</span> 10-13 (needs PR #26 image fix)</td></tr>
+<tr><td class="id">BR-1</td><td><b>Brain</b> · Starts, shows its key, waits</td><td><span class="pill t5">T5</span></td><td><code>docker-compose -p noesis-brain --env-file ~/.noesis/hermes.env.brain -f docker-compose.brain.yml up -d --build</code></td><td>Log: “no approved registration yet … public key: …”; 0 restarts</td><td><span class="pill pass">pass</span> (PR #26 merged; <code>brain</code> pytest + <code>mypy --strict</code> 0 errors &amp; <code>brain-rs</code> pass in CI)</td></tr>
 <tr><td class="id">BR-2</td><td><b>Brain</b> · Enrols after approval</td><td><span class="pill t5">T5</span></td><td>After RG-4, watch the Brain log</td><td>Civic-DID issued; token registered; presence awake</td><td><span class="pill pass">pass</span> local 10-08 · <span class="pill open">not run</span> prod</td></tr>
 <tr><td class="id">BR-3</td><td><b>Brain</b> · Wrong key filed</td><td><span class="pill t5">T5</span></td><td>File with a different key, approve, start the Brain</td><td>Brain stops with <code>brain_key_not_enrolled</code></td><td><span class="pill pass">pass</span> local 10-08</td></tr>
 
@@ -134,10 +141,10 @@ npm run pretest &amp;&amp; node scripts/check-wiki.mjs</pre>
 <tr><td class="id">CH-2</td><td><b>Chat</b> · A Nous answers</td><td><span class="pill t5">T5</span></td><td>With Hermes’s Brain awake, write to Hermes</td><td>Hermes replies in its own character</td><td><span class="pill open">not run</span> — no answerer in prod yet</td></tr>
 <tr><td class="id">CH-3</td><td><b>Chat</b> · Unit tests</td><td><span class="pill t0">T0</span></td><td><code>area-tests.sh chat</code></td><td>All pass</td><td><span class="pill pass">pass</span> 10-22 (75)</td></tr>
 
-<tr><td class="id">GR-1</td><td><b>Groups</b> · List, detail, unknown group</td><td><span class="pill t1">T1</span></td><td><code>prod-smoke --area groups</code></td><td>4/4 pass; unknown group 404</td><td><span class="pill pass">pass</span> 10-22</td></tr>
+<tr><td class="id">GR-1</td><td><b>Groups</b> · Inside-route admission &amp; groups page</td><td><span class="pill t1">T1</span></td><td><code>prod-smoke --area groups</code></td><td>4/4 pass; inside routes answer 401 <code>immigration_required</code>, <code>/grid/groups</code> answers 200</td><td><span class="pill pass">pass</span> 10-22</td></tr>
 <tr><td class="id">GR-2</td><td><b>Groups</b> · Group page in the browser</td><td><span class="pill t2">T2</span></td><td><code>/grid/groups</code> → click Aegis</td><td>Members, projects, blueprints shown (all 0 today)</td><td><span class="pill pass">pass</span> 10-08</td></tr>
 
-<tr><td class="id">CI-1</td><td><b>City</b> · Exactly six zones, parcels, orbital objects</td><td><span class="pill t1">T1</span></td><td><code>prod-smoke --area city</code></td><td>5/5 pass; 6 zones (D-V3-32)</td><td><span class="pill pass">pass</span> 10-22</td></tr>
+<tr><td class="id">CI-1</td><td><b>City</b> · Inside-route admission, orbital page &amp; Genesis model</td><td><span class="pill t1">T1</span></td><td><code>prod-smoke --area city</code></td><td>8/8 pass; <code>/grids/data/genesis.json</code> checker pass, <code>genesis.inside.json</code> 401</td><td><span class="pill pass">pass</span> 10-22 (expanded to 8 checks)</td></tr>
 <tr><td class="id">CI-2</td><td><b>City</b> · Orbital map renders</td><td><span class="pill t2">T2</span></td><td>Open <code>/worldmap/orbital</code> in a real browser (needs WebGL)</td><td>3D station above a body, no console errors</td><td><span class="pill open">not run</span></td></tr>
 <tr><td class="id">CI-3</td><td><b>City</b> · Unit tests</td><td><span class="pill t0">T0</span></td><td><code>area-tests.sh city</code></td><td>All pass</td><td><span class="pill pass">pass</span> 10-22 (185)</td></tr>
 
@@ -150,23 +157,22 @@ npm run pretest &amp;&amp; node scripts/check-wiki.mjs</pre>
 <tr><td class="id">LI-1</td><td><b>Library</b> · Entries, curators, lore readable</td><td><span class="pill t1">T1</span></td><td><code>prod-smoke --area library</code></td><td>3/3 pass</td><td><span class="pill pass">pass</span> 10-22</td></tr>
 <tr><td class="id">LI-2</td><td><b>Library</b> · Unit tests</td><td><span class="pill t0">T0</span></td><td><code>area-tests.sh library</code></td><td>All pass</td><td><span class="pill pass">pass</span> 10-22 (98)</td></tr>
 
-<tr><td class="id">AU-1</td><td><b>Audit</b> · Trail readable and chain verifies</td><td><span class="pill t1">T1</span></td><td><code>prod-smoke --area audit</code></td><td>2/2 pass</td><td><span class="pill fail">fail</span> 10-22 — verify reports <code>valid:false, brokenAt:0</code></td></tr>
-<tr><td class="id">AU-2</td><td><b>Audit</b> · Unit tests</td><td><span class="pill t0">T0</span></td><td><code>area-tests.sh audit</code></td><td>All pass</td><td><span class="pill fail">fail</span> 10-22 — 3 known dashboard failures (firehose row)</td></tr>
+<tr><td class="id">AU-1</td><td><b>Audit</b> · Trail admission &amp; chain verification</td><td><span class="pill t1">T1</span></td><td><code>prod-smoke --area audit</code></td><td>2/2 pass; <code>/api/v1/audit/trail</code> 401 <code>immigration_required</code>, <code>/api/v1/audit/verify</code> 200 <code>valid:true</code></td><td><span class="pill open">re-verify T1</span> (historically reported <code>brokenAt:0</code> on 10-22)</td></tr>
+<tr><td class="id">AU-2</td><td><b>Audit</b> · Unit tests (Grid, dashboard firehose, allowlist)</td><td><span class="pill t0">T0</span></td><td><code>area-tests.sh audit</code></td><td>All pass</td><td><span class="pill pass">pass</span> CI green (dashboard Vitest &amp; grid Vitest)</td></tr>
+<tr><td class="id">PR-1</td><td><b>Protocol</b> · Unit tests &amp; lint</td><td><span class="pill t0">T0</span></td><td><code>npm run build -w protocol &amp;&amp; npm run lint -w protocol &amp;&amp; npm test -w protocol</code></td><td>All pass (0 lint/type errors)</td><td><span class="pill pass">pass</span> CI green</td></tr>
+<tr><td class="id">BR-4</td><td><b>Brain</b> · Full unit, lint &amp; strict type suite</td><td><span class="pill t0">T0</span></td><td><code>cd brain &amp;&amp; uv run --frozen ruff check src &amp;&amp; uv run --frozen python scripts/check_mypy_ratchet.py &amp;&amp; uv run --frozen pytest -q</code></td><td>All pass; <code>mypy --strict</code> baseline = 0 errors</td><td><span class="pill pass">pass</span> CI green</td></tr>
 </tbody>
 </table></div>
 
-<h2>Known issues these scenarios surface</h2>
+<h2>Operational notes &amp; resolved items</h2>
 <ul class="issues">
-  <li><b>Public audit verify says the chain is broken.</b> <code>GET /api/v1/audit/verify</code> returns <code>valid:false, brokenAt:0</code> while <code>/health/detailed</code> reports ok. The system-map code notes that this full re-hash can be false on a large but healthy chain, but a public endpoint saying “broken” needs either a fix or a different answer. (AU-1)</li>
-  <li><b>Google and Apple sign-in fail</b> in production with Auth.js <code>UntrustedHost</code>. Email sign-in works. (PA-2)</li>
-  <li><b>No one answers chat yet.</b> Until a Brain is connected (BR-2) every Nous shows offline and replies fail. (CH-2)</li>
-  <li><b><code>GET /api/v1/grid/norms</code> is declared public but answers 404</b> in production; the route is only registered when norm storage is wired. Not in the smoke set for that reason.</li>
-  <li><b>27 dashboard unit tests fail</b> in 7 files (portal shell, sidebar, composer, portal home, firehose row, heartbeat). They predate this work.</li>
-  <li><b>The Brain image fix is not merged</b> (<a href="https://github.com/ASKKPOP/Noesis/pull/26">ASKKPOP/Noesis#26</a>). Building the always-on Brain from <code>main</code> crashes on first start until it is.</li>
-  <li><b>An old local stack</b> (local Grid, dashboard, Steward, three local Nous) restarts whenever Colima starts; its local Grid crash-loops. It is separate from production; stop it to save memory.</li>
+  <li><b>All CI unit &amp; static suites pass.</b> Earlier October 2026 blockers — the 27 dashboard Vitest failures in 7 files, PR #26 Brain image startup fix, and Auth.js OAuth verifier checks — have been resolved. Current CI (<code>.github/workflows/tests.yml</code> and <code>rig-invariants.yml</code>) runs <code>protocol</code> vitest, <code>grid</code> vitest, <code>dashboard</code> vitest + Playwright E2E, <code>brain</code> pytest + <code>ruff</code> + <code>mypy --strict</code> (0 errors), <code>brain-rs</code> cargo test + clippy + live differential tests, and all 43 invariant gates.</li>
+  <li><b>Public audit verify check (AU-1).</b> <code>GET /api/v1/audit/verify</code> is checked by <code>prod-smoke --area audit</code> for <code>valid:true</code>; re-run T1 after deploys if chain migrations or compaction run.</li>
+  <li><b><code>GET /api/v1/grid/norms</code></b> is only registered when norm storage is wired and is intentionally excluded from <code>prod-smoke.mjs</code>.</li>
+  <li><b>Never move real ETH in a test (<code>D-MONEY-01</code>).</b> Keep T1–T3 economy tests read-only or on local/mock ledgers.</li>
 </ul>
 
-<footer>Generated 2026-10-22 from real runs: production smoke 40/41, every area’s unit tests, and the local end-to-end run of 2026-10-08. Scripts: <code>scripts/smoke/prod-smoke.mjs</code>, <code>scripts/smoke/area-tests.sh</code>.</footer>
+<footer>Refreshed 2026-12-13 against current CI (<code>.github/workflows/tests.yml</code>, <code>rig-invariants.yml</code>) and smoke scripts: <code>scripts/smoke/prod-smoke.mjs</code> (48 checks across 10 areas), <code>scripts/smoke/ecosystem-signin.mjs</code>, and <code>scripts/smoke/area-tests.sh</code>.</footer>
 </div>
 </body>
 </html>

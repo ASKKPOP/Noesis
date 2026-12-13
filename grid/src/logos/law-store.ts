@@ -31,7 +31,7 @@ export interface KeptLaws {
 }
 
 export interface LawDb {
-    execute(sql: string, values?: unknown[]): Promise<void>;
+    execute(sql: string, values?: unknown[]): Promise<unknown>;
     query<T = unknown>(sql: string, values?: unknown[]): Promise<T[]>;
 }
 

@@ -28,7 +28,8 @@ export class CapsuleExporter {
         return new Promise((resolve, reject) => {
             const chain = this.coc.getChain(chainId);
             if (!chain) {
-                return reject(new Error(`Cannot export: Chain ${chainId} not found.`));
+                reject(new Error(`Cannot export: Chain ${chainId} not found.`));
+                return;
             }
 
             // Also get all raw events for auditing

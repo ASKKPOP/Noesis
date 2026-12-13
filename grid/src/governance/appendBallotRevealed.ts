@@ -68,6 +68,9 @@ export async function appendBallotRevealed(
     if (!ballotRow) {
         throw new GovernanceError('ballot_not_found', 404);
     }
+    if (ballotRow.revealed) {
+        throw new GovernanceError('already_revealed', 409);
+    }
 
     // 6. Verify reveal against stored commit_hash (D-12-02 / T-09-13)
     const isValid = verifyReveal(input.choice, input.nonce, input.voter_did, ballotRow.commit_hash);

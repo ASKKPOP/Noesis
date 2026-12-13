@@ -5,7 +5,7 @@
  * chain carries only hashes (the sole-producer append functions).
  */
 import { createHash } from 'node:crypto';
-import type { Pool, RowDataPacket } from 'mysql2/promise';
+import type { Pool, PoolConnection, RowDataPacket } from 'mysql2/promise';
 import type { AuditChain } from '../audit/chain.js';
 import { appendMobilityOperatorAbandoned } from '../audit/append-mobility-operator-abandoned.js';
 import { appendMobilityAdoptionAttempted } from '../audit/append-mobility-adoption-attempted.js';
@@ -20,21 +20,54 @@ export interface MobilityRow {
     nous_did: string; status: string; abandoned_by_human_did: string; window_end_tick: number;
 }
 
+export type AbandonResult = { ok: true } | { ok: false; reason: 'forbidden_in_v3.0' };
+export type AdoptResult = { ok: true } | { ok: false; reason: 'not_adoptable' | 'window_expired' | 'forbidden_in_v3.0' };
+
 export class MobilityStore {
     constructor(private readonly pool: Pool, private readonly audit: AuditChain) {}
 
-    /** The owning operator declares it will stop hosting → open the adoption window. */
-    async abandon(p: { gridName: string; nousDid: string; operatorDid: string; windowEndTick: number; tick: number }): Promise<void> {
+    private async withTx<T>(fn: (exec: Pick<Pool, 'query'>) => Promise<T>): Promise<T> {
+        if (typeof this.pool.getConnection !== 'function') {
+            return fn(this.pool);
+        }
+        const conn: PoolConnection = await this.pool.getConnection();
+        try {
+            await conn.beginTransaction();
+            const result = await fn(conn);
+            await conn.commit();
+            return result;
+        } catch (err) {
+            await conn.rollback();
+            throw err;
+        } finally {
+            conn.release();
+        }
+    }
+
+    /** The owning operator declares it will stop hosting → open the adoption window.
+     *  Refuses with forbidden_in_v3.0 if the Nous has already converted to Type B (D-V3-28). */
+    async abandon(p: { gridName: string; nousDid: string; operatorDid: string; windowEndTick: number; tick: number }): Promise<AbandonResult> {
+        const existing = await this.getRecord(p.gridName, p.nousDid);
+        // B→A is blocked (D-V3-28): a converted Type B Nous can never be reset to adoption_pending.
+        if (existing && existing.status === 'converted') {
+            return { ok: false, reason: 'forbidden_in_v3.0' };
+        }
         await this.pool.query(
             `INSERT INTO mobility_records (grid_name, nous_did, status, abandoned_by_human_did, abandoned_tick, window_end_tick)
              VALUES (?, ?, 'adoption_pending', ?, ?, ?)
-             ON DUPLICATE KEY UPDATE status = 'adoption_pending', abandoned_by_human_did = VALUES(abandoned_by_human_did),
-               abandoned_tick = VALUES(abandoned_tick), window_end_tick = VALUES(window_end_tick), adopted_by_human_did = NULL, resolved_tick = NULL`,
+             ON DUPLICATE KEY UPDATE
+               status = IF(status = 'converted', 'converted', 'adoption_pending'),
+               abandoned_by_human_did = IF(status = 'converted', abandoned_by_human_did, VALUES(abandoned_by_human_did)),
+               abandoned_tick = IF(status = 'converted', abandoned_tick, VALUES(abandoned_tick)),
+               window_end_tick = IF(status = 'converted', window_end_tick, VALUES(window_end_tick)),
+               adopted_by_human_did = IF(status = 'converted', adopted_by_human_did, NULL),
+               resolved_tick = IF(status = 'converted', resolved_tick, NULL)`,
             [p.gridName, p.nousDid, p.operatorDid, p.tick, p.windowEndTick],
         );
         appendMobilityOperatorAbandoned(this.audit, {
             nous_did_hash: sha256Hex(p.nousDid), operator_did_hash: sha256Hex(p.operatorDid), tick: p.tick, window_end_tick: p.windowEndTick,
         });
+        return { ok: true };
     }
 
     async getRecord(gridName: string, nousDid: string): Promise<MobilityRow | null> {
@@ -48,41 +81,63 @@ export class MobilityStore {
     /** Adopt an abandoned Nous. ALWAYS emits mobility.adoption_attempted (transparency).
      *  On success (record pending + within window) it transfers ownership in nous_sponsors,
      *  marks the record adopted, and emits mobility.adoption_succeeded. Returns the outcome. */
-    async adopt(p: { gridName: string; nousDid: string; adopterDid: string; tick: number }): Promise<{ ok: true } | { ok: false; reason: 'not_adoptable' | 'window_expired' | 'forbidden_in_v3.0' }> {
+    async adopt(p: { gridName: string; nousDid: string; adopterDid: string; tick: number }): Promise<AdoptResult> {
         appendMobilityAdoptionAttempted(this.audit, { adopter_did_hash: sha256Hex(p.adopterDid), nous_did_hash: sha256Hex(p.nousDid), tick: p.tick });
-        const rec = await this.getRecord(p.gridName, p.nousDid);
-        // B→A is blocked (D-V3-28): a converted Type B Nous can never be adopted back to Type A.
-        if (rec && rec.status === 'converted') return { ok: false, reason: 'forbidden_in_v3.0' };
-        if (!rec || rec.status !== 'adoption_pending') return { ok: false, reason: 'not_adoptable' };
-        if (p.tick > rec.window_end_tick) return { ok: false, reason: 'window_expired' };
+        const result = await this.withTx<AdoptResult>(async (exec) => {
+            const [rows] = await exec.query<(MobilityRow & RowDataPacket)[]>(
+                `SELECT nous_did, status, abandoned_by_human_did, window_end_tick FROM mobility_records WHERE grid_name = ? AND nous_did = ? LIMIT 1`,
+                [p.gridName, p.nousDid],
+            );
+            const rec = rows[0] ?? null;
+            // B→A is blocked (D-V3-28): a converted Type B Nous can never be adopted back to Type A.
+            if (rec && rec.status === 'converted') return { ok: false, reason: 'forbidden_in_v3.0' };
+            if (!rec || rec.status !== 'adoption_pending') return { ok: false, reason: 'not_adoptable' };
+            if (p.tick > rec.window_end_tick) return { ok: false, reason: 'window_expired' };
 
-        // Transfer ownership: drop the abandoning operator's pairing, seat the adopter.
-        await this.pool.query(`DELETE FROM nous_sponsors WHERE grid_name = ? AND human_did = ? AND nous_did = ?`, [p.gridName, rec.abandoned_by_human_did, p.nousDid]);
-        await this.pool.query(
-            `INSERT INTO nous_sponsors (grid_name, human_did, nous_did, created_at) VALUES (?, ?, ?, ?)
-             ON DUPLICATE KEY UPDATE created_at = VALUES(created_at)`,
-            [p.gridName, p.adopterDid, p.nousDid, p.tick],
-        );
-        await this.pool.query(
-            `UPDATE mobility_records SET status = 'adopted', adopted_by_human_did = ?, resolved_tick = ? WHERE grid_name = ? AND nous_did = ?`,
-            [p.adopterDid, p.tick, p.gridName, p.nousDid],
-        );
+            // Transfer ownership: drop the abandoning operator's pairing, seat the adopter.
+            await exec.query(`DELETE FROM nous_sponsors WHERE grid_name = ? AND human_did = ? AND nous_did = ?`, [p.gridName, rec.abandoned_by_human_did, p.nousDid]);
+            await exec.query(
+                `INSERT INTO nous_sponsors (grid_name, human_did, nous_did, created_at) VALUES (?, ?, ?, ?)
+                 ON DUPLICATE KEY UPDATE created_at = VALUES(created_at)`,
+                [p.gridName, p.adopterDid, p.nousDid, p.tick],
+            );
+            await exec.query(
+                `UPDATE mobility_records SET status = 'adopted', adopted_by_human_did = ?, resolved_tick = ? WHERE grid_name = ? AND nous_did = ?`,
+                [p.adopterDid, p.tick, p.gridName, p.nousDid],
+            );
+            return { ok: true };
+        });
+        if (!result.ok) return result;
         appendMobilityAdoptionSucceeded(this.audit, { adopter_did_hash: sha256Hex(p.adopterDid), nous_did_hash: sha256Hex(p.nousDid), tick: p.tick });
         return { ok: true };
     }
 
     /** Window expired with no adopter → convert to Foundation-hosted Type B. The Existence-DID
-     *  is preserved; a new auto Civic-DID is issued; the Nous enters dormancy awaiting its Type B
-     *  endowment. Emits mobility.converted_to_type_b + mobility.dormancy_entered. Returns the new
-     *  Civic-DID, or null if the record isn't an expired pending abandonment. */
+     *  is preserved; a new auto Civic-DID is issued; the old human's nous_sponsors pairing is
+     *  deleted atomically with setting status = 'converted' (D-V3-28); the Nous enters dormancy
+     *  awaiting its Type B endowment. Emits mobility.converted_to_type_b + mobility.dormancy_entered.
+     *  Returns the new Civic-DID, or null if the record isn't an expired pending abandonment. */
     async convertToTypeB(p: { gridName: string; nousDid: string; tick: number }): Promise<string | null> {
-        const rec = await this.getRecord(p.gridName, p.nousDid);
-        if (!rec || rec.status !== 'adoption_pending' || p.tick <= rec.window_end_tick) return null;
-        const autoCivicDid = autoTypeBCivicDid(p.nousDid, sha256Hex(p.nousDid).slice(0, 16));
-        await this.pool.query(
-            `UPDATE mobility_records SET status = 'converted', resolved_tick = ? WHERE grid_name = ? AND nous_did = ?`,
-            [p.tick, p.gridName, p.nousDid],
-        );
+        const autoCivicDid = await this.withTx<string | null>(async (exec) => {
+            const [rows] = await exec.query<(MobilityRow & RowDataPacket)[]>(
+                `SELECT nous_did, status, abandoned_by_human_did, window_end_tick FROM mobility_records WHERE grid_name = ? AND nous_did = ? LIMIT 1`,
+                [p.gridName, p.nousDid],
+            );
+            const rec = rows[0] ?? null;
+            if (!rec || rec.status !== 'adoption_pending' || p.tick <= rec.window_end_tick) return null;
+            const issued = autoTypeBCivicDid(p.nousDid, sha256Hex(p.nousDid).slice(0, 16));
+            // D-V3-28: sever the old operator's Type A sponsor pairing atomically with Type B conversion.
+            await exec.query(
+                `DELETE FROM nous_sponsors WHERE grid_name = ? AND nous_did = ?`,
+                [p.gridName, p.nousDid],
+            );
+            await exec.query(
+                `UPDATE mobility_records SET status = 'converted', resolved_tick = ? WHERE grid_name = ? AND nous_did = ?`,
+                [p.tick, p.gridName, p.nousDid],
+            );
+            return issued;
+        });
+        if (!autoCivicDid) return null;
         appendMobilityConvertedToTypeB(this.audit, { auto_civic_did_hash: sha256Hex(autoCivicDid), nous_did_hash: sha256Hex(p.nousDid), tick: p.tick });
         appendMobilityDormancyEntered(this.audit, { nous_did_hash: sha256Hex(p.nousDid), tick: p.tick });
         return autoCivicDid;

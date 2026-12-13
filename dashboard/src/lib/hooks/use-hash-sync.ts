@@ -16,13 +16,14 @@
  * Invariants:
  *   - DoS-safe: `lastWritten` guard breaks the potential
  *     store→replaceState→hashchange→store loop (T-04-19 mitigation).
- *   - SSR-safe: every `window` / `history` touch is inside useEffect.
+ *   - SSR-safe: every `window` / `history` touch is inside the external store
+ *     subscribe callback (never executed during SSR).
  *   - Security: the store itself applies DID_REGEX — invalid hashes normalise
  *     to null silently (T-04-17 mitigation).
  *   - No debouncing (user action is rare per CONTEXT D12).
  */
 
-import { useEffect, useRef } from 'react';
+import { useCallback, useRef, useSyncExternalStore } from 'react';
 import { SelectionStore, selectionStore } from '@/lib/stores/selection-store';
 
 const NOUS_HASH_RE = /^#nous=(.+)$/;
@@ -42,10 +43,12 @@ function buildHash(did: string | null): string {
     return did ? `#nous=${encodeURIComponent(did)}` : '';
 }
 
+const getNull = (): null => null;
+
 export function useHashSync(store: SelectionStore = selectionStore): void {
     const lastWritten = useRef<string>('');
 
-    useEffect(() => {
+    const subscribe = useCallback((): (() => void) => {
         // 1. Initial read — only push if the hash parses to a valid DID. The
         //    store itself re-validates via DID_REGEX, so attacker-controlled
         //    strings cannot sneak past here.
@@ -76,4 +79,6 @@ export function useHashSync(store: SelectionStore = selectionStore): void {
             window.removeEventListener('hashchange', onHashChange);
         };
     }, [store]);
+
+    useSyncExternalStore(subscribe, getNull, getNull);
 }

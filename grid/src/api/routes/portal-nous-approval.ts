@@ -14,6 +14,8 @@ import { NOUS_REJECT_REASONS, type NousRejectReason } from '../../portal-workflo
 import { NOESIS_OR_CIVIC_DID_RE as DID_RE } from '../../util/id-patterns.js';
 import { notify } from '../../operator-services/notifications.js';
 
+const FOUNDING_NOUS_RE = /^did:noesis:(sophia|hermes|themis)$/i;
+
 export function registerPortalNousApprovalRoutes(app: FastifyInstance, services: GridServices): void {
     const grid = services.gridName ?? 'genesis';
     const tick = (): number => (services.currentTick ? services.currentTick() : 0);
@@ -21,17 +23,33 @@ export function registerPortalNousApprovalRoutes(app: FastifyInstance, services:
     app.post<{ Body: { type?: unknown; nous_did?: unknown; operator_did?: unknown; ceremony_ref?: unknown; target_grid_id?: unknown; civic_oath_signature?: unknown } }>(
         '/portal/api/v1/nous/request',
         async (req, reply) => {
-            if (!req.didContext?.did) return reply.code(401).send({ error: 'civic_did_required' });
+            const verifiedDid = req.didContext?.operatorDid ?? req.didContext?.did;
+            if (!verifiedDid) return reply.code(401).send({ error: 'civic_did_required' });
             const pool = services.pool; const audit = services.audit;
             if (!pool || !audit) return reply.code(503).send({ error: 'portal_unavailable' });
             const type = req.body?.type;
             if (type !== 'A' && type !== 'B') return reply.code(400).send({ error: 'invalid_type' });
             const nousDid = typeof req.body?.nous_did === 'string' ? req.body.nous_did.trim() : '';
             if (!DID_RE.test(nousDid)) return reply.code(400).send({ error: 'invalid_nous_did' });
-            // Type A needs operator_did; Type B needs ceremony_ref. Plus a civic oath signature.
-            const registrant = type === 'A' ? (typeof req.body?.operator_did === 'string' ? req.body.operator_did.trim() : '') : (typeof req.body?.ceremony_ref === 'string' ? req.body.ceremony_ref.trim() : '');
-            if (!registrant) return reply.code(400).send({ error: type === 'A' ? 'missing_operator_did' : 'missing_ceremony_ref' });
+            if (FOUNDING_NOUS_RE.test(nousDid)) return reply.code(403).send({ error: 'founding_nous_forbidden' });
+            // Type A binds registrant strictly to the verified session identity (P-NOUSREQ-AUTH-01);
+            // Type B needs ceremony_ref. Plus a civic oath signature.
+            let registrant: string;
+            if (type === 'A') {
+                const claimedOperator = typeof req.body?.operator_did === 'string' ? req.body.operator_did.trim() : '';
+                if (!claimedOperator) return reply.code(400).send({ error: 'missing_operator_did' });
+                if (claimedOperator !== verifiedDid) return reply.code(403).send({ error: 'operator_did_mismatch' });
+                registrant = verifiedDid;
+            } else {
+                const ceremonyRef = typeof req.body?.ceremony_ref === 'string' ? req.body.ceremony_ref.trim() : '';
+                if (!ceremonyRef) return reply.code(400).send({ error: 'missing_ceremony_ref' });
+                registrant = ceremonyRef;
+            }
             if (typeof req.body?.civic_oath_signature !== 'string' || req.body.civic_oath_signature.length === 0) return reply.code(400).send({ error: 'missing_oath' });
+            if (type === 'A' && services.nousSponsorStore) {
+                const owned = await services.nousSponsorStore.owns(grid, registrant, nousDid);
+                if (!owned) return reply.code(403).send({ error: 'not_owner' });
+            }
             const targetGrid = typeof req.body?.target_grid_id === 'string' && req.body.target_grid_id.trim() ? req.body.target_grid_id.trim() : grid;
             const r = await new NousRegistrationStore(pool, audit).request({ type, registrantDid: registrant, nousDid, targetGrid, tick: tick() });
             void notify(services, 'nous_registration.filed', { request_id: r.requestId, nous_type: type, nous_did: nousDid });
