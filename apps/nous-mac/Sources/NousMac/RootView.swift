@@ -52,6 +52,12 @@ struct RootView: View {
             detail
                 .navigationTitle(app.pane.title)
                 .navigationSubtitle(app.nousName)
+                .toolbar {
+                    let visible = app.detail ?? app.pane
+                    if visible != .works {
+                        ToolbarItem { DiscussionButton(topic: .pane(visible)) }
+                    }
+                }
         }
     }
 

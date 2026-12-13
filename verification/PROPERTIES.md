@@ -7,6 +7,9 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
 
 | ID | Property | TLA+ | Lean | Property test |
 |----|----------|------|------|---------------|
+| P-DISCUSS-01 | Only authorized discussion can call inference. Tools and ordinary chat state stay untouched. | verification/tla/Discussion.tla | verification/lean/Verification/Discussion.lean | brain-rs/server/tests/chat_properties.rs |
+| P-DISCUSS-02 | Only explicit use of a current valid reply can fill a Work draft. One turn may be pending. | verification/tla/Discussion.tla | verification/lean/Verification/Discussion.lean | apps/nous-mac/Tests/NousMacTests/DiscussionTests.swift |
+| P-DISCUSS-03 | Automatic guidance uses only public metadata. A Work summary requires opt-in. | verification/tla/Discussion.tla | verification/lean/Verification/Discussion.lean | apps/nous-mac/Tests/NousMacTests/DiscussionTopicTests.swift |
 | P-NAUTO-01 | A policy revision change invalidates an earlier approval before discretionary dispatch. | verification/tla/NousAutonomy.tla | verification/lean/Verification/NousAutonomy.lean | brain-rs/server/src/autonomy.rs |
 | P-NAUTO-02 | A recorded movement claim cannot be dispatched a second time instead of reconciling its outcome. | verification/tla/NousAutonomy.tla | verification/lean/Verification/NousAutonomy.lean | brain-rs/server/src/mind/autonomous.rs |
 | P-NAUTO-03 | Local writing plans preserve the committed artifact prefix across restarts and refuse stale or out-of-order completion. | verification/tla/NousWritingPlan.tla | verification/lean/Verification/NousWritingPlan.lean | brain-rs/server/src/mind/autonomous/writing.rs |

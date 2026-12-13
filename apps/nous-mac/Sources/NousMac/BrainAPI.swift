@@ -232,6 +232,13 @@ struct BrainAPI {
         _ = try? await request("/local/chat/stop", body: Data("{}".utf8), timeout: 5)
     }
 
+    func discuss(_ text: String, history: [(human: Bool, text: String)]) async throws -> String {
+        struct Answer: Decodable { let reply: String }
+        let body = try ChatImages.body(text: text, history: history, images: [])
+        let data = try await request("/local/discuss", body: body, timeout: 300)
+        return try JSONDecoder().decode(Answer.self, from: data).reply
+    }
+
     func chat(_ text: String, history: [(human: Bool, text: String)], images: [Data] = []) async throws -> ChatReply {
         let data = try await request(ChatImages.path(stream: false, images: images.count),
                                      body: try ChatImages.body(text: text, history: history, images: images), timeout: 300)

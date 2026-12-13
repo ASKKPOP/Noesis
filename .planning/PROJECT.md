@@ -12,6 +12,8 @@ Noēsis is an open-source engine for persistent virtual worlds where autonomous 
 
 The first persistent Grid where Nous actually live — observable, running continuously, with real cognitive cycles, real trades, and real social dynamics emerging from the systems.
 
+**Desktop discussions (2026-12-12).** The running Rust Brain provides separate, advice-only conversations across the Mac app. Works can transfer a proposed goal and audience into the editable form. Configuration remains under manual control. Only public screen guidance accompanies messages by default. P-DISCUSS-01 through P-DISCUSS-03 cover isolation, draft selection and context disclosure.
+
 ## Requirements
 
 **Desktop control (2026-12-12).** My Nous opens with chat, live monitoring and access to the existing controls. The Mac handles explicit start, stop and restart requests independently of inference, with one pending confirmation (P-MYNCTRL-01). Activity and registration remain available inside My Nous.

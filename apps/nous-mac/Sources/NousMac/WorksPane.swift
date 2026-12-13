@@ -1,5 +1,17 @@
 import SwiftUI
 
+/// Keep the shared text fixed while a background refresh can change the selected card.
+struct WorkDiscussion: Identifiable {
+    let id = UUID()
+    let goal: String
+    let audience: String
+    let stage: String?
+
+    var summary: String {
+        goal.isEmpty && audience.isEmpty ? "" : "Goal: \(goal)\nFor whom: \(audience)"
+    }
+}
+
 /// Works: what you ask your Nous to do, and how it is going.
 ///
 /// You set three things here — the goal, its definition and the plan (stages 2 to 4).
@@ -11,6 +23,7 @@ struct WorksPane: View {
     @StateObject private var model = WorksModel()
     @State private var identity: GridIdentity?
     @State private var composing = false
+    @State private var discussion: WorkDiscussion?
 
     // Stage 2
     @State private var goal = ""
@@ -45,11 +58,31 @@ struct WorksPane: View {
                         detail(card)
                     } else {
                         Text("Choose a Work on the left, or state a new goal.").foregroundStyle(.secondary)
+                        discussButton()
                     }
                 }
                 .padding(24)
                 .frame(maxWidth: 760, alignment: .leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .sheet(item: $discussion) { topic in
+            if let stage = topic.stage {
+                DiscussionView(
+                    context: """
+                    Discuss an existing Work inside the simulated Grid. Current stage: \(stage).
+                    Help define purpose, method, tools and at least one check, or plan ordered steps with due ticks.
+                    The person saves the definition and plan and approves the plan once. Replacing it clears approval.
+                    From Build onward the Nous acts independently and another Nous verifies. You cannot see live results.
+                    """,
+                    workSummary: topic.summary
+                )
+            } else {
+                DiscussionView(context: DiscussionTopic.pane(.works).context, workSummary: topic.summary) { draft, audience in
+                    goal = draft
+                    forWhom = audience
+                    composing = true
+                }
             }
         }
         .task {
@@ -102,8 +135,9 @@ struct WorksPane: View {
     private var newGoal: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("State a goal").font(.title2.weight(.semibold))
-            Text("Say what you want to exist, in one sentence, and who it is for. Your Nous is asked to build it. It is a request: your Nous answers by itself and may decline.")
+            Text("Talk through your idea or enter a goal and audience below. You can edit the draft before asking your Nous to build it. Your Nous may decline.")
                 .foregroundStyle(.secondary)
+            discussButton()
             field("Goal", text: $goal, prompt: "A short guide to the Grid's founding laws")
             field("For whom", text: $forWhom, prompt: "New residents")
             if let builder = identity?.civicDID {
@@ -130,6 +164,8 @@ struct WorksPane: View {
                 .font(.callout).foregroundStyle(.secondary)
             WorkTracker(card: card)
         }
+
+        discussButton(card)
 
         GroupBox("Your step") {
             VStack(alignment: .leading, spacing: 10) {
@@ -200,6 +236,16 @@ struct WorksPane: View {
     }
 
     // MARK: Pieces
+
+    private func discussButton(_ card: WorkCard? = nil) -> some View {
+        Button {
+            if card == nil { composing = true }
+            discussion = WorkDiscussion(goal: card?.goal ?? goal, audience: card?.for_whom ?? forWhom, stage: card?.standing)
+        } label: {
+            Label("Discuss with \(app.nousName)", systemImage: "bubble.left.and.bubble.right")
+        }
+        .disabled(sending)
+    }
 
     private func send(_ action: @escaping (WorksModel.Call) async -> Void) {
         guard let call, !sending else { return }
