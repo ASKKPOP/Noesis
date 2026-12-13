@@ -1,7 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import { useHumanAuthStore } from '@/lib/stores/human-auth-store';
 import WizardStepIndicator from './WizardStepIndicator';
@@ -28,12 +28,17 @@ function PortalOnboardPage() {
     const [currentDistrict, setCurrentDistrict] = useState<DistrictId | null>(null);
     const [completing, setCompleting] = useState(false);
 
-    // Guard: already onboarded — go to portal
-    useEffect(() => {
-        if (currentUser?.onboarded === true) {
-            router.replace('/portal');
-        }
-    }, [currentUser, router]);
+    // Guard: already onboarded — go to portal (subscribed via external auth store)
+    const subscribeOnboardGuard = useCallback(() => {
+        const check = () => {
+            if (useHumanAuthStore.getState().currentUser?.onboarded === true) {
+                router.replace('/portal');
+            }
+        };
+        check();
+        return useHumanAuthStore.subscribe(check);
+    }, [router]);
+    useSyncExternalStore(subscribeOnboardGuard, () => null, () => null);
 
     /**
      * Complete onboarding: store the goal (D-08: non-blocking — the PATCH is what

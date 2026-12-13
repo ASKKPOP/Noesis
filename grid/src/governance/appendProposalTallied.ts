@@ -66,6 +66,24 @@ export interface AppendProposalTalliedInput {
     policeLawDeps?: PoliceLawDeps;
 }
 
+/**
+ * Parse a passed proposal's `body_text` into a plain JSON object (Law or Grid-handled bill).
+ * Rejects invalid JSON, `null`, primitives (number/string/boolean), and arrays — returns `null`
+ * so non-object bills never reach `appendLawTriggered` and crash on property access (P-TALLYBILL-01).
+ */
+export function parsePassedBill(bodyText: string): Law | null {
+    let parsed: unknown;
+    try {
+        parsed = JSON.parse(bodyText);
+    } catch {
+        return null;
+    }
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        return null;
+    }
+    return parsed as Law;
+}
+
 export async function appendProposalTallied(
     audit: AuditChain,
     input: AppendProposalTalliedInput,
@@ -134,7 +152,8 @@ export async function appendProposalTallied(
     // rejects, the proposal stays open and the next tick tallies it again.
     let passed: { bill: Law } | undefined;
     if (tally.outcome === 'passed') {
-        try { passed = { bill: JSON.parse(proposal.body_text) as Law }; } catch { passed = undefined; }
+        const parsedBill = parsePassedBill(proposal.body_text);
+        passed = parsedBill ? { bill: parsedBill } : undefined;
         if (passed && isLaw(passed.bill)) await input.logos.enact(passed.bill);
         // The same for a constant the bill amends (P-LAWKEEP-06).
         const amendment = input.ringDeps && amendmentOf(proposal.body_text);

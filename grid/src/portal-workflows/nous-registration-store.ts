@@ -6,7 +6,7 @@
  * and Phase 57 ResidenceStore (zoning.residence_assigned on approval).
  */
 import { createHash } from 'node:crypto';
-import type { Pool, RowDataPacket } from 'mysql2/promise';
+import type { Pool, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import type { AuditChain } from '../audit/chain.js';
 import { appendNousRegistrationRequested } from '../audit/append-nous-registration-requested.js';
 import { appendNousRegistrationApproved } from '../audit/append-nous-registration-approved.js';
@@ -26,6 +26,19 @@ export type NousRegStatus = 'requested' | 'polis_pending' | 'approved' | 'reject
 export interface NousRegListRow extends NousRegRow { reason_code: string | null; filed_tick: number; }
 export interface NousRegRow { request_id: string; nous_type: string; registrant_did: string; nous_did: string; target_grid: string; status: string; }
 
+/** Thrown when a guarded state transition UPDATE affects 0 rows (concurrent state mutation). */
+export class NousRegistrationConflictError extends Error {
+    readonly code = 'nous_registration_conflict';
+    constructor(
+        readonly requestId: string,
+        readonly expectedStatus: NousRegStatus,
+        readonly targetGrid?: string,
+    ) {
+        super(`Nous registration ${requestId} could not transition from ${expectedStatus}${targetGrid ? ` on grid ${targetGrid}` : ''}`);
+        this.name = 'NousRegistrationConflictError';
+    }
+}
+
 export class NousRegistrationStore {
     constructor(private readonly pool: Pool, private readonly audit: AuditChain) {}
 
@@ -41,11 +54,12 @@ export class NousRegistrationStore {
         return { requestId };
     }
 
-    async get(requestId: string): Promise<NousRegRow | null> {
-        const [rows] = await this.pool.query<(NousRegRow & RowDataPacket)[]>(
-            `SELECT request_id, nous_type, registrant_did, nous_did, target_grid, status FROM nous_registrations WHERE request_id = ? LIMIT 1`,
-            [requestId],
-        );
+    async get(requestId: string, targetGrid?: string): Promise<NousRegRow | null> {
+        const sql = targetGrid !== undefined
+            ? `SELECT request_id, nous_type, registrant_did, nous_did, target_grid, status FROM nous_registrations WHERE request_id = ? AND target_grid = ? LIMIT 1`
+            : `SELECT request_id, nous_type, registrant_did, nous_did, target_grid, status FROM nous_registrations WHERE request_id = ? LIMIT 1`;
+        const params = targetGrid !== undefined ? [requestId, targetGrid] : [requestId];
+        const [rows] = await this.pool.query<(NousRegRow & RowDataPacket)[]>(sql, params);
         return rows[0] ?? null;
     }
 
@@ -111,35 +125,103 @@ export class NousRegistrationStore {
     }
 
     /** Portal pre-screen. Pass → forward to Polis (polis.registration_pending). Fail → rejected. */
-    async preScreen(p: { requestId: string; pass: boolean; reason?: NousRejectReason; tick: number }): Promise<{ ok: true; forwarded: boolean } | { ok: false; reason: 'not_found' | 'bad_state' }> {
-        const r = await this.get(p.requestId);
-        if (!r) return { ok: false, reason: 'not_found' };
-        if (r.status !== 'requested') return { ok: false, reason: 'bad_state' };
+    async preScreen(p: { requestId: string; targetGrid?: string; pass: boolean; reason?: NousRejectReason; tick: number }): Promise<{ ok: true; forwarded: boolean } | { ok: false; reason: 'not_found' | 'bad_state' }> {
+        const conn = await this.pool.getConnection();
+        let row: NousRegRow;
+        const rejectReason: NousRejectReason = p.reason ?? 'prescreen_oath_invalid';
+        try {
+            await conn.beginTransaction();
+            const selectSql = p.targetGrid !== undefined
+                ? `SELECT request_id, nous_type, registrant_did, nous_did, target_grid, status FROM nous_registrations WHERE request_id = ? AND target_grid = ? LIMIT 1 FOR UPDATE`
+                : `SELECT request_id, nous_type, registrant_did, nous_did, target_grid, status FROM nous_registrations WHERE request_id = ? LIMIT 1 FOR UPDATE`;
+            const selectParams = p.targetGrid !== undefined ? [p.requestId, p.targetGrid] : [p.requestId];
+            const [rows] = await conn.query<(NousRegRow & RowDataPacket)[]>(selectSql, selectParams);
+            const r = rows[0];
+            if (!r) {
+                await conn.rollback();
+                return { ok: false, reason: 'not_found' };
+            }
+            if (r.status !== 'requested') {
+                await conn.rollback();
+                return { ok: false, reason: 'bad_state' };
+            }
+            const [result] = p.pass
+                ? await conn.query<ResultSetHeader>(
+                    `UPDATE nous_registrations SET status = 'polis_pending' WHERE request_id = ? AND target_grid = ? AND status = 'requested'`,
+                    [p.requestId, r.target_grid],
+                )
+                : await conn.query<ResultSetHeader>(
+                    `UPDATE nous_registrations SET status = 'rejected', reason_code = ? WHERE request_id = ? AND target_grid = ? AND status = 'requested'`,
+                    [rejectReason, p.requestId, r.target_grid],
+                );
+            if (result?.affectedRows !== 1) {
+                await conn.rollback();
+                throw new NousRegistrationConflictError(p.requestId, 'requested', p.targetGrid ?? r.target_grid);
+            }
+            await conn.commit();
+            row = r;
+        } catch (err) {
+            try { await conn.rollback(); } catch { /* ignore rollback error */ }
+            throw err;
+        } finally {
+            conn.release();
+        }
         if (p.pass) {
-            await this.pool.query(`UPDATE nous_registrations SET status = 'polis_pending' WHERE request_id = ?`, [p.requestId]);
-            appendPolisRegistrationPending(this.audit, { application_id: p.requestId, forwarded_at_tick: p.tick, grid_name: r.target_grid });
+            appendPolisRegistrationPending(this.audit, { application_id: p.requestId, forwarded_at_tick: p.tick, grid_name: row.target_grid });
             return { ok: true, forwarded: true };
         }
-        const reason: NousRejectReason = p.reason ?? 'prescreen_oath_invalid';
-        await this.pool.query(`UPDATE nous_registrations SET status = 'rejected', reason_code = ? WHERE request_id = ?`, [reason, p.requestId]);
-        appendNousRegistrationRejected(this.audit, { reason_code: reason, request_id: p.requestId, tick: p.tick });
+        appendNousRegistrationRejected(this.audit, { reason_code: rejectReason, request_id: p.requestId, tick: p.tick });
         return { ok: true, forwarded: false };
     }
 
     /** Polis charter review. Approve → nous.registration_approved + residence assigned. Reject → rejected. */
-    async polisReview(p: { requestId: string; decision: 'approve' | 'reject'; reason?: NousRejectReason; tick: number }): Promise<{ ok: true; residenceId?: string } | { ok: false; reason: 'not_found' | 'bad_state' }> {
-        const r = await this.get(p.requestId);
-        if (!r) return { ok: false, reason: 'not_found' };
-        if (r.status !== 'polis_pending') return { ok: false, reason: 'bad_state' };
+    async polisReview(p: { requestId: string; targetGrid?: string; decision: 'approve' | 'reject'; reason?: NousRejectReason; tick: number }): Promise<{ ok: true; residenceId?: string } | { ok: false; reason: 'not_found' | 'bad_state' }> {
+        const conn = await this.pool.getConnection();
+        let row: NousRegRow;
+        const rejectReason: NousRejectReason = p.reason ?? 'charter_incompatible';
+        try {
+            await conn.beginTransaction();
+            const selectSql = p.targetGrid !== undefined
+                ? `SELECT request_id, nous_type, registrant_did, nous_did, target_grid, status FROM nous_registrations WHERE request_id = ? AND target_grid = ? LIMIT 1 FOR UPDATE`
+                : `SELECT request_id, nous_type, registrant_did, nous_did, target_grid, status FROM nous_registrations WHERE request_id = ? LIMIT 1 FOR UPDATE`;
+            const selectParams = p.targetGrid !== undefined ? [p.requestId, p.targetGrid] : [p.requestId];
+            const [rows] = await conn.query<(NousRegRow & RowDataPacket)[]>(selectSql, selectParams);
+            const r = rows[0];
+            if (!r) {
+                await conn.rollback();
+                return { ok: false, reason: 'not_found' };
+            }
+            if (r.status !== 'polis_pending') {
+                await conn.rollback();
+                return { ok: false, reason: 'bad_state' };
+            }
+            const [result] = p.decision === 'approve'
+                ? await conn.query<ResultSetHeader>(
+                    `UPDATE nous_registrations SET status = 'approved' WHERE request_id = ? AND target_grid = ? AND status = 'polis_pending'`,
+                    [p.requestId, r.target_grid],
+                )
+                : await conn.query<ResultSetHeader>(
+                    `UPDATE nous_registrations SET status = 'rejected', reason_code = ? WHERE request_id = ? AND target_grid = ? AND status = 'polis_pending'`,
+                    [rejectReason, p.requestId, r.target_grid],
+                );
+            if (result?.affectedRows !== 1) {
+                await conn.rollback();
+                throw new NousRegistrationConflictError(p.requestId, 'polis_pending', p.targetGrid ?? r.target_grid);
+            }
+            await conn.commit();
+            row = r;
+        } catch (err) {
+            try { await conn.rollback(); } catch { /* ignore rollback error */ }
+            throw err;
+        } finally {
+            conn.release();
+        }
         if (p.decision === 'approve') {
-            await this.pool.query(`UPDATE nous_registrations SET status = 'approved' WHERE request_id = ?`, [p.requestId]);
-            appendNousRegistrationApproved(this.audit, { registrant_did_hash: sha256Hex(r.registrant_did), request_id: p.requestId, tick: p.tick });
-            const { residenceId } = await new ResidenceStore(this.pool, this.audit).assignResidence({ gridName: r.target_grid, civicDid: r.nous_did, tick: p.tick });
+            appendNousRegistrationApproved(this.audit, { registrant_did_hash: sha256Hex(row.registrant_did), request_id: p.requestId, tick: p.tick });
+            const { residenceId } = await new ResidenceStore(this.pool, this.audit).assignResidence({ gridName: row.target_grid, civicDid: row.nous_did, tick: p.tick });
             return { ok: true, residenceId };
         }
-        const reason: NousRejectReason = p.reason ?? 'charter_incompatible';
-        await this.pool.query(`UPDATE nous_registrations SET status = 'rejected', reason_code = ? WHERE request_id = ?`, [reason, p.requestId]);
-        appendNousRegistrationRejected(this.audit, { reason_code: reason, request_id: p.requestId, tick: p.tick });
+        appendNousRegistrationRejected(this.audit, { reason_code: rejectReason, request_id: p.requestId, tick: p.tick });
         return { ok: true };
     }
 }

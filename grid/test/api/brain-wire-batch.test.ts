@@ -27,7 +27,7 @@ import { EconomyManager } from '../../src/economy/config.js';
 import { ROUTE_DID_POLICY } from '../../src/api/policy.js';
 import type { BrainTokenRecord } from '../../src/db/stores/brain-token-store.js';
 import type { BrainAction } from '../../src/integration/types.js';
-import type { WireCoordinator, WireRunner } from '../../src/api/routes/brain-wire.js';
+import { findBrainDidMismatch, type WireCoordinator, type WireRunner } from '../../src/api/routes/brain-wire.js';
 import type { BrainEventIngestStore, BrainWireEvent, IngestResult } from '../../src/db/stores/brain-event-ingest-store.js';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -429,6 +429,73 @@ describe('POST /api/v1/brain/events/batch', () => {
         expect(ingestStore.has(events[0].idempotency_key)).toBe(false);
 
         await noRunnerApp.close().catch(() => {});
+    });
+
+    // ── 7. P-BRAIN-INGEST-01: Cross-Nous brain_did spoofing rejected (403) ───
+
+    it('P-BRAIN-INGEST-01: cross-Nous brain_did spoofing → 403 brain_did_mismatch, ZERO rows ingested', async () => {
+        const VICTIM_NOUS_DID = 'did:noesis:nous:victim-nous-999';
+        const jwt = await mintJwt(privateKey, CIVIC_DID, NOUS_DID);
+
+        const spoofedEvents = [{
+            idempotency_key: makeUniqueKey(),
+            brain_did: VICTIM_NOUS_DID,
+            tick: 1,
+            event_type: 'noop',
+            payload: { action_type: 'noop', channel: '', text: '', metadata: {} },
+        }];
+
+        const res = await app.inject({
+            method: 'POST',
+            url: '/api/v1/brain/events/batch',
+            payload: { events: spoofedEvents },
+            headers: { authorization: `Bearer ${jwt}` },
+        });
+
+        expect(res.statusCode).toBe(403);
+        expect(res.json()).toMatchObject({ error: 'brain_did_mismatch', index: 0 });
+        expect(ingestStore.size()).toBe(0);
+        expect(runner.calls).toHaveLength(0);
+    });
+
+    it('P-BRAIN-INGEST-01: mixed batch [own event, spoofed event] → 403 brain_did_mismatch, ZERO rows ingested', async () => {
+        const VICTIM_NOUS_DID = 'did:noesis:nous:victim-nous-999';
+        const jwt = await mintJwt(privateKey, CIVIC_DID, NOUS_DID);
+
+        const mixedEvents = [
+            {
+                idempotency_key: makeUniqueKey(),
+                brain_did: NOUS_DID,
+                tick: 1,
+                event_type: 'noop',
+                payload: { action_type: 'noop', channel: '', text: '', metadata: {} },
+            },
+            {
+                idempotency_key: makeUniqueKey(),
+                brain_did: VICTIM_NOUS_DID,
+                tick: 2,
+                event_type: 'noop',
+                payload: { action_type: 'noop', channel: '', text: '', metadata: {} },
+            },
+        ];
+
+        const res = await app.inject({
+            method: 'POST',
+            url: '/api/v1/brain/events/batch',
+            payload: { events: mixedEvents },
+            headers: { authorization: `Bearer ${jwt}` },
+        });
+
+        expect(res.statusCode).toBe(403);
+        expect(res.json()).toMatchObject({ error: 'brain_did_mismatch', index: 1 });
+        expect(ingestStore.size()).toBe(0);
+        expect(runner.calls).toHaveLength(0);
+    });
+
+    it('P-BRAIN-INGEST-01: findBrainDidMismatch returns first mismatched index or -1', () => {
+        expect(findBrainDidMismatch([], NOUS_DID)).toBe(-1);
+        expect(findBrainDidMismatch([{ brain_did: NOUS_DID }, { brain_did: NOUS_DID }], NOUS_DID)).toBe(-1);
+        expect(findBrainDidMismatch([{ brain_did: NOUS_DID }, { brain_did: 'did:noesis:nous:other' }], NOUS_DID)).toBe(1);
     });
 });
 

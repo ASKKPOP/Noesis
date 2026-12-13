@@ -52,8 +52,20 @@ const PORTAL_ACTION_PATTERNS: RegExp[] = [
     /^\/api\/v1\/portal\/civic\/apply$/,
 ];
 
-function isPortalActionRoute(url: string): boolean {
-    return PORTAL_ACTION_PATTERNS.some((re) => re.test(url));
+/**
+ * Normalize a request URL for portal action route matching (P-FROZEN-GATE-01):
+ * strip query string (`?`), strip fragment (`#`), and remove trailing slashes
+ * (except for bare `'/'`).
+ */
+export function normalizePortalPath(url: string): string {
+    const withoutQuery = url.split('?')[0] ?? url;
+    const rawPath = withoutQuery.split('#')[0] ?? withoutQuery;
+    return rawPath.length > 1 ? rawPath.replace(/\/+$/, '') : rawPath;
+}
+
+export function isPortalActionRoute(url: string): boolean {
+    const pathname = normalizePortalPath(url);
+    return PORTAL_ACTION_PATTERNS.some((re) => re.test(pathname));
 }
 
 export function registerFrozenCheck(app: FastifyInstance, services: GridServices): void {

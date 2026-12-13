@@ -9,7 +9,7 @@
  */
 import type { FastifyInstance } from 'fastify';
 import type { GridServices } from '../server.js';
-import { NousRegistrationStore } from '../../portal-workflows/nous-registration-store.js';
+import { NousRegistrationConflictError, NousRegistrationStore } from '../../portal-workflows/nous-registration-store.js';
 import { NOUS_REJECT_REASONS, type NousRejectReason } from '../../portal-workflows/nous-registration-types.js';
 import { NOESIS_OR_CIVIC_DID_RE as DID_RE } from '../../util/id-patterns.js';
 import { notify } from '../../operator-services/notifications.js';
@@ -47,9 +47,14 @@ export function registerPortalNousApprovalRoutes(app: FastifyInstance, services:
             if (!pool || !audit) return reply.code(503).send({ error: 'portal_unavailable' });
             const pass = req.body?.pass === true;
             const reason = NOUS_REJECT_REASONS.includes(req.body?.reason as NousRejectReason) ? (req.body?.reason as NousRejectReason) : undefined;
-            const r = await new NousRegistrationStore(pool, audit).preScreen({ requestId: req.params.requestId, pass, reason, tick: tick() });
-            if (!r.ok) return reply.code(r.reason === 'not_found' ? 404 : 409).send({ error: r.reason });
-            return reply.code(201).send({ status: r.forwarded ? 'polis_pending' : 'rejected' });
+            try {
+                const r = await new NousRegistrationStore(pool, audit).preScreen({ requestId: req.params.requestId, targetGrid: grid, pass, reason, tick: tick() });
+                if (!r.ok) return reply.code(r.reason === 'not_found' ? 404 : 409).send({ error: r.reason });
+                return reply.code(201).send({ status: r.forwarded ? 'polis_pending' : 'rejected' });
+            } catch (err) {
+                if (err instanceof NousRegistrationConflictError) return reply.code(409).send({ error: 'bad_state' });
+                throw err;
+            }
         },
     );
 
@@ -62,9 +67,14 @@ export function registerPortalNousApprovalRoutes(app: FastifyInstance, services:
             const decision = req.body?.decision;
             if (decision !== 'approve' && decision !== 'reject') return reply.code(400).send({ error: 'invalid_decision' });
             const reason = NOUS_REJECT_REASONS.includes(req.body?.reason as NousRejectReason) ? (req.body?.reason as NousRejectReason) : undefined;
-            const r = await new NousRegistrationStore(pool, audit).polisReview({ requestId: req.params.requestId, decision, reason, tick: tick() });
-            if (!r.ok) return reply.code(r.reason === 'not_found' ? 404 : 409).send({ error: r.reason });
-            return reply.code(201).send({ status: decision === 'approve' ? 'approved' : 'rejected', residence_id: r.residenceId });
+            try {
+                const r = await new NousRegistrationStore(pool, audit).polisReview({ requestId: req.params.requestId, targetGrid: grid, decision, reason, tick: tick() });
+                if (!r.ok) return reply.code(r.reason === 'not_found' ? 404 : 409).send({ error: r.reason });
+                return reply.code(201).send({ status: decision === 'approve' ? 'approved' : 'rejected', residence_id: r.residenceId });
+            } catch (err) {
+                if (err instanceof NousRegistrationConflictError) return reply.code(409).send({ error: 'bad_state' });
+                throw err;
+            }
         },
     );
 }
