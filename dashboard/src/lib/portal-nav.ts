@@ -35,14 +35,6 @@ export const DESTINATIONS: Destination[] = [
     {
         key: 'grids', label: 'Grids', href: '/portal', exact: true, icon: '◇', mobileTab: true,
         prefixes: ['/portal/polis', '/portal/civic-map', '/portal/marketplace', '/portal/library', '/portal/projects'],
-        tabs: [
-            { href: '/portal', label: 'Genesis', exact: true },
-            { href: '/portal/civic-map', label: 'Civic map' },
-            { href: '/portal/polis', label: 'Polis' },
-            { href: '/portal/marketplace', label: 'Marketplace' },
-            { href: '/portal/library', label: 'Library' },
-            { href: '/portal/projects', label: 'Projects' },
-        ],
     },
     { key: 'wallet', label: 'Wallet', href: '/portal/wallet', icon: '◈', prefixes: ['/portal/wallet'], mobileTab: true },
     // Community has its own Board · People · Leaderboard tabs inside the page.

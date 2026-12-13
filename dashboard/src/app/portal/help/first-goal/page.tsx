@@ -15,14 +15,6 @@ const topicLabels: Record<Starter['id'], string> = {
     economy: 'Economy',
 };
 
-const destinationLabels: Record<Starter['id'], string> = {
-    game: 'Play the workshop puzzle',
-    ai: 'Open research library',
-    energy: 'Open Projects',
-    biotechnology: 'Open research library',
-    economy: 'Open research library',
-};
-
 export default function FirstGoalPage() {
     const [starterId, setStarterId] = useState<Starter['id']>('game');
     const [copyNotice, setCopyNotice] = useState('');
@@ -105,7 +97,7 @@ export default function FirstGoalPage() {
                 <div className={styles.actions}>
                     <button type="submit">Download draft</button>
                     <button type="button" onClick={copyDraft}>Copy draft</button>
-                    <Link href={starter.href} prefetch={false}>{destinationLabels[starter.id]}</Link>
+                    <Link href={starter.href} prefetch={false}>{starter.id === 'game' ? 'Play the workshop puzzle' : 'Get Nous for Mac'}</Link>
                 </div>
                 {copyNotice && <p role="status">{copyNotice}</p>}
             </form>

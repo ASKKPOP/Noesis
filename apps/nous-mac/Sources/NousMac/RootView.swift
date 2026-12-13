@@ -15,6 +15,7 @@ struct RootView: View {
                         row(.chat)
                     }
                     Section("Grid") {
+                        row(.gridExplorer)
                         row(.map)
                         row(.grid)
                         row(.works)
@@ -64,6 +65,7 @@ struct RootView: View {
         case .dashboard: DashboardPane()
         case .chat: ChatPane()
         case .map: MapPane(browser: app.map)
+        case .gridExplorer: GridExplorerPane()
         case .grid: GridAccessPane()
         case .myNous: ChatPane()
         case .works: WorksPane()

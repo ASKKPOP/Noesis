@@ -7,7 +7,7 @@ use tokio::task::JoinHandle;
 use crate::brain::Brain;
 use crate::grid::GridLink;
 
-const SOURCE: &str = "https://noesiis.com/api/energy/eia";
+const RESEARCH_EIA: &str = "/api/v1/research/eia";
 const SOURCE_FILE: &str =
     "https://www.eia.gov/electricity/gridmonitor/sixMonthFiles/EIA930_BALANCE_";
 const BOARDS: &str = "/api/v1/project-boards";
@@ -141,6 +141,15 @@ async fn bounded_json<T: DeserializeOwned>(response: reqwest::Response, limit: u
     serde_json::from_slice(&bytes).ok()
 }
 
+fn evidence_request(client: &reqwest::Client, base_url: &str) -> Option<reqwest::RequestBuilder> {
+    let origin = reqwest::Url::parse(base_url).ok()?.origin();
+    Some(
+        client
+            .get(format!("{}{RESEARCH_EIA}", origin.ascii_serialization()))
+            .timeout(Duration::from_secs(30)),
+    )
+}
+
 impl Brain {
     pub(crate) fn start_eia_research(self: &Arc<Self>) -> Option<JoinHandle<()>> {
         let revision = self.autonomy.scheduled_research_revision()?;
@@ -155,7 +164,7 @@ impl Brain {
         let brain = self.clone();
         Some(tokio::spawn(async move {
             if let Some(cursor) = brain
-                .run_eia_research(&link, revision, &poll.cursor, SOURCE)
+                .run_eia_research(&link, revision, &poll.cursor)
                 .await
             {
                 poll.cursor = cursor;
@@ -168,7 +177,6 @@ impl Brain {
         link: &GridLink,
         revision: u64,
         cursor: &str,
-        source: &str,
     ) -> Option<String> {
         let current = || self.autonomy.scheduled_research_revision() == Some(revision);
         if !current() {
@@ -205,12 +213,10 @@ impl Brain {
         let len = boards.len();
         boards.rotate_left(start % len);
 
-        let public = client
-            .get(source)
-            .timeout(Duration::from_secs(30))
-            .send()
-            .await
-            .ok()?;
+        let public = evidence_request(&client, &link.base_url)?.send().await.ok()?;
+        if !public.status().is_success() {
+            return None;
+        }
         let evidence: Evidence = bounded_json(public, 32 * 1024).await?;
         if !evidence.valid() {
             return None;
@@ -253,8 +259,9 @@ mod tests {
     use crate::autonomy::{Change, Mode, ResearchAccess};
     use crate::brain::{LlmSettings, Provider, Settings};
     use crate::grid::TokenManager;
-    use axum::extract::State;
+    use axum::extract::{Request, State};
     use axum::http::{HeaderMap, StatusCode};
+    use axum::response::IntoResponse;
     use axum::routing::{get, post};
     use axum::Router;
     use proptest::prelude::*;
@@ -303,6 +310,7 @@ mod tests {
         NoAccess,
         InvalidReadings,
         PausedDuringFetch,
+        Redirected,
     }
 
     struct Fixture {
@@ -311,6 +319,7 @@ mod tests {
         fault: Fault,
         downloads: AtomicUsize,
         saves: AtomicUsize,
+        redirects: AtomicUsize,
     }
 
     #[tokio::test]
@@ -320,6 +329,7 @@ mod tests {
             Fault::NoAccess,
             Fault::InvalidReadings,
             Fault::PausedDuringFetch,
+            Fault::Redirected,
         ] {
             let brain = create_brain();
             assert!(brain.autonomy.change(change(0, Mode::Automatic, false), 1));
@@ -335,6 +345,7 @@ mod tests {
                 fault,
                 downloads: AtomicUsize::new(0),
                 saves: AtomicUsize::new(0),
+                redirects: AtomicUsize::new(0),
             });
             let app = Router::new().route(BOARDS, get(
                 |State(state): State<Arc<Fixture>>, headers: HeaderMap| async move {
@@ -345,17 +356,29 @@ mod tests {
                     let code = if state.fault == Fault::NoAccess { StatusCode::FORBIDDEN } else { StatusCode::OK };
                     (code, body.to_string())
                 },
-            )).route("/public-eia", get(
-                |State(state): State<Arc<Fixture>>, headers: HeaderMap| async move {
+            )).route("/api/v1/research/eia", get(
+                |State(state): State<Arc<Fixture>>, request: Request| async move {
+                    let headers = request.headers();
                     assert!(!headers.contains_key("authorization") && !headers.contains_key("cookie"));
+                    assert!(request.uri().query().is_none());
                     state.downloads.fetch_add(1, Ordering::Relaxed);
                     if state.fault == Fault::PausedDuringFetch {
                         assert!(state.brain.autonomy.change(change(state.revision, Mode::Automatic, true), 1));
                     }
                     let count = if state.fault == Fault::InvalidReadings { 335 } else { 336 };
-                    json!({"startUtc":"2026-11-28T00:00:00Z","sourceUrl":
+                    let body = json!({"startUtc":"2026-11-28T00:00:00Z","sourceUrl":
                         "https://www.eia.gov/electricity/gridmonitor/sixMonthFiles/EIA930_BALANCE_2026_Jul_Dec.csv",
-                        "values":vec![42;count],"isSimulation":false}).to_string()
+                        "values":vec![42;count],"isSimulation":false}).to_string();
+                    if state.fault == Fault::Redirected {
+                        (StatusCode::FOUND, [("location", "/redirect-target")], body).into_response()
+                    } else {
+                        body.into_response()
+                    }
+                },
+            )).route("/redirect-target", get(
+                |State(state): State<Arc<Fixture>>| async move {
+                    state.redirects.fetch_add(1, Ordering::Relaxed);
+                    StatusCode::OK
                 },
             )).route("/api/v1/project-boards/{id}/eia", post(
                 |State(state): State<Arc<Fixture>>, headers: HeaderMap, body: String| async move {
@@ -378,9 +401,7 @@ mod tests {
                 &url,
                 Arc::new(TokenManager::new(DID, "did:civic:genesis:1", key)),
             );
-            brain
-                .run_eia_research(&link, revision, "", &format!("{url}/public-eia"))
-                .await;
+            brain.run_eia_research(&link, revision, "").await;
             assert_eq!(
                 state.saves.load(Ordering::Relaxed),
                 usize::from(fault == Fault::None)
@@ -389,11 +410,31 @@ mod tests {
                 state.downloads.load(Ordering::Relaxed),
                 usize::from(fault != Fault::NoAccess)
             );
+            assert_eq!(state.redirects.load(Ordering::Relaxed), 0);
             server.abort();
         }
     }
 
     proptest! {
+        // P-DIRECT-01: the evidence request carries only a GET to the Grid service's
+        // origin and the fixed public route, even if the base URL has extra components.
+        #[test]
+        fn evidence_request_uses_the_grid_service_origin_without_project_context(
+            host in "[a-z][a-z0-9]{0,10}",
+            port in 1024..=65535u16,
+            extra in "[a-z0-9]{1,12}",
+        ) {
+            let client = reqwest::Client::new();
+            let base_url = format!("https://{extra}:{extra}@{host}.example:{port}/{extra}?{extra}#{extra}");
+            let request = evidence_request(&client, &base_url).unwrap().build().unwrap();
+            let expected = format!("https://{host}.example:{port}/api/v1/research/eia");
+            prop_assert_eq!(request.url().as_str(), &expected);
+            prop_assert_eq!(request.method(), reqwest::Method::GET);
+            prop_assert!(!request.headers().contains_key("authorization"));
+            prop_assert!(!request.headers().contains_key("cookie"));
+            prop_assert!(request.body().is_none());
+        }
+
         // P-NEIA-02: monotonic backoff applies before I/O, including when the
         // last run failed, and disabled authority never produces a revision.
         #[test]

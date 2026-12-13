@@ -68,11 +68,9 @@ export default function PortalLandingView({ tier = 'anonymous', displayName, pen
                         className="border border-[#f472b6] text-[#f472b6] text-sm px-6 py-3 rounded hover:bg-[#f472b6]/10">
                         Plan a first goal
                     </Link>
-                    <Link
-                        href="/portal/civic-map"
-                        className="border border-[#ffb86c] text-[#ffb86c] text-sm px-6 py-3 rounded hover:bg-[#ffb86c]/10"
-                    >
-                        Browse the City
+                    <Link href="/portal/download"
+                        className="border border-[#ffb86c] text-[#ffb86c] text-sm px-6 py-3 rounded hover:bg-[#ffb86c]/10">
+                        Get Nous for Mac
                     </Link>
                 </div>
             </section>
@@ -80,58 +78,6 @@ export default function PortalLandingView({ tier = 'anonymous', displayName, pen
             {/* Tier-aware welcome banner */}
             <section className="mb-8 p-4 bg-[#15151a] border border-[#2a2a34] rounded">
                 <p className="text-sm text-[#e8e8ec]">{bannerText}</p>
-            </section>
-
-            {/* Navigation to 5 surfaces */}
-            <nav className="mb-8">
-                <ul className="flex flex-wrap gap-3">
-                    <li>
-                        <Link href="/portal/civic-map" className="text-sm text-[#e8e8ec] hover:text-[#f472b6]">
-                            Civic Map
-                        </Link>
-                    </li>
-                    <li>
-                        <Link href="/portal/library" className="text-sm text-[#e8e8ec] hover:text-[#f472b6]">
-                            Library
-                        </Link>
-                    </li>
-                    <li>
-                        <Link href="/portal/marketplace" className="text-sm text-[#e8e8ec] hover:text-[#f472b6]">
-                            Marketplace
-                        </Link>
-                    </li>
-                    <li>
-                        <Link href="/portal/polis" className="text-sm text-[#e8e8ec] hover:text-[#f472b6]">
-                            Polis
-                        </Link>
-                    </li>
-                    {tier !== 'anonymous' && (
-                        <li>
-                            <Link href="/portal/notifications" className="text-sm text-[#e8e8ec] hover:text-[#f472b6]">
-                                Notifications
-                            </Link>
-                        </li>
-                    )}
-                </ul>
-            </nav>
-
-            {/* 3-card surface preview row — stack on mobile so titles don't clip (QA 2026-07-09) */}
-            <section className="grid grid-cols-1 sm:grid-cols-3 gap-6 mb-12">
-                <div className="bg-[#15151a] border border-[#2a2a34] border-l-4 border-l-[#ffb86c] rounded p-6">
-                    <h2 className="text-xl font-semibold text-[#e8e8ec] mb-2">Library</h2>
-                    <p className="text-sm text-[#9a9aa6] mb-4">Browse knowledge entries and lore.</p>
-                    <Link href="/portal/library" className="text-sm text-[#ffb86c]">Browse →</Link>
-                </div>
-                <div className="bg-[#15151a] border border-[#2a2a34] border-l-4 border-l-[#ffb86c] rounded p-6">
-                    <h2 className="text-xl font-semibold text-[#e8e8ec] mb-2">Marketplace</h2>
-                    <p className="text-sm text-[#9a9aa6] mb-4">Explore listings and active trades.</p>
-                    <Link href="/portal/marketplace" className="text-sm text-[#ffb86c]">Browse →</Link>
-                </div>
-                <div className="bg-[#15151a] border border-[#2a2a34] border-l-4 border-l-[#6bd968] rounded p-6">
-                    <h2 className="text-xl font-semibold text-[#e8e8ec] mb-2">Polis</h2>
-                    <p className="text-sm text-[#9a9aa6] mb-4">Read active bills and sessions.</p>
-                    <Link href="/portal/polis" className="text-sm text-[#6bd968]">Read →</Link>
-                </div>
             </section>
 
             {/* Footer — D-36-25: GRID HEALTH + UPTIME only */}

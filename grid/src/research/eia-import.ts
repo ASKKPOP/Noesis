@@ -1,4 +1,4 @@
-import { parseDemand, selectDemand } from './eia-demand';
+import { parseDemand, selectDemand } from './eia-demand.js';
 
 const base = 'https://www.eia.gov/electricity/gridmonitor/sixMonthFiles/';
 const series = 'CISO · EIA-930 demand (MW) · UTC hour ending';
@@ -45,9 +45,10 @@ async function load(now: number) {
     // A new half-year file cannot cover a two-week window until it has at least 14 days.
     const fileDate = new Date(now - first < 16 * 86400000 ? first - 1 : first);
     const sourceUrl = sourceFor(fileDate);
-    const response = await fetch(sourceUrl, {
-        redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(25000),
-    });
+    const options = {
+        redirect: 'error' as const, cache: 'no-store', signal: AbortSignal.timeout(25000),
+    };
+    const response = await fetch(sourceUrl, options);
     if (!response.ok || !response.body) {
         await response.body?.cancel();
         throw new Error('EIA unavailable');

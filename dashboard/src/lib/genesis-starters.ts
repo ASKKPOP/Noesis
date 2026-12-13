@@ -46,14 +46,14 @@ export const STARTERS: readonly Starter[] = [
             title: 'NIST AI Risk Management Framework',
             url: 'https://www.nist.gov/itl/ai-risk-management-framework',
         },
-        href: '/portal/library',
+        href: '/portal/download',
     },
     {
         id: 'energy',
         title: 'Energy · Compare California ISO demand peaks',
         question: 'Did the hour of peak electricity demand change between two consecutive weeks?',
         plan: [
-            'Open Projects and load published EIA-930 demand readings for California ISO.',
+            'Open Projects in Nous for Mac and load published EIA-930 demand readings for California ISO.',
             'Check the dates, MW units and 168 distinct UTC hours in each week. Record any gaps.',
             'Compare the UTC peak times and MW readings. Check whether restricting the comparison to weekdays changes the result.',
         ].join('\n'),
@@ -63,7 +63,7 @@ export const STARTERS: readonly Starter[] = [
             title: 'EIA-930 data and reporting notes',
             url: 'https://www.eia.gov/electricity/930-content/about.html',
         },
-        href: '/portal/projects',
+        href: '/portal/download',
     },
     {
         id: 'biotechnology',
@@ -77,7 +77,7 @@ export const STARTERS: readonly Starter[] = [
         schedule: 'Monday 11:00 — Find the reviews\nWednesday 11:00 — Trace one claim\nFriday 11:00 — Compare citations and finish',
         finish: 'Save a citation map with publication IDs and unresolved overlap. Report only what the selected papers establish.',
         source: { title: 'PubMed user guide', url: 'https://pubmed.ncbi.nlm.nih.gov/help/' },
-        href: '/portal/library',
+        href: '/portal/download',
     },
     {
         id: 'economy',
@@ -91,7 +91,7 @@ export const STARTERS: readonly Starter[] = [
         schedule: 'Monday 13:00 — Select the series\nWednesday 13:00 — Calculate changes\nFriday 13:00 — Verify and finish',
         finish: 'Show the three levels, both changes and the conclusion. A lower positive change means prices still rose on this index.',
         source: { title: 'BLS Consumer Price Index', url: 'https://www.bls.gov/cpi/' },
-        href: '/portal/library',
+        href: '/portal/download',
     },
 ];
 

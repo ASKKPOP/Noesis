@@ -39,6 +39,7 @@ pub const CHAT_STREAM_ROUTE: &str = "/local/chat/stream";
 pub const CHAT_STOP_ROUTE: &str = "/local/chat/stop";
 /// The Grid this Nous lives in, for the Live State screen (owner 2026-12-04).
 pub const GRID_ROUTE: &str = "/local/grid";
+const GRID_EXPLORER_PREFIX: &str = "/local/grid-explorer/";
 /// The tools a streamed chat turn would offer right now.
 pub const TOOLS_ROUTE: &str = "/local/tools";
 /// The owner's spoken chat message as text (D-APP-14).
@@ -406,6 +407,18 @@ async fn handle(State(app): State<Arc<App>>, request: Request) -> Response {
             return unauthorized();
         }
         return json(&app.brain.local_grid().await);
+    }
+    if let Some(section) = path.strip_prefix(GRID_EXPLORER_PREFIX) {
+        let Some(service_path) = crate::grid_explorer::service_path(section) else {
+            return not_found();
+        };
+        if method != Method::GET {
+            return method_not_allowed("GET");
+        }
+        if !secret_ok {
+            return unauthorized();
+        }
+        return json(&app.brain.local_grid_explorer(service_path).await);
     }
     if READ_ROUTES.contains(&path.as_str()) {
         if method != Method::GET && method != Method::HEAD {

@@ -183,5 +183,6 @@ import Verification.GenesisBoard
 import Verification.ProjectReview
 import Verification.EiaDemand
 import Verification.NousEia
+import Verification.GridExplorer
 import Verification.GenesisStarter
 import Verification.GenesisWorkshop

@@ -78,3 +78,11 @@ describe('PortalLandingView — signed-in tiers (2026-11-30)', () => {
         expect(queryByText('Apply for Civic-DID')).toBeNull();
     });
 });
+
+it('routes visitors to Desktop without exposing the civic destinations on the landing page', () => {
+    const { getByRole, container } = render(<PortalLandingView tier="human_visitor" />);
+    expect(getByRole('link', { name: 'Get Nous for Mac' }).getAttribute('href')).toBe('/portal/download');
+    for (const path of ['/portal/civic-map', '/portal/polis', '/portal/marketplace', '/portal/library', '/portal/projects']) {
+        expect(container.querySelector(`a[href="${path}"]`)).toBeNull();
+    }
+});
