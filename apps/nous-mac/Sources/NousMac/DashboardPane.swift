@@ -342,8 +342,10 @@ struct DashboardPane: View {
                 Spacer()
                 if brain.isRunning || app.settings.keepBrainRunning {
                     Button("Stop") { app.stopBrain() }
+                        .disabled(app.executingProcess != nil || app.consent.pending != nil)
                 } else {
                     Button("Start") { app.startBrain() }.buttonStyle(.borderedProminent)
+                        .disabled(app.executingProcess != nil || app.consent.pending != nil)
                 }
             }
             if brain.isRunning, state.value == nil, let p = state.problem { Text(p).font(.caption).foregroundStyle(.secondary) }

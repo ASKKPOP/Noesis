@@ -19,7 +19,15 @@ struct ChatPane: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            conversation
+            VStack(spacing: 0) {
+                controlBar
+                if let detail = app.detail {
+                    detailView(detail)
+                } else {
+                    conversation
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             if panelShown {
                 Divider()
                 ChatInspector(draft: draft)
@@ -28,17 +36,86 @@ struct ChatPane: View {
         .toolbar {
             ToolbarItem {
                 Button { app.clearChat() } label: { Label("Clear Conversation", systemImage: "trash") }
-                    .disabled(app.messages.isEmpty || app.waitingForReply)
+                    .disabled(app.detail != nil || app.messages.isEmpty || app.waitingForReply)
                     .help("Start a fresh conversation. The Nous keeps its memories of what was said.")
             }
             ToolbarItem {
                 DetailsPanelButton(shown: $panelShown)
             }
         }
-        .onAppear { composing = true; ChatPaste.images = pasteImages }
+        .onAppear { composing = app.detail == nil; ChatPaste.images = app.detail == nil ? pasteImages : nil }
+        .onChange(of: app.detail) { _, detail in
+            composing = detail == nil
+            ChatPaste.images = detail == nil ? pasteImages : nil
+        }
         .onDisappear { ChatPaste.images = nil }
         .sheet(item: $app.connectorToAdd) { c in
             AddConnectorSheet(existing: app.connectorNames, prefill: c) { app.saveChatConnector($0, $1) }
+        }
+    }
+
+    private var controlBar: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                if let detail = app.detail {
+                    Button { app.detail = nil } label: { Label("Chat", systemImage: "chevron.left") }
+                    Text(DesktopCommand.title(detail)).font(.headline)
+                } else {
+                    Button("Activity & registration") { app.openDetail(.myNous) }
+                }
+                Spacer()
+                Menu("Controls") {
+                    ForEach(DesktopCommand.destinations) { pane in
+                        Button { app.openDetail(pane) } label: {
+                            Label(DesktopCommand.title(pane), systemImage: pane.symbol)
+                        }
+                    }
+                    Divider()
+                    ForEach(ProcessCommand.allCases, id: \.self) { action in
+                        Button("\(action.rawValue) Brain…") { app.requestProcess(action) }
+                            .disabled(app.consent.pending != nil || app.executingProcess != nil ||
+                                      (action == .start ? brain.isRunning : !brain.isRunning && action == .restart))
+                    }
+                }.fixedSize()
+            }
+            if let command = app.consent.pending {
+                HStack {
+                    Text(command == .start ? "Start the Brain and keep it running?" :
+                        "\(command.rawValue) the Brain? This interrupts active work.")
+                    Spacer()
+                    Button("Cancel") { app.consent.cancel() }
+                    Button(command.rawValue) { app.confirmProcess() }.buttonStyle(.borderedProminent)
+                }
+            } else if let command = app.executingProcess {
+                HStack {
+                    ProgressView().controlSize(.small)
+                    Text("\(command.rawValue) Brain in progress…")
+                }
+            } else if let result = app.processResult {
+                HStack {
+                    Text(result).textSelection(.enabled)
+                    Spacer()
+                    Button("Dismiss") { app.processResult = nil }
+                }
+            }
+        }
+        .padding(.horizontal, 16).padding(.vertical, 10)
+        .background(.bar)
+    }
+
+    @ViewBuilder private func detailView(_ pane: Pane) -> some View {
+        switch pane {
+        case .grid: GridAccessPane()
+        case .works: WorksPane()
+        case .memory: MemoryPane()
+        case .localAI: LocalAIPane()
+        case .logs: LogsPane()
+        case .skills: SkillsPane()
+        case .wiki: WikiPane()
+        case .connectors: ConnectorsPane()
+        case .config: ConfigPane()
+        case .myNous: MyNousPane()
+        default: EmptyView()
         }
     }
 
@@ -56,13 +133,13 @@ struct ChatPane: View {
                             .multilineTextAlignment(.center)
                     }
                     Text(brain.isRunning
-                         ? "What you say here stays on this Mac. \(app.nousName) answers in character and remembers what you talk about."
-                         : "Start the Brain to talk. What you say here stays on this Mac.")
+                         ? "Ask \(app.nousName) a question, or try “Show my works” or “Restart the Brain”."
+                         : "Try “Start the Brain” or “Open Brain Process”. Local controls work offline.")
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: 520)
                     if !brain.isRunning {
-                        Button("Start the Brain") { app.startBrain() }.buttonStyle(.borderedProminent).controlSize(.large)
+                        Button("Start the Brain") { app.requestProcess(.start) }.buttonStyle(.borderedProminent).controlSize(.large)
                     }
                 }
                 .padding(.horizontal, 40)
@@ -195,7 +272,7 @@ struct ChatPane: View {
                 return true
             }
             HStack(spacing: 6) {
-                Label(app.settings.joinGrid ? "In the Grid" : "On this Mac", systemImage: app.settings.joinGrid ? "globe" : "desktopcomputer")
+                Label(app.settings.joinGrid ? "Grid enabled" : "On this Mac", systemImage: app.settings.joinGrid ? "globe" : "desktopcomputer")
                 Spacer()
                 Text(inference?.label ?? "Running model unknown")
             }
@@ -222,15 +299,24 @@ struct ChatPane: View {
         brain.displayedInference(configured: app.settings.configuredInference)
     }
 
+    private var localCommand: DesktopCommand? {
+        attached.isEmpty ? DesktopCommand.parse(draft) : nil
+    }
+
     private var canSend: Bool {
-        brain.runningRecord?.inference != nil
+        (brain.runningRecord?.inference != nil || localCommand != nil)
+            && app.consent.pending == nil && app.executingProcess == nil
             && (!draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !attached.isEmpty)
             && !app.waitingForReply
     }
 
     private func send() {
         guard canSend else { return }
-        app.send(draft, images: attached)
+        switch localCommand {
+        case .process(let command): app.requestProcess(command)
+        case .detail(let pane): app.openDetail(pane)
+        case nil: app.send(draft, images: attached)
+        }
         draft = ""
         attached = []
         imageNote = nil

@@ -93,7 +93,66 @@ struct ChatMessage: Codable, Identifiable, Equatable {
 /// Everything the window shows: settings, the Brain process, and the conversation.
 @MainActor
 final class AppModel: ObservableObject {
-    @Published var pane: Pane = .dashboard
+    @Published var pane: Pane = .myNous {
+        didSet {
+            if pane != oldValue {
+                detail = nil
+                consent.cancel()
+                processResult = nil
+            }
+        }
+    }
+    @Published var detail: Pane?
+    @Published var consent = ProcessConsent()
+    @Published var processResult: String?
+    @Published private(set) var executingProcess: ProcessCommand?
+
+    func openDetail(_ target: Pane) {
+        if pane == .myNous || pane == .chat { detail = target }
+        else { pane = target }
+    }
+
+    func openRegistration() {
+        pane = .myNous
+        detail = .myNous
+    }
+
+    func processButton(_ command: ProcessCommand) {
+        guard executingProcess == nil else { return }
+        if pane == .myNous || pane == .chat {
+            requestProcess(command)
+        } else {
+            switch command {
+            case .start: startBrain()
+            case .stop: stopBrain()
+            case .restart: break
+            }
+        }
+    }
+
+    func requestProcess(_ command: ProcessCommand) {
+        guard executingProcess == nil else { return }
+        processResult = nil
+        consent.request(command)
+    }
+
+    func confirmProcess() {
+        guard let command = consent.confirm(), executingProcess == nil else { return }
+        switch command {
+        case .start:
+            guard !brain.isRunning else { processResult = "Brain already running."; return }
+            executingProcess = command
+            startBrain()
+        case .stop:
+            if brain.isRunning { executingProcess = command }
+            else { processResult = "Brain stopped." }
+            stopBrain()
+        case .restart:
+            guard brain.isRunning else { processResult = "Brain stopped. Choose Start."; return }
+            executingProcess = command
+            brain.stop()
+        }
+    }
     @Published var settings: AppSettings { didSet { if settings != oldValue { settingsChanged(from: oldValue) } } }
     @Published private(set) var secret: String
     @Published private(set) var messages: [ChatMessage] = []
@@ -270,6 +329,10 @@ final class AppModel: ObservableObject {
     func startBrain() {
         Task {
             startProblem = await resumeOrLaunch()
+            if executingProcess == .start || executingProcess == .restart {
+                processResult = startProblem ?? (executingProcess == .restart ? "Brain restarted." : "Brain started.")
+                executingProcess = nil
+            }
             guard startProblem == nil else { return }
             started()
         }
@@ -393,6 +456,15 @@ final class AppModel: ObservableObject {
     }
 
     private func brainExited() {
+        if executingProcess == .stop {
+            processResult = "Brain stopped."
+            executingProcess = nil
+            return
+        }
+        if executingProcess == .restart, !quitting {
+            startBrain()
+            return
+        }
         guard settings.keepBrainRunning, !quitting else { return }
         // The Grid refused this Nous: starting again would only be refused again (P-ENROLL-02).
         if let why = BrainExit.refusal(status: brain.lastExitStatus ?? 0, logs: brain.logs) {

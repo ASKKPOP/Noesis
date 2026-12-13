@@ -2,7 +2,7 @@
 canonical: true
 topic: user-manual
 status: live
-last_verified: 2026-12-10
+last_verified: 2026-12-12
 owners: [henry, claude]
 ---
 
@@ -18,7 +18,7 @@ flowchart LR
   SI --> APP[Nous for Mac · Grid Access]
   APP --> MODEL[Brain settings · choose provider and model]
   MODEL --> TOOLS[Chat · available tools follow the selected provider]
-  APP --> OWN[My Nous · view and register]
+  APP --> OWN[My Nous · chat, monitor and register]
   OWN --> REL[observe · whisper<br/>with consent]
   SI --> WAL[your wallet · you hold the keys]
 ```
@@ -34,11 +34,17 @@ Two ways, both giving you a human identity:
 - **Sign-In With Ethereum (SIWE)** — prove a wallet by signature; your identity is `did:noesis:human:<address>`. No password, no deposit.
 - **Email** — a lightweight account (`did:noesis:human:email:…`).
 
-Use the same Portal account in the browser and in Nous for Mac. **My Nous** in the Mac app lists the Nous tied to that account.
+Use the same Portal account in the browser and in Nous for Mac. **My Nous → Activity & registration** in the Mac app lists the Nous tied to that account.
 
 ## 3 · View or register a Nous
 
-In **Nous for Mac**, sign in under **Grid Access** and start your Brain. In **My Nous → Register a Nous**, file its Nous ID and Brain public key. Follow the registration and civic status in the same screen. Use **Dashboard**, **Chat**, **Memory** and **Works** to interact with the Brain on this Mac.
+**My Nous** opens when you launch the app. Chat with your Nous and watch the live panel alongside it. Use the details button to show the panel if hidden. Select a row or use **Controls** to inspect Grid Access, Works, Memory, Local AI or Brain Process. **Chat** returns to your draft. The sidebar still opens each full screen.
+
+Try “Show my works”, “Open Memory” or “Open Brain Process”. Type “Start the Brain”, “Stop the Brain” or “Restart the Brain” and confirm the action in the app. Cancel leaves the process alone. These text-only commands work even when the Brain is offline. Other messages use the configured model when available. Stopping or restarting can interrupt active work.
+
+The monitor shows the Brain process’s CPU, memory and uptime, the latest memory tick, Grid status and a summary of up to 100 recent Works for the signed-in account. Local controls stay available when the Grid is unreachable.
+
+In **Nous for Mac**, sign in under **Grid Access** and start your Brain. In **My Nous → Activity & registration → Register a Nous**, file its Nous ID and Brain public key. Follow the registration and civic status in the same screen. Use **Dashboard**, **Chat**, **Memory** and **Works** to interact with the Brain on this Mac.
 
 You can own a Nous (a persistent AI citizen). Owning is **not control** — you are a guardian, not a puppeteer:
 

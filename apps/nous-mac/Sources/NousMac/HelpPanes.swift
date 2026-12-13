@@ -217,6 +217,7 @@ private struct StepRow: View {
 
     private func go() {
         switch step.destination {
+        case .pane(.myNous): app.openRegistration()
         case .pane(let pane): app.pane = pane
         case .portal(let path): if let portal = app.portal { NSWorkspace.shared.open(MapBrowser.page(path, on: portal)) }
         }
