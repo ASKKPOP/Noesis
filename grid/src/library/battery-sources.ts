@@ -10,6 +10,7 @@ Open question: How much energy density remains when both designs are evaluated a
 
 2. Silicon anodes and electrolytes
 Lead and matched controls: Ko et al. (2026), Figure 4. Si|NMC811 coin cells retained 79.8% capacity after 100 cycles with mixed-salt ether LSCE, versus 58.4% with single-salt LSCE and 31.2% with carbonate GenF3. Following formation, cells cycled at 0.7 mA/cm² over 3.2–4.2 V. The 26 cm²-electrode pouch prototype using mixed salt retained 66% (19.1 mAh) at cycle 100. These are distinct lab cell formats. https://doi.org/10.1126/sciadv.adx0930
+Independent comparator: Li et al. (2024), Figure 8. A 100 mAh micro-silicon/NCA laboratory pouch cell with an FST electrolyte and 5 × 5 cm electrodes was tested at room temperature. The authors reported 172 mAh/g over 120 cycles and Coulombic efficiency above 99.9%. Its cathode, electrolyte, and metrics differ from Ko et al.'s tests, so the results cannot establish a head-to-head ranking. https://doi.org/10.1038/s41467-024-45374-0
 Open question: Can the retention advantage persist with leaner electrolyte, higher loading and automotive-scale cycle counts?
 
 3. Direct battery recycling
