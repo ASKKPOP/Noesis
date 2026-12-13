@@ -54,6 +54,14 @@ struct MyNousNavigation {
     @Binding var pane: Pane
     @Binding var detail: Pane?
 
+    // P-MYNAV-02. All toolbar subpages share a return path to the overview.
+    var canGoBack: Bool { pane != .myNous && Self.destinations.contains(pane) }
+
+    func goBack() {
+        guard canGoBack else { return }
+        select(.myNous)
+    }
+
     func select(_ destination: Pane) {
         detail = nil
         pane = destination
@@ -66,21 +74,23 @@ struct MyNousHome: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 2) { tools }.fixedSize(horizontal: true, vertical: false)
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 8), spacing: 4) {
-                    tools
+            if app.detail == nil {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 2) { tools }.fixedSize(horizontal: true, vertical: false)
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: 8), spacing: 4) {
+                        tools
+                    }
                 }
+                .buttonStyle(.plain)
+                .padding(8)
+                .frame(maxWidth: .infinity)
+                .background(Color(nsColor: .controlBackgroundColor))
+                Divider()
             }
-            .buttonStyle(.plain)
-            .padding(8)
-            .frame(maxWidth: .infinity)
-            .background(Color(nsColor: .controlBackgroundColor))
-            Divider()
             ProcessNotice().padding(.horizontal, 20).padding(.vertical, 6)
             if let detail = app.detail {
                 HStack {
-                    Button { app.detail = nil } label: { Label("My Nous", systemImage: "chevron.left") }
+                    Button { app.detail = nil } label: { Label("Back to My Nous", systemImage: "chevron.left") }
                     Text(DesktopCommand.title(detail)).font(.headline)
                     Spacer()
                 }.padding(.horizontal, 20).padding(.vertical, 8)
@@ -100,7 +110,7 @@ struct MyNousHome: View {
         let navigation = MyNousNavigation(pane: $app.pane, detail: $app.detail)
         ForEach(MyNousNavigation.destinations) { pane in
             Button { navigation.select(pane) } label: {
-                tool(pane.symbol, pane.title, selected: pane == (app.detail ?? app.pane))
+                tool(pane.symbol, pane.title, selected: pane == app.pane)
             }
             .help(pane.title)
         }

@@ -20,4 +20,18 @@ theorem selected_pane (state result : Navigation Pane) (destination : Pane)
   simp [h, select, setPane]
 
 #print axioms selected_pane
+
+def canGoBack (destinations : List Pane) (home : Pane) (state : Navigation Pane) : Bool :=
+  state.pane != home && destinations.contains state.pane
+
+def goBack (destinations : List Pane) (home : Pane) (state : Navigation Pane) : Navigation Pane :=
+  if canGoBack destinations home state then select state home else state
+
+-- P-MYNAV-02. A toolbar destination below the overview always returns to a clean overview.
+theorem back_to_overview (destinations : List Pane) (home : Pane) (state : Navigation Pane)
+    (isDestination : state.pane ∈ destinations) (isSubpage : state.pane ≠ home) :
+    goBack destinations home state = ⟨home, none⟩ := by
+  simp [goBack, canGoBack, isDestination, isSubpage, select, setPane]
+
+#print axioms back_to_overview
 end MyNousNavigation

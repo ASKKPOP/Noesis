@@ -192,4 +192,34 @@ extension MyNousTests {
             XCTAssertEqual(DiscussionTopic.pane(detail ?? pane), .pane(destination))
         }
     }
+
+    // P-MYNAV-02
+    func testMyNousToolbarPagesReturnToOverview() async {
+        print("[P-MYNAV-02] seed=\(seed) sequences=\(runs)")
+        var random = HelpMenuTests.Gen(state: seed)
+        let pages: [Pane] = [.profile, .memory, .wiki, .skills, .connectors, .localAI, .logs, .config]
+        let otherPanes = Pane.allCases.filter { !pages.contains($0) }
+        for _ in 0..<runs {
+            var pane = Pane.myNous
+            var detail: Pane?
+            let nav = MyNousNavigation(pane: Binding(get: { pane }, set: { pane = $0 }),
+                                       detail: Binding(get: { detail }, set: { detail = $0 }))
+            for other in otherPanes.shuffled(using: &random) {
+                pane = other
+                XCTAssertFalse(nav.canGoBack, other.title)
+                nav.goBack()
+                XCTAssertEqual(pane, other)
+            }
+            pane = .myNous
+            for page in pages.shuffled(using: &random) {
+                detail = ([nil] + Pane.allCases.map(Optional.some)).randomElement(using: &random)!
+                nav.select(page)
+                XCTAssertTrue(nav.canGoBack, page.title)
+                nav.goBack()
+                XCTAssertEqual(pane, .myNous)
+                XCTAssertNil(detail)
+                XCTAssertFalse(nav.canGoBack)
+            }
+        }
+    }
 }
