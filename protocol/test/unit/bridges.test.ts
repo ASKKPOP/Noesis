@@ -362,7 +362,7 @@ describe('A2ABridge', () => {
             });
         });
 
-        it('should use custom room from metadata', async () => {
+        it('should confine unallowlisted metadata.room_id to defaultRoom and allow allowlisted custom rooms', async () => {
             const params: A2ATaskSendParams = {
                 id: 'task-002',
                 message: {
@@ -373,6 +373,23 @@ describe('A2ABridge', () => {
             };
 
             await bridge.handleTaskSend(params);
+            expect(coc.openChain).toHaveBeenCalledWith('default-room', 'Analyze data', {
+                priority: 'normal',
+            });
+
+            const allowlistedBridge = new A2ABridge({
+                identity,
+                storage: createMockStorage(),
+                rooms: createMockRooms(),
+                coc,
+                knowledge: createMockKnowledge(),
+                defaultRoom: 'default-room',
+                allowedRooms: ['custom-room'],
+            });
+            await allowlistedBridge.handleTaskSend({
+                ...params,
+                id: 'task-002-allowed',
+            });
             expect(coc.openChain).toHaveBeenCalledWith('custom-room', 'Analyze data', {
                 priority: 'normal',
             });

@@ -27,6 +27,26 @@ export type FederationVisibility = 'public' | 'private' | 'invite-only';
 export type MemberStatus = 'pending' | 'member' | 'moderator' | 'admin' | 'banned';
 export type GovernanceModel = 'dictatorship' | 'oligarchy' | 'democracy' | 'meritocracy';
 
+const TRUST_TIER_RANK: Readonly<Record<'unverified' | 'bronze' | 'silver' | 'gold' | 'platinum', number>> = {
+    unverified: 0,
+    bronze: 1,
+    silver: 2,
+    gold: 3,
+    platinum: 4,
+};
+
+export function isActiveMemberStatus(status: MemberStatus): boolean {
+    return status === 'member' || status === 'moderator' || status === 'admin';
+}
+
+export function policyMatchesAction(resource: string, action: string): boolean {
+    if (resource === '*') return true;
+    if (resource.endsWith('*')) {
+        return action.startsWith(resource.slice(0, -1));
+    }
+    return action === resource;
+}
+
 export interface FederationPolicy {
     id: PolicyId;
     name: string;
@@ -38,6 +58,7 @@ export interface FederationPolicy {
         minTrustTier?: 'bronze' | 'silver' | 'gold' | 'platinum';
         requireVerification?: boolean;
         allowedRoles?: RoleId[];
+        roles?: RoleId[];
     };
     createdAt: number;
     createdBy: string;       // DID
@@ -342,24 +363,27 @@ export class FederationEngine extends EventEmitter {
         const federation = this.federations.get(federationId);
         if (!federation) throw new Error('Federation not found');
 
-        // Verificar se já é membro
-        if (federation.members.has(did)) {
-            throw new Error('Already a member');
-        }
-
-        // Verificar políticas de entrada
-        if (federation.settings.requireInvitation && !inviterDid) {
-            throw new Error('Invitation required');
-        }
-
-        if (federation.visibility === 'invite-only' && !inviterDid) {
-            throw new Error('Invitation required for invite-only federation');
-        }
-
-        // Verificar ban
+        // Verificar ban / duplicidade
         const existingMember = federation.members.get(did);
         if (existingMember?.status === 'banned') {
             throw new Error('Banned from federation');
+        }
+        if (existingMember) {
+            throw new Error('Already a member');
+        }
+
+        // Verificar políticas de entrada e permissão do convidante
+        if (federation.settings.requireInvitation || federation.visibility === 'invite-only') {
+            if (!inviterDid) {
+                throw new Error(
+                    federation.visibility === 'invite-only' && !federation.settings.requireInvitation
+                        ? 'Invitation required for invite-only federation'
+                        : 'Invitation required'
+                );
+            }
+            if (!this.hasPermission(federation, inviterDid, 'member:invite')) {
+                throw new Error('Inviter does not have permission to invite members');
+            }
         }
 
         // Fetch actual reputation from storage
@@ -480,8 +504,6 @@ export class FederationEngine extends EventEmitter {
         const federation = this.federations.get(federationId);
         if (!federation) throw new Error('Federation not found');
 
-        // Calcular poder de voto
-        const votingPower = this.calculateVotingPower(federation, voterDid);
         const proposal = this.getProposal(proposalId);
         if (!proposal || proposal.federationId !== federationId) {
             throw new Error('Proposal not found');
@@ -489,8 +511,22 @@ export class FederationEngine extends EventEmitter {
         if (proposal.status !== 'open') {
             throw new Error('Proposal is closed');
         }
-        if (!federation.members.has(voterDid)) {
+        if (vote !== 'yes' && vote !== 'no' && vote !== 'abstain') {
+            throw new Error(`Invalid vote option: ${String(vote)}`);
+        }
+
+        const member = federation.members.get(voterDid);
+        if (!member) {
             throw new Error('Only federation members can vote');
+        }
+        if (!isActiveMemberStatus(member.status)) {
+            throw new Error(`Federation member with status '${member.status}' cannot vote`);
+        }
+
+        // Calcular poder de voto (apenas membros ativos)
+        const votingPower = this.calculateVotingPower(federation, voterDid);
+        if (votingPower <= 0) {
+            throw new Error('Voter has no eligible voting power');
         }
 
         const voteRecord: GovernanceVote = {
@@ -556,7 +592,8 @@ export class FederationEngine extends EventEmitter {
     async respondPeering(
         peeringId: string,
         accepted: boolean,
-        reason?: string
+        reason?: string,
+        actorDid?: string
     ): Promise<FederationPeering> {
         const peering = this.peerings.get(peeringId);
         if (!peering) {
@@ -564,6 +601,32 @@ export class FederationEngine extends EventEmitter {
         }
         if (peering.status !== 'pending') {
             throw new Error(`Peering ${peeringId} is not pending`);
+        }
+
+        const actor = actorDid ?? this.identity.did;
+        const targetFederation = this.findFederationByDid(peering.targetFederationDid);
+        const sourceFederation = this.federations.get(peering.sourceFederationId);
+
+        if (targetFederation) {
+            if (accepted && !targetFederation.settings.federationInbound) {
+                throw new Error('Target federation inbound peering is disabled');
+            }
+            if (
+                actor !== peering.targetFederationDid &&
+                !this.hasPermission(targetFederation, actor, 'federation:peer:respond')
+            ) {
+                throw new Error('No permission to respond to peering');
+            }
+        } else if (sourceFederation) {
+            if (
+                actor !== peering.targetFederationDid &&
+                !this.hasPermission(sourceFederation, actor, 'federation:peer:respond') &&
+                !this.hasPermission(sourceFederation, actor, 'federation:peer:request')
+            ) {
+                throw new Error('No permission to respond to peering');
+            }
+        } else if (actor !== peering.targetFederationDid && actor !== this.identity.did) {
+            throw new Error('No permission to respond to peering');
         }
 
         const now = Date.now();
@@ -583,10 +646,29 @@ export class FederationEngine extends EventEmitter {
         return peering;
     }
 
-    async revokePeering(peeringId: string, reason?: string): Promise<FederationPeering> {
+    async revokePeering(
+        peeringId: string,
+        reason?: string,
+        actorDid?: string
+    ): Promise<FederationPeering> {
         const peering = this.peerings.get(peeringId);
         if (!peering) {
             throw new Error(`Peering not found: ${peeringId}`);
+        }
+
+        const actor = actorDid ?? this.identity.did;
+        const targetFederation = this.findFederationByDid(peering.targetFederationDid);
+        const sourceFederation = this.federations.get(peering.sourceFederationId);
+
+        const authorized =
+            actor === peering.sourceFederationDid ||
+            actor === peering.targetFederationDid ||
+            (targetFederation !== undefined && this.hasPermission(targetFederation, actor, 'federation:peer:revoke')) ||
+            (sourceFederation !== undefined && this.hasPermission(sourceFederation, actor, 'federation:peer:revoke')) ||
+            (!sourceFederation && !targetFederation && actor === peering.requestedBy);
+
+        if (!authorized) {
+            throw new Error('No permission to revoke peering');
         }
 
         const now = Date.now();
@@ -630,7 +712,7 @@ export class FederationEngine extends EventEmitter {
 
     hasPermission(federation: Federation, did: string, permission: string): boolean {
         const member = federation.members.get(did);
-        if (!member) return false;
+        if (!member || !isActiveMemberStatus(member.status)) return false;
 
         // Admin tem todas as permissões
         if (member.status === 'admin') return true;
@@ -649,11 +731,21 @@ export class FederationEngine extends EventEmitter {
         actorDid: string,
         context?: Record<string, unknown>
     ): { allowed: boolean; reason?: string } {
-        // Buscar políticas aplicáveis
-        const policies = federation.policies.filter(p => 
-            p.resource === action || 
-            p.resource === '*' ||
-            action.startsWith(p.resource.replace('*', ''))
+        const member = federation.members.get(actorDid);
+        if (member) {
+            if (member.status === 'banned') {
+                return { allowed: false, reason: 'Member is banned from federation' };
+            }
+            if (!isActiveMemberStatus(member.status)) {
+                return { allowed: false, reason: `Member status '${member.status}' is not active` };
+            }
+        } else if (!federation.settings.allowGuestAccess) {
+            return { allowed: false, reason: 'Not a federation member' };
+        }
+
+        // Buscar políticas aplicáveis com correspondência exata ou sufixo '*'
+        const policies = federation.policies.filter((p) =>
+            policyMatchesAction(p.resource, action)
         );
 
         // Ordenar: deny primeiro, depois require, depois allow
@@ -663,35 +755,127 @@ export class FederationEngine extends EventEmitter {
         });
 
         for (const policy of policies) {
-            // Verificar condições
-            if (policy.conditions) {
-                const member = federation.members.get(actorDid);
-                if (!member) continue;
-
-                if (policy.conditions.minReputation) {
-                    // TODO: Verificar reputação real
-                }
-
-                if (policy.conditions.allowedRoles) {
-                    if (!policy.conditions.allowedRoles.includes(member.role)) {
-                        continue;
-                    }
-                }
-            }
+            const hasConditions = this.hasDefinedConditions(policy.conditions);
+            const condOk = this.evaluatePolicyConditions(
+                policy.conditions,
+                actorDid,
+                member,
+                context
+            );
 
             switch (policy.type) {
                 case 'deny':
-                    return { allowed: false, reason: `Policy denies: ${policy.name}` };
+                    if (!hasConditions || condOk) {
+                        return { allowed: false, reason: `Policy denies: ${policy.name}` };
+                    }
+                    break;
                 case 'require':
-                    // Verificar se requisito está satisfeito
+                    if (!condOk || (!hasConditions && !member)) {
+                        return { allowed: false, reason: `Policy requirement not met: ${policy.name}` };
+                    }
                     break;
                 case 'allow':
-                    return { allowed: true };
+                    if (condOk) {
+                        return { allowed: true };
+                    }
+                    break;
             }
         }
 
         // Default: deny
         return { allowed: false, reason: 'No policy allows this action' };
+    }
+
+    private findFederationByDid(federationDid: string): Federation | undefined {
+        for (const fed of this.federations.values()) {
+            if (fed.did === federationDid) {
+                return fed;
+            }
+        }
+        return undefined;
+    }
+
+    private hasDefinedConditions(conditions: FederationPolicy['conditions']): boolean {
+        if (!conditions) return false;
+        return (
+            conditions.minReputation !== undefined ||
+            conditions.minTrustTier !== undefined ||
+            conditions.requireVerification !== undefined ||
+            conditions.allowedRoles !== undefined ||
+            conditions.roles !== undefined
+        );
+    }
+
+    private evaluatePolicyConditions(
+        conditions: FederationPolicy['conditions'],
+        actorDid: string,
+        member: FederationMember | undefined,
+        context?: Record<string, unknown>
+    ): boolean {
+        if (!conditions || !this.hasDefinedConditions(conditions)) {
+            return true;
+        }
+
+        let repScore: number | undefined;
+        let repTier: 'unverified' | 'bronze' | 'silver' | 'gold' | 'platinum' | undefined;
+        try {
+            const repRecord = this.storage.getReputationRecord?.(actorDid);
+            if (repRecord) {
+                if (typeof repRecord.overall_score === 'number' && Number.isFinite(repRecord.overall_score)) {
+                    repScore = repRecord.overall_score;
+                }
+                repTier = repRecord.trust_tier;
+            }
+        } catch {
+            // Storage lookup unavailable; fall back to member baseline
+        }
+
+        const effectiveReputation = repScore ?? (member ? member.reputationAtJoin : 0);
+
+        if (conditions.minReputation !== undefined) {
+            if (
+                typeof conditions.minReputation !== 'number' ||
+                !Number.isFinite(conditions.minReputation) ||
+                effectiveReputation < conditions.minReputation
+            ) {
+                return false;
+            }
+        }
+
+        if (conditions.minTrustTier !== undefined) {
+            const requiredRank = TRUST_TIER_RANK[conditions.minTrustTier];
+            const actorRank = repTier && repTier in TRUST_TIER_RANK
+                ? TRUST_TIER_RANK[repTier]
+                : (member?.status === 'admin' ? TRUST_TIER_RANK.platinum : 0);
+            if (typeof requiredRank !== 'number' || actorRank < requiredRank) {
+                return false;
+            }
+        }
+
+        if (conditions.requireVerification === true) {
+            if (!member) {
+                return false;
+            }
+            const contextVerified = context && typeof context.verified === 'boolean'
+                ? context.verified
+                : undefined;
+            const isVerified = contextVerified !== undefined
+                ? contextVerified
+                : (member.status === 'admin' || (repTier !== undefined && repTier !== 'unverified'));
+            if (!isVerified) {
+                return false;
+            }
+        }
+
+        const allowedRoles = conditions.allowedRoles ?? conditions.roles;
+        if (allowedRoles !== undefined) {
+            const effectiveRole = member ? member.role : 'guest';
+            if (!Array.isArray(allowedRoles) || !allowedRoles.includes(effectiveRole)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     // ─── social.md Parser ───────────────────────────────────────
@@ -856,17 +1040,26 @@ export class FederationEngine extends EventEmitter {
 
     private calculateVotingPower(federation: Federation, did: string): number {
         const member = federation.members.get(did);
-        if (!member) return 0;
+        if (!member || !isActiveMemberStatus(member.status)) return 0;
 
         switch (federation.governance.votingPower) {
             case 'equal':
                 return 1;
-            case 'reputation':
+            case 'reputation': {
                 const reputation = this.storage.getReputationRecord?.(did);
-                if (reputation?.overall_score) {
+                if (
+                    reputation &&
+                    typeof reputation.overall_score === 'number' &&
+                    Number.isFinite(reputation.overall_score) &&
+                    reputation.overall_score > 0
+                ) {
                     return Math.max(0.1, reputation.overall_score);
                 }
-                return Math.max(0.1, member.reputationAtJoin || 1);
+                const joinRep = Number.isFinite(member.reputationAtJoin) && member.reputationAtJoin > 0
+                    ? member.reputationAtJoin
+                    : 1;
+                return Math.max(0.1, joinRep);
+            }
             case 'stake':
                 // Stake ainda não está disponível - fallback para peso igual
                 return 1;
@@ -977,10 +1170,16 @@ export class FederationEngine extends EventEmitter {
         if (proposal.status !== 'open') return;
 
         const eligibleMembers = Array.from(federation.members.values())
-            .filter((member) => member.status !== 'pending' && member.status !== 'banned');
-        const totalEligiblePower = eligibleMembers.reduce((acc, member) =>
-            acc + this.calculateVotingPower(federation, member.did), 0
-        );
+            .filter((member) => isActiveMemberStatus(member.status));
+        const eligiblePowerByDid = new Map<string, number>();
+        let totalEligiblePower = 0;
+        for (const member of eligibleMembers) {
+            const power = this.calculateVotingPower(federation, member.did);
+            if (power > 0) {
+                eligiblePowerByDid.set(member.did, power);
+                totalEligiblePower += power;
+            }
+        }
 
         if (totalEligiblePower <= 0) {
             return;
@@ -990,8 +1189,12 @@ export class FederationEngine extends EventEmitter {
         let noPower = 0;
 
         for (const vote of proposal.votes.values()) {
-            if (vote.vote === 'yes') yesPower += vote.votingPower;
-            if (vote.vote === 'no') noPower += vote.votingPower;
+            const activePower = eligiblePowerByDid.get(vote.voterDid);
+            if (!activePower || activePower <= 0) {
+                continue;
+            }
+            if (vote.vote === 'yes') yesPower += activePower;
+            if (vote.vote === 'no') noPower += activePower;
         }
 
         const threshold = federation.governance.policyChangeThreshold / 100;
