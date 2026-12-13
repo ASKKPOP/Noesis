@@ -62,6 +62,9 @@ function createInMemorySponsorPool() {
             const existing = rows.get(key(String(params[0]), String(params[2])));
             return [existing && existing.human_did === String(params[1]) ? [{ '1': 1 }] : [], {}];
         }
+        if (/FROM (mobility_records|type_b_registry|nous_registrations|brain_tokens)/i.test(sql)) {
+            return [[], {}];
+        }
         throw new Error(`Unexpected SQL in test pool: ${sql}`);
     };
 

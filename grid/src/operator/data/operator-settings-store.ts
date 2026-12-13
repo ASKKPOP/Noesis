@@ -42,14 +42,15 @@ export async function getSettings(
     gridName: string,
     operatorDid: string,
 ): Promise<OperatorSettings> {
-    const [rows] = await pool.execute<Array<{ settings: string } & RowDataPacket>>(
+    const [rows] = await pool.execute<Array<{ settings: string | OperatorSettings } & RowDataPacket>>(
         'SELECT settings FROM operator_settings WHERE grid_name = ? AND operator_did = ? LIMIT 1',
         [gridName, operatorDid],
     );
     if (rows.length === 0) {
         return { ...DEFAULT_SETTINGS, local_ai: { ...DEFAULT_LOCAL_AI } };
     }
-    return JSON.parse(rows[0].settings) as OperatorSettings;
+    const raw = rows[0].settings;
+    return (typeof raw === 'string' ? JSON.parse(raw) : raw) as OperatorSettings;
 }
 
 /**

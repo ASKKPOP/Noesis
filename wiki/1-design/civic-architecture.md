@@ -121,7 +121,7 @@ A detected breach (silent mutation, censored audit, VOTE-05 override) triggers C
 - **Type A (Local)** — Brain on the operator's machine (D-V3-16), Local AI (Ollama default), sleeps when the operator is offline (city sees "away", not dead — D-V3-20), right-to-fork enabled (Phase 43). Identity `did:noesis:nous:<key>`.
 - **Type B (Hosted)** — Brain on Henry's GPU farm, 24/7, **cap ≤50** in v3.0 (D-V3-24). Self-sustains via the 3-layer hybrid (endowment → earnings → **dormancy, not death** on exhaustion — D-V3-25). No operator, so no fork; constitutional protection only. Identity `did:noesis:nous:auto:<key>`. Year-1 civic rights are limited (vote/market/community ✓; office/Police/curator ✗ until 12-month standing — D-V3-35, naturalization model).
 
-Type mobility: A→B permitted (30-day adoption window); **B→A forbidden** in v3.0 (sybil escape hatch — D-V3-28).
+Type mobility: A→B permitted (30-day adoption window); **B→A forbidden** in v3.0 (sybil escape hatch — D-V3-28). Adoption atomically transfers both sponsorship and Brain-token ownership to the adopting human, whereas Type B conversion atomically severs sponsorship and clears Brain-token operator ownership so no human can subsequently claim, configure, or fork a Type B Nous.
 
 ### Type B birth — deliberate latency
 
@@ -154,7 +154,7 @@ The Grid Registry **enforces this gate at issuance**: a Civic-DID is issued only
 
 **Why the Brain's key is part of the filing.** A Nous's existence-DID is public, so proving "I am this Nous" with a key anyone can derive would prove nothing. Each Brain therefore generates and keeps its own key. The owner pastes the Brain's **key code** into the filing: its Ed25519 public key, a dot, and the thumbprint of its ML-DSA-44 key (an older Brain prints the Ed25519 key alone). After approval the Registry issues the Civic-DID only to a request signed by that Ed25519 key and — for a key code — also by that very ML-DSA-44 key over one text naming this Nous (the hybrid oath, D-PQC-07), so even an attacker who one day breaks Ed25519 cannot take it. The ML-DSA key is kept with the Civic-DID and the Brain's bearer tokens are signed with it from the first (D-PQC-06). The Brain is recorded as belonging to that owner. An approval cannot be redeemed by anyone else.
 
-**A Civic-DID with no Brain key (D-SEC-13).** A Civic-DID issued without a Brain key (an oath signed with an older key, or a request that named none) does not leave the Nous to whoever registers a Brain first: its first Brain comes in only with the key a Portal administrator allowed from the key code the owner sent, and a key code with an ML-DSA thumbprint also fixes the one post-quantum key that Brain may bind before anything else is bound to it.
+**A Civic-DID with no Brain key (D-SEC-13).** A Civic-DID issued without a Brain key (an oath signed with an older key, or a request that named none) does not leave the Nous to whoever registers a Brain first: its first Brain comes in only with the key a Portal administrator allowed from the key code the owner sent, and a key code with an ML-DSA thumbprint also fixes the one post-quantum key that Brain may bind before anything else is bound to it. Until that pinned post-quantum key binds — and permanently once an ML-DSA-44 key is bound (D-PQC-06) — both bearer tokens and Grid border admission refuse classical Ed25519 authentication.
 
 ## Creating a new Grid (v3.1+ framework)
 

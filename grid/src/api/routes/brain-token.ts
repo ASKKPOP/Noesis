@@ -106,16 +106,31 @@ async function admitNonCitizenBrain(
     jwk: Record<string, unknown>,
     canonical: Record<string, unknown>,
     signature: string,
+    signaturePq?: unknown,
 ): Promise<{ status: number; body: Record<string, unknown> } | null> {
     const immigration = services.immigration;
     if (!immigration) return null;
     const existing = await store.getByDid(brainDid);
     if (!existing || existing.revoked) return null;
+    // D-SEC-13 (P-BORDERPQ-01): pre-bind lockout while first-key PQ thumbprint is pinned.
+    if (existing.pqPublicKeyJwk == null && typeof existing.pqRebindKid === 'string') {
+        return { status: 403, body: { error: 'pq_key_required' } };
+    }
     const boundX = (existing.publicKeyJwk as { x?: unknown }).x;
     if (typeof boundX !== 'string' || boundX !== jwk['x']) {
         return { status: 403, body: { error: 'brain_key_not_enrolled' } };
     }
-    if (!verifyEd25519Sig(jwk, Buffer.from(JSON.stringify(canonical), 'utf8'), signature)) {
+    const message = Buffer.from(JSON.stringify(canonical), 'utf8');
+    let replaySig = signature;
+    if (existing.pqPublicKeyJwk != null) {
+        // D-PQC-06 (P-BORDERPQ-01): once PQ key is bound, require valid post-quantum signature;
+        // classical downgrade is strictly refused.
+        const pqSig = typeof signaturePq === 'string' && signaturePq.length > 0 ? signaturePq : signature;
+        if (!verifyDetached('brain-token', existing.pqPublicKeyJwk, message, pqSig)) {
+            return { status: 401, body: { error: 'invalid_signature' } };
+        }
+        replaySig = pqSig;
+    } else if (!verifyEd25519Sig(jwk, message, signature)) {
         return { status: 401, body: { error: 'invalid_signature' } };
     }
     // A registration body is a proof once: issued within the last REGISTRATION_SKEW_S (and not
@@ -127,7 +142,7 @@ async function admitNonCitizenBrain(
         || Math.abs(nowS - issuedAt) > REGISTRATION_SKEW_S || expiresAt <= nowS) {
         return { status: 401, body: { error: 'stale_registration' } };
     }
-    if (!immigration.registrations.firstUse(signature, (issuedAt + REGISTRATION_SKEW_S) * 1000)) {
+    if (!immigration.registrations.firstUse(replaySig, (issuedAt + REGISTRATION_SKEW_S) * 1000)) {
         return { status: 401, body: { error: 'registration_replayed' } };
     }
     const isPrivate = (): boolean =>
@@ -203,7 +218,7 @@ export async function registerBrainTokenRoutes(
                     // (this route never binds a new key for a non-citizen); then `admit` decides.
                     const visitor = await admitNonCitizenBrain(services, store, brain_did, jwk, {
                         brain_did, civic_did, public_key_jwk, issued_at, expires_at,
-                    }, signature);
+                    }, signature, body['signature_pq']);
                     if (visitor === null) return reply.code(403).send({ error: 'civic_did_not_active' });
                     return reply.code(visitor.status).send(visitor.body);
                 }
