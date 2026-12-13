@@ -2940,10 +2940,10 @@ const PRESETS = {
   earth: { az: 0.9, el: 1.38, dist: EXT * 3.2, target: [XM, 0, 0] }, // from above the station, looking down past it to Earth 35,786 km below
   wing: { az: 0.7, el: 0.2, dist: W0 ? Math.max(120, W0.W * 10) : EXT, target: [0, 0, 0], follow: true },
 };
-// Forming Grids use the same preview locations as the Bevy station. Only the desktop embed needs these meshes.
+// Keep each desktop preview compact enough to frame the body and its station together.
 const FORMING = [
-  { name: 'Moon', az: -2.18, el: 0.87, distance: 15, offset: [-14, -62, -24], radius: 30, color: 0x8f8f93, wire: 0x9aa6c0 },
-  { name: 'Mars', az: -1.4, el: 1, distance: 25, offset: [-18, -66, -28], radius: 26, color: 0x9c4a2f, wire: 0xc88a5a },
+  { name: 'Moon', az: -2.18, el: 0.87, distance: 15, offset: [-7, -39, -10], radius: 30, color: 0x8f8f93, wire: 0x9aa6c0 },
+  { name: 'Mars', az: -1.4, el: 1, distance: 25, offset: [-8, -36, -11], radius: 26, color: 0x9c4a2f, wire: 0xc88a5a },
 ];
 if (MAC_MAP) {
   const unit = EXT * 12 / 370;
@@ -2957,12 +2957,20 @@ if (MAC_MAP) {
     const shell = new T.IcosahedronGeometry(radius * unit * 1.08, 2);
     body.add(new T.LineSegments(new T.WireframeGeometry(shell), new T.LineBasicMaterial({ color: wire })));
     shell.dispose();
-    const grid = new T.Mesh(new T.TorusGeometry(16 * unit, .3 * unit, 8, 48), new T.MeshBasicMaterial({ color: wire }));
+    const grid = new T.Group();
     grid.position.copy(center);
-    grid.rotation.x = -Math.PI / 2;
+    const gridMaterial = new T.MeshBasicMaterial({ color: wire });
+    for (const [ringRadius, tilt] of [[9, 0], [16, .35], [23, -.35]]) {
+      const ring = new T.Mesh(new T.TorusGeometry(ringRadius * unit, .18 * unit, 8, 48), gridMaterial);
+      ring.rotation.x = -Math.PI / 2 + tilt;
+      grid.add(ring);
+    }
+    grid.add(new T.Mesh(new T.IcosahedronGeometry(3.6 * unit, 1),
+      new T.MeshBasicMaterial({ color: wire, wireframe: true })));
     scene.add(grid);
-    const target = center.clone().lerp(body.position, .5);
-    PRESETS[name.toLowerCase()] = { az: az + Math.PI, el: .22, dist: EXT * 5.6, target: target.toArray() };
+    const target = center.clone().lerp(body.position, .65);
+    PRESETS[name.toLowerCase()] = { az: az + Math.PI, el: .42, dist: EXT * 5.6, target: target.toArray(),
+      hud: '<b>' + name + ' Grid</b> · Forming · awaiting charter' };
   }
 }
 const WING_CENTER = W0 ? radial(W0.R - 8, W0.th, W0.x) : new T.Vector3();
@@ -3310,11 +3318,11 @@ function frame(now) {
     const p = inside.p, d = inside.doc;
     if (p.hall) setHud('<b>' + esc(p.name) + '</b> · ' + esc(p.what) + ' · ' + esc(p.volume.length) + ' × ' + esc(p.volume.width) + ' × ' + esc(p.volume.height) + ' m · ' + esc(d.items.length) + ' items from interiors/' + esc(p.id) + '.json · ' + sky + ' · drag to look around');
     else setHud('<b>Parcel ' + esc(p.id) + '</b> · wing ' + esc(p.address.wing) + ', section ' + esc(p.address.section) + ', deck ' + esc(p.address.deck) + ' · ' + esc(p.offer ? p.offer.replace('_', '-') : p.zone || 'shell') + ' · ' + esc(p.volume.length) + ' × ' + esc(p.volume.width) + ' × ' + esc(p.volume.height) + ' m · ' + (d ? esc(d.items.length) + ' items from interiors/' + esc(p.id) + '.json' : 'empty shell: nothing built yet') + ' · ' + sky + ' · drag to look around');
-  } else if (craftPick) {
+  } else if (craftPick && !PRESETS[cam]?.hud) {
     const c = craftText(craftPick);
     setHud('<b>' + esc(c.name) + '</b> · ' + esc(c.what) + ' · owner: <b>' + esc(c.owner) + '</b> · built by ' + esc(c.builder) + ' · ' + esc(c.purpose) + ' · home berth: ' + esc(c.berth) + ' · click elsewhere to close');
   } else {
-    setHud('<b>Grid ' + esc(GRID.id) + '</b> · ' + WINGS.length + ' wings · ' + PARCELS.length + ' parcels · <b>' + nInt + '</b> interiors · ' + nBuilt + ' starter-built · ' + CRAFT.length + ' craft' + (CRAFT.length ? ' (click one)' : '') + ' · ' + sky + ' · turn ' + (turn * 100).toFixed(0) + '% of ' + esc(S.period) + ' min · ' + 'real time' + (W0 ? ' · wings ' + esc(gTxt(W0.R)) : ''));
+    setHud(PRESETS[cam]?.hud ?? '<b>Grid ' + esc(GRID.id) + '</b> · ' + WINGS.length + ' wings · ' + PARCELS.length + ' parcels · <b>' + nInt + '</b> interiors · ' + nBuilt + ' starter-built · ' + CRAFT.length + ' craft' + (CRAFT.length ? ' (click one)' : '') + ' · ' + sky + ' · turn ' + (turn * 100).toFixed(0) + '% of ' + esc(S.period) + ' min · ' + 'real time' + (W0 ? ' · wings ' + esc(gTxt(W0.R)) : ''));
   }
   // sleep until the next drawing slot instead of waking on every screen refresh: a browser may slow its own frame
   // clock for a page that wakes and draws nothing (measured 2026-11-30: 12 wakes a second instead of 33)
