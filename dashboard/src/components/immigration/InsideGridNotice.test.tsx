@@ -45,7 +45,7 @@ describe('InsideGridNotice (audit C8)', () => {
 
         fireEvent.click(screen.getByRole('button', { name: 'Show your DID' }));
         const link = await screen.findByRole('link', { name: 'Sign in at the Portal' });
-        expect(link.getAttribute('href')).toBe('/portal/auth/login');
+        expect(link.getAttribute('href')).toBe('/portal/auth');
         expect(onAdmitted).not.toHaveBeenCalled();
     });
 

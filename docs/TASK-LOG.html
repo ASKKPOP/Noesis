@@ -52,6 +52,10 @@
 <body>
 <div class="wrap">
 <section>
+  <h2>13 December 2026 · Wave-D2: Dashboard Operator API &amp; Inline Border Admission Fixes</h2>
+  <p>Fixed three dashboard operator &amp; border-admission defects on branch <code>fix/wave-d2-dashboard-operator-border</code>: (1) <code>deleteNous</code> in <code>dashboard/src/lib/api/operator.ts</code> now calls <code>/api/v1/operator/nous/${encodeURIComponent(did)}/delete</code> (fixing the missing <code>/v1</code> prefix and preventing path-traversal / query injection) and sends <code>credentials: 'include'</code>, and <code>postOperatorAction</code> also sends <code>credentials: 'include'</code>; (2) <code>PORTAL_SIGNIN_HREF</code> in <code>dashboard/src/lib/inline-border-admit.ts</code> now points to <code>'/portal/auth'</code> instead of the 404 <code>'/portal/auth/login'</code> route; (3) <code>exportReplay</code> in <code>dashboard/src/lib/grid-operator-actions.ts</code> parses the error response body before checking <code>resp.status === 401</code> and guards <code>goSignIn()</code> with <code>!isImmigrationRefusal(401, body)</code> so <code>401 immigration_required</code> returns <code>{ ok: false, status: 401, error: 'immigration_required' }</code> without triggering a sign-in redirect loop. Covered by unit &amp; property tests in <code>operator.test.ts</code>, <code>InsideGridNotice.test.tsx</code>, <code>inline-border-admit.property.test.ts</code>, and <code>grid-operator-actions.test.ts</code>.</p>
+</section>
+<section>
   <h2>13 December 2026 · Wave-D1 Security &amp; Atomicity Guards (P-FIREHOSE-AUTH-01, P-ACCTLINK-ROTATE-01, P-GOV-ATOMIC-01..02, P-NOUSREQ-AUTH-01)</h2>
   <div class="panel">
     <ul class="dec">
