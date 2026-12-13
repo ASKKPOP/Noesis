@@ -20,6 +20,17 @@ import { type GridEnvironment, EARTH_ORBIT } from '../registry/grid-environments
 
 const sha256Hex = (s: string): string => createHash('sha256').update(s).digest('hex');
 
+function isDuplicateEntryError(err: unknown): boolean {
+    if (typeof err !== 'object' || err === null) return false;
+    const e = err as { code?: unknown; errno?: unknown };
+    return (
+        e.code === 'ER_DUP_ENTRY' ||
+        e.errno === 1062 ||
+        e.code === 'SQLITE_CONSTRAINT_PRIMARYKEY' ||
+        e.code === 'SQLITE_CONSTRAINT_UNIQUE'
+    );
+}
+
 /** Procurement-built objects belong to the commons (matches grid/src/api/routes/irs.ts). */
 const TREASURY_CIVIC_DID = 'did:civic:noesis:treasury';
 
@@ -53,25 +64,41 @@ export class OrbitalObjectStore {
                 throw new Error('contract_not_settled');
             }
             const [existing] = await conn.query<RowDataPacket[]>(
-                `SELECT object_id FROM orbital_objects WHERE provenance_contract_id = ?`,
+                `SELECT object_id FROM orbital_objects WHERE provenance_contract_id = ? LIMIT 1 FOR UPDATE`,
                 [p.contractId],
             );
             if (existing[0]) {
                 await conn.rollback();
                 throw new Error('object_already_built');
             }
+            const [usedForUpgrade] = await conn.query<RowDataPacket[]>(
+                `SELECT contract_id FROM orbital_object_upgrades WHERE contract_id = ? LIMIT 1 FOR UPDATE`,
+                [p.contractId],
+            );
+            if (usedForUpgrade[0]) {
+                await conn.rollback();
+                throw new Error('contract_already_used');
+            }
             const physics = checkObjectPhysics(p.physicsSpec, p.env ?? EARTH_ORBIT);
             if (!physics.ok) {
                 await conn.rollback();
                 throw new Error(`physics_violation:${physics.violations.join(',')}`);
             }
-            await conn.query(
-                `INSERT INTO orbital_objects
-                   (object_id, grid_name, owner_did, builder_did, build_cost_wei, function_type, output_rate, physics_spec, provenance_contract_id, zone, status, created_at, updated_at)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?)`,
-                [p.objectId, p.gridName, TREASURY_CIVIC_DID, String(contract.winner_did), String(contract.award_wei),
-                 p.functionType, p.outputRate.toString(), JSON.stringify(p.physicsSpec), p.contractId, p.zone, p.currentTick, p.currentTick],
-            );
+            try {
+                await conn.query(
+                    `INSERT INTO orbital_objects
+                       (object_id, grid_name, owner_did, builder_did, build_cost_wei, function_type, output_rate, physics_spec, provenance_contract_id, zone, status, created_at, updated_at)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?)`,
+                    [p.objectId, p.gridName, TREASURY_CIVIC_DID, String(contract.winner_did), String(contract.award_wei),
+                     p.functionType, p.outputRate.toString(), JSON.stringify(p.physicsSpec), p.contractId, p.zone, p.currentTick, p.currentTick],
+                );
+            } catch (err) {
+                if (isDuplicateEntryError(err)) {
+                    await conn.rollback();
+                    throw new Error('object_already_built');
+                }
+                throw err;
+            }
             winnerDid = String(contract.winner_did);
             awardWei = String(contract.award_wei);
             await conn.commit();
@@ -98,10 +125,12 @@ export class OrbitalObjectStore {
     /**
      * W-C3 — Nous-driven upgrade: built objects are not create-once. A settled
      * procurement contract (RFP-funded) UPGRADES an existing active object, IFF
-     * the contract winner has LEARNED the required skill (skill-gate) and the new
-     * spec re-passes the physics gate. Bumps level, updates output_rate + spec,
-     * emits orbital.object_upgraded. One-upgrade-per-settle is the driver's job
-     * (mirrors createFromContract, which the settle-driver invokes once).
+     * the audit chain is available and the contract winner has LEARNED the
+     * required skill (fail-closed skill-gate), the contract has never been used
+     * to create or upgrade an orbital object (one-time consumption enforced in
+     * DB via orbital_object_upgrades PK + provenance check), and the new spec
+     * re-passes the physics gate. Bumps level, updates output_rate + spec,
+     * emits orbital.object_upgraded.
      */
     async upgradeFromContract(p: { gridName: string; objectId: string; contractId: string; newOutputRate: bigint; newPhysicsSpec: ObjectPhysicsSpec; skillHash: string; currentTick: number; env?: GridEnvironment }): Promise<void> {
         const conn = await this.pool.getConnection();
@@ -127,11 +156,17 @@ export class OrbitalObjectStore {
                 await conn.rollback();
                 throw new Error('object_not_found');
             }
+            // Fail-closed skill-gate (P-ORBITAL-02): without an AuditChain we cannot
+            // verify the winner holds the required skill, so refuse the upgrade.
+            if (!this.audit) {
+                await conn.rollback();
+                throw new Error('skill_verification_unavailable');
+            }
             // Skill-gate: the contract winner must HOLD the required skill (a
             // skill.taught/skill.inferred with learner_did === winner). This is
             // what ties upgradeability to the learning loop.
             winnerDid = String(contract.winner_did);
-            if (this.audit && !builderHoldsSkill(p.skillHash, winnerDid, { audit: this.audit })) {
+            if (!builderHoldsSkill(p.skillHash, winnerDid, { audit: this.audit })) {
                 await conn.rollback();
                 throw new Error('skill_not_held');
             }
@@ -141,7 +176,30 @@ export class OrbitalObjectStore {
                 await conn.rollback();
                 throw new Error(`physics_violation:${physics.violations.join(',')}`);
             }
+            // One-time contract consumption (P-ORBITAL-01): reject if already used
+            // to create an orbital object or to perform an earlier upgrade.
+            const [builtRows] = await conn.query<RowDataPacket[]>(
+                `SELECT object_id FROM orbital_objects WHERE provenance_contract_id = ? LIMIT 1 FOR UPDATE`,
+                [p.contractId],
+            );
+            if (builtRows[0]) {
+                await conn.rollback();
+                throw new Error('contract_already_used');
+            }
             newLevel = Number(obj.level) + 1;
+            try {
+                await conn.query(
+                    `INSERT INTO orbital_object_upgrades (contract_id, grid_name, object_id, new_level, upgraded_at_tick)
+                     VALUES (?, ?, ?, ?, ?)`,
+                    [p.contractId, p.gridName, p.objectId, newLevel, p.currentTick],
+                );
+            } catch (err) {
+                if (isDuplicateEntryError(err)) {
+                    await conn.rollback();
+                    throw new Error('contract_already_used');
+                }
+                throw err;
+            }
             await conn.query(
                 `UPDATE orbital_objects SET level = ?, output_rate = ?, physics_spec = ?, upgraded_at_tick = ?, updated_at = ?
                  WHERE object_id = ? AND grid_name = ?`,
