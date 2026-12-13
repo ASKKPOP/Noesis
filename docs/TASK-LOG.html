@@ -52,6 +52,19 @@
 <body>
 <div class="wrap">
 <section>
+  <h2>13 December 2026 · Type B Naturalization Ceremonies &amp; Anti-Sybil Sponsorship Bond Lifecycle (P-TYPEBREG-01..06)</h2>
+  <p>Class A (correctness-critical Civic-DID issuance &amp; bond escrow, 10 seeds). Triple-Verified <code>TypeBRegistryStore</code>, <code>registry-types.ts</code>, and <code>registry-type-b.ts</code> across TLA+, Lean 4, and <code>fast-check</code>.</p>
+  <table><thead><tr><th>Property</th><th>TLC bounds and states</th><th>Lean theorem</th><th>Generated cases × seeds</th><th>Mutation caught</th></tr></thead><tbody>
+    <tr><td>P-TYPEBREG-01</td><td rowspan="6"><code>MaxReqs=3</code>, <code>MaxSteps=6</code>, <code>ReviewTicks=2</code>, <code>CommentTicks=2</code>, <code>RefundTicks=3</code>, <code>QuarterTicks=3</code>, <code>QuarterLimit=2</code>, <code>BondBase=1</code>. 83,853 generated / 13,033 distinct states (depth 7) × 2 runs without <code>-deadlock</code>.</td><td><code>approve_before_eligible_rejected</code>, <code>finalize_before_eligible_rejected</code>, <code>refund_before_eligible_rejected</code></td><td>1,250 stateful sequences (10–28 actions) × 10 seeds (20261213..20261222).</td><td>Removing <code>tick &gt;= rEligibleTick[id]</code> violated TLC <code>DeliberateLatency</code> (290 states); removing <code>p.tick &lt; r.eligible_tick</code> in <code>approveCharter</code> failed fast-check on the first counterexample.</td></tr>
+    <tr><td>P-TYPEBREG-02</td><td><code>charter_rate_limit_refused</code>, <code>charter_under_limit_allowed</code></td><td>1,250 stateful sequences × 10 seeds.</td><td>Covered by rolling quarter cap invariant &amp; <code>charterRateLimited</code> coverage across all 10 seeds.</td></tr>
+    <tr><td>P-TYPEBREG-03</td><td><code>requiredBond_ge_base</code>, <code>requiredBond_strictly_increasing</code>, <code>postSponsorBond_below_floor_rejected</code></td><td>2,000 pure + 1,250 stateful × 10 seeds.</td><td>Covered by quadratic floor invariant &amp; <code>bondInsufficient</code> rejection across all 10 seeds.</td></tr>
+    <tr><td>P-TYPEBREG-04</td><td><code>refund_zeroes_bond_and_blocks_repeat</code>, <code>slash_zeroes_bond_and_blocks_repeat</code></td><td>1,250 stateful sequences × 10 seeds.</td><td>Skipping bond zeroing in Lean <code>refundBond</code> failed <code>lake build</code> immediately on <code>refund_zeroes_bond_and_blocks_repeat</code>.</td></tr>
+    <tr><td>P-TYPEBREG-05</td><td><code>ceremony_isolation_alpha_beta</code>, <code>gamma_spawn_forbidden_in_v30</code></td><td>1,250 stateful + 1,000 Fastify route requests × 10 seeds.</td><td>Cross-ceremony rejections &amp; v3.0 <code>403 forbidden_in_v3.0</code> verified across 10,000 route requests with 0 audit emissions.</td></tr>
+    <tr><td>P-TYPEBREG-06</td><td><code>approve_audit_iff_commit</code>, <code>finalize_audit_iff_commit</code>, <code>refund_audit_iff_commit</code>, <code>slash_audit_iff_commit</code></td><td>1,250 stateful sequences × 10 seeds.</td><td>Verified exact 1-to-1 audit counts and SHA-256 64-hex DID hashes (zero plaintext DIDs) on every committed transition.</td></tr>
+  </tbody></table>
+  <p>Lean 4 built cleanly twice (1,270 headline theorems total, +16 new in <code>Verification.TypeBRegistry</code>, standard axioms only). All 18 stateful coverage buckets hit &gt; 0 on every seed (20261213..20261222).</p>
+</section>
+<section>
   <h2>13 December 2026 · Civic Parcel Upkeep, Decay Ladder &amp; Reclamation (P-UPKEEP-01..05)</h2>
   <p>Class A (correctness-critical, 10 seeds). Triple-Verified the tick-driven upkeep scanner (<code>grid/src/civic/upkeep-scanner.ts</code>), <code>ParcelRegistry</code> condition ladder, and Ledger-A atomic charge path across TLA+, Lean 4, and stateful <code>fast-check</code> sequences.</p>
   <table><thead><tr><th>Property</th><th>TLC bounds and states</th><th>Lean theorem</th><th>Generated sequences × seeds</th><th>V-6 mutation caught</th></tr></thead><tbody>
