@@ -191,9 +191,12 @@ fn p_direct_02_only_the_authorized_linked_desktop_can_read_fixed_grid_sections()
                     runtime.block_on(local_request(app, method, &section, &query, local_secret));
                 let requests = std::mem::take(&mut *fixture.requests.lock().unwrap());
 
-                if path.is_none() {
+                let Some(path) = path else {
                     prop_assert_eq!(code, 404);
-                } else if method != "GET" {
+                    prop_assert!(requests.is_empty());
+                    return Ok(());
+                };
+                if method != "GET" {
                     prop_assert_eq!(code, 405);
                 } else if local_secret != Some(SECRET) {
                     prop_assert_eq!(code, 401);
@@ -215,7 +218,7 @@ fn p_direct_02_only_the_authorized_linked_desktop_can_read_fixed_grid_sections()
                             requests,
                             vec![(
                                 "GET".into(),
-                                path.unwrap().into(),
+                                path.into(),
                                 format!("Bearer {}", tokens.token()),
                                 false
                             )]
