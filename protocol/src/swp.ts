@@ -22,6 +22,8 @@ import {
 
 export const SWP_VERSION = 'swp/1.0';
 export const DEFAULT_TTL_MS = 600_000; // 10 minutes
+export const MAX_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours — aligned with ReplayCache.ttlMs
+export const MAX_CLOCK_SKEW_MS = 60_000; // 60 seconds
 export const MAX_PAYLOAD_BYTES = 64 * 1024; // 64KB
 
 // ─── Message Types ───────────────────────────────────────────────
@@ -497,7 +499,7 @@ export interface FederationBridgeSyncBody {
 export interface ValidationResult {
     valid: boolean;
     error?: string;
-    code?: 'invalid_version' | 'expired' | 'oversized' | 'invalid_signature' | 'replay_detected';
+    code?: 'invalid_version' | 'invalid_envelope' | 'expired' | 'oversized' | 'invalid_signature' | 'replay_detected';
 }
 
 // ─── Chain-of-Thought Streaming Bodies ──────────────────────────
@@ -610,7 +612,7 @@ export class ReplayCache {
     private ttlMs: number;
     private cleanupInterval: ReturnType<typeof setInterval>;
 
-    constructor(maxSize: number = 100000, ttlMs: number = 24 * 60 * 60 * 1000) {
+    constructor(maxSize: number = 100000, ttlMs: number = MAX_TTL_MS) {
         this.maxSize = maxSize;
         this.ttlMs = ttlMs;
         // Periodic cleanup every 5 minutes
@@ -678,6 +680,7 @@ export const globalReplayCache = new ReplayCache();
 export interface ValidationOptions {
     skipReplayCheck?: boolean;
     replayCache?: ReplayCache;
+    now?: number;
 }
 
 export function validateEnvelope(envelope: SwpEnvelope, options?: ValidationOptions): ValidationResult {
@@ -690,8 +693,53 @@ export function validateEnvelope(envelope: SwpEnvelope, options?: ValidationOpti
         };
     }
 
-    // 2. TTL check
-    const now = Date.now();
+    // 2. Required fields & TTL/timestamp bounds check (before signature verification)
+    if (typeof envelope.id !== 'string' || envelope.id.trim().length === 0) {
+        return {
+            valid: false,
+            error: 'Invalid envelope id',
+            code: 'invalid_envelope'
+        };
+    }
+
+    if (!envelope.from || typeof envelope.from.did !== 'string' || envelope.from.did.trim().length === 0) {
+        return {
+            valid: false,
+            error: 'Invalid sender DID',
+            code: 'invalid_envelope'
+        };
+    }
+
+    if (typeof envelope.ts !== 'number' || !Number.isFinite(envelope.ts)) {
+        return {
+            valid: false,
+            error: 'Invalid envelope timestamp',
+            code: 'invalid_envelope'
+        };
+    }
+
+    if (
+        typeof envelope.ttl !== 'number' ||
+        !Number.isFinite(envelope.ttl) ||
+        envelope.ttl <= 0 ||
+        envelope.ttl > MAX_TTL_MS
+    ) {
+        return {
+            valid: false,
+            error: `Invalid envelope TTL (must be finite, > 0, and <= ${MAX_TTL_MS}ms)`,
+            code: 'invalid_envelope'
+        };
+    }
+
+    const now = options?.now ?? Date.now();
+    if (envelope.ts > now + MAX_CLOCK_SKEW_MS) {
+        return {
+            valid: false,
+            error: 'Envelope timestamp too far in future',
+            code: 'expired'
+        };
+    }
+
     if (now - envelope.ts > envelope.ttl) {
         return {
             valid: false,
