@@ -2,14 +2,19 @@
 
 /** O3 Forest — register the service worker so the Portal is an installable,
  * offline-capable PWA. No-op where service workers are unavailable. */
-import { useEffect } from 'react';
+import { useSyncExternalStore } from 'react';
+
+function subscribeSW(): () => void {
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+        navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
+    }
+    return () => {};
+}
+
+const getNull = (): null => null;
 
 export function RegisterSW(): null {
-    useEffect(() => {
-        if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
-            navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
-        }
-    }, []);
+    useSyncExternalStore(subscribeSW, getNull, getNull);
     return null;
 }
 
