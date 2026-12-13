@@ -5,8 +5,8 @@
 import { GenesisLauncher, GENESIS_CONFIG, TEST_CONFIG, MigrationCeremony } from '@noesis/grid';
 import type { GenesisConfig, MigrationIO, MigrationState, NousBundleSummary } from '@noesis/grid';
 import { spawn as nodeSpawn } from 'child_process';
-import { existsSync, readFileSync, writeFileSync, rmSync, mkdirSync } from 'fs';
-import { join, resolve, dirname, sep } from 'path';
+import { existsSync, readFileSync, writeFileSync, rmSync, mkdirSync, chmodSync } from 'fs';
+import { join, resolve, dirname, basename, sep } from 'path';
 import { homedir } from 'os';
 import { fileURLToPath } from 'url';
 
@@ -158,6 +158,28 @@ function cmdStop(): void {
 /** Strict safe agent name pattern: 1–64 chars, alphanumeric start, [a-zA-Z0-9._-] only (P-CLIPATH-01). */
 export const SAFE_AGENT_NAME_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/;
 
+/** Env variable name pattern whose values must be redacted in CLI output (P-CLISEC-01). */
+export const SECRET_ENV_KEY_RE = /(KEY|SECRET|TOKEN|PASSWORD|AUTH)/i;
+
+/** Format a single env `KEY=VALUE` token for `--dry-run`, redacting secret keys (P-CLISEC-01). */
+export function formatDryRunEnvPair(key: string, value: string): string {
+    return SECRET_ENV_KEY_RE.test(key) ? `${key}=***REDACTED***` : `${key}=${value}`;
+}
+
+/** Format filtered Brain launch env vars for `--dry-run`, redacting secret values (P-CLISEC-01). */
+export function formatBrainDryRunEnv(env: Readonly<Record<string, string | undefined>>): string {
+    return Object.entries(env)
+        .filter((entry): entry is [string, string] =>
+            typeof entry[1] === 'string' &&
+            (entry[0].startsWith('NOUS') ||
+                entry[0].startsWith('LLM') ||
+                entry[0].startsWith('HERMES') ||
+                entry[0].startsWith('OLLAMA')),
+        )
+        .map(([k, v]) => formatDryRunEnvPair(k, v))
+        .join(' ');
+}
+
 /**
  * Validate an agent name for safe filesystem path construction (P-CLIPATH-01).
  * Rejects empty strings, `..`, `/`, `\`, NUL bytes, leading dots/hyphens, and names > 64 chars.
@@ -250,10 +272,7 @@ function cmdBrain(args: string[]): void {
     const cmdParts = [pythonBin, '-m', module];
 
     if (dryRun) {
-        const envLine = Object.entries(env)
-            .filter(([k]) => k.startsWith('NOUS') || k.startsWith('LLM') || k.startsWith('HERMES') || k.startsWith('OLLAMA'))
-            .map(([k, v]) => `${k}=${v}`)
-            .join(' ');
+        const envLine = formatBrainDryRunEnv(env);
         console.log(`[dry-run] ${envLine} ${cmdParts.join(' ')}`);
         return;
     }
@@ -296,19 +315,42 @@ function cmdBrain(args: string[]): void {
  *   noesis migrate --commit                Start v3.0 runtime; pre-Phase-37 audit becomes read-only
  *   noesis migrate --revert                Roll back IFF no civic action has committed (else 409)
  */
-function migrationDir(): string {
-    const dir = process.env.NOESIS_V3_DIR ?? join(homedir(), '.noesis', 'migration');
-    if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
+/** Ensure a directory exists with owner-only `0o700` permissions (P-CLISEC-01). */
+export function ensureSecureDir(dirPath: string): void {
+    mkdirSync(dirPath, { recursive: true, mode: 0o700 });
+    chmodSync(dirPath, 0o700);
+}
+
+/** Write a sensitive CLI state/bundle file with owner-only `0o600` permissions (P-CLISEC-01). */
+export function writeSecureFile(filePath: string, content: string): void {
+    writeFileSync(filePath, content, { encoding: 'utf8', mode: 0o600 });
+    chmodSync(filePath, 0o600);
+}
+
+export function migrationDir(): string {
+    const customDir = process.env.NOESIS_V3_DIR;
+    if (customDir) {
+        const parent = dirname(resolve(customDir));
+        if (basename(parent) === '.noesis') {
+            ensureSecureDir(parent);
+        }
+        ensureSecureDir(customDir);
+        return customDir;
+    }
+    const noesisHome = join(homedir(), '.noesis');
+    ensureSecureDir(noesisHome);
+    const dir = join(noesisHome, 'migration');
+    ensureSecureDir(dir);
     return dir;
 }
 
-function fsMigrationIO(dir: string): MigrationIO {
+export function fsMigrationIO(dir: string): MigrationIO {
     const statePath = join(dir, '.noesis-migration.json');
     const bundlePath = join(dir, 'v3-init-bundle.json');
     const civicMarker = join(dir, '.civic-committed'); // a committed civic action writes this
     return {
         readState: () => (existsSync(statePath) ? (JSON.parse(readFileSync(statePath, 'utf8')) as MigrationState) : null),
-        writeState: (s) => writeFileSync(statePath, JSON.stringify(s, null, 2)),
+        writeState: (s) => writeSecureFile(statePath, JSON.stringify(s, null, 2)),
         exportV26Memory: () => {
             // Pragmatic v3.0 stand-in for the live v2.6 MySQL read: a manifest the operator points at.
             const manifest = process.env.NOESIS_V26_MANIFEST;
@@ -318,7 +360,7 @@ function fsMigrationIO(dir: string): MigrationIO {
             const rows = JSON.parse(readFileSync(manifest, 'utf8')) as Array<{ nousName: string; rowCount: number; memoryHash: string }>;
             const tick = Math.floor(Date.now() / 1000);
             const bundles: NousBundleSummary[] = rows.map((r) => ({ nousName: r.nousName, rowCount: r.rowCount, memoryHash: r.memoryHash, migrationTick: tick }));
-            writeFileSync(bundlePath, JSON.stringify(bundles, null, 2));
+            writeSecureFile(bundlePath, JSON.stringify(bundles, null, 2));
             return bundles;
         },
         deleteBundle: () => { if (existsSync(bundlePath)) rmSync(bundlePath); },
