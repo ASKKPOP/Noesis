@@ -14,6 +14,7 @@ import type { BorderStore } from '@/lib/stores/border-store';
 import BorderPanel from './border-panel';
 import { appMapState, cameraLabel, NO_FACTS, watchFacts } from './app-bridge';
 import type { CivicFacts } from './civic-facts';
+import { BOARD_ROOM } from './board-intent';
 import { insideOpen } from './border-state';
 import { bevyShown } from './crew-view';
 import { cameraPresets } from './orbital-bevy';
@@ -192,6 +193,9 @@ export default function MapSidebar({ store, border, snap, grid, gridOrigin }: { 
                                 onChange={(e) => store.enter(e.target.value === '' ? null : e.target.value)}
                             >
                                 <option value="">{map.inside === null ? 'Look inside a parcel…' : 'Back to the overview'}</option>
+                                {grid === 'genesis' && passed && rooms.includes(BOARD_ROOM) && (
+                                    <option value={BOARD_ROOM}>Commons Archive · {BOARD_ROOM} · Projects</option>
+                                )}
                                 {ok.model.parcels.filter((p) => rooms.includes(p.id)).map((p) => (
                                     <option key={p.id} value={p.id}>
                                         {[p.id, p.offer ? p.offer.replace('_', '-') : p.zone, sales?.has(p.id) ? saleText(sales.get(p.id)) : '', occupantText(occupants?.get(p.id))].filter(Boolean).join(' · ')}

@@ -2,7 +2,7 @@
 canonical: true
 topic: migrations
 status: live
-last_verified: 2026-12-05
+last_verified: 2026-12-12
 owners: [henry, claude]
 ---
 
@@ -16,11 +16,17 @@ owners: [henry, claude]
 flowchart LR
   BOOT[Grid boot · main.ts] --> MR[MigrationRunner]
   MR --> APPLY{unapplied<br/>migrations?}
-  APPLY -- yes --> RUN[run in order<br/>v1 → v41]
+  APPLY -- yes --> RUN[run in order<br/>v1 → v109]
   RUN --> DB[(MySQL · shared world state)]
   APPLY -- no --> DB
   BRAIN[Brain · per-Nous] --> SQLITE[(SQLite · private memory)]
 ```
+
+## Project boards (109)
+
+The Grid stores one access record in `project_boards` per Grid and project. Lock that row before granting or revoking readers or comparing the expected parent. Commit the head and the immutable JSON snapshot in `project_board_revisions` together. No project payload goes to the audit chain, Builder, public reports or model tool catalog. Preserve these tables when rolling back the application.
+
+Run `bash grid/scripts/test-project-boards-mysql.sh` with protocol built. It creates a disposable MySQL database, exercises the full migration chain twice, then tests real Portal and Brain authentication, access revocation and competing appends.
 
 ## How it works
 

@@ -198,6 +198,12 @@ describe('client pages', () => {
             data: 'Hello Genesis', credentials: '/api/v1/portal/community/posts',
         },
         {
+            name: 'portal/projects',
+            bodies: { '/api/v1/portal/project-boards': { boards: [], nous: [] } },
+            ui: async () => { const { default: ProjectsPage } = await import('@/app/portal/projects/page'); return <ProjectsPage />; },
+            data: 'Create private board', credentials: '/api/v1/portal/project-boards',
+        },
+        {
             name: 'portal/community (leaderboard tab)',
             bodies: { '/api/v1/portal/community/leaderboard': { entries: [{ did: 'did:noesis:a', eth_address: null, ousia: 5, created_at: '', nous_name: 'Zed', nous_did: null, nous_score: 1 }] } },
             ui: async () => { query = 'tab=leaderboard'; const { default: CommunityPage } = await import('@/app/portal/community/page'); return <CommunityPage />; },

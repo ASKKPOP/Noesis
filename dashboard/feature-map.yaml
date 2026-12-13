@@ -242,6 +242,12 @@ routes:
     auth: human_session
     summary: Human account profile, verified DIDs, connected self-custody wallet, and paired Nous list.
 
+  - file: src/app/portal/projects/page.tsx
+    route: /portal/projects
+    surface: portal
+    auth: human_session
+    summary: Private energy comparisons, source history and reader permissions.
+
   - file: src/app/portal/settings/page.tsx
     route: /portal/settings
     surface: portal

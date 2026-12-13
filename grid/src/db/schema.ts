@@ -2417,4 +2417,31 @@ export const MIGRATIONS: Migration[] = [
         `,
         down: `ALTER TABLE procurement_contracts DROP COLUMN returned_count, DROP COLUMN design_note, DROP COLUMN design_at_s, DROP COLUMN design_sha256, DROP COLUMN design_json`,
     },
+    {
+        version: 109,
+        name: 'project_boards',
+        up: `
+            CREATE TABLE IF NOT EXISTS project_boards (
+                grid_name VARCHAR(63) NOT NULL,
+                id CHAR(36) NOT NULL,
+                ownerDid VARCHAR(255) NOT NULL,
+                nousDid VARCHAR(255) NOT NULL,
+                readers JSON NOT NULL,
+                revisionId CHAR(36) NOT NULL,
+                savedAt CHAR(24) NOT NULL,
+                PRIMARY KEY (grid_name, id),
+                INDEX by_creator (grid_name, ownerDid),
+                INDEX by_nous (grid_name, nousDid)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+            CREATE TABLE IF NOT EXISTS project_board_revisions (
+                seq BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                grid_name VARCHAR(63) NOT NULL,
+                board_id CHAR(36) NOT NULL,
+                revision MEDIUMTEXT NOT NULL,
+                INDEX by_board (grid_name, board_id, seq),
+                FOREIGN KEY (grid_name, board_id) REFERENCES project_boards (grid_name, id)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+        `,
+        down: `DROP TABLE IF EXISTS project_board_revisions; DROP TABLE IF EXISTS project_boards`,
+    },
 ];

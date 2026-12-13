@@ -509,6 +509,10 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
 | P-LAWKEEP-04 | A change that cannot be stored is not made: it is refused, and a vote stays open until its law is stored. | verification/tla/LawKeep.tla | verification/lean/Verification/LawKeep.lean | grid/test/logos/law-keep.property.test.ts |
 | P-LAWKEEP-05 | A founding law edited in the config after a stored change wins, for good; a change made after the edit is kept. | verification/tla/LawKeep.tla | verification/lean/Verification/LawKeep.lean | grid/test/logos/law-keep.property.test.ts |
 | P-LAWKEEP-06 | A Polis constant set by vote takes effect only once stored (a vote stays open until then) and is in force after a restart. | verification/tla/LawKeep.tla | verification/lean/Verification/LawKeep.lean | grid/test/logos/law-keep.property.test.ts |
+| P-GBRD-01 | Only the authenticated creator, the board's sponsored Nous and current human grantees can read. Only the creator controls grants. Revocation blocks the next read. | verification/tla/GenesisBoard.tla | verification/lean/Verification/GenesisBoard.lean | grid/test/api/project-boards.property.test.ts |
+| P-GBRD-02 | Only the creator can append to the latest revision. A stale parent leaves the entire history unchanged. | verification/tla/GenesisBoard.tla | verification/lean/Verification/GenesisBoard.lean | grid/test/api/project-boards.property.test.ts |
+| P-GBRD-03 | Peak comparison requires two complete consecutive 168-hour UTC weeks. Missing hours stay visible and the board preserves the simulation label. | verification/tla/GenesisBoard.tla | verification/lean/Verification/GenesisBoard.lean | grid/test/api/project-boards.property.test.ts |
+| P-GBRD-04 | Only a message from the expected window and exact trusted origin with the board anchor intent can open the authenticated view. The viewer receives no private board data. | verification/tla/GenesisBoard.tla | verification/lean/Verification/GenesisBoard.lean | dashboard/src/components/worldmap/__tests__/project-boards.property.test.ts |
 
 ## Stated limits
 

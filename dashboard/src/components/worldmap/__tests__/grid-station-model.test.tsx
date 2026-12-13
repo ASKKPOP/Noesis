@@ -101,6 +101,33 @@ describe('GridStationModel', () => {
         vi.unstubAllEnvs();
     });
 
+    it('P-GBRD-04 opens a private drawer only at the archive display and closes on exit', async () => {
+        mockFetch(data);
+        render(<GridStationModel />);
+        await screen.findByTestId('wings');
+        const viewer = { source: 'noesis-grid-viewer', grid: 'genesis' };
+        const space = 'commons-archive';
+        const intent = { ...viewer, type: 'open_board', space, slot: 'board-1' };
+        fromViewer({ ...viewer, type: 'ready', commit: COMMIT, parcels: [space] });
+        await screen.findByRole('option', { name: /commons-archive/ });
+        fromViewer(intent);
+        expect(document.querySelector('dialog')).toBeNull();
+        fromViewer({ ...viewer, type: 'state', commit: COMMIT, inside: space });
+        fromViewer(intent, window.location.origin, window);
+        fromViewer({ ...intent, projectId: 'foreign' });
+        expect(document.querySelector('dialog')).toBeNull();
+        const modal = HTMLDialogElement.prototype.showModal;
+        try {
+            HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+            fromViewer(intent);
+            expect(screen.getByRole('dialog', { name: 'Research projects' })).toBeTruthy();
+            fromViewer({ ...viewer, type: 'state', commit: COMMIT, inside: null });
+            expect(document.querySelector('dialog')).toBeNull();
+        } finally {
+            HTMLDialogElement.prototype.showModal = modal;
+        }
+    });
+
     it('ignores messages from another origin or another window', async () => {
         mockFetch(data);
         render(<GridStationModel />);

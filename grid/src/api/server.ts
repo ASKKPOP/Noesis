@@ -104,6 +104,7 @@ import { registerProcurementRoutes } from './routes/procurement.js';
 import { registerApprovalRoutes } from './routes/approvals.js';
 import { registerConversationRoutes } from './routes/conversation.js';
 import { registerPortalConversationRoutes } from './routes/portal-conversation.js';
+import { registerProjectBoardRoutes } from './routes/project-boards.js';
 import { registerPortalJoinGridRoutes } from './routes/portal-join-grid.js';
 import { registerNousAlertRoutes } from './portal/nous-alert.js';
 import { registerSceneRoutes } from './routes/scene.js';
@@ -953,6 +954,7 @@ export function buildServerWithHub(
     registerConversationRoutes(app, services);
     registerPortalConversationRoutes(app, services);
     registerPortalJoinGridRoutes(app, services);
+    registerProjectBoardRoutes(app, services);
     registerNousAlertRoutes(app, services);
     registerSceneRoutes(app, services);
     registerPortalOverviewRoute(app, services);

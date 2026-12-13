@@ -1,0 +1,38 @@
+.board {
+    width: min(100%, 940px);
+    margin: auto;
+    padding: clamp(14px, 3vw, 36px);
+    color: var(--ink);
+    font: 14px/1.55 var(--sans-portal);
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+}
+.board h1 { font: 600 32px/1.2 var(--serif); margin-top: 16px; }
+.board h2 { font: 600 21px/1.3 var(--serif); }
+.board p, .board label span { color: color-mix(in srgb, var(--ink) 28%, var(--muted)); }
+.board fieldset, .panel { display: grid; gap: 16px; min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.board fieldset { margin-top: 24px; }
+.panel { padding: clamp(12px, 2vw, 24px); border: 1px solid var(--rule); border-radius: var(--radius-card); background: var(--card); }
+.row, .board label.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.row > * { min-width: 0; max-width: 100%; }
+.row label { flex: 1 1 210px; }
+.board label { display: grid; gap: 6px; min-width: 0; }
+.board :is(input, select, textarea, button) {
+    padding: 9px 12px;
+    min-width: 0;
+    max-width: 100%;
+    background: var(--vellum);
+    border: 1px solid color-mix(in srgb, var(--muted) 55%, transparent);
+    border-radius: 8px;
+}
+.board :is(summary, button, select) { cursor: pointer; }
+.board :is(summary, a) { color: var(--terracotta); text-decoration: underline; text-underline-offset: 3px; }
+.board button.primary { background: var(--terracotta); color: var(--on-accent); font-weight: 600; }
+.board button:hover { border-color: var(--terracotta); }
+.board :focus-visible { outline: 2px solid var(--terracotta); outline-offset: 2px; }
+.board button:disabled { opacity: .55; cursor: default; }
+.board [role="alert"] { margin-top: 14px; color: var(--danger); }
+.board pre { white-space: pre-wrap; max-height: 250px; overflow: auto; }
+.tag { display: inline-flex; align-items: center; gap: 6px; color: var(--bronze); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; }
+.weeks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(235px, 100%), 1fr)); gap: 18px; }
+.weeks svg { width: 100%; margin: 12px 0; }

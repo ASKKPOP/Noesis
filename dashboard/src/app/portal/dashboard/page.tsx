@@ -136,6 +136,7 @@ export default function PortalHomePage() {
                         </Card>
 
                         <Card title="Getting started">
+                            <Link href="/portal/projects" style={link}>Open my research projects</Link>
                             <Link href="/portal/download#my-nous" style={link}>Set up Nous for Mac</Link>
                             <Link href="/portal/civic-map" style={link}>Visit the Grid</Link>
                         </Card>
