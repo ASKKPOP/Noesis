@@ -2951,7 +2951,7 @@ if (MAC_MAP) {
     const tau = Math.PI * 2,
       V = (...p) => new T.Vector3(...p),
       polar = (r, a, y) => V(r * Math.sin(a), y, r * Math.cos(a));
-    let seed = 435;
+    let seed = moon ? 435 : 3941170921; // Match the original concept models.
     const rand = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
     const groups = new Map(),
       root = new T.Group();
