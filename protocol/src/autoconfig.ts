@@ -127,8 +127,12 @@ export class AutoConfigurator {
     } catch {}
 
     // Network info
-    const interfaces = networkInterfaces();
-    const hasPublicIP = this.detectPublicIP(interfaces);
+    const rawInterfaces = networkInterfaces();
+    const interfaces: Record<string, NetworkInterfaceInfo[]> = {};
+    for (const [name, list] of Object.entries(rawInterfaces)) {
+      if (list) interfaces[name] = list;
+    }
+    const hasPublicIP = this.detectPublicIP(rawInterfaces);
     const bandwidth = await this.estimateBandwidth();
 
     return {

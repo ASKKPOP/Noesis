@@ -7,8 +7,9 @@
  * Phase-37 issuance producer, so D-V3-33 / check-civic-did-issuance-path.mjs stays green.
  */
 import { createHash } from 'node:crypto';
-import type { Pool, RowDataPacket } from 'mysql2/promise';
+import type { Pool, PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import type { AuditChain } from '../audit/chain.js';
+import { creditAccountOnConn, debitTreasuryWeiOnConn } from '../economy/wei-ops.js';
 import { appendRegistryTypeBChartered } from '../audit/append-registry-type-b-chartered.js';
 import { appendRegistrySponsorshipBondPosted } from '../audit/append-registry-sponsorship-bond-posted.js';
 import { appendRegistryTypeBSponsored } from '../audit/append-registry-type-b-sponsored.js';
@@ -29,9 +30,29 @@ export interface RegistryRequestRow { request_id: string; ceremony: string; stat
 export class TypeBRegistryStore {
     constructor(private readonly pool: Pool, private readonly audit: AuditChain) {}
 
-    private async get(gridName: string, reqId: string): Promise<RegistryRequestRow | null> {
-        const [rows] = await this.pool.query<(RegistryRequestRow & RowDataPacket)[]>(
-            `SELECT request_id, ceremony, status, type_b_did, sponsor_did, eligible_tick, bond_amount, filed_tick FROM type_b_registry WHERE grid_name = ? AND request_id = ? LIMIT 1`,
+    private async withTx<T>(fn: (conn: PoolConnection) => Promise<{ commit: boolean; result: T }>): Promise<T> {
+        const conn = await this.pool.getConnection();
+        try {
+            await conn.beginTransaction();
+            const { commit, result } = await fn(conn);
+            if (commit) await conn.commit();
+            else await conn.rollback();
+            return result;
+        } catch (err) {
+            try { await conn.rollback(); } catch { /* ignore rollback error */ }
+            throw err;
+        } finally {
+            conn.release();
+        }
+    }
+
+    private async selectForUpdate(conn: PoolConnection, gridName: string, reqId: string): Promise<RegistryRequestRow | null> {
+        const [rows] = await conn.query<(RegistryRequestRow & RowDataPacket)[]>(
+            `SELECT request_id, ceremony, status, type_b_did, sponsor_did, eligible_tick, bond_amount, filed_tick
+               FROM type_b_registry
+              WHERE grid_name = ? AND request_id = ?
+              LIMIT 1
+              FOR UPDATE`,
             [gridName, reqId],
         );
         return rows[0] ?? null;
@@ -62,13 +83,26 @@ export class TypeBRegistryStore {
 
     /** Approve a charter after the ≥7-day review → issue + registry.type_b_chartered. */
     async approveCharter(p: { gridName: string; requestId: string; tick: number }): Promise<{ ok: true; typeBDid: string } | { ok: false; reason: 'not_found' | 'too_early' | 'bad_state' }> {
-        const r = await this.get(p.gridName, p.requestId);
-        if (!r || r.ceremony !== 'alpha') return { ok: false, reason: 'not_found' };
-        if (r.status !== 'pending_review') return { ok: false, reason: 'bad_state' };
-        if (p.tick < r.eligible_tick) return { ok: false, reason: 'too_early' };
-        await this.pool.query(`UPDATE type_b_registry SET status = 'issued' WHERE grid_name = ? AND request_id = ?`, [p.gridName, p.requestId]);
-        appendRegistryTypeBChartered(this.audit, { sponsor_did_hash: sha256Hex(r.sponsor_did), tick: p.tick, type_b_did_hash: sha256Hex(r.type_b_did) });
-        return { ok: true, typeBDid: r.type_b_did };
+        type ApproveRes =
+            | { ok: true; typeBDid: string; sponsorDid: string }
+            | { ok: false; reason: 'not_found' | 'too_early' | 'bad_state' };
+        const res = await this.withTx<ApproveRes>(async (conn) => {
+            const r = await this.selectForUpdate(conn, p.gridName, p.requestId);
+            if (!r || r.ceremony !== 'alpha') return { commit: false, result: { ok: false, reason: 'not_found' } };
+            if (r.status !== 'pending_review') return { commit: false, result: { ok: false, reason: 'bad_state' } };
+            if (p.tick < Number(r.eligible_tick)) return { commit: false, result: { ok: false, reason: 'too_early' } };
+            const [upd] = await conn.query<ResultSetHeader>(
+                `UPDATE type_b_registry
+                    SET status = 'issued'
+                  WHERE grid_name = ? AND request_id = ? AND ceremony = 'alpha' AND status = 'pending_review'`,
+                [p.gridName, p.requestId],
+            );
+            if (upd.affectedRows !== 1) return { commit: false, result: { ok: false, reason: 'bad_state' } };
+            return { commit: true, result: { ok: true, typeBDid: r.type_b_did, sponsorDid: r.sponsor_did } };
+        });
+        if (!res.ok) return res;
+        appendRegistryTypeBChartered(this.audit, { sponsor_did_hash: sha256Hex(res.sponsorDid), tick: p.tick, type_b_did_hash: sha256Hex(res.typeBDid) });
+        return { ok: true, typeBDid: res.typeBDid };
     }
 
     /** Active (issued) Type B count — drives the nonlinear bond. */
@@ -98,36 +132,113 @@ export class TypeBRegistryStore {
 
     /** Finalize a sponsorship after the comment window → issue + registry.type_b_sponsored. */
     async finalizeSponsorship(p: { gridName: string; requestId: string; tick: number }): Promise<{ ok: true; typeBDid: string } | { ok: false; reason: 'not_found' | 'too_early' | 'bad_state' }> {
-        const r = await this.get(p.gridName, p.requestId);
-        if (!r || r.ceremony !== 'beta') return { ok: false, reason: 'not_found' };
-        if (r.status !== 'comment_window') return { ok: false, reason: 'bad_state' };
-        if (p.tick < r.eligible_tick) return { ok: false, reason: 'too_early' };
-        await this.pool.query(`UPDATE type_b_registry SET status = 'issued' WHERE grid_name = ? AND request_id = ?`, [p.gridName, p.requestId]);
-        appendRegistryTypeBSponsored(this.audit, { sponsor_did_hash: sha256Hex(r.sponsor_did), tick: p.tick, type_b_did_hash: sha256Hex(r.type_b_did) });
-        return { ok: true, typeBDid: r.type_b_did };
+        type FinalizeRes =
+            | { ok: true; typeBDid: string; sponsorDid: string }
+            | { ok: false; reason: 'not_found' | 'too_early' | 'bad_state' };
+        const res = await this.withTx<FinalizeRes>(async (conn) => {
+            const r = await this.selectForUpdate(conn, p.gridName, p.requestId);
+            if (!r || r.ceremony !== 'beta') return { commit: false, result: { ok: false, reason: 'not_found' } };
+            if (r.status !== 'comment_window') return { commit: false, result: { ok: false, reason: 'bad_state' } };
+            if (p.tick < Number(r.eligible_tick)) return { commit: false, result: { ok: false, reason: 'too_early' } };
+            const [upd] = await conn.query<ResultSetHeader>(
+                `UPDATE type_b_registry
+                    SET status = 'issued'
+                  WHERE grid_name = ? AND request_id = ? AND ceremony = 'beta' AND status = 'comment_window'`,
+                [p.gridName, p.requestId],
+            );
+            if (upd.affectedRows !== 1) return { commit: false, result: { ok: false, reason: 'bad_state' } };
+            return { commit: true, result: { ok: true, typeBDid: r.type_b_did, sponsorDid: r.sponsor_did } };
+        });
+        if (!res.ok) return res;
+        appendRegistryTypeBSponsored(this.audit, { sponsor_did_hash: sha256Hex(res.sponsorDid), tick: p.tick, type_b_did_hash: sha256Hex(res.typeBDid) });
+        return { ok: true, typeBDid: res.typeBDid };
     }
 
-    /** Refund a Polis-β bond after 12mo, if civic minimums are met. Returns the amount + sponsor
-     *  so the route can settle treasury→sponsor; marks the bond consumed (no double refund). */
-    async refundBond(p: { gridName: string; requestId: string; meetsMinimums: boolean; tick: number }): Promise<{ ok: true; amount: number; sponsorDid: string } | { ok: false; reason: 'not_found' | 'too_early' | 'minimums_unmet' | 'bad_state' }> {
-        const r = await this.get(p.gridName, p.requestId);
-        if (!r || r.ceremony !== 'beta') return { ok: false, reason: 'not_found' };
-        if (r.status !== 'issued' || r.bond_amount <= 0) return { ok: false, reason: 'bad_state' };
-        if (p.tick < r.filed_tick + REFUND_ELIGIBLE_TICKS) return { ok: false, reason: 'too_early' };
-        if (!p.meetsMinimums) return { ok: false, reason: 'minimums_unmet' };
-        await this.pool.query(`UPDATE type_b_registry SET bond_amount = 0 WHERE grid_name = ? AND request_id = ?`, [p.gridName, p.requestId]);
-        appendRegistrySponsorshipBondRefunded(this.audit, { bond_amount: r.bond_amount, sponsor_did_hash: sha256Hex(r.sponsor_did), tick: p.tick, type_b_did_hash: sha256Hex(r.type_b_did) });
-        return { ok: true, amount: r.bond_amount, sponsorDid: r.sponsor_did };
+    /** Refund a Polis-β bond after 12mo, if civic minimums are met. Runs inside a single
+     *  FOR UPDATE transaction; when `settleTreasury` is true, settles civic_treasury → sponsor
+     *  atomically in the same transaction so double-refund and partial-state drain are impossible. */
+    async refundBond(p: {
+        gridName: string;
+        requestId: string;
+        meetsMinimums: boolean;
+        tick: number;
+        callerDid?: string;
+        callerTier?: string;
+        settleTreasury?: boolean;
+    }): Promise<
+        | { ok: true; amount: number; sponsorDid: string }
+        | { ok: false; reason: 'not_found' | 'too_early' | 'minimums_unmet' | 'bad_state' | 'not_sponsor' | 'insufficient_treasury_wei' }
+    > {
+        type RefundRes =
+            | { ok: true; amount: number; sponsorDid: string; typeBDid: string }
+            | { ok: false; reason: 'not_found' | 'too_early' | 'minimums_unmet' | 'bad_state' | 'not_sponsor' | 'insufficient_treasury_wei' };
+        const res = await this.withTx<RefundRes>(async (conn) => {
+            const r = await this.selectForUpdate(conn, p.gridName, p.requestId);
+            if (!r || r.ceremony !== 'beta') return { commit: false, result: { ok: false, reason: 'not_found' } };
+            if ((p.callerDid !== undefined || p.callerTier !== undefined)
+                && p.callerTier !== 'government'
+                && r.sponsor_did !== p.callerDid) {
+                return { commit: false, result: { ok: false, reason: 'not_sponsor' } };
+            }
+            const bondAmount = Number(r.bond_amount);
+            if (r.status !== 'issued' || !Number.isSafeInteger(bondAmount) || bondAmount <= 0) {
+                return { commit: false, result: { ok: false, reason: 'bad_state' } };
+            }
+            if (p.tick < Number(r.filed_tick) + REFUND_ELIGIBLE_TICKS) {
+                return { commit: false, result: { ok: false, reason: 'too_early' } };
+            }
+            if (!p.meetsMinimums) {
+                return { commit: false, result: { ok: false, reason: 'minimums_unmet' } };
+            }
+            const [upd] = await conn.query<ResultSetHeader>(
+                `UPDATE type_b_registry
+                    SET bond_amount = 0
+                  WHERE grid_name = ? AND request_id = ? AND ceremony = 'beta' AND status = 'issued' AND bond_amount > 0`,
+                [p.gridName, p.requestId],
+            );
+            if (upd.affectedRows !== 1) return { commit: false, result: { ok: false, reason: 'bad_state' } };
+            if (p.settleTreasury) {
+                try {
+                    await debitTreasuryWeiOnConn(conn, { gridName: p.gridName, amountWei: BigInt(bondAmount), currentTick: p.tick });
+                    await creditAccountOnConn(conn, { gridName: p.gridName, civicDid: r.sponsor_did, amountWei: BigInt(bondAmount), currentTick: p.tick });
+                } catch (err) {
+                    if (err instanceof Error && err.message === 'insufficient_treasury_wei') {
+                        return { commit: false, result: { ok: false, reason: 'insufficient_treasury_wei' } };
+                    }
+                    throw err;
+                }
+            }
+            return { commit: true, result: { ok: true, amount: bondAmount, sponsorDid: r.sponsor_did, typeBDid: r.type_b_did } };
+        });
+        if (!res.ok) return res;
+        appendRegistrySponsorshipBondRefunded(this.audit, { bond_amount: res.amount, sponsor_did_hash: sha256Hex(res.sponsorDid), tick: p.tick, type_b_did_hash: sha256Hex(res.typeBDid) });
+        return { ok: true, amount: res.amount, sponsorDid: res.sponsorDid };
     }
 
     /** Slash a Polis-β bond on a sybil/spam Police sanction → forfeited to civic treasury. */
     async slashBond(p: { gridName: string; requestId: string; tick: number }): Promise<{ ok: true; amount: number } | { ok: false; reason: 'not_found' | 'bad_state' }> {
-        const r = await this.get(p.gridName, p.requestId);
-        if (!r || r.ceremony !== 'beta') return { ok: false, reason: 'not_found' };
-        if (r.status !== 'issued' || r.bond_amount <= 0) return { ok: false, reason: 'bad_state' };
-        await this.pool.query(`UPDATE type_b_registry SET bond_amount = 0 WHERE grid_name = ? AND request_id = ?`, [p.gridName, p.requestId]);
-        appendRegistrySponsorshipBondSlashed(this.audit, { bond_amount: r.bond_amount, sponsor_did_hash: sha256Hex(r.sponsor_did), tick: p.tick, type_b_did_hash: sha256Hex(r.type_b_did) });
-        return { ok: true, amount: r.bond_amount };
+        type SlashRes =
+            | { ok: true; amount: number; sponsorDid: string; typeBDid: string }
+            | { ok: false; reason: 'not_found' | 'bad_state' };
+        const res = await this.withTx<SlashRes>(async (conn) => {
+            const r = await this.selectForUpdate(conn, p.gridName, p.requestId);
+            if (!r || r.ceremony !== 'beta') return { commit: false, result: { ok: false, reason: 'not_found' } };
+            const bondAmount = Number(r.bond_amount);
+            if (r.status !== 'issued' || !Number.isSafeInteger(bondAmount) || bondAmount <= 0) {
+                return { commit: false, result: { ok: false, reason: 'bad_state' } };
+            }
+            const [upd] = await conn.query<ResultSetHeader>(
+                `UPDATE type_b_registry
+                    SET bond_amount = 0
+                  WHERE grid_name = ? AND request_id = ? AND ceremony = 'beta' AND status = 'issued' AND bond_amount > 0`,
+                [p.gridName, p.requestId],
+            );
+            if (upd.affectedRows !== 1) return { commit: false, result: { ok: false, reason: 'bad_state' } };
+            return { commit: true, result: { ok: true, amount: bondAmount, sponsorDid: r.sponsor_did, typeBDid: r.type_b_did } };
+        });
+        if (!res.ok) return res;
+        appendRegistrySponsorshipBondSlashed(this.audit, { bond_amount: res.amount, sponsor_did_hash: sha256Hex(res.sponsorDid), tick: p.tick, type_b_did_hash: sha256Hex(res.typeBDid) });
+        return { ok: true, amount: res.amount };
     }
 
     /** Polis-γ (gated to v3.1+): a parent Nous spawns a child after the 14-day wait. Emits

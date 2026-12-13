@@ -196,7 +196,11 @@ export function OrbitalStation3D({ portal = false, backHref }: { portal?: boolea
                 setNous(followed.nous);
                 if (followed.unknown) void loadNous();
                 for (const e of page.events) { const sign = ACT_SIGN[e.kind]; if (sign && e.actor) districtRef.current?.act(e.actor.did, sign); }
-                page.events.forEach((e, i) => setTimeout(() => { handleRef.current?.pulse(e.parcel_id); districtRef.current?.pulse(e.parcel_id); }, i * 400));
+                page.events.forEach((e, i) => {
+                    const delayMs = i * 400;
+                    handleRef.current?.pulse(e.parcel_id, delayMs);
+                    districtRef.current?.pulse(e.parcel_id, delayMs);
+                });
                 const changed = refreshNeeded(page.events);
                 if (changed.has('parcels')) void loadParcels();
                 if (changed.has('objects')) void loadObjects();

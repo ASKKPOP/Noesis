@@ -72,11 +72,20 @@ CATALOG = {"version": 1, "tools": TOOLS, "refusals": REFUSALS}
 
 # What a model might put in a tool input, including attempts at another identity.
 _scalar = st.one_of(st.text(max_size=20), st.integers(-5, 10**6), st.booleans(), st.none())
+def _safe_due_id(v: Any) -> Any:
+    if v is None or v == "":
+        return "due-1"
+    s = "true" if v is True else "false" if v is False else str(v) if isinstance(v, (int, float, str)) else json.dumps(v)
+    if s in (".", "..") or "/" in s or "\\" in s:
+        return "due-1"
+    return v
+
+
 _input = st.dictionaries(
     st.sampled_from(["dueId", "method", "text", "channel", "token", "authorization", "Authorization", "did", "as_did", "role", "limit"]),
     st.one_of(_scalar, st.lists(_scalar, max_size=3)),
     max_size=6,
-).map(lambda d: {**d, "dueId": d.get("dueId") or "due-1"})
+).map(lambda d: {**d, "dueId": _safe_due_id(d.get("dueId"))})
 _answer = st.one_of(
     st.tuples(st.sampled_from([200, 201]), st.text(max_size=50)),
     st.tuples(st.sampled_from([400, 401, 403, 404, 409, 500]), st.sampled_from(

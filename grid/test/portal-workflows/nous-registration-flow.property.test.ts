@@ -52,7 +52,7 @@ function makeInMemoryRegPool() {
     const residences = new Map<string, { grid_name: string; civic_did: string; residence_id: string; assigned_tick: number }>();
     const humanFlags = new Map<string, { frozen: 0 | 1; banned: 0 | 1 }>();
 
-    const query = async (sql: string, params: unknown[] = []): Promise<[unknown[], unknown]> => {
+    const query = async (sql: string, params: unknown[] = []): Promise<[unknown, unknown]> => {
         const norm = sql.replace(/\s+/g, ' ').trim();
 
         if (norm.startsWith('INSERT INTO nous_registrations')) {
@@ -76,6 +76,12 @@ function makeInMemoryRegPool() {
                 filed_tick,
             });
             return [[], {}];
+        }
+
+        if (norm.startsWith('SELECT request_id, nous_type, registrant_did, nous_did, target_grid, status FROM nous_registrations WHERE request_id = ? AND target_grid = ?')) {
+            const [id, grid] = params as [string, string];
+            const r = regs.get(id);
+            return [r && r.target_grid === grid ? [{ ...r }] : [], {}];
         }
 
         if (norm.startsWith('SELECT request_id, nous_type, registrant_did, nous_did, target_grid, status FROM nous_registrations WHERE request_id = ?')) {
@@ -112,28 +118,46 @@ function makeInMemoryRegPool() {
             return [found ? [{ registrant_did: found.registrant_did }] : [], {}];
         }
 
-        if (norm.startsWith("UPDATE nous_registrations SET status = 'polis_pending' WHERE request_id = ?")) {
-            const [id] = params as [string];
+        if (norm.startsWith("UPDATE nous_registrations SET status = 'polis_pending' WHERE request_id = ? AND target_grid = ? AND status = 'requested'")) {
+            const [id, grid] = params as [string, string];
             const r = regs.get(id);
-            if (r) r.status = 'polis_pending';
-            return [[], {}];
+            if (r && r.target_grid === grid && r.status === 'requested') {
+                r.status = 'polis_pending';
+                return [{ affectedRows: 1 }, {}];
+            }
+            return [{ affectedRows: 0 }, {}];
         }
 
-        if (norm.startsWith("UPDATE nous_registrations SET status = 'approved' WHERE request_id = ?")) {
-            const [id] = params as [string];
+        if (norm.startsWith("UPDATE nous_registrations SET status = 'approved' WHERE request_id = ? AND target_grid = ? AND status = 'polis_pending'")) {
+            const [id, grid] = params as [string, string];
             const r = regs.get(id);
-            if (r) r.status = 'approved';
-            return [[], {}];
+            if (r && r.target_grid === grid && r.status === 'polis_pending') {
+                r.status = 'approved';
+                return [{ affectedRows: 1 }, {}];
+            }
+            return [{ affectedRows: 0 }, {}];
         }
 
-        if (norm.startsWith("UPDATE nous_registrations SET status = 'rejected', reason_code = ? WHERE request_id = ?")) {
-            const [reason, id] = params as [string, string];
+        if (norm.startsWith("UPDATE nous_registrations SET status = 'rejected', reason_code = ? WHERE request_id = ? AND target_grid = ? AND status = 'requested'")) {
+            const [reason, id, grid] = params as [string, string, string];
             const r = regs.get(id);
-            if (r) {
+            if (r && r.target_grid === grid && r.status === 'requested') {
                 r.status = 'rejected';
                 r.reason_code = reason;
+                return [{ affectedRows: 1 }, {}];
             }
-            return [[], {}];
+            return [{ affectedRows: 0 }, {}];
+        }
+
+        if (norm.startsWith("UPDATE nous_registrations SET status = 'rejected', reason_code = ? WHERE request_id = ? AND target_grid = ? AND status = 'polis_pending'")) {
+            const [reason, id, grid] = params as [string, string, string];
+            const r = regs.get(id);
+            if (r && r.target_grid === grid && r.status === 'polis_pending') {
+                r.status = 'rejected';
+                r.reason_code = reason;
+                return [{ affectedRows: 1 }, {}];
+            }
+            return [{ affectedRows: 0 }, {}];
         }
 
         if (norm.startsWith('INSERT INTO residence_assignments')) {
@@ -151,8 +175,16 @@ function makeInMemoryRegPool() {
         throw new Error(`Unhandled SQL in registration PBT pool: ${norm}`);
     };
 
+    const conn = {
+        query,
+        beginTransaction: async () => undefined,
+        commit: async () => undefined,
+        rollback: async () => undefined,
+        release: () => undefined,
+    };
+
     return {
-        pool: { query } as unknown as Pool,
+        pool: { query, getConnection: async () => conn } as unknown as Pool,
         regs,
         residences,
         humanFlags,

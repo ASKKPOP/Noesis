@@ -43,6 +43,13 @@ struct ChatPane: View {
                 DetailsPanelButton(shown: $panelShown)
             }
         }
+        .discussionEdit(.pane(.chat)) {
+            guard case .draft(let text) = $0, app.detail == nil else { return false }
+            let combined = draft.isEmpty ? text : draft + "\n" + text
+            guard ChatContext.length(combined) <= ChatContext.textMax else { return false }
+            draft = combined
+            return true
+        }
         .onAppear { composing = app.detail == nil; ChatPaste.images = app.detail == nil ? pasteImages : nil }
         .onChange(of: app.detail) { _, detail in
             composing = detail == nil
@@ -178,7 +185,7 @@ struct ChatPane: View {
                 }
                 TextField(voicePlaceholder, text: $draft, axis: .vertical)
                     .textFieldStyle(.plain)
-                    .font(.system(size: 15))
+                    .font(.body)
                     .lineLimit(2...8)
                     .focused($composing)
                     .onSubmit(send)

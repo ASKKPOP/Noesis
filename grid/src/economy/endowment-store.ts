@@ -57,7 +57,29 @@ export class EndowmentStore {
         try {
             await conn.beginTransaction();
 
-            // Per-account lifetime cap — sum prior endowments under a write lock.
+            // P-ENDOW-CONC-01: serialize concurrent endowments per (grid_name, civic_did)
+            // on the canonical PRIMARY KEY row in `nous_accounts` BEFORE summing
+            // `account_endowments`. Under InnoDB READ COMMITTED (or with 0 prior
+            // endowment rows), `SELECT COALESCE(SUM(amount_wei), 0) ... FOR UPDATE`
+            // locks 0 rows, letting concurrent endow() calls race past the lifetime cap.
+            // `INSERT ... ON DUPLICATE KEY UPDATE updated_at = updated_at` takes an
+            // exclusive (X) lock directly on the PK without the S→X upgrade deadlock of
+            // INSERT IGNORE; `SELECT ... FOR UPDATE` confirms the canonical row lock.
+            // On cap rejection, `rollback()` undoes any newly created 0-balance row.
+            await conn.query(
+                `INSERT INTO nous_accounts
+                   (grid_name, civic_did, balance_wei, session_cap_wei, session_expiry, created_at, updated_at)
+                 VALUES (?, ?, 0, 0, 0, ?, ?)
+                 ON DUPLICATE KEY UPDATE updated_at = updated_at`,
+                [p.gridName, p.civicDid, p.currentTick, p.currentTick],
+            );
+            await conn.query<RowDataPacket[]>(
+                `SELECT balance_wei FROM nous_accounts
+                 WHERE grid_name = ? AND civic_did = ? FOR UPDATE`,
+                [p.gridName, p.civicDid],
+            );
+
+            // Per-account lifetime cap — sum prior endowments under the canonical account lock.
             const [sumRows] = await conn.query<RowDataPacket[]>(
                 `SELECT COALESCE(SUM(amount_wei), 0) AS total FROM account_endowments
                  WHERE grid_name = ? AND civic_did = ? FOR UPDATE`,
