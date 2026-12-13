@@ -175,9 +175,14 @@ export function makePoliceDb(): PoliceDb {
             setRow(cases, String(p[0]), { case_id: p[0], grid_name: p[1], kind: p[2], subject_id: p[3], charge_id: p[4], status: 'jury_pending', jury_target: p[5], opened_tick: p[6] });
             return done(1);
         }
-        if (q === `${CASE_SELECT} WHERE grid_name = ? AND case_id = ? LIMIT 1`) {
+        if (q === `${CASE_SELECT} WHERE grid_name = ? AND case_id = ? LIMIT 1`
+            || q === `${CASE_SELECT} WHERE grid_name = ? AND case_id = ? LIMIT 1 FOR UPDATE`) {
             const c = cases.get(String(p[1]));
             return rows(c && c.grid_name === p[0] ? [caseOut(c)] : []);
+        }
+        if (q === 'SELECT status, vote_deadline FROM court_cases WHERE grid_name = ? AND case_id = ? LIMIT 1 FOR UPDATE') {
+            const c = cases.get(String(p[1]));
+            return rows(c && c.grid_name === p[0] ? [{ status: c.status, vote_deadline: c.vote_deadline ?? null }] : []);
         }
         if (q === `${CASE_SELECT} WHERE grid_name = ? AND kind = ? AND subject_id = ? LIMIT 1`) {
             return rows([...cases.values()].filter((c) => c.grid_name === p[0] && c.kind === p[1] && c.subject_id === p[2]).slice(0, 1).map(caseOut));
@@ -197,10 +202,15 @@ export function makePoliceDb(): PoliceDb {
                         opened_tick: c.opened_tick, decided_tick: c.decided_tick ?? null, jury_size: js.length, votes_cast: js.filter((j) => (j.vote ?? null) !== null).length };
                 }));
         }
-        if (q === 'SELECT case_id, juror_civic_did, vote, voted_tick FROM court_jurors WHERE case_id = ? ORDER BY juror_civic_did') {
+        if (q === 'SELECT case_id, juror_civic_did, vote, voted_tick FROM court_jurors WHERE case_id = ? ORDER BY juror_civic_did'
+            || q === 'SELECT case_id, juror_civic_did, vote, voted_tick FROM court_jurors WHERE case_id = ? ORDER BY juror_civic_did FOR UPDATE') {
             return rows([...jurors.values()].filter((j) => j.case_id === p[0])
                 .sort((a, b) => String(a.juror_civic_did).localeCompare(String(b.juror_civic_did)))
                 .map((j) => ({ case_id: j.case_id, juror_civic_did: j.juror_civic_did, vote: j.vote ?? null, voted_tick: j.voted_tick ?? null })));
+        }
+        if (q === 'SELECT vote FROM court_jurors WHERE case_id = ? AND juror_civic_did = ? LIMIT 1') {
+            const j = jurors.get(`${p[0]}|${p[1]}`);
+            return rows(j ? [{ vote: j.vote ?? null }] : []);
         }
         if (q === "SELECT civic_did FROM civic_did_registry WHERE grid_name = ? AND status = 'active' AND frozen = 0 AND civic_did NOT LIKE 'did:civic:noesis:human:%' ORDER BY civic_did") {
             return rows([...citizens.entries()].filter(([d, c]) => c.grid_name === p[0] && c.status === 'active' && !c.frozen && !d.startsWith('did:civic:noesis:human:'))
@@ -236,15 +246,17 @@ export function makePoliceDb(): PoliceDb {
             setRow(jurors, k, { case_id: p[0], juror_civic_did: p[1], vote: null, voted_tick: null });
             return done(1);
         }
-        if (q === "UPDATE court_jurors j JOIN court_cases c ON c.case_id = j.case_id SET j.vote = ?, j.voted_tick = ? WHERE j.case_id = ? AND j.juror_civic_did = ? AND j.vote IS NULL AND c.status = 'voting'") {
-            const k = `${p[2]}|${p[3]}`; const j = jurors.get(k); const c = cases.get(String(p[2]));
-            if (!j || j.vote !== null || !c || c.status !== 'voting') return done(0);
+        if (q === "UPDATE court_jurors j JOIN court_cases c ON c.case_id = j.case_id SET j.vote = ?, j.voted_tick = ? WHERE c.grid_name = ? AND j.case_id = ? AND j.juror_civic_did = ? AND j.vote IS NULL AND c.status = 'voting' AND (c.vote_deadline IS NULL OR ? < c.vote_deadline)") {
+            const k = `${p[3]}|${p[4]}`; const j = jurors.get(k); const c = cases.get(String(p[3]));
+            const deadline = c?.vote_deadline;
+            const beforeDeadline = deadline === null || deadline === undefined || Number(p[5]) < Number(deadline);
+            if (!j || j.vote !== null || !c || c.grid_name !== p[2] || c.status !== 'voting' || !beforeDeadline) return done(0);
             patch(jurors, k, { vote: p[0], voted_tick: p[1] });
             return done(1);
         }
-        if (q === "UPDATE court_cases SET status = 'decided', outcome = ?, votes_cast = ?, votes_for = ?, decided_tick = ? WHERE case_id = ? AND status = 'voting'") {
+        if (q === "UPDATE court_cases SET status = 'decided', outcome = ?, votes_cast = ?, votes_for = ?, decided_tick = ? WHERE case_id = ? AND grid_name = ? AND status = 'voting'") {
             const c = cases.get(String(p[4]));
-            if (!c || c.status !== 'voting') return done(0);
+            if (!c || c.grid_name !== p[5] || c.status !== 'voting') return done(0);
             patch(cases, String(p[4]), { status: 'decided', outcome: p[0], votes_cast: p[1], votes_for: p[2], decided_tick: p[3] });
             return done(1);
         }
@@ -308,17 +320,53 @@ export function makePoliceDb(): PoliceDb {
 
     // Each statement waits one macrotask first (a real database has latency), so concurrent
     // requests interleave between statements, as two requests racing on one charge do in MySQL.
+    // `FOR UPDATE` on `court_cases` acquires a per-case exclusive row lock held until commit/rollback.
     const later = () => new Promise<void>((r) => setImmediate(r));
+    const caseLockTails = new Map<string, Promise<void>>();
+    async function acquireCaseLock(caseId: string): Promise<() => void> {
+        const prev = caseLockTails.get(caseId) ?? Promise.resolve();
+        let release!: () => void;
+        const next = new Promise<void>((r) => { release = r; });
+        const tail = prev.then(() => next);
+        caseLockTails.set(caseId, tail);
+        await prev;
+        return () => {
+            release();
+            if (caseLockTails.get(caseId) === tail) caseLockTails.delete(caseId);
+        };
+    }
+    function caseLockKey(sqlRaw: string, params: unknown[]): string | null {
+        const q = norm(sqlRaw);
+        if (q === 'SELECT status, vote_deadline FROM court_cases WHERE grid_name = ? AND case_id = ? LIMIT 1 FOR UPDATE'
+            || q === `${CASE_SELECT} WHERE grid_name = ? AND case_id = ? LIMIT 1 FOR UPDATE`) {
+            return String(params[1]);
+        }
+        return null;
+    }
     const pool = {
         query: async (sql: string, params: unknown[] = []) => { await later(); return run(sql, params, null); },
         getConnection: async () => {
             let undo: (() => void)[] | null = null;
+            const heldLocks = new Map<string, () => void>();
+            const releaseLocks = () => {
+                for (const rel of heldLocks.values()) rel();
+                heldLocks.clear();
+            };
             return {
                 beginTransaction: async () => { undo = []; },
-                query: async (sql: string, params: unknown[] = []) => { await later(); return run(sql, params, undo); },
-                commit: async () => { undo = null; },
-                rollback: async () => { if (undo) for (const f of undo.reverse()) f(); undo = null; },
-                release: () => {},
+                query: async (sql: string, params: unknown[] = []) => {
+                    await later();
+                    if (undo !== null) {
+                        const lk = caseLockKey(sql, params);
+                        if (lk !== null && !heldLocks.has(lk)) {
+                            heldLocks.set(lk, await acquireCaseLock(lk));
+                        }
+                    }
+                    return run(sql, params, undo);
+                },
+                commit: async () => { undo = null; releaseLocks(); },
+                rollback: async () => { if (undo) for (const f of undo.reverse()) f(); undo = null; releaseLocks(); },
+                release: () => { releaseLocks(); },
             };
         },
     } as unknown as Pool;
