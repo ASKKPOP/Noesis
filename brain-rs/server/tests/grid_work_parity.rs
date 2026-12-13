@@ -314,6 +314,7 @@ const JOINED_WORK_ID: &str = "00000000-0000-4000-8000-000000000002";
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Evidence {
     Readable,
+    Long,
     Unavailable,
     Denied,
     Error,
@@ -390,13 +391,14 @@ async fn observe_joined_work(trial: &Trial) -> JoinedWorkObservation {
         Receipt::Conflict => (409, JOINED_WORK_ID, 4),
     };
     let evidence = match trial.evidence {
-        Evidence::Readable => (200, r#"{"source":"joined Grid"}"#),
-        Evidence::Unavailable => (503, r#"{"error":"unavailable"}"#),
-        Evidence::Denied => (200, r#"{"denied":true}"#),
-        Evidence::Error => (200, r#"{"error":"unavailable"}"#),
-        Evidence::NotOk => (200, r#"{"ok":false}"#),
-        Evidence::Malformed => (200, "<html>unavailable</html>"),
-        Evidence::Redirect => (302, ""),
+        Evidence::Readable => (200, r#"{"source":"joined Grid"}"#.into()),
+        Evidence::Long => (200, json!({"source":"joined Grid", "document":"a".repeat(8100)}).to_string()),
+        Evidence::Unavailable => (503, r#"{"error":"unavailable"}"#.into()),
+        Evidence::Denied => (200, r#"{"denied":true}"#.into()),
+        Evidence::Error => (200, r#"{"error":"unavailable"}"#.into()),
+        Evidence::NotOk => (200, r#"{"ok":false}"#.into()),
+        Evidence::Malformed => (200, "<html>unavailable</html>".into()),
+        Evidence::Redirect => (302, String::new()),
     };
     let draft_gate = trial.pause_during_draft.then(|| Arc::new(DraftGate::default()));
     let world = Arc::new(Mutex::new(World {
@@ -413,7 +415,7 @@ async fn observe_joined_work(trial: &Trial) -> JoinedWorkObservation {
             {"name":"grid_write","description":"Write arbitrary evidence","kind":"act","method":"POST","path":"/api/v1/works/untargeted/write"},
             {"name":"grid_private","description":"Read a private conversation","kind":"read","method":"GET","path":"/api/v1/civic/conversation/:partnerDid"}
         ]}).to_string()),
-        evidence: (evidence.0, evidence.1.into()),
+        evidence,
         draft_gate: draft_gate.clone(),
         replies: HashMap::from([
             ("tags".into(), vec![json!({"status":200,"body":r#"{"models":[{"name":"qwen3:4b"}]}"#})]),
@@ -548,7 +550,7 @@ fn joined_grid_work_evidence_and_receipt_properties() {
     runner.run(&(
         any::<bool>(), any::<bool>(),
         prop::sample::select(vec![Automation::Legacy, Automation::Automatic, Automation::Confirm, Automation::Orders, Automation::Paused]),
-        prop::sample::select(vec![Evidence::Readable, Evidence::Unavailable, Evidence::Denied, Evidence::Error, Evidence::NotOk, Evidence::Malformed, Evidence::Redirect]),
+        prop::sample::select(vec![Evidence::Readable, Evidence::Long, Evidence::Unavailable, Evidence::Denied, Evidence::Error, Evidence::NotOk, Evidence::Malformed, Evidence::Redirect]),
         prop::sample::select(vec![Model::Read, Model::TryWriting, Model::Invent]),
         prop::sample::select(vec![Receipt::Matching, Receipt::WrongCard, Receipt::OldVersion, Receipt::Conflict]),
     ), |(joined, testing, mode, evidence, model, receipt)| {
@@ -556,7 +558,7 @@ fn joined_grid_work_evidence_and_receipt_properties() {
         let observed = runtime.block_on(observe_joined_work(&trial));
         let runs = joined && matches!(mode, Automation::Legacy | Automation::Automatic);
         let reads = runs && model == Model::Read;
-        let posts = reads && evidence == Evidence::Readable;
+        let posts = reads && matches!(evidence, Evidence::Readable | Evidence::Long);
         let accepted = posts && receipt == Receipt::Matching;
         prop_assert_eq!(observed.reads, usize::from(reads));
         prop_assert_eq!(observed.posts, posts.then(|| expected_joined_post(testing)).into_iter().collect::<Vec<_>>());

@@ -74,24 +74,35 @@ fn evidence_route(tool: &Value) -> bool {
 /// This new background inference path only exposes public simulation evidence.
 struct JoinedWorkReads(GridTools);
 
+struct EvidenceCaller(Arc<HttpGrid>);
+
+impl GridCaller for EvidenceCaller {
+    fn call(&self, request: Request) -> BoxFuture<Result<(i64, String), String>> {
+        let response = self.0.call(request);
+        Box::pin(async move {
+            let (status, text) = response.await?;
+            if !(200..300).contains(&status) {
+                return Ok((status, text));
+            }
+            match json::parse(&text) {
+                Some(Value::Object(fields))
+                    if get(&fields, "denied") != Some(&Value::Bool(true))
+                        && get(&fields, "ok") != Some(&Value::Bool(false))
+                        && matches!(get(&fields, "error"), None | Some(Value::Null)) => Ok((status, text)),
+                Some(Value::List(_)) => Ok((status, text)),
+                _ => Err("The joined Grid did not return a readable evidence record.".into()),
+            }
+        })
+    }
+}
+
 impl ToolSet for JoinedWorkReads {
     fn specs(&self) -> Vec<ToolSpec> {
         self.0.specs()
     }
 
     fn execute(&self, name: String, input: Value) -> BoxFuture<Result<String, String>> {
-        let read = self.0.execute(name, input);
-        Box::pin(async move {
-            let text = read.await?;
-            match json::parse(&text) {
-                Some(Value::Object(fields))
-                    if get(&fields, "denied") != Some(&Value::Bool(true))
-                        && get(&fields, "ok") != Some(&Value::Bool(false))
-                        && matches!(get(&fields, "error"), None | Some(Value::Null)) => Ok(text),
-                Some(Value::List(_)) => Ok(text),
-                _ => Err("The joined Grid did not return a readable evidence record.".into()),
-            }
-        })
+        self.0.execute(name, input)
     }
 
     fn skill(&self) -> bool { false }
@@ -348,7 +359,8 @@ impl Brain {
         let (_, Value::List(entries)) = catalog.iter_mut().find(|(key, _)| key == "tools")? else { return None };
         entries.retain(evidence_route);
         if entries.is_empty() || !mode.active(self) { return None };
-        let reads = JoinedWorkReads(GridTools::from_catalog(&Value::Object(catalog), caller, Arc::new(move || tick)));
+        let evidence = Arc::new(EvidenceCaller(caller));
+        let reads = JoinedWorkReads(GridTools::from_catalog(&Value::Object(catalog), evidence, Arc::new(move || tick)));
         let system = format!("{}\nUse only public evidence from the joined Grid for this step. You cannot make changes through these tools. If the requested step requires changes or cannot be completed from that evidence, answer CANNOT and state what is missing. Never report an action or result that did not happen on this Grid.", self.work_system());
         let stop = || !mode.active(self);
         let hooks = RunHooks { should_stop: Some(&stop), ..RunHooks::default() };
