@@ -54,6 +54,25 @@ final class WorksTests: XCTestCase {
     override func setUp() async throws { Keychain.delete(account: "\(email)@grid.test", service: service) }
     override func tearDown() async throws { Keychain.delete(account: "\(email)@grid.test", service: service) }
 
+    // P-DISCUSS-03. A delayed load must never change which Work the person can share.
+    func testStaleWorkCannotReplaceDiscussionTarget() async {
+        let model = WorksModel()
+        let old = card(stage: "plan", version: 1)
+        var next = old
+        next["work_id"] = "second"
+        next["goal"] = "Second goal"
+        await model.show(id) { _, _, _ in
+            await model.show("second") { _, _, _ in (200, ["work": next]) }
+            return (200, ["work": old])
+        }
+        XCTAssertEqual(model.open?.goal, "Second goal")
+        await model.show(id) { _, _, _ in
+            model.close()
+            return (200, ["work": old])
+        }
+        XCTAssertNil(model.open)
+    }
+
     func testACardFromTheGridIsReadWhole() async throws {
         let data = json(card(stage: "test", version: 9, plan: true))
         let work = try JSONDecoder().decode(WorkCard.self, from: data)

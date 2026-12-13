@@ -34,6 +34,8 @@ pub const READ_ROUTES: [&str; 3] = ["/local/state", "/local/memory/recent", "/lo
 pub const LOCAL_AI_ROUTES: [&str; 2] = ["/local-ai/models", "/local-ai/status"];
 
 pub const CHAT_ROUTE: &str = "/local/chat";
+/// Advice in the desktop app, isolated from chat actions and memory.
+pub const DISCUSS_ROUTE: &str = "/local/discuss";
 /// D-MIND-16 working messages: the chat turn as one JSON event per line, and Stop.
 pub const CHAT_STREAM_ROUTE: &str = "/local/chat/stream";
 pub const CHAT_STOP_ROUTE: &str = "/local/chat/stop";
@@ -215,8 +217,9 @@ async fn read_body_up_to(request: Request, max: usize) -> Result<Vec<u8>, Respon
     Ok(out)
 }
 
-async fn chat(app: &App, request: Request) -> Response {
-    let body = match read_chat_body(request).await {
+async fn chat(app: &App, request: Request, discuss: bool) -> Response {
+    let body = if discuss { read_body_up_to(request, BODY_MAX).await } else { read_chat_body(request).await };
+    let body = match body {
         Ok(body) => body,
         Err(answer) => return answer,
     };
@@ -224,7 +227,14 @@ async fn chat(app: &App, request: Request) -> Response {
         Ok(chat) => chat,
         Err(why) => return text(StatusCode::BAD_REQUEST, why),
     };
-    let (answer, actions) = app.brain.chat_turn(&chat).await;
+    let (answer, actions) = if discuss {
+        if !chat.images.is_empty() {
+            return text(StatusCode::BAD_REQUEST, "Discussion accepts text only".into());
+        }
+        (app.brain.discuss(&chat.text, &chat.history).await, Vec::new())
+    } else {
+        app.brain.chat_turn(&chat).await
+    };
     match answer {
         ChatAnswer::Reply(reply) if !actions.is_empty() => json(&obj(vec![("reply", Value::Str(reply)), ("actions", Value::List(actions))])),
         ChatAnswer::Reply(reply) => json(&obj(vec![("reply", Value::Str(reply))])),
@@ -346,14 +356,14 @@ async fn handle(State(app): State<Arc<App>>, request: Request) -> Response {
         }
         return autonomy(&app.brain, &path, method, request).await;
     }
-    if path == CHAT_ROUTE {
+    if path == CHAT_ROUTE || path == DISCUSS_ROUTE {
         if method != Method::POST {
             return method_not_allowed("POST");
         }
         if !secret_ok {
             return unauthorized();
         }
-        return chat(&app, request).await;
+        return chat(&app, request, path == DISCUSS_ROUTE).await;
     }
     if path == CHAT_STREAM_ROUTE || path == CHAT_STOP_ROUTE {
         if method != Method::POST {
