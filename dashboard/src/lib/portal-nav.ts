@@ -60,6 +60,7 @@ export const DESTINATIONS: Destination[] = [
 /** Help is one public section with its own tabs; it is in the footer and the top bar, not the rail. */
 export const HELP_TABS: NavLink[] = [
     { href: '/portal/help', label: 'Help center', exact: true },
+    { href: '/portal/help/first-goal', label: 'First goal' },
     { href: '/portal/help/guide', label: 'Getting started' },
     { href: '/portal/help/faq', label: 'FAQ' },
     { href: '/portal/help/glossary', label: 'Glossary' },

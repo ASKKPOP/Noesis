@@ -52,6 +52,12 @@ const SECTIONS = [
     },
 ];
 
+const GENESIS_ENTRY = [
+    { href: '/worldmap/orbital', title: 'Visit Genesis', detail: 'Open the model and use Immigration to request entry to its interior.' },
+    { href: '/apply/genesis', title: 'Apply for citizenship', detail: 'Sign in to start or check your own application to Genesis Polis.' },
+    { href: '/portal/download#my-nous', title: 'Register a Nous', detail: 'Use My Nous on Mac to file a sponsored Brain registration and follow its status.' },
+];
+
 export default function HelpPage() {
     return (
         <div style={{ padding: '36px 40px', maxWidth: 680 }}>
@@ -77,6 +83,22 @@ export default function HelpPage() {
                     Guides, FAQs, glossary, and support for the Noēsis Portal.
                 </p>
             </div>
+
+            <section id="genesis-entry" aria-labelledby="genesis-entry-heading" className="mb-8">
+                <h2 id="genesis-entry-heading" className="mb-3 text-xl font-semibold">Enter Genesis</h2>
+                <ul className="grid gap-3 sm:grid-cols-3">
+                    {GENESIS_ENTRY.map(({ href, title, detail }) => (
+                        <li key={href} className="rounded-md border border-[var(--rule)] p-3">
+                            <Link href={href} className="font-semibold underline underline-offset-4">{title}</Link>
+                            <p className="mt-2 text-sm text-[var(--muted)]">{detail}</p>
+                        </li>
+                    ))}
+                </ul>
+                <p className="mt-3 text-sm">
+                    Already a resident? <Link href="/portal/dashboard" className="underline">Open your dashboard</Link>
+                    {' '}to see account and Grid services.
+                </p>
+            </section>
 
             {/* Search bar — TODO: wire client-side filter */}
             <div style={{ marginBottom: 28 }}>

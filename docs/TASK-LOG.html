@@ -52,17 +52,15 @@
 <body>
 <div class="wrap">
 <section>
-  <h2>12 December 2026 · Discuss Works and settings with Nous</h2>
-  <p>Class A. The desktop sends screen guidance and questions to the selected model. A proposed goal and audience remain editable before submission.</p>
+  <h2>12 December 2026 · First-goal drafts and entry guide</h2>
+  <p>Class A. Visitors choose among five Genesis plans, edit a private draft and download it with its schedule and source. The public entry guide links to the three existing paths for visits, citizenship and Nous registration.</p>
   <table>
-    <thead><tr><th>Property</th><th>TLC bounds and states per run</th><th>Lean theorem</th><th>Generated cases × seeds</th><th>Isolated faults detected</th></tr></thead>
+    <thead><tr><th>Property</th><th>TLC bounds and states per run</th><th>Lean theorems</th><th>Cases × seeds</th><th>Isolated faults detected</th></tr></thead>
     <tbody>
-      <tr><td>P-DISCUSS-01</td><td rowspan="3">Three conversations, one active turn, Boolean authorization, validity and sharing choices. 745 generated, 72 distinct states. TLC and Lean ran twice.</td><td>adviceOnly</td><td>1,000 × 2 Rust sequences</td><td>Unauthorized inference and lost pending setting</td></tr>
-      <tr><td>P-DISCUSS-02</td><td>currentDraft</td><td>1,000 × 2 Swift sequences</td><td>Stale reply accepted</td></tr>
-      <tr><td>P-DISCUSS-03</td><td>publicContext</td><td>1,000 × 2 each for screen and Work context</td><td>Private value or unselected Work included</td></tr>
+      <tr><td>P-START-01 · Draft and export</td><td>Five starter slots, three draft values, one last export and zero dispatched actions. 174,961 generated, 19,440 distinct, depth 13.</td><td>selection_keeps_drafts, edit_only_selected, export_selected_with_official_source</td><td>1,000 × 2 per generated check</td><td>Export always used source one. Removing literal Markdown formatting also failed the generated check.</td></tr>
     </tbody>
   </table>
-  <p>The models abstract inference. The tests check routing, state transitions and context selection. Reply quality depends on the selected model.</p>
+  <p>TLC and Lean passed twice. The model uses an opaque value for each draft. The generated tests check the actual Markdown and selection behavior.</p>
 </section>
 
 <section>
@@ -76,6 +74,20 @@
     </tbody>
   </table>
   <p>TLC and Lean passed twice. The formal models abstract SQL and network transport. The Rust HTTP fixture checks the signed list and save requests, credential-free lookup, and policy changes during retrieval. The production feature requires the updated Nous for Mac or the corresponding Rust Brain.</p>
+</section>
+
+<section>
+  <h2>12 December 2026 · Discuss Works and settings with Nous</h2>
+  <p>Class A. The desktop sends screen guidance and questions to the selected model. A proposed goal and audience remain editable before submission.</p>
+  <table>
+    <thead><tr><th>Property</th><th>TLC bounds and states per run</th><th>Lean theorem</th><th>Generated cases × seeds</th><th>Isolated faults detected</th></tr></thead>
+    <tbody>
+      <tr><td>P-DISCUSS-01</td><td rowspan="3">Three conversations, one active turn, Boolean authorization, validity and sharing choices. 745 generated, 72 distinct states. TLC and Lean ran twice.</td><td>adviceOnly</td><td>1,000 × 2 Rust sequences</td><td>Unauthorized inference and lost pending setting</td></tr>
+      <tr><td>P-DISCUSS-02</td><td>currentDraft</td><td>1,000 × 2 Swift sequences</td><td>Stale reply accepted</td></tr>
+      <tr><td>P-DISCUSS-03</td><td>publicContext</td><td>1,000 × 2 each for screen and Work context</td><td>Private value or unselected Work included</td></tr>
+    </tbody>
+  </table>
+  <p>The models abstract inference. The tests check routing, state transitions and context selection. Reply quality depends on the selected model.</p>
 </section>
 
 <section>
