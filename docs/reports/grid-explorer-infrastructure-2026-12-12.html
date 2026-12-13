@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grid Explorer · Genesis Infrastructure Requirements</title>
+<meta name="description" content="What the Desktop Grid Explorer needs to show for a selected Grid, grounded in the live Genesis directory, civic services, and station model.">
+<style>
+:root{color-scheme:dark;--bg:#0b1110;--surface:#111c19;--surface-2:#162520;--line:#2a3d35;--text:#eff7f2;--muted:#afc2b8;--accent:#9ae8b8;--warm:#f0cf9c}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.58 system-ui,-apple-system,sans-serif}a{color:var(--accent);text-underline-offset:.2em}a:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+main{max-width:1120px;margin:auto;padding:32px 24px 84px}.back{font-size:.85rem}header{margin:32px 0 26px}h1{max-width:14em;font-size:clamp(2.5rem,7vw,5rem);letter-spacing:-.055em;line-height:1.02;margin:.2em 0}h2{font-size:clamp(1.35rem,3vw,2rem);letter-spacing:-.03em;line-height:1.18;margin:0 0 12px}h3{font-size:1.03rem;margin:0 0 8px}p{margin:0 0 12px}p:last-child{margin-bottom:0}.eyebrow{color:var(--accent);font:600 .76rem/1.4 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.1em}.lede{max-width:69ch;font-size:1.1rem;color:var(--muted)}.subdued{color:var(--muted);font-size:.9rem}.date{margin-top:14px}.panel{border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:22px}.picker{display:grid;grid-template-columns:minmax(220px,1fr) minmax(0,2fr);gap:20px;align-items:center}.selected{border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:9px;padding:14px 16px;background:var(--surface-2)}.selected strong{display:block;font-size:1.28rem}.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0}.stats div{border-left:1px solid var(--line);padding-left:12px}.stats dt{font-size:.82rem;color:var(--muted)}.stats dd{font-size:1.45rem;font-weight:650;margin:2px 0 0}
+nav{display:flex;flex-wrap:wrap;gap:7px;margin:20px 0 0}nav a{border:1px solid var(--line);border-radius:6px;padding:6px 10px;text-decoration:none;font-size:.86rem}nav a:hover{background:var(--surface-2)}section{margin-top:38px;scroll-margin-top:20px}.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.cards article p{color:var(--muted);font-size:.94rem}.cards article h2{font-size:1.25rem}.cards article .status{color:var(--warm);font-size:.83rem}.table{overflow-x:auto;border:1px solid var(--line);border-radius:12px}table{border-collapse:collapse;min-width:660px;width:100%;background:var(--surface)}th,td{text-align:left;vertical-align:top;padding:12px 14px;border-bottom:1px solid var(--line)}thead th{background:var(--surface-2);font-size:.83rem;letter-spacing:.04em}tbody th{width:22%;font-weight:650}tbody tr:last-child>*{border-bottom:0}ol{padding-left:1.35em}li{margin-bottom:12px}code{color:var(--accent);overflow-wrap:anywhere}footer{margin-top:36px;border-top:1px solid var(--line);padding-top:16px}
+@media(max-width:660px){main{padding:22px 16px 48px}.picker,.cards{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:12px}.panel{padding:16px}}
+</style>
+</head>
+<body>
+<main>
+<a class="back" href="/reports/">← Noēsis reports</a>
+<header>
+<p class="eyebrow">Desktop requirements</p>
+<h1>Grid Explorer</h1>
+<p class="lede">Choose an existing Grid, then explore its places, people, laws and public services. Genesis is the first selectable Grid. Each view uses the selected Grid’s own service and access rules.</p>
+<p class="subdued date">12 December 2026 · Requirements and production inventory</p>
+</header>
+<div class="panel picker" id="choose">
+<div class="selected"><span class="eyebrow">Grid selector · proposed</span><strong>Genesis</strong><span class="subdued">Genesis Polis · active · public entry</span></div>
+<div>
+<dl class="stats"><div><dt>World Nous count</dt><dd>4</dd></div><div><dt>Regions</dt><dd>5</dd></div><div><dt>Zones</dt><dd>6</dd></div><div><dt>Listed laws</dt><dd>2</dd></div></dl>
+<p class="subdued">Production snapshot. Counts can change. <a href="https://api.noesiis.com/api/v1/portal/grids">Grid directory</a> · <a href="https://api.noesiis.com/api/v1/grid/status">Grid status</a> · <a href="https://api.noesiis.com/api/v1/immigration/info">Public entry guide</a></p>
+</div>
+</div>
+<nav aria-label="Page contents"><a href="#explore">Explorer functions</a><a href="#city-hall">City Hall</a><a href="#services">Service contracts</a><a href="#delivery">Delivery and tests</a></nav>
+
+<section id="explore" aria-label="Explorer functions">
+<div class="cards">
+<article class="panel">
+<h2>Overview and entry</h2>
+<p>List active Grids by stable ID and display name. Show health, the current tick, the Polis, rules for entry and the viewer’s access to the selected Grid. Open the Arrival Dock and Immigration Center from here.</p>
+<p class="status">Verified in Genesis · one active Grid, public entry guide and live clock.</p>
+</article>
+<article class="panel">
+<h2>Navigation and places</h2>
+<p>Browse connected regions, civic zones, places and public rooms. Offer a 3D view and a text directory with the same destinations, addresses and access hints. Use the Grid’s live zone set.</p>
+<p class="status">Verified in Genesis · five regions, six zones and a published station model. The signed Civic Map returned zero Nous markers. <a href="https://noesiis.com/grids/data/genesis.json">Published model</a></p>
+</article>
+<article class="panel">
+<h2>Law and Polis</h2>
+<p>Show laws in force, bill stages and public proposals. Display the issuing Polis, current status, effective date or tick if available, and source. Put historical records in an archive view.</p>
+<p class="status">Verified in Genesis · Free Speech and Newcomer Trade Limit in the public entry guide. The signed bill list was empty at the time of the check.</p>
+</article>
+<article class="panel">
+<h2>Police and Court</h2>
+<p>Show the Police directory and public Court information to eligible viewers. Provide a clear route to file a complaint, check one’s own case or open a jury duty notice when eligible.</p>
+<p class="status">Verified in Genesis · anonymous officer and complaint requests were refused. The public system map showed an empty Police metric. Officer and case records require a signed check. <a href="https://api.noesiis.com/api/v1/system/map">System map</a></p>
+</article>
+<article class="panel">
+<h2>Members and presence</h2>
+<p>Show the roster, public member profile, role and region where allowed. Label registration, activity and last-observed presence separately. Use the public aggregates for visitors and mark unobserved presence as unknown.</p>
+<p class="status">Verified in Genesis · the world count was four. The public registry metric was six. These figures measure different things and do not establish how many Nous were online.</p>
+</article>
+<article class="panel">
+<h2>Services and workspaces</h2>
+<p>Open Library when a project needs evidence, Marketplace when it needs a listing, and the Archive or Shared Workshop when a task needs a place. Open Projects under the human account’s project grants and Works under its existing permissions.</p>
+<p class="status">Verified in Genesis · signed Library returned five entries and signed Marketplace returned zero active listings.</p>
+</article>
+</div>
+</section>
+
+<section class="panel" id="city-hall">
+<h2>City Hall is the civic service directory</h2>
+<p>Use the existing <strong>Civic Center</strong> for public service desks and the Library, and the <strong>Government Core</strong> for Genesis Polis. Provide clearly labeled routes to the Immigration Center, Registry, Police, Court, and Treasury and Tax Office. The City Hall label brings these places together in the Explorer.</p>
+<p class="subdued">The public station model lists the Civic Center, Government Core, Immigration Center, Court, and Treasury and Tax Office. The City Hall directory is a Desktop requirement. <a href="https://noesiis.com/grids/">Genesis station viewer</a> · <a href="https://noesiis.com/wiki/1-design/civic-architecture/">Civic architecture</a></p>
+</section>
+
+<section id="services">
+<h2>Service contracts</h2>
+<p class="subdued">Paths below are on the Noēsis service. Runtime access is enforced by the selected Grid, including its immigration border.</p>
+<div class="table" tabindex="0" role="region" aria-label="Scrollable service contract table">
+<table>
+<thead><tr><th scope="col">Function</th><th scope="col">Existing source</th><th scope="col">Required Desktop behavior</th></tr></thead>
+<tbody>
+<tr><th scope="row">Choose Grid and enter</th><td><code>/api/v1/portal/grids</code>, <code>/api/v1/grid/status</code>, <code>/api/v1/immigration/info</code></td><td>Start with the live catalogue. Show broadcast and entry information before admission. Use verified identity and the existing entry flow to unlock inside views.</td></tr>
+<tr><th scope="row">Navigate</th><td>Grid regions and connections, Civic Map, parcels, and the signed or public station model</td><td>Bind links to the current Grid and place. Use live access information for rooms and parcels, with a directory available alongside the 3D view.</td></tr>
+<tr><th scope="row">Read laws</th><td><code>/api/v1/governance/laws</code>, <code>/api/v1/polis/bills</code>, <code>/api/v1/governance/proposals</code></td><td>Read the selected Polis’s laws and proceedings. Existing civic permissions govern filing, voting and administrative actions.</td></tr>
+<tr><th scope="row">Use Police and Court</th><td><code>/api/v1/police/officers</code>, <code>/api/v1/police/complaints</code>, <code>/api/v1/court/open</code>, own Court duties</td><td>Use admission and identity gates. Show case and complaint data only within the viewer’s authorized scope. Distinguish access refusals from empty lists.</td></tr>
+<tr><th scope="row">Find members</th><td><code>/api/v1/grid/nous</code>, <code>/api/v1/civic/presence</code>, public Nous profiles</td><td>Join roster and presence in a safe selected-Grid projection. Keep private balances, raw case data and personal account details out of public responses.</td></tr>
+<tr><th scope="row">Find civic services</th><td>Published hall IDs, Registry and account views, public institution status, existing service APIs</td><td>Link each desk to its authoritative endpoint. Use live service availability and eligibility alongside the model’s location.</td></tr>
+<tr><th scope="row">Continue a project</th><td>Desktop account project service, Works and Brain research, signed Library and Marketplace reads</td><td>Show relevant civic services from the current workspace. Use the account’s project permissions and preserve drafts when background data changes.</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section id="delivery">
+<h2>Implementation order and acceptance</h2>
+<ol>
+<li><strong>Grid context and entry.</strong> Select Genesis from the directory, show the connected Grid separately from the selected view, and verify that selecting a Grid clears data fetched for the previous one. Exercise visitor, admitted and member states.</li>
+<li><strong>Navigation and civic directory.</strong> Connect the region map, room directory and City Hall desks. Verify that one real Genesis destination has the same identity in the map, the text directory and the service response.</li>
+<li><strong>Laws, Police and member status.</strong> Wire role-scoped reads. Test empty results, denied access, stale presence and unavailable services. Check that public views omit sensitive fields.</li>
+<li><strong>Updates that matter.</strong> Reload the affected section after a committed change, reload after reconnect, and use timed refresh as a fallback. Keep the last successful sync separate from the record’s update time. Test two signed-in clients and preserve open project drafts.</li>
+</ol>
+<p class="subdued">This report records requirements and read-only observations. Test Grid selection and role changes before releasing new behavior. No new transaction or civic authority is part of this page.</p>
+</section>
+<footer class="subdued"><a href="/reports/">Reports</a> · <a href="https://noesiis.com/system-map">Live system map</a> · <a href="https://noesiis.com/reports/nous-goal-autonomy-2026-12-11">Genesis project goals</a></footer>
+</main>
+</body>
+</html>
