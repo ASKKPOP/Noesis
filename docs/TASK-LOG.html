@@ -52,6 +52,10 @@
 <body>
 <div class="wrap">
 <section>
+  <h2>13 December 2026 · Reconcile test scenarios, wiki freshness &amp; state-doc-sync gate</h2>
+  <p>Class C — doc-sync &amp; gate hygiene. Modernized <code>scripts/check-state-doc-sync.mjs</code> (pure Node stdlib) to validate live <code>ALLOWLIST_MEMBERS</code> in <code>grid/src/audit/broadcast-allowlist.ts</code> directly against <code>scripts/broadcast-allowlist-snapshot.json</code> (183 members, exact set/order/duplicate check) plus <code>replay.*</code>/<code>chronos.*</code>/<code>rig.*</code> prefix hard-bans and phantom <code>trade.countered</code> checks, replacing stale hardcoded <code>53|56|68 events</code> and Phase-48b arrays. Verified V-6 negative tests (synthetic snapshot mismatch and synthetic <code>rig.*</code> leak both exit 1, then reverted). Refreshed <code>docs/test-scenarios.html</code> to remove obsolete October 2026 claims (27 dashboard Vitest failures, PR #26 unmerged, Auth.js UntrustedHost) and reflect current passing CI (<code>protocol</code>/<code>grid</code>/<code>dashboard</code> Vitest, <code>brain</code> pytest + <code>mypy --strict</code> 0 errors, <code>brain-rs</code>, <code>prod-smoke.mjs</code>, <code>ecosystem-signin.mjs</code>). Updated <code>wiki/index.md</code> <code>last_verified</code> to <code>2026-12-13</code>. Verified 2× across <code>check-state-doc-sync</code>, <code>check-wiki</code>, <code>lint-research-wiki</code>, <code>check-gates-wired</code>, <code>check-ratchet</code>, and <code>check-verification</code>.</p>
+</section>
+<section>
   <h2>12 December 2026 · Final dates for weekly energy reviews</h2>
   <p>Class A. The owner chooses the final UTC date in Desktop Projects or Portal Projects. Both weekly modes keep the last result after the schedule closes.</p>
   <table><thead><tr><th>Property</th><th>TLC bounds and states</th><th>Lean theorem</th><th>Generated cases × seeds</th><th>Mutation evidence</th></tr></thead><tbody>
