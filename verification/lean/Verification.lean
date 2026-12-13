@@ -191,3 +191,5 @@ import Verification.GenesisWorkshop
 import Verification.MyNousNavigation
 import Verification.DesktopGridSelection
 import Verification.ProjectReviewEnd
+import Verification.GovBill
+import Verification.ZoneRegistry
