@@ -206,7 +206,7 @@ theorem expired_curator_cons_unchanged (exp : CuratorRecord) (rest : List Curato
     simp [isActiveCurator, Nat.not_lt.mpr hExp]
   simp [listCurators, hFalse]
 
-theorem expired_frozen_curator_never_blocks_payroll
+theorem expired_never_blocks_payroll
     (exp : CuratorRecord) (rest : List CuratorRecord) (tick : Nat)
     (hExp : exp.termEndTick ≤ tick) :
     runCuratorPayroll (exp :: rest) tick = runCuratorPayroll rest tick := by
@@ -220,6 +220,6 @@ theorem expired_frozen_curator_never_blocks_payroll
 #print axioms listCurators_matches_isActiveCurator
 #print axioms expired_curator_excluded_from_list
 #print axioms paid_curators_are_active_and_unexpired
-#print axioms expired_frozen_curator_never_blocks_payroll
+#print axioms expired_never_blocks_payroll
 
 end Verification.CommunityLibraryGuards

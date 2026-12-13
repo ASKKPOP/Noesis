@@ -202,7 +202,7 @@ theorem runUpkeep_preserves_safe (s : UpkeepState) (evs : List UpkeepEvent) (h :
 
 -- P-UPKEEPCONC-01 (headline): for any interleaving of overlapping ticks and sweep completions
 -- within a due period, the parcel is charged at most once, decayed at most once, and never both.
-theorem single_flight_no_double_charge_or_decay (evs : List UpkeepEvent) :
+theorem single_flight_no_double_charge (evs : List UpkeepEvent) :
     let s := runUpkeep { inFlight := false, parcelDue := true, charges := 0, decays := 0 } evs
     s.charges ≤ 1 ∧ s.decays ≤ 1 ∧ s.charges + s.decays ≤ 1 := by
   have h0 : UpkeepSafe { inFlight := false, parcelDue := true, charges := 0, decays := 0 } := by
@@ -214,6 +214,6 @@ theorem single_flight_no_double_charge_or_decay (evs : List UpkeepEvent) :
 #print axioms closed_investigation_rejects_charge
 #print axioms at_most_one_investigation_per_complaint
 #print axioms investigating_complaint_rejects_duplicate
-#print axioms single_flight_no_double_charge_or_decay
+#print axioms single_flight_no_double_charge
 
 end PoliceUpkeepConcurrency
