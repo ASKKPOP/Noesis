@@ -92,12 +92,13 @@ export class LibraryStore {
         });
     }
 
-    /** The active curation council (visitor-readable). */
-    async listCurators(gridName: string): Promise<CuratorRow[]> {
+    /** The active curation council whose term covers `currentTick` (visitor-readable).
+     *  P-LIB-CURATOR-01: matches isActiveCurator() — status = 'active' AND term_end_tick > currentTick. */
+    async listCurators(gridName: string, currentTick: number): Promise<CuratorRow[]> {
         const [rows] = await this.pool.query<(CuratorRow & RowDataPacket)[]>(
             `SELECT curator_civic_did, term_start_tick, term_end_tick, status FROM library_curators
-               WHERE grid_name = ? AND status = 'active' ORDER BY elected_at_tick DESC LIMIT 100`,
-            [gridName],
+               WHERE grid_name = ? AND status = 'active' AND term_end_tick > ? ORDER BY elected_at_tick DESC LIMIT 100`,
+            [gridName, currentTick],
         );
         return rows;
     }

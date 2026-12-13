@@ -7,11 +7,16 @@ name: real-mysql-migrations
 # incident). This job is the real-SQL gate.
 
 on:
-  push:
   pull_request:
+  push:
+    branches: [main]
 
 permissions:
   contents: read
+
+concurrency:
+  group: real-mysql-migrations-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   migrations:

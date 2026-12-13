@@ -50,6 +50,24 @@ describe('ProcurementStore', () => {
         const m = makeMockPool([rows([{ status: 'awarded', deadline_tick: 100 }])]);
         await expect(new ProcurementStore(m.pool).placeBid({ gridName: 'g', bidId: 'b1', noticeId: 'n1', bidderDid: 'w', priceWei: 4000n, artifactSpec: '{}', currentTick: 5 })).rejects.toThrow('notice_not_open');
     });
+    it('placeBid accepts a bid exactly at deadline_tick (P-PROCBID-01)', async () => {
+        const m = makeMockPool([rows([{ status: 'open', deadline_tick: 100 }]), [{}, {}]]);
+        await new ProcurementStore(m.pool).placeBid({ gridName: 'g', bidId: 'b1', noticeId: 'n1', bidderDid: 'w', priceWei: 4000n, artifactSpec: '{}', currentTick: 100 });
+        expect(m.calls().join('\n')).toContain('INSERT INTO procurement_bids');
+        expect(m.conn.commit).toHaveBeenCalled();
+    });
+    it('placeBid rejects a bid after deadline_tick with notice_expired and no audit (P-PROCBID-01)', async () => {
+        const m = makeMockPool([rows([{ status: 'open', deadline_tick: 100 }])]);
+        const chain = new AuditChain();
+        const spy = vi.spyOn(chain, 'append');
+        await expect(new ProcurementStore(m.pool, chain).placeBid({
+            gridName: 'g', bidId: 'b1', noticeId: 'n1', bidderDid: 'w', priceWei: 4000n, artifactSpec: '{}', currentTick: 101,
+        })).rejects.toThrow('notice_expired');
+        expect(m.conn.rollback).toHaveBeenCalled();
+        expect(m.conn.commit).not.toHaveBeenCalled();
+        expect(m.calls().join('\n')).not.toContain('INSERT INTO procurement_bids');
+        expect(spy).not.toHaveBeenCalled();
+    });
     it('award debits treasury, funds escrow from treasury, writes contract, marks awarded (atomic)', async () => {
         // notice FOR UPDATE (open, budget 5000); bid (submitted, price 4000, notice n1); treasury debit SELECT FOR UPDATE (8000); treasury UPDATE; escrow INSERT; contract INSERT; notice UPDATE; bid UPDATE
         const m = makeMockPool([

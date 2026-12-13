@@ -16,7 +16,7 @@ import type { AuditChain } from '../audit/chain.js';
 import { appendCourtJuryDrawn, appendCourtVerdict } from '../audit/append-court-event.js';
 import { CourtStore, type CaseRow } from './court-store.js';
 import {
-    drawJury, drawSeed, isVoteFor, juryTarget, nonceCommit, verdict, VOTE_WINDOW_TICKS,
+    drawJury, drawSeed, isVoteFor, juryTarget, nonceCommit, VOTE_WINDOW_TICKS,
     type CaseKind, type Vote, type ScreenCase, screenList, SCREEN_DECIDED_TICKS,
 } from './court-logic.js';
 
@@ -115,29 +115,23 @@ export class CourtService {
         if (!me) return 'not_a_juror';
         if (row.status !== 'voting' || (row.vote_deadline !== null && this.now() >= Number(row.vote_deadline))) return 'not_voting';
         if (me.vote !== null) return 'already_voted';
-        return (await this.store.castVote(caseId, juror, v, this.now())) ? 'accepted' : 'already_voted';
+        return this.store.castVote(this.deps.gridName, caseId, juror, v, this.now());
     }
 
     /** Decide one case if its window closed or every juror voted. */
     async maybeDecide(row: CaseRow): Promise<boolean> {
         if (row.status !== 'voting') return false;
-        const jurors = await this.store.jurors(row.case_id);
-        const votes = jurors.map((j) => j.vote).filter((v): v is Vote => v !== null);
-        const due = row.vote_deadline !== null && this.now() >= Number(row.vote_deadline);
-        if (!due && votes.length < jurors.length) return false;
-        const v = verdict(row.kind, votes);
         const tick = this.now();
         const decided = await this.store.decide({
-            caseId: row.case_id, kind: row.kind, subjectId: row.subject_id, gridName: this.deps.gridName,
-            outcome: v.outcome, cast: v.cast, votesFor: v.votesFor, tick,
+            caseId: row.case_id, gridName: this.deps.gridName, tick,
         });
         if (!decided) return false;
         appendCourtVerdict(this.deps.audit, {
-            case_id: row.case_id, cast: v.cast, draw_nonce: row.draw_nonce ?? '', jury_size: jurors.length,
-            kind: row.kind, outcome: v.outcome, tick, votes_for: v.votesFor,
+            case_id: decided.caseId, cast: decided.cast, draw_nonce: decided.drawNonce, jury_size: decided.jurySize,
+            kind: decided.kind, outcome: decided.outcome, tick: decided.tick, votes_for: decided.votesFor,
         });
-        if (row.kind === 'appeal' && v.outcome === 'overturned' && this.deps.unfreeze) {
-            const s = await this.store.appealSanction(this.deps.gridName, row.subject_id);
+        if (decided.kind === 'appeal' && decided.outcome === 'overturned' && this.deps.unfreeze) {
+            const s = await this.store.appealSanction(this.deps.gridName, decided.subjectId);
             if (s?.sanction_type === 'freeze') await this.deps.unfreeze(this.deps.gridName, s.accused_civic_did);
         }
         return true;

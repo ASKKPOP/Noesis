@@ -120,14 +120,24 @@ async def handle_local_chat_stream(
             queue.put_nowait(None)
 
     task = asyncio.create_task(turn())
+    handler._active_chat_streams = getattr(handler, "_active_chat_streams", 0) + 1
     handler._chat_streaming = True
     try:
         while (event := await queue.get()) is not None:
             await resp.write((json.dumps(event) + "\n").encode("utf-8"))
         await resp.write((json.dumps({"type": "done"}) + "\n").encode("utf-8"))
     finally:
-        handler._chat_streaming = False
-        await task
+        if not task.done():
+            handler.request_chat_stop()
+            task.cancel()
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
+        finally:
+            remaining = max(getattr(handler, "_active_chat_streams", 1) - 1, 0)
+            handler._active_chat_streams = remaining
+            handler._chat_streaming = remaining > 0
     await resp.write_eof()
     return resp
 

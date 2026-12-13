@@ -15,6 +15,9 @@
 import type { Pool, RowDataPacket } from 'mysql2/promise';
 import { creditAccountOnConn, debitAccountOnConn, creditTreasuryWeiOnConn } from './wei-ops.js';
 
+/** The civic treasury's payer sentinel (matches procurement-store.ts / irs.ts). */
+export const TREASURY_CIVIC_DID = 'did:civic:noesis:treasury';
+
 export class LaborEscrowStore {
     constructor(private readonly pool: Pool) {}
 
@@ -89,7 +92,15 @@ export class LaborEscrowStore {
                 await conn.rollback();
                 throw new Error('escrow_not_funded');
             }
-            await creditAccountOnConn(conn, { gridName: p.gridName, civicDid: String(row.payer_did), amountWei: BigInt(row.amount_wei), currentTick: p.currentTick });
+            const amount = BigInt(row.amount_wei);
+            const payerDid = String(row.payer_did);
+            if (amount > 0n) {
+                if (payerDid === TREASURY_CIVIC_DID) {
+                    await creditTreasuryWeiOnConn(conn, { gridName: p.gridName, amountWei: amount, currentTick: p.currentTick });
+                } else {
+                    await creditAccountOnConn(conn, { gridName: p.gridName, civicDid: payerDid, amountWei: amount, currentTick: p.currentTick });
+                }
+            }
             await conn.query(
                 `UPDATE labor_escrow SET status = 'reclaimed', updated_at = ? WHERE escrow_id = ?`,
                 [p.currentTick, p.escrowId],

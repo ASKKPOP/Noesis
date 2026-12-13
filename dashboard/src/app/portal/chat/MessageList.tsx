@@ -1,6 +1,5 @@
 'use client';
 
-import { useRef, useEffect } from 'react';
 import type { Message } from './page';
 import NousBubble from './NousBubble';
 import UserBubble from './UserBubble';
@@ -14,11 +13,9 @@ interface MessageListProps {
 }
 
 export default function MessageList({ messages, nousId, isLoading }: MessageListProps) {
-    const bottomRef = useRef<HTMLDivElement>(null);
-
-    useEffect(() => {
-        bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-    }, [messages, isLoading]);
+    const scrollToBottom = (el: HTMLDivElement | null) => {
+        el?.scrollIntoView?.({ behavior: 'smooth' });
+    };
 
     if (!nousId) {
         return (
@@ -61,7 +58,7 @@ export default function MessageList({ messages, nousId, isLoading }: MessageList
                 return <SystemMessage key={msg.id} content={msg.content} />;
             })}
             {isLoading && <LoadingBubble nousId={nousId} />}
-            <div ref={bottomRef} />
+            <div ref={scrollToBottom} />
         </div>
     );
 }

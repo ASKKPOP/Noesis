@@ -11,8 +11,9 @@ import { randomBytes } from 'node:crypto';
 import { verifyDetached } from '../crypto/suite.js';
 
 export const CHALLENGE_TTL_MS = 120_000;
-/** Live nonces kept at most per DID and in all. A full store refuses new ones (429); it never
- *  evicts a live nonce, so a flood cannot push out a real applicant's challenge. */
+/** Live nonces kept at most per DID and in all. When a DID already holds MAX_PER_DID live nonces,
+ *  issuing a new one evicts that DID's oldest live nonce (FIFO) so an unauthenticated flood cannot
+ *  lock out a legitimate Nous while keeping per-DID and global memory strictly bounded. */
 export const MAX_PER_DID = 5;
 export const MAX_OUTSTANDING = 10_000;
 
@@ -26,13 +27,24 @@ export class ChallengeStore {
 
     constructor(private readonly now: () => number) {}
 
-    /** A fresh nonce, or null when this DID (or the whole store) already holds the most live ones. */
+    /** A fresh nonce (FIFO-evicting this DID's oldest live nonce if at MAX_PER_DID), or null when
+     *  the whole store is at MAX_OUTSTANDING and this DID has no slot to recycle. */
     issue(did: string): { nonce: string; expiresAt: number } | null {
         this.sweep(); // expired first
-        if (this.nonces.size >= MAX_OUTSTANDING) return null;
         let mine = 0;
-        for (const e of this.nonces.values()) if (e.did === did) mine++;
-        if (mine >= MAX_PER_DID) return null;
+        let oldestForDid: string | null = null;
+        for (const [n, e] of this.nonces) {
+            if (e.did === did) {
+                if (oldestForDid === null) oldestForDid = n;
+                mine++;
+            }
+        }
+        if (mine >= MAX_PER_DID) {
+            if (oldestForDid !== null) this.nonces.delete(oldestForDid);
+        } else if (this.nonces.size >= MAX_OUTSTANDING) {
+            return null;
+        }
+        if (this.nonces.size >= MAX_OUTSTANDING) return null;
         const nonce = randomBytes(32).toString('base64url');
         const expiresAt = this.now() + CHALLENGE_TTL_MS;
         this.nonces.set(nonce, { did, expiresAt });

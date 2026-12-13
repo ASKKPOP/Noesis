@@ -42,6 +42,7 @@ struct SettingsWindow: View {
                 ToolbarItem { DiscussionButton(topic: .settings(searching ? nil : selection)) }
             }
         }
+        .discussionSearch(.settings(searching ? nil : selection), $query)
         .frame(minWidth: 880, minHeight: 600)
     }
 }
