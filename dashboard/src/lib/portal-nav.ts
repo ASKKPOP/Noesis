@@ -34,13 +34,14 @@ export const DESTINATIONS: Destination[] = [
     { key: 'home', label: 'Home', href: '/portal/dashboard', icon: '⌂', prefixes: ['/portal/dashboard'], mobileTab: true },
     {
         key: 'grids', label: 'Grids', href: '/portal', exact: true, icon: '◇', mobileTab: true,
-        prefixes: ['/portal/polis', '/portal/civic-map', '/portal/marketplace', '/portal/library'],
+        prefixes: ['/portal/polis', '/portal/civic-map', '/portal/marketplace', '/portal/library', '/portal/projects'],
         tabs: [
             { href: '/portal', label: 'Genesis', exact: true },
             { href: '/portal/civic-map', label: 'Civic map' },
             { href: '/portal/polis', label: 'Polis' },
             { href: '/portal/marketplace', label: 'Marketplace' },
             { href: '/portal/library', label: 'Library' },
+            { href: '/portal/projects', label: 'Projects' },
         ],
     },
     { key: 'wallet', label: 'Wallet', href: '/portal/wallet', icon: '◈', prefixes: ['/portal/wallet'], mobileTab: true },

@@ -27,6 +27,7 @@ import { bevyShown, INITIAL_OUTSIDE, outsideStep, type OutsideEvent, type Outsid
 import { isSuperseded, mountCrewBevy, rendererChoice, type CameraPreset, type CrewHandle } from '@/components/worldmap/orbital-bevy';
 import { gridTarget, type CrewGrid } from '@/components/worldmap/crew-grids';
 import { keyDir, mapOwnsKey, panDrag, PanHold, realClock, type PanDir, type Schedule } from '@/components/worldmap/map-pan';
+import { acceptsBoardIntent, BOARD_ROOM } from '@/components/worldmap/board-intent';
 import { insideOpen, INITIAL_BORDER, roomsOpen, type BorderState } from '@/components/worldmap/border-state';
 import { BorderStore, borderStore, resetBorderStores, type BorderSource } from './border-store';
 import { cameraLabel, inApp } from '@/components/worldmap/app-bridge';
@@ -45,7 +46,7 @@ export type InsideLoad = 'closed' | 'loading' | 'ok' | 'absent' | 'refused' | 'u
  * open now (roomsOpen, P-IMMMAP-01); `viewKey`: changes whenever the inside opens or closes, so the page
  * reloads the crew viewer, which then reads (or no longer has) the inside file.
  */
-export type GridStationSnapshot = { load: GridLoad; map: MapState; sales: Map<string, RoomSale> | null; occupants: Map<string, number> | null; outside: OutsideState; camera: CameraPreset; labels: boolean; quality: ViewQuality; grid: CrewGrid; border: BorderState; rooms: readonly string[]; inside: InsideLoad; viewKey: number };
+export type GridStationSnapshot = { boardOpen?: boolean; load: GridLoad; map: MapState; sales: Map<string, RoomSale> | null; occupants: Map<string, number> | null; outside: OutsideState; camera: CameraPreset; labels: boolean; quality: ViewQuality; grid: CrewGrid; border: BorderState; rooms: readonly string[]; inside: InsideLoad; viewKey: number };
 /** How finely the crew viewer draws (its High quality / Light buttons; it remembers the choice in localStorage). */
 export type ViewQuality = 'high' | 'light';
 export type MountCrew = (host: HTMLElement, modelJson: string, onPick: (id: string | null) => void, onFatal: (why: string) => void, onGrid: (name: CrewGrid) => void) => Promise<CrewHandle>;
@@ -114,6 +115,7 @@ export class GridStationStore {
                 this.unsubBorder?.();
                 this.unsubBorder = null;
                 this.started = false;
+                this.closeBoard();
             }
         };
     };
@@ -179,7 +181,7 @@ export class GridStationStore {
 
     private onKeyDown = (e: KeyboardEvent): void => {
         const d = keyDir(e.key);
-        if (d === null || !mapOwnsKey(e)) return;
+        if (this.snap.boardOpen || d === null || !mapOwnsKey(e)) return;
         e.preventDefault(); // the page does not scroll
         if (!e.repeat || this.hold.current !== d) this.hold.press(d); // the pad repeats on its own clock, not the keyboard's
     };
@@ -240,6 +242,7 @@ export class GridStationStore {
 
     private set(next: Partial<GridStationSnapshot>): void {
         const s = { ...this.snap, ...next };
+        if (s.boardOpen && (s.map.inside !== BOARD_ROOM || !insideOpen(s.border) || s.viewKey !== this.snap.viewKey)) s.boardOpen = false;
         if ((Object.keys(s) as (keyof GridStationSnapshot)[]).every((k) => s[k] === this.snap[k])) return;
         this.snap = s;
         // Bevy draws only while it shows (a room open in the viewer hides it)
@@ -256,10 +259,19 @@ export class GridStationStore {
         if (open !== null) this.post(enterMessage(open));
     }
 
+    closeBoard = (): void => this.set({ boardOpen: false });
+
     private onMessage = (e: MessageEvent): void => {
+        const event = { origin: e.origin, fromViewer: this.frame !== null && e.source === this.frame, data: e.data };
+        if (this.grid === 'genesis' && this.snap.map.grid === this.grid &&
+            acceptsBoardIntent(event, window.location.origin, this.grid, this.snap.map.inside, insideOpen(this.snap.border))) {
+            this.hold.release();
+            this.set({ boardOpen: true });
+            return;
+        }
         const map = applyViewerEvent(
             this.snap.map,
-            { origin: e.origin, fromViewer: this.frame !== null && e.source === this.frame, data: e.data },
+            event,
             window.location.origin,
         );
         if (map === this.snap.map) return;

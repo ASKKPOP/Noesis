@@ -51,7 +51,7 @@ interface Post {
     reply_count: number;
 }
 
-export function CommunityView({ initialTab = 'board' }: { initialTab?: Tab }) {
+function CommunityView({ initialTab = 'board' }: { initialTab?: Tab }) {
     const [activeTab, setActiveTab] = useState<Tab>(initialTab);
     const [users, setUsers] = useState<UserEntry[]>([]);
     const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);

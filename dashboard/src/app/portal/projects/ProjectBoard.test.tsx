@@ -1,0 +1,144 @@
+import { afterEach, expect, test, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import fc from 'fast-check';
+import { useHumanAuthStore } from '@/lib/stores/human-auth-store';
+import ProjectBoard from './ProjectBoard';
+import { Comparison } from './Comparison';
+import { example } from './energy';
+
+afterEach(() => {
+    cleanup();
+    useHumanAuthStore.getState().clearUser();
+    vi.unstubAllGlobals();
+});
+
+function setup(owner: boolean) {
+    const board = { id: 'project', owner, nousDid: '', revisionId: 'v2', savedAt: '2026-01-20' };
+    const revisions = [true, false].map((complete, i) => ({
+        ...example(complete), hash: 'private-hash', revisionId: i ? 'v1' : 'v2', savedAt: board.savedAt,
+    }));
+    const api = vi.fn().mockResolvedValueOnce(Response.json({ boards: [board], nous: [] }))
+        .mockResolvedValueOnce(Response.json({ board, revisions, readers: owner ? ['did:reader'] : [] }));
+    vi.stubGlobal('fetch', api);
+    render(<ProjectBoard />);
+    return api;
+}
+
+test('P-GBRD-01 private records are absent from static markup and disappear after a denied read', async () => {
+    expect(renderToStaticMarkup(<ProjectBoard />)).not.toContain('private-hash');
+    const api = setup(false);
+    await screen.findByText('Week 2 peaked 3 hours later');
+    expect(screen.queryByText('Grant read access')).toBeNull();
+    expect(screen.queryByText('New revision')).toBeNull();
+    expect(screen.getByText(/missing → 560 MW/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Revision history'), { target: { value: '1' } });
+    expect(screen.getByText('Peak comparison pending')).toBeTruthy();
+    api.mockResolvedValueOnce(new Response(null, { status: 404 }));
+    fireEvent.click(screen.getByText('Refresh'));
+    await screen.findByRole('alert');
+    expect(screen.queryByText(/private-hash/)).toBeNull();
+});
+
+test('P-GBRD-02 stale writes include the exact parent and preserve the draft', async () => {
+    const api = setup(true);
+    fireEvent.click(await screen.findByText('New revision'));
+    api.mockResolvedValueOnce(new Response(null, { status: 409 }));
+    fireEvent.click(screen.getByText('Save revision'));
+    await screen.findByText(/newer revision/);
+    expect(JSON.parse(api.mock.calls[2][1].body)).toEqual({
+        ...example(true), parentId: 'v2', id: 'project', nousDid: '',
+    });
+    expect(screen.getByText('Save revision')).toBeTruthy();
+});
+
+test('P-GBRD-01 revoke explicitly targets one reader', async () => {
+    const api = setup(true);
+    api.mockResolvedValueOnce(new Response(null, { status: 403 }));
+    fireEvent.click(await screen.findByText('Revoke'));
+    await waitFor(() => expect(api.mock.calls.length).toBe(3));
+    expect(api.mock.calls[2][0]).toMatch(/project-boards\/project\/readers$/);
+    expect(JSON.parse(api.mock.calls[2][1].body)).toEqual({ did: 'did:reader', grant: false });
+    await screen.findByRole('alert');
+});
+
+test('P-GBRD-03 generated gaps always withhold the comparison in rendered output', () => {
+    const seed = Number(process.env.PBT_SEED ?? Date.now() % 2147483647);
+    const numRuns = Number(process.env.PBT_RUNS ?? 1000);
+    console.info({ seed, numRuns });
+    fc.assert(fc.property(fc.integer({ min: 0, max: 335 }), fc.boolean(), (slot, gap) => {
+        const input = example(true);
+        if (gap) input.values[slot] = null;
+        const markup = renderToStaticMarkup(<Comparison data={input} />);
+        expect(markup).toContain('Simulation');
+        expect(markup.includes('Week 2 peaked 3 hours later')).toBe(!gap);
+        expect(markup.includes('Peak comparison pending')).toBe(gap);
+    }), { seed, numRuns });
+});
+
+test('P-GBRD-03 the example stays local until saved and can be corrected in a human-only draft', async () => {
+    const api = vi.fn().mockResolvedValueOnce(Response.json({ boards: [], nous: [] }));
+    vi.stubGlobal('fetch', api);
+    render(<ProjectBoard />);
+    fireEvent.click(await screen.findByText('Load simulated example'));
+    expect(screen.getByText(/Week 2 · 167/)).toBeTruthy();
+    fireEvent.click(screen.getByText(/Fill simulated gap/));
+    expect(screen.getByText('Week 2 peaked 3 hours later')).toBeTruthy();
+    expect(api.mock.calls).toHaveLength(1);
+    api.mockRejectedValueOnce(new TypeError('offline'));
+    fireEvent.click(screen.getByText('Create private board'));
+    await screen.findByText(/Save unconfirmed/);
+    expect(JSON.parse(api.mock.calls[1][1].body)).toEqual({ ...example(true), parentId: null, nousDid: '' });
+});
+
+test('P-GBRD-01 changing human session unmounts the previous private view before reloading', async () => {
+    const api = setup(true);
+    await screen.findByText(/private-hash/);
+    api.mockResolvedValueOnce(Response.json({ boards: [], nous: [] }));
+    act(() => useHumanAuthStore.getState().setUser({ did: 'did:other', eth_address: '' }));
+    expect(screen.queryByText(/private-hash/)).toBeNull();
+    await screen.findByText('Create private board');
+    expect(screen.queryByText('Grant read access')).toBeNull();
+});
+
+test('P-GBRD-01 offline reads fail closed and allow retry', async () => {
+    const api = setup(false);
+    await screen.findByText(/private-hash/);
+    api.mockRejectedValueOnce(new TypeError('offline'));
+    fireEvent.click(screen.getByText('Refresh'));
+    await screen.findByText(/Offline or unavailable/);
+    expect(screen.queryByText(/private-hash/)).toBeNull();
+    api.mockResolvedValueOnce(new Response(null, { status: 401 }));
+    fireEvent.click(screen.getByText('Reload'));
+    await screen.findByText(/Sign in to view/);
+});
+
+test('P-GBRD-03 EIA snapshot compares recorded peaks and loses attribution after editing a reading', async () => {
+    const api = vi.fn().mockResolvedValueOnce(Response.json({ boards: [], nous: [] }));
+    vi.stubGlobal('fetch', api);
+    render(<ProjectBoard />);
+    fireEvent.click(await screen.findByText('Load EIA data'));
+    expect(screen.getByText('Historical EIA sample')).toBeTruthy();
+    expect(screen.getByText('27985 MW')).toBeTruthy();
+    expect(screen.getByText('26444 MW')).toBeTruthy();
+    expect(screen.getByText('Week 2 peaked 3 hours earlier')).toBeTruthy();
+    const readings = screen.getByLabelText(/Hourly readings · Paste CSV/) as HTMLTextAreaElement;
+    fireEvent.change(readings, { target: { value: readings.value.replace('27985', '27986') } });
+    expect(screen.getByText('User supplied')).toBeTruthy();
+    expect(screen.queryByText('Historical EIA sample')).toBeNull();
+    expect(api.mock.calls).toHaveLength(1);
+});
+
+test('P-GBRD-01 only the owner can keep a read-only last snapshot after a network failure', async () => {
+    const api = setup(true);
+    await screen.findByText(/private-hash/);
+    api.mockRejectedValueOnce(new TypeError('offline'));
+    fireEvent.click(screen.getByText('Refresh'));
+    await screen.findByText(/Last saved snapshot/);
+    expect(screen.getByText(/private-hash/)).toBeTruthy();
+    expect((screen.getByText('New revision') as HTMLButtonElement).matches(':disabled')).toBe(true);
+    api.mockResolvedValueOnce(new Response(null, { status: 401 }));
+    fireEvent.click(screen.getByText('Reload'));
+    await screen.findByText(/Sign in to view/);
+    expect(screen.queryByText(/private-hash/)).toBeNull();
+});

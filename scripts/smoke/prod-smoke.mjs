@@ -33,6 +33,8 @@ const CHECKS = [
     ['P2', 'portal', WEB, '/portal/dashboard', 200],
     ['P3', 'portal', API, '/api/v1/portal/me/overview', 401, (b) => b.error === 'not_authenticated' || `error ${b.error}`],
     ['P4', 'portal', API, '/api/v1/portal/grids', 200, isArr('grids')],
+    ['P6', 'portal', WEB, '/portal/projects', 200],
+    ['P7', 'portal', API, '/api/v1/portal/project-boards', 401],
     ['P5', 'portal', API, '/api/v1/portal/discover', 200, isArr('organizations')],
 
     ['R1', 'registration', WEB, '/system/portal-manager/nous-registrations', 200],

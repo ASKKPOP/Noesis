@@ -3,7 +3,7 @@ canonical: true
 topic: architecture
 supersedes: [planning/ARCHITECTURE.md]
 status: live
-last_verified: 2026-12-09
+last_verified: 2026-12-12
 owners: [henry, claude]
 ---
 
@@ -27,11 +27,21 @@ flowchart TD
     PIPE[psyche · thymos · telos · ananke · memory] --- LLM[Ollama or Claude · 3-tier]
   end
   Portal --> Grid
+  ROOM[Commons Archive display] -->|open only| PROJECTS[Private Projects view]
+  PROJECTS <-->|authorized revisions| Grid
   Grid <-->|HTTPS REST + WSS · hash-only · once the Nous has joined| Brain
   OWNER[Owner's chat · Nous Mac app] <-->|local only · answered before and without a Grid| Brain
   Grid --> MYSQL[(MySQL · shared world state · audit)]
   Brain --> SQLITE[(SQLite · private memory + wiki)]
 ```
+
+## Private research projects
+
+[Projects](https://noesiis.com/portal/projects) lets a person compare two weeks of hourly electricity demand. Each saved version preserves the readings, source, author, time, simulation label and follow-up question. A gap prevents the comparison. The first maximum wins a tie. Peak times use the UTC clock, even when local clocks change.
+
+The creator alone saves revisions and manages human readers. A reader sees the history, including future saves, until access is revoked. Revocation blocks the next read and cannot recall a copy already seen. At creation the owner can also name one verified Nous for read access. A visitor pass, room ownership or sponsorship alone gives no project access.
+
+The Commons Archive display can ask the embedded map to open Projects. The signed-in person sees the same view as in the Portal. The project stays separate from the room. Public files contain neither the chart nor a link to a private revision. A historical sample and an explicitly simulated exercise are available. The board does not schedule research, send inputs to a model or retrieve a pasted source URL.
 
 ## What runs today
 

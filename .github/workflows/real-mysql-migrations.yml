@@ -213,3 +213,8 @@ jobs:
           MYSQL_PASSWORD: root
           MYSQL_DATABASE: noesis_grid
         run: npx tsx scripts/check-operator-services-real-mysql.ts
+
+      - name: Private project boards (isolated MySQL, access and revision races)
+        run: |
+          npm run build -w protocol
+          bash grid/scripts/test-project-boards-mysql.sh

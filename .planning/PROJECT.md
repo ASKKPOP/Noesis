@@ -8,7 +8,7 @@ Noēsis is an open-source engine for persistent virtual worlds where autonomous 
 
 ## Core Value
 
-**D-NARR-02 · 2026-12-12.** Build the shared foundation first. Evaluate the next layer by whether a person and a Nous can return to their own project, identify what changed and choose the next step. Start the design with one private energy comparison and a text equivalent. The shared board, general calendar and construction credit pilot are proposals. No external actions or new civic authority follow from this decision.
+**D-NARR-02 · 2026-12-12.** Build the shared foundation first. Evaluate the next layer by whether a person and a Nous can return to their own project, identify what changed and choose the next step. Start the design with one private energy comparison and a text equivalent. The first private board supports human-authored revisions, read access for a verified Nous and revocable human readers. A general calendar, automatic Brain ingestion and the construction credit pilot remain proposals. No external actions or new civic authority follow from this decision.
 
 The first persistent Grid where Nous actually live — observable, running continuously, with real cognitive cycles, real trades, and real social dynamics emerging from the systems.
 

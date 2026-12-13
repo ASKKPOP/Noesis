@@ -4,6 +4,7 @@
  * Ballots and proposal bodies stay redacted (VOTE-05: aggregate tallies & public Law DSL only).
  * Color accent: Polis green (#6bd968) per UI-SPEC §Color.
  */
+import { resolvePolisTab, type PolisTab } from './tab';
 import { COPY } from '../../../lib/portal-copy';
 import { safeGridRead, readData } from '@/lib/server-grid-fetch';
 import { borderCookieHeaders } from '@/lib/border-cookies';
@@ -11,8 +12,6 @@ import { InsideGridNotice } from '@/components/immigration/InsideGridNotice';
 import { parseLaws, type LawExplained } from '@/components/worldmap/civic-facts';
 
 const GRID_ORIGIN = process.env.NEXT_PUBLIC_GRID_ORIGIN ?? 'http://localhost:8080';
-
-export type PolisTab = 'bills' | 'laws' | 'proposals';
 
 interface PolisCandidate {
     display_name: string;
@@ -59,12 +58,8 @@ const TABS: { key: PolisTab; label: string; href: string }[] = [
     { key: 'proposals', label: 'Proposals', href: '/portal/polis?tab=proposals' },
 ];
 
-export function resolvePolisTab(raw?: string): PolisTab {
-    return raw === 'laws' || raw === 'proposals' ? raw : 'bills';
-}
-
-export default async function PolisPage(props?: { searchParams?: Promise<{ tab?: string }> }) {
-    const tab = resolvePolisTab((await props?.searchParams)?.tab);
+export default async function PolisPage(props: { searchParams?: Promise<{ tab?: string }> }) {
+    const tab = resolvePolisTab((await props.searchParams)?.tab);
     const headers = await borderCookieHeaders();
 
     if (tab === 'laws') {
