@@ -31,6 +31,7 @@ const ALLOWED_OUTSIDE = new Set([
     'GET /health', 'GET /health/detailed',
     'GET /api/v1/grid/status', 'GET /api/v1/grid/profile', 'GET /api/v1/grid/clock',
     'GET /api/v1/scene/events', 'GET /api/v1/system/map',
+    'GET /api/v1/research/eia', // fixed public EIA demand feed
     'GET /api/v1/portal/grids', 'GET /api/v1/portal/discover',
     'GET /api/v1/audit/verify',
     'GET /api/v1/portal/auth/nonce', 'POST /api/v1/portal/auth/verify', 'POST /api/v1/portal/auth/logout',

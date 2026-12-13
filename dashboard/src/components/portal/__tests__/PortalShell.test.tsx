@@ -69,6 +69,22 @@ describe('PortalShell — mobile menu state threading', () => {
         expect(lastSidebarProps.isOpen).toBe(false);
     });
 
+    it.each(['/portal', '/portal/civic-map', '/portal/polis', '/portal/marketplace', '/portal/library', '/portal/projects'])(
+        'hides the Grids section strip at %s while retaining the route content',
+        (path) => {
+            currentPathname = path;
+            render(<PortalShell>grid page content</PortalShell>);
+            expect(screen.queryByRole('navigation', { name: 'Section' })).toBeNull();
+            expect(screen.getByText('grid page content')).toBeTruthy();
+        },
+    );
+
+    it('retains the Help navigation', () => {
+        currentPathname = '/portal/help';
+        render(<PortalShell>help page content</PortalShell>);
+        expect(screen.getByRole('navigation', { name: 'Section' })).toBeTruthy();
+    });
+
     it('Test 5: /portal/auth path bypasses shell layout (returns children only)', () => {
         currentPathname = '/portal/auth';
         const { container } = render(<PortalShell>auth-page</PortalShell>);

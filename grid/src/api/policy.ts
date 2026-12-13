@@ -32,6 +32,8 @@ export const ROUTE_DID_POLICY: Readonly<Record<string, RouteDIDPolicy>> = Object
     'GET /health': 'public',
     'GET /health/detailed': 'public',
 
+    'GET /api/v1/research/eia': 'public', // fixed public EIA demand feed
+
     // Visitor surfaces (Plan 05 will land the handlers)
     'GET /api/v1/civic-map/state': 'public',
     'GET /api/v1/civic-map/zone/:zone_id': 'public',

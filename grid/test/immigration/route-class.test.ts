@@ -109,6 +109,7 @@ describe('route classes (B3)', () => {
             'GET /api/v1/procurement/jobs/built', 'POST /api/v1/procurement/contracts/:contractId/inspect',
             'GET /api/v1/portal/inspector-key',
             'GET /api/v1/registry/keys',
+            'GET /api/v1/research/eia', // fixed public EIA demand feed
         ].sort());
     });
 });

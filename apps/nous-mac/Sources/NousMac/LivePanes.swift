@@ -28,7 +28,7 @@ final class LiveData: ObservableObject {
 }
 
 /// The shell every live screen shares: the Brain must be running and answering.
-private struct LiveScreen<Content: View>: View {
+struct LiveScreen<Content: View>: View {
     @EnvironmentObject private var app: AppModel
     @EnvironmentObject private var brain: BrainProcess
     @StateObject private var data = LiveData()

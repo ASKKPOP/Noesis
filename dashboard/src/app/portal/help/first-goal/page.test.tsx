@@ -78,7 +78,7 @@ describe('Genesis goal starter editor', () => {
             'Europe/London', 'Both results point to a source.', 'https://www.eia.gov/',
         ]) expect(markdown).toContain(text);
         expect(fetch).not.toHaveBeenCalled();
-        expect(screen.getByRole('link', { name: 'Open Projects' }).getAttribute('href')).toBe('/portal/projects');
+        expect(screen.getByRole('link', { name: 'Get Nous for Mac' }).getAttribute('href')).toBe('/portal/download');
     });
     it('copies only the selected draft after an explicit action', async () => {
         const writeText = vi.fn().mockResolvedValue(undefined);

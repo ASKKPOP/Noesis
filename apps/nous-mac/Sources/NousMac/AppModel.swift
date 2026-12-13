@@ -3,7 +3,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 enum Pane: String, CaseIterable, Identifiable {
-    case dashboard, chat, map, grid, myNous, works, profile, memory, wiki, skills, connectors, localAI, logs, config
+    case dashboard, chat, map, gridExplorer, grid, myNous, works, profile, memory, wiki, skills, connectors, localAI, logs, config
     case helpCenter, guide, faq, glossary, support
 
     var id: String { rawValue }
@@ -12,7 +12,8 @@ enum Pane: String, CaseIterable, Identifiable {
         switch self {
         case .dashboard: return "Dashboard"
         case .chat: return "Chat"
-        case .map: return "Map"
+        case .map: return "3D Map"
+        case .gridExplorer: return "Grid Explorer"
         case .grid: return "Grid Access"
         case .myNous: return "My Nous"
         case .works: return "Works"
@@ -37,6 +38,7 @@ enum Pane: String, CaseIterable, Identifiable {
         case .dashboard: return "square.grid.2x2"
         case .chat: return "bubble.left.and.bubble.right"
         case .map: return "globe"
+        case .gridExplorer: return "square.grid.2x2"
         case .grid: return "person.badge.key"
         case .myNous: return "person.2"
         case .works: return "checklist"

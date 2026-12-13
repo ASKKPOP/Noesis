@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { parseDemand, selectDemand } from './eia-demand';
+import { parseDemand, selectDemand } from '../../src/research/eia-demand.js';
 
 const seed = Number(process.env.PBT_SEED ?? 33601);
 const numRuns = Number(process.env.PBT_RUNS ?? 1000);

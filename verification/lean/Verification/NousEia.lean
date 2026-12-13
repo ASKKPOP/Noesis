@@ -78,24 +78,39 @@ structure Policy where
 def current (policy : Policy) (epoch : Nat) : Bool :=
   policy.automatic && !policy.paused && policy.allowsPublicResearch && decide (epoch = policy.epoch)
 
-def fixedRead (policy : Policy) (epoch : Nat) (scheduled : Bool) : Option (String × List String) :=
-  if scheduled && current policy epoch then some ("https://noesiis.com/api/energy/eia", [])
+-- P-DIRECT-01. The origin is the already-configured Grid origin, before building either request.
+structure Request where
+  origin : String
+  path : String
+  method : String
+  input : List String
+  bearer : Bool
+  followsRedirects : Bool
+
+def fixedRead (origin : String) (policy : Policy) (epoch : Nat) (scheduled : Bool) : Option Request :=
+  if scheduled && current policy epoch then
+    some ⟨origin, "/api/v1/research/eia", "GET", [], false, false⟩
   else none
 
 def canDispatch (policy : Policy) (epoch : Nat) (fetched alreadySent : Bool) : Bool :=
   fetched && !alreadySent && current policy epoch
 
-theorem fixed_public_read (policy : Policy) (epoch : Nat) (scheduled : Bool)
-    (url : String) (payload : List String) (h : fixedRead policy epoch scheduled = some (url, payload)) :
-    url = "https://noesiis.com/api/energy/eia" ∧ payload = [] ∧
+def saveRequest (origin board : String) (policy : Policy) (epoch : Nat)
+    (validEvidence alreadySent : Bool) : Option Request :=
+  if canDispatch policy epoch validEvidence alreadySent then
+    some ⟨origin, "/api/v1/project-boards/" ++ board ++ "/eia", "POST", [board], true, false⟩
+  else none
+
+theorem fixed_public_read (origin : String) (policy : Policy) (epoch : Nat) (scheduled : Bool)
+    (out : Request) (h : fixedRead origin policy epoch scheduled = some out) :
+    out = ⟨origin, "/api/v1/research/eia", "GET", [], false, false⟩ ∧
     scheduled = true ∧ current policy epoch = true := by
   unfold fixedRead at h
   split at h
   · rename_i allowed
     have valid : scheduled = true ∧ current policy epoch = true :=
       by simpa [Bool.and_eq_true] using allowed
-    simp at h
-    exact ⟨h.1.symm, h.2, valid.1, valid.2⟩
+    exact ⟨(Option.some.inj h).symm, valid⟩
   · contradiction
 
 theorem dispatch_current_policy (policy : Policy) (epoch : Nat) (fetched alreadySent : Bool)
@@ -108,11 +123,23 @@ theorem changed_policy_blocks_dispatch (policy : Policy) (epoch : Nat) (fetched 
     (h : epoch ≠ policy.epoch) : canDispatch policy epoch fetched alreadySent = false := by
   simp [canDispatch, current, h]
 
+theorem save_same_grid (origin board : String) (policy : Policy) (epoch : Nat)
+    (validEvidence alreadySent : Bool) (out : Request)
+    (h : saveRequest origin board policy epoch validEvidence alreadySent = some out) :
+    out = ⟨origin, "/api/v1/project-boards/" ++ board ++ "/eia", "POST", [board], true, false⟩ ∧
+    validEvidence = true ∧ alreadySent = false ∧ current policy epoch = true := by
+  unfold saveRequest at h
+  split at h
+  · rename_i allowed
+    exact ⟨(Option.some.inj h).symm, by simpa [canDispatch, Bool.and_eq_true, and_assoc] using allowed⟩
+  · contradiction
+
 #print axioms only_current_authority
 #print axioms atomic_revision_review
 #print axioms replay_cannot_commit
 #print axioms fixed_public_read
 #print axioms dispatch_current_policy
 #print axioms changed_policy_blocks_dispatch
+#print axioms save_same_grid
 
 end NousEia

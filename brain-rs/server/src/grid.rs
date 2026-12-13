@@ -397,9 +397,12 @@ impl GridLink {
     }
 
     async fn get(&self, path: &str) -> Result<(u16, String), String> {
-        let response = self
-            .client
-            .get(format!("{}{path}", self.base_url))
+        self.get_with_client(&self.client, &format!("{}{path}", self.base_url)).await
+    }
+
+    async fn get_with_client(&self, client: &reqwest::Client, url: &str) -> Result<(u16, String), String> {
+        let response = client
+            .get(url)
             .bearer_auth(self.tokens.token())
             .timeout(REQUEST_TIMEOUT)
             .send()
@@ -413,6 +416,20 @@ impl GridLink {
     /// is not JSON, or when the Grid cannot be reached).
     pub async fn get_json(&self, path: &str) -> Option<(u16, noesis_brain::json::Value)> {
         let (status, text) = self.get(path).await.ok()?;
+        Some((status, noesis_brain::json::parse(&text)?))
+    }
+
+    /// An Explorer read sends the same signed Grid request and declines redirects.
+    pub(crate) async fn get_explorer_json(&self, path: &'static str) -> Option<(u16, noesis_brain::json::Value)> {
+        static CLIENT: std::sync::OnceLock<reqwest::Client> = std::sync::OnceLock::new();
+        let client = CLIENT.get_or_init(|| {
+            crate::tls::client_builder()
+                .redirect(reqwest::redirect::Policy::none())
+                .build()
+                .expect("the Grid Explorer's TLS client configuration is valid")
+        });
+        let origin = reqwest::Url::parse(&self.base_url).ok()?.origin().ascii_serialization();
+        let (status, text) = self.get_with_client(client, &format!("{origin}{path}")).await.ok()?;
         Some((status, noesis_brain::json::parse(&text)?))
     }
 

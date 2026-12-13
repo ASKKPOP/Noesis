@@ -10,7 +10,7 @@
  * its key at the border (R-B1), and asks for citizenship at the Join desk before it can hold a pass.
  * Lead ruling (2026-11-29): a person's own Portal account (profile, overview, notifications,
  * support) and the person's Join desk (civic/apply) are the Portal's, so outside.
- * Everything else is inside.
+ * The fixed EIA public dataset read is outside. Everything else is inside.
  *
  * A route missing here is `inside` (lookupClass default) and fails CI
  * (scripts/check-route-classes.mjs): a new route must be classed on purpose.
@@ -25,6 +25,7 @@ export const ROUTE_CLASS: Readonly<Record<string, RouteClass>> = Object.freeze({
     'GET /api/v1/grid/status': 'outside', // Grid status
     'GET /api/v1/grid/profile': 'outside', // Grid description/profile
     'GET /api/v1/grid/clock': 'outside', // Grid clock
+    'GET /api/v1/research/eia': 'outside', // fixed public EIA demand feed
     'GET /api/v1/scene/events': 'outside', // the public scene feed (live public acts)
     'GET /api/v1/system/map': 'outside', // the station seen from outside: the whole-world aggregate map (counts only, no DIDs)
     'GET /api/v1/portal/grids': 'outside', // Portal Grid list

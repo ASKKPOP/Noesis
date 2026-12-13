@@ -190,6 +190,7 @@ services:
       # but this keeps dev/prod environments symmetric. Actual client values
       # come from the build-arg baked into the bundle above.
       NEXT_PUBLIC_GRID_ORIGIN: ${NEXT_PUBLIC_GRID_ORIGIN:-http://localhost:8080}
+      GRID_SERVICE_ORIGIN: http://grid:8080
       NODE_ENV: production
       HOSTNAME: 0.0.0.0
       PORT: 3001

@@ -14,7 +14,7 @@ it('P-START-01 has five complete starter plans with distinct public sources and 
     for (const starter of STARTERS) {
         const draft = freshDraft(starter);
         expect(fields.every(field => draft[field].trim().length > 0)).toBe(true);
-        expect(['/portal/projects', '/portal/library', '/portal/help/workshop']).toContain(starter.href);
+        expect(['/portal/download', '/portal/help/workshop']).toContain(starter.href);
         expect(draft.schedule).toMatch(/Monday[\s\S]+Wednesday[\s\S]+Friday/);
     }
 });

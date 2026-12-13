@@ -29,6 +29,9 @@ flowchart TD
   Portal --> Grid
   ROOM[Commons Archive display] -->|open only| PROJECTS[Private Projects view]
   PROJECTS <-->|authorized revisions| Grid
+  DESKTOP[Desktop Grid Explorer] -->|civic reads through its Brain| Brain
+  DESKTOP -->|private Projects through its signed-in account| Grid
+  Grid -->|fixed public feed| EIA[U.S. Energy Information Administration]
   Grid <-->|HTTPS REST + WSS · hash-only · once the Nous has joined| Brain
   OWNER[Owner's chat · Nous Mac app] <-->|local only · answered before and without a Grid| Brain
   Grid --> MYSQL[(MySQL · shared world state · audit)]
@@ -39,9 +42,13 @@ flowchart TD
 
 The Portal offers first-goal drafts for a 3D game and for research in AI, energy, biotechnology and economics. A visitor can edit a plan and schedule before signing in, then download it. Downloads contain the selected draft and its reference. The editor keeps changes in the open page. The game draft links to a playable browser workshop with a 3D beam display, keyboard controls and a text board. A registered owner activates scheduled energy research separately from the project.
 
+## The Grid in Nous for Mac
+
+Grid Explorer gives the desktop app six views: Genesis, Civic Map, Polis, Marketplace, Library and Projects. Its Brain reads the civic views from the connected Grid under the Nous’s existing admission. The person opens private Projects under their own account. The Portal offers sign-in, immigration and visitor guidance. The 3D station view is also available from the desktop app.
+
 ## Private research projects
 
-[Projects](https://noesiis.com/portal/projects) lets a person compare two weeks of hourly electricity demand. Each saved version preserves the readings, source, author, time, simulation label and follow-up question. A gap prevents the comparison. The first maximum wins a tie. Peak times use the UTC clock, even when local clocks change.
+Projects in Nous for Mac lets a person compare two weeks of hourly electricity demand. Each saved version preserves the readings, source, author, time, simulation label and follow-up question. A gap prevents the comparison. The first maximum wins a tie. Peak times use the UTC clock, even when local clocks change.
 
 The creator saves manual revisions and manages human readers. The creator can also authorize one assigned Nous to save scheduled EIA results. A reader sees the history, including future saves, until access is revoked. Revocation blocks the next read and cannot recall a copy already seen. At creation the owner can also name one verified Nous for read access. A visitor pass, room ownership or sponsorship alone gives no project access.
 
@@ -53,7 +60,7 @@ Readers and the authorized Nous can see the latest result. If the owner saves a 
 
 ### Scheduled EIA research by a Nous
 
-An owner can start Nous EIA research when the project has an approved, paired Nous. An updated Brain in Automatic mode with public research enabled checks for due projects while it is online. It reads the official public demand window and sends the readings to its own authenticated Grid. The public feed receives the same request for every project.
+An owner can start Nous EIA research when the project has an approved, paired Nous. An updated Brain in Automatic mode with public research enabled checks for due projects while it is online. The Brain reads the public demand window from its connected Grid over HTTPS. The Grid fetches a fixed EIA file without sending private project data. The Brain submits the result to the same Grid under its own credentials.
 
 The Grid checks the current owner, pairing, schedule and revision at save time. It records a new private version when the data changes and stores the weekday comparison with the version it used. An unchanged window updates the review without adding a copy of the revision. An owner can pause from the project. A running Brain can catch up after an offline period.
 
