@@ -13,13 +13,19 @@ afterEach(() => {
     vi.unstubAllGlobals();
 });
 
-function setup(owner: boolean) {
+const off = { enabled: false, nextRun: null, lastRun: null, result: null };
+const running = {
+    enabled: true, nextRun: '2026-01-27T10:00:00Z', lastRun: '2026-01-20T10:00:00Z',
+    result: { revisionId: 'v2', isSimulation: true, peaks: [16, 187], counts: [120, 120] },
+};
+
+function setup(owner: boolean, schedule: object = off) {
     const board = { id: 'project', owner, nousDid: '', revisionId: 'v2', savedAt: '2026-01-20' };
     const revisions = [true, false].map((complete, i) => ({
         ...example(complete), hash: 'private-hash', revisionId: i ? 'v1' : 'v2', savedAt: board.savedAt,
     }));
     const api = vi.fn().mockResolvedValueOnce(Response.json({ boards: [board], nous: [] }))
-        .mockResolvedValueOnce(Response.json({ board, revisions, readers: owner ? ['did:reader'] : [] }));
+        .mockResolvedValueOnce(Response.json({ board, revisions, schedule, readers: owner ? ['did:reader'] : [] }));
     vi.stubGlobal('fetch', api);
     render(<ProjectBoard />);
     return api;
@@ -141,4 +147,53 @@ test('P-GBRD-01 only the owner can keep a read-only last snapshot after a networ
     fireEvent.click(screen.getByText('Reload'));
     await screen.findByText(/Sign in to view/);
     expect(screen.queryByText(/private-hash/)).toBeNull();
+});
+
+test('P-GREV-01 the owner starts and pauses a weekly review against the latest saved revision', async () => {
+    const api = setup(true);
+    const board = { id: 'project', owner: true, nousDid: '', revisionId: 'v2', savedAt: '2026-01-20' };
+    const revisions = [{ ...example(true), revisionId: 'v2', savedAt: board.savedAt }];
+    for (const enabled of [true, false]) {
+        const schedule = enabled ? running : { ...running, enabled, nextRun: null };
+        api.mockResolvedValueOnce(Response.json({})).mockResolvedValueOnce(Response.json({ boards: [board], nous: [] }))
+            .mockResolvedValueOnce(Response.json({ board, revisions, schedule, readers: [] }));
+        fireEvent.click(await screen.findByText(enabled ? 'Start weekly review' : 'Pause weekly review'));
+        await screen.findByText(enabled ? 'Pause weekly review' : 'Start weekly review');
+        const [url, options] = api.mock.calls.at(-3)!;
+        expect(url).toMatch(/project-boards\/project\/schedule$/);
+        expect(options.method).toBe('POST');
+        expect(JSON.parse(options.body)).toEqual({ enabled, revisionId: 'v2' });
+        expect(!!screen.queryByText(/2026-01-27 10:00 UTC/)).toBe(enabled);
+        expect(screen.getByText(/2026-01-20 10:00 UTC/)).toBeTruthy();
+    }
+});
+
+test('P-GREV-01 readers see weekday results with absolute UTC times and no schedule controls', async () => {
+    setup(false, running);
+    await screen.findByText(/Weekday peak moved 3 hours later/);
+    expect(screen.getByText(/Simulation · Weekdays/)).toBeTruthy();
+    expect(screen.getByText('560 MW · 2026-01-12 19:00 UTC')).toBeTruthy();
+    expect(screen.queryByText('Pause weekly review')).toBeNull();
+});
+
+test('P-GREV-01 old results never use current readings and past revisions have no schedule controls', async () => {
+    setup(true, { ...running, result: { ...running.result, revisionId: 'v1' } });
+    await screen.findByText(/earlier revision/);
+    expect(screen.queryByText(/Weekday peak moved/)).toBeNull();
+    fireEvent.change(screen.getByLabelText('Revision history'), { target: { value: '1' } });
+    expect(screen.queryByText('Pause weekly review')).toBeNull();
+});
+
+test('P-GREV-01 a stale schedule update requires a reload before trying again', async () => {
+    const api = setup(true);
+    api.mockResolvedValueOnce(new Response(null, { status: 409 }));
+    fireEvent.click(await screen.findByText('Start weekly review'));
+    await screen.findByText(/Schedule unchanged/);
+    expect(screen.getByText('Start weekly review').matches(':disabled')).toBe(true);
+});
+
+test('P-GREV-02 missing weekday readings suppress the shift', async () => {
+    setup(false, { ...running, result: { ...running.result, counts: [120, 119], peaks: [16, null] } });
+    await screen.findByText(/119\/120 weekday hours/);
+    expect(screen.queryByText(/Weekday peak moved/)).toBeNull();
 });

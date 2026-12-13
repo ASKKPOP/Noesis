@@ -4,6 +4,7 @@ import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 import type { GridServices } from '../server.js';
 import { COOKIE_NAME, verifySession } from '../portal/auth.js';
 import { HUMAN_DID_RE, NOUS_EXISTENCE_DID_RE } from '../../util/id-patterns.js';
+import { changeSchedule, lockSchedule } from '../../project-schedule.js';
 import { type Board, canRead, changeReaders, makeRevision, parseSave } from '../../project-boards.js';
 
 // A claim alone is self-service. A private board needs the approved sponsor, a live
@@ -39,6 +40,7 @@ function summary({ id, ownerDid, nousDid, revisionId, savedAt }: Board, did: str
 export function registerProjectBoardRoutes(app: FastifyInstance, services: GridServices): void {
     const grid = services.gridName;
     const portal = '/api/v1/portal/project-boards';
+    const schedulePath = portal + '/:id/schedule';
     const brainPath = '/api/v1/project-boards';
 
     async function handle(req: FastifyRequest, reply: FastifyReply) {
@@ -77,7 +79,12 @@ export function registerProjectBoardRoutes(app: FastifyInstance, services: GridS
                 const [history] = await db.execute<RowDataPacket[]>(
                     'SELECT revision FROM project_board_revisions WHERE grid_name = ? AND board_id = ? ORDER BY seq DESC',
                     [grid, id]);
-                return { board: summary(board, did), revisions: history.map(row => JSON.parse(row.revision)),
+                const [rowsDue] = await db.execute<RowDataPacket[]>(
+                    'SELECT nextRun, lastRun, result FROM project_board_schedules WHERE grid_name = ? AND board_id = ?',
+                    [grid, id]);
+                const { nextRun = null, lastRun = null, result = null } = rowsDue[0] ?? {};
+                return { schedule: { enabled: nextRun !== null, nextRun, lastRun, result },
+                    board: summary(board, did), revisions: history.map(row => JSON.parse(row.revision)),
                     readers: board.ownerDid === did ? board.readers : [] };
             }
 
@@ -90,6 +97,23 @@ export function registerProjectBoardRoutes(app: FastifyInstance, services: GridS
                     'SELECT * FROM project_boards WHERE grid_name = ? AND id = ? FOR UPDATE', [grid, boardId]);
                 board = rows[0];
                 if (!board || board.ownerDid !== did) return fail(404, 'board_not_found');
+            }
+            if (board && req.routeOptions.url === schedulePath) {
+                const body = req.body as { enabled?: unknown; revisionId?: unknown } | null;
+                if (typeof body?.enabled !== 'boolean' || typeof body.revisionId !== 'string')
+                    return fail(400, 'invalid_schedule');
+                const { active, nextRun } = await lockSchedule(db, grid, boardId, board.ownerDid);
+                const change = changeSchedule(nextRun, board,
+                    { did, active, revisionId: body.revisionId, enabled: body.enabled }, Date.now());
+                if (typeof change === 'string')
+                    return fail(change === 'stale_parent' ? 409 : change === 'inactive_account' ? 403 : 404, change);
+                const next = change.nextRun;
+                await db.execute(`
+                    INSERT INTO project_board_schedules (grid_name, board_id, nextRun) VALUES (?, ?, ?)
+                    ON DUPLICATE KEY UPDATE nextRun = ?`, [grid, boardId, next, next]);
+                await db.commit();
+                committed = true;
+                return { ok: true };
             }
             if (!save) {
                 const reader = req.body as { did?: unknown; grant?: unknown } | null;
@@ -137,6 +161,7 @@ export function registerProjectBoardRoutes(app: FastifyInstance, services: GridS
     app.get(portal + '/:id', handle);
     app.post(portal, handle);
     app.post(portal + '/:id/readers', handle);
+    app.post(schedulePath, handle);
     app.get(brainPath, handle);
     app.get(brainPath + '/:id', handle);
 }

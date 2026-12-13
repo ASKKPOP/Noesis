@@ -5,6 +5,7 @@
  * The thin `entrypoint.ts` calls `startGrid()` with env-based config.
  */
 
+import { startProjectReviews } from './project-schedule.js';
 import { loadGridKeys, gridKeyring } from './crypto/grid-keys.js';
 import { reissueCredentials } from './civic-registry/reissue.js';
 import { configureSessionStore, mysqlBackend } from './api/portal/session-store.js';
@@ -729,6 +730,7 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
         drainDialogueOnPause: () => launcher.drainDialogueOnPause(),
     });
 
+    let stopReviews: (() => Promise<void>) | undefined;
     return {
         launcher,
         server,
@@ -736,6 +738,7 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
         async start(): Promise<void> {
             launcher.start();
             await server.listen({ port: config.port, host: '0.0.0.0' });
+            if (dbConn) stopReviews = startProjectReviews(dbConn.getPool(), launcher.gridName);
             console.log(`[Grid] ${launcher.gridName} started on port ${config.port}`);
             void notify({ gridName: launcher.gridName, operatorServices }, 'grid.started', { grid_name: launcher.gridName });
             // Shops are constructed by the launcher from GENESIS_SHOPS but REST wiring
@@ -749,6 +752,7 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
         },
 
         async stop(): Promise<void> {
+            await stopReviews?.();
             // Snapshot before shutdown
             if (store) {
                 await snapshotGrid(config.genesisConfig.gridName, launcher, store).catch(

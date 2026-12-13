@@ -246,7 +246,7 @@ routes:
     route: /portal/projects
     surface: portal
     auth: human_session
-    summary: Private energy comparisons, source history and reader permissions.
+    summary: Private energy comparisons, weekly weekday reviews, source history and reader permissions.
 
   - file: src/app/portal/settings/page.tsx
     route: /portal/settings

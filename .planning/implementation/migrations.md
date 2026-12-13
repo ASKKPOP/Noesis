@@ -16,11 +16,15 @@ owners: [henry, claude]
 flowchart LR
   BOOT[Grid boot · main.ts] --> MR[MigrationRunner]
   MR --> APPLY{unapplied<br/>migrations?}
-  APPLY -- yes --> RUN[run in order<br/>v1 → v109]
+  APPLY -- yes --> RUN[run in order<br/>v1 → v110]
   RUN --> DB[(MySQL · shared world state)]
   APPLY -- no --> DB
   BRAIN[Brain · per-Nous] --> SQLITE[(SQLite · private memory)]
 ```
+
+## Weekly project reviews (110)
+
+The optional project_board_schedules row holds the UTC deadline, last run and latest revision-bound result. A null deadline disables review. The Grid polls every 30 seconds and locks the board before checking the schedule and active owner. It commits the result and next deadline together. On recovery, run once and advance to the first future seven-day boundary. Pause retains the last result. Preserve this table on application rollback.
 
 ## Project boards (109)
 
