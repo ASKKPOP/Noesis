@@ -49,7 +49,7 @@ const STATUS_TO_KIND_DELETE: Record<number, OperatorErrorKind> = {
 };
 
 /**
- * deleteNous — POST /api/operator/nous/:did/delete
+ * deleteNous — POST /api/v1/operator/nous/:did/delete
  *
  * Phase 8 (AGENCY-05): H5 Sovereign irreversible deletion wrapper.
  * Error taxonomy mirrors postOperatorAction discipline — only `kind` is
@@ -71,8 +71,9 @@ export async function deleteNous(
 ): Promise<OperatorFetchResult<{ tombstoned_at_tick: number; pre_deletion_state_hash: string }>> {
     let resp: Response;
     try {
-        resp = await fetch(`${baseUrl}/api/operator/nous/${did}/delete`, {
+        resp = await fetch(`${baseUrl}/api/v1/operator/nous/${encodeURIComponent(did)}/delete`, {
             method: 'POST',
+            credentials: 'include',
             signal,
         });
     } catch (err) {
@@ -96,6 +97,7 @@ export async function postOperatorAction<T>(
     try {
         resp = await fetch(`${origin}${endpoint}`, {
             method: 'POST',
+            credentials: 'include',
             signal,
             headers: {
                 'content-type': 'application/json',

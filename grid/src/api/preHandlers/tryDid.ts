@@ -128,7 +128,9 @@ export async function tryDid(
                             // registry (they never carry real civic-DIDs). Enforced-when-present.
                             const civicStore = services?.civicDidStore;
                             const gridName = services?.gridName;
-                            if (civicStore && gridName) {
+                            if (civicStore) {
+                                // Fail closed if civicDidStore is wired without a gridName (P-FIREHOSE-AUTH-01).
+                                if (!gridName) return null;
                                 const civic = await civicStore.getByExistenceDid(gridName, iss);
                                 if (!civic || civic.status !== 'active') {
                                     // D-V3-48 R-B1: not a citizen here — a visitor if the border

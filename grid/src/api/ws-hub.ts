@@ -373,7 +373,7 @@ export class WsHub {
         // Yield so the bye frame is flushed into the transport's send queue
         // before we initiate the close handshake — without this, some
         // transports interleave the close ahead of the pending data write.
-        await new Promise((r) => setImmediate(r));
+        await new Promise<void>((r) => { setImmediate(r); });
         for (const client of this._clients) {
             try {
                 client.socket.close(1001, 'shutting down');

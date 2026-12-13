@@ -3,6 +3,7 @@
  * cookie identifies the operator (systemFetch, credentials include); no tier header is sent; the
  * Grid checks the tier itself and records each action on the audit chain.
  */
+import { isImmigrationRefusal } from './immigration-refusal';
 import { gridOrigin, systemFetch, type SystemResult } from './system-api';
 import { goSignIn } from './system-redirect';
 
@@ -37,12 +38,14 @@ export async function exportReplay(startTick: number, endTick: number): Promise<
         return { ok: false, status: 0, error: 'network' };
     }
     if (!resp.ok) {
-        let error = `http_${resp.status}`;
+        let body: unknown = null;
         try {
-            const body = (await resp.json()) as { error?: unknown };
-            if (typeof body?.error === 'string') error = body.error;
+            body = await resp.json();
         } catch { /* not JSON */ }
-        if (resp.status === 401 && typeof window !== 'undefined') goSignIn();
+        const error = typeof (body as { error?: unknown } | null)?.error === 'string'
+            ? (body as { error: string }).error
+            : `http_${resp.status}`;
+        if (resp.status === 401 && !isImmigrationRefusal(401, body) && typeof window !== 'undefined') goSignIn();
         return { ok: false, status: resp.status, error };
     }
     return { ok: true, data: { blob: await resp.blob(), filename: `replay-${startTick}-${endTick}.tar` } };

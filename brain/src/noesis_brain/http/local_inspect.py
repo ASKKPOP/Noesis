@@ -86,8 +86,8 @@ async def handle_local_wiki_pages(
     if category_raw:
         try:
             category = WikiCategory(category_raw)
-        except ValueError:
-            raise web.HTTPBadRequest(text=f"unknown category: {category_raw}")
+        except ValueError as err:
+            raise web.HTTPBadRequest(text=f"unknown category: {category_raw}") from err
         pages = store.wiki_pages_by_category(category)
     else:
         pages = store.all_wiki_pages()
