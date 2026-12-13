@@ -17,7 +17,7 @@ it('P-NEIA-01 advances exactly one current, due and authorized dispatch', () => 
         (hasGrant, enabled, nousMode, matchesDeadline, matchesParent, matchesGrant, delay, dateOrder) => {
             const now = due + delay;
             const nextRun = new Date(due).toISOString();
-            const state = { grantId, active: hasGrant, nextRun: enabled ? nextRun : null,
+            const state = { grantId, active: hasGrant, nextRun: enabled ? nextRun : null, endDate: null,
                 mode: nousMode ? 'nous_eia' as const : 'saved' as const, revisionId: parentId,
                 previousStartUtc: '2026-09-12T00:00:00Z' };
             const input = { grantId: matchesGrant ? grantId : parentId, parentId: matchesParent ? parentId : 'stale',
@@ -28,8 +28,8 @@ it('P-NEIA-01 advances exactly one current, due and authorized dispatch', () => 
                 expect(result).toBe(null);
                 return;
             }
-            expect(result).toBe(new Date(due + (Math.floor(delay / week) + 1) * week).toISOString());
-            expect(decideEiaRun({ ...state, nextRun: result }, input, now)).toBe(null);
+            expect(result).toEqual({ nextRun: new Date(due + (Math.floor(delay / week) + 1) * week).toISOString() });
+            expect(decideEiaRun({ ...state, nextRun: result!.nextRun }, input, now)).toBe(null);
         },
     ), { seed, numRuns });
 });

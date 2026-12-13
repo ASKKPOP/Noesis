@@ -72,6 +72,15 @@ enum GridProjectsAPI {
         let nextRun: String?
         let lastRun: String?
         let result: Result?
+        let endDate: String?
+        let supportsEndDate: Bool
+
+        static let utcCalendar: Calendar = {
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = .gmt
+            return calendar
+        }()
+        static var suggestedEndDate: Date { .now.addingTimeInterval(28 * 86_400) }
     }
 
     struct Detail: Decodable {
@@ -131,10 +140,15 @@ enum GridProjectsAPI {
     static func board(_ id: UUID) -> String { boards + "/" + id.uuidString.lowercased() }
 
     /// Schedule writes carry the exact latest revision the owner reviewed.
-    static func schedule(_ detail: Detail, enabled: Bool, mode: Schedule.Mode?) -> (path: String, body: [String: Any])? {
+    static func schedule(_ detail: Detail, enabled: Bool, mode: Schedule.Mode?, endDate: Date?) -> (path: String, body: [String: Any])? {
         guard let head = detail.ownerHead, enabled != detail.schedule.enabled else { return nil }
         var body: [String: Any] = ["enabled": enabled, "revisionId": head.id.uuidString.lowercased()]
-        if enabled, let mode { body["mode"] = mode.rawValue }
+        if enabled {
+            guard detail.schedule.supportsEndDate, let mode, let endDate else { return nil }
+            body["mode"] = mode.rawValue
+            let format = Date.ISO8601FormatStyle(timeZone: .gmt).year().month().day().dateSeparator(.dash)
+            body["endDate"] = endDate.formatted(format)
+        }
         return (board(detail.board.id) + "/schedule", body)
     }
 
@@ -179,6 +193,7 @@ enum GridProjectsAPI {
         case stale
         case denied
         case invalidReader
+        case invalidSchedule
 
         var errorDescription: String? {
             switch self {
@@ -186,6 +201,7 @@ enum GridProjectsAPI {
             case .stale: return "A newer revision exists. Refresh the project before making changes."
             case .denied: return "Project access is unavailable. Refresh after signing in to the Grid."
             case .invalidReader: return "The Grid did not accept this reader. Check the human DID."
+            case .invalidSchedule: return "Choose a final date on or after today in UTC."
             }
         }
     }
@@ -194,6 +210,23 @@ enum GridProjectsAPI {
         func urlSession(_ session: URLSession, task: URLSessionTask,
                         willPerformHTTPRedirection response: HTTPURLResponse,
                         newRequest request: URLRequest) async -> URLRequest? { nil }
+    }
+}
+
+extension GridProjectsAPI.Schedule {
+    private enum CodingKeys: String, CodingKey {
+        case enabled, mode, nextRun, lastRun, result, endDate
+    }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        enabled = try values.decode(Bool.self, forKey: .enabled)
+        mode = try values.decodeIfPresent(String.self, forKey: .mode)
+        nextRun = try values.decodeIfPresent(String.self, forKey: .nextRun)
+        lastRun = try values.decodeIfPresent(String.self, forKey: .lastRun)
+        result = try values.decodeIfPresent(Result.self, forKey: .result)
+        endDate = try values.decodeIfPresent(String.self, forKey: .endDate)
+        supportsEndDate = values.contains(.endDate)
     }
 }
 
@@ -211,6 +244,7 @@ private struct GridProjectsSessionPane: View {
     @State private var nous = ""
     @State private var question = ""
     @State private var reader = ""
+    @State private var reviewEndDate = GridProjectsAPI.Schedule.suggestedEndDate
 
     var body: some View {
         HStack(spacing: 0) {
@@ -299,6 +333,7 @@ private struct GridProjectsSessionPane: View {
                     Text(detail.schedule.enabled ? "Active" : "Off")
                     if let next = detail.schedule.nextRun { LabeledContent("Next run", value: next) }
                     if let last = detail.schedule.lastRun { LabeledContent("Last run", value: last) }
+                    if let endDate = detail.schedule.endDate { LabeledContent("Scheduled final date (UTC)", value: endDate) }
                     if let result = detail.schedule.result, let head = detail.revisions.first {
                         review(result, revision: head)
                     }
@@ -309,13 +344,21 @@ private struct GridProjectsSessionPane: View {
                     if detail.board.owner {
                         if detail.schedule.enabled {
                             Button("Stop weekly review") { Task { await changeSchedule(detail, enabled: false) } }
-                        } else {
+                        } else if detail.schedule.supportsEndDate {
+                            let calendar = GridProjectsAPI.Schedule.utcCalendar
+                            DatePicker("Final date (UTC)", selection: $reviewEndDate,
+                                       in: calendar.startOfDay(for: .now)..., displayedComponents: .date)
+                                .environment(\.calendar, calendar)
+                                .environment(\.timeZone, calendar.timeZone)
                             Button("Review saved readings weekly") { Task { await changeSchedule(detail, enabled: true, mode: .saved) } }
                             if index?.nous.contains(detail.board.nousDid) == true {
                                 Button("Start weekly Nous EIA research") { Task { await changeSchedule(detail, enabled: true, mode: .nousEIA) } }
                                 Text("This lets the assigned Nous save a private revision when the readings change.")
                                     .foregroundStyle(.secondary)
                             }
+                        } else {
+                            Text("This Grid needs an update before you can start a weekly review.")
+                                .foregroundStyle(.secondary)
                         }
                     }
                 }
@@ -438,6 +481,7 @@ private struct GridProjectsSessionPane: View {
         case 409: throw GridProjectsAPI.Failure.stale
         case 401, 403, 404: throw GridProjectsAPI.Failure.denied
         case 400 where path.hasSuffix("/readers"): throw GridProjectsAPI.Failure.invalidReader
+        case 400 where path.hasSuffix("/schedule"): throw GridProjectsAPI.Failure.invalidSchedule
         default: throw GridProjectsAPI.Failure.unavailable
         }
     }
@@ -446,6 +490,9 @@ private struct GridProjectsSessionPane: View {
         let list: GridProjectsAPI.Index = try await request("GET", GridProjectsAPI.boards)
         if let target = list.boards.first(where: { $0.id == id }) ?? list.boards.first {
             let data: GridProjectsAPI.Detail = try await request("GET", GridProjectsAPI.board(target.id))
+            if detail?.board.id != data.board.id || reviewEndDate < GridProjectsAPI.Schedule.utcCalendar.startOfDay(for: .now) {
+                reviewEndDate = GridProjectsAPI.Schedule.suggestedEndDate
+            }
             detail = data
             selectedRevision = data.revisions.first?.id
         } else {
@@ -479,7 +526,7 @@ private struct GridProjectsSessionPane: View {
     }
 
     private func changeSchedule(_ detail: GridProjectsAPI.Detail, enabled: Bool, mode: GridProjectsAPI.Schedule.Mode? = nil) async {
-        guard let update = GridProjectsAPI.schedule(detail, enabled: enabled, mode: mode) else { return }
+        guard let update = GridProjectsAPI.schedule(detail, enabled: enabled, mode: mode, endDate: reviewEndDate) else { return }
         await run {
             let change: GridProjectsAPI.Changed = try await request("POST", update.path, body: update.body)
             guard change.ok else { throw GridProjectsAPI.Failure.unavailable }

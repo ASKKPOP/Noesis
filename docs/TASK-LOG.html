@@ -52,6 +52,16 @@
 <body>
 <div class="wrap">
 <section>
+  <h2>12 December 2026 · Final dates for weekly energy reviews</h2>
+  <p>Class A. The owner chooses the final UTC date in Desktop Projects. Both weekly modes keep the last result after the schedule closes.</p>
+  <table><thead><tr><th>Property</th><th>TLC bounds and states</th><th>Lean theorem</th><th>Generated cases × seeds</th><th>Mutation evidence</th></tr></thead><tbody>
+    <tr><td>P-GEND-01</td><td rowspan="3">8 clock steps, 2 workers and 9 choices for the cutoff. Each of two runs explored 17,972 distinct states from 79,805 generated.</td><td><code>accepted_in_window</code></td><td>1,000 stateful and 1,000 UTC boundary cases per seed, 240821 and 240822.</td><td>Removing the cutoff violated the TLC receipt invariant, failed the Lean proof and allowed an expired submission in the real MySQL API test.</td></tr>
+    <tr><td>P-GEND-02</td><td><code>accepted_advances</code></td><td>1,000 stateful cases × 2.</td><td rowspan="2">The stateful tests exercise both review modes, retry the same slot and compare the next slot with an independent calendar calculation.</td></tr>
+    <tr><td>P-GEND-03</td><td><code>legacy_cadence</code>, <code>legacy_repeat_preserves_bound</code>, <code>legacy_retry_keeps_closed</code></td><td>1,000 stateful cases × 2.</td></tr>
+  </tbody></table>
+  <p>The Brain integration test caught a fetch from an expired listing before the fix. Two Mac test runs exercised UTC serialization across time zones. Pilot trials on the packaged Mac app and cost calibration remain part of the broader autonomy rollout.</p>
+</section>
+<section>
   <h2>12 December 2026 · My Nous toolbar navigation</h2>
   <p>Class A. The eight toolbar destinations offer Back to My Nous. Activity and registration has one overview entry, and Brain controls appear once on the overview and on Brain Process.</p>
   <table><thead><tr><th>Property</th><th>TLC bounds and states</th><th>Lean theorem</th><th>Generated sequences × seeds</th><th>Mutations caught</th></tr></thead><tbody>

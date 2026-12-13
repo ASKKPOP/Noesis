@@ -1,5 +1,5 @@
 import { parseSave } from './project-boards.js';
-import { dueReview, type ResearchMode } from './project-schedule.js';
+import { planDueReview, type ResearchMode } from './project-schedule.js';
 
 export const eiaSeries = 'CISO · EIA-930 demand (MW) · UTC hour ending';
 
@@ -35,11 +35,12 @@ export function parseEiaSubmission(value: unknown, now: number): EiaSubmission |
 }
 
 export function decideEiaRun(
-    schedule: { mode: ResearchMode; grantId: string | null; active: boolean; nextRun: string | null; revisionId: string; previousStartUtc?: string },
+    schedule: { mode: ResearchMode; grantId: string | null; active: boolean; nextRun: string | null; endDate: string | null;
+        revisionId: string; previousStartUtc?: string },
     input: Pick<EiaSubmission, 'grantId' | 'parentId' | 'nextRun' | 'startUtc'>,
     now: number,
-): string | null {
+) {
     if (schedule.mode !== 'nous_eia' || schedule.grantId !== input.grantId || schedule.nextRun !== input.nextRun || schedule.revisionId !== input.parentId
         || (schedule.previousStartUtc !== undefined && input.startUtc < schedule.previousStartUtc)) return null;
-    return dueReview(schedule.nextRun, schedule.active, now);
+    return planDueReview(schedule.nextRun, schedule.active, now, schedule.endDate);
 }

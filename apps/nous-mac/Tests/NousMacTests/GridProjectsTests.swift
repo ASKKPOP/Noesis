@@ -7,6 +7,7 @@ final class GridProjectsTests: XCTestCase {
     // P-DESKTOPPROJECT-01: scope every private mutation to the displayed owner and revision.
     func testP_DESKTOPPROJECT_01_scheduleOnlyPostsAnOwnersCurrentRevision() throws {
         var rng = ConnectorsTests.Gen(state: seed)
+        let utc = ISO8601DateFormatter()
         print("GRID_PROJECT_SEED=\(seed) cases=1000")
         for _ in 0..<1000 {
             let boardID = projectID(rng.next())
@@ -16,22 +17,28 @@ final class GridProjectsTests: XCTestCase {
             let active = rng.int(2) == 0
             let enabled = rng.int(2) == 0
             let mode: GridProjectsAPI.Schedule.Mode = rng.int(2) == 0 ? .saved : .nousEIA
+            let supportsEndDate = rng.int(2) == 0
+            let endDate = String(format: "2028-%02d-%02d", 1 + rng.int(12), 1 + rng.int(28))
+            let midnight = try XCTUnwrap(utc.date(from: endDate + "T00:00:00Z"))
+            let selectedDate = rng.int(2) == 0 ? nil : midnight.addingTimeInterval(Double(rng.int(86_400)))
             let detail = GridProjectsAPI.Detail(
                 board: .init(id: boardID, owner: owner, nousDid: "", savedAt: "", revisionId: revisionID),
                 revisions: [.init(revisionId: latestID, savedAt: "", authorDid: "", sourceUrl: "", series: "",
                                   startUtc: "", values: [], isSimulation: false, nextQuestion: "", hash: "")],
-                schedule: .init(enabled: active, mode: nil, nextRun: nil, lastRun: nil, result: nil),
+                schedule: .init(enabled: active, mode: nil, nextRun: nil, lastRun: nil, result: nil,
+                                endDate: nil, supportsEndDate: supportsEndDate),
                 readers: []
             )
 
-            let request = GridProjectsAPI.schedule(detail, enabled: enabled, mode: mode)
-            if owner && latestID == revisionID && enabled != active {
+            let request = GridProjectsAPI.schedule(detail, enabled: enabled, mode: mode, endDate: selectedDate)
+            if owner && latestID == revisionID && enabled != active && (!enabled || (supportsEndDate && selectedDate != nil)) {
                 let update = try XCTUnwrap(request)
                 XCTAssertEqual(update.path, "/api/v1/portal/project-boards/\(boardID.uuidString.lowercased())/schedule")
                 XCTAssertEqual(update.body["revisionId"] as? String, revisionID.uuidString.lowercased())
                 XCTAssertEqual(update.body["enabled"] as? Bool, enabled)
                 XCTAssertEqual(update.body["mode"] as? String, enabled ? mode.rawValue : nil)
-                XCTAssertEqual(update.body.count, enabled ? 3 : 2)
+                XCTAssertEqual(update.body["endDate"] as? String, enabled ? endDate : nil)
+                XCTAssertEqual(update.body.count, enabled ? 4 : 2)
             } else {
                 XCTAssertNil(request)
             }
@@ -63,6 +70,26 @@ final class GridProjectsTests: XCTestCase {
                 XCTAssertNil(revision)
             }
         }
+    }
+
+    func testWeeklyReviewSupportFollowsTheGridResponse() throws {
+        let decoder = JSONDecoder()
+        func schedule(_ json: String) throws -> GridProjectsAPI.Schedule {
+            try decoder.decode(GridProjectsAPI.Schedule.self, from: Data(json.utf8))
+        }
+        let oldGrid = try schedule(#"{"enabled":true,"mode":"saved"}"#)
+        XCTAssertTrue(oldGrid.enabled)
+        XCTAssertFalse(oldGrid.supportsEndDate)
+        XCTAssertNil(oldGrid.endDate)
+
+        let inactive = try schedule(#"{"enabled":false,"endDate":null}"#)
+        XCTAssertTrue(inactive.supportsEndDate)
+        XCTAssertNil(inactive.endDate)
+
+        let finished = try schedule(#"{"enabled":false,"mode":"nous_eia","endDate":"2028-02-29"}"#)
+        XCTAssertTrue(finished.supportsEndDate)
+        XCTAssertFalse(finished.enabled)
+        XCTAssertEqual(finished.endDate, "2028-02-29")
     }
 
     // P-DESKTOPPROJECT-02: invalid evidence cannot build a save payload.

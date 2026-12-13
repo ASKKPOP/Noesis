@@ -49,6 +49,7 @@ struct Board {
 struct Schedule {
     mode: String,
     next_run: Option<String>,
+    end_date: Option<String>,
     grant_id: Option<String>,
 }
 
@@ -91,12 +92,24 @@ fn canonical_deadline(value: &str) -> bool {
         && noesis_brain::isotime::read_back(value).is_some()
 }
 
+fn current_stamp() -> Option<String> {
+    let system = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()?;
+    let millis = system.subsec_millis();
+    let stamp = noesis_brain::isotime::utc_isoformat(system.as_secs() as i64, 0);
+    Some(format!("{}.{millis:03}Z", stamp.strip_suffix("+00:00")?))
+}
+
 fn due(board: &Board, now: &str) -> bool {
     uuid(&board.id)
         && uuid(&board.revision_id)
         && board.schedule.as_ref().is_some_and(|schedule| {
             schedule.mode == "nous_eia"
                 && schedule.grant_id.as_deref().is_some_and(uuid)
+                && schedule.end_date.as_deref().is_none_or(|end| {
+                    canonical_deadline(&format!("{end}T00:00:00.000Z")) && &now[..10] <= end
+                })
                 && schedule
                     .next_run
                     .as_deref()
@@ -194,12 +207,7 @@ impl Brain {
             .await
             .ok()?;
         let list: BoardList = bounded_json(list, 512 * 1024).await?;
-        let system = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .ok()?;
-        let micros = system.as_millis() % 1000;
-        let stamp = noesis_brain::isotime::utc_isoformat(system.as_secs() as i64, 0);
-        let now = format!("{}.{micros:03}Z", stamp.strip_suffix("+00:00")?);
+        let now = current_stamp()?;
         let mut boards: Vec<_> = list
             .boards
             .into_iter()
@@ -245,6 +253,9 @@ impl Brain {
                 .body(body);
             if !current() {
                 break;
+            }
+            if !due(board, &current_stamp()?) {
+                continue;
             }
             let _ = request.send().await;
             cursor = Some(board.id.clone());
@@ -308,6 +319,7 @@ mod tests {
     enum Fault {
         None,
         NoAccess,
+        Expired,
         InvalidReadings,
         PausedDuringFetch,
         Redirected,
@@ -327,6 +339,7 @@ mod tests {
         for fault in [
             Fault::None,
             Fault::NoAccess,
+            Fault::Expired,
             Fault::InvalidReadings,
             Fault::PausedDuringFetch,
             Fault::Redirected,
@@ -351,7 +364,8 @@ mod tests {
                 |State(state): State<Arc<Fixture>>, headers: HeaderMap| async move {
                     assert!(headers["authorization"].to_str().unwrap().starts_with("Bearer "));
                     let body = json!({"boards":[{"id":ID,"revisionId":REVISION,"schedule":{
-                        "mode":"nous_eia","nextRun":DUE,"grantId":GRANT
+                        "mode":"nous_eia","nextRun":DUE,"grantId":GRANT,
+                        "endDate": if state.fault == Fault::Expired { Some("2026-11-12") } else { None }
                     }}]});
                     let code = if state.fault == Fault::NoAccess { StatusCode::FORBIDDEN } else { StatusCode::OK };
                     (code, body.to_string())
@@ -408,7 +422,7 @@ mod tests {
             );
             assert_eq!(
                 state.downloads.load(Ordering::Relaxed),
-                usize::from(fault != Fault::NoAccess)
+                usize::from(!matches!(fault, Fault::NoAccess | Fault::Expired))
             );
             assert_eq!(state.redirects.load(Ordering::Relaxed), 0);
             server.abort();

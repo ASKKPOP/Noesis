@@ -4,6 +4,8 @@
 
 [Visual design](../docs/reports/nous-goal-autonomy-2026-12-11.html). The Mac settings and Activity view use per-Nous authority. The configured loop persists multi-step local plans and checks ordered Grid visits against live reachability. Owners can declare a public topic, enabling a bounded research job that compares cited source excerpts. A Nous can select an available peer, recover an uncertain invitation, and own a versioned Grid clock Work Card through independent verification. Use packaged-client pilots to calibrate cost and latency and exercise signed-in scenarios.
 
+The first bounded recurring workflow is the private Genesis EIA board. Both weekly review modes accept an inclusive UTC final date and skip expired runs after downtime. The next scope is reusable recurring plans for other tasks and packaged-client pilots across the three modes.
+
 ## Overview
 
 v2.6 Resilience & Observability shipped 2026-05-25 (5 phases + 2 followups, allowlist 53 → 56). The audit pipeline now persists, `/health/detailed` is live, `portal.auth.*` producers light up `/users` + `/humans` histories, and Steward `/system` surfaces the pipeline health end-to-end.
