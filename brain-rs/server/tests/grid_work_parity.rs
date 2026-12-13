@@ -27,6 +27,7 @@ use noesis_brain_server::tool_loop::{FixedTools, ToolSet};
 use rusqlite::types::ValueRef;
 use rusqlite::Connection;
 use serde_json::{json, Value as J};
+use sha2::{Digest, Sha256};
 use stub::{from_json, mask_now};
 
 const WORKS: &str = "/api/v1/works";
@@ -315,6 +316,9 @@ const JOINED_WORK_ID: &str = "00000000-0000-4000-8000-000000000002";
 enum Evidence {
     Readable,
     Long,
+    EmptyObject,
+    EmptyList,
+    EmptyLibrary,
     Unavailable,
     Denied,
     Error,
@@ -365,6 +369,29 @@ struct JoinedWorkObservation {
     offered_a_write: bool,
 }
 
+fn evidence_reply(evidence: Evidence, testing: bool) -> (u16, String) {
+    match evidence {
+        Evidence::Readable | Evidence::Long => {
+            let data = if evidence == Evidence::Long {
+                json!({"source":"joined Grid", "document":"a".repeat(8100)})
+            } else {
+                json!({"source":"joined Grid"})
+            };
+            let reply = if testing { json!({"environments":[data]}) } else { json!({"count":1,"entries":[data]}) };
+            (200, reply.to_string())
+        }
+        Evidence::EmptyObject => (200, "{}".into()),
+        Evidence::EmptyList => (200, "[]".into()),
+        Evidence::EmptyLibrary => (200, r#"{"count":0,"entries":[]}"#.into()),
+        Evidence::Unavailable => (503, r#"{"error":"unavailable"}"#.into()),
+        Evidence::Denied => (200, r#"{"denied":true}"#.into()),
+        Evidence::Error => (200, r#"{"error":"unavailable"}"#.into()),
+        Evidence::NotOk => (200, r#"{"ok":false}"#.into()),
+        Evidence::Malformed => (200, "<html>unavailable</html>".into()),
+        Evidence::Redirect => (302, String::new()),
+    }
+}
+
 async fn observe_joined_work(trial: &Trial) -> JoinedWorkObservation {
     let civic_did = "did:civic:genesis:0007";
     let ollama = |message: J| json!({"status":200,"body":json!({"done":true,"message":message}).to_string()});
@@ -381,7 +408,8 @@ async fn observe_joined_work(trial: &Trial) -> JoinedWorkObservation {
         Model::Invent => None,
     };
     if let Some(name) = tool {
-        turns.push(ollama(json!({"role":"assistant","tool_calls":[{"function":{"name":name,"arguments":{}}}]})));
+        let args = if trial.testing { json!({}) } else { json!({"search":"fixture words not for the citation"}) };
+        turns.push(ollama(json!({"role":"assistant","tool_calls":[{"function":{"name":name,"arguments":args}}]})));
     }
     turns.push(ollama(json!({"role":"assistant","content":content})));
     let (status, id, version) = match trial.receipt {
@@ -390,16 +418,7 @@ async fn observe_joined_work(trial: &Trial) -> JoinedWorkObservation {
         Receipt::OldVersion => (200, JOINED_WORK_ID, 3),
         Receipt::Conflict => (409, JOINED_WORK_ID, 4),
     };
-    let evidence = match trial.evidence {
-        Evidence::Readable => (200, r#"{"source":"joined Grid"}"#.into()),
-        Evidence::Long => (200, json!({"source":"joined Grid", "document":"a".repeat(8100)}).to_string()),
-        Evidence::Unavailable => (503, r#"{"error":"unavailable"}"#.into()),
-        Evidence::Denied => (200, r#"{"denied":true}"#.into()),
-        Evidence::Error => (200, r#"{"error":"unavailable"}"#.into()),
-        Evidence::NotOk => (200, r#"{"ok":false}"#.into()),
-        Evidence::Malformed => (200, "<html>unavailable</html>".into()),
-        Evidence::Redirect => (302, String::new()),
-    };
+    let evidence = evidence_reply(trial.evidence, trial.testing);
     let draft_gate = trial.pause_during_draft.then(|| Arc::new(DraftGate::default()));
     let world = Arc::new(Mutex::new(World {
         clock: (200, r#"{"tick":25,"epoch":0,"tickRateMs":30000}"#.into()),
@@ -479,16 +498,22 @@ async fn observe_joined_work(trial: &Trial) -> JoinedWorkObservation {
     observed
 }
 
-fn expected_joined_post(testing: bool) -> String {
-    if testing {
-        format!(r#"/api/v1/works/{JOINED_WORK_ID}/test {{"version":3,"check":1,"passed":true,"evidence":"I recorded the joined Grid source."}}"#)
+fn expected_joined_post(testing: bool, evidence: Evidence) -> String {
+    let path = if testing { "/api/v1/physics/environments" } else { "/api/v1/library/entries" };
+    let digest = format!("{:x}", Sha256::digest(evidence_reply(evidence, testing).1.as_bytes()));
+    let text = format!("I recorded the joined Grid source.\nJoined Grid references:\n{path} (SHA-256 prefix {})", &digest[..16]);
+    let (stage, body) = if testing {
+        ("test", json!({"version":3,"check":1,"passed":true,"evidence":text}))
     } else {
-        format!(r#"/api/v1/works/{JOINED_WORK_ID}/build {{"version":3,"step":1,"note":"I recorded the joined Grid source."}}"#)
-    }
+        ("build", json!({"version":3,"step":1,"note":text}))
+    };
+    format!("/api/v1/works/{JOINED_WORK_ID}/{stage} {body}")
 }
 
 // P-JOINWORK-01 / P-JOINWORK-02: without a local connector, follow the joined Grid's
 // Work Card and evidence, then write one versioned step to that same Grid.
+// The joined legacy Build with readable evidence and a matching receipt is also
+// the minimized missing-reference mutant counterexample from seed 921731.
 #[tokio::test]
 async fn joined_grid_work_builds_without_a_local_connector() {
     for mode in [Automation::Legacy, Automation::Automatic] {
@@ -497,7 +522,7 @@ async fn joined_grid_work_builds_without_a_local_connector() {
             evidence: Evidence::Readable, receipt: Receipt::Matching, pause_during_draft: false,
         }).await;
         assert_eq!(observed.reads, 1);
-        assert_eq!(observed.posts, vec![expected_joined_post(false)]);
+        assert_eq!(observed.posts, vec![expected_joined_post(false, Evidence::Readable)]);
         assert!(observed.waits.is_empty());
         assert!(!observed.offered_a_write);
     }
@@ -529,12 +554,12 @@ async fn joined_grid_work_rejects_model_mutations_and_mismatched_receipts() {
     trial.model = Model::Read;
     trial.receipt = Receipt::WrongCard;
     let rejected_receipt = observe_joined_work(&trial).await;
-    assert_eq!(rejected_receipt.posts, vec![expected_joined_post(false)]);
+    assert_eq!(rejected_receipt.posts, vec![expected_joined_post(false, Evidence::Readable)]);
     assert_eq!(rejected_receipt.waits, vec![(JOINED_WORK_ID.into(), 145)]);
 }
 
-// P-JOINWORK-01 and P-JOINWORK-02 exercise the real sequence of reading a Work Card, preparing a
-// Build/Test draft from Grid evidence, posting a versioned step, and applying the receipt.
+// P-JOINWORK-01, P-JOINWORK-02 and P-JOINWORK-03 exercise the real sequence of reading a Work Card,
+// preparing a draft from Grid evidence, posting a versioned and cited step, and applying the receipt.
 #[test]
 fn joined_grid_work_evidence_and_receipt_properties() {
     let seed = std::env::var("PBT_SEED").ok().and_then(|s| s.parse::<u64>().ok()).unwrap_or(921_731);
@@ -550,7 +575,7 @@ fn joined_grid_work_evidence_and_receipt_properties() {
     runner.run(&(
         any::<bool>(), any::<bool>(),
         prop::sample::select(vec![Automation::Legacy, Automation::Automatic, Automation::Confirm, Automation::Orders, Automation::Paused]),
-        prop::sample::select(vec![Evidence::Readable, Evidence::Long, Evidence::Unavailable, Evidence::Denied, Evidence::Error, Evidence::NotOk, Evidence::Malformed, Evidence::Redirect]),
+        prop::sample::select(vec![Evidence::Readable, Evidence::Long, Evidence::EmptyObject, Evidence::EmptyList, Evidence::EmptyLibrary, Evidence::Unavailable, Evidence::Denied, Evidence::Error, Evidence::NotOk, Evidence::Malformed, Evidence::Redirect]),
         prop::sample::select(vec![Model::Read, Model::TryWriting, Model::Invent]),
         prop::sample::select(vec![Receipt::Matching, Receipt::WrongCard, Receipt::OldVersion, Receipt::Conflict]),
     ), |(joined, testing, mode, evidence, model, receipt)| {
@@ -561,7 +586,7 @@ fn joined_grid_work_evidence_and_receipt_properties() {
         let posts = reads && matches!(evidence, Evidence::Readable | Evidence::Long);
         let accepted = posts && receipt == Receipt::Matching;
         prop_assert_eq!(observed.reads, usize::from(reads));
-        prop_assert_eq!(observed.posts, posts.then(|| expected_joined_post(testing)).into_iter().collect::<Vec<_>>());
+        prop_assert_eq!(observed.posts, posts.then(|| expected_joined_post(testing, evidence)).into_iter().collect::<Vec<_>>());
         prop_assert_eq!(observed.waits, (runs && !accepted).then(|| (JOINED_WORK_ID.to_string(), 145)).into_iter().collect::<Vec<_>>());
         prop_assert!(!observed.offered_a_write);
         Ok(())

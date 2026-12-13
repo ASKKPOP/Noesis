@@ -48,6 +48,23 @@ theorem legacy_only_when_switch_off (selected legacy : Option Nat) :
     destination selected legacy false = some legacy := by
   simp [destination]
 
+-- A progress payload carries the actual reads captured for its step.
+def attachReferences (note : String) (read : List Slot) : Option (String × List Slot) :=
+  if read.isEmpty then none else some (note, read)
+
+-- P-JOINWORK-03
+theorem progress_requires_captured_reads (note sentNote : String) (read refs : List Slot)
+    (sent : attachReferences note read = some (sentNote, refs)) :
+    refs = read ∧ refs ≠ [] := by
+  cases read with
+  | nil => simp [attachReferences] at sent
+  | cons head tail =>
+    simp [attachReferences] at sent
+    refine ⟨sent.2.symm, ?_⟩
+    rw [← sent.2]
+    simp
+
+#print axioms progress_requires_captured_reads
 #print axioms post_requires_joined_read
 #print axioms receipt_requires_next_version
 #print axioms selected_grid_is_authoritative

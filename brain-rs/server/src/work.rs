@@ -10,12 +10,13 @@
 
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::Ordering;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use noesis_brain::json::{self, get, Object, Value};
 use noesis_brain::pytext::{first_chars, py_str, truthy};
 use noesis_brain::system_prompt::{build_system_prompt, SystemPromptInput};
 use noesis_brain::work_logic::{self as work, Step};
+use sha2::{Digest, Sha256};
 
 use crate::brain::Brain;
 use crate::grid::{GridLink, HttpGrid};
@@ -33,6 +34,7 @@ pub const RETRY_AFTER: i64 = 120;
 const READ_LIMIT: usize = 20;
 /// `_work_act`'s `max_iterations`.
 const ACT_TURNS: usize = 6;
+const EVIDENCE_REFS_MAX: usize = ACT_TURNS;
 
 #[derive(Clone, Copy)]
 enum WorkMode {
@@ -74,26 +76,93 @@ fn evidence_route(tool: &Value) -> bool {
 /// This new background inference path only exposes public simulation evidence.
 struct JoinedWorkReads(GridTools);
 
-struct EvidenceCaller(Arc<HttpGrid>);
+struct EvidenceCaller {
+    grid: Arc<HttpGrid>,
+    references: Arc<Mutex<Vec<String>>>,
+}
+
+fn has_evidence_record(path: &str, value: &Value) -> bool {
+    let Value::Object(fields) = value else { return false };
+    if get(fields, "denied") == Some(&Value::Bool(true))
+        || get(fields, "ok") == Some(&Value::Bool(false))
+        || !matches!(get(fields, "error"), None | Some(Value::Null))
+    {
+        return false;
+    }
+    let collection = match path {
+        "/api/v1/physics/environments" => "environments",
+        "/api/v1/grid/regions" => "regions",
+        "/api/v1/zoning/zones" => "zones",
+        "/api/v1/eais/records" => "records",
+        "/api/v1/library/entries" => "entries",
+        "/api/v1/grid/clock" => return matches!(get(fields, "tick"), Some(Value::Int(tick)) if *tick >= 0),
+        _ => {
+            let (id, actual) = if let Some(id) = path.strip_prefix("/api/v1/grid/regions/") {
+                (id, get(fields, "id"))
+            } else if let Some(id) = path.strip_prefix("/api/v1/library/entries/") {
+                let Some(Value::Object(entry)) = get(fields, "entry") else { return false };
+                (id, get(entry, "entry_id"))
+            } else {
+                return false;
+            };
+            return !id.is_empty() && matches!(actual, Some(Value::Str(actual)) if crate::grid_tools::quote(actual) == id);
+        }
+    };
+    if get(fields, "count") == Some(&Value::Int(0)) {
+        return false;
+    }
+    matches!(get(fields, collection), Some(Value::List(records))
+        if records.iter().any(|record| matches!(record, Value::Object(record) if !record.is_empty())))
+}
 
 impl GridCaller for EvidenceCaller {
     fn call(&self, request: Request) -> BoxFuture<Result<(i64, String), String>> {
-        let response = self.0.call(request);
+        let path = request.path.split(['?', '#']).next().unwrap_or_default().to_owned();
+        let references = self.references.clone();
+        let response = self.grid.call(request);
         Box::pin(async move {
             let (status, text) = response.await?;
             if !(200..300).contains(&status) {
                 return Ok((status, text));
             }
-            match json::parse(&text) {
-                Some(Value::Object(fields))
-                    if get(&fields, "denied") != Some(&Value::Bool(true))
-                        && get(&fields, "ok") != Some(&Value::Bool(false))
-                        && matches!(get(&fields, "error"), None | Some(Value::Null)) => Ok((status, text)),
-                Some(Value::List(_)) => Ok((status, text)),
-                _ => Err("The joined Grid did not return a readable evidence record.".into()),
+            if !json::parse(&text).is_some_and(|value| has_evidence_record(&path, &value)) {
+                return Err("The joined Grid did not return an evidence record for this read.".into());
             }
+            // P-JOINWORK-03: record what was really read, independent of the model's claims.
+            let digest = format!("{:x}", Sha256::digest(text.as_bytes()));
+            let reference = format!("{path} (SHA-256 prefix {})", &digest[..16]);
+            let mut refs = references.lock().unwrap_or_else(|e| e.into_inner());
+            if refs.len() < EVIDENCE_REFS_MAX && !refs.contains(&reference) {
+                refs.push(reference);
+            }
+            Ok((status, text))
         })
     }
+}
+
+fn append_references(mut body: Object, field: &str, references: Vec<String>) -> Option<Object> {
+    if references.is_empty() {
+        return Some(body);
+    }
+    let heading = "\nJoined Grid references:";
+    let mut appendix = heading.to_owned();
+    for reference in references {
+        // Grid measures bounds in UTF-16. Leave space for at least one draft character.
+        if appendix.encode_utf16().count() + reference.encode_utf16().count() + 3 <= work::FIELD_MAX {
+            appendix.push('\n');
+            appendix.push_str(&reference);
+        }
+    }
+    if appendix == heading { return None; }
+    let budget = work::FIELD_MAX - appendix.encode_utf16().count();
+    let (_, Value::Str(draft)) = body.iter_mut().find(|(key, _)| key == field)? else { return None };
+    let mut trimmed: String = draft.chars().scan(budget, |room, char| {
+        *room = room.checked_sub(char.len_utf16())?;
+        Some(char)
+    }).collect();
+    trimmed.push_str(&appendix);
+    *draft = trimmed;
+    Some(body)
 }
 
 impl ToolSet for JoinedWorkReads {
@@ -303,13 +372,13 @@ impl Brain {
         match step {
             Step::Build => {
                 let todo = work::next_plan_step(card)?;
-                let said = self.work_act(&work::prompt_for(step, fields, Some(&todo)), caller, tick, mode).await?;
-                work::build_body(todo.number, &said)
+                let (said, refs) = self.work_act(&work::prompt_for(step, fields, Some(&todo)), caller, tick, mode).await?;
+                append_references(work::build_body(todo.number, &said)?, "note", refs)
             }
             Step::Test => {
                 let check = work::next_check(card)?;
-                let said = self.work_act(&work::prompt_for(step, fields, Some(&check)), caller, tick, mode).await?;
-                work::parse_test(&said, check.number)
+                let (said, refs) = self.work_act(&work::prompt_for(step, fields, Some(&check)), caller, tick, mode).await?;
+                append_references(work::parse_test(&said, check.number)?, "evidence", refs)
             }
             _ => {
                 let said = self.work_think(&work::prompt_for(step, fields, None)).await?;
@@ -342,31 +411,33 @@ impl Brain {
         Some(self.router().generate(prompt, &options).await.ok()?.text)
     }
 
-    async fn work_act(&self, prompt: &str, caller: Option<Arc<HttpGrid>>, tick: i64, mode: WorkMode) -> Option<Value> {
+    async fn work_act(&self, prompt: &str, caller: Option<Arc<HttpGrid>>, tick: i64, mode: WorkMode) -> Option<(Value, Vec<String>)> {
         if let Some(caller) = caller {
             return self.joined_work_evidence(prompt, caller, tick, mode).await;
         }
         let tools: Arc<dyn ToolSet> = self.tools.get()?.clone();
         let tick = self.lock_mind().last_tick_seen.unwrap_or(0).max(0);
         let result = run_tools(self, self.router(), tools.as_ref(), &self.work_system(), prompt, ACT_TURNS, tick).await.ok()?;
-        Some(if truthy(Some(&result.final_text)) { result.final_text } else { Value::Str(String::new()) })
+        Some((if truthy(Some(&result.final_text)) { result.final_text } else { Value::Str(String::new()) }, Vec::new()))
     }
 
-    async fn joined_work_evidence(&self, prompt: &str, caller: Arc<HttpGrid>, tick: i64, mode: WorkMode) -> Option<Value> {
+    async fn joined_work_evidence(&self, prompt: &str, caller: Arc<HttpGrid>, tick: i64, mode: WorkMode) -> Option<(Value, Vec<String>)> {
         let request = Request { method: "GET".into(), path: CATALOG_PATH.into(), query: Vec::new(), body: None };
         let (200, response) = caller.call(request).await.ok()? else { return None };
         let Value::Object(mut catalog) = json::parse(&response)? else { return None };
         let (_, Value::List(entries)) = catalog.iter_mut().find(|(key, _)| key == "tools")? else { return None };
         entries.retain(evidence_route);
         if entries.is_empty() || !mode.active(self) { return None };
-        let evidence = Arc::new(EvidenceCaller(caller));
+        let references = Arc::new(Mutex::new(Vec::new()));
+        let evidence = Arc::new(EvidenceCaller { grid: caller, references: references.clone() });
         let reads = JoinedWorkReads(GridTools::from_catalog(&Value::Object(catalog), evidence, Arc::new(move || tick)));
-        let system = format!("{}\nUse only public evidence from the joined Grid for this step. You cannot make changes through these tools. If the requested step requires changes or cannot be completed from that evidence, answer CANNOT and state what is missing. Never report an action or result that did not happen on this Grid.", self.work_system());
+        let system = format!("{}\nUse only public evidence from the joined Grid for this step. The runner appends references for actual Grid reads. You cannot make changes through these tools. If the requested step requires changes or cannot be completed from that evidence, answer CANNOT and state what is missing. Never report an action or result that did not happen on this Grid.", self.work_system());
         let stop = || !mode.active(self);
         let hooks = RunHooks { should_stop: Some(&stop), ..RunHooks::default() };
         let prompt = prompt.replace(work::ABILITIES, "");
         let result = run_tools_with(self, self.router(), &reads, &system, &prompt, ACT_TURNS, tick, &hooks).await.ok()?;
-        (!result.stopped && !result.truncated && result.calls.iter().any(|(_, failed)| !failed)).then_some(result.final_text)
+        let refs = std::mem::take(&mut *references.lock().unwrap_or_else(|e| e.into_inner()));
+        (!result.stopped && !result.truncated && !refs.is_empty()).then_some((result.final_text, refs))
     }
 }
 
@@ -403,4 +474,20 @@ async fn work_cards(link: &GridLink, caller: Option<&HttpGrid>) -> Vec<Value> {
         }
     }
     cards
+}
+
+#[cfg(test)]
+mod reference_tests {
+    use super::*;
+
+    #[test]
+    fn joined_work_reference_fits_the_grid_utf16_bound() {
+        let reference = "/api/v1/library/entries/another (SHA-256 prefix bca0f0e0dfaa1111)";
+        let long_draft = vec![("note".into(), Value::Str("🌱".repeat(work::FIELD_MAX)))];
+        let delivered = append_references(long_draft, "note", vec![reference.into()]).unwrap();
+        let Some(Value::Str(note)) = get(&delivered, "note") else { panic!("Build note") };
+        assert!(note.starts_with('🌱'));
+        assert!(note.ends_with(reference));
+        assert!(note.encode_utf16().count() <= work::FIELD_MAX);
+    }
 }
