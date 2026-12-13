@@ -44,7 +44,8 @@ export function registerMobilityRoutes(app: FastifyInstance, services: GridServi
             if (!(await new NousSponsorStore(pool).owns(grid, operator, nousDid))) return reply.code(403).send({ error: 'not_your_nous' });
 
             const windowEnd = tick() + ADOPTION_WINDOW_TICKS;
-            await new MobilityStore(pool, audit).abandon({ gridName: grid, nousDid, operatorDid: operator, windowEndTick: windowEnd, tick: tick() });
+            const res = await new MobilityStore(pool, audit).abandon({ gridName: grid, nousDid, operatorDid: operator, windowEndTick: windowEnd, tick: tick() });
+            if (!res.ok) return reply.code(403).send({ error: res.reason });
             return reply.code(201).send({ status: 'adoption_pending', nous_did: nousDid, window_end_tick: windowEnd });
         },
     );
