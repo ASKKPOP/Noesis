@@ -22,7 +22,7 @@ struct ChatPane: View {
             VStack(spacing: 0) {
                 controlBar
                 if let detail = app.detail {
-                    detailView(detail)
+                    DesktopDetail(pane: detail)
                 } else {
                     conversation
                 }
@@ -78,45 +78,10 @@ struct ChatPane: View {
                     }
                 }.fixedSize()
             }
-            if let command = app.consent.pending {
-                HStack {
-                    Text(command == .start ? "Start the Brain and keep it running?" :
-                        "\(command.rawValue) the Brain? This interrupts active work.")
-                    Spacer()
-                    Button("Cancel") { app.consent.cancel() }
-                    Button(command.rawValue) { app.confirmProcess() }.buttonStyle(.borderedProminent)
-                }
-            } else if let command = app.executingProcess {
-                HStack {
-                    ProgressView().controlSize(.small)
-                    Text("\(command.rawValue) Brain in progress…")
-                }
-            } else if let result = app.processResult {
-                HStack {
-                    Text(result).textSelection(.enabled)
-                    Spacer()
-                    Button("Dismiss") { app.processResult = nil }
-                }
-            }
+            ProcessNotice()
         }
         .padding(.horizontal, 16).padding(.vertical, 10)
         .background(.bar)
-    }
-
-    @ViewBuilder private func detailView(_ pane: Pane) -> some View {
-        switch pane {
-        case .grid: GridAccessPane()
-        case .works: WorksPane()
-        case .memory: MemoryPane()
-        case .localAI: LocalAIPane()
-        case .logs: LogsPane()
-        case .skills: SkillsPane()
-        case .wiki: WikiPane()
-        case .connectors: ConnectorsPane()
-        case .config: ConfigPane()
-        case .myNous: MyNousPane()
-        default: EmptyView()
-        }
     }
 
     private var conversation: some View {

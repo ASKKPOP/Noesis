@@ -73,7 +73,7 @@ struct RootView: View {
         case .map: MapPane(browser: app.map)
         case .gridExplorer: GridExplorerPane()
         case .grid: GridAccessPane()
-        case .myNous: ChatPane()
+        case .myNous: MyNousHome()
         case .works: WorksPane()
         case .profile: ProfilePane()
         case .memory: MemoryPane()

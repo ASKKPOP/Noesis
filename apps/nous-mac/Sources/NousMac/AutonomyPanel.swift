@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct AutonomyPanel: View {
-    enum Surface { case settings, activity }
+    enum Surface { case settings, activity, overview }
 
     private struct Scope: Equatable {
         let did: String
@@ -44,7 +44,16 @@ struct AutonomyPanel: View {
             if let current, current == loadedScope {
                 if let snapshot {
                     if surface == .settings { settings(snapshot, scope: current) }
-                    else { activity(snapshot, scope: current) }
+                    else if surface == .overview {
+                        LabeledContent("Automation", value: snapshot.effectiveMode?.title ?? "Choose a mode")
+                        if readProblem == nil {
+                            if snapshot.status == "awaiting_approval", snapshot.proposal != nil {
+                                Button("Review pending approval") { app.openRegistration() }.buttonStyle(.link)
+                            } else {
+                                LabeledContent("Status", value: snapshot.statusLabel)
+                            }
+                        }
+                    } else { activity(snapshot, scope: current) }
                 } else if readProblem == nil {
                     ProgressView("Checking the Brain…").controlSize(.small)
                 }
