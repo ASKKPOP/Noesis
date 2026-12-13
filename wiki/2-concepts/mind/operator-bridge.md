@@ -2,7 +2,7 @@
 canonical: true
 topic: concept-operator-bridge
 status: live
-last_verified: 2026-07-24
+last_verified: 2026-12-13
 owners: [henry, claude]
 ---
 
@@ -66,6 +66,10 @@ half, now shipped safe-by-default.
   and runs **dry-run** — validating and journaling the *intended* act without
   touching the machine — until the operator arms a second explicit `sim_use_live`
   switch.
+- **Bounded reads.** The `notebook` provider scans only direct children of the
+  configured folder (never subdirectories or external links), caps each text read at
+  its byte limit before decoding, and bounds PDF files by on-disk size and at most 25
+  extracted pages so hostile or huge files cannot exhaust Brain memory.
 - **Privacy.** Every bridge act is recorded to a **local, append-only journal** as
   a short *digest* — never raw file contents, camera frames, keystrokes, or paths.
   Nothing leaves the Brain process; the bridge emits **no Grid events**.

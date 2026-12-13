@@ -110,10 +110,19 @@ class PeerSkillFilter:
         Returns:
             The stored Skill if accepted, or None if rejected at any gate.
         """
+        if not isinstance(payload, dict):
+            return None
         name = str(payload.get("name", "")).strip()
         description = str(payload.get("description", "")).strip()
         instructions = str(payload.get("instructions", "")).strip()
-        triggers = [str(t) for t in payload.get("triggers", []) if t]
+        raw_triggers = payload.get("triggers", [])
+        if not isinstance(raw_triggers, list):
+            logger.warning(
+                "PeerSkillFilter: rejected %r from %s — triggers must be a list",
+                name, source_did[:20],
+            )
+            return None
+        triggers = [str(t) for t in raw_triggers if t]
 
         # ── Gate 1: trust threshold ──────────────────────────────────────────
         if self._trust_fn is not None:
@@ -153,15 +162,23 @@ class PeerSkillFilter:
         # Promotion from quarantine to active SkillStore happens in on_tick() sweep.
         skill = Skill(
             name=name,
-            description=description[:200],
+            description=description,
             instructions=instructions[:MAX_INSTRUCTIONS_CHARS],
-            triggers=triggers[:20],
+            triggers=triggers,
             tags=["peer"],
             usage_count=0,
             success_rate=0.5,   # neutral prior — updated after first use
             source_did=source_did,
             peer_verified=True,  # filter has passed; mark as verified
         )
+        try:
+            skill.validate()
+        except ValueError as exc:
+            logger.warning(
+                "PeerSkillFilter: validation failed for %r from %s — %s",
+                name, source_did[:20], exc,
+            )
+            return None
         logger.info(
             "PeerSkillFilter: accepted skill %r from %s (routing to quarantine)",
             name, source_did[:20],

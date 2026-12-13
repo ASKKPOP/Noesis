@@ -7,6 +7,23 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
 
+_EPOCH_UTC = datetime.fromtimestamp(0, tz=timezone.utc)
+
+
+def _parse_skill_timestamp(raw: Any) -> datetime:
+    """Parse stored skill timestamp; fall back to UTC epoch on legacy integer ticks (P-QUARSKILL-01)."""
+    if isinstance(raw, datetime):
+        return raw
+    if isinstance(raw, str):
+        s = raw.strip()
+        if not s or s.lstrip("+-").isdigit():
+            return _EPOCH_UTC
+        try:
+            return datetime.fromisoformat(s)
+        except ValueError:
+            return _EPOCH_UTC
+    return _EPOCH_UTC
+
 
 @dataclass
 class Skill:
@@ -77,8 +94,8 @@ class Skill:
             success_rate=row["success_rate"],
             source_did=row["source_did"] if "source_did" in keys else "",
             peer_verified=bool(row["peer_verified"]) if "peer_verified" in keys else True,
-            created_at=datetime.fromisoformat(row["created_at"]),
-            last_used_at=datetime.fromisoformat(row["last_used_at"]),
+            created_at=_parse_skill_timestamp(row["created_at"]),
+            last_used_at=_parse_skill_timestamp(row["last_used_at"]),
         )
 
     def to_prompt_block(self) -> str:

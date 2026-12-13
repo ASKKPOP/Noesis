@@ -24,6 +24,13 @@ from noesis_brain.synopsis.types import SourceNote
 _TEXT_EXTS = {".txt", ".md"}
 _PDF_EXT = ".pdf"
 _ALLOWED_EXTS = _TEXT_EXTS | {_PDF_EXT}
+_MAX_PDF_PAGES = 25
+_MAX_PDF_FILE_BYTES_CAP = 10 * 1024 * 1024
+
+
+def _max_pdf_file_bytes(max_bytes: int) -> int:
+    """Upper bound on on-disk PDF size before pypdf parses xref streams (P-MEMBOUND-01)."""
+    return min(_MAX_PDF_FILE_BYTES_CAP, max(max_bytes * 16, 65_536))
 
 
 def _pdf_available() -> bool:
@@ -83,7 +90,8 @@ class NotebookProvider:
     def _read(self, path: Path) -> str:
         try:
             if path.suffix.lower() in _TEXT_EXTS:
-                data = path.read_bytes()[: self._max_bytes]
+                with path.open("rb") as f:
+                    data = f.read(self._max_bytes)
                 return data.decode("utf-8", errors="replace").strip()
             if path.suffix.lower() == _PDF_EXT:
                 return self._read_pdf(path)
@@ -95,13 +103,18 @@ class NotebookProvider:
         if not _pdf_available():
             return ""  # optional dependency absent — skip, do not raise
         try:
+            if path.stat().st_size > _max_pdf_file_bytes(self._max_bytes):
+                return ""
             import pypdf
 
             reader = pypdf.PdfReader(str(path))
             parts: list[str] = []
-            for page in reader.pages:
-                parts.append(page.extract_text() or "")
-                if sum(len(p) for p in parts) >= self._max_bytes:
+            total = 0
+            for page in reader.pages[:_MAX_PDF_PAGES]:
+                chunk = page.extract_text() or ""
+                parts.append(chunk)
+                total += len(chunk)
+                if total >= self._max_bytes:
                     break
             return "\n".join(parts).strip()[: self._max_bytes]
         except Exception:

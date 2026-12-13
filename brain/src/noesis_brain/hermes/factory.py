@@ -8,7 +8,7 @@ from typing import Any
 
 import yaml
 
-from noesis_brain.identity import nous_did_from_env
+from noesis_brain.identity import nous_did_from_env, safe_nous_socket_slug
 from noesis_brain.psyche.loader import load_psyche
 from noesis_brain.rpc.server import RPCServer
 from noesis_brain.hermes.handler import HermesBrainHandler
@@ -62,7 +62,7 @@ def create_hermes_brain_app(
         hermes_api_key=hermes_api_key,
     )
 
-    socket_path = os.path.join(socket_dir, f"noesis-nous-{nous_name}.sock")
+    socket_path = os.path.join(socket_dir, f"noesis-nous-{safe_nous_socket_slug(nous_name)}.sock")
     rpc = RPCServer(socket_path)
 
     # Register all RPC methods the Grid expects

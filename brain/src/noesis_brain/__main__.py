@@ -61,7 +61,7 @@ if TYPE_CHECKING:
     from noesis_brain.wire.client import GridWireClient
 
 
-from noesis_brain.identity import nous_did_from_env, slugify_nous_name as _slugify_nous_name
+from noesis_brain.identity import nous_did_from_env, safe_nous_socket_slug
 
 # Exit code when the Grid refuses this Nous for a reason waiting will not fix. The Mac app
 # reads it (and the GRID_REFUSED line) and does not restart the Brain. P-ENROLL-02.
@@ -450,11 +450,20 @@ def create_brain_app(
     # When unset (None), fall back to ":memory:" (ephemeral, walltime-test safe).
     if data_dir is not None:
         _data_path = Path(data_dir)
-        _data_path.mkdir(parents=True, exist_ok=True)
+        _data_path.mkdir(parents=True, exist_ok=True, mode=0o700)
+        os.chmod(_data_path, 0o700)
         _nous_db_path = str(_data_path / "nous.db")
+        _old_umask = os.umask(0o177)
+        try:
+            memory_store = MemoryStream(MemoryStore(_nous_db_path))
+        finally:
+            os.umask(_old_umask)
+        for _db_file in (_nous_db_path, f"{_nous_db_path}-wal", f"{_nous_db_path}-shm"):
+            if not os.path.islink(_db_file) and os.path.exists(_db_file):
+                os.chmod(_db_file, 0o600)
     else:
         _nous_db_path = ":memory:"
-    memory_store = MemoryStream(MemoryStore(_nous_db_path))
+        memory_store = MemoryStream(MemoryStore(_nous_db_path))
 
     # The Nous DID: NOUS_DID when set, else did:noesis:nous:<slug> (noesis_brain.identity).
     did = nous_did_from_env(nous_name)
@@ -494,8 +503,8 @@ def create_brain_app(
         nous_home=os.environ.get(NOUS_HOME_ENV, "").strip() or None,
     )
 
-    # Build RPC server
-    socket_path = os.path.join(socket_dir, f"noesis-nous-{nous_name}.sock")
+    # Build RPC server (P-RPCSOCK-01: slugify nous_name consistently)
+    socket_path = os.path.join(socket_dir, f"noesis-nous-{safe_nous_socket_slug(nous_name)}.sock")
     rpc = RPCServer(socket_path)
 
     # Register RPC methods
@@ -751,7 +760,7 @@ async def create_brain_app_from_env() -> BrainApp[Any]:
         # Phase 41 SLEEP-03: create shared WireQueue for kv_store (last_seen_tick)
         wire_queue_path = os.path.join(
             os.environ.get("SOCKET_DIR", "/tmp"),
-            f"noesis-nous-{_slugify_nous_name(nous_name)}-wire.db",
+            f"noesis-nous-{safe_nous_socket_slug(nous_name)}-wire.db",
         )
         wire_queue = WireQueue(wire_queue_path)
 

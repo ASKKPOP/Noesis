@@ -38,6 +38,8 @@ class AAUConfig:
     # ── Content limits ───────────────────────────────────────────────────────
     max_content_chars: int = 3000      # Truncate at word boundary before wiki insert
     min_content_chars: int = 80        # Reject pages shorter than this
+    max_fetch_bytes: int = 2 * 1024 * 1024   # Hard streaming byte cap (2 MiB) for web fetches
+    max_robots_bytes: int = 64 * 1024        # Hard streaming byte cap (64 KiB) for robots.txt
 
     # ── Security ─────────────────────────────────────────────────────────────
     # SSRF: block private/loopback addresses (checked in fetcher)
