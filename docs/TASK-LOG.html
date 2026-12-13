@@ -52,6 +52,18 @@
 <body>
 <div class="wrap">
 <section>
+  <h2>13 December 2026 · D-V3-28 Type Mobility B→A irreversibility fix &amp; Triple Verification (P-MOBILITY-01..06)</h2>
+  <p>Class A (correctness-critical, 10 seeds). Fixed the constitutional <code>D-V3-28</code> bug in <code>grid/src/mobility/mobility-store.ts</code> and <code>grid/src/api/routes/mobility.ts</code> where <code>convertToTypeB()</code> left the old owner's row in <code>nous_sponsors</code> and <code>abandon()</code> overwrote <code>status = 'converted'</code> back to <code>'adoption_pending'</code> via <code>ON DUPLICATE KEY UPDATE</code>. <code>convertToTypeB()</code> now atomically deletes <code>nous_sponsors</code> alongside setting <code>status = 'converted'</code>, and <code>abandon()</code> refuses <code>status === 'converted'</code> with <code>{ ok: false, reason: 'forbidden_in_v3.0' }</code> (HTTP <code>403</code>) plus SQL-level <code>IF(status = 'converted', ...)</code> defense-in-depth.</p>
+  <table><thead><tr><th>Property</th><th>TLC bounds and states</th><th>Lean theorem</th><th>Generated sequences × seeds</th><th>Mutation caught (V-6)</th></tr></thead><tbody>
+    <tr><td>P-MOBILITY-01</td><td rowspan="6">2 humans, <code>WindowLen = 1</code>, <code>MaxSteps = 7</code>, <code>MaxTick = 5</code> (with <code>Done</code>, no <code>-deadlock</code>). 12,512 generated / 1,641 distinct states, depth 8, twice.</td><td><code>converted_absorbing_trace</code>, <code>converted_refuses_storeAbandon_and_adopt</code></td><td rowspan="6">1,000 stateful store+audit sequences + 1,000 Fastify HTTP route scenarios × 10 seeds (<code>20261213..20261222</code>) + post-conversion <code>abandon()</code> regression test.</td><td>Removing <code>abandon()</code> refusal failed <code>mobility.property.test.ts</code> (shrunk 4-step counterexample in 93 tests) and the regression test.</td></tr>
+    <tr><td>P-MOBILITY-02</td><td><code>convert_severs_sponsor</code>, <code>converted_iff_no_sponsor</code></td><td>Omitting <code>sponsors' = {}</code> in TLC violated <code>InvConvertedHasNoSponsor</code> (5-state trace); omitting <code>sponsor := none</code> in Lean failed <code>convert_severs_sponsor</code> and <code>wellFormed_step</code>.</td></tr>
+    <tr><td>P-MOBILITY-03</td><td><code>window_mutually_exclusive</code>, <code>adopt_succeeds_iff_pending_in_window</code></td><td>Boundary ticks (<code>tick &lt;= windowEnd</code> vs <code>tick &gt; windowEnd</code>) checked exhaustively in TLC, Lean, and 10-seed PBT.</td></tr>
+    <tr><td>P-MOBILITY-04</td><td><code>adopt_transfers_ownership</code></td><td>Atomic ownership transfer and re-abandonment verified across all 10 seeds.</td></tr>
+    <tr><td>P-MOBILITY-05</td><td><code>auth_gates_enforced</code></td><td>Route auth matrix (<code>401</code> / <code>403</code> / <code>409</code> / <code>410</code> / <code>201</code>) checked over real <code>registerMobilityRoutes</code> × 10 seeds.</td></tr>
+    <tr><td>P-MOBILITY-06</td><td><code>audit_integrity_trace</code></td><td>Audit event counts and zero raw-DID leakage checked on every step of every generated trace.</td></tr>
+  </tbody></table>
+</section>
+<section>
   <h2>12 December 2026 · Joined Grid Work Card evidence</h2>
   <p>Class A. Grid Access controls the Brain's destination. Grid-only Build and Test accept public evidence from that Grid and record a versioned receipt on the same card.</p>
   <table><thead><tr><th>Property</th><th>TLC bounds and states</th><th>Lean theorem</th><th>Generated sequences</th><th>Mutation caught</th></tr></thead><tbody>
