@@ -52,6 +52,19 @@
 <body>
 <div class="wrap">
 <section>
+  <h2>13 December 2026 · Civic Duty Standing, Dual-Rail Settlement &amp; Access Gate</h2>
+  <p>Class A (correctness-critical, 10 seeds). Triple-verified <code>CivicDueStore</code>, <code>civicDutyDenies</code> / <code>CIVIC_DUTY_OPEN_ROUTES</code>, and <code>civic-due-driver</code> across <code>P-CIVICDUTY-01..06</code> (D-MONEY-08, D-MONEY-10, D-V3-36).</p>
+  <table><thead><tr><th>Property</th><th>TLC bounds and states</th><th>Lean theorem</th><th>Generated cases &times; seeds</th><th>Mutation caught</th></tr></thead><tbody>
+    <tr><td>P-CIVICDUTY-01</td><td rowspan="6">2 periods, InitWei=2, InitCredit=2, AmtWei=1, AmtCredit=1, MaxSteps=5, stuttering <code>Done</code> (no <code>-deadlock</code>). 130,489 generated, 4,658 distinct states, depth 6 in each of 2 runs.</td><td><code>settle_once_pay_wei</code>, <code>settle_once_pay_credit</code>, <code>settle_once_delinquent</code></td><td>1,000 &times; 10 seeds (2026121301&ndash;2026121310)</td><td rowspan="6">TLC: dropping <code>isOpenRoute</code> exemption in <code>GateCheck</code> violated <code>InvNoDeadlockGate</code> (exit 12). Lean: returning <code>true</code> on <code>standingResult = none</code> failed <code>gate_fail_open_on_db_error</code> and <code>gate_denies_iff</code>. fast-check: skipping the open-due check in <code>CivicDueStore.standing()</code> failed <code>P-CIVICDUTY-03</code> on test 1 (shrunk to <code>[["delinquent"],"wei"]</code>). All 3 mutations reverted cleanly.</td></tr>
+    <tr><td>P-CIVICDUTY-02</td><td><code>pay_wei_conserves_total</code>, <code>pay_credit_conserves_wei</code>, <code>pay_wei_fails_insufficient</code></td><td>1,000 &times; 10 seeds (2026121301&ndash;2026121310)</td></tr>
+    <tr><td>P-CIVICDUTY-03</td><td><code>standing_denied_iff</code>, <code>standing_met_without_open</code>, <code>standing_recovery_on_newer_paid</code></td><td>1,000 &times; 10 seeds (2026121301&ndash;2026121310)</td></tr>
+    <tr><td>P-CIVICDUTY-04</td><td><code>gate_never_denies_reads</code>, <code>gate_never_denies_non_member</code>, <code>gate_never_denies_open_route</code>, <code>gate_denies_iff</code></td><td>1,000 &times; 10 seeds (2026121301&ndash;2026121310)</td></tr>
+    <tr><td>P-CIVICDUTY-05</td><td><code>gate_fail_open_on_db_error</code>, <code>driver_list_failure_sweeps_zero</code></td><td>1,000 &times; 10 seeds (2026121301&ndash;2026121310)</td></tr>
+    <tr><td>P-CIVICDUTY-06</td><td><code>human_never_duty_member</code></td><td>1,000 &times; 10 seeds (2026121301&ndash;2026121310)</td></tr>
+  </tbody></table>
+  <p>Zero bugs found in production code; existing 45 civic-duty unit/API tests and all 6 new property suites (60,000 total generated cases across 10 seeds) passed cleanly. Lean 4 built twice with standard axioms only (16 new headline theorems).</p>
+</section>
+<section>
   <h2>13 December 2026 · Type B Naturalization Ceremonies &amp; Anti-Sybil Sponsorship Bond Lifecycle (P-TYPEBREG-01..06)</h2>
   <p>Class A (correctness-critical Civic-DID issuance &amp; bond escrow, 10 seeds). Triple-Verified <code>TypeBRegistryStore</code>, <code>registry-types.ts</code>, and <code>registry-type-b.ts</code> across TLA+, Lean 4, and <code>fast-check</code>.</p>
   <table><thead><tr><th>Property</th><th>TLC bounds and states</th><th>Lean theorem</th><th>Generated cases × seeds</th><th>Mutation caught</th></tr></thead><tbody>
