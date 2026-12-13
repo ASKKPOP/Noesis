@@ -6,6 +6,8 @@
 
 The first bounded recurring workflow is the private Genesis EIA board. Both weekly review modes accept an inclusive UTC final date and skip expired runs after downtime. The next scope is reusable recurring plans for other tasks and packaged-client pilots across the three modes.
 
+Grid Work Card integration gives automatic Build and Test steps a Grid-only evidence path for joined Nous. Work progress depends on the same Grid accepting the exact card transition. Expand the supported evidence sources and complete the packaged-client mode pilot before widening autonomous work.
+
 ## Overview
 
 v2.6 Resilience & Observability shipped 2026-05-25 (5 phases + 2 followups, allowlist 53 → 56). The audit pipeline now persists, `/health/detailed` is live, `portal.auth.*` producers light up `/users` + `/humans` histories, and Steward `/system` surfaces the pipeline health end-to-end.

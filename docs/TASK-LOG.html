@@ -61,6 +61,17 @@
   <p>TLA+ and Lean verify the formal models; <code>fast-check</code> exercises the real TypeScript Grid routes, stores, and hash-chained <code>AuditChain</code>. MySQL wire transport is modeled by a faithful in-memory SQL interpreter for <code>ZoneRegistry</code> and <code>InMemoryGovBillStore</code> for <code>GovBill</code>.</p>
 </section>
 <section>
+  <h2>12 December 2026 · Joined Grid Work Card evidence</h2>
+  <p>Class A. Grid Access controls the Brain's destination. Grid-only Build and Test accept public evidence from that Grid and record a versioned receipt on the same card.</p>
+  <table><thead><tr><th>Property</th><th>TLC bounds and states</th><th>Lean theorem</th><th>Generated sequences</th><th>Mutation caught</th></tr></thead><tbody>
+    <tr><td>P-JOINROUTE-01</td><td>Two Grid addresses, legacy and inherited inputs. 99 distinct of 3,078 generated states per run, twice.</td><td><code>selected_grid_is_authoritative</code>, <code>legacy_only_when_switch_off</code></td><td>1,000 × 2. Swift seeds 610001 and 610002.</td><td>A conflicting destination failed the routing probes.</td></tr>
+    <tr><td>P-JOINWORK-01</td><td rowspan="3">Two Grids, three versions and two authority states. 228 distinct of 1,392 generated states per run, twice.</td><td><code>post_requires_joined_read</code></td><td rowspan="2">1,000 × 2. Rust seeds 921731 and 921732.</td><td>Missing evidence let a model invent a completed step.</td></tr>
+    <tr><td>P-JOINWORK-02</td><td><code>receipt_requires_next_version</code></td><td>A receipt for a different card was treated as success.</td></tr>
+    <tr><td>P-JOINWORK-03</td><td><code>progress_requires_captured_reads</code></td><td>1,000 × 2. Rust seeds 921731 and 921732.</td><td>A progress payload omitted the references it read.</td></tr>
+  </tbody></table>
+  <p>TLC and Lean rejected the corresponding mutations. The work fixture exercised the actual Brain and versioned Grid protocol. The live Genesis inventory showed an assigned Build step waiting for primary sources.</p>
+</section>
+<section>
   <h2>12 December 2026 · Final dates for weekly energy reviews</h2>
   <p>Class A. The owner chooses the final UTC date in Desktop Projects or Portal Projects. Both weekly modes keep the last result after the schedule closes.</p>
   <table><thead><tr><th>Property</th><th>TLC bounds and states</th><th>Lean theorem</th><th>Generated cases × seeds</th><th>Mutation evidence</th></tr></thead><tbody>

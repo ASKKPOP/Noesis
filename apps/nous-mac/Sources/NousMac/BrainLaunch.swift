@@ -38,11 +38,19 @@ enum BrainLaunch {
     static let noConfig = "Choose a Nous configuration first."
     static let rustMissing = "This copy of the app has no Rust Brain inside. Build it with build.sh."
     static let pythonOff = "The Python Brain is switched off. Nous runs on the Rust Brain built into the app."
+    static let invalidGrid = "Enter a valid HTTPS address in Grid Access before starting the Brain."
 
-    /// Whether the Nous is set to join a Grid: the switch in Grid Access, or GRID_URL in the
-    /// extra environment.
+    /// Whether the app's launch settings choose a Grid.
     static func joinsGrid(_ s: AppSettings) -> Bool {
-        (s.joinGrid && s.grid != nil) || !(s.environment["GRID_URL"] ?? "").isEmpty
+        gridClock(s, extra: s.environment)["GRID_URL"] != nil
+    }
+
+    private static func gridClock(_ s: AppSettings, extra: [String: String]) -> [String: String] {
+        // Older configurations can still opt in through the saved extra environment.
+        if !s.joinGrid, let legacy = extra["GRID_URL"], !legacy.isEmpty {
+            return ["GRID_URL": legacy]
+        }
+        return BrainEnv.clock(joinGrid: s.joinGrid, grid: s.grid)
     }
 
     /// The configuration file as an absolute path: a relative one is read from the Brain folder,
@@ -75,8 +83,13 @@ enum BrainLaunch {
             guard !s.configPath.isEmpty else { return .failure(LaunchProblem(noConfig)) }
             (executable, arguments, directory, config) = (program, [], s.brainDataDir.path, configFile(s))
         }
-        // API credentials for the new providers come from the selected Keychain entry.
-        let reserved = ["BRAIN_HTTP_HOST", "BRAIN_HTTP_PORT", "BRAIN_HTTP_SECRET"]
+        let extra = s.environment
+        let clock = gridClock(s, extra: extra)
+        let joining = clock["GRID_URL"] != nil
+        if s.joinGrid && !joining { return .failure(LaunchProblem(invalidGrid)) }
+        // API credentials come from the Keychain. Grid routing is set by the saved launch settings.
+        let reserved = ["BRAIN_HTTP_HOST", "BRAIN_HTTP_PORT", "BRAIN_HTTP_SECRET",
+                        "GRID_URL", "BRAIN_OWN_CLOCK", "BRAIN_CLOCK_FOLLOW"]
             + BrainAPIKey.appManagedCloudVariables + (s.brainProvider.simulationToolsOnly
             ? ["ANTHROPIC_API_KEY", "LLM_PROVIDER", "LLM_MODEL", "NOUS_TOOLS"] : [])
         var env = base.filter { !reserved.contains($0.key) }
@@ -90,7 +103,8 @@ enum BrainLaunch {
         // The Brain takes its name, and from it its Nous ID, from here, not from the file.
         env["NOUS_NAME"] = nousName.lowercased()
         // The Grid's clock when it joins a Grid, otherwise its own clock (one, never both; D-MIND-10).
-        env.merge(BrainEnv.clock(joinGrid: s.joinGrid, grid: s.grid)) { _, clock in clock }
+        env.merge(clock) { _, chosen in chosen }
+        if joining { env["BRAIN_CLOCK_FOLLOW"] = extra["BRAIN_CLOCK_FOLLOW"] }
         // What the Nous thinks with is selected in Settings → Brain.
         switch BrainEnv.llm(s, credential: credential) {
         case .failure(let why): return .failure(LaunchProblem(why.message))
@@ -99,7 +113,7 @@ enum BrainLaunch {
         // The folders a shell has on its PATH, which an app opened from the Dock or Finder lacks: without
         // them the Brain's tools find no `docker` and offer no run_code (P-BRAINPATH-01…03).
         env["PATH"] = toolPath(base["PATH"])
-        env.merge(s.environment.filter { !reserved.contains($0.key) }) { _, extra in extra }
+        env.merge(extra.filter { !reserved.contains($0.key) }) { _, extra in extra }
         // The Rust Brain's research tools (P4L step 5c; operator 2026-12-02: "Automatic"): the installed
         // Brain package's own tools, served by its `noesis-tools` connector. Without an installed Brain
         // the Rust Brain starts anyway, with no tools, and is restarted once the app has installed one.
