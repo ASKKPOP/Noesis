@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, vi } from 'vitest';
 import type { Pool, RowDataPacket } from 'mysql2/promise';
-import { PoliceStore, ChargeNotConvictedError } from '../../src/police/police-store.js';
+import { PoliceStore, ChargeNotConvictedError, InvestigationNotOpenError, ComplaintNotOpenError } from '../../src/police/police-store.js';
 import { makePoliceDb } from '../helpers/police-db.js';
 import { AuditChain } from '../../src/audit/chain.js';
 
@@ -39,17 +39,50 @@ describe('PoliceStore.fileComplaint (POL-01)', () => {
 
 describe('PoliceStore.openInvestigation (POL-02)', () => {
     it('inserts the investigation, marks the complaint investigating, emits the event', async () => {
-        const p = pool(); const audit = new AuditChain();
+        const db = makePoliceDb(); const audit = new AuditChain();
         const cid = '22222222-2222-4222-8222-222222222222';
-        const id = await new PoliceStore(p, audit).openInvestigation({ gridName: 'genesis', complaintId: cid, tick: 7 });
+        db.seedComplaint({ complaint_id: cid, accused: ACCUSED, status: 'filed' });
+        const id = await new PoliceStore(db.pool, audit).openInvestigation({ gridName: 'genesis', complaintId: cid, tick: 7 });
         expect(id).toMatch(/^[0-9a-f-]{36}$/i);
-        const calls = (p.query as ReturnType<typeof vi.fn>).mock.calls;
-        expect(calls.some((c) => /INSERT INTO police_investigations/i.test(c[0]))).toBe(true);
-        expect(calls.some((c) => /UPDATE police_complaints SET status = 'investigating'/i.test(c[0]))).toBe(true);
+        expect(db.investigations.size).toBe(1);
+        expect(db.investigations.get(id)?.status).toBe('open');
+        expect(db.complaints.get(cid)?.status).toBe('investigating');
         const ev = audit.query({ eventType: 'police.investigation_opened' });
         expect(ev).toHaveLength(1);
         expect((ev[0].payload as Record<string, unknown>).complaint_id).toBe(cid);
         expect((ev[0].payload as Record<string, unknown>).dispute_id).toBeNull();
+    });
+
+    it('🔒 P-POLICE-08: throws ComplaintNotOpenError on non-filed complaint and writes/emits nothing', async () => {
+        for (const status of ['investigating', 'dismissed', 'charged']) {
+            const db = makePoliceDb(); const audit = new AuditChain();
+            const cid = '22222222-2222-4222-8222-222222222222';
+            db.seedComplaint({ complaint_id: cid, accused: ACCUSED, status });
+            await expect(new PoliceStore(db.pool, audit).openInvestigation({
+                gridName: 'genesis', complaintId: cid, tick: 7,
+            })).rejects.toBeInstanceOf(ComplaintNotOpenError);
+            expect(db.investigations.size).toBe(0);
+            expect(db.complaints.get(cid)?.status).toBe(status);
+            expect(audit.query({ eventType: 'police.investigation_opened' })).toHaveLength(0);
+        }
+    });
+
+    it('🔒 P-POLICE-08: N concurrent openInvestigation calls on one complaint yield 1 success and N-1 ComplaintNotOpenError', async () => {
+        const db = makePoliceDb(); const audit = new AuditChain();
+        const cid = '22222222-2222-4222-8222-222222222222';
+        db.seedComplaint({ complaint_id: cid, accused: ACCUSED, status: 'filed' });
+        const store = new PoliceStore(db.pool, audit);
+        const results = await Promise.allSettled(
+            Array.from({ length: 6 }, (_, i) => store.openInvestigation({ gridName: 'genesis', complaintId: cid, tick: 10 + i })),
+        );
+        const fulfilled = results.filter((r) => r.status === 'fulfilled');
+        const rejected = results.filter((r): r is PromiseRejectedResult => r.status === 'rejected');
+        expect(fulfilled).toHaveLength(1);
+        expect(rejected).toHaveLength(5);
+        for (const r of rejected) expect(r.reason).toBeInstanceOf(ComplaintNotOpenError);
+        expect(db.investigations.size).toBe(1);
+        expect(db.complaints.get(cid)?.status).toBe('investigating');
+        expect(audit.query({ eventType: 'police.investigation_opened' })).toHaveLength(1);
     });
 
     it('rejects neither/both source (exactly one required)', async () => {
@@ -63,18 +96,61 @@ const INV = '44444444-4444-4444-8444-444444444444';
 const CHG = '55555555-5555-4555-8555-555555555555';
 
 describe('PoliceStore.fileCharges (POL-03)', () => {
-    it('inserts the charge and emits police.charges_filed with a hashed accused DID', async () => {
-        const p = pool(); const audit = new AuditChain();
-        const id = await new PoliceStore(p, audit).fileCharges({
+    it('closes the investigation, marks linked complaint charged, inserts the charge, and emits police.charges_filed with a hashed accused DID', async () => {
+        const db = makePoliceDb(); const audit = new AuditChain();
+        const cid = '22222222-2222-4222-8222-222222222222';
+        db.seedComplaint({ complaint_id: cid, accused: ACCUSED, status: 'investigating' });
+        db.seedInvestigation({ investigation_id: INV, source_type: 'complaint', source_ref: cid, status: 'open' });
+        const id = await new PoliceStore(db.pool, audit).fileCharges({
             gridName: 'genesis', investigationId: INV, accusedDid: ACCUSED, allegedLawId: LAW,
             evidenceSummaryHash: 'b'.repeat(64), recommendedSanction: 'freeze', tick: 8,
         });
         expect(id).toMatch(/^[0-9a-f-]{36}$/i);
-        expect((p.query as ReturnType<typeof vi.fn>).mock.calls.some((c) => /INSERT INTO police_charges/i.test(c[0]))).toBe(true);
+        expect(db.charges.size).toBe(1);
+        expect(db.investigations.get(INV)?.status).toBe('closed');
+        expect(db.investigations.get(INV)?.closed_at_tick).toBe(8);
+        expect(db.complaints.get(cid)?.status).toBe('charged');
         const ev = audit.query({ eventType: 'police.charges_filed' });
         expect(ev).toHaveLength(1);
         expect((ev[0].payload as Record<string, unknown>).recommended_sanction).toBe('freeze');
         expect(JSON.stringify(ev[0].payload)).not.toContain(ACCUSED);
+    });
+
+    it('🔒 P-POLICE-07: throws InvestigationNotOpenError on non-open investigation and writes/emits nothing', async () => {
+        for (const status of ['pending', 'closed', 'resolved']) {
+            const db = makePoliceDb(); const audit = new AuditChain();
+            db.seedInvestigation({ investigation_id: INV, source_type: 'complaint', source_ref: '22222222-2222-4222-8222-222222222222', status });
+            await expect(new PoliceStore(db.pool, audit).fileCharges({
+                gridName: 'genesis', investigationId: INV, accusedDid: ACCUSED, allegedLawId: LAW,
+                evidenceSummaryHash: 'b'.repeat(64), recommendedSanction: 'freeze', tick: 8,
+            })).rejects.toBeInstanceOf(InvestigationNotOpenError);
+            expect(db.charges.size).toBe(0);
+            expect(db.investigations.get(INV)?.status).toBe(status);
+            expect(audit.query({ eventType: 'police.charges_filed' })).toHaveLength(0);
+        }
+    });
+
+    it('🔒 P-POLICE-07: N concurrent fileCharges calls on one investigation yield 1 success and N-1 InvestigationNotOpenError', async () => {
+        const db = makePoliceDb(); const audit = new AuditChain();
+        const cid = '22222222-2222-4222-8222-222222222222';
+        db.seedComplaint({ complaint_id: cid, accused: ACCUSED, status: 'investigating' });
+        db.seedInvestigation({ investigation_id: INV, source_type: 'complaint', source_ref: cid, status: 'open' });
+        const store = new PoliceStore(db.pool, audit);
+        const results = await Promise.allSettled(
+            Array.from({ length: 6 }, (_, i) => store.fileCharges({
+                gridName: 'genesis', investigationId: INV, accusedDid: ACCUSED, allegedLawId: LAW,
+                evidenceSummaryHash: 'b'.repeat(64), recommendedSanction: 'freeze', tick: 20 + i,
+            })),
+        );
+        const fulfilled = results.filter((r) => r.status === 'fulfilled');
+        const rejected = results.filter((r): r is PromiseRejectedResult => r.status === 'rejected');
+        expect(fulfilled).toHaveLength(1);
+        expect(rejected).toHaveLength(5);
+        for (const r of rejected) expect(r.reason).toBeInstanceOf(InvestigationNotOpenError);
+        expect(db.charges.size).toBe(1);
+        expect(db.investigations.get(INV)?.status).toBe('closed');
+        expect(db.complaints.get(cid)?.status).toBe('charged');
+        expect(audit.query({ eventType: 'police.charges_filed' })).toHaveLength(1);
     });
 });
 

@@ -207,6 +207,12 @@ export async function registerMarketRoutes(
             return reply.code(400).send({ error: 'invalid_offer_price' });
         }
         if (offerPriceWei <= 0n) return reply.code(400).send({ error: 'invalid_offer_price' });
+        if (offerPriceWei < MIN_LISTING_PRICE_WEI) {
+            return reply.code(400).send({
+                error: 'price_too_low',
+                minimum_price_wei: Number(MIN_LISTING_PRICE_WEI),
+            });
+        }
         const bidMessage = typeof body.bid_message === 'string' ? body.bid_message.slice(0, 512) : undefined;
 
         const currentTick = tickFn();
@@ -223,7 +229,15 @@ export async function registerMarketRoutes(
             });
         } catch (err) {
             const msg = err instanceof Error ? err.message : 'unknown';
+            if (msg === 'price_too_low') {
+                return reply.code(400).send({
+                    error: 'price_too_low',
+                    minimum_price_wei: Number(MIN_LISTING_PRICE_WEI),
+                });
+            }
+            if (msg === 'self_bid_not_allowed') return reply.code(403).send({ error: 'self_bid_not_allowed' });
             if (msg === 'listing_not_found') return reply.code(404).send({ error: 'listing_not_found' });
+            if (msg === 'listing_expired') return reply.code(409).send({ error: 'listing_expired' });
             if (msg === 'listing_not_active') return reply.code(409).send({ error: 'listing_not_active' });
             req.log.error({ err: msg }, 'place_bid_unhandled');
             return reply.code(500).send({ error: 'internal' });
@@ -267,8 +281,15 @@ export async function registerMarketRoutes(
             return reply.code(200).send({ escrow_id: result.escrowId });
         } catch (err) {
             const msg = err instanceof Error ? err.message : 'unknown';
+            if (msg === 'price_too_low') {
+                return reply.code(400).send({
+                    error: 'price_too_low',
+                    minimum_price_wei: Number(MIN_LISTING_PRICE_WEI),
+                });
+            }
             if (msg === 'insufficient_wei') return reply.code(402).send({ error: 'insufficient_wei' });
             if (msg === 'not_seller') return reply.code(403).send({ error: 'not_seller' });
+            if (msg === 'self_bid_not_allowed') return reply.code(403).send({ error: 'self_bid_not_allowed' });
             if (msg === 'bid_not_found') return reply.code(404).send({ error: 'bid_not_found' });
             if (msg === 'buyer_not_found') return reply.code(404).send({ error: 'buyer_not_found' });
             if (msg === 'bid_not_pending') return reply.code(409).send({ error: 'bid_not_pending' });
@@ -345,6 +366,8 @@ export async function registerMarketRoutes(
             const msg = err instanceof Error ? err.message : 'unknown';
             if (msg === 'not_party') return reply.code(403).send({ error: 'not_party' });
             if (msg === 'escrow_not_found') return reply.code(404).send({ error: 'escrow_not_found' });
+            if (msg === 'escrow_already_settled') return reply.code(409).send({ error: 'escrow_already_settled' });
+            if (msg === 'escrow_not_held') return reply.code(409).send({ error: 'escrow_not_held' });
             req.log.error({ err: msg }, 'confirm_settlement_error');
             return reply.code(500).send({ error: 'internal' });
         }
@@ -389,6 +412,9 @@ export async function registerMarketRoutes(
         } catch (err) {
             const msg = err instanceof Error ? err.message : 'unknown';
             if (msg === 'escrow_not_found') return reply.code(404).send({ error: 'escrow_not_found' });
+            if (msg === 'escrow_already_settled') return reply.code(409).send({ error: 'escrow_already_settled' });
+            if (msg === 'escrow_not_held') return reply.code(409).send({ error: 'escrow_not_held' });
+            if (msg === 'not_both_confirmed') return reply.code(409).send({ error: 'not_both_confirmed' });
             req.log.error({ err: msg }, 'settle_unhandled');
             return reply.code(500).send({ error: 'internal' });
         }
@@ -479,11 +505,11 @@ export async function registerMarketRoutes(
         if (!civicDid) return reply.code(401).send({ error: 'unauthorized' });
         if (!UUID_RE.test(req.params.id)) return reply.code(400).send({ error: 'invalid_listing_id' });
 
-        // T-44-04-03: verify caller is buyer or seller of the escrow BEFORE dispute()
+        // T-44-04-03: verify caller is buyer or seller of this Grid's held escrow BEFORE dispute()
         const [escrowRows] = await pool.query<RowDataPacket[]>(
             `SELECT buyer_civic_did, seller_civic_did FROM marketplace_escrow
-             WHERE listing_id = ? AND escrow_status = 'held'`,
-            [req.params.id],
+             WHERE listing_id = ? AND grid_name = ? AND escrow_status = 'held'`,
+            [req.params.id, services.gridName],
         );
         if (!escrowRows[0]) return reply.code(404).send({ error: 'escrow_not_found' });
         const escrow = escrowRows[0];
@@ -504,6 +530,7 @@ export async function registerMarketRoutes(
             }));
         } catch (err) {
             const msg = err instanceof Error ? err.message : 'unknown';
+            if (msg === 'not_party') return reply.code(403).send({ error: 'not_party' });
             if (msg === 'escrow_not_found') return reply.code(404).send({ error: 'escrow_not_found' });
             if (msg === 'escrow_not_disputable') return reply.code(409).send({ error: 'escrow_not_disputable' });
             req.log.error({ err: msg }, 'dispute_unhandled');

@@ -64,6 +64,9 @@ jobs:
       - name: Type-check and build grid (tsc)
         run: npm run build -w grid
 
+      - name: Type-check and build cli (tsc)
+        run: npm run build -w cli
+
       - name: Lint grid (eslint flat config)
         run: npm run lint -w grid
 
@@ -86,8 +89,15 @@ jobs:
       - name: Install workspace deps
         run: npm ci
 
+      - name: Type-check dashboard (next typegen + tsc)
+        working-directory: dashboard
+        run: npx next typegen && npx tsc --noEmit
+
       - name: Lint dashboard (eslint flat config)
         run: npm run lint -w dashboard
+
+      - name: Build dashboard (next build)
+        run: npm run build -w dashboard
 
       - name: Dashboard unit tests
         working-directory: dashboard

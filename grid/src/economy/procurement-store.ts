@@ -173,6 +173,10 @@ export class ProcurementStore {
                 await conn.rollback();
                 throw new Error('build_job_use_take');
             }
+            if (notice.deadline_tick !== null && notice.deadline_tick !== undefined && p.currentTick > Number(notice.deadline_tick)) {
+                await conn.rollback();
+                throw new Error('notice_expired');
+            }
             await conn.query(
                 `INSERT INTO procurement_bids (bid_id, notice_id, grid_name, bidder_did, price_wei, artifact_spec, status, created_at)
                  VALUES (?, ?, ?, ?, ?, ?, 'submitted', ?)`,

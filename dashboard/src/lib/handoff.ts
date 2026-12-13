@@ -15,6 +15,15 @@ export function parseHandoff(search: string): string | null {
     return id !== null && HANDOFF_ID.test(id) ? id : null;
 }
 
+/**
+ * Resolve the hand-off id for the current page load (P-HANDOFF-02).
+ * On `system.<domain>` (`systemHost === true`), hand-off is disabled completely so operators can
+ * never be phished via `system.<domain>/portal/auth?handoff=<id>`.
+ */
+export function resolveHandoffParam(search: string, systemHost: boolean): string | null {
+    return systemHost ? null : parseHandoff(search);
+}
+
 /** The sign-in page again, carrying the hand-off: where a sign-in that leaves the page returns to. */
 export function handoffReturn(id: string, next: string): string {
     return `/portal/auth?handoff=${id}&next=${encodeURIComponent(next)}`;

@@ -74,7 +74,34 @@ describe('LaborEscrowStore', () => {
         await new LaborEscrowStore(m.pool).reclaim({ gridName: 'g', escrowId: 'e1', currentTick: 9 });
         const sql = m.calls().join('\n');
         expect(sql).toContain('nous_accounts');     // payer refunded
+        expect(sql).not.toContain('civic_treasury');
         expect(sql).toContain("status = 'reclaimed'");
         expect(m.conn.commit).toHaveBeenCalled();
+    });
+
+    it('reclaim routes treasury-funded escrow refunds to civic_treasury, not nous_accounts', async () => {
+        const m = makeMockPool([rows([{ status: 'funded', amount_wei: '400', fee_wei: '0', payer_did: 'did:civic:noesis:treasury', worker_did: 'w' }]), [{}, {}], [{}, {}]]);
+        await new LaborEscrowStore(m.pool).reclaim({ gridName: 'g', escrowId: 'e2', currentTick: 10 });
+        const sql = m.calls().join('\n');
+        expect(sql).toContain('civic_treasury');    // treasury refunded
+        expect(sql).not.toContain('nous_accounts'); // never stranded in nous_accounts
+        expect(sql).toContain("status = 'reclaimed'");
+        expect(m.conn.commit).toHaveBeenCalled();
+    });
+
+    it('reclaim transitions a 0-wei unpaid escrow to reclaimed without calling credit*OnConn', async () => {
+        const m = makeMockPool([rows([{ status: 'funded', amount_wei: '0', fee_wei: '0', payer_did: 'did:civic:noesis:treasury', worker_did: 'w' }]), [{}, {}]]);
+        await new LaborEscrowStore(m.pool).reclaim({ gridName: 'g', escrowId: 'e3', currentTick: 11 });
+        const sql = m.calls().join('\n');
+        expect(sql).not.toContain('nous_accounts');
+        expect(sql).not.toContain('civic_treasury');
+        expect(sql).toContain("status = 'reclaimed'");
+        expect(m.conn.commit).toHaveBeenCalled();
+    });
+
+    it('reclaim refuses a non-funded escrow', async () => {
+        const m = makeMockPool([rows([{ status: 'reclaimed', amount_wei: '400', fee_wei: '0', payer_did: 'p', worker_did: 'w' }])]);
+        await expect(new LaborEscrowStore(m.pool).reclaim({ gridName: 'g', escrowId: 'e4', currentTick: 12 })).rejects.toThrow('escrow_not_funded');
+        expect(m.conn.rollback).toHaveBeenCalled();
     });
 });

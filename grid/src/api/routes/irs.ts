@@ -97,9 +97,19 @@ export async function registerIrsRoutes(
 
             // 2. Parse + validate amount.
             const body = req.body ?? {};
+            const rawAmount = body.amount_wei;
+            if (typeof rawAmount !== 'string' && typeof rawAmount !== 'number' && typeof rawAmount !== 'bigint') {
+                return reply.code(400).send({ error: 'invalid_amount' });
+            }
+            if (typeof rawAmount === 'string' && !/^[1-9]\d*$/.test(rawAmount)) {
+                return reply.code(400).send({ error: 'invalid_amount' });
+            }
+            if (typeof rawAmount === 'number' && (!Number.isSafeInteger(rawAmount) || rawAmount <= 0)) {
+                return reply.code(400).send({ error: 'invalid_amount' });
+            }
             let amountWei: bigint;
             try {
-                amountWei = BigInt(body.amount_wei as string | number);
+                amountWei = BigInt(rawAmount);
             } catch {
                 return reply.code(400).send({ error: 'invalid_amount' });
             }
@@ -119,7 +129,7 @@ export async function registerIrsRoutes(
 
             // 4. Emit AUTHORIZED before DB write (authorization is the signing event).
             appendIrsDisbursementAuthorized(audit, {
-                amount_wei: Number(amountWei),
+                amount_wei: amountWei,
                 authorized_by_civic_did_hash: sha256Hex(GOV_SESSION_ISSUER_DID),
                 grid_name: services.gridName,
                 legislation_ref_hash: sha256Hex(legislationRef),
@@ -149,7 +159,7 @@ export async function registerIrsRoutes(
             // 6. Emit EXECUTED after commit (cause='government_disbursement').
             //    civic_did = TREASURY_CIVIC_DID (the civic source) — see DEVIATION note above.
             appendIrsDisbursementExecuted(audit, {
-                amount_wei: Number(amountWei),
+                amount_wei: amountWei,
                 cause: 'government_disbursement',
                 civic_did: TREASURY_CIVIC_DID,
                 grid_name: services.gridName,

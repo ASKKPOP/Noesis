@@ -21,38 +21,59 @@ const CHARTER = { membership: 'open', subgovernance: 'founder_led', conduct_rule
  * civic_treasury). The stateful fake accounts pool tracks the balance; `otherQuery` returns
  * `opts.rows` for the community-store SELECT/INSERTs. biosOk:false leaves ALICE unfunded (→ 402).
  */
-function app(opts: { ctx?: DIDContext | null; rows?: unknown[]; biosOk?: boolean }): FastifyInstance {
-    const accts = makeAccountsPool({ otherQuery: () => [(opts.rows ?? []) as RowDataPacket[], {}] });
+function app(opts: {
+    ctx?: DIDContext | null;
+    rows?: unknown[];
+    memberRows?: unknown[];
+    dissolveAffected?: number;
+    biosOk?: boolean;
+}): { a: FastifyInstance; accts: ReturnType<typeof makeAccountsPool>; audit: AuditChain } {
+    const accts = makeAccountsPool({
+        otherQuery: (sql) => {
+            if (/UPDATE communities SET status = 'dissolved'/i.test(sql)) {
+                return [{ affectedRows: opts.dissolveAffected ?? 1 } as unknown as RowDataPacket[], {}];
+            }
+            if (/FROM community_members/i.test(sql)) {
+                return [(opts.memberRows ?? []) as RowDataPacket[], {}];
+            }
+            return [(opts.rows ?? []) as RowDataPacket[], {}];
+        },
+    });
     if (opts.biosOk !== false) accts.seedAccount(ALICE, FOUND_WEI_COST * 10); // covers found + any join fee
-    const services = { gridName: 'genesis', currentTick: () => 5, pool: accts.pool, audit: new AuditChain() } as unknown as GridServices;
+    const audit = new AuditChain();
+    const services = { gridName: 'genesis', currentTick: () => 5, pool: accts.pool, audit } as unknown as GridServices;
     const a = Fastify({ logger: false });
     if (opts.ctx !== undefined) a.addHook('onRequest', async (req) => { req.didContext = opts.ctx ?? undefined; });
     registerCommunityRoutes(a, services);
-    return a;
+    return { a, accts, audit };
 }
-const activeCommunity = (charter: object = CHARTER) => [{ community_id: CID, founder_civic_did: ALICE, name: 'Stoics', charter_json: JSON.stringify(charter), charter_hash: 'h', status: 'active', founded_tick: 1 }];
+const activeCommunity = (charter: object = CHARTER, status: 'active' | 'dissolved' = 'active') => [
+    { community_id: CID, founder_civic_did: ALICE, name: 'Stoics', charter_json: JSON.stringify(charter), charter_hash: 'h', status, founded_tick: 1 },
+];
 
 describe('POST /api/v1/community/found (COMM-01/02)', () => {
     it('201 founding with a valid charter + paid Bios', async () => {
-        const a = app({ ctx: aliceCtx(), biosOk: true });
+        const { a } = app({ ctx: aliceCtx(), biosOk: true });
         const res = await a.inject({ method: 'POST', url: '/api/v1/community/found', payload: { name: 'Stoics', purpose: 'study', charter: CHARTER } });
         expect(res.statusCode).toBe(201);
         expect(res.json().community_id).toMatch(/^[0-9a-f-]{36}$/i);
         await a.close();
     });
     it('401 without a Civic-DID', async () => {
-        const res = await app({ ctx: null }).inject({ method: 'POST', url: '/api/v1/community/found', payload: { name: 'x', purpose: 'y', charter: CHARTER } });
+        const { a } = app({ ctx: null });
+        const res = await a.inject({ method: 'POST', url: '/api/v1/community/found', payload: { name: 'x', purpose: 'y', charter: CHARTER } });
         expect(res.statusCode).toBe(401);
+        await a.close();
     });
     it('400 invalid charter (reports the failed clause)', async () => {
-        const a = app({ ctx: aliceCtx() });
+        const { a } = app({ ctx: aliceCtx() });
         const res = await a.inject({ method: 'POST', url: '/api/v1/community/found', payload: { name: 'x', purpose: 'y', charter: { ...CHARTER, subgovernance: 'dictator' } } });
         expect(res.statusCode).toBe(400);
         expect(res.json().clause).toBe('subgovernance');
         await a.close();
     });
     it('402 insufficient Bios for the sybil cost', async () => {
-        const a = app({ ctx: aliceCtx(), biosOk: false });
+        const { a } = app({ ctx: aliceCtx(), biosOk: false });
         const res = await a.inject({ method: 'POST', url: '/api/v1/community/found', payload: { name: 'x', purpose: 'y', charter: CHARTER } });
         expect(res.statusCode).toBe(402);
         expect(res.json().error).toBe('insufficient_wei');
@@ -62,36 +83,56 @@ describe('POST /api/v1/community/found (COMM-01/02)', () => {
 
 describe('POST /api/v1/community/:id/join (COMM-03)', () => {
     it('201 immediate join on an open charter', async () => {
-        const a = app({ ctx: aliceCtx(), rows: activeCommunity() });
+        const { a } = app({ ctx: aliceCtx(), rows: activeCommunity() });
         const res = await a.inject({ method: 'POST', url: `/api/v1/community/${CID}/join` });
         expect(res.statusCode).toBe(201);
         expect(res.json().status).toBe('joined');
         await a.close();
     });
     it('202 pending on an approval_required charter', async () => {
-        const a = app({ ctx: aliceCtx(), rows: activeCommunity({ ...CHARTER, membership: 'approval_required' }) });
+        const { a } = app({ ctx: aliceCtx(), rows: activeCommunity({ ...CHARTER, membership: 'approval_required' }) });
         const res = await a.inject({ method: 'POST', url: `/api/v1/community/${CID}/join` });
         expect(res.statusCode).toBe(202);
         expect(res.json().status).toBe('pending');
         await a.close();
     });
     it('402 when a bios_fee charter cannot be paid', async () => {
-        const a = app({ ctx: aliceCtx(), rows: activeCommunity({ ...CHARTER, membership: { bios_fee: 50 } }), biosOk: false });
+        const { a } = app({ ctx: aliceCtx(), rows: activeCommunity({ ...CHARTER, membership: { bios_fee: 50 } }), biosOk: false });
         const res = await a.inject({ method: 'POST', url: `/api/v1/community/${CID}/join` });
         expect(res.statusCode).toBe(402);
         await a.close();
     });
     it('404 for an unknown community', async () => {
-        const a = app({ ctx: aliceCtx(), rows: [] });
+        const { a } = app({ ctx: aliceCtx(), rows: [] });
         const res = await a.inject({ method: 'POST', url: `/api/v1/community/${CID}/join` });
         expect(res.statusCode).toBe(404);
+        await a.close();
+    });
+    it('409 already_member on re-join (no bios_fee double-charge, no downgrade)', async () => {
+        const { a, accts } = app({
+            ctx: aliceCtx(),
+            rows: activeCommunity({ ...CHARTER, membership: { bios_fee: 50 } }),
+            memberRows: [{ '1': 1 }],
+        });
+        const balBefore = accts.balanceOf(ALICE);
+        const res = await a.inject({ method: 'POST', url: `/api/v1/community/${CID}/join` });
+        expect(res.statusCode).toBe(409);
+        expect(res.json().error).toBe('already_member');
+        expect(accts.balanceOf(ALICE)).toBe(balBefore);
+        await a.close();
+    });
+    it('409 community_dissolved when joining a dissolved community', async () => {
+        const { a } = app({ ctx: aliceCtx(), rows: activeCommunity(CHARTER, 'dissolved') });
+        const res = await a.inject({ method: 'POST', url: `/api/v1/community/${CID}/join` });
+        expect(res.statusCode).toBe(409);
+        expect(res.json().error).toBe('community_dissolved');
         await a.close();
     });
 });
 
 describe('GET /api/v1/community/:id (public)', () => {
     it('200 with charter + member count', async () => {
-        const a = app({ ctx: null, rows: activeCommunity() });
+        const { a } = app({ ctx: null, rows: activeCommunity(), memberRows: [{ n: 3 }] });
         const res = await a.inject({ method: 'GET', url: `/api/v1/community/${CID}` });
         expect(res.statusCode).toBe(200);
         expect(res.json().community.name).toBe('Stoics');
@@ -100,39 +141,75 @@ describe('GET /api/v1/community/:id (public)', () => {
 });
 
 describe('Community Plan 2 (COMM-04/05)', () => {
-    it('POST /post — 201 for a member', async () => {
-        const a = app({ ctx: aliceCtx(), rows: [{ '1': 1 }] }); // isMember true
+    it('POST /post — 201 for a member of an active community', async () => {
+        const { a } = app({ ctx: aliceCtx(), rows: activeCommunity(), memberRows: [{ '1': 1 }] });
         const res = await a.inject({ method: 'POST', url: `/api/v1/community/${CID}/post`, payload: { body: 'hello' } });
         expect(res.statusCode).toBe(201);
         await a.close();
     });
-    it('POST /post — 403 for a non-member', async () => {
-        const a = app({ ctx: aliceCtx(), rows: [] });
+    it('POST /post — 403 for a non-member of an active community', async () => {
+        const { a } = app({ ctx: aliceCtx(), rows: activeCommunity(), memberRows: [] });
         const res = await a.inject({ method: 'POST', url: `/api/v1/community/${CID}/post`, payload: { body: 'hello' } });
         expect(res.statusCode).toBe(403);
         await a.close();
     });
-    it('POST /decision — 200 for an internal scope', async () => {
-        const a = app({ ctx: aliceCtx(), rows: [{ '1': 1 }] });
+    it('POST /post — 404 for an unknown community', async () => {
+        const { a } = app({ ctx: aliceCtx(), rows: [], memberRows: [{ '1': 1 }] });
+        const res = await a.inject({ method: 'POST', url: `/api/v1/community/${CID}/post`, payload: { body: 'hello' } });
+        expect(res.statusCode).toBe(404);
+        expect(res.json().error).toBe('unknown_community');
+        await a.close();
+    });
+    it('POST /post — 409 community_dissolved for a dissolved community', async () => {
+        const { a } = app({ ctx: aliceCtx(), rows: activeCommunity(CHARTER, 'dissolved'), memberRows: [{ '1': 1 }] });
+        const res = await a.inject({ method: 'POST', url: `/api/v1/community/${CID}/post`, payload: { body: 'hello' } });
+        expect(res.statusCode).toBe(409);
+        expect(res.json().error).toBe('community_dissolved');
+        await a.close();
+    });
+    it('POST /decision — 200 for an internal scope on an active community', async () => {
+        const { a } = app({ ctx: aliceCtx(), rows: activeCommunity(), memberRows: [{ '1': 1 }] });
         const res = await a.inject({ method: 'POST', url: `/api/v1/community/${CID}/decision`, payload: { scope: 'membership_policy' } });
         expect(res.statusCode).toBe(200);
         await a.close();
     });
     it('🔒 POST /decision — 403 out_of_scope when trying to legislate civic law', async () => {
-        const a = app({ ctx: aliceCtx(), rows: [{ '1': 1 }] });
+        const { a } = app({ ctx: aliceCtx(), rows: activeCommunity(), memberRows: [{ '1': 1 }] });
         const res = await a.inject({ method: 'POST', url: `/api/v1/community/${CID}/decision`, payload: { scope: 'civic_law' } });
         expect(res.statusCode).toBe(403);
         expect(res.json().error).toBe('out_of_scope');
         await a.close();
     });
-    it('POST /dissolve — 200 for the founder', async () => {
-        const a = app({ ctx: aliceCtx(), rows: activeCommunity() }); // founder = ALICE
+    it('POST /decision — 404 unknown_community / 409 community_dissolved', async () => {
+        const { a: a404 } = app({ ctx: aliceCtx(), rows: [], memberRows: [{ '1': 1 }] });
+        const r404 = await a404.inject({ method: 'POST', url: `/api/v1/community/${CID}/decision`, payload: { scope: 'membership_policy' } });
+        expect(r404.statusCode).toBe(404);
+        expect(r404.json().error).toBe('unknown_community');
+        await a404.close();
+
+        const { a: a409 } = app({ ctx: aliceCtx(), rows: activeCommunity(CHARTER, 'dissolved'), memberRows: [{ '1': 1 }] });
+        const r409 = await a409.inject({ method: 'POST', url: `/api/v1/community/${CID}/decision`, payload: { scope: 'membership_policy' } });
+        expect(r409.statusCode).toBe(409);
+        expect(r409.json().error).toBe('community_dissolved');
+        await a409.close();
+    });
+    it('POST /dissolve — 200 for the founder (emits 1 audit event)', async () => {
+        const { a, audit } = app({ ctx: aliceCtx(), rows: activeCommunity(), dissolveAffected: 1 }); // founder = ALICE
         const res = await a.inject({ method: 'POST', url: `/api/v1/community/${CID}/dissolve` });
         expect(res.statusCode).toBe(200);
+        expect(audit.query({ eventType: 'community.dissolved' })).toHaveLength(1);
+        await a.close();
+    });
+    it('POST /dissolve — 409 when concurrent dissolve wins (affectedRows === 0, emits 0 audit events)', async () => {
+        const { a, audit } = app({ ctx: aliceCtx(), rows: activeCommunity(), dissolveAffected: 0 });
+        const res = await a.inject({ method: 'POST', url: `/api/v1/community/${CID}/dissolve` });
+        expect(res.statusCode).toBe(409);
+        expect(res.json().error).toBe('community_dissolved');
+        expect(audit.query({ eventType: 'community.dissolved' })).toHaveLength(0);
         await a.close();
     });
     it('POST /dissolve — 403 for a non-founder', async () => {
-        const a = app({ ctx: aliceCtx(), rows: [{ community_id: CID, founder_civic_did: 'did:civic:noesis:bob', name: 'x', charter_json: JSON.stringify(CHARTER), charter_hash: 'h', status: 'active', founded_tick: 1 }] });
+        const { a } = app({ ctx: aliceCtx(), rows: [{ community_id: CID, founder_civic_did: 'did:civic:noesis:bob', name: 'x', charter_json: JSON.stringify(CHARTER), charter_hash: 'h', status: 'active', founded_tick: 1 }] });
         const res = await a.inject({ method: 'POST', url: `/api/v1/community/${CID}/dissolve` });
         expect(res.statusCode).toBe(403);
         await a.close();

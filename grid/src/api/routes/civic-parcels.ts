@@ -55,6 +55,7 @@ import { recordIou, settleIou, allIous, type LedgerDeps, type IouEntry } from '.
 import { buildFromBlueprint } from '../../civic/blueprint.js';
 import { coBuildStaffOf } from '../../civic/co-build.js';
 import { NousAccountStore } from '../../economy/nous-account-store.js';
+import { debitAccountOnConn, creditTreasuryWeiOnConn } from '../../economy/wei-ops.js';
 import { CIVIC_DID_RE, CIVIC_HUMAN_DID_PREFIX_RE as HUMAN_CIVIC_DID_RE, EXISTENCE_DID_RE, NOUS_EXISTENCE_DID_RE } from '../../util/id-patterns.js';
 
 /** Clamp a wei balance (bigint) to a Number for the ParcelRegistry affordability check.
@@ -181,23 +182,39 @@ export function registerCivicParcelRoutes(app: FastifyInstance, services: GridSe
         const parcel = result.parcel;
         const price = parcel.priceWei;
 
-        // 3. Charge atomically on the ledger: debit buyer → credit civic_treasury (one
-        //    transaction). A failed charge rolls back fully and must never leave a phantom
-        //    owner (unpaid, unpersisted, unaudited), so release the step-2 ownership stamp.
+        // 3+4. Charge on the ledger AND persist parcel ownership atomically in ONE MySQL
+        //      transaction (P-PARCELBUY-01): debit buyer → credit civic_treasury →
+        //      persistPurchase(parcel, conn) → commit. Any failure (insufficient balance or DB
+        //      persist failure) rolls back the entire transaction and releases the step-2
+        //      in-memory ownership stamp, so a buyer is NEVER debited without receiving parcel
+        //      ownership (zero lost wei).
+        const conn = await pool.getConnection();
         try {
-            await accountStore.chargeToTreasury({ gridName: services.gridName, civicDid: buyerDid, amountWei: BigInt(price), currentTick: tick });
+            await conn.beginTransaction();
+            await debitAccountOnConn(conn, {
+                gridName: services.gridName,
+                civicDid: buyerDid,
+                amountWei: BigInt(price),
+                currentTick: tick,
+            });
+            await creditTreasuryWeiOnConn(conn, {
+                gridName: services.gridName,
+                amountWei: BigInt(price),
+                currentTick: tick,
+            });
+            parcelRegistry.stampAcquired(addr, tick);
+            await store.persistPurchase({ ...parcel, acquiredAtTick: tick }, conn);
+            await conn.commit();
         } catch (err) {
+            try { await conn.rollback(); } catch { /* ignore rollback error */ }
             parcelRegistry.releaseOwnership(addr);
-            const msg = err instanceof Error ? err.message : 'charge_failed';
+            const msg = err instanceof Error ? err.message : 'purchase_failed';
             if (msg === 'insufficient_balance') return reply.code(402).send({ error: 'insufficient_funds' });
-            return reply.code(400).send({ error: msg });
+            if (msg === 'invalid_amount') return reply.code(400).send({ error: msg });
+            return reply.code(500).send({ error: 'parcel_purchase_persist_failed' });
+        } finally {
+            conn.release();
         }
-
-        // 4. Persist DB-first.
-        await store.persistPurchase(parcel);
-
-        // 5. Stamp acquisition tick (Grid owns the clock).
-        parcelRegistry.stampAcquired(addr, tick);
 
         // 6. Emit events 82 + 83 (owner DID hashed HEX64).
         appendZoningParcelPurchased(services.audit, {

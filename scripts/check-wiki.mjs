@@ -18,19 +18,18 @@
  *   5. No table row has more cells than its header: MkDocs drops the extra
  *      cells silently. Always fails, whatever ENFORCED says.
  *
- * ENFORCED is false until Step 6 of the migration (gate stays advisory while
- * docs are being moved in). Flip ENFORCED = true to make violations fail CI.
+ * ENFORCED is true (enforced in CI: rules 1–5 all fail on violation).
  *
  * Exit codes:
- *   0 — clean (or ENFORCED=false: rules 1–4 are warnings only).
- *   1 — a rule 5 violation, or violations found and ENFORCED=true.
+ *   0 — clean.
+ *   1 — violations found.
  */
 
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { findOverflowRows } from './lib/wiki-tables.mjs';
 
-const ENFORCED = false; // ← flip to true at migration Step 6
+const ENFORCED = true;
 
 const ROOT = process.cwd();
 const WIKI = join(ROOT, 'wiki');

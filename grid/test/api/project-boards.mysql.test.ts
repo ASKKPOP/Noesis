@@ -39,8 +39,8 @@ it.runIf(process.env.BOARD_MYSQL_TEST === '1')('private board lifecycle through 
         expect(await migrations.run()).toBe(0);
         for (const did of [owner, reader]) {
             await db.execute('INSERT INTO human_users (grid_name, did, eth_address) VALUES (?, ?, ?)', [gridName, did, did]);
-            await db.execute('INSERT INTO nous_sponsors VALUES (?, ?, ?, 0)', [gridName, did, nous]);
         }
+        await db.execute('INSERT INTO nous_sponsors VALUES (?, ?, ?, 0)', [gridName, owner, nous]);
         const input = { nousDid: nous, parentId: null, series: 'MW', values: Array(336).fill(1),
             startUtc: '2024-01-01T00:00:00Z', sourceUrl: 'https://example.org/power', isSimulation: true, nextQuestion: '한글' };
         expect((await get({})).statusCode).toBe(401);

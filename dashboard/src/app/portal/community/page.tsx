@@ -5,7 +5,7 @@
  */
 'use client';
 
-import { Suspense, useState, useEffect } from 'react';
+import { Suspense, useState, useSyncExternalStore } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { UserDirectoryRow } from '../../../components/portal/UserDirectoryRow';
 import { LeaderboardRow } from '../../../components/portal/LeaderboardRow';
@@ -51,65 +51,123 @@ interface Post {
     reply_count: number;
 }
 
-function CommunityView({ initialTab = 'board' }: { initialTab?: Tab }) {
-    const [activeTab, setActiveTab] = useState<Tab>(initialTab);
-    const [users, setUsers] = useState<UserEntry[]>([]);
-    const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
-    const [posts, setPosts] = useState<Post[]>([]);
-    const [postsLoading, setPostsLoading] = useState(false);
-    const [loading, setLoading] = useState(false);
-    const [error, setError] = useState<string | null>(null);
-    const [followingSet, setFollowingSet] = useState<Set<string>>(new Set());
-    const [myDid, setMyDid] = useState<string | null>(null);
+interface CommunitySnapshot {
+    activeTab: Tab;
+    users: UserEntry[];
+    leaderboard: LeaderboardEntry[];
+    posts: Post[];
+    postsLoading: boolean;
+    loading: boolean;
+    error: string | null;
+    followingSet: Set<string>;
+    myDid: string | null;
     /** D-V3-48: an inside read was refused at the border (immigration_required). */
-    const [refused, setRefused] = useState(false);
+    refused: boolean;
+}
+
+function createCommunityStore(initialTab: Tab) {
+    let state: CommunitySnapshot = {
+        activeTab: initialTab,
+        users: [],
+        leaderboard: [],
+        posts: [],
+        postsLoading: false,
+        loading: false,
+        error: null,
+        followingSet: new Set(),
+        myDid: null,
+        refused: false,
+    };
+    let started = false;
+    const listeners = new Set<() => void>();
+    const set = (next: Partial<CommunitySnapshot>) => {
+        state = { ...state, ...next };
+        for (const l of listeners) l();
+    };
     const noteRefusal = (e: unknown): boolean => {
         if (!isImmigrationRequiredError(e)) return false;
-        setRefused(true);
+        set({ refused: true });
         return true;
     };
 
-    function loadPosts() {
-        setPostsLoading(true);
+    function loadPosts(): void {
+        set({ postsLoading: true });
         fetch(`${GRID_ORIGIN}/api/v1/portal/community/posts`, { credentials: 'include' })
             .then(readJson)
-            .then((d: { posts?: Post[] }) => { setPosts(d.posts ?? []); setPostsLoading(false); })
-            .catch((e) => { noteRefusal(e); setPostsLoading(false); });
+            .then((d: { posts?: Post[] }) => { set({ posts: d.posts ?? [], postsLoading: false }); })
+            .catch((e) => { noteRefusal(e); set({ postsLoading: false }); });
     }
 
-    useEffect(() => {
-        if (activeTab === 'board' && posts.length === 0) {
+    function ensureTabLoaded(tab: Tab): void {
+        if (tab === 'board' && state.posts.length === 0) {
             loadPosts();
         }
-        if (activeTab === 'users' && users.length === 0) {
-            setLoading(true);
+        if (tab === 'users' && state.users.length === 0) {
+            set({ loading: true });
             fetch(`${GRID_ORIGIN}/api/v1/portal/community/users`, { credentials: 'include' })
                 .then(readJson)
-                .then(d => { setUsers(d.users ?? []); setLoading(false); })
-                .catch((e) => { if (!noteRefusal(e)) setError('Failed to load users'); setLoading(false); });
+                .then(d => { set({ users: d.users ?? [], loading: false }); })
+                .catch((e) => {
+                    if (!noteRefusal(e)) set({ error: 'Failed to load users', loading: false });
+                    else set({ loading: false });
+                });
         }
-        if (activeTab === 'users' && !myDid) {
+        if (tab === 'users' && !state.myDid) {
             fetch(`${GRID_ORIGIN}/api/v1/portal/auth/me`, { credentials: 'include' })
                 .then(readJson)
-                .then((d: { did?: string }) => { if (d.did) setMyDid(d.did); })
+                .then((d: { did?: string }) => { if (d.did) set({ myDid: d.did }); })
                 .catch(() => {});
         }
-        if (activeTab === 'users' && followingSet.size === 0) {
+        if (tab === 'users' && state.followingSet.size === 0) {
             fetch(`${GRID_ORIGIN}/api/v1/portal/community/following`, { credentials: 'include' })
                 .then(readJson)
                 .then((d: { following?: string[] }) => {
-                    setFollowingSet(new Set(d.following ?? []));
+                    set({ followingSet: new Set(d.following ?? []) });
                 })
                 .catch(() => {});
         }
-        if (activeTab === 'leaderboard' && leaderboard.length === 0) {
-            setLoading(true);
+        if (tab === 'leaderboard' && state.leaderboard.length === 0) {
+            set({ loading: true });
             fetch(`${GRID_ORIGIN}/api/v1/portal/community/leaderboard`, { credentials: 'include' })
                 .then(readJson)
-                .then(d => { setLeaderboard(d.entries ?? []); setLoading(false); })
-                .catch((e) => { if (!noteRefusal(e)) setError('Failed to load leaderboard'); setLoading(false); });
+                .then(d => { set({ leaderboard: d.entries ?? [], loading: false }); })
+                .catch((e) => {
+                    if (!noteRefusal(e)) set({ error: 'Failed to load leaderboard', loading: false });
+                    else set({ loading: false });
+                });
         }
-    }, [activeTab]);
+    }
+
+    return {
+        subscribe(l: () => void): () => void {
+            listeners.add(l);
+            if (!started) {
+                started = true;
+                ensureTabLoaded(state.activeTab);
+            }
+            return () => { listeners.delete(l); };
+        },
+        getSnapshot: (): CommunitySnapshot => state,
+        selectTab(tab: Tab): void {
+            set({ activeTab: tab, error: null });
+            ensureTabLoaded(tab);
+        },
+        loadPosts,
+        setFollowing(did: string, isNowFollowing: boolean): void {
+            const next = new Set(state.followingSet);
+            if (isNowFollowing) next.add(did);
+            else next.delete(did);
+            set({ followingSet: next });
+        },
+    };
+}
+
+function CommunityView({ initialTab = 'board' }: { initialTab?: Tab }) {
+    const [store] = useState(() => createCommunityStore(initialTab));
+    const {
+        activeTab, users, leaderboard, posts, postsLoading,
+        loading, error, followingSet, myDid, refused,
+    } = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
 
     const tabs: { id: Tab; label: string }[] = [
         { id: 'board', label: 'Board' },
@@ -152,7 +210,7 @@ function CommunityView({ initialTab = 'board' }: { initialTab?: Tab }) {
                 {tabs.map(tab => (
                     <button
                         key={tab.id}
-                        onClick={() => { setActiveTab(tab.id); setError(null); }}
+                        onClick={() => store.selectTab(tab.id)}
                         style={{
                             fontFamily: 'var(--sans-portal)',
                             fontSize: 13,
@@ -183,7 +241,7 @@ function CommunityView({ initialTab = 'board' }: { initialTab?: Tab }) {
             {/* Board tab — PostComposer + PostCard list */}
             {!error && !refused && activeTab === 'board' && (
                 <div>
-                    <PostComposer onPosted={loadPosts} />
+                    <PostComposer onPosted={store.loadPosts} />
                     {postsLoading && (
                         <p style={{ fontFamily: 'var(--sans-portal)', fontSize: 13, color: 'var(--muted)' }}>Loading…</p>
                     )}
@@ -226,12 +284,7 @@ function CommunityView({ initialTab = 'board' }: { initialTab?: Tab }) {
                                             targetDid={u.did}
                                             initialFollowing={followingSet.has(u.did)}
                                             onFollowChange={isNowFollowing => {
-                                                setFollowingSet(prev => {
-                                                    const next = new Set(prev);
-                                                    if (isNowFollowing) next.add(u.did);
-                                                    else next.delete(u.did);
-                                                    return next;
-                                                });
+                                                store.setFollowing(u.did, isNowFollowing);
                                             }}
                                         />
                                     </div>

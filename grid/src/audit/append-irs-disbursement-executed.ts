@@ -18,9 +18,25 @@ import type { AuditEntry } from './types.js';
 import { payloadPrivacyCheck } from './broadcast-allowlist.js';
 import { CIVIC_DID_RE } from '../util/id-patterns.js';
 
+const NON_NEGATIVE_DECIMAL_RE = /^(0|[1-9]\d*)$/;
+
+/** Normalize a non-negative wei integer to a lossless canonical decimal string (P-IRS-DISBURSE-01). */
+function normalizeNonNegativeWei(value: unknown): string | null {
+    if (typeof value === 'bigint') {
+        return value >= 0n ? value.toString() : null;
+    }
+    if (typeof value === 'number') {
+        return Number.isSafeInteger(value) && value >= 0 ? String(value) : null;
+    }
+    if (typeof value === 'string') {
+        return NON_NEGATIVE_DECIMAL_RE.test(value) ? value : null;
+    }
+    return null;
+}
+
 /** Closed-tuple payload — 5 keys, alphabetical. */
 export interface IrsDisbursementExecutedPayload {
-    readonly amount_wei: number;       // non-negative integer
+    readonly amount_wei: bigint | string | number; // non-negative integer; serialized losslessly as decimal string
     readonly cause: string;             // e.g. 'presumed_departed' — non-empty
     readonly civic_did: string;         // CIVIC_DID_RE — the source (departed Nous)
     readonly grid_name: string;         // non-empty
@@ -48,9 +64,10 @@ export function appendIrsDisbursementExecuted(
     if (typeof payload.grid_name !== 'string' || payload.grid_name.length === 0) {
         throw new TypeError(`appendIrsDisbursementExecuted: grid_name must be a non-empty string, got ${JSON.stringify(payload.grid_name)}`);
     }
-    // 4. Non-negative integer guards.
-    if (!Number.isInteger(payload.amount_wei) || payload.amount_wei < 0) {
-        throw new TypeError(`appendIrsDisbursementExecuted: amount_wei must be a non-negative integer, got ${JSON.stringify(payload.amount_wei)}`);
+    // 4. Non-negative integer guards (amount_wei serialized losslessly as canonical decimal string).
+    const amountWeiStr = normalizeNonNegativeWei(payload.amount_wei);
+    if (amountWeiStr === null) {
+        throw new TypeError(`appendIrsDisbursementExecuted: amount_wei must be a non-negative integer, got ${String(payload.amount_wei)}`);
     }
     if (!Number.isInteger(payload.tick) || payload.tick < 0) {
         throw new TypeError(`appendIrsDisbursementExecuted: tick must be a non-negative integer, got ${JSON.stringify(payload.tick)}`);
@@ -63,7 +80,7 @@ export function appendIrsDisbursementExecuted(
     }
     // 6. Explicit reconstruction — no spread.
     const cleanPayload = {
-        amount_wei: payload.amount_wei,
+        amount_wei: amountWeiStr,
         cause: payload.cause,
         civic_did: payload.civic_did,
         grid_name: payload.grid_name,
