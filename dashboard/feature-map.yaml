@@ -158,6 +158,12 @@ routes:
     auth: public
     summary: Frequently asked questions covering Nous, Civic-DIDs, Grids, and zero-custody ETH.
 
+  - file: src/app/portal/help/first-goal/page.tsx
+    route: /portal/help/first-goal
+    surface: portal
+    auth: public
+    summary: Five editable first-goal plans with schedules and Markdown export.
+
   - file: src/app/portal/help/glossary/page.tsx
     route: /portal/help/glossary
     surface: portal
