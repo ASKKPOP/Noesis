@@ -12,13 +12,16 @@
 body{margin:0;background:var(--canvas);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
 main{max-width:1360px;margin:auto;padding:40px clamp(18px,5vw,66px) 55px}
 a{color:var(--accent);text-underline-offset:3px}
+.skip{position:absolute;top:8px;left:8px;z-index:1;padding:10px 14px;background:var(--paper);transform:translateY(calc(-100% - 12px))}
+.skip:focus{transform:none}
 :focus-visible{outline:3px solid #146a5b;outline-offset:4px}
 header{max-width:76ch;margin-bottom:25px}
 h1{font:clamp(2.25rem,5vw,4.15rem)/1.04 Georgia,serif;letter-spacing:-.04em;margin:17px 0 12px;font-weight:500}
 header p{margin:0;color:var(--soft)}
 form{display:flex;align-items:end;flex-wrap:wrap;gap:12px;margin:16px 0}
 label{display:block;font-size:.88rem;font-weight:650;color:var(--soft)}
-input,button{font:inherit}
+input,button{font:inherit;min-height:44px}
+#seed-help{display:block;margin-top:4px;color:var(--soft);font-size:.82rem}
 input{display:block;width:12ch;margin-top:5px;padding:7px 9px;background:var(--paper);border:1px solid #9caea8;border-radius:5px;color:var(--ink)}
 form button{background:#125844;color:white;border:1px solid #125844;border-radius:5px;padding:8px 16px;cursor:pointer;font-weight:650}
 form button:hover{background:#0b4333}
@@ -28,6 +31,8 @@ form button:hover{background:#0b4333}
 nav,article,.analysis{background:var(--paper);border:1px solid var(--line);border-radius:8px}
 nav{padding:15px 13px}
 nav h2{font-size:1rem;margin:0 7px 8px}
+#scenario-title{scroll-margin-top:12px}
+#scenario-return{display:inline-flex;align-items:center;min-height:44px;margin-top:12px}
 nav ol{padding:0;list-style:none;margin:0;display:grid;gap:2px}
 nav button{width:100%;text-align:left;cursor:pointer;padding:7px 8px;color:var(--ink);border:1px solid transparent;border-radius:4px;background:transparent;font-size:.88rem}
 nav button:hover,nav button[aria-current]{background:#e2efe9}
@@ -53,24 +58,26 @@ h3{font-size:1.04rem;margin:0}
 @media(max-width:680px){main{padding-top:24px}.workspace{grid-template-columns:1fr}nav ol{max-height:235px;overflow:auto}}
 </style>
 </head>
-<body><main>
+<body><a class="skip" href="#scenario-title">Skip to scenario results</a><main>
 <header>
-<a href="https://noesiis.com/reports/nous-goal-autonomy-2026-12-11">← Autonomy design report</a>
+<a href="https://noesiis.com/reports/nous-goal-autonomy-2026-12-11">← Autonomy design report</a> · <a href="https://noesiis.com/reports/nous-autonomy-accessibility-protocol-2026-12-13">Continuity and accessibility test results</a>
 <h1>Genesis autonomy simulation</h1>
 <p>Explore a normal path and an edge case for every report section. The page runs the fictional scenarios automatically in your browser. It needs no account, keys, or connection to the Grid.</p>
 </header>
 <form id="run-form">
-<label for="seed">Fixture seed<input id="seed" type="number" value="20261213" min="0" max="2147483647" step="1" required></label>
+<div><label for="seed">Fixture seed<input id="seed" type="number" value="20261213" min="0" max="2147483647" step="1" aria-describedby="seed-help" required></label>
+<span id="seed-help">Whole number from 0 to 2,147,483,647.</span></div>
 <button type="submit">Run all scenarios</button>
 </form>
 <p id="result-summary" role="status">Preparing simulation checks…</p>
 <div class="workspace">
-<nav aria-label="Report sections"><h2>Report sections</h2><ol id="scenario-list"></ol></nav>
+<nav aria-label="Report sections"><h2 id="scenario-nav-title" tabindex="-1">Report sections</h2><ol id="scenario-list"></ol></nav>
 <article aria-labelledby="scenario-title">
 <h2 id="scenario-title" tabindex="-1">Scenario results</h2>
 <p id="scenario-description"></p>
 <a id="source-section" href="https://noesiis.com/reports/nous-goal-autonomy-2026-12-11">Read this section in the report</a>
 <div id="scenario-results"></div>
+<a id="scenario-return" href="#scenario-nav-title">Back to report sections</a>
 </article>
 </div>
 <section class="analysis" aria-labelledby="analysis-title">

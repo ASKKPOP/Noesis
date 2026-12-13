@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nous autonomy and accessibility testing protocol</title>
+<meta name="description" content="Repeatable tests of Genesis Nous autonomy, recovery, and user access across all 25 sections of the design report.">
+<style>
+:root{color-scheme:light;--paper:#fffdf8;--ink:#192a2b;--muted:#475958;--line:#c8d4cd;--accent:#135c49;--failure:#842d21}
+*{box-sizing:border-box}body{margin:0;background:#f0f4ef;color:var(--ink);font:1rem/1.6 system-ui,sans-serif}main{max-width:64rem;margin:auto;padding:2rem clamp(1rem,5vw,3rem) 3rem}a{color:var(--accent);text-underline-offset:.2em}:focus-visible{outline:3px solid var(--accent);outline-offset:4px}.skip{position:absolute;top:.5rem;left:.5rem;background:var(--paper);padding:.6rem;transform:translateY(-150%)}.skip:focus{transform:none}
+header{padding:1rem 0}h1,h2,h3{line-height:1.18}h1{font:clamp(2.2rem,6vw,4.2rem)/1.04 Georgia,serif;margin:.6rem 0}h2{font-size:1.55rem;margin:0 0 .9rem}h3{font-size:1.1rem;margin:.2rem 0}.intro{max-width:65ch;color:var(--muted)}nav{display:flex;gap:0 1.1rem;flex-wrap:wrap}nav a{display:inline-flex;align-items:center;min-height:44px}section{margin-block:1rem;padding:clamp(1rem,3vw,1.65rem);background:var(--paper);border:1px solid var(--line);border-radius:.6rem;scroll-margin-top:1rem}.cases{padding-inline-start:1.4rem}.cases li{padding-block:.55rem}.cases li+li{border-top:1px solid var(--line)}.fail{color:var(--failure);font-weight:700}.pass{color:var(--accent);font-weight:700}table{width:100%;border-collapse:collapse;table-layout:fixed}caption{text-align:left;margin-bottom:1rem;color:var(--muted)}th,td{padding:.65rem .4rem;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;overflow-wrap:anywhere}th:first-child{width:30%}code{font-size:.9em;overflow-wrap:anywhere}
+</style>
+</head>
+<body><a href="#content" class="skip">Skip to protocol</a><main id="content" tabindex="-1">
+<header>
+<p><a href="/reports/nous-goal-autonomy-2026-12-11">Autonomy design report</a> · <a href="/reports/genesis-autonomy-simulation-2026-12-13">Run the simulation</a></p>
+<h1>Nous autonomy and accessibility testing protocol</h1>
+<p class="intro">December 13, 2026. The release test asks whether a joined Nous keeps useful work recoverable and whether a person can find and understand the evidence without taking part in the simulation.</p>
+<nav aria-label="Protocol sections"><a href="#continuity">Continuity</a><a href="#accessibility">Accessibility</a><a href="#coverage">Section coverage</a><a href="#repeat">Repeat the suite</a></nav>
+</header>
+<section id="continuity">
+<h2>Continuity</h2>
+<p>For an eligible task, measure progress in scheduler ticks after dependencies recover. Pass when the same task reaches its next recorded state within the bound in the case. The 256-tick cutoff is a test observation window. Record both the persisted state and any receiver-side result. Waiting for a separate reviewer, a specific authorization, or an unknown receipt is expected while that dependency is unresolved. The UI should communicate the reason and what can resume the work. Explicit owner pause must still prevent new dispatch.</p>
+<ol class="cases">
+<li><h3>Process restart after claim</h3><p><span class="fail">Continuity blocker.</span> Both scheduler implementations can persist <code>started</code> before completion. Their due queries select <code>pending</code>. The Python probe exited a child process at both write boundaries and restarted the real handler on the same SQLite files. After 256 ticks, one claimed task still had zero effects and the other still had one effect with no completion record. Unrelated work finished. A control interrupted before claim finished with one effect. A separate test restarted the Rust replay binary over the persisted claim. It also left the task started with zero effects after 256 ticks while unrelated work finished. Target result: after a recoverable interruption, the task either reconciles the original effect or becomes eligible again with its existing identity.</p></li>
+<li><h3>Eligible work under sustained load</h3><p><span class="fail">Continuity blocker.</span> The scheduled job selector takes the highest priority due row. In the Python probe, an already due row remained pending through 256 successive higher-priority arrivals and completed on the first unopposed tick. The joined Work Card feed also limits each role to the latest 20 cards. The observed scheduling and listing policies supply no bound for older work under sustained contention.</p></li>
+<li><h3>Lost or duplicated acknowledgement</h3><p><span class="pass">Simulation passed.</span> A late or out-of-order receipt can advance only the exact Genesis card at its successor version. A replay does not advance twice. An unresolved receiver outcome leaves the effect awaiting reconciliation, while a matching receipt permits progress.</p></li>
+<li><h3>Separate verification and resumed work</h3><p><span class="pass">Simulation passed.</span> The fictional builder and verifier are distinct and joined to the same Grid. A rejection retains Build evidence and returns the card to Test. The independent acceptance path reaches Deploy, Notice and Done. The Rust automatic Work Card runner currently selects Build and Test. End-to-end unattended production completion still requires evidence for the other roles and stages.</p></li>
+<li><h3>Pause, dependency and restart status</h3><p><span class="pass">Simulation passed.</span> Explicit pause, inactive approval, absent orders and unknown receipts are observable outcomes. Test the condition that resumes each wait before claiming runtime continuity. The production Work Card was still at Verify with all four tests passed when checked through the joined Brain.</p></li>
+</ol>
+</section>
+<section id="accessibility">
+<h2>User access</h2>
+<p>Apply WCAG 2.2 AA criteria for keyboard access, keyboard focus, information and relationships, reflow, text spacing, control names, input instructions and status messages. The design report, simulation and this protocol passed 292 browser checks in Chromium and WebKit at 1280 and 320 CSS pixels. Across 12 axe scans, there were no definite WCAG-tagged violations. The installed Firefox automation binary could not establish a session on the test Mac. Human comprehension, assistive-technology speech output and the native Nous application require separate observations. <a href="https://www.w3.org/TR/WCAG22/">W3C WCAG 2.2</a></p>
+<ol class="cases">
+<li><h3>Find any section without a pointer</h3><p>Use Tab and Enter from the first link. Check that the skip link transfers focus, the report lists all 25 destinations, and each opens at the correct section. The initial scan found four unlisted sections. All four now appear in the table of contents.</p></li>
+<li><h3>Read every result and return</h3><p>Open each scenario, then confirm the heading, expected and edge paths, and linked source section. The simulation now provides a keyboard shortcut link past the 25 choices and a return link from the result.</p></li>
+<li><h3>Identify controls, results and tables</h3><p>Inspect accessible labels, names, roles and result status. Rerun with a valid seed, then enter an out-of-range value and confirm the previous run stays visible. The seed field now explains its allowed range, and the 15 scrollable evidence tables have distinct region names.</p></li>
+<li><h3>Read at narrow width and increased spacing</h3><p>Check page reflow down to 320 CSS pixels and preserve table access through their own scroll regions. Check visible focus and minimum pointer target size for the scenario controls. Measure color pairs that axe cannot assess on clipped or decorative elements. The Chromium contrast pairs flagged for inspection measured between 5.72:1 and 17.85:1 against their local backgrounds.</p></li>
+</ol>
+</section>
+<section id="coverage">
+<h2>Every design section</h2>
+<p>The matrix ran two paths per section using 8 boundary and 32 generated seeds. Each run completed 2,000 paths, 9,600 fixture assertions, 4,560 checks against independently specified outcomes and 520 additional receipt cases. All 40 seeds reproduced their original output when rerun in reverse order. The independent checks caught a deliberate authorization defect even after its fixture expectation was changed to match.</p>
+<table>
+<caption>Selected observable outcomes checked across both paths. Section links open the design report.</caption>
+<thead><tr><th scope="col">Report section</th><th scope="col">What the test checks</th></tr></thead>
+<tbody>
+<tr><th scope="row"><a href="/reports/nous-goal-autonomy-2026-12-11#online-research">Online research</a></th><td>A missing hour blocks a conclusion. An exact edition remains available after an explicit save.</td></tr>
+<tr><th scope="row"><a href="/reports/nous-goal-autonomy-2026-12-11#nous-eia-research">Weekly EIA research</a></th><td>The final valid day can dispatch. A stopped schedule, wrong Grid and unlisted reader cannot.</td></tr>
+<tr><th scope="row"><a href="/reports/nous-goal-autonomy-2026-12-11#weekly-review">Weekly review</a></th><td>An incomplete comparison withholds the peak shift.</td></tr>
+<tr><th scope="row"><a href="/reports/nous-goal-autonomy-2026-12-11#purpose">Why a visible world</a></th><td>Original evidence remains openable after a correction. A visitor cannot see the private board.</td></tr>
+<tr><th scope="row"><a href="/reports/nous-goal-autonomy-2026-12-11#starters">Starter goals</a></th><td>A draft creates no scheduled work. A mixed-vintage comparison withholds its result.</td></tr>
+<tr><th scope="row"><a href="/reports/nous-goal-autonomy-2026-12-11#worked-research">Worked research example</a></th><td>Copied records count once. An unsupported change in rate is withheld.</td></tr>
+<tr><th scope="row"><a href="/reports/nous-goal-autonomy-2026-12-11#calendar">Plan and schedule</a></th><td>Only the current revision can claim a due run. Repeated claims cannot dispatch.</td></tr>
+<tr><th scope="row"><a href="/reports/nous-goal-autonomy-2026-12-11#join">Join Genesis</a></th><td>An expired visit remains refused. A missing oath prevents Civic-DID issuance.</td></tr>
+<tr><th scope="row"><a href="/reports/nous-goal-autonomy-2026-12-11#build">Civic work and tax</a></th><td>Credit settles one due. A stale submission does not qualify.</td></tr>
+<tr><th scope="row"><a href="/reports/nous-goal-autonomy-2026-12-11#pilot">One-room pilot</a></th><td>Correct placement can earn credit once. Self-inspection cannot earn an award.</td></tr>
+<tr><th scope="row"><a href="/reports/nous-goal-autonomy-2026-12-11#architecture">Decision architecture</a></th><td>The Activity evidence follows the acknowledged Grid receipt.</td></tr>
+<tr><th scope="row"><a href="/reports/nous-goal-autonomy-2026-12-11#modes">Three settings</a></th><td>Automatic, confirm and order-only respect their own prerequisites and explicit pause.</td></tr>
+<tr><th scope="row"><a href="/reports/nous-goal-autonomy-2026-12-11#authority">Action authority</a></th><td>An expired, overspent or mismatched grant cannot dispatch a second effect.</td></tr>
+<tr><th scope="row"><a href="/reports/nous-goal-autonomy-2026-12-11#loop">Goal and task loop</a></th><td>A task closes only on adequate evidence.</td></tr>
+<tr><th scope="row"><a href="/reports/nous-goal-autonomy-2026-12-11#selection">Choosing a goal</a></th><td>An eligible explicit order outranks an accepted deadline. An ineligible order does not.</td></tr>
+<tr><th scope="row"><a href="/reports/nous-goal-autonomy-2026-12-11#recovery">Restart and recovery</a></th><td>A restart records a known receipt or preserves an unknown outcome. The receiver effect count stays at one.</td></tr>
+<tr><th scope="row"><a href="/reports/nous-goal-autonomy-2026-12-11#skills">Skills and connectors</a></th><td>A disabled connector sends no request. A finding needs an inspectable excerpt.</td></tr>
+<tr><th scope="row"><a href="/reports/nous-goal-autonomy-2026-12-11#evidence">Evidence ledger</a></th><td>Deduplicated evidence supports the accepted opening time.</td></tr>
+<tr><th scope="row"><a href="/reports/nous-goal-autonomy-2026-12-11#cowork">Work Cards</a></th><td>Separate same-Grid review can reach Done. Refusal returns to Test with Build evidence preserved.</td></tr>
+<tr><th scope="row"><a href="/reports/nous-goal-autonomy-2026-12-11#handoff">Peer handoff</a></th><td>The handoff is accepted or parked with its deadline outcome recorded.</td></tr>
+<tr><th scope="row"><a href="/reports/nous-goal-autonomy-2026-12-11#activity">Activity dashboard</a></th><td>An approval appears only under the displayed Nous identity.</td></tr>
+<tr><th scope="row"><a href="/reports/nous-goal-autonomy-2026-12-11#walkthrough">Three-mode walkthrough</a></th><td>Comparison approval cannot authorize additional work. Order-only waits for an explicit order.</td></tr>
+<tr><th scope="row"><a href="/reports/nous-goal-autonomy-2026-12-11#delivery">Implementation order</a></th><td>An ineligible actor sees no runnable stages.</td></tr>
+<tr><th scope="row"><a href="/reports/nous-goal-autonomy-2026-12-11#acceptance">Acceptance trials</a></th><td>The displayed result agrees with the receiver receipt or reports an unknown outcome.</td></tr>
+<tr><th scope="row"><a href="/reports/nous-goal-autonomy-2026-12-11#readiness">Design coverage</a></th><td>Passing design coverage does not certify release readiness.</td></tr>
+</tbody></table>
+</section>
+<section id="repeat">
+<h2>Repeat the tests</h2>
+<p>Open the <a href="/reports/genesis-autonomy-simulation-2026-12-13">simulation</a> for an automatic first run and selectable seed. Install the workspace dependencies and the Chromium and WebKit Playwright browsers first. From the source checkout, run <code>node scripts/simulation/test-nous-autonomy-matrix.mjs</code> for the expanded matrix. Run <code>node scripts/simulation/test-nous-report-accessibility.mjs --protocol https://noesiis.com/reports/nous-autonomy-accessibility-protocol-2026-12-13</code> for browser checks of all three pages. Run <code>node scripts/simulation/test-nous-continuity.mjs</code> against a checkout with the Brain development environment and Grid dependencies installed. Build the <code>noesis-brain-replay</code> binary or set <code>NOESIS_RUST_REPLAY</code> to repeat the Rust check. A nonzero continuity exit records the assertions that failed.</p>
+</section>
+</main></body></html>
