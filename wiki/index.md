@@ -2,7 +2,7 @@
 canonical: true
 topic: home
 status: live
-last_verified: 2026-06-15
+last_verified: 2026-12-13
 owners: [henry, claude]
 ---
 

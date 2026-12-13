@@ -37,6 +37,13 @@ describe('P-IMMINLINE-01: decideInlineAdmit', () => {
         }), { seed: SEED, numRuns: RUNS });
     });
 
+    it('points PORTAL_SIGNIN_HREF to /portal/auth (not /portal/auth/login)', () => {
+        expect(PORTAL_SIGNIN_HREF).toBe('/portal/auth');
+        const d = decideInlineAdmit(401, { error: 'portal_session_required' }, 1_000_000);
+        expect(d.outcome).toBe('signin');
+        if (d.outcome === 'signin') expect(d.signInHref).toBe('/portal/auth');
+    });
+
     it('offers Portal sign-in iff HTTP 401 with portal_session_required', () => {
         fc.assert(fc.property(statusArb, bodyArb, nowArb, (status, body, now) => {
             const d = decideInlineAdmit(status, body, now);

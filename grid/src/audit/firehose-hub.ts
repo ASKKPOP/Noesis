@@ -371,7 +371,7 @@ export class WsFirehoseHub {
         for (const client of this._clients) {
             client.sendBye('shutting down');
         }
-        await new Promise((r) => setImmediate(r));
+        await new Promise<void>((r) => { setImmediate(r); });
         for (const client of this._clients) {
             try {
                 client.socket.close(1001, 'shutting down');

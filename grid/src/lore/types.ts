@@ -44,4 +44,4 @@ export const DEFAULT_LORE_CATEGORIES = new Set([
  * Mutable at startup — GenesisLauncher overwrites from TOML lore_categories key (D-20-03).
  * Grid validates category_tag against this set at the appendLoreContributed boundary.
  */
-export let VALID_LORE_CATEGORIES: Set<string> = new Set(DEFAULT_LORE_CATEGORIES);
+export const VALID_LORE_CATEGORIES: Set<string> = new Set(DEFAULT_LORE_CATEGORIES);
