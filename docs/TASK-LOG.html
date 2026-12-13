@@ -52,6 +52,15 @@
 <body>
 <div class="wrap">
 <section>
+  <h2>13 December 2026 · Grid catalog SSRF/dot-segment traversal &amp; Edge middleware open-redirect hardening</h2>
+  <p>Class A (correctness-critical, 10 seeds <code>20261213..20261222</code>). Hardened <code>brain/src/noesis_brain/tools/grid_catalog.py</code> (<code>_validate_catalog_path</code>, <code>relay_request</code>, <code>GridTools._get</code>) against SSRF, Bearer token exfiltration, and dot-segment path traversal, and hardened <code>dashboard/src/lib/auth-site.ts</code> + <code>dashboard/src/middleware.ts</code> (<code>isSystemHost</code>, <code>safeRedirectProto</code>, <code>buildSystemRedirectUrl</code>) against open redirects and uncaught Edge middleware 500s.</p>
+  <table><thead><tr><th>Property</th><th>TLC bounds and states</th><th>Lean theorem</th><th>Generated cases × seeds</th><th>Mutation caught</th></tr></thead><tbody>
+    <tr><td>P-CATALOG-SSRF-01</td><td>N/A (V-9.2 pure stateless URL/path validator)</td><td><code>valid_catalog_path_preserves_netloc</code>, <code>valid_catalog_path_no_dot_segments</code>, <code>valid_catalog_path_no_backslash</code>, <code>valid_path_param_safe</code></td><td>1,000 × 10 seeds (<code>20261213..20261222</code>) Hypothesis on real <code>relay_request</code> &amp; <code>GridTools._get</code></td><td>Allowing <code>//</code> in Lean <code>validCatalogPath</code> failed <code>valid_catalog_path_preserves_netloc</code>; removing <code>.</code>/<code>..</code> param check in <code>grid_catalog.py</code> failed 2 Hypothesis/unit tests.</td></tr>
+    <tr><td>P-EDGE-REDIRECT-01</td><td>N/A (V-9.2 pure stateless header/URL validator)</td><td><code>system_host_no_userinfo_or_delims</code>, <code>safe_redirect_proto_is_allowlisted</code>, <code>redirect_preserves_origin_host</code></td><td>1,000 × 10 seeds (<code>20261213..20261222</code>) fast-check on real <code>isSystemHost</code>, <code>safeRedirectProto</code>, <code>buildSystemRedirectUrl</code> &amp; <code>middleware</code></td><td>Removing <code>VALID_HOSTNAME.test(h)</code> from <code>isSystemHost</code> failed 3 fast-check/unit tests (counterexample <code>system.0@a.com</code>).</td></tr>
+  </tbody></table>
+  <p>Verified 2× with Lean 4 <code>lake build</code>, <code>ruff check</code> &amp; <code>mypy --strict</code> (0 errors, 0 suppressions), pytest, dashboard lint/typegen/tsc/vitest, and repo verification/ratchet/wiki gates.</p>
+</section>
+<section>
   <h2>13 December 2026 · Brain wire path-segment guards &amp; local chat stream disconnect/mutex hardening</h2>
   <p>Class A (correctness-critical, 10 seeds <code>20261213..20261222</code>). Hardened Python Brain URL path interpolation in <code>wire/client.py</code> and <code>wire/p2p.py</code> via strict single-segment validation (<code>_encode_path_segment</code>), and fixed runaway tool loops on client disconnect plus concurrent shared-state races in <code>http/local_chat.py</code> and <code>rpc/handler.py</code>.</p>
   <table><thead><tr><th>Property</th><th>TLC bounds and states</th><th>Lean theorem</th><th>Generated cases × seeds</th><th>Mutation caught</th></tr></thead><tbody>
