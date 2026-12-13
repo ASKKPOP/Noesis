@@ -180,6 +180,7 @@ import Verification.ReplayTier
 import Verification.BrainStartupToken
 import Verification.BrainRpcDispatch
 import Verification.PortalPolisRegistration
+import Verification.LaborEscrow
 import Verification.GenesisBoard
 import Verification.ProjectReview
 import Verification.EiaDemand
