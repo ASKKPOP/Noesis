@@ -235,7 +235,7 @@ export class AuditChain {
             return '[' + value.map(v => AuditChain.stableStringify(v)).join(',') + ']';
         }
         const obj = value as Record<string, unknown>;
-        const keys = Object.keys(obj).sort();
+        const keys = Object.keys(obj).filter((k) => obj[k] !== undefined).sort();
         return '{' + keys.map(k => JSON.stringify(k) + ':' + AuditChain.stableStringify(obj[k])).join(',') + '}';
     }
 

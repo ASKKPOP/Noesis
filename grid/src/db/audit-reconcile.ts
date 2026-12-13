@@ -72,17 +72,22 @@ export class AuditReconcile {
      */
     async run(): Promise<void> {
         try {
-            // 1. Query persisted MAX(id) — uses db.query (SELECT) not db.execute (DML/DDL).
-            const rows = await this.db.query<{ max_id: number | string | bigint }>(
-                'SELECT COALESCE(MAX(id), 0) AS max_id FROM audit_trail WHERE grid_name = ?',
+            // 1. Query persisted MAX(id) and COUNT(*) — uses db.query (SELECT) not db.execute (DML/DDL).
+            //    P-AUDITCHAIN-02: comparing COUNT(*) against MAX(id) detects interior gaps left behind
+            //    when an intermediate persist failed while later tail appends succeeded.
+            const rows = await this.db.query<{ max_id: number | string | bigint; cnt?: number | string | bigint }>(
+                'SELECT COALESCE(MAX(id), 0) AS max_id, COUNT(*) AS cnt FROM audit_trail WHERE grid_name = ?',
                 [this.gridName],
             );
             const dbMaxId = rows.length > 0 ? Number(rows[0].max_id) : 0;
+            const dbCount = rows.length > 0 && rows[0].cnt !== undefined ? Number(rows[0].cnt) : dbMaxId;
             this._persistedMaxId = dbMaxId;
 
             const inMemoryLength = this.chain.length;
             // chain.length is monotonic and matches the max id (ids start at 1).
-            const divergence = Math.max(0, inMemoryLength - dbMaxId);
+            const tailMissing = Math.max(0, inMemoryLength - dbMaxId);
+            const interiorGap = Math.max(0, Math.min(dbMaxId, inMemoryLength) - dbCount);
+            const divergence = tailMissing + interiorGap;
 
             // 2. No-op fast path. Still log the heartbeat — silence is the alarm.
             if (divergence === 0) {
@@ -94,11 +99,28 @@ export class AuditReconcile {
                 return;
             }
 
-            // 3. Replay missing tail. Cap at REPLAY_BATCH_CAP (D-31-C2).
+            // 3. Replay missing interior + tail entries. Cap at REPLAY_BATCH_CAP (D-31-C2).
             const allEntries = this.chain.all();
-            const missing = allEntries
-                .filter(e => (e.id ?? 0) > dbMaxId)
-                .slice(0, REPLAY_BATCH_CAP);
+            let missing: typeof allEntries;
+            if (interiorGap > 0) {
+                const idRows = await this.db.query<{ id?: number | string | bigint }>(
+                    'SELECT id FROM audit_trail WHERE grid_name = ? AND id <= ? ORDER BY id ASC',
+                    [this.gridName, dbMaxId],
+                );
+                if (idRows.length === 0 || idRows[0].id !== undefined) {
+                    const presentIds = new Set(idRows.map((r) => Number(r.id)));
+                    missing = allEntries
+                        .filter((e) => (e.id ?? 0) > dbMaxId || !presentIds.has(e.id ?? 0))
+                        .slice(0, REPLAY_BATCH_CAP);
+                } else {
+                    // Fallback for test doubles that return synthetic non-id rows: INSERT IGNORE is idempotent.
+                    missing = allEntries.slice(0, REPLAY_BATCH_CAP);
+                }
+            } else {
+                missing = allEntries
+                    .filter((e) => (e.id ?? 0) > dbMaxId)
+                    .slice(0, REPLAY_BATCH_CAP);
+            }
 
             let replayed = 0;
             let failed = 0;

@@ -17,6 +17,7 @@ the database password is expanded inside the MySQL container.
 """
 import argparse
 import json
+import re
 import subprocess
 import time
 import urllib.error
@@ -26,8 +27,37 @@ API = "https://api.noesiis.com"
 SSH = ["ssh", "-o", "ConnectTimeout=15", "-i",
        f"{__import__('os').path.expanduser('~')}/shell/sierrabiolab/sierrabiolab-aws.pem",
        "ec2-user@52.9.147.202"]
-MYSQL = ("docker exec -i noesis-mysql sh -c "
-         "'mysql --batch -u\"$MYSQL_USER\" -p\"$MYSQL_PASSWORD\" \"$MYSQL_DATABASE\"' 2>/dev/null")
+MYSQL = (
+    "docker exec -i noesis-mysql sh -c "
+    '\'mysql --batch --init-command="SET SESSION TRANSACTION READ ONLY" '
+    '-u"$MYSQL_USER" -p"$MYSQL_PASSWORD" "$MYSQL_DATABASE"\' 2>/dev/null'
+)
+
+DID_RE = re.compile(r"^did:(?:noesis|civic):[A-Za-z0-9._:-]{1,200}$")
+
+
+def is_valid_probe_did(did) -> bool:
+    """Validate a Brain-reported DID strictly before SQL construction (P-OPSPROBE-01)."""
+    return (
+        isinstance(did, str)
+        and "\n" not in did
+        and "\r" not in did
+        and bool(DID_RE.fullmatch(did))
+    )
+
+
+def build_turn_audit_query(did: str, start_ms: int) -> str:
+    """Build the read-only audit_trail query for a single chat turn (P-OPSPROBE-01)."""
+    if not is_valid_probe_did(did):
+        raise ValueError(f"Invalid DID for SQL probe: {did!r}")
+    if not isinstance(start_ms, int) or isinstance(start_ms, bool) or start_ms < 0:
+        raise ValueError(f"Invalid start_ms for SQL probe: {start_ms!r}")
+    return (
+        "SELECT id, event_type, JSON_UNQUOTE(JSON_EXTRACT(payload,'$.tool_name')) tool, "
+        "JSON_EXTRACT(payload,'$.is_error') is_error, FROM_UNIXTIME(created_at/1000) at FROM audit_trail "
+        f"WHERE created_at >= {start_ms} AND event_type <> 'tick' AND "
+        f"(JSON_UNQUOTE(JSON_EXTRACT(payload,'$.did')) = '{did}' OR actor_did = '{did}') ORDER BY id"
+    )
 
 OUTSIDE = ["/health", "/api/v1/grid/status", "/api/v1/grid/clock", "/api/v1/audit/verify",
            "/api/v1/immigration/info", "/api/v1/eais/records", "/api/v1/procurement/jobs/built"]
@@ -110,11 +140,10 @@ def nous_view(name, port, secret, chat_text):
         did = (v["state"]["body"] or {}).get("did") if isinstance(v["state"]["body"], dict) else None
         start_ms = int(time.time() * 1000)
         v["chat"] = {"text": chat_text, **chat(port, secret, chat_text)}
-        v["chat"]["grid_rows"] = sql(
-            "SELECT id, event_type, JSON_UNQUOTE(JSON_EXTRACT(payload,'$.tool_name')) tool, "
-            "JSON_EXTRACT(payload,'$.is_error') is_error, FROM_UNIXTIME(created_at/1000) at FROM audit_trail "
-            f"WHERE created_at >= {start_ms} AND event_type <> 'tick' AND "
-            f"(JSON_UNQUOTE(JSON_EXTRACT(payload,'$.did')) = '{did}' OR actor_did = '{did}') ORDER BY id")
+        if not is_valid_probe_did(did):
+            v["chat"]["grid_rows"] = {"error": "invalid_did"}
+        else:
+            v["chat"]["grid_rows"] = sql(build_turn_audit_query(did, start_ms))
     return v
 
 

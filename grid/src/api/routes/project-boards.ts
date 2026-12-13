@@ -9,27 +9,43 @@ import { brainBearerKeyring } from '../brain-bearer-key.js';
 import { decideEiaRun, eiaSeries, isEiaSource, parseEiaSubmission } from '../../project-eia.js';
 import { review } from '../../project-review.js';
 import { changeSchedule, lockSchedule, openReviewSlot } from '../../project-schedule.js';
-import { type Board, buildRevision, canRead, changeReaders, makeRevision, parseSave } from '../../project-boards.js';
+import {
+    type Board,
+    MAX_BOARD_REVISIONS,
+    buildRevision,
+    canRead,
+    changeReaders,
+    makeRevision,
+    normalizeReaders,
+    parseRevisionRow,
+    parseSave,
+} from '../../project-boards.js';
 
 // A claim alone is self-service. A private board needs the approved sponsor, a live
 // pairing and the registered Brain key. Recheck all three on every Brain read.
-async function pairs(db: PoolConnection, grid: string, did: string, brain: boolean, lock?: Board) {
+async function pairs(db: PoolConnection, grid: string, did: string, brain: boolean, lock?: Board, forShare = false) {
+    const withKeys = Boolean(lock || (brain && forShare));
+    const lockClause = lock
+        ? 'AND BINARY r.registrant_did = ? AND BINARY r.nous_did = ? FOR SHARE'
+        : forShare
+            ? 'FOR SHARE'
+            : '';
     const [rows] = await db.execute<RowDataPacket[]>(`
-        SELECT ${lock ? '' : 'DISTINCT'} r.registrant_did AS ownerDid, r.nous_did AS nousDid
-        ${lock ? ', c.civic_did, t.public_key_jwk, t.pq_public_key_jwk, t.pq_rebind_kid' : ''}
+        SELECT ${withKeys ? '' : 'DISTINCT'} r.registrant_did AS ownerDid, r.nous_did AS nousDid
+        ${withKeys ? ', c.civic_did, t.public_key_jwk, t.pq_public_key_jwk, t.pq_rebind_kid' : ''}
         FROM nous_registrations r
         JOIN nous_sponsors s ON s.grid_name = r.target_grid AND BINARY s.human_did = r.registrant_did
             AND BINARY s.nous_did = r.nous_did
         JOIN civic_did_registry c ON c.grid_name = r.target_grid AND BINARY c.existence_did = r.nous_did
             AND c.status = 'active' AND c.frozen = 0
         JOIN brain_tokens t ON t.grid_name = r.target_grid AND BINARY t.brain_did = r.nous_did
-            AND t.revoked = 0 AND BINARY t.operator_did = r.registrant_did
+            AND t.revoked = 0 AND t.expires_at > UNIX_TIMESTAMP() AND BINARY t.operator_did = r.registrant_did
             AND BINARY JSON_UNQUOTE(JSON_EXTRACT(t.public_key_jwk, '$.x')) = r.brain_key_x
         JOIN human_users h ON h.grid_name = r.target_grid AND BINARY h.did = r.registrant_did
             AND h.banned = 0 AND h.frozen = 0
         WHERE r.target_grid = ? AND r.status = 'approved' AND r.nous_type = 'A'
             AND BINARY ${brain ? 'r.nous_did' : 'r.registrant_did'} = ?
-        ${lock ? 'AND BINARY r.registrant_did = ? AND BINARY r.nous_did = ? FOR SHARE' : ''}`,
+        ${lockClause}`,
         lock ? [grid, did, lock.ownerDid, lock.nousDid] : [grid, did]);
     return rows.filter(row => NOUS_EXISTENCE_DID_RE.test(row.nousDid));
 }
@@ -51,9 +67,10 @@ async function verifyLockedBrain(row: RowDataPacket, authorization: string | und
     }
 }
 
-async function activeHuman(db: PoolConnection, grid: string, did: string): Promise<boolean> {
+async function activeHuman(db: PoolConnection, grid: string, did: string, forShare = false): Promise<boolean> {
     const [rows] = await db.execute<RowDataPacket[]>(
-        'SELECT did FROM human_users WHERE grid_name = ? AND did = ? AND frozen = 0 AND banned = 0', [grid, did]);
+        `SELECT did FROM human_users WHERE grid_name = ? AND did = ? AND frozen = 0 AND banned = 0${forShare ? ' FOR SHARE' : ''}`,
+        [grid, did]);
     return rows[0]?.did === did;
 }
 
@@ -88,10 +105,10 @@ export function registerProjectBoardRoutes(app: FastifyInstance, services: GridS
         let committed = false;
         try {
             await db.beginTransaction();
-            if (!brain && !await activeHuman(db, grid, did)) return fail(403, 'inactive_account');
+            const isRead = req.method === 'GET' || req.method === 'HEAD';
+            if (!brain && !await activeHuman(db, grid, did, !isRead)) return fail(403, 'inactive_account');
             const { id } = req.params as { id?: string };
-            if (req.method === 'GET' || req.method === 'HEAD') {
-                const verified = await pairs(db, grid, did, brain);
+            if (isRead) {
                 const [rows] = await db.execute<(Board & RowDataPacket)[]>(
                     `SELECT b.id, b.ownerDid, b.nousDid, b.readers, b.revisionId, b.savedAt,
                             s.researchMode, s.researchNextRun, s.researchGrantId, s.nextRun, s.endDate, s.scheduleRevision
@@ -99,8 +116,26 @@ export function registerProjectBoardRoutes(app: FastifyInstance, services: GridS
                      LEFT JOIN project_board_schedules s ON s.grid_name = b.grid_name AND s.board_id = b.id
                      WHERE b.grid_name = ? AND ${id !== undefined ? 'b.id = ?' : brain
                         ? 'b.nousDid = ?' : '(b.ownerDid = ? OR JSON_CONTAINS(b.readers, JSON_QUOTE(?)))'}
-                     ORDER BY b.savedAt DESC`, id !== undefined ? [grid, id] : brain ? [grid, did] : [grid, did, did]);
-                const visible = rows.filter(b => canRead(b, did, brain && verified.some(p => p.ownerDid === b.ownerDid)));
+                     ORDER BY b.savedAt DESC${brain ? ' FOR SHARE' : ''}`,
+                    id !== undefined ? [grid, id] : brain ? [grid, did] : [grid, did, did]);
+                const verified = await pairs(db, grid, did, brain, undefined, brain);
+                const visible: (Board & RowDataPacket)[] = [];
+                for (const rawBoard of rows) {
+                    const normalized = Object.assign(rawBoard, { readers: normalizeReaders(rawBoard.readers) });
+                    let sponsored = false;
+                    if (brain && ctx) {
+                        for (const p of verified) {
+                            if (p.ownerDid === normalized.ownerDid && p.nousDid === normalized.nousDid
+                                && await verifyLockedBrain(p, req.headers.authorization, normalized, ctx.did)) {
+                                sponsored = true;
+                                break;
+                            }
+                        }
+                    }
+                    if (canRead(normalized, did, sponsored)) {
+                        visible.push(normalized);
+                    }
+                }
                 const now = Date.now();
                 const scheduleView = (b: RowDataPacket) => {
                     const mode = b.researchMode ?? 'saved';
@@ -121,16 +156,19 @@ export function registerProjectBoardRoutes(app: FastifyInstance, services: GridS
                 const board = visible[0];
                 if (!board) return fail(404, 'board_not_found');
                 const [history] = await db.execute<RowDataPacket[]>(
-                    'SELECT revision FROM project_board_revisions WHERE grid_name = ? AND board_id = ? ORDER BY seq DESC',
+                    `SELECT revision FROM project_board_revisions WHERE grid_name = ? AND board_id = ? ORDER BY seq DESC LIMIT ${MAX_BOARD_REVISIONS}`,
                     [grid, id]);
                 const [rowsDue] = await db.execute<RowDataPacket[]>(
                     'SELECT lastRun, result FROM project_board_schedules WHERE grid_name = ? AND board_id = ?',
                     [grid, id]);
                 const { lastRun = null, result = null } = rowsDue[0] ?? {};
                 const schedule = scheduleView(board);
+                const revisions = history
+                    .map(row => parseRevisionRow(row.revision))
+                    .filter((rev): rev is Record<string, unknown> => rev !== null);
                 return { schedule: { ...schedule, enabled: schedule.nextRun !== null, lastRun, result,
                     ...(brain ? {} : { scheduleRevision: board.scheduleRevision ?? null }) },
-                    board: summary(board, did), revisions: history.map(row => JSON.parse(row.revision)),
+                    board: summary(board, did), revisions,
                     readers: board.ownerDid === did ? board.readers : [] };
             }
 
@@ -141,7 +179,7 @@ export function registerProjectBoardRoutes(app: FastifyInstance, services: GridS
             if (id !== undefined || save?.id !== undefined) {
                 const [rows] = await db.execute<(Board & RowDataPacket)[]>(
                     'SELECT * FROM project_boards WHERE grid_name = ? AND id = ? FOR UPDATE', [grid, boardId]);
-                board = rows[0];
+                board = rows[0] ? { ...rows[0], readers: normalizeReaders(rows[0].readers) } : null;
                 if (!board || (eiaWrite ? board.nousDid : board.ownerDid) !== did) return fail(404, 'board_not_found');
             }
             if (board && eiaWrite) {
@@ -155,8 +193,8 @@ export function registerProjectBoardRoutes(app: FastifyInstance, services: GridS
                 const [history] = await db.execute<RowDataPacket[]>(
                     'SELECT revision FROM project_board_revisions WHERE grid_name = ? AND board_id = ? ORDER BY seq DESC LIMIT 1',
                     [grid, boardId]);
-                const head = JSON.parse(history[0].revision) as ReturnType<typeof buildRevision>;
-                if (head.revisionId !== board.revisionId) throw new Error('Revision mismatch');
+                const head = parseRevisionRow(history[0]?.revision) as ReturnType<typeof buildRevision> | null;
+                if (!head || head.revisionId !== board.revisionId) throw new Error('Revision mismatch');
                 const prior = head.series === eiaSeries && !head.isSimulation && isEiaSource(head.sourceUrl);
                 const now = Date.now();
                 const plan = decideEiaRun({
@@ -228,7 +266,7 @@ export function registerProjectBoardRoutes(app: FastifyInstance, services: GridS
                 if (!board || typeof reader?.did !== 'string' || reader.did.length > 255 || typeof reader.grant !== 'boolean')
                     return fail(400, 'invalid_reader');
                 const readers = changeReaders(board, did, reader.did, reader.grant);
-                if (!readers || (reader.grant && !await activeHuman(db, grid, reader.did))) return fail(400, 'invalid_reader');
+                if (!readers || (reader.grant && !await activeHuman(db, grid, reader.did, true))) return fail(400, 'invalid_reader');
                 await db.execute('UPDATE project_boards SET readers = ? WHERE grid_name = ? AND id = ?',
                     [JSON.stringify(readers), grid, boardId]);
                 await db.commit();
@@ -236,7 +274,7 @@ export function registerProjectBoardRoutes(app: FastifyInstance, services: GridS
                 return { ok: true };
             }
 
-            if (save.nousDid && !(await pairs(db, grid, did, false)).some(p => p.nousDid === save.nousDid))
+            if (save.nousDid && !(await pairs(db, grid, did, false, undefined, true)).some(p => p.nousDid === save.nousDid))
                 return fail(403, 'not_your_nous');
             const revision = makeRevision(board, did, save);
             if (typeof revision === 'string') return fail(revision === 'stale_parent' ? 409 : 404, revision);

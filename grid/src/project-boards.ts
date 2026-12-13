@@ -22,13 +22,40 @@ interface Save {
     nextQuestion: string;
 }
 
+export const MAX_BOARD_REVISIONS = 200;
+
+export function normalizeReaders(raw: unknown): string[] {
+    let parsed: unknown = raw;
+    if (typeof raw === 'string') {
+        try {
+            parsed = JSON.parse(raw);
+        } catch {
+            return [];
+        }
+    }
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((r): r is string => typeof r === 'string');
+}
+
+export function parseRevisionRow(raw: unknown): Record<string, unknown> | null {
+    try {
+        const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+        return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)
+            ? (parsed as Record<string, unknown>)
+            : null;
+    } catch {
+        return null;
+    }
+}
+
 export function canRead(board: Board, did: string, sponsored: boolean): boolean {
-    return did !== '' && (board.ownerDid === did || board.readers.includes(did) || (board.nousDid === did && sponsored));
+    const readers = normalizeReaders(board.readers);
+    return did !== '' && (board.ownerDid === did || readers.includes(did) || (board.nousDid === did && sponsored));
 }
 
 export function changeReaders(board: Board, actor: string, did: string, grant: boolean): string[] | null {
     if (actor !== board.ownerDid || actor === did || !HUMAN_DID_RE.test(did)) return null;
-    const readers = new Set(board.readers);
+    const readers = new Set(normalizeReaders(board.readers));
     if (grant) readers.add(did);
     else readers.delete(did);
     return [...readers];
