@@ -52,6 +52,16 @@
 <body>
 <div class="wrap">
 <section>
+  <h2>13 December 2026 · Marketplace escrow bugfixes &amp; Triple Verification (P-MARKET-01..04)</h2>
+  <p>Class A (money, escrow, cross-grid isolation). Fixed three defects in <code>grid/src/marketplace/marketplace-store.ts</code> and <code>grid/src/api/routes/market.ts</code>: enforced <code>MIN_LISTING_PRICE_WEI = 50n</code> on bids and accepts (D-44-02), added <code>AND grid_name = ?</code> and store-level <code>FOR UPDATE</code> party AuthZ to disputes (T-44-04-03), and refused expired-listing bids, seller self-bids, and concurrent/repeat settlement races.</p>
+  <table><thead><tr><th>Property</th><th>TLC bounds and states</th><th>Lean theorem</th><th>Generated cases × seeds</th><th>V-6 mutation caught</th></tr></thead><tbody>
+    <tr><td>P-MARKET-01</td><td rowspan="4">2 Grids, 3 actors, prices {49, 50, 100}, ExpiresAt=2, MaxTick=3, MaxSteps=6. 66,893 generated / 1,456 distinct states, depth 7, without <code>-deadlock</code> (2×).</td><td><code>bid_below_min_rejected</code>, <code>accepted_bid_positive_irs_fee</code>, <code>settle_exact_conservation</code></td><td>1,000 cases × 10 seeds (<code>2026121301..2026121310</code>) + HTTP regression</td><td>Removing the 50 wei floor violated TLC <code>BidPriceFloorAndPositiveFee</code>, failed Lean <code>accepted_bid_positive_irs_fee</code>, and failed fast-check on test 1 (<code>2n</code>).</td></tr>
+    <tr><td>P-MARKET-02</td><td><code>dispute_wrong_grid_not_found</code>, <code>dispute_non_party_rejected</code>, <code>dispute_ok_invariants</code></td><td>1,000 cases × 10 seeds + cross-grid HTTP &amp; store AuthZ regression</td><td>Cross-grid HTTP disputes return 404 (never 403); non-party store calls throw <code>not_party</code> without freezing escrow.</td></tr>
+    <tr><td>P-MARKET-03</td><td><code>expired_listing_bid_rejected</code>, <code>seller_self_bid_rejected</code>, <code>valid_bid_invariants</code></td><td>1,000 cases × 10 seeds + HTTP 403/409 regression</td><td>Expired listings (<code>expires_at_tick &lt;= placedAtTick</code>) and seller self-bids write zero bid rows.</td></tr>
+    <tr><td>P-MARKET-04</td><td><code>settle_already_settled_rejected</code>, <code>settle_frozen_rejected</code>, <code>settle_ok_invariants</code>, <code>settle_second_call_fails</code></td><td>1,000 stateful sequences × 10 seeds + concurrent <code>Promise.all</code> settle regression</td><td>Disabled bid floor failed stateful sequence at test 14; concurrent settle returns <code>[200, 409]</code> with single payout &amp; exact per-Grid wei conservation.</td></tr>
+  </tbody></table>
+</section>
+<section>
   <h2>12 December 2026 · Joined Grid Work Card evidence</h2>
   <p>Class A. Grid Access controls the Brain's destination. Grid-only Build and Test accept public evidence from that Grid and record a versioned receipt on the same card.</p>
   <table><thead><tr><th>Property</th><th>TLC bounds and states</th><th>Lean theorem</th><th>Generated sequences</th><th>Mutation caught</th></tr></thead><tbody>
