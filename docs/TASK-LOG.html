@@ -52,6 +52,18 @@
 <body>
 <div class="wrap">
 <section>
+  <h2>13 December 2026 &middot; Wave-E3: Brain AAUFetcher SSRF/OOM Hardening &amp; BrainP2PClient ICE/FD/Batch/Answer Guards (P-AAUFETCH-01..03, P-BRAINP2P-01..03)</h2>
+  <p>Class A (Triple-Verified). Hardened <code>AAUFetcher</code> (<code>brain/src/noesis_brain/aau/fetcher.py</code>, <code>config.py</code>) against DNS-rebinding TOCTOU, proxy-env hijacking (<code>trust_env=False</code>), cross-origin redirect <code>robots.txt</code> bypasses, and full-body OOM DoS (preserving 100% compatibility with <code>brain/scripts/offline_web.py</code> / <code>P-TOOLCONN-03</code>), and hardened <code>BrainP2PClient</code> (<code>brain/src/noesis_brain/wire/p2p.py</code>) against stalled-ICE firehose hangs, <code>RTCPeerConnection</code> FD leaks, unbounded connection pools, inbox batch head-of-line aborts, and third-party SDP answer injection.</p>
+  <table><thead><tr><th>Property</th><th>TLC bounds and states</th><th>Lean theorems (<code>WaveE3</code>)</th><th>Generated cases &times; seeds</th><th>V-6 mutation caught</th></tr></thead><tbody>
+    <tr><td>P-AAUFETCH-01</td><td rowspan="6"><code>WaveE3BrainGuards.tla</code>: <code>MaxSteps=4</code>, <code>MaxRedirects=2</code>, <code>BodyCap=2</code>, <code>RobotsCap=1</code>, <code>MaxPool=2</code>, 2 origins, 2 peers, 3 connection IDs, terminal <code>Done</code> stuttering (no <code>-deadlock</code>). 114,523 generated / 3,177 distinct states, depth 5 &times; 2 runs.</td><td><code>proxy_disabled</code>, <code>rebind_blocked</code>, <code>priv_peer_blocked</code></td><td>1,000 &times; 2 seeds (<code>2026121301</code>, <code>2026121302</code>)</td><td rowspan="6">TLC (exit 12): dropping <code>connectPub</code> in <code>FetchConnectAndStream</code> violated <code>InvFetchNoPrivatePeer</code>. Lean (exit 1): dropping <code>x.peerDid == fromDid</code> in <code>applyAnswerEntry</code> broke <code>forged_ans_rejected</code>. Hypothesis (exit 1): disabling <code>_PinningAsyncTransport</code> in <code>fetcher.py</code> failed <code>test_p_aaufetch_01</code>; disabling <code>from_did != expected_peer</code> in <code>p2p.py</code> failed <code>test_p_brainp2p_02_03</code>. All 4 mutations reverted cleanly.</td></tr>
+    <tr><td>P-AAUFETCH-02</td><td><code>redir_robots</code></td><td>1,000 &times; 2 seeds</td></tr>
+    <tr><td>P-AAUFETCH-03</td><td><code>ct_zero_read</code>, <code>body_cap_safe</code>, <code>robots_cap_closed</code></td><td>1,000 &times; 2 seeds + <code>offline_web.py</code> parity check</td></tr>
+    <tr><td>P-BRAINP2P-01</td><td><code>ice_timeout_closes</code>, <code>setup_fail_no_leak</code></td><td>1,000 &times; 2 seeds</td></tr>
+    <tr><td>P-BRAINP2P-02</td><td><code>pool_cap_bound</code>, <code>term_drops_conn</code>, <code>batch_isolates_fault</code></td><td rowspan="2">1,000 stateful multi-step sequences &times; 2 seeds</td></tr>
+    <tr><td>P-BRAINP2P-03</td><td><code>forged_ans_rejected</code>, <code>state_ans_rejected</code></td></tr>
+  </tbody></table>
+</section>
+<section>
   <h2>13 December 2026 · Civic Duty Standing, Dual-Rail Settlement &amp; Access Gate</h2>
   <p>Class A (correctness-critical, 10 seeds). Triple-verified <code>CivicDueStore</code>, <code>civicDutyDenies</code> / <code>CIVIC_DUTY_OPEN_ROUTES</code>, and <code>civic-due-driver</code> across <code>P-CIVICDUTY-01..06</code> (D-MONEY-08, D-MONEY-10, D-V3-36).</p>
   <table><thead><tr><th>Property</th><th>TLC bounds and states</th><th>Lean theorem</th><th>Generated cases &times; seeds</th><th>Mutation caught</th></tr></thead><tbody>
