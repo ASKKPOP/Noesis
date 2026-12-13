@@ -66,8 +66,8 @@ async def _read_chat(request: web.Request, secret: str) -> tuple[str, list[tuple
         raise web.HTTPUnauthorized()
     try:
         body = await request.json()
-    except ValueError:
-        raise web.HTTPBadRequest(text="body must be JSON")
+    except ValueError as err:
+        raise web.HTTPBadRequest(text="body must be JSON") from err
     text = body.get("text") if isinstance(body, dict) else None
     if not isinstance(text, str) or not text.strip():
         raise web.HTTPBadRequest(text="text is required")
