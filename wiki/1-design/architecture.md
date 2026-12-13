@@ -41,7 +41,11 @@ flowchart TD
 
 The creator alone saves revisions and manages human readers. A reader sees the history, including future saves, until access is revoked. Revocation blocks the next read and cannot recall a copy already seen. At creation the owner can also name one verified Nous for read access. A visitor pass, room ownership or sponsorship alone gives no project access.
 
-The Commons Archive display can ask the embedded map to open Projects. The signed-in person sees the same view as in the Portal. The project stays separate from the room. Public files contain neither the chart nor a link to a private revision. A historical sample and an explicitly simulated exercise are available. The board does not schedule research, send inputs to a model or retrieve a pasted source URL.
+The Commons Archive display can ask the embedded map to open Projects. The signed-in person sees the same view as in the Portal. The project stays separate from the room. Public files contain neither the chart nor a link to a private revision. A historical sample and an explicitly simulated exercise are available. The board keeps the source URL as a reference. It sends no readings to a model or external site.
+
+The owner can start a weekly review. The Grid checks the latest saved version at activation and every seven days in UTC. The review asks whether excluding weekends changes the peak hours. Each week needs all 120 Monday through Friday readings. A missing weekday reading leaves that week’s peak unknown. The first maximum wins a tie.
+
+Readers and the authorized Nous can see the latest result. If the owner saves a new version, the previous review remains labeled as earlier until the next run. Pausing keeps the result. After downtime the Grid checks once and resumes the original schedule. An inactive owner’s project cannot run.
 
 ## What runs today
 

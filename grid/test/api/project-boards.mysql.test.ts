@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
+import { runDueReviews } from '../../src/project-schedule.js';
 import { DatabaseConnection } from '../../src/db/connection.js';
 import { MigrationRunner } from '../../src/db/migration-runner.js';
 import { BrainTokenStore } from '../../src/db/stores/brain-token-store.js';
@@ -78,6 +79,28 @@ it.runIf(process.env.BOARD_MYSQL_TEST === '1')('private board lifecycle through 
         expect(shared.json().readers).toEqual([]);
         expect((await get(theirs)).json().boards[0].owner).toBe(false);
         expect((await post(theirs, { did: owner, grant: true }, portal + path + '/readers')).statusCode).toBe(404);
+        const schedule = (enabled: boolean, head = revisionId, user = mine) =>
+            post(user, { enabled, revisionId: head }, portal + path + '/schedule');
+        const details = async () => (await get(mine, path)).json().schedule;
+        expect(shared.json().schedule).toEqual({ enabled: false, nextRun: null, lastRun: null, result: null });
+        expect((await schedule(true, revisionId, theirs)).statusCode).toBe(404);
+        expect((await post(mine, { enabled: 'yes', revisionId }, portal + path + '/schedule')).statusCode).toBe(400);
+        expect((await schedule(true)).statusCode).toBe(200);
+        const first = await details();
+        expect(first.enabled).toBe(true);
+        expect((await schedule(true)).statusCode).toBe(200);
+        expect(await details()).toEqual(first);
+        const due = Date.parse(first.nextRun);
+        const week = 7 * 24 * 60 * 60 * 1000;
+        expect(await runDueReviews(pool, 'other', due)).toBe(0);
+        expect(await runDueReviews(pool, gridName, due - 1)).toBe(0);
+        const race = await Promise.all([runDueReviews(pool, gridName, due), runDueReviews(pool, gridName, due)]);
+        expect(race.sort()).toEqual([0, 1]);
+        const completed = { enabled: true, lastRun: first.nextRun, nextRun: new Date(due + week).toISOString(),
+            result: { revisionId, counts: [120, 120], peaks: [0, 168], isSimulation: true } };
+        expect(await details()).toEqual(completed);
+        expect((await readBrain(path)).json().schedule).toEqual(completed);
+        expect((await get(theirs, path)).json().schedule).toEqual(completed);
         const update = { ...input, id, parentId: revisionId, series: 'new' };
         expect((await post(theirs, update)).statusCode).toBe(404);
         expect((await share(false)).statusCode).toBe(200);
@@ -89,10 +112,37 @@ it.runIf(process.env.BOARD_MYSQL_TEST === '1')('private board lifecycle through 
         expect(revisions[1]).toEqual(shared.json().revisions[0]);
         expect(revisions[0].parentId).toBe(revisionId);
         expect(revisions[1].nextQuestion).toBe('한글');
+        const head = revisions[0].revisionId;
+        expect((await schedule(false)).statusCode).toBe(409);
+        expect(await details()).toEqual(completed);
         await db.execute('UPDATE human_users SET frozen = 1 WHERE did = ?', [owner]);
         expect((await get(mine)).statusCode).toBe(403);
         expect((await readBrain(path)).statusCode).toBe(404);
+        expect(await runDueReviews(pool, gridName, due + week)).toBe(0);
+        expect((await schedule(false, head)).statusCode).toBe(403);
         await db.execute('UPDATE human_users SET frozen = 0 WHERE did = ?', [owner]);
+        expect(await runDueReviews(pool, gridName, due + 3 * week + 1)).toBe(1);
+        const latest = await details();
+        expect(latest.nextRun).toBe(new Date(due + 4 * week).toISOString());
+        expect(latest.result.revisionId).toBe(head);
+        expect((await schedule(false, head)).statusCode).toBe(200);
+        expect(await runDueReviews(pool, gridName, due + 5 * week)).toBe(0);
+        expect(await details()).toEqual({ ...latest, enabled: false, nextRun: null });
+        expect((await get(mine, path)).json().revisions).toEqual(revisions);
+        // A malformed head must not block another due board, even if it sorts first.
+        const soloId = solo.json().id;
+        const damaged = [soloId, id].sort()[0];
+        const healthy = damaged === id ? soloId : id;
+        expect((await schedule(true, head)).statusCode).toBe(200);
+        const activate = await post(mine, { enabled: true, revisionId: solo.json().revisionId },
+            portal + '/' + soloId + '/schedule');
+        expect(activate.statusCode).toBe(200);
+        const previous = (await get(mine, '/' + damaged)).json().schedule;
+        await db.execute("UPDATE project_board_revisions SET revision = '{}' WHERE board_id = ? ORDER BY seq DESC LIMIT 1",
+            [damaged]);
+        expect(await runDueReviews(pool, gridName, due + week)).toBe(1);
+        expect((await get(mine, '/' + damaged)).json().schedule).toEqual(previous);
+        expect((await get(mine, '/' + healthy)).json().schedule.lastRun).toBe(new Date(due + week).toISOString());
         await db.execute('DELETE FROM nous_sponsors WHERE human_did = ?', [owner]);
         expect((await readBrain(path)).statusCode).toBe(404);
         expect((await get(mine, path)).statusCode).toBe(200);

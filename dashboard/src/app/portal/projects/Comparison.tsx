@@ -65,3 +65,49 @@ export function Changes({ old, current }: { old: Input; current: Input }) {
         {old.nextQuestion !== current.nextQuestion && <p>Question · {old.nextQuestion} → {current.nextQuestion}</p>}
     </details>;
 }
+
+export type Schedule = {
+    enabled: boolean;
+    nextRun: string | null;
+    lastRun: string | null;
+    result: { revisionId: string; isSimulation: boolean; peaks: (number | null)[]; counts: number[] } | null;
+};
+
+export function WeeklyReview({ data, schedule, onChange }: {
+    data: Input & { revisionId: string };
+    schedule: Schedule;
+    onChange?: (enabled: boolean) => void;
+}) {
+    const { enabled, nextRun, lastRun, result } = schedule;
+    const [a, b] = result?.peaks ?? [null, null];
+    const shift = a === null || b === null ? null : b % 24 - a % 24;
+    return <section className={styles.panel}>
+        <div className={styles.row}>
+            <h2>Weekly review</h2>
+            <strong className={styles.tag}>{enabled ? 'Active' : lastRun ? 'Paused' : 'Off'}</strong>
+            {onChange && <button type="button" onClick={() => onChange(!enabled)}>
+                {enabled ? 'Pause weekly review' : 'Start weekly review'}
+            </button>}
+        </div>
+        <p>The Grid compares Monday through Friday peak hours in the latest saved revision.
+            It runs once on activation and every seven days in UTC. It uses saved readings only and takes no external actions.</p>
+        {(lastRun || enabled) && <div className={styles.row}>
+            {nextRun && <span>Next run · {stamp(nextRun, 0)}</span>}
+            {lastRun && <span>Last run · {stamp(lastRun, 0)}</span>}
+            {enabled && <span>Use Refresh to see the latest result.</span>}
+        </div>}
+        {result && (result.revisionId !== data.revisionId
+            ? <p>The last review used an earlier revision. The current revision has no review yet.</p>
+            : <>
+                <strong>{result.isSimulation ? 'Simulation · Weekdays' : 'Weekdays'} · {shift === null
+                    ? 'Peak comparison pending' : shift === 0 ? 'Same weekday peak hour'
+                        : `Weekday peak moved ${Math.abs(shift)} hour${Math.abs(shift) === 1 ? '' : 's'} ${shift > 0 ? 'later' : 'earlier'}`}</strong>
+                <div className={styles.weeks}>
+                    {result.peaks.map((peak, w) => <div key={w}>
+                        <div>Week {w + 1} · {result.counts[w]}/120 weekday hours</div>
+                        {peak !== null && <span>{data.values[peak]} MW · {stamp(data.startUtc, peak)}</span>}
+                    </div>)}
+                </div>
+            </>)}
+    </section>;
+}

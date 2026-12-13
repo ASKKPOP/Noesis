@@ -8,13 +8,14 @@ import { useHumanAuthStore } from '@/lib/stores/human-auth-store';
 import { LockKeyhole } from 'lucide-react';
 import type { Input } from './energy';
 import Editor from './Editor';
-import { Changes, Comparison } from './Comparison';
+import { Changes, Comparison, WeeklyReview, type Schedule } from './Comparison';
 import styles from './board.module.css';
 
 type Summary = { id: string; owner: boolean; nousDid: string; savedAt: string; revisionId: string };
 type Index = { boards: Summary[]; nous: string[] };
 type Revision = Input & { savedAt: string; revisionId: string; authorDid: string; hash: string };
-type Detail = { board: Summary; revisions: Revision[]; readers: string[] };
+type Detail = { board: Summary; revisions: Revision[]; readers: string[]; schedule: Schedule };
+type Update = { did: string; grant: boolean } | { enabled: boolean; revisionId: string };
 
 async function request<T>(signal: AbortSignal, path: string, body?: object): Promise<T> {
     const api = (process.env.NEXT_PUBLIC_GRID_ORIGIN ?? '') + '/api/v1/portal/project-boards';
@@ -44,7 +45,7 @@ function SessionBoard() {
     const [error, setError] = useState('');
     const [reader, setReader] = useState('');
 
-    const load = useCallback(async (id?: string, save?: object, access?: { did: string; grant: boolean }, ownerRefresh = false) => {
+    const load = useCallback(async (id?: string, save?: object, update?: Update, ownerRefresh = false) => {
         active.current?.abort();
         active.current = new AbortController();
         const { signal } = active.current;
@@ -54,7 +55,7 @@ function SessionBoard() {
         setError('');
         try {
             if (save) id = (await request<{ id: string }>(signal, '', save)).id;
-            if (access) await request(signal, '/' + id + '/readers', access);
+            if (update) await request(signal, '/' + id + ('enabled' in update ? '/schedule' : '/readers'), update);
             const list = await request<Index>(signal, '');
             const target = id ?? list.boards[0]?.id;
             const data = target ? await request<Detail>(signal, '/' + target) : undefined;
@@ -74,8 +75,11 @@ function SessionBoard() {
             } else if (ownerRefresh && (status instanceof TypeError || (status instanceof DOMException && status.name === 'TimeoutError'))) {
                 setStale(true);
                 setError('Offline. This view is read only until you reload.');
+            } else if ((status === 409 || status === 400) && update && 'enabled' in update) {
+                setStale(true);
+                setError('Schedule unchanged. Reload to review the latest revision.');
             } else if (status === 409) setError('A newer revision exists. Copy your draft before reloading.');
-            else if (status === 400) setError(access ? 'Check the human DID.' : 'Check the source URL, series and hourly data.');
+            else if (status === 400) setError(update ? 'Check the human DID.' : 'Check the source URL, series and hourly data.');
             else if (save && status !== 401 && status !== 403 && status !== 404) {
                 setError('Save unconfirmed. Copy your draft, then reload to check the latest revision before retrying.');
             } else {
@@ -137,6 +141,8 @@ function SessionBoard() {
                         {board.owner && !revision && <button className={styles.primary} onClick={() => setEditing(true)}>New revision</button>}
                     </div>
                     <Comparison data={selected} />
+                    {!revision && detail.schedule && <WeeklyReview data={selected} schedule={detail.schedule}
+                        onChange={board.owner ? enabled => load(board.id, undefined, { enabled, revisionId: selected.revisionId }) : undefined} />}
                     {previous && <Changes old={previous} current={selected} />}
                     <details><summary>Revision record</summary>
                         <p>Saved by {selected.authorDid} · {selected.savedAt}</p>

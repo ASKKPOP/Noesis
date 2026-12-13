@@ -513,6 +513,8 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
 | P-GBRD-02 | Only the creator can append to the latest revision. A stale parent leaves the entire history unchanged. | verification/tla/GenesisBoard.tla | verification/lean/Verification/GenesisBoard.lean | grid/test/api/project-boards.property.test.ts |
 | P-GBRD-03 | Peak comparison requires two complete consecutive 168-hour UTC weeks. Missing hours stay visible and the board preserves the simulation label. | verification/tla/GenesisBoard.tla | verification/lean/Verification/GenesisBoard.lean | grid/test/api/project-boards.property.test.ts |
 | P-GBRD-04 | Only a message from the expected window and exact trusted origin with the board anchor intent can open the authenticated view. The viewer receives no private board data. | verification/tla/GenesisBoard.tla | verification/lean/Verification/GenesisBoard.lean | dashboard/src/components/worldmap/__tests__/project-boards.property.test.ts |
+| P-GREV-01 | Only an active owner with the current revision may start or pause weekly reviews. A worker rechecks eligibility under lock, reviews the latest revision once per due interval and skips missed deadlines without shifting the cadence. | verification/tla/ProjectSchedule.tla | verification/lean/Verification/ProjectReview.lean | grid/test/api/project-schedule.property.test.ts |
+| P-GREV-02 | Each UTC week needs 120 weekday readings to report the earliest weekday maximum. A review preserves the simulation label and revision ID and never fills gaps. | verification/tla/ProjectReview.tla | verification/lean/Verification/ProjectReview.lean | grid/test/api/project-review.property.test.ts |
 
 ## Stated limits
 

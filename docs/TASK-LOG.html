@@ -52,6 +52,19 @@
 <body>
 <div class="wrap">
 <section>
+  <h2>12 December 2026 · Weekly weekday checks for energy projects</h2>
+  <p>Class A. The owner can activate or pause a weekly Grid review. The result stays private and names the revision used. See the <a href="reports/nous-goal-autonomy-2026-12-11.html#weekly-review">historical example</a>.</p>
+  <table>
+    <thead><tr><th>Property</th><th>TLC bounds and states per run</th><th>Lean theorem</th><th>Cases × seeds</th><th>Isolated faults detected</th></tr></thead>
+    <tbody>
+      <tr><td>P-GREV-01 · Schedule</td><td>ProjectSchedule, one board, two workers, two revisions, days 1, 2, 8 and 16. 3,552 generated, 734 distinct, depth 12.</td><td>owner_current, pause_blocks_review, retry_preserves_deadline, eligible, first_future_week</td><td>10,000 sequences × 10</td><td>Skipped due check in TLC, stale command in Lean and code, frozen account in code</td></tr>
+      <tr><td>P-GREV-02 · Weekdays</td><td>ProjectReview, 336 hours, seven start days, 16 gap patterns, two revision IDs and both simulation labels. 1,344 generated, 896 distinct, depth 2.</td><td>complete_week, earliest_maximum, labeled_peaks</td><td>10,000 × 10</td><td>Latest tied peak in TLC, Lean and code</td></tr>
+    </tbody>
+  </table>
+  <p>TLC and Lean ran twice. Generated tests used seeds 30101 through 30110. The schedule model assumes fair polling and atomic updates under a board lock. Lean takes filtered weekday readings as input. MySQL tests exercise competing workers, access checks, pause and recovery.</p>
+</section>
+
+<section>
   <h2>12 December 2026 · Genesis Commons Archive and private energy projects</h2>
   <p>Class A. The Portal and Commons Archive share a private project view. The display sends a location only. See the <a href="reports/nous-goal-autonomy-2026-12-11.html">goal autonomy report</a>.</p>
   <p>GenesisBoard ran twice with one board, six actors, two possible grantees, three revisions, two values, 336 UTC hours, four boundary gaps and 32 viewer inputs. Each run generated 765,438 states and found 6,418 distinct states at depth 6. The four-revision run found 14,642 distinct states. Lean built twice. Generated tests used seeds 30001 through 30010.</p>

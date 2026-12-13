@@ -146,6 +146,7 @@ export const ROUTE_DID_POLICY: Readonly<Record<string, RouteDIDPolicy>> = Object
     'GET /api/v1/portal/project-boards/:id': 'portal_session_required',
     'POST /api/v1/portal/project-boards': 'portal_session_required',
     'POST /api/v1/portal/project-boards/:id/readers': 'portal_session_required',
+    'POST /api/v1/portal/project-boards/:id/schedule': 'portal_session_required',
     'GET /api/v1/project-boards': 'civic_did_required',
     'GET /api/v1/project-boards/:id': 'civic_did_required',
 

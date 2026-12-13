@@ -2444,4 +2444,21 @@ export const MIGRATIONS: Migration[] = [
         `,
         down: `DROP TABLE IF EXISTS project_board_revisions; DROP TABLE IF EXISTS project_boards`,
     },
+    {
+        version: 110,
+        name: 'project_board_schedules',
+        up: `
+            CREATE TABLE IF NOT EXISTS project_board_schedules (
+                grid_name VARCHAR(63) NOT NULL,
+                board_id CHAR(36) NOT NULL,
+                nextRun CHAR(24) NULL,
+                lastRun CHAR(24) NULL,
+                result JSON NULL,
+                PRIMARY KEY (grid_name, board_id),
+                INDEX by_due (grid_name, nextRun),
+                FOREIGN KEY (grid_name, board_id) REFERENCES project_boards (grid_name, id)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+        `,
+        down: 'DROP TABLE IF EXISTS project_board_schedules',
+    },
 ];
