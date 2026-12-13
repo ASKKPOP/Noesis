@@ -14,6 +14,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from noesis_brain.identity import did_safe_stem
+
 # Bound on *pending* tasks. A full queue rejects new work rather than dropping
 # something the Nous already committed to.
 MAX_PENDING = 256
@@ -22,7 +24,7 @@ _STATUSES = ("pending", "started", "done", "failed")
 
 
 def _did_safe(did: str) -> str:
-    return did.replace(":", "_") if did else "unknown"
+    return did_safe_stem(did, empty="unknown")
 
 
 @dataclass(frozen=True)

@@ -18,6 +18,7 @@ async def create_brain_app_standalone(import_dir: Path) -> Any:
     or the import_dir must contain a valid manifest.json.
     """
     from noesis_brain.__main__ import create_brain_app_from_env
+    from noesis_brain.identity import validate_manifest_did
 
     manifest_path = import_dir / "manifest.json"
     if not manifest_path.exists():
@@ -25,11 +26,14 @@ async def create_brain_app_standalone(import_dir: Path) -> Any:
             f"Standalone import directory missing manifest.json: {import_dir}"
         )
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if not isinstance(manifest, dict):
+        raise ValueError("manifest.json must contain a JSON object")
+    nous_did = validate_manifest_did(manifest.get("nous_existence_did"))
 
     # ── Configure environment for standalone mode ──
     os.environ["BRAIN_DATA_DIR"] = str(import_dir / "memory")
     os.environ["BRAIN_STANDALONE"] = "1"
-    os.environ["NOUS_DID"] = manifest["nous_existence_did"]
+    os.environ["NOUS_DID"] = nous_did
     # Defense in depth: even if operator left these set, standalone wins.
     for var in ("GRID_URL", "CIVIC_DID"):
         os.environ.pop(var, None)

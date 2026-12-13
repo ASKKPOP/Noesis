@@ -3,6 +3,8 @@
 import asyncio
 import json
 import os
+import socket
+import stat
 import tempfile
 
 import pytest
@@ -62,15 +64,33 @@ class TestServerLifecycle:
     @pytest.mark.asyncio
     async def test_start_removes_stale_socket(self):
         path = _tmp_socket_path()
-        # Create a stale socket file
-        with open(path, "w") as f:
-            f.write("")
+        # Create an actual stale AF_UNIX socket file (not a regular file)
+        stale = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        stale.bind(path)
+        stale.close()
         server = RPCServer(path)
         try:
             await server.start()
             assert os.path.exists(path)
+            assert stat.S_IMODE(os.lstat(path).st_mode) == 0o600
         finally:
             await server.stop()
+
+    @pytest.mark.asyncio
+    async def test_start_refuses_to_unlink_regular_file_or_symlink(self, tmp_path):
+        reg = tmp_path / "regular.txt"
+        reg.write_text("keep me")
+        server_reg = RPCServer(str(reg))
+        with pytest.raises(ValueError, match="non-socket"):
+            await server_reg.start()
+        assert reg.exists() and reg.read_text() == "keep me"
+
+        link = tmp_path / "sym.sock"
+        link.symlink_to(reg)
+        server_sym = RPCServer(str(link))
+        with pytest.raises(ValueError, match="non-socket"):
+            await server_sym.start()
+        assert link.is_symlink() and reg.read_text() == "keep me"
 
 
 # ── Request/Response ────────────────────────────────────────

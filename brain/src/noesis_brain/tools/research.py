@@ -10,7 +10,6 @@ import asyncio
 import hashlib
 import json
 import re
-import sys
 from dataclasses import dataclass, replace
 from typing import Any, Protocol
 from urllib.parse import urlsplit
@@ -25,6 +24,10 @@ from noesis_brain.tools.registry import ToolHandler
 
 # Keep fetched pages bounded so the tool loop's context stays manageable.
 _FETCH_CHAR_CAP = 8000
+# AAUExtractor._truncate backtracks to a sentence boundary at > max_chars // 2; capping at
+# 2 * _FETCH_CHAR_CAP + 2 guarantees len(fact.content) > _FETCH_CHAR_CAP whenever raw text
+# exceeds _FETCH_CHAR_CAP (preserving exact excerpt + excerpt_truncated in O(1) memory, P-MEMBOUND-01).
+_EVIDENCE_CHAR_CAP = _FETCH_CHAR_CAP * 2 + 2
 _PUBLIC_QUERY_CAP = 240
 _PUBLIC_URL_CAP = 2048
 _PUBLIC_EVIDENCE = {
@@ -74,7 +77,7 @@ def build_research_tools(config: AAUConfig, fetcher: _FetcherLike | None = None)
     fetch_client: _FetcherLike = fetcher if fetcher is not None else AAUFetcher(config)
     extractor = AAUExtractor(config)
     # The evidence handler applies its own bound after extraction, so it can report truncation.
-    evidence_extractor = AAUExtractor(replace(config, max_content_chars=sys.maxsize))
+    evidence_extractor = AAUExtractor(replace(config, max_content_chars=_EVIDENCE_CHAR_CAP))
     credentials = [re.compile(pattern, re.IGNORECASE) for pattern in config.credential_patterns]
 
     async def web_search(tool_input: dict[str, Any]) -> str:

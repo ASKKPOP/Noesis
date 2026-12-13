@@ -38,9 +38,12 @@ def test_argv_disables_swap_so_memory_cap_is_real() -> None:
 
 
 def test_argv_uses_in_container_cpu_timeout() -> None:
-    argv = build_docker_argv(SandboxConfig(cpu_timeout_s=5))
+    argv = build_docker_argv(SandboxConfig(cpu_timeout_s=5), container_name="noesis-sbx-test123")
+    assert "--init" in argv
+    assert "--name" in argv and argv[argv.index("--name") + 1] == "noesis-sbx-test123"
     assert "timeout" in argv
-    assert "5" in argv
+    idx = argv.index("timeout")
+    assert argv[idx : idx + 6] == ["timeout", "-k", "1s", "5", "python", "-"]
 
 
 # ── real execution (Docker required) ──

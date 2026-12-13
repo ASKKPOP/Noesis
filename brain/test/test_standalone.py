@@ -232,6 +232,10 @@ class TestStandaloneMode:
             "memory_files": ["nous.db"],
             "note": "test",
         }))
+        for var in ("BRAIN_DATA_DIR", "BRAIN_STANDALONE", "NOUS_DID"):
+            if var not in os.environ:
+                monkeypatch.setenv(var, "")
+            monkeypatch.delenv(var, raising=False)
         monkeypatch.setenv("GRID_URL", "https://grid.test")
         monkeypatch.setenv("CIVIC_DID", "did:civic:noesis:should_be_removed")
 

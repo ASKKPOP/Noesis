@@ -16,6 +16,8 @@ import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
 
+from noesis_brain.identity import did_safe_stem
+
 _MAX_ATTEMPTS = 3
 
 _SCHEMA = """
@@ -48,7 +50,7 @@ class GoalLedger:
 
     def __init__(self, db_dir: str | Path | None = None, did: str = "") -> None:
         if db_dir is not None:
-            path = Path(db_dir) / f"ledger_{did.replace(':', '_')}.db"
+            path = Path(db_dir) / f"ledger_{did_safe_stem(did, empty='')}.db"
             self._conn = sqlite3.connect(str(path))
         else:
             self._conn = sqlite3.connect(":memory:")

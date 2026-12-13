@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import sqlite3
 import time
 from dataclasses import dataclass
@@ -109,11 +110,23 @@ class WireQueue:
 
     def __init__(self, db_path: str | Path) -> None:
         self._db_path = str(db_path)
+        is_file_db = self._db_path != ":memory:" and not self._db_path.startswith("file::memory:")
+        if is_file_db and os.path.islink(self._db_path):
+            raise ValueError(f"Refusing to open symlink WireQueue DB path: {self._db_path}")
         # isolation_level=None means autocommit by default; we use explicit
         # ``with self._conn:`` context managers for transactions.
-        self._conn = sqlite3.connect(self._db_path, check_same_thread=False, isolation_level=None)
-        self._conn.execute("PRAGMA journal_mode=WAL")
-        self._conn.execute("PRAGMA synchronous=NORMAL")
+        old_umask = os.umask(0o177) if is_file_db else None
+        try:
+            self._conn = sqlite3.connect(self._db_path, check_same_thread=False, isolation_level=None)
+            self._conn.execute("PRAGMA journal_mode=WAL")
+            self._conn.execute("PRAGMA synchronous=NORMAL")
+            if is_file_db:
+                for candidate in (self._db_path, f"{self._db_path}-wal", f"{self._db_path}-shm"):
+                    if not os.path.islink(candidate) and os.path.exists(candidate):
+                        os.chmod(candidate, 0o600)
+        finally:
+            if old_umask is not None:
+                os.umask(old_umask)
         self._conn.execute(
             """
             CREATE TABLE IF NOT EXISTS wire_queue (
