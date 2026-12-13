@@ -19,7 +19,7 @@
  * literal strings — any paraphrase fails tests intentionally.
  */
 
-import { useEffect, useId, useRef, useState, type RefObject } from 'react';
+import { useCallback, useId, useRef, useState, type RefObject } from 'react';
 import { agencyStore } from '@/lib/stores/agency-store';
 
 // ── Copy constants (D-13-08 single source of truth — tests assert these literals) ──
@@ -55,23 +55,28 @@ export function ExportConsentDialog({
     const warnId = useId();
 
     // Closure-capture: snapshot gridId at open time (D-13-08 race safety).
-    // The exact-match comparison uses this ref, NOT the latest prop value.
+    // The exact-match comparison uses this snapshot, NOT the latest prop value.
     // Guards the race where a new gridId prop arrives while the dialog is open.
-    const capturedGridIdRef = useRef<string>(gridId);
+    const [prevOpen, setPrevOpen] = useState(open);
+    const [capturedGridId, setCapturedGridId] = useState(gridId);
+    if (open !== prevOpen) {
+        setPrevOpen(open);
+        if (open) {
+            setCapturedGridId(gridId);
+            setTyped('');
+        }
+    }
 
-    // Open/close lifecycle — driven by the `open` prop.
-    useEffect(() => {
-        const dlg = dialogRef.current;
+    // Open/close lifecycle — driven by the `open` prop via ref callback.
+    const setDialogRef = useCallback((dlg: HTMLDialogElement | null) => {
+        dialogRef.current = dlg;
         if (!dlg) return;
         if (open && !dlg.open) {
-            // Snapshot at open time (D-13-08 race safety)
-            capturedGridIdRef.current = gridId;
-            setTyped('');
             dlg.showModal();
         } else if (!open && dlg.open) {
             dlg.close();
         }
-    }, [open, gridId]);
+    }, [open]);
 
     // Close event handler — single source for onCancel across ALL close paths
     // (ESC, backdrop click, Cancel button click, programmatic .close()).
@@ -92,13 +97,13 @@ export function ExportConsentDialog({
         }
     };
 
-    const matched = typed === capturedGridIdRef.current;
+    const matched = typed === capturedGridId;
     const showHint = typed.length > 0;
     const hint = matched ? HINT_MATCH : HINT_MISMATCH;
 
     return (
         <dialog
-            ref={dialogRef}
+            ref={setDialogRef}
             onClose={handleDialogClose}
             role="alertdialog"
             aria-labelledby={titleId}

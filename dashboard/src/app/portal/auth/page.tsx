@@ -11,7 +11,7 @@
  */
 
 import dynamic from 'next/dynamic';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { afterSignIn, authOptions } from '@/lib/auth-site';
 
 // ── CyberGrid background (the live isometric city) ───────────────────────────
@@ -148,14 +148,20 @@ function PortalAuthPage() {
     }
 
     // Already signed in — redirect based on onboarding status (not while handing off to the app).
-    useEffect(() => {
-        if (!currentUser || handoffStore.handoff) return;
-        if (currentUser.onboarded === false) {
-            router.push('/portal/onboard');
-        } else {
-            router.push(nextDest());
-        }
-    }, [currentUser, router, handoffStore]);
+    const subscribeAuthRedirect = useCallback(() => {
+        const check = () => {
+            const user = useHumanAuthStore.getState().currentUser;
+            if (!user || handoffStore.handoff) return;
+            if (user.onboarded === false) {
+                router.push('/portal/onboard');
+            } else {
+                router.push(nextDest());
+            }
+        };
+        check();
+        return useHumanAuthStore.subscribe(check);
+    }, [router, handoffStore]);
+    useSyncExternalStore(subscribeAuthRedirect, () => null, () => null);
 
     // Auto SIWE once wallet connects.
     const walletSignInRef = useRef(handleWalletSignIn);

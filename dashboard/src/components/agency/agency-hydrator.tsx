@@ -16,7 +16,7 @@
  * `useElevatedAction` yet — that lands with Phase 7 peer-dialogue UI).
  */
 
-import { useEffect } from 'react';
+import { useSyncExternalStore } from 'react';
 import { agencyStore } from '@/lib/stores/agency-store';
 
 declare global {
@@ -25,32 +25,37 @@ declare global {
     }
 }
 
-export function AgencyHydrator(): null {
-    useEffect(() => {
-        agencyStore.hydrateFromStorage();
+function subscribeHydrator(): () => void {
+    agencyStore.hydrateFromStorage();
 
-        // Playwright-only test hook (Plan 06-06 / SC#4). Guarded by the
-        // E2E test-hook env flag; dead-code eliminated in production builds.
-        if (typeof window !== 'undefined' && process.env.NEXT_PUBLIC_E2E_TESTHOOKS === '1') {
-            window.__testTriggerH4Force = (): void => {
-                const origin = process.env.NEXT_PUBLIC_GRID_ORIGIN ?? 'http://127.0.0.1:8080';
-                void fetch(
-                    `${origin}/api/v1/operator/nous/did:noesis:alice/telos/force`,
-                    {
-                        method: 'POST',
-                        headers: { 'content-type': 'application/json' },
-                        body: JSON.stringify({
-                            tier: 'H4',
-                            operator_id: 'op:00000000-0000-4000-8000-000000000000',
-                            new_telos: { active_goals: [] },
-                        }),
-                    },
-                ).catch(() => {
-                    // Swallow — test harness only inspects request body,
-                    // not response; network errors in dev are acceptable.
-                });
-            };
-        }
-    }, []);
+    // Playwright-only test hook (Plan 06-06 / SC#4). Guarded by the
+    // E2E test-hook env flag; dead-code eliminated in production builds.
+    if (typeof window !== 'undefined' && process.env.NEXT_PUBLIC_E2E_TESTHOOKS === '1') {
+        window.__testTriggerH4Force = (): void => {
+            const origin = process.env.NEXT_PUBLIC_GRID_ORIGIN ?? 'http://127.0.0.1:8080';
+            void fetch(
+                `${origin}/api/v1/operator/nous/did:noesis:alice/telos/force`,
+                {
+                    method: 'POST',
+                    headers: { 'content-type': 'application/json' },
+                    body: JSON.stringify({
+                        tier: 'H4',
+                        operator_id: 'op:00000000-0000-4000-8000-000000000000',
+                        new_telos: { active_goals: [] },
+                    }),
+                },
+            ).catch(() => {
+                // Swallow — test harness only inspects request body,
+                // not response; network errors in dev are acceptable.
+            });
+        };
+    }
+    return () => {};
+}
+
+const NULL_SNAPSHOT = () => null;
+
+export function AgencyHydrator(): null {
+    useSyncExternalStore(subscribeHydrator, NULL_SNAPSHOT, NULL_SNAPSHOT);
     return null;
 }
