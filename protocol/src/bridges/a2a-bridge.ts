@@ -103,6 +103,20 @@ export interface A2ATaskSendParams {
 
 // ─── Bridge Config ──────────────────────────────────────────────
 
+export const DEFAULT_MAX_A2A_TASKS = 500;
+export const DEFAULT_MAX_HISTORY_PER_TASK = 200;
+export const MAX_A2A_TASK_ID_LENGTH = 256;
+
+export class A2ARpcError extends Error {
+    constructor(
+        public readonly code: number,
+        message: string
+    ) {
+        super(message);
+        this.name = 'A2ARpcError';
+    }
+}
+
 export interface A2ABridgeConfig {
     identity: Identity;
     storage: Storage;
@@ -111,6 +125,12 @@ export interface A2ABridgeConfig {
     knowledge: KnowledgePool;
     /** Default room for incoming A2A tasks */
     defaultRoom: string;
+    /** Explicit allowlist of rooms A2A callers may target via metadata.room_id */
+    allowedRooms?: string[];
+    /** Maximum task mappings retained in memory (default: 500) */
+    maxTasks?: number;
+    /** Maximum history messages and artifacts retained per task (default: 200) */
+    maxHistoryPerTask?: number;
     /** Skills exposed to A2A agents */
     exposedSkills?: A2ASkill[];
     /** Base URL for this agent's A2A endpoint */
@@ -139,6 +159,9 @@ export class A2ABridge extends EventEmitter {
     private coc: CocEngine;
     private knowledge: KnowledgePool;
     private defaultRoom: string;
+    private allowedRooms: Set<string>;
+    private maxTasks: number;
+    private maxHistoryPerTask: number;
     private exposedSkills: A2ASkill[];
     private baseUrl: string;
     private taskMappings = new Map<string, TaskMapping>();
@@ -151,6 +174,19 @@ export class A2ABridge extends EventEmitter {
         this.coc = config.coc;
         this.knowledge = config.knowledge;
         this.defaultRoom = config.defaultRoom;
+        this.allowedRooms = new Set(config.allowedRooms ?? []);
+        this.maxTasks =
+            typeof config.maxTasks === 'number' &&
+            Number.isFinite(config.maxTasks) &&
+            config.maxTasks >= 1
+                ? Math.floor(config.maxTasks)
+                : DEFAULT_MAX_A2A_TASKS;
+        this.maxHistoryPerTask =
+            typeof config.maxHistoryPerTask === 'number' &&
+            Number.isFinite(config.maxHistoryPerTask) &&
+            config.maxHistoryPerTask >= 1
+                ? Math.floor(config.maxHistoryPerTask)
+                : DEFAULT_MAX_HISTORY_PER_TASK;
         this.exposedSkills = config.exposedSkills ?? [];
         this.baseUrl = config.baseUrl ?? 'http://localhost:8080';
 
@@ -203,12 +239,87 @@ export class A2ABridge extends EventEmitter {
 
     // ─── Task Send (Inbound) ─────────────────────────────────────
 
-    async handleTaskSend(params: A2ATaskSendParams): Promise<A2ATask> {
+    private validateTaskSendParams(raw: unknown): A2ATaskSendParams {
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+            throw new A2ARpcError(-32602, 'Invalid params: expected task send object');
+        }
+        const candidate = raw as Partial<A2ATaskSendParams>;
+        if (
+            typeof candidate.id !== 'string' ||
+            candidate.id.trim().length === 0 ||
+            candidate.id.length > MAX_A2A_TASK_ID_LENGTH
+        ) {
+            throw new A2ARpcError(
+                -32602,
+                `Invalid params: id must be a non-empty string up to ${MAX_A2A_TASK_ID_LENGTH} characters`
+            );
+        }
+        if (
+            !candidate.message ||
+            typeof candidate.message !== 'object' ||
+            Array.isArray(candidate.message) ||
+            !Array.isArray(candidate.message.parts)
+        ) {
+            throw new A2ARpcError(-32602, 'Invalid params: message.parts must be an array');
+        }
+        if (candidate.sessionId !== undefined && typeof candidate.sessionId !== 'string') {
+            throw new A2ARpcError(-32602, 'Invalid params: sessionId must be a string');
+        }
+        return {
+            id: candidate.id,
+            sessionId: candidate.sessionId,
+            message: candidate.message,
+            acceptedOutputModes: candidate.acceptedOutputModes,
+            metadata:
+                candidate.metadata && typeof candidate.metadata === 'object' && !Array.isArray(candidate.metadata)
+                    ? candidate.metadata
+                    : undefined,
+        };
+    }
+
+    private isTerminalTaskState(state: A2ATaskState): boolean {
+        return state === 'completed' || state === 'failed' || state === 'canceled';
+    }
+
+    private evictOldestTerminalTask(): boolean {
+        for (const [taskId, mapping] of this.taskMappings) {
+            if (!this.isTerminalTaskState(mapping.state)) {
+                this.syncTaskState(mapping);
+            }
+            if (this.isTerminalTaskState(mapping.state)) {
+                this.taskMappings.delete(taskId);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    async handleTaskSend(rawParams: A2ATaskSendParams): Promise<A2ATask> {
+        const params = this.validateTaskSendParams(rawParams);
+
+        // Guard against active task clobbering and cross-session ID hijacking
+        const existing = this.taskMappings.get(params.id);
+        if (existing) {
+            if (!this.isTerminalTaskState(existing.state)) {
+                this.syncTaskState(existing);
+            }
+            if (existing.state === 'submitted' || existing.state === 'working' || existing.state === 'input-required') {
+                throw new A2ARpcError(-32602, `Task '${params.id}' is already active`);
+            }
+            if (!params.sessionId || params.sessionId !== existing.sessionId) {
+                throw new A2ARpcError(-32602, `Task '${params.id}' belongs to a different session`);
+            }
+        } else if (this.taskMappings.size >= this.maxTasks) {
+            if (!this.evictOldestTerminalTask() || this.taskMappings.size >= this.maxTasks) {
+                throw new A2ARpcError(-32000, `Task capacity (${this.maxTasks}) reached; all slots active`);
+            }
+        }
+
         const sessionId = params.sessionId || ulid();
 
         // Extract text from the message
         const text = params.message.parts
-            .filter((p): p is A2ATextPart => p.type === 'text')
+            .filter((p): p is A2ATextPart => Boolean(p) && typeof p === 'object' && p.type === 'text' && typeof p.text === 'string')
             .map(p => p.text)
             .join('\n');
 
@@ -216,11 +327,21 @@ export class A2ABridge extends EventEmitter {
             return this.createErrorTask(params.id, sessionId, 'No text content in message');
         }
 
-        // Create a CoC chain from the A2A task
-        const roomId = (params.metadata?.room_id as string) || this.defaultRoom;
+        // Confine roomId to defaultRoom unless explicitly listed in allowedRooms
+        const requestedRoom = typeof params.metadata?.room_id === 'string' && params.metadata.room_id.trim().length > 0
+            ? params.metadata.room_id
+            : undefined;
+        const roomId = requestedRoom && this.allowedRooms.has(requestedRoom)
+            ? requestedRoom
+            : this.defaultRoom;
+
         const chainId = await this.coc.openChain(roomId, text, {
             priority: 'normal',
         });
+
+        if (existing) {
+            this.taskMappings.delete(params.id);
+        }
 
         // Create task mapping
         const mapping: TaskMapping = {
@@ -324,14 +445,24 @@ export class A2ABridge extends EventEmitter {
 
         try {
             switch (method) {
-                case 'tasks/send':
+                case 'tasks/send': {
+                    const validParams = this.validateTaskSendParams(params);
                     return {
                         jsonrpc: '2.0',
                         id,
-                        result: await this.handleTaskSend(Object.assign({ id: '', message: { role: 'user' as const, parts: [] } }, params)),
+                        result: await this.handleTaskSend(validParams),
                     };
-                case 'tasks/get':
-                    const task = this.getTask(params?.id as string);
+                }
+                case 'tasks/get': {
+                    const taskId = typeof params?.id === 'string' ? params.id : '';
+                    if (!taskId.trim()) {
+                        return {
+                            jsonrpc: '2.0',
+                            id,
+                            error: { code: -32602, message: 'Invalid params: id required' },
+                        };
+                    }
+                    const task = this.getTask(taskId);
                     if (!task) {
                         return {
                             jsonrpc: '2.0',
@@ -340,12 +471,22 @@ export class A2ABridge extends EventEmitter {
                         };
                     }
                     return { jsonrpc: '2.0', id, result: task };
-                case 'tasks/cancel':
+                }
+                case 'tasks/cancel': {
+                    const taskId = typeof params?.id === 'string' ? params.id : '';
+                    if (!taskId.trim()) {
+                        return {
+                            jsonrpc: '2.0',
+                            id,
+                            error: { code: -32602, message: 'Invalid params: id required' },
+                        };
+                    }
                     return {
                         jsonrpc: '2.0',
                         id,
-                        result: await this.cancelTask(params?.id as string),
+                        result: await this.cancelTask(taskId),
                     };
+                }
                 case 'agent/authenticatedExtendedCard':
                     return { jsonrpc: '2.0', id, result: this.getAgentCard() };
                 default:
@@ -356,6 +497,13 @@ export class A2ABridge extends EventEmitter {
                     };
             }
         } catch (err) {
+            if (err instanceof A2ARpcError) {
+                return {
+                    jsonrpc: '2.0',
+                    id,
+                    error: { code: err.code, message: err.message },
+                };
+            }
             return {
                 jsonrpc: '2.0',
                 id,
@@ -407,6 +555,9 @@ export class A2ABridge extends EventEmitter {
     // ─── Internal Helpers ────────────────────────────────────────
 
     private syncTaskState(mapping: TaskMapping): void {
+        if (mapping.state === 'canceled') {
+            return;
+        }
         const chain = this.coc.getChain(mapping.chainId);
         if (!chain) {
             mapping.state = 'unknown';
@@ -470,10 +621,16 @@ export class A2ABridge extends EventEmitter {
             for (const mapping of this.taskMappings.values()) {
                 if (mapping.chainId === chainId && submission) {
                     const message = this.stepToA2AMessage(submission);
+                    if (mapping.history.length >= this.maxHistoryPerTask) {
+                        mapping.history.splice(0, mapping.history.length - this.maxHistoryPerTask + 1);
+                    }
                     mapping.history.push(message);
 
                     if (submission.artifacts) {
                         for (const art of submission.artifacts) {
+                            if (mapping.artifacts.length >= this.maxHistoryPerTask) {
+                                mapping.artifacts.splice(0, mapping.artifacts.length - this.maxHistoryPerTask + 1);
+                            }
                             mapping.artifacts.push({
                                 name: art.artifact_type || 'output',
                                 parts: [{ type: 'text', text: art.content || '' }],
@@ -493,16 +650,21 @@ export class A2ABridge extends EventEmitter {
         completedTasks: number;
         failedTasks: number;
     } {
-        let completed = 0, failed = 0;
+        let completed = 0, failed = 0, canceled = 0;
         for (const m of this.taskMappings.values()) {
             if (m.state === 'completed') completed++;
-            if (m.state === 'failed') failed++;
+            else if (m.state === 'failed') failed++;
+            else if (m.state === 'canceled') canceled++;
         }
         return {
-            activeTasks: this.taskMappings.size - completed - failed,
+            activeTasks: Math.max(0, this.taskMappings.size - completed - failed - canceled),
             completedTasks: completed,
             failedTasks: failed,
         };
+    }
+
+    get mappingCount(): number {
+        return this.taskMappings.size;
     }
 
     destroy(): void {
