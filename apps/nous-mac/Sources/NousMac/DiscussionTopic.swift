@@ -42,7 +42,7 @@ private extension Pane {
         case .chat: return "Explain regular Chat, attachments and conversation history. Voice input is under Settings → Chat."
         case .map: return "The Map opens the Portal page set under Settings → Map. Sign in through Grid Access."
         case .grid: return "Explain Grid sign-in and access. Sign-in is separate from a Nous registration under My Nous."
-        case .myNous: return "Explain registration, civic standing, orders, approvals and pausing work. Choose automation mode under Settings → Nous."
+        case .myNous: return "Explain My Nous chat, Brain controls, monitoring, registration, approvals and pausing work. Choose automation mode under Settings → Nous."
         case .works: return "Help the person shape a new Work inside the simulated Grid. Clarify the intended result and audience. Ask a short follow-up if needed. The person reviews the draft before asking their Nous to build it. The Nous may decline."
         case .profile: return "Explain the identity, goals and changes over time shown for a chosen tick. Edit the Nous in Configuration."
         case .memory: return "Explain recent memories from the running Brain. You cannot see the memory entries."

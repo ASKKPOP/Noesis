@@ -69,10 +69,14 @@ final class DiscussionTests: XCTestCase {
             for _ in 0..<1000 {
                 var chat = Discussion()
                 _ = try XCTUnwrap(chat.begin("Question"))
-                let privateText = "Goal: 🗺️ \(rng.next())"
-                let history = chat.history(context: "Works", drafting: true, summary: privateText)
+                var selection = WorkDiscussion(goal: "🗺️ \(rng.next())", audience: "Readers", stage: "Plan")
+                let opened = selection
+                let privateText = opened.summary
+                selection = WorkDiscussion(goal: "Other \(rng.next())", audience: "Another group", stage: "Build")
+                let history = chat.history(context: "Works", drafting: true, summary: opened.summary)
                 XCTAssertFalse(history.contains { $0.text.contains(privateText) })
-                let shared = chat.history(context: "Works", drafting: true, summary: privateText, includeWork: true)
+                let shared = chat.history(context: "Works", drafting: true, summary: opened.summary, includeWork: true)
+                XCTAssertFalse(shared.contains { $0.text.contains(selection.goal) })
                 XCTAssertTrue(shared.contains { $0.text.contains(privateText) })
             }
         }

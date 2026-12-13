@@ -101,6 +101,7 @@ final class WorksModel: ObservableObject {
 
     @Published private(set) var works: [WorkCard] = []
     @Published private(set) var open: WorkCard?
+    private var loadID: UUID?
     /// The steps the Grid says are this account's to take on the open Work, now.
     @Published private(set) var may: [String] = []
     @Published private(set) var loaded = false
@@ -123,13 +124,17 @@ final class WorksModel: ObservableObject {
 
     /// Open one Work: the card, and which steps are this account's.
     func show(_ id: String, _ call: Call) async {
+        if open?.work_id != id { close() }
+        let request = UUID()
+        loadID = request
         guard let answer = await call("GET", "/api/v1/works/\(id)", nil), answer.status == 200,
-              let card: WorkCard = Self.decode(answer.json["work"]) else { return }
+              loadID == request, let card: WorkCard = Self.decode(answer.json["work"]), card.work_id == id else { return }
         open = card
         may = (answer.json["you"] as? [String: Any])?["may"] as? [String] ?? []
     }
 
     func close() {
+        loadID = nil
         open = nil
         may = []
     }
@@ -138,6 +143,7 @@ final class WorksModel: ObservableObject {
     func stateGoal(goal: String, forWhom: String, builder: String, _ call: Call) async -> Bool {
         let body: [String: Any] = ["goal": goal, "for_whom": forWhom, "builder": builder]
         guard let card = await send("/api/v1/works", body, call) else { return false }
+        loadID = nil
         open = card
         may = []
         await refresh(call)
