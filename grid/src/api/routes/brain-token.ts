@@ -27,7 +27,7 @@ import type { FastifyInstance } from 'fastify';
 import type { GridServices } from '../server.js';
 import type { BrainTokenStore, FirstKeyAllowance } from '../../db/stores/brain-token-store.js';
 import { NousRegistrationStore } from '../../portal-workflows/nous-registration-store.js';
-import { setOwner, countActiveByOperator } from '../../operator/data/operator-brain-store.js';
+import { claimBrainWithinQuota } from '../../operator/data/operator-brain-store.js';
 import { getQuotaLimit } from '../../operator/data/operator-quota-store.js';
 import { NOUS_OR_SYSTEM_DID_RE as BRAIN_DID_RE, CIVIC_DID_RE } from '../../util/id-patterns.js';
 import { admitVerified, type RefusalReason } from '../../immigration/border.js';
@@ -287,9 +287,9 @@ export async function registerBrainTokenRoutes(
                 const pool = services.pool;
                 const sponsor = await new NousRegistrationStore(pool, services.audit)
                     .approvedSponsor(services.gridName, brain_did);
-                if (sponsor
-                    && await countActiveByOperator(pool, services.gridName, sponsor) < await getQuotaLimit(pool, services.gridName, sponsor)) {
-                    await setOwner(pool, services.gridName, sponsor, brain_did);
+                if (sponsor) {
+                    const limit = await getQuotaLimit(pool, services.gridName, sponsor);
+                    await claimBrainWithinQuota(pool, services.gridName, sponsor, brain_did, limit);
                 }
             }
 

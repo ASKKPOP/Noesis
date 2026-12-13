@@ -8,6 +8,7 @@ vi.mock('../../src/operator/data/operator-brain-store.js', () => ({
     findByOperator: vi.fn(),
     countActiveByOperator: vi.fn(),
     setOwner: vi.fn(),
+    claimBrainWithinQuota: vi.fn(),
 }));
 vi.mock('../../src/operator/data/operator-quota-store.js', () => ({
     getQuotaLimit: vi.fn(),
@@ -24,7 +25,7 @@ import { AuditChain } from '../../src/audit/chain.js';
 import { NousRegistry } from '../../src/registry/registry.js';
 import { COOKIE_NAME, startSession } from '../../src/api/portal/auth.js';
 import type { FastifyInstance } from 'fastify';
-import { countActiveByOperator, setOwner } from '../../src/operator/data/operator-brain-store.js';
+import { claimBrainWithinQuota } from '../../src/operator/data/operator-brain-store.js';
 import { getQuotaLimit } from '../../src/operator/data/operator-quota-store.js';
 import type { BrainTokenRecord } from '../../src/db/stores/brain-token-store.js';
 
@@ -103,9 +104,8 @@ describe('Phase 39: POST /api/v1/operator/me/brains — quota + claim (TENANT-03
     });
 
     it('returns 200 { ok: true, brain_did, operator_did } when brain is unclaimed and quota not exceeded', async () => {
-        vi.mocked(countActiveByOperator).mockResolvedValue(0);
         vi.mocked(getQuotaLimit).mockResolvedValue(3);
-        vi.mocked(setOwner).mockResolvedValue(true);
+        vi.mocked(claimBrainWithinQuota).mockResolvedValue({ ok: true });
 
         const cookie = await makePortalCookie(OP_A_DID);
         const res = await app.inject({
@@ -123,8 +123,13 @@ describe('Phase 39: POST /api/v1/operator/me/brains — quota + claim (TENANT-03
     });
 
     it('returns 429 { error: "quota_exceeded", resource: "brain_processes", current: 3, limit: 3 } when operator already owns 3 active Brains (D-39-06)', async () => {
-        vi.mocked(countActiveByOperator).mockResolvedValue(3);
         vi.mocked(getQuotaLimit).mockResolvedValue(3);
+        vi.mocked(claimBrainWithinQuota).mockResolvedValue({
+            ok: false,
+            reason: 'quota_exceeded',
+            current: 3,
+            limit: 3,
+        });
 
         const cookie = await makePortalCookie(OP_A_DID);
         const res = await app.inject({
@@ -143,9 +148,8 @@ describe('Phase 39: POST /api/v1/operator/me/brains — quota + claim (TENANT-03
     });
 
     it('returns 409 { error: "already_claimed" } when brain_did is already owned by another operator', async () => {
-        vi.mocked(countActiveByOperator).mockResolvedValue(0);
         vi.mocked(getQuotaLimit).mockResolvedValue(3);
-        vi.mocked(setOwner).mockResolvedValue(false);
+        vi.mocked(claimBrainWithinQuota).mockResolvedValue({ ok: false, reason: 'already_claimed' });
 
         const cookie = await makePortalCookie(OP_A_DID);
         const res = await app.inject({
@@ -161,7 +165,6 @@ describe('Phase 39: POST /api/v1/operator/me/brains — quota + claim (TENANT-03
     });
 
     it('returns 404 { error: "unknown_brain_did" } when brain_did is not registered', async () => {
-        vi.mocked(countActiveByOperator).mockResolvedValue(0);
         vi.mocked(getQuotaLimit).mockResolvedValue(3);
 
         const unknownBrainDid = 'did:noesis:nous:brain-unknown-999';
@@ -178,7 +181,6 @@ describe('Phase 39: POST /api/v1/operator/me/brains — quota + claim (TENANT-03
     });
 
     it('returns 400 { error: "invalid_request" } when brain_did fails BRAIN_DID_RE validation', async () => {
-        vi.mocked(countActiveByOperator).mockResolvedValue(0);
         vi.mocked(getQuotaLimit).mockResolvedValue(3);
 
         const cookie = await makePortalCookie(OP_A_DID);
@@ -202,13 +204,11 @@ describe('Phase 39: POST /api/v1/operator/me/brains — quota + claim (TENANT-03
         expect(res.statusCode).toBe(401);
     });
 
-    it('claim is atomic — setOwner returns true first time, false second time results in one 200 and one 409', async () => {
-        // First call returns true (claim succeeds), second returns false (already claimed).
-        vi.mocked(countActiveByOperator).mockResolvedValue(0);
+    it('claim is atomic — first claim succeeds (200), second returns already_claimed (409)', async () => {
         vi.mocked(getQuotaLimit).mockResolvedValue(3);
-        vi.mocked(setOwner)
-            .mockResolvedValueOnce(true)
-            .mockResolvedValueOnce(false);
+        vi.mocked(claimBrainWithinQuota)
+            .mockResolvedValueOnce({ ok: true })
+            .mockResolvedValueOnce({ ok: false, reason: 'already_claimed' });
 
         const cookie = await makePortalCookie(OP_A_DID);
 
@@ -229,5 +229,34 @@ describe('Phase 39: POST /api/v1/operator/me/brains — quota + claim (TENANT-03
 
         const statuses = [res1.statusCode, res2.statusCode].sort();
         expect(statuses).toEqual([200, 409]);
+    });
+
+    it('quota check + claim is atomic — concurrent claims at limit result in one 200 and one 429 (P-BRAINQUOTA-01)', async () => {
+        const BRAIN_DID_2 = 'did:noesis:nous:brain-b002';
+        await brainTokenStore.upsert({ ...FAKE_BRAIN_RECORD, brainDid: BRAIN_DID_2 });
+        vi.mocked(getQuotaLimit).mockResolvedValue(1);
+        vi.mocked(claimBrainWithinQuota)
+            .mockResolvedValueOnce({ ok: true })
+            .mockResolvedValueOnce({ ok: false, reason: 'quota_exceeded', current: 1, limit: 1 });
+
+        const cookie = await makePortalCookie(OP_A_DID);
+
+        const [res1, res2] = await Promise.all([
+            app.inject({
+                method: 'POST',
+                url: '/api/v1/operator/me/brains',
+                cookies: { [COOKIE_NAME]: cookie },
+                payload: { brain_did: BRAIN_DID },
+            }),
+            app.inject({
+                method: 'POST',
+                url: '/api/v1/operator/me/brains',
+                cookies: { [COOKIE_NAME]: cookie },
+                payload: { brain_did: BRAIN_DID_2 },
+            }),
+        ]);
+
+        const statuses = [res1.statusCode, res2.statusCode].sort();
+        expect(statuses).toEqual([200, 429]);
     });
 });
