@@ -49,8 +49,8 @@ struct ProcessNotice: View {
 
 // P-MYNAV-01. Toolbar destinations replace the current pane, including any open registration detail.
 struct MyNousNavigation {
-    static let destinations: [Pane] = [.myNous, .chat, .map, .gridExplorer, .grid, .works, .profile,
-                                       .memory, .wiki, .skills, .connectors, .localAI, .logs, .config, .helpCenter]
+    static let destinations: [Pane] = [.myNous, .profile, .memory, .wiki, .skills,
+                                       .connectors, .localAI, .logs, .config]
     @Binding var pane: Pane
     @Binding var detail: Pane?
 
@@ -104,7 +104,6 @@ struct MyNousHome: View {
             }
             .help(pane.title)
         }
-        SettingsLink { tool("gearshape", "Settings") }
     }
 
     private func tool(_ icon: String, _ title: String, selected: Bool = false) -> some View {

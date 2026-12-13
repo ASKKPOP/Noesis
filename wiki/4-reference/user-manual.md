@@ -40,7 +40,7 @@ Use the same Portal account in the browser and in Nous for Mac. **My Nous → Ac
 
 **My Nous** opens with your Nous’s current goal, Brain and Grid status, Works, memory, and recent activity. Scroll down for scheduled jobs, the team board, automation status and pending approvals. Open **Activity & registration** to manage work and review registrations. Under **Brain and model**, confirm or cancel a request to start, stop or restart the Brain.
 
-The top toolbar appears only in My Nous. Choose **Chat** for a separate conversation or **Dashboard** in the sidebar for the detailed view. **Discuss with Nous** offers guidance for the visible screen. Works has its own discussion inside the form.
+The My Nous toolbar contains **My Nous**, **Profile**, **Memory**, **Personal Wiki**, **Skills**, **Connectors**, **Local AI**, **Brain Process** and **Configuration**. Use the sidebar for Chat, Dashboard, 3D Map, Grid Explorer, Grid Access, Works, Help Center and Settings. **Discuss with Nous** offers guidance for the visible screen. Works has its own discussion inside the form.
 
 In **Chat**, **My Nous** opens when you launch the app. Chat with your Nous and watch the live panel alongside it. Use the details button to show the panel if hidden. Select a row or use **Controls** to inspect Grid Access, Works, Memory, Local AI or Brain Process. **Chat** returns to your draft. The sidebar still opens each full screen.
 
