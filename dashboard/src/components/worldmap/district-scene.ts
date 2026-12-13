@@ -21,8 +21,8 @@ export interface DistrictHandle {
     setNous(nous: readonly DistrictNous[]): void;
     /** This Nous just did something: show a sign above it for a moment. */
     act(did: string, sign: string): void;
-    /** Something happened on this lot: flash it once. */
-    pulse(lotId?: string): void;
+    /** Something happened on this lot: flash it once, optionally staggered by delayMs inside the scene loop. */
+    pulse(lotId?: string, delayMs?: number): void;
     dispose(): void;
 }
 
@@ -195,12 +195,20 @@ export function mountDistrict(canvas: HTMLCanvasElement, accent: number): Distri
     }
 
     const flashes: { m: THREE.Mesh; born: number }[] = [];
+    const pendingFlashes: { lotId?: string; at: number }[] = [];
     let frame = 0;
-    function pulse(lotId?: string): void {
+    function spawnPulse(lotId?: string): void {
         const at = lotId ? places.get(lotId) : undefined;
         if (!at) return; // not in this district — the station view shows it
         const m = new THREE.Mesh(new THREE.SphereGeometry(3, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffd9a0, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
         m.position.copy(at); scene.add(m); flashes.push({ m, born: frame });
+    }
+    function pulse(lotId?: string, delayMs = 0): void {
+        if (delayMs > 0) {
+            pendingFlashes.push({ lotId, at: performance.now() + delayMs });
+        } else {
+            spawnPulse(lotId);
+        }
     }
 
     // Camera: above the street and off to one side, looking down on the city. Drag
@@ -238,6 +246,15 @@ export function mountDistrict(canvas: HTMLCanvasElement, accent: number): Distri
             f.g.position.copy(onFloor(f.angle, f.z, 0.4)); f.g.rotation.z = f.angle;
             if (f.sign && frame - f.signBorn > 260) { drop(f.sign); f.sign = null; }
         }
+        if (pendingFlashes.length > 0) {
+            const now = performance.now();
+            for (let i = pendingFlashes.length - 1; i >= 0; i--) {
+                if (now >= pendingFlashes[i].at) {
+                    const due = pendingFlashes.splice(i, 1)[0];
+                    spawnPulse(due.lotId);
+                }
+            }
+        }
         for (let i = flashes.length - 1; i >= 0; i--) {
             const f = flashes[i]; const u = (frame - f.born) / 110;
             if (u >= 1) { scene.remove(f.m); f.m.geometry.dispose(); (f.m.material as THREE.Material).dispose(); flashes.splice(i, 1); continue; }
@@ -251,6 +268,7 @@ export function mountDistrict(canvas: HTMLCanvasElement, accent: number): Distri
         setLots, setNous, act, pulse,
         dispose() {
             cancelAnimationFrame(raf);
+            pendingFlashes.length = 0;
             canvas.removeEventListener('pointerdown', onDown); removeEventListener('pointerup', onUp); removeEventListener('pointermove', onMove);
             canvas.removeEventListener('wheel', onWheel); removeEventListener('resize', onResize);
             for (const f of figures.values()) drop(f.g);

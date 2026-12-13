@@ -35,11 +35,13 @@ export interface IdentityProofVerifyResult {
 // ─── Proof Generation ───────────────────────────────────────────
 
 const DEFAULT_TTL_MS = 300_000; // 5 minutes
+export const MAX_PROOF_TTL_MS = 3_600_000; // 1 hour
+export const MAX_CLOCK_SKEW_MS = 60_000; // 60 seconds
 
 /**
  * Create a non-interactive Schnorr proof of DID ownership.
  *
- * The challenge is SHA-512(did || roomId || timestamp || nonce),
+ * The challenge is SHA-512(did || roomId || timestamp || expiresAt || nonce),
  * and the proof is ed.sign(challenge, privateKey).
  */
 export function createIdentityProof(
@@ -51,8 +53,8 @@ export function createIdentityProof(
     const nonce = uint8ToString(randomBytes(16), 'base16');
     const expiresAt = timestamp + ttlMs;
 
-    // Build challenge: SHA-512(did || roomId || timestamp || nonce)
-    const challengeInput = `${identity.did}|${roomId}|${timestamp}|${nonce}`;
+    // Build challenge: SHA-512(did || roomId || timestamp || expiresAt || nonce)
+    const challengeInput = `${identity.did}|${roomId}|${timestamp}|${expiresAt}|${nonce}`;
     const challengeBytes = sha512(new TextEncoder().encode(challengeInput));
     const challenge = uint8ToString(challengeBytes, 'base16');
 
@@ -76,19 +78,44 @@ export function createIdentityProof(
 /**
  * Verify a non-interactive Schnorr proof of DID ownership.
  *
- * 1. Recompute the challenge from the proof fields
- * 2. Extract public key from the DID
- * 3. Verify the Ed25519 signature
- * 4. Check TTL expiration
+ * 1. Validate finite timestamp/expiration bounds and TTL window
+ * 2. Recompute the challenge from the proof fields (including expiresAt)
+ * 3. Extract public key from the DID
+ * 4. Verify the Ed25519 signature
  */
-export function verifyIdentityProof(proof: IdentityProof): IdentityProofVerifyResult {
+export function verifyIdentityProof(
+    proof: IdentityProof,
+    now: number = Date.now()
+): IdentityProofVerifyResult {
+    // Validate finite timestamp and expiration bounds before signature verification
+    if (
+        typeof proof.timestamp !== 'number' ||
+        !Number.isFinite(proof.timestamp) ||
+        typeof proof.expiresAt !== 'number' ||
+        !Number.isFinite(proof.expiresAt)
+    ) {
+        return { valid: false, did: proof.did, reason: 'invalid proof timestamps' };
+    }
+
     // Check expiration
-    if (Date.now() > proof.expiresAt) {
+    if (now > proof.expiresAt) {
         return { valid: false, did: proof.did, reason: 'proof expired' };
     }
 
-    // Recompute challenge
-    const challengeInput = `${proof.did}|${proof.roomId}|${proof.timestamp}|${proof.nonce}`;
+    if (proof.expiresAt <= proof.timestamp) {
+        return { valid: false, did: proof.did, reason: 'invalid proof lifetime' };
+    }
+
+    if (proof.expiresAt - proof.timestamp > MAX_PROOF_TTL_MS) {
+        return { valid: false, did: proof.did, reason: 'proof TTL exceeds maximum' };
+    }
+
+    if (proof.timestamp > now + MAX_CLOCK_SKEW_MS) {
+        return { valid: false, did: proof.did, reason: 'proof timestamp too far in future' };
+    }
+
+    // Recompute challenge (binds expiresAt into signed challenge)
+    const challengeInput = `${proof.did}|${proof.roomId}|${proof.timestamp}|${proof.expiresAt}|${proof.nonce}`;
     const expectedChallengeBytes = sha512(new TextEncoder().encode(challengeInput));
     const expectedChallenge = uint8ToString(expectedChallengeBytes, 'base16');
 

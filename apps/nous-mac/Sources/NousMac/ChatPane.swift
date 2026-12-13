@@ -178,7 +178,7 @@ struct ChatPane: View {
                 }
                 TextField(voicePlaceholder, text: $draft, axis: .vertical)
                     .textFieldStyle(.plain)
-                    .font(.system(size: 15))
+                    .font(.body)
                     .lineLimit(2...8)
                     .focused($composing)
                     .onSubmit(send)
