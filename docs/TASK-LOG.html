@@ -52,6 +52,22 @@
 <body>
 <div class="wrap">
 <section>
+  <h2>12 December 2026 · Genesis Commons Archive and private energy projects</h2>
+  <p>Class A. The Portal and Commons Archive share a private project view. The display sends a location only. See the <a href="reports/nous-goal-autonomy-2026-12-11.html">goal autonomy report</a>.</p>
+  <p>GenesisBoard ran twice with one board, six actors, two possible grantees, three revisions, two values, 336 UTC hours, four boundary gaps and 32 viewer inputs. Each run generated 765,438 states and found 6,418 distinct states at depth 6. The four-revision run found 14,642 distinct states. Lean built twice. Generated tests used seeds 30001 through 30010.</p>
+  <table>
+    <thead><tr><th>Property</th><th>TLC distinct states</th><th>Lean theorem</th><th>Cases × seeds</th><th>Fault detected in isolation</th></tr></thead>
+    <tbody>
+      <tr><td>P-GBRD-01 · Access</td><td>6,418</td><td>private_reads, revoke_next_read, creator_controls_grants</td><td>10,000 × 10</td><td>Revoking added a reader</td></tr>
+      <tr><td>P-GBRD-02 · History</td><td>6,418</td><td>append_only, stale_retry</td><td>10,000 × 10</td><td>Stale append accepted in model and code</td></tr>
+      <tr><td>P-GBRD-03 · Complete weeks</td><td>6,418</td><td>no_inferred_hours, complete_weeks</td><td>10,000 × 10</td><td>Incorrect week length in Lean and code, wrong peak on ties</td></tr>
+      <tr><td>P-GBRD-04 · Viewer</td><td>6,418</td><td>trusted_intent</td><td>10,000 × 10</td><td>Missing location check in TLC and missing sender check in code</td></tr>
+    </tbody>
+  </table>
+  <p>These checks cover the model and implementation. An authenticated visit in production requires a separate check.</p>
+</section>
+
+<section>
   <h2>11 December 2026 · Reliable local structured planning</h2>
   <p>Class B. The local Ollama pilot returned truncated JSON without a task list for a supported writing goal. The Brain now requests the task-list schema on supported local Ollama planning turns and checks the returned steps before writing the plan.</p>
   <table>
