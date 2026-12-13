@@ -23,7 +23,10 @@ console.log(`[auth-site-redirect] seed=${SEED} runs=${RUNS}`);
 
 const VALID_HOSTNAME = /^[a-z0-9.-]+$/;
 
-const label = fc.stringMatching(/^[a-z0-9][a-z0-9-]{0,10}[a-z0-9]?$/);
+const label = fc.oneof(
+    fc.stringMatching(/^[a-z0-9]$/),
+    fc.stringMatching(/^[a-z0-9][a-z0-9-]{0,9}[a-z0-9]$/).filter((s) => !s.startsWith('xn--')),
+);
 const tld = fc.stringMatching(/^[a-z]{2,8}$/);
 const validSystemHost = fc.tuple(fc.array(label, { minLength: 0, maxLength: 2 }), tld)
     .map(([mid, end]) => ['system', ...mid, end].join('.'));
@@ -96,6 +99,7 @@ describe('P-EDGE-REDIRECT-01 host and protocol redirect hardening', () => {
             { host: 'system.noesiis.com', proto: 'https://evil.com#', expectRedirect: true },
             { host: 'system.noesiis.com', proto: 'javascript:', expectRedirect: true },
             { host: 'system.noesiis.com', proto: 'bad proto', expectRedirect: true },
+            { host: 'system.xn--.aa', expectRedirect: true },
         ];
         for (const c of cases) {
             const headers = new Headers({ host: c.host });

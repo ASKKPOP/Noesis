@@ -60,8 +60,9 @@ const services = {
 let app: FastifyInstance;
 beforeAll(async () => {
     app = Fastify({ logger: false });
-    // The caller of the P2P relay is the sender's Civic-DID (the bearer gate is not under test here).
-    app.addHook('onRequest', async (req) => { req.didContext = { did: SENDER_CIVIC, tier: 'civic_member' }; });
+    // The caller of the P2P relay and whisper send route is the sender's Brain token
+    // (Civic-DID + existence operatorDid, matching tryDid.ts; the bearer gate is not under test here).
+    app.addHook('onRequest', async (req) => { req.didContext = { did: SENDER_CIVIC, tier: 'civic_member', operatorDid: SENDER }; });
     await registerBrainKemRoutes(app, services);
     await registerP2pRoutes(app, services);
     app.post('/api/v1/nous/:did/whisper/send', sendHandler({
