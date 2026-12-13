@@ -2,15 +2,15 @@
 /**
  * scripts/check-route-classes.mjs
  *
- * D-V3-48 (Genesis Immigration Center) CI gate. Every Grid route must be classed at the border:
- * `outside` (open, no DID) or `inside` (a visitor pass or citizenship) in
+ * D-V3-48 (Genesis Immigration Center) + Wave-F2 P-ROUTECVG-01 CI gate. Every Grid route must be
+ * classed at the border: `outside` (open, no DID) or `inside` (a visitor pass or citizenship) in
  * grid/src/api/route-class.ts (ROUTE_CLASS). The runtime default for an unclassed route is
  * `inside`; this gate makes a new route's class a deliberate choice.
  *
  * Fails when:
  *   1. a route in ROUTE_DID_POLICY (grid/src/api/policy.ts) has no ROUTE_CLASS entry;
- *   2. a route registered inline under grid/src/api/ (app|fastify|instance|server.<verb>('…'))
- *      has no ROUTE_CLASS entry;
+ *   2. a route registered inline under grid/src/api/ (app|fastify|instance|server.<verb>(<...>)?('…'))
+ *      has no ROUTE_CLASS entry (full-buffer comment-stripped multiline + balanced-<...> scan);
  *   3. a ROUTE_CLASS value is not 'outside' or 'inside', or a key is listed twice;
  *   4. an `outside` route is not on the allowed outside list below (the plan's Global
  *      Constraints) — widening the open surface needs a change here, in review.
@@ -18,7 +18,9 @@
  * Exit 0 clean, 1 on any violation. Run from the repo root.
  */
 import { readdirSync, readFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join, relative, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { extractRoutesFromSource, stripCommentsPreservingLines } from './check-did-policy-coverage.mjs';
 
 const ROOT = process.cwd();
 const API_DIR = join(ROOT, 'grid', 'src', 'api');
@@ -74,27 +76,19 @@ function* walk(dir) {
 }
 
 export function parsePairs(text) {
+    const clean = stripCommentsPreservingLines(text);
     const re = /['"]((?:GET|POST|PUT|DELETE|PATCH)\s+\/[^'"]+)['"]\s*:\s*['"](\w+)['"]/g;
     const out = [];
     let m;
-    while ((m = re.exec(text)) !== null) out.push([m[1], m[2]]);
+    while ((m = re.exec(clean)) !== null) out.push([m[1], m[2]]);
     return out;
 }
 
 export function inlineRoutes(text, file) {
-    const routes = [];
-    const re = /\b(?:app|fastify|instance|server)\.(get|post|put|delete|patch)(?:<[^>]*>)?\s*\(\s*['"]([^'"]+)['"]/gi;
-    text.split('\n').forEach((line, i) => {
-        const t = line.trim();
-        if (t.startsWith('//') || t.startsWith('*') || t.startsWith('/*')) return;
-        let m;
-        re.lastIndex = 0;
-        while ((m = re.exec(line)) !== null) {
-            if (m[2].includes('${') || m[2].startsWith('http')) continue;
-            routes.push({ key: `${m[1].toUpperCase()} ${m[2]}`, where: `${file}:${i + 1}` });
-        }
-    });
-    return routes;
+    return extractRoutesFromSource(text, file).map((r) => ({
+        key: r.key,
+        where: `${r.file}:${r.line}`,
+    }));
 }
 
 export function checkRouteClasses({ policyText, classText, sources }) {
@@ -122,7 +116,7 @@ export function checkRouteClasses({ policyText, classText, sources }) {
     return { errors, classed: classes.size, outside: [...classes.values()].filter((c) => c === 'outside').length };
 }
 
-const isMain = process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href;
+const isMain = process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href;
 if (isMain) {
     const sources = [...walk(API_DIR)].map((p) => ({ text: readFileSync(p, 'utf8'), file: relative(ROOT, p) }));
     const { errors, classed, outside } = checkRouteClasses({

@@ -79,8 +79,7 @@ export const ROUTE_CLASS: Readonly<Record<string, RouteClass>> = Object.freeze({
     // own gate (D-V3-36) and are exempt from the pass check (insideGate.ts).
     'GET /api/v1/admin/config': 'inside', // public
     'PUT /api/v1/admin/config': 'inside', // public
-    'POST /api/v1/admin/notifications': 'inside', // public
-    'GET /api/v1/admin/notifications': 'inside', // not in ROUTE_DID_POLICY (default civic_did_required); registered across lines, so no static scan sees it
+    'GET /api/v1/admin/notifications': 'inside', // public (gated by GRID_ADMIN_ENABLED + operatorTierGate H3+)
     'POST /api/v1/admin/restart/:service': 'inside', // public
     'GET /api/v1/audit/drift-alerts': 'inside', // public
     'GET /api/v1/audit/firehose': 'inside', // public
@@ -226,6 +225,10 @@ export const ROUTE_CLASS: Readonly<Record<string, RouteClass>> = Object.freeze({
     'POST /api/v1/nous/:did/relationships/inspect': 'inside', // operator_only
     'GET /api/v1/nous/:did/state': 'inside', // public
     'GET /api/v1/nous/:did/tick-metrics': 'inside', // public
+    'POST /api/v1/nous/:did/whisper/send': 'inside', // civic_did_required (loopback whisper plugin)
+    'GET /api/v1/nous/:did/whispers/pending': 'inside', // civic_did_required (loopback whisper plugin)
+    'POST /api/v1/nous/:did/whispers/ack': 'inside', // civic_did_required (loopback whisper plugin)
+    'GET /api/v1/whispers/metrics': 'inside', // operator_only (loopback whisper monitoring)
     'POST /api/v1/operator/clock/pause': 'inside', // operator_only
     'POST /api/v1/operator/clock/resume': 'inside', // operator_only
     'POST /api/v1/operator/fork/:nousDid': 'inside', // portal_session_required

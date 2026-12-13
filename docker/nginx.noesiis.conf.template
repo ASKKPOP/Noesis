@@ -48,6 +48,13 @@ add_header X-Content-Type-Options    "nosniff"                            always
 add_header X-Frame-Options           "SAMEORIGIN"                         always;
 add_header Referrer-Policy           "strict-origin-when-cross-origin"    always;
 
+# Extract the real client IP behind the AWS ALB / Docker VPC hops (P-NGINX-01).
+set_real_ip_from  10.0.0.0/8;
+set_real_ip_from  172.16.0.0/12;
+set_real_ip_from  192.168.0.0/16;
+real_ip_header    X-Forwarded-For;
+real_ip_recursive on;
+
 # The retired Steward console (/console…, 2026-12-07): each old address → its page on the admin site.
 # Specification and test: dashboard/src/lib/console-redirect.ts (P-SYSGRID-03/04). Regexes are tried
 # in order; a section matches on its first path segment, whatever follows.
@@ -66,11 +73,12 @@ server {
     listen 80;
     server_name ${DOMAIN};
 
-    # ALB already terminated TLS — tell upstreams the original scheme.
+    # ALB already terminated TLS — tell upstreams the original scheme and pin X-Forwarded-Host.
     proxy_set_header Host              $host;
     proxy_set_header X-Real-IP         $remote_addr;
     proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Forwarded-Host  $host;
     proxy_http_version 1.1;
 
     # Dashboard owns the apex (no basePath). Static docs (the services guide et al.)
@@ -116,6 +124,7 @@ server {
         proxy_set_header X-Real-IP         $remote_addr;
         proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-Host  api.${DOMAIN};
         proxy_set_header Cookie            $http_cookie;
     }
     # Wiki (single source of truth — MkDocs static site) under /wiki/.
@@ -152,6 +161,7 @@ server {
     proxy_set_header X-Real-IP         $remote_addr;
     proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Forwarded-Host  $host;
     proxy_http_version 1.1;
 
     # WebSocket upgrade for /ws/events (and any future WS routes).
@@ -175,6 +185,7 @@ server {
     proxy_set_header X-Real-IP         $remote_addr;
     proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Forwarded-Host  $host;
     proxy_http_version 1.1;
 
     # Relative redirect keeps the browser on https (nginx speaks http behind the ALB).
@@ -198,6 +209,7 @@ server {
     proxy_set_header X-Real-IP         $remote_addr;
     proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Forwarded-Host  $host;
     proxy_http_version 1.1;
 
     absolute_redirect off;
@@ -205,4 +217,11 @@ server {
     location = /console   { return 301 /system/grid; }
     location ^~ /console/ { return 301 $console_to_system; }
     location /   { proxy_pass http://noesis_dashboard; }
+}
+
+# ── Catch-all default_server — drop unrecognized Host headers (P-NGINX-01) ───
+server {
+    listen 80 default_server;
+    server_name _;
+    return 444;
 }
