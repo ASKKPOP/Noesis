@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { csv, example, hour, parseCsv, type Input } from './energy';
 import { historical } from './eia-sample';
 import { Comparison } from './Comparison';
@@ -39,7 +39,7 @@ export default function Editor({ latest, nous, onSave, onCancel }: Props) {
     const [nousDid, setNous] = useState('');
     const [eia, setEia] = useState<EiaRequest>({ status: 'idle' });
     const active = useRef<AbortController | null>(null);
-    useEffect(() => () => active.current?.abort(), []);
+    const editorRef = useCallback(() => () => active.current?.abort(), []);
     const synthetic = sourceUrl === sample.sourceUrl || text === sampleCsv || text === completeCsv;
     let preview: Input | undefined;
     let problem = '';
@@ -80,7 +80,7 @@ export default function Editor({ latest, nous, onSave, onCancel }: Props) {
         }
     }
 
-    return <form className={styles.panel} autoComplete="off" onSubmit={event => {
+    return <form ref={editorRef} className={styles.panel} autoComplete="off" onSubmit={event => {
         event.preventDefault();
         if (preview) onSave(preview, nousDid);
     }}>
