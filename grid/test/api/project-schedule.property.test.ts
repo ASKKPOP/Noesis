@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert';
 import fc from 'fast-check';
 import { it } from 'vitest';
-import { changeSchedule, dueReview } from '../../src/project-schedule.js';
+import { changeSchedule, planDueReview } from '../../src/project-schedule.js';
 
 const seed = Number(process.env.PBT_SEED ?? 30101);
 const numRuns = Number(process.env.PBT_RUNS ?? 1000);
@@ -37,15 +37,22 @@ it('P-GREV-01: paused or suspended boards never run, repeated enables and retrie
                 }
             }
             if (op === 'tick') {
-                const after = dueReview(next, active, now);
+                const after = planDueReview(next, active, now, null);
                 if (active && expected !== null && expected <= now) {
                     do { expected += week; } while (expected <= now);
                     assert.ok(after);
-                    next = after;
-                    assert.equal(dueReview(next, active, now), null);
+                    next = after.nextRun;
+                    assert.equal(planDueReview(next, active, now, null), null);
                 } else assert.equal(after, null);
             }
             assert.equal(next, expected === null ? null : new Date(expected).toISOString());
         }
     }), { seed, numRuns });
+});
+
+it('ends at the last supported UTC date when the next weekly slot is in year 10000', () => {
+    const slot = '9999-12-31T00:00:00.000Z';
+    const lastInstant = Date.parse('9999-12-31T23:59:59.999Z');
+    assert.deepEqual(planDueReview(slot, true, lastInstant, '9999-12-31'), { nextRun: null });
+    assert.equal(planDueReview(slot, true, lastInstant + 1, '9999-12-31'), null);
 });

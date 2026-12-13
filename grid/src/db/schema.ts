@@ -2467,4 +2467,10 @@ export const MIGRATIONS: Migration[] = [
         up: "ALTER TABLE project_board_schedules ADD COLUMN researchMode ENUM('saved', 'nous_eia') NOT NULL DEFAULT 'saved', ADD COLUMN researchGrantId CHAR(36) NULL, ADD COLUMN researchNextRun CHAR(24) NULL",
         down: 'ALTER TABLE project_board_schedules DROP COLUMN researchMode, DROP COLUMN researchGrantId, DROP COLUMN researchNextRun',
     },
+    {
+        version: 112,
+        name: 'project_board_schedule_end_date',
+        up: 'ALTER TABLE project_board_schedules ADD COLUMN endDate CHAR(10) NULL, ADD COLUMN scheduleRevision CHAR(36) NULL',
+        down: 'ALTER TABLE project_board_schedules DROP COLUMN endDate, DROP COLUMN scheduleRevision',
+    },
 ];
