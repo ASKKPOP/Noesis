@@ -11,7 +11,7 @@
  */
 
 import dynamic from 'next/dynamic';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { afterSignIn, authOptions } from '@/lib/auth-site';
 
 // ── CyberGrid background (the live isometric city) ───────────────────────────
@@ -23,7 +23,7 @@ import { signIn } from 'next-auth/react';
 import { signInWithEthereum, type HumanUser } from '@/lib/web3/siwe-auth';
 import { signInWithEmail, signUpWithEmail } from '@/lib/web3/email-auth';
 import { useHumanAuthStore } from '@/lib/stores/human-auth-store';
-import { completeHandoff, handoffReturn, parseHandoff } from '@/lib/handoff';
+import { completeHandoff, handoffReturn, resolveHandoffParam } from '@/lib/handoff';
 import { createHandoffStore, type HandoffView } from '@/lib/stores/handoff-store';
 
 // ParticleCanvas removed — replaced by live CyberGrid background.
@@ -65,6 +65,8 @@ const GRID = process.env.NEXT_PUBLIC_GRID_ORIGIN ?? 'http://localhost:8080';
 const HANDOFF_NOTICE: Record<HandoffView, string | null> = {
     none: null,
     checking: 'Checking your sign-in for the Nous app…',
+    confirm: null,
+    cancelled: 'Sign-in hand-off to the Nous app was cancelled.',
     signin: 'Sign in to connect the Nous app.',
     completing: 'Handing your sign-in to the Nous app…',
     done: 'Signed in. You can return to the Nous app.',
@@ -73,7 +75,7 @@ const HANDOFF_NOTICE: Record<HandoffView, string | null> = {
     unauthorized: 'The Nous app could not be signed in. Press Connect Wallet in the app again.',
     error: 'The Nous app could not be signed in. Press Connect Wallet in the app again.',
 };
-const HANDOFF_SETTLED: ReadonlySet<HandoffView> = new Set(['done', 'already', 'unknown', 'unauthorized', 'error']);
+const HANDOFF_SETTLED: ReadonlySet<HandoffView> = new Set(['cancelled', 'done', 'already', 'unknown', 'unauthorized', 'error']);
 
 type Tab = 'signin' | 'join';
 
@@ -124,10 +126,11 @@ function PortalAuthPage() {
     const [confirmPasswordInput, setConfirmPasswordInput] = useState('');
     const [emailPending, setEmailPending] = useState(false);
 
-    // Sign-in hand-off to the Nous app (D-EMBED-02): the app's Connect Wallet opens this page with
-    // ?handoff=<id>. Someone already signed in completes it at once; otherwise a sign-in below does.
+    // Sign-in hand-off to the Nous app (D-EMBED-02, P-HANDOFF-01..02): the app's Connect Wallet
+    // opens this page with ?handoff=<id>. Disabled on system.<domain>; when already signed in on
+    // the Portal, requires explicit user confirmation before completing the hand-off.
     const [handoffStore] = useState(() => createHandoffStore({
-        handoff: parseHandoff(window.location.search),
+        handoff: resolveHandoffParam(window.location.search, site.system),
         signedIn: async () => {
             const res = await fetch(`${GRID}/api/v1/portal/auth/me`, { credentials: 'include' });
             if (!res.ok) return false;
@@ -148,14 +151,20 @@ function PortalAuthPage() {
     }
 
     // Already signed in — redirect based on onboarding status (not while handing off to the app).
-    useEffect(() => {
-        if (!currentUser || handoffStore.handoff) return;
-        if (currentUser.onboarded === false) {
-            router.push('/portal/onboard');
-        } else {
-            router.push(nextDest());
-        }
-    }, [currentUser, router, handoffStore]);
+    const subscribeAuthRedirect = useCallback(() => {
+        const check = () => {
+            const user = useHumanAuthStore.getState().currentUser;
+            if (!user || handoffStore.handoff) return;
+            if (user.onboarded === false) {
+                router.push('/portal/onboard');
+            } else {
+                router.push(nextDest());
+            }
+        };
+        check();
+        return useHumanAuthStore.subscribe(check);
+    }, [router, handoffStore]);
+    useSyncExternalStore(subscribeAuthRedirect, () => null, () => null);
 
     // Auto SIWE once wallet connects.
     const walletSignInRef = useRef(handleWalletSignIn);
@@ -416,6 +425,67 @@ function PortalAuthPage() {
                                     : 'Sign in to your account to continue'}
                         </p>
                     </div>
+
+                    {/* Explicit confirmation gate when already signed in (P-HANDOFF-01) */}
+                    {handoff === 'confirm' && (
+                        <div role="region" aria-label="Connect Nous desktop app" style={{
+                            marginBottom: 20,
+                            padding: '18px 16px',
+                            background: 'rgba(218,122,78,0.08)',
+                            border: '1px solid rgba(218,122,78,0.35)',
+                            borderRadius: 10,
+                            fontSize: 13,
+                            color: '#f5f0ea',
+                            textAlign: 'center',
+                            lineHeight: 1.5,
+                        }}>
+                            <div style={{ fontWeight: 600, fontSize: 15, marginBottom: 8 }}>
+                                Connect Nous desktop app?
+                            </div>
+                            <p style={{ margin: '0 0 16px', color: 'rgba(245,240,234,0.78)' }}>
+                                The Nous desktop app is requesting sign-in access to your account.
+                                Only confirm if you opened this page from the Nous app.
+                            </p>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                                <button
+                                    type="button"
+                                    onClick={() => handoffStore.confirm()}
+                                    style={{
+                                        width: '100%',
+                                        background: '#da7a4e',
+                                        color: '#ffffff',
+                                        border: 'none',
+                                        borderRadius: 10,
+                                        padding: '13px 16px',
+                                        fontSize: 14,
+                                        fontWeight: 600,
+                                        fontFamily: '"DM Sans", "Inter Tight", sans-serif',
+                                        cursor: 'pointer',
+                                    }}
+                                >
+                                    Connect Nous app
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => handoffStore.cancel()}
+                                    style={{
+                                        width: '100%',
+                                        background: 'rgba(255,255,255,0.06)',
+                                        color: '#f5f0ea',
+                                        border: '1px solid rgba(255,255,255,0.16)',
+                                        borderRadius: 10,
+                                        padding: '11px 16px',
+                                        fontSize: 14,
+                                        fontWeight: 500,
+                                        fontFamily: '"DM Sans", "Inter Tight", sans-serif',
+                                        cursor: 'pointer',
+                                    }}
+                                >
+                                    Cancel
+                                </button>
+                            </div>
+                        </div>
+                    )}
 
                     {/* Hand-off to the Nous app */}
                     {HANDOFF_NOTICE[handoff] && (

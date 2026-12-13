@@ -33,6 +33,11 @@ struct SupportPane: View {
             }
             .font(.callout)
         }
+        .discussionEdit(.pane(.support)) {
+            guard case .draft(let text) = $0, case .signedIn = account.state, !sending else { return false }
+            message += (message.isEmpty ? "" : "\n") + text
+            return true
+        }
         .task(id: account.state) { await reloadTickets() }
         .sheet(item: $reading) { ticket in
             if let grid = app.settings.grid {

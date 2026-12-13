@@ -16,7 +16,7 @@
 import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import type { GridServices } from '../server.js';
 import { COOKIE_NAME, verifySession } from '../portal/auth.js';
-import { NousSponsorStore } from '../../economy/nous-sponsor-store.js';
+import { NousAlreadyClaimedError, NousSponsorStore } from '../../economy/nous-sponsor-store.js';
 import { GridRecommendationStore } from '../../economy/grid-recommendation-store.js';
 import { NOESIS_DID_WITH_COLONS_RE as NOUS_DID_RE } from '../../util/id-patterns.js';
 
@@ -48,7 +48,17 @@ export function registerPortalJoinGridRoutes(app: FastifyInstance, services: Gri
             if (!pool) return reply.code(503).send({ error: 'db_unavailable' });
             const nousId = req.params.nousId;
             if (!NOUS_DID_RE.test(nousId)) return reply.code(404).send({ error: 'unknown_nous' });
-            await new NousSponsorStore(pool).claim(grid, humanDid, nousId, tick());
+            try {
+                await new NousSponsorStore(pool).claim(grid, humanDid, nousId, tick());
+            } catch (err) {
+                if (err instanceof NousAlreadyClaimedError) {
+                    return reply.code(409).send({
+                        error: 'nous_already_claimed',
+                        message: 'This Nous is already claimed by another sponsor.',
+                    });
+                }
+                throw err;
+            }
             return reply.send({ ok: true, human_did: humanDid, nous_did: nousId });
         },
     );

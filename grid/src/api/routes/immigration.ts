@@ -15,7 +15,7 @@
  */
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { GridServices } from '../server.js';
-import { EXISTENCE_DID_RE, HUMAN_DID_RE } from '../../util/id-patterns.js';
+import { EXISTENCE_DID_RE, HUMAN_DID_RE, NOUS_EXISTENCE_DID_RE } from '../../util/id-patterns.js';
 import { admit, type AdmitResult, type RefusalReason } from '../../immigration/border.js';
 import { challengeMessage } from '../../immigration/challenge.js';
 import { PASS_COOKIE } from '../../immigration/pass.js';
@@ -75,8 +75,15 @@ export function registerImmigrationRoutes(
     app.post<{ Body: { existence_did?: unknown } }>('/api/v1/immigration/challenge', async (req, reply) => {
         if (!immigration) return reply.code(503).send({ error: 'immigration_unavailable' });
         const did = req.body?.existence_did;
-        if (typeof did !== 'string' || did.length > 255 || !EXISTENCE_DID_RE.test(did)) {
+        // Humans admit via portal_session, never brain_sig — only Nous existence-DIDs may request a challenge.
+        if (typeof did !== 'string' || did.length > 255 || !NOUS_EXISTENCE_DID_RE.test(did)) {
             return reply.code(400).send({ error: 'invalid_existence_did' });
+        }
+        if (services.brainTokenStore) {
+            const rec = await services.brainTokenStore.getByDid(did);
+            if (!rec || rec.revoked) {
+                return reply.code(403).send({ error: 'unknown_did' });
+            }
         }
         const issued = immigration.challenges.issue(did);
         if (!issued) return reply.code(429).send({ error: 'too_many_challenges' });

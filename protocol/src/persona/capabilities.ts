@@ -42,7 +42,7 @@ export class PersonaCapabilityManager {
         this.signingSecret =
             secret ||
             process.env.SOCIETY_PERSONA_CAP_SECRET ||
-            crypto.createHash('sha256').update(`persona:${process.pid}:${Date.now()}`).digest('hex');
+            crypto.randomBytes(32).toString('hex');
     }
 
     issue(input: IssueCapabilityInput & { vaultId: string }): CapabilityToken {
@@ -98,9 +98,13 @@ export class PersonaCapabilityManager {
         if (parent.status !== 'active') {
             throw new Error(`Parent capability is not active: ${tokenId}`);
         }
+        const now = Date.now();
+        if (parent.expiresAt !== undefined && now > parent.expiresAt) {
+            this.storage.updatePersonaCapabilityStatus?.(parent.id, 'expired', 'expired', now);
+            throw new Error(`Parent capability is expired: ${tokenId}`);
+        }
 
         const nextCaveats = this.attenuateCaveats(parent.caveats, caveatsPatch);
-        const now = Date.now();
         const id = `cap_${ulid()}`;
         const payload: TokenPayload = {
             id,
@@ -154,7 +158,10 @@ export class PersonaCapabilityManager {
         if (!split) return { allowed: false, reason: 'Malformed token' };
 
         const [payloadEncoded, sig] = split;
-        if (this.sign(payloadEncoded) !== sig) {
+        const expectedSig = this.sign(payloadEncoded);
+        const expectedBuf = Buffer.from(expectedSig, 'utf8');
+        const actualBuf = Buffer.from(sig, 'utf8');
+        if (expectedBuf.length !== actualBuf.length || !crypto.timingSafeEqual(expectedBuf, actualBuf)) {
             return { allowed: false, reason: 'Invalid signature' };
         }
 
@@ -176,26 +183,64 @@ export class PersonaCapabilityManager {
         }
 
         const now = Date.now();
-        if (payload.caveats.startsAt && now < payload.caveats.startsAt) {
+
+        // Walk ancestor chain (with cycle protection) and reject if any ancestor is missing, non-active, or expired
+        const visited = new Set<string>([stored.id]);
+        let parentId = stored.parentTokenId ?? payload.parentTokenId;
+        while (parentId) {
+            if (visited.has(parentId)) {
+                return { allowed: false, reason: 'Capability delegation cycle detected' };
+            }
+            visited.add(parentId);
+            const ancestor = this.storage.getPersonaCapability?.(parentId);
+            if (!ancestor) {
+                return { allowed: false, reason: `Parent capability not found: ${parentId}` };
+            }
+            if (ancestor.status !== 'active') {
+                return { allowed: false, reason: `Parent capability ${ancestor.status}` };
+            }
+            if (ancestor.expiresAt !== undefined && now > ancestor.expiresAt) {
+                this.storage.updatePersonaCapabilityStatus?.(ancestor.id, 'expired', 'expired', now);
+                return { allowed: false, reason: 'Parent capability expired' };
+            }
+            parentId = ancestor.parentTokenId;
+        }
+
+        if (payload.caveats.startsAt !== undefined && now < payload.caveats.startsAt) {
             return { allowed: false, reason: 'Capability not active yet' };
         }
-        if (payload.expiresAt && now > payload.expiresAt) {
+        if (
+            (payload.expiresAt !== undefined && now > payload.expiresAt) ||
+            (stored.expiresAt !== undefined && now > stored.expiresAt)
+        ) {
             this.storage.updatePersonaCapabilityStatus?.(stored.id, 'expired', 'expired', now);
             return { allowed: false, reason: 'Capability expired' };
         }
 
-        if (payload.caveats.operations?.length && !payload.caveats.operations.includes(input.operation)) {
+        if (payload.caveats.operations !== undefined && !payload.caveats.operations.includes(input.operation)) {
             return { allowed: false, reason: 'Operation not allowed' };
         }
 
-        if (input.domain && payload.caveats.domains?.length) {
+        if (payload.caveats.domains !== undefined) {
+            if (payload.caveats.domains.length === 0) {
+                return { allowed: false, reason: 'Domain not allowed' };
+            }
+            if (!input.domain) {
+                return { allowed: false, reason: 'Domain required' };
+            }
             const domains = payload.caveats.domains as PersonaDomain[];
             if (!domains.includes(input.domain)) {
                 return { allowed: false, reason: 'Domain not allowed' };
             }
         }
 
-        if (input.resource && payload.caveats.resources?.length) {
+        if (payload.caveats.resources !== undefined) {
+            if (payload.caveats.resources.length === 0) {
+                return { allowed: false, reason: 'Resource not allowed' };
+            }
+            if (!input.resource) {
+                return { allowed: false, reason: 'Resource required' };
+            }
             const allowed = payload.caveats.resources.some((r) => input.resource?.startsWith(r));
             if (!allowed) {
                 return { allowed: false, reason: 'Resource not allowed' };
@@ -230,22 +275,32 @@ export class PersonaCapabilityManager {
 
     private attenuateCaveats(parent: CapabilityCaveats, patch: Partial<CapabilityCaveats>): CapabilityCaveats {
         const out: CapabilityCaveats = { ...parent };
-        if (patch.domains) {
-            out.domains = parent.domains?.length
+        if (patch.domains !== undefined) {
+            out.domains = parent.domains !== undefined
                 ? parent.domains.filter((d) => patch.domains!.includes(d))
                 : [...patch.domains];
         }
-        if (patch.operations) {
-            out.operations = parent.operations?.length
+        if (patch.operations !== undefined) {
+            out.operations = parent.operations !== undefined
                 ? parent.operations.filter((op) => patch.operations!.includes(op))
                 : [...patch.operations];
         }
-        if (patch.resources) {
-            out.resources = parent.resources?.length
-                ? parent.resources.filter((resource) =>
-                    patch.resources!.some((candidate) => resource.startsWith(candidate) || candidate.startsWith(resource))
-                )
-                : [...patch.resources];
+        if (patch.resources !== undefined) {
+            if (parent.resources !== undefined) {
+                const narrowed: string[] = [];
+                for (const p of parent.resources) {
+                    for (const c of patch.resources) {
+                        if (c.startsWith(p)) {
+                            narrowed.push(c);
+                        } else if (p.startsWith(c)) {
+                            narrowed.push(p);
+                        }
+                    }
+                }
+                out.resources = Array.from(new Set(narrowed));
+            } else {
+                out.resources = Array.from(new Set(patch.resources));
+            }
         }
         if (patch.limit !== undefined) {
             out.limit = parent.limit !== undefined ? Math.min(parent.limit, patch.limit) : patch.limit;

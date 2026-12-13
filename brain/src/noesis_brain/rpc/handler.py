@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import logging
@@ -217,6 +218,8 @@ class BrainHandler:
         self._last_chat_actions: list[dict[str, Any]] = []
         self._chat_stop = False
         self._chat_streaming = False  # a /local/chat/stream turn is running
+        self._active_chat_streams = 0
+        self._chat_lock = asyncio.Lock()  # serializes local_chat turns (P-CHATSTREAM-02)
         self._chat_action_log: list[dict[str, Any]] = []  # the last chat acts, for /local/grid
         # W3b (D-MONEY-09): per-tick economic decision cooldown. A ticking Nous with
         # an outstanding due / an open RFP autonomously decides whether to pay / bid.
@@ -659,7 +662,17 @@ class BrainHandler:
         two more tools available: ``plan_set``, the step list of a longer job, and ``ask_owner``: a question to the owner with 2-4 choices, which ends the
         turn (the owner's answer comes as their next message). ``request_chat_stop`` ends a
         running turn after its current tool.
+
+        Serialized by ``self._chat_lock`` (P-CHATSTREAM-02) so concurrent requests cannot
+        clobber ``_chat_stop``, ``_last_chat_actions``, ``_pending_setting``, or
+        ``_pending_connector``, while ``request_chat_stop`` remains lock-free.
         """
+        async with self._chat_lock:
+            return await self._local_chat_locked(text, history, on_event=on_event)
+
+    async def _local_chat_locked(
+        self, text: str, history: list[tuple[str, str]], *, on_event: Any = None,
+    ) -> str:
         self._chat_stop = False
         asked: list[str] = []
         from noesis_brain.tools.own import SETTING_NO, SETTING_YES, SETTINGS, build_own_tools

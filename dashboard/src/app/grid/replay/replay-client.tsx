@@ -32,7 +32,7 @@
  * from replay-redaction-copy.ts and re-exported here for test continuity.
  */
 
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useState, useSyncExternalStore } from 'react';
 import { agencyStore } from '@/lib/stores/agency-store';
 import type { HumanAgencyTier } from '@/lib/protocol/agency-types';
 import {
@@ -88,7 +88,7 @@ export function ReplayClient({
 
     // D-13-07 / T-13-05-01 (P-REPLAYTIER-02): tier auto-downgrade on route exit
     // (React unmount) AND hard navigation (window pagehide).
-    useEffect(() => {
+    const subscribeExitDowngrade = useCallback(() => {
         return installReplayExitDowngrade(
             typeof window !== 'undefined' ? window : undefined,
             () => {
@@ -96,6 +96,7 @@ export function ReplayClient({
             },
         );
     }, []);
+    useSyncExternalStore(subscribeExitDowngrade, () => null, () => null);
 
     const tier = effectiveReplayTier(operatorTier, storeTier);
     const isH3Plus = isReplayAllowed(tier);

@@ -122,5 +122,25 @@ describe('appendIrsDisbursementAuthorized — 9-step guard discipline', () => {
             'legislation_ref_hash',
             'tick',
         ]);
+        expect(sentPayload.amount_wei).toBe('500');
+    });
+
+    it('serializes bigint and decimal-string amount_wei > MAX_SAFE_INTEGER losslessly (P-IRS-DISBURSE-01)', () => {
+        const audit = mockAudit();
+        const oneEthPlusOne = 1_000_000_000_000_000_001n;
+        const huge = 10n ** 30n;
+        appendIrsDisbursementAuthorized(audit, { ...validPayload(), amount_wei: oneEthPlusOne });
+        appendIrsDisbursementAuthorized(audit, { ...validPayload(), amount_wei: huge.toString() });
+        expect((audit.append.mock.calls[0][2] as Record<string, unknown>).amount_wei).toBe('1000000000000000001');
+        expect((audit.append.mock.calls[1][2] as Record<string, unknown>).amount_wei).toBe(huge.toString());
+    });
+
+    it('rejects unsafe number, zero/negative bigint, and malformed decimal strings', () => {
+        const audit = mockAudit();
+        expect(() => appendIrsDisbursementAuthorized(audit, { ...validPayload(), amount_wei: Number.MAX_SAFE_INTEGER + 2 })).toThrow(/amount_wei/);
+        expect(() => appendIrsDisbursementAuthorized(audit, { ...validPayload(), amount_wei: 0n })).toThrow(/amount_wei/);
+        expect(() => appendIrsDisbursementAuthorized(audit, { ...validPayload(), amount_wei: -5n })).toThrow(/amount_wei/);
+        expect(() => appendIrsDisbursementAuthorized(audit, { ...validPayload(), amount_wei: '0123' })).toThrow(/amount_wei/);
+        expect(() => appendIrsDisbursementAuthorized(audit, { ...validPayload(), amount_wei: '0' })).toThrow(/amount_wei/);
     });
 });
