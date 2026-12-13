@@ -2473,4 +2473,21 @@ export const MIGRATIONS: Migration[] = [
         up: 'ALTER TABLE project_board_schedules ADD COLUMN endDate CHAR(10) NULL, ADD COLUMN scheduleRevision CHAR(36) NULL',
         down: 'ALTER TABLE project_board_schedules DROP COLUMN endDate, DROP COLUMN scheduleRevision',
     },
+    {
+        // P-ORBITAL-01: one-time consumption ledger for settled contracts used in OrbitalObjectStore.upgradeFromContract.
+        version: 113,
+        name: 'create_orbital_object_upgrades',
+        up: `
+            CREATE TABLE IF NOT EXISTS orbital_object_upgrades (
+                contract_id      CHAR(36)    NOT NULL,
+                grid_name        VARCHAR(63) NOT NULL,
+                object_id        CHAR(36)    NOT NULL,
+                new_level        INT         NOT NULL,
+                upgraded_at_tick BIGINT      NOT NULL,
+                PRIMARY KEY (contract_id),
+                INDEX idx_object_upgrades (grid_name, object_id)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        `,
+        down: `DROP TABLE IF EXISTS orbital_object_upgrades`,
+    },
 ];
