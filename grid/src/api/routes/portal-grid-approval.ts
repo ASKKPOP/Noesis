@@ -27,6 +27,7 @@ export function registerPortalGridApprovalRoutes(app: FastifyInstance, services:
             if (!NAME_RE.test(name)) return reply.code(400).send({ error: 'invalid_proposed_name' });
             const capital = typeof req.body?.founding_capital === 'number' ? Math.max(0, Math.floor(req.body.founding_capital)) : 0;
             const r = await new GridApprovalStore(pool, audit).request({ proposedName: name, requesterDid: requester, foundingCapital: capital, tick: tick() });
+            if (!r.ok) return reply.code(409).send({ error: r.reason, request_id: r.requestId });
             return reply.code(201).send({ status: 'pending_review', request_id: r.requestId });
         },
     );

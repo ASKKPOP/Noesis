@@ -95,24 +95,38 @@ export function registerRegistryTypeBRoutes(app: FastifyInstance, services: Grid
         },
     );
 
-    // Bond refund — sponsor reclaims the bond after 12mo of civic minimums (treasury → sponsor).
+    // Bond refund — sponsor (or government) reclaims the bond after 12mo of civic minimums
+    // (treasury → sponsor, settled atomically inside the bond_amount=0 transaction).
     app.post<{ Params: { requestId: string }; Body: { meets_minimums?: unknown } }>(
         '/api/v1/registry/type-b/:requestId/bond-refund',
         async (req, reply) => {
-            if (!req.didContext?.did) return reply.code(401).send({ error: 'civic_did_required' });
+            const callerDid = req.didContext?.did;
+            const callerTier = req.didContext?.tier;
+            if (!callerDid) return reply.code(401).send({ error: 'civic_did_required' });
+            if (callerTier !== 'civic_member' && callerTier !== 'government') {
+                return reply.code(403).send({ error: 'civic_member_or_government_required' });
+            }
             const pool = services.pool; const audit = services.audit;
             if (!pool || !audit) return reply.code(503).send({ error: 'registry_unavailable' });
             const meets = req.body?.meets_minimums !== false; // default: minimums met unless explicitly false
-            const r = await new TypeBRegistryStore(pool, audit).refundBond({ gridName: grid, requestId: req.params.requestId, meetsMinimums: meets, tick: tick() });
-            if (!r.ok) return reply.code(r.reason === 'too_early' ? 425 : r.reason === 'not_found' ? 404 : 409).send({ error: r.reason });
-            // Settle the refund on the unified ledger: civic_treasury → sponsor (Phase 62.5-02,
-            // the inverse of the bond charge). A treasury shortfall surfaces as 409 rather than a
-            // silent no-op — the bond was escrowed there, so this should always cover.
-            try {
-                await new NousAccountStore(pool).refundFromTreasury({ gridName: grid, civicDid: r.sponsorDid, amountWei: BigInt(r.amount), currentTick: tick() });
-            } catch (err) {
-                const msg = err instanceof Error ? err.message : 'refund_failed';
-                return reply.code(409).send({ error: msg });
+            const r = await new TypeBRegistryStore(pool, audit).refundBond({
+                gridName: grid,
+                requestId: req.params.requestId,
+                meetsMinimums: meets,
+                tick: tick(),
+                callerDid,
+                callerTier,
+                settleTreasury: true,
+            });
+            if (!r.ok) {
+                const code = r.reason === 'too_early'
+                    ? 425
+                    : r.reason === 'not_found'
+                        ? 404
+                        : r.reason === 'not_sponsor'
+                            ? 403
+                            : 409;
+                return reply.code(code).send({ error: r.reason });
             }
             return reply.code(201).send({ status: 'bond_refunded', amount: r.amount });
         },

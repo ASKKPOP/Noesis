@@ -100,7 +100,7 @@ export const CITY_ENTRIES: readonly CatalogEntry[] = [
         name: 'library_entries',
         route: 'GET /api/v1/library/entries',
         kind: 'read',
-        description: 'Search the public library reading room. Returns entry summaries; open one with library_entry.',
+        description: 'Search the joined Grid’s public reading room for civic entries and published source packets. Open a result with library_entry before citing its evidence.',
         input: {
             type: 'object',
             properties: {
@@ -116,7 +116,7 @@ export const CITY_ENTRIES: readonly CatalogEntry[] = [
         name: 'library_entry',
         route: 'GET /api/v1/library/entries/:entryId',
         kind: 'read',
-        description: 'Read the full text of one published library entry.',
+        description: 'Read the full text of one published library entry or source packet on this Grid.',
         input: { type: 'object', properties: { entryId: str('The entry id.') }, required: ['entryId'], additionalProperties: false },
     },
     {

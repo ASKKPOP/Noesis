@@ -33,8 +33,8 @@ export interface OrbitalHandle {
     setZones(zones: readonly GridZoneView[]): void;
     setObjects(objects: OrbitalObjectEntry[]): void;
     focusGrid(name: string): void;
-    /** Something happened: send one packet to that lot (to the core when no lot is known). */
-    pulse(parcelId?: string): void;
+    /** Something happened: send one packet to that lot (to the core when no lot is known), optionally staggered by delayMs inside the scene loop. */
+    pulse(parcelId?: string, delayMs?: number): void;
     dispose(): void;
 }
 
@@ -359,8 +359,9 @@ export function mountOrbitalStation(canvas: HTMLCanvasElement, opts: MountOpts):
     // ── events ── a packet travels from the core to the place an event happened, once,
     // and only when the Grid's scene feed reports one. Nothing moves on its own.
     const pulses: { m: THREE.Mesh; curve: THREE.Curve<THREE.Vector3>; born: number }[] = [];
+    const pendingPulses: { parcelId?: string; at: number }[] = [];
     const PULSE_FRAMES = 150;
-    function pulse(parcelId?: string): void {
+    function spawnPulse(parcelId?: string): void {
         const target = new THREE.Vector3(0, 2, 0);
         const hit = parcelId ? meshes.find((m) => (m.userData as { id?: string }).id === parcelId) : undefined;
         if (hit) hit.getWorldPosition(target);
@@ -368,6 +369,13 @@ export function mountOrbitalStation(canvas: HTMLCanvasElement, opts: MountOpts):
         const curve = new THREE.CatmullRomCurve3([from, new THREE.Vector3((from.x + target.x) * 0.5, Math.max(from.y, target.y) + 16, (from.z + target.z) * 0.5), target]);
         const m = new THREE.Mesh(new THREE.SphereGeometry(1.4, 10, 10), new THREE.MeshBasicMaterial({ color: 0xffd9a0, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending }));
         scene.add(m); pulses.push({ m, curve, born: t });
+    }
+    function pulse(parcelId?: string, delayMs = 0): void {
+        if (delayMs > 0) {
+            pendingPulses.push({ parcelId, at: performance.now() + delayMs });
+        } else {
+            spawnPulse(parcelId);
+        }
     }
     // survey corridor Genesis → Moon → Mars (a marked route; nothing travels it yet)
     { const corridor = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 2, 0), new THREE.Vector3(-150, 34, -105), GRID_FOCUS.Moon.pos.clone(), new THREE.Vector3(-410, 74, -300), GRID_FOCUS.Mars.pos.clone()]);
@@ -433,6 +441,15 @@ export function mountOrbitalStation(canvas: HTMLCanvasElement, opts: MountOpts):
         councilRing.rotation.y -= 0.0028;
         const bp = 0.4 + Math.abs(Math.sin(t * 0.045)) * 0.35; (beacon.material as THREE.Material & { opacity: number }).opacity = bp; beaconLight.intensity = 0.55 + bp * 0.8;
         coreLight.intensity = 1.6 + Math.sin(t * 0.02) * 0.3;
+        if (pendingPulses.length > 0) {
+            const now = performance.now();
+            for (let i = pendingPulses.length - 1; i >= 0; i--) {
+                if (now >= pendingPulses[i].at) {
+                    const due = pendingPulses.splice(i, 1)[0];
+                    spawnPulse(due.parcelId);
+                }
+            }
+        }
         for (let i = pulses.length - 1; i >= 0; i--) {
             const p = pulses[i]; const u = (t - p.born) / PULSE_FRAMES;
             if (u >= 1) { scene.remove(p.m); p.m.geometry.dispose(); (p.m.material as THREE.Material).dispose(); pulses.splice(i, 1); continue; }
@@ -451,6 +468,7 @@ export function mountOrbitalStation(canvas: HTMLCanvasElement, opts: MountOpts):
         focusGrid,
         dispose() {
             cancelAnimationFrame(raf);
+            pendingPulses.length = 0;
             canvas.removeEventListener('pointerdown', onDown); removeEventListener('pointerup', onUp); removeEventListener('pointermove', onMove); removeEventListener('wheel', onWheel); canvas.removeEventListener('click', onClick); removeEventListener('resize', onResize);
             renderer.dispose();
         },

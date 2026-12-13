@@ -351,3 +351,157 @@ describe('Phase 59 HOUSE-2 — single-onTick invariant (R-H-03)', () => {
         expect(src).not.toMatch(/clock\.onTick/);
     });
 });
+
+describe('P-UPKEEPCONC-01 — single-flight guard prevents overlapping-tick double-charge & double-decay', () => {
+    it('funded parcel: overlapping onUpkeepTick(T+1) while chargeToTreasury is pending charges EXACTLY once', async () => {
+        const { onUpkeepTick } = await loadScanner();
+        const accts = makeAccountsPool();
+        accts.seedAccount(OWNER, 10_000);
+        const realStore = new NousAccountStore(accts.pool);
+
+        let releaseCharge!: () => void;
+        const gate = new Promise<void>((r) => { releaseCharge = r; });
+        let chargeCalls = 0;
+        let lastUpkeepTick = 0;
+
+        const accountStore = {
+            chargeToTreasury: vi.fn(async (p: { gridName: string; civicDid: string; amountWei: bigint; currentTick: number }) => {
+                chargeCalls++;
+                await gate;
+                return realStore.chargeToTreasury(p);
+            }),
+        };
+        const append = vi.fn();
+        const deps = {
+            registry: {
+                list: () => [{ id: OWNED, ownerDid: OWNER, priceWei: 400, lastUpkeepTick, ring: 3, condition: 'maintained', missedPeriods: 0 } as never],
+                advanceCondition: vi.fn(),
+                resetCondition: vi.fn(),
+                persistUpkeep: vi.fn((p: { lastUpkeepTick?: number }) => {
+                    if (p.lastUpkeepTick !== undefined) lastUpkeepTick = p.lastUpkeepTick;
+                }),
+            },
+            audit: { append },
+            treasuryDid: TREASURY_DID,
+            gridName: GRID,
+            accountStore,
+        };
+
+        // Fire T=10080 (pauses inside chargeToTreasury), then T=10081 and T=10082 concurrently.
+        const t1 = onUpkeepTick(10080, deps as never);
+        const t2 = onUpkeepTick(10081, deps as never);
+        const t3 = onUpkeepTick(10082, deps as never);
+        await t2;
+        await t3;
+        expect(chargeCalls).toBe(1);
+
+        releaseCharge();
+        await t1;
+
+        expect(chargeCalls).toBe(1);
+        expect(accts.balanceOf(OWNER)).toBe(10_000n - 8n);
+        expect(accts.treasuryOf()).toBe(8n);
+        expect(append).toHaveBeenCalledTimes(1);
+        expect(lastUpkeepTick).toBe(10080);
+
+        // Once the first sweep completes, a subsequent period boundary runs normally.
+        await onUpkeepTick(20160, deps as never);
+        expect(chargeCalls).toBe(2);
+        expect(accts.balanceOf(OWNER)).toBe(10_000n - 16n);
+        expect(accts.treasuryOf()).toBe(16n);
+    });
+
+    it('underfunded parcel: overlapping onUpkeepTick(T+1) while chargeToTreasury is pending advances decay ladder AT MOST once', async () => {
+        const { onUpkeepTick } = await loadScanner();
+        let releaseCharge!: () => void;
+        const gate = new Promise<void>((r) => { releaseCharge = r; });
+        let lastUpkeepTick = 0;
+        let missedPeriods = 0;
+
+        const accountStore = {
+            chargeToTreasury: vi.fn(async () => {
+                await gate;
+                throw new Error('insufficient_balance');
+            }),
+        };
+        const advanceCondition = vi.fn(() => {
+            missedPeriods++;
+            return missedPeriods === 1 ? 'worn' as const : 'derelict' as const;
+        });
+        const deps = {
+            registry: {
+                list: () => [{ id: OWNED, ownerDid: OWNER, priceWei: 400, lastUpkeepTick, ring: 3, condition: 'maintained', missedPeriods } as never],
+                advanceCondition,
+                resetCondition: vi.fn(),
+                persistUpkeep: vi.fn((p: { lastUpkeepTick?: number }) => {
+                    if (p.lastUpkeepTick !== undefined) lastUpkeepTick = p.lastUpkeepTick;
+                }),
+            },
+            audit: { append: vi.fn() },
+            treasuryDid: TREASURY_DID,
+            gridName: GRID,
+            accountStore,
+        };
+
+        const t1 = onUpkeepTick(10080, deps as never);
+        const t2 = onUpkeepTick(10081, deps as never);
+        await t2;
+        releaseCharge();
+        await t1;
+
+        expect(advanceCondition).toHaveBeenCalledTimes(1);
+        expect(missedPeriods).toBe(1);
+    });
+
+    it('multi-grid isolation: two distinct registries run concurrently without blocking each other', async () => {
+        const { onUpkeepTick } = await loadScanner();
+        const acctsA = makeAccountsPool();
+        const acctsB = makeAccountsPool();
+        acctsA.seedAccount(OWNER, 10_000);
+        acctsB.seedAccount(OWNER, 10_000);
+        const storeA = new NousAccountStore(acctsA.pool);
+        const storeB = new NousAccountStore(acctsB.pool);
+
+        let releaseA!: () => void;
+        const gateA = new Promise<void>((r) => { releaseA = r; });
+        const depsA = {
+            registry: {
+                list: () => [parcelOwed8(OWNED, OWNER)],
+                advanceCondition: vi.fn(),
+                resetCondition: vi.fn(),
+                persistUpkeep: vi.fn(),
+            },
+            audit: { append: vi.fn() },
+            treasuryDid: TREASURY_DID,
+            gridName: GRID,
+            accountStore: {
+                chargeToTreasury: async (p: { gridName: string; civicDid: string; amountWei: bigint; currentTick: number }) => {
+                    await gateA;
+                    return storeA.chargeToTreasury(p);
+                },
+            },
+        };
+        const depsB = {
+            registry: {
+                list: () => [parcelOwed8(OWNED, OWNER)],
+                advanceCondition: vi.fn(),
+                resetCondition: vi.fn(),
+                persistUpkeep: vi.fn(),
+            },
+            audit: { append: vi.fn() },
+            treasuryDid: TREASURY_DID,
+            gridName: GRID,
+            accountStore: storeB,
+        };
+
+        const runA = onUpkeepTick(10080, depsA as never);
+        // Grid B must complete immediately even while Grid A is suspended mid-sweep.
+        await onUpkeepTick(10080, depsB as never);
+        expect(acctsB.balanceOf(OWNER)).toBe(10_000n - 8n);
+        expect(acctsA.balanceOf(OWNER)).toBe(10_000n);
+
+        releaseA();
+        await runA;
+        expect(acctsA.balanceOf(OWNER)).toBe(10_000n - 8n);
+    });
+});

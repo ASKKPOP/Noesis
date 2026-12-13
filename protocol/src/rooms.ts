@@ -740,6 +740,16 @@ export class RoomManager extends EventEmitter {
         if (!proof.did || !proof.proof) return;
 
         const fullProof = proof as IdentityProof;
+        if (fullProof.roomId !== roomId || fullProof.did !== envelope.from.did) {
+            this.emit('identity:rejected', {
+                roomId,
+                did: fullProof.did,
+                reason: fullProof.roomId !== roomId
+                    ? 'proof roomId does not match room'
+                    : 'proof DID does not match envelope sender',
+            });
+            return;
+        }
         const result = verifyIdentityProof(fullProof);
         if (result.valid) {
             if (!this.verifiedPeers.has(roomId)) {

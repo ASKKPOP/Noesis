@@ -12,9 +12,25 @@ import type { AuditEntry } from './types.js';
 import { payloadPrivacyCheck } from './broadcast-allowlist.js';
 import { HEX64_RE } from '../util/id-patterns.js';
 
+const POSITIVE_DECIMAL_RE = /^[1-9]\d*$/;
+
+/** Normalize a positive wei integer to a lossless canonical decimal string (P-IRS-DISBURSE-01). */
+function normalizePositiveWei(value: unknown): string | null {
+    if (typeof value === 'bigint') {
+        return value > 0n ? value.toString() : null;
+    }
+    if (typeof value === 'number') {
+        return Number.isSafeInteger(value) && value > 0 ? String(value) : null;
+    }
+    if (typeof value === 'string') {
+        return POSITIVE_DECIMAL_RE.test(value) ? value : null;
+    }
+    return null;
+}
+
 /** Closed 5-key payload. Keys ALPHABETICAL. */
 export interface IrsDisbursementAuthorizedPayload {
-    readonly amount_wei: number;                        // positive integer (>0)
+    readonly amount_wei: bigint | string | number;       // positive integer (>0); serialized losslessly as decimal string
     readonly authorized_by_civic_did_hash: string;       // HEX64_RE — Government Speaker civic-did sha256
     readonly grid_name: string;                          // non-empty
     readonly legislation_ref_hash: string;               // HEX64_RE — sha256(legislation_ref plaintext)
@@ -49,9 +65,10 @@ export function appendIrsDisbursementAuthorized(
     if (typeof payload.grid_name !== 'string' || payload.grid_name.length === 0) {
         throw new TypeError(`appendIrsDisbursementAuthorized: grid_name must be non-empty string, got ${JSON.stringify(payload.grid_name)}`);
     }
-    // 5. Positive integer: amount_wei.
-    if (!Number.isInteger(payload.amount_wei) || payload.amount_wei <= 0) {
-        throw new TypeError(`appendIrsDisbursementAuthorized: amount_wei must be positive integer, got ${JSON.stringify(payload.amount_wei)}`);
+    // 5. Positive integer: amount_wei (serialized losslessly as canonical decimal string).
+    const amountWeiStr = normalizePositiveWei(payload.amount_wei);
+    if (amountWeiStr === null) {
+        throw new TypeError(`appendIrsDisbursementAuthorized: amount_wei must be positive integer, got ${String(payload.amount_wei)}`);
     }
     // 6. Non-negative integer: tick.
     if (!Number.isInteger(payload.tick) || payload.tick < 0) {
@@ -65,7 +82,7 @@ export function appendIrsDisbursementAuthorized(
     }
     // 8. Explicit reconstruction — no spread.
     const cleanPayload = {
-        amount_wei: payload.amount_wei,
+        amount_wei: amountWeiStr,
         authorized_by_civic_did_hash: payload.authorized_by_civic_did_hash,
         grid_name: payload.grid_name,
         legislation_ref_hash: payload.legislation_ref_hash,

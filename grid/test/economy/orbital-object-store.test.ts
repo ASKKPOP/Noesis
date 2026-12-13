@@ -4,6 +4,7 @@ import type { Pool, PoolConnection, RowDataPacket } from 'mysql2/promise';
 import { MIGRATIONS } from '../../src/db/schema.js';
 import { OrbitalObjectStore } from '../../src/economy/orbital-object-store.js';
 import { AuditChain } from '../../src/audit/chain.js';
+import { makeOrbitalDb } from '../helpers/orbital-db.js';
 
 describe('migration v51 — orbital_objects', () => {
     it('creates the orbital_objects table', () => {
@@ -36,8 +37,8 @@ function args(over = {}) {
 
 describe('OrbitalObjectStore.createFromContract', () => {
     it('builds the object from a settled contract (commons-owned, builder-attributed)', async () => {
-        // contract FOR UPDATE (settled, winner w, award 4000); no existing object; INSERT object
-        const m = makeMockPool([rows([{ status: 'settled', winner_did: 'w', award_wei: '4000' }]), rows([]), [{}, {}]]);
+        // contract FOR UPDATE (settled, winner w, award 4000); no existing object; no upgrade row; INSERT object
+        const m = makeMockPool([rows([{ status: 'settled', winner_did: 'w', award_wei: '4000' }]), rows([]), rows([]), [{}, {}]]);
         await new OrbitalObjectStore(m.pool).createFromContract(args());
         const sql = m.calls().join('\n');
         expect(sql).toContain('INSERT INTO orbital_objects');
@@ -49,13 +50,18 @@ describe('OrbitalObjectStore.createFromContract', () => {
         expect(m.conn.rollback).toHaveBeenCalled();
     });
     it('refuses a physically invalid spec (never persisted)', async () => {
-        const m = makeMockPool([rows([{ status: 'settled', winner_did: 'w', award_wei: '4000' }])]);
+        const m = makeMockPool([rows([{ status: 'settled', winner_did: 'w', award_wei: '4000' }]), rows([]), rows([])]);
         await expect(new OrbitalObjectStore(m.pool).createFromContract(args({ physicsSpec: { ...validSpec, massOut_kg: 9 } }))).rejects.toThrow('physics_violation');
         expect(m.conn.rollback).toHaveBeenCalled();
     });
     it('refuses a duplicate build for the same contract', async () => {
         const m = makeMockPool([rows([{ status: 'settled', winner_did: 'w', award_wei: '4000' }]), rows([{ object_id: 'existing' }])]);
         await expect(new OrbitalObjectStore(m.pool).createFromContract(args())).rejects.toThrow('object_already_built');
+        expect(m.conn.rollback).toHaveBeenCalled();
+    });
+    it('refuses a contract already consumed by an upgrade', async () => {
+        const m = makeMockPool([rows([{ status: 'settled', winner_did: 'w', award_wei: '4000' }]), rows([]), rows([{ contract_id: 'c1' }])]);
+        await expect(new OrbitalObjectStore(m.pool).createFromContract(args())).rejects.toThrow('contract_already_used');
         expect(m.conn.rollback).toHaveBeenCalled();
     });
 });
@@ -146,14 +152,29 @@ function auditWithSkill(learner = 'w', skill = 'skill-abc'): AuditChain {
 
 describe('OrbitalObjectStore.upgradeFromContract (W-C3)', () => {
     it('upgrades a built object: skill-gated, physics re-gated, level++, emits orbital.object_upgraded', async () => {
-        const m = makeMockPool([rows([{ status: 'settled', winner_did: 'w' }]), rows([{ level: 1 }]), [{}, {}]]);
+        const m = makeMockPool([
+            rows([{ status: 'settled', winner_did: 'w' }]),
+            rows([{ level: 1 }]),
+            rows([]), // not used as provenance_contract_id
+            [{}, {}], // INSERT INTO orbital_object_upgrades
+            [{}, {}], // UPDATE orbital_objects
+        ]);
         const audit = auditWithSkill();
         await new OrbitalObjectStore(m.pool, audit).upgradeFromContract(upArgs());
-        expect(m.calls().join('\n')).toContain('UPDATE orbital_objects SET level');
+        const sql = m.calls().join('\n');
+        expect(sql).toContain('INSERT INTO orbital_object_upgrades');
+        expect(sql).toContain('UPDATE orbital_objects SET level');
         expect(m.conn.commit).toHaveBeenCalled();
         const ev = audit.all().filter((e) => e.eventType === 'orbital.object_upgraded');
         expect(ev).toHaveLength(1);
         expect(ev[0].payload).toMatchObject({ new_level: 2, object_id: UUID_O, contract_id: UUID_C, skill_hash: 'skill-abc' });
+    });
+
+    it('fails closed when AuditChain is not provided (skill_verification_unavailable)', async () => {
+        const m = makeMockPool([rows([{ status: 'settled', winner_did: 'w' }]), rows([{ level: 1 }])]);
+        await expect(new OrbitalObjectStore(m.pool).upgradeFromContract(upArgs())).rejects.toThrow('skill_verification_unavailable');
+        expect(m.conn.rollback).toHaveBeenCalled();
+        expect(m.calls().join('\n')).not.toContain('UPDATE orbital_objects');
     });
 
     it('refuses when the contract winner has NOT learned the skill (skill_not_held)', async () => {
@@ -180,5 +201,151 @@ describe('OrbitalObjectStore.upgradeFromContract (W-C3)', () => {
         const m = makeMockPool([rows([{ status: 'settled', winner_did: 'w' }]), rows([])]);
         await expect(new OrbitalObjectStore(m.pool, auditWithSkill()).upgradeFromContract(upArgs())).rejects.toThrow('object_not_found');
         expect(m.conn.rollback).toHaveBeenCalled();
+    });
+
+    it('refuses when contract was already used as provenance_contract_id', async () => {
+        const m = makeMockPool([
+            rows([{ status: 'settled', winner_did: 'w' }]),
+            rows([{ level: 1 }]),
+            rows([{ object_id: UUID_O }]),
+        ]);
+        await expect(new OrbitalObjectStore(m.pool, auditWithSkill()).upgradeFromContract(upArgs())).rejects.toThrow('contract_already_used');
+        expect(m.conn.rollback).toHaveBeenCalled();
+    });
+
+    it('refuses on ER_DUP_ENTRY (1062) when inserting into orbital_object_upgrades', async () => {
+        let i = 0;
+        const responses: Array<() => Promise<[unknown, unknown]>> = [
+            async () => rows([{ status: 'settled', winner_did: 'w' }]),
+            async () => rows([{ level: 1 }]),
+            async () => rows([]),
+            async () => {
+                const err = Object.assign(new Error('Duplicate entry'), { code: 'ER_DUP_ENTRY', errno: 1062 });
+                throw err;
+            },
+        ];
+        const query = vi.fn().mockImplementation(() => (responses[i++] ?? (async () => [[], {}]))());
+        const conn = { beginTransaction: vi.fn().mockResolvedValue(undefined), commit: vi.fn().mockResolvedValue(undefined), rollback: vi.fn().mockResolvedValue(undefined), release: vi.fn(), query } as unknown as PoolConnection;
+        const pool = { query, getConnection: vi.fn().mockResolvedValue(conn) } as unknown as Pool;
+        await expect(new OrbitalObjectStore(pool, auditWithSkill()).upgradeFromContract(upArgs())).rejects.toThrow('contract_already_used');
+        expect(conn.rollback).toHaveBeenCalled();
+    });
+});
+
+describe('migration v114 — orbital_object_upgrades', () => {
+    it('creates the orbital_object_upgrades table with PRIMARY KEY (contract_id)', () => {
+        const m = MIGRATIONS.find((x) => x.version === 114);
+        expect(m, 'v114 must exist').toBeDefined();
+        expect(m!.name).toBe('create_orbital_object_upgrades');
+        expect(m!.up).toContain('CREATE TABLE IF NOT EXISTS orbital_object_upgrades');
+        expect(m!.up).toContain('PRIMARY KEY (contract_id)');
+        expect(m!.down).toContain('DROP TABLE IF EXISTS orbital_object_upgrades');
+    });
+    it('v114 version is unique', () => {
+        expect(MIGRATIONS.filter((x) => x.version === 114)).toHaveLength(1);
+    });
+});
+
+describe('OrbitalObjectStore — transactional replay, cross-use & concurrency guards', () => {
+    const C_BUILD = 'aaaaaaaa-1111-4111-8111-111111111111';
+    const C_UP1 = 'bbbbbbbb-2222-4222-8222-222222222222';
+    const C_UP2 = 'cccccccc-3333-4333-8333-333333333333';
+    const OBJ1 = 'dddddddd-4444-4444-8444-444444444444';
+    const OBJ2 = 'eeeeeeee-5555-4555-8555-555555555555';
+
+    it('rejects replaying the same settled contract on upgradeFromContract', async () => {
+        const db = makeOrbitalDb();
+        db.seedContract({ contract_id: C_BUILD, grid_name: 'genesis', winner_did: 'w', award_wei: '1000', status: 'settled' });
+        db.seedContract({ contract_id: C_UP1, grid_name: 'genesis', winner_did: 'w', award_wei: '2000', status: 'settled' });
+        const audit = auditWithSkill('w', 'skill-abc');
+        const store = new OrbitalObjectStore(db.pool, audit);
+
+        await store.createFromContract(args({ objectId: OBJ1, contractId: C_BUILD }));
+        await store.upgradeFromContract(upArgs({ objectId: OBJ1, contractId: C_UP1, newOutputRate: 200n, currentTick: 20 }));
+        await expect(
+            store.upgradeFromContract(upArgs({ objectId: OBJ1, contractId: C_UP1, newOutputRate: 300n, currentTick: 21 })),
+        ).rejects.toThrow('contract_already_used');
+
+        const obj = await store.getObject('genesis', OBJ1);
+        expect(obj?.level).toBe(2);
+        expect(obj?.output_rate).toBe('200');
+        expect(audit.all().filter((e) => e.eventType === 'orbital.object_upgraded')).toHaveLength(1);
+    });
+
+    it('rejects cross-use: createFromContract -> upgradeFromContract with the same contract', async () => {
+        const db = makeOrbitalDb();
+        db.seedContract({ contract_id: C_BUILD, grid_name: 'genesis', winner_did: 'w', award_wei: '1000', status: 'settled' });
+        const audit = auditWithSkill('w', 'skill-abc');
+        const store = new OrbitalObjectStore(db.pool, audit);
+
+        await store.createFromContract(args({ objectId: OBJ1, contractId: C_BUILD }));
+        await expect(
+            store.upgradeFromContract(upArgs({ objectId: OBJ1, contractId: C_BUILD, newOutputRate: 240n, currentTick: 30 })),
+        ).rejects.toThrow('contract_already_used');
+
+        const obj = await store.getObject('genesis', OBJ1);
+        expect(obj?.level).toBe(1);
+    });
+
+    it('rejects cross-use: upgradeFromContract -> createFromContract with the same contract', async () => {
+        const db = makeOrbitalDb();
+        db.seedContract({ contract_id: C_BUILD, grid_name: 'genesis', winner_did: 'w', award_wei: '1000', status: 'settled' });
+        db.seedContract({ contract_id: C_UP1, grid_name: 'genesis', winner_did: 'w', award_wei: '2000', status: 'settled' });
+        const audit = auditWithSkill('w', 'skill-abc');
+        const store = new OrbitalObjectStore(db.pool, audit);
+
+        await store.createFromContract(args({ objectId: OBJ1, contractId: C_BUILD }));
+        await store.upgradeFromContract(upArgs({ objectId: OBJ1, contractId: C_UP1, newOutputRate: 240n, currentTick: 30 }));
+        await expect(
+            store.createFromContract(args({ objectId: OBJ2, contractId: C_UP1, currentTick: 31 })),
+        ).rejects.toThrow('contract_already_used');
+
+        expect(await store.getObject('genesis', OBJ2)).toBeUndefined();
+    });
+
+    it('allows only one upgrade in a concurrent Promise.all burst on the same contract', async () => {
+        const db = makeOrbitalDb();
+        db.seedContract({ contract_id: C_BUILD, grid_name: 'genesis', winner_did: 'w', award_wei: '1000', status: 'settled' });
+        db.seedContract({ contract_id: C_UP1, grid_name: 'genesis', winner_did: 'w', award_wei: '2000', status: 'settled' });
+        const audit = auditWithSkill('w', 'skill-abc');
+        const store = new OrbitalObjectStore(db.pool, audit);
+
+        await store.createFromContract(args({ objectId: OBJ1, contractId: C_BUILD }));
+
+        const results = await Promise.allSettled(
+            Array.from({ length: 10 }, (_, idx) =>
+                store.upgradeFromContract(upArgs({ objectId: OBJ1, contractId: C_UP1, newOutputRate: BigInt(200 + idx), currentTick: 40 + idx })),
+            ),
+        );
+        const fulfilled = results.filter((r) => r.status === 'fulfilled');
+        const rejected = results.filter((r): r is PromiseRejectedResult => r.status === 'rejected');
+
+        expect(fulfilled).toHaveLength(1);
+        expect(rejected).toHaveLength(9);
+        for (const r of rejected) {
+            expect(String(r.reason)).toContain('contract_already_used');
+        }
+        const obj = await store.getObject('genesis', OBJ1);
+        expect(obj?.level).toBe(2);
+        expect(audit.all().filter((e) => e.eventType === 'orbital.object_upgraded')).toHaveLength(1);
+    });
+
+    it('fails closed without audit and does not consume the contract', async () => {
+        const db = makeOrbitalDb();
+        db.seedContract({ contract_id: C_BUILD, grid_name: 'genesis', winner_did: 'w', award_wei: '1000', status: 'settled' });
+        db.seedContract({ contract_id: C_UP2, grid_name: 'genesis', winner_did: 'w', award_wei: '2000', status: 'settled' });
+        const audit = auditWithSkill('w', 'skill-abc');
+        const noAuditStore = new OrbitalObjectStore(db.pool);
+        const auditedStore = new OrbitalObjectStore(db.pool, audit);
+
+        await noAuditStore.createFromContract(args({ objectId: OBJ1, contractId: C_BUILD }));
+        await expect(
+            noAuditStore.upgradeFromContract(upArgs({ objectId: OBJ1, contractId: C_UP2 })),
+        ).rejects.toThrow('skill_verification_unavailable');
+
+        // Contract was NOT consumed by the failed attempt, so an audited store can still use it once.
+        await auditedStore.upgradeFromContract(upArgs({ objectId: OBJ1, contractId: C_UP2 }));
+        const obj = await auditedStore.getObject('genesis', OBJ1);
+        expect(obj?.level).toBe(2);
     });
 });

@@ -59,21 +59,39 @@ function makePool(h: { w: World }): Pool {
             return [[], {}];
         }
         if (/UPDATE nous_registrations/i.test(sql)) {
-            const status = /SET status = '(\w+)'/.exec(sql)![1];
-            const row = w.regs.find((r) => r.request_id === params[params.length - 1])!;
-            row.status = status;
-            if (params.length === 2) row.reason_code = params[0];
-            return [[], {}];
+            const nextStatus = /SET status = '(\w+)'/.exec(sql)![1];
+            const expectedStatus = /AND status = '(\w+)'/.exec(sql)?.[1];
+            const hasReason = /reason_code = \?/.test(sql);
+            const requestId = hasReason ? params[1] : params[0];
+            const targetGrid = hasReason ? params[2] : params[1];
+            const row = w.regs.find(
+                (r) =>
+                    r.request_id === requestId &&
+                    (targetGrid === undefined || r.target_grid === targetGrid) &&
+                    (expectedStatus === undefined || r.status === expectedStatus),
+            );
+            if (!row) return [{ affectedRows: 0 }, {}];
+            row.status = nextStatus;
+            if (hasReason) row.reason_code = params[0];
+            return [{ affectedRows: 1 }, {}];
         }
         if (/FROM nous_registrations/i.test(sql)) {
             if (/status = 'approved'/.test(sql)) return [w.regs.filter((r) => r.target_grid === params[0] && r.nous_did === params[1] && r.status === 'approved'), {}];
+            if (/request_id = \? AND target_grid = \?/.test(sql)) return [w.regs.filter((r) => r.request_id === params[0] && r.target_grid === params[1]), {}];
             if (/request_id = \?/.test(sql)) return [w.regs.filter((r) => r.request_id === params[0]), {}];
-            if (/nous_did = \?/.test(sql)) return [w.regs.filter((r) => r.nous_did === params[1] && r.status !== 'rejected'), {}];
-            return [params.length === 2 ? w.regs.filter((r) => r.status === params[1]) : w.regs, {}];
+            if (/nous_did = \?/.test(sql)) return [w.regs.filter((r) => r.target_grid === params[0] && r.nous_did === params[1] && r.status !== 'rejected'), {}];
+            return [params.length === 2 ? w.regs.filter((r) => r.target_grid === params[0] && r.status === params[1]) : w.regs.filter((r) => r.target_grid === params[0]), {}];
         }
         return [[], {}];
     });
-    return { query } as unknown as Pool;
+    const conn = {
+        query,
+        beginTransaction: vi.fn().mockResolvedValue(undefined),
+        commit: vi.fn().mockResolvedValue(undefined),
+        rollback: vi.fn().mockResolvedValue(undefined),
+        release: vi.fn(),
+    };
+    return { query, getConnection: vi.fn().mockResolvedValue(conn) } as unknown as Pool;
 }
 
 const h: { w: World; ctx: DIDContext | undefined } = { w: { owned: [], civic: {}, regs: [], record: 'none' }, ctx: undefined };

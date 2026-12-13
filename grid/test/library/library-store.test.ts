@@ -70,6 +70,14 @@ describe('LibraryStore curation (CIVLIB-03)', () => {
         expect(await new LibraryStore(pool([{ '1': 1 }]), new AuditChain()).isActiveCurator('genesis', ALICE, 5)).toBe(true);
         expect(await new LibraryStore(pool([]), new AuditChain()).isActiveCurator('genesis', ALICE, 5)).toBe(false);
     });
+    it('listCurators filters by status = active AND term_end_tick > currentTick (matching isActiveCurator)', async () => {
+        const p = pool([{ curator_civic_did: ALICE, term_start_tick: 1, term_end_tick: 100, status: 'active' }]);
+        const rows = await new LibraryStore(p, new AuditChain()).listCurators('genesis', 50);
+        expect(rows).toHaveLength(1);
+        const [sql, params] = (p.query as ReturnType<typeof vi.fn>).mock.calls[0];
+        expect(String(sql)).toMatch(/status = 'active'\s+AND\s+term_end_tick > \?/i);
+        expect(params).toEqual(['genesis', 50]);
+    });
     it('curate(pin) updates the entry + emits library.entry_curated', async () => {
         const p = pool(); const audit = new AuditChain();
         await new LibraryStore(p, audit).curate({ gridName: 'genesis', curatorDid: ALICE, entryId: ENTRY, action: 'pin', tick: 12 });
