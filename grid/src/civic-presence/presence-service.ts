@@ -15,6 +15,7 @@ import type { GraceTimerRegistry } from './grace-timer-registry.js';
 import type { PresenceStore } from './presence-store.js';
 import type { MessageQueueStore } from './message-queue-store.js';
 import { runEscalationCheck } from './escalation-check.js';
+import { logger } from '../util/logger.js';
 
 export interface PresenceServiceDeps {
     readonly gridName: string;
@@ -41,7 +42,18 @@ export class PresenceService {
             () => {
                 void this.deps.presenceStore
                     .updatePresence(this.deps.gridName, civicDid, 'away', tick)
-                    .catch(() => {});
+                    .catch((err: unknown) => {
+                        logger.warn(
+                            {
+                                event: 'presence_away_update_failed',
+                                grid_name: this.deps.gridName,
+                                civic_did: civicDid,
+                                tick,
+                                error_message: err instanceof Error ? err.message : String(err),
+                            },
+                            'failed to update presence to away after grace timer',
+                        );
+                    });
             },
             GRACE_TIMER_MS,
         );

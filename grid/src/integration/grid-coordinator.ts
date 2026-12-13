@@ -9,6 +9,7 @@
 
 import type { GenesisLauncher } from '../genesis/launcher.js';
 import type { NousRunner } from './nous-runner.js';
+import { logger } from '../util/logger.js';
 
 export class GridCoordinator {
     private readonly runners = new Map<string, NousRunner>(); // keyed by nousDid
@@ -102,8 +103,17 @@ export class GridCoordinator {
                 // Brain's next RPC. Empty array → plain runner.tick(tick, epoch).
                 const contexts = this.launcher.aggregator.drainPending(runner.nousDid, tick);
                 if (contexts.length === 0) {
-                    return runner.tick(tick, epoch).catch((err) => {
-                        console.error(`[GridCoordinator] tick error for ${runner.nousName}:`, err);
+                    return runner.tick(tick, epoch).catch((err: unknown) => {
+                        logger.error(
+                            {
+                                event: 'grid_coordinator_tick_failed',
+                                nous_name: runner.nousName,
+                                tick,
+                                epoch,
+                                error_message: err instanceof Error ? err.message : String(err),
+                            },
+                            'grid coordinator tick error',
+                        );
                     });
                 }
                 // Multiple contexts: deliver each sequentially on the runner
@@ -112,8 +122,17 @@ export class GridCoordinator {
                 return contexts.reduce<Promise<void>>(
                     (chain, ctx) => chain.then(() => runner.tick(tick, epoch, ctx)),
                     Promise.resolve(),
-                ).catch((err) => {
-                    console.error(`[GridCoordinator] tick error for ${runner.nousName}:`, err);
+                ).catch((err: unknown) => {
+                    logger.error(
+                        {
+                            event: 'grid_coordinator_tick_failed',
+                            nous_name: runner.nousName,
+                            tick,
+                            epoch,
+                            error_message: err instanceof Error ? err.message : String(err),
+                        },
+                        'grid coordinator tick error',
+                    );
                 });
             });
             await Promise.all(tickPromises);
@@ -145,8 +164,17 @@ export class GridCoordinator {
             if (!position || position.regionId !== speakerRegion) continue;
 
             // Fire-and-forget: don't await (avoid blocking the routing loop)
-            runner.receiveMessage(speakerName, speakerDid, channel, text, tick).catch(err => {
-                console.error(`[GridCoordinator] relay error to ${runner.nousName}:`, err);
+            runner.receiveMessage(speakerName, speakerDid, channel, text, tick).catch((err: unknown) => {
+                logger.error(
+                    {
+                        event: 'grid_coordinator_relay_failed',
+                        nous_name: runner.nousName,
+                        channel,
+                        tick,
+                        error_message: err instanceof Error ? err.message : String(err),
+                    },
+                    'grid coordinator relay error',
+                );
             });
         }
     }
@@ -167,15 +195,33 @@ export class GridCoordinator {
         const tickPromises = [...this.runners.values()].map((runner) => {
             const contexts = this.launcher.aggregator.drainPending(runner.nousDid, tick);
             if (contexts.length === 0) {
-                return runner.tick(tick, epoch).catch((err) => {
-                    console.error(`[GridCoordinator.awaitTick] tick error for ${runner.nousName}:`, err);
+                return runner.tick(tick, epoch).catch((err: unknown) => {
+                    logger.error(
+                        {
+                            event: 'grid_coordinator_await_tick_failed',
+                            nous_name: runner.nousName,
+                            tick,
+                            epoch,
+                            error_message: err instanceof Error ? err.message : String(err),
+                        },
+                        'grid coordinator awaitTick error',
+                    );
                 });
             }
             return contexts.reduce<Promise<void>>(
                 (chain, ctx) => chain.then(() => runner.tick(tick, epoch, ctx)),
                 Promise.resolve(),
-            ).catch((err) => {
-                console.error(`[GridCoordinator.awaitTick] tick error for ${runner.nousName}:`, err);
+            ).catch((err: unknown) => {
+                logger.error(
+                    {
+                        event: 'grid_coordinator_await_tick_failed',
+                        nous_name: runner.nousName,
+                        tick,
+                        epoch,
+                        error_message: err instanceof Error ? err.message : String(err),
+                    },
+                    'grid coordinator awaitTick error',
+                );
             });
         });
         await Promise.all(tickPromises);
