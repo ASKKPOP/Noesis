@@ -92,9 +92,9 @@
   <table>
     <thead><tr><th>Property</th><th>TLC bounds and states per run</th><th>Lean theorem</th><th>Generated cases × seeds</th><th>Isolated faults detected</th></tr></thead>
     <tbody>
-      <tr><td>P-DISCUSS-01</td><td rowspan="3">Three conversations, one active turn, Boolean authorization, validity and sharing choices. 745 generated, 72 distinct states. TLC and Lean ran twice.</td><td>adviceOnly</td><td>1,000 × 2 Rust sequences</td><td>Unauthorized inference and lost pending setting</td></tr>
+      <tr><td>P-DISCUSS-01</td><td rowspan="3">Three conversations, two selectable Works, one active turn, Boolean authorization, validity and sharing choices. 3,678 generated, 296 distinct states. TLC and Lean ran twice.</td><td>adviceOnly</td><td>1,000 × 2 Rust sequences</td><td>Unauthorized inference and lost pending setting</td></tr>
       <tr><td>P-DISCUSS-02</td><td>currentDraft</td><td>1,000 × 2 Swift sequences</td><td>Stale reply accepted</td></tr>
-      <tr><td>P-DISCUSS-03</td><td>publicContext</td><td>1,000 × 2 each for screen and Work context</td><td>Private value or unselected Work included</td></tr>
+      <tr><td>P-DISCUSS-03</td><td>publicContext</td><td>1,000 × 2 each for screen and Work context</td><td>Private value, stale selection or unselected Work included</td></tr>
     </tbody>
   </table>
   <p>The models abstract inference. The tests check routing, state transitions and context selection. Reply quality depends on the selected model.</p>

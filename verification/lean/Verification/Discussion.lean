@@ -22,13 +22,14 @@ theorem currentDraft (p : Option Nat) (i : Nat) (v u : Bool) (x : String × Stri
     draft p i v u x = some x ↔ p = some i ∧ v = true ∧ u = true := by
   simp [draft]
 
-def context (screen : String) (_private : String) (work : String) (share : Bool) :=
+def context (screen : String) (_private : String) (_selected : String) (work : String) (share : Bool) :=
   if share then [screen, work] else [screen]
 
 -- P-DISCUSS-03
-theorem publicContext (s a b w : String) (share : Bool) :
-    context s a w share = context s b w share ∧ context s a w false = [s] := by
-  exact ⟨rfl, rfl⟩
+theorem publicContext (s a b sel next w : String) (share : Bool) :
+    context s a sel w share = context s b next w share ∧ context s a sel w false = [s] ∧
+    context s b next w true = [s, w] := by
+  exact ⟨rfl, rfl, rfl⟩
 
 #print axioms adviceOnly
 #print axioms currentDraft
