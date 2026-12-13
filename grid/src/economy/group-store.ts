@@ -239,17 +239,22 @@ export class GroupStore {
     /**
      * Complete a research project (Phase 69): it PRODUCES a blueprint/skill. Records the
      * produced blueprint_hash (a Phase 18 skill hash) and emits group.project_completed.
+     * Scoped to this Grid and active projects only; throws `project_not_active` when no
+     * active row in this Grid matched (P-GROUP-01).
      */
     async completeProject(
         audit: AuditChain,
         p: { groupId: string; projectId: string; blueprintHash: string; tick: number },
     ): Promise<AuditEntry> {
-        await this.pool.query<ResultSetHeader>(
+        const [res] = await this.pool.query<ResultSetHeader>(
             `UPDATE civic_group_projects
                 SET status = 'completed', produced_blueprint_hash = ?, completed_at_tick = ?
-              WHERE project_id = ? AND group_id = ?`,
-            [p.blueprintHash, p.tick, p.projectId, p.groupId],
+              WHERE project_id = ? AND group_id = ? AND grid_name = ? AND status = 'active'`,
+            [p.blueprintHash, p.tick, p.projectId, p.groupId, this.gridName],
         );
+        if (res.affectedRows !== 1) {
+            throw new Error('project_not_active');
+        }
         return appendGroupProjectCompleted(audit, {
             blueprint_hash: p.blueprintHash,
             group_id: p.groupId,
@@ -258,11 +263,11 @@ export class GroupStore {
         });
     }
 
-    /** List a Group's projects (DB source of truth). */
+    /** List a Group's projects for this Grid (DB source of truth, P-GROUP-01). */
     async listProjects(groupId: string): Promise<GroupProjectSummary[]> {
         const [rows] = await this.pool.query<GroupProjectRow[]>(
-            `SELECT * FROM civic_group_projects WHERE group_id = ? ORDER BY started_at_tick`,
-            [groupId],
+            `SELECT * FROM civic_group_projects WHERE group_id = ? AND grid_name = ? ORDER BY started_at_tick`,
+            [groupId, this.gridName],
         );
         return rows.map((r) => ({
             projectId: r.project_id,

@@ -97,25 +97,65 @@ describe('Brain registration is a proof once (review 5)', () => {
     });
 });
 
-describe('the challenge store is bounded and never evicts a live nonce (review 6)', () => {
-    it(`at most ${MAX_PER_DID} live per DID and ${MAX_OUTSTANDING} in all; expired ones are cleared first`, () => {
+describe('the challenge store is bounded and FIFO-evicts per DID to prevent lockout (P-IMM-CHAL-01..02)', () => {
+    it(`at most ${MAX_PER_DID} live per DID (FIFO eviction) and ${MAX_OUTSTANDING} in all; expired ones are cleared first`, () => {
         let now = 0;
         const c = new ChallengeStore(() => now);
-        const first = c.issue('did:noesis:nous:a')!;
-        for (let i = 1; i < MAX_PER_DID; i++) expect(c.issue('did:noesis:nous:a')).not.toBeNull();
-        expect(c.issue('did:noesis:nous:a')).toBeNull();
+        const issued: string[] = [];
+        for (let i = 0; i < MAX_PER_DID; i++) {
+            const r = c.issue('did:noesis:nous:a');
+            expect(r).not.toBeNull();
+            issued.push(r!.nonce);
+        }
+        // Issuing a (MAX_PER_DID + 1)-th nonce for the same DID FIFO-evicts the oldest and succeeds (no lockout).
+        const fresh = c.issue('did:noesis:nous:a');
+        expect(fresh).not.toBeNull();
+        expect(c.size).toBe(MAX_PER_DID);
+        expect(c.consume('did:noesis:nous:a', issued[0]!)).toBe(false); // oldest evicted
+        expect(c.consume('did:noesis:nous:a', fresh!.nonce)).toBe(true); // newest consumable
+
+        // Fill remaining capacity up to MAX_OUTSTANDING with other DIDs.
         for (let i = 0; c.size < MAX_OUTSTANDING; i++) expect(c.issue(`did:noesis:nous:f${i}`)).not.toBeNull();
+        // A brand-new DID is refused when the global cap is full.
         expect(c.issue('did:noesis:nous:late')).toBeNull();
-        expect(c.consume('did:noesis:nous:a', first.nonce)).toBe(true); // the flood evicted nothing
+        // Existing live nonces for 'a' (issued[1..4]) are still intact; flood evicted nothing from 'a'.
+        expect(c.consume('did:noesis:nous:a', issued[1]!)).toBe(true);
         now += CHALLENGE_TTL_MS;
         expect(c.issue('did:noesis:nous:late')).not.toBeNull();
         expect(c.size).toBe(1);
     });
-    it('the route answers 429 when the DID is at its cap', async () => {
+    it('the route rejects unregistered/revoked/human DIDs and FIFO-evicts at per-DID cap instead of locking out', async () => {
         h = makeHarness();
+        // Human DID rejected with 400.
+        const humanRes = await h.app.inject({ method: 'POST', url: '/api/v1/immigration/challenge', payload: { existence_did: HUMAN } });
+        expect(humanRes.statusCode).toBe(400);
+        // Unregistered Nous DID rejected with 403 unknown_did and allocates zero slots.
+        const unregRes = await h.app.inject({ method: 'POST', url: '/api/v1/immigration/challenge', payload: { existence_did: NOUS } });
+        expect(unregRes.statusCode).toBe(403);
+        expect(unregRes.json().error).toBe('unknown_did');
+        expect(h.immigration.challenges.size).toBe(0);
+
+        // Revoked Nous DID rejected with 403 unknown_did and allocates zero slots.
+        const revDid = 'did:noesis:nous:revoked-one';
+        h.brains.add(revDid, brainKey(), true);
+        const revRes = await h.app.inject({ method: 'POST', url: '/api/v1/immigration/challenge', payload: { existence_did: revDid } });
+        expect(revRes.statusCode).toBe(403);
+        expect(revRes.json().error).toBe('unknown_did');
+        expect(h.immigration.challenges.size).toBe(0);
+
+        // Active registered Nous DID can issue > MAX_PER_DID challenges via FIFO eviction (zero lockout).
+        h.brains.add(NOUS, brainKey());
         const ask = () => h!.app.inject({ method: 'POST', url: '/api/v1/immigration/challenge', payload: { existence_did: NOUS } });
-        for (let i = 0; i < MAX_PER_DID; i++) expect((await ask()).statusCode).toBe(200);
-        expect((await ask()).statusCode).toBe(429);
+        const nonces: string[] = [];
+        for (let i = 0; i < MAX_PER_DID + 2; i++) {
+            const r = await ask();
+            expect(r.statusCode).toBe(200);
+            nonces.push(r.json().nonce as string);
+        }
+        expect(h.immigration.challenges.size).toBe(MAX_PER_DID);
+        expect(h.immigration.challenges.consume(NOUS, nonces[0]!)).toBe(false);
+        expect(h.immigration.challenges.consume(NOUS, nonces[1]!)).toBe(false);
+        expect(h.immigration.challenges.consume(NOUS, nonces[nonces.length - 1]!)).toBe(true);
     });
 });
 

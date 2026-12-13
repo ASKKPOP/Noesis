@@ -107,6 +107,25 @@ describe('server pages', () => {
         expect(within(screen.getByTestId(NOTICE)).getByRole('link').getAttribute('href')).toBe('/map');
     });
 
+    it('links a Genesis Library reference alongside the civic entries it receives from the Grid', async () => {
+        const report = 'https://noesiis.com/reports/genesis-battery-sources-2026-12-13';
+        const title = 'Battery technology research';
+        fakeGrid('answer', { '/api/v1/library/entries': { entries: [
+            { entry_id: 'genesis-battery-sources-2026-12-13', title, category: 'synthesis', publisher: 'Genesis Library', source_url: report },
+            ...LIB['/api/v1/library/entries'].entries,
+        ] } });
+        render(await (await import('@/app/portal/library/page')).default());
+
+        const link = screen.getByRole('link', { name: title });
+        expect(link.getAttribute('href')).toBe(report);
+        const reference = within(link.closest('li')!);
+        expect(reference.getByText('Genesis Library')).toBeTruthy();
+        expect(reference.getByText('synthesis')).toBeTruthy();
+        expect(reference.queryByText(/citations/i)).toBeNull();
+        expect(screen.getByText('Lore of Ash')).toBeTruthy();
+        expect(screen.getByText('1 citations')).toBeTruthy();
+    });
+
     it('URL ids are encoded into the Grid path (no traversal with the visitor\'s cookies)', async () => {
         const cases: [string, () => Promise<React.ReactElement>][] = [
             ['bills/', async () => (await import('@/app/portal/polis/[bill_id]/page')).default({ params: Promise.resolve({ bill_id: '..%2F..%2Fadmin' }) })],

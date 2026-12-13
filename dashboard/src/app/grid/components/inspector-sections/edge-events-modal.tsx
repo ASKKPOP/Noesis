@@ -19,8 +19,49 @@
  * Raw server error bodies are never rendered.
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useSyncExternalStore } from 'react';
 import { fetchEdgeEvents, type EdgeEventsResponse } from '@/lib/api/relationships';
+
+interface EdgeEventsSnapshot {
+    events: EdgeEventsResponse['events'] | null;
+    errorKind: string | null;
+    isLoading: boolean;
+}
+
+function createEdgeEventsStore(edgeKey: string, operatorId: string) {
+    let state: EdgeEventsSnapshot = { events: null, errorKind: null, isLoading: true };
+    const listeners = new Set<() => void>();
+    const emit = () => { for (const l of listeners) l(); };
+
+    return {
+        subscribe(l: () => void): () => void {
+            listeners.add(l);
+            if (!edgeKey) {
+                return () => { listeners.delete(l); };
+            }
+            const ac = new AbortController();
+            void (async () => {
+                try {
+                    const result = await fetchEdgeEvents(edgeKey, operatorId, ac.signal);
+                    if (ac.signal.aborted) return;
+                    state = { events: result.events, errorKind: null, isLoading: false };
+                    emit();
+                } catch (err) {
+                    if (ac.signal.aborted) return;
+                    if ((err as { name?: string }).name === 'AbortError') return;
+                    const fe = (err as { fetchError?: { kind: string } }).fetchError;
+                    state = { events: null, errorKind: fe?.kind ?? 'network', isLoading: false };
+                    emit();
+                }
+            })();
+            return () => {
+                listeners.delete(l);
+                ac.abort();
+            };
+        },
+        getSnapshot: (): EdgeEventsSnapshot => state,
+    };
+}
 
 // ---------------------------------------------------------------------------
 // Props
@@ -42,9 +83,21 @@ export function EdgeEventsModal({
     onClose,
 }: EdgeEventsModalProps): React.ReactElement {
     const dialogRef = useRef<HTMLDialogElement | null>(null);
-    const [events, setEvents] = useState<EdgeEventsResponse['events'] | null>(null);
-    const [errorKind, setErrorKind] = useState<string | null>(null);
-    const [isLoading, setIsLoading] = useState(true);
+    const store = useMemo(
+        () => createEdgeEventsStore(edgeKey, operatorId),
+        [edgeKey, operatorId],
+    );
+    const { events, errorKind, isLoading } = useSyncExternalStore(
+        store.subscribe,
+        store.getSnapshot,
+        store.getSnapshot,
+    );
+
+    // Open native <dialog> on mount via ref callback
+    const setDialogRef = useCallback((dlg: HTMLDialogElement | null) => {
+        dialogRef.current = dlg;
+        if (dlg && !dlg.open) dlg.showModal();
+    }, []);
 
     // -----------------------------------------------------------------------
     // Backdrop click closes the dialog
@@ -69,43 +122,12 @@ export function EdgeEventsModal({
     };
 
     // -----------------------------------------------------------------------
-    // Open dialog & fetch edge events with AbortController (D-9-06 canonical GET route)
-    // -----------------------------------------------------------------------
-
-    useEffect(() => {
-        const dlg = dialogRef.current;
-        if (dlg && !dlg.open) dlg.showModal();
-        if (!edgeKey) return;
-        const ac = new AbortController();
-        setIsLoading(true);
-        setErrorKind(null);
-
-        (async () => {
-            try {
-                const result = await fetchEdgeEvents(edgeKey, operatorId, ac.signal);
-                if (ac.signal.aborted) return;
-                setEvents(result.events);
-                setIsLoading(false);
-            } catch (err) {
-                if (ac.signal.aborted) return;
-                if ((err as { name?: string }).name === 'AbortError') return;
-                // Map fetchError kind to error state
-                const fe = (err as { fetchError?: { kind: string } }).fetchError;
-                setErrorKind(fe?.kind ?? 'network');
-                setIsLoading(false);
-            }
-        })();
-
-        return () => ac.abort();
-    }, [edgeKey, operatorId]);
-
-    // -----------------------------------------------------------------------
     // Render
     // -----------------------------------------------------------------------
 
     return (
         <dialog
-            ref={dialogRef}
+            ref={setDialogRef}
             onClose={onClose}
             role="dialog"
             aria-labelledby="edge-events-title"

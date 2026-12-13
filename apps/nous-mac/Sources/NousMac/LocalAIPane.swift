@@ -74,6 +74,11 @@ struct LocalAIPane: View {
         .formStyle(.grouped)
         .frame(maxWidth: 720)
         .frame(maxWidth: .infinity)
+        .discussionEdit(.pane(.localAI)) {
+            guard case .model(let name) = $0, models.contains(where: { $0.name == name }) else { return false }
+            app.settings.model = name
+            return true
+        }
         .task { await load() }
     }
 

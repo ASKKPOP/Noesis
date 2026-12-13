@@ -6,7 +6,7 @@ import { GenesisLauncher, GENESIS_CONFIG, TEST_CONFIG, MigrationCeremony } from 
 import type { GenesisConfig, MigrationIO, MigrationState, NousBundleSummary } from '@noesis/grid';
 import { spawn as nodeSpawn } from 'child_process';
 import { existsSync, readFileSync, writeFileSync, rmSync, mkdirSync } from 'fs';
-import { join, resolve, dirname } from 'path';
+import { join, resolve, dirname, sep } from 'path';
 import { homedir } from 'os';
 import { fileURLToPath } from 'url';
 
@@ -155,10 +155,45 @@ function cmdStop(): void {
  *   --config    Path to Nous YAML config (default: data/nous/<name>.yaml)
  *   --dry-run   Print the launch command without executing it
  */
+/** Strict safe agent name pattern: 1–64 chars, alphanumeric start, [a-zA-Z0-9._-] only (P-CLIPATH-01). */
+export const SAFE_AGENT_NAME_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/;
+
+/**
+ * Validate an agent name for safe filesystem path construction (P-CLIPATH-01).
+ * Rejects empty strings, `..`, `/`, `\`, NUL bytes, leading dots/hyphens, and names > 64 chars.
+ */
+export function isValidAgentName(name: string): boolean {
+    if (!SAFE_AGENT_NAME_RE.test(name)) return false;
+    if (name.includes('..') || name.includes('/') || name.includes('\\') || name.includes('\0')) return false;
+    return true;
+}
+
+/**
+ * Resolve `<baseDir>/<name>.yaml` safely, throwing if `name` is invalid or if the resolved path
+ * escapes `baseDir` (P-CLIPATH-01).
+ */
+export function resolveAgentConfigPath(baseDir: string, name: string): string {
+    if (!isValidAgentName(name)) {
+        throw new Error(`Invalid agent name: "${name}". Must match ${SAFE_AGENT_NAME_RE.source} and contain no path traversal sequences.`);
+    }
+    const resolvedBase = resolve(baseDir);
+    const basePrefix = resolvedBase.endsWith(sep) ? resolvedBase : resolvedBase + sep;
+    const candidate = resolve(resolvedBase, `${name}.yaml`);
+    if (!candidate.startsWith(basePrefix)) {
+        throw new Error(`Resolved config path escapes base directory: ${candidate}`);
+    }
+    return candidate;
+}
+
 function cmdBrain(args: string[]): void {
     const name = args[0];
     if (!name || name.startsWith('--')) {
         console.error('Usage: noesis brain <name> [--adapter ollama|hermes] [--model <model>] [--region <region>] [--dry-run]');
+        process.exitCode = 1;
+        return;
+    }
+    if (!isValidAgentName(name)) {
+        console.error(`Invalid agent name: "${name}". Allowed: alphanumeric start followed by [a-zA-Z0-9._-] (max 64 chars, no "..", "/", "\\", or NUL).`);
         process.exitCode = 1;
         return;
     }
@@ -177,7 +212,8 @@ function cmdBrain(args: string[]): void {
     // fileURLToPath handles percent-encoded Unicode characters (e.g. Noēsis).
     const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
     // Nous configs live under brain/data/nous/ within the repo
-    const defaultConfigPath = join(repoRoot, 'brain', 'data', 'nous', `${name}.yaml`);
+    const nousConfigDir = join(repoRoot, 'brain', 'data', 'nous');
+    const defaultConfigPath = resolveAgentConfigPath(nousConfigDir, name);
     const configPath = configIdx !== -1 ? (args[configIdx + 1] ?? defaultConfigPath) : defaultConfigPath;
 
     if (!existsSync(configPath)) {

@@ -14,6 +14,7 @@
 
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
+import { buildSystemRedirectUrl } from '@/lib/auth-site';
 import { gridHostRewrite } from '@/lib/grid-host';
 import { systemHostRoute } from '@/lib/system-gate';
 
@@ -24,9 +25,14 @@ export function middleware(request: NextRequest): NextResponse {
     const route = systemHostRoute(host, pathname);
     if (route.kind === 'redirect') {
         // Next needs an absolute Location. nginx speaks plain HTTP behind the TLS load balancer and
-        // says so in X-Forwarded-Proto, so the scheme comes from there, not from this hop.
-        const proto = request.headers.get('x-forwarded-proto')?.split(',')[0].trim() || request.nextUrl.protocol.replace(':', '');
-        return NextResponse.redirect(new URL(route.to, `${proto}://${host}`), 307);
+        // says so in X-Forwarded-Proto, so the scheme comes from there (strictly allowlisted to
+        // http/https, P-EDGE-REDIRECT-01), while the host stays pinned to request.nextUrl.
+        const url = buildSystemRedirectUrl(
+            request.nextUrl.clone(),
+            request.headers.get('x-forwarded-proto'),
+            route.to,
+        );
+        return NextResponse.redirect(url, 307);
     }
 
     const target = gridHostRewrite(host, pathname);

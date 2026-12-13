@@ -22,7 +22,7 @@ import React from 'react';
  * Phase 12 Wave 4 — VOTE-07 / D-12-09 / T-09-16.
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useSyncExternalStore } from 'react';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -37,6 +37,62 @@ interface HistoryResponse {
     ballots: BallotHistoryEntry[];
 }
 
+interface BallotHistorySnapshot {
+    ballots: BallotHistoryEntry[];
+    isLoading: boolean;
+    errorMsg: string | null;
+}
+
+const IDLE_HISTORY: BallotHistorySnapshot = { ballots: [], isLoading: false, errorMsg: null };
+
+function createBallotHistoryStore(isOpen: boolean, proposalId: string) {
+    let state: BallotHistorySnapshot = isOpen
+        ? { ballots: [], isLoading: true, errorMsg: null }
+        : IDLE_HISTORY;
+    const listeners = new Set<() => void>();
+    const emit = () => { for (const l of listeners) l(); };
+
+    return {
+        subscribe(l: () => void): () => void {
+            listeners.add(l);
+            if (!isOpen) {
+                return () => { listeners.delete(l); };
+            }
+            const ac = new AbortController();
+            fetch(`/api/v1/governance/proposals/${proposalId}/ballots/history`, { signal: ac.signal })
+                .then((resp) => {
+                    if (ac.signal.aborted) return null;
+                    if (resp.status === 403) {
+                        state = { ballots: [], isLoading: false, errorMsg: 'H5 required — only H5 operators may view voting history.' };
+                        emit();
+                        return null;
+                    }
+                    if (!resp.ok) {
+                        state = { ballots: [], isLoading: false, errorMsg: `Failed to load ballot history (${resp.status}).` };
+                        emit();
+                        return null;
+                    }
+                    return resp.json() as Promise<HistoryResponse>;
+                })
+                .then((data) => {
+                    if (ac.signal.aborted || !data) return;
+                    state = { ballots: data.ballots ?? [], isLoading: false, errorMsg: null };
+                    emit();
+                })
+                .catch(() => {
+                    if (ac.signal.aborted) return;
+                    state = { ballots: [], isLoading: false, errorMsg: 'Network error loading ballot history.' };
+                    emit();
+                });
+            return () => {
+                listeners.delete(l);
+                ac.abort();
+            };
+        },
+        getSnapshot: (): BallotHistorySnapshot => state,
+    };
+}
+
 // ── Props ─────────────────────────────────────────────────────────────────────
 
 interface VotingHistoryModalProps {
@@ -48,51 +104,27 @@ interface VotingHistoryModalProps {
 // ── Component ─────────────────────────────────────────────────────────────────
 
 export function VotingHistoryModal({ isOpen, proposalId, onClose }: VotingHistoryModalProps) {
-    const dialogRef = useRef<HTMLDialogElement>(null);
-    const [ballots, setBallots] = useState<BallotHistoryEntry[]>([]);
-    const [isLoading, setIsLoading] = useState(false);
-    const [errorMsg, setErrorMsg] = useState<string | null>(null);
+    const dialogRef = useRef<HTMLDialogElement | null>(null);
+    const store = useMemo(
+        () => createBallotHistoryStore(isOpen, proposalId),
+        [isOpen, proposalId],
+    );
+    const { ballots, isLoading, errorMsg } = useSyncExternalStore(
+        store.subscribe,
+        store.getSnapshot,
+        store.getSnapshot,
+    );
 
-    // ── Open / close dialog ───────────────────────────────────────────────────
-    useEffect(() => {
-        const dialog = dialogRef.current;
+    // ── Open / close dialog via ref callback ──────────────────────────────────
+    const setDialogRef = useCallback((dialog: HTMLDialogElement | null) => {
+        dialogRef.current = dialog;
         if (!dialog) return;
-
         if (isOpen) {
-            dialog.showModal();
-            // Fetch history on open
-            setIsLoading(true);
-            setErrorMsg(null);
-            setBallots([]);
-
-            fetch(`/api/v1/governance/proposals/${proposalId}/ballots/history`)
-                .then((resp) => {
-                    if (resp.status === 403) {
-                        setErrorMsg('H5 required — only H5 operators may view voting history.');
-                        return null;
-                    }
-                    if (!resp.ok) {
-                        setErrorMsg(`Failed to load ballot history (${resp.status}).`);
-                        return null;
-                    }
-                    return resp.json() as Promise<HistoryResponse>;
-                })
-                .then((data) => {
-                    if (data) setBallots(data.ballots ?? []);
-                })
-                .catch(() => {
-                    setErrorMsg('Network error loading ballot history.');
-                })
-                .finally(() => {
-                    setIsLoading(false);
-                });
-        } else {
-            // Programmatic close when isOpen becomes false
-            if (dialog.hasAttribute('open')) {
-                dialog.close();
-            }
+            if (!dialog.open) dialog.showModal();
+        } else if (dialog.hasAttribute('open')) {
+            dialog.close();
         }
-    }, [isOpen, proposalId]);
+    }, [isOpen]);
 
     // ── Backdrop click handler ────────────────────────────────────────────────
     const handleDialogClick = (ev: React.MouseEvent<HTMLDialogElement>) => {
@@ -106,7 +138,7 @@ export function VotingHistoryModal({ isOpen, proposalId, onClose }: VotingHistor
     // ── Render ────────────────────────────────────────────────────────────────
     return (
         <dialog
-            ref={dialogRef}
+            ref={setDialogRef}
             onClose={onClose}
             onClick={handleDialogClick}
             className="bg-neutral-900 text-neutral-100 rounded p-6 max-w-2xl w-full backdrop:bg-black/60"

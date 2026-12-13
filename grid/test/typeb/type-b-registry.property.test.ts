@@ -67,12 +67,17 @@ interface StoredRegistryRow extends RegistryRequestRow {
     purpose: string;
 }
 
-/** Faithful in-memory SQL interpreter for the type_b_registry table. */
+/** Faithful in-memory SQL interpreter for the type_b_registry table (with FOR UPDATE tx support). */
 function makeInMemoryRegistryPool() {
-    const rows = new Map<string, StoredRegistryRow>();
+    let rows = new Map<string, StoredRegistryRow>();
     const keyOf = (gridName: string, reqId: string): string => `${gridName}:${reqId}`;
+    const cloneRows = (src: Map<string, StoredRegistryRow>): Map<string, StoredRegistryRow> => {
+        const copy = new Map<string, StoredRegistryRow>();
+        for (const [k, v] of src.entries()) copy.set(k, { ...v });
+        return copy;
+    };
 
-    const query = async (sql: string, params: unknown[] = []): Promise<[unknown[], unknown]> => {
+    const query = async (sql: string, params: unknown[] = []): Promise<[unknown, unknown]> => {
         const norm = sql.replace(/\s+/g, ' ').trim();
 
         if (norm.startsWith('SELECT request_id, ceremony, status, type_b_did, sponsor_did, eligible_tick, bond_amount, filed_tick FROM type_b_registry WHERE grid_name = ? AND request_id = ? LIMIT 1')) {
@@ -118,7 +123,7 @@ function makeInMemoryRegistryPool() {
                 filed_tick: filedTick,
                 eligible_tick: eligibleTick,
             });
-            return [[], {}];
+            return [{ affectedRows: 1 }, {}];
         }
 
         if (norm.startsWith('INSERT INTO type_b_registry (grid_name, request_id, ceremony, status, type_b_did, sponsor_did, purpose, bond_amount, filed_tick, eligible_tick)')) {
@@ -139,31 +144,81 @@ function makeInMemoryRegistryPool() {
                 filed_tick: filedTick,
                 eligible_tick: eligibleTick,
             });
-            return [[], {}];
+            return [{ affectedRows: 1 }, {}];
         }
 
         if (norm.startsWith("UPDATE type_b_registry SET status = 'issued' WHERE grid_name = ? AND request_id = ?")) {
             const [gridName, reqId] = params as [string, string];
             const existing = rows.get(keyOf(gridName, reqId));
-            if (existing) existing.status = 'issued';
-            return [[], {}];
+            const wantCeremony = norm.includes("ceremony = 'alpha'")
+                ? 'alpha'
+                : norm.includes("ceremony = 'beta'")
+                    ? 'beta'
+                    : null;
+            const wantStatus = norm.includes("status = 'pending_review'")
+                ? 'pending_review'
+                : norm.includes("status = 'comment_window'")
+                    ? 'comment_window'
+                    : null;
+            if (
+                existing
+                && (wantCeremony === null || existing.ceremony === wantCeremony)
+                && (wantStatus === null || existing.status === wantStatus)
+            ) {
+                existing.status = 'issued';
+                return [{ affectedRows: 1 }, {}];
+            }
+            return [{ affectedRows: 0 }, {}];
         }
 
         if (norm.startsWith('UPDATE type_b_registry SET bond_amount = 0 WHERE grid_name = ? AND request_id = ?')) {
             const [gridName, reqId] = params as [string, string];
             const existing = rows.get(keyOf(gridName, reqId));
-            if (existing) existing.bond_amount = 0;
-            return [[], {}];
+            const wantBeta = norm.includes("ceremony = 'beta'");
+            const wantIssued = norm.includes("status = 'issued'");
+            const wantPosBond = norm.includes('bond_amount > 0');
+            if (
+                existing
+                && (!wantBeta || existing.ceremony === 'beta')
+                && (!wantIssued || existing.status === 'issued')
+                && (!wantPosBond || existing.bond_amount > 0)
+            ) {
+                existing.bond_amount = 0;
+                return [{ affectedRows: 1 }, {}];
+            }
+            return [{ affectedRows: 0 }, {}];
         }
 
         throw new Error(`Unexpected SQL in TypeBRegistry in-memory pool: ${norm}`);
+    };
+
+    const getConnection = async () => {
+        let txSnapshot: Map<string, StoredRegistryRow> | null = null;
+        return {
+            query,
+            beginTransaction: async () => {
+                txSnapshot = cloneRows(rows);
+            },
+            commit: async () => {
+                txSnapshot = null;
+            },
+            rollback: async () => {
+                if (txSnapshot !== null) {
+                    rows = txSnapshot;
+                    txSnapshot = null;
+                }
+            },
+            release: () => {
+                txSnapshot = null;
+            },
+        };
     };
 
     const snapshot = (): string =>
         JSON.stringify([...rows.entries()].sort(([a], [b]) => a.localeCompare(b)));
 
     return {
-        pool: { query } as unknown as Pool,
+        pool: { query, getConnection } as unknown as Pool,
         rows,
         getRow: (reqId: string): StoredRegistryRow | undefined => {
             const found = rows.get(keyOf(GRID, reqId));

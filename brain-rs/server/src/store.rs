@@ -380,6 +380,30 @@ pub fn skill_add(conn: &Connection, name: &str, description: &str, instructions:
     Ok(())
 }
 
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct NewWikiPage {
+    pub title: String,
+    pub content: String,
+}
+
+/// P-DISCAPPLY-02. A duplicate rolls back the batch, including its search index entries.
+pub(crate) fn create_wiki_pages(conn: &mut Connection, pages: &[NewWikiPage], now: &str) -> Result<bool> {
+    let tx = conn.transaction()?;
+    for page in pages {
+        let inserted = tx.execute(
+            "INSERT INTO wiki_pages (title, category, content, source, updated_at, created_at)
+             VALUES (?, 'learned', ?, 'discussion', ?, ?) ON CONFLICT(title) DO NOTHING",
+            params![page.title, page.content, now, now],
+        )?;
+        if inserted == 0 {
+            return Ok(false);
+        }
+    }
+    tx.commit()?;
+    Ok(true)
+}
+
 /// A wiki page as `local_inspect` writes it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct WikiPage {
