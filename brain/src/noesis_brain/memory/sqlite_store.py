@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
@@ -289,17 +290,26 @@ class MemoryStore:
         return cur.rowcount > 0
 
     def search_wiki_fts(self, query: str, limit: int = 5) -> list[WikiPage]:
-        """BM25 full-text search over wiki pages (Phase 15 FTS5)."""
-        rows = self._conn.execute(
-            """SELECT w.id, w.title, w.category, w.content, w.confidence,
-                      w.source, w.version, w.updated_at, w.created_at
-               FROM wiki_fts
-               JOIN wiki_pages w ON wiki_fts.rowid = w.id
-               WHERE wiki_fts MATCH ?
-               ORDER BY rank
-               LIMIT ?""",
-            (query, limit),
-        ).fetchall()
+        """BM25 full-text search over wiki pages with FTS5 token sanitization (P-BRAINMEM-01)."""
+        if not isinstance(query, str) or limit <= 0:
+            return []
+        tokens = re.findall(r"[A-Za-z0-9_]+", query)
+        if not tokens:
+            return []
+        safe_query = " ".join(f'"{t}"' for t in tokens)
+        try:
+            rows = self._conn.execute(
+                """SELECT w.id, w.title, w.category, w.content, w.confidence,
+                          w.source, w.version, w.updated_at, w.created_at
+                   FROM wiki_fts
+                   JOIN wiki_pages w ON wiki_fts.rowid = w.id
+                   WHERE wiki_fts MATCH ?
+                   ORDER BY rank
+                   LIMIT ?""",
+                (safe_query, limit),
+            ).fetchall()
+        except sqlite3.OperationalError:
+            return []
         return [self._row_to_wiki(r) for r in rows]
 
     def is_source_fresh(self, url: str) -> bool:

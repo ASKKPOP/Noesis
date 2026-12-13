@@ -11,6 +11,8 @@ from aiohttp import web
 
 from noesis_brain.llm.base import LLMError
 
+from .server import verify_brain_secret
+
 if TYPE_CHECKING:
     from ..rpc.handler import BrainHandler
 
@@ -26,8 +28,7 @@ async def handle_local_ai_models(
     Returns: {"models": [...], "ollama_available": bool}
     On Ollama offline: returns {"models": [], "ollama_available": false} — NOT 500 (Pitfall 4).
     """
-    if request.headers.get("X-Brain-Secret", "") != secret:
-        raise web.HTTPUnauthorized()
+    verify_brain_secret(request, secret)
 
     try:
         # handler.llm is a ModelRouter (Plan 03) or OllamaAdapter in tests.
@@ -48,8 +49,7 @@ async def handle_local_ai_status(
     Auth: X-Brain-Secret header.
     Returns: {"status": "ok"|"degraded", "provider": "ollama", "fallback_provider": str|null}
     """
-    if request.headers.get("X-Brain-Secret", "") != secret:
-        raise web.HTTPUnauthorized()
+    verify_brain_secret(request, secret)
 
     available = await handler.llm.is_available()
     # Determine fallback_provider name if ModelRouter has a cloud fallback set.

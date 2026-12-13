@@ -22,6 +22,7 @@ from typing import TYPE_CHECKING
 from aiohttp import web
 
 from ..memory.types import WikiCategory
+from .server import verify_brain_secret
 
 if TYPE_CHECKING:
     from ..rpc.handler import BrainHandler
@@ -32,8 +33,7 @@ MEMORY_LIMIT_DEFAULT = 50
 
 
 def _auth(request: web.Request, secret: str) -> None:
-    if request.headers.get("X-Brain-Secret", "") != secret:
-        raise web.HTTPUnauthorized()
+    verify_brain_secret(request, secret)
 
 
 async def handle_local_state(

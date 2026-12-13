@@ -51,10 +51,18 @@ class Reminder:
         return False
 
 
-class ReminderStore:
-    """Holds a Nous's reminders. In-memory (mirrors telos/registry flags)."""
+MAX_PENDING_REMINDERS = 256
 
-    def __init__(self) -> None:
+
+class ReminderStore:
+    """Holds a Nous's reminders. In-memory, bounded to max_pending (P-BRAINMEM-01)."""
+
+    MAX_PENDING = MAX_PENDING_REMINDERS
+
+    def __init__(self, max_pending: int = MAX_PENDING_REMINDERS) -> None:
+        if max_pending < 1:
+            raise ValueError("max_pending must be >= 1")
+        self._max_pending = max_pending
         self._reminders: list[Reminder] = []
         self._counter = 0
 
@@ -64,6 +72,9 @@ class ReminderStore:
         due_tick: int | None = None,
         condition: ReminderCondition | None = None,
     ) -> Reminder:
+        self._reminders = [r for r in self._reminders if not r.fired]
+        if len(self._reminders) >= self._max_pending:
+            del self._reminders[: len(self._reminders) - self._max_pending + 1]
         self._counter += 1
         reminder = Reminder(
             id=f"rem-{self._counter}", note=note, due_tick=due_tick, condition=condition
@@ -78,10 +89,11 @@ class ReminderStore:
     def fire_due(
         self, current_tick: int, context: dict[str, float] | None = None
     ) -> list[Reminder]:
-        """Mark all due reminders fired and return them (idempotent — fires once)."""
+        """Mark all due reminders fired, prune them from storage, and return them (fires once)."""
         due = self.due(current_tick, context)
         for r in due:
             r.fired = True
+        self._reminders = [r for r in self._reminders if not r.fired]
         return due
 
     def pending(self) -> list[Reminder]:

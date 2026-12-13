@@ -13,6 +13,7 @@ import Verification.CardMerge
 import Verification.Work
 import Verification.NousProperty
 import Verification.NousWork
+import Verification.NousReportSimulation
 import Verification.GridMap
 import Verification.CrewParcels
 import Verification.CrewLayout
@@ -232,4 +233,4 @@ import Verification.WaveF3GridIntegrity
 import Verification.WaveG1ProtocolMesh
 import Verification.WaveG2GridAdminWhisper
 import Verification.WaveH2ProtocolSecurity
-import Verification.NousReportSimulation
+import Verification.WaveH1BrainSecurity

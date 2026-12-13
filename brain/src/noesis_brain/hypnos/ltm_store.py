@@ -6,29 +6,48 @@ Wall-clock FORBIDDEN: only tick from caller is the time axis. T-16-03.
 """
 from __future__ import annotations
 
-import re
+import os
 import sqlite3
 from pathlib import Path
 
+from noesis_brain.identity import did_safe_stem
+
 
 def _did_safe(nous_did: str) -> str:
-    """Convert DID to filesystem-safe name. Mirrors IrisStore._did_safe convention."""
-    return re.sub(r"[^a-z0-9_\-]", "_", nous_did.lower())
+    """Convert DID to filesystem-safe name via did_safe_stem (P-BRAINFS-01)."""
+    return did_safe_stem(nous_did, empty="unknown")
 
 
 class LtmStore:
     """SQLite WAL store for the LTM concept graph. Two tables: ltm_nodes + ltm_edges."""
 
     def __init__(self, db_path: str | Path = ":memory:", nous_did: str = "") -> None:
-        p = Path(db_path) if str(db_path) != ":memory:" else None
+        raw_db = str(db_path)
+        is_mem = raw_db == ":memory:" or raw_db.startswith("file::memory:")
+        p = Path(db_path) if not is_mem else None
+        if p is not None and os.path.islink(p):
+            raise ValueError(f"Refusing to open symlink LtmStore path: {p}")
         if p is not None and p.is_dir():
-            safe = _did_safe(nous_did) if nous_did else "unknown"
+            safe = _did_safe(nous_did)
             p = p / f"ltm_{safe}.db"
-        self._db_path = str(p) if p is not None else ":memory:"
-        self._conn = sqlite3.connect(self._db_path)
-        self._conn.row_factory = sqlite3.Row
-        self._conn.execute("PRAGMA journal_mode=WAL")
-        self._init_schema()
+        self._db_path = str(p) if p is not None else raw_db
+        if p is not None:
+            for candidate in (self._db_path, f"{self._db_path}-wal", f"{self._db_path}-shm"):
+                if os.path.islink(candidate):
+                    raise ValueError(f"Refusing to open symlink LtmStore DB path: {candidate}")
+        old_umask = os.umask(0o177) if p is not None else None
+        try:
+            self._conn = sqlite3.connect(self._db_path)
+            self._conn.row_factory = sqlite3.Row
+            self._conn.execute("PRAGMA journal_mode=WAL")
+            self._init_schema()
+            if p is not None:
+                for candidate in (self._db_path, f"{self._db_path}-wal", f"{self._db_path}-shm"):
+                    if not os.path.islink(candidate) and os.path.exists(candidate):
+                        os.chmod(candidate, 0o600)
+        finally:
+            if old_umask is not None:
+                os.umask(old_umask)
 
     def _init_schema(self) -> None:
         self._conn.executescript("""

@@ -17,6 +17,8 @@ import sqlite3
 
 from noesis_brain.lore.types import LoreEntry
 
+MAX_LORE_PER_CONTRIBUTOR = 5
+
 
 class LoreStore:
     """Wraps the shared MemoryStore SQLite connection for lore_entries table.
@@ -26,11 +28,18 @@ class LoreStore:
     """
 
     LORE_CAPACITY = 50  # default; configurable via TOML lore_capacity (D-20-09)
+    MAX_LORE_PER_CONTRIBUTOR = MAX_LORE_PER_CONTRIBUTOR
 
-    def __init__(self, conn: sqlite3.Connection, capacity: int = 50) -> None:
+    def __init__(
+        self,
+        conn: sqlite3.Connection,
+        capacity: int = 50,
+        max_per_contributor: int = MAX_LORE_PER_CONTRIBUTOR,
+    ) -> None:
         self._conn = conn
         self._conn.row_factory = sqlite3.Row
         self._capacity = capacity
+        self._max_per_contributor = max_per_contributor
         self._ensure_tables()
 
     def _ensure_tables(self) -> None:
@@ -72,7 +81,7 @@ class LoreStore:
         self._conn.commit()
 
     def add(self, entry: LoreEntry) -> None:
-        """Store lore entry; evict oldest by received_tick if over capacity (D-20-09)."""
+        """Store lore entry; enforce per-contributor and global FIFO caps (D-20-09, P-LOREGUARD-01)."""
         self._conn.execute(
             """INSERT OR REPLACE INTO lore_entries
                (content_hash, contributor_did, category_tag, title, content, received_tick)
@@ -80,21 +89,46 @@ class LoreStore:
             (entry.content_hash, entry.contributor_did, entry.category_tag,
              entry.title, entry.content, entry.received_tick),
         )
-        self._conn.commit()
+        self._evict_if_over_contributor_cap(entry.contributor_did)
         self._evict_if_over_capacity()
+        self._conn.commit()
+
+    def _evict_if_over_contributor_cap(self, contributor_did: str) -> None:
+        clean_did = contributor_did.strip() if isinstance(contributor_did, str) else ""
+        if not clean_did or self._max_per_contributor <= 0:
+            return
+        count = self._conn.execute(
+            "SELECT COUNT(*) FROM lore_entries WHERE contributor_did = ?",
+            (contributor_did,),
+        ).fetchone()[0]
+        if count > self._max_per_contributor:
+            excess = count - self._max_per_contributor
+            self._conn.execute(
+                """
+                DELETE FROM lore_entries WHERE content_hash IN (
+                    SELECT content_hash FROM lore_entries
+                    WHERE contributor_did = ?
+                    ORDER BY received_tick ASC, rowid ASC
+                    LIMIT ?
+                )
+                """,
+                (contributor_did, excess),
+            )
 
     def _evict_if_over_capacity(self) -> None:
         count = self._conn.execute("SELECT COUNT(*) FROM lore_entries").fetchone()[0]
         if count > self._capacity:
             excess = count - self._capacity
-            self._conn.execute("""
+            self._conn.execute(
+                """
                 DELETE FROM lore_entries WHERE content_hash IN (
                     SELECT content_hash FROM lore_entries
-                    ORDER BY received_tick ASC
+                    ORDER BY received_tick ASC, rowid ASC
                     LIMIT ?
                 )
-            """, (excess,))
-            self._conn.commit()
+                """,
+                (excess,),
+            )
 
     def has(self, content_hash: str) -> bool:
         """Return True if the given content_hash is stored locally."""
