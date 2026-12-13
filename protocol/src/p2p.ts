@@ -20,6 +20,7 @@ import { ping } from '@libp2p/ping';
 import { kadDHT } from '@libp2p/kad-dht';
 import { gossipsub } from '@chainsafe/libp2p-gossipsub';
 import { generateKeyPair } from '@libp2p/crypto/keys';
+import { createCipheriv, createDecipheriv, randomBytes } from 'crypto';
 import { EventEmitter } from 'events';
 import { peerIdFromString } from '@libp2p/peer-id';
 import { type SecurityManager } from './security.js';
@@ -132,9 +133,12 @@ interface WireMessage {
 
 // ─── LRU Cache ──────────────────────────────────────────────────
 
-class LRUCache<K, V> {
+export class LRUCache<K, V> {
     private cache = new Map<K, V>();
-    constructor(private maxSize: number) {}
+    constructor(
+        private maxSize: number,
+        private onEvict?: (key: K, value: V) => void
+    ) {}
 
     get(key: K): V | undefined {
         const value = this.cache.get(key);
@@ -148,11 +152,19 @@ class LRUCache<K, V> {
 
     set(key: K, value: V): void {
         if (this.cache.has(key)) {
+            const existing = this.cache.get(key)!;
             this.cache.delete(key);
+            if (existing !== value) {
+                this.onEvict?.(key, existing);
+            }
         } else if (this.cache.size >= this.maxSize) {
             // Evict oldest entry (first in Map iteration order)
-            const oldest = this.cache.keys().next().value;
-            if (oldest !== undefined) this.cache.delete(oldest);
+            const oldestEntry = this.cache.entries().next().value;
+            if (oldestEntry !== undefined) {
+                const [oldestKey, oldestValue] = oldestEntry;
+                this.cache.delete(oldestKey);
+                this.onEvict?.(oldestKey, oldestValue);
+            }
         }
         this.cache.set(key, value);
     }
@@ -239,10 +251,22 @@ export class P2PNode extends EventEmitter {
     private seenMessages = new LRUCache<string, number>(MAX_SEEN_MESSAGES);
     private messageHandlers = new Map<string, ((data: Uint8Array, from: string) => void)>();
     private peerLatencies = new Map<string, number>();
-    private connectionPool = new LRUCache<string, { stream: ProtocolStream; lastUsed: number }>(MAX_CONNECTION_POOL);
+    private connectionPool = new LRUCache<string, { stream: ProtocolStream; lastUsed: number }>(
+        MAX_CONNECTION_POOL,
+        (_peerId, pooled) => {
+            try {
+                void Promise.resolve(pooled.stream.close()).catch(() => {});
+            } catch {
+                // Ignore stream close errors during eviction
+            }
+        }
+    );
+    private maintenanceIntervals: Array<ReturnType<typeof setInterval>> = [];
     private gossipsubAvailable = false; // Detected at runtime
     private security?: SecurityManager;
     private encryptedTopics = new Set<string>(); // Topics that require encryption
+    private topicKeys = new Map<string, Uint8Array>(); // Per-topic 32-byte AES-256-GCM symmetric keys
+    private peerEncryptionKeys = new Map<string, Uint8Array>(); // peerId -> 32-byte X25519 public key
     private stats: BandwidthStats = {
         bytesSent: 0,
         bytesReceived: 0,
@@ -440,6 +464,16 @@ export class P2PNode extends EventEmitter {
         if (this.seenMessages.has(msgHash)) {
             return; // Already processed
         }
+
+        if (this.encryptedTopics.has(topic)) {
+            // Fail-closed encrypted path: never emit raw plaintext to GossipSub or in-process raw loopback
+            await this.publishDirect(topic, data, priority);
+            this.seenMessages.set(msgHash, Date.now());
+            this.stats.bytesSent += data.byteLength;
+            this.stats.messagesSent += 1;
+            return;
+        }
+
         this.seenMessages.set(msgHash, Date.now());
         this.stats.bytesSent += data.byteLength;
         this.stats.messagesSent += 1;
@@ -458,55 +492,145 @@ export class P2PNode extends EventEmitter {
         this.publishInProcess(topic, data);
     }
 
-    private async publishDirect(topic: string, data: Uint8Array, priority: 'high' | 'normal' | 'low'): Promise<void> {
-        let wireMsg: WireMessage;
+    private encryptWithTopicKey(
+        topic: string,
+        data: Uint8Array,
+        topicKey: Uint8Array,
+        priority: 'high' | 'normal' | 'low'
+    ): WireMessage {
+        const nonce = randomBytes(12);
+        const cipher = createCipheriv('aes-256-gcm', topicKey.subarray(0, 32), nonce);
+        const encrypted = Buffer.concat([cipher.update(data), cipher.final()]);
+        const authTag = cipher.getAuthTag();
+        const combined = Buffer.concat([encrypted, authTag]);
+        return {
+            topic,
+            data: combined.toString('base64'),
+            priority,
+            encrypted: true,
+            nonce: nonce.toString('base64'),
+        };
+    }
 
-        // Encrypt if topic requires it and SecurityManager is available
-        if (this.encryptedTopics.has(topic) && this.security) {
-            try {
-                const encrypted = await this.security.encrypt(data, new Uint8Array(32)); // broadcast key
-                wireMsg = {
-                    topic,
-                    data: Buffer.from(encrypted.ciphertext).toString('base64'),
-                    priority,
-                    encrypted: true,
-                    nonce: Buffer.from(encrypted.nonce).toString('base64'),
-                    senderPubKey: Buffer.from(encrypted.senderPublicKey).toString('base64'),
-                };
-            } catch {
-                // Encryption failed — send plaintext as fallback
-                wireMsg = {
-                    topic,
-                    data: Buffer.from(data).toString('base64'),
-                    priority,
-                };
-            }
-        } else {
-            wireMsg = {
+    private decryptWithTopicKey(ciphertextWithTag: Uint8Array, nonce: Uint8Array, topicKey: Uint8Array): Buffer {
+        if (ciphertextWithTag.byteLength < 16 || nonce.byteLength !== 12) {
+            throw new Error('Invalid AES-256-GCM topic frame');
+        }
+        const decipher = createDecipheriv('aes-256-gcm', topicKey.subarray(0, 32), nonce);
+        const authTag = ciphertextWithTag.subarray(ciphertextWithTag.byteLength - 16);
+        const encrypted = ciphertextWithTag.subarray(0, ciphertextWithTag.byteLength - 16);
+        decipher.setAuthTag(authTag);
+        return Buffer.concat([decipher.update(encrypted), decipher.final()]);
+    }
+
+    private async buildEncryptedWireMessage(
+        topic: string,
+        data: Uint8Array,
+        priority: 'high' | 'normal' | 'low',
+        peerKey?: string
+    ): Promise<WireMessage> {
+        const peerPubKey = peerKey ? this.peerEncryptionKeys.get(peerKey) : undefined;
+        if (peerPubKey && this.security) {
+            const encrypted = await this.security.encrypt(data, peerPubKey);
+            return {
                 topic,
-                data: Buffer.from(data).toString('base64'),
+                data: Buffer.from(encrypted.ciphertext).toString('base64'),
                 priority,
+                encrypted: true,
+                nonce: Buffer.from(encrypted.nonce).toString('base64'),
+                senderPubKey: Buffer.from(encrypted.senderPublicKey).toString('base64'),
             };
         }
 
+        const topicKey = this.topicKeys.get(topic);
+        if (topicKey) {
+            return this.encryptWithTopicKey(topic, data, topicKey, priority);
+        }
+
+        if (!this.security) {
+            throw new Error(
+                `Cannot publish to encrypted topic ${topic}: SecurityManager or topic key is required`
+            );
+        }
+        throw new Error(
+            `Cannot publish to encrypted topic ${topic}: missing registered encryption key for peer ${peerKey ?? 'broadcast'}`
+        );
+    }
+
+    private async publishDirect(topic: string, data: Uint8Array, priority: 'high' | 'normal' | 'low'): Promise<void> {
+        const peers = this.node?.getPeers?.() ?? [];
+
+        if (this.encryptedTopics.has(topic)) {
+            const topicKey = this.topicKeys.get(topic);
+            if (!topicKey && !this.security) {
+                throw new Error(
+                    `Cannot publish to encrypted topic ${topic}: SecurityManager or topic key is required`
+                );
+            }
+            if (!topicKey && peers.length === 0 && this.peerEncryptionKeys.size === 0) {
+                throw new Error(
+                    `Cannot publish to encrypted topic ${topic}: no topic key or peer encryption key registered`
+                );
+            }
+
+            // Build all encrypted payloads FIRST so any missing key or crypto error fails closed with 0 bytes sent
+            const prepared: Array<{ peerId: (typeof peers)[number]; peerKey: string; payload: Uint8Array }> = [];
+            const sharedTopicWire = topicKey
+                ? this.encryptWithTopicKey(topic, data, topicKey, priority)
+                : undefined;
+
+            for (const peerId of peers) {
+                const peerKey = peerId.toString();
+                const wireMsg =
+                    sharedTopicWire && !this.peerEncryptionKeys.has(peerKey)
+                        ? sharedTopicWire
+                        : await this.buildEncryptedWireMessage(topic, data, priority, peerKey);
+                const payload = new TextEncoder().encode(JSON.stringify(wireMsg) + '\n');
+                prepared.push({ peerId, peerKey, payload });
+            }
+
+            const promises = prepared.map(async ({ peerId, peerKey, payload }) => {
+                try {
+                    const pooled = this.connectionPool.get(peerKey);
+                    if (!pooled) {
+                        const stream = await this.node.dialProtocol(peerId, SOCIETY_PROTOCOL);
+                        this.connectionPool.set(peerKey, { stream, lastUsed: Date.now() });
+                        await stream.send(payload);
+                    } else {
+                        pooled.lastUsed = Date.now();
+                        this.connectionPool.set(peerKey, pooled);
+                        await pooled.stream.send(payload);
+                    }
+                } catch {
+                    this.connectionPool.delete(peerKey);
+                }
+            });
+
+            await Promise.allSettled(promises);
+            return;
+        }
+
+        const wireMsg: WireMessage = {
+            topic,
+            data: Buffer.from(data).toString('base64'),
+            priority,
+        };
         const payload = new TextEncoder().encode(JSON.stringify(wireMsg) + '\n');
 
-        const peers = this.node.getPeers();
         const promises = peers.map(async (peerId) => {
             try {
                 const peerKey = peerId.toString();
                 const pooled = this.connectionPool.get(peerKey);
-                let stream = pooled?.stream;
-
-                if (!stream) {
-                    stream = await this.node.dialProtocol(peerId, SOCIETY_PROTOCOL);
+                if (!pooled) {
+                    const stream = await this.node.dialProtocol(peerId, SOCIETY_PROTOCOL);
                     this.connectionPool.set(peerKey, { stream, lastUsed: Date.now() });
+                    await stream.send(payload);
                 } else {
-                    this.connectionPool.set(peerKey, { stream, lastUsed: Date.now() });
+                    pooled.lastUsed = Date.now();
+                    this.connectionPool.set(peerKey, pooled);
+                    await pooled.stream.send(payload);
                 }
-
-                await stream.send(payload);
-            } catch (err) {
+            } catch {
                 // Remove from pool on error
                 this.connectionPool.delete(peerId.toString());
             }
@@ -573,18 +697,20 @@ export class P2PNode extends EventEmitter {
 
     async sendDirect(peerId: string, data: Uint8Array, topic = `${TOPIC_PREFIX}/direct`): Promise<boolean> {
         try {
+            const wireMsg: WireMessage = this.encryptedTopics.has(topic)
+                ? await this.buildEncryptedWireMessage(topic, data, 'high', peerId)
+                : {
+                      topic,
+                      data: Buffer.from(data).toString('base64'),
+                      priority: 'high',
+                  };
             const peer = peerIdFromString(peerId);
             const stream = await this.node.dialProtocol(peer, SOCIETY_PROTOCOL);
-            const wireMsg: WireMessage = {
-                topic,
-                data: Buffer.from(data).toString('base64'),
-                priority: 'high',
-            };
             const payload = new TextEncoder().encode(JSON.stringify(wireMsg) + '\n');
             await stream.send(payload);
             await stream.close();
             return true;
-        } catch (err) {
+        } catch {
             return false;
         }
     }
@@ -672,28 +798,61 @@ export class P2PNode extends EventEmitter {
                     if (!line) continue;
                     try {
                         const msg: WireMessage = JSON.parse(line);
+                        if (
+                            !msg.topic ||
+                            typeof msg.data !== 'string' ||
+                            !this.subscribedTopics.has(msg.topic)
+                        ) {
+                            continue;
+                        }
+
+                        if (this.encryptedTopics.has(msg.topic) && !msg.encrypted) {
+                            continue;
+                        }
 
                         // Dedup
-                        const msgHash = await this.hashMessage(Buffer.from(msg.data, 'base64'));
+                        const rawFrameBytes = Buffer.from(msg.data, 'base64');
+                        const msgHash = await this.hashMessage(rawFrameBytes);
                         if (this.seenMessages.has(msgHash)) continue;
                         this.seenMessages.set(msgHash, Date.now());
 
-                        // Decrypt if encrypted
+                        // Decrypt if encrypted (fail closed on missing nonce/key/security)
                         let data: Buffer;
-                        if (msg.encrypted && msg.nonce && msg.senderPubKey && this.security) {
+                        if (msg.encrypted) {
+                            if (typeof msg.nonce !== 'string' || msg.nonce.length === 0) {
+                                continue;
+                            }
                             try {
-                                const plaintext = await this.security.decrypt({
-                                    ciphertext: new Uint8Array(Buffer.from(msg.data, 'base64')),
-                                    nonce: new Uint8Array(Buffer.from(msg.nonce, 'base64')),
-                                    senderPublicKey: new Uint8Array(Buffer.from(msg.senderPubKey, 'base64')),
-                                });
-                                data = Buffer.from(plaintext);
+                                const nonceBytes = new Uint8Array(Buffer.from(msg.nonce, 'base64'));
+                                if (typeof msg.senderPubKey === 'string' && msg.senderPubKey.length > 0) {
+                                    if (!this.security) {
+                                        continue;
+                                    }
+                                    const plaintext = await this.security.decrypt({
+                                        ciphertext: new Uint8Array(rawFrameBytes),
+                                        nonce: nonceBytes,
+                                        senderPublicKey: new Uint8Array(
+                                            Buffer.from(msg.senderPubKey, 'base64')
+                                        ),
+                                    });
+                                    data = Buffer.from(plaintext);
+                                } else {
+                                    const topicKey = this.topicKeys.get(msg.topic);
+                                    if (!topicKey) {
+                                        continue;
+                                    }
+                                    data = this.decryptWithTopicKey(
+                                        new Uint8Array(rawFrameBytes),
+                                        nonceBytes,
+                                        topicKey
+                                    );
+                                }
                             } catch {
                                 // Decryption failed — skip this message
                                 continue;
                             }
                         } else {
-                            data = Buffer.from(msg.data, 'base64');
+                            data = rawFrameBytes;
                         }
 
                         this.stats.bytesReceived += data.byteLength;
@@ -721,7 +880,12 @@ export class P2PNode extends EventEmitter {
         const data = detail?.data ?? detail?.msg?.data;
         const from = detail?.from?.toString?.() ?? detail?.msg?.from?.toString?.() ?? 'unknown';
 
-        if (!topic || !data) {
+        if (
+            !topic ||
+            !data ||
+            !this.subscribedTopics.has(topic) ||
+            this.encryptedTopics.has(topic)
+        ) {
             return;
         }
 
@@ -785,9 +949,18 @@ export class P2PNode extends EventEmitter {
         }
     }
 
+    private clearMaintenanceTimers(): void {
+        for (const timer of this.maintenanceIntervals) {
+            clearInterval(timer);
+        }
+        this.maintenanceIntervals = [];
+    }
+
     private startMaintenance(): void {
+        this.clearMaintenanceTimers();
+
         // Evict idle connections every 60 seconds
-        setInterval(() => {
+        const idleInterval = setInterval(() => {
             const now = Date.now();
             for (const [peerId, pooled] of this.connectionPool.entries()) {
                 if (now - pooled.lastUsed > CONNECTION_IDLE_MS) {
@@ -796,13 +969,17 @@ export class P2PNode extends EventEmitter {
                 }
             }
         }, 60 * 1000);
+        idleInterval.unref?.();
 
         // Measure latencies periodically
-        setInterval(() => {
+        const latencyInterval = setInterval(() => {
             for (const peerId of this.node.getPeers()) {
                 this.measureLatency(peerId.toString());
             }
         }, 30 * 1000);
+        latencyInterval.unref?.();
+
+        this.maintenanceIntervals.push(idleInterval, latencyInterval);
     }
 
     private async hashMessage(data: Uint8Array): Promise<string> {
@@ -822,10 +999,34 @@ export class P2PNode extends EventEmitter {
     }
 
     /**
-     * Enable encryption for all messages on a given topic.
+     * Enable encryption for all messages on a given topic (optionally setting a 32-byte topic key).
      */
-    enableEncryption(topic: string): void {
+    enableEncryption(topic: string, topicKey?: Uint8Array): void {
         this.encryptedTopics.add(topic);
+        if (topicKey !== undefined) {
+            this.setTopicKey(topic, topicKey);
+        }
+    }
+
+    /**
+     * Configure a 32-byte symmetric AES-256-GCM key for an encrypted topic.
+     */
+    setTopicKey(topic: string, key: Uint8Array): void {
+        if (!(key instanceof Uint8Array) || key.byteLength !== 32) {
+            throw new Error('Topic encryption key must be a 32-byte Uint8Array');
+        }
+        this.encryptedTopics.add(topic);
+        this.topicKeys.set(topic, new Uint8Array(key));
+    }
+
+    /**
+     * Register a peer's 32-byte X25519 encryption public key for E2E encrypted topic/direct delivery.
+     */
+    registerPeerEncryptionKey(peerId: string, publicKey: Uint8Array): void {
+        if (!peerId || !(publicKey instanceof Uint8Array) || publicKey.byteLength !== 32) {
+            throw new Error('Peer encryption key must be a 32-byte Uint8Array');
+        }
+        this.peerEncryptionKeys.set(peerId, new Uint8Array(publicKey));
     }
 
     /**
@@ -833,6 +1034,7 @@ export class P2PNode extends EventEmitter {
      */
     disableEncryption(topic: string): void {
         this.encryptedTopics.delete(topic);
+        this.topicKeys.delete(topic);
     }
 
     /**
@@ -852,6 +1054,8 @@ export class P2PNode extends EventEmitter {
     }
 
     async stop(): Promise<void> {
+        this.clearMaintenanceTimers();
+
         // Close all pooled connections
         for (const [peerId, pooled] of this.connectionPool.entries()) {
             try {

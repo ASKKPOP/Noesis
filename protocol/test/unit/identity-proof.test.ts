@@ -177,7 +177,7 @@ describe('ZKP Identity Proofs (Schnorr PoK)', () => {
         expect(verifyIdentityProof(futureProof, pastNow).valid).toBe(false);
     });
 
-    it('RoomManager rejects cross-room and sender-mismatched identity proofs', () => {
+    it('RoomManager rejects cross-room and sender-mismatched identity proofs', async () => {
         const p2pMock = Object.assign(new EventEmitter(), {
             getPeerId: () => 'peer-local',
             subscribe: async () => {},
@@ -192,7 +192,9 @@ describe('ZKP Identity Proofs (Schnorr PoK)', () => {
             addReplay: (did: string, id: string) => {
                 replays.add(`${did}:${id}`);
             },
+            createRoom: () => {},
             addRoomMember: () => {},
+            upsertPresence: () => {},
             pruneReplayCache: () => {},
         };
 
@@ -211,6 +213,7 @@ describe('ZKP Identity Proofs (Schnorr PoK)', () => {
         );
 
         try {
+            await manager.joinRoom('room-B');
             // 1. Cross-room replay: Alice's valid proof for room-A sent inside room-B envelope
             const proofForRoomA = createIdentityProof(alice, 'room-A');
             const crossRoomEnv = createEnvelope(alice, 'identity.proof', 'room-B', proofForRoomA);

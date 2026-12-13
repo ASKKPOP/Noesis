@@ -5,6 +5,8 @@
  * usem Society Protocol nativamente.
  */
 
+import { existsSync, realpathSync } from 'fs';
+import { dirname, resolve, sep } from 'path';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import {
@@ -109,9 +111,42 @@ function requireArg<T>(value: T | undefined, name: string): T {
     return value;
 }
 
+export const READ_ONLY_MCP_TOOLS: ReadonlySet<string> = new Set([
+    'society_get_status',
+    'society_list_rooms',
+    'society_get_peers',
+    'society_list_chains',
+    'society_get_chain',
+    'society_get_pending_steps',
+    'society_get_reputation',
+    'society_list_templates',
+    'society_list_peerings',
+    'society_list_bridges',
+    'persona_search_memories',
+    'persona_query_graph',
+    'persona_get_profile',
+    'persona_verify_zk_proof',
+    'persona_verify_access_log',
+]);
+
+export const MIN_MCP_CADENCE_MS = 1_000;
+export const MAX_MCP_CADENCE_MS = 604_800_000;
+export const MIN_MCP_LIMIT = 1;
+export const MAX_MCP_LIMIT = 500;
+export const MIN_MCP_MAX_DEPTH = 1;
+export const MAX_MCP_MAX_DEPTH = 10;
+
+function requireBoundedInt(value: unknown, name: string, min: number, max: number): number {
+    if (typeof value !== 'number' || !Number.isInteger(value) || value < min || value > max) {
+        throw new Error(`Invalid ${name}: must be an integer between ${min} and ${max}`);
+    }
+    return value;
+}
+
 export interface MCPServerConfig {
     client: SocietyClient;
     enableReadOnly?: boolean;
+    allowedExportDir?: string;
 }
 
 export class SocietyMCPServer {
@@ -119,8 +154,19 @@ export class SocietyMCPServer {
     private client: SocietyClient;
     private validator: InputValidator;
     private enableReadOnly: boolean;
+    private allowedExportDir?: string;
 
     constructor(config: MCPServerConfig) {
+        if (config.allowedExportDir !== undefined) {
+            if (
+                typeof config.allowedExportDir !== 'string' ||
+                config.allowedExportDir.trim().length === 0 ||
+                config.allowedExportDir.includes('\0')
+            ) {
+                throw new Error('Invalid allowedExportDir configuration');
+            }
+            this.allowedExportDir = resolve(config.allowedExportDir);
+        }
         this.client = config.client;
         this.enableReadOnly = config.enableReadOnly ?? false;
         this.validator = new InputValidator();
@@ -869,14 +915,7 @@ export class SocietyMCPServer {
 
         if (this.enableReadOnly) {
             // Filter to only read-only operations
-            return tools.filter(t =>
-                ['society_get_status', 'society_list_rooms', 'society_get_peers',
-                 'society_list_chains', 'society_get_chain', 'society_get_pending_steps',
-                 'society_get_reputation', 'society_list_templates',
-                 'society_list_peerings', 'society_list_bridges',
-                 'persona_search_memories', 'persona_query_graph', 'persona_get_profile',
-                 'persona_verify_zk_proof', 'persona_verify_access_log'].includes(t.name)
-            );
+            return tools.filter((t) => READ_ONLY_MCP_TOOLS.has(t.name));
         }
 
         return tools;
@@ -975,6 +1014,25 @@ export class SocietyMCPServer {
     private validateToolArgs(name: string, rawArgs: Record<string, unknown> | undefined): MCPToolArgs {
         const args: MCPToolArgs = (rawArgs ?? {}) as MCPToolArgs;
         if (!rawArgs) return args;
+        if (args.cadence_ms !== undefined) {
+            args.cadence_ms = requireBoundedInt(
+                args.cadence_ms,
+                'cadence_ms',
+                MIN_MCP_CADENCE_MS,
+                MAX_MCP_CADENCE_MS
+            );
+        }
+        if (args.limit !== undefined) {
+            args.limit = requireBoundedInt(args.limit, 'limit', MIN_MCP_LIMIT, MAX_MCP_LIMIT);
+        }
+        if (args.max_depth !== undefined) {
+            args.max_depth = requireBoundedInt(
+                args.max_depth,
+                'max_depth',
+                MIN_MCP_MAX_DEPTH,
+                MAX_MCP_MAX_DEPTH
+            );
+        }
         try {
             switch (name) {
                 case 'society_summon':
@@ -1006,6 +1064,9 @@ export class SocietyMCPServer {
     }
 
     private async handleToolCall(name: string, rawArgs: Record<string, unknown> | undefined): Promise<unknown> {
+        if (this.enableReadOnly && !READ_ONLY_MCP_TOOLS.has(name)) {
+            throw new Error(`Tool not available in read-only mode: ${name}`);
+        }
         const args = this.validateToolArgs(name, rawArgs);
         switch (name) {
             case 'society_get_status':
@@ -1315,11 +1376,50 @@ export class SocietyMCPServer {
         return { templates };
     }
 
+    private resolveExportDirectory(outputPath?: string): string {
+        const baseDir = resolve(this.allowedExportDir ?? process.cwd());
+        const basePrefix = baseDir.endsWith(sep) ? baseDir : `${baseDir}${sep}`;
+
+        if (outputPath === undefined) {
+            return baseDir;
+        }
+        if (
+            typeof outputPath !== 'string' ||
+            outputPath.trim().length === 0 ||
+            outputPath.includes('\0')
+        ) {
+            throw new Error('Invalid output_path: must be a non-empty string without null bytes');
+        }
+
+        const candidate = resolve(baseDir, outputPath);
+        if (candidate !== baseDir && !candidate.startsWith(basePrefix)) {
+            throw new Error('Invalid output_path: escapes allowed export directory');
+        }
+
+        if (existsSync(baseDir)) {
+            const realBase = realpathSync(baseDir);
+            const realBasePrefix = realBase.endsWith(sep) ? realBase : `${realBase}${sep}`;
+            let ancestor = candidate;
+            while (!existsSync(ancestor)) {
+                const parent = dirname(ancestor);
+                if (parent === ancestor) break;
+                ancestor = parent;
+            }
+            if (existsSync(ancestor)) {
+                const realAncestor = realpathSync(ancestor);
+                if (realAncestor !== realBase && !realAncestor.startsWith(realBasePrefix)) {
+                    throw new Error('Invalid output_path: symlink escapes allowed export directory');
+                }
+            }
+        }
+
+        return candidate;
+    }
+
     private async handleExportCapsule(args: MCPToolArgs): Promise<unknown> {
-        const path = await this.client.exportCapsule(
-            requireArg(args.chain_id, 'chain_id'),
-            args.output_path
-        );
+        const chainId = requireArg(args.chain_id, 'chain_id');
+        const confinedDir = this.resolveExportDirectory(args.output_path);
+        const path = await this.client.exportCapsule(chainId, confinedDir);
         return { success: true, path };
     }
 

@@ -225,4 +225,5 @@ import Verification.TypeBRegistry
 import Verification.CivicDuty
 import Verification.WaveE1GridGuards
 import Verification.WaveE2ProtocolGuards
+import Verification.WaveG1ProtocolMesh
 import Verification.WaveG2GridAdminWhisper
