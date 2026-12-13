@@ -218,3 +218,5 @@ import Verification.Marketplace
 import Verification.GridApproval
 import Verification.Mobility
 import Verification.WaveD1Guards
+import Verification.GovBill
+import Verification.ZoneRegistry
