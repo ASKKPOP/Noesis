@@ -57,10 +57,10 @@
   <table>
     <thead><tr><th>Property</th><th>TLC bounds and states</th><th>Lean theorem</th><th>Cases × seeds</th><th>Isolated code fault detected</th></tr></thead>
     <tbody>
-      <tr><td>P-EIA-01 · Raw UTC window</td><td>EiaDemand, six input hours around midnight and the window edge, two retrieval cutoffs and 336 output hours. 32,768 generated, 16,384 distinct, depth 2 per run.</td><td>eligible_ciso, midnight_bounds, exact_window, preserve_hour, raw_evidence</td><td>1,000 × 2 per generated property</td><td>Future readings accepted as an anchor</td></tr>
+      <tr><td>P-EIA-01 · Raw UTC window</td><td>EiaDemand, six input hours around midnight and the window edge, two retrieval cutoffs and 336 output hours. 32,768 generated, 16,384 distinct, depth 2 per run.</td><td>eligible_ciso, latest_observation, midnight_bounds, exact_window, preserve_hour, raw_evidence</td><td>1,000 × 2 per generated property</td><td>Future anchor in generated tests. Zero-filled gaps in TLC and Lean.</td></tr>
     </tbody>
   </table>
-  <p>Route tests exercise concurrent requests, failure retry and interrupted downloads. An independent CSV reader matched the preview’s 336 values with the published file.</p>
+  <p>TLC and Lean passed twice. Route tests exercise concurrent requests, failure retry and interrupted downloads. An independent CSV reader matched the preview’s 336 values with the published file.</p>
 </section>
 
 <section>
