@@ -11,13 +11,13 @@
  */
 
 import dynamic from 'next/dynamic';
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useRef, useState, useSyncExternalStore } from 'react';
 import { afterSignIn, authOptions } from '@/lib/auth-site';
 
 // ── CyberGrid background (the live isometric city) ───────────────────────────
 const CyberGridBg = dynamic(() => import('@/components/portal/CyberGrid'), { ssr: false });
 import { useRouter } from 'next/navigation';
-import { useAccount, useSignMessage, useConnect, useDisconnect } from 'wagmi';
+import { useAccount, useSignMessage, useConnect } from 'wagmi';
 import { injected } from 'wagmi/connectors';
 import { signIn } from 'next-auth/react';
 import { signInWithEthereum, type HumanUser } from '@/lib/web3/siwe-auth';
@@ -99,7 +99,6 @@ function PortalAuthPage() {
     const { address, isConnected, chain } = useAccount();
     const { signMessageAsync } = useSignMessage();
     const { connect, isPending: isConnecting } = useConnect();
-    const { disconnect } = useDisconnect();
     const { currentUser, setUser } = useHumanAuthStore();
 
     const pendingRef = useRef(false);
@@ -166,25 +165,22 @@ function PortalAuthPage() {
     }, [router, handoffStore]);
     useSyncExternalStore(subscribeAuthRedirect, () => null, () => null);
 
-    // Auto SIWE once wallet connects.
-    const walletSignInRef = useRef(handleWalletSignIn);
-    walletSignInRef.current = handleWalletSignIn;
-    useEffect(() => {
-        if (site.wallet && isConnected && address && chain && !currentUser && !pendingRef.current) {
-            pendingRef.current = true;
-            walletSignInRef.current().finally(() => { pendingRef.current = false; });
-        }
-    }, [site.wallet, isConnected, address, chain, currentUser]);
+    function runWalletSignIn(walletAddress: string, walletChainId: number) {
+        if (!site.wallet || currentUser || pendingRef.current) return;
+        pendingRef.current = true;
+        void handleWalletSignIn(walletAddress, walletChainId).finally(() => {
+            pendingRef.current = false;
+        });
+    }
 
-    async function handleWalletSignIn() {
-        if (!address || !chain) return;
+    async function handleWalletSignIn(walletAddress: string, walletChainId: number) {
         setIsPending(true);
         setError(null);
         const gridApiBase = process.env.NEXT_PUBLIC_GRID_ORIGIN ?? 'http://localhost:8080';
         try {
             const user = await signInWithEthereum({
-                address,
-                chainId: chain.id,
+                address: walletAddress,
+                chainId: walletChainId,
                 signMessage: (msg) => signMessageAsync({ message: msg }),
                 gridApiBase,
             });
@@ -289,10 +285,19 @@ function PortalAuthPage() {
     }
 
     function handleWalletClick() {
-        if (isConnected) {
-            disconnect();
+        if (!site.wallet || currentUser || pendingRef.current) return;
+        if (isConnected && address && chain) {
+            runWalletSignIn(address, chain.id);
         } else {
-            connect({ connector: injected() });
+            connect(
+                { connector: injected() },
+                {
+                    onSuccess: (data) => {
+                        const acct = data.accounts[0];
+                        if (acct) runWalletSignIn(acct, data.chainId);
+                    },
+                },
+            );
         }
     }
 
@@ -676,7 +681,7 @@ function PortalAuthPage() {
                     </div>
 
                     {/* ── Wallet button ── */}
-                    {!isConnected ? (
+                    {!isPending ? (
                         <button
                             onClick={handleWalletClick}
                             disabled={isConnecting}
@@ -713,20 +718,18 @@ function PortalAuthPage() {
                             borderRadius: 10,
                             fontFamily: '"DM Sans", "Inter Tight", sans-serif',
                             fontSize: 12,
-                            color: isPending ? '#da7a4e' : '#4ade80',
+                            color: '#da7a4e',
                             letterSpacing: '0.04em',
                         }}>
                             <span style={{
                                 width: 8, height: 8,
                                 borderRadius: '50%',
-                                background: isPending ? '#da7a4e' : '#4ade80',
-                                boxShadow: isPending ? '0 0 8px #da7a4e' : '0 0 8px #4ade80',
+                                background: '#da7a4e',
+                                boxShadow: '0 0 8px #da7a4e',
                                 flexShrink: 0,
-                                animation: isPending ? 'portal-pulse 1.2s ease-in-out infinite' : 'none',
+                                animation: 'portal-pulse 1.2s ease-in-out infinite',
                             }} />
-                            {isPending
-                                ? 'Check wallet — sign the message…'
-                                : `${address?.slice(0,6)}…${address?.slice(-4)}`}
+                            Check wallet — sign the message…
                         </div>
                     )}
                     </>}

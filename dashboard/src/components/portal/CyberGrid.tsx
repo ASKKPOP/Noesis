@@ -22,7 +22,7 @@
  * Security: no dangerouslySetInnerHTML, no eval. Canvas-only rendering.
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 
 // ── District config ──────────────────────────────────────────────────────────
 type DistrictId = 'AI_CORE' | 'DATA' | 'FIREWALL' | 'HUB' | 'DARKWEB' | 'RESIDENTIAL' | 'BUFFER';
@@ -141,10 +141,6 @@ interface CyberGridProps {
 }
 
 export default function CyberGrid({ highlightDistrict, hideHud }: CyberGridProps = {}) {
-    const canvasRef = useRef<HTMLCanvasElement>(null);
-    const containerRef = useRef<HTMLDivElement>(null);
-    const rafRef = useRef<number>(0);
-
     const [nightMode,   setNightMode]   = useState(false);
     const [showPackets, setShowPackets] = useState(true);
     const [showRain,    setShowRain]    = useState(true);
@@ -165,11 +161,15 @@ export default function CyberGrid({ highlightDistrict, hideHud }: CyberGridProps
     const toggleRain    = () => setShowRain(v     => { rainRef.current    = !v; return !v; });
     const toggleRotate  = () => setAutoRotate(v   => { rotateRef.current  = !v; return !v; });
 
-    useEffect(() => {
-        if (!canvasRef.current || !containerRef.current) return;
-        const canvas: HTMLCanvasElement = canvasRef.current;
-        const container: HTMLDivElement = containerRef.current;
-        const ctx = canvas.getContext('2d')!;
+    const mountCanvas = useCallback((el: HTMLCanvasElement | null) => {
+        if (!el) return;
+        const parent = el.parentElement;
+        const maybeCtx = el.getContext('2d');
+        if (!parent || !maybeCtx) return;
+        const canvas: HTMLCanvasElement = el;
+        const container: HTMLElement = parent;
+        const ctx: CanvasRenderingContext2D = maybeCtx;
+        let rafId = 0;
 
         let zoom = 1, targetZoom = 1;
         let panX = 0, panY = 0;
@@ -430,15 +430,15 @@ export default function CyberGrid({ highlightDistrict, hideHud }: CyberGridProps
             fade.addColorStop(1, 'rgba(2,6,16,0.65)');
             ctx.fillStyle = fade; ctx.fillRect(0, 0, W, H);
 
-            rafRef.current = requestAnimationFrame(loop);
+            rafId = requestAnimationFrame(loop);
         }
 
         function resize() {
             canvas.width  = container.offsetWidth;
             canvas.height = container.offsetHeight;
         }
-        const ro = new ResizeObserver(resize);
-        ro.observe(container);
+        const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
+        ro?.observe(container);
         resize();
 
         let isDragging = false, dragStartX = 0, dragStartY = 0, dragPanX = 0, dragPanY = 0;
@@ -494,8 +494,8 @@ export default function CyberGrid({ highlightDistrict, hideHud }: CyberGridProps
         loop();
 
         return () => {
-            cancelAnimationFrame(rafRef.current);
-            ro.disconnect();
+            cancelAnimationFrame(rafId);
+            ro?.disconnect();
             canvas.removeEventListener('mousemove', onMouseMove);
             canvas.removeEventListener('mousedown', onMouseDown);
             canvas.removeEventListener('mouseup', onMouseUp);
@@ -524,9 +524,9 @@ export default function CyberGrid({ highlightDistrict, hideHud }: CyberGridProps
     const panelDistrict = panel ? DISTRICTS[panel.id] : null;
 
     return (
-        <div ref={containerRef} className="relative h-full w-full overflow-hidden bg-[#020610]" style={{ fontFamily: '"DM Sans", "Inter Tight", sans-serif' }}>
+        <div className="relative h-full w-full overflow-hidden bg-[#020610]" style={{ fontFamily: '"DM Sans", "Inter Tight", sans-serif' }}>
             {/* ── Canvas ── */}
-            <canvas ref={canvasRef} className="absolute inset-0 cursor-crosshair" />
+            <canvas ref={mountCanvas} className="absolute inset-0 cursor-crosshair" />
 
             {/* ── Scanlines ── */}
             {!hideHud && (

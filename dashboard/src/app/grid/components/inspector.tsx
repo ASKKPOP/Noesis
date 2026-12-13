@@ -31,7 +31,7 @@
  *   - Cancel path: auto-downgrade H5→H1, no deleteNous call (D-05)
  */
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useSelection } from '@/lib/hooks/use-selection';
 import { fetchNousState, type NousStateResponse, type FetchError } from '@/lib/api/introspect';
 import { deleteNous } from '@/lib/api/operator';
@@ -177,12 +177,10 @@ export function Inspector({ replayMode: _replayMode = false }: InspectorProps = 
     const [inlineError, setInlineError] = useState<string | null>(null);
     const [toast, setToast] = useState<ToastState>(null);
 
-    // Tracks the focused element at the moment the drawer opened so we can
-    // hand focus back on close. Never read during SSR — guarded by selectedDid.
-    const openerRef = useRef<HTMLElement | null>(null);
     const firstFocusable = useRef<HTMLButtonElement | null>(null);
-    const dialogRef = useRef<HTMLDivElement | null>(null);
     const deleteButtonRef = useRef<HTMLButtonElement | null>(null);
+    const clearRef = useRef(clear);
+    clearRef.current = clear;
 
     // NEXT_PUBLIC_GRID_ORIGIN is baked at build time per dashboard/.env.example.
     const origin = useMemo(() => process.env.NEXT_PUBLIC_GRID_ORIGIN ?? '', []);
@@ -198,33 +196,20 @@ export function Inspector({ replayMode: _replayMode = false }: InspectorProps = 
         stateStore.getSnapshot,
     );
 
-    // --- Focus management + keyboard trap ------------------------------------
-    useEffect(() => {
-        if (!selectedDid) {
-            // Restore focus to the opener if still connected.
-            const opener = openerRef.current;
-            if (opener && typeof document !== 'undefined' && document.contains(opener)) {
-                opener.focus();
-            }
-            return;
-        }
-
-        // Capture the opener BEFORE we move focus into the drawer.
-        if (typeof document !== 'undefined') {
-            openerRef.current = document.activeElement as HTMLElement | null;
-        }
-        // Focus the close button once the drawer mounts.
-        firstFocusable.current?.focus();
+    // --- Focus management + keyboard trap (React 19 ref cleanup) --------------
+    const drawerRef = useCallback((root: HTMLDivElement | null) => {
+        if (!root || typeof document === 'undefined') return;
+        // Capture the opener BEFORE moving focus into the drawer.
+        const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        (firstFocusable.current ?? root.querySelector<HTMLElement>(FOCUSABLE_SELECTOR))?.focus();
 
         const onKey = (e: KeyboardEvent): void => {
             if (e.key === 'Escape') {
                 e.preventDefault();
-                clear();
+                clearRef.current();
                 return;
             }
             if (e.key !== 'Tab') return;
-            const root = dialogRef.current;
-            if (!root) return;
             const focusables = Array.from(
                 root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
             ).filter((el) => !el.hasAttribute('disabled'));
@@ -242,8 +227,13 @@ export function Inspector({ replayMode: _replayMode = false }: InspectorProps = 
         };
 
         document.addEventListener('keydown', onKey);
-        return () => document.removeEventListener('keydown', onKey);
-    }, [selectedDid, clear]);
+        return () => {
+            document.removeEventListener('keydown', onKey);
+            if (opener && document.contains(opener)) {
+                opener.focus();
+            }
+        };
+    }, []);
 
     // --- Phase 8: H5 delete orchestration -----------------------------------
 
@@ -319,7 +309,7 @@ export function Inspector({ replayMode: _replayMode = false }: InspectorProps = 
 
     return (
         <div
-            ref={dialogRef}
+            ref={drawerRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="inspector-title"

@@ -428,8 +428,8 @@ export function mountOrbitalStation(canvas: HTMLCanvasElement, opts: MountOpts):
 
     place();
     // ── animate ──
-    let t = 0; let raf = 0;
-    (function loop() {
+    let t = 0;
+    const step = (now: DOMHighResTimeStamp): void => {
         t += 1;
         station.rotation.y += 0.00055;
         for (const pg of previewGrids) { pg.rotation.y += 0.0012; pg.rotation.x += 0.0004; }
@@ -442,7 +442,6 @@ export function mountOrbitalStation(canvas: HTMLCanvasElement, opts: MountOpts):
         const bp = 0.4 + Math.abs(Math.sin(t * 0.045)) * 0.35; (beacon.material as THREE.Material & { opacity: number }).opacity = bp; beaconLight.intensity = 0.55 + bp * 0.8;
         coreLight.intensity = 1.6 + Math.sin(t * 0.02) * 0.3;
         if (pendingPulses.length > 0) {
-            const now = performance.now();
             for (let i = pendingPulses.length - 1; i >= 0; i--) {
                 if (now >= pendingPulses[i].at) {
                     const due = pendingPulses.splice(i, 1)[0];
@@ -457,8 +456,9 @@ export function mountOrbitalStation(canvas: HTMLCanvasElement, opts: MountOpts):
             (p.m.material as THREE.Material & { opacity: number }).opacity = u < 0.08 ? u / 0.08 : u > 0.85 ? (1 - u) / 0.15 : 0.95;
         }
         renderer.render(scene, cam);
-        raf = requestAnimationFrame(loop);
-    })();
+    };
+    step(performance.now());
+    renderer.setAnimationLoop(step);
 
     return {
         setParcels(parcels: ParcelFeedEntry[]) { lastParcels = parcels; scaffoldDone || (scaffold(parcels), scaffoldDone = true); renderParcelModules(parcels); },
@@ -467,7 +467,7 @@ export function mountOrbitalStation(canvas: HTMLCanvasElement, opts: MountOpts):
         pulse,
         focusGrid,
         dispose() {
-            cancelAnimationFrame(raf);
+            renderer.setAnimationLoop(null);
             pendingPulses.length = 0;
             canvas.removeEventListener('pointerdown', onDown); removeEventListener('pointerup', onUp); removeEventListener('pointermove', onMove); removeEventListener('wheel', onWheel); canvas.removeEventListener('click', onClick); removeEventListener('resize', onResize);
             renderer.dispose();
