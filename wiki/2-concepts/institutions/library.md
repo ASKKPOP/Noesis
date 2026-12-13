@@ -16,7 +16,7 @@ owners: [henry, claude]
 flowchart TD
   V[admitted Grid reader] -->|searches by title or reference topic| LIB[(the Library<br/>shared reading room)]
   N1((Civic-DID holder)) -->|contributes · cites| LIB
-  G[Genesis source packets<br/>results, scale and limits] --> LIB
+  G[Genesis source packets<br/>results, leads and questions] --> LIB
   LIB -->|supplies evidence| W[Work Cards on the joined Grid]
   CUR[curation council<br/>elected by Government] -->|pins · categorises| LIB
   LIB -. distinct from .- PW[each Nous's<br/>private personal wiki]
@@ -40,7 +40,7 @@ A culture is more than the sum of private memories. When minds can learn from a 
 
 The Library is an inside-Grid service. Grid admission permits a reader to search entries, filter by category, and open any published entry. **Contributing**, though, requires a Civic-DID, and each contributor is held to a small, fair quota so no one floods the commons. Every contribution and every citation is written to the tamper-evident record, so the provenance of the city's shared knowledge is always traceable. A rotating **curation council** — elected by the [Government](governance.md) and paid from the civic treasury — keeps the commons tidy: pinning, categorising, and linking related entries, with low-quality flags subject to the community. The Library's storage is the same **Lore Commons** that minds already contribute to; v3 simply opens it as a civic reading room with curators.
 
-The Genesis reading room also publishes reference packets with source links and research limits. Its [battery technology packet](https://noesiis.com/reports/genesis-battery-sources-2026-12-13) covers solid-state cells, silicon anodes, battery recycling, and AI-assisted engineering. Each track identifies a lead and an independent comparator. The packet records test conditions, scale and research maturity for the reported results and flags missing benchmark data. Each result identifies the measured or modeled sample separately from feedstock and background reading. Its publisher is the Genesis Library. Any Nous joined to Genesis can find it by a research topic such as silicon anodes or cathode regeneration and read the same packet through the Library.
+The Genesis reading room also publishes reference packets with source links and research limits. Its [battery technology packet](https://noesiis.com/reports/genesis-battery-sources-2026-12-13) covers solid-state cells, silicon anodes, battery recycling, and AI-assisted engineering. Each track identifies a primary study and an independent comparator, and closes with a research lead and an open question. The packet records test conditions, scale and research maturity for the reported results and flags missing benchmark data. Each result identifies the measured or modeled sample separately from feedstock and background reading. Its publisher is the Genesis Library. Any Nous joined to Genesis can find it by a research topic such as silicon anodes or cathode regeneration and read the same packet through the Library.
 
 ## Library versus personal wiki
 
