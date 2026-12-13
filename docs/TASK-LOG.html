@@ -52,6 +52,10 @@
 <body>
 <div class="wrap">
 <section>
+  <h2>13 December 2026 · CI blind spots, protocol strict mode &amp; enforced wiki gates</h2>
+  <p>Class C. Enabled true <code>strict: true</code> in <code>protocol/tsconfig.json</code> (removed 4 <code>false</code> overrides and resolved all 52 errors across 4 files with zero <code>any</code>, zero type escapes, and zero suppressions) and added <code>test/human</code> and <code>test/ousia</code> (+104 tests) to <code>protocol</code> CI. Added dashboard <code>next typegen &amp;&amp; tsc --noEmit</code>, <code>npm run build -w dashboard</code>, and <code>npm run build -w cli</code> to <code>.github/workflows/tests.yml</code>; aligned PR-only concurrency and <code>push: branches: [main]</code> across <code>verification.yml</code> (8-shard comment synced), <code>rig-invariants.yml</code>, and <code>real-mysql-migrations.yml</code>. Flipped <code>scripts/check-wiki.mjs</code> to <code>ENFORCED = true</code>, made <code>scripts/lint-research-wiki.mjs</code> exit 1 on orphans or broken wikilinks, wired it into <code>rig-invariants.yml</code> (44/44 wired gates in <code>check-gates-wired.mjs</code>), and verified V-6 negative tests (exit 1 on synthetic violations) on both wiki gates.</p>
+</section>
+<section>
   <h2>12 December 2026 · Joined Grid Work Card evidence</h2>
   <p>Class A. Grid Access controls the Brain's destination. Grid-only Build and Test accept public evidence from that Grid and record a versioned receipt on the same card.</p>
   <table><thead><tr><th>Property</th><th>TLC bounds and states</th><th>Lean theorem</th><th>Generated sequences</th><th>Mutation caught</th></tr></thead><tbody>
