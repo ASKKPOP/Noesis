@@ -2942,21 +2942,27 @@ const PRESETS = {
 };
 // Keep each desktop preview compact enough to frame the body and its station together.
 const FORMING = [
-  { name: 'Moon', az: -2.18, el: 0.87, distance: 15, offset: [-7, -39, -10], radius: 30, color: 0x8f8f93, wire: 0x9aa6c0 },
-  { name: 'Mars', az: -1.4, el: 1, distance: 25, offset: [-8, -36, -11], radius: 26, color: 0x9c4a2f, wire: 0xc88a5a },
+  { name: 'Moon', az: -2.18, el: 0.87, distance: 15, offset: [-7, -39, -10], radius: 30, color: 0x8f8f93, wire: 0x9aa6c0, surface: 'moon-lroc.jpg' },
+  { name: 'Mars', az: -1.4, el: 1, distance: 25, offset: [-8, -36, -11], radius: 26, color: 0x9c4a2f, wire: 0xc88a5a, surface: 'mars-viking.jpg' },
 ];
 if (MAC_MAP) {
   const unit = EXT * 12 / 370;
-  for (const { name, az, el, distance, offset, radius, color, wire } of FORMING) {
+  const surfaceLoader = new T.TextureLoader();
+  // Moon: NASA Scientific Visualization Studio (LRO). Mars: NASA/JPL-Caltech (Viking imagery processed at USGS).
+  for (const { name, az, el, distance, offset, radius, color, wire, surface } of FORMING) {
     const center = new T.Vector3(Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az))
       .multiplyScalar(distance * EXT).add(CAM.target);
-    const body = new T.Mesh(new T.SphereGeometry(radius * unit, 32, 20),
-      new T.MeshStandardMaterial({ color, roughness: 1 }));
+    const material = new T.MeshStandardMaterial({ color, roughness: 1 });
+    const body = new T.Mesh(new T.SphereGeometry(radius * unit, 64, 40), material);
     body.position.copy(center).addScaledVector(new T.Vector3(...offset), unit);
+    body.rotation.y = az + Math.PI / 2;
     scene.add(body);
-    const shell = new T.IcosahedronGeometry(radius * unit * 1.08, 2);
-    body.add(new T.LineSegments(new T.WireframeGeometry(shell), new T.LineBasicMaterial({ color: wire })));
-    shell.dispose();
+    surfaceLoader.load('/grids/textures/' + surface, map => {
+      map.colorSpace = T.SRGBColorSpace;
+      material.map = map;
+      material.color.set(0xffffff);
+      material.needsUpdate = true;
+    });
     const grid = new T.Group();
     grid.position.copy(center);
     const gridMaterial = new T.MeshBasicMaterial({ color: wire });
