@@ -52,6 +52,15 @@
 <body>
 <div class="wrap">
 <section>
+  <h2>13 December 2026 · Procurement deadline, Group grid/status scope &amp; Brain quota TOCTOU guards</h2>
+  <p>Class A. Fixed three correctness and security guards: <code>ProcurementStore.placeBid</code> now rejects late bids past <code>deadline_tick</code> (<code>notice_expired</code>, HTTP 409); <code>GroupStore.listProjects</code> and <code>completeProject</code> now enforce <code>AND grid_name = ?</code> and <code>AND status = 'active'</code> with an <code>affectedRows === 1</code> check before audit emission; and <code>claimBrainWithinQuota</code> moves the operator Brain quota check + ownership claim into a single <code>FOR UPDATE</code> transaction across <code>POST /api/v1/operator/me/brains</code> and <code>POST /api/v1/brain/token/register</code>.</p>
+  <table><thead><tr><th>Property</th><th>TLC bounds and states</th><th>Lean theorems</th><th>Generated cases × seeds</th><th>Mutation caught (V-6)</th></tr></thead><tbody>
+    <tr><td>P-PROCBID-01</td><td rowspan="3"><code>ProcurementGroupBrainGuards.cfg</code>: <code>MaxSteps = 4</code>, <code>MaxTick = 3</code>, <code>NoticeDeadline = 2</code>, <code>QuotaLimit = 2</code>, 2 Grids, 2 projects, 2 operators, 3 Brains, 3 concurrent claims. 51,580 generated / 10,248 distinct states, depth 5 (no <code>-deadlock</code>) × 2.</td><td><code>late_bid_always_rejected</code>, <code>late_bid_never_accepted</code>, <code>timely_bid_accepted</code></td><td>1,000 × 10 seeds (<code>20261213..20261222</code>) on real <code>ProcurementStore.placeBid</code>.</td><td>Bypassing <code>deadline_tick</code> check violated TLC <code>NoLateBidAccepted</code> and failed fast-check on counterexample <code>["open", false, 0, 1, 0n]</code>.</td></tr>
+    <tr><td>P-GROUP-01</td><td><code>listProjects_no_cross_grid_leak</code>, <code>completeProject_cross_grid_rejected</code>, <code>completeProject_non_active_immutable</code>, <code>completed_project_terminal_immutable</code></td><td>1,000 stateful multi-grid sequences × 10 seeds (<code>20261213..20261222</code>) on real <code>GroupStore</code>.</td><td>Cross-grid/double-complete unit + stateful PBT assert <code>project_not_active</code>, zero spurious audit events, and immutability of completed rows.</td></tr>
+    <tr><td>P-BRAINQUOTA-01</td><td><code>stepQuota_preserves_cap</code>, <code>quota_trace_never_exceeds_cap</code> (standard axioms only)</td><td>1,000 concurrent <code>Promise.all</code> bursts × 10 seeds (<code>20261213..20261222</code>) on real <code>claimBrainWithinQuota</code>.</td><td>Weakening <code>&lt;</code> to <code>≤</code> in Lean <code>stepQuota</code> failed <code>stepQuota_preserves_cap</code> build.</td></tr>
+  </tbody></table>
+</section>
+<section>
   <h2>12 December 2026 · Joined Grid Work Card evidence</h2>
   <p>Class A. Grid Access controls the Brain's destination. Grid-only Build and Test accept public evidence from that Grid and record a versioned receipt on the same card.</p>
   <table><thead><tr><th>Property</th><th>TLC bounds and states</th><th>Lean theorem</th><th>Generated sequences</th><th>Mutation caught</th></tr></thead><tbody>

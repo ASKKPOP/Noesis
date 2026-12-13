@@ -128,7 +128,7 @@ export function registerProcurementRoutes(app: FastifyInstance, services: GridSe
                 });
             } catch (err) {
                 const msg = (err as Error).message;
-                if (msg === 'notice_not_open' || msg === 'build_job_use_take') {
+                if (msg === 'notice_not_open' || msg === 'build_job_use_take' || msg === 'notice_expired') {
                     return reply.code(409).send({ error: msg });
                 }
                 if (msg === 'invalid_amount') {
