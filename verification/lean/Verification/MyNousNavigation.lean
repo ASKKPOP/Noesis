@@ -13,7 +13,7 @@ def setPane (state : Navigation Pane) (destination : Pane) : Navigation Pane :=
 def select (state : Navigation Pane) (destination : Pane) : Navigation Pane :=
   setPane { state with detail := none } destination
 
--- P-MYNAV-01. Includes selecting the current pane and leaving it for Chat.
+-- P-MYNAV-01. Includes reselecting the current pane and opening any other destination.
 theorem selected_pane (state result : Navigation Pane) (destination : Pane)
     (h : result = select state destination) :
     result.pane = destination ∧ result.detail = none := by

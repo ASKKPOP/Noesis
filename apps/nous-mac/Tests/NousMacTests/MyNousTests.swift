@@ -157,8 +157,7 @@ extension MyNousTests {
 
     // P-MYNAV-01
     func testMyNousToolbarOpensSeparatePanes() async {
-        let expected: [Pane] = [.myNous, .chat, .map, .gridExplorer, .grid, .works, .profile,
-                                .memory, .wiki, .skills, .connectors, .localAI, .logs, .config, .helpCenter]
+        let expected: [Pane] = [.myNous, .profile, .memory, .wiki, .skills, .connectors, .localAI, .logs, .config]
         XCTAssertEqual(MyNousNavigation.destinations, expected)
         print("[P-MYNAV-01] seed=\(seed) cases=\(runs)")
         var random = HelpMenuTests.Gen(state: seed)
@@ -167,7 +166,7 @@ extension MyNousTests {
             var detail = ([nil] + Pane.allCases.map(Optional.some)).randomElement(using: &random)!
             let nav = MyNousNavigation(pane: Binding(get: { pane }, set: { pane = $0 }),
                                        detail: Binding(get: { detail }, set: { detail = $0 }))
-            let destination = expected.randomElement(using: &random)!
+            let destination = Pane.allCases.randomElement(using: &random)!
             nav.select(destination)
             XCTAssertEqual(pane, destination)
             XCTAssertNil(detail)

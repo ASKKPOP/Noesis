@@ -24,6 +24,6 @@ TypeOK == /\ pane \in Panes
           /\ detail \in Details
           /\ selected \in Destinations \cup {"none"}
 
-\* P-MYNAV-01. Selecting Chat leaves My Nous, and reselecting My Nous clears any detail.
+\* P-MYNAV-01. Each shortcut opens its pane, and reselecting My Nous clears any detail.
 SelectedPane == selected # "none" => (pane = selected /\ detail = "none")
 =============================================================================
