@@ -77,18 +77,19 @@ export class AccountLinkStore {
              ON DUPLICATE KEY UPDATE
                 owner_address = VALUES(owner_address),
                 signature_hash = VALUES(signature_hash),
-                verified_at_tick = VALUES(verified_at_tick)`,
+                verified_at_tick = VALUES(verified_at_tick),
+                created_at = CURRENT_TIMESTAMP(3)`,
             [randomUUID(), this.gridName, civicDid, account, owner, sha256Hex(signature), tick],
         );
         return { civicDid, nousAccount: account, ownerAddress: owner, verifiedAtTick: tick };
     }
 
-    /** Resolve the most-recent account link for a Civic-DID (DB source of truth). */
+    /** Resolve the most-recent account link for a Civic-DID (DB source of truth, P-ACCTLINK-ROTATE-01). */
     async getByCivicDid(civicDid: string): Promise<AccountLink | null> {
         const [rows] = await this.pool.query<AccountLinkRow[]>(
             `SELECT * FROM civic_account_links
               WHERE grid_name = ? AND civic_did = ?
-              ORDER BY verified_at_tick DESC LIMIT 1`,
+              ORDER BY created_at DESC, verified_at_tick DESC LIMIT 1`,
             [this.gridName, civicDid],
         );
         const r = rows[0];

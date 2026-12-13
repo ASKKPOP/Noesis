@@ -87,7 +87,7 @@ export interface UpdateProposalTalliedInput {
 // ── minimal DB interface (for testability without real mysql2) ─────────────────
 
 export interface GovernanceDb {
-    execute(sql: string, values?: unknown[]): Promise<void>;
+    execute(sql: string, values?: unknown[]): Promise<void | { affectedRows?: number }>;
     query<T = unknown>(sql: string, values?: unknown[]): Promise<T[]>;
 }
 
@@ -183,12 +183,12 @@ export class GovernanceStore {
         }
     }
 
-    /** UPDATE ballot on reveal: set revealed=1, choice, nonce, revealed_tick. */
+    /** UPDATE ballot on reveal: set revealed=1, choice, nonce, revealed_tick (P-GOV-ATOMIC-02). */
     async updateBallotReveal(input: UpdateBallotRevealInput): Promise<void> {
-        await this.db.execute(
+        const res = await this.db.execute(
             `UPDATE governance_ballots
              SET revealed = 1, choice = ?, nonce = ?, revealed_tick = ?
-             WHERE grid_name = ? AND proposal_id = ? AND voter_did = ?`,
+             WHERE grid_name = ? AND proposal_id = ? AND voter_did = ? AND revealed = 0`,
             [
                 input.choice,
                 input.nonce,
@@ -198,14 +198,17 @@ export class GovernanceStore {
                 input.voter_did,
             ],
         );
+        if (res && typeof res.affectedRows === 'number' && res.affectedRows === 0) {
+            throw new GovernanceError('already_revealed', 409);
+        }
     }
 
-    /** UPDATE proposal to tallied state with outcome. */
+    /** UPDATE proposal to tallied state with outcome (P-GOV-ATOMIC-01). */
     async updateProposalTallied(input: UpdateProposalTalliedInput): Promise<void> {
-        await this.db.execute(
+        const res = await this.db.execute(
             `UPDATE governance_proposals
              SET status = 'tallied', outcome = ?, tallied_at_tick = ?
-             WHERE grid_name = ? AND proposal_id = ?`,
+             WHERE grid_name = ? AND proposal_id = ? AND status = 'open'`,
             [
                 input.outcome,
                 this.stored(input.tallied_at_tick),
@@ -213,6 +216,9 @@ export class GovernanceStore {
                 input.proposal_id,
             ],
         );
+        if (res && typeof res.affectedRows === 'number' && res.affectedRows === 0) {
+            throw new GovernanceError('proposal_tallied', 422);
+        }
     }
 
     /** Returns true iff a ballot already exists for (proposal_id, voter_did). */
@@ -300,7 +306,7 @@ export function createInMemoryStore(gridName = 'test-grid'): GovernanceStore {
     const ballots = new Map<string, BallotRow>();   // key: `${proposal_id}::${voter_did}`
 
     const db: GovernanceDb = {
-        async execute(sql: string, values?: unknown[]): Promise<void> {
+        async execute(sql: string, values?: unknown[]): Promise<void | { affectedRows?: number }> {
             const s = sql.replace(/\s+/g, ' ');
             const v = values ?? [];
             // INSERT INTO governance_proposals
@@ -320,7 +326,7 @@ export function createInMemoryStore(gridName = 'test-grid'): GovernanceStore {
                     tallied_at_tick: null,
                 };
                 proposals.set(row.proposal_id, row);
-                return;
+                return { affectedRows: 1 };
             }
             // INSERT INTO governance_ballots
             if (/INSERT INTO governance_ballots/.test(s)) {
@@ -336,31 +342,33 @@ export function createInMemoryStore(gridName = 'test-grid'): GovernanceStore {
                     revealed_tick: null,
                 };
                 ballots.set(`${row.proposal_id}::${row.voter_did}`, row);
-                return;
+                return { affectedRows: 1 };
             }
             // UPDATE governance_ballots SET revealed
             if (/UPDATE governance_ballots\s+SET revealed/.test(s)) {
                 // values: [choice, nonce, revealed_tick, gridName, proposal_id, voter_did]
                 const key = `${v[4] as string}::${v[5] as string}`;
                 const row = ballots.get(key);
-                if (row) {
-                    row.revealed = 1;
-                    row.choice = v[0] as 'yes' | 'no' | 'abstain';
-                    row.nonce = v[1] as string;
-                    row.revealed_tick = v[2] as number;
+                if (!row || row.revealed !== 0) {
+                    return { affectedRows: 0 };
                 }
-                return;
+                row.revealed = 1;
+                row.choice = v[0] as 'yes' | 'no' | 'abstain';
+                row.nonce = v[1] as string;
+                row.revealed_tick = v[2] as number;
+                return { affectedRows: 1 };
             }
             // UPDATE governance_proposals SET status = 'tallied'
             if (/UPDATE governance_proposals\s+SET status/.test(s)) {
                 // values: [outcome, tallied_at_tick, gridName, proposal_id]
                 const row = proposals.get(v[3] as string);
-                if (row) {
-                    row.status = 'tallied';
-                    row.outcome = v[0] as string;
-                    row.tallied_at_tick = v[1] as number;
+                if (!row || row.status !== 'open') {
+                    return { affectedRows: 0 };
                 }
-                return;
+                row.status = 'tallied';
+                row.outcome = v[0] as string;
+                row.tallied_at_tick = v[1] as number;
+                return { affectedRows: 1 };
             }
         },
 

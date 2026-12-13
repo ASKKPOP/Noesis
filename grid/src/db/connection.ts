@@ -42,8 +42,9 @@ export class DatabaseConnection {
     }
 
     /** Execute a DML/DDL statement (INSERT, UPDATE, DELETE, CREATE). */
-    async execute(sql: string, values?: unknown[]): Promise<void> {
-        await this.pool.execute(sql, values as never);
+    async execute(sql: string, values?: unknown[]): Promise<mysql.ResultSetHeader> {
+        const [result] = await this.pool.execute<mysql.ResultSetHeader>(sql, values as never);
+        return result;
     }
 
     /** Close all connections in the pool. */
