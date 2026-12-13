@@ -22,6 +22,7 @@ Anti-patterns this module avoids:
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 
 from noesis_brain.aau.config import AAUConfig
@@ -121,7 +122,7 @@ class AAULearner:
         # Jina fallback for JS-rendered pages (trafilatura returned None)
         if fact is None and result.is_html:
             logger.debug("AAULearner: trafilatura got nothing — trying Jina for %s", url[:80])
-            fact = await self._extractor.extract_via_jina(url, self._config)
+            fact = await self._extractor.extract_via_jina(url, self._config, fetcher=self._fetcher)
 
         return fact
 
@@ -156,25 +157,29 @@ class AAULearner:
             logger.debug("arXiv fetch failed for %s: %s", entry_id, exc)
             return None
 
-    async def _handle_wikipedia(self, api_url: str) -> LearnedFact | None:
-        """Fetch Wikipedia REST summary JSON and extract the 'extract' field."""
+    async def _handle_wikipedia(
+        self,
+        api_url: str,
+        fetcher: AAUFetcher | None = None,
+    ) -> LearnedFact | None:
+        """Fetch Wikipedia REST summary JSON via AAUFetcher and extract 'extract' (P-AAUBYPASS-01)."""
+        active_fetcher = fetcher if fetcher is not None else self._fetcher
         try:
-            import httpx
-            async with httpx.AsyncClient(timeout=10.0) as client:
-                r = await client.get(
-                    api_url,
-                    headers={"User-Agent": self._config.user_agent},
-                )
-            if r.status_code != 200:
+            res = await active_fetcher.fetch(api_url, SourceKind.WIKIPEDIA)
+            if res is None or res.status != 200:
                 return None
-            data = r.json()
+            data = json.loads(res.body.decode("utf-8", errors="replace"))
+            if not isinstance(data, dict):
+                return None
             text = data.get("extract", "")
             title = data.get("title", "Wikipedia")
-            if not text or len(text) < self._config.min_content_chars:
+            if not isinstance(text, str) or len(text) < self._config.min_content_chars:
+                return None
+            if self._extractor._contains_credentials(text):
                 return None
             return LearnedFact(
                 url=api_url,
-                title=title[:80],
+                title=str(title)[:80],
                 content=text[:self._config.max_content_chars],
                 source_kind=SourceKind.WIKIPEDIA,
             )

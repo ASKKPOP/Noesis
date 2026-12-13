@@ -59,6 +59,7 @@ class AAUConfig:
         "application/pdf",
         "application/json",
         "text/plain",
+        "text/markdown",
         "application/rss+xml",
         "application/atom+xml",
     ])

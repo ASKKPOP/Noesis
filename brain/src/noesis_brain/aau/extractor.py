@@ -16,12 +16,14 @@ from __future__ import annotations
 import json
 import logging
 import re
-from typing import TYPE_CHECKING
+import urllib.parse
+from typing import TYPE_CHECKING, Any
 
 from noesis_brain.aau.types import FetchResult, LearnedFact, SourceKind
 
 if TYPE_CHECKING:
     from noesis_brain.aau.config import AAUConfig
+    from noesis_brain.aau.fetcher import AAUFetcher
 
 logger = logging.getLogger(__name__)
 
@@ -77,24 +79,28 @@ class AAUExtractor:
             source_kind=self._kind_from_url(result.url),
         )
 
-    async def extract_via_jina(self, url: str, config: "AAUConfig") -> LearnedFact | None:
-        """Fallback: fetch via Jina Reader and return extracted markdown.
+    async def extract_via_jina(
+        self,
+        url: str,
+        config: "AAUConfig",
+        fetcher: "AAUFetcher | None" = None,
+    ) -> LearnedFact | None:
+        """Fallback: fetch via Jina Reader through AAUFetcher and return extracted markdown (P-AAUBYPASS-01)."""
+        parsed = urllib.parse.urlparse(url)
+        if parsed.scheme not in ("http", "https") or not parsed.hostname:
+            return None
+        if fetcher is None:
+            from noesis_brain.aau.fetcher import AAUFetcher
 
-        Use when trafilatura returns None (JS-rendered page).
-        Jina Reader runs headless Chrome internally so we get the rendered DOM.
-        Free tier: 20 req/min unauthenticated.
-        """
+            active_fetcher: Any = AAUFetcher(config)
+        else:
+            active_fetcher = fetcher
         jina_url = config.jina_prefix + url
         try:
-            import httpx
-            async with httpx.AsyncClient(timeout=30.0) as client:
-                r = await client.get(
-                    jina_url,
-                    headers={"User-Agent": config.user_agent},
-                )
-            if r.status_code != 200:
+            res = await active_fetcher.fetch(jina_url, SourceKind.JINA)
+            if res is None or res.status != 200:
                 return None
-            text = r.text.strip()
+            text = res.body.decode("utf-8", errors="replace").strip()
         except Exception as exc:
             logger.debug("Jina Reader failed for %s: %s", url, exc)
             return None

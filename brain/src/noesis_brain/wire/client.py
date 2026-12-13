@@ -135,6 +135,10 @@ def civic_land_route(
             raise ValueError(
                 f"{action_type.value} route requires a parcel_id"
             )
+        if not isinstance(parcel_id, str) or not _PARCEL_ID_RE.fullmatch(parcel_id):
+            raise ValueError(
+                f"{action_type.value} route invalid parcel_id: {parcel_id!r}"
+            )
         return method, template.replace("{id}", parcel_id)
     return method, template
 
@@ -219,7 +223,7 @@ def economic_route(
 
 
 def validate_grid_url(url: str) -> None:
-    """Raise ValueError if the URL scheme is not https:// or wss://.
+    """Raise ValueError if the URL scheme is not https:// or wss:// or carries credentials/query/fragment.
 
     Called at config-load time (before BrainApp construction) so that a
     misconfigured GRID_URL causes an immediate process exit rather than
@@ -228,14 +232,31 @@ def validate_grid_url(url: str) -> None:
     Pitfall 5 (RESEARCH.md): validation MUST fire before the event loop
     starts — do not defer to first connection attempt.
     """
+    if not isinstance(url, str) or not url or any(
+        ord(c) < 0x20 or ord(c) == 0x7F or c.isspace() for c in url
+    ):
+        raise ValueError(f"GRID_URL must be a non-empty URL without whitespace: {url!r}")
     parsed = urlparse(url)
     if parsed.scheme not in ALLOWED_SCHEMES:
         raise ValueError(
             f"GRID_URL must use https:// or wss:// scheme, "
             f"got: {url!r} (scheme={parsed.scheme!r})"
         )
-    if not parsed.netloc:
+    if not parsed.netloc or not parsed.hostname:
         raise ValueError(f"GRID_URL must include a host, got: {url!r}")
+    if (
+        parsed.query
+        or parsed.fragment
+        or parsed.params
+        or parsed.username is not None
+        or parsed.password is not None
+        or "?" in url
+        or "#" in url
+        or "@" in parsed.netloc
+    ):
+        raise ValueError(
+            f"GRID_URL must not contain credentials, query, or fragment components: {url!r}"
+        )
 
 
 _WORK_ID_RE = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
@@ -266,7 +287,7 @@ class GridWireClient:
         replay_batch_size: int = 100,
     ) -> None:
         validate_grid_url(grid_url)
-        self._base_url = grid_url.rstrip("/")
+        self._base_url = re.sub(r"^wss://", "https://", grid_url.rstrip("/"))
         self._token_manager = token_manager
         self._brain_did = brain_did
         self._queue = queue
@@ -408,10 +429,11 @@ class GridWireClient:
         """Reveal our committed ballot (D-VOTE-01). True when the Grid has it (taken
         now, or 409: taken before). False otherwise — keep it. Never raises."""
         try:
+            encoded_pid = _encode_path_segment(proposal_id, "proposal_id")
             token = self._token_manager.get_valid_token()
             client = await self._get_client()
             resp = await client.post(
-                f"{self._base_url}/api/v1/governance/proposals/{quote(proposal_id, safe='')}/ballots/reveal",
+                f"{self._base_url}/api/v1/governance/proposals/{encoded_pid}/ballots/reveal",
                 json={"choice": choice, "nonce": nonce},
                 headers={"Authorization": f"Bearer {token}"},
             )

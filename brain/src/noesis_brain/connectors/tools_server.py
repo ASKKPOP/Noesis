@@ -20,6 +20,7 @@ from noesis_brain.sandbox.executor import docker_reason
 from noesis_brain.tools.agentic import build_agentic_registry
 
 PROTOCOL = "2025-06-18"
+_MAX_LINE_CHARS = 1_048_576
 
 
 def _reply(mid: Any, result: Any = None, error: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -58,9 +59,22 @@ async def handle(registry: Any, msg: dict[str, Any]) -> dict[str, Any] | None:
 async def serve(registry: Any, stdin: TextIO, stdout: TextIO) -> None:
     loop = asyncio.get_running_loop()
     while True:
-        line = await loop.run_in_executor(None, stdin.readline)
+        cap = _MAX_LINE_CHARS
+        line = await loop.run_in_executor(None, stdin.readline, cap)
         if not line:
             return
+        if len(line) >= cap and not line.endswith("\n"):
+            while True:
+                extra = await loop.run_in_executor(None, stdin.readline, cap)
+                if not extra or extra.endswith("\n"):
+                    break
+            err = _reply(
+                None,
+                error={"code": -32600, "message": f"request line exceeds {cap} characters"},
+            )
+            stdout.write(json.dumps(err, ensure_ascii=False) + "\n")
+            stdout.flush()
+            continue
         try:
             msg = json.loads(line)
         except ValueError:

@@ -448,14 +448,20 @@ class BrainHandler:
         _LORE_RESPONSE_PREFIX = "__lore_response:"
         if text.startswith(_LORE_RESPONSE_PREFIX):
             if self._lore_store is not None:
-                import hashlib as _hashlib
                 import base64 as _base64
+                import hashlib as _hashlib
+                import re as _re
+
+                from noesis_brain.skills.peer_filter import _INJECTION_RE
+
                 rest = text[len(_LORE_RESPONSE_PREFIX):]
                 sep = rest.find(":")
                 if sep > 0:
                     recv_hash = rest[:sep]
+                    if not _re.fullmatch(r"[0-9a-f]{64}", recv_hash):
+                        return []
                     try:
-                        raw_bytes = _base64.b64decode(rest[sep + 1:])
+                        raw_bytes = _base64.b64decode(rest[sep + 1:], validate=True)
                         raw_content = raw_bytes.decode("utf-8")
                     except Exception:
                         return []  # malformed — silent drop per Brain discipline
@@ -465,17 +471,36 @@ class BrainHandler:
                         return []  # hash mismatch — silent drop
                     # Parse: content wire format is "{title}\n{body}"
                     if "\n" in raw_content:
-                        title, body = raw_content.split("\n", 1)
+                        raw_title, raw_body = raw_content.split("\n", 1)
                     else:
-                        title, body = "Untitled", raw_content
+                        raw_title, raw_body = "Untitled", raw_content
+                    title = raw_title.strip() or "Untitled"
+                    body = raw_body.strip()
+                    if (
+                        not body
+                        or len(raw_title) > 80
+                        or len(title) > 80
+                        or len(raw_body) > 2000
+                        or len(body) > 2000
+                    ):
+                        return []
+                    combined = f"{title} {body}"
+                    if _INJECTION_RE.search(combined) or _INJECTION_RE.search(
+                        " ".join(combined.split())
+                    ):
+                        return []
+                    try:
+                        received_tick = max(0, int(params.get("tick", 0) or 0))
+                    except (TypeError, ValueError):
+                        received_tick = 0
                     from noesis_brain.lore.types import LoreEntry as _LoreEntry
                     entry = _LoreEntry(
                         content_hash=recv_hash,
                         contributor_did=sender_did,
                         category_tag="observation",
-                        title=title.strip(),
-                        content=body.strip(),
-                        received_tick=0,
+                        title=title,
+                        content=body,
+                        received_tick=received_tick,
                     )
                     if not self._lore_store.has(recv_hash):
                         self._lore_store.add(entry)
@@ -2479,12 +2504,13 @@ class BrainHandler:
                     and self._lore_store is not None
                 ):
                     import hashlib as _hashlib
+                    clean_title = title.strip()[:80] or "Untitled"
                     body = content.strip()[:2000]
-                    chash = _hashlib.sha256(body.encode()).hexdigest()
+                    chash = _hashlib.sha256(f"{clean_title}\n{body}".encode("utf-8")).hexdigest()
                     if not self._lore_store.has(chash):
                         self._lore_store.add(LoreEntry(
                             content_hash=chash, contributor_did=self.did,
-                            category_tag=category, title=title.strip()[:80],
+                            category_tag=category, title=clean_title,
                             content=body, received_tick=tick,
                         ))
                     # Grid sees hash + category only (D-20-12); content stays Brain-side.
@@ -2492,7 +2518,7 @@ class BrainHandler:
                         action_type=ActionType.LORE_CONTRIBUTE,
                         metadata={"content_hash": chash, "category_tag": category},
                     ))
-                    self._social_memory(f"Contributed lore '{title.strip()[:80]}' to the commons", tick)
+                    self._social_memory(f"Contributed lore '{clean_title}' to the commons", tick)
 
             elif act == "vote":
                 pid = decision.get("proposal_id")

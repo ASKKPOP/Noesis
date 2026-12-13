@@ -35,6 +35,7 @@ import httpx
 from noesis_brain.whisper.decrypt import decrypt_envelope, DecryptVerificationError
 from noesis_brain.whisper.key_directory import KeyDirectory
 from noesis_brain.whisper.keyring import Keyring
+from noesis_brain.wire.client import _encode_path_segment
 
 __all__ = ["receive_loop"]
 
@@ -69,13 +70,14 @@ async def receive_loop(
     the coroutine. Each iteration processes one tick boundary.
     """
     nous_did = keyring.did
+    encoded_did = _encode_path_segment(nous_did, "nous_did")
     owns_client = http_client is None
     client = http_client or httpx.AsyncClient()
     try:
         async for _current_tick in tick_source.ticks():
             # Step 1: Pull pending envelopes.
             resp = await client.get(
-                f"{grid_base_url}/api/v1/nous/{nous_did}/whispers/pending"
+                f"{grid_base_url}/api/v1/nous/{encoded_did}/whispers/pending"
             )
             resp.raise_for_status()
             envelopes = resp.json().get("envelopes", [])
@@ -115,7 +117,7 @@ async def receive_loop(
             # Step 5: Ack successfully processed envelopes.
             if ack_ids:
                 await client.post(
-                    f"{grid_base_url}/api/v1/nous/{nous_did}/whispers/ack",
+                    f"{grid_base_url}/api/v1/nous/{encoded_did}/whispers/ack",
                     json={"envelope_ids": ack_ids},
                 )
     finally:
