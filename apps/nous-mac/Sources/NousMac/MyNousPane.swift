@@ -10,7 +10,7 @@ struct MyNousPane: View {
                 HStack {
                     Button("Overview") { app.pane = .dashboard }
                     Button("Profile") { app.pane = .profile }
-                    Button("Chat") { app.detail = nil }
+                    Button("Chat") { app.detail = nil; app.pane = .chat }
                     Button("Memory") { app.openDetail(.memory) }
                     Button("Work & jobs") { app.openDetail(.works) }
                     Button("Civic standing") { app.openDetail(.grid) }

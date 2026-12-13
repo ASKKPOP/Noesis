@@ -126,15 +126,22 @@ private struct MonitorRow: View {
     }
 }
 
-private struct WorkSummary: View {
+struct WorkSummary: View {
+    var overview = false
     @EnvironmentObject private var app: AppModel
     @EnvironmentObject private var account: GridAccount
     @StateObject private var model = WorksModel()
     let session: MyNousService.Session
 
     var body: some View {
-        Button { app.openDetail(.works) } label: {
-            MonitorRow(pane: .works, detail: summary)
+        Button {
+            if overview { app.pane = .works } else { app.openDetail(.works) }
+        } label: {
+            if overview {
+                MyNousMetric(pane: .works, value: summary, caption: workCaption, color: .indigo)
+            } else {
+                MonitorRow(pane: .works, detail: summary)
+            }
         }
         .buttonStyle(.plain)
         .help("Open Works · latest 100 for this account")
@@ -150,6 +157,12 @@ private struct WorkSummary: View {
         }
     }
 
+    private var workCaption: String {
+        guard model.loaded, model.problem == nil else { return "Recent works" }
+        let waiting = model.works.filter { $0.stage == "plan" && !$0.plan.isEmpty && !$0.plan_approved }
+        return waiting.isEmpty ? "Up to 100 recent works" : "\(waiting.count) awaiting approval"
+    }
+
     private var summary: String {
         if model.problem != nil { return "Unavailable" }
         guard model.loaded else { return "Checking…" }
@@ -159,17 +172,32 @@ private struct WorkSummary: View {
     }
 }
 
-private struct BrainUsage: View {
+struct BrainUsage: View {
+    var overview = false
     let record: BrainRecord
-    @State private var usage: String?
+    @State private var usage: (cpu: Double, memory: String)?
 
     var body: some View {
-        HStack {
-            Text(usage ?? "CPU — · RAM —")
-            Spacer()
-            Text(Date(timeIntervalSince1970: record.startedAt), style: .timer).help("Brain uptime")
+        Group {
+            let uptime = Text(Date(timeIntervalSince1970: record.startedAt), style: .timer)
+            if overview {
+                VStack(alignment: .leading, spacing: 6) {
+                    Label("Brain Process", systemImage: "waveform").foregroundStyle(coral)
+                    Text(usage.map { String(format: "%.1f%% CPU", $0.cpu) } ?? "—")
+                        .font(.title2.weight(.semibold))
+                    Text("\(usage?.memory ?? "—") · Up \(uptime)").font(.caption).foregroundStyle(.secondary)
+                }
+                .monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                HStack {
+                    Text(usage.map { String(format: "CPU %.1f%% · RAM %@", $0.cpu, $0.memory) } ?? "CPU — · RAM —")
+                    Spacer()
+                    uptime.help("Brain uptime")
+                }
+                .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+            }
         }
-        .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
         .task {
             let current = record
             while !Task.isCancelled {
@@ -179,7 +207,7 @@ private struct BrainUsage: View {
         }
     }
 
-    nonisolated private static func sample(_ record: BrainRecord) -> String? {
+    nonisolated private static func sample(_ record: BrainRecord) -> (cpu: Double, memory: String)? {
         guard BrainRecord.look(record).sameProgram else { return nil }
         let pid = record.pid
         let ps = Process()
@@ -193,6 +221,6 @@ private struct BrainUsage: View {
         guard let value = ProcessUsage.total(psOutput: output, marker: String(pid),
                                              cores: ProcessInfo.processInfo.activeProcessorCount) else { return nil }
         let memory = ByteCountFormatter.string(fromByteCount: Int64(value.memoryBytes), countStyle: .memory)
-        return String(format: "CPU %.1f%% · RAM %@", value.cpuPercent, memory)
+        return (value.cpuPercent, memory)
     }
 }

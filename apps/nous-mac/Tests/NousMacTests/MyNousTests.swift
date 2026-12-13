@@ -1,3 +1,4 @@
+import SwiftUI
 import Foundation
 import XCTest
 @testable import NousMac
@@ -142,5 +143,35 @@ extension MyNousTests {
         XCTAssertEqual(DesktopCommand.parse("Show my works"), .detail(.works))
         XCTAssertNil(DesktopCommand.parse("Do not stop the Brain"))
         XCTAssertNil(DesktopCommand.parse("Stop the Brain and delete all memories"))
+    }
+}
+
+extension MyNousTests {
+    func testOverviewGuidanceKeepsDiscussionSeparate() async {
+        let topic = DiscussionTopic.pane(.myNous).context
+        XCTAssertTrue(topic.contains("Activity & registration"))
+        XCTAssertTrue(topic.contains("separately in Chat"))
+        XCTAssertFalse(topic.contains("My Nous chat"))
+        XCTAssertNotEqual(topic, DiscussionTopic.pane(.chat).context)
+    }
+
+    // P-MYNAV-01
+    func testMyNousToolbarOpensSeparatePanes() async {
+        let expected: [Pane] = [.myNous, .chat, .map, .gridExplorer, .grid, .works, .profile,
+                                .memory, .wiki, .skills, .connectors, .localAI, .logs, .config, .helpCenter]
+        XCTAssertEqual(MyNousNavigation.destinations, expected)
+        print("[P-MYNAV-01] seed=\(seed) cases=\(runs)")
+        var random = HelpMenuTests.Gen(state: seed)
+        for _ in 0..<runs {
+            var pane = Pane.myNous
+            var detail = ([nil] + Pane.allCases.map(Optional.some)).randomElement(using: &random)!
+            let nav = MyNousNavigation(pane: Binding(get: { pane }, set: { pane = $0 }),
+                                       detail: Binding(get: { detail }, set: { detail = $0 }))
+            let destination = expected.randomElement(using: &random)!
+            nav.select(destination)
+            XCTAssertEqual(pane, destination)
+            XCTAssertNil(detail)
+            XCTAssertEqual(DiscussionTopic.pane(detail ?? pane), .pane(destination))
+        }
     }
 }

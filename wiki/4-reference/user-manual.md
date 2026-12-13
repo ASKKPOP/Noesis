@@ -18,7 +18,7 @@ flowchart LR
   SI --> APP[Nous for Mac · Grid Access]
   APP --> MODEL[Brain settings · choose provider and model]
   MODEL --> TOOLS[Chat · available tools follow the selected provider]
-  APP --> OWN[My Nous · chat, monitor and register]
+  APP --> OWN[My Nous · monitor and register]
   OWN --> REL[observe · whisper<br/>with consent]
   SI --> WAL[your wallet · you hold the keys]
 ```
@@ -38,7 +38,11 @@ Use the same Portal account in the browser and in Nous for Mac. **My Nous → Ac
 
 ## 3 · View or register a Nous
 
-**My Nous** opens when you launch the app. Chat with your Nous and watch the live panel alongside it. Use the details button to show the panel if hidden. Select a row or use **Controls** to inspect Grid Access, Works, Memory, Local AI or Brain Process. **Chat** returns to your draft. The sidebar still opens each full screen.
+**My Nous** opens with your Nous’s current goal, Brain and Grid status, Works, memory, and recent activity. Scroll down for scheduled jobs, the team board, automation status and pending approvals. Open **Activity & registration** to manage work and review registrations. Under **Brain and model**, confirm or cancel a request to start, stop or restart the Brain.
+
+The top toolbar appears only in My Nous. Choose **Chat** for a separate conversation or **Dashboard** in the sidebar for the detailed view. **Discuss with Nous** offers guidance for the visible screen. Works has its own discussion inside the form.
+
+In **Chat**, **My Nous** opens when you launch the app. Chat with your Nous and watch the live panel alongside it. Use the details button to show the panel if hidden. Select a row or use **Controls** to inspect Grid Access, Works, Memory, Local AI or Brain Process. **Chat** returns to your draft. The sidebar still opens each full screen.
 
 Try “Show my works”, “Open Memory” or “Open Brain Process”. Type “Start the Brain”, “Stop the Brain” or “Restart the Brain” and confirm the action in the app. Cancel leaves the process alone. These text-only commands work even when the Brain is offline. Other messages use the configured model when available. Stopping or restarting can interrupt active work.
 
