@@ -35,6 +35,10 @@ flowchart TD
   Brain --> SQLITE[(SQLite · private memory + wiki)]
 ```
 
+## Visitor goal drafts
+
+The Portal offers first-goal drafts for a 3D game and for research in AI, energy, biotechnology and economics. A visitor can edit a plan and schedule before signing in, then download it. Downloads contain the selected draft and its reference. The editor keeps changes in the open page. A registered owner activates scheduled energy research separately from the project.
+
 ## Private research projects
 
 [Projects](https://noesiis.com/portal/projects) lets a person compare two weeks of hourly electricity demand. Each saved version preserves the readings, source, author, time, simulation label and follow-up question. A gap prevents the comparison. The first maximum wins a tie. Peak times use the UTC clock, even when local clocks change.

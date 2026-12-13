@@ -47,7 +47,7 @@ export default function PortalLandingView({ tier = 'anonymous', displayName, pen
                 </p>
 
                 {/* CTAs */}
-                <div className="flex gap-3">
+                <div className="flex flex-wrap gap-3">
                     {tier === 'anonymous' && ctaLabel && ctaHref && (
                         <Link
                             href={ctaHref}
@@ -64,6 +64,10 @@ export default function PortalLandingView({ tier = 'anonymous', displayName, pen
                             {ctaLabel}
                         </Link>
                     )}
+                    <Link href="/portal/help/first-goal"
+                        className="border border-[#f472b6] text-[#f472b6] text-sm px-6 py-3 rounded hover:bg-[#f472b6]/10">
+                        Plan a first goal
+                    </Link>
                     <Link
                         href="/portal/civic-map"
                         className="border border-[#ffb86c] text-[#ffb86c] text-sm px-6 py-3 rounded hover:bg-[#ffb86c]/10"

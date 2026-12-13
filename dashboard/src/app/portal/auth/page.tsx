@@ -741,6 +741,8 @@ function PortalAuthPage() {
                         flexWrap: 'wrap' as const,
                     }}>
                         {[
+                            { label: 'Enter Genesis', href: '/portal/help#genesis-entry' },
+                            { label: 'Plan a first goal', href: '/portal/help/first-goal' },
                             { label: 'Privacy Policy',   href: '/portal/privacy' },
                             { label: 'Terms of Service', href: '/portal/terms' },
                             { label: 'Project Status',   href: '/portal/status' },
