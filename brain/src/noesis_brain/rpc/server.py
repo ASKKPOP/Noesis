@@ -6,6 +6,8 @@ import asyncio
 import inspect
 import json
 import logging
+import os
+import stat
 from pathlib import Path
 from typing import Any, Callable
 
@@ -44,16 +46,28 @@ class RPCServer:
         self._methods[method] = handler
 
     async def start(self) -> None:
-        """Start the Unix socket server."""
-        # Remove stale socket file
+        """Start the Unix socket server (P-RPCSOCK-01: S_ISSOCK unlink guard + 0o600 mode)."""
         path = Path(self._socket_path)
-        if path.exists():
+        try:
+            st = path.lstat()
+        except FileNotFoundError:
+            st = None
+        if st is not None:
+            if not stat.S_ISSOCK(st.st_mode):
+                raise ValueError(
+                    f"Refusing to unlink non-socket path before RPC bind: {self._socket_path}"
+                )
             path.unlink()
 
-        self._server = await asyncio.start_unix_server(
-            self._handle_connection,
-            path=self._socket_path,
-        )
+        old_umask = os.umask(0o177)
+        try:
+            self._server = await asyncio.start_unix_server(
+                self._handle_connection,
+                path=self._socket_path,
+            )
+        finally:
+            os.umask(old_umask)
+        os.chmod(self._socket_path, 0o600)
         log.info("RPC server listening on %s", self._socket_path)
 
     async def stop(self) -> None:
@@ -62,7 +76,11 @@ class RPCServer:
             self._server.close()
             await self._server.wait_closed()
         path = Path(self._socket_path)
-        if path.exists():
+        try:
+            st = path.lstat()
+        except FileNotFoundError:
+            st = None
+        if st is not None and stat.S_ISSOCK(st.st_mode):
             path.unlink()
 
     async def _handle_connection(

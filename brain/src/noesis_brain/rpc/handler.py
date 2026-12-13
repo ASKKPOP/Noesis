@@ -70,6 +70,7 @@ from noesis_brain.iris.integration import context_for
 from noesis_brain.hypnos.config import SLEEP_MIN_INTERVAL
 from noesis_brain.hypnos.ltm_store import LtmStore
 from noesis_brain.hypnos.runtime import HypnosRuntime
+from noesis_brain.identity import did_safe_stem
 
 # D-MIND-16: a chat turn on a Grid runs a tool loop over the Grid's Nous API catalog.
 CHAT_TOOL_TURNS = 6
@@ -314,7 +315,7 @@ class BrainHandler:
         # iris_db_dir provided → IrisStore + IrisRuntime constructed for this Nous.
         if iris_db_dir is not None:
             _iris_store = IrisStore(
-                db_path=Path(iris_db_dir) / f"iris_{self.did.replace(':', '_')}.db",
+                db_path=Path(iris_db_dir) / f"iris_{did_safe_stem(self.did, empty='')}.db",
                 nous_did=self.did,
             )
             self._iris_runtime: IrisRuntime | None = IrisRuntime(_iris_store, self.llm)

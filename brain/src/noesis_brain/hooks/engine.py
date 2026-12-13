@@ -33,6 +33,8 @@ log = logging.getLogger(__name__)
 __all__ = ["HookEngine", "CommandResult", "OUTPUT_MAX", "BLOCK_EXIT"]
 
 OUTPUT_MAX = 4000
+OUTPUT_BYTE_MAX = OUTPUT_MAX * 4
+_PIPE_CHUNK = 8192
 BLOCK_EXIT = 2
 
 
@@ -52,6 +54,39 @@ async def _kill(proc: asyncio.subprocess.Process) -> None:
     await proc.wait()
 
 
+async def _drain_pipe_bounded(stream: asyncio.StreamReader | None, max_bytes: int) -> bytes:
+    """Drain `stream` to EOF while buffering at most `max_bytes` in host memory (P-MEMBOUND-01)."""
+    if stream is None:
+        return b""
+    cap = max(0, max_bytes)
+    buf = bytearray()
+    while True:
+        chunk = await stream.read(_PIPE_CHUNK)
+        if not chunk:
+            break
+        remaining = cap - len(buf)
+        if remaining > 0:
+            buf.extend(chunk[:remaining])
+    return bytes(buf)
+
+
+async def _write_stdin_safe(stdin: asyncio.StreamWriter | None, payload: bytes) -> None:
+    if stdin is None:
+        return
+    try:
+        if payload:
+            stdin.write(payload)
+            await stdin.drain()
+    except (BrokenPipeError, ConnectionResetError):
+        pass
+    finally:
+        try:
+            stdin.close()
+            await stdin.wait_closed()
+        except (BrokenPipeError, ConnectionResetError, OSError):
+            pass
+
+
 async def run_command(command: str, cwd: Path, stdin: str, timeout: float) -> CommandResult:
     """Run one command hook. A timeout, or the hook being cancelled at any point (even while the process
     is starting), kills the whole process group. Never raises, except the cancellation itself."""
@@ -69,8 +104,18 @@ async def run_command(command: str, cwd: Path, stdin: str, timeout: float) -> Co
         raise
     except Exception as exc:  # launch failure: logged by the caller
         return CommandResult(None, "", f"could not start: {exc}", False)
+
+    async def _io() -> tuple[bytes, bytes]:
+        _, out_bytes, err_bytes, _ = await asyncio.gather(
+            _write_stdin_safe(proc.stdin, stdin.encode("utf-8")),
+            _drain_pipe_bounded(proc.stdout, OUTPUT_BYTE_MAX),
+            _drain_pipe_bounded(proc.stderr, OUTPUT_BYTE_MAX),
+            proc.wait(),
+        )
+        return out_bytes, err_bytes
+
     try:
-        out, err = await asyncio.wait_for(proc.communicate(stdin.encode("utf-8")), timeout)
+        out, err = await asyncio.wait_for(_io(), timeout)
     except asyncio.TimeoutError:
         await _kill(proc)
         return CommandResult(None, "", "timed out", True)
