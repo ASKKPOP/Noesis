@@ -54,7 +54,12 @@ async function assertFirstTabSkips(page, expectedId, scope) {
     const focusedLink = page.locator(':focus');
     assert.match(await focusedLink.textContent({ timeout: 3_000 }), /skip/i);
     assert.equal(await focusedLink.getAttribute('href'), `#${expectedId}`);
-    assert(await focusedLink.evaluate(element => element.getBoundingClientRect().bottom > 0));
+    assert(await focusedLink.evaluate(element => {
+        const rect = element.getBoundingClientRect();
+        const outline = getComputedStyle(element);
+        return rect.top >= 0 && rect.bottom <= window.innerHeight &&
+            outline.outlineStyle !== 'none' && Number.parseFloat(outline.outlineWidth) > 0;
+    }), 'Focused skip link is offscreen or has no visible outline.');
     await page.keyboard.press('Enter');
     assert.equal(await page.evaluate(() => document.activeElement.id), expectedId);
 }
@@ -83,12 +88,12 @@ async function scan(scope, page) {
     assert.deepEqual(targets(result.violations), []);
 }
 
-async function assertMobileTargets(controls) {
-    const tooSmall = await controls.evaluateAll(elements => elements.flatMap(element => {
+async function assertMobileTargets(controls, minimum = 24) {
+    const tooSmall = await controls.evaluateAll((elements, size) => elements.flatMap(element => {
         const { width, height } = element.getBoundingClientRect();
-        return width >= 24 && height >= 24 ? [] : [element.textContent.trim()];
-    }));
-    assert.deepEqual(tooSmall, [], 'Control targets are smaller than 24×24 CSS px.');
+        return width >= size && height >= size ? [] : [element.textContent.trim() || element.id];
+    }), minimum);
+    assert.deepEqual(tooSmall, [], `Control targets are smaller than ${minimum}×${minimum} CSS px.`);
 }
 
 async function testOriginal(page, scope, width) {
@@ -183,9 +188,10 @@ async function testSimulation(page, scope, width, sections) {
     });
     await check(scope, 'reflow and user text spacing', () => assertReflow(page));
     if (width === 320) await check(scope, 'simulation control target sizes', async () => {
-        await assertMobileTargets(nav.getByRole('button'));
-        await assertMobileTargets(runButton);
-        await assertMobileTargets(seed);
+        await assertMobileTargets(nav.getByRole('button'), 44);
+        await assertMobileTargets(runButton, 44);
+        await assertMobileTargets(seed, 44);
+        await assertMobileTargets(page.getByRole('link', { name: /back to report sections|return to report sections/i }), 44);
     });
     await check(scope, 'all report sections have a named scenario button', async () => {
         assert.deepEqual(await nav.getByRole('button').evaluateAll(elements => elements.map(element => element.dataset.scenario)), sections);
