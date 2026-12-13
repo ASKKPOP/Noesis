@@ -183,9 +183,13 @@ export class PersonaEmbeddingService {
     }
 
     private async embedWithOnnx(text: string): Promise<number[]> {
+        const session = this.onnxSession;
+        if (!session) {
+            throw new Error('ONNX session is not initialized');
+        }
         const encoded = this.tokenizer!.encode(text, this.maxTokens);
-        const inputNames: string[] = Array.isArray(this.onnxSession.inputNames)
-            ? this.onnxSession.inputNames
+        const inputNames: string[] = Array.isArray(session.inputNames)
+            ? session.inputNames
             : ['input_ids', 'attention_mask', 'token_type_ids'];
         const feeds: Record<string, OnnxTensorLike> = {};
 
@@ -202,8 +206,8 @@ export class PersonaEmbeddingService {
             }
         }
 
-        const outputs = await this.onnxSession.run(feeds);
-        const outputName = (Array.isArray(this.onnxSession.outputNames) && this.onnxSession.outputNames[0])
+        const outputs = await session.run(feeds);
+        const outputName = (Array.isArray(session.outputNames) && session.outputNames[0])
             || Object.keys(outputs)[0];
         const output = outputs[outputName];
         if (!output) {

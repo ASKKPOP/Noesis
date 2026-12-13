@@ -186,22 +186,44 @@ export class MarketplaceStore {
         bidMessage?: string;
         placedAtTick: number;
     }): Promise<string> {
+        // D-44-02 minimum-price guard: enforce on bids too so accepted bids can never
+        // settle with irsFee = 0n and fail post-commit in appendIrsTaxCollected.
+        if (params.offerPriceWei < MIN_LISTING_PRICE_WEI) {
+            throw new Error('price_too_low');
+        }
         const bidId = randomUUID();
         const [result] = await this.pool.query<ResultSetHeader>(
             `INSERT INTO marketplace_bids
                 (bid_id, listing_id, grid_name, bidder_civic_did, offer_price_wei, bid_message, status, placed_at_tick)
              SELECT ?, listing_id, grid_name, ?, ?, ?, 'pending', ?
-             FROM marketplace_listings WHERE listing_id = ? AND grid_name = ? AND status = 'active'`,
+             FROM marketplace_listings
+             WHERE listing_id = ? AND grid_name = ? AND status = 'active'
+               AND expires_at_tick > ?
+               AND seller_civic_did <> ?`,
             [bidId, params.bidderCivicDid, params.offerPriceWei.toString(), params.bidMessage ?? null,
-             params.placedAtTick, params.listingId, params.gridName],
+             params.placedAtTick, params.listingId, params.gridName,
+             params.placedAtTick, params.bidderCivicDid],
         );
         if (result.affectedRows !== 1) {
-            // Nothing was written. Say why: this Grid holds the listing but it is closed, or not at all.
+            // Nothing was written. Distinguish missing, closed, expired, and seller self-bid.
             const [rows] = await this.pool.query<RowDataPacket[]>(
-                `SELECT 1 FROM marketplace_listings WHERE listing_id = ? AND grid_name = ?`,
+                `SELECT status, expires_at_tick, seller_civic_did FROM marketplace_listings WHERE listing_id = ? AND grid_name = ?`,
                 [params.listingId, params.gridName],
             );
-            throw new Error(rows.length > 0 ? 'listing_not_active' : 'listing_not_found');
+            const row = rows[0];
+            if (!row) {
+                throw new Error('listing_not_found');
+            }
+            if (row.status !== undefined && row.status !== 'active') {
+                throw new Error('listing_not_active');
+            }
+            if (row.expires_at_tick !== undefined && Number(row.expires_at_tick) <= params.placedAtTick) {
+                throw new Error('listing_expired');
+            }
+            if (row.seller_civic_did === params.bidderCivicDid) {
+                throw new Error('self_bid_not_allowed');
+            }
+            throw new Error('listing_not_active');
         }
         return bidId;
     }
@@ -238,7 +260,9 @@ export class MarketplaceStore {
             if (bid.status !== 'pending') { await conn.rollback(); throw new Error('bid_not_pending'); }
             if (bid.listing_status !== 'active') { await conn.rollback(); throw new Error('listing_not_active'); }
             if (bid.listing_seller !== params.sellerCivicDid) { await conn.rollback(); throw new Error('not_seller'); }
+            if (bid.bidder_civic_did === bid.listing_seller) { await conn.rollback(); throw new Error('self_bid_not_allowed'); }
             const amountWei = BigInt(bid.offer_price_wei);
+            if (amountWei < MIN_LISTING_PRICE_WEI) { await conn.rollback(); throw new Error('price_too_low'); }
             // Buyer debit on nous_accounts (Ledger A) — on the store's OWN escrow connection so it
             // stays inside this beginTransaction (O4/D-12). debitAccountOnConn does the SELECT ... FOR
             // UPDATE + throws 'insufficient_balance' when the account cannot cover; an unfunded civic-DID
@@ -308,7 +332,7 @@ export class MarketplaceStore {
         try {
             await conn.beginTransaction();
             const [rows] = await conn.query<EscrowRow[]>(
-                `SELECT * FROM marketplace_escrow WHERE grid_name = ? AND listing_id = ? AND escrow_status = 'held' FOR UPDATE`,
+                `SELECT * FROM marketplace_escrow WHERE grid_name = ? AND listing_id = ? FOR UPDATE`,
                 [params.gridName, params.listingId],
             );
             if (!rows[0]) { await conn.rollback(); throw new Error('escrow_not_found'); }
@@ -318,6 +342,12 @@ export class MarketplaceStore {
             }
             if (params.party === 'seller' && escrow.seller_civic_did !== params.civicDid) {
                 await conn.rollback(); throw new Error('not_party');
+            }
+            if (escrow.escrow_status === 'settled') {
+                await conn.rollback(); throw new Error('escrow_already_settled');
+            }
+            if (escrow.escrow_status !== 'held') {
+                await conn.rollback(); throw new Error('escrow_not_held');
             }
             const column = params.party === 'buyer' ? 'buyer_confirmed' : 'seller_confirmed';
             await conn.query(
@@ -367,13 +397,19 @@ export class MarketplaceStore {
             const [escrowRows] = await conn.query<EscrowRow[]>(
                 `SELECT e.*, l.seller_business_did
                  FROM marketplace_escrow e
-                 JOIN marketplace_listings l ON l.listing_id = e.listing_id
-                 WHERE e.grid_name = ? AND e.listing_id = ? AND e.escrow_status = 'held'
+                 JOIN marketplace_listings l ON l.listing_id = e.listing_id AND l.grid_name = e.grid_name
+                 WHERE e.grid_name = ? AND e.listing_id = ?
                  FOR UPDATE`,
                 [params.gridName, params.listingId],
             );
             if (!escrowRows[0]) { await conn.rollback(); throw new Error('escrow_not_found'); }
             const escrow = escrowRows[0] as EscrowRow & { seller_business_did: string };
+            if (escrow.escrow_status === 'settled') {
+                await conn.rollback(); throw new Error('escrow_already_settled');
+            }
+            if (escrow.escrow_status !== 'held') {
+                await conn.rollback(); throw new Error('escrow_not_held');
+            }
             // Step 2: Verify both parties confirmed
             if (!escrow.buyer_confirmed || !escrow.seller_confirmed) {
                 await conn.rollback(); throw new Error('not_both_confirmed');
@@ -459,6 +495,12 @@ export class MarketplaceStore {
             );
             if (!escrowRows[0]) { await conn.rollback(); throw new Error('escrow_not_found'); }
             const escrow = escrowRows[0];
+            if (
+                params.complainantCivicDid !== escrow.buyer_civic_did &&
+                params.complainantCivicDid !== escrow.seller_civic_did
+            ) {
+                await conn.rollback(); throw new Error('not_party');
+            }
             if (escrow.escrow_status !== 'held') {
                 await conn.rollback(); throw new Error('escrow_not_disputable');
             }

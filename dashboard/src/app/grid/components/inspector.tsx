@@ -31,7 +31,7 @@
  *   - Cancel path: auto-downgrade H5→H1, no deleteNous call (D-05)
  */
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useSelection } from '@/lib/hooks/use-selection';
 import { fetchNousState, type NousStateResponse, type FetchError } from '@/lib/api/introspect';
 import { deleteNous } from '@/lib/api/operator';
@@ -98,6 +98,56 @@ type DrawerState =
     | { status: 'ok';    data: NousStateResponse }
     | { status: 'error'; error: FetchError };
 
+const IDLE_DRAWER: DrawerState = { status: 'idle' };
+
+function createNousStateStore(selectedDid: string | null, origin: string) {
+    let state: DrawerState = selectedDid ? { status: 'loading' } : IDLE_DRAWER;
+    const listeners = new Set<() => void>();
+    const emit = () => { for (const l of listeners) l(); };
+    let ac: AbortController | null = null;
+
+    function load(): void {
+        if (!selectedDid) return;
+        ac?.abort();
+        const nextAc = new AbortController();
+        ac = nextAc;
+        state = { status: 'loading' };
+        emit();
+        void (async () => {
+            try {
+                const r = await fetchNousState(selectedDid, origin, nextAc.signal);
+                if (nextAc.signal.aborted) return;
+                state = r.ok
+                    ? { status: 'ok', data: r.data }
+                    : { status: 'error', error: r.error };
+                emit();
+            } catch (err) {
+                // AbortError is expected on selection change; anything else is network.
+                if ((err as { name?: string }).name === 'AbortError') return;
+                state = { status: 'error', error: { kind: 'network' } };
+                emit();
+            }
+        })();
+    }
+
+    return {
+        subscribe(l: () => void): () => void {
+            const wasEmpty = listeners.size === 0;
+            listeners.add(l);
+            if (wasEmpty && selectedDid) load();
+            return () => {
+                listeners.delete(l);
+                if (listeners.size === 0) {
+                    ac?.abort();
+                    ac = null;
+                }
+            };
+        },
+        getSnapshot: (): DrawerState => state,
+        refetch: load,
+    };
+}
+
 type ToastState = { message: string; id: number } | null;
 
 export interface InspectorProps {
@@ -107,7 +157,6 @@ export interface InspectorProps {
 
 export function Inspector({ replayMode: _replayMode = false }: InspectorProps = {}): React.ReactElement | null {
     const { selectedDid, clear } = useSelection();
-    const [state, setState] = useState<DrawerState>({ status: 'idle' });
 
     // Phase 9: in-drawer tab state (Overview | Relationships) — resets to 'overview' on every DID change during render
     type InspectorTab = 'overview' | 'relationships';
@@ -138,36 +187,16 @@ export function Inspector({ replayMode: _replayMode = false }: InspectorProps = 
     // NEXT_PUBLIC_GRID_ORIGIN is baked at build time per dashboard/.env.example.
     const origin = useMemo(() => process.env.NEXT_PUBLIC_GRID_ORIGIN ?? '', []);
 
-    // --- Fetch lifecycle -----------------------------------------------------
-    useEffect(() => {
-        if (!selectedDid) {
-            setState({ status: 'idle' });
-            return;
-        }
-        // Capture the opener BEFORE we move focus into the drawer.
-        if (typeof document !== 'undefined') {
-            openerRef.current = document.activeElement as HTMLElement | null;
-        }
-
-        const ac = new AbortController();
-        setState({ status: 'loading' });
-
-        (async () => {
-            try {
-                const r = await fetchNousState(selectedDid, origin, ac.signal);
-                if (ac.signal.aborted) return;
-                setState(r.ok
-                    ? { status: 'ok', data: r.data }
-                    : { status: 'error', error: r.error });
-            } catch (err) {
-                // AbortError is expected on selection change; anything else is network.
-                if ((err as { name?: string }).name === 'AbortError') return;
-                setState({ status: 'error', error: { kind: 'network' } });
-            }
-        })();
-
-        return () => ac.abort();
-    }, [selectedDid, origin]);
+    // --- Fetch lifecycle (external store via useSyncExternalStore) -----------
+    const stateStore = useMemo(
+        () => createNousStateStore(selectedDid, origin),
+        [selectedDid, origin],
+    );
+    const state = useSyncExternalStore(
+        stateStore.subscribe,
+        stateStore.getSnapshot,
+        stateStore.getSnapshot,
+    );
 
     // --- Focus management + keyboard trap ------------------------------------
     useEffect(() => {
@@ -180,6 +209,10 @@ export function Inspector({ replayMode: _replayMode = false }: InspectorProps = 
             return;
         }
 
+        // Capture the opener BEFORE we move focus into the drawer.
+        if (typeof document !== 'undefined') {
+            openerRef.current = document.activeElement as HTMLElement | null;
+        }
         // Focus the close button once the drawer mounts.
         firstFocusable.current?.focus();
 
@@ -219,18 +252,7 @@ export function Inspector({ replayMode: _replayMode = false }: InspectorProps = 
     };
 
     const refetchState = () => {
-        if (!selectedDid) return;
-        setState({ status: 'loading' });
-        (async () => {
-            try {
-                const r = await fetchNousState(selectedDid, origin);
-                setState(r.ok
-                    ? { status: 'ok', data: r.data }
-                    : { status: 'error', error: r.error });
-            } catch {
-                setState({ status: 'error', error: { kind: 'network' } });
-            }
-        })();
+        stateStore.refetch();
     };
 
     const onH5DeleteClick = () => {

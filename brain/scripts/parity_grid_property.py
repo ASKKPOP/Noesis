@@ -28,6 +28,7 @@ from nacl.signing import SigningKey  # type: ignore[import]
 
 from noesis_brain.__main__ import create_brain_app
 from noesis_brain.property_logic import civic_did_hash
+from noesis_brain.rpc.handler import BrainHandler
 from noesis_brain.state_hash import compute_pre_deletion_state_hash
 from noesis_brain.wire.client import GridWireClient
 from noesis_brain.wire.clock_follower import follow_once
@@ -284,6 +285,7 @@ def _kind(body: str) -> str:
 class _World(_MindWorld):
     """The mind's stand-in Grid and model, plus the property feeds and every write to a parcel route."""
 
+    handler: BrainHandler
     sent: list[list[str]] = []
     answer: list[Any] = TAKEN
 
@@ -298,6 +300,13 @@ class _World(_MindWorld):
             return web.Response(status=self.answer[0], body=self.answer[1].encode(), content_type="application/json")
         return await super()._grid(request)
 
+    async def _wait_for_property(self) -> None:
+        # P-PROPERTY-07. The handler sets this guard before scheduling reflection
+        # and clears it after recording the result. The recorded delay is for Rust.
+        async with asyncio.timeout(10):
+            while self.handler._property_inflight:
+                await asyncio.sleep(0.005)
+
     async def _model(self, request: web.Request) -> web.Response:
         body = (await request.read()).decode("utf-8")
         if request.path == "/api/tags":
@@ -308,9 +317,7 @@ class _World(_MindWorld):
             replies = self.spec["model"].get(kind)
             reply = self._next(kind, replies) if replies else _t(404, f"no script for {kind}")
             if kind == "reflection":
-                # held, so that the count of refusals is reset after the property cycle's own refusal
-                # of the same tick, as in the mind's fixture: the two tasks would otherwise race
-                await asyncio.sleep(REFLECTION_HELD_S)
+                await self._wait_for_property()
         return web.Response(status=reply.get("status", 200), headers=reply.get("headers", {}),
                             body=reply.get("body", "").encode("utf-8"))
 
@@ -323,6 +330,7 @@ async def _run(spec: dict[str, Any], data_dir: Path) -> dict[str, Any]:
                            llm_provider="ollama", ollama_host=world.model_url, small_model_override="qwen3:4b",
                            primary_model_override="qwen3:4b", large_model_override="qwen3:4b")
     handler = app.handler
+    world.handler = handler
     world.did = handler.did
     for name in NOT_PORTED:
         assert callable(getattr(handler, f"_should_run_{name}_cycle")), name

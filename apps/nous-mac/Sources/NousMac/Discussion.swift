@@ -16,19 +16,19 @@ struct Discussion {
         return message.id
     }
 
-    func history(context: String, drafting: Bool, summary: String = "", includeWork: Bool = false) -> [(human: Bool, text: String)] {
-        var guidance = "Give advice only. Do not request credentials."
+    func history(context: String, drafting: Bool, summary: String = "", includeWork: Bool = false, topic: DiscussionTopic = .pane(.works)) -> [(human: Bool, text: String)] {
+        var guidance = topic.instructions
         if drafting {
             guidance += """
 
-            Help me refine the goal and audience. When ready, end with exactly these two plain lines, replacing the brackets:
+            For a new Work use these lines instead of JSON. Help me refine the goal and audience. When ready, end with exactly these two plain lines, replacing the brackets:
             Goal: [one sentence, up to 500 characters]
             For whom: [audience, up to 200 characters]
             """
         }
         if includeWork, !summary.isEmpty { guidance += "\nWork details I chose to share:\n" + ChatContext.cut(summary, to: 3000) }
         let earlier = ChatContext.history(Array(messages.dropLast().suffix(ChatContext.historyMax - 2)))
-        return [(true, ChatContext.cut(context)), (true, guidance)] + earlier
+        return [(true, ChatContext.cut(context)), (true, ChatContext.cut(guidance))] + earlier
     }
 
     mutating func finish(_ id: UUID, _ result: Result<String, Error>) {
@@ -41,6 +41,21 @@ struct Discussion {
         case .failure(let error): problem = error.localizedDescription
         }
         messages.removeLast()
+    }
+
+    // P-DISCAPPLY-01. Never use a model reply as permission.
+    private var consumed: UUID?
+
+    func offer(_ topic: DiscussionTopic) -> (id: UUID, action: DiscussionAction)? {
+        guard problem == nil, let reply = messages.last, reply.role == .nous,
+              reply.id != consumed, let parsed = topic.parse(reply.text) else { return nil }
+        return (reply.id, parsed.action)
+    }
+
+    mutating func consume(_ id: UUID, topic: DiscussionTopic) -> DiscussionAction? {
+        guard let current = offer(topic), current.id == id else { return nil }
+        consumed = id
+        return current.action
     }
 
     var proposal: (goal: String, audience: String)? {
@@ -63,6 +78,7 @@ struct Discussion {
 
 struct DiscussionView: View {
     let context: String
+    var topic: DiscussionTopic = .pane(.works)
     var workSummary = ""
     var onProposal: ((String, String) -> Void)?
     @EnvironmentObject private var app: AppModel
@@ -71,6 +87,9 @@ struct DiscussionView: View {
     @State private var chat = Discussion()
     @State private var question = ""
     @State private var includeWork = false
+    @State private var applying = false
+    @State private var result: String?
+    @AppStorage("detailsPanelShown") private var panelShown = true
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -79,7 +98,7 @@ struct DiscussionView: View {
                 Label("Discuss with \(app.nousName)", systemImage: "bubble.left.and.bubble.right")
                     .font(.title2.weight(.semibold))
                 Spacer()
-                Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Done") { dismiss() }.disabled(applying).keyboardShortcut(.cancelAction)
             }
             if let inference = brain.runningRecord?.inference {
                 Text("\(inference.provider.label) receives this conversation and screen guidance. Don’t share secrets. Closing clears this chat from the app.")
@@ -102,18 +121,36 @@ struct DiscussionView: View {
                 Text(problem).foregroundStyle(coral).textSelection(.enabled)
             }
             if let onProposal, chat.proposal != nil {
-                Button("Use draft") { chat.useDraft(onProposal); dismiss() }
+                Button("Apply to Work draft") { chat.useDraft(onProposal); dismiss() }
                     .buttonStyle(.borderedProminent).tint(coral)
                 Text("You can edit the goal and audience before submitting.").font(.caption)
             }
+            if let offer = chat.offer(topic) {
+                Button("Apply") { apply(offer.id) }
+                    .buttonStyle(.borderedProminent).tint(coral)
+                    .disabled(applying || brain.runningRecord == nil)
+            }
+            if !chat.waiting, chat.problem == nil, let reply = chat.messages.last,
+               topic.parse(reply.text) == nil, chat.proposal == nil {
+                Button("Prepare change for review") {
+                    question = "Prepare the change we discussed for me to review and apply. If it is unclear, ask what to change."
+                    send()
+                }
+                .disabled(!question.isEmpty || brain.runningRecord?.inference == nil)
+            }
+            if applying { ProgressView("Creating pages…") }
+            if let result { Text(result).foregroundStyle(.secondary).lineLimit(3).textSelection(.enabled) }
             composer
         }
         .padding(22)
-        .frame(width: 580, height: 560)
+        .discussionWindowSize()
+        .interactiveDismissDisabled(applying)
         .onAppear { focused = true }
         .onChange(of: brain.runningRecord) { _, _ in
             chat = Discussion()
             includeWork = false
+            result = nil
+            question = ""
         }
         .task(id: chat.pending?.id) { await answer() }
     }
@@ -124,7 +161,7 @@ struct DiscussionView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     if chat.messages.isEmpty {
                         Text(onProposal == nil
-                             ? "Ask how something works or compare options. You decide what to change."
+                             ? "Ask a question or request a change. Review the proposal, then choose Apply. You can also ask to save notes as Personal Wiki pages."
                              : "Tell me what you want to make. We can refine it together and draft a goal and audience.")
                             .foregroundStyle(.secondary)
                     }
@@ -132,7 +169,14 @@ struct DiscussionView: View {
                         VStack(alignment: .leading, spacing: 5) {
                             Text(message.role == .human ? "You" : app.nousName)
                                 .font(.headline).foregroundStyle(message.role == .human ? Color.secondary : coral)
-                            Text(message.text).textSelection(.enabled)
+                            if message.role == .nous, let parsed = topic.parse(message.text) {
+                                if !parsed.prose.isEmpty { Text(parsed.prose).textSelection(.enabled) }
+                                Text(parsed.action.preview).textSelection(.enabled)
+                                    .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+                                    .background(.quaternary, in: RoundedRectangle(cornerRadius: 10))
+                            } else {
+                                Text(message.text).textSelection(.enabled)
+                            }
                         }
                     }
                     if chat.waiting { ProgressView("Thinking…").controlSize(.small) }
@@ -147,7 +191,7 @@ struct DiscussionView: View {
     private var composer: some View {
         let text = question.trimmingCharacters(in: .whitespacesAndNewlines)
         let tooLong = ChatContext.length(text) > ChatContext.textMax
-        let disabled = brain.runningRecord?.inference == nil || chat.waiting || text.isEmpty || tooLong
+        let disabled = applying || brain.runningRecord?.inference == nil || chat.waiting || text.isEmpty || tooLong
         return VStack(alignment: .leading) {
             if tooLong { Text("Limit your message to 4,000 characters.").foregroundStyle(coral) }
             HStack(alignment: .bottom) {
@@ -161,13 +205,52 @@ struct DiscussionView: View {
     }
 
     private func send() {
-        if chat.begin(question) != nil { question = "" }
+        if chat.begin(question) != nil { question = ""; result = nil }
+    }
+
+    private func apply(_ id: UUID) {
+        guard !applying, let record = brain.runningRecord,
+              let action = chat.consume(id, topic: topic) else { return }
+        switch action {
+        case .pages(let pages):
+            applying = true
+            let api = BrainAPI(port: record.port, secret: app.secret)
+            Task {
+                defer { applying = false }
+                do {
+                    try await api.createWikiPages(pages)
+                    if brain.runningRecord == record { result = "Created \(pages.count) page(s) in Personal Wiki." }
+                } catch {
+                    if brain.runningRecord == record { result = error.localizedDescription }
+                }
+            }
+            return
+        case .open(let pane):
+            dismiss()
+            app.detail = nil
+            app.pane = pane
+            return
+        case .appearance(let value): app.settings.appearance = value
+        case .size(let value): app.settings.textSize = value
+        case .font(let value): app.settings.fontDesign = value
+        case .panel(let value): panelShown = value
+        default:
+            let edit = DiscussionEdit(topic, action)
+            app.discussionEdits.send(edit)
+            guard edit.accepted else {
+                result = "This form is unavailable or has changed. Reopen it and request a new proposal."
+                return
+            }
+            dismiss()
+            return
+        }
+        result = "Applied."
     }
 
     private func answer() async {
         guard !Task.isCancelled, let turn = chat.pending, let record = brain.runningRecord, record.inference != nil else { return }
         let api = BrainAPI(port: record.port, secret: app.secret)
-        let history = chat.history(context: context, drafting: onProposal != nil, summary: workSummary, includeWork: includeWork)
+        let history = chat.history(context: context, drafting: onProposal != nil, summary: workSummary, includeWork: includeWork, topic: topic)
         do {
             let reply = try await api.discuss(turn.text, history: history)
             chat.finish(turn.id, .success(reply))

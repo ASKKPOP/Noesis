@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { completeHandoff, handoffReturn, parseHandoff } from './handoff';
+import { completeHandoff, handoffReturn, parseHandoff, resolveHandoffParam } from './handoff';
 
 const ID = 'A'.repeat(20) + 'b9_-' + 'z'.repeat(19); // 43 base64url characters
 
@@ -26,6 +26,17 @@ describe('parseHandoff', () => {
             const id = encodeURIComponent(ID.slice(1) + bad);
             expect(parseHandoff(`?handoff=${id}`), bad).toBeNull();
         }
+    });
+});
+
+describe('resolveHandoffParam (P-HANDOFF-02)', () => {
+    it('returns the handoff id on non-system hosts', () => {
+        expect(resolveHandoffParam(`?handoff=${ID}`, false)).toBe(ID);
+    });
+
+    it('always returns null on system.<domain> hosts even with a valid handoff id', () => {
+        expect(resolveHandoffParam(`?handoff=${ID}`, true)).toBeNull();
+        expect(resolveHandoffParam(`?handoff=${ID}&next=%2Fsystem`, true)).toBeNull();
     });
 });
 

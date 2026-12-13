@@ -2473,4 +2473,29 @@ export const MIGRATIONS: Migration[] = [
         up: 'ALTER TABLE project_board_schedules ADD COLUMN endDate CHAR(10) NULL, ADD COLUMN scheduleRevision CHAR(36) NULL',
         down: 'ALTER TABLE project_board_schedules DROP COLUMN endDate, DROP COLUMN scheduleRevision',
     },
+    {
+        // P-SPONSOR-01..04: enforce single human sponsor per (grid_name, nous_did) so a second
+        // authenticated Portal user cannot hijack an already-claimed Type A Nous.
+        version: 113,
+        name: 'unique_nous_sponsor_per_grid',
+        up: 'ALTER TABLE nous_sponsors ADD UNIQUE KEY uq_nous_sponsors_grid_nous (grid_name, nous_did)',
+        down: 'ALTER TABLE nous_sponsors DROP INDEX uq_nous_sponsors_grid_nous',
+    },
+    {
+        // P-ORBITAL-01: one-time consumption ledger for settled contracts used in OrbitalObjectStore.upgradeFromContract.
+        version: 114,
+        name: 'create_orbital_object_upgrades',
+        up: `
+            CREATE TABLE IF NOT EXISTS orbital_object_upgrades (
+                contract_id      CHAR(36)    NOT NULL,
+                grid_name        VARCHAR(63) NOT NULL,
+                object_id        CHAR(36)    NOT NULL,
+                new_level        INT         NOT NULL,
+                upgraded_at_tick BIGINT      NOT NULL,
+                PRIMARY KEY (contract_id),
+                INDEX idx_object_upgrades (grid_name, object_id)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+        `,
+        down: `DROP TABLE IF EXISTS orbital_object_upgrades`,
+    },
 ];

@@ -40,15 +40,28 @@ function makeApp(boundKey: string | null | undefined, activeBrains = 0) {
     const tokens = new Map<string, unknown>();
     const brainTokenStore = { async insert(r: { brainDid: string }) { if (!tokens.has(r.brainDid)) tokens.set(r.brainDid, r); } };
     const owners: unknown[][] = [];
+    const query = async (sql: string, params: unknown[] = []) => {
+        if (/UPDATE brain_tokens SET operator_did/.test(sql)) { owners.push(params); return [{ affectedRows: 1 }, {}]; }
+        if (/COUNT\(\*\) AS cnt FROM brain_tokens/.test(sql)) return [[{ cnt: activeBrains }], {}];
+        if (/SELECT brain_did FROM brain_tokens/.test(sql)) {
+            return [Array.from({ length: activeBrains }, (_, i) => ({ brain_did: `did:noesis:active:${i}` })), {}];
+        }
+        if (/SELECT operator_did FROM brain_tokens/.test(sql)) return [[{ operator_did: null }], {}];
+        if (/status\s*=\s*'approved'/.test(sql) && boundKey !== undefined) {
+            return [[{ brain_key_x: boundKey, registrant_did: boundKey === null ? undefined : SPONSOR }], {}];
+        }
+        return [[], {}];
+    };
+    const conn = {
+        query,
+        beginTransaction: async () => {},
+        commit: async () => {},
+        rollback: async () => {},
+        release: () => {},
+    };
     const pool = {
-        query: async (sql: string, params: unknown[] = []) => {
-            if (/UPDATE brain_tokens SET operator_did/.test(sql)) { owners.push(params); return [{ affectedRows: 1 }, {}]; }
-            if (/COUNT\(\*\) AS cnt FROM brain_tokens/.test(sql)) return [[{ cnt: activeBrains }], {}];
-            if (/status\s*=\s*'approved'/.test(sql) && boundKey !== undefined) {
-                return [[{ brain_key_x: boundKey, registrant_did: boundKey === null ? undefined : SPONSOR }], {}];
-            }
-            return [[], {}];
-        },
+        query,
+        getConnection: async () => conn,
     } as unknown as Pool;
     const app = buildServer({
         clock: new WorldClock({ tickRateMs: 100_000 }), space: new SpatialMap(), logos: new LogosEngine(),

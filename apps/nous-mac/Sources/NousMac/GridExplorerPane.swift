@@ -60,6 +60,12 @@ struct GridExplorerPane: View {
                        message: "Awaiting charter. Civic services are available in Genesis.")
             }
         }
+        .discussionEdit(.pane(.gridExplorer)) {
+            guard case .section(let target) = $0 else { return false }
+            app.selectedGrid = .genesis
+            section = target
+            return true
+        }
     }
 
     private var civicSections: some View {

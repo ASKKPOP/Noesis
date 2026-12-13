@@ -4,7 +4,7 @@ name: verification
 # clean Lean build. The property-based tests run in tests.yml with each package.
 #
 # Parallelized on 2026-12-12 after the serial 120-spec + 176-file Lean run reached
-# 57m13s against the 60m timeout: TLC runs in 4 disjoint round-robin shards while
+# 57m13s against the 60m timeout: TLC runs in 8 disjoint round-robin shards while
 # Lean builds in parallel in its own job (~12–15m wall-clock total).
 on:
   pull_request:
@@ -16,7 +16,7 @@ permissions:
 
 concurrency:
   group: verification-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   tla:

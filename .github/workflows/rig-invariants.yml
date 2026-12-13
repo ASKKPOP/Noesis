@@ -1,11 +1,16 @@
 name: rig-invariants
 
 on:
-  push:
   pull_request:
+  push:
+    branches: [main]
 
 permissions:
   contents: read
+
+concurrency:
+  group: rig-invariants-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   invariants:
@@ -119,6 +124,9 @@ jobs:
 
       - name: D-WIKI-04 wiki integrity (front-matter, At-a-glance, one canonical per topic)
         run: node scripts/check-wiki.mjs
+
+      - name: Research wiki integrity (.planning/research/ — zero orphans, zero broken wikilinks)
+        run: node scripts/lint-research-wiki.mjs
 
       - name: D-SITE-04 every Portal page is reachable from the menu (no orphans, no phase tags)
         run: node scripts/check-portal-routes.mjs
