@@ -185,5 +185,6 @@ import Verification.EiaDemand
 import Verification.Discussion
 import Verification.NousEia
 import Verification.GridExplorer
+import Verification.DesktopProjects
 import Verification.GenesisStarter
 import Verification.GenesisWorkshop

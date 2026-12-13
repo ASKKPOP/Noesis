@@ -2,8 +2,9 @@ import XCTest
 @testable import NousMac
 
 final class GridProjectsTests: XCTestCase {
-    private let seed = UInt64(ProcessInfo.processInfo.environment["GRID_PROJECT_SEED"] ?? "") ?? 121205
+    private let seed = UInt64(ProcessInfo.processInfo.environment["GRID_PROJECT_SEED"] ?? "") ?? UInt64.random(in: 0...UInt64.max)
 
+    // P-DESKTOPPROJECT-01: scope every private mutation to the displayed owner and revision.
     func testP_DESKTOPPROJECT_01_scheduleOnlyPostsAnOwnersCurrentRevision() throws {
         var rng = ConnectorsTests.Gen(state: seed)
         print("GRID_PROJECT_SEED=\(seed) cases=1000")
@@ -64,6 +65,7 @@ final class GridProjectsTests: XCTestCase {
         }
     }
 
+    // P-DESKTOPPROJECT-02: invalid evidence cannot build a save payload.
     func testP_DESKTOPPROJECT_02_officialEvidenceStaysOnGridOriginAndRequiresReviewBeforeSave() throws {
         var rng = ConnectorsTests.Gen(state: seed &+ 1)
         for _ in 0..<1000 {
