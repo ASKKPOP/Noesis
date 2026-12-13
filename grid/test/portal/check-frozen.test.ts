@@ -15,7 +15,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import Fastify from 'fastify';
 import { AuditChain } from '../../src/audit/chain.js';
 import { WorldClock } from '../../src/clock/ticker.js';
-import { registerFrozenCheck } from '../../src/api/portal/check-frozen.js';
+import { registerFrozenCheck, isPortalActionRoute, normalizePortalPath } from '../../src/api/portal/check-frozen.js';
 import type { FastifyInstance } from 'fastify';
 import type { GridServices } from '../../src/api/server.js';
 
@@ -62,6 +62,21 @@ function buildTestApp(opts: {
 
     // Stub route that returns 200 if middleware passes through
     app.post(PORTAL_ACTION_URL, async (_req, reply) => {
+        return reply.send({ ok: true });
+    });
+    app.post('/api/v1/portal/community/posts', async (_req, reply) => {
+        return reply.send({ ok: true });
+    });
+    app.post('/api/v1/portal/community/posts/:id/replies', async (_req, reply) => {
+        return reply.send({ ok: true });
+    });
+    app.patch('/api/v1/portal/auth/me', async (_req, reply) => {
+        return reply.send({ ok: true });
+    });
+    app.post('/api/v1/portal/nous/spawn', async (_req, reply) => {
+        return reply.send({ ok: true });
+    });
+    app.post('/api/v1/portal/civic/apply', async (_req, reply) => {
         return reply.send({ ok: true });
     });
     app.post(SIWE_URL, async (_req, reply) => {
@@ -132,5 +147,46 @@ describe('registerFrozenCheck — portal preHandler', () => {
         const res = await app.inject({ method: 'POST', url: PORTAL_ACTION_URL });
         expect(res.statusCode).toBe(200);
         await app.close();
+    });
+
+    // ── P-FROZEN-GATE-01: query-string / fragment / trailing-slash bypass regressions ──
+
+    describe('P-FROZEN-GATE-01: query string, fragment, and trailing slash normalization', () => {
+        const BYPASS_CASES: ReadonlyArray<{ method: 'POST' | 'PATCH'; url: string; label: string }> = [
+            { method: 'POST', url: '/api/v1/portal/community/posts?x=1', label: 'POST /community/posts?x=1' },
+            { method: 'PATCH', url: '/api/v1/portal/auth/me?foo=bar', label: 'PATCH /auth/me?foo=bar' },
+            { method: 'POST', url: '/api/v1/portal/nous/spawn/?a=1', label: 'POST /nous/spawn/?a=1' },
+            { method: 'POST', url: '/api/v1/portal/civic/apply?bypass=1', label: 'POST /civic/apply?bypass=1' },
+            { method: 'POST', url: '/api/v1/portal/community/posts/42/replies?x=1', label: 'POST /community/posts/42/replies?x=1' },
+        ];
+
+        for (const { method, url, label } of BYPASS_CASES) {
+            it(`blocks frozen human on ${label} with 403 human_frozen`, async () => {
+                const app = buildTestApp({ humanDid: HUMAN_DID, flags: { frozen: 1, banned: 0 } });
+                await app.ready();
+                const res = await app.inject({ method, url });
+                expect(res.statusCode).toBe(403);
+                expect(JSON.parse(res.body)).toMatchObject({ error: 'human_frozen' });
+                await app.close();
+            });
+
+            it(`blocks banned human on ${label} with 403 human_banned`, async () => {
+                const app = buildTestApp({ humanDid: HUMAN_DID, flags: { frozen: 0, banned: 1 } });
+                await app.ready();
+                const res = await app.inject({ method, url });
+                expect(res.statusCode).toBe(403);
+                expect(JSON.parse(res.body)).toMatchObject({ error: 'human_banned' });
+                await app.close();
+            });
+        }
+
+        it('isPortalActionRoute & normalizePortalPath strip query, fragment, and trailing slashes', () => {
+            expect(normalizePortalPath('/api/v1/portal/nous/spawn///?a=1#top')).toBe('/api/v1/portal/nous/spawn');
+            expect(isPortalActionRoute('/api/v1/portal/community/posts?x=1')).toBe(true);
+            expect(isPortalActionRoute('/api/v1/portal/auth/me#section')).toBe(true);
+            expect(isPortalActionRoute('/api/v1/portal/nous/spawn/?a=1')).toBe(true);
+            expect(isPortalActionRoute('/api/v1/portal/civic/apply?bypass=1')).toBe(true);
+            expect(isPortalActionRoute('/api/v1/portal/auth/verify?x=1')).toBe(false);
+        });
     });
 });
