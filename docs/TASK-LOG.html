@@ -52,6 +52,22 @@
 <body>
 <div class="wrap">
 <section>
+  <h2>13 December 2026 &middot; Wave-F3 Grid Audit Privacy, Hash-Chain Integrity, Relationship Tick Safety, Project Boards &amp; Logos Law Validation</h2>
+  <p>Class A (correctness-critical, 10 seeds). Triple-Verified <code>visitor-audit-trail.ts</code>, <code>audit-firehose.ts</code>, <code>audit-drift-alerts.ts</code>, <code>AuditChain.stableStringify</code>, <code>NousRunner</code> <code>direct_message</code>, <code>AuditReconcile</code>, <code>RelationshipListener</code> / <code>RelationshipStorage</code>, <code>project-boards.ts</code>, <code>LogosEngine</code> / <code>law-shape.ts</code> / <code>governance-laws.ts</code>, and <code>LoreQuotaTracker</code> across <code>P-AUDITPRIV-01..02</code>, <code>P-AUDITCHAIN-01..02</code>, <code>P-REL-TICK-01</code>, <code>P-PROJBOARD-01..02</code>, and <code>P-LOGOS-01..02</code>.</p>
+  <table><thead><tr><th>Property</th><th>TLC bounds and states</th><th>Lean theorem</th><th>Generated cases &times; seeds</th><th>V-6 mutation caught</th></tr></thead><tbody>
+    <tr><td>P-AUDITPRIV-01</td><td rowspan="9"><code>MaxSteps = 3</code>, <code>chainIds = {1,2,3}</code>, epochs <code>{0,1,2}</code>, revisions <code>{5,250}</code>, stuttering <code>Done</code> (no <code>-deadlock</code>). 1,283,938 generated, 100,917 distinct states, depth 4 in each of 2 runs.</td><td><code>priv_full_iff</code>, <code>priv_hidden_unlisted</code>, <code>priv_drift_iff</code></td><td>1,000 &times; 10 seeds (20261213&ndash;20261222)</td><td rowspan="9">TLC: omitting <code>~frozen</code> in <code>AuditPrivStep</code> violated <code>InvAuditPriv01</code> at depth 1 (exit 12). Lean: returning <code>true</code> on unknown tier in <code>evalRepAbove</code> failed <code>logos_rep_unknown</code> (exit 1). fast-check: caught over-deep <code>not</code> negation inversion (<code>!false === true</code> at depth 33) in <code>LogosEngine.evaluateCondition</code> on seed 20261213 (fixed via root <code>withinConditionDepth</code> guard). All mutations reverted cleanly.</td></tr>
+    <tr><td>P-AUDITPRIV-02</td><td><code>priv_frozen_not_full</code>, <code>priv_fh_frozen</code></td><td>1,000 &times; 10 seeds + live WS 4403 &amp; D-SEC-06 regression</td></tr>
+    <tr><td>P-AUDITCHAIN-01</td><td><code>chain_undef_eq</code></td><td>1,000 &times; 10 seeds (stringify round-trip + DM target guard)</td></tr>
+    <tr><td>P-AUDITCHAIN-02</td><td><code>chain_gap_pos</code></td><td>1,000 &times; 10 seeds (interior + tail gap replay)</td></tr>
+    <tr><td>P-REL-TICK-01</td><td><code>rel_tick_fallback</code>, <code>rel_tick_preserves</code>, <code>rel_snap_nonneg</code></td><td>1,000 stateful sequences &times; 10 seeds + snapshot clamp regression</td></tr>
+    <tr><td>P-PROJBOARD-01</td><td><code>board_brain_iff</code></td><td>HTTP transactional regressions &times; 10 seeds</td></tr>
+    <tr><td>P-PROJBOARD-02</td><td><code>board_no_idor</code>, <code>board_rev_cap</code></td><td>1,000 &times; 10 seeds + substring-IDOR &amp; corrupt-row HTTP regressions</td></tr>
+    <tr><td>P-LOGOS-01</td><td><code>logos_enact_iff</code></td><td>1,000 &times; 10 seeds + operator CRUD 400 regressions</td></tr>
+    <tr><td>P-LOGOS-02</td><td><code>logos_rep_unknown</code>, <code>lore_prune_old</code></td><td>1,000 &times; 10 seeds (unknown tiers + monotonic epoch pruning)</td></tr>
+  </tbody></table>
+  <p>Lean 4 built twice cleanly (<code>1,522</code> headline theorems total, +16 new in <code>Verification.WaveF3GridIntegrity</code>, standard axioms only). All 10 seeds passed across 13 property &amp; integration tests.</p>
+</section>
+<section>
   <h2>13 December 2026 · Civic Duty Standing, Dual-Rail Settlement &amp; Access Gate</h2>
   <p>Class A (correctness-critical, 10 seeds). Triple-verified <code>CivicDueStore</code>, <code>civicDutyDenies</code> / <code>CIVIC_DUTY_OPEN_ROUTES</code>, and <code>civic-due-driver</code> across <code>P-CIVICDUTY-01..06</code> (D-MONEY-08, D-MONEY-10, D-V3-36).</p>
   <table><thead><tr><th>Property</th><th>TLC bounds and states</th><th>Lean theorem</th><th>Generated cases &times; seeds</th><th>Mutation caught</th></tr></thead><tbody>

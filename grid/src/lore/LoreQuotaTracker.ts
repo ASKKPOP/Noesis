@@ -25,6 +25,10 @@ export class LoreQuotaTracker {
         if (!epochs) {
             epochs = new Map<number, number>();
             this.counts.set(nousDid, epochs);
+        } else {
+            for (const e of epochs.keys()) {
+                if (e < epoch) epochs.delete(e);
+            }
         }
         const current = epochs.get(epoch) ?? 0;
         if (current >= this.k) {
