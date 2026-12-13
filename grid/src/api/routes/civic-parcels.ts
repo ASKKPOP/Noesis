@@ -592,18 +592,25 @@ export function registerCivicParcelRoutes(app: FastifyInstance, services: GridSe
             const guarded = requireCivicWriter(req, reply, services);
             if (!guarded) return reply;
             const { parcelRegistry, buyerDid } = guarded;
+            if (services.shops) parcelRegistry.attachShopRegistry(services.shops);
             const addr = req.params.id;
             const body = (req.body ?? {}) as Record<string, unknown>;
             const shopId = body['shop_id'];
             if (typeof shopId !== 'string' || shopId.length === 0) {
                 return reply.code(400).send({ error: 'invalid_shop_id' });
             }
+            if (!services.shops && shopId !== buyerDid) {
+                return reply.code(403).send({ error: 'not_shop_owner' });
+            }
             const result = parcelRegistry.bindShop(addr, shopId, buyerDid);
             if (!result.ok) {
                 if (result.reason === 'not_owner') return reply.code(403).send({ error: 'not_owner' });
+                if (result.reason === 'not_shop_owner') return reply.code(403).send({ error: 'not_shop_owner' });
+                if (result.reason === 'shop_not_found') return reply.code(404).send({ error: 'shop_not_found' });
                 // A non-shop structure is a 422 (D-60-03 — bind requires structure type shop).
                 return reply.code(422).send({ error: 'structure_not_shop' });
             }
+            await guarded.store.persistBoundShop?.(addr, result.parcel.structure?.boundShopId ?? null);
             await guarded.store.persistBuild(result.parcel);
             return reply.code(200).send({ bound: true, parcel_id: addr, shop_id: shopId });
         },
@@ -616,6 +623,7 @@ export function registerCivicParcelRoutes(app: FastifyInstance, services: GridSe
             const guarded = requireCivicWriter(req, reply, services);
             if (!guarded) return reply;
             const { parcelRegistry, buyerDid } = guarded;
+            if (services.shops) parcelRegistry.attachShopRegistry(services.shops);
             const addr = req.params.id;
             const tick = currentTick(services);
             const result = parcelRegistry.unbindShop(addr, buyerDid, tick);
@@ -623,6 +631,7 @@ export function registerCivicParcelRoutes(app: FastifyInstance, services: GridSe
                 if (result.reason === 'not_owner') return reply.code(403).send({ error: 'not_owner' });
                 return reply.code(422).send({ error: 'structure_not_shop' });
             }
+            await guarded.store.persistBoundShop?.(addr, result.parcel.structure?.boundShopId ?? null);
             await guarded.store.persistBuild(result.parcel);
             return reply.code(200).send({ unbound: true, parcel_id: addr, severance_state: result.severanceState });
         },

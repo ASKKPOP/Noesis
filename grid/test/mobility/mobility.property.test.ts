@@ -134,23 +134,25 @@ function makeInMemoryMobilityPool() {
         if (norm.startsWith("UPDATE mobility_records SET status = 'adopted'")) {
             const [adopter, tick, g, n] = params as [string, number, string, string];
             const row = mobility.get(mobKey(g, n));
-            if (row) {
+            if (row && (!norm.includes("status = 'adoption_pending'") || row.status === 'adoption_pending')) {
                 row.status = 'adopted';
                 row.adopted_by_human_did = adopter;
                 row.resolved_tick = tick;
+                return [{ affectedRows: 1 } as unknown as RowDataPacket[], {}];
             }
-            return [[], {}];
+            return [{ affectedRows: 0 } as unknown as RowDataPacket[], {}];
         }
 
         // mobility_records UPDATE status = 'converted'
         if (norm.startsWith("UPDATE mobility_records SET status = 'converted'")) {
             const [tick, g, n] = params as [number, string, string];
             const row = mobility.get(mobKey(g, n));
-            if (row) {
+            if (row && (!norm.includes("status = 'adoption_pending'") || row.status === 'adoption_pending')) {
                 row.status = 'converted';
                 row.resolved_tick = tick;
+                return [{ affectedRows: 1 } as unknown as RowDataPacket[], {}];
             }
-            return [[], {}];
+            return [{ affectedRows: 0 } as unknown as RowDataPacket[], {}];
         }
 
         // nous_sponsors INSERT
@@ -201,6 +203,14 @@ function makeInMemoryMobilityPool() {
                 .filter((r) => r.grid_name === g && r.human_did === h)
                 .map((r) => ({ nous_did: r.nous_did } as RowDataPacket));
             return [found, {}];
+        }
+
+        // type_b_registry / nous_registrations / brain_tokens guard reads + brain_tokens operator_did updates
+        if (norm.includes('FROM type_b_registry') || norm.includes('FROM nous_registrations') || norm.includes('FROM brain_tokens')) {
+            return [[], {}];
+        }
+        if (norm.startsWith('UPDATE brain_tokens SET operator_did')) {
+            return [{ affectedRows: 0 } as unknown as RowDataPacket[], {}];
         }
 
         throw new Error(`Unexpected SQL in mobility test pool: ${norm}`);

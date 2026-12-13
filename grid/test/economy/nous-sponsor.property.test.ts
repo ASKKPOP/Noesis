@@ -117,6 +117,9 @@ function createTransactionalSponsorPool(opts?: { simulateRaceOnce?: boolean }): 
             const existing = state.get(k(String(params[0]), String(params[2])));
             return [existing && existing.human_did === String(params[1]) ? [{ '1': 1 }] : [], {}];
         }
+        if (/FROM (mobility_records|type_b_registry|nous_registrations|brain_tokens)/i.test(sql)) {
+            return [[], {}];
+        }
         throw new Error(`Unsupported SQL in property test pool: ${sql}`);
     };
 

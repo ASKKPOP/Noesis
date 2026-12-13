@@ -47,6 +47,9 @@ export async function registerOperatorMeBrainsRoute(
                     limit: claim.limit,
                 });
             }
+            if (claim.reason === 'type_b_forbidden' || claim.reason === 'not_brain_sponsor') {
+                return reply.code(403).send({ error: claim.reason, brain_did: brainDid });
+            }
             return reply.code(409).send({ error: 'already_claimed', brain_did: brainDid });
         }
 

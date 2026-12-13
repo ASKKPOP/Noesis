@@ -17,6 +17,7 @@ import type { PortalIdentityService } from '../portal-identity/types.js';
 import { createPortalIdentityService } from '../portal-identity/standing.js';
 import type { BorderDeps } from './border-deps.js';
 import { NO_OTHER_GRID_CONFIRMER, type ForeignConfirmer } from './foreign.js';
+import { verifyDetached } from '../crypto/suite.js';
 import { ChallengeStore, ReplayGuard, challengeMessage, verifyEd25519 } from './challenge.js';
 import { InMemoryPassStore, MySqlPassStore, type PassStore } from './pass-store.js';
 import { createPassService, type PassService } from './pass.js';
@@ -160,8 +161,15 @@ export function createImmigration(o: ImmigrationOptions): Immigration {
                     if (!bts) return false;
                     if (await bts.isRevoked(did)) return false;
                     const rec = await bts.getByDid(did);
-                    if (!rec) return false;
-                    return verifyEd25519(rec.publicKeyJwk, challengeMessage(grid, did, nonce), sig);
+                    if (!rec || rec.revoked) return false;
+                    // D-SEC-13 (P-BORDERPQ-01): pre-bind lockout while PQ thumbprint is pinned.
+                    if (rec.pqPublicKeyJwk == null && typeof rec.pqRebindKid === 'string') return false;
+                    const msg = challengeMessage(grid, did, nonce);
+                    // D-PQC-06 (P-BORDERPQ-01): once PQ key is bound, refuse classical downgrade.
+                    if (rec.pqPublicKeyJwk != null) {
+                        return verifyDetached('brain-token', rec.pqPublicKeyJwk, msg, sig);
+                    }
+                    return verifyEd25519(rec.publicKeyJwk, msg, sig);
                 },
                 issuePass: (d, g) => passes.issuePass(d, g),
                 audit: o.audit,
