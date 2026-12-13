@@ -2,7 +2,7 @@
 /**
  * scripts/check-gates-wired.mjs
  *
- * Every scripts/check-*.mjs gate must be run by a CI workflow.
+ * Every scripts/check-*.mjs and scripts/lint-*.mjs gate must be run by a CI workflow.
  *
  * Found 2026-11-22: 13 of 29 gates were run by no workflow (9 only under the
  * root `npm test` pretest chain, 4 nowhere), so a gate could be written,
@@ -20,7 +20,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const WORKFLOWS = join(ROOT, '.github', 'workflows');
 
 const gates = readdirSync(join(ROOT, 'scripts'))
-    .filter((f) => /^check-.*\.mjs$/.test(f))
+    .filter((f) => /^(?:check|lint)-.*\.mjs$/.test(f))
     .sort();
 
 const runLines = readdirSync(WORKFLOWS)
@@ -32,7 +32,7 @@ const runLines = readdirSync(WORKFLOWS)
 const unwired = gates.filter((g) => !runLines.includes(`scripts/${g}`));
 
 if (unwired.length === 0) {
-    console.log(`[check-gates-wired] OK — all ${gates.length} scripts/check-*.mjs gates are run by a CI workflow.`);
+    console.log(`[check-gates-wired] OK — all ${gates.length} scripts/(check|lint)-*.mjs gates are run by a CI workflow.`);
     process.exit(0);
 }
 

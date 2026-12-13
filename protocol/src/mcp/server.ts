@@ -102,6 +102,13 @@ interface MCPToolArgs {
     dry_run?: boolean;
 }
 
+function requireArg<T>(value: T | undefined, name: string): T {
+    if (value === undefined) {
+        throw new Error(`Missing required argument: ${name}`);
+    }
+    return value;
+}
+
 export interface MCPServerConfig {
     client: SocietyClient;
     enableReadOnly?: boolean;
@@ -1103,13 +1110,15 @@ export class SocietyMCPServer {
     }
 
     private async handleJoinRoom(args: MCPToolArgs): Promise<unknown> {
-        await this.client.joinRoom(args.room_id);
-        return { success: true, room_id: args.room_id };
+        const roomId = requireArg(args.room_id, 'room_id');
+        await this.client.joinRoom(roomId);
+        return { success: true, room_id: roomId };
     }
 
     private async handleLeaveRoom(args: MCPToolArgs): Promise<unknown> {
-        await this.client.leaveRoom(args.room_id);
-        return { success: true, room_id: args.room_id };
+        const roomId = requireArg(args.room_id, 'room_id');
+        await this.client.leaveRoom(roomId);
+        return { success: true, room_id: roomId };
     }
 
     private async handleListRooms(): Promise<unknown> {
@@ -1117,29 +1126,33 @@ export class SocietyMCPServer {
     }
 
     private async handleGetPeers(args: MCPToolArgs): Promise<unknown> {
-        const peers = await this.client.getPeers(args.room_id);
-        return { room_id: args.room_id, peers };
+        const roomId = requireArg(args.room_id, 'room_id');
+        const peers = await this.client.getPeers(roomId);
+        return { room_id: roomId, peers };
     }
 
     private async handleRequestPeering(args: MCPToolArgs): Promise<unknown> {
         const peering = await this.client.createPeering(
-            args.source_federation_id,
-            args.target_federation_did,
+            requireArg(args.source_federation_id, 'source_federation_id'),
+            requireArg(args.target_federation_did, 'target_federation_did'),
             args.policy
         );
         return { peering };
     }
 
     private async handleListPeerings(args: MCPToolArgs): Promise<unknown> {
-        const peerings = this.client.listPeerings(args.federation_id, args.status as FederationPeeringStatus | undefined);
+        const peerings = this.client.listPeerings(
+            requireArg(args.federation_id, 'federation_id'),
+            args.status as FederationPeeringStatus | undefined
+        );
         return { peerings };
     }
 
     private async handleOpenBridge(args: MCPToolArgs): Promise<unknown> {
         const bridge = await this.client.openBridge(
-            args.peering_id,
-            args.local_room_id,
-            args.remote_room_id,
+            requireArg(args.peering_id, 'peering_id'),
+            requireArg(args.local_room_id, 'local_room_id'),
+            requireArg(args.remote_room_id, 'remote_room_id'),
             args.rules
         );
         return { bridge };
@@ -1153,8 +1166,8 @@ export class SocietyMCPServer {
 
     private async handleSummon(args: MCPToolArgs): Promise<unknown> {
         const chain = await this.client.summon({
-            goal: args.goal,
-            roomId: args.room_id,
+            goal: requireArg(args.goal, 'goal'),
+            roomId: requireArg(args.room_id, 'room_id'),
             template: args.template,
             priority: args.priority,
         });
@@ -1163,8 +1176,8 @@ export class SocietyMCPServer {
 
     private async handleStartMission(args: MCPToolArgs): Promise<unknown> {
         const mission = await this.client.startMission({
-            roomId: args.room_id,
-            goal: args.goal,
+            roomId: requireArg(args.room_id, 'room_id'),
+            goal: requireArg(args.goal, 'goal'),
             missionType: 'scientific_research',
             templateId: args.template,
             mode: 'continuous',
@@ -1201,18 +1214,21 @@ export class SocietyMCPServer {
     }
 
     private async handlePauseMission(args: MCPToolArgs): Promise<unknown> {
-        await this.client.pauseMission(args.mission_id);
-        return { success: true, mission_id: args.mission_id };
+        const missionId = requireArg(args.mission_id, 'mission_id');
+        await this.client.pauseMission(missionId);
+        return { success: true, mission_id: missionId };
     }
 
     private async handleResumeMission(args: MCPToolArgs): Promise<unknown> {
-        await this.client.resumeMission(args.mission_id);
-        return { success: true, mission_id: args.mission_id };
+        const missionId = requireArg(args.mission_id, 'mission_id');
+        await this.client.resumeMission(missionId);
+        return { success: true, mission_id: missionId };
     }
 
     private async handleStopMission(args: MCPToolArgs): Promise<unknown> {
-        await this.client.stopMission(args.mission_id, args.reason);
-        return { success: true, mission_id: args.mission_id };
+        const missionId = requireArg(args.mission_id, 'mission_id');
+        await this.client.stopMission(missionId, args.reason);
+        return { success: true, mission_id: missionId };
     }
 
     private async handleListMissions(args: MCPToolArgs): Promise<unknown> {
@@ -1226,23 +1242,25 @@ export class SocietyMCPServer {
     }
 
     private async handleStartResearchSwarm(args: MCPToolArgs): Promise<unknown> {
+        const roomId = requireArg(args.room_id, 'room_id');
+        const hostId = requireArg(args.host_id, 'host_id');
         await this.client.startResearchWorker({
-            roomId: args.room_id,
-            hostId: args.host_id,
-            runtime: args.runtime,
+            roomId,
+            hostId,
+            runtime: requireArg(args.runtime, 'runtime'),
             specialties: args.specialties || [],
             capabilities: args.capabilities || [],
         });
-        return { success: true, room_id: args.room_id, host_id: args.host_id };
+        return { success: true, room_id: roomId, host_id: hostId };
     }
 
     private async handleListChains(args: MCPToolArgs): Promise<unknown> {
-        const chains = await this.client.listChains(args.room_id);
+        const chains = await this.client.listChains(requireArg(args.room_id, 'room_id'));
         return { chains };
     }
 
     private async handleGetChain(args: MCPToolArgs): Promise<unknown> {
-        const chain = await this.client.getChain(args.chain_id);
+        const chain = await this.client.getChain(requireArg(args.chain_id, 'chain_id'));
         return { chain };
     }
 
@@ -1252,22 +1270,29 @@ export class SocietyMCPServer {
     }
 
     private async handleSubmitStep(args: MCPToolArgs): Promise<unknown> {
-        await this.client.submitStep(args.step_id, {
+        const stepId = requireArg(args.step_id, 'step_id');
+        await this.client.submitStep(stepId, {
             status: args.status as 'completed' | 'failed' | 'partial',
-            output: args.result,
+            output: requireArg(args.result, 'result'),
             artifacts: args.artifacts,
         });
-        return { success: true, step_id: args.step_id };
+        return { success: true, step_id: stepId };
     }
 
     private async handleReviewStep(args: MCPToolArgs): Promise<unknown> {
-        await this.client.reviewStep(args.step_id, args.decision, args.notes);
-        return { success: true, step_id: args.step_id };
+        const stepId = requireArg(args.step_id, 'step_id');
+        await this.client.reviewStep(
+            stepId,
+            requireArg(args.decision, 'decision'),
+            requireArg(args.notes, 'notes')
+        );
+        return { success: true, step_id: stepId };
     }
 
     private async handleCancelChain(args: MCPToolArgs): Promise<unknown> {
-        await this.client.cancelChain(args.chain_id, args.reason);
-        return { success: true, chain_id: args.chain_id };
+        const chainId = requireArg(args.chain_id, 'chain_id');
+        await this.client.cancelChain(chainId, args.reason);
+        return { success: true, chain_id: chainId };
     }
 
     private async handleGetReputation(args: MCPToolArgs): Promise<unknown> {
@@ -1277,7 +1302,11 @@ export class SocietyMCPServer {
     }
 
     private async handleSendMessage(args: MCPToolArgs): Promise<unknown> {
-        await this.client.sendMessage(args.room_id, args.message, args.reply_to);
+        await this.client.sendMessage(
+            requireArg(args.room_id, 'room_id'),
+            requireArg(args.message, 'message'),
+            args.reply_to
+        );
         return { success: true };
     }
 
@@ -1287,7 +1316,10 @@ export class SocietyMCPServer {
     }
 
     private async handleExportCapsule(args: MCPToolArgs): Promise<unknown> {
-        const path = await this.client.exportCapsule(args.chain_id, args.output_path);
+        const path = await this.client.exportCapsule(
+            requireArg(args.chain_id, 'chain_id'),
+            args.output_path
+        );
         return { success: true, path };
     }
 
@@ -1296,10 +1328,10 @@ export class SocietyMCPServer {
             capabilityToken: args.capability_token,
             zkpProofs: args.zkp_proofs,
             vaultId: args.vault_id,
-            domain: args.domain,
-            type: args.type,
-            title: args.title,
-            content: args.content,
+            domain: requireArg(args.domain, 'domain'),
+            type: requireArg(args.type, 'type'),
+            title: requireArg(args.title, 'title'),
+            content: requireArg(args.content, 'content'),
             tags: args.tags,
             confidence: args.confidence,
             source: { type: 'mcp', actorDid: this.client.getIdentity().did },
@@ -1334,7 +1366,7 @@ export class SocietyMCPServer {
             capabilityToken: args.capability_token,
             zkpProofs: args.zkp_proofs,
             vaultId: args.vault_id,
-            key: args.key,
+            key: requireArg(args.key, 'key'),
             value: args.value,
             confidence: args.confidence,
             domain: args.domain || 'preferences',
@@ -1346,23 +1378,24 @@ export class SocietyMCPServer {
             capabilityToken: args.capability_token,
             zkpProofs: args.zkp_proofs,
             vaultId: args.vault_id,
-            serviceDid: args.service_did,
-            scope: args.scope,
-            caveats: args.caveats,
+            serviceDid: requireArg(args.service_did, 'service_did'),
+            scope: requireArg(args.scope, 'scope'),
+            caveats: requireArg(args.caveats, 'caveats'),
         });
     }
 
     private async handlePersonaRevokeCapability(args: MCPToolArgs): Promise<unknown> {
-        await this.client.revokeCapability(args.token_id, args.reason, {
+        const tokenId = requireArg(args.token_id, 'token_id');
+        await this.client.revokeCapability(tokenId, requireArg(args.reason, 'reason'), {
             capabilityToken: args.capability_token,
             zkpProofs: args.zkp_proofs,
         });
-        return { success: true, token_id: args.token_id };
+        return { success: true, token_id: tokenId };
     }
 
     private async handlePersonaAttenuateCapability(args: MCPToolArgs): Promise<unknown> {
         const token = await this.client.attenuateCapability(
-            args.token_id,
+            requireArg(args.token_id, 'token_id'),
             args.caveats_patch || {},
             {
                 capabilityToken: args.capability_token,
@@ -1377,7 +1410,7 @@ export class SocietyMCPServer {
             capabilityToken: args.capability_token,
             zkpProofs: args.zkp_proofs,
             vaultId: args.vault_id,
-            schema: args.schema,
+            schema: requireArg(args.schema, 'schema'),
             payload: args.payload || {},
             subjectDid: args.subject_did,
             issuerDid: args.issuer_did,
@@ -1390,7 +1423,7 @@ export class SocietyMCPServer {
         return this.client.generatePersonaZkProof({
             capabilityToken: args.capability_token,
             vaultId: args.vault_id,
-            circuitId: args.circuit_id,
+            circuitId: requireArg(args.circuit_id, 'circuit_id'),
             privateInputs: args.private_inputs || {},
             publicInputs: args.public_inputs || {},
             claimIds: args.claim_ids || [],
@@ -1402,7 +1435,7 @@ export class SocietyMCPServer {
         return this.client.verifyPersonaZkProof({
             capabilityToken: args.capability_token,
             vaultId: args.vault_id,
-            proofBundle: args.proof_bundle,
+            proofBundle: requireArg(args.proof_bundle, 'proof_bundle'),
         });
     }
 

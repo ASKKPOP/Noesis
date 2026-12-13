@@ -52,8 +52,8 @@ one exists.
 | Allowlist baseline re-pin (memory) | ✅ `check-relationship-graph-deps` checks `scripts/broadcast-allowlist-snapshot.json` member set (2026-12-12) | — |
 | nginx force-recreate after deploy (memory) | ✅ `deploy.sh` runs `docker compose … up -d --no-deps --force-recreate nginx` + `check-deploy-script` (2026-12-12) | — |
 | Deploy never includes nous-* (memory) | ✅ `deploy.sh` refuses `steward` and refuses `nous-*` without `NOESIS_ALLOW_NOUS_DEPLOY=1` + remote `BRAIN_HTTP_SECRET` (`check-deploy-script`, 2026-12-12) | — |
-| Wiki updated with every task (memory) | ⚠️ `check-wiki` checks page integrity, not coverage | Gate: a change to a `src/` subsystem must touch its wiki page or say why not |
-| Copied anti-patterns (new) | ✅ **`check-ratchet` (2026-11-23)** + **ESLint 9 flat configs across `grid`, `protocol` & `dashboard` in CI (2026-12-12)** | Lower the baselines as the cleanup lands |
+| Wiki updated with every task (memory) | ✅ `check-wiki` (`ENFORCED = true`) + `lint-research-wiki` (zero orphans / zero broken wikilinks) enforced in CI (2026-12-13) | Coverage gate (touched `src/` subsystem → wiki page) remains optional |
+| Copied anti-patterns (new) | ✅ **`check-ratchet` (2026-11-23)** + **ESLint 9 flat configs across `grid`, `protocol` & `dashboard` in CI (2026-12-12)** + **`protocol` true `strict: true`, `dashboard` `next typegen + tsc + build`, `cli` build & `protocol` `test/human` + `test/ousia` in CI (2026-12-13)** | Lower remaining `react-use-effect` and `ui-timer` baselines as cleanup lands |
 | Brain undefined names / dead code (new) | ✅ **ruff in CI (2026-11-23)** + **`check_mypy_ratchet.py` in CI at `0` errors across 183 files (2026-12-12)** | — |
 
 ## Applied 2026-11-23 (Potato rule 7: block new occurrences first, clean up second)
