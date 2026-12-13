@@ -52,6 +52,16 @@
 <body>
 <div class="wrap">
 <section>
+  <h2>12 December 2026 · Playable Genesis workshop prototype</h2>
+  <p>Class A. Visitors can turn the three mirrors of an original browser puzzle, see the reflected beam and reset for replay. A text board and native buttons provide the same gameplay without the 3D preview.</p>
+  <table>
+    <thead><tr><th>Property</th><th>TLC bounds and states per run</th><th>Lean theorems</th><th>Cases × seeds</th><th>Isolated faults detected</th></tr></thead>
+    <tbody><tr><td>P-WORKSHOP-01</td><td>7 × 6 board, eight layouts, 12 steps. 33 generated, 8 distinct, depth 4.</td><td>beam_terminates, lamp_iff_winning_layout, turn_twice, reset_opening, winning_layout_reachable, near_miss_exits</td><td>1,000 × 2 per property</td><td>Incorrect backslash reflection and turning the wrong mirror</td></tr></tbody>
+  </table>
+  <p>TLC and Lean passed twice. Generated tests used seeds 74101 and 74102. The actual UI test solves, resets and replays. First-goal drafts also gained an explicit copy action that preserves the same Markdown and source.</p>
+</section>
+
+<section>
   <h2>12 December 2026 · First-goal drafts and entry guide</h2>
   <p>Class A. Visitors choose among five Genesis plans, edit a private draft and download it with its schedule and source. The public entry guide links to the three existing paths for visits, citizenship and Nous registration.</p>
   <table>

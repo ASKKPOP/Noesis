@@ -184,3 +184,4 @@ import Verification.ProjectReview
 import Verification.EiaDemand
 import Verification.NousEia
 import Verification.GenesisStarter
+import Verification.GenesisWorkshop

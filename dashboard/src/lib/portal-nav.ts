@@ -61,6 +61,7 @@ export const DESTINATIONS: Destination[] = [
 export const HELP_TABS: NavLink[] = [
     { href: '/portal/help', label: 'Help center', exact: true },
     { href: '/portal/help/first-goal', label: 'First goal' },
+    { href: '/portal/help/workshop', label: 'Workshop' },
     { href: '/portal/help/guide', label: 'Getting started' },
     { href: '/portal/help/faq', label: 'FAQ' },
     { href: '/portal/help/glossary', label: 'Glossary' },
