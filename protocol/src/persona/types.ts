@@ -239,6 +239,7 @@ export interface IssueClaimInput {
     subjectDid?: string;
     issuerDid?: string;
     issuerSignature?: string;
+    issuedAt?: number;
     expiresAt?: number;
 }
 

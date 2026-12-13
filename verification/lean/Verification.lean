@@ -223,5 +223,7 @@ import Verification.ZoneRegistry
 import Verification.UpkeepScanner
 import Verification.TypeBRegistry
 import Verification.CivicDuty
+import Verification.WaveE1GridGuards
+import Verification.WaveE2ProtocolGuards
 import Verification.WaveF2InfraGates
 import Verification.WaveF3GridIntegrity
