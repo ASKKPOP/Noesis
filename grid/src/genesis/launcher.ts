@@ -33,6 +33,7 @@ import { SdpInboxStore } from '../p2p/sdp-inbox-store.js';
 import type { P2PService } from '../p2p/types.js';
 import { checkSettlementTimeouts } from '../marketplace/settlement-timeout.js';
 import { onUpkeepTick, type UpkeepScannerDeps } from '../civic/upkeep-scanner.js';
+import { logger } from '../util/logger.js';
 import { runDutyCycle } from '../economy/civic-due-driver.js';
 
 /**
@@ -633,7 +634,17 @@ export class GenesisLauncher {
                 const svc = this._presenceService;
                 if (svc === undefined) return;
                 void svc.runEscalationCheck(new Date(), this.clock.currentTick)
-                    .catch(() => {});
+                    .catch((err: unknown) => {
+                        logger.warn(
+                            {
+                                event: 'presence_escalation_check_failed',
+                                grid_name: this.gridName,
+                                tick: this.clock.currentTick,
+                                error_message: err instanceof Error ? err.message : String(err),
+                            },
+                            'presence escalation check failed',
+                        );
+                    });
             }, ESCALATION_MS);
         }
 
@@ -658,8 +669,16 @@ export class GenesisLauncher {
             const tick = this.clock.currentTick;
             if (!pool) return;
             void checkSettlementTimeouts(pool, this.audit, tick, this.gridName)
-                .catch(() => {
-                    // Swallow settlement-timeout errors — non-fatal; loop continues next interval.
+                .catch((err: unknown) => {
+                    logger.warn(
+                        {
+                            event: 'settlement_timeout_sweep_failed',
+                            grid_name: this.gridName,
+                            tick,
+                            error_message: err instanceof Error ? err.message : String(err),
+                        },
+                        'settlement timeout sweep failed; loop continues next interval',
+                    );
                 });
         }, 1_000);
     }

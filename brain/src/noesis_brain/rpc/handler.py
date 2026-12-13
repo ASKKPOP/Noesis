@@ -624,8 +624,8 @@ class BrainHandler:
             import asyncio as _asyncio
 
             async def _fire_message_actions(
-                client: "Any" = self._grid_wire_client,
-                acts: list[dict[str, Any]] = list(result_actions),
+                client: "Any",
+                acts: list[dict[str, Any]],
             ) -> None:
                 try:
                     # post_actions returns None and logs a rejection, or queues the actions, itself.
@@ -633,7 +633,7 @@ class BrainHandler:
                 except Exception as exc:
                     log.exception("[Brain] grid_wire on_message post_actions raised: %s", exc)
 
-            _asyncio.create_task(_fire_message_actions())
+            _asyncio.create_task(_fire_message_actions(self._grid_wire_client, list(result_actions)))
 
         return result_actions
 
@@ -3080,9 +3080,9 @@ class BrainHandler:
             import asyncio as _asyncio
 
             async def _fire_and_forward(
-                client: "Any" = self._grid_wire_client,
-                acts: list[dict[str, Any]] = list(actions),
-                t: int = int(params.get("tick", 0)),
+                client: "Any",
+                acts: list[dict[str, Any]],
+                t: int,
             ) -> None:
                 try:
                     # post_actions returns None and logs a rejection, or queues the actions, itself.
@@ -3090,7 +3090,9 @@ class BrainHandler:
                 except Exception as exc:
                     log.exception("[Brain] grid_wire post_actions raised: %s", exc)
 
-            _asyncio.create_task(_fire_and_forward())
+            _asyncio.create_task(
+                _fire_and_forward(self._grid_wire_client, list(actions), int(params.get("tick", 0)))
+            )
 
         return actions
 
