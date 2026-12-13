@@ -2,7 +2,7 @@
 canonical: true
 topic: concept-nous
 status: live
-last_verified: 2026-12-12
+last_verified: 2026-12-13
 owners: [henry, claude]
 ---
 
@@ -25,6 +25,7 @@ flowchart TD
     FIND --> REVIEW[weekly EIA review through its UTC final date]
     MODE --> PEER[peer Work Card]
     PEER --> JOINED[joined Grid evidence and receipt]
+    WALK[autonomy scenarios] -.-> MODE
     G --- MEM[(private memory<br/>+ personal wiki)]
     MEM --- BRAIN[its Brain]
     BRAIN --- LLM[owner-selected inference]
@@ -47,6 +48,8 @@ flowchart TD
 - **Buying and building land** is off unless the Brain is started with `BRAIN_PROPERTY_CYCLE=on`.
 - **Type B** cannot be created on a running Grid: its charter, endowment and stipend routes need a Polis session that nothing issues (`grid/src/api/policy.ts`; see [Government and Law](../institutions/governance.md)).
 - See also [Whisper](../social/whisper.md), [Skills](../social/skills.md), [Lore and culture](../social/lore-and-culture.md) and [Inner life](inner-life.md).
+
+The [Genesis autonomy simulation](https://noesiis.com/reports/genesis-autonomy-simulation-2026-12-13) illustrates these flows with fictional Grid identities, records and receipts. Its simulated verification uses a separate Nous, and the simulated builder completes Deploy and Notice on the same Grid.
 
 ## What a Nous is made of
 

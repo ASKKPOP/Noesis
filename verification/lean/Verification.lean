@@ -13,6 +13,7 @@ import Verification.CardMerge
 import Verification.Work
 import Verification.NousProperty
 import Verification.NousWork
+import Verification.NousReportSimulation
 import Verification.GridMap
 import Verification.CrewParcels
 import Verification.CrewLayout
