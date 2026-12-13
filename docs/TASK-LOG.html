@@ -52,6 +52,17 @@
 <body>
 <div class="wrap">
 <section>
+  <h2>13 December 2026 · Civic Parcel Upkeep, Decay Ladder &amp; Reclamation (P-UPKEEP-01..05)</h2>
+  <p>Class A (correctness-critical, 10 seeds). Triple-Verified the tick-driven upkeep scanner (<code>grid/src/civic/upkeep-scanner.ts</code>), <code>ParcelRegistry</code> condition ladder, and Ledger-A atomic charge path across TLA+, Lean 4, and stateful <code>fast-check</code> sequences.</p>
+  <table><thead><tr><th>Property</th><th>TLC bounds and states</th><th>Lean theorem</th><th>Generated sequences × seeds</th><th>V-6 mutation caught</th></tr></thead><tbody>
+    <tr><td>P-UPKEEP-01</td><td rowspan="5">2 parcels (<code>commons</code>, <code>p1</code>), <code>Period = 2</code>, <code>ReclaimThreshold = 3</code>, <code>MaxAge = 8</code>, <code>MaxSteps = 7</code> (with <code>Done</code> stuttering, no <code>-deadlock</code>). 5,479 generated / 1,654 distinct states, depth 8 × 2 runs.</td><td><code>commons_exempt</code></td><td rowspan="5">1,000 stateful sequences × 10 seeds (<code>20261213..20261222</code> = 10,000 sequences) exercising real <code>onUpkeepTick</code>, <code>createUpkeepRegistryFacade</code>, <code>ParcelRegistry</code>, and <code>NousAccountStore</code>.</td><td>TLA+ (exit 12): reclaiming memory when DB reclaim failed violated <code>DecayLadderConsistent</code> / ghost-ownership safety.</td></tr>
+    <tr><td>P-UPKEEP-02</td><td><code>clock_rewind_restamps_safely</code>, <code>not_due_is_noop</code></td><td>Lean 4 (exit 1): decaying on <code>.transientDbError</code> broke <code>transient_db_error_never_decays</code> and <code>db_first_no_ghost_ownership</code>.</td></tr>
+    <tr><td>P-UPKEEP-03</td><td><code>funded_resets_condition</code></td><td rowspan="3">fast-check (exit 1, seed 20261213): omitting <code>continue</code> after <code>reclaim_persist_failed</code> in <code>upkeep-scanner.ts</code> failed after 23 tests and shrank to a 3-period decay + DB-fail counterexample.</td></tr>
+    <tr><td>P-UPKEEP-04</td><td><code>decay_first_miss_worn</code>, <code>decay_second_miss_derelict</code>, <code>decay_third_miss_reclaims</code></td></tr>
+    <tr><td>P-UPKEEP-05</td><td><code>db_first_no_ghost_ownership</code>, <code>reclaim_db_fail_preserves_state</code>, <code>transient_db_error_never_decays</code></td></tr>
+  </tbody></table>
+</section>
+<section>
   <h2>12 December 2026 · Final dates for weekly energy reviews</h2>
   <p>Class A. The owner chooses the final UTC date in Desktop Projects or Portal Projects. Both weekly modes keep the last result after the schedule closes.</p>
   <table><thead><tr><th>Property</th><th>TLC bounds and states</th><th>Lean theorem</th><th>Generated cases × seeds</th><th>Mutation evidence</th></tr></thead><tbody>
