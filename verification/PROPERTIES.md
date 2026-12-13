@@ -515,6 +515,7 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
 | P-GBRD-04 | Only a message from the expected window and exact trusted origin with the board anchor intent can open the authenticated view. The viewer receives no private board data. | verification/tla/GenesisBoard.tla | verification/lean/Verification/GenesisBoard.lean | dashboard/src/components/worldmap/__tests__/project-boards.property.test.ts |
 | P-GREV-01 | Only an active owner with the current revision may start or pause weekly reviews. A worker rechecks eligibility under lock, reviews the latest revision once per due interval and skips missed deadlines without shifting the cadence. | verification/tla/ProjectSchedule.tla | verification/lean/Verification/ProjectReview.lean | grid/test/api/project-schedule.property.test.ts |
 | P-GREV-02 | Each UTC week needs 120 weekday readings to report the earliest weekday maximum. A review preserves the simulation label and revision ID and never fills gaps. | verification/tla/ProjectReview.tla | verification/lean/Verification/ProjectReview.lean | grid/test/api/project-review.property.test.ts |
+| P-EIA-01 | An online EIA draft uses the 336 UTC hours before the newest observed CISO UTC day at or before retrieval. Missing hours stay unknown, other authorities are excluded, and a window without a raw observation is unavailable. | verification/tla/EiaDemand.tla | verification/lean/Verification/EiaDemand.lean | dashboard/src/lib/eia-demand.property.test.ts |
 
 ## Stated limits
 

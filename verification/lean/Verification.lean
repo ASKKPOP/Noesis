@@ -180,3 +180,4 @@ import Verification.BrainRpcDispatch
 import Verification.PortalPolisRegistration
 import Verification.GenesisBoard
 import Verification.ProjectReview
+import Verification.EiaDemand

@@ -135,6 +135,59 @@ test('P-GBRD-03 EIA snapshot compares recorded peaks and loses attribution after
     expect(api.mock.calls).toHaveLength(1);
 });
 
+const online = {
+    series: 'CISO · EIA-930 demand (MW) · UTC hour ending',
+    sourceUrl: 'https://www.eia.gov/electricity/gridmonitor/sixMonthFiles/EIA930_BALANCE_2026_Jul_Dec.csv',
+    startUtc: '2026-11-27T00:00:00Z',
+    values: Array.from({ length: 336 }, (_, i) => i + 1),
+    isSimulation: false,
+};
+
+test('online EIA data stays separate from an edited draft until the owner applies and saves it', async () => {
+    const api = setup(true);
+    fireEvent.click(await screen.findByText('New revision'));
+    let resolve!: (response: Response) => void;
+    api.mockImplementationOnce(() => new Promise<Response>(response => { resolve = response; }));
+    fireEvent.click(screen.getByText('Fetch latest EIA readings'));
+    const series = screen.getByLabelText('Series') as HTMLInputElement;
+    const question = screen.getByLabelText('Next question') as HTMLTextAreaElement;
+    fireEvent.change(series, { target: { value: 'My draft' } });
+    fireEvent.change(question, { target: { value: 'Does weekday demand shift?' } });
+    await act(async () => { resolve(Response.json(online)); });
+    expect(series.value).toBe('My draft');
+    expect(api.mock.calls[2][0]).toBe('/api/energy/eia');
+    expect(api.mock.calls).toHaveLength(3);
+    expect(screen.getByText(/2026-11-27 through 2026-12-10/)).toBeTruthy();
+
+    fireEvent.click(screen.getByText('Use EIA readings'));
+    expect(series.value).toBe(online.series);
+    expect(question.value).toBe('Does weekday demand shift?');
+    expect(api.mock.calls).toHaveLength(3);
+    api.mockResolvedValueOnce(new Response(null, { status: 409 }));
+    fireEvent.click(screen.getByText('Save revision'));
+    await screen.findByText(/newer revision/);
+    expect(JSON.parse(api.mock.calls[3][1].body)).toEqual({
+        ...online, nextQuestion: question.value, id: 'project', parentId: 'v2', nousDid: '',
+    });
+});
+
+test('an unavailable or malformed online source leaves the new board draft intact', async () => {
+    const api = vi.fn().mockResolvedValueOnce(Response.json({ boards: [], nous: [] }));
+    vi.stubGlobal('fetch', api);
+    render(<ProjectBoard />);
+    fireEvent.click(await screen.findByText('Load simulated example'));
+    const readings = screen.getByLabelText(/Hourly readings · Paste CSV/) as HTMLTextAreaElement;
+    const original = readings.value;
+    for (const response of [new Response(null, { status: 503 }), Response.json({ ...online, values: [1] })]) {
+        api.mockResolvedValueOnce(response);
+        fireEvent.click(screen.getByText('Fetch latest EIA readings'));
+        await screen.findByText(/Could not load EIA readings/);
+        expect(readings.value).toBe(original);
+        expect(screen.queryByText('Use EIA readings')).toBeNull();
+    }
+    expect(api.mock.calls).toHaveLength(3);
+});
+
 test('P-GBRD-01 only the owner can keep a read-only last snapshot after a network failure', async () => {
     const api = setup(true);
     await screen.findByText(/private-hash/);
