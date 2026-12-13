@@ -43,6 +43,7 @@ import { PresenceService } from './civic-presence/presence-service.js';
 import { ZoneRegistry } from './zoning/zone-registry.js';
 import { savedGridVisibility } from './api/operator/grid-visibility.js';
 import { ParcelRegistry } from './civic/parcel-registry.js';
+import { logger } from './util/logger.js';
 import { ParcelStore } from './civic/parcel-store.js';
 import { createUpkeepRegistryFacade, ticksRecorded } from './civic/upkeep-scanner.js';
 import { GroupStore } from './economy/group-store.js';
@@ -407,8 +408,16 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
                 const kind = zone ? parcelRegistry.zoneInfo(zone)?.kind : undefined;
                 if (!zone || (kind !== 'home' && kind !== 'business')) return;
                 const opened = parcelRegistry.seedZone({ zoneId: zone, count: 24, priceWei: gravityPrice(ring), ring });
-                void parcelStore.insertParcels(opened).catch((e) => {
-                    console.error('[grid] ring expansion: persisting opened land failed', e instanceof Error ? e.message : e);
+                void parcelStore.insertParcels(opened).catch((err: unknown) => {
+                    logger.error(
+                        {
+                            event: 'ring_expansion_persist_failed',
+                            ring,
+                            zone_id: zone,
+                            error_message: err instanceof Error ? err.message : String(err),
+                        },
+                        'ring expansion: persisting opened land failed',
+                    );
                 });
             },
             alreadySeeded: (ring) => parcelRegistry.list().some(p => p.ring === ring),
@@ -417,8 +426,15 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
                 const opened = deckParcels(config.genesisConfig.gridName, deck, new Map(parcelRegistry.list().map(p => [p.id, p])));
                 for (const p of opened) parcelRegistry.upsert(p);
                 console.log(`[grid] open_deck ${deck}: ${opened.length} parcels opened`);
-                void parcelStore.insertParcels(opened).catch((e) => {
-                    console.error('[grid] open_deck: persisting opened land failed', e instanceof Error ? e.message : e);
+                void parcelStore.insertParcels(opened).catch((err: unknown) => {
+                    logger.error(
+                        {
+                            event: 'open_deck_persist_failed',
+                            deck,
+                            error_message: err instanceof Error ? err.message : String(err),
+                        },
+                        'open_deck: persisting opened land failed',
+                    );
                 });
             },
             amendConstant: (key, value) => recordPolisOverride(key, value),
@@ -736,7 +752,16 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
             // Snapshot before shutdown
             if (store) {
                 await snapshotGrid(config.genesisConfig.gridName, launcher, store).catch(
-                    err => console.warn('[Grid] Snapshot failed on shutdown:', err),
+                    (err: unknown) => {
+                        logger.warn(
+                            {
+                                event: 'grid_shutdown_snapshot_failed',
+                                grid_name: config.genesisConfig.gridName,
+                                error_message: err instanceof Error ? err.message : String(err),
+                            },
+                            'grid snapshot failed on shutdown',
+                        );
+                    },
                 );
             }
             launcher.stop();

@@ -52,6 +52,20 @@ describe('POST /api/v1/mobility/abandon', () => {
         expect(res.statusCode).toBe(401);
         await app.close();
     });
+    it('🔒 403 forbidden_in_v3.0 if abandoning an already CONVERTED Type B Nous (D-V3-28)', async () => {
+        const query = vi.fn(async (sql: string) => {
+            if (/FROM nous_sponsors/i.test(sql)) return [[{ '1': 1 }] as RowDataPacket[], {}];
+            if (/FROM mobility_records/i.test(sql)) {
+                return [[{ nous_did: NOUS, status: 'converted', abandoned_by_human_did: HUMAN, window_end_tick: 1 }] as RowDataPacket[], {}];
+            }
+            return [[] as RowDataPacket[], {}];
+        });
+        const app = makeApp({ query } as unknown as Pool);
+        const res = await app.inject({ method: 'POST', url: '/api/v1/mobility/abandon', cookies: { [COOKIE_NAME]: await cookie() }, payload: { nous_did: NOUS } });
+        expect(res.statusCode).toBe(403);
+        expect(res.json().error).toBe('forbidden_in_v3.0');
+        await app.close();
+    });
 });
 
 describe('POST /api/v1/mobility/adopt/:nousId', () => {

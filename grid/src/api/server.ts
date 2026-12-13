@@ -481,6 +481,8 @@ export interface GridServices {
      * notifications through it (operator-services/notifications.ts `notify`).
      */
     operatorServices?: import('../operator-services/index.js').OperatorServices;
+    /** Optional sponsor ownership store for legacy Nous request hardening (P-NOUSREQ-AUTH-01). */
+    nousSponsorStore?: { owns(gridName: string, humanDid: string, nousDid: string): Promise<boolean> };
     /** Optional test/bootstrap injection hooks for operator delete/spawn routes (D-03). */
     _deleteNousDeps?: import('./operator/delete-nous.js').DeleteNousDeps;
     _spawnNousDeps?: import('./operator/spawn-system-nous.js').SpawnNousDeps;

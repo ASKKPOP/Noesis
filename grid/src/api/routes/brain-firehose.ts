@@ -21,6 +21,11 @@ import type { BrainTokenStore } from '../../db/stores/brain-token-store.js';
 type ServicesForBrainFirehose = {
     didStore?: { isRevoked(did: string): boolean | Promise<boolean> };
     brainTokenStore?: BrainTokenStore;
+    civicDidStore?: import('../../civic-registry/civic-did-store.js').CivicDidStore;
+    gridName?: string;
+    passes?: import('../../immigration/service.js').PassVerifier;
+    immigration?: { verifier: import('../../immigration/service.js').PassVerifier };
+    presenceService?: { isFrozen(civicDid: string): boolean | Promise<boolean> };
 };
 
 export function registerBrainFirehoseRoute(
@@ -30,16 +35,30 @@ export function registerBrainFirehoseRoute(
 ): void {
     instance.get('/api/v1/brain/firehose', { websocket: true }, async (socket, req) => {
         // Resolve DIDContext from Authorization bearer.
-        // tryDid (Plan 38-02) handles EdDSA Brain JWTs via brain_tokens lookup.
+        // tryDid (Plan 38-02) handles EdDSA Brain JWTs via brain_tokens lookup and
+        // enforces D-SEC-06 iss→sub binding when civicDidStore + gridName are wired (P-FIREHOSE-AUTH-01).
         const didContext = await tryDid(req, {
             didStore: services?.didStore,
             brainTokenStore: services?.brainTokenStore,
+            civicDidStore: services?.civicDidStore,
+            gridName: services?.gridName,
+            passes: services?.passes ?? services?.immigration?.verifier,
         });
 
         // Brain firehose requires civic_member tier — no visitor / anonymous access.
         if (!didContext || didContext.tier !== 'civic_member') {
             try {
                 socket.close(4401, 'civic_did_required');
+            } catch {
+                /* swallow */
+            }
+            return;
+        }
+
+        // Reject frozen Civic-DIDs before attaching to the firehose hub (P-FIREHOSE-AUTH-01).
+        if (services?.presenceService && (await services.presenceService.isFrozen(didContext.did))) {
+            try {
+                socket.close(4403, 'civic_did_frozen');
             } catch {
                 /* swallow */
             }

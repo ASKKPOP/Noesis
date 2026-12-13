@@ -603,8 +603,8 @@ export class SafeExpressionEvaluator {
             switch (op) {
                 case '===': left = left === right; break;
                 case '!==': left = left !== right; break;
-                case '==':  left = left == right; break;
-                case '!=':  left = left != right; break;
+                case '==':  left = left === right || (left == null && right == null); break;
+                case '!=':  left = !(left === right || (left == null && right == null)); break;
                 case '>':   left = (left as number) > (right as number); break;
                 case '<':   left = (left as number) < (right as number); break;
                 case '>=':  left = (left as number) >= (right as number); break;

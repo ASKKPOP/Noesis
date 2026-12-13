@@ -11,7 +11,7 @@
  */
 import { admitState, type RefusalReason } from '@/components/worldmap/border-state';
 
-export const PORTAL_SIGNIN_HREF = '/portal/auth/login';
+export const PORTAL_SIGNIN_HREF = '/portal/auth';
 
 const REFUSAL_MESSAGE: Record<RefusalReason, string> = {
     unknown_did: 'The Portal does not know this DID.',
