@@ -85,6 +85,23 @@ export interface WireCoordinator {
 
 const toBrainAction = (payload: Record<string, unknown>): BrainAction => JSON.parse(JSON.stringify(payload));
 
+/**
+ * Validate that every event in a batch belongs to the authenticated caller's
+ * existence-DID (`callerBrainDid`). Returns the index of the first mismatched
+ * event, or -1 if every event matches (P-BRAIN-INGEST-01).
+ */
+export function findBrainDidMismatch(
+    events: ReadonlyArray<{ readonly brain_did: string }>,
+    callerBrainDid: string,
+): number {
+    for (let i = 0; i < events.length; i++) {
+        if (events[i].brain_did !== callerBrainDid) {
+            return i;
+        }
+    }
+    return -1;
+}
+
 /** Shape of one event in the POST /brain/events/batch body. */
 interface BrainWireEventBody {
     idempotency_key: string;
@@ -231,6 +248,22 @@ export function registerBrainWireRoutes(
                 event_type: ev['event_type'] as string,
                 payload: ev['payload'] as Record<string, unknown>,
             });
+        }
+
+        // ── Caller existence-DID ownership check (P-BRAIN-INGEST-01) ───────
+        // Reject any batch containing an event whose brain_did differs from the
+        // authenticated caller's existence-DID BEFORE touching ingestStore or runner.
+        const callerBrainDid = ctx.operatorDid
+            ?? (await services.civicDidStore?.get(services.gridName, civicDid))?.existenceDid;
+
+        if (callerBrainDid) {
+            const mismatchIndex = findBrainDidMismatch(events, callerBrainDid);
+            if (mismatchIndex !== -1) {
+                return reply.code(403).send({
+                    error: 'brain_did_mismatch',
+                    index: mismatchIndex,
+                });
+            }
         }
 
         // ── Runner lookup ──────────────────────────────────────────────────

@@ -34,6 +34,7 @@ from nacl.signing import SigningKey, VerifyKey
 
 from noesis_brain.crypto import hybrid, suite
 
+from .client import _encode_path_segment
 from .token_manager import TokenManager
 
 __all__ = ["BrainP2PClient", "encrypt_sdp_for_peer", "decrypt_sdp_from_peer"]
@@ -144,7 +145,8 @@ class BrainP2PClient:
     async def get_peer_status(self, peer_did: str) -> dict[str, Any]:
         """GET /api/v1/p2p/peers/<did> — public, no auth required."""
         try:
-            resp = await self._client.get(f"{self._base_url}/api/v1/p2p/peers/{peer_did}")
+            encoded_did = _encode_path_segment(peer_did, "peer_did")
+            resp = await self._client.get(f"{self._base_url}/api/v1/p2p/peers/{encoded_did}")
             if resp.status_code == 404:
                 return {"status": "offline"}
             if 200 <= resp.status_code < 300:
@@ -168,11 +170,16 @@ class BrainP2PClient:
 
         Result is cached lazily per peer_did to avoid redundant registry calls.
         """
+        try:
+            encoded_did = _encode_path_segment(peer_did, "peer_did")
+        except ValueError as exc:
+            log.warning("[Brain] get_peer_public_key invalid peer_did: %s", exc)
+            return None
         if peer_did in self._peer_pubkey_cache:
             return self._peer_pubkey_cache[peer_did]
         try:
             resp = await self._client.get(
-                f"{self._base_url}/api/v1/registry/civic-did/{peer_did}"
+                f"{self._base_url}/api/v1/registry/civic-did/{encoded_did}"
             )
             if not (200 <= resp.status_code < 300):
                 log.warning(
@@ -205,12 +212,17 @@ class BrainP2PClient:
         or a peer without a Brain token; (False, None) when the directory cannot be read
         (network, 5xx, a malformed key) — the caller then sends nothing rather than guess.
         """
+        try:
+            encoded_did = _encode_path_segment(peer_did, "peer_did")
+        except ValueError as exc:
+            log.warning("[Brain] key directory invalid peer_did: %s", exc)
+            return False, None
         if peer_did in self._peer_kem_cache:
             return True, self._peer_kem_cache[peer_did]
         try:
             token = self._token_manager.get_valid_token()
             resp = await self._client.get(
-                f"{self._base_url}/api/v1/brain/keys/{peer_did}",
+                f"{self._base_url}/api/v1/brain/keys/{encoded_did}",
                 headers={"Authorization": f"Bearer {token}"},
             )
             if resp.status_code == 404:
@@ -230,10 +242,11 @@ class BrainP2PClient:
 
     async def _post_signal(self, peer_did: str, ciphertext: bytes) -> Optional[httpx.Response]:
         """POST the sealed SDP; on 400 hybrid_required drop the stale KEM cache entry."""
+        encoded_did = _encode_path_segment(peer_did, "peer_did")
         encoded = base64.b64encode(ciphertext).decode("ascii")
         token = self._token_manager.get_valid_token()
         resp = await self._client.post(
-            f"{self._base_url}/api/v1/p2p/signal/{peer_did}",
+            f"{self._base_url}/api/v1/p2p/signal/{encoded_did}",
             json={"encrypted_blob": encoded},
             headers={
                 "Authorization": f"Bearer {token}",
@@ -350,6 +363,15 @@ class BrainP2PClient:
                 connection_id = sig["connectionId"]
                 from_did = sig["fromDid"]
                 blob_b64 = sig["encryptedBlob"]
+                try:
+                    _encode_path_segment(from_did, "from_did")
+                except ValueError as exc:
+                    log.warning(
+                        "[Brain] rejecting signal %s with invalid fromDid: %s",
+                        connection_id,
+                        exc,
+                    )
+                    continue
                 try:
                     blob = base64.b64decode(blob_b64)
                     sdp_string = decrypt_sdp_from_peer(blob, self._signing_key, self._kem_key)

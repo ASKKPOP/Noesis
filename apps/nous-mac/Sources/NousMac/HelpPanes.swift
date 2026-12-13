@@ -103,6 +103,7 @@ struct HelpCenterPane: View {
             }
             .font(.callout)
         }
+        .discussionSearch(.pane(.helpCenter), $query)
     }
 
     private func results(_ hits: [HelpContent.Hit]) -> some View {
@@ -253,6 +254,7 @@ struct FAQPane: View {
                 }
             }
         }
+        .discussionSearch(.pane(.faq), $query)
     }
 }
 
@@ -283,6 +285,7 @@ struct GlossaryPane: View {
                 }
             }
         }
+        .discussionSearch(.pane(.glossary), $query)
     }
 }
 

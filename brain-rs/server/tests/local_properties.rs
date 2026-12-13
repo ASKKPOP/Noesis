@@ -416,3 +416,84 @@ fn pct(s: &str) -> String {
         .map(|b| if b.is_ascii_alphanumeric() || b"-._~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") })
         .collect()
 }
+
+/// P-DISCAPPLY-02: only authenticated batches of fresh, valid pages extend the wiki.
+/// A collision at the end of a batch must leave every earlier title free for reuse.
+#[test]
+fn p_discapply_02_create_wiki_pages() {
+    use serde_json::json;
+    use std::collections::BTreeMap;
+    let tmp = tempfile::tempdir().unwrap();
+    let app = router(Arc::new(App {
+        brain: Arc::new(open(tmp.path(), "identity: {name: Writer}\n")), secret: SECRET.into(),
+        streaming: Default::default(), cohere: Cohere::from_env(&|_| None),
+    }));
+    let db = writer(tmp.path());
+    let rt = rt();
+    let batch = (0..12u8, prop::collection::vec(0..24u8, 1..=10), "[a-z가-힣]{1,16}");
+    runner("P-DISCAPPLY-02").run(&prop::collection::vec(batch, 2..=5), |steps| {
+        db.execute("DELETE FROM wiki_pages", []).unwrap();
+        let mut known = BTreeMap::new();
+        for (mode, ids, word) in steps {
+            let mut pages: Vec<_> = ids.iter().map(|id| json!({"title":format!("Page {id}"), "content":word})).collect();
+            let mut next = known.clone();
+            let fresh = ids.iter().all(|id| next.insert(format!("Page {id}"), word.clone()).is_none());
+            let expected = match mode {
+                0 => 401,
+                1 => 405,
+                2 => { pages.clear(); 400 }
+                3 => { pages.resize(11, pages[0].clone()); 400 }
+                4 => { pages.last_mut().unwrap()["content"] = json!(" \n"); 400 }
+                5 => { pages.last_mut().unwrap()["title"] = json!("가".repeat(101)); 400 }
+                6 => { pages.last_mut().unwrap()["content"] = json!("x".repeat(4001)); 400 }
+                _ if !fresh => 409,
+                _ => 200,
+            };
+            let req = Request::builder().uri("/local/wiki/create")
+                .method(if mode == 1 { "GET" } else { "POST" })
+                .header("X-Brain-Secret", if mode == 0 { "wrong" } else { SECRET })
+                .body(Body::from(json!({"pages":pages}).to_string())).unwrap();
+            let response = rt.block_on(app.clone().oneshot(req)).unwrap();
+            prop_assert_eq!(response.status().as_u16(), expected);
+            if expected == 200 {
+                let body = rt.block_on(response.into_body().collect()).unwrap().to_bytes();
+                prop_assert_eq!(serde_json::from_slice::<J>(&body).unwrap(), json!({"created":ids.len()}));
+                known = next;
+            }
+            let (status, body) = rt.block_on(ask(&app, "GET", "/local/wiki/pages", Some(SECRET)));
+            prop_assert_eq!(status, 200);
+            let result = serde_json::from_str::<J>(&body).unwrap();
+            let actual: BTreeMap<_, _> = result["pages"].as_array().unwrap().iter().map(|p| {
+                (p["title"].as_str().unwrap().to_owned(), p["content"].as_str().unwrap().to_owned())
+            }).collect();
+            prop_assert_eq!(&actual, &known);
+        }
+        Ok(())
+    }).unwrap();
+}
+
+/// P-DISCAPPLY-02, seed 121301. A forced commit on conflict leaked Page 7 after [7,7].
+#[tokio::test]
+async fn duplicate_wiki_page_rolls_back_and_leaves_titles_available() {
+    use serde_json::json;
+    let tmp = tempfile::tempdir().unwrap();
+    let app = router(Arc::new(App {
+        brain: Arc::new(open(tmp.path(), "identity: {name: Writer}\n")), secret: SECRET.into(),
+        streaming: Default::default(), cohere: Cohere::from_env(&|_| None),
+    }));
+    let page = json!({"title":"Page 7","content":"a"});
+    let max_page = json!({"title":"가".repeat(100),"content":"🌍".repeat(4000)});
+    for (key, pages, status) in [
+        ("wrong", json!([{"title":"Page 0","content":"가"}]), 401),
+        (SECRET, json!([page, page]), 409),
+        (SECRET, json!([page, max_page]), 200),
+        (SECRET, json!([{"title":"Page 8","content":"b"}, page]), 409),
+    ] {
+        let request = Request::builder().method("POST").uri("/local/wiki/create")
+            .header("X-Brain-Secret", key).body(Body::from(json!({"pages":pages}).to_string())).unwrap();
+        assert_eq!(app.clone().oneshot(request).await.unwrap().status().as_u16(), status);
+    }
+    let (status, body) = ask(&app, "GET", "/local/wiki/pages", Some(SECRET)).await;
+    assert_eq!(status, 200);
+    assert_eq!(serde_json::from_str::<J>(&body).unwrap()["count"], 2);
+}

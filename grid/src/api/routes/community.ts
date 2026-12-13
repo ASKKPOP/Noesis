@@ -107,7 +107,12 @@ export function registerCommunityRoutes(app: FastifyInstance, services: GridServ
 
             const store = new CommunityStore(pool, audit);
             const c = await store.getCommunity(grid, communityId);
-            if (!c || c.status !== 'active') return reply.code(404).send({ error: 'unknown_community' });
+            if (!c) return reply.code(404).send({ error: 'unknown_community' });
+            if (c.status !== 'active') return reply.code(409).send({ error: 'community_dissolved' });
+            // P-COMM-01: reject re-join by an already-active member before charging bios_fee or mutating membership.
+            if (await store.isMember(grid, communityId, joiner)) {
+                return reply.code(409).send({ error: 'already_member' });
+            }
             const membership = (JSON.parse(c.charter_json).membership) as MembershipCriteria;
 
             if (membership === 'approval_required') {
@@ -143,6 +148,10 @@ export function registerCommunityRoutes(app: FastifyInstance, services: GridServ
             const body = typeof req.body?.body === 'string' ? req.body.body.trim() : '';
             if (!body) return reply.code(400).send({ error: 'empty_body' });
             const store = new CommunityStore(pool, audit);
+            // P-COMM-02: dissolved (or unknown) communities must reject posts.
+            const c = await store.getCommunity(grid, communityId);
+            if (!c) return reply.code(404).send({ error: 'unknown_community' });
+            if (c.status !== 'active') return reply.code(409).send({ error: 'community_dissolved' });
             if (!(await store.isMember(grid, communityId, poster))) return reply.code(403).send({ error: 'not_a_member' });
             const postId = await store.post({ gridName: grid, communityId, posterDid: poster, body, tick: tick() });
             return reply.code(201).send({ post_id: postId });
@@ -162,6 +171,10 @@ export function registerCommunityRoutes(app: FastifyInstance, services: GridServ
             if (!UUID_RE.test(communityId)) return reply.code(400).send({ error: 'invalid_community_id' });
             const scope = typeof req.body?.scope === 'string' ? req.body.scope : '';
             const store = new CommunityStore(pool, audit);
+            // P-COMM-02: dissolved (or unknown) communities must reject subgovernance decisions.
+            const c = await store.getCommunity(grid, communityId);
+            if (!c) return reply.code(404).send({ error: 'unknown_community' });
+            if (c.status !== 'active') return reply.code(409).send({ error: 'community_dissolved' });
             if (!(await store.isMember(grid, communityId, caller))) return reply.code(403).send({ error: 'not_a_member' });
             // The constitutional bound: communities cannot legislate civic law.
             if (!INTERNAL_DECISION_SCOPES.includes(scope)) {
@@ -183,9 +196,12 @@ export function registerCommunityRoutes(app: FastifyInstance, services: GridServ
             if (!UUID_RE.test(communityId)) return reply.code(400).send({ error: 'invalid_community_id' });
             const store = new CommunityStore(pool, audit);
             const c = await store.getCommunity(grid, communityId);
-            if (!c || c.status !== 'active') return reply.code(404).send({ error: 'unknown_community' });
+            if (!c) return reply.code(404).send({ error: 'unknown_community' });
+            if (c.status !== 'active') return reply.code(409).send({ error: 'community_dissolved' });
             if (c.founder_civic_did !== caller) return reply.code(403).send({ error: 'not_the_founder' });
-            await store.dissolve({ gridName: grid, communityId, byDid: caller, tick: tick() });
+            // P-COMM-03: only the winning concurrent dissolve (affectedRows === 1) emits audit & returns 200.
+            const dissolved = await store.dissolve({ gridName: grid, communityId, byDid: caller, tick: tick() });
+            if (!dissolved) return reply.code(409).send({ error: 'community_dissolved' });
             return reply.send({ ok: true, status: 'dissolved' });
         },
     );

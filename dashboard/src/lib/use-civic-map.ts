@@ -1,9 +1,9 @@
-// D-41-06: 30-second polling via plain useState/useEffect/AbortController.
+// D-41-06: 30-second polling via external store + useSyncExternalStore + AbortController.
 // Supersedes D-36-13's 5-second cadence. NO SWR, NO react-query (v2.1 invariant).
 
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 import { COPY } from './portal-copy';
 import { responseIsRefusal } from './immigration-refusal';
 
@@ -51,59 +51,77 @@ export interface UseCivicMapResult {
     refused: boolean;
 }
 
-export function useCivicMap(): UseCivicMapResult {
-    const [data, setData] = useState<CivicMapState | null>(null);
-    const [error, setError] = useState<string | null>(null);
-    const [isLoading, setIsLoading] = useState<boolean>(true);
-    const [refused, setRefused] = useState<boolean>(false);
+function createCivicMapStore() {
+    let state: UseCivicMapResult = { data: null, error: null, isLoading: true, refused: false };
+    const listeners = new Set<() => void>();
+    const emit = () => { for (const l of listeners) l(); };
 
-    useEffect(() => {
-        let cancelled = false;
-        const controller = new AbortController();
+    let cancelled = false;
+    let controller: AbortController | null = null;
+    let interval: ReturnType<typeof setInterval> | null = null;
 
-        async function fetchCivicMap() {
-            try {
-                const res = await fetch(`${GRID_ORIGIN}/api/v1/civic-map/state`, {
-                    signal: controller.signal,
-                    cache: 'no-store',
-                    credentials: 'include', // D-V3-48: an inside route — the pass cookie must travel
-                });
-                if (cancelled) return;
-                const isRefused = await responseIsRefusal(res);
-                if (cancelled) return;
-                setRefused(isRefused);
-                if (isRefused) {
-                    setError(null);
-                    setIsLoading(false);
-                    return;
-                }
-                if (!res.ok) {
-                    setError(COPY.CIVIC_MAP_LOADING);
-                    setIsLoading(false);
-                    return;
-                }
-                const payload = (await res.json()) as CivicMapState;
-                if (cancelled) return;
-                setData(payload);
-                setError(null);
-                setIsLoading(false);
-            } catch (err) {
-                if (cancelled) return;
-                if (err instanceof Error && err.name === 'AbortError') return;
-                setError(COPY.CIVIC_MAP_LOADING);
-                setIsLoading(false);
+    async function fetchCivicMap(): Promise<void> {
+        const ac = controller;
+        if (!ac) return;
+        try {
+            const res = await fetch(`${GRID_ORIGIN}/api/v1/civic-map/state`, {
+                signal: ac.signal,
+                cache: 'no-store',
+                credentials: 'include', // D-V3-48: an inside route — the pass cookie must travel
+            });
+            if (cancelled) return;
+            const isRefused = await responseIsRefusal(res);
+            if (cancelled) return;
+            if (isRefused) {
+                state = { ...state, refused: true, error: null, isLoading: false };
+                emit();
+                return;
             }
+            if (!res.ok) {
+                state = { ...state, refused: false, error: COPY.CIVIC_MAP_LOADING, isLoading: false };
+                emit();
+                return;
+            }
+            const payload = (await res.json()) as CivicMapState;
+            if (cancelled) return;
+            state = { data: payload, error: null, isLoading: false, refused: false };
+            emit();
+        } catch (err) {
+            if (cancelled) return;
+            if (err instanceof Error && err.name === 'AbortError') return;
+            state = { ...state, error: COPY.CIVIC_MAP_LOADING, isLoading: false };
+            emit();
         }
+    }
 
-        fetchCivicMap();
-        const interval = setInterval(fetchCivicMap, 30_000);
+    return {
+        subscribe(l: () => void): () => void {
+            const wasEmpty = listeners.size === 0;
+            listeners.add(l);
+            if (wasEmpty) {
+                cancelled = false;
+                controller = new AbortController();
+                void fetchCivicMap();
+                interval = setInterval(() => { void fetchCivicMap(); }, 30_000);
+            }
+            return () => {
+                listeners.delete(l);
+                if (listeners.size === 0) {
+                    cancelled = true;
+                    controller?.abort();
+                    controller = null;
+                    if (interval !== null) {
+                        clearInterval(interval);
+                        interval = null;
+                    }
+                }
+            };
+        },
+        getSnapshot: (): UseCivicMapResult => state,
+    };
+}
 
-        return () => {
-            cancelled = true;
-            controller.abort();
-            clearInterval(interval);
-        };
-    }, []);
-
-    return { data, error, isLoading, refused };
+export function useCivicMap(): UseCivicMapResult {
+    const store = useMemo(() => createCivicMapStore(), []);
+    return useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
 }

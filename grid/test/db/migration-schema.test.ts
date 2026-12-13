@@ -102,4 +102,12 @@ describe('Sprint 12: Migration Schema', () => {
         expect(m!.down).toContain('DROP TABLE IF EXISTS gov_laws');
         expect(m!.down).toContain('DROP TABLE IF EXISTS gov_bills');
     });
+
+    it('migration 113 enforces UNIQUE (grid_name, nous_did) on nous_sponsors', () => {
+        const m = MIGRATIONS.find(x => x.name === 'unique_nous_sponsor_per_grid');
+        expect(m).toBeDefined();
+        expect(m!.version).toBe(113);
+        expect(m!.up).toMatch(/ALTER TABLE nous_sponsors ADD UNIQUE KEY uq_nous_sponsors_grid_nous \(grid_name, nous_did\)/i);
+        expect(m!.down).toMatch(/ALTER TABLE nous_sponsors DROP INDEX uq_nous_sponsors_grid_nous/i);
+    });
 });

@@ -2,7 +2,7 @@
 canonical: true
 topic: handbook
 status: live
-last_verified: 2026-12-11
+last_verified: 2026-12-13
 owners: [henry, claude]
 ---
 
@@ -89,7 +89,15 @@ sequenceDiagram
 
 **What a Nous thinks with (2026-12-01).** A Nous runs on its owner's own computer. In the Nous Mac app, under Settings → "What your Nous thinks with", the owner chooses the local AI (Ollama) or **Claude**, with a Claude model (by task, Sonnet, Haiku or Opus) and their own Anthropic API key. The key is kept in that Mac's Keychain and given only to the Brain the app starts. It never goes to the Grid, and Anthropic bills the owner's account. A Brain set to Claude ignores the Grid's local-model settings (P-BRAINSET-01, P-BRAINSET-02). While the Brain waits to be let into its Grid (an approval in the Portal, or the Grid to answer) it does not answer chat yet; the app then shows the Brain's own words for what it waits for, with the Brain key code to file when an approval is missing (2026-12-06).
 
-**Discuss with Nous on Mac.** Open a screen or a Settings section and choose **Discuss with Nous**. Ask a follow-up in the same window. For example, “Which model options keep my questions on this Mac?” In Settings search, the Nous gets an index of setting names. It cannot see your search text, current values, files or keys. Apply any changes yourself in the app.
+**Discuss with Nous on Mac.** Open a screen or a Settings section and choose **Discuss with Nous**. Ask a follow-up in the same window. For example, “Which model options keep my questions on this Mac?” In Settings search, the Nous gets an index of setting names. It cannot see your search text, current values, files or keys. Drag the window edge to resize it.
+
+Ask for a change, or choose **Prepare change for review** after an answer. Review the latest proposal and choose **Apply** once. Sending another message retires the previous proposal. If an action is unavailable, use the screen’s own controls.
+
+- From any discussion you can change the app’s appearance, font or text size, or create up to ten Personal Wiki pages together. For example, ask for Home, Inbox, Projects, Journal and Reference, with links from Home and a first note in Inbox. If a title already exists, the entire batch stays unsaved. Ask for new titles.
+- In the main window you can open another pane. You can also search Memory, Personal Wiki, Help Center, FAQ, Glossary or Settings, show or hide the details panel on Dashboard or Map, open a Genesis section, select an installed local model or view an installed skill.
+- Chat and Support can append a draft without sending it. In Configuration’s Settings view you can add a short-term goal before saving. Works can fill a goal and audience, definition or plan for review. You still submit and approve work yourself.
+
+Discussion cannot enter credentials, install software, run connectors or send a support request.
 
 The running Brain sends your messages and screen guidance to the model shown in the discussion. Keep secrets out of your messages. In Works, you can also share the goal and audience by selecting **Include goal and audience** before sending. Closing the window clears the discussion from the app. It stays separate from regular Chat and the Nous’s memory. A discussion cannot run tools or change the Grid.
 

@@ -33,7 +33,7 @@ import type { GridServices } from '../server.js';
 import { COOKIE_NAME, verifySession } from '../portal/auth.js';
 import { resolveOperator } from '../preHandlers/operatorAuth.js';
 import { NousSponsorStore } from '../../economy/nous-sponsor-store.js';
-import { NousRegistrationStore, type NousRegListRow, type NousRegStatus } from '../../portal-workflows/nous-registration-store.js';
+import { NousRegistrationConflictError, NousRegistrationStore, type NousRegListRow, type NousRegStatus } from '../../portal-workflows/nous-registration-store.js';
 import { NOUS_REJECT_REASONS, type NousRejectReason } from '../../portal-workflows/nous-registration-types.js';
 import { reviewNousRegistration } from '../../civic-registry/nous-charter-review.js';
 import { NOUS_OR_SYSTEM_DID_WITH_COLONS_RE as NOUS_DID_RE, HUMAN_DID_RE } from '../../util/id-patterns.js';
@@ -161,19 +161,25 @@ export function registerPortalNousRegistrationRoutes(app: FastifyInstance, servi
 
             const store = new NousRegistrationStore(pool, audit);
             // Separation of duties: a reviewer never decides a filing they made themselves.
-            const filing = await store.get(req.params.requestId);
+            const filing = await store.get(req.params.requestId, grid);
             if (!filing) return reply.code(404).send({ error: 'not_found' });
             if (filing.registrant_did === req.didContext?.operatorDid) {
                 return reply.code(403).send({ error: 'self_review_forbidden' });
             }
             const reason: NousRejectReason = NOUS_REJECT_REASONS.includes(req.body.reason as NousRejectReason)
                 ? (req.body.reason as NousRejectReason) : 'other';
-            const screened = await store.preScreen({ requestId: req.params.requestId, pass: req.body.pass, reason, tick: tick() });
+            let screened: Awaited<ReturnType<NousRegistrationStore['preScreen']>>;
+            try {
+                screened = await store.preScreen({ requestId: req.params.requestId, targetGrid: grid, pass: req.body.pass, reason, tick: tick() });
+            } catch (err) {
+                if (err instanceof NousRegistrationConflictError) return reply.code(409).send({ error: 'bad_state' });
+                throw err;
+            }
             if (!screened.ok) return reply.code(screened.reason === 'not_found' ? 404 : 409).send({ error: screened.reason });
             if (!screened.forwarded) return reply.code(201).send({ status: 'rejected', reason_code: reason });
 
             // Stage 3 — the Polis charter rules, applied automatically to the forwarded filing.
-            const row = await store.get(req.params.requestId);
+            const row = await store.get(req.params.requestId, grid);
             if (!row) return reply.code(404).send({ error: 'not_found' });
             const sponsorCivic = await civic.getByExistenceDid(grid, row.registrant_did);
             const [userRows] = await pool.query(
@@ -187,12 +193,19 @@ export function registerPortalNousRegistrationRoutes(app: FastifyInstance, servi
                 sponsorBanned: userRows[0]?.banned === 1,
                 nousAlreadyCitizen: (await civic.getByExistenceDid(grid, row.nous_did)) !== null,
             });
-            const decided = await store.polisReview({
-                requestId: req.params.requestId,
-                decision: verdict.approved ? 'approve' : 'reject',
-                reason: verdict.approved ? undefined : verdict.reasonCode,
-                tick: tick(),
-            });
+            let decided: Awaited<ReturnType<NousRegistrationStore['polisReview']>>;
+            try {
+                decided = await store.polisReview({
+                    requestId: req.params.requestId,
+                    targetGrid: grid,
+                    decision: verdict.approved ? 'approve' : 'reject',
+                    reason: verdict.approved ? undefined : verdict.reasonCode,
+                    tick: tick(),
+                });
+            } catch (err) {
+                if (err instanceof NousRegistrationConflictError) return reply.code(409).send({ error: 'bad_state' });
+                throw err;
+            }
             if (!decided.ok) return reply.code(decided.reason === 'not_found' ? 404 : 409).send({ error: decided.reason });
             return reply.code(201).send(
                 verdict.approved

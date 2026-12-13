@@ -50,20 +50,40 @@ function makePool(w: World): Pool {
             return [[], {}];
         }
         if (/UPDATE nous_registrations/i.test(sql)) {
-            const status = /SET status = '(\w+)'/.exec(sql)![1];
-            const row = w.regs.find((r) => r.request_id === params[params.length - 1])!;
-            row.status = status;
-            if (params.length === 2) row.reason_code = params[0];
-            return [[], {}];
+            const nextStatus = /SET status = '(\w+)'/.exec(sql)![1];
+            const expectedStatus = /AND status = '(\w+)'/.exec(sql)?.[1];
+            const hasReason = /reason_code = \?/.test(sql);
+            const requestId = hasReason ? params[1] : params[0];
+            const targetGrid = hasReason ? params[2] : params[1];
+            const row = w.regs.find(
+                (r) =>
+                    r.request_id === requestId &&
+                    (targetGrid === undefined || r.target_grid === targetGrid) &&
+                    (expectedStatus === undefined || r.status === expectedStatus),
+            );
+            if (!row) return [{ affectedRows: 0 }, {}];
+            row.status = nextStatus;
+            if (hasReason) row.reason_code = params[0];
+            return [{ affectedRows: 1 }, {}];
         }
         if (/FROM nous_registrations/i.test(sql)) {
+            if (/request_id = \? AND target_grid = \?/.test(sql)) {
+                return [w.regs.filter((r) => r.request_id === params[0] && r.target_grid === params[1]), {}];
+            }
             if (/request_id = \?/.test(sql)) return [w.regs.filter((r) => r.request_id === params[0]), {}];
-            if (/nous_did = \?/.test(sql)) return [w.regs.filter((r) => r.nous_did === params[1] && r.status !== 'rejected'), {}];
-            return [params.length === 2 ? w.regs.filter((r) => r.status === params[1]) : w.regs, {}];
+            if (/nous_did = \?/.test(sql)) return [w.regs.filter((r) => r.target_grid === params[0] && r.nous_did === params[1] && r.status !== 'rejected'), {}];
+            return [params.length === 2 ? w.regs.filter((r) => r.target_grid === params[0] && r.status === params[1]) : w.regs.filter((r) => r.target_grid === params[0]), {}];
         }
         return [[], {}];
     });
-    return { query } as unknown as Pool;
+    const conn = {
+        query,
+        beginTransaction: vi.fn().mockResolvedValue(undefined),
+        commit: vi.fn().mockResolvedValue(undefined),
+        rollback: vi.fn().mockResolvedValue(undefined),
+        release: vi.fn(),
+    };
+    return { query, getConnection: vi.fn().mockResolvedValue(conn) } as unknown as Pool;
 }
 
 function makeApp(w: World, ctx: DIDContext | null = null): { app: FastifyInstance; audit: AuditChain } {
@@ -281,6 +301,28 @@ describe('reviewer panel — /api/v1/portal-reviewer/nous-registrations', () => 
         await decide(app, requestId, { pass: true });
         expect((await decide(app, requestId, { pass: true })).statusCode).toBe(409);
         expect((await decide(app, 'nope', { pass: true })).statusCode).toBe(404);
+    });
+
+    it('404 when a reviewer on genesis tries to decide a filing belonging to another grid', async () => {
+        const w = world({
+            regs: [{
+                request_id: '0a1b2c3d-4e5f-6071-8293-a4b5c6d7e8f9',
+                nous_type: 'A',
+                registrant_did: OPERATOR,
+                nous_did: HERMES,
+                target_grid: 'commerce',
+                brain_key_x: BRAIN_KEY,
+                brain_pq_kid: null,
+                status: 'requested',
+                reason_code: null,
+                filed_tick: 7,
+            }],
+        });
+        const { app, audit } = makeApp(w, REVIEWER);
+        const res = await decide(app, '0a1b2c3d-4e5f-6071-8293-a4b5c6d7e8f9', { pass: true });
+        expect(res.statusCode).toBe(404);
+        expect(w.regs[0].status).toBe('requested');
+        expect(audit.query({})).toHaveLength(0);
     });
 
     it('a rejected Nous can be filed again, on a later tick', async () => {

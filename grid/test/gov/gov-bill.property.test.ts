@@ -179,7 +179,11 @@ describe('P-GOVBILL-01..05 — Polis Legislation state machine', () => {
                                 payload: {},
                             });
 
-                            if (did === authorDid) {
+                            if (expectedStatus !== 'drafted' && expectedStatus !== 'cosponsored') {
+                                // P-GOV-ENACT-02: cosponsor only open for drafted/cosponsored bills, no audit
+                                expect(res.statusCode).toBe(422);
+                                expect(audit.all().length).toBe(auditBefore);
+                            } else if (did === authorDid) {
                                 // P-GOVBILL-01: self-cosponsor rejected, no audit
                                 expect(res.statusCode).toBe(422);
                                 expect(audit.all().length).toBe(auditBefore);
@@ -272,27 +276,36 @@ describe('P-GOVBILL-01..05 — Polis Legislation state machine', () => {
                                 expect(audit.all().length).toBe(expectedAuditCount);
                             }
                         } else if (act.kind === 'enact_law') {
-                            if (lawId !== null) continue;
                             const res = await harness.app.inject({
                                 method: 'POST',
                                 url: '/api/v1/gov/law/enact',
                                 headers: { 'content-type': 'application/json' },
                                 payload: { bill_id: billId },
                             });
-                            expect(res.statusCode).toBe(201);
-                            const body = res.json() as { law_id: string; bill_id: string };
-                            lawId = body.law_id;
-                            lawStatus = 'active';
-                            expectedStatus = 'enacted';
-                            expectedAuditCount += 1;
-                            expect(audit.all().length).toBe(expectedAuditCount);
+                            if (expectedStatus === 'enacted') {
+                                // P-GOV-ENACT-01: already enacted bill rejected, no audit
+                                expect(res.statusCode).toBe(409);
+                                expect(audit.all().length).toBe(auditBefore);
+                            } else if (expectedStatus !== 'in_session' || expectedProposalId === null) {
+                                // P-GOV-ENACT-01: only in_session bills with linked proposal may be enacted, no audit
+                                expect(res.statusCode).toBe(422);
+                                expect(audit.all().length).toBe(auditBefore);
+                            } else {
+                                expect(res.statusCode).toBe(201);
+                                const body = res.json() as { law_id: string; bill_id: string };
+                                lawId = body.law_id;
+                                lawStatus = 'active';
+                                expectedStatus = 'enacted';
+                                expectedAuditCount += 1;
+                                expect(audit.all().length).toBe(expectedAuditCount);
+                            }
                         } else if (act.kind === 'repeal_law') {
                             if (lawId === null) continue;
                             const res = await harness.app.inject({
                                 method: 'POST',
                                 url: `/api/v1/gov/law/${lawId}/repeal`,
                                 headers: { 'content-type': 'application/json' },
-                                payload: { repealing_bill_id: PROPOSAL_UUIDS[0] },
+                                payload: { repealing_bill_id: billId },
                             });
 
                             if (lawStatus !== 'active') {

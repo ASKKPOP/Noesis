@@ -10,7 +10,8 @@
  *   2. Broken    — [[wikilinks]] whose target resolves to no file.
  *   3. Missing   — files referenced in index.md that don't exist.
  *
- * Advisory by default (exit 0). Run: node scripts/lint-research-wiki.mjs
+ * Enforced in CI (exit 1 on orphans > 0 or broken wikilinks > 0).
+ * Run: node scripts/lint-research-wiki.mjs
  */
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';
@@ -88,5 +89,9 @@ console.log(`\nBroken wikilinks: ${broken.length}`);
 broken.forEach((b) => console.log(`  • ${b.from} → [[${b.link}]]`));
 
 const ok = orphans.length === 0 && broken.length === 0;
-console.log(`\n${ok ? '✓ clean' : '⚠ advisory — see above'}`);
+if (!ok) {
+  console.error('\n❌ research-wiki lint: FAIL — fix orphans or broken wikilinks above.');
+  process.exit(1);
+}
+console.log('\n✓ clean');
 process.exit(0);

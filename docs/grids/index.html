@@ -2965,7 +2965,11 @@ if (MAC_MAP) {
       violet = mat('Ultraviolet', 0x875aff, 0.7),
       grass = mat('Meadow', 0x81b457, 0, 0),
       pine = mat('Canopy', 0x23694d, 0, 0),
-      lake = mat('Lagoon', 0x13aabf, 0.15);
+      lake = mat('Lagoon', 0x13aabf, 0.15),
+      glass = mat('Blue glass', 0x225f91, 0.24, 0.36),
+      warm = mat('Warm white', 0xffe2ba, 0.55),
+      sandstone = mat('Sandstone', 0xc58257),
+      orchard = mat('Orchard', 0x567e3d, 0, 0);
     function add(g, m, p, q) {
       g.deleteAttribute('uv');
       if (q) g.applyQuaternion(q);
@@ -2985,11 +2989,26 @@ if (MAC_MAP) {
         new T.Quaternion().setFromUnitVectors(V(0, 1, 0), d.normalize()),
       );
     }
+    // Work in the local frame of each sector: tangent across the deck, radius towards the hull.
+    const sector = (angle, radius, height, across = 0) =>
+      polar(radius, angle, height).add(polar(across, angle + tau / 4, 0));
     if (moon) {
       root.rotation.y = -0.27;
       drum(8, 0.85, 0, dark, 12, 6.8);
       drum(7.86, 0.13, 0.49, steel, 12);
       drum(7.43, 0.08, 0.59, dark, 12);
+      // The open side looks straight down a lit aisle toward the central projector.
+      for (let i = 0; i < 10; i++) {
+        const r = 2.95 + i * 0.43;
+        box(1.82, 0.045, 0.395, i % 3 === 0 ? steel : glass, V(0, 0.657, r));
+        for (const x of [-0.96, 0.96]) box(0.05, 0.035, 0.32, cyan, V(x, 0.68, r));
+      }
+      for (const x of [-1.35, 1.35]) {
+        rod(V(x, 0.73, 7.2), V(x, 3.35, 7.2), 0.105, steel);
+        rod(V(x, 0.79, 7.26), V(x, 3.26, 7.26), 0.028, cyan);
+      }
+      box(2.8, 0.18, 0.23, pearl, V(0, 3.39, 7.2));
+      box(2.54, 0.055, 0.04, violet, V(0, 3.27, 7.33));
       for (const r of [2, 2.45, 4.9, 7.05]) hoop(r, 0.035, 0.65, cyan);
       for (let i = 0; i < 72; i++) {
         const a = (i * tau) / 72;
@@ -3013,6 +3032,25 @@ if (MAC_MAP) {
           const h = 0.14 + rand() * 0.86;
           box(0.068, h, 0.05, k % 5 ? cyan : violet, polar(7.18, b, 2.35 + h / 2).add(polar(k * 0.119, b + tau / 4, 0)), b);
         }
+        // Paired workstations and a rear mezzanine beneath each overhead rib.
+        for (const side of [-1, 1]) {
+          const x = side * 1.03;
+          box(0.76, 0.52, 0.5, dark, sector(b, 5.85, 0.92, x), b);
+          box(0.94, 0.1, 0.73, pearl, sector(b, 5.85, 1.21, x), b);
+          box(0.7, 0.04, 0.45, glass, sector(b, 5.91, 1.28, x), b);
+          box(0.61, 0.32, 0.105, dark, sector(b, 6.19, 1.47, x), b);
+          box(0.52, 0.23, 0.026, cyan, sector(b, 6.126, 1.49, x), b);
+          box(0.012, 0.19, 0.007, dark, sector(b, 6.109, 1.49, x + 0.09), b);
+        }
+        box(3.23, 0.19, 0.74, steel, sector(b, 6.94, 4.05), b);
+        box(3.18, 0.048, 0.06, cyan, sector(b, 6.56, 4.11), b);
+        rod(sector(b, 6.57, 4.59, -1.55), sector(b, 6.57, 4.59, 1.55), 0.048, pearl);
+        for (const x of [-1.5, -0.75, 0, 0.75, 1.5]) {
+          rod(sector(b, 6.57, 4.13, x), sector(b, 6.57, 4.59, x), 0.025, steel);
+        }
+        for (const x of [-1.34, 0, 1.34]) {
+          rod(sector(b, 6.75, 6.1, x), sector(b, 7.65, 5.1, x), 0.042, cyan);
+        }
         rod(tip, polar(6.5, a + tau / 12, 6.28), 0.15, pearl);
         rod(elbow, polar(8.28, a + tau / 12, 4.84), 0.06, violet);
       }
@@ -3027,9 +3065,32 @@ if (MAC_MAP) {
             .add(V(0, 3.8, 0));
         rod(v(i), v(i + 1), 0.014, cyan);
       }
-      add(new T.OctahedronGeometry(0.68), violet, V(0, 3.8, 0));
+      add(new T.OctahedronGeometry(0.34), violet, V(0, 4.13, 0));
+      // A small wireframe globe holds the layered holographic skyline.
+      for (let x = -3; x <= 3; x++) {
+        for (let z = -3; z <= 3; z++) {
+          if (x * x + z * z > 13) continue;
+          const h = 0.18 + rand() * (0.9 - 0.12 * Math.hypot(x, z));
+          const px = x * 0.26, pz = z * 0.26;
+          box(0.16, h, 0.17, glass, V(px, 3.15 + h / 2, pz));
+          box(0.17, 0.022, 0.18, (x + z) % 3 ? cyan : violet, V(px, 3.16 + h, pz));
+          box(0.024, h * 0.75, 0.017, cyan, V(px - 0.07, 3.15 + h / 2, pz + 0.085));
+        }
+      }
+      for (const [radius, y] of [[1.57, 3.16], [1.69, 3.7], [1.06, 4.76]]) hoop(radius, 0.019, y, cyan);
+      for (let i = 0; i < 12; i++) {
+        const a = (i * tau) / 12;
+        rod(polar(1.47, a, 1.32), polar(1.93, a, 2.57), 0.01, violet);
+        add(new T.OctahedronGeometry(0.052), cyan, polar(1.81, a, 3.7));
+      }
     } else {
-      root.rotation.set(0.44, 0.2, -0.21);
+      root.rotation.set(0.39, 0.2, -0.23);
+      // Continuous promenades and two exposed structure bands around the habitat.
+      for (const r of [6.32, 8.71]) {
+        hoop(r, 0.092, 0.067, sandstone);
+        hoop(r, 0.021, 0.15, warm);
+      }
+      for (const r of [6.04, 8.97]) hoop(r, 0.077, -0.42, steel);
       for (const r of [6, 9]) {
         hoop(r, 0.185, 0, pearl);
         hoop(r, 0.11, -0.73, steel);
@@ -3039,23 +3100,77 @@ if (MAC_MAP) {
         const a = (i * tau) / 96,
           b = a + tau / 96;
         box(0.61, 0.48, 2.95, dark, polar(7.5, a, -0.35), a);
-        box(0.59, 0.15, 2.8, i % 24 < 3 ? lake : grass, polar(7.5, a, -0.045), a);
+        const district = Math.floor(i / 24);
+        const segment = i % 24;
+        const harbour = segment < 5;
+        box(0.59, 0.15, 2.8, grass, polar(7.5, a, -0.045), a);
+        if (harbour) {
+          // Recessed-looking blue basins have stepped stone banks and lit piers.
+          const width = [0.85, 1.64, 1.96, 1.64, 0.85][segment];
+          box(0.61, 0.035, width + 0.14, sandstone, sector(a, 7.54, 0.053), a);
+          box(0.61, 0.026, width, lake, sector(a, 7.54, 0.075), a);
+          if (segment === 2) box(0.15, 0.07, 1.19, warm, sector(a, 7.07, 0.124), a);
+        } else if (segment % 5 === 0) {
+          box(0.12, 0.035, 2.44, sandstone, sector(a, 7.5, 0.068), a);
+        }
+        // Hull plates, vents and status lights read clearly when seen from the underside.
+        box(0.43, 0.064, 2.12, steel, sector(a, 7.5, -0.626), a);
+        for (const r of [6.2, 8.8]) {
+          box(0.27, 0.053, 0.155, dark, sector(a, r, -0.68), a);
+          box(0.11, 0.037, 0.085, i % 4 ? warm : amber, sector(a, r, -0.709), a);
+        }
         for (const r of [6, 9]) rod(polar(r, a, i % 2 ? -0.73 : 0), polar(r, b, i % 2 ? 0 : -0.73), 0.045, pearl);
-        if (i % 24 >= 3) {
-          for (let j = 0; j < 6; j++) {
-            const h = 0.16 + 0.35 * rand();
-            add(new T.ConeGeometry(0.105, h, 6), j % 2 ? pine : grass, polar(6.34 + rand() * 2.32, a + 0.048 * rand(), h / 2 + 0.03));
+        if (!harbour) {
+          if (district % 2 === 0 && segment > 15) {
+            // Orchard plots line two paths in the quieter residential sections.
+            for (const r of [6.72, 7.04, 7.38, 7.72, 8.06, 8.38]) {
+              box(0.46, 0.03, 0.21, orchard, sector(a, r, 0.06), a);
+              for (const x of [-0.13, 0.13]) {
+                const h = 0.17 + rand() * 0.12;
+                add(new T.IcosahedronGeometry(h * 0.48, 0), pine, sector(a, r, 0.09 + h / 2, x));
+              }
+            }
+          } else {
+            const landmark = district % 2 === 1 && segment >= 10 && segment <= 14;
+            for (const [r, side] of [[7.08, -1], [7.94, 1]]) {
+              const height = landmark ? 0.73 + 0.48 * rand() : 0.18 + 0.33 * rand();
+              const x = side * 0.11;
+              box(0.34, 0.06, 0.49, sandstone, sector(a, r, 0.073, x), a);
+              box(0.23, height, 0.36, pearl, sector(a, r, 0.1 + height / 2, x), a);
+              box(0.249, 0.043, 0.389, steel, sector(a, r, 0.12 + height, x), a);
+              box(0.17, 0.035, 0.3, glass, sector(a, r, 0.154 + height, x), a);
+              const levels = landmark ? 4 : 2;
+              for (let floor = 1; floor <= levels; floor++) {
+                const y = 0.12 + (floor * height) / (levels + 1);
+                box(0.165, 0.035, 0.37, floor % 2 ? glass : warm, sector(a, r, y, x), a);
+              }
+              if (landmark) box(0.081, 0.135, 0.081, warm, sector(a, r, 0.216 + height, x), a);
+            }
+            for (const r of [6.66, 8.39]) {
+              const h = 0.19 + rand() * 0.26;
+              const x = 0.13 - rand() * 0.27;
+              box(0.031, h * 0.68, 0.031, sandstone, sector(a, r, 0.064 + h * 0.34, x), a);
+              add(new T.IcosahedronGeometry(h * 0.42, 0), pine, sector(a, r, 0.06 + h * 0.73, x));
+            }
           }
-          const h = 0.22 + 0.72 * Math.pow(Math.cos(a * 4), 6) * rand();
-          box(0.24, h, 0.4, pearl, polar(7.6 + 0.58 * Math.sin(a * 5), a, h / 2 + 0.03), a);
         }
         if (i % 8 === 0) {
           rod(polar(6, a, -0.66), polar(9, a, -0.66), 0.13, steel);
           box(0.42, 0.72, 0.36, pearl, polar(9, a, -0.26), a);
+          box(0.37, 0.27, 0.07, glass, polar(9.18, a, -0.26), a);
+          box(0.13, 0.062, 0.05, amber, polar(9.23, a, -0.24), a);
         }
       }
       for (let i = 0; i < 3; i++) {
         const a = (i * tau) / 3;
+        for (const r of [2, 3.4, 4.8]) {
+          const span = 0.25 + r * 0.15;
+          rod(sector(a, r, 0.17, -span), sector(a, r, 0.17, span), 0.065, steel);
+          rod(sector(a, r, 0.23, -span), sector(a, r, 0.23, span), 0.022, warm);
+        }
+        box(0.52, 0.22, 4.95, dark, sector(a, 3.5, 0.04), a);
+        box(0.36, 0.08, 4.95, glass, sector(a, 3.5, 0.18), a);
+        box(0.032, 0.025, 4.93, cyan, sector(a, 3.5, 0.23), a);
         for (const side of [-1, 1]) {
           rod(polar(0.81, a, 1.3), polar(6, a + side * 0.29, 0), 0.107, pearl);
           rod(polar(0.81, a, -1.2), polar(6, a + side * 0.29, 0), 0.073, steel);
@@ -3067,10 +3182,16 @@ if (MAC_MAP) {
       for (const y of [-1.37, -0.65, 0.65, 1.37]) hoop(0.94, 0.062, y, amber);
       drum(0.42, 0.78, 1.79, pearl, 12, 1);
       drum(0.27, 0.2, 2.26, cyan);
+      for (let i = 0; i < 12; i++) {
+        const a = (i * tau) / 12;
+        box(0.28, 0.24, 0.08, glass, sector(a, 1.3, 0.19), a);
+        box(0.08, 0.05, 0.07, warm, sector(a, 1.36, 0.19), a);
+      }
     }
 
     for (const [material, parts] of groups) {
       const geometry = new T.BufferGeometry();
+      geometry.name = material.name;
       for (const key of ['position', 'normal']) {
         const data = new Float32Array(parts.reduce((n, p) => n + p.attributes[key].array.length, 0));
         let offset = 0;
@@ -3106,11 +3227,11 @@ if (MAC_MAP) {
     const grid = new T.Group();
     grid.position.copy(center);
     grid.rotation.y = az + Math.PI;
-    grid.scale.setScalar(unit * 2.4);
+    grid.scale.setScalar(unit * 3.05);
     grid.add(conceptStation(name === 'Moon'));
     scene.add(grid);
-    const target = center.clone().lerp(body.position, .65);
-    PRESETS[name.toLowerCase()] = { az: az + Math.PI, el: .42, dist: EXT * 5.6, target: target.toArray(),
+    const target = center.clone().lerp(body.position, .52);
+    PRESETS[name.toLowerCase()] = { az: az + Math.PI, el: .52, dist: EXT * 5.2, target: target.toArray(),
       hud: '<b>' + name + ' Grid</b> · Concept · awaiting charter' };
   }
 }

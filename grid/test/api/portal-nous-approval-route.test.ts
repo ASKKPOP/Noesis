@@ -3,14 +3,27 @@
  */
 import { describe, it, expect, vi } from 'vitest';
 import Fastify, { type FastifyInstance } from 'fastify';
-import type { Pool, RowDataPacket } from 'mysql2/promise';
+import type { Pool, PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import { registerPortalNousApprovalRoutes } from '../../src/api/routes/portal-nous-approval.js';
 import type { GridServices } from '../../src/api/server.js';
 import type { DIDContext } from '../../src/api/preHandlers/types.js';
 import { AuditChain } from '../../src/audit/chain.js';
 
 function makeApp(rows: unknown[], ctx: DIDContext | null): FastifyInstance {
-    const pool = { query: vi.fn().mockResolvedValue([rows as RowDataPacket[], {}]) } as unknown as Pool;
+    const query = vi.fn(async (sql: string) => {
+        if (/^\s*UPDATE\b/i.test(sql)) {
+            return [{ affectedRows: 1 } as ResultSetHeader, {}];
+        }
+        return [rows as RowDataPacket[], {}];
+    });
+    const conn = {
+        query,
+        beginTransaction: vi.fn().mockResolvedValue(undefined),
+        commit: vi.fn().mockResolvedValue(undefined),
+        rollback: vi.fn().mockResolvedValue(undefined),
+        release: vi.fn(),
+    } as unknown as PoolConnection;
+    const pool = { query, getConnection: vi.fn().mockResolvedValue(conn) } as unknown as Pool;
     const services = { gridName: 'genesis', currentTick: () => 5, pool, audit: new AuditChain() } as unknown as GridServices;
     const a = Fastify({ logger: false });
     a.addHook('onRequest', async (req) => { req.didContext = ctx ?? undefined; });

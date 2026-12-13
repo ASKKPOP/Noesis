@@ -94,19 +94,30 @@ const civicDidStore = {
     async get(_g: string, civicDid: string) { return w.records.get(civicDid) ?? null; },
     async getByExistenceDid(_g: string, did: string) { return [...w.records.values()].find((r) => r.existenceDid === did) ?? null; },
 };
+const query = async (sql: string) => {
+    if (/UPDATE brain_tokens SET operator_did/.test(sql)) return [{ affectedRows: 1 }, {}];
+    if (/COUNT\(\*\) AS cnt FROM brain_tokens/.test(sql)) return [[{ cnt: 0 }], {}];
+    if (/SELECT brain_did FROM brain_tokens/.test(sql)) return [[], {}];
+    if (/SELECT operator_did FROM brain_tokens/.test(sql)) return [[{ operator_did: null }], {}];
+    if (/FROM nous_registrations/.test(sql) && /status\s*=\s*'approved'/.test(sql)) {
+        if (w.filed) return [[{ brain_key_x: w.filed.x, brain_pq_kid: w.filed.kid, registrant_did: SPONSOR }], {}];
+        const a = w.approval;
+        if (a === 'none') return [[], {}];
+        if (a === 'unbound') return [[{ brain_key_x: null, brain_pq_kid: null }], {}];
+        return [[{ brain_key_x: ED[a.x]!.jwk.x, brain_pq_kid: a.kid === null ? null : KID[a.kid], registrant_did: SPONSOR }], {}];
+    }
+    return [[], {}];
+};
+const conn = {
+    query,
+    beginTransaction: async () => {},
+    commit: async () => {},
+    rollback: async () => {},
+    release: () => {},
+};
 const pool = {
-    query: async (sql: string) => {
-        if (/UPDATE brain_tokens SET operator_did/.test(sql)) return [{ affectedRows: 1 }, {}];
-        if (/COUNT\(\*\) AS cnt FROM brain_tokens/.test(sql)) return [[{ cnt: 0 }], {}];
-        if (/FROM nous_registrations/.test(sql) && /status\s*=\s*'approved'/.test(sql)) {
-            if (w.filed) return [[{ brain_key_x: w.filed.x, brain_pq_kid: w.filed.kid, registrant_did: SPONSOR }], {}];
-            const a = w.approval;
-            if (a === 'none') return [[], {}];
-            if (a === 'unbound') return [[{ brain_key_x: null, brain_pq_kid: null }], {}];
-            return [[{ brain_key_x: ED[a.x]!.jwk.x, brain_pq_kid: a.kid === null ? null : KID[a.kid], registrant_did: SPONSOR }], {}];
-        }
-        return [[], {}];
-    },
+    query,
+    getConnection: async () => conn,
 } as unknown as Pool;
 
 let app: FastifyInstance;

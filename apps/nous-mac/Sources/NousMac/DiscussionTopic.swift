@@ -29,7 +29,7 @@ enum DiscussionTopic: Hashable, Identifiable {
                 }
                 return "Settings → \(section.title)\n" + rows.joined(separator: selected == nil ? ", " : "\n")
             }
-            return "Explain these Nous for Mac settings. Some controls depend on the chosen provider. You cannot see or change any values.\n"
+            return "Explain these Nous for Mac settings. Some controls depend on the chosen provider. You cannot see any values. Only offer supported changes for review.\n"
                 + guide.joined(separator: "\n")
         }
     }
@@ -75,7 +75,7 @@ struct DiscussionButton: View {
             Label("Discuss with Nous", systemImage: "bubble.left.and.bubble.right")
                 .labelStyle(.titleAndIcon)
         }
-        .help("Ask your Nous about this screen without changing anything")
-        .sheet(item: $presented) { selected in DiscussionView(context: selected.context) }
+        .help("Discuss this screen and review changes before applying")
+        .sheet(item: $presented) { selected in DiscussionView(context: selected.context, topic: selected) }
     }
 }

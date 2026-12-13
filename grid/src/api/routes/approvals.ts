@@ -6,8 +6,8 @@
  *   POST /api/v1/civic/approvals/:id/reject   — the named human rejects
  *
  * Auth: civic_did_required (req.didContext). Ownership enforced per-endpoint:
- *   - request: caller = nous_did (any Civic-DID may request on behalf of a human)
- *   - list/approve/reject: caller must equal the approval's human_did (403 not_your_approval)
+ *   - request: caller = nous_did (any Civic-DID may request on behalf of a different human; human_did !== caller)
+ *   - list/approve/reject: caller must equal the approval's human_did (403 not_your_approval) and never self-approve (403 cannot_self_approve)
  */
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
@@ -46,6 +46,9 @@ export function registerApprovalRoutes(app: FastifyInstance, services: GridServi
             ) {
                 return reply.code(400).send({ error: 'invalid_human_did' });
             }
+            if (human_did === caller) {
+                return reply.code(400).send({ error: 'cannot_self_approve' });
+            }
 
             // Validate kind — must be a non-empty string
             if (typeof kind !== 'string' || kind.trim() === '') {
@@ -56,6 +59,19 @@ export function registerApprovalRoutes(app: FastifyInstance, services: GridServi
             const approvalId = randomUUID();
             const tick = services.currentTick ? services.currentTick() : 0;
 
+            let resolvedDeadline: number;
+            if (deadline_tick === undefined) {
+                resolvedDeadline = tick + 100;
+            } else if (
+                typeof deadline_tick === 'number' &&
+                Number.isSafeInteger(deadline_tick) &&
+                deadline_tick > tick
+            ) {
+                resolvedDeadline = deadline_tick;
+            } else {
+                return reply.code(400).send({ error: 'invalid_deadline_tick' });
+            }
+
             const store = new ApprovalStore(pool, services.audit);
             await store.requestApproval({
                 gridName,
@@ -65,7 +81,7 @@ export function registerApprovalRoutes(app: FastifyInstance, services: GridServi
                 kind,
                 summary: typeof summary === 'string' ? summary : '',
                 payload: payload ?? null,
-                deadlineTick: typeof deadline_tick === 'number' ? deadline_tick : tick + 100,
+                deadlineTick: resolvedDeadline,
                 currentTick: tick,
             });
 
@@ -110,14 +126,20 @@ export function registerApprovalRoutes(app: FastifyInstance, services: GridServi
             const approval = await store.getApproval(gridName, req.params.id);
             if (!approval) return reply.code(404).send({ error: 'approval_not_found' });
             if (approval.human_did !== caller) return reply.code(403).send({ error: 'not_your_approval' });
+            if (approval.nous_did !== undefined && approval.human_did === approval.nous_did) {
+                return reply.code(403).send({ error: 'cannot_self_approve' });
+            }
 
             const tick = services.currentTick ? services.currentTick() : 0;
             try {
-                await store.approve({ gridName, approvalId: req.params.id, currentTick: tick });
+                await store.approve({ gridName, approvalId: req.params.id, humanDid: caller, currentTick: tick });
             } catch (err) {
                 const msg = (err as Error).message;
-                if (msg === 'approval_not_pending') {
+                if (msg === 'approval_not_pending' || msg === 'approval_expired') {
                     return reply.code(409).send({ error: msg });
+                }
+                if (msg === 'not_your_approval' || msg === 'cannot_self_approve') {
+                    return reply.code(403).send({ error: msg });
                 }
                 throw err;
             }
@@ -145,14 +167,20 @@ export function registerApprovalRoutes(app: FastifyInstance, services: GridServi
             const approval = await store.getApproval(gridName, req.params.id);
             if (!approval) return reply.code(404).send({ error: 'approval_not_found' });
             if (approval.human_did !== caller) return reply.code(403).send({ error: 'not_your_approval' });
+            if (approval.nous_did !== undefined && approval.human_did === approval.nous_did) {
+                return reply.code(403).send({ error: 'cannot_self_approve' });
+            }
 
             const tick = services.currentTick ? services.currentTick() : 0;
             try {
-                await store.reject({ gridName, approvalId: req.params.id, currentTick: tick });
+                await store.reject({ gridName, approvalId: req.params.id, humanDid: caller, currentTick: tick });
             } catch (err) {
                 const msg = (err as Error).message;
-                if (msg === 'approval_not_pending') {
+                if (msg === 'approval_not_pending' || msg === 'approval_expired') {
                     return reply.code(409).send({ error: msg });
+                }
+                if (msg === 'not_your_approval' || msg === 'cannot_self_approve') {
+                    return reply.code(403).send({ error: msg });
                 }
                 throw err;
             }

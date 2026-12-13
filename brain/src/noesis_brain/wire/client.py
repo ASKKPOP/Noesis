@@ -43,6 +43,7 @@ __all__ = [
     "civic_land_route",
     "ECONOMIC_ROUTES",
     "economic_route",
+    "_encode_path_segment",
 ]
 
 log = logging.getLogger(__name__)
@@ -160,14 +161,42 @@ ECONOMIC_ROUTES: dict[ActionType, tuple[str, str]] = {
 }
 
 
+def _encode_path_segment(
+    value: Any, label: str, *, allow_int: bool = False
+) -> str:
+    """Validate and percent-encode a single URL path segment (P-WIREPATH-01, P-P2PPATH-01).
+
+    Rejects non-strings (except non-bool integers when ``allow_int=True`` for
+    numeric row IDs like ``due_id``), empty/whitespace strings, control
+    characters, path/query/fragment/encoding delimiters ('/', '\\', '?', '#', '%'),
+    and dot segments ('.' or '..') so untrusted IDs or DIDs can never traverse
+    routes or inject query/fragment components into an authenticated Grid request.
+    """
+    if allow_int and isinstance(value, int) and not isinstance(value, bool):
+        value = str(value)
+    elif not isinstance(value, str):
+        raise ValueError(f"{label} must be a non-empty string")
+    if not value or any(ord(c) < 0x20 or ord(c) == 0x7F or c.isspace() for c in value):
+        raise ValueError(
+            f"{label} must not be empty, whitespace, or contain control characters"
+        )
+    if any(ch in value for ch in ("/", "\\", "?", "#", "%")):
+        raise ValueError(f"{label} contains forbidden URL path characters: {value!r}")
+    if value == "." or ".." in value:
+        raise ValueError(f"{label} must not contain dot-segment traversal: {value!r}")
+    return quote(value, safe=":")
+
+
 def economic_route(
     action_type: ActionType, **metadata: Any
 ) -> tuple[str, str]:
     """Resolve an economic verb to its ``(method, resolved_path)`` Grid route.
 
     Substitutes named ``{param}`` placeholders in the path template from
-    ``metadata``. Raises ``ValueError`` when ``action_type`` is not an economic
-    verb or when a required path parameter is absent from metadata.
+    ``metadata`` after strict single-segment validation and encoding
+    (P-WIREPATH-01). Raises ``ValueError`` when ``action_type`` is not an
+    economic verb, when a required path parameter is absent from metadata, or
+    when a parameter value fails path-segment validation.
 
     The caller is responsible for building the JSON body from the remaining
     (non-path) metadata keys.
@@ -182,7 +211,10 @@ def economic_route(
             raise ValueError(
                 f"{action_type.value} route requires '{param}' in metadata"
             )
-        template = template.replace(f"{{{param}}}", str(metadata[param]))
+        encoded = _encode_path_segment(
+            metadata[param], param, allow_int=not param.endswith("_did")
+        )
+        template = template.replace(f"{{{param}}}", encoded)
     return method, template
 
 
@@ -404,7 +436,12 @@ class GridWireClient:
         """GET /api/v1/nous/:did/relationships — a Nous's strongest ties as the
         public tier shows them: counterparty_did + warmth_bucket (cold / warm /
         hot), never a numeric weight. [] on any error."""
-        data = await self._econ_get(f"/api/v1/nous/{nous_did}/relationships")
+        try:
+            encoded_did = _encode_path_segment(nous_did, "nous_did")
+        except ValueError as exc:
+            log.warning("[Brain] fetch_relationships invalid nous_did: %s", exc)
+            return []
+        data = await self._econ_get(f"/api/v1/nous/{encoded_did}/relationships")
         edges = data.get("edges") if isinstance(data, dict) else None
         return edges if isinstance(edges, list) else []
 

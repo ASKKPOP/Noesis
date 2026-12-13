@@ -15,52 +15,80 @@
  * renders anything.
  */
 
-import { useEffect, useState } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { useHumanAuthStore } from '@/lib/stores/human-auth-store';
 import { isPublicPath } from '@/lib/portal-nav';
+import type { HumanUser } from '@/lib/web3/siwe-auth';
+
+function createAuthGateStore(
+    pathname: string,
+    publicPage: boolean,
+    setUser: (user: HumanUser) => void,
+    redirectToAuth: () => void,
+) {
+    let allowed = publicPage;
+    const listeners = new Set<() => void>();
+    const emit = () => { for (const l of listeners) l(); };
+
+    return {
+        subscribe(l: () => void): () => void {
+            listeners.add(l);
+            // The auth page itself needs no session read.
+            if (pathname === '/portal/auth' || pathname.startsWith('/portal/auth/')) {
+                return () => { listeners.delete(l); };
+            }
+            let cancelled = false;
+            const gridApiBase = process.env.NEXT_PUBLIC_GRID_ORIGIN ?? 'http://localhost:8080';
+            fetch(`${gridApiBase}/api/v1/portal/auth/me`, { credentials: 'include' })
+                .then(async res => {
+                    if (cancelled) return;
+                    if (!res.ok) {
+                        if (!publicPage) redirectToAuth();
+                        return;
+                    }
+                    // Hydrate the client auth store from the authoritative /me body so
+                    // currentUser survives a reload / direct-nav — not only right after
+                    // login. Without this the store is null on every fresh load and
+                    // Profile/PortalHeader render blank for a logged-in user.
+                    const user = await res.json().catch(() => null) as HumanUser | null;
+                    if (cancelled) return;
+                    if (user) setUser(user);
+                    if (!allowed) {
+                        allowed = true;
+                        emit();
+                    }
+                })
+                .catch(() => {
+                    if (!cancelled && !publicPage) redirectToAuth();
+                });
+            return () => {
+                cancelled = true;
+                listeners.delete(l);
+            };
+        },
+        getSnapshot: (): boolean => allowed,
+        getServerSnapshot: (): boolean => publicPage,
+    };
+}
 
 export default function PortalAuthGate({ children }: { children: ReactNode }) {
     const pathname = usePathname() ?? '/portal';
     const router = useRouter();
     const setUser = useHumanAuthStore((s) => s.setUser);
     const publicPage = isPublicPath(pathname);
-    const [allowed, setAllowed] = useState(publicPage);
 
-    useEffect(() => {
-        if (publicPage) setAllowed(true);
-        let cancelled = false;
-        const gridApiBase = process.env.NEXT_PUBLIC_GRID_ORIGIN ?? 'http://localhost:8080';
-        // A public page never redirects; it still reads /me so a signed-in person keeps their menu.
-        const toAuth = () => {
-            if (!publicPage) router.replace(`/portal/auth?next=${encodeURIComponent(pathname)}`);
-        };
-        // The auth page itself needs no session read.
-        if (pathname === '/portal/auth' || pathname.startsWith('/portal/auth/')) return;
-        fetch(`${gridApiBase}/api/v1/portal/auth/me`, { credentials: 'include' })
-            .then(async res => {
-                if (cancelled) return;
-                if (!res.ok) {
-                    toAuth();
-                    return;
-                }
-                // Hydrate the client auth store from the authoritative /me body so
-                // currentUser survives a reload / direct-nav — not only right after
-                // login. Without this the store is null on every fresh load and
-                // Profile/PortalHeader render blank for a logged-in user.
-                const user = await res.json().catch(() => null);
-                if (cancelled) return;
-                if (user) setUser(user);
-                setAllowed(true);
-            })
-            .catch(() => {
-                if (!cancelled) toAuth();
-            });
-        return () => {
-            cancelled = true;
-        };
-    }, [pathname, publicPage, router, setUser]);
+    const store = useMemo(
+        () => createAuthGateStore(
+            pathname,
+            publicPage,
+            setUser,
+            () => router.replace(`/portal/auth?next=${encodeURIComponent(pathname)}`),
+        ),
+        [pathname, publicPage, router, setUser],
+    );
+    const allowed = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getServerSnapshot);
 
     if (!allowed) {
         return (

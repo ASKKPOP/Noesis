@@ -19,7 +19,7 @@
  * literal strings — any paraphrase fails tests intentionally.
  */
 
-import { useEffect, useId, useRef, useState, type RefObject } from 'react';
+import { useCallback, useId, useRef, useState, type RefObject } from 'react';
 
 // ── Copy constants (single source of truth — tests assert these literals) ──────
 const WARNING_COPY =
@@ -55,23 +55,28 @@ export function IrreversibilityDialog({
     const warnId = useId();
 
     // Closure-capture: snapshot targetDid at open time (Phase 6 D-07 / D-22).
-    // The exact-match comparison uses this ref, NOT the latest prop value.
+    // The exact-match comparison uses this snapshot, NOT the latest prop value.
     // Guards the race where a new DID prop arrives while the dialog is open.
-    const capturedDidRef = useRef<string>(targetDid);
+    const [prevOpen, setPrevOpen] = useState(open);
+    const [capturedDid, setCapturedDid] = useState(targetDid);
+    if (open !== prevOpen) {
+        setPrevOpen(open);
+        if (open) {
+            setCapturedDid(targetDid);
+            setTyped('');
+        }
+    }
 
-    // Open/close lifecycle — driven by the `open` prop.
-    useEffect(() => {
-        const dlg = dialogRef.current;
+    // Open/close lifecycle — driven by the `open` prop via ref callback.
+    const setDialogRef = useCallback((dlg: HTMLDialogElement | null) => {
+        dialogRef.current = dlg;
         if (!dlg) return;
         if (open && !dlg.open) {
-            // Snapshot at open time (D-22 race safety)
-            capturedDidRef.current = targetDid;
-            setTyped('');
             dlg.showModal();
         } else if (!open && dlg.open) {
             dlg.close();
         }
-    }, [open, targetDid]);
+    }, [open]);
 
     // Close event handler — single source for onCancel across ALL close paths
     // (ESC, backdrop click, Cancel button click, programmatic .close()).
@@ -90,13 +95,13 @@ export function IrreversibilityDialog({
         }
     };
 
-    const matched = typed === capturedDidRef.current;
+    const matched = typed === capturedDid;
     const showHint = typed.length > 0;
     const hint = matched ? HINT_MATCH : HINT_MISMATCH;
 
     return (
         <dialog
-            ref={dialogRef}
+            ref={setDialogRef}
             onClose={handleDialogClose}
             role="alertdialog"
             aria-labelledby={titleId}
@@ -128,7 +133,7 @@ export function IrreversibilityDialog({
                     {DID_SECTION_LABEL}
                 </div>
                 <code className="mt-1 block font-mono text-xs text-neutral-200 break-all">
-                    {capturedDidRef.current}
+                    {capturedDid}
                 </code>
             </div>
 
