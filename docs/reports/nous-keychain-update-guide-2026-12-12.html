@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nous for Mac — Keep Keychain approval across updates</title>
+<meta name="description" content="Resolve the OpenAI Keychain prompt, set up stable macOS signing, and test approval across two Nous builds.">
+<style>
+:root{color-scheme:light;--paper:#f5f4ef;--ink:#1c2925;--muted:#465751;--line:#c6d1c7;--accent:#125645;--panel:#e7efe8}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:1rem/1.65 system-ui,sans-serif}main{max-width:860px;margin:auto;padding:48px 24px 70px}header{padding-bottom:24px;border-bottom:2px solid var(--line)}h1,h2{font-family:Georgia,serif;line-height:1.14}h1{font-size:clamp(2.4rem,7vw,4.4rem);letter-spacing:-.04em;margin:.2em 0}h2{font-size:1.9rem;margin:.2em 0 .5em}header p{max-width:64ch;color:var(--muted)}nav{display:flex;flex-wrap:wrap;gap:8px 20px;margin:20px 0}a{color:var(--accent);text-underline-offset:.2em}a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}section{padding:24px 0;border-top:1px solid var(--line)}aside{background:var(--panel);border-left:4px solid var(--accent);padding:12px 16px;margin:18px 0}li+li{margin-top:.55em}code{font-family:ui-monospace,monospace;overflow-wrap:anywhere}pre{background:#1c2925;color:#f0f7f2;white-space:pre-wrap;overflow-wrap:anywhere;padding:15px;border-radius:8px}p:last-child{margin-bottom:0}footer{color:var(--muted)}@media print{body{background:#fff}main{padding:0}pre{background:#fff;color:#000;border:1px solid #777}h2{break-after:avoid}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<p>Nous for Mac · <time datetime="2026-12-12">December 12, 2026</time></p>
+<h1>Keep Keychain approval across updates</h1>
+<p>Approve access when a trusted Nous build first needs the saved OpenAI key. Sign subsequent builds so macOS can recognize them as the same app.</p>
+</header>
+<nav aria-label="On this page">
+<a href="#current">Current prompt</a><a href="#development">Development Mac</a><a href="#release">Public releases</a><a href="#verify">Update test</a><a href="#troubleshoot">Troubleshooting</a>
+</nav>
+<section id="current">
+<h2>Dismiss the current prompt</h2>
+<ol>
+<li>Check that the prompt names <strong>Nous</strong> and the Keychain item <code>com.noesiis.nous.openai</code>. Approve it only when it comes from the copy of Nous you intended to open.</li>
+<li>Enter the password for the Mac’s <strong>login</strong> Keychain and click <strong>Always Allow</strong>. A single-use approval can ask again even within the same build.</li>
+</ol>
+<aside><strong>Why it returns after an update.</strong> The inspected Nous installation and the public release workflow use ad hoc signatures. macOS ties an ad hoc app’s identity to that build’s code hash. The next build can therefore require fresh approval for the existing item.</aside>
+<p><a href="https://support.apple.com/en-ph/guide/keychain-access/kyca1243/mac">Apple’s Keychain prompt guide</a> · <a href="https://developer.apple.com/documentation/technotes/tn3127-inside-code-signing-requirements/">Apple’s guide to code-signing requirements</a></p>
+</section>
+<section id="development">
+<h2>Set up the development Mac</h2>
+<ol>
+<li>In Xcode, open <strong>Settings → Accounts</strong>, sign in to the Apple Account, and select the team you will use for Nous builds. Open <strong>Manage Certificates</strong> and create an <strong>Apple Development</strong> certificate if you do not already have a valid one for that team.</li>
+<li>Run <code>security find-identity -v -p codesigning</code> to confirm the certificate and its private key are available on this Mac.</li>
+<li>From the Noēsis checkout, run <code>apps/nous-mac/build.sh</code>. It selects a valid Apple Development identity automatically. If there are several identities, set <code>NOUS_SIGN_IDENTITY</code> to the certificate fingerprint for the intended team when running the script.</li>
+<li>Before replacing the installed app, check the new bundle’s signature and designated requirement with the commands below. Quit Nous, then install the verified build at <code>~/Applications/Nous.app</code> using the normal install process. Keep that single installed copy.</li>
+<li>Open Nous and use the OpenAI-backed feature that reads the stored key. If the transition from ad hoc signing triggers a prompt, approve the existing item with <strong>Always Allow</strong>. Verify the next build with the update test below.</li>
+</ol>
+<pre><code>APP=apps/nous-mac/build/Nous.app
+codesign --verify --strict --deep "$APP"
+codesign -d -r- --verbose=4 "$APP" 2&gt;&amp;1</code></pre>
+<p>Look for <code>Identifier=com.noesiis.nous</code>, an Apple Development authority, and the intended team. The designated requirement should identify the app through its signing identity. A requirement based solely on a <code>cdhash</code> cannot provide continuity across changed builds. <a href="https://developer.apple.com/documentation/xcode/sharing-your-teams-signing-certificates">Apple’s signing certificate setup</a></p>
+</section>
+<section id="release">
+<h2>Sign and notarize public releases</h2>
+<p>The release maintainer needs a <strong>Developer ID Application</strong> identity and notarization credentials for the Noēsis Apple team. The current workflow stamps the version and then signs ad hoc. Replace that final signing step before shipping this fix.</p>
+<ol>
+<li>Provide the signing certificate and private key to the macOS release runner through protected CI credentials. Import them into a temporary signing Keychain. Configure notarization credentials for the same team and keep credential values out of workflow logs.</li>
+<li>Stamp the version and finish all bundle edits. Sign the nested <code>noesis-brain</code> binary first and then sign <code>Nous.app</code> with Developer ID, hardened runtime, and a secure timestamp. Keep the app identifier <code>com.noesiis.nous</code> and the designated requirement compatible across releases. Fail the release if the required identity is unavailable or the finished bundle is signed ad hoc.</li>
+<li>Verify the signed bundle. Submit a ZIP created with <code>ditto</code> using <code>xcrun notarytool submit</code> and wait for <strong>Accepted</strong>. Staple the ticket to <code>Nous.app</code> with <code>xcrun stapler staple</code> and validate it with <code>xcrun stapler validate</code>.</li>
+<li>Repack the stapled bundle as <code>Nous-macOS.zip</code>, calculate its SHA-256, and publish that ZIP and checksum through the existing release workflow. Download the published ZIP on a test Mac and verify the checksum and Gatekeeper assessment before exercising the two-build update.</li>
+</ol>
+<pre><code>codesign --verify --strict --deep "$APP"
+xcrun stapler validate "$APP"
+spctl --assess --type execute --verbose=4 "$APP"</code></pre>
+<p>Notarization supports Gatekeeper’s checks on downloaded apps. Keychain continuity comes from the compatible signing requirement and approval for the item. <a href="https://developer.apple.com/documentation/xcode/creating-distribution-signed-code-for-the-mac">Apple’s Developer ID signing guide</a> · <a href="https://developer.apple.com/documentation/security/customizing-the-notarization-workflow">Apple’s notarization workflow</a></p>
+</section>
+<section id="verify">
+<h2>Test one approval across two builds</h2>
+<ol>
+<li>Use two distinct builds from the same signing channel and Apple team. Confirm their version or code hash differs, and confirm each app satisfies the other app’s designated requirement using <code>codesign --verify -R</code> with the requirement shown by <code>codesign -d -r-</code>.</li>
+<li>In a test macOS account, install the first build. Use a test OpenAI key for the existing-item scenario. When macOS asks for access, choose <strong>Always Allow</strong>. Quit and relaunch the build, then exercise the same feature to confirm it can read the saved key.</li>
+<li>Quit Nous, replace it in the same location with the second build, and repeat the same OpenAI-backed action. Pass when it uses the existing Keychain item successfully and no Keychain permission dialog appears. Repeat the upgrade test in a separate test account for the public artifact.</li>
+<li>Test the transition from a current ad hoc release separately. A first prompt during that transition is expected for an existing item. After approving it for the new signing identity, repeat the two-build test with the next Developer ID build.</li>
+</ol>
+</section>
+<section id="troubleshoot">
+<h2>If the prompt returns</h2>
+<ul>
+<li><strong>Same build.</strong> Confirm the previous choice was <strong>Always Allow</strong> and that the prompt names the same Keychain item. macOS permission is item-specific.</li>
+<li><strong>New build.</strong> Check the installed bundle’s identifier, team, and designated requirement. A release step can replace a valid signature by re-signing ad hoc. Switching between development and public builds can also change the requirement.</li>
+<li><strong>Unexpected app or item.</strong> Choose <strong>Deny</strong> and confirm which installed app made the request before granting it access.</li>
+</ul>
+</section>
+<footer>Release status on December 12, 2026. This guide describes the signing change and how to verify it. It does not change the signing of builds currently offered for download.</footer>
+</main>
+</body>
+</html>
