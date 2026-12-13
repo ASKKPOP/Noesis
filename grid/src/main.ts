@@ -18,7 +18,7 @@ import { GridCoordinator } from './integration/grid-coordinator.js';
 import { NousRunner } from './integration/nous-runner.js';
 import type { IBrainBridge } from './integration/types.js';
 import { LoreStorage } from './lore/LoreStorage.js';
-import type { RowDataPacket } from 'mysql2/promise';
+import { createHumanSanctionStore } from './api/operator/human-sanction-store.js';
 import {
     AuditStore,
     DatabaseConnection,
@@ -231,31 +231,11 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
 
     // D-02: humanSanctionStore — DB pool wrapper for ban-human + freeze-wallet routes.
     // Must be conditioned on dbConn (test envs run without MySQL).
-    // Pool is captured at IIFE construction time so future reassignment of dbConn
-    // cannot cause a null dereference inside the closures.
-    const humanSanctionStore = dbConn ? (() => {
-        const pool = dbConn.getPool();
-        return {
-            async existsByDid(did: string): Promise<boolean> {
-                const [rows] = await pool.query<RowDataPacket[]>('SELECT did FROM human_users WHERE did = ? LIMIT 1', [did]);
-                return rows.length > 0;
-            },
-            async setBanned(did: string): Promise<void> {
-                await pool.query('UPDATE human_users SET banned = 1 WHERE did = ?', [did]);
-            },
-            async setFrozen(did: string): Promise<void> {
-                await pool.query('UPDATE human_users SET frozen = 1 WHERE did = ?', [did]);
-            },
-            async getFlags(did: string): Promise<{ frozen: number; banned: number } | null> {
-                const [rows] = await pool.query<Array<RowDataPacket & { frozen: number; banned: number }>>(
-                    'SELECT frozen, banned FROM human_users WHERE did = ? LIMIT 1',
-                    [did],
-                );
-                const first = rows[0];
-                return first ? { frozen: first.frozen, banned: first.banned } : null;
-            },
-        };
-    })() : undefined;
+    // Pool and gridName are captured at construction time so sanctions are strictly
+    // scoped to this Grid (`WHERE grid_name = ? AND did = ?`, P-SANCTION-GRID-01).
+    const humanSanctionStore = dbConn
+        ? createHumanSanctionStore(dbConn.getPool(), config.genesisConfig.gridName)
+        : undefined;
 
     // Phase 26 ONBOARD-04: humanPool — lightweight pool reference for onboarding_goal
     // queries on GET /me and PATCH /me. Follows the humanSanctionStore closure pattern.
