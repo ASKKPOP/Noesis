@@ -64,6 +64,10 @@
   </div>
 </section>
 <section>
+  <h2>13 December 2026 · Dashboard ratchet paydown (react-use-effect 17 → 11)</h2>
+  <p>Class B. Replaced 6 remaining non-WebGL <code>useEffect</code> hooks across <code>dashboard/src/</code> with <code>useSyncExternalStore</code> external stores: service-worker registration in <code>RegisterSW.tsx</code>, two-way hash/selection sync in <code>use-hash-sync.ts</code>, extracted <code>GridWsStore</code> (<code>dashboard/src/lib/stores/grid-ws-store.ts</code>) for <code>grid-client.tsx</code>, live parcel feed + 60s NY clock store in <code>OrbitalGenesisMap.tsx</code>, and extracted <code>SceneFeedStore</code> (<code>dashboard/src/components/worldmap/scene-feed-store.ts</code>) eliminating both feed-polling and scene-sync effects in <code>OrbitalStation3D.tsx</code>. Added unit tests for <code>createGridWsStore</code> and <code>createSceneFeedStore</code>. Lowered <code>scripts/ratchet-baseline.json</code> (<code>react-use-effect: 17 → 11</code>) while preserving <code>ui-timer: 6</code>, <code>inline-id-regex: 0</code>, <code>type-escape: 0</code>, <code>suppression: 0</code>, and leaving <code>WalletPanel.tsx</code> and the WebGL/DOM lifecycle effects untouched.</p>
+</section>
+<section>
   <h2>13 December 2026 · Tighten ESLint correctness, grid/src silent-catch gate &amp; Python Ruff bugbear (B)</h2>
   <p>Class C static-analysis &amp; observability hardening (zero suppressions, zero <code>type-escape</code>, zero <code># noqa</code>/<code># type: ignore</code>).</p>
   <table><thead><tr><th>Area</th><th>Rules / Scope</th><th>Fixes</th><th>Verification</th></tr></thead><tbody>

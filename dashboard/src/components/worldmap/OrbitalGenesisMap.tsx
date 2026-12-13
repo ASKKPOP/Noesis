@@ -26,7 +26,7 @@
  * Additive (D-58-09): rendered at /worldmap/orbital, beside the kept /worldmap city view.
  */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState, useSyncExternalStore } from 'react';
 import { InsideGridNotice } from '@/components/immigration/InsideGridNotice';
 import { responseIsRefusal } from '@/lib/immigration-refusal';
 
@@ -268,17 +268,89 @@ function isBrowsable(p: ParcelFeedEntry): boolean {
     );
 }
 
+// ── External feed + NY clock store (consumed via useSyncExternalStore) ─────────
+interface OrbitalFeedSnapshot {
+    readonly parcels: ParcelFeedEntry[];
+    readonly source: 'live' | 'seed';
+    readonly clock: string;
+    readonly refused: boolean;
+}
+
+function createOrbitalFeedStore() {
+    let snapshot: OrbitalFeedSnapshot = {
+        parcels: GENESIS_SEED,
+        source: 'seed',
+        clock: noesisNow(),
+        refused: false,
+    };
+    const listeners = new Set<() => void>();
+    const emit = (patch: Partial<OrbitalFeedSnapshot>): void => {
+        snapshot = { ...snapshot, ...patch };
+        for (const l of listeners) l();
+    };
+    let teardown: (() => void) | null = null;
+
+    function start(): () => void {
+        let cancelled = false;
+        const clockId = setInterval(() => emit({ clock: noesisNow() }), 60_000);
+        void (async () => {
+            try {
+                const res = await fetch(`${GRID_ORIGIN}/api/v1/civic/parcels`, {
+                    cache: 'no-store',
+                    credentials: 'include',
+                });
+                if (await responseIsRefusal(res)) {
+                    if (!cancelled) emit({ refused: true });
+                }
+                if (!res.ok) throw new Error(`feed ${res.status}`);
+                const payload = (await res.json()) as { parcels?: ParcelFeedEntry[] };
+                if (cancelled) return;
+                if (Array.isArray(payload.parcels) && payload.parcels.length > 0) {
+                    emit({ parcels: payload.parcels, source: 'live' });
+                }
+            } catch {
+                // Fetch failed — keep the embedded 53-parcel seed (graceful fallback).
+                if (!cancelled) emit({ source: 'seed' });
+            }
+        })();
+        return () => {
+            cancelled = true;
+            clearInterval(clockId);
+        };
+    }
+
+    return {
+        subscribe(listener: () => void): () => void {
+            listeners.add(listener);
+            if (listeners.size === 1) {
+                teardown = start();
+            }
+            return () => {
+                listeners.delete(listener);
+                if (listeners.size === 0 && teardown) {
+                    const stop = teardown;
+                    teardown = null;
+                    stop();
+                }
+            };
+        },
+        getSnapshot: (): OrbitalFeedSnapshot => snapshot,
+        getServerSnapshot: (): OrbitalFeedSnapshot => snapshot,
+    };
+}
+
 // ── Component ───────────────────────────────────────────────────────────────────
 export function OrbitalGenesisMap(): React.ReactElement {
-    const [parcels, setParcels] = useState<ParcelFeedEntry[]>(GENESIS_SEED);
-    const [source, setSource] = useState<'live' | 'seed'>('seed');
-    const [clock, setClock] = useState<string>(noesisNow);
+    const [feedStore] = useState(createOrbitalFeedStore);
+    const { parcels, source, clock, refused } = useSyncExternalStore(
+        feedStore.subscribe,
+        feedStore.getSnapshot,
+        feedStore.getServerSnapshot,
+    );
     // Phase 59 (D-59-11): click-to-enter interior overlay state (additive).
     // `interior` holds the fetched tree; `closed` marks a derelict/closed click.
     const [interior, setInterior] = useState<InteriorView | null>(null);
     const [closed, setClosed] = useState<string | null>(null);
-    /** D-V3-48: the live registry feed is an inside route; the founding seed still shows when refused. */
-    const [refused, setRefused] = useState(false);
 
     // Click-to-enter: fetch GET :id/interior for a browsable (open, non-derelict)
     // structure; a derelict/closed structure shows the "closed" state and does
@@ -309,35 +381,6 @@ export function OrbitalGenesisMap(): React.ReactElement {
             setClosed(p.id);
         }
     }
-
-    // Live fetch with embedded-seed fallback + 60s NY display clock tick.
-    useEffect(() => {
-        let cancelled = false;
-        const clockId = setInterval(() => setClock(noesisNow()), 60_000);
-        (async () => {
-            try {
-                const res = await fetch(`${GRID_ORIGIN}/api/v1/civic/parcels`, {
-                    cache: 'no-store',
-                    credentials: 'include',
-                });
-                if (await responseIsRefusal(res)) { if (!cancelled) setRefused(true); }
-                if (!res.ok) throw new Error(`feed ${res.status}`);
-                const payload = (await res.json()) as { parcels?: ParcelFeedEntry[] };
-                if (cancelled) return;
-                if (Array.isArray(payload.parcels) && payload.parcels.length > 0) {
-                    setParcels(payload.parcels);
-                    setSource('live');
-                }
-            } catch {
-                // Fetch failed — keep the embedded 53-parcel seed (graceful fallback).
-                if (!cancelled) setSource('seed');
-            }
-        })();
-        return () => {
-            cancelled = true;
-            clearInterval(clockId);
-        };
-    }, []);
 
     const gov = useMemo(() => parcels.find((p) => p.ring === 0) ?? null, [parcels]);
     const orbitals = useMemo(() => parcels.filter((p) => p.ring !== 0), [parcels]);
