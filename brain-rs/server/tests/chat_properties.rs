@@ -628,6 +628,9 @@ fn p_discuss_01_advice_only() {
     let tmp = tempfile::tempdir().unwrap();
     let stub = rt.block_on(Stub::start(&json!({})));
     let app = brain(tmp.path(), &stub);
+    assert!(app.brain.home.set(noesis_brain::skills::Home {
+        nous_md: "private-home-note".into(), skills: vec![],
+    }).is_ok());
     let before = mood(&app);
     let pending = Some(("model".to_string(), "private-model".to_string()));
     let steps = prop::collection::vec((0..11u8, "[a-z가-힣]{1,12}"), 1..5);
@@ -664,6 +667,8 @@ fn p_discuss_01_advice_only() {
                 prop_assert_eq!(calls.len(), 1);
                 let input: J = serde_json::from_str(calls[0]["body"].as_str().unwrap()).unwrap();
                 prop_assert!(input.get("tools").is_none());
+                prop_assert!(input["messages"].as_array().unwrap().iter().all(|m| m["role"] == "user"));
+                prop_assert!(!input.to_string().contains("private-home-note"));
                 prop_assert_eq!(input["think"].as_bool(), Some(true));
                 let prompt = input["messages"].to_string();
                 prop_assert!(prompt.contains("Kai") && prompt.contains(&word) && !prompt.contains("private-model"));

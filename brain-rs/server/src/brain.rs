@@ -525,7 +525,7 @@ impl Brain {
     /// chat prompt (including private home files), hooks, tools and memory out of it.
     pub async fn discuss(&self, text: &str, history: &[(chat::Role, String)]) -> ChatAnswer {
         let name = &self.nous.psyche.name;
-        let system = format!(
+        let guidance = format!(
             "You are {name}, the human's Nous in the Noēsis desktop app. Help them make decisions \
              about the simulated Grid and the app. Give advice only. You cannot inspect or change \
              settings, submit work or take actions. Never request credentials or secrets. \
@@ -533,15 +533,15 @@ impl Brain {
         );
         // Discussion.history sends the screen and drafting guidance first on every turn.
         let (context, turns) = history.split_at(history.len().min(2));
-        let fixed = chat::transcript(name, context, text);
+        let mut visible = vec![(chat::Role::Earlier, guidance)];
+        visible.extend_from_slice(context);
+        let fixed = chat::transcript(name, &visible, text);
         // Qwen3 can put unfinished analysis in the answer when its separate thinking channel is off.
         let qwen = matches!(&self.router().primary, Adapter::Ollama(o) if matches!(&o.model, Value::Str(m) if m == DEFAULT_MODEL));
         let max_tokens = if qwen && self.router().window().unwrap_or(0) >= 8192 { 4096 } else { CHAT_MAX_TOKENS };
-        let mut visible = context.to_vec();
-        visible.extend(self.chat_history(turns, &[&system, &fixed], max_tokens).await);
+        visible.extend(self.chat_history(turns, &[&fixed], max_tokens).await);
         let prompt = chat::transcript(name, &visible, text);
         let options = Options {
-            system_prompt: Some(system),
             max_tokens,
             think: Some(qwen),
             temperature: 0.3,
