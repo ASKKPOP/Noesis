@@ -18,7 +18,7 @@
  * 1000ms to match the UI-SPEC cadence.
  */
 
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 import type { FirehoseSnapshot } from '@/lib/stores/firehose-store';
 import type { PresenceSnapshot } from '@/lib/stores/presence-store';
 import type { DerivedHeartbeat } from '@/lib/stores/heartbeat-store';
@@ -42,10 +42,36 @@ export function usePresence(): PresenceSnapshot {
     );
 }
 
+function createClockStore(pollIntervalMs: number) {
+    let now = Date.now();
+    const listeners = new Set<() => void>();
+    let timer: ReturnType<typeof setInterval> | null = null;
+    return {
+        subscribe(l: () => void): () => void {
+            const wasEmpty = listeners.size === 0;
+            listeners.add(l);
+            if (wasEmpty) {
+                timer = setInterval(() => {
+                    now = Date.now();
+                    for (const fn of listeners) fn();
+                }, pollIntervalMs);
+            }
+            return () => {
+                listeners.delete(l);
+                if (listeners.size === 0 && timer !== null) {
+                    clearInterval(timer);
+                    timer = null;
+                }
+            };
+        },
+        getSnapshot: (): number => now,
+    };
+}
+
 /**
  * Derived heartbeat view. The store itself is event-driven; this hook adds a
- * 1s (default) poll of Date.now() so the "N seconds ago" counter keeps
- * climbing between ingest frames.
+ * 1s (default) poll of Date.now() via an external clock store so the
+ * "N seconds ago" counter keeps climbing between ingest frames.
  */
 export function useHeartbeat(pollIntervalMs = 1000): DerivedHeartbeat {
     const { heartbeat } = useStores();
@@ -58,11 +84,8 @@ export function useHeartbeat(pollIntervalMs = 1000): DerivedHeartbeat {
     );
 
     // Re-render once per pollIntervalMs so deriveStatus sees a fresh nowMs.
-    const [nowMs, setNowMs] = useState<number>(() => Date.now());
-    useEffect(() => {
-        const id = setInterval(() => setNowMs(Date.now()), pollIntervalMs);
-        return () => clearInterval(id);
-    }, [pollIntervalMs]);
+    const clock = useMemo(() => createClockStore(pollIntervalMs), [pollIntervalMs]);
+    const nowMs = useSyncExternalStore(clock.subscribe, clock.getSnapshot, clock.getSnapshot);
 
     return heartbeat.deriveStatus(nowMs);
 }

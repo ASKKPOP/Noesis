@@ -20,7 +20,7 @@ import logging
 import re
 import time
 from typing import Any
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 from noesis_brain.llm.types import ToolSpec
 
@@ -47,6 +47,24 @@ def _query_value(v: Any) -> str:
     return _canonical(v)
 
 
+def _validate_catalog_path(raw_path: str) -> str:
+    """Validate a catalog route path template or resolved path before sending it to the Grid.
+
+    P-CATALOG-SSRF-01: must start with a single '/', contain no backslashes, whitespace, or
+    control characters, and contain no '.' or '..' dot-segments.
+    """
+    if (
+        not raw_path.startswith("/")
+        or raw_path.startswith("//")
+        or "\\" in raw_path
+        or any(c.isspace() or ord(c) < 0x20 or ord(c) == 0x7F for c in raw_path)
+    ):
+        raise ValueError(f"invalid catalog path: {raw_path!r}")
+    if any(seg in (".", "..") for seg in raw_path.split("/")):
+        raise ValueError(f"invalid catalog path: {raw_path!r}")
+    return raw_path
+
+
 def relay_request(tool: dict[str, Any], tool_input: Any, tick: int) -> tuple[str, str, list[tuple[str, str]], Any]:
     """The HTTP call for one tool call: (method, path, query pairs, JSON body or None).
 
@@ -54,9 +72,10 @@ def relay_request(tool: dict[str, Any], tool_input: Any, tick: int) -> tuple[str
     ``wire_action`` the body is ``{tick, actions: [{action_type, channel, text, metadata}]}`` with
     the input's ``channel`` and ``text`` on the action and every other key in ``metadata``. For GET
     the rest of the input is the query string (sorted by key); otherwise it is the JSON body.
-    Raises ValueError when a path parameter is missing or empty.
+    Raises ValueError when the route path is invalid or a path parameter is missing, empty, or unsafe.
     """
     method = str(tool.get("method", "GET")).upper()
+    raw_path = _validate_catalog_path(str(tool.get("path", "")))
     rest: dict[str, Any] = dict(tool_input) if isinstance(tool_input, dict) else {}
 
     def fill(m: re.Match[str]) -> str:
@@ -64,9 +83,12 @@ def relay_request(tool: dict[str, Any], tool_input: Any, tick: int) -> tuple[str
         value = rest.pop(name, None)
         if value is None or value == "":
             raise ValueError(f"missing path parameter {name}")
-        return quote(_query_value(value), safe="")
+        rendered = _query_value(value)
+        if rendered in (".", "..") or "/" in rendered or "\\" in rendered:
+            raise ValueError(f"invalid path parameter {name}")
+        return quote(rendered, safe="")
 
-    path = _PARAM.sub(fill, str(tool.get("path", "")))
+    path = _PARAM.sub(fill, raw_path)
     wire = tool.get("wire_action")
     if wire:
         channel = rest.pop("channel", "")
@@ -122,11 +144,18 @@ class GridTools:
         self._read_at: float | None = None
 
     async def _get(self, method: str, path: str, query: list[tuple[str, str]], body: Any) -> tuple[int, str]:
+        _validate_catalog_path(path)
+        base_url = str(self._wire._base_url).rstrip("/")
+        url = f"{base_url}{path}"
+        base_parts = urlsplit(base_url)
+        url_parts = urlsplit(url)
+        if not base_parts.netloc or url_parts.netloc != base_parts.netloc or url_parts.scheme != base_parts.scheme:
+            raise ValueError(f"request path escapes base netloc: {path!r}")
         client = await self._wire._get_client()
         token = self._wire._token_manager.get_valid_token()
         resp = await client.request(
             method,
-            f"{self._wire._base_url}{path}",
+            url,
             params=query or None,
             json=body,
             headers={"Authorization": f"Bearer {token}"},

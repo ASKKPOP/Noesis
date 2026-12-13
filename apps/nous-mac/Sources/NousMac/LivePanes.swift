@@ -192,6 +192,7 @@ struct MemoryPane: View {
                 }
             }
         }
+        .discussionSearch(.pane(.memory), $query)
     }
 }
 
@@ -276,10 +277,23 @@ struct WikiPane: View {
                 .padding(20)
                 .frame(minWidth: 300, idealWidth: 360, maxWidth: 460)
                 Group {
-                    if let p = current { WikiDetail(page: p) } else { Notice(symbol: "book.closed", title: "No page", message: "Choose a page on the left.") }
+                    if let p = current {
+                        WikiDetail(page: p, pages: pages) { title in
+                            kind = nil
+                            query = ""
+                            selected = title
+                        }
+                    } else { Notice(symbol: "book.closed", title: "No page", message: "Choose a page on the left.") }
                 }
                 .frame(minWidth: 380, maxWidth: .infinity, maxHeight: .infinity)
             }
+        }
+        .discussionEdit(.pane(.wiki)) {
+            guard case .search(let text) = $0 else { return false }
+            selected = nil
+            kind = nil
+            query = text
+            return true
         }
     }
 }
@@ -303,6 +317,8 @@ private struct Chip: View {
 
 private struct WikiDetail: View {
     let page: JSON
+    let pages: [JSON]
+    let open: (String) -> Void
 
     var body: some View {
         let confidence = Double(page["confidence"].text) ?? 0
@@ -315,6 +331,9 @@ private struct WikiDetail: View {
                 }
                 Text(page["title"].text).font(.system(size: 28, weight: .semibold)).textSelection(.enabled)
                 Text(page["content"].text).font(.body).lineSpacing(4).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                ForEach(pages.map { $0["title"].text }.filter { page["content"].text.contains("[[\($0)]]") }, id: \.self) { target in
+                    Button(target) { open(target) }.buttonStyle(.link)
+                }
                 PaneSection(title: "About this page") {
                     HStack(spacing: 10) {
                         Text("Confidence").foregroundStyle(.secondary)

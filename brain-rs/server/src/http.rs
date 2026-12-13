@@ -2,7 +2,7 @@
 //! server does: same routes, same status codes, same bodies.
 //!
 //! Served: the read routes (`GET /local/state`, `/local/memory/recent`, `/local/wiki/pages`),
-//! the chat (`POST /local/chat`) and the local-AI routes (`GET /local-ai/models`,
+//! wiki creation (`POST /local/wiki/create`), the chat (`POST /local/chat`) and the local-AI routes (`GET /local-ai/models`,
 //! `/local-ai/status`). The Python Brain's Grid-facing routes answer 501 until their piece of
 //! the port lands. Rust only: `POST /local/transcribe` turns the owner's spoken chat message into
 //! text with Cohere Transcribe 2.0 (D-APP-14, `transcribe.rs`).
@@ -356,12 +356,15 @@ async fn handle(State(app): State<Arc<App>>, request: Request) -> Response {
         }
         return autonomy(&app.brain, &path, method, request).await;
     }
-    if path == CHAT_ROUTE || path == DISCUSS_ROUTE {
+    if path == CHAT_ROUTE || path == DISCUSS_ROUTE || path == "/local/wiki/create" {
         if method != Method::POST {
             return method_not_allowed("POST");
         }
         if !secret_ok {
             return unauthorized();
+        }
+        if path == "/local/wiki/create" {
+            return create_wiki_pages(&app.brain, request).await;
         }
         return chat(&app, request, path == DISCUSS_ROUTE).await;
     }
@@ -579,4 +582,40 @@ fn wiki_pages(brain: &Brain, category: &str) -> Result<Value, Fault> {
         })
         .collect();
     Ok(obj(vec![("count", Value::Int(out.len() as i64)), ("pages", Value::List(out))]))
+}
+
+async fn create_wiki_pages(brain: &Brain, request: Request) -> Response {
+    #[derive(serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Batch {
+        pages: Vec<store::NewWikiPage>,
+    }
+
+    let body = match read_body_up_to(request, BODY_MAX).await {
+        Ok(bytes) => bytes,
+        Err(response) => return response,
+    };
+    let Ok(Batch { mut pages }) = serde_json::from_slice(&body) else {
+        return text(StatusCode::BAD_REQUEST, "Invalid wiki request".into());
+    };
+    if !(1..=10).contains(&pages.len()) {
+        return text(StatusCode::BAD_REQUEST, "Provide 1 to 10 pages".into());
+    }
+    for page in &mut pages {
+        page.title = page.title.trim().to_owned();
+        if page.title.is_empty() || page.title.chars().count() > 100 || page.title.chars().any(char::is_control)
+            || page.content.trim().is_empty() || page.content.chars().count() > 4000 || page.content.contains('\0')
+        {
+            return text(StatusCode::BAD_REQUEST, "Invalid wiki title or content".into());
+        }
+    }
+    let Some(db) = &brain.db else {
+        return text(StatusCode::SERVICE_UNAVAILABLE, "No wiki storage available".into());
+    };
+    let mut db = db.lock().unwrap_or_else(|p| p.into_inner());
+    match store::create_wiki_pages(&mut db.nous, &pages, &crate::brain::now_isoformat()) {
+        Ok(true) => json(&obj(vec![("created", Value::Int(pages.len() as i64))])),
+        Ok(false) => text(StatusCode::CONFLICT, "Duplicate wiki title. No pages created.".into()),
+        Err(_) => internal_error(),
+    }
 }

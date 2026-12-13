@@ -12,6 +12,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { GridServices } from '../server.js';
 import { LibraryStore } from '../../library/library-store.js';
+import { referenceEntry, referencePage } from '../../library/genesis-reference.js';
 import { LoreQuotaTracker } from '../../lore/LoreQuotaTracker.js';
 import { VALID_LORE_CATEGORIES } from '../../lore/types.js';
 import { CURATE_ACTIONS, type CurateAction } from '../../library/types.js';
@@ -42,7 +43,11 @@ export function registerLibraryRoutes(app: FastifyInstance, services: GridServic
             const page = Math.max(parseInt(req.query.page ?? '0', 10) || 0, 0);
             const category = typeof req.query.category === 'string' && req.query.category.trim() ? req.query.category.trim() : undefined;
             const search = typeof req.query.search === 'string' && req.query.search.trim() ? req.query.search.trim().slice(0, 100) : undefined;
-            const entries = await new LibraryStore(pool, services.audit!).listEntries({ gridName: grid, search, category, limit, offset: page * limit });
+            const plan = referencePage(grid, search, category, limit, page * limit);
+            const civicEntries = plan.limit ? await new LibraryStore(pool, services.audit!).listEntries({
+                gridName: grid, search, category, limit: plan.limit, offset: plan.offset,
+            }) : [];
+            const entries = plan.entry ? [plan.entry, ...civicEntries] : civicEntries;
             return reply.send({ entries, count: entries.length, page, limit });
         },
     );
@@ -51,6 +56,8 @@ export function registerLibraryRoutes(app: FastifyInstance, services: GridServic
     app.get<{ Params: { entryId: string } }>(
         '/api/v1/library/entries/:entryId',
         async (req, reply) => {
+            const reference = referenceEntry(grid, req.params.entryId);
+            if (reference) return reply.send({ entry: reference });
             const pool = services.pool;
             if (!pool) return reply.code(503).send({ error: 'library_unavailable' });
             const entry = await new LibraryStore(pool, services.audit!).getEntry(grid, req.params.entryId);
@@ -190,7 +197,7 @@ export function registerLibraryRoutes(app: FastifyInstance, services: GridServic
 
             for (const c of curators) {
                 appendIrsDisbursementAuthorized(audit, {
-                    amount_wei: Number(rate), authorized_by_civic_did_hash: sha256Hex(GOV_SESSION_ISSUER_DID),
+                    amount_wei: rate, authorized_by_civic_did_hash: sha256Hex(GOV_SESSION_ISSUER_DID),
                     grid_name: grid, legislation_ref_hash: sha256Hex(`curator-pay:${c.curator_civic_did}`), tick: t,
                 });
             }
@@ -209,7 +216,7 @@ export function registerLibraryRoutes(app: FastifyInstance, services: GridServic
             }
             for (let i = 0; i < curators.length; i++) {
                 appendIrsDisbursementExecuted(audit, {
-                    amount_wei: Number(rate), cause: 'government_disbursement', civic_did: TREASURY_CIVIC_DID, grid_name: grid, tick: t,
+                    amount_wei: rate, cause: 'government_disbursement', civic_did: TREASURY_CIVIC_DID, grid_name: grid, tick: t,
                 });
             }
             const paid = curators.length;

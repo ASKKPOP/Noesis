@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { useSearchParams } from 'next/navigation';
 import NousSidebar from './NousSidebar';
 import ConversationPane from './ConversationPane';
@@ -21,25 +21,66 @@ const POLL_MS = 15_000;
 const POLL_WAITING_MS = 4_000;
 const gridBase = process.env.NEXT_PUBLIC_GRID_ORIGIN ?? 'http://localhost:8080';
 
-export default function ChatPage() {
-    const searchParams = useSearchParams();
-
-    const [selectedNousId, setSelectedNousId] = useState<string | null>(null);
-    const [messages, setMessages] = useState<Message[]>([]);
-    const [isLoading, setIsLoading] = useState(false);
-    const [error, setError] = useState<string | null>(null);
+interface ChatSnapshot {
+    selectedNousId: string | null;
+    messages: Message[];
+    isLoading: boolean;
+    error: string | null;
     /** D-V3-48: the border refused this inside route (immigration_required). */
-    const [refused, setRefused] = useState(false);
+    refused: boolean;
+}
 
-    // How many persisted messages we have already shown — the poll replaces the
-    // view only when the server has something newer (e.g. the Nous answered later).
-    const serverCount = useRef(0);
-    const [awaitingBrain, setAwaitingBrain] = useState(false);
+function createChatStore(initialNous: string | null) {
+    let state: ChatSnapshot = {
+        selectedNousId: null,
+        messages: [],
+        isLoading: false,
+        error: null,
+        refused: false,
+    };
+    let serverCount = 0;
+    let awaitingBrain = false;
+    let started = false;
+    let pollTimer: ReturnType<typeof setInterval> | null = null;
+    let pollIntervalMs = POLL_MS;
+    const listeners = new Set<() => void>();
 
-    // Fire greeting via empty messages POST
-    const fireGreeting = useCallback(async (nousId: string) => {
-        setIsLoading(true);
-        setError(null);
+    const set = (next: Partial<ChatSnapshot>) => {
+        state = { ...state, ...next };
+        for (const l of listeners) l();
+    };
+
+    function clearPoll(): void {
+        if (pollTimer !== null) {
+            clearInterval(pollTimer);
+            pollTimer = null;
+        }
+    }
+
+    function syncPoll(): void {
+        clearPoll();
+        if (listeners.size === 0 || !state.selectedNousId) return;
+        const targetMs = awaitingBrain ? POLL_WAITING_MS : POLL_MS;
+        pollIntervalMs = targetMs;
+        pollTimer = setInterval(() => {
+            const active = state.selectedNousId;
+            if (!active || state.isLoading) return;
+            void readThread(toNousDid(active)).then((read) => {
+                if (state.selectedNousId !== active) return;
+                if (read.refused) { set({ refused: true }); return; }
+                const thread = read.messages;
+                if (thread.length > serverCount) {
+                    serverCount = thread.length;
+                    awaitingBrain = false;
+                    set({ messages: threadToMessages(thread) });
+                    if (pollIntervalMs !== POLL_MS) syncPoll();
+                }
+            });
+        }, targetMs);
+    }
+
+    async function fireGreeting(nousId: string): Promise<void> {
+        set({ isLoading: true, error: null });
         try {
             const res = await fetch(`${gridBase}/api/v1/portal/chat/nous/${nousId}`, {
                 method: 'POST',
@@ -47,7 +88,7 @@ export default function ChatPage() {
                 credentials: 'include',
                 body: JSON.stringify({ messages: [] }),
             });
-            if (await responseIsRefusal(res)) { setRefused(true); return; }
+            if (await responseIsRefusal(res)) { set({ refused: true }); return; }
             if (res.status === 202) return; // the Nous's own Brain is connected — no scripted greeting
             if (!res.ok) throw new Error('llm_unavailable');
             const data = await res.json() as { reply: string; done: boolean };
@@ -56,80 +97,47 @@ export default function ChatPage() {
                 content: data.reply,
                 id: `nous-${Date.now()}`,
             };
-            setMessages([greetingMsg]);
+            set({ messages: [greetingMsg] });
         } catch {
             const nousName = nousId.charAt(0).toUpperCase() + nousId.slice(1);
-            setError(`${nousName} is unavailable right now — please try again.`);
+            set({ error: `${nousName} is unavailable right now — please try again.` });
         } finally {
-            setIsLoading(false);
+            set({ isLoading: false });
         }
-    }, []);
+    }
 
-    // When Nous is selected: load the persisted thread, decide greeting
-    const handleSelectNous = useCallback((nousId: string) => {
-        setSelectedNousId(nousId);
-        setError(null);
-        setRefused(false);
-        setMessages([]);
-        setAwaitingBrain(false);
-        serverCount.current = 0;
+    function selectNous(nousId: string): void {
+        serverCount = 0;
+        awaitingBrain = false;
+        set({ selectedNousId: nousId, error: null, refused: false, messages: [] });
+        syncPoll();
         void readThread(toNousDid(nousId)).then((read) => {
-            if (read.refused) { setRefused(true); return; }
+            if (state.selectedNousId !== nousId) return;
+            if (read.refused) { set({ refused: true }); return; }
             const thread = read.messages;
-            serverCount.current = thread.length;
+            serverCount = thread.length;
             // D-04 + Pitfall 4: Fire greeting ONLY when conversation is genuinely empty
             if (thread.length === 0) void fireGreeting(nousId);
-            else setMessages(threadToMessages(thread));
+            else set({ messages: threadToMessages(thread) });
         });
-    }, [fireGreeting]);
+    }
 
-    // Pick up replies that arrive later (a Nous answering when it wakes).
-    useEffect(() => {
-        if (!selectedNousId) return;
-        const id = setInterval(() => {
-            if (isLoading) return;
-            void readThread(toNousDid(selectedNousId)).then((read) => {
-                if (read.refused) { setRefused(true); return; }
-                const thread = read.messages;
-                if (thread.length > serverCount.current) {
-                    serverCount.current = thread.length;
-                    setMessages(threadToMessages(thread));
-                    setAwaitingBrain(false);
-                }
-            });
-        }, awaitingBrain ? POLL_WAITING_MS : POLL_MS);
-        return () => clearInterval(id);
-    }, [selectedNousId, isLoading, awaitingBrain]);
-
-    // ?nous= param pre-selection (D-13 / D-01)
-    const selectNousRef = useRef(handleSelectNous);
-    selectNousRef.current = handleSelectNous;
-    const initialNousRef = useRef(searchParams.get('nous'));
-    useEffect(() => {
-        const nousParam = initialNousRef.current;
-        if (nousParam && ['sophia', 'hermes', 'themis'].includes(nousParam)) {
-            selectNousRef.current(nousParam);
-        }
-    }, []); // Run once on mount only
-
-    const handleSendMessage = useCallback(async (text: string) => {
-        if (!selectedNousId || isLoading) return;
+    async function sendMessage(text: string): Promise<void> {
+        const selectedNousId = state.selectedNousId;
+        if (!selectedNousId || state.isLoading) return;
         const nousName = selectedNousId.charAt(0).toUpperCase() + selectedNousId.slice(1);
         const userMsg: Message = { role: 'user', content: text, id: `user-${Date.now()}` };
-        const updatedMessages = [...messages, userMsg];
-        setMessages(updatedMessages);
-        setIsLoading(true);
-        setError(null);
+        const updatedMessages = [...state.messages, userMsg];
+        set({ messages: updatedMessages, isLoading: true, error: null });
 
         // 1. Persist the human turn first — it must not depend on a live reply.
         const saved = await postMessage(toNousDid(selectedNousId), text);
-        if (saved.refused) { setRefused(true); setIsLoading(false); return; }
+        if (saved.refused) { set({ refused: true, isLoading: false }); return; }
         if (!saved.ok) {
-            setError('Your message was not saved. Sign in again and retry.');
-            setIsLoading(false);
+            set({ error: 'Your message was not saved. Sign in again and retry.', isLoading: false });
             return;
         }
-        serverCount.current += 1;
+        serverCount += 1;
 
         // 2. Ask for a live reply. The route persists it; if nothing answers now,
         //    the message stays delivered and the poll shows the reply when it comes.
@@ -144,29 +152,66 @@ export default function ChatPage() {
                 credentials: 'include',
                 body: JSON.stringify({ messages: llmMessages }),
             });
-            if (await responseIsRefusal(res)) { setRefused(true); return; }
+            if (await responseIsRefusal(res)) { set({ refused: true }); return; }
             if (res.status === 202) {
                 // The Nous's own Brain is connected and will answer in the thread.
-                setAwaitingBrain(true);
-                setMessages([...updatedMessages, {
-                    role: 'system', content: `Delivered. ${nousName} is awake and will answer here.`, id: `sys-${Date.now()}`,
-                }]);
+                awaitingBrain = true;
+                set({
+                    messages: [...updatedMessages, {
+                        role: 'system', content: `Delivered. ${nousName} is awake and will answer here.`, id: `sys-${Date.now()}`,
+                    }],
+                });
+                syncPoll();
                 return;
             }
             if (!res.ok) throw new Error('llm_unavailable');
             const data = await res.json() as { reply: string; done: boolean };
-            serverCount.current += 1;
-            setMessages([...updatedMessages, { role: 'nous', content: data.reply, id: `nous-${Date.now()}` }]);
+            serverCount += 1;
+            set({ messages: [...updatedMessages, { role: 'nous', content: data.reply, id: `nous-${Date.now()}` }] });
         } catch {
-            setMessages([...updatedMessages, {
-                role: 'system',
-                content: `Delivered. ${nousName} is not answering right now and will see this on waking.`,
-                id: `sys-${Date.now()}`,
-            }]);
+            set({
+                messages: [...updatedMessages, {
+                    role: 'system',
+                    content: `Delivered. ${nousName} is not answering right now and will see this on waking.`,
+                    id: `sys-${Date.now()}`,
+                }],
+            });
         } finally {
-            setIsLoading(false);
+            set({ isLoading: false });
         }
-    }, [selectedNousId, messages, isLoading]);
+    }
+
+    return {
+        subscribe(l: () => void): () => void {
+            listeners.add(l);
+            if (!started) {
+                started = true;
+                // ?nous= param pre-selection (D-13 / D-01)
+                if (initialNous && ['sophia', 'hermes', 'themis'].includes(initialNous)) {
+                    selectNous(initialNous);
+                }
+            } else {
+                syncPoll();
+            }
+            return () => {
+                listeners.delete(l);
+                if (listeners.size === 0) clearPoll();
+            };
+        },
+        getSnapshot: (): ChatSnapshot => state,
+        selectNous,
+        sendMessage,
+    };
+}
+
+export default function ChatPage() {
+    const searchParams = useSearchParams();
+    const [store] = useState(() => createChatStore(searchParams.get('nous')));
+    const { selectedNousId, messages, isLoading, error, refused } = useSyncExternalStore(
+        store.subscribe,
+        store.getSnapshot,
+        store.getSnapshot,
+    );
 
     // Chat page root — CRITICAL: height: 100% + overflow: hidden (Pitfall 2)
     return (
@@ -176,7 +221,7 @@ export default function ChatPage() {
             height: '100%',
             overflow: 'hidden',
         }}>
-            <NousSidebar selectedNousId={selectedNousId} onSelect={handleSelectNous} />
+            <NousSidebar selectedNousId={selectedNousId} onSelect={store.selectNous} />
             {refused ? (
                 <div style={{ flex: 1, padding: 24 }}><InsideGridNotice /></div>
             ) : (
@@ -185,7 +230,7 @@ export default function ChatPage() {
                     messages={messages}
                     isLoading={isLoading}
                     error={error}
-                    onSend={handleSendMessage}
+                    onSend={store.sendMessage}
                 />
             )}
         </div>
