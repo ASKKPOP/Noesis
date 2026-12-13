@@ -59,9 +59,9 @@ export function cameraLabel(k: CameraPreset, wing: string | undefined): string {
 
 /**
  * P-APPMAP-01: what the app's panel shows — the same facts as the web panel. Rooms are listed only past the
- * border, and only rooms the border opens; the camera controls only while Bevy draws the outside.
+ * border, and only rooms the border opens; the camera controls exposed by the current renderer.
  */
-export function appMapState(s: GridStationSnapshot, b: BorderSnapshot, grid: string, status: string, facts: CivicFacts = NO_FACTS): AppMapState {
+export function appMapState(s: GridStationSnapshot, b: BorderSnapshot, grid: string, status: string, facts: CivicFacts = NO_FACTS, desktop = false): AppMapState {
     const passed = insideOpen(s.border);
     const ok = s.load.kind === 'ok' ? s.load.data : null;
     const enterable = new Set(s.rooms);
@@ -97,9 +97,9 @@ export function appMapState(s: GridStationSnapshot, b: BorderSnapshot, grid: str
             : [],
         inside: s.map.inside,
         renderer: s.outside.renderer,
-        camera: bevy && s.grid === 'genesis' ? s.camera : null,
-        cameras: bevy && ok ? cameraPresets(ok.model.wings.map((w) => w.id), true).map((k) => ({ key: k, label: cameraLabel(k, ok.model.wings[0]?.id) })) : [],
-        grids: bevy ? CREW_GRIDS.map((g) => ({ id: g, label: gridLabel(g) })) : [],
+        camera: (bevy || desktop) && s.grid === 'genesis' ? s.camera : null,
+        cameras: (bevy || desktop) && ok ? cameraPresets(ok.model.wings.map((w) => w.id), bevy).map((k) => ({ key: k, label: cameraLabel(k, ok.model.wings[0]?.id) })) : [],
+        grids: bevy || desktop ? CREW_GRIDS.map((g) => ({ id: g, label: gridLabel(g) })) : [],
         aim: s.grid,
         forming: formingText(s.grid),
         labels: s.labels,
@@ -211,7 +211,7 @@ export function connectApp(stores: Stores, grid: string, status: (b: BorderSnaps
     let last = '';
     let facts: CivicFacts = NO_FACTS;
     const send = () => {
-        const msg = JSON.stringify(appMapState(stores.grid.getSnapshot(), stores.border.getSnapshot(), grid, status(stores.border.getSnapshot()), facts));
+        const msg = JSON.stringify(appMapState(stores.grid.getSnapshot(), stores.border.getSnapshot(), grid, status(stores.border.getSnapshot()), facts, true));
         if (msg === last) return;
         last = msg;
         handler.postMessage(msg);
@@ -219,7 +219,7 @@ export function connectApp(stores: Stores, grid: string, status: (b: BorderSnaps
     aw.__nousMap = {
         command(x: unknown) {
             const s = stores.grid.getSnapshot();
-            const c = parseAppCommand(x, s.rooms, s.load.kind === 'ok' ? cameraPresets(s.load.data.model.wings.map((w) => w.id), true) : []);
+            const c = parseAppCommand(x, s.rooms, s.load.kind === 'ok' ? cameraPresets(s.load.data.model.wings.map((w) => w.id), s.outside.renderer === 'bevy') : []);
             if (!c) return;
             if (c.do === 'camera') stores.grid.cameraPreset(c.key);
             else if (c.do === 'grid') stores.grid.goToGrid(c.id);
