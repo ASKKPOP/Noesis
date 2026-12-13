@@ -1,12 +1,13 @@
 /**
- * P-APPROVAL-01..04 — Human-in-the-loop approval gate (O2a / O2b / W).
+ * P-APPROVAL-01..05 — Human-in-the-loop approval gate (O2a / O2b / W).
  *
  * Class A (correctness-critical human authorization & expiry gate):
  *   - 1,000 multi-step stateful ApprovalStore + AuditChain sequences per seed
  *   - 1,000 HTTP route cases (POST /approvals, /:id/approve, /:id/reject) per seed
  *   - Explicit regression tests for Bug 1 (deadline_tick expiry), Bug 2 (store-level
- *     human_did AuthZ inside FOR UPDATE tx), and Bug 3 (deadline_tick validation &
- *     parameterized SQL without template interpolation)
+ *     human_did AuthZ inside FOR UPDATE tx), Bug 3 (deadline_tick validation &
+ *     parameterized SQL without template interpolation), and P-APPROVAL-05
+ *     (no self-approval on request or FOR UPDATE resolve)
  *   - Verified across 10 seeds (FC_SEED env var)
  */
 import { createHash } from 'node:crypto';
@@ -23,13 +24,13 @@ const SEED = Number(process.env.FC_SEED ?? 20261213);
 const SEQ_RUNS = Number(process.env.FC_SEQ_RUNS ?? 1_000);
 const HTTP_RUNS = Number(process.env.FC_HTTP_RUNS ?? 1_000);
 
-console.log(`[P-APPROVAL-01..04] seed=${SEED} seqRuns=${SEQ_RUNS} httpRuns=${HTTP_RUNS}`);
+console.log(`[P-APPROVAL-01..05] seed=${SEED} seqRuns=${SEQ_RUNS} httpRuns=${HTTP_RUNS}`);
 
 const GRID = 'genesis';
 const NOUS_DID = 'did:civic:noesis:nous-alpha';
 const HUMAN_ALICE = 'did:civic:noesis:human-alice';
 const HUMAN_BOB = 'did:civic:noesis:human-bob';
-const HUMANS = [HUMAN_ALICE, HUMAN_BOB] as const;
+const CANDIDATE_HUMANS = [HUMAN_ALICE, HUMAN_BOB, NOUS_DID] as const;
 
 function sha256Hex(input: string): string {
     return createHash('sha256').update(input).digest('hex');
@@ -136,7 +137,7 @@ function makeInMemoryApprovalPool(): {
             const [approval_id, grid_name] = params as [string, string];
             const row = table.get(approval_id);
             if (!row || row.grid_name !== grid_name) return [[], {}];
-            return [[{ status: row.status, human_did: row.human_did, deadline_tick: row.deadline_tick }], {}];
+            return [[{ status: row.status, nous_did: row.nous_did, human_did: row.human_did, deadline_tick: row.deadline_tick }], {}];
         }
 
         if (norm.startsWith('UPDATE pending_approvals')) {
@@ -219,18 +220,18 @@ const actionArb: fc.Arbitrary<Action> = fc.oneof(
     fc.record({
         type: fc.constant('request' as const),
         slot: fc.integer({ min: 0, max: 2 }),
-        humanIdx: fc.integer({ min: 0, max: 1 }),
+        humanIdx: fc.integer({ min: 0, max: 2 }),
         deadlineDelta: fc.integer({ min: -3, max: 6 }),
     }),
     fc.record({
         type: fc.constant('approve' as const),
         slot: fc.integer({ min: 0, max: 2 }),
-        actorIdx: fc.integer({ min: 0, max: 1 }),
+        actorIdx: fc.integer({ min: 0, max: 2 }),
     }),
     fc.record({
         type: fc.constant('reject' as const),
         slot: fc.integer({ min: 0, max: 2 }),
-        actorIdx: fc.integer({ min: 0, max: 1 }),
+        actorIdx: fc.integer({ min: 0, max: 2 }),
     }),
     fc.record({
         type: fc.constant('tick' as const),
@@ -238,8 +239,8 @@ const actionArb: fc.Arbitrary<Action> = fc.oneof(
     }),
 );
 
-describe('P-APPROVAL-01..04 — ApprovalStore stateful properties', () => {
-    it('enforces resolve-once, deadline expiry, store-level AuthZ, valid deadline & audit correspondence', async () => {
+describe('P-APPROVAL-01..05 — ApprovalStore stateful properties', () => {
+    it('enforces resolve-once, deadline expiry, store-level AuthZ, valid deadline, audit correspondence & no self-approval', async () => {
         await fc.assert(
             fc.asyncProperty(fc.array(actionArb, { minLength: 1, maxLength: 14 }), async (actions) => {
                 const { pool, rows, sqlLog } = makeInMemoryApprovalPool();
@@ -260,11 +261,28 @@ describe('P-APPROVAL-01..04 — ApprovalStore stateful properties', () => {
 
                     if (act.type === 'request') {
                         if (createdIds.has(approvalId)) continue;
-                        const humanDid = HUMANS[act.humanIdx];
+                        const humanDid = CANDIDATE_HUMANS[act.humanIdx];
                         const deadlineTick = currentTick + act.deadlineDelta;
                         const auditBefore = audit.all().length;
 
-                        if (deadlineTick <= currentTick) {
+                        if (humanDid === NOUS_DID) {
+                            // P-APPROVAL-05: self-approval request refused with zero DB/audit writes.
+                            await expect(
+                                store.requestApproval({
+                                    gridName: GRID,
+                                    approvalId,
+                                    nousDid: NOUS_DID,
+                                    humanDid,
+                                    kind: 'trade',
+                                    summary: 'test',
+                                    payload: { amount: 1 },
+                                    deadlineTick,
+                                    currentTick,
+                                }),
+                            ).rejects.toThrow('cannot_self_approve');
+                            expect(rows.has(approvalId)).toBe(false);
+                            expect(audit.all().length).toBe(auditBefore);
+                        } else if (deadlineTick <= currentTick) {
                             // P-APPROVAL-04: invalid deadline refused with zero DB/audit writes.
                             await expect(
                                 store.requestApproval({
@@ -297,6 +315,7 @@ describe('P-APPROVAL-01..04 — ApprovalStore stateful properties', () => {
                             const row = rows.get(approvalId);
                             expect(row).toBeDefined();
                             expect(row!.status).toBe('pending');
+                            expect(row!.human_did).not.toBe(row!.nous_did);
                             expect(row!.deadline_tick).toBe(deadlineTick);
                             expect(row!.deadline_tick).toBeGreaterThan(row!.created_tick);
                             expect(audit.all().length).toBe(auditBefore + 1);
@@ -304,7 +323,7 @@ describe('P-APPROVAL-01..04 — ApprovalStore stateful properties', () => {
                         continue;
                     }
 
-                    const actor = HUMANS[act.actorIdx];
+                    const actor = CANDIDATE_HUMANS[act.actorIdx];
                     const beforeRow = rows.get(approvalId) ? { ...rows.get(approvalId)! } : undefined;
                     const auditBefore = audit.all().length;
                     const call = () =>
@@ -364,6 +383,7 @@ describe('P-APPROVAL-01..04 — ApprovalStore stateful properties', () => {
                     );
 
                     expect(reqEvents).toHaveLength(1);
+                    expect(row.human_did).not.toBe(row.nous_did);
                     expect(row.deadline_tick).toBeGreaterThan(row.created_tick);
                     expect(grantEvents.length + denyEvents.length).toBeLessThanOrEqual(1);
 
@@ -402,8 +422,8 @@ describe('P-APPROVAL-01..04 — ApprovalStore stateful properties', () => {
     });
 });
 
-describe('P-APPROVAL-01..04 — Fastify approval routes properties', () => {
-    it('validates deadline_tick, enforces ownership and expiry over HTTP', async () => {
+describe('P-APPROVAL-01..05 — Fastify approval routes properties', () => {
+    it('validates deadline_tick, blocks self-approval, enforces ownership and expiry over HTTP', async () => {
         let nowTick = 100;
         const { pool, rows } = makeInMemoryApprovalPool();
         const audit = new AuditChain();
@@ -435,11 +455,12 @@ describe('P-APPROVAL-01..04 — Fastify approval routes properties', () => {
                     fc.integer({ min: 0, max: 200 }),
                     fc.boolean(),
                     fc.boolean(),
-                    async (rawDeadline, resolveTickOffset, isOwner, isApprove) => {
+                    fc.boolean(),
+                    async (rawDeadline, resolveTickOffset, isSelfApproval, isOwner, isApprove) => {
                         nowTick = 100;
                         const rowsBefore = rows.size;
                         const createPayload: Record<string, unknown> = {
-                            human_did: HUMAN_ALICE,
+                            human_did: isSelfApproval ? NOUS_DID : HUMAN_ALICE,
                             kind: 'large_trade',
                             summary: 'test',
                             payload: { wei: '100' },
@@ -454,6 +475,14 @@ describe('P-APPROVAL-01..04 — Fastify approval routes properties', () => {
                             headers: { 'x-test-did': NOUS_DID },
                             payload: createPayload,
                         });
+
+                        if (isSelfApproval) {
+                            // P-APPROVAL-05: self-approval rejected with HTTP 400 and zero DB writes.
+                            expect(createRes.statusCode).toBe(400);
+                            expect(createRes.json().error).toBe('cannot_self_approve');
+                            expect(rows.size).toBe(rowsBefore);
+                            return;
+                        }
 
                         const validDeadline =
                             rawDeadline === undefined ||
@@ -501,7 +530,7 @@ describe('P-APPROVAL-01..04 — Fastify approval routes properties', () => {
     });
 });
 
-describe('P-APPROVAL-01..04 — Regression tests for Bugs 1, 2, 3', () => {
+describe('P-APPROVAL-01..05 — Regression tests for Bugs 1, 2, 3 & self-approval', () => {
     it('Bug 1: refuses late approval after deadline_tick, marks row expired, emits zero audit, blocks retry', async () => {
         const { pool, rows } = makeInMemoryApprovalPool();
         const audit = new AuditChain();
@@ -616,5 +645,102 @@ describe('P-APPROVAL-01..04 — Regression tests for Bugs 1, 2, 3', () => {
         expect(updates).toHaveLength(1);
         expect(updates[0].sql).toContain('SET status = ?');
         expect(updates[0].params[0]).toBe('approved');
+    });
+
+    it('P-APPROVAL-05: blocks self-approval on requestApproval, FOR UPDATE resolve, and HTTP routes', async () => {
+        const { pool, rows } = makeInMemoryApprovalPool();
+        const audit = new AuditChain();
+        const store = new ApprovalStore(pool, audit);
+
+        // 1. Store-level creation guard rejects humanDid === nousDid with zero writes/audit
+        await expect(
+            store.requestApproval({
+                gridName: GRID,
+                approvalId: '55555555-5555-4555-8555-555555555555',
+                nousDid: NOUS_DID,
+                humanDid: NOUS_DID,
+                kind: 'trade',
+                summary: 'self-approve bypass attempt',
+                payload: { amount: 999 },
+                deadlineTick: 200,
+                currentTick: 10,
+            }),
+        ).rejects.toThrow('cannot_self_approve');
+        expect(rows.size).toBe(0);
+        expect(audit.all()).toHaveLength(0);
+
+        // 2. Defense in depth inside FOR UPDATE resolve: pre-existing legacy row with nous_did === human_did
+        const legacyId = '66666666-6666-4666-8666-666666666666';
+        rows.set(legacyId, {
+            approval_id: legacyId,
+            grid_name: GRID,
+            nous_did: NOUS_DID,
+            human_did: NOUS_DID,
+            kind: 'trade',
+            summary: 'legacy self row',
+            payload: '{}',
+            status: 'pending',
+            created_tick: 10,
+            deadline_tick: 200,
+            resolved_tick: null,
+            created_at: 10,
+            updated_at: 10,
+        });
+
+        await expect(
+            store.approve({ gridName: GRID, approvalId: legacyId, humanDid: NOUS_DID, currentTick: 20 }),
+        ).rejects.toThrow('cannot_self_approve');
+        await expect(
+            store.reject({ gridName: GRID, approvalId: legacyId, humanDid: NOUS_DID, currentTick: 20 }),
+        ).rejects.toThrow('cannot_self_approve');
+        expect(rows.get(legacyId)!.status).toBe('pending');
+        expect(rows.get(legacyId)!.resolved_tick).toBeNull();
+        expect(audit.all()).toHaveLength(0);
+
+        // 3. HTTP routes: POST /approvals returns 400 cannot_self_approve; /:id/approve & /reject return 403
+        const app = Fastify();
+        app.addHook('onRequest', async (req) => {
+            const did = req.headers['x-test-did'];
+            if (typeof did === 'string') {
+                req.didContext = { did, tier: 'civic_member', verified: true };
+            }
+        });
+        registerApprovalRoutes(app, {
+            pool,
+            audit,
+            gridName: GRID,
+            currentTick: () => 20,
+        } as unknown as GridServices);
+        await app.ready();
+        try {
+            const createRes = await app.inject({
+                method: 'POST',
+                url: '/api/v1/civic/approvals',
+                headers: { 'x-test-did': NOUS_DID },
+                payload: { human_did: NOUS_DID, kind: 'trade', deadline_tick: 200 },
+            });
+            expect(createRes.statusCode).toBe(400);
+            expect(createRes.json().error).toBe('cannot_self_approve');
+
+            const approveRes = await app.inject({
+                method: 'POST',
+                url: `/api/v1/civic/approvals/${legacyId}/approve`,
+                headers: { 'x-test-did': NOUS_DID },
+            });
+            expect(approveRes.statusCode).toBe(403);
+            expect(approveRes.json().error).toBe('cannot_self_approve');
+
+            const rejectRes = await app.inject({
+                method: 'POST',
+                url: `/api/v1/civic/approvals/${legacyId}/reject`,
+                headers: { 'x-test-did': NOUS_DID },
+            });
+            expect(rejectRes.statusCode).toBe(403);
+            expect(rejectRes.json().error).toBe('cannot_self_approve');
+            expect(rows.get(legacyId)!.status).toBe('pending');
+            expect(audit.all()).toHaveLength(0);
+        } finally {
+            await app.close();
+        }
     });
 });

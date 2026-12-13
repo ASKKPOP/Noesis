@@ -10,6 +10,8 @@
  *                  before any state or expiry transition).
  *   P-APPROVAL-04: Valid creation deadline (deadline_tick > created_tick) & exact audit-status
  *                  correspondence (granted iff approved, denied iff rejected, neither on expired).
+ *   P-APPROVAL-05: No self-approval (human_did # nous_did on creation and inside FOR UPDATE
+ *                  resolve; a Nous can never create or approve a gate naming itself).
  *
  * Mirrors:
  *   grid/src/economy/approval-store.ts
@@ -37,6 +39,7 @@ vars == <<tick, approvals, resolvedBy, auditRequested, auditGranted, auditDenied
 
 EmptyRow == [
     exists       |-> FALSE,
+    nous         |-> "none",
     human        |-> "none",
     createdTick  |-> 0,
     deadlineTick |-> 0,
@@ -48,6 +51,7 @@ TypeOK ==
     /\ tick \in Ticks
     /\ approvals \in [Approvals -> [
             exists       : BOOLEAN,
+            nous         : Humans \cup {"none"},
             human        : Humans \cup {"none"},
             createdTick  : Ticks,
             deadlineTick : Deadlines,
@@ -69,13 +73,15 @@ Init ==
     /\ auditDenied = [a \in Approvals |-> 0]
     /\ step = 0
 
-\* Nous requests human approval with valid deadlineTick > tick.
-RequestValid(a, h, d) ==
+\* Nous requests human approval with distinct human # nous and valid deadlineTick > tick.
+RequestValid(a, n, h, d) ==
     /\ step < MaxSteps
     /\ ~approvals[a].exists
+    /\ h # n
     /\ d > tick
     /\ approvals' = [approvals EXCEPT ![a] = [
             exists       |-> TRUE,
+            nous         |-> n,
             human        |-> h,
             createdTick  |-> tick,
             deadlineTick |-> d,
@@ -86,11 +92,11 @@ RequestValid(a, h, d) ==
     /\ step' = step + 1
     /\ UNCHANGED <<tick, resolvedBy, auditGranted, auditDenied>>
 
-\* Invalid deadline_tick <= tick is refused with zero state or audit writes.
-RequestInvalid(a, d) ==
+\* Invalid request (self-approval h = n OR deadline_tick <= tick) is refused with zero state or audit writes.
+RequestInvalid(a, n, h, d) ==
     /\ step < MaxSteps
     /\ ~approvals[a].exists
-    /\ d <= tick
+    /\ (h = n \/ d <= tick)
     /\ step' = step + 1
     /\ UNCHANGED <<tick, approvals, resolvedBy, auditRequested, auditGranted, auditDenied>>
 
@@ -105,6 +111,10 @@ Resolve(a, actor, target) ==
               /\ UNCHANGED <<tick, approvals, resolvedBy, auditRequested, auditGranted, auditDenied>>
           ELSE IF actor # row.human THEN
               \* not_your_approval -> rollback before deadline check, no state or audit change
+              /\ step' = step + 1
+              /\ UNCHANGED <<tick, approvals, resolvedBy, auditRequested, auditGranted, auditDenied>>
+          ELSE IF row.human = row.nous THEN
+              \* cannot_self_approve -> defense-in-depth rollback, no state or audit change
               /\ step' = step + 1
               /\ UNCHANGED <<tick, approvals, resolvedBy, auditRequested, auditGranted, auditDenied>>
           ELSE IF tick > row.deadlineTick THEN
@@ -138,8 +148,8 @@ Done ==
     /\ UNCHANGED vars
 
 Next ==
-    \/ \E a \in Approvals, h \in Humans, d \in Deadlines : RequestValid(a, h, d)
-    \/ \E a \in Approvals, d \in Deadlines : RequestInvalid(a, d)
+    \/ \E a \in Approvals, n \in Humans, h \in Humans, d \in Deadlines : RequestValid(a, n, h, d)
+    \/ \E a \in Approvals, n \in Humans, h \in Humans, d \in Deadlines : RequestInvalid(a, n, h, d)
     \/ \E a \in Approvals, actor \in Humans, t \in {"approved", "rejected"} : Resolve(a, actor, t)
     \/ AdvanceTick
     \/ Done
@@ -188,4 +198,10 @@ DeadlineAndAudit ==
             /\ (approvals[a].status = "approved" <=> auditGranted[a] = 1)
             /\ (approvals[a].status = "rejected" <=> auditDenied[a] = 1)
             /\ (approvals[a].status = "expired" => auditGranted[a] = 0 /\ auditDenied[a] = 0)
+
+\* P-APPROVAL-05: No self-approval — a Nous can never create or resolve an approval naming itself.
+NoSelfApproval ==
+    \A a \in Approvals :
+        /\ approvals[a].exists => approvals[a].human # approvals[a].nous
+        /\ approvals[a].status \in TerminalStatuses => resolvedBy[a] # approvals[a].nous
 =============================================================================

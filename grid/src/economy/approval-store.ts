@@ -36,6 +36,9 @@ export class ApprovalStore {
     /** A Nous requests human approval for a big-decision action (held as the payload). */
     async requestApproval(p: { gridName: string; approvalId: string; nousDid: string; humanDid: string; kind: string; summary: string; payload: unknown; deadlineTick: number; currentTick: number }): Promise<void> {
         if (!p.kind || p.kind.trim() === '') throw new Error('invalid_kind');
+        if (!p.nousDid || !p.humanDid || p.humanDid === p.nousDid) {
+            throw new Error('cannot_self_approve');
+        }
         if (
             !Number.isSafeInteger(p.currentTick) ||
             !Number.isSafeInteger(p.deadlineTick) ||
@@ -97,7 +100,7 @@ export class ApprovalStore {
         try {
             await conn.beginTransaction();
             const [rows] = await conn.query<RowDataPacket[]>(
-                `SELECT status, human_did, deadline_tick FROM pending_approvals WHERE approval_id = ? AND grid_name = ? FOR UPDATE`,
+                `SELECT status, nous_did, human_did, deadline_tick FROM pending_approvals WHERE approval_id = ? AND grid_name = ? FOR UPDATE`,
                 [approvalId, gridName],
             );
             const row = rows[0];
@@ -109,6 +112,11 @@ export class ApprovalStore {
             if (!callerHumanDid || rowHumanDid !== callerHumanDid) {
                 await conn.rollback();
                 throw new Error('not_your_approval');
+            }
+            const rowNousDid = row.nous_did as string | undefined;
+            if (rowNousDid !== undefined && rowHumanDid === rowNousDid) {
+                await conn.rollback();
+                throw new Error('cannot_self_approve');
             }
             const deadlineTick = Number(row.deadline_tick);
             if (!Number.isFinite(deadlineTick) || !Number.isFinite(currentTick) || currentTick > deadlineTick) {

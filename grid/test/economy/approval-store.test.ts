@@ -39,6 +39,14 @@ describe('ApprovalStore', () => {
     it('requestApproval rejects an empty kind', async () => {
         await expect(new ApprovalStore(makeMockPool().pool).requestApproval({ gridName: 'g', approvalId: 'a1', nousDid: 'n', humanDid: 'h', kind: '', summary: 's', payload: {}, deadlineTick: 200, currentTick: 10 })).rejects.toThrow('invalid_kind');
     });
+    it('requestApproval rejects self-approval (humanDid === nousDid)', async () => {
+        await expect(new ApprovalStore(makeMockPool().pool).requestApproval({ gridName: 'g', approvalId: 'a1', nousDid: 'n', humanDid: 'n', kind: 'trade', summary: 's', payload: {}, deadlineTick: 200, currentTick: 10 })).rejects.toThrow('cannot_self_approve');
+    });
+    it('approve refuses a self-referential row (nous_did === human_did) inside FOR UPDATE', async () => {
+        const m = makeMockPool([rows([{ status: 'pending', nous_did: 'n', human_did: 'n', deadline_tick: 100 }])]);
+        await expect(new ApprovalStore(m.pool).approve({ gridName: 'g', approvalId: 'a1', humanDid: 'n', currentTick: 20 })).rejects.toThrow('cannot_self_approve');
+        expect(m.conn.rollback).toHaveBeenCalled();
+    });
     it('listPending queries the human\'s pending approvals', async () => {
         const m = makeMockPool([rows([{ approval_id: 'a1', kind: 'trade', summary: 'x', status: 'pending' }])]);
         const list = await new ApprovalStore(m.pool).listPending('g', 'h');
