@@ -664,6 +664,7 @@ fn p_discuss_01_advice_only() {
                 prop_assert_eq!(calls.len(), 1);
                 let input: J = serde_json::from_str(calls[0]["body"].as_str().unwrap()).unwrap();
                 prop_assert!(input.get("tools").is_none());
+                prop_assert_eq!(input["think"].as_bool(), Some(true));
                 let prompt = input["messages"].to_string();
                 prop_assert!(prompt.contains("Kai") && prompt.contains(&word) && !prompt.contains("private-model"));
                 for turn in &history {

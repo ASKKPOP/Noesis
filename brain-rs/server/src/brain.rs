@@ -534,12 +534,17 @@ impl Brain {
         // Discussion.history sends the screen and drafting guidance first on every turn.
         let (context, turns) = history.split_at(history.len().min(2));
         let fixed = chat::transcript(name, context, text);
+        // Qwen3 can put unfinished analysis in the answer when its separate thinking channel is off.
+        let qwen = matches!(&self.router().primary, Adapter::Ollama(o) if matches!(&o.model, Value::Str(m) if m == DEFAULT_MODEL));
+        let max_tokens = if qwen && self.router().window().unwrap_or(0) >= 8192 { 4096 } else { CHAT_MAX_TOKENS };
         let mut visible = context.to_vec();
-        visible.extend(self.chat_history(turns, &[&system, &fixed], CHAT_MAX_TOKENS).await);
+        visible.extend(self.chat_history(turns, &[&system, &fixed], max_tokens).await);
         let prompt = chat::transcript(name, &visible, text);
         let options = Options {
             system_prompt: Some(system),
-            max_tokens: CHAT_MAX_TOKENS,
+            max_tokens,
+            think: Some(qwen),
+            temperature: 0.3,
             ..Options::default()
         };
         match self.router().generate(&prompt, &options).await {
