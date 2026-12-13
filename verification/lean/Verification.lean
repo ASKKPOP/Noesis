@@ -195,3 +195,4 @@ import Verification.ProjectReviewEnd
 import Verification.JoinedWorkEvidence
 import Verification.PortalAuthHandoff
 import Verification.ProtocolSecurityGuards
+import Verification.BrainWireChatGuards
