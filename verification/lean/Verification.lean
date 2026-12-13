@@ -183,6 +183,7 @@ import Verification.PortalPolisRegistration
 import Verification.GenesisBoard
 import Verification.ProjectReview
 import Verification.EiaDemand
+import Verification.DiscussApply
 import Verification.Discussion
 import Verification.NousEia
 import Verification.GridExplorer

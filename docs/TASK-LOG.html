@@ -98,6 +98,15 @@
   <p>Class B. Replaced 20 non-WebGL <code>useEffect</code> hooks across <code>dashboard/src/</code> with <code>useSyncExternalStore</code> external stores (<code>economy-panel</code>, <code>inspector</code> fetch, <code>grid/hooks</code> heartbeat clock, <code>use-replay-session</code>, <code>use-civic-map</code>, <code>portal/chat</code>, <code>portal/community</code>, <code>portal/onboard</code>, <code>portal/auth</code> redirect, <code>PortalAuthGate</code>, <code>replay-client</code> exit downgrade, <code>agency-hydrator</code>, <code>edge-events-modal</code>, <code>voting-history-modal</code>) and ref callbacks for native <code>&lt;dialog&gt;</code> open/close and chat scroll (<code>elevation-dialog</code>, <code>irreversibility-dialog</code>, <code>export-consent-dialog</code>, <code>MessageList</code>). Replaced the <code>setTimeout</code> animation stagger in <code>OrbitalStation3D.tsx</code> with a scheduled pulse queue ticked inside the existing <code>requestAnimationFrame</code> loops in <code>orbital-station-scene.ts</code> and <code>district-scene.ts</code>. Lowered <code>scripts/ratchet-baseline.json</code> (<code>react-use-effect: 37 → 17</code>, <code>ui-timer: 7 → 6</code>) while preserving <code>inline-id-regex: 0</code>, <code>type-escape: 0</code>, <code>suppression: 0</code>, and leaving <code>WalletPanel.tsx</code> untouched.</p>
 </section>
 <section>
+  <h2>13 December 2026 · Review and apply a Nous proposal</h2>
+  <p>Class A. All discussion sheets resize. Apply consumes the latest supported proposal once. Wiki creation rejects a batch if any title conflicts.</p>
+  <table><thead><tr><th>Property</th><th>TLC bounds and states</th><th>Lean theorem</th><th>Generated cases × seeds</th><th>Mutation caught by all three checks</th></tr></thead><tbody>
+    <tr><td>P-DISCAPPLY-01</td><td rowspan="2">Three turns and three titles, 44,032 generated and 288 distinct states in each of two runs. Lean built twice.</td><td>DiscussApply.currentOnce</td><td>1,000 Swift sequences × 2 (8871, 23177)</td><td>Missing consent in the models and repeated Apply in Swift</td></tr>
+    <tr><td>P-DISCAPPLY-02</td><td>DiscussApply.atomicCreate</td><td>1,000 Rust sequences × 2 (121301, 121302)</td><td>Missing freshness check and partial commit on conflict</td></tr>
+  </tbody></table>
+  <p>Native resizing exercised twice on macOS 27. The macOS 14 fallback was compiled only. Model replies can vary by provider.</p>
+</section>
+<section>
   <h2>13 December 2026 · Nous chat input font</h2>
   <p>Class C. The chat input uses the standard macOS body size, matching the chat messages and sidebar labels.</p>
   <table><thead><tr><th>Change</th><th>TLC</th><th>Lean</th><th>Generated inputs</th><th>Regression check</th></tr></thead><tbody>
