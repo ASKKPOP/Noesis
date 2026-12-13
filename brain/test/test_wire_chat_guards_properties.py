@@ -204,7 +204,7 @@ def test_p_p2ppath_01_p2p_client_rejects_crafted_peer_did(bad: str) -> None:
 # ── P-WIREPATH-01 / P-P2PPATH-01: Explicit unit regression tests ─────────────
 
 
-@pytest.mark.parametrize("bad", _CRAFTED_PAYLOADS + [None, 123, ["a"]])
+@pytest.mark.parametrize("bad", _CRAFTED_PAYLOADS + [None, True, 1.5, ["a"]])
 def test_wire_and_p2p_reject_known_malicious_payloads(bad: Any) -> None:
     with pytest.raises(ValueError):
         _encode_path_segment(bad, "id")
@@ -228,6 +228,17 @@ def test_wire_and_p2p_reject_known_malicious_payloads(bad: Any) -> None:
         asyncio.run(p2p._post_signal(bad, b"blob"))
     p2p_http.get.assert_not_called()
     p2p_http.post.assert_not_called()
+
+
+def test_economic_route_accepts_int_row_ids_but_rejects_int_dids() -> None:
+    assert economic_route(ActionType.PAY_DUE, due_id=7) == (
+        "POST",
+        "/api/v1/civic/dues/7/pay",
+    )
+    with pytest.raises(ValueError):
+        economic_route(ActionType.POST_CONVERSATION, partner_did=123)
+    with pytest.raises(ValueError):
+        _encode_path_segment(123, "peer_did")
 
 
 @pytest.mark.asyncio

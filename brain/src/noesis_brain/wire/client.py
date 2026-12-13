@@ -161,15 +161,20 @@ ECONOMIC_ROUTES: dict[ActionType, tuple[str, str]] = {
 }
 
 
-def _encode_path_segment(value: Any, label: str) -> str:
+def _encode_path_segment(
+    value: Any, label: str, *, allow_int: bool = False
+) -> str:
     """Validate and percent-encode a single URL path segment (P-WIREPATH-01, P-P2PPATH-01).
 
-    Rejects non-strings, empty/whitespace strings, control characters, path/query/
-    fragment/encoding delimiters ('/', '\\', '?', '#', '%'), and dot segments
-    ('.' or '..') so untrusted IDs or DIDs can never traverse routes or inject
-    query/fragment components into an authenticated Grid request.
+    Rejects non-strings (except non-bool integers when ``allow_int=True`` for
+    numeric row IDs like ``due_id``), empty/whitespace strings, control
+    characters, path/query/fragment/encoding delimiters ('/', '\\', '?', '#', '%'),
+    and dot segments ('.' or '..') so untrusted IDs or DIDs can never traverse
+    routes or inject query/fragment components into an authenticated Grid request.
     """
-    if not isinstance(value, str):
+    if allow_int and isinstance(value, int) and not isinstance(value, bool):
+        value = str(value)
+    elif not isinstance(value, str):
         raise ValueError(f"{label} must be a non-empty string")
     if not value or any(ord(c) < 0x20 or ord(c) == 0x7F or c.isspace() for c in value):
         raise ValueError(
@@ -206,7 +211,9 @@ def economic_route(
             raise ValueError(
                 f"{action_type.value} route requires '{param}' in metadata"
             )
-        encoded = _encode_path_segment(metadata[param], param)
+        encoded = _encode_path_segment(
+            metadata[param], param, allow_int=not param.endswith("_did")
+        )
         template = template.replace(f"{{{param}}}", encoded)
     return method, template
 
