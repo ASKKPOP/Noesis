@@ -128,7 +128,7 @@ export function registerLibraryRoutes(app: FastifyInstance, services: GridServic
     app.get('/api/v1/library/curators', async (_req, reply) => {
         const pool = services.pool;
         if (!pool) return reply.send({ curators: [], count: 0 });
-        const curators = await new LibraryStore(pool, services.audit!).listCurators(grid);
+        const curators = await new LibraryStore(pool, services.audit!).listCurators(grid, tick());
         return reply.send({ curators, count: curators.length });
     });
 
@@ -177,8 +177,9 @@ export function registerLibraryRoutes(app: FastifyInstance, services: GridServic
             try { rate = BigInt(String(req.body?.rate_bios ?? '0')); } catch { return reply.code(400).send({ error: 'invalid_rate_bios' }); }
             if (rate <= 0n) return reply.code(400).send({ error: 'invalid_rate_bios' });
 
+            const t = tick();
             const store = new LibraryStore(pool, audit);
-            const curators = await store.listCurators(grid);
+            const curators = await store.listCurators(grid, t);
             if (curators.length === 0) return reply.code(400).send({ error: 'no_curators' });
 
             for (const c of curators) {
@@ -187,7 +188,6 @@ export function registerLibraryRoutes(app: FastifyInstance, services: GridServic
                 }
             }
 
-            const t = tick();
             for (const c of curators) {
                 appendIrsDisbursementAuthorized(audit, {
                     amount_wei: Number(rate), authorized_by_civic_did_hash: sha256Hex(GOV_SESSION_ISSUER_DID),

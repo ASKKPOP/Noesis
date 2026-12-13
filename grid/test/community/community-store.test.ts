@@ -54,10 +54,12 @@ describe('CommunityStore.addMember (COMM-03)', () => {
         await new CommunityStore(p, audit).addMember({ gridName: 'genesis', communityId: '22222222-2222-4222-8222-222222222222', memberDid: 'did:civic:noesis:bob', status: 'active', tick: 6 });
         expect(audit.query({ eventType: 'community.joined' })).toHaveLength(1);
     });
-    it('pending membership does NOT emit (queued for approval)', async () => {
+    it('pending membership does NOT emit (queued for approval) and SQL preserves active status on duplicate key', async () => {
         const p = pool(); const audit = new AuditChain();
         await new CommunityStore(p, audit).addMember({ gridName: 'genesis', communityId: '22222222-2222-4222-8222-222222222222', memberDid: 'did:civic:noesis:bob', status: 'pending', tick: 6 });
         expect(audit.query({ eventType: 'community.joined' })).toHaveLength(0);
+        const sql = String((p.query as ReturnType<typeof vi.fn>).mock.calls[0][0]);
+        expect(sql).toMatch(/CASE WHEN status = 'active' THEN 'active' ELSE VALUES\(status\) END/i);
     });
 });
 
@@ -72,10 +74,21 @@ describe('CommunityStore Plan 2 (COMM-04/05)', () => {
         expect(ev).toHaveLength(1);
         expect(JSON.stringify(ev[0].payload)).not.toContain('hello all'); // body off-chain
     });
-    it('dissolve flips status + emits community.dissolved', async () => {
-        const p = pool(); const audit = new AuditChain();
-        await new CommunityStore(p, audit).dissolve({ gridName: 'genesis', communityId: CID, byDid: FOUNDER, tick: 8 });
-        expect((p.query as ReturnType<typeof vi.fn>).mock.calls[0][0]).toMatch(/UPDATE communities SET status = 'dissolved'/i);
+    it('dissolve flips status + emits community.dissolved when affectedRows === 1', async () => {
+        const q = vi.fn().mockResolvedValue([{ affectedRows: 1 }, {}]);
+        const p = { query: q } as unknown as Pool;
+        const audit = new AuditChain();
+        const ok = await new CommunityStore(p, audit).dissolve({ gridName: 'genesis', communityId: CID, byDid: FOUNDER, tick: 8 });
+        expect(ok).toBe(true);
+        expect(q.mock.calls[0][0]).toMatch(/UPDATE communities SET status = 'dissolved'/i);
         expect(audit.query({ eventType: 'community.dissolved' })).toHaveLength(1);
+    });
+    it('dissolve returns false and emits NO audit event when affectedRows === 0 (already dissolved / race)', async () => {
+        const q = vi.fn().mockResolvedValue([{ affectedRows: 0 }, {}]);
+        const p = { query: q } as unknown as Pool;
+        const audit = new AuditChain();
+        const ok = await new CommunityStore(p, audit).dissolve({ gridName: 'genesis', communityId: CID, byDid: FOUNDER, tick: 9 });
+        expect(ok).toBe(false);
+        expect(audit.query({ eventType: 'community.dissolved' })).toHaveLength(0);
     });
 });
