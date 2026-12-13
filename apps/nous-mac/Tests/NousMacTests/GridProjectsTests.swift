@@ -18,6 +18,7 @@ final class GridProjectsTests: XCTestCase {
             let enabled = rng.int(2) == 0
             let mode: GridProjectsAPI.Schedule.Mode = rng.int(2) == 0 ? .saved : .nousEIA
             let supportsEndDate = rng.int(2) == 0
+            let scheduleRevision = rng.int(2) == 0 ? nil : projectID(rng.next()).uuidString.lowercased()
             let endDate = String(format: "2028-%02d-%02d", 1 + rng.int(12), 1 + rng.int(28))
             let midnight = try XCTUnwrap(utc.date(from: endDate + "T00:00:00Z"))
             let selectedDate = rng.int(2) == 0 ? nil : midnight.addingTimeInterval(Double(rng.int(86_400)))
@@ -26,7 +27,7 @@ final class GridProjectsTests: XCTestCase {
                 revisions: [.init(revisionId: latestID, savedAt: "", authorDid: "", sourceUrl: "", series: "",
                                   startUtc: "", values: [], isSimulation: false, nextQuestion: "", hash: "")],
                 schedule: .init(enabled: active, mode: nil, nextRun: nil, lastRun: nil, result: nil,
-                                endDate: nil, supportsEndDate: supportsEndDate),
+                                endDate: nil, scheduleRevision: scheduleRevision, supportsEndDate: supportsEndDate),
                 readers: []
             )
 
@@ -38,7 +39,16 @@ final class GridProjectsTests: XCTestCase {
                 XCTAssertEqual(update.body["enabled"] as? Bool, enabled)
                 XCTAssertEqual(update.body["mode"] as? String, enabled ? mode.rawValue : nil)
                 XCTAssertEqual(update.body["endDate"] as? String, enabled ? endDate : nil)
-                XCTAssertEqual(update.body.count, enabled ? 4 : 2)
+                if supportsEndDate {
+                    if let scheduleRevision {
+                        XCTAssertEqual(update.body["scheduleRevision"] as? String, scheduleRevision)
+                    } else {
+                        XCTAssertTrue(update.body["scheduleRevision"] is NSNull)
+                    }
+                } else {
+                    XCTAssertNil(update.body["scheduleRevision"])
+                }
+                XCTAssertEqual(update.body.count, (enabled ? 4 : 2) + (supportsEndDate ? 1 : 0))
             } else {
                 XCTAssertNil(request)
             }
@@ -82,14 +92,19 @@ final class GridProjectsTests: XCTestCase {
         XCTAssertFalse(oldGrid.supportsEndDate)
         XCTAssertNil(oldGrid.endDate)
 
-        let inactive = try schedule(#"{"enabled":false,"endDate":null}"#)
+        let partialGrid = try schedule(#"{"enabled":false,"endDate":null}"#)
+        XCTAssertFalse(partialGrid.supportsEndDate)
+
+        let inactive = try schedule(#"{"enabled":false,"endDate":null,"scheduleRevision":null}"#)
         XCTAssertTrue(inactive.supportsEndDate)
         XCTAssertNil(inactive.endDate)
+        XCTAssertNil(inactive.scheduleRevision)
 
-        let finished = try schedule(#"{"enabled":false,"mode":"nous_eia","endDate":"2028-02-29"}"#)
+        let finished = try schedule(#"{"enabled":false,"mode":"nous_eia","endDate":"2028-02-29","scheduleRevision":"00000000-0000-4000-8000-000000000001"}"#)
         XCTAssertTrue(finished.supportsEndDate)
         XCTAssertFalse(finished.enabled)
         XCTAssertEqual(finished.endDate, "2028-02-29")
+        XCTAssertEqual(finished.scheduleRevision, "00000000-0000-4000-8000-000000000001")
     }
 
     // P-DESKTOPPROJECT-02: invalid evidence cannot build a save payload.

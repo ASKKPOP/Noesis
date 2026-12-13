@@ -69,6 +69,27 @@ theorem legacy_retry_keeps_closed (cutoff now : Nat) :
     legacyEnable none (some cutoff) now = none := by
   simp [legacyEnable]
 
+structure ScheduleVersion where
+  revision : Option Nat
+  nextRun : Option Nat
+  lastRun : Option Nat
+
+def changeWithRevision (state : ScheduleVersion) (expected : Option Nat)
+    (fresh : Nat) (next : Option Nat) : ScheduleVersion :=
+  if expected = state.revision then { state with revision := some fresh, nextRun := next }
+  else state
+
+def finishReview (state : ScheduleVersion) (now : Nat) : ScheduleVersion :=
+  { state with nextRun := none, lastRun := some now }
+
+-- P-GEND-04
+theorem repeated_revision_has_no_effect (state : ScheduleVersion) (fresh now : Nat)
+    (next replay : Option Nat) (changed : some fresh ≠ state.revision) :
+    let afterRun := finishReview (changeWithRevision state state.revision fresh next) now
+    changeWithRevision afterRun state.revision (fresh + 1) replay = afterRun := by
+  simp [changeWithRevision, finishReview, Ne.symm changed]
+
+#print axioms repeated_revision_has_no_effect
 #print axioms legacy_retry_keeps_closed
 #print axioms accepted_in_window
 #print axioms accepted_advances

@@ -39,6 +39,7 @@ it('P-GEND-01 P-GEND-02 P-GEND-03: weekly review state matches the calendar thro
                     const requestedEnd = op === 'set_end' ? utcDay(now + delta) : undefined;
                     const change = changeSchedule(nextRun, board, {
                         ...command, enabled: op !== 'pause', endDate: requestedEnd,
+                        scheduleRevision: requestedEnd === undefined ? undefined : null,
                     }, now, endDate);
                     assert.ok(typeof change !== 'string');
                     if (op === 'pause') expectedDue = null;
@@ -76,7 +77,11 @@ it('P-GEND-01 P-GEND-02 P-GEND-03: weekly review state matches the calendar thro
                 }
                 assert.equal(nextRun, expectedDue === null ? null : iso(expectedDue));
             }
-        }), { seed, numRuns });
+        }), {
+        seed, numRuns,
+        // Cutoff mutation at seed 240821 shrank to an already overdue first slot.
+        examples: [['saved', 0, [['advance', day], ['poll', 0], ['advance', 0]]]],
+    });
 });
 
 it('P-GEND-01: accepts the last millisecond in the UTC end date and rejects the next instant', () => {
@@ -86,5 +91,49 @@ it('P-GEND-01: accepts the last millisecond in the UTC end date and rejects the 
         const oldDeadline = iso(midnight - week * 2);
         assert.deepEqual(planDueReview(oldDeadline, true, midnight + day - 1, endDate), { nextRun: null });
         assert.equal(planDueReview(oldDeadline, true, midnight + day, endDate), null);
-    }), { seed, numRuns });
+    }), { seed, numRuns, examples: [[0]] });
+});
+
+it('P-GEND-04: a stale start cannot reopen a weekly schedule after its final review', () => {
+    const actions = fc.array(fc.tuple(fc.constantFrom('load', 'start', 'poll'), fc.integer({ min: 0, max: 1 })),
+        { minLength: 1, maxLength: 60 });
+    fc.assert(fc.property(fc.integer({ min: 0, max: 366 }), actions, (days, steps) => {
+        const now = base + days * day;
+        const endDate = utcDay(now);
+        let nextRun: string | null = null;
+        let storedEnd: string | null = null;
+        let revision: string | null = null;
+        const seen: (string | null)[] = [null, null];
+        const committed = new Set<string | null>();
+        let index = 0;
+        for (const [action, actor] of steps) {
+            if (action === 'load') seen[actor] = revision;
+            if (action === 'start') {
+                const expected = seen[actor];
+                const change = changeSchedule(nextRun, board, { ...command, endDate, scheduleRevision: expected },
+                    now, storedEnd, revision);
+                if (expected !== revision) assert.equal(change, 'stale_schedule');
+                else {
+                    assert.ok(!committed.has(expected));
+                    committed.add(expected);
+                    assert.ok(typeof change !== 'string');
+                    nextRun = change.nextRun;
+                    storedEnd = change.endDate;
+                    revision = '00000000-0000-4000-8000-' + String(++index).padStart(12, '0');
+                }
+            }
+            if (action === 'poll') {
+                const result = planDueReview(nextRun, true, now, storedEnd);
+                if (nextRun === null) assert.equal(result, null);
+                else {
+                    assert.deepEqual(result, { nextRun: null });
+                    nextRun = null;
+                }
+            }
+        }
+    }), {
+        seed, numRuns,
+        // Seed 240821 shrank the missing revision fence to two starts from the same snapshot.
+        examples: [[0, [['start', 0], ['start', 0]]], [0, [['start', 0], ['poll', 0], ['start', 0]]]],
+    });
 });

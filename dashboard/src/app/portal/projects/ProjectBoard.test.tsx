@@ -14,6 +14,12 @@ afterEach(() => {
 });
 
 const off = { enabled: false, nextRun: null, lastRun: null, result: null };
+const boundedOff = { ...off, endDate: null, scheduleRevision: null };
+const finalDate = '2996-02-29';
+
+function chooseFinalDate(value = finalDate) {
+    fireEvent.change(screen.getByLabelText('Final date (UTC)'), { target: { value } });
+}
 const running = {
     enabled: true, nextRun: '2026-01-27T10:00:00Z', lastRun: '2026-01-20T10:00:00Z',
     result: { revisionId: 'v2', isSimulation: true, peaks: [16, 187], counts: [120, 120] },
@@ -203,19 +209,31 @@ test('P-GBRD-01 only the owner can keep a read-only last snapshot after a networ
 });
 
 test('P-GREV-01 the owner starts and pauses a weekly review against the latest saved revision', async () => {
-    const api = setup(true);
+    const api = setup(true, boundedOff);
     const board = { id: 'project', owner: true, nousDid: '', revisionId: 'v2', savedAt: '2026-01-20' };
     const revisions = [{ ...example(true), revisionId: 'v2', savedAt: board.savedAt }];
     for (const enabled of [true, false]) {
-        const schedule = enabled ? running : { ...running, enabled, nextRun: null };
+        const schedule = {
+            ...running, enabled, nextRun: enabled ? running.nextRun : null,
+            endDate: finalDate, scheduleRevision: enabled ? 'started' : 'paused',
+        };
         api.mockResolvedValueOnce(Response.json({})).mockResolvedValueOnce(Response.json({ boards: [board], nous: [] }))
             .mockResolvedValueOnce(Response.json({ board, revisions, schedule, readers: [] }));
-        fireEvent.click(await screen.findByText(enabled ? 'Start weekly review' : 'Pause weekly review'));
+        const button = await screen.findByRole('button', { name: enabled ? 'Start weekly review' : 'Pause weekly review' });
+        if (enabled) {
+            expect(button.matches(':disabled')).toBe(true);
+            chooseFinalDate();
+        }
+        fireEvent.click(button);
         await screen.findByText(enabled ? 'Pause weekly review' : 'Start weekly review');
         const [url, options] = api.mock.calls.at(-3)!;
         expect(url).toMatch(/project-boards\/project\/schedule$/);
         expect(options.method).toBe('POST');
-        expect(JSON.parse(options.body)).toEqual({ enabled, revisionId: 'v2' });
+        expect(JSON.parse(options.body)).toEqual({
+            enabled, revisionId: 'v2', scheduleRevision: enabled ? null : 'started',
+            ...(enabled && { endDate: finalDate }),
+        });
+        expect(screen.getByText('Final date · ' + finalDate + ' UTC')).toBeTruthy();
         expect(!!screen.queryByText(/2026-01-27 10:00 UTC/)).toBe(enabled);
         expect(screen.getByText(/2026-01-20 10:00 UTC/)).toBeTruthy();
     }
@@ -238,9 +256,14 @@ test('P-GREV-01 old results never use current readings and past revisions have n
 });
 
 test('P-GREV-01 a stale schedule update requires a reload before trying again', async () => {
-    const api = setup(true);
+    const api = setup(true, { ...boundedOff, endDate: finalDate, scheduleRevision: 'finished' });
     api.mockResolvedValueOnce(new Response(null, { status: 409 }));
-    fireEvent.click(await screen.findByText('Start weekly review'));
+    const start = await screen.findByRole('button', { name: 'Start weekly review' });
+    chooseFinalDate();
+    fireEvent.click(start);
+    expect(JSON.parse(api.mock.calls[2][1].body)).toEqual({
+        enabled: true, revisionId: 'v2', endDate: finalDate, scheduleRevision: 'finished',
+    });
     await screen.findByText(/Schedule unchanged/);
     expect(screen.getByText('Start weekly review').matches(':disabled')).toBe(true);
 });
@@ -253,11 +276,15 @@ test('P-GREV-02 missing weekday readings suppress the shift', async () => {
 
 test('only the owner with a currently verified project Nous can start EIA research', async () => {
     const did = 'did:noesis:nous:researcher';
-    const api = setup(true, off, did, [did]);
+    const api = setup(true, boundedOff, did, [did]);
     api.mockResolvedValueOnce(new Response(null, { status: 409 }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Start Nous EIA research' }));
+    const start = await screen.findByRole('button', { name: 'Start Nous EIA research' });
+    chooseFinalDate('2025-12-12');
+    expect(start.matches(':disabled')).toBe(true);
+    chooseFinalDate();
+    fireEvent.click(start);
     expect(JSON.parse(api.mock.calls[2][1].body)).toEqual({
-        enabled: true, mode: 'nous_eia', revisionId: 'v2',
+        enabled: true, mode: 'nous_eia', revisionId: 'v2', endDate: finalDate, scheduleRevision: null,
     });
     await screen.findByRole('alert');
 });
@@ -271,7 +298,26 @@ test('readers can see who runs the review without changing the schedule', async 
 });
 
 test('an unverified project Nous cannot be granted automated saves from Projects', async () => {
-    setup(true, off, 'did:noesis:nous:unverified');
+    setup(true, boundedOff, 'did:noesis:nous:unverified');
     await screen.findByRole('button', { name: 'Start weekly review' });
     expect(screen.queryByRole('button', { name: 'Start Nous EIA research' })).toBeNull();
+});
+
+test.each([off, { ...off, endDate: null }, { ...off, scheduleRevision: null }])(
+'an older Grid without the complete schedule contract does not offer new weekly schedules (%j)', async schedule => {
+    const did = 'did:noesis:nous:researcher';
+    const api = setup(true, schedule, did, [did]);
+    await screen.findByText(/needs an update before you can start/);
+    expect(screen.queryByLabelText('Final date (UTC)')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Start weekly review' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Start Nous EIA research' })).toBeNull();
+    expect(api).toHaveBeenCalledTimes(2);
+});
+
+test('the owner can still pause an unbounded review on an older Grid', async () => {
+    const api = setup(true, running);
+    api.mockResolvedValueOnce(new Response(null, { status: 409 }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Pause weekly review' }));
+    expect(JSON.parse(api.mock.calls[2][1].body)).toEqual({ enabled: false, revisionId: 'v2' });
+    await screen.findByRole('alert');
 });

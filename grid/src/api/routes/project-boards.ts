@@ -94,7 +94,7 @@ export function registerProjectBoardRoutes(app: FastifyInstance, services: GridS
                 const verified = await pairs(db, grid, did, brain);
                 const [rows] = await db.execute<(Board & RowDataPacket)[]>(
                     `SELECT b.id, b.ownerDid, b.nousDid, b.readers, b.revisionId, b.savedAt,
-                            s.researchMode, s.researchNextRun, s.researchGrantId, s.nextRun, s.endDate
+                            s.researchMode, s.researchNextRun, s.researchGrantId, s.nextRun, s.endDate, s.scheduleRevision
                      FROM project_boards b
                      LEFT JOIN project_board_schedules s ON s.grid_name = b.grid_name AND s.board_id = b.id
                      WHERE b.grid_name = ? AND ${id !== undefined ? 'b.id = ?' : brain
@@ -128,7 +128,8 @@ export function registerProjectBoardRoutes(app: FastifyInstance, services: GridS
                     [grid, id]);
                 const { lastRun = null, result = null } = rowsDue[0] ?? {};
                 const schedule = scheduleView(board);
-                return { schedule: { ...schedule, enabled: schedule.nextRun !== null, lastRun, result },
+                return { schedule: { ...schedule, enabled: schedule.nextRun !== null, lastRun, result,
+                    ...(brain ? {} : { scheduleRevision: board.scheduleRevision ?? null }) },
                     board: summary(board, did), revisions: history.map(row => JSON.parse(row.revision)),
                     readers: board.ownerDid === did ? board.readers : [] };
             }
@@ -184,7 +185,8 @@ export function registerProjectBoardRoutes(app: FastifyInstance, services: GridS
             }
 
             if (board && req.routeOptions.url === schedulePath) {
-                const body = req.body as { enabled?: unknown; revisionId?: unknown; mode?: unknown; endDate?: unknown } | null;
+                const body = req.body as { enabled?: unknown; revisionId?: unknown; mode?: unknown;
+                    endDate?: unknown; scheduleRevision?: unknown } | null;
                 if (typeof body?.enabled !== 'boolean' || typeof body.revisionId !== 'string'
                     || (body.mode !== undefined && body.mode !== 'saved' && body.mode !== 'nous_eia'))
                     return fail(400, 'invalid_schedule');
@@ -193,10 +195,14 @@ export function registerProjectBoardRoutes(app: FastifyInstance, services: GridS
                 const sameMode = mode === current.mode;
                 const now = Date.now();
                 const change = changeSchedule(sameMode ? current.nextRun : null, board,
-                    { did, active: current.active, revisionId: body.revisionId, enabled: body.enabled, endDate: body.endDate },
-                    now, sameMode ? current.endDate : null);
-                if (typeof change === 'string')
-                    return fail(change === 'invalid_schedule' ? 400 : change === 'stale_parent' ? 409 : change === 'inactive_account' ? 403 : 404, change);
+                    { did, active: current.active, revisionId: body.revisionId, enabled: body.enabled,
+                        endDate: body.endDate, scheduleRevision: body.scheduleRevision },
+                    now, sameMode ? current.endDate : null, current.scheduleRevision);
+                if (typeof change === 'string') {
+                    const status = change === 'stale_parent' || change === 'stale_schedule' ? 409
+                        : change === 'invalid_schedule' ? 400 : change === 'inactive_account' ? 403 : 404;
+                    return fail(status, change);
+                }
                 if (body.enabled && mode === 'nous_eia'
                     && (grid !== 'genesis' || !board.nousDid || !(await pairs(db, grid, did, false, board)).length))
                     return fail(403, 'not_your_nous');
@@ -205,11 +211,14 @@ export function registerProjectBoardRoutes(app: FastifyInstance, services: GridS
                     ? (priorSlot === null ? null : current.grantId) ?? randomUUID() : null;
                 const next = mode === 'saved' ? change.nextRun : null;
                 const researchNext = mode === 'nous_eia' ? change.nextRun : null;
+                const values = [next, mode, grant, researchNext, change.endDate, randomUUID()];
                 await db.execute(`
-                    INSERT INTO project_board_schedules (grid_name, board_id, nextRun, researchMode, researchGrantId, researchNextRun, endDate)
-                    VALUES (?, ?, ?, ?, ?, ?, ?)
-                    ON DUPLICATE KEY UPDATE nextRun = ?, researchMode = ?, researchGrantId = ?, researchNextRun = ?, endDate = ?`,
-                    [grid, boardId, next, mode, grant, researchNext, change.endDate, next, mode, grant, researchNext, change.endDate]);
+                    INSERT INTO project_board_schedules
+                        (grid_name, board_id, nextRun, researchMode, researchGrantId, researchNextRun, endDate, scheduleRevision)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    ON DUPLICATE KEY UPDATE nextRun = ?, researchMode = ?, researchGrantId = ?, researchNextRun = ?,
+                        endDate = ?, scheduleRevision = ?`,
+                    [grid, boardId, ...values, ...values]);
                 await db.commit();
                 committed = true;
                 return { ok: true };

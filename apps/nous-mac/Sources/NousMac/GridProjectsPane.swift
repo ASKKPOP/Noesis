@@ -73,6 +73,7 @@ enum GridProjectsAPI {
         let lastRun: String?
         let result: Result?
         let endDate: String?
+        let scheduleRevision: String?
         let supportsEndDate: Bool
 
         static let utcCalendar: Calendar = {
@@ -139,7 +140,7 @@ enum GridProjectsAPI {
 
     static func board(_ id: UUID) -> String { boards + "/" + id.uuidString.lowercased() }
 
-    /// Schedule writes carry the exact latest revision the owner reviewed.
+    /// Schedule writes carry the board and schedule revisions the owner reviewed.
     static func schedule(_ detail: Detail, enabled: Bool, mode: Schedule.Mode?, endDate: Date?) -> (path: String, body: [String: Any])? {
         guard let head = detail.ownerHead, enabled != detail.schedule.enabled else { return nil }
         var body: [String: Any] = ["enabled": enabled, "revisionId": head.id.uuidString.lowercased()]
@@ -148,6 +149,9 @@ enum GridProjectsAPI {
             body["mode"] = mode.rawValue
             let format = Date.ISO8601FormatStyle(timeZone: .gmt).year().month().day().dateSeparator(.dash)
             body["endDate"] = endDate.formatted(format)
+        }
+        if detail.schedule.supportsEndDate {
+            body["scheduleRevision"] = detail.schedule.scheduleRevision.map { $0 as Any } ?? NSNull()
         }
         return (board(detail.board.id) + "/schedule", body)
     }
@@ -198,7 +202,7 @@ enum GridProjectsAPI {
         var errorDescription: String? {
             switch self {
             case .unavailable: return "The Grid could not complete the request."
-            case .stale: return "A newer revision exists. Refresh the project before making changes."
+            case .stale: return "The project or schedule changed. Refresh the project before making changes."
             case .denied: return "Project access is unavailable. Refresh after signing in to the Grid."
             case .invalidReader: return "The Grid did not accept this reader. Check the human DID."
             case .invalidSchedule: return "Choose a final date on or after today in UTC."
@@ -215,7 +219,7 @@ enum GridProjectsAPI {
 
 extension GridProjectsAPI.Schedule {
     private enum CodingKeys: String, CodingKey {
-        case enabled, mode, nextRun, lastRun, result, endDate
+        case enabled, mode, nextRun, lastRun, result, endDate, scheduleRevision
     }
 
     init(from decoder: Decoder) throws {
@@ -226,7 +230,8 @@ extension GridProjectsAPI.Schedule {
         lastRun = try values.decodeIfPresent(String.self, forKey: .lastRun)
         result = try values.decodeIfPresent(Result.self, forKey: .result)
         endDate = try values.decodeIfPresent(String.self, forKey: .endDate)
-        supportsEndDate = values.contains(.endDate)
+        scheduleRevision = try values.decodeIfPresent(String.self, forKey: .scheduleRevision)
+        supportsEndDate = values.contains(.endDate) && values.contains(.scheduleRevision)
     }
 }
 

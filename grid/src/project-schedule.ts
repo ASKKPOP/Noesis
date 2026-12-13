@@ -5,6 +5,7 @@ export type ResearchMode = 'saved' | 'nous_eia';
 
 const day = 24 * 60 * 60 * 1000;
 const week = 7 * day;
+const revisionPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 export function openReviewSlot(nextRun: string | null, endDate: string | null, now: number): string | null {
     if (nextRun === null || endDate === null) return nextRun;
@@ -13,11 +14,19 @@ export function openReviewSlot(nextRun: string | null, endDate: string | null, n
 }
 
 export function changeSchedule(nextRun: string | null, board: { ownerDid: string; revisionId: string },
-    command: { did: string; active: boolean; revisionId: string; enabled: boolean; endDate?: unknown },
-    now: number, endDate: string | null = null) {
+    command: { did: string; active: boolean; revisionId: string; enabled: boolean; endDate?: unknown; scheduleRevision?: unknown },
+    now: number, endDate: string | null = null, scheduleRevision: string | null = null) {
     if (board.ownerDid !== command.did) return 'board_not_found';
     if (!command.active) return 'inactive_account';
     if (command.revisionId !== board.revisionId) return 'stale_parent';
+    // P-GEND-04. A configuration command can consume only the revision it read.
+    const expected = command.scheduleRevision;
+    if (expected === undefined && command.endDate !== undefined) return 'invalid_schedule';
+    if (expected !== undefined) {
+        if (expected !== null && (typeof expected !== 'string' || expected.length !== 36 || !revisionPattern.test(expected)))
+            return 'invalid_schedule';
+        if (expected !== scheduleRevision) return 'stale_schedule';
+    }
     if (!command.enabled) return { nextRun: null, endDate };
     const stamp = new Date(now).toISOString();
     const current = openReviewSlot(nextRun, endDate, now);
@@ -49,13 +58,14 @@ export async function lockSchedule(db: PoolConnection, grid: string, id: string,
         'SELECT did FROM human_users WHERE grid_name = ? AND did = ? AND frozen = 0 AND banned = 0 FOR SHARE',
         [grid, ownerDid]);
     const [current] = await db.execute<RowDataPacket[]>(
-        'SELECT nextRun, researchMode, researchGrantId, researchNextRun, endDate FROM project_board_schedules WHERE grid_name = ? AND board_id = ? FOR UPDATE',
+        'SELECT nextRun, researchMode, researchGrantId, researchNextRun, endDate, scheduleRevision FROM project_board_schedules WHERE grid_name = ? AND board_id = ? FOR UPDATE',
         [grid, id]);
     const row = current[0];
     const mode = (row?.researchMode ?? 'saved') as ResearchMode;
     const nextRun = (mode === 'nous_eia' ? row.researchNextRun : row?.nextRun) as string | null | undefined;
     return { active: owners[0]?.did === ownerDid, nextRun: nextRun ?? null, mode,
-        endDate: (row?.endDate ?? null) as string | null, grantId: (row?.researchGrantId ?? null) as string | null };
+        endDate: (row?.endDate ?? null) as string | null, grantId: (row?.researchGrantId ?? null) as string | null,
+        scheduleRevision: (row?.scheduleRevision ?? null) as string | null };
 }
 
 async function runOne(pool: Pool, grid: string, id: string, now?: number): Promise<boolean> {

@@ -79,19 +79,22 @@ it.runIf(process.env.BOARD_MYSQL_TEST === '1')('private board lifecycle through 
         expect(shared.json().readers).toEqual([]);
         expect((await get(theirs)).json().boards[0].owner).toBe(false);
         expect((await post(theirs, { did: owner, grant: true }, portal + path + '/readers')).statusCode).toBe(404);
-        const schedule = (enabled: boolean, head = revisionId, user = mine, mode?: string, endDate?: string) =>
-            post(user, { enabled, revisionId: head, mode, endDate }, portal + path + '/schedule');
+        const schedule = (enabled: boolean, head = revisionId, user = mine, mode?: string, endDate?: string,
+            scheduleRevision?: string | null) =>
+            post(user, { enabled, revisionId: head, mode, endDate, scheduleRevision }, portal + path + '/schedule');
         const details = async () => (await get(mine, path)).json().schedule;
         expect(shared.json().schedule).toEqual({
-            enabled: false, mode: 'saved', nextRun: null, endDate: null, lastRun: null, result: null,
+            enabled: false, mode: 'saved', nextRun: null, endDate: null, scheduleRevision: null, lastRun: null, result: null,
         });
         expect((await schedule(true, revisionId, theirs)).statusCode).toBe(404);
         expect((await post(mine, { enabled: 'yes', revisionId }, portal + path + '/schedule')).statusCode).toBe(400);
         expect((await schedule(true)).statusCode).toBe(200);
-        const first = await details();
-        expect(first.enabled).toBe(true);
+        const armedSaved = await details();
+        expect(armedSaved.enabled).toBe(true);
         expect((await schedule(true)).statusCode).toBe(200);
-        expect(await details()).toEqual(first);
+        const first = await details();
+        expect(first).toEqual({ ...armedSaved, scheduleRevision: expect.any(String) });
+        expect(first.scheduleRevision).not.toBe(armedSaved.scheduleRevision);
         const due = Date.parse(first.nextRun);
         const week = 7 * 24 * 60 * 60 * 1000;
         expect(await runDueReviews(pool, 'other', due)).toBe(0);
@@ -100,9 +103,10 @@ it.runIf(process.env.BOARD_MYSQL_TEST === '1')('private board lifecycle through 
         expect(race.sort()).toEqual([0, 1]);
         const completed = { enabled: true, mode: 'saved', endDate: null, lastRun: first.nextRun, nextRun: new Date(due + week).toISOString(),
             result: { revisionId, counts: [120, 120], peaks: [0, 168], isSimulation: true } };
-        expect(await details()).toEqual(completed);
+        const completedHuman = { ...completed, scheduleRevision: first.scheduleRevision };
+        expect(await details()).toEqual(completedHuman);
         expect((await readBrain(path)).json().schedule).toEqual(completed);
-        expect((await get(theirs, path)).json().schedule).toEqual(completed);
+        expect((await get(theirs, path)).json().schedule).toEqual(completedHuman);
         const update = { ...input, id, parentId: revisionId, series: 'new' };
         expect((await post(theirs, update)).statusCode).toBe(404);
         expect((await share(false)).statusCode).toBe(200);
@@ -116,7 +120,7 @@ it.runIf(process.env.BOARD_MYSQL_TEST === '1')('private board lifecycle through 
         expect(revisions[1].nextQuestion).toBe('한글');
         const head = revisions[0].revisionId;
         expect((await schedule(false)).statusCode).toBe(409);
-        expect(await details()).toEqual(completed);
+        expect(await details()).toEqual(completedHuman);
         await db.execute('UPDATE human_users SET frozen = 1 WHERE did = ?', [owner]);
         expect((await get(mine)).statusCode).toBe(403);
         expect((await readBrain(path)).statusCode).toBe(404);
@@ -129,7 +133,7 @@ it.runIf(process.env.BOARD_MYSQL_TEST === '1')('private board lifecycle through 
         expect(latest.result.revisionId).toBe(head);
         expect((await schedule(false, head)).statusCode).toBe(200);
         expect(await runDueReviews(pool, gridName, due + 5 * week)).toBe(0);
-        expect(await details()).toEqual({ ...latest, enabled: false, nextRun: null });
+        expect(await details()).toEqual({ ...latest, enabled: false, nextRun: null, scheduleRevision: expect.any(String) });
         expect((await get(mine, path)).json().revisions).toEqual(revisions);
         const eia = {
             parentId: head, startUtc: '2024-03-04T00:00:00Z',
@@ -193,28 +197,48 @@ it.runIf(process.env.BOARD_MYSQL_TEST === '1')('private board lifecycle through 
         const lastInstant = Date.parse(endDate + 'T23:59:59.999Z');
         const pastDate = new Date(Date.now() - day).toISOString().slice(0, 10);
         const soloPath = '/' + solo.json().id;
-        const scheduleSolo = (endDate?: string) => post(mine,
-            { enabled: true, revisionId: solo.json().revisionId, endDate }, portal + soloPath + '/schedule');
+        const scheduleSolo = (endDate?: string, scheduleRevision?: string | null) => post(mine,
+            { enabled: true, revisionId: solo.json().revisionId, endDate, scheduleRevision }, portal + soloPath + '/schedule');
         const soloDetails = async () => (await get(mine, soloPath)).json().schedule;
-        expect((await scheduleSolo('2026-02-30')).statusCode).toBe(400);
-        expect((await scheduleSolo(pastDate)).statusCode).toBe(400);
-        expect((await scheduleSolo(endDate)).statusCode).toBe(200);
+        const firstScheduleRevision = (await soloDetails()).scheduleRevision;
+        expect(firstScheduleRevision).toBe(null);
+        expect((await scheduleSolo(endDate)).statusCode).toBe(400);
+        expect((await scheduleSolo(endDate, 'invalid-revision')).statusCode).toBe(400);
+        expect((await scheduleSolo('2026-02-30', firstScheduleRevision)).statusCode).toBe(400);
+        expect((await scheduleSolo(pastDate, firstScheduleRevision)).statusCode).toBe(400);
+        const matchingStarts = await Promise.all([
+            scheduleSolo(endDate, firstScheduleRevision), scheduleSolo(endDate, firstScheduleRevision),
+        ]);
+        expect(matchingStarts.map(response => response.statusCode).sort()).toEqual([200, 409]);
         const bounded = await soloDetails();
-        expect(bounded).toMatchObject({ enabled: true, endDate, nextRun: expect.any(String) });
+        expect(bounded).toMatchObject({ enabled: true, endDate, nextRun: expect.any(String), scheduleRevision: expect.any(String) });
         expect((await scheduleSolo()).statusCode).toBe(200);
-        expect(await soloDetails()).toEqual(bounded);
+        const preserved = await soloDetails();
+        expect(preserved).toEqual({ ...bounded, scheduleRevision: expect.any(String) });
+        expect(preserved.scheduleRevision).not.toBe(bounded.scheduleRevision);
+        const stalePause = await post(mine, {
+            enabled: false, revisionId: solo.json().revisionId, scheduleRevision: bounded.scheduleRevision,
+        }, portal + soloPath + '/schedule');
+        expect(stalePause.statusCode).toBe(409);
+        expect(stalePause.json()).toEqual({ error: 'stale_schedule' });
         expect(await runDueReviews(pool, gridName, lastInstant + 1)).toBe(0);
-        expect(await soloDetails()).toEqual(bounded);
+        expect(await soloDetails()).toEqual(preserved);
         expect(await runDueReviews(pool, gridName, lastInstant)).toBe(1);
         const lastSavedRun = await soloDetails();
         expect(lastSavedRun).toMatchObject({ enabled: false, endDate, nextRun: null,
-            lastRun: new Date(lastInstant).toISOString(), result: { revisionId: solo.json().revisionId } });
+            lastRun: new Date(lastInstant).toISOString(), result: { revisionId: solo.json().revisionId },
+            scheduleRevision: preserved.scheduleRevision });
         expect(await runDueReviews(pool, gridName, lastInstant)).toBe(0);
-        expect((await scheduleSolo()).statusCode).toBe(200);
+        const repeatStart = await scheduleSolo(endDate, firstScheduleRevision);
+        expect(repeatStart.statusCode).toBe(409);
+        expect(repeatStart.json()).toEqual({ error: 'stale_schedule' });
         expect(await soloDetails()).toEqual(lastSavedRun);
+        expect((await scheduleSolo()).statusCode).toBe(200);
+        expect(await soloDetails()).toEqual({ ...lastSavedRun, scheduleRevision: expect.any(String) });
 
         expect((await schedule(false, imported.revisionId)).statusCode).toBe(200);
-        expect((await schedule(true, imported.revisionId, mine, 'nous_eia', endDate)).statusCode).toBe(200);
+        const previousResearchRevision = (await details()).scheduleRevision;
+        expect((await schedule(true, imported.revisionId, mine, 'nous_eia', endDate, previousResearchRevision)).statusCode).toBe(200);
         const lastDue = await revealDue(pastDate + 'T12:00:00.000Z');
         const lastGrant = await research();
         expect(lastGrant).toMatchObject({ endDate, nextRun: lastDue, grantId: expect.any(String) });
@@ -230,17 +254,21 @@ it.runIf(process.env.BOARD_MYSQL_TEST === '1')('private board lifecycle through 
         expect((await eiaReq(lastEia)).json()).toEqual({ id, revisionId: imported.revisionId, changed: false });
         const lastEiaRun = await details();
         expect(lastEiaRun).toMatchObject({ enabled: false, mode: 'nous_eia', endDate, nextRun: null,
-            result: { revisionId: imported.revisionId } });
+            result: { revisionId: imported.revisionId }, scheduleRevision: beforeExpiry.scheduleRevision });
         expect((await eiaReq(lastEia)).statusCode).toBe(409);
-        expect((await schedule(true, imported.revisionId, mine, 'nous_eia')).statusCode).toBe(200);
+        const repeatEiaStart = await schedule(true, imported.revisionId, mine, 'nous_eia', endDate, previousResearchRevision);
+        expect(repeatEiaStart.statusCode).toBe(409);
+        expect(repeatEiaStart.json()).toEqual({ error: 'stale_schedule' });
         expect(await details()).toEqual(lastEiaRun);
+        expect((await schedule(true, imported.revisionId, mine, 'nous_eia')).statusCode).toBe(200);
+        expect(await details()).toEqual({ ...lastEiaRun, scheduleRevision: expect.any(String) });
 
         // A malformed head must not block another due board, even if it sorts first.
         const soloId = solo.json().id;
         const damaged = [soloId, id].sort()[0];
         const healthy = damaged === id ? soloId : id;
         expect((await schedule(true, imported.revisionId)).statusCode).toBe(200);
-        const activate = await scheduleSolo(new Date(due + week + day).toISOString().slice(0, 10));
+        const activate = await scheduleSolo(new Date(due + week + day).toISOString().slice(0, 10), (await soloDetails()).scheduleRevision);
         expect(activate.statusCode).toBe(200);
         const previous = (await get(mine, '/' + damaged)).json().schedule;
         await db.execute("UPDATE project_board_revisions SET revision = '{}' WHERE board_id = ? ORDER BY seq DESC LIMIT 1",

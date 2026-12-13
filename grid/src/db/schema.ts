@@ -2470,7 +2470,7 @@ export const MIGRATIONS: Migration[] = [
     {
         version: 112,
         name: 'project_board_schedule_end_date',
-        up: 'ALTER TABLE project_board_schedules ADD COLUMN endDate CHAR(10) NULL',
-        down: 'ALTER TABLE project_board_schedules DROP COLUMN endDate',
+        up: 'ALTER TABLE project_board_schedules ADD COLUMN endDate CHAR(10) NULL, ADD COLUMN scheduleRevision CHAR(36) NULL',
+        down: 'ALTER TABLE project_board_schedules DROP COLUMN endDate, DROP COLUMN scheduleRevision',
     },
 ];
