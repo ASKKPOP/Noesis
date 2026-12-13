@@ -41,6 +41,7 @@ private extension Pane {
         case .dashboard: return "Explain the Brain status, clock, goals, tasks and activity. Live data requires a running Brain."
         case .chat: return "Explain regular Chat, attachments and conversation history. Voice input is under Settings → Chat."
         case .map: return "The Map opens the Portal page set under Settings → Map. Sign in through Grid Access."
+        case .gridExplorer: return "Explain Genesis, Civic Map, Polis, Marketplace, Library and Projects. Civic views need a running Brain linked to a Grid. Projects needs Grid sign-in. You cannot see any private project or change a schedule from this discussion."
         case .grid: return "Explain Grid sign-in and access. Sign-in is separate from a Nous registration under My Nous."
         case .myNous: return "Explain My Nous chat, Brain controls, monitoring, registration, approvals and pausing work. Choose automation mode under Settings → Nous."
         case .works: return "Help the person shape a new Work inside the simulated Grid. Clarify the intended result and audience. Ask a short follow-up if needed. The person reviews the draft before asking their Nous to build it. The Nous may decline."
