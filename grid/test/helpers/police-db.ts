@@ -126,6 +126,22 @@ export function makePoliceDb(): PoliceDb {
             patch(complaints, String(p[1]), { status: 'investigating' });
             return done(1);
         }
+        if (q === "UPDATE police_complaints SET status = 'charged' WHERE grid_name = ? AND complaint_id = ?") {
+            const c = complaints.get(String(p[1]));
+            if (!c || c.grid_name !== p[0]) return done(0);
+            patch(complaints, String(p[1]), { status: 'charged' });
+            return done(1);
+        }
+        if (q === "UPDATE police_investigations SET status = 'closed', closed_at_tick = ? WHERE grid_name = ? AND investigation_id = ? AND status = 'open'") {
+            const i = investigations.get(String(p[2]));
+            if (!i || i.grid_name !== p[1] || i.status !== 'open') return done(0);
+            patch(investigations, String(p[2]), { status: 'closed', closed_at_tick: p[0] });
+            return done(1);
+        }
+        if (q === 'SELECT source_type, source_ref FROM police_investigations WHERE grid_name = ? AND investigation_id = ? LIMIT 1') {
+            const i = investigations.get(String(p[1]));
+            return rows(i && i.grid_name === p[0] ? [{ source_type: i.source_type, source_ref: i.source_ref }] : []);
+        }
         if (q === 'SELECT investigation_id, source_type, source_ref, status FROM police_investigations WHERE grid_name = ? AND investigation_id = ? LIMIT 1') {
             const i = investigations.get(String(p[1]));
             return rows(i && i.grid_name === p[0] ? [i] : []);

@@ -181,138 +181,151 @@ function emitOrWarn(what: string, parcelId: string, emit: () => void): void {
 }
 
 /**
+ * P-UPKEEPCONC-01: per-registry single-flight guard so overlapping fire-and-forget tick
+ * callbacks never execute two sweeps concurrently on the same registry, preventing double
+ * upkeep charges and double condition decay while keeping multi-grid tests isolated.
+ */
+const inFlightUpkeep = new WeakSet<UpkeepRegistry>();
+
+/**
  * Assess upkeep for every owned non-commons parcel at a period boundary. Fire-and-forget
  * from the existing tick callback — never blocks the clock, never throws out (each parcel
  * is assessed in isolation; a failure on one does not stop the sweep).
  */
 export async function onUpkeepTick(tick: number, deps: UpkeepScannerDeps): Promise<void> {
     const { registry, audit, gridName, accountStore } = deps;
-    const age = tick + (deps.ticksBeforeStart ?? 0); // lifetime ticks: what periods are counted in
-    for (const parcel of registry.list()) {
-        // Polis Commons are EXEMPT — never debited, never decayed.
-        if (isCommons(parcel)) continue;
-        if (parcel.lastUpkeepTick !== undefined && parcel.lastUpkeepTick > age) {
-            // The stamp is ahead of the Grid's lifetime count: the chain that count is
-            // read from holds fewer ticks than it did when the stamp was written (ticks
-            // not yet saved at an unclean stop, a pruned chain, an older copy restored).
-            // Start the period again from now, with no charge and no decay, rather than
-            // wait in silence for the count to catch up.
-            console.warn(`[upkeep] upkeep_stamp_ahead parcel_id=${parcel.id} stamp=${parcel.lastUpkeepTick} lifetime=${age}`);
-            await persistOrWarn('upkeep_restamp', parcel.id, () => registry.persistUpkeep?.({ ...parcel, lastUpkeepTick: age }));
-            continue;
-        }
-        if (!periodDue(parcel, age)) continue;
-
-        const ownerDid = parcel.ownerDid as string;
-        const due = upkeepDue(parcel);
-        const ownerHash = sha256Hex(ownerDid);
-
-        if (due > 0) {
-            let charged = false;
-            try {
-                // FUNDED — atomic owner nous_accounts → civic_treasury (Ledger A). The
-                // affordability read collapses into the charge: chargeToTreasury does
-                // SELECT … FOR UPDATE → debit → treasury credit in one transaction and
-                // throws 'insufficient_balance' when the owner cannot cover.
-                await accountStore.chargeToTreasury({
-                    gridName,
-                    civicDid: ownerDid,
-                    amountWei: BigInt(due),
-                    currentTick: tick,
-                });
-                charged = true;
-            } catch (e) {
-                if (!(e instanceof Error && e.message === 'insufficient_balance')) {
-                    // Non-affordability error — preserve per-parcel isolation: skip this
-                    // parcel, do NOT abort the sweep, do NOT decay on a transient DB fault.
-                    // WR-06: a hard failure (e.g. a broken charge rail — the exact defect that
-                    // hid CR-01) must be OBSERVABLE, not silently swallowed. Mirror the market
-                    // skim's `skim_charge_failed` log so a real SQL fault surfaces per parcel.
-                    console.warn(
-                        `[upkeep] upkeep_charge_failed parcel_id=${parcel.id}: ${e instanceof Error ? e.message : String(e)}`,
-                    );
-                    continue;
-                }
-                // insufficient_balance → fall through to the decay ladder below.
-            }
-            if (charged) {
-                // The owner has paid. Record the period before anything else can fail: a
-                // paid period that memory does not know is charged again on the next tick.
-                registry.resetCondition?.(parcel.id);
-                const settled: Parcel = {
-                    ...parcel,
-                    lastUpkeepTick: age,
-                    missedPeriods: 0,
-                    condition: 'maintained',
-                };
-                await persistOrWarn('upkeep_persist', parcel.id, () => registry.persistUpkeep?.(settled));
-                emitOrWarn('upkeep', parcel.id, () => appendTreasuryUpkeepCollected(audit as never, {
-                    amount_wei: due,
-                    owner_civic_did_hash: ownerHash,
-                    parcel_id: parcel.id,
-                    tick,
-                }));
+    if (inFlightUpkeep.has(registry)) return;
+    inFlightUpkeep.add(registry);
+    try {
+        const age = tick + (deps.ticksBeforeStart ?? 0); // lifetime ticks: what periods are counted in
+        for (const parcel of registry.list()) {
+            // Polis Commons are EXEMPT — never debited, never decayed.
+            if (isCommons(parcel)) continue;
+            if (parcel.lastUpkeepTick !== undefined && parcel.lastUpkeepTick > age) {
+                // The stamp is ahead of the Grid's lifetime count: the chain that count is
+                // read from holds fewer ticks than it did when the stamp was written (ticks
+                // not yet saved at an unclean stop, a pruned chain, an older copy restored).
+                // Start the period again from now, with no charge and no decay, rather than
+                // wait in silence for the count to catch up.
+                console.warn(`[upkeep] upkeep_stamp_ahead parcel_id=${parcel.id} stamp=${parcel.lastUpkeepTick} lifetime=${age}`);
+                await persistOrWarn('upkeep_restamp', parcel.id, () => registry.persistUpkeep?.({ ...parcel, lastUpkeepTick: age }));
                 continue;
             }
-        }
+            if (!periodDue(parcel, age)) continue;
 
-        {
-            // INSUFFICIENT (or nothing owed but a real period missed) — advance the ladder.
-            if (parcel.missedPeriods + 1 >= RECLAIM_GRACE_PERIODS.reclaim) {
-                // This miss reclaims the parcel. Database first: if the write fails nothing
-                // has changed yet, the parcel is still due, and the next sweep tries again.
-                // (Reclaiming in memory first would leave a pool parcel whose row still
-                // names the former owner, and a later buyer would inherit that row.)
-                const reclaimed: Parcel = {
-                    ...parcel,
-                    ownerDid: null, // back to the pool, as the registry and the database record it
-                    structure: null,
-                    condition: 'maintained',
-                    missedPeriods: 0,
-                    lastUpkeepTick: age,
-                };
+            const ownerDid = parcel.ownerDid as string;
+            const due = upkeepDue(parcel);
+            const ownerHash = sha256Hex(ownerDid);
+
+            if (due > 0) {
+                let charged = false;
                 try {
-                    await registry.persistReclaim?.(reclaimed, tick);
+                    // FUNDED — atomic owner nous_accounts → civic_treasury (Ledger A). The
+                    // affordability read collapses into the charge: chargeToTreasury does
+                    // SELECT … FOR UPDATE → debit → treasury credit in one transaction and
+                    // throws 'insufficient_balance' when the owner cannot cover.
+                    await accountStore.chargeToTreasury({
+                        gridName,
+                        civicDid: ownerDid,
+                        amountWei: BigInt(due),
+                        currentTick: tick,
+                    });
+                    charged = true;
                 } catch (e) {
-                    console.warn(`[upkeep] reclaim_persist_failed parcel_id=${parcel.id}: ${e instanceof Error ? e.message : String(e)}`);
+                    if (!(e instanceof Error && e.message === 'insufficient_balance')) {
+                        // Non-affordability error — preserve per-parcel isolation: skip this
+                        // parcel, do NOT abort the sweep, do NOT decay on a transient DB fault.
+                        // WR-06: a hard failure (e.g. a broken charge rail — the exact defect that
+                        // hid CR-01) must be OBSERVABLE, not silently swallowed. Mirror the market
+                        // skim's `skim_charge_failed` log so a real SQL fault surfaces per parcel.
+                        console.warn(
+                            `[upkeep] upkeep_charge_failed parcel_id=${parcel.id}: ${e instanceof Error ? e.message : String(e)}`,
+                        );
+                        continue;
+                    }
+                    // insufficient_balance → fall through to the decay ladder below.
+                }
+                if (charged) {
+                    // The owner has paid. Record the period before anything else can fail: a
+                    // paid period that memory does not know is charged again on the next tick.
+                    registry.resetCondition?.(parcel.id);
+                    const settled: Parcel = {
+                        ...parcel,
+                        lastUpkeepTick: age,
+                        missedPeriods: 0,
+                        condition: 'maintained',
+                    };
+                    await persistOrWarn('upkeep_persist', parcel.id, () => registry.persistUpkeep?.(settled));
+                    emitOrWarn('upkeep', parcel.id, () => appendTreasuryUpkeepCollected(audit as never, {
+                        amount_wei: due,
+                        owner_civic_did_hash: ownerHash,
+                        parcel_id: parcel.id,
+                        tick,
+                    }));
                     continue;
                 }
             }
-            const rolesBefore = (registry.rolesFor?.(parcel.id) ?? []).filter((e) => e.revoked_tick === undefined);
-            const state = registry.advanceCondition(parcel.id, tick);
-            if (state === 'reclaimed') {
-                // The roles the reclaim ended, each on the chain before the reclaim itself.
-                for (const edge of rolesBefore) {
-                    emitOrWarn('role_revoked', parcel.id, () => appendZoningRoleRevoked(audit as never, {
-                        holder_civic_did_hash: sha256Hex(edge.holder_civic_did),
+
+            {
+                // INSUFFICIENT (or nothing owed but a real period missed) — advance the ladder.
+                if (parcel.missedPeriods + 1 >= RECLAIM_GRACE_PERIODS.reclaim) {
+                    // This miss reclaims the parcel. Database first: if the write fails nothing
+                    // has changed yet, the parcel is still due, and the next sweep tries again.
+                    // (Reclaiming in memory first would leave a pool parcel whose row still
+                    // names the former owner, and a later buyer would inherit that row.)
+                    const reclaimed: Parcel = {
+                        ...parcel,
+                        ownerDid: null, // back to the pool, as the registry and the database record it
+                        structure: null,
+                        condition: 'maintained',
+                        missedPeriods: 0,
+                        lastUpkeepTick: age,
+                    };
+                    try {
+                        await registry.persistReclaim?.(reclaimed, tick);
+                    } catch (e) {
+                        console.warn(`[upkeep] reclaim_persist_failed parcel_id=${parcel.id}: ${e instanceof Error ? e.message : String(e)}`);
+                        continue;
+                    }
+                }
+                const rolesBefore = (registry.rolesFor?.(parcel.id) ?? []).filter((e) => e.revoked_tick === undefined);
+                const state = registry.advanceCondition(parcel.id, tick);
+                if (state === 'reclaimed') {
+                    // The roles the reclaim ended, each on the chain before the reclaim itself.
+                    for (const edge of rolesBefore) {
+                        emitOrWarn('role_revoked', parcel.id, () => appendZoningRoleRevoked(audit as never, {
+                            holder_civic_did_hash: sha256Hex(edge.holder_civic_did),
+                            parcel_id: parcel.id,
+                            reason: 'severance_complete',
+                            tick,
+                        }));
+                    }
+                    emitOrWarn('reclaim', parcel.id, () => appendZoningParcelReclaimed(audit as never, {
+                        former_owner_civic_did_hash: ownerHash,
                         parcel_id: parcel.id,
-                        reason: 'severance_complete',
+                        reason: 'upkeep_default',
+                        tick,
+                    }));
+                } else {
+                    // worn | derelict — record the rung (memory, then the database) before the
+                    // event: a rung memory has not stamped is taken again on the next tick.
+                    const advanced: Parcel = {
+                        ...parcel,
+                        condition: state as ParcelCondition,
+                        missedPeriods: parcel.missedPeriods + 1,
+                        lastUpkeepTick: age,
+                    };
+                    await persistOrWarn('ladder_persist', parcel.id, () => registry.persistUpkeep?.(advanced));
+                    emitOrWarn('condition', parcel.id, () => appendZoningConditionChanged(audit as never, {
+                        condition: state as ParcelCondition,
+                        owner_civic_did_hash: ownerHash,
+                        parcel_id: parcel.id,
                         tick,
                     }));
                 }
-                emitOrWarn('reclaim', parcel.id, () => appendZoningParcelReclaimed(audit as never, {
-                    former_owner_civic_did_hash: ownerHash,
-                    parcel_id: parcel.id,
-                    reason: 'upkeep_default',
-                    tick,
-                }));
-            } else {
-                // worn | derelict — record the rung (memory, then the database) before the
-                // event: a rung memory has not stamped is taken again on the next tick.
-                const advanced: Parcel = {
-                    ...parcel,
-                    condition: state as ParcelCondition,
-                    missedPeriods: parcel.missedPeriods + 1,
-                    lastUpkeepTick: age,
-                };
-                await persistOrWarn('ladder_persist', parcel.id, () => registry.persistUpkeep?.(advanced));
-                emitOrWarn('condition', parcel.id, () => appendZoningConditionChanged(audit as never, {
-                    condition: state as ParcelCondition,
-                    owner_civic_did_hash: ownerHash,
-                    parcel_id: parcel.id,
-                    tick,
-                }));
             }
         }
+    } finally {
+        inFlightUpkeep.delete(registry);
     }
 }
