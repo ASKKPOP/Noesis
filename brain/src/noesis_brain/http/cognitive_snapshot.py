@@ -29,6 +29,7 @@ from aiohttp import web
 from ..ananke.types import DriveName
 from ..memory.types import MemoryType, WikiCategory
 from ..skills.store import SkillStore
+from .server import verify_brain_secret
 
 if TYPE_CHECKING:
     from ..rpc.handler import BrainHandler
@@ -50,9 +51,8 @@ async def handle_cognitive_snapshot(
     Returns a JSON object with exactly 5 keys (see module docstring).
     Raises 401 Unauthorized if the X-Brain-Secret header does not match.
     """
-    # ── Auth gate (T-25a-03-01) ───────────────────────────────────────────────
-    if request.headers.get("X-Brain-Secret", "") != secret:
-        raise web.HTTPUnauthorized()
+    # ── Auth gate (T-25a-03-01 / P-BRAINHTTP-01) ─────────────────────────────
+    verify_brain_secret(request, secret)
 
     did = request.match_info["did"]
 

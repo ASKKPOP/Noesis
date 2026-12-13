@@ -10,6 +10,7 @@ Auth is enforced via X-Brain-Secret header.
 
 from __future__ import annotations
 
+import hmac
 import logging
 import os
 from typing import TYPE_CHECKING, Awaitable, Callable
@@ -66,6 +67,21 @@ async def civic_action_gate(
 LOCAL_ONLY_HOST = "127.0.0.1"
 
 
+def verify_brain_secret(request: web.Request, secret: str) -> None:
+    """Fail-closed constant-time X-Brain-Secret header check (P-BRAINHTTP-01)."""
+    if not isinstance(secret, str) or not secret.strip():
+        raise web.HTTPUnauthorized()
+    header = request.headers.get("X-Brain-Secret")
+    if header is None or not isinstance(header, str):
+        raise web.HTTPUnauthorized()
+    try:
+        matched = hmac.compare_digest(header.encode("utf-8"), secret.encode("utf-8"))
+    except UnicodeEncodeError:
+        matched = False
+    if not matched:
+        raise web.HTTPUnauthorized()
+
+
 def http_host_from_env(value: str | None) -> str:
     """The address the operator API listens on (P-BRAINHOST-01): BRAIN_HTTP_HOST when set,
     otherwise this machine only. A Brain in a container sets 0.0.0.0 so the Grid can reach it
@@ -86,6 +102,8 @@ class BrainHttpServer:
     """
 
     def __init__(self, handler: "BrainHandler", secret: str, port: int, host: str = LOCAL_ONLY_HOST) -> None:
+        if not isinstance(secret, str) or not secret.strip():
+            raise ValueError("BrainHttpServer secret must be a non-empty, non-whitespace string")
         self._handler = handler
         self._secret = secret
         self._port = port

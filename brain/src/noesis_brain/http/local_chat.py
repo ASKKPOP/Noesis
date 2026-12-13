@@ -29,6 +29,7 @@ from typing import TYPE_CHECKING, Any
 from aiohttp import web
 
 from ..llm.base import LLMError
+from .server import verify_brain_secret
 
 if TYPE_CHECKING:
     from ..rpc.handler import BrainHandler
@@ -62,8 +63,7 @@ def _history(raw: Any) -> list[tuple[str, str]]:
 
 async def _read_chat(request: web.Request, secret: str) -> tuple[str, list[tuple[str, str]]]:
     """The checks every chat route makes, with /local/chat's answers (401, 400)."""
-    if request.headers.get("X-Brain-Secret", "") != secret:
-        raise web.HTTPUnauthorized()
+    verify_brain_secret(request, secret)
     try:
         body = await request.json()
     except ValueError as err:
@@ -146,8 +146,7 @@ async def handle_local_chat_stop(
     request: web.Request, handler: "BrainHandler", secret: str
 ) -> web.Response:
     """Stop the running chat turn after its current tool. ``stopping`` says whether one was running."""
-    if request.headers.get("X-Brain-Secret", "") != secret:
-        raise web.HTTPUnauthorized()
+    verify_brain_secret(request, secret)
     running = getattr(handler, "_chat_streaming", False) is True
     if running:
         handler.request_chat_stop()
@@ -158,8 +157,7 @@ async def handle_local_grid(
     request: web.Request, handler: "BrainHandler", secret: str
 ) -> web.Response:
     """``GET /local/grid``: the Grid this Nous lives in, for the Live State screen."""
-    if request.headers.get("X-Brain-Secret", "") != secret:
-        raise web.HTTPUnauthorized()
+    verify_brain_secret(request, secret)
     return web.json_response(await handler.local_grid())
 
 
@@ -167,6 +165,5 @@ async def handle_local_tools(
     request: web.Request, handler: "BrainHandler", secret: str
 ) -> web.Response:
     """``GET /local/tools``: what this Nous can do right now, for the app's list."""
-    if request.headers.get("X-Brain-Secret", "") != secret:
-        raise web.HTTPUnauthorized()
+    verify_brain_secret(request, secret)
     return web.json_response(await handler.local_tools())

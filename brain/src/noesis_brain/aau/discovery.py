@@ -13,14 +13,17 @@ to avoid blocking the event loop (ddgs is not async-native).
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
+import re
 import urllib.parse
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from noesis_brain.aau.types import LearnedFact, SourceKind
 
 if TYPE_CHECKING:
     from noesis_brain.aau.config import AAUConfig
+    from noesis_brain.aau.fetcher import AAUFetcher
 
 logger = logging.getLogger(__name__)
 
@@ -152,13 +155,24 @@ async def _arxiv_search(
         return []
 
 
+_PEP508_PACKAGE_RE = re.compile(r"^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$")
+
+
 def _wikipedia_url(query: str) -> str | None:
-    """Build Wikipedia REST API summary URL for a topic (heuristic)."""
-    # Only generate a Wikipedia lookup for short, noun-phrase-style queries
-    words = query.split()
-    if len(words) > 6:
+    """Build Wikipedia REST API summary URL for a safe topic title (P-AAUBYPASS-01)."""
+    if not isinstance(query, str):
         return None
-    title = query.replace(" ", "_")
+    if any(ord(c) < 0x20 or ord(c) == 0x7F for c in query):
+        return None
+    cleaned = query.strip()
+    if not cleaned:
+        return None
+    words = cleaned.split()
+    if not words or len(words) > 6:
+        return None
+    title = "_".join(words)
+    if title in (".", "..") or ".." in title or "/" in title or "\\" in title:
+        return None
     encoded = urllib.parse.quote(title, safe="")
     return f"https://en.wikipedia.org/api/rest_v1/page/summary/{encoded}"
 
@@ -174,21 +188,35 @@ def _looks_academic(query: str) -> bool:
     return bool(words & academic_signals)
 
 
-async def fetch_pypi_info(package: str) -> LearnedFact | None:
-    """Fetch PyPI package metadata (no auth, no rate limit stated)."""
-    try:
-        import httpx
-    except ImportError:
+async def fetch_pypi_info(
+    package: str,
+    config: "AAUConfig | None" = None,
+    fetcher: "AAUFetcher | None" = None,
+) -> LearnedFact | None:
+    """Fetch PyPI package metadata through AAUFetcher after PEP 508 validation (P-AAUBYPASS-01)."""
+    if not isinstance(package, str) or not _PEP508_PACKAGE_RE.fullmatch(package):
         return None
+
+    if fetcher is None:
+        from noesis_brain.aau.config import AAUConfig
+        from noesis_brain.aau.fetcher import AAUFetcher
+
+        cfg = config if config is not None else AAUConfig()
+        active_fetcher: Any = AAUFetcher(cfg)
+    else:
+        active_fetcher = fetcher
 
     url = f"https://pypi.org/pypi/{package}/json"
     try:
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            r = await client.get(url)
-        if r.status_code != 200:
+        res = await active_fetcher.fetch(url, SourceKind.PYPI)
+        if res is None or res.status != 200:
             return None
-        d = r.json()
+        d = json.loads(res.body.decode("utf-8", errors="replace"))
+        if not isinstance(d, dict):
+            return None
         info = d.get("info", {})
+        if not isinstance(info, dict):
+            info = {}
         content = (
             f"# {info.get('name', package)} {info.get('version', '')}\n\n"
             f"{info.get('summary', '')}\n\n"

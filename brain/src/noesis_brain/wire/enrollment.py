@@ -74,6 +74,25 @@ class EnrollmentError(RuntimeError):
     """The Grid refused enrolment for a reason waiting will not fix."""
 
 
+def _reject_symlink(path: Path) -> None:
+    """Refuse symlink targets on Brain enrollment key/cache files (P-BRAINFS-01)."""
+    if os.path.islink(path):
+        raise ValueError(f"Refusing symlink enrollment path: {path}")
+
+
+def _write_private_bytes(path: Path, data: bytes, *, exclusive: bool) -> None:
+    """Write owner-only (0o600) file refusing symlinks (P-BRAINFS-01)."""
+    _reject_symlink(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    flags = os.O_WRONLY | os.O_CREAT | (os.O_EXCL if exclusive else os.O_TRUNC) | getattr(os, "O_NOFOLLOW", 0)
+    fd = os.open(path, flags, 0o600)
+    with os.fdopen(fd, "wb") as f:
+        os.fchmod(fd, 0o600)
+        f.write(data)
+    if not os.path.islink(path):
+        os.chmod(path, 0o600)
+
+
 def key_path(data_dir: str) -> Path:
     return Path(data_dir) / KEY_FILENAME
 
@@ -81,13 +100,12 @@ def key_path(data_dir: str) -> Path:
 def load_or_create_brain_key(data_dir: str) -> SigningKey:
     """Return this Brain's Ed25519 key, creating it (mode 0600) on first use."""
     path = key_path(data_dir)
+    _reject_symlink(path)
     if path.exists():
+        os.chmod(path, 0o600)
         return SigningKey(path.read_bytes())
-    path.parent.mkdir(parents=True, exist_ok=True)
     key = SigningKey.generate()
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    with os.fdopen(fd, "wb") as f:
-        f.write(bytes(key))
+    _write_private_bytes(path, bytes(key), exclusive=True)
     return key
 
 
@@ -106,17 +124,21 @@ def public_key_code(key: SigningKey, pq_key: Any) -> str:
 
 
 def write_key_code(data_dir: str, key: SigningKey, pq_key: Any) -> str:
-    """Write the key code (public) where the app reads it; return it."""
+    """Write the key code (mode 0600) where the app reads it; return it."""
     code = public_key_code(key, pq_key)
     path = Path(data_dir) / KEY_CODE_FILENAME
-    if not path.exists() or path.read_text().strip() != code:
-        path.write_text(code + "\n")
+    _reject_symlink(path)
+    if not path.exists() or path.read_text(encoding="utf-8").strip() != code:
+        _write_private_bytes(path, (code + "\n").encode("utf-8"), exclusive=False)
+    else:
+        os.chmod(path, 0o600)
     return code
 
 
 def load_cached_civic_did(data_dir: str) -> str | None:
     path = Path(data_dir) / CIVIC_DID_FILENAME
-    return path.read_text().strip() or None if path.exists() else None
+    _reject_symlink(path)
+    return path.read_text(encoding="utf-8").strip() or None if path.exists() else None
 
 
 def classify(status: int, body: dict[str, Any]) -> tuple[str, str | None]:
@@ -265,7 +287,7 @@ async def enroll(
         while (busy := await _register_token(client, grid_url, nous_did, civic_did, key)) is not None:
             log.warning("[Brain] Token registration must wait (%s); trying again in %ss…", busy, poll_seconds)
             await asyncio.sleep(poll_seconds)
-        (Path(data_dir) / CIVIC_DID_FILENAME).write_text(civic_did)
+        _write_private_bytes(Path(data_dir) / CIVIC_DID_FILENAME, civic_did.encode("utf-8"), exclusive=False)
         return civic_did
     finally:
         if owns_client:
@@ -279,13 +301,12 @@ async def enroll(
 def load_or_create_pq_key(data_dir: str) -> Any:
     """Return this Brain's ML-DSA-44 token key, creating its seed (mode 0600) on first use."""
     path = Path(data_dir) / PQ_KEY_FILENAME
+    _reject_symlink(path)
     if path.exists():
+        os.chmod(path, 0o600)
         return suite.pq_key_from_seed(path.read_bytes())
-    path.parent.mkdir(parents=True, exist_ok=True)
     seed = os.urandom(suite.PQ_SEED_BYTES)
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    with os.fdopen(fd, "wb") as f:
-        f.write(seed)
+    _write_private_bytes(path, seed, exclusive=True)
     return suite.pq_key_from_seed(seed)
 
 
@@ -372,13 +393,12 @@ async def bind_pq_key(
 def load_or_create_kem_key(data_dir: str) -> Any:
     """Return this Brain's ML-KEM-768 key, creating its 64-byte seed (mode 0600) on first use."""
     path = Path(data_dir) / KEM_KEY_FILENAME
+    _reject_symlink(path)
     if path.exists():
+        os.chmod(path, 0o600)
         return suite.kem_key_from_seed(path.read_bytes())
-    path.parent.mkdir(parents=True, exist_ok=True)
     seed = os.urandom(suite.KEM_SEED_BYTES)
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    with os.fdopen(fd, "wb") as f:
-        f.write(seed)
+    _write_private_bytes(path, seed, exclusive=True)
     return suite.kem_key_from_seed(seed)
 
 

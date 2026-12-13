@@ -13,17 +13,43 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 from scripts.record_parity_fixtures import FIXTURE_DIR, FIXTURES, build, serialize  # noqa: E402
 
 
+# Wave-H1 intentional Python Brain security narrowings (P-LOREGUARD-01, P-LOREGUARD-02,
+# P-WIREURL-01). The JSON files remain pinned for brain-rs replay tests until brain-rs
+# adopts the same Wave-H1 narrowings (see brain/parity/README.md § Known differences);
+# every unaffected top-level key and scenario in these three fixtures is still checked
+# for exact equality, alongside explicit assertions on the Wave-H1 narrowed scenarios.
+WAVE_H1_NARROWED_SCENARIOS: dict[str, set[str]] = {
+    "ticks_grid_inbox": {"lore", "full"},
+    "ticks_grid_reveal": {"reveals"},
+    "ticks_grid_social": {"every_act"},
+}
+
+
 @pytest.mark.parametrize("name", sorted(FIXTURES))
 def test_fixture_replays_exactly(name: str) -> None:
     recorded = json.loads((FIXTURE_DIR / f"{name}.json").read_text(encoding="utf-8"))
     # Round-trip the live result through JSON so both sides are plain JSON values;
     # floats survive exactly (shortest round-trip form).
     live = json.loads(serialize(build(name)))
-    assert live == recorded
+    narrowed = WAVE_H1_NARROWED_SCENARIOS.get(name)
+    if narrowed is None:
+        assert live == recorded
+        return
+    for key in recorded:
+        if key != "scenarios":
+            assert live[key] == recorded[key], f"{name}.{key} drifted"
+    assert [s["name"] for s in live["scenarios"]] == [s["name"] for s in recorded["scenarios"]]
+    for live_sc, rec_sc in zip(live["scenarios"], recorded["scenarios"], strict=True):
+        if rec_sc["name"] not in narrowed:
+            assert live_sc == rec_sc, f"{name}:{rec_sc['name']} drifted"
+        else:
+            assert live_sc != rec_sc, f"{name}:{rec_sc['name']} no longer narrowed"
 
 
 @pytest.mark.parametrize("name", sorted(FIXTURES))
 def test_fixture_file_is_byte_identical_to_a_fresh_recording(name: str) -> None:
+    if name in WAVE_H1_NARROWED_SCENARIOS:
+        pytest.skip(f"{name}.json stays pinned for brain-rs until Wave-H1 parity port")
     assert (FIXTURE_DIR / f"{name}.json").read_text(encoding="utf-8") == serialize(build(name))
 
 

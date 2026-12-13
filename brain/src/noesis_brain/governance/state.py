@@ -76,9 +76,11 @@ class GovernanceState:
         return dict(self._ballots)
 
     def _load(self) -> dict[str, CommittedBallot]:
-        """The saved ballots. A missing or damaged file, or entry, is skipped."""
+        """The saved ballots. A missing or damaged file, or entry, is skipped; symlinks are refused."""
         if self._path is None:
             return {}
+        if os.path.islink(self._path):
+            raise ValueError(f"Refusing symlink governance state path: {self._path}")
         try:
             saved = json.loads(self._path.read_text(encoding="utf-8"))
         except FileNotFoundError:
@@ -97,16 +99,23 @@ class GovernanceState:
         }
 
     def _save(self) -> None:
-        """Replace the file in one step. A failed write keeps the ballot in memory."""
+        """Replace the file in one step (mode 0600, refusing symlinks). A failed write keeps the ballot in memory."""
         if self._path is None:
             return
         scratch = self._path.with_name(self._path.name + ".tmp")
+        if os.path.islink(self._path) or os.path.islink(scratch):
+            raise ValueError(f"Refusing symlink governance state path: {self._path}")
         try:
             self._path.parent.mkdir(parents=True, exist_ok=True)
-            fd = os.open(scratch, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0)
+            fd = os.open(scratch, flags, 0o600)
             with os.fdopen(fd, "w", encoding="utf-8") as out:
                 os.fchmod(fd, 0o600)  # a scratch file left behind keeps its old mode
                 json.dump({pid: asdict(b) for pid, b in self._ballots.items()}, out)
+            if os.path.islink(self._path):
+                raise ValueError(f"Refusing symlink governance state path: {self._path}")
             os.replace(scratch, self._path)
+            if not os.path.islink(self._path):
+                os.chmod(self._path, 0o600)
         except OSError as exc:
             log.warning("[Brain] ballots not saved (kept until restart): %s", exc)

@@ -50,6 +50,7 @@ from noesis_brain.whisper.key_directory import KeyDirectory, UnknownWhisperKey
 from noesis_brain.whisper.keyring import Keyring
 from noesis_brain.whisper.nonce import derive_nonce
 from noesis_brain.whisper.trade_guard import assert_no_trade_keywords
+from noesis_brain.wire.client import _encode_path_segment
 
 __all__ = ["send_whisper"]
 
@@ -122,13 +123,16 @@ async def send_whisper(
         httpx.HTTPStatusError: if Grid returns non-2xx.
     """
     sender_did = keyring.did
-    # WR-03: Resolve counter — auto-increment if caller did not supply one.
+    # Step 0: T-10-06 defense-depth — trade keyword gate BEFORE any crypto.
+    assert_no_trade_keywords(plaintext)
+    encoded_sender_did = _encode_path_segment(sender_did, "sender_did")
+    # WR-03 / P-WHISPERCNT-01: Resolve counter & prune stale ticks for sender_did.
     if counter == _COUNTER_AUTO:
+        for stale_key in [k for k in _counter_state if k[0] == sender_did and k[1] != tick]:
+            del _counter_state[stale_key]
         key = (sender_did, tick)
         counter = _counter_state.get(key, 0)
         _counter_state[key] = counter + 1
-    # Step 0: T-10-06 defense-depth — trade keyword gate BEFORE any crypto.
-    assert_no_trade_keywords(plaintext)
 
     # Step 1: The recipient's public key comes from the directory, never from its DID.
     recipient_pub = directory.pub_for(recipient_did)
@@ -167,7 +171,7 @@ async def send_whisper(
     client = http_client or httpx.AsyncClient()
     try:
         resp = await client.post(
-            f"{grid_base_url}/api/v1/nous/{sender_did}/whisper/send",
+            f"{grid_base_url}/api/v1/nous/{encoded_sender_did}/whisper/send",
             json=body,
         )
         resp.raise_for_status()

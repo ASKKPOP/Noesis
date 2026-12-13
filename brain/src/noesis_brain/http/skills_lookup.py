@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING
 from aiohttp import web
 
 from ..skills.store import SkillStore
+from .server import verify_brain_secret
 
 if TYPE_CHECKING:
     from ..rpc.handler import BrainHandler
@@ -26,9 +27,8 @@ async def handle_skills_lookup(
     handler: "BrainHandler",
     secret: str,
 ) -> web.Response:
-    # Auth gate — same as cognitive_snapshot.py
-    if request.headers.get("X-Brain-Secret", "") != secret:
-        raise web.HTTPUnauthorized()
+    # Auth gate — P-BRAINHTTP-01
+    verify_brain_secret(request, secret)
 
     skill_hash = request.match_info["hash"]
 

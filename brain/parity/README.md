@@ -196,6 +196,7 @@ are language-neutral. A Rust module is correct when it reproduces every case exa
   none of this. Without a valid helper both Brains send the same bytes and the board file is never touched.
 - **`LLM_PROVIDER=hermes`** stops the Rust Brain at start (that provider stays on Python);
   `ANTHROPIC_BASE_URL` set to an empty value is used as given by Python and refused by Rust.
+- **Wave-H1 Python Brain security narrowings (`P-LOREGUARD-01..02`, `P-WIREURL-01`, 2026-12-13).** In Python, `__lore_response:` now records `received_tick = max(0, tick)` (instead of `0`), enforces `MAX_LORE_PER_CONTRIBUTOR = 5` in `LoreStore.add`, and filters `_INJECTION_RE`; `contribute_lore` hashes `f"{clean_title}\n{body}"` (`clean_title = title.strip()[:80] or "Untitled"`) so `__lore_request` → `__lore_response` round-trips verify; and `GridWireClient.reveal_ballot` validates `proposal_id` via `_encode_path_segment` (refusing `ODD_ID` path/query delimiters). `ticks_grid_inbox.json`, `ticks_grid_reveal.json`, and `ticks_grid_social.json` remain pinned to the pre-Wave-H1 Rust port baseline while `test_parity_fixtures.py` checks every unaffected scenario and top-level table for exact equality.
 
 ## Not covered yet
 
