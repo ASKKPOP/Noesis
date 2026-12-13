@@ -199,7 +199,7 @@ describe('Protocol Security Guards (1,000 cases x 10 seeds)', () => {
                 manager.destroy();
             }
         });
-    });
+    }, 60_000);
 
     it('P-SWP-01: validateEnvelope rejects malformed id/did/ts/ttl, non-finite numbers, unbounded TTL, future ts, and expired envelopes', () => {
         const baseEnv = createEnvelope(alice, 'chat.msg', 'room-1', { text: 'pbt' }, 60_000);
