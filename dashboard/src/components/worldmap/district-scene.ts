@@ -235,8 +235,7 @@ export function mountDistrict(canvas: HTMLCanvasElement, accent: number): Distri
     canvas.addEventListener('wheel', onWheel, { passive: false }); addEventListener('resize', onResize);
     onResize();
 
-    let raf = 0;
-    (function loop(): void {
+    const step = (now: DOMHighResTimeStamp): void => {
         frame++;
         place();
         halo.scale.setScalar(1 + Math.sin(frame * 0.02) * 0.05);
@@ -247,7 +246,6 @@ export function mountDistrict(canvas: HTMLCanvasElement, accent: number): Distri
             if (f.sign && frame - f.signBorn > 260) { drop(f.sign); f.sign = null; }
         }
         if (pendingFlashes.length > 0) {
-            const now = performance.now();
             for (let i = pendingFlashes.length - 1; i >= 0; i--) {
                 if (now >= pendingFlashes[i].at) {
                     const due = pendingFlashes.splice(i, 1)[0];
@@ -261,13 +259,14 @@ export function mountDistrict(canvas: HTMLCanvasElement, accent: number): Distri
             f.m.scale.setScalar(1 + u * 5); (f.m.material as THREE.Material & { opacity: number }).opacity = 0.9 * (1 - u);
         }
         renderer.render(scene, cam);
-        raf = requestAnimationFrame(loop);
-    })();
+    };
+    step(performance.now());
+    renderer.setAnimationLoop(step);
 
     return {
         setLots, setNous, act, pulse,
         dispose() {
-            cancelAnimationFrame(raf);
+            renderer.setAnimationLoop(null);
             pendingFlashes.length = 0;
             canvas.removeEventListener('pointerdown', onDown); removeEventListener('pointerup', onUp); removeEventListener('pointermove', onMove);
             canvas.removeEventListener('wheel', onWheel); removeEventListener('resize', onResize);

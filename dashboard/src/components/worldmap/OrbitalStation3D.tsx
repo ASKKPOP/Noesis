@@ -11,7 +11,7 @@
  * wrapper owns the HUD / legend / Grid-focus picker / DID-gated info panel and the
  * live fetch. Mounted ssr:false (WebGL is client-only).
  */
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useRef, useState, useSyncExternalStore } from 'react';
 import useSWR from 'swr';
 import { type ParcelFeedEntry } from './OrbitalGenesisMap';
 import { mountOrbitalStation, type OrbitalHandle } from './orbital-station-scene';
@@ -47,11 +47,47 @@ function nyClock(): string {
     return `NY ${Math.floor(days / 365) + 1} · DAY ${(days % 365) + 1}`;
 }
 
+const clockStore = (() => {
+    let current = nyClock();
+    const listeners = new Set<() => void>();
+    let timer: ReturnType<typeof setInterval> | null = null;
+    const tick = (): void => {
+        const next = nyClock();
+        if (next !== current) {
+            current = next;
+            for (const l of listeners) l();
+        }
+    };
+    return {
+        subscribe(listener: () => void): () => void {
+            if (listeners.size === 0) {
+                current = nyClock();
+                timer = setInterval(tick, 60_000);
+            }
+            listeners.add(listener);
+            return () => {
+                listeners.delete(listener);
+                if (listeners.size === 0 && timer !== null) {
+                    clearInterval(timer);
+                    timer = null;
+                }
+            };
+        },
+        getSnapshot: (): string => current,
+    };
+})();
+
+function initialLang(): Lang {
+    if (typeof window === 'undefined') return 'en';
+    let saved: string | null = null;
+    try { saved = window.localStorage.getItem(LANG_KEY); } catch { /* storage blocked — use the browser's language */ }
+    return pickLang(saved, typeof navigator !== 'undefined' ? (navigator.languages ?? []) : []);
+}
+
 /** `portal` = mounted as the Portal's public front page (D-V3-41): adds the Sign in /
  *  Join / About links and the "Enter <Grid>" link. `backHref` = mounted as a Grid's own
  *  entry page: adds a link back to the Portal. Scene, HUD, legend and picker are the same. */
 export function OrbitalStation3D({ portal = false, backHref }: { portal?: boolean; backHref?: string } = {}): React.ReactElement {
-    const canvasRef = useRef<HTMLCanvasElement>(null);
     const handleRef = useRef<OrbitalHandle | null>(null);
     const districtRef = useRef<DistrictHandle | null>(null);
     const [feedStore] = useState(() => createSceneFeedStore({
@@ -69,7 +105,7 @@ export function OrbitalStation3D({ portal = false, backHref }: { portal?: boolea
     const [activeGrid, setActiveGrid] = useState('Genesis');
     // The Grid whose description is open: set when the map zooms to a Grid.
     const [described, setDescribed] = useState<string | null>(null);
-    const [clock, setClock] = useState(nyClock);
+    const clock = useSyncExternalStore(clockStore.subscribe, clockStore.getSnapshot, clockStore.getSnapshot);
     const [recToast, setRecToast] = useState<{ msg: string; id: number } | null>(null);
     const showRecMsg = (msg: string): void => setRecToast({ msg, id: Date.now() });
     // The Grid registry — which Grids exist, and which are private / locked for this viewer (D-V3-41).
@@ -88,22 +124,16 @@ export function OrbitalStation3D({ portal = false, backHref }: { portal?: boolea
     const [district, setDistrict] = useState<string | null>(null);
     // Which renderer draws the station (null until one has mounted).
     const [renderer, setRenderer] = useState<OrbitalRenderer | null>(null);
-    const [lang, setLang] = useState<Lang>('en');
+    const [lang, setLang] = useState<Lang>(initialLang);
     const t = translator(lang);
     const chooseLang = (next: Lang): void => {
         setLang(next);
         try { window.localStorage.setItem(LANG_KEY, next); } catch { /* storage blocked — the choice lasts for this visit */ }
     };
 
-    // Mount the scene once (WebGL — client only), initialize saved language, and run the 60s clock tick.
-    useEffect(() => {
-        let saved: string | null = null;
-        try { saved = window.localStorage.getItem(LANG_KEY); } catch { /* storage blocked — use the browser's language */ }
-        setLang(pickLang(saved, navigator.languages ?? []));
-        const clockId = setInterval(() => setClock(nyClock()), 60000);
-
-        const canvas = canvasRef.current;
-        if (!canvas) return () => clearInterval(clockId);
+    // Mount the scene once (WebGL — client only) and dispose on canvas unmount.
+    const mountCanvas = useCallback((canvas: HTMLCanvasElement | null) => {
+        if (!canvas) return;
         let cancelled = false;
         const opts = { onPick: setPicked, onFocusLabel: setFocusLabel, onFocusGrid: (name: string) => { setActiveGrid(name); setDescribed(name); } };
         const attach = (h: OrbitalHandle, kind: OrbitalRenderer): void => {
@@ -116,7 +146,7 @@ export function OrbitalStation3D({ portal = false, backHref }: { portal?: boolea
         const three = (): void => { if (!cancelled) attach(mountOrbitalStation(canvas, opts), 'three'); };
         if (rendererChoice(window.location.search) === 'three') three();
         else mountOrbitalBevy(canvas, opts, three).then((h) => { if (cancelled) h.dispose(); else attach(h, 'bevy'); }).catch(three);
-        return () => { cancelled = true; clearInterval(clockId); handleRef.current?.dispose(); handleRef.current = null; };
+        return () => { cancelled = true; handleRef.current?.dispose(); handleRef.current = null; };
     }, [feedStore]);
 
     const entries = pickerEntries(grids);
@@ -157,7 +187,7 @@ export function OrbitalStation3D({ portal = false, backHref }: { portal?: boolea
 
     return (
         <div data-renderer={renderer ?? undefined} style={{ position: 'fixed', inset: 0, background: '#020610', overflow: 'hidden' }}>
-            <canvas ref={canvasRef} style={{ position: 'fixed', inset: 0, display: 'block' }} />
+            <canvas ref={mountCanvas} style={{ position: 'fixed', inset: 0, display: 'block' }} />
 
             {/* title + clock */}
             <div style={{ ...hud, top: 18, left: 22 }}>

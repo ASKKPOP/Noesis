@@ -8,6 +8,8 @@ import type { ComponentType } from 'react';
 import { useHumanAuthStore } from '@/lib/stores/human-auth-store';
 
 const pushMock = vi.fn();
+const connectMock = vi.fn();
+const signMessageAsyncMock = vi.fn();
 
 vi.mock('next/navigation', () => ({
     useRouter: () => ({ push: pushMock }),
@@ -32,8 +34,8 @@ vi.mock('@/components/portal/CyberGrid', () => ({
 
 vi.mock('wagmi', () => ({
     useAccount: () => ({ address: undefined, isConnected: false, chain: undefined }),
-    useSignMessage: () => ({ signMessageAsync: vi.fn() }),
-    useConnect: () => ({ connect: vi.fn(), isPending: false }),
+    useSignMessage: () => ({ signMessageAsync: signMessageAsyncMock }),
+    useConnect: () => ({ connect: connectMock, isPending: false }),
     useDisconnect: () => ({ disconnect: vi.fn() }),
 }));
 
@@ -54,6 +56,8 @@ function setLocation(hostname: string, search: string) {
         configurable: true,
         value: {
             hostname,
+            host: hostname,
+            origin: `https://${hostname}`,
             search,
             href: `https://${hostname}/portal/auth${search}`,
         },
@@ -63,6 +67,8 @@ function setLocation(hostname: string, search: string) {
 describe('PortalAuthPage hand-off confirmation gate (P-HANDOFF-01..02)', () => {
     beforeEach(() => {
         pushMock.mockReset();
+        connectMock.mockReset();
+        signMessageAsyncMock.mockReset();
         useHumanAuthStore.setState({ currentUser: null });
     });
 
@@ -146,5 +152,50 @@ describe('PortalAuthPage hand-off confirmation gate (P-HANDOFF-01..02)', () => {
         expect(await screen.findByText('Operator sign-in')).toBeTruthy();
         expect(screen.queryByRole('button', { name: 'Connect Nous app' })).toBeNull();
         expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('triggers SIWE directly from connect onSuccess when clicking Sign In with Wallet', async () => {
+        setLocation('portal.noesis.example', '');
+        const checksumAddress = '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045';
+        signMessageAsyncMock.mockResolvedValue('0xsig');
+        connectMock.mockImplementation((_vars: unknown, opts?: { onSuccess?: (data: { accounts: readonly string[]; chainId: number }) => void }) => {
+            opts?.onSuccess?.({ accounts: [checksumAddress], chainId: 1 });
+        });
+        const fetchMock = vi.fn<typeof fetch>().mockImplementation(async (input) => {
+            const url = String(input);
+            if (url.endsWith('/api/v1/portal/auth/nonce')) {
+                return new Response(JSON.stringify({ nonce: 'abcdefgh12345678' }), { status: 200 });
+            }
+            if (url.endsWith('/api/v1/portal/auth/verify')) {
+                return new Response(JSON.stringify({
+                    did: 'did:noesis:human:1',
+                    eth_address: checksumAddress,
+                    region: 'us-west',
+                    created_at: null,
+                    onboarded: true,
+                    is_new: false,
+                }), { status: 200 });
+            }
+            if (url.endsWith('/api/v1/portal/auth/me')) {
+                return new Response(JSON.stringify({
+                    did: 'did:noesis:human:1',
+                    eth_address: checksumAddress,
+                    region: 'us-west',
+                    created_at: null,
+                    onboarded: true,
+                }), { status: 200 });
+            }
+            return new Response(null, { status: 404 });
+        });
+        vi.stubGlobal('fetch', fetchMock);
+
+        render(<PortalAuthPage />);
+        fireEvent.click(screen.getByRole('button', { name: 'Sign In with Wallet' }));
+
+        await waitFor(() => {
+            expect(connectMock).toHaveBeenCalledTimes(1);
+            expect(signMessageAsyncMock).toHaveBeenCalledTimes(1);
+            expect(pushMock).toHaveBeenCalledWith('/portal');
+        });
     });
 });
