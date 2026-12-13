@@ -98,6 +98,15 @@ const LEASE_CONFIG = {
     defaultLeaseMs: 120000, // 2 minutes
 };
 
+const SAFE_COC_TOKEN_RE = /^[A-Za-z0-9_][A-Za-z0-9_.:-]{0,127}$/;
+
+export function isValidCocId(id: unknown): id is string {
+    if (typeof id !== 'string') return false;
+    if (!SAFE_COC_TOKEN_RE.test(id)) return false;
+    if (id.includes('..')) return false;
+    return true;
+}
+
 // ─── CoC Engine ─────────────────────────────────────────────────
 
 export class CocEngine extends EventEmitter {
@@ -258,6 +267,7 @@ export class CocEngine extends EventEmitter {
         }
 
         const chainId = body.chain_id || legacyEnvelopeId;
+        if (!isValidCocId(chainId)) return;
         if (this.activeChains.has(chainId)) return;
 
         const chain: CocChain = {
@@ -294,6 +304,14 @@ export class CocEngine extends EventEmitter {
     // ─── Plan Operations ──────────────────────────────────────────
 
     async publishPlan(roomId: string, chainId: string, dag: CocDagNode[], plannerVersion: string = 'society/1.0'): Promise<void> {
+        if (!isValidCocId(chainId)) {
+            throw new Error(`Invalid CoC chain_id: ${String(chainId)}`);
+        }
+        for (const node of dag) {
+            if (!isValidCocId(node.step_id)) {
+                throw new Error(`Invalid CoC step_id: ${String(node.step_id)}`);
+            }
+        }
         const body: CocPlanBody = {
             chain_id: chainId,
             dag,
@@ -304,10 +322,12 @@ export class CocEngine extends EventEmitter {
     }
 
     private handlePlan(roomId: string, body: CocPlanBody, fromDid: string) {
+        if (!isValidCocId(body.chain_id) || !Array.isArray(body.dag)) return;
         this.applyPlan(body.chain_id, body.dag, fromDid);
     }
 
     private async applyPlan(chainId: string, dag: CocDagNode[], fromDid: string) {
+        if (!isValidCocId(chainId) || !Array.isArray(dag)) return;
         const chain = this.activeChains.get(chainId);
         if (!chain) return;
 
@@ -357,6 +377,9 @@ export class CocEngine extends EventEmitter {
         leaseMs: number = LEASE_CONFIG.defaultLeaseMs,
         leaseType: 'exclusive' | 'shared' = 'exclusive'
     ): Promise<void> {
+        if (!isValidCocId(chainId) || !isValidCocId(stepId)) {
+            throw new Error('Invalid CoC chain_id or step_id');
+        }
         const body: CocAssignBody = {
             chain_id: chainId,
             step_id: stepId,
@@ -369,6 +392,7 @@ export class CocEngine extends EventEmitter {
     }
 
     private handleAssign(roomId: string, body: CocAssignBody, fromDid: string) {
+        if (!isValidCocId(body.chain_id) || !isValidCocId(body.step_id)) return;
         // Update step in DB
         this.storage.updateStepStatus(body.step_id, 'assigned', {
             assigneeDid: body.assignee_did,
@@ -400,6 +424,9 @@ export class CocEngine extends EventEmitter {
         artifacts: Artifact[],
         metrics?: { tokens_used?: number; latency_ms?: number; cost?: number }
     ): Promise<void> {
+        if (!isValidCocId(chainId) || !isValidCocId(stepId)) {
+            throw new Error('Invalid CoC chain_id or step_id');
+        }
         const body: CocSubmitBody = {
             chain_id: chainId,
             step_id: stepId,
@@ -413,6 +440,7 @@ export class CocEngine extends EventEmitter {
     }
 
     private handleSubmit(roomId: string, body: CocSubmitBody, fromDid: string) {
+        if (!isValidCocId(body.chain_id) || !isValidCocId(body.step_id)) return;
         // Validate memo against prompt injection
         if (this.validator && body.memo) {
             try { body.memo = this.validator.validateMemo(body.memo, fromDid); } catch { /* log but don't block step */ }
@@ -490,6 +518,7 @@ export class CocEngine extends EventEmitter {
     }
 
     private handleReview(roomId: string, body: CocReviewBody, fromDid: string) {
+        if (!isValidCocId(body.chain_id) || !isValidCocId(body.step_id)) return;
         // Validate review notes
         if (this.validator && body.notes) {
             try { body.notes = this.validator.validateField(body.notes, 'notes', fromDid); } catch { /* log but continue */ }
@@ -563,6 +592,7 @@ export class CocEngine extends EventEmitter {
     }
 
     private handleMerge(roomId: string, body: CocMergeBody, fromDid: string) {
+        if (!isValidCocId(body.chain_id)) return;
         const chain = this.activeChains.get(body.chain_id);
         if (chain) {
             chain.status = 'completed';
@@ -592,6 +622,7 @@ export class CocEngine extends EventEmitter {
     }
 
     private handleClose(roomId: string, body: CocCloseBody, fromDid: string) {
+        if (!isValidCocId(body.chain_id)) return;
         const chain = this.activeChains.get(body.chain_id);
 
         const status = body.reason === 'completed' ? 'completed' : 
@@ -612,6 +643,7 @@ export class CocEngine extends EventEmitter {
     // ─── Handoff Operations ───────────────────────────────────────
 
     private async handleHandoff(roomId: string, body: CocHandoffBody, fromDid: string) {
+        if (!isValidCocId(body.chain_id) || !isValidCocId(body.step_id)) return;
         // Update step with new assignee
         this.storage.updateStepStatus(body.step_id, 'assigned', {
             assigneeDid: body.new_assignee,
@@ -638,6 +670,8 @@ export class CocEngine extends EventEmitter {
     // ─── Cancel Operations ────────────────────────────────────────
 
     private handleCancel(roomId: string, body: CocCancelBody, fromDid: string) {
+        if (!isValidCocId(body.chain_id)) return;
+        if (body.step_id !== undefined && !isValidCocId(body.step_id)) return;
         if (body.step_id) {
             // Cancel specific step
             this.storage.updateStepStatus(body.step_id, 'cancelled');
@@ -799,7 +833,15 @@ export class CocEngine extends EventEmitter {
     // ─── DAG Validation ───────────────────────────────────────────
 
     private validateDag(dag: CocDagNode[]): boolean {
+        for (const node of dag) {
+            if (!isValidCocId(node.step_id) || !Array.isArray(node.depends_on)) {
+                return false;
+            }
+        }
         const ids = new Set(dag.map(n => n.step_id));
+        if (ids.size !== dag.length) {
+            return false;
+        }
         
         // Check all dependencies exist
         for (const node of dag) {
@@ -862,6 +904,7 @@ export class CocEngine extends EventEmitter {
     // ─── Getters ──────────────────────────────────────────────────
 
     getChain(chainId: string): CocChain | null {
+        if (!isValidCocId(chainId)) return null;
         // Try active chains first
         const active = this.activeChains.get(chainId);
         if (active) return active;
@@ -906,6 +949,7 @@ export class CocEngine extends EventEmitter {
     }
 
     getStep(stepId: string): CocStep | undefined {
+        if (!isValidCocId(stepId)) return undefined;
         // Procurar em chains ativas
         for (const chain of this.activeChains.values()) {
             const step = chain.steps.find(s => s.step_id === stepId);

@@ -602,22 +602,35 @@ export class ParcelRegistry {
      */
 
     /**
-     * Bind a ShopRegistry shop to this parcel's structure. Owner-only (`not_owner`); the
-     * structure must exist and be type `shop` (`not_a_shop`). On success sets
-     * structure.boundShopId + stamps parcel_id on the shop (when a ShopRegistry is wired).
+     * Bind a ShopRegistry shop to this parcel's structure (P-SHOPBIND-01). Owner-only (`not_owner`);
+     * the structure must exist and be type `shop` (`not_a_shop`). When a ShopRegistry is wired,
+     * validates that the shop exists (`shop_not_found`) and belongs to `ownerDid` (`not_shop_owner`)
+     * BEFORE mutating `structure.boundShopId`, preventing cross-Nous shop hijacking and partial
+     * mutation on missing shops.
      */
     bindShop(
         address: string,
         shopId: string,
         ownerDid: string,
-    ): { ok: true; parcel: Parcel } | { ok: false; reason: 'not_owner' | 'not_a_shop' } {
+    ): { ok: true; parcel: Parcel } | { ok: false; reason: 'not_owner' | 'not_a_shop' | 'shop_not_found' | 'not_shop_owner' } {
         const p = this.parcels.get(address);
         if (!p || p.ownerDid !== ownerDid) return { ok: false, reason: 'not_owner' };
         if (p.structure === null || p.structure === undefined || p.structure.type !== 'shop') {
             return { ok: false, reason: 'not_a_shop' };
         }
+        if (this.shopRegistry) {
+            const shop = this.shopRegistry.getByOwner(shopId);
+            if (!shop) {
+                return { ok: false, reason: 'shop_not_found' };
+            }
+            if (shop.ownerDid !== ownerDid || shopId !== ownerDid) {
+                return { ok: false, reason: 'not_shop_owner' };
+            }
+            this.shopRegistry.bindShop(shopId, address);
+        } else if (shopId !== ownerDid && shopId.startsWith('did:')) {
+            return { ok: false, reason: 'not_shop_owner' };
+        }
         p.structure.boundShopId = shopId;
-        this.shopRegistry?.bindShop(shopId, address);
         return { ok: true, parcel: this.clone(p) };
     }
 
@@ -643,7 +656,12 @@ export class ParcelRegistry {
         let state: SeveranceState = 'ACTIVE';
         const removeCapabilities = () => {
             if (p.structure) p.structure.boundShopId = undefined;
-            if (shopId) this.shopRegistry?.unbindShop(shopId);
+            if (shopId && this.shopRegistry) {
+                const shop = this.shopRegistry.getByOwner(shopId);
+                if (shop && shop.ownerDid === ownerDid && (shop.parcel_id === undefined || shop.parcel_id === address)) {
+                    this.shopRegistry.unbindShop(shopId);
+                }
+            }
         };
         for (let i = 0; i < 8 && state !== 'ARCHIVED'; i++) {
             state = advanceSeverance({

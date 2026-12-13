@@ -80,10 +80,14 @@ function payloadField(payload: PersonaSyncPayload, key: string): unknown {
 export interface PersonaEngineConfig {
     defaultVaultName?: string;
     encryptionKey?: string;
+    zkpSigningSecret?: string;
     shortTermWindow?: number;
     emaAlpha?: number;
     onnxModelPath?: string;
 }
+
+const MAX_CLAIM_CLOCK_SKEW_MS = 5 * 60 * 1000;
+const SENSITIVE_SYNC_DOMAINS = new Set(['health', 'finance', 'identity']);
 
 interface EncryptedPayload {
     enc: true;
@@ -115,12 +119,22 @@ export class PersonaVaultEngine extends EventEmitter {
         this.capabilityManager = new PersonaCapabilityManager(storage);
         this.lifecycle = new PersonaLifecycle(config.shortTermWindow ?? 50, config.emaAlpha ?? 0.15);
         this.embeddings = new PersonaEmbeddingService({ onnxModelPath: config.onnxModelPath });
-        this.zkp = new PersonaZkpEngine(storage, identityDid);
+        this.zkp = new PersonaZkpEngine(storage, identityDid, config.zkpSigningSecret);
 
-        const rawKey =
-            config.encryptionKey ||
-            process.env.SOCIETY_PERSONA_FIELD_KEY ||
-            crypto.createHash('sha256').update(`persona:${identityDid}`).digest('hex');
+        const configuredKey = config.encryptionKey || process.env.SOCIETY_PERSONA_FIELD_KEY;
+        let rawKey: string;
+        if (configuredKey) {
+            rawKey = configuredKey;
+        } else {
+            const kvKey = `persona:field_key:${identityDid}`;
+            const persisted = this.storage.get?.<string>(kvKey);
+            if (typeof persisted === 'string' && persisted.length >= 64) {
+                rawKey = persisted;
+            } else {
+                rawKey = crypto.randomBytes(32).toString('hex');
+                this.storage.set?.(kvKey, rawKey);
+            }
+        }
         this.encryptionKey = crypto.createHash('sha256').update(rawKey).digest();
         this.claimSigningSecret = crypto.createHash('sha256').update(`persona-claim:${rawKey}`).digest();
 
@@ -500,24 +514,56 @@ export class PersonaVaultEngine extends EventEmitter {
     async issueClaim(input: IssueClaimInput): Promise<PersonaClaim> {
         const vaultId = await this.resolveVaultId(input.vaultId);
         const now = Date.now();
+        let issuedAt = now;
+        if (input.issuedAt !== undefined) {
+            if (
+                typeof input.issuedAt !== 'number' ||
+                !Number.isFinite(input.issuedAt) ||
+                input.issuedAt <= 0 ||
+                input.issuedAt > now + MAX_CLAIM_CLOCK_SKEW_MS
+            ) {
+                throw new Error('Invalid claim issuedAt timestamp');
+            }
+            issuedAt = input.issuedAt;
+        }
+        if (input.expiresAt !== undefined) {
+            if (
+                typeof input.expiresAt !== 'number' ||
+                !Number.isFinite(input.expiresAt) ||
+                input.expiresAt <= issuedAt
+            ) {
+                throw new Error('Invalid claim expiresAt timestamp');
+            }
+        }
+
         const subjectDid = input.subjectDid || this.identityDid;
+        const issuerDid = input.issuerDid || this.identityDid;
         const payloadEnc = this.encrypt(JSON.stringify(input.payload));
         const payloadForSig = JSON.stringify({
             vaultId,
             subjectDid,
-            issuerDid: input.issuerDid || this.identityDid,
+            issuerDid,
             schema: input.schema,
             payload: input.payload,
-            issuedAt: now,
+            issuedAt,
             expiresAt: input.expiresAt,
         });
 
-        if (input.issuerDid && input.issuerSignature) {
-            const ok = verifySignature(
-                publicKeyFromDid(input.issuerDid),
-                payloadForSig,
-                input.issuerSignature
-            );
+        const isExternalIssuer = Boolean(input.issuerDid && input.issuerDid !== this.identityDid);
+        if (isExternalIssuer && (!input.issuerSignature || input.issuerSignature.trim().length === 0)) {
+            throw new Error('Missing issuer signature for third-party claim');
+        }
+        if (isExternalIssuer || input.issuerSignature) {
+            let ok = false;
+            try {
+                ok = verifySignature(
+                    publicKeyFromDid(issuerDid),
+                    payloadForSig,
+                    input.issuerSignature || ''
+                );
+            } catch {
+                ok = false;
+            }
             if (!ok) {
                 throw new Error('Invalid issuer signature for claim');
             }
@@ -532,11 +578,11 @@ export class PersonaVaultEngine extends EventEmitter {
             id: `claim_${ulid()}`,
             vaultId,
             subjectDid,
-            issuerDid: input.issuerDid || this.identityDid,
+            issuerDid,
             schema: input.schema,
             payload: input.payload,
             status: 'active',
-            issuedAt: now,
+            issuedAt,
             expiresAt: input.expiresAt,
             signature,
         };
@@ -582,92 +628,171 @@ export class PersonaVaultEngine extends EventEmitter {
 
     async applySyncDelta(delta: PersonaSyncDelta): Promise<SyncApplyResult> {
         const startedAt = Date.now();
-        const vaultId = await this.resolveVaultId(delta.vaultId);
-        if (vaultId !== delta.vaultId) {
-            const result = { applied: 0, ignored: delta.operations.length, cursor: delta.id };
-            this.recordMetric('persona.sync.apply.latency_ms', Date.now() - startedAt, {
-                vaultId: delta.vaultId,
-                applied: result.applied,
-                ignored: result.ignored,
-                reason: 'vault-mismatch',
-            });
-            return result;
+        if (!delta.vaultId || !delta.fromDid) {
+            return this.rejectSyncDelta(delta, startedAt, 'vault-mismatch');
+        }
+
+        const vault = this.storage.getPersonaVault?.(delta.vaultId);
+        if (!vault || vault.id !== delta.vaultId) {
+            return this.rejectSyncDelta(delta, startedAt, 'vault-not-found');
+        }
+        if (delta.fromDid !== vault.ownerDid) {
+            return this.rejectSyncDelta(delta, startedAt, 'owner-mismatch');
         }
 
         if (this.storage.hasPersonaSyncApplied?.(delta.fromDid, delta.id)) {
-            const result = { applied: 0, ignored: delta.operations.length, cursor: delta.id };
-            this.recordMetric('persona.sync.apply.latency_ms', Date.now() - startedAt, {
-                vaultId: delta.vaultId,
-                applied: result.applied,
-                ignored: result.ignored,
-                reason: 'delta-already-applied',
-            });
-            return result;
+            return this.rejectSyncDelta(delta, startedAt, 'delta-already-applied');
         }
 
-        const requiredProofs = new Set<string>();
-        for (const op of delta.operations) {
-            if (
-                op.type === 'node_upsert' ||
-                op.type === 'node_delete' ||
-                op.type === 'edge_upsert' ||
-                op.type === 'edge_delete' ||
-                op.type === 'claim_upsert'
-            ) {
-                const payload = op.payload as Record<string, unknown>;
-                const nestedNode =
-                    payload.node && typeof payload.node === 'object'
-                        ? (payload.node as Record<string, unknown>)
-                        : undefined;
-                const domainRaw =
-                    (typeof payload.domain === 'string' ? payload.domain : undefined) ||
-                    (nestedNode && typeof nestedNode.domain === 'string' ? nestedNode.domain : '') ||
-                    '';
-                const domain = String(domainRaw).toLowerCase();
-                if (domain === 'health' || domain === 'finance' || domain === 'identity') {
-                    requiredProofs.add('domain_membership');
-                }
+        const requiredSensitiveDomains = new Set<string>();
+        let requiresCapabilityProof = false;
+        const targetCapabilities: Array<{ scope: string; serviceDid: string }> = [];
+
+        const recordDomainIfSensitive = (domainCandidate: unknown): void => {
+            if (typeof domainCandidate !== 'string') return;
+            const normalized = domainCandidate.toLowerCase();
+            if (SENSITIVE_SYNC_DOMAINS.has(normalized)) {
+                requiredSensitiveDomains.add(normalized);
             }
-            if (op.type === 'capability_revoke' || op.type === 'capability_attenuate') {
-                requiredProofs.add('capability_possession');
+        };
+
+        for (const op of delta.operations) {
+            const payload = isSyncRecord(op.payload) ? op.payload : {};
+            const nestedNode =
+                payload.node && typeof payload.node === 'object'
+                    ? (payload.node as Record<string, unknown>)
+                    : undefined;
+            recordDomainIfSensitive(payload.domain);
+            recordDomainIfSensitive(nestedNode?.domain);
+
+            if (op.type === 'node_upsert') {
+                if (isPersonaNodePayload(op.payload)) {
+                    if (op.payload.vaultId !== delta.vaultId) {
+                        return this.rejectSyncDelta(delta, startedAt, 'cross-vault-violation');
+                    }
+                    const existing = this.storage.getPersonaNode?.(op.payload.id);
+                    if (existing && existing.vaultId !== delta.vaultId) {
+                        return this.rejectSyncDelta(delta, startedAt, 'cross-vault-violation');
+                    }
+                    recordDomainIfSensitive(existing?.domain);
+                }
+            } else if (op.type === 'node_delete') {
+                const nodeId = String(payloadField(op.payload, 'nodeId') || '');
+                const existing = nodeId ? this.storage.getPersonaNode?.(nodeId) : undefined;
+                if (existing && existing.vaultId !== delta.vaultId) {
+                    return this.rejectSyncDelta(delta, startedAt, 'cross-vault-violation');
+                }
+                recordDomainIfSensitive(existing?.domain);
+            } else if (op.type === 'edge_upsert') {
+                if (isPersonaEdgePayload(op.payload)) {
+                    if (op.payload.vaultId !== delta.vaultId) {
+                        return this.rejectSyncDelta(delta, startedAt, 'cross-vault-violation');
+                    }
+                    const existing = this.storage.getPersonaEdge?.(op.payload.id);
+                    if (existing && existing.vaultId !== delta.vaultId) {
+                        return this.rejectSyncDelta(delta, startedAt, 'cross-vault-violation');
+                    }
+                    const src = this.storage.getPersonaNode?.(op.payload.sourceNodeId);
+                    const tgt = this.storage.getPersonaNode?.(op.payload.targetNodeId);
+                    if ((src && src.vaultId !== delta.vaultId) || (tgt && tgt.vaultId !== delta.vaultId)) {
+                        return this.rejectSyncDelta(delta, startedAt, 'cross-vault-violation');
+                    }
+                    recordDomainIfSensitive(src?.domain);
+                    recordDomainIfSensitive(tgt?.domain);
+                }
+            } else if (op.type === 'edge_delete') {
+                const edgeId = String(payloadField(op.payload, 'edgeId') || '');
+                const existing = edgeId ? this.storage.getPersonaEdge?.(edgeId) : undefined;
+                if (existing && existing.vaultId !== delta.vaultId) {
+                    return this.rejectSyncDelta(delta, startedAt, 'cross-vault-violation');
+                }
+                const src = existing ? this.storage.getPersonaNode?.(existing.sourceNodeId) : undefined;
+                recordDomainIfSensitive(src?.domain);
+            } else if (op.type === 'capability_revoke' || op.type === 'capability_attenuate') {
+                requiresCapabilityProof = true;
+                const tokenId = String(payloadField(op.payload, 'tokenId') || '');
+                const stored = tokenId ? this.storage.getPersonaCapability?.(tokenId) : undefined;
+                if (stored) {
+                    if (stored.vaultId !== delta.vaultId) {
+                        return this.rejectSyncDelta(delta, startedAt, 'cross-vault-violation');
+                    }
+                    targetCapabilities.push({ scope: stored.scope, serviceDid: stored.serviceDid });
+                }
+            } else if (op.type === 'claim_upsert') {
+                if (isPersonaClaimPayload(op.payload)) {
+                    if (op.payload.vaultId !== delta.vaultId) {
+                        return this.rejectSyncDelta(delta, startedAt, 'cross-vault-violation');
+                    }
+                    const existing = this.storage.getPersonaClaim?.(op.payload.id);
+                    if (existing && existing.vaultId !== delta.vaultId) {
+                        return this.rejectSyncDelta(delta, startedAt, 'cross-vault-violation');
+                    }
+                }
+            } else if (op.type === 'claim_revoke') {
+                const claimId = String(payloadField(op.payload, 'claimId') || '');
+                const existing = claimId ? this.storage.getPersonaClaim?.(claimId) : undefined;
+                if (existing && existing.vaultId !== delta.vaultId) {
+                    return this.rejectSyncDelta(delta, startedAt, 'cross-vault-violation');
+                }
+            } else if (op.type === 'zkp_proof_upsert') {
+                if (isZkProofBundlePayload(op.payload)) {
+                    if (op.payload.vaultId !== delta.vaultId) {
+                        return this.rejectSyncDelta(delta, startedAt, 'cross-vault-violation');
+                    }
+                    const existing = this.storage.getPersonaZkpProof?.(op.payload.id);
+                    if (existing && existing.vaultId !== delta.vaultId) {
+                        return this.rejectSyncDelta(delta, startedAt, 'cross-vault-violation');
+                    }
+                }
             }
         }
-        if (requiredProofs.size > 0) {
-            const proofs = delta.proofs || [];
-            for (const required of requiredProofs) {
-                const found = proofs.find((p) => p.circuitId === required);
-                if (!found) {
-                    const result = {
-                        applied: 0,
-                        ignored: delta.operations.length,
-                        cursor: delta.id,
-                    };
-                    this.recordMetric('persona.sync.apply.latency_ms', Date.now() - startedAt, {
-                        vaultId: delta.vaultId,
-                        applied: result.applied,
-                        ignored: result.ignored,
-                        reason: 'missing-proof',
-                    });
-                    return result;
+
+        const proofs = delta.proofs || [];
+        for (const requiredDomain of requiredSensitiveDomains) {
+            const matchingProof = proofs.find(
+                (p) =>
+                    p.circuitId === 'domain_membership' &&
+                    p.vaultId === delta.vaultId &&
+                    typeof p.publicInputs?.domain === 'string' &&
+                    p.publicInputs.domain.toLowerCase() === requiredDomain &&
+                    p.publicInputs?.subjectDid === delta.fromDid
+            );
+            if (!matchingProof) {
+                return this.rejectSyncDelta(delta, startedAt, 'missing-proof');
+            }
+            const verified = await this.verifyZkProof({
+                vaultId: delta.vaultId,
+                proofBundle: matchingProof,
+            });
+            if (!verified.valid) {
+                return this.rejectSyncDelta(delta, startedAt, 'invalid-proof');
+            }
+        }
+
+        if (requiresCapabilityProof) {
+            const matchingCapProof = proofs.find((p) => {
+                if (p.circuitId !== 'capability_possession' || p.vaultId !== delta.vaultId) {
+                    return false;
                 }
-                const verified = await this.verifyZkProof({
-                    vaultId: delta.vaultId,
-                    proofBundle: found,
-                });
-                if (!verified.valid) {
-                    const result = {
-                        applied: 0,
-                        ignored: delta.operations.length,
-                        cursor: delta.id,
-                    };
-                    this.recordMetric('persona.sync.apply.latency_ms', Date.now() - startedAt, {
-                        vaultId: delta.vaultId,
-                        applied: result.applied,
-                        ignored: result.ignored,
-                        reason: 'invalid-proof',
-                    });
-                    return result;
+                if (p.publicInputs?.subjectDid !== undefined && p.publicInputs.subjectDid !== delta.fromDid) {
+                    return false;
                 }
+                return targetCapabilities.every(
+                    (cap) =>
+                        typeof p.publicInputs?.scope === 'string' &&
+                        p.publicInputs.scope === cap.scope &&
+                        (p.publicInputs?.serviceDid === undefined || p.publicInputs.serviceDid === cap.serviceDid)
+                );
+            });
+            if (!matchingCapProof) {
+                return this.rejectSyncDelta(delta, startedAt, 'missing-proof');
+            }
+            const verified = await this.verifyZkProof({
+                vaultId: delta.vaultId,
+                proofBundle: matchingCapProof,
+            });
+            if (!verified.valid) {
+                return this.rejectSyncDelta(delta, startedAt, 'invalid-proof');
             }
         }
 
@@ -677,12 +802,16 @@ export class PersonaVaultEngine extends EventEmitter {
         for (const op of delta.operations) {
             switch (op.type) {
                 case 'node_upsert': {
-                    if (!isPersonaNodePayload(op.payload)) {
+                    if (!isPersonaNodePayload(op.payload) || op.payload.vaultId !== delta.vaultId) {
                         ignored += 1;
                         break;
                     }
                     const incoming = op.payload;
                     const local = this.storage.getPersonaNode?.(incoming.id);
+                    if (local && local.vaultId !== delta.vaultId) {
+                        ignored += 1;
+                        break;
+                    }
                     const merged = mergeNodeLww(local, incoming);
                     this.storage.upsertPersonaNode?.(merged);
                     await this.indexEmbedding(merged);
@@ -706,38 +835,40 @@ export class PersonaVaultEngine extends EventEmitter {
                 }
                 case 'node_delete': {
                     const nodeId = String(payloadField(op.payload, 'nodeId') || '');
-                    if (!nodeId) {
+                    const existing = nodeId ? this.storage.getPersonaNode?.(nodeId) : undefined;
+                    if (!nodeId || !existing || existing.vaultId !== delta.vaultId) {
                         ignored += 1;
                         break;
                     }
-                    const existing = this.storage.getPersonaNode?.(nodeId);
                     this.storage.softDeletePersonaNode?.(nodeId, Date.now());
                     this.storage.deletePersonaEmbedding?.(nodeId);
-                    if (existing) {
-                        this.mergeCrdtDomainDoc({
-                            vaultId: existing.vaultId,
-                            domain: existing.domain,
-                            patch: {
-                                nodes: {
-                                    [nodeId]: {
-                                        id: nodeId,
-                                        deletedAt: Date.now(),
-                                    },
+                    this.mergeCrdtDomainDoc({
+                        vaultId: existing.vaultId,
+                        domain: existing.domain,
+                        patch: {
+                            nodes: {
+                                [nodeId]: {
+                                    id: nodeId,
+                                    deletedAt: Date.now(),
                                 },
                             },
-                            clock: delta.vectorClock,
-                        });
-                    }
+                        },
+                        clock: delta.vectorClock,
+                    });
                     applied += 1;
                     break;
                 }
                 case 'edge_upsert': {
-                    if (!isPersonaEdgePayload(op.payload)) {
+                    if (!isPersonaEdgePayload(op.payload) || op.payload.vaultId !== delta.vaultId) {
                         ignored += 1;
                         break;
                     }
                     const incoming = op.payload;
                     const local = this.storage.getPersonaEdge?.(incoming.id);
+                    if (local && local.vaultId !== delta.vaultId) {
+                        ignored += 1;
+                        break;
+                    }
                     const merged = mergeEdgeWeighted(local, incoming);
                     this.storage.upsertPersonaEdge?.(merged);
                     const sourceNode = this.storage.getPersonaNode?.(merged.sourceNodeId);
@@ -763,35 +894,34 @@ export class PersonaVaultEngine extends EventEmitter {
                 }
                 case 'edge_delete': {
                     const edgeId = String(payloadField(op.payload, 'edgeId') || '');
-                    if (!edgeId) {
+                    const existing = edgeId ? this.storage.getPersonaEdge?.(edgeId) : undefined;
+                    if (!edgeId || !existing || existing.vaultId !== delta.vaultId) {
                         ignored += 1;
                         break;
                     }
-                    const existing = this.storage.getPersonaEdge?.(edgeId);
                     this.storage.softDeletePersonaEdge?.(edgeId, Date.now());
-                    if (existing) {
-                        const sourceNode = this.storage.getPersonaNode?.(existing.sourceNodeId);
-                        this.mergeCrdtDomainDoc({
-                            vaultId: existing.vaultId,
-                            domain: sourceNode?.domain || 'general',
-                            patch: {
-                                edges: {
-                                    [edgeId]: {
-                                        id: edgeId,
-                                        deletedAt: Date.now(),
-                                    },
+                    const sourceNode = this.storage.getPersonaNode?.(existing.sourceNodeId);
+                    this.mergeCrdtDomainDoc({
+                        vaultId: existing.vaultId,
+                        domain: sourceNode?.domain || 'general',
+                        patch: {
+                            edges: {
+                                [edgeId]: {
+                                    id: edgeId,
+                                    deletedAt: Date.now(),
                                 },
                             },
-                            clock: delta.vectorClock,
-                        });
-                    }
+                        },
+                        clock: delta.vectorClock,
+                    });
                     applied += 1;
                     break;
                 }
                 case 'capability_revoke': {
                     const tokenId = String(payloadField(op.payload, 'tokenId') || '');
                     const reason = String(payloadField(op.payload, 'reason') || 'sync-revocation');
-                    if (!tokenId) {
+                    const stored = tokenId ? this.storage.getPersonaCapability?.(tokenId) : undefined;
+                    if (!tokenId || !stored || stored.vaultId !== delta.vaultId) {
                         ignored += 1;
                         break;
                     }
@@ -802,7 +932,8 @@ export class PersonaVaultEngine extends EventEmitter {
                 case 'capability_attenuate': {
                     const tokenId = String(payloadField(op.payload, 'tokenId') || '');
                     const caveatsPatch = (payloadField(op.payload, 'caveatsPatch') || {}) as Partial<CapabilityCaveats>;
-                    if (!tokenId) {
+                    const stored = tokenId ? this.storage.getPersonaCapability?.(tokenId) : undefined;
+                    if (!tokenId || !stored || stored.vaultId !== delta.vaultId) {
                         ignored += 1;
                         break;
                     }
@@ -811,11 +942,16 @@ export class PersonaVaultEngine extends EventEmitter {
                     break;
                 }
                 case 'claim_upsert': {
-                    if (!isPersonaClaimPayload(op.payload)) {
+                    if (!isPersonaClaimPayload(op.payload) || op.payload.vaultId !== delta.vaultId) {
                         ignored += 1;
                         break;
                     }
                     const claim = op.payload;
+                    const existing = this.storage.getPersonaClaim?.(claim.id);
+                    if (existing && existing.vaultId !== delta.vaultId) {
+                        ignored += 1;
+                        break;
+                    }
                     this.storage.savePersonaClaim?.({
                         id: claim.id,
                         vaultId: claim.vaultId,
@@ -849,7 +985,8 @@ export class PersonaVaultEngine extends EventEmitter {
                 }
                 case 'claim_revoke': {
                     const claimId = String(payloadField(op.payload, 'claimId') || '');
-                    if (!claimId) {
+                    const existing = claimId ? this.storage.getPersonaClaim?.(claimId) : undefined;
+                    if (!claimId || !existing || existing.vaultId !== delta.vaultId) {
                         ignored += 1;
                         break;
                     }
@@ -872,11 +1009,16 @@ export class PersonaVaultEngine extends EventEmitter {
                     break;
                 }
                 case 'zkp_proof_upsert': {
-                    if (!isZkProofBundlePayload(op.payload)) {
+                    if (!isZkProofBundlePayload(op.payload) || op.payload.vaultId !== delta.vaultId) {
                         ignored += 1;
                         break;
                     }
                     const proof = op.payload;
+                    const existing = this.storage.getPersonaZkpProof?.(proof.id);
+                    if (existing && existing.vaultId !== delta.vaultId) {
+                        ignored += 1;
+                        break;
+                    }
                     this.storage.savePersonaZkpProof?.({
                         id: proof.id,
                         vaultId: proof.vaultId,
@@ -911,6 +1053,21 @@ export class PersonaVaultEngine extends EventEmitter {
             applied,
             ignored,
             operationCount: delta.operations.length,
+        });
+        return result;
+    }
+
+    private rejectSyncDelta(
+        delta: PersonaSyncDelta,
+        startedAt: number,
+        reason: string
+    ): SyncApplyResult {
+        const result = { applied: 0, ignored: delta.operations.length, cursor: delta.id };
+        this.recordMetric('persona.sync.apply.latency_ms', Date.now() - startedAt, {
+            vaultId: delta.vaultId,
+            applied: result.applied,
+            ignored: result.ignored,
+            reason,
         });
         return result;
     }

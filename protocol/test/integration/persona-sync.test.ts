@@ -15,6 +15,8 @@ describe('Persona sync integration', () => {
     let engineA: PersonaVaultEngine;
     let engineB: PersonaVaultEngine;
 
+    const sharedZkpSecret = 'persona-sync-test-zkp-secret';
+
     beforeEach(() => {
         testDir = join(tmpdir(), `society-persona-sync-test-${Date.now()}`);
         mkdirSync(testDir, { recursive: true });
@@ -23,8 +25,8 @@ describe('Persona sync integration', () => {
         storageB = new Storage({ dbPath: join(testDir, 'b.db') });
         identityA = generateIdentity('Node A');
         identityB = generateIdentity('Node B');
-        engineA = new PersonaVaultEngine(storageA, identityA.did);
-        engineB = new PersonaVaultEngine(storageB, identityB.did);
+        engineA = new PersonaVaultEngine(storageA, identityA.did, { zkpSigningSecret: sharedZkpSecret });
+        engineB = new PersonaVaultEngine(storageB, identityA.did, { zkpSigningSecret: sharedZkpSecret });
     });
 
     afterEach(() => {
@@ -37,6 +39,7 @@ describe('Persona sync integration', () => {
 
     it('applies sync delta with node upserts', async () => {
         const vault = await engineA.createVault({ name: 'Shared Vault' });
+        storageB.savePersonaVault(vault);
         const node = await engineA.addMemory({
             vaultId: vault.id,
             domain: 'general',
@@ -60,6 +63,7 @@ describe('Persona sync integration', () => {
 
     it('resolves node conflict with LWW', async () => {
         const vault = await engineA.createVault({ name: 'Conflict Vault' });
+        storageB.savePersonaVault(vault);
         const base = await engineA.addMemory({
             vaultId: vault.id,
             domain: 'work',
@@ -99,6 +103,16 @@ describe('Persona sync integration', () => {
 
     it('blocks sensitive sync without proof and accepts with valid proof', async () => {
         const vault = await engineA.createVault({ name: 'Sensitive Vault' });
+        storageB.savePersonaVault(vault);
+        const claim = await engineA.issueClaim({
+            vaultId: vault.id,
+            schema: 'domain-membership',
+            payload: { domain: 'health', role: 'owner' },
+        });
+        const storedClaim = storageA.getPersonaClaim(claim.id);
+        if (storedClaim) {
+            storageB.savePersonaClaim(storedClaim);
+        }
         const node = await engineA.addMemory({
             vaultId: vault.id,
             domain: 'health',
@@ -120,6 +134,7 @@ describe('Persona sync integration', () => {
             circuitId: 'domain_membership',
             privateInputs: { membershipClaimSecret: 'sync-secret' },
             publicInputs: { domain: 'health', subjectDid: identityA.did },
+            claimIds: [claim.id],
             expiresAt: Date.now() + 10_000,
         });
         const withProof = engineA.buildSyncDelta({
@@ -130,12 +145,22 @@ describe('Persona sync integration', () => {
         const accepted = await engineB.applySyncDelta(withProof);
         expect(accepted.applied).toBe(1);
         expect(accepted.ignored).toBe(0);
+
+        const spoofedDelta = {
+            ...engineA.buildSyncDelta({
+                vaultId: vault.id,
+                operations: [{ type: 'node_upsert', payload: node as unknown as Record<string, unknown> }],
+                proofs: [proof],
+            }),
+            fromDid: identityB.did,
+        };
+        const spoofedResult = await engineB.applySyncDelta(spoofedDelta);
+        expect(spoofedResult.applied).toBe(0);
     });
 
     it('converges deterministic edge confidence merge across 3 peers', async () => {
         const storageC = new Storage({ dbPath: join(testDir, 'c.db') });
-        const identityC = generateIdentity('Node C');
-        const engineC = new PersonaVaultEngine(storageC, identityC.did);
+        const engineC = new PersonaVaultEngine(storageC, identityA.did, { zkpSigningSecret: sharedZkpSecret });
         try {
             const vault = await engineA.createVault({ name: 'Edge Merge Vault' });
             storageB.savePersonaVault(vault);
