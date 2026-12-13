@@ -17,6 +17,10 @@ const CHECK: &str = "Record the observed Grid tick";
 const CLOCK: &str = "/api/v1/grid/clock";
 const NOTE: &str = "Read the Grid clock at its authenticated endpoint.";
 
+pub(crate) fn is_clock_work_goal(goal: &str) -> bool {
+    goal == GOAL || invitations::title_epoch(goal).is_some()
+}
+
 fn text(value: &str) -> Value {
     Value::Str(value.into())
 }
@@ -110,6 +114,7 @@ impl Brain {
             }
             return;
         }
+        self.configured_joined_work(tick, link, revision).await;
     }
 }
 
