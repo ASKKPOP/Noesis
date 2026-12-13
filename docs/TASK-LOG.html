@@ -56,6 +56,17 @@
   <p>Class C. Enabled true <code>strict: true</code> in <code>protocol/tsconfig.json</code> (removed 4 <code>false</code> overrides and resolved all 52 errors across 4 files with zero <code>any</code>, zero type escapes, and zero suppressions) and added <code>test/human</code> and <code>test/ousia</code> (+104 tests) to <code>protocol</code> CI. Added dashboard <code>next typegen &amp;&amp; tsc --noEmit</code>, <code>npm run build -w dashboard</code>, and <code>npm run build -w cli</code> to <code>.github/workflows/tests.yml</code>; aligned PR-only concurrency and <code>push: branches: [main]</code> across <code>verification.yml</code> (8-shard comment synced), <code>rig-invariants.yml</code>, and <code>real-mysql-migrations.yml</code>. Flipped <code>scripts/check-wiki.mjs</code> to <code>ENFORCED = true</code>, made <code>scripts/lint-research-wiki.mjs</code> exit 1 on orphans or broken wikilinks, wired it into <code>rig-invariants.yml</code> (44/44 wired gates in <code>check-gates-wired.mjs</code>), and verified V-6 negative tests (exit 1 on synthetic violations) on both wiki gates.</p>
 </section>
 <section>
+  <h2>12 December 2026 · Joined Grid Work Card evidence</h2>
+  <p>Class A. Grid Access controls the Brain's destination. Grid-only Build and Test accept public evidence from that Grid and record a versioned receipt on the same card.</p>
+  <table><thead><tr><th>Property</th><th>TLC bounds and states</th><th>Lean theorem</th><th>Generated sequences</th><th>Mutation caught</th></tr></thead><tbody>
+    <tr><td>P-JOINROUTE-01</td><td>Two Grid addresses, legacy and inherited inputs. 99 distinct of 3,078 generated states per run, twice.</td><td><code>selected_grid_is_authoritative</code>, <code>legacy_only_when_switch_off</code></td><td>1,000 × 2. Swift seeds 610001 and 610002.</td><td>A conflicting destination failed the routing probes.</td></tr>
+    <tr><td>P-JOINWORK-01</td><td rowspan="3">Two Grids, three versions and two authority states. 228 distinct of 1,392 generated states per run, twice.</td><td><code>post_requires_joined_read</code></td><td rowspan="2">1,000 × 2. Rust seeds 921731 and 921732.</td><td>Missing evidence let a model invent a completed step.</td></tr>
+    <tr><td>P-JOINWORK-02</td><td><code>receipt_requires_next_version</code></td><td>A receipt for a different card was treated as success.</td></tr>
+    <tr><td>P-JOINWORK-03</td><td><code>progress_requires_captured_reads</code></td><td>1,000 × 2. Rust seeds 921731 and 921732.</td><td>A progress payload omitted the references it read.</td></tr>
+  </tbody></table>
+  <p>TLC and Lean rejected the corresponding mutations. The work fixture exercised the actual Brain and versioned Grid protocol. The live Genesis inventory showed an assigned Build step waiting for primary sources.</p>
+</section>
+<section>
   <h2>12 December 2026 · Final dates for weekly energy reviews</h2>
   <p>Class A. The owner chooses the final UTC date in Desktop Projects or Portal Projects. Both weekly modes keep the last result after the schedule closes.</p>
   <table><thead><tr><th>Property</th><th>TLC bounds and states</th><th>Lean theorem</th><th>Generated cases × seeds</th><th>Mutation evidence</th></tr></thead><tbody>

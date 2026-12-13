@@ -49,8 +49,8 @@ final class BrainEngineTests: XCTestCase {
             }
             switch got {
             case .failure(let why):
-                // only the configuration or the Claude key may still stop it — never Python or a Brain folder
-                XCTAssertTrue(why.message == BrainLaunch.noConfig || why == LaunchProblem(BrainEnvError.noKey(.anthropic).message), "case \(n): \(why)")
+                XCTAssertTrue(why.message == BrainLaunch.noConfig || why == LaunchProblem(BrainEnvError.noKey(.anthropic).message)
+                              || (why.message == BrainLaunch.invalidGrid && s.joinGrid && s.grid == nil), "case \(n): \(why)")
                 XCTAssertEqual(s.configPath.isEmpty, why.message == BrainLaunch.noConfig)
             case .success(let c):
                 started += 1
@@ -81,6 +81,43 @@ final class BrainEngineTests: XCTestCase {
         XCTAssertGreaterThan(refusedNoProgram, 50)
         XCTAssertGreaterThan(onGrid, 20)
         XCTAssertGreaterThan(tools, 20)
+    }
+
+    // P-JOINROUTE-01
+    func testP_JOINROUTE_01_launchUsesTheChosenGridAndItsClock() {
+        var g = Gen(state: Self.seed())
+        for n in 0..<1_000 {
+            var s = AppSettings()
+            s.configPath = "/fixture/nous.yaml"
+            s.joinGrid = Bool.random(using: &g)
+            s.gridURL = Self.pick(["https://configured.example", "https://configured.example/path",
+                                   "http://invalid.example", ""], &g)
+            let legacy = Self.pick([nil, "", "https://saved.example", "wss://saved.example"], &g)
+            let follow = Self.pick([nil, "off", "on"], &g)
+            s.extraEnv = [legacy.map { "GRID_URL=\($0)" }, follow.map { "BRAIN_CLOCK_FOLLOW=\($0)" },
+                          "BRAIN_OWN_CLOCK=off", "BRAIN_OWN_CLOCK_SECONDS=37"].compactMap { $0 }.joined(separator: "\n")
+            let inherited = Self.pick([[:], ["GRID_URL": "https://inherited.example",
+                                             "BRAIN_OWN_CLOCK": "on", "BRAIN_CLOCK_FOLLOW": "off"]], &g)
+            let command = BrainLaunch.command(s, secret: "fixture", nousName: "test", credential: nil,
+                                              rustProgram: "/fixture/noesis-brain", base: inherited,
+                                              isExecutable: { _ in true })
+
+            let validConfigured = s.gridURL.hasPrefix("https://")
+            if s.joinGrid && !validConfigured {
+                XCTAssertEqual(command, .failure(LaunchProblem(BrainLaunch.invalidGrid)), "case \(n)")
+                continue
+            }
+            guard case .success(let launch) = command else {
+                return XCTFail("case \(n): valid settings did not launch")
+            }
+            let legacyTarget = legacy.flatMap { $0.isEmpty ? nil : $0 }
+            let expected = s.joinGrid ? s.gridURL : legacyTarget
+            XCTAssertEqual(launch.environment["GRID_URL"], expected, "case \(n)")
+            XCTAssertEqual(launch.environment["BRAIN_OWN_CLOCK"], expected == nil ? "on" : nil, "case \(n)")
+            XCTAssertEqual(launch.environment["BRAIN_CLOCK_FOLLOW"], expected == nil ? nil : follow, "case \(n)")
+            XCTAssertEqual(launch.environment["BRAIN_OWN_CLOCK_SECONDS"], "37", "case \(n)")
+            XCTAssertEqual(BrainLaunch.joinsGrid(s), expected != nil, "case \(n)")
+        }
     }
 
     /// P-BRAINENG-05: the Python Brain never starts. Even if the engine were somehow `python`, whatever

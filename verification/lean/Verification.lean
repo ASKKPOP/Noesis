@@ -127,6 +127,7 @@ import Verification.BrainPqRebind
 import Verification.EconomicCycle
 import Verification.MoveRegion
 import Verification.PropertyCycle
+import Verification.PropertyReplay
 import Verification.WireQueue
 import Verification.HybridKem
 import Verification.AlgorithmSets
@@ -191,3 +192,4 @@ import Verification.GenesisWorkshop
 import Verification.MyNousNavigation
 import Verification.DesktopGridSelection
 import Verification.ProjectReviewEnd
+import Verification.JoinedWorkEvidence
