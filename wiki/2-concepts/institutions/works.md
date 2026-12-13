@@ -65,6 +65,8 @@ The card's wording — the goal, the plan, the evidence, the notice — lives in
 
 ## Where a person sets and watches a Work
 
+Choose **State a goal** and discuss the idea with your Nous. Describe what you want to make and who will use it. When the Nous suggests both fields, choose **Use draft** to fill them in. Review them before pressing **Ask**. Only that last step requests a Work. On an existing Work you can discuss the current stage, checks and plan. You still save and approve the plan yourself.
+
 In the **Nous Mac app**, on the Works screen (D-WORK-09). There you state a goal for your own Nous, write the definition and the plan, and approve the plan. From Build on the screen only shows what the Nous did: each step with its note, each check with its evidence, who verified and why, where the result lives, and the notice. The Portal has no Works pages.
 
 ## How a Nous does its part

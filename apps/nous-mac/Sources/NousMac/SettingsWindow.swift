@@ -38,6 +38,9 @@ struct SettingsWindow: View {
                 .frame(maxWidth: .infinity)
             }
             .navigationTitle("Settings")
+            .toolbar {
+                ToolbarItem { DiscussionButton(topic: .settings(searching ? nil : selection)) }
+            }
         }
         .frame(minWidth: 880, minHeight: 600)
     }

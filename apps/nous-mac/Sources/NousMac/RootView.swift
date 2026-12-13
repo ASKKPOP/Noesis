@@ -52,6 +52,11 @@ struct RootView: View {
             detail
                 .navigationTitle(app.pane.title)
                 .navigationSubtitle(app.nousName)
+                .toolbar {
+                    if app.pane != .works {
+                        ToolbarItem { DiscussionButton(topic: .pane(app.pane)) }
+                    }
+                }
         }
     }
 

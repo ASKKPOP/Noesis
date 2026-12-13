@@ -618,3 +618,94 @@ fn both_chat_prompts_offer_the_desktop_visual_formats() {
         assert!(prompt.contains("For ordinary replies, use prose only."));
     }
 }
+
+/// P-DISCUSS-01: only authenticated text reaches the model. Advice never consumes
+/// a pending confirmation, clears Stop, changes mood or creates a chat memory.
+#[test]
+fn p_discuss_01_advice_only() {
+    use std::sync::atomic::Ordering;
+    let rt = rt();
+    let tmp = tempfile::tempdir().unwrap();
+    let stub = rt.block_on(Stub::start(&json!({})));
+    let app = brain(tmp.path(), &stub);
+    let before = mood(&app);
+    let pending = Some(("model".to_string(), "private-model".to_string()));
+    let steps = prop::collection::vec((0..11u8, "[a-z가-힣]{1,12}"), 1..5);
+    runner("P-DISCUSS-01").run(&(steps, any::<bool>()), |(steps, continuation)| {
+        *app.brain.pending_setting.lock().unwrap() = pending.clone();
+        app.brain.chat_stop.store(true, Ordering::SeqCst);
+        let mut history = Vec::new();
+        if continuation {
+            history.push(json!({"role":"human","text":"First question"}));
+        }
+        for (mode, word) in steps {
+            let advice = if mode == 4 { String::new() } else { format!("Consider {word}") };
+            stub.set_script(&json!({"GET /api/tags":[tags_ok()], "POST /api/chat":[reply(&advice)]}));
+            let mut body = json!({"text":format!("storm {word}"), "history":history});
+            let expected = match mode {
+                0 => 405,
+                1 => 401,
+                2 => { body["text"] = json!("x".repeat(CHAT_TEXT_MAX + 1)); 400 }
+                3 => { body["images"] = json!([{"media_type":"image/jpeg","data":"YQ=="}]); 400 }
+                4 => 503,
+                5 => { body["text"] = json!(" "); 400 }
+                6 => { body["text"] = json!(format!("__{word}")); 400 }
+                7 => { body["text"] = json!(format!("{}{word}", "가".repeat(CHAT_TEXT_MAX - word.chars().count()))); 200 }
+                _ => 200,
+            };
+            let method = if mode == 0 { "GET" } else { "POST" };
+            let secret = if mode == 1 { None } else { Some(SECRET) };
+            let (status, _, answer) = rt.block_on(ask(&app, method, "/local/discuss", secret, Some(body.to_string().into_bytes())));
+            prop_assert_eq!(status, expected);
+            let sent = stub.sent();
+            if status == 200 {
+                prop_assert_eq!(serde_json::from_str::<J>(&answer).unwrap(), json!({"reply":advice}));
+                let calls: Vec<_> = sent.iter().filter(|r| r["method"] == "POST").collect();
+                prop_assert_eq!(calls.len(), 1);
+                let input: J = serde_json::from_str(calls[0]["body"].as_str().unwrap()).unwrap();
+                prop_assert!(input.get("tools").is_none());
+                let prompt = input["messages"].to_string();
+                prop_assert!(prompt.contains("Kai") && prompt.contains(&word) && !prompt.contains("private-model"));
+                for turn in &history {
+                    prop_assert!(prompt.contains(turn["text"].as_str().unwrap()));
+                }
+                history.push(json!({"role":"human","text":body["text"]}));
+                history.push(json!({"role":"nous","text":advice}));
+            } else if status == 503 {
+                prop_assert!(sent.iter().any(|r| r["method"] == "POST"));
+            } else {
+                prop_assert!(sent.is_empty());
+            }
+            prop_assert_eq!(app.brain.pending_setting.lock().unwrap().clone(), pending.clone());
+            prop_assert!(app.brain.chat_stop.load(Ordering::SeqCst));
+            prop_assert_eq!(mood(&app), before.clone());
+            prop_assert!(memories(tmp.path()).is_empty());
+        }
+        Ok(())
+    }).unwrap();
+}
+
+#[test]
+fn discussion_keeps_screen_and_draft_instructions_when_history_is_compacted() {
+    let rt = rt();
+    let tmp = tempfile::tempdir().unwrap();
+    let stub = rt.block_on(Stub::start(&json!({
+        "GET /api/tags":[tags_ok()], "POST /api/chat":[reply("A summary."), reply("A suggestion.")]
+    })));
+    let mut app = brain(tmp.path(), &stub);
+    Arc::get_mut(&mut Arc::get_mut(&mut app).unwrap().brain).unwrap().llm.set_context(Some(2048));
+    let body = json!({"text":"Next step?", "history":[
+        {"role":"human","text":"Works screen"},
+        {"role":"human","text":"Include the audience"},
+        {"role":"human","text":"a".repeat(CHAT_TEXT_MAX)},
+        {"role":"nous","text":"What audience?"},
+        {"role":"human","text":"New residents"}
+    ]});
+    let (status, _, _) = rt.block_on(ask(&app, "POST", "/local/discuss", Some(SECRET), Some(body.to_string().into_bytes())));
+    assert_eq!(status, 200);
+    let sent = stub.sent();
+    let prompt = sent.last().unwrap()["body"].as_str().unwrap();
+    for expected in ["Works screen", "Include the audience", "A summary.", "New residents", "Next step?"] {
+        assert!(prompt.contains(expected), "missing {expected}");
+    }
+}

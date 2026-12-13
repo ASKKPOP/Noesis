@@ -211,6 +211,7 @@ struct AddConnectorSheet: View {
             TextField("Allowed tools (optional)", text: $allow, prompt: Text("search_*, get_*"))
             if let problem { Text(problem).font(.caption).foregroundStyle(coral) }
             HStack {
+                DiscussionButton(topic: .pane(.connectors))
                 Spacer()
                 Button("Cancel") { dismiss() }
                 Button("Add") {

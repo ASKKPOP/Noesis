@@ -521,6 +521,37 @@ impl Brain {
         }
     }
 
+    /// P-DISCUSS-01. The desktop sends the context for this discussion. Keep the normal
+    /// chat prompt (including private home files), hooks, tools and memory out of it.
+    pub async fn discuss(&self, text: &str, history: &[(chat::Role, String)]) -> ChatAnswer {
+        let name = &self.nous.psyche.name;
+        let system = format!(
+            "You are {name}, the human's Nous in the Noēsis desktop app. Help them make decisions \
+             about the simulated Grid and the app. Give advice only. You cannot inspect or change \
+             settings, submit work or take actions. Never request credentials or secrets. \
+             Answer the latest message in the human's language and follow the requested format."
+        );
+        // Discussion.history sends the screen and drafting guidance first on every turn.
+        let (context, turns) = history.split_at(history.len().min(2));
+        let fixed = chat::transcript(name, context, text);
+        let mut visible = context.to_vec();
+        visible.extend(self.chat_history(turns, &[&system, &fixed], CHAT_MAX_TOKENS).await);
+        let prompt = chat::transcript(name, &visible, text);
+        let options = Options {
+            system_prompt: Some(system),
+            max_tokens: CHAT_MAX_TOKENS,
+            ..Options::default()
+        };
+        match self.router().generate(&prompt, &options).await {
+            Ok(reply) => match reply.text {
+                Value::Str(answer) if !strip(&answer).is_empty() => ChatAnswer::Reply(strip(&answer).to_string()),
+                _ => ChatAnswer::ModelFailed("Empty discussion reply".into()),
+            },
+            Err(Failure::Llm(why)) => ChatAnswer::ModelFailed(why),
+            Err(Failure::Crash(_)) => ChatAnswer::Crash,
+        }
+    }
+
     /// `BrainHandler.local_chat`: the message stirs the mood, the model answers with the
     /// Nous's system prompt, the mood settles, and an answered turn is kept as a memory.
     /// Nothing reaches the Grid. A model failure leaves the mood unsettled and no memory.

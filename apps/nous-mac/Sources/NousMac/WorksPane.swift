@@ -11,6 +11,7 @@ struct WorksPane: View {
     @StateObject private var model = WorksModel()
     @State private var identity: GridIdentity?
     @State private var composing = false
+    @State private var discussing = false
 
     // Stage 2
     @State private var goal = ""
@@ -45,6 +46,7 @@ struct WorksPane: View {
                         detail(card)
                     } else {
                         Text("Choose a Work on the left, or state a new goal.").foregroundStyle(.secondary)
+                        Button("Discuss a new goal") { composing = true; discussing = true }
                     }
                 }
                 .padding(24)
@@ -102,8 +104,19 @@ struct WorksPane: View {
     private var newGoal: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("State a goal").font(.title2.weight(.semibold))
-            Text("Say what you want to exist, in one sentence, and who it is for. Your Nous is asked to build it. It is a request: your Nous answers by itself and may decline.")
+            Text("Talk through your idea or enter a goal and audience below. You can edit the draft before asking your Nous to build it. Your Nous may decline.")
                 .foregroundStyle(.secondary)
+            discussButton
+                .sheet(isPresented: $discussing) {
+                    DiscussionView(
+                        context: DiscussionTopic.pane(.works).context,
+                        workSummary: summary(goal, forWhom)
+                    ) { proposedGoal, audience in
+                        goal = proposedGoal
+                        forWhom = audience
+                        composing = true
+                    }
+                }
             field("Goal", text: $goal, prompt: "A short guide to the Grid's founding laws")
             field("For whom", text: $forWhom, prompt: "New residents")
             if let builder = identity?.civicDID {
@@ -130,6 +143,19 @@ struct WorksPane: View {
                 .font(.callout).foregroundStyle(.secondary)
             WorkTracker(card: card)
         }
+
+        discussButton
+            .sheet(isPresented: $discussing) {
+                DiscussionView(
+                    context: """
+                    Discuss an existing Work inside the simulated Grid. Current stage: \(card.standing).
+                    Help define purpose, method, tools and at least one check, or plan ordered steps with due ticks.
+                    The person saves the definition and plan and approves the plan once. Replacing it clears approval.
+                    From Build onward the Nous acts independently and another Nous verifies. You cannot see live results.
+                    """,
+                    workSummary: summary(card.goal, card.for_whom)
+                )
+            }
 
         GroupBox("Your step") {
             VStack(alignment: .leading, spacing: 10) {
@@ -200,6 +226,20 @@ struct WorksPane: View {
     }
 
     // MARK: Pieces
+
+    private var discussButton: some View {
+        Button {
+            if model.open == nil { composing = true }
+            discussing = true
+        } label: {
+            Label("Discuss with \(app.nousName)", systemImage: "bubble.left.and.bubble.right")
+        }
+        .disabled(sending)
+    }
+
+    private func summary(_ goal: String, _ audience: String) -> String {
+        goal.isEmpty && audience.isEmpty ? "" : "Goal: \(goal)\nFor whom: \(audience)"
+    }
 
     private func send(_ action: @escaping (WorksModel.Call) async -> Void) {
         guard let call, !sending else { return }

@@ -135,6 +135,7 @@ struct SkillsPane: View {
             TextField("https://github.com/owner/repo/tree/main/skills/name", text: $link).textFieldStyle(.roundedBorder)
             if !link.isEmpty && NousHome.gitHubFolder(link) == nil { Text("That is not a GitHub folder link.").font(.caption).foregroundStyle(coral) }
             HStack {
+                DiscussionButton(topic: .pane(.skills))
                 Spacer()
                 Button("Cancel") { addingLink = false }
                 Button("Add") { addingLink = false; addGitHub(link) }.buttonStyle(.borderedProminent).disabled(NousHome.gitHubFolder(link) == nil)
