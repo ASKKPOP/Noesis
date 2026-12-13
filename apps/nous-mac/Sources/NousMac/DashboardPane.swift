@@ -640,7 +640,8 @@ private extension DashboardPane {
                 MyNousHero(name: app.nousName,
                            subtitle: groups.first(where: { $0.rank == 0 })?.next?.description
                                ?? activeGoals.first ?? "No active goals",
-                           gridName: live?["grid_name"].text.nilIfEmpty ?? "This Mac",
+                           gridName: live?["grid_name"].text.nilIfEmpty?.capitalized ?? "This Mac",
+                           selectedGrid: $app.selectedGrid,
                            brainStatus: "Brain " + brainStatus.0.lowercased(), gridStatus: gridBadge.0,
                            brainColor: brainStatus.1, gridColor: gridBadge.1)
                 metrics
@@ -688,7 +689,7 @@ private extension DashboardPane {
             Divider()
             Button { app.pane = .grid } label: {
                 MyNousMetric(pane: .grid, value: grid.value?["tick"].text.nilIfEmpty ?? "—",
-                             caption: "Current Grid tick", color: .teal)
+                             caption: "Linked Grid tick", color: .teal)
             }
             Divider()
             if let session = account.activeSession(for: app.settings.grid) {

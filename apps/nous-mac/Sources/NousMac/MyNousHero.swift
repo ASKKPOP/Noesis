@@ -4,6 +4,7 @@ struct MyNousHero: View {
     let name: String
     let subtitle: String
     let gridName: String
+    @Binding var selectedGrid: DesktopGrid
     let brainStatus: String
     let gridStatus: String
     var brainColor: Color = .secondary
@@ -11,10 +12,30 @@ struct MyNousHero: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("MY NOUS   /   \(gridName.uppercased())")
-                .font(.system(size: 11, weight: .semibold)).tracking(1.75)
-                .foregroundStyle(Color(red: 1, green: 0.72, blue: 0.64))
-                .lineLimit(1)
+            HStack(spacing: 10) {
+                Text("MY NOUS   /")
+                Menu {
+                    GridPicker(selection: $selectedGrid)
+                } label: {
+                    HStack(spacing: 6) {
+                        Text(selectedGrid.rawValue.uppercased())
+                        Image(systemName: "chevron.down").font(.system(size: 8, weight: .semibold))
+                    }
+                    .contentShape(Rectangle())
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .accessibilityLabel("Select Grid")
+                .accessibilityValue(selectedGrid.rawValue)
+                .help("Select Grid")
+                if !selectedGrid.hasCivicSections {
+                    Text("Awaiting charter").tracking(0)
+                }
+            }
+            .font(.system(size: 11, weight: .semibold)).tracking(1.75)
+            .foregroundStyle(Color(red: 1, green: 0.72, blue: 0.64))
+            .lineLimit(1)
             Text(name)
                 .font(.system(size: 38, weight: .semibold)).tracking(-1.4)
                 .lineLimit(1).minimumScaleFactor(0.72)
@@ -27,7 +48,7 @@ struct MyNousHero: View {
                 .padding(.top, 8)
             HStack(spacing: 8) {
                 badge(brainStatus, color: brainColor)
-                badge(gridStatus, color: gridColor)
+                badge("\(gridStatus) · \(gridName)", color: gridColor)
             }
             .padding(.top, 17)
         }
