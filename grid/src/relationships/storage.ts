@@ -20,6 +20,7 @@
 
 import type { Pool, RowDataPacket } from 'mysql2/promise';
 import type { Edge } from './types.js';
+import { logger } from '../util/logger.js';
 
 export class RelationshipStorage {
     constructor(public readonly pool: Pool) {}
@@ -129,9 +130,17 @@ export class RelationshipStorage {
         // the tick thread, before any possible applyBump() re-entry.
         const frozen: Edge[] = Array.from(edges);
         setImmediate(() => {
-            this.snapshot(frozen[Symbol.iterator](), snapshotTick).catch(() => {
+            this.snapshot(frozen[Symbol.iterator](), snapshotTick).catch((err: unknown) => {
                 // Already caught inside snapshot(); this is defense-in-depth.
                 // Do NOT rethrow — we are in a setImmediate callback.
+                logger.warn(
+                    {
+                        event: 'relationship_snapshot_failed',
+                        snapshot_tick: snapshotTick,
+                        error_message: err instanceof Error ? err.message : String(err),
+                    },
+                    'relationship snapshot failed in setImmediate defense-in-depth catch',
+                );
             });
         });
     }

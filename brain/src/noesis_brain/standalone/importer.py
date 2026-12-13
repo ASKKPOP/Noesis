@@ -33,10 +33,10 @@ def verify_and_unpack(import_archive: Path, data_dir: Path) -> dict[str, Any]:
             target = (data_dir / member.name).resolve()
             try:
                 target.relative_to(data_dir_resolved)
-            except ValueError:
+            except ValueError as err:
                 raise ValueError(
                     f"Path traversal detected in archive: {member.name!r}"
-                )
+                ) from err
             if member.islnk() or member.issym():
                 raise ValueError(
                     f"Symbolic/hard links not permitted in fork archive: {member.name!r}"

@@ -28,7 +28,7 @@ async function* csvLines(body: ReadableStream<Uint8Array>) {
             }
         }
     } finally {
-        await reader.cancel().catch(() => {});
+        await reader.cancel().catch(() => undefined);
         reader.releaseLock();
     }
 }
