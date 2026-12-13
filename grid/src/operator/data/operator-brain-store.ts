@@ -7,7 +7,7 @@ import type { BrainTokenRecord } from '../../db/stores/brain-token-store.js';
 
 interface BrainTokenRow extends RowDataPacket {
     brain_did: string;
-    public_key_jwk: string;
+    public_key_jwk: string | Record<string, unknown>;
     issued_at: number;
     expires_at: number;
     revoked: number;
@@ -15,9 +15,12 @@ interface BrainTokenRow extends RowDataPacket {
 }
 
 function rowToRecord(row: BrainTokenRow): BrainTokenRecord {
+    const publicKeyJwk = typeof row.public_key_jwk === 'string'
+        ? (JSON.parse(row.public_key_jwk) as Record<string, unknown>)
+        : row.public_key_jwk;
     return {
         brainDid: row.brain_did,
-        publicKeyJwk: JSON.parse(row.public_key_jwk) as Record<string, unknown>,
+        publicKeyJwk,
         issuedAt: row.issued_at,
         expiresAt: row.expires_at,
         revoked: row.revoked === 1,
@@ -70,12 +73,15 @@ export async function setOwner(
 export type ClaimBrainResult =
     | { ok: true }
     | { ok: false; reason: 'quota_exceeded'; current: number; limit: number }
-    | { ok: false; reason: 'already_claimed' };
+    | { ok: false; reason: 'already_claimed' }
+    | { ok: false; reason: 'type_b_forbidden' }
+    | { ok: false; reason: 'not_brain_sponsor' };
 
 /**
  * Atomically check the operator's active Brain quota and claim ownership of `brainDid`
- * inside a single transaction with `FOR UPDATE` locking (P-BRAINQUOTA-01 / D-39-06).
- * Eliminates the TOCTOU window between `countActiveByOperator` and `setOwner`.
+ * inside a single transaction with `FOR UPDATE` locking (P-BRAINQUOTA-01 / P-BRAINCLAIM-01 / D-39-06).
+ * Rejects Type B Nous (`type_b_registry`, `mobility_records` converted, or Type B registration)
+ * and rejects claiming a Brain bound to a different human in `nous_sponsors` or `nous_registrations`.
  */
 export async function claimBrainWithinQuota(
     pool: Pool,
@@ -109,6 +115,52 @@ export async function claimBrainWithinQuota(
         if (!target || target.operator_did !== null) {
             await conn.rollback();
             return { ok: false, reason: 'already_claimed' };
+        }
+        const [typeBRows] = await conn.query<RowDataPacket[]>(
+            `SELECT 1 FROM type_b_registry
+             WHERE grid_name = ? AND type_b_did = ? AND \`status\` <> 'rejected'
+             LIMIT 1 FOR UPDATE`,
+            [gridName, brainDid],
+        );
+        if (typeBRows.length > 0) {
+            await conn.rollback();
+            return { ok: false, reason: 'type_b_forbidden' };
+        }
+        const [mobRows] = await conn.query<Array<{ status: string } & RowDataPacket>>(
+            `SELECT \`status\` FROM mobility_records
+             WHERE grid_name = ? AND nous_did = ?
+             LIMIT 1 FOR UPDATE`,
+            [gridName, brainDid],
+        );
+        if (mobRows[0]?.status === 'converted') {
+            await conn.rollback();
+            return { ok: false, reason: 'type_b_forbidden' };
+        }
+        const [sponsorRows] = await conn.query<Array<{ human_did: string } & RowDataPacket>>(
+            `SELECT human_did FROM nous_sponsors
+             WHERE grid_name = ? AND nous_did = ?
+             LIMIT 1 FOR UPDATE`,
+            [gridName, brainDid],
+        );
+        if (sponsorRows[0] && sponsorRows[0].human_did !== operatorDid) {
+            await conn.rollback();
+            return { ok: false, reason: 'not_brain_sponsor' };
+        }
+        const [regRows] = await conn.query<Array<{ nous_type: string; registrant_did: string } & RowDataPacket>>(
+            `SELECT nous_type, registrant_did FROM nous_registrations
+             WHERE target_grid = ? AND nous_did = ? AND \`status\` <> 'rejected'
+             LIMIT 1 FOR UPDATE`,
+            [gridName, brainDid],
+        );
+        if (regRows[0]) {
+            if (regRows[0].nous_type === 'B') {
+                await conn.rollback();
+                return { ok: false, reason: 'type_b_forbidden' };
+            }
+            if (regRows[0].registrant_did !== operatorDid) {
+                await conn.rollback();
+                return { ok: false, reason: 'not_brain_sponsor' };
+            }
         }
         const [result] = await conn.query<ResultSetHeader>(
             `UPDATE brain_tokens SET operator_did = ?

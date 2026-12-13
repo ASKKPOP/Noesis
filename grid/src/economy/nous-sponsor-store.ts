@@ -18,6 +18,21 @@ export class NousAlreadyClaimedError extends Error {
     }
 }
 
+export type NousClaimForbiddenReason = 'type_b_forbidden' | 'registrant_mismatch';
+
+export class NousClaimForbiddenError extends Error {
+    readonly code: NousClaimForbiddenReason;
+    constructor(
+        readonly gridName: string,
+        readonly nousDid: string,
+        reason: NousClaimForbiddenReason,
+    ) {
+        super(reason);
+        this.code = reason;
+        this.name = 'NousClaimForbiddenError';
+    }
+}
+
 function isDuplicateEntryError(err: unknown): boolean {
     if (typeof err !== 'object' || err === null) return false;
     const code = 'code' in err ? err.code : undefined;
@@ -31,6 +46,9 @@ export class NousSponsorStore {
     /**
      * A human claims ownership of a Nous inside a transaction guarded by
      * SELECT ... FOR UPDATE and UNIQUE (grid_name, nous_did):
+     * - Rejects converted Type B (`mobility_records`), Foundation/ceremony Type B (`type_b_registry`),
+     *   and live `nous_registrations` where `nous_type = 'B'` or `registrant_did <> humanDid`
+     *   (P-BRAINCLAIM-02 / D-V3-28 / D-V3-33).
      * - Same human re-claiming is idempotent (no error, no duplicate row).
      * - Another human attempting to claim an already-sponsored Nous throws
      *   NousAlreadyClaimedError (P-SPONSOR-01..03).
@@ -39,6 +57,44 @@ export class NousSponsorStore {
         const conn = await this.pool.getConnection();
         try {
             await conn.beginTransaction();
+            const [mobRows] = await conn.query<({ status: string } & RowDataPacket)[]>(
+                `SELECT nous_did, status, abandoned_by_human_did, window_end_tick FROM mobility_records WHERE grid_name = ? AND nous_did = ? LIMIT 1 FOR UPDATE`,
+                [gridName, nousDid],
+            );
+            if (mobRows[0]?.status === 'converted') {
+                await conn.rollback();
+                throw new NousClaimForbiddenError(gridName, nousDid, 'type_b_forbidden');
+            }
+            const [typeBRows] = await conn.query<RowDataPacket[]>(
+                `SELECT 1 FROM type_b_registry WHERE grid_name = ? AND type_b_did = ? AND \`status\` <> 'rejected' LIMIT 1 FOR UPDATE`,
+                [gridName, nousDid],
+            );
+            if (typeBRows.length > 0) {
+                await conn.rollback();
+                throw new NousClaimForbiddenError(gridName, nousDid, 'type_b_forbidden');
+            }
+            const [regRows] = await conn.query<({ nous_type: string; registrant_did: string } & RowDataPacket)[]>(
+                `SELECT nous_type, registrant_did FROM nous_registrations WHERE target_grid = ? AND nous_did = ? AND \`status\` <> 'rejected' LIMIT 1 FOR UPDATE`,
+                [gridName, nousDid],
+            );
+            if (regRows[0]) {
+                if (regRows[0].nous_type === 'B') {
+                    await conn.rollback();
+                    throw new NousClaimForbiddenError(gridName, nousDid, 'type_b_forbidden');
+                }
+                if (regRows[0].registrant_did !== humanDid) {
+                    await conn.rollback();
+                    throw new NousClaimForbiddenError(gridName, nousDid, 'registrant_mismatch');
+                }
+            }
+            const [brainRows] = await conn.query<({ operator_did: string | null } & RowDataPacket)[]>(
+                `SELECT operator_did FROM brain_tokens WHERE grid_name = ? AND brain_did = ? LIMIT 1 FOR UPDATE`,
+                [gridName, nousDid],
+            );
+            if (brainRows[0]?.operator_did != null && brainRows[0].operator_did !== humanDid) {
+                await conn.rollback();
+                throw new NousAlreadyClaimedError(gridName, nousDid);
+            }
             const [rows] = await conn.query<({ human_did: string } & RowDataPacket)[]>(
                 `SELECT human_did FROM nous_sponsors WHERE grid_name = ? AND nous_did = ? FOR UPDATE`,
                 [gridName, nousDid],

@@ -38,11 +38,16 @@ const BASE64_RE = /^[A-Za-z0-9+/]+={0,2}$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CLOSE_REASONS = new Set<string>(['completed', 'timeout', 'error', 'initiated']);
 
-// Phase 42 — connection_id → tick at which p2p.connection_opened fired.
-// Used at close time to compute duration_ticks = currentTick - openedAtTick.
-// Process-scoped; Grid restart drops in-flight tracking (acceptable — Brain
-// reconnect path issues a fresh offer/answer pair with a new connection_id).
-const _openedAtTick = new Map<string, number>();
+export const MAX_SDP_BLOB_CHARS = 65_536;
+export const MAX_OPEN_P2P_SESSIONS = 4_096;
+export const OPEN_P2P_SESSION_TTL_MS = 10 * 60_000;
+
+interface OpenP2pSession {
+    readonly fromDid: string;
+    readonly peerDid: string;
+    readonly tick: number;
+    readonly expiresAt: number;
+}
 
 function sha256Hex(input: string): string {
     return createHash('sha256').update(input).digest('hex');
@@ -52,6 +57,17 @@ export async function registerP2pRoutes(
     app: FastifyInstance,
     services: GridServices,
 ): Promise<void> {
+    // Bounded open P2P signal session tracker (P-P2PSIG-02): tracks participants + open tick
+    // so only one of the two participants can close an open session and emit p2p.connection_closed.
+    const openSessions = new Map<string, OpenP2pSession>();
+
+    function sweepOpenSessions(nowMs: number): void {
+        for (const [id, session] of openSessions) {
+            if (session.expiresAt <= nowMs) {
+                openSessions.delete(id);
+            }
+        }
+    }
 
     // ── POST /api/v1/p2p/announce ────────────────────────────────────────────
     app.post('/api/v1/p2p/announce', async (req, reply) => {
@@ -118,7 +134,7 @@ export async function registerP2pRoutes(
         const tick = tickFn();
         const body = req.body ?? {};
 
-        // Close event path
+        // Close event path (P-P2PSIG-02: must be a tracked open session and caller must be a participant)
         if (body.event === 'close') {
             if (!body.connection_id || !UUID_RE.test(body.connection_id)) {
                 return reply.code(400).send({ error: 'invalid_connection_id' });
@@ -126,12 +142,16 @@ export async function registerP2pRoutes(
             if (!body.close_reason || !CLOSE_REASONS.has(body.close_reason)) {
                 return reply.code(400).send({ error: 'invalid_close_reason' });
             }
-            // Phase 42 — compute real duration from the open tick recorded when
-            // p2p.connection_opened fired. Missing entry (e.g. Grid restart between
-            // open and close) → duration_ticks = 0; audit event still fires with valid tuple.
-            const openedAt = _openedAtTick.get(body.connection_id);
-            _openedAtTick.delete(body.connection_id);
-            const duration_ticks = openedAt !== undefined ? Math.max(0, tick - openedAt) : 0;
+            sweepOpenSessions(Date.now());
+            const session = openSessions.get(body.connection_id);
+            if (!session) {
+                return reply.code(404).send({ error: 'unknown_connection_id' });
+            }
+            if (fromDid !== session.fromDid && fromDid !== session.peerDid) {
+                return reply.code(403).send({ error: 'not_connection_participant' });
+            }
+            openSessions.delete(body.connection_id);
+            const duration_ticks = Math.max(0, tick - session.tick);
             appendP2pConnectionClosed(services.audit, {
                 close_reason: body.close_reason as P2pCloseReason,
                 connection_id: body.connection_id,
@@ -142,8 +162,14 @@ export async function registerP2pRoutes(
         }
 
         // Offer/answer relay path
-        // T-42-04-02: validate base64 encoding
-        if (!body.encrypted_blob || !BASE64_RE.test(body.encrypted_blob)) {
+        // P-P2PSIG-01: enforce blob size cap before regex/buffer work, then validate base64 encoding.
+        if (!body.encrypted_blob || typeof body.encrypted_blob !== 'string') {
+            return reply.code(400).send({ error: 'invalid_encrypted_blob' });
+        }
+        if (body.encrypted_blob.length > MAX_SDP_BLOB_CHARS) {
+            return reply.code(413).send({ error: 'encrypted_blob_too_large' });
+        }
+        if (!BASE64_RE.test(body.encrypted_blob)) {
             return reply.code(400).send({ error: 'invalid_encrypted_blob' });
         }
         // D-PQC-09 (P-KEMPQ-04): to a peer whose Brain has an ML-KEM-768 key bound, only a hybrid
@@ -154,8 +180,19 @@ export async function registerP2pRoutes(
         });
         if (!relay.ok) return reply.code(400).send({ error: relay.error });
         const connectionId = randomUUID();
-        // Record open tick for duration_ticks computation at close time
-        _openedAtTick.set(connectionId, tick);
+        const nowMs = Date.now();
+        sweepOpenSessions(nowMs);
+        while (openSessions.size >= MAX_OPEN_P2P_SESSIONS) {
+            const oldest = openSessions.keys().next().value;
+            if (oldest !== undefined) openSessions.delete(oldest);
+            else break;
+        }
+        openSessions.set(connectionId, {
+            fromDid,
+            peerDid,
+            tick,
+            expiresAt: nowMs + OPEN_P2P_SESSION_TTL_MS,
+        });
         p2p.sdpInboxStore.push(peerDid, {
             connectionId,
             fromDid,
