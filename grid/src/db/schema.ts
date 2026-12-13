@@ -2473,4 +2473,12 @@ export const MIGRATIONS: Migration[] = [
         up: 'ALTER TABLE project_board_schedules ADD COLUMN endDate CHAR(10) NULL, ADD COLUMN scheduleRevision CHAR(36) NULL',
         down: 'ALTER TABLE project_board_schedules DROP COLUMN endDate, DROP COLUMN scheduleRevision',
     },
+    {
+        // P-SPONSOR-01..04: enforce single human sponsor per (grid_name, nous_did) so a second
+        // authenticated Portal user cannot hijack an already-claimed Type A Nous.
+        version: 113,
+        name: 'unique_nous_sponsor_per_grid',
+        up: 'ALTER TABLE nous_sponsors ADD UNIQUE KEY uq_nous_sponsors_grid_nous (grid_name, nous_did)',
+        down: 'ALTER TABLE nous_sponsors DROP INDEX uq_nous_sponsors_grid_nous',
+    },
 ];

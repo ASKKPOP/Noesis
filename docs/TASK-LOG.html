@@ -52,6 +52,16 @@
 <body>
 <div class="wrap">
 <section>
+  <h2>13 December 2026 · Nous Sponsorship Ownership Integrity (Fix Cross-User Claim Hijack)</h2>
+  <p>Class A (10 seeds). Closed critical cross-user Type A Nous ownership hijacking in <code>NousSponsorStore</code> and <code>POST /api/v1/portal/nous/:nousId/claim</code>: added migration v113 (<code>UNIQUE KEY uq_nous_sponsors_grid_nous (grid_name, nous_did)</code>), transactional <code>SELECT ... FOR UPDATE</code> with <code>ER_DUP_ENTRY</code> race recovery throwing <code>NousAlreadyClaimedError</code>, owner-checked <code>release()</code>, and HTTP <code>409 nous_already_claimed</code>.</p>
+  <table><thead><tr><th>Property</th><th>TLC bounds and states</th><th>Lean theorem</th><th>Generated sequences × seeds</th><th>Mutations caught</th></tr></thead><tbody>
+    <tr><td>P-SPONSOR-01</td><td rowspan="4">2 Grids, 3 humans, 2 Nous, MaxSteps=4 (no <code>-deadlock</code>). 50,881 generated and 6,145 distinct states at depth 5, twice.</td><td><code>claim_preserves_valid</code>, <code>owns_unique_owner</code></td><td rowspan="4">1,000 stateful store sequences + 1,000 <code>ER_DUP_ENTRY</code> race cases × 10 seeds (<code>20261213..20261222</code>) + 1,000 Fastify HTTP route sequences.</td><td rowspan="4">Allowing cross-human overwrite violated TLC <code>SingleOwnerPerGridNous</code> at depth 2, broke Lean <code>claim_preserves_valid</code> and <code>hijack_rejected_preserves_owner</code>, and failed <code>nous-sponsor.property.test.ts</code> on test 6 of seed <code>20261213</code>.</td></tr>
+    <tr><td>P-SPONSOR-02</td><td><code>hijack_rejected_preserves_owner</code></td></tr>
+    <tr><td>P-SPONSOR-03</td><td><code>self_claim_idempotent</code></td></tr>
+    <tr><td>P-SPONSOR-04</td><td><code>non_owner_release_noop</code>, <code>release_preserves_valid</code>, <code>owner_release_clears_and_allows_reclaim</code></td></tr>
+  </tbody></table>
+</section>
+<section>
   <h2>13 December 2026 · LaborEscrowStore.reclaim() treasury routing &amp; 0-wei bugfix (P-LABORESCROW-01..04)</h2>
   <p>Class A (correctness-critical — money/treasury conservation). Fixed two latent defects in <code>grid/src/economy/labor-escrow-store.ts</code> (<code>LaborEscrowStore.reclaim()</code>): (1) treasury-funded escrows (<code>payer_did === 'did:civic:noesis:treasury'</code>, inserted by <code>ProcurementStore</code>) now route positive refunds to <code>creditTreasuryWeiOnConn</code> instead of stranding wei in <code>nous_accounts</code>; (2) 0-wei unpaid escrows (<code>amount_wei === 0n</code>) transition <code>funded → reclaimed</code> cleanly without calling <code>credit*OnConn(..., 0n)</code>.</p>
   <table><thead><tr><th>Property</th><th>TLC bounds and states</th><th>Lean theorem</th><th>Generated cases × seeds</th><th>Mutation evidence (V-6)</th></tr></thead><tbody>
