@@ -619,8 +619,11 @@ export function buildServerWithHub(
             return;
         }
         if (policy === 'portal_session_required') {
-            const ctx = await requirePortalSession(req, reply, { didStore: services.didStore });
-            if (!ctx) return; // 401 already sent
+            const ctx = await requirePortalSession(req, reply, {
+                didStore: services.didStore,
+                humanSanctionStore: services.humanSanctionStore,
+            });
+            if (!ctx) return; // 401 or 403 already sent
             req.didContext = ctx;
             return;
         }
@@ -628,8 +631,11 @@ export function buildServerWithHub(
         // from the authenticated Portal-session DID checked against the allowlist —
         // never from x-operator-tier/-id headers. Fail-closed (empty allowlist ⇒ 403).
         if (policy === 'operator_only') {
-            const ctx = await requirePortalSession(req, reply, { didStore: services.didStore });
-            if (!ctx) return; // 401 portal_session_required already sent
+            const ctx = await requirePortalSession(req, reply, {
+                didStore: services.didStore,
+                humanSanctionStore: services.humanSanctionStore,
+            });
+            if (!ctx) return; // 401 or 403 already sent
             const grant = resolveOperator(ctx.operatorDid, operatorAllowlist);
             if (!grant) {
                 return reply.code(403).send({ error: 'not_operator' });

@@ -71,8 +71,18 @@ function parseEnvFile(content: string): Record<string, string> {
     return out;
 }
 
-function serializeEnvFile(values: Record<string, string>, existingContent: string): string {
-    // Preserve existing structure: walk existing lines, update values for known keys,
+export const MAX_ADMIN_ENV_VALUE_LENGTH = 4096;
+
+/**
+ * P-ADMINCFG-01: admin `.env` update values must be bounded strings free of CR, LF, and NUL
+ * control characters so updating one key can never inject extra `.env` lines or truncate C strings.
+ */
+export function isValidAdminEnvValue(v: unknown): v is string {
+    return typeof v === 'string' && v.length <= MAX_ADMIN_ENV_VALUE_LENGTH && !/[\r\n\0]/.test(v);
+}
+
+export function serializeEnvFile(values: Record<string, string>, existingContent: string): string {
+    // Preserve existing structure: walk existing lines, update values for known own keys,
     // append new keys at the end.
     const seen = new Set<string>();
     const lines = existingContent.split('\n').map((line) => {
@@ -81,7 +91,7 @@ function serializeEnvFile(values: Record<string, string>, existingContent: strin
         const eqIdx = trimmed.indexOf('=');
         if (eqIdx === -1) return line;
         const key = trimmed.slice(0, eqIdx).trim();
-        if (key in values) {
+        if (Object.hasOwn(values, key)) {
             seen.add(key);
             return `${key}=${values[key]}`;
         }
@@ -154,15 +164,18 @@ export function registerAdminConfigRoutes(app: FastifyInstance, allowlist: Map<s
                 return { error: gate.error };
             }
 
-            const updates = req.body?.updates;
-            if (!updates || typeof updates !== 'object') {
+            const rawUpdates = req.body?.updates as unknown;
+            if (!rawUpdates || typeof rawUpdates !== 'object' || Array.isArray(rawUpdates)) {
                 reply.code(400);
                 return { error: 'invalid_body', detail: 'expected { updates: Record<string, string> }' };
             }
+            const updatesObj = rawUpdates as Record<string, unknown>;
 
-            // Reject any non-editable keys
+            // Reject any non-editable keys and validate own string values (P-ADMINCFG-01)
             const rejected: string[] = [];
-            for (const k of Object.keys(updates)) {
+            const cleanUpdates: Record<string, string> = {};
+            for (const k of Object.keys(updatesObj)) {
+                if (!Object.hasOwn(updatesObj, k)) continue;
                 if (!EDITABLE_KEYS.has(k) && !SETTABLE_SECRETS.has(k)) {
                     rejected.push(k);
                 }
@@ -170,6 +183,15 @@ export function registerAdminConfigRoutes(app: FastifyInstance, allowlist: Map<s
             if (rejected.length > 0) {
                 reply.code(400);
                 return { error: 'non_editable_keys', rejected };
+            }
+            for (const k of Object.keys(updatesObj)) {
+                if (!Object.hasOwn(updatesObj, k)) continue;
+                const v = updatesObj[k];
+                if (!isValidAdminEnvValue(v)) {
+                    reply.code(400);
+                    return { error: 'invalid_value', key: k };
+                }
+                cleanUpdates[k] = v;
             }
 
             try {
@@ -181,7 +203,7 @@ export function registerAdminConfigRoutes(app: FastifyInstance, allowlist: Map<s
                 await fs.writeFile(backupPath, content, 'utf-8');
 
                 // Apply updates + atomic rename
-                const newContent = serializeEnvFile(updates, content);
+                const newContent = serializeEnvFile(cleanUpdates, content);
                 const tmpPath = `${envPath}.tmp.${ts}`;
                 await fs.writeFile(tmpPath, newContent, 'utf-8');
                 await fs.rename(tmpPath, envPath);
@@ -190,7 +212,7 @@ export function registerAdminConfigRoutes(app: FastifyInstance, allowlist: Map<s
                     {
                         event: 'admin_config_written',
                         operator_id: gate.grant.operatorId,
-                        keys_changed: Object.keys(updates),
+                        keys_changed: Object.keys(cleanUpdates),
                         backup: backupPath,
                     },
                     'Admin config written — restart affected services to apply',
@@ -198,7 +220,7 @@ export function registerAdminConfigRoutes(app: FastifyInstance, allowlist: Map<s
 
                 return {
                     ok: true,
-                    keys_changed: Object.keys(updates),
+                    keys_changed: Object.keys(cleanUpdates),
                     backup_path: backupPath,
                     restart_required: true,
                     restart_hint: 'POST /api/v1/admin/restart/:service to apply',

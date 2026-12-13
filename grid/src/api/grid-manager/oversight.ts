@@ -65,7 +65,7 @@ export function registerGridManagerOversightRoutes(app: FastifyInstance, service
             if (!parsed.ok) return reply.code(400).send({ error: parsed.error });
             const refused = refusedFilter(parsed.query, accepts);
             if (refused) return reply.code(400).send({ error: `unsupported_filter_${refused}` });
-            const body = await read({ services, query: parsed.query });
+            const body = await read({ services, query: parsed.query, operatorTier: req.didContext?.operatorTier });
             return reply.code(200).send({ ...body, as_of_ms: now() });
         };
 
@@ -73,15 +73,15 @@ export function registerGridManagerOversightRoutes(app: FastifyInstance, service
     app.get('/api/v1/grid-manager/nous', answer(TEXT, readNous));
     app.get<{ Params: { did: string } }>('/api/v1/grid-manager/nous/:did', async (req, reply) => {
         if (!isSystemUser(req.didContext)) return reply.code(403).send({ error: 'system_user_required' });
-        const detail = await readNousDetail(services, req.params.did);
+        const detail = await readNousDetail(services, req.params.did, req.didContext?.operatorTier);
         if (!detail) return reply.code(404).send({ error: 'nous_not_found' });
         return reply.code(200).send({ ...detail, as_of_ms: now() });
     });
     app.get('/api/v1/grid-manager/humans', answer(TEXT, readHumans));
-    // audit C3/C4 (P-PERSON-01): one person, for the admin site's person page; no email.
+    // audit C3/C4 (P-PERSON-01): one person, for the admin site's person page; no email; wallet redacted for < H5 (D-SEC-12 / P-OVERSIGHT-05).
     app.get<{ Params: { did: string } }>('/api/v1/grid-manager/humans/:did', async (req, reply) => {
         if (!isSystemUser(req.didContext)) return reply.code(403).send({ error: 'system_user_required' });
-        const detail = await readHumanDetail(services, req.params.did);
+        const detail = await readHumanDetail(services, req.params.did, req.didContext?.operatorTier);
         if (!detail) return reply.code(404).send({ error: 'person_not_found' });
         return reply.code(200).send({ ...detail, as_of_ms: now() });
     });

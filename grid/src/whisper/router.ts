@@ -45,6 +45,12 @@ import type { WhisperMetricsCounter } from './metrics-counter.js';
  */
 export interface WhisperRegistry {
     isTombstoned(did: string): boolean;
+    /** Optional existence lookup (NousRegistry.get). When wired, unregistered DIDs are silently dropped (P-WHISPER-03). */
+    get?(did: string): unknown | undefined;
+}
+
+function isUnregisteredDid(registry: WhisperRegistry, did: string): boolean {
+    return typeof registry.get === 'function' && registry.get(did) === undefined;
 }
 
 export interface WhisperRouterDeps {
@@ -74,13 +80,13 @@ export class WhisperRouter {
             throw new TypeError(`WhisperRouter: invalid to_did: ${env.to_did}`);
         }
 
-        // Step 2: Tombstone check — silent drop per D-11-18.
-        // NO audit emit, NO log, NO 410. Just return false.
-        if (this.deps.registry.isTombstoned(env.from_did)) {
+        // Step 2: Tombstone & existence check — silent drop per D-11-18 / P-WHISPER-03.
+        // NO audit emit, NO log, NO 410, NO queue growth for tombstoned or unknown DIDs.
+        if (this.deps.registry.isTombstoned(env.from_did) || isUnregisteredDid(this.deps.registry, env.from_did)) {
             this.deps.metricsCounter?.increment('tombstone_dropped');
             return false;
         }
-        if (this.deps.registry.isTombstoned(env.to_did)) {
+        if (this.deps.registry.isTombstoned(env.to_did) || isUnregisteredDid(this.deps.registry, env.to_did)) {
             this.deps.metricsCounter?.increment('tombstone_dropped');
             return false;
         }

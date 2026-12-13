@@ -222,6 +222,12 @@ export function registerPortalAuthRoutes(
 
         // Find or create human record (WEB3-06: human.joined fires on first connect only).
         let human = humanRegistry.findByAddress(gridName, ethAddress);
+        const candidateDid = human?.did ?? `did:noesis:human:${ethAddress.toLowerCase()}`;
+        const siweFlags = await services.humanSanctionStore?.getFlags(candidateDid);
+        if (siweFlags?.banned === 1) {
+            return reply.status(403).send({ error: 'human_banned' });
+        }
+
         const isNew = human === undefined;
         if (!human) {
             human = humanRegistry.createHuman({ eth_address: ethAddress, grid_name: gridName });
@@ -408,6 +414,11 @@ export function registerPortalAuthRoutes(
             return reply.status(401).send({ error: 'invalid_credentials' });
         }
 
+        const emailFlags = await services.humanSanctionStore?.getFlags(human.did);
+        if (emailFlags?.banned === 1) {
+            return reply.status(403).send({ error: 'human_banned' });
+        }
+
         // Phase 33 OBS-08 / D-33-A6 — portal-layer login event for email signin.
         // Email signin emits ONLY this event (no register, no identified) — the human
         // row already exists and identity was stamped at signup time. Mirrors the
@@ -454,64 +465,73 @@ export function registerPortalAuthRoutes(
         if (!token) {
             return reply.status(401).send({ error: 'not_authenticated' });
         }
+        let payload: SessionClaims & { iat: number; exp: number };
         try {
-            const { payload } = await verifySession(token);
-
-            // Phase 26 ONBOARD-04: query onboarding_goal to derive onboarded boolean.
-            // Fail-safe: DB unavailability returns onboarded: false rather than 503.
-            let onboarded = false;
-            try {
-                const pool = services.humanPool;
-                if (pool) {
-                    const [rows] = await pool.query(
-                        'SELECT onboarding_goal FROM human_users WHERE did = ? LIMIT 1',
-                        [payload['did'] as string],
-                    ) as [Array<{ onboarding_goal: string | null }>, unknown];
-                    onboarded = rows.length > 0
-                        && rows[0]?.onboarding_goal !== null
-                        && rows[0]?.onboarding_goal !== undefined;
-                }
-            } catch (err) {
-                // DB query failed — fail-safe: treat as not onboarded.
-                // User will re-enter onboarding rather than silently skip it.
-                console.warn('[/me] onboarding_goal query failed, defaulting to onboarded=false', err);
-            }
-
-            // Human Civic-DID (2026-06-10) — civic_member signal for the dashboard
-            // (D-36-16 third tier). Fail-safe: lookup failure reports null (visitor).
-            let civicDid: string | null = null;
-            try {
-                const civicStore = services.civicDidStore;
-                if (civicStore) {
-                    const civic = await civicStore.getByExistenceDid(
-                        services.gridName,
-                        payload['did'] as string,
-                    );
-                    if (civic && civic.status === 'active') civicDid = civic.civicDid;
-                }
-            } catch (err) {
-                console.warn('[/me] civic_did lookup failed, defaulting to null', err);
-            }
-
-            // QA ISSUE-007 (2026-07-09): a human holding an active Civic-DID has
-            // completed the Portal→Polis citizenship pipeline (D-V3-33) — that IS
-            // onboarding. Treat citizenship as satisfying `onboarded` so the
-            // /apply/genesis path doesn't trap the citizen on /portal/onboard
-            // (onboarding_goal is never set on that path). onboarding_goal remains
-            // the signal for goal-only (visitor) users who never registered a DID.
-            if (civicDid !== null) onboarded = true;
-
-            return reply.send({
-                did: payload['did'],
-                eth_address: payload['eth_address'],
-                region: (payload['region'] as string | undefined) ?? null,           // null for pre-migration tokens (WR-04)
-                created_at: (payload['created_at'] as string | undefined) ?? null,  // NEW — per D-07
-                onboarded,
-                civic_did: civicDid,                                                 // active human Civic-DID or null
-            });
+            ({ payload } = await verifySession(token));
         } catch {
             return reply.status(401).send({ error: 'invalid_token' });
         }
+
+        const meDid = payload['did'];
+        if (typeof meDid === 'string' && services.humanSanctionStore) {
+            const flags = await services.humanSanctionStore.getFlags(meDid);
+            if (flags?.banned === 1) {
+                return reply.status(403).send({ error: 'human_banned' });
+            }
+        }
+
+        // Phase 26 ONBOARD-04: query onboarding_goal to derive onboarded boolean.
+        // Fail-safe: DB unavailability returns onboarded: false rather than 503.
+        let onboarded = false;
+        try {
+            const pool = services.humanPool;
+            if (pool) {
+                const [rows] = await pool.query(
+                    'SELECT onboarding_goal FROM human_users WHERE did = ? LIMIT 1',
+                    [payload['did'] as string],
+                ) as [Array<{ onboarding_goal: string | null }>, unknown];
+                onboarded = rows.length > 0
+                    && rows[0]?.onboarding_goal !== null
+                    && rows[0]?.onboarding_goal !== undefined;
+            }
+        } catch (err) {
+            // DB query failed — fail-safe: treat as not onboarded.
+            // User will re-enter onboarding rather than silently skip it.
+            console.warn('[/me] onboarding_goal query failed, defaulting to onboarded=false', err);
+        }
+
+        // Human Civic-DID (2026-06-10) — civic_member signal for the dashboard
+        // (D-36-16 third tier). Fail-safe: lookup failure reports null (visitor).
+        let civicDid: string | null = null;
+        try {
+            const civicStore = services.civicDidStore;
+            if (civicStore) {
+                const civic = await civicStore.getByExistenceDid(
+                    services.gridName,
+                    payload['did'] as string,
+                );
+                if (civic && civic.status === 'active') civicDid = civic.civicDid;
+            }
+        } catch (err) {
+            console.warn('[/me] civic_did lookup failed, defaulting to null', err);
+        }
+
+        // QA ISSUE-007 (2026-07-09): a human holding an active Civic-DID has
+        // completed the Portal→Polis citizenship pipeline (D-V3-33) — that IS
+        // onboarding. Treat citizenship as satisfying `onboarded` so the
+        // /apply/genesis path doesn't trap the citizen on /portal/onboard
+        // (onboarding_goal is never set on that path). onboarding_goal remains
+        // the signal for goal-only (visitor) users who never registered a DID.
+        if (civicDid !== null) onboarded = true;
+
+        return reply.send({
+            did: payload['did'],
+            eth_address: payload['eth_address'],
+            region: (payload['region'] as string | undefined) ?? null,           // null for pre-migration tokens (WR-04)
+            created_at: (payload['created_at'] as string | undefined) ?? null,  // NEW — per D-07
+            onboarded,
+            civic_did: civicDid,                                                 // active human Civic-DID or null
+        });
     });
 
     // PATCH /api/v1/portal/auth/me — Phase 26 ONBOARD-04: store onboarding_goal
@@ -527,6 +547,15 @@ export function registerPortalAuthRoutes(
             did = payload['did'];
         } catch {
             return reply.status(401).send({ error: 'invalid_token' });
+        }
+        if (typeof did === 'string' && services.humanSanctionStore) {
+            const flags = await services.humanSanctionStore.getFlags(did);
+            if (flags?.banned === 1) {
+                return reply.status(403).send({ error: 'human_banned' });
+            }
+            if (flags?.frozen === 1) {
+                return reply.status(403).send({ error: 'human_frozen' });
+            }
         }
         // Validate body
         const { onboarding_goal } = req.body ?? {};

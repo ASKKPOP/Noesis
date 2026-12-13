@@ -31,7 +31,7 @@ export function registerPortalRoutes(
     // Auth routes first — SIWE populates session.humanDid which check-frozen reads.
     registerPortalAuthRoutes(app, services);
     // Sign-in hand-off to the Nous app.
-    registerHandoffRoutes(app);
+    registerHandoffRoutes(app, undefined, services);
     // Frozen/banned check — registered after auth so session is available.
     registerFrozenCheck(app, services);
     registerPortalWalletRoutes(app, services);

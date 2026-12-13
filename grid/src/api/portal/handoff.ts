@@ -11,6 +11,7 @@
  */
 
 import type { FastifyInstance } from 'fastify';
+import type { GridServices } from '../server.js';
 import { COOKIE_NAME, startSession, verifySession } from './auth.js';
 import { createHandoffStore, type HandoffStore } from './handoff-store.js';
 import type { SessionClaims } from './session-store.js';
@@ -34,6 +35,7 @@ async function personClaims(cookies: Record<string, string | undefined> | undefi
 export function registerHandoffRoutes(
     app: FastifyInstance,
     store: HandoffStore = createHandoffStore(Date.now, HANDOFF_TTL_S * 1000),
+    services?: Pick<GridServices, 'humanSanctionStore'>,
 ): void {
     app.post('/api/v1/portal/auth/handoff/start', async (_req, reply) => {
         return reply.status(201).send({ handoff: store.start(), expires_in_s: HANDOFF_TTL_S });
@@ -46,6 +48,14 @@ export function registerHandoffRoutes(
         }
         const claims = await personClaims(req.cookies as Record<string, string | undefined> | undefined);
         if (!claims) return reply.status(401).send({ error: 'Unauthorized' });
+
+        const humanDid = claims['did'];
+        if (typeof humanDid === 'string' && services?.humanSanctionStore) {
+            const flags = await services.humanSanctionStore.getFlags(humanDid);
+            if (flags?.banned === 1) {
+                return reply.status(403).send({ error: 'human_banned' });
+            }
+        }
 
         const result = store.complete(id, claims);
         if (result === 'unknown') return reply.status(404).send({ error: 'handoff_unknown' });
@@ -62,6 +72,14 @@ export function registerHandoffRoutes(
         if (taken.status === 'pending') return reply.send({ status: 'pending' });
 
         const { claims } = taken;
+        const humanDid = claims['did'];
+        if (typeof humanDid === 'string' && services?.humanSanctionStore) {
+            const flags = await services.humanSanctionStore.getFlags(humanDid);
+            if (flags?.banned === 1) {
+                return reply.status(403).send({ error: 'human_banned' });
+            }
+        }
+
         const token = await startSession(claims);
         return reply.send({
             status: 'ready',

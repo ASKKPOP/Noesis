@@ -20,6 +20,7 @@ import type { AuditEntry } from '../../audit/types.js';
 import type { NousRecord } from '../../registry/types.js';
 import { auditMatches, auditSql, matchesText, pageOf, type OversightQuery } from './oversight-query.js';
 import { NousSponsorStore } from '../../economy/nous-sponsor-store.js';
+import { ETH_ADDRESS_RE, HUMAN_DID_RE } from '../../util/id-patterns.js';
 
 export const ROW_CAP = 5000;
 
@@ -35,6 +36,8 @@ export const unavailable = <T>(): ListPart<T> => ({ items: [], total: 0, availab
 export interface ReadCtx {
     readonly services: GridServices;
     readonly query: OversightQuery;
+    /** Resolved server-side operator tier (1..5). Defaults fail-closed (< H5) when omitted. */
+    readonly operatorTier?: number;
 }
 
 /** Filter by q over the named fields, then page. The one place every non-audit list is cut. */
@@ -46,6 +49,81 @@ export function listPart<T>(rows: readonly T[], query: OversightQuery, text: (ro
 const sha256 = (s: string): string => createHash('sha256').update(s, 'utf8').digest('hex');
 const num = (v: unknown): number | null => (v === null || v === undefined ? null : Number(v));
 const str = (v: unknown): string | null => (v === null || v === undefined ? null : String(v));
+
+const isHumanDidOrWallet = (v: string): boolean => HUMAN_DID_RE.test(v) || ETH_ADDRESS_RE.test(v);
+
+/** P-OVERSIGHT-05..06: true iff the resolved server-trusted operator tier is H5 (>= 5). */
+export function isH5OversightTier(operatorTier?: number): boolean {
+    return typeof operatorTier === 'number' && Number.isInteger(operatorTier) && operatorTier >= 5;
+}
+
+/**
+ * P-OVERSIGHT-05 (D-SEC-12): hash any human existence DID or raw 0x wallet string to SHA-256 hex
+ * for < H5 callers; preserve unredacted for H5 sovereign callers.
+ */
+export function redactHumanIdentityForTier(value: string | null | undefined, operatorTier?: number): string | null {
+    if (value === null || value === undefined) return null;
+    if (isH5OversightTier(operatorTier)) return value;
+    if (isHumanDidOrWallet(value)) {
+        return sha256(value.toLowerCase());
+    }
+    return value;
+}
+
+/**
+ * Sovereign/private audit event types whose unredacted payloads require H5 (P-OVERSIGHT-06).
+ */
+export const H5_SENSITIVE_AUDIT_EVENTS: ReadonlySet<string> = new Set([
+    'portal.notification_dispatched',
+    'operator.exported',
+    'operator.nous_deleted',
+    'operator.human_banned',
+    'operator.human_frozen',
+    'operator.slashed',
+    'operator.telos_forced',
+    'portal.brain_pq_rebind_allowed',
+    'portal.brain_first_key_allowed',
+]);
+
+const SENSITIVE_AUDIT_KEY_RE =
+    /^(?:email|eth_address|wallet|wallet_address|ip|ip_address|user_agent|ua|session_id|token|jwt|cookie|password|password_hash|secret|private_key|plaintext|reason_plain|body_text|prompt|response|thought|reflection|message|utterance)$/i;
+
+function sanitizeAuditValueForNonH5(node: unknown): unknown {
+    if (typeof node === 'string') {
+        return isHumanDidOrWallet(node) ? sha256(node.toLowerCase()) : node;
+    }
+    if (node === null || typeof node !== 'object') return node;
+    if (Array.isArray(node)) {
+        return node.map((item) => sanitizeAuditValueForNonH5(item));
+    }
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(node as Record<string, unknown>)) {
+        if (SENSITIVE_AUDIT_KEY_RE.test(k)) {
+            out[k] = '[REDACTED]';
+        } else {
+            out[k] = sanitizeAuditValueForNonH5(v);
+        }
+    }
+    return out;
+}
+
+/**
+ * P-OVERSIGHT-06: gate unredacted sensitive audit payloads and human DIDs/wallets to H5 (`operatorTier >= 5`).
+ */
+export function redactAuditItemForTier(item: AuditItem, operatorTier?: number): AuditItem {
+    if (isH5OversightTier(operatorTier)) return item;
+    const actor_did = redactHumanIdentityForTier(item.actor_did, operatorTier) ?? item.actor_did;
+    const target_did = redactHumanIdentityForTier(item.target_did, operatorTier);
+    const payload = H5_SENSITIVE_AUDIT_EVENTS.has(item.event_type.toLowerCase())
+        ? { redacted: true, ...(typeof item.tick === 'number' ? { tick: item.tick } : {}) }
+        : (sanitizeAuditValueForNonH5(item.payload) as Record<string, unknown>);
+    return {
+        ...item,
+        actor_did,
+        target_did,
+        payload,
+    };
+}
 
 /** At most ROW_CAP rows of one query (the SQL must end without a LIMIT). */
 async function capped(pool: Pool, sql: string, params: unknown[]): Promise<{ rows: RowDataPacket[]; truncated: boolean }> {
@@ -72,7 +150,7 @@ export interface NousItem {
 }
 
 /** Every Nous record but the Grid's infrastructure accounts (did:noesis:system:*), deleted ones included. */
-function nousRecords(services: GridServices): NousItem[] | null {
+function nousRecords(services: GridServices, operatorTier?: number): NousItem[] | null {
     if (!services.registry) return null;
     return services.registry.all()
         .filter((r) => !r.did.startsWith('did:noesis:system:'))
@@ -81,19 +159,20 @@ function nousRecords(services: GridServices): NousItem[] | null {
             did: r.did, name: r.name, region: r.region, status: r.status, lifecycle_phase: r.lifecyclePhase,
             reputation: r.reputation, balance_wei: r.balance_wei, spawned_at_tick: r.spawnedAtTick,
             last_active_tick: r.lastActiveTick, deleted_at_tick: r.deletedAtTick ?? null,
-            human_owner: r.humanOwner ?? null, quarantined: r.quarantineFlag === true, hidden: r.hiddenFlag === true,
+            human_owner: redactHumanIdentityForTier(r.humanOwner ?? null, operatorTier),
+            quarantined: r.quarantineFlag === true, hidden: r.hiddenFlag === true,
         }));
 }
 
-export async function readNous({ services, query }: ReadCtx): Promise<ListPart<NousItem>> {
-    const rows = nousRecords(services);
+export async function readNous({ services, query, operatorTier }: ReadCtx): Promise<ListPart<NousItem>> {
+    const rows = nousRecords(services, operatorTier);
     return rows ? listPart(rows, query, (n) => [n.did, n.name, n.region, n.status]) : unavailable();
 }
 
-export async function readNousDetail(services: GridServices, did: string): Promise<{ nous: NousItem; audit: ListPart<AuditItem> } | null> {
-    const nous = nousRecords(services)?.find((n) => n.did === did);
+export async function readNousDetail(services: GridServices, did: string, operatorTier?: number): Promise<{ nous: NousItem; audit: ListPart<AuditItem> } | null> {
+    const nous = nousRecords(services, operatorTier)?.find((n) => n.did === did);
     if (!nous) return null;
-    const audit = await readAudit({ services, query: { limit: 50, offset: 0, q: null, fromMs: null, toMs: null, type: null, actor: did } });
+    const audit = await readAudit({ services, query: { limit: 50, offset: 0, q: null, fromMs: null, toMs: null, type: null, actor: did }, operatorTier });
     return { nous, audit };
 }
 
@@ -113,9 +192,10 @@ export interface HumanDetail {
     tickets: { id: string; subject: string; status: string; reply_count: number; last_activity_ms: number }[] | null;
 }
 
-export async function readHumanDetail(services: GridServices, did: string): Promise<HumanDetail | null> {
+export async function readHumanDetail(services: GridServices, did: string, operatorTier?: number): Promise<HumanDetail | null> {
     const h = services.humanRegistry?.findByDid(services.gridName, did);
     if (!h) return null;
+    const isH5 = isH5OversightTier(operatorTier);
     const pool = services.pool;
     const [nous, registrations, tickets] = await Promise.all([
         pool ? new NousSponsorStore(pool).sponsorsOf(services.gridName, did) : Promise.resolve(null),
@@ -136,15 +216,16 @@ export async function readHumanDetail(services: GridServices, did: string): Prom
             : Promise.resolve(null),
     ]);
     return {
-        person: { did: h.did, eth_address: h.eth_address, region: h.region, created_at_ms: h.created_at.getTime() },
+        person: { did: h.did, eth_address: isH5 ? h.eth_address : null, region: h.region, created_at_ms: h.created_at.getTime() },
         nous, registrations, tickets,
     };
 }
 
-export async function readHumans({ services, query }: ReadCtx): Promise<ListPart<HumanItem>> {
+export async function readHumans({ services, query, operatorTier }: ReadCtx): Promise<ListPart<HumanItem>> {
     if (!services.humanRegistry) return unavailable();
+    const isH5 = isH5OversightTier(operatorTier);
     const rows = services.humanRegistry.listByGrid(services.gridName)
-        .map((h) => ({ did: h.did, eth_address: h.eth_address, region: h.region, created_at_ms: h.created_at.getTime() }))
+        .map((h) => ({ did: h.did, eth_address: isH5 ? h.eth_address : null, region: h.region, created_at_ms: h.created_at.getTime() }))
         .sort((a, b) => b.created_at_ms - a.created_at_ms || a.did.localeCompare(b.did));
     return listPart(rows, query, (h) => [h.did, h.eth_address, h.region]);
 }
@@ -348,7 +429,7 @@ export interface ImmigrationView {
     refusals: ListPart<AuditItem>;
 }
 
-export async function readImmigration({ services, query }: ReadCtx, nowMs: number): Promise<ImmigrationView> {
+export async function readImmigration({ services, query, operatorTier }: ReadCtx, nowMs: number): Promise<ImmigrationView> {
     const pool = services.pool;
     const immigration = services.immigration;
     let passes = unavailable<Record<string, unknown>>();
@@ -363,7 +444,7 @@ export async function readImmigration({ services, query }: ReadCtx, nowMs: numbe
         })), query, (p) => [p.pass_id, p.did_hash, p.basis], truncated);
     }
     const refused = await Promise.all(REFUSAL_EVENT_TYPES.map((type) =>
-        readAudit({ services, query: { limit: ROW_CAP, offset: 0, q: null, fromMs: null, toMs: null, type, actor: null } })));
+        readAudit({ services, query: { limit: ROW_CAP, offset: 0, q: null, fromMs: null, toMs: null, type, actor: null }, operatorTier })));
     const refusals = refused.flatMap((r) => r.items).sort((a, b) => (b.id ?? 0) - (a.id ?? 0));
     return {
         mode: immigration?.mode ?? null,
@@ -378,7 +459,7 @@ export async function readImmigration({ services, query }: ReadCtx, nowMs: numbe
 export interface BrainKeys { tokens: ListPart<Record<string, unknown>>; first_key_allowances: ListPart<Record<string, unknown>> }
 
 /** Brain tokens and the first-key allowances not yet used. Which keys are bound, never the keys. */
-export async function readBrainKeys({ services, query }: ReadCtx): Promise<BrainKeys> {
+export async function readBrainKeys({ services, query, operatorTier }: ReadCtx): Promise<BrainKeys> {
     const pool = services.pool;
     if (!pool) return { tokens: unavailable(), first_key_allowances: unavailable() };
     const tokens = await capped(pool,
@@ -392,7 +473,9 @@ export async function readBrainKeys({ services, query }: ReadCtx): Promise<Brain
         [services.gridName]);
     return {
         tokens: listPart(tokens.rows.map((t) => ({
-            brain_did: str(t.brain_did), operator_did: str(t.operator_did), issued_at_ms: num(t.issued_at), expires_at_ms: num(t.expires_at),
+            brain_did: str(t.brain_did),
+            operator_did: redactHumanIdentityForTier(str(t.operator_did), operatorTier),
+            issued_at_ms: num(t.issued_at), expires_at_ms: num(t.expires_at),
             revoked: Number(t.revoked) === 1, revoked_at_tick: num(t.revoked_at_tick), has_pq_key: Number(t.has_pq_key) === 1,
             has_kem_key: Number(t.has_kem_key) === 1, pq_rebind_allowed: Number(t.pq_rebind_allowed) === 1,
         })), query, (t) => [t.brain_did, t.operator_did], tokens.truncated),
@@ -436,7 +519,11 @@ function auditItem(e: { id: number | null; eventType: string; actorDid: string; 
  * SQL on audit_trail's indexes; without one (tests, a DB-less Grid) the in-memory chain is filtered by
  * the same predicate (P-OVERSIGHT-02) and paged by the same rule (P-OVERSIGHT-03).
  */
-export async function readAudit({ services, query }: ReadCtx): Promise<ListPart<AuditItem>> {
+export async function readAudit({ services, query, operatorTier }: ReadCtx): Promise<ListPart<AuditItem>> {
+    // P-OVERSIGHT-06: prevent < H5 HTTP callers from probing raw human DIDs/wallets via ?actor=...
+    if (operatorTier !== undefined && !isH5OversightTier(operatorTier) && query.actor !== null && isHumanDidOrWallet(query.actor)) {
+        return { items: [], total: 0 };
+    }
     const pool = services.pool;
     if (pool) {
         const sql = auditSql(services.gridName, query);
@@ -445,17 +532,17 @@ export async function readAudit({ services, query }: ReadCtx): Promise<ListPart<
             count(pool, sql.count, sql.countParams),
         ]);
         return {
-            items: rows.map((r) => auditItem({
+            items: rows.map((r) => redactAuditItemForTier(auditItem({
                 id: Number(r.id), eventType: String(r.event_type), actorDid: String(r.actor_did), targetDid: str(r.target_did),
                 payload: r.payload, createdAt: Number(r.created_at),
-            })),
+            }), operatorTier)),
             total,
         };
     }
     const matched: AuditEntry[] = services.audit.query().filter((e) => auditMatches(e, query)).reverse();
     const page = pageOf(matched, query);
     return {
-        items: page.items.map((e) => auditItem({ id: e.id ?? null, eventType: e.eventType, actorDid: e.actorDid, targetDid: e.targetDid ?? null, payload: e.payload, createdAt: e.createdAt })),
+        items: page.items.map((e) => redactAuditItemForTier(auditItem({ id: e.id ?? null, eventType: e.eventType, actorDid: e.actorDid, targetDid: e.targetDid ?? null, payload: e.payload, createdAt: e.createdAt }), operatorTier)),
         total: page.total,
     };
 }

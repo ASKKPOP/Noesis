@@ -9,16 +9,22 @@
  */
 
 import type { FastifyInstance } from 'fastify';
-import { exec } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { logger as baseLogger } from '../../util/logger.js';
 import { operatorTierGate, type OperatorGrant } from '../preHandlers/operatorAuth.js';
 
 const log = baseLogger.child({ module: 'admin-restart' });
-const execAsync = promisify(exec);
+const execFileAsync = promisify(execFile);
+
+export type AdminRestartExecFileFn = (
+    file: string,
+    args: readonly string[],
+    options: { cwd: string; timeout: number },
+) => Promise<{ stdout: string; stderr: string }>;
 
 /** Services this endpoint is allowed to restart. Mirrors docker-compose.yml service names. */
-const RESTARTABLE_SERVICES = new Set([
+export const RESTARTABLE_SERVICES = new Set([
     'grid',
     'nous-sophia',
     'nous-hermes',
@@ -27,9 +33,14 @@ const RESTARTABLE_SERVICES = new Set([
     // Deliberately NOT 'mysql' — restarting MySQL during operations causes audit chain divergence.
 ]);
 
-export function registerAdminRestartRoute(app: FastifyInstance, allowlist: Map<string, OperatorGrant>): void {
+export function registerAdminRestartRoute(
+    app: FastifyInstance,
+    allowlist: Map<string, OperatorGrant>,
+    opts: { execFileFn?: AdminRestartExecFileFn } = {},
+): void {
     const adminEnabled = process.env.GRID_ADMIN_ENABLED === 'true';
     const dockerEnabled = process.env.GRID_ADMIN_DOCKER_ENABLED === 'true';
+    const runExecFile: AdminRestartExecFileFn = opts.execFileFn ?? ((file, args, options) => execFileAsync(file, [...args], options));
 
     app.post<{ Params: { service: string } }>(
         '/api/v1/admin/restart/:service',
@@ -59,10 +70,13 @@ export function registerAdminRestartRoute(app: FastifyInstance, allowlist: Map<s
             }
 
             try {
-                // Detect docker compose binary (v2 plugin vs v1 standalone)
+                // P-ADMINCFG-01: invoke docker directly via execFile (never /bin/sh string interpolation).
                 const projectDir = process.env.GRID_ADMIN_PROJECT_DIR || '/project';
-                const cmd = `cd ${projectDir} && docker compose restart ${service}`;
-                const { stdout, stderr } = await execAsync(cmd, { timeout: 30_000 });
+                const { stdout, stderr } = await runExecFile(
+                    'docker',
+                    ['compose', 'restart', service],
+                    { cwd: projectDir, timeout: 30_000 },
+                );
                 log.warn(
                     {
                         event: 'admin_service_restarted',

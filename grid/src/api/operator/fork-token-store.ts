@@ -19,10 +19,35 @@ export interface ForkTokenEntry {
     readonly expiresAt: number;  // Date.now() + 5 * 60_000
 }
 
+export const MAX_ACTIVE_FORK_TOKENS = 64;
+
 const _store = new Map<string, ForkTokenEntry>();
 
+function pruneExpired(nowMs: number): void {
+    for (const [token, entry] of _store) {
+        if (nowMs > entry.expiresAt) {
+            _store.delete(token);
+        }
+    }
+}
+
 export const forkTokenStore = {
-    put(token: string, entry: ForkTokenEntry): void {
+    put(token: string, entry: ForkTokenEntry, maxActive: number = MAX_ACTIVE_FORK_TOKENS): void {
+        const nowMs = Date.now();
+        pruneExpired(nowMs);
+        if (nowMs > entry.expiresAt) {
+            _store.delete(token);
+            return;
+        }
+        if (_store.has(token)) {
+            _store.delete(token);
+        }
+        const cap = Number.isInteger(maxActive) && maxActive >= 1 ? maxActive : MAX_ACTIVE_FORK_TOKENS;
+        while (_store.size >= cap) {
+            const oldest = _store.keys().next();
+            if (oldest.done) break;
+            _store.delete(oldest.value);
+        }
         _store.set(token, entry);
     },
 

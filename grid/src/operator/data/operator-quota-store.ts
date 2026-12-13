@@ -10,6 +10,27 @@ export interface QuotaRecord {
     p2pBandwidthCapBytes: number | null;
 }
 
+/**
+ * P-OPME-01: normalize MySQL JSON `grid_config.config_value` whether returned as a JSON string
+ * or pre-parsed JS value by mysql2, falling back to `fallback` unless finite positive number.
+ * Kept unexported so check-operator-scope-typing.mjs (`operatorDid: string` on all exports) stays satisfied.
+ */
+function normalizePositiveQuotaConfig(raw: unknown, fallback: number): number {
+    if (raw === undefined || raw === null) return fallback;
+    let parsed: unknown = raw;
+    if (typeof raw === 'string') {
+        try {
+            parsed = JSON.parse(raw);
+        } catch {
+            return fallback;
+        }
+    }
+    if (typeof parsed === 'number' && Number.isFinite(parsed) && parsed > 0) {
+        return parsed;
+    }
+    return fallback;
+}
+
 export async function getQuotaLimit(
     pool: Pool,
     gridName: string,
@@ -24,12 +45,12 @@ export async function getQuotaLimit(
     if (overrides[0]) return overrides[0].brain_process_limit;
 
     // Fall back to grid_config global default
-    const [rows] = await pool.query<Array<{ config_value: string } & RowDataPacket>>(
+    const [rows] = await pool.query<Array<{ config_value: unknown } & RowDataPacket>>(
         `SELECT config_value FROM grid_config
          WHERE grid_name = ? AND config_key = 'quota.brain_processes_default' LIMIT 1`,
         [gridName],
     );
-    return rows[0] ? (JSON.parse(rows[0].config_value) as number) : 3;
+    return normalizePositiveQuotaConfig(rows[0]?.config_value, 3);
 }
 
 export async function getEventRateLimit(
@@ -45,12 +66,12 @@ export async function getEventRateLimit(
     if (overrides[0]) return overrides[0].event_rate_per_did_per_min;
 
     // Default 600 req/min per D-39-08
-    const [rows] = await pool.query<Array<{ config_value: string } & RowDataPacket>>(
+    const [rows] = await pool.query<Array<{ config_value: unknown } & RowDataPacket>>(
         `SELECT config_value FROM grid_config
          WHERE grid_name = ? AND config_key = 'quota.event_rate_per_did_per_min_default' LIMIT 1`,
         [gridName],
     );
-    return rows[0] ? (JSON.parse(rows[0].config_value) as number) : 600;
+    return normalizePositiveQuotaConfig(rows[0]?.config_value, 600);
 }
 
 export async function getFullQuota(

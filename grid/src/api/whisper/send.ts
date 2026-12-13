@@ -49,6 +49,32 @@ interface SendBody {
 }
 
 /**
+ * P-WHISPER-03: verify that an authenticated caller's existence DID matches `:did`.
+ * When `didContext` is present (always true on authenticated Brain/Portal requests),
+ * `operatorDid ?? did` must equal `targetDid` (`403 cross_nous_forbidden` on mismatch).
+ * If an `Authorization` header was supplied without resolving a valid `didContext`,
+ * reject with `401 did_required`. Standalone loopback unit harnesses without `didContext`
+ * or `Authorization` continue to work cleanly.
+ */
+export function verifyWhisperCallerOwner(
+    req: FastifyRequest,
+    targetDid: string,
+): { ok: true } | { ok: false; status: 401 | 403; error: 'did_required' | 'cross_nous_forbidden' } {
+    if (req.didContext !== undefined && req.didContext !== null) {
+        const callerDid = req.didContext.operatorDid ?? req.didContext.did;
+        if (callerDid !== targetDid) {
+            return { ok: false, status: 403, error: 'cross_nous_forbidden' };
+        }
+        return { ok: true };
+    }
+    const authHeader = req.headers.authorization;
+    if (typeof authHeader === 'string' && authHeader.trim().length > 0) {
+        return { ok: false, status: 401, error: 'did_required' };
+    }
+    return { ok: true };
+}
+
+/**
  * Build Fastify handler for POST /api/v1/nous/:did/whisper/send.
  */
 export function sendHandler(deps: WhisperRouteDeps) {
@@ -63,6 +89,12 @@ export function sendHandler(deps: WhisperRouteDeps) {
         if (!DID_RE.test(senderDid)) {
             reply.code(400);
             return { error: 'invalid_did' };
+        }
+
+        const ownerCheck = verifyWhisperCallerOwner(req, senderDid);
+        if (!ownerCheck.ok) {
+            reply.code(ownerCheck.status);
+            return { error: ownerCheck.error };
         }
 
         const body = (req.body ?? {}) as SendBody;
@@ -81,9 +113,12 @@ export function sendHandler(deps: WhisperRouteDeps) {
             return { error: 'invalid_ciphertext' };
         }
 
-        // D-11-18: Recipient tombstone → silent 202 (no router invocation, no audit).
-        // The sender CANNOT tell the recipient is tombstoned.
-        if (deps.registry.isTombstoned(toDid)) {
+        // D-11-18 / P-WHISPER-03: Recipient tombstoned OR unregistered → silent 202
+        // (no router invocation, no audit, no PendingStore queue growth).
+        // The sender CANNOT probe recipient tombstone/existence state.
+        const recipientUnregistered =
+            typeof deps.registry.get === 'function' && deps.registry.get(toDid) === undefined;
+        if (deps.registry.isTombstoned(toDid) || recipientUnregistered) {
             reply.code(202);
             return {
                 envelope_id: 'silent-drop-' + randomUUID(),
@@ -95,6 +130,10 @@ export function sendHandler(deps: WhisperRouteDeps) {
         if (deps.registry.isTombstoned(senderDid)) {
             reply.code(410);
             return { error: 'self_tombstoned' };
+        }
+        if (typeof deps.registry.get === 'function' && deps.registry.get(senderDid) === undefined) {
+            reply.code(404);
+            return { error: 'unknown_nous' };
         }
 
         // WR-02: Guard against memory exhaustion from oversized base64 blobs.

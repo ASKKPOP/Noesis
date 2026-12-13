@@ -17,6 +17,7 @@
 import type { FastifyRequest, FastifyReply } from 'fastify';
 import type { WhisperRouteDeps } from './routes.js';
 import { NOESIS_DID_CASE_SENSITIVE_PREFIX_RE as DID_RE } from '../../util/id-patterns.js';
+import { verifyWhisperCallerOwner } from './send.js';
 
 interface AckBody {
     envelope_ids?: unknown;
@@ -36,6 +37,12 @@ export function ackHandler(deps: WhisperRouteDeps) {
         if (!DID_RE.test(did)) {
             reply.code(400);
             return { error: 'invalid_did' };
+        }
+
+        const ownerCheck = verifyWhisperCallerOwner(req, did);
+        if (!ownerCheck.ok) {
+            reply.code(ownerCheck.status);
+            return { error: ownerCheck.error };
         }
 
         const body = (req.body ?? {}) as AckBody;

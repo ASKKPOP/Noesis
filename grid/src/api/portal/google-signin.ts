@@ -104,6 +104,12 @@ export function registerGoogleSignInRoute(
         const tick = services.clock.state.tick;
         let human = registry.findByEmail(gridName, verdict.email);
         const isNew = human === undefined;
+        if (human) {
+            const flags = await services.humanSanctionStore?.getFlags(human.did);
+            if (flags?.banned === 1) {
+                return reply.status(403).send({ error: 'human_banned' });
+            }
+        }
         if (!human) {
             human = registry.createHuman({ email: verdict.email, grid_name: gridName });
             await persistHuman(services.humanPool, human, null);
