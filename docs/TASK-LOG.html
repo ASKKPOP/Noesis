@@ -52,6 +52,14 @@
 <body>
 <div class="wrap">
 <section>
+  <h2>12 December 2026 · My Nous toolbar navigation</h2>
+  <p>Class A. The eight toolbar destinations offer Back to My Nous. Activity and registration has one overview entry, and Brain controls appear once on the overview and on Brain Process.</p>
+  <table><thead><tr><th>Property</th><th>TLC bounds and states</th><th>Lean theorem</th><th>Generated sequences × seeds</th><th>Mutations caught</th></tr></thead><tbody>
+    <tr><td>P-MYNAV-02</td><td>9 toolbar destinations, 11 other panes and 21 detail choices. 1,539 generated and 41 distinct states in each of two runs.</td><td><code>MyNousNavigation.back_to_overview</code> in two clean builds.</td><td>1,000 × 2 (412923 and 412924), covering every toolbar entry and other pane in each sequence.</td><td>TLC rejected a stale detail on return. Lean rejected dropping the subpage premise. Swift rejected returning to Profile.</td></tr>
+  </tbody></table>
+  <p>Each Mac suite run passed 230 tests and skipped two existing opt-in Works checks, which require a live test Grid or render output folder.</p>
+</section>
+<section>
   <h2>12 December 2026 · Desktop Grid selection</h2>
   <p>Class A. My Nous and Grid Explorer share the Genesis, Moon and Mars selector. Moon and Mars show their charter status. The Brain continues using its linked Grid.</p>
   <table><thead><tr><th>Property</th><th>TLC bounds and states</th><th>Lean theorem</th><th>Generated sequences × seeds</th><th>Mutations caught</th></tr></thead><tbody>

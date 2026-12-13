@@ -783,9 +783,11 @@ private extension DashboardPane {
             KeyValue(key: "Skills", value: "\(files.skills.filter { $0.enabled && $0.problem == nil }.count) enabled")
             KeyValue(key: "Connectors", value: "\(files.connectors.count) configured")
             HStack {
-                if brain.isRunning {
+                if brain.isRunning || app.settings.keepBrainRunning {
                     Button("Stop") { app.requestProcess(.stop) }
-                    Button("Restart") { app.requestProcess(.restart) }
+                    if brain.isRunning {
+                        Button("Restart") { app.requestProcess(.restart) }
+                    }
                 } else {
                     Button("Start Brain") { app.requestProcess(.start) }
                 }
@@ -799,7 +801,6 @@ private extension DashboardPane {
             KeyValue(key: "Location", value: live?["location"].text ?? "")
             KeyValue(key: "Perceptions", value: live?["aisthesis"]["percept_count"].text ?? "")
             AutonomyPanel(surface: .overview)
-            Button("Activity & registration") { app.openRegistration() }.buttonStyle(.link)
         }
     }
 }

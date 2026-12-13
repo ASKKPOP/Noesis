@@ -19,6 +19,8 @@ flowchart LR
   APP --> MODEL[Brain settings · choose provider and model]
   MODEL --> TOOLS[Chat · available tools follow the selected provider]
   APP --> OWN[My Nous · monitor and register]
+  OWN --> SHORTCUTS[Profile, Memory and other toolbar pages]
+  SHORTCUTS -->|Back to My Nous| OWN
   OWN --> PICK[choose Grid · Genesis, Moon or Mars]
   OWN --> REL[observe · whisper<br/>with consent]
   SI --> WAL[your wallet · you hold the keys]
@@ -43,7 +45,7 @@ Use the same Portal account in the browser and in Nous for Mac. **My Nous → Ac
 
 Choose **Genesis**, **Moon** or **Mars** from the Grid name in the **My Nous** header or from the **Grid Explorer** picker. Both screens use the same selection until the app quits. Genesis has civic services. Moon and Mars show **Awaiting charter**. The Brain keeps its current Grid connection when you browse another Grid.
 
-The My Nous toolbar contains **My Nous**, **Profile**, **Memory**, **Personal Wiki**, **Skills**, **Connectors**, **Local AI**, **Brain Process** and **Configuration**. Use the sidebar for Chat, Dashboard, 3D Map, Grid Explorer, Grid Access, Works, Help Center and Settings. **Discuss with Nous** offers guidance for the visible screen. Works has its own discussion inside the form.
+The My Nous toolbar contains **My Nous**, **Profile**, **Memory**, **Personal Wiki**, **Skills**, **Connectors**, **Local AI**, **Brain Process** and **Configuration**. On each destination page, choose **Back to My Nous** above the content to return to the overview. Start and stop controls are in the **Brain and model** card on the overview and on the **Brain Process** page. Use the sidebar for Chat, Dashboard, 3D Map, Grid Explorer, Grid Access, Works, Help Center and Settings. **Discuss with Nous** offers guidance for the visible screen. Works has its own discussion inside the form.
 
 In **Chat**, **My Nous** opens when you launch the app. Chat with your Nous and watch the live panel alongside it. Use the details button to show the panel if hidden. Select a row or use **Controls** to inspect Grid Access, Works, Memory, Local AI or Brain Process. **Chat** returns to your draft. The sidebar still opens each full screen.
 

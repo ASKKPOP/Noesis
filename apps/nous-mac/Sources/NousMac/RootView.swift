@@ -50,15 +50,28 @@ struct RootView: View {
             }
             .navigationSplitViewColumnWidth(min: 210, ideal: 230, max: 280)
         } detail: {
-            detail
-                .navigationTitle(app.pane.title)
-                .navigationSubtitle(app.nousName)
-                .toolbar {
-                    let visible = app.detail ?? app.pane
-                    if visible != .works {
-                        ToolbarItem { DiscussionButton(topic: .pane(visible)) }
+            let navigation = MyNousNavigation(pane: $app.pane, detail: $app.detail)
+            VStack(spacing: 0) {
+                if navigation.canGoBack {
+                    Button(action: navigation.goBack) {
+                        Label("Back to My Nous", systemImage: "chevron.left")
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    Divider()
                 }
+                detail
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .navigationTitle(app.pane.title)
+            .navigationSubtitle(app.nousName)
+            .toolbar {
+                let visible = app.detail ?? app.pane
+                if visible != .works {
+                    ToolbarItem { DiscussionButton(topic: .pane(visible)) }
+                }
+            }
         }
     }
 
@@ -97,6 +110,11 @@ private struct NousHeader: View {
     @EnvironmentObject private var app: AppModel
     @EnvironmentObject private var brain: BrainProcess
 
+    private var showsProcessButton: Bool {
+        let visible = app.detail ?? app.pane
+        return visible != .logs && !(app.pane == .myNous && app.detail == nil)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(app.nousName).font(.system(size: 22, weight: .semibold))
@@ -104,12 +122,14 @@ private struct NousHeader: View {
                 Circle().fill(brain.isRunning ? Color.green : Color.secondary.opacity(0.5)).frame(width: 8, height: 8)
                 Text(brain.isRunning ? "Brain running" : app.settings.keepBrainRunning ? "Brain restarting" : "Brain stopped").font(.callout).foregroundStyle(.secondary)
                 Spacer()
-                if app.executingProcess != nil {
-                    ProgressView().controlSize(.small)
-                } else if brain.isRunning || app.settings.keepBrainRunning {
-                    Button("Stop") { app.processButton(.stop) }.controlSize(.small)
-                } else {
-                    Button("Start") { app.processButton(.start) }.controlSize(.small).buttonStyle(.borderedProminent)
+                if showsProcessButton {
+                    if app.executingProcess != nil {
+                        ProgressView().controlSize(.small)
+                    } else if brain.isRunning || app.settings.keepBrainRunning {
+                        Button("Stop") { app.processButton(.stop) }.controlSize(.small)
+                    } else {
+                        Button("Start") { app.processButton(.start) }.controlSize(.small).buttonStyle(.borderedProminent)
+                    }
                 }
             }
             if let problem = app.startProblem {
