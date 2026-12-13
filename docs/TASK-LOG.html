@@ -60,6 +60,7 @@
     <tr><td>A · P-DESKTOPPROJECT-01/02</td><td>2 sessions, 2 boards and 2 revisions. 34,494 generated, 755 distinct, depth 7 ×2.</td><td><code>private_request_current</code>, <code>schedule_uses_current_head</code>, <code>evidence_is_unsigned</code>, <code>confirm_after_preview</code>, <code>append_uses_current_head</code> ×2.</td><td>1,000 per property ×2, suite seeds 121205–121206.</td><td>Old session, omitted confirmation, unauthorized project request and wrong EIA path.</td></tr>
     <tr><td>C · Portal navigation and copy</td><td>N/A</td><td>N/A</td><td>N/A. Dashboard test suite passed twice.</td><td>Regression tests caught the old six-tab rendering.</td></tr>
   </tbody></table>
+  <p>Class C drawing correction. The live Civic Map exposed a clipped corner on each district. Its regression check verifies that the path renders every vertex returned by the Grid and excludes points outside the district.</p>
   <p>The bounded models cover request and schedule transitions. The generated tests exercise the application logic with controlled transport. The tests did not add a live private revision.</p>
 </section>
 
