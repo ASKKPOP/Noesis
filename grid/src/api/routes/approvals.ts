@@ -56,6 +56,19 @@ export function registerApprovalRoutes(app: FastifyInstance, services: GridServi
             const approvalId = randomUUID();
             const tick = services.currentTick ? services.currentTick() : 0;
 
+            let resolvedDeadline: number;
+            if (deadline_tick === undefined) {
+                resolvedDeadline = tick + 100;
+            } else if (
+                typeof deadline_tick === 'number' &&
+                Number.isSafeInteger(deadline_tick) &&
+                deadline_tick > tick
+            ) {
+                resolvedDeadline = deadline_tick;
+            } else {
+                return reply.code(400).send({ error: 'invalid_deadline_tick' });
+            }
+
             const store = new ApprovalStore(pool, services.audit);
             await store.requestApproval({
                 gridName,
@@ -65,7 +78,7 @@ export function registerApprovalRoutes(app: FastifyInstance, services: GridServi
                 kind,
                 summary: typeof summary === 'string' ? summary : '',
                 payload: payload ?? null,
-                deadlineTick: typeof deadline_tick === 'number' ? deadline_tick : tick + 100,
+                deadlineTick: resolvedDeadline,
                 currentTick: tick,
             });
 
@@ -113,11 +126,14 @@ export function registerApprovalRoutes(app: FastifyInstance, services: GridServi
 
             const tick = services.currentTick ? services.currentTick() : 0;
             try {
-                await store.approve({ gridName, approvalId: req.params.id, currentTick: tick });
+                await store.approve({ gridName, approvalId: req.params.id, humanDid: caller, currentTick: tick });
             } catch (err) {
                 const msg = (err as Error).message;
-                if (msg === 'approval_not_pending') {
+                if (msg === 'approval_not_pending' || msg === 'approval_expired') {
                     return reply.code(409).send({ error: msg });
+                }
+                if (msg === 'not_your_approval') {
+                    return reply.code(403).send({ error: msg });
                 }
                 throw err;
             }
@@ -148,11 +164,14 @@ export function registerApprovalRoutes(app: FastifyInstance, services: GridServi
 
             const tick = services.currentTick ? services.currentTick() : 0;
             try {
-                await store.reject({ gridName, approvalId: req.params.id, currentTick: tick });
+                await store.reject({ gridName, approvalId: req.params.id, humanDid: caller, currentTick: tick });
             } catch (err) {
                 const msg = (err as Error).message;
-                if (msg === 'approval_not_pending') {
+                if (msg === 'approval_not_pending' || msg === 'approval_expired') {
                     return reply.code(409).send({ error: msg });
+                }
+                if (msg === 'not_your_approval') {
+                    return reply.code(403).send({ error: msg });
                 }
                 throw err;
             }

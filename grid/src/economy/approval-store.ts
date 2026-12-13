@@ -36,6 +36,13 @@ export class ApprovalStore {
     /** A Nous requests human approval for a big-decision action (held as the payload). */
     async requestApproval(p: { gridName: string; approvalId: string; nousDid: string; humanDid: string; kind: string; summary: string; payload: unknown; deadlineTick: number; currentTick: number }): Promise<void> {
         if (!p.kind || p.kind.trim() === '') throw new Error('invalid_kind');
+        if (
+            !Number.isSafeInteger(p.currentTick) ||
+            !Number.isSafeInteger(p.deadlineTick) ||
+            p.deadlineTick <= p.currentTick
+        ) {
+            throw new Error('invalid_deadline_tick');
+        }
         await this.pool.query(
             `INSERT INTO pending_approvals
                (approval_id, grid_name, nous_did, human_did, kind, summary, payload, status, created_tick, deadline_tick, resolved_tick, created_at, updated_at)
@@ -73,23 +80,24 @@ export class ApprovalStore {
         return rows[0];
     }
 
-    /** The human approves — pending → approved (resolve-once). */
-    async approve(p: { gridName: string; approvalId: string; currentTick: number }): Promise<void> {
-        await this.resolve(p.gridName, p.approvalId, 'approved', p.currentTick);
+    /** The human approves — pending → approved (resolve-once, owner-checked, deadline-enforced). */
+    async approve(p: { gridName: string; approvalId: string; humanDid: string; currentTick: number }): Promise<void> {
+        await this.resolve(p.gridName, p.approvalId, p.humanDid, 'approved', p.currentTick);
     }
 
-    /** The human rejects — pending → rejected (resolve-once). */
-    async reject(p: { gridName: string; approvalId: string; currentTick: number }): Promise<void> {
-        await this.resolve(p.gridName, p.approvalId, 'rejected', p.currentTick);
+    /** The human rejects — pending → rejected (resolve-once, owner-checked, deadline-enforced). */
+    async reject(p: { gridName: string; approvalId: string; humanDid: string; currentTick: number }): Promise<void> {
+        await this.resolve(p.gridName, p.approvalId, p.humanDid, 'rejected', p.currentTick);
     }
 
-    private async resolve(gridName: string, approvalId: string, to: 'approved' | 'rejected' | 'expired', currentTick: number): Promise<void> {
+    private async resolve(gridName: string, approvalId: string, callerHumanDid: string, to: 'approved' | 'rejected', currentTick: number): Promise<void> {
         const conn = await this.pool.getConnection();
         let humanDid: string | undefined;
+        let expired = false;
         try {
             await conn.beginTransaction();
             const [rows] = await conn.query<RowDataPacket[]>(
-                `SELECT status, human_did FROM pending_approvals WHERE approval_id = ? AND grid_name = ? FOR UPDATE`,
+                `SELECT status, human_did, deadline_tick FROM pending_approvals WHERE approval_id = ? AND grid_name = ? FOR UPDATE`,
                 [approvalId, gridName],
             );
             const row = rows[0];
@@ -97,20 +105,38 @@ export class ApprovalStore {
                 await conn.rollback();
                 throw new Error('approval_not_pending');
             }
-            humanDid = row.human_did as string;
-            await conn.query(
-                `UPDATE pending_approvals SET status = '${to}', resolved_tick = ?, updated_at = ? WHERE approval_id = ?`,
-                [currentTick, currentTick, approvalId],
-            );
-            await conn.commit();
+            const rowHumanDid = row.human_did as string;
+            if (!callerHumanDid || rowHumanDid !== callerHumanDid) {
+                await conn.rollback();
+                throw new Error('not_your_approval');
+            }
+            const deadlineTick = Number(row.deadline_tick);
+            if (!Number.isFinite(deadlineTick) || !Number.isFinite(currentTick) || currentTick > deadlineTick) {
+                await conn.query(
+                    `UPDATE pending_approvals SET status = ?, resolved_tick = ?, updated_at = ? WHERE approval_id = ? AND grid_name = ?`,
+                    ['expired', currentTick, currentTick, approvalId, gridName],
+                );
+                await conn.commit();
+                expired = true;
+            } else {
+                humanDid = rowHumanDid;
+                await conn.query(
+                    `UPDATE pending_approvals SET status = ?, resolved_tick = ?, updated_at = ? WHERE approval_id = ? AND grid_name = ?`,
+                    [to, currentTick, currentTick, approvalId, gridName],
+                );
+                await conn.commit();
+            }
         } catch (err) {
             try { await conn.rollback(); } catch { /* ignore rollback error */ }
             throw err;
         } finally {
             conn.release();
         }
+        if (expired) {
+            throw new Error('approval_expired');
+        }
         // Emit audit event after commit + connection released (O2b). Expiry emits nothing.
-        if (this.audit && humanDid !== undefined && (to === 'approved' || to === 'rejected')) {
+        if (this.audit && humanDid !== undefined) {
             const humanDidHash = sha256Hex(humanDid);
             if (to === 'approved') {
                 appendHumanApprovalGranted(this.audit, {

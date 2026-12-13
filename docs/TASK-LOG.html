@@ -52,6 +52,16 @@
 <body>
 <div class="wrap">
 <section>
+  <h2>13 December 2026 · HumanApproval expiry, store-level AuthZ &amp; deadline validation (P-APPROVAL-01..04)</h2>
+  <p>Class A. Fixed three real bugs in <code>grid/src/economy/approval-store.ts</code> and <code>grid/src/api/routes/approvals.ts</code>: (1) enforced <code>currentTick &lt;= deadline_tick</code> inside the <code>FOR UPDATE</code> transaction (transitioning late pending rows cleanly to <code>expired</code> with zero grant/deny audit and throwing <code>approval_expired</code> / HTTP 409), (2) enforced <code>humanDid === row.human_did</code> directly inside the <code>FOR UPDATE</code> transaction before any state or expiry write (<code>not_your_approval</code> / HTTP 403), and (3) validated finite integer <code>deadline_tick &gt; current_tick</code> (<code>invalid_deadline_tick</code> / HTTP 400) while replacing <code>${to}</code> SQL template interpolation with bound <code>status = ?</code> parameters.</p>
+  <table><thead><tr><th>Property</th><th>TLC bounds and states</th><th>Lean theorem</th><th>Generated sequences × seeds</th><th>Mutation caught</th></tr></thead><tbody>
+    <tr><td>P-APPROVAL-01</td><td rowspan="4">2 approvals, 2 humans, ticks 0..3, deadlines 0..4, 5 steps (<code>Done</code> stutter, no <code>-deadlock</code>). 46,121 generated, 11,706 distinct, depth 6 (× 2).</td><td><code>terminal_states_absorbing</code></td><td rowspan="4">1,000 stateful store+audit sequences + 1,000 Fastify HTTP cases × 10 seeds (<code>20261213..20261222</code>).</td><td>TLC violated <code>DeadlineEnforced</code> (6-state trace, <code>deadlineTick=1, tick=2</code>) when expiry guard was bypassed.</td></tr>
+    <tr><td>P-APPROVAL-02</td><td><code>expired_cannot_be_approved</code>, <code>approved_implies_within_deadline</code></td><td>fast-check caught late approval on test 8 (stateful), test 39 (HTTP 200 vs 409), and Bug 1 regression test.</td></tr>
+    <tr><td>P-APPROVAL-03</td><td><code>wrong_human_refused</code>, <code>resolve_requires_owner</code></td><td>Lean build failed (<code>unsolved goals</code> on <code>wrong_human_refused</code>) when store AuthZ guard was bypassed.</td></tr>
+    <tr><td>P-APPROVAL-04</td><td><code>request_requires_future_deadline</code>, <code>audit_iff_resolved_outcome</code></td><td>In-memory SQL interpreter rejects any unparameterized <code>status = '...'</code> update or non-future deadline.</td></tr>
+  </tbody></table>
+</section>
+<section>
   <h2>12 December 2026 · Joined Grid Work Card evidence</h2>
   <p>Class A. Grid Access controls the Brain's destination. Grid-only Build and Test accept public evidence from that Grid and record a versioned receipt on the same card.</p>
   <table><thead><tr><th>Property</th><th>TLC bounds and states</th><th>Lean theorem</th><th>Generated sequences</th><th>Mutation caught</th></tr></thead><tbody>

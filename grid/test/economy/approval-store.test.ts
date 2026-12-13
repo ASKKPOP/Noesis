@@ -19,12 +19,12 @@ describe('migration v52 — pending_approvals', () => {
     });
 });
 
-function makeMockPool(responses: Array<[unknown, unknown]> = []): { pool: Pool; conn: PoolConnection; calls: () => string[] } {
-    let i = 0; const sql: string[] = [];
-    const query = vi.fn().mockImplementation((q: string) => { sql.push(String(q)); return Promise.resolve(responses[i++] ?? [[], {}]); });
+function makeMockPool(responses: Array<[unknown, unknown]> = []): { pool: Pool; conn: PoolConnection; calls: () => string[]; paramCalls: () => unknown[][] } {
+    let i = 0; const sql: string[] = []; const paramsList: unknown[][] = [];
+    const query = vi.fn().mockImplementation((q: string, p?: unknown[]) => { sql.push(String(q)); paramsList.push(p ?? []); return Promise.resolve(responses[i++] ?? [[], {}]); });
     const conn = { beginTransaction: vi.fn().mockResolvedValue(undefined), commit: vi.fn().mockResolvedValue(undefined), rollback: vi.fn().mockResolvedValue(undefined), release: vi.fn(), query } as unknown as PoolConnection;
     const pool = { query, getConnection: vi.fn().mockResolvedValue(conn) } as unknown as Pool;
-    return { pool, conn, calls: () => sql };
+    return { pool, conn, calls: () => sql, paramCalls: () => paramsList };
 }
 const rows = (r: unknown): [RowDataPacket[], unknown] => [r as RowDataPacket[], {}];
 
@@ -46,23 +46,28 @@ describe('ApprovalStore', () => {
         expect(m.calls()[0]).toContain('FROM pending_approvals');
         expect(m.calls()[0]).toContain("status = 'pending'");
     });
-    it('approve flips pending → approved (atomic, once)', async () => {
-        const m = makeMockPool([rows([{ status: 'pending' }]), [{}, {}]]);
-        await new ApprovalStore(m.pool).approve({ gridName: 'g', approvalId: 'a1', currentTick: 20 });
+    it('approve flips pending → approved (atomic, once, parameterized)', async () => {
+        const m = makeMockPool([rows([{ status: 'pending', human_did: 'h', deadline_tick: 100 }]), [{}, {}]]);
+        await new ApprovalStore(m.pool).approve({ gridName: 'g', approvalId: 'a1', humanDid: 'h', currentTick: 20 });
         const sql = m.calls().join('\n');
         expect(sql).toContain('FOR UPDATE');
-        expect(sql).toContain("status = 'approved'");
+        expect(sql).toContain('status = ?');
+        expect(sql).not.toContain("status = 'approved'");
+        expect(m.paramCalls()[1][0]).toBe('approved');
         expect(m.conn.commit).toHaveBeenCalled();
     });
     it('approve refuses a non-pending approval', async () => {
-        const m = makeMockPool([rows([{ status: 'approved' }])]);
-        await expect(new ApprovalStore(m.pool).approve({ gridName: 'g', approvalId: 'a1', currentTick: 20 })).rejects.toThrow('approval_not_pending');
+        const m = makeMockPool([rows([{ status: 'approved', human_did: 'h', deadline_tick: 100 }])]);
+        await expect(new ApprovalStore(m.pool).approve({ gridName: 'g', approvalId: 'a1', humanDid: 'h', currentTick: 20 })).rejects.toThrow('approval_not_pending');
         expect(m.conn.rollback).toHaveBeenCalled();
     });
-    it('reject flips pending → rejected', async () => {
-        const m = makeMockPool([rows([{ status: 'pending' }]), [{}, {}]]);
-        await new ApprovalStore(m.pool).reject({ gridName: 'g', approvalId: 'a1', currentTick: 21 });
-        expect(m.calls().join('\n')).toContain("status = 'rejected'");
+    it('reject flips pending → rejected (parameterized)', async () => {
+        const m = makeMockPool([rows([{ status: 'pending', human_did: 'h', deadline_tick: 100 }]), [{}, {}]]);
+        await new ApprovalStore(m.pool).reject({ gridName: 'g', approvalId: 'a1', humanDid: 'h', currentTick: 21 });
+        const sql = m.calls().join('\n');
+        expect(sql).toContain('status = ?');
+        expect(sql).not.toContain("status = 'rejected'");
+        expect(m.paramCalls()[1][0]).toBe('rejected');
         expect(m.conn.commit).toHaveBeenCalled();
     });
 });
@@ -107,10 +112,10 @@ describe('ApprovalStore O2b — audit emit', () => {
     });
 
     it('approve emits human.approval_granted with hashed human DID after commit', async () => {
-        const m = makeMockPool([rows([{ status: 'pending', human_did: HUMAN_DID }]), [{}, {}]]);
+        const m = makeMockPool([rows([{ status: 'pending', human_did: HUMAN_DID, deadline_tick: 200 }]), [{}, {}]]);
         const chain = new AuditChain();
         const spy = vi.spyOn(chain, 'append');
-        await new ApprovalStore(m.pool, chain).approve({ gridName: 'g', approvalId: APPROVAL_ID, currentTick: 20 });
+        await new ApprovalStore(m.pool, chain).approve({ gridName: 'g', approvalId: APPROVAL_ID, humanDid: HUMAN_DID, currentTick: 20 });
         expect(spy).toHaveBeenCalledOnce();
         const [eventType, actorDid, payload] = spy.mock.calls[0];
         expect(eventType).toBe('human.approval_granted');
@@ -122,10 +127,10 @@ describe('ApprovalStore O2b — audit emit', () => {
     });
 
     it('reject emits human.approval_denied with hashed human DID after commit', async () => {
-        const m = makeMockPool([rows([{ status: 'pending', human_did: HUMAN_DID }]), [{}, {}]]);
+        const m = makeMockPool([rows([{ status: 'pending', human_did: HUMAN_DID, deadline_tick: 200 }]), [{}, {}]]);
         const chain = new AuditChain();
         const spy = vi.spyOn(chain, 'append');
-        await new ApprovalStore(m.pool, chain).reject({ gridName: 'g', approvalId: APPROVAL_ID, currentTick: 21 });
+        await new ApprovalStore(m.pool, chain).reject({ gridName: 'g', approvalId: APPROVAL_ID, humanDid: HUMAN_DID, currentTick: 21 });
         expect(spy).toHaveBeenCalledOnce();
         const [eventType, actorDid, payload] = spy.mock.calls[0];
         expect(eventType).toBe('human.approval_denied');
@@ -137,8 +142,8 @@ describe('ApprovalStore O2b — audit emit', () => {
     });
 
     it('approve does not emit when no audit is provided', async () => {
-        const m = makeMockPool([rows([{ status: 'pending', human_did: HUMAN_DID }]), [{}, {}]]);
-        await new ApprovalStore(m.pool).approve({ gridName: 'g', approvalId: APPROVAL_ID, currentTick: 20 });
+        const m = makeMockPool([rows([{ status: 'pending', human_did: HUMAN_DID, deadline_tick: 200 }]), [{}, {}]]);
+        await new ApprovalStore(m.pool).approve({ gridName: 'g', approvalId: APPROVAL_ID, humanDid: HUMAN_DID, currentTick: 20 });
         expect(m.conn.commit).toHaveBeenCalled();
         // No error = no-op without audit
     });

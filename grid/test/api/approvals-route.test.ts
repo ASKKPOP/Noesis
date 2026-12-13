@@ -372,7 +372,7 @@ describe('POST /api/v1/civic/approvals/:id/reject', () => {
             commit: vi.fn().mockResolvedValue(undefined),
             rollback: vi.fn().mockResolvedValue(undefined),
             release: vi.fn(),
-            query: vi.fn().mockResolvedValue([[{ status: 'pending', human_did: HUMAN_DID }], {}]),
+            query: vi.fn().mockResolvedValue([[{ status: 'pending', human_did: HUMAN_DID, deadline_tick: 100 }], {}]),
         };
         const pool = {
             query: vi.fn().mockResolvedValue([[{
