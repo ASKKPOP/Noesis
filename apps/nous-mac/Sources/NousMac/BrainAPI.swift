@@ -232,6 +232,14 @@ struct BrainAPI {
         _ = try? await request("/local/chat/stop", body: Data("{}".utf8), timeout: 5)
     }
 
+    func createWikiPages(_ pages: [WikiDraft]) async throws {
+        let body = try JSONEncoder().encode(["pages": pages])
+        let data = try await request("/local/wiki/create", body: body, timeout: 30)
+        guard try JSONDecoder().decode(JSON.self, from: data)["created"] == .number(Double(pages.count)) else {
+            throw BrainAPIError(message: "Could not confirm creation. Check Personal Wiki.")
+        }
+    }
+
     func discuss(_ text: String, history: [(human: Bool, text: String)]) async throws -> String {
         struct Answer: Decodable { let reply: String }
         let body = try ChatImages.body(text: text, history: history, images: [])

@@ -51,6 +51,11 @@ struct ConfigPane: View {
                 case .text: editor
                 }
             }
+            .discussionEdit(.pane(.config)) {
+                guard case .goal(let goal) = $0, mode == .settings, form != nil else { return false }
+                form?.shortTerm.append(goal)
+                return true
+            }
             .onAppear(perform: load)
             .onChange(of: path) { _, _ in load() }
             .onChange(of: text) { _, _ in note = nil }

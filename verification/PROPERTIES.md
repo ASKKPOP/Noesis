@@ -7,6 +7,8 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
 
 | ID | Property | TLA+ | Lean | Property test |
 |----|----------|------|------|---------------|
+| P-DISCAPPLY-01 | Only explicit Apply can consume a valid proposal from the latest reply once. Sending or resetting invalidates it. | verification/tla/DiscussApply.tla | verification/lean/Verification/DiscussApply.lean | apps/nous-mac/Tests/NousMacTests/DiscussApplyTests.swift |
+| P-DISCAPPLY-02 | Wiki creation inserts the whole valid batch of distinct fresh titles or leaves the wiki unchanged. | verification/tla/DiscussApply.tla | verification/lean/Verification/DiscussApply.lean | brain-rs/server/tests/local_properties.rs |
 | P-DISCUSS-01 | Only authorized discussion can call inference. Tools and ordinary chat state stay untouched. | verification/tla/Discussion.tla | verification/lean/Verification/Discussion.lean | brain-rs/server/tests/chat_properties.rs |
 | P-DISCUSS-02 | Only explicit use of a current valid reply can fill a Work draft. One turn may be pending. | verification/tla/Discussion.tla | verification/lean/Verification/Discussion.lean | apps/nous-mac/Tests/NousMacTests/DiscussionTests.swift |
 | P-DISCUSS-03 | Automatic guidance uses only public metadata. A Work summary requires opt-in. | verification/tla/Discussion.tla | verification/lean/Verification/Discussion.lean | apps/nous-mac/Tests/NousMacTests/DiscussionTopicTests.swift |

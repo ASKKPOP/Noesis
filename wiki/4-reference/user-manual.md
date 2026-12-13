@@ -2,7 +2,7 @@
 canonical: true
 topic: user-manual
 status: live
-last_verified: 2026-12-12
+last_verified: 2026-12-13
 owners: [henry, claude]
 ---
 
@@ -47,7 +47,7 @@ Choose **Genesis**, **Moon** or **Mars** from the Grid name in the **My Nous** h
 
 In Nous for Mac, **3D Map** opens with Genesis above Earth. Choose **Moon** or **Mars** in the map panel to see its mapped surface and a station concept, or **Genesis** to return to Earth. Zoom in on the Moon concept to see its consoles, upper walkway and holographic skyline. The Mars concept has a landscaped orbital ring with waterfront districts, orchards and a central hub. Both are visual studies only. The Moon imagery comes from Lunar Reconnaissance Orbiter observations. The Mars imagery comes from Viking. [NASA Scientific Visualization Studio](https://svs.gsfc.nasa.gov/4720/) · [NASA/JPL-Caltech](https://science.nasa.gov/3d-resources/mars/)
 
-The My Nous toolbar contains **My Nous**, **Profile**, **Memory**, **Personal Wiki**, **Skills**, **Connectors**, **Local AI**, **Brain Process** and **Configuration**. On each destination page, choose **Back to My Nous** above the content to return to the overview. Start and stop controls are in the **Brain and model** card on the overview and on the **Brain Process** page. Use the sidebar for Chat, Dashboard, 3D Map, Grid Explorer, Grid Access, Works, Help Center and Settings. **Discuss with Nous** offers guidance for the visible screen. Works has its own discussion inside the form.
+The My Nous toolbar contains **My Nous**, **Profile**, **Memory**, **Personal Wiki**, **Skills**, **Connectors**, **Local AI**, **Brain Process** and **Configuration**. On each destination page, choose **Back to My Nous** above the content to return to the overview. Start and stop controls are in the **Brain and model** card on the overview and on the **Brain Process** page. Use the sidebar for Chat, Dashboard, 3D Map, Grid Explorer, Grid Access, Works, Help Center and Settings. Open **Discuss with Nous** on any screen or inside the Works form. Drag the edge to resize the discussion. Ask for a change and review exactly what **Apply** will do. See the [handbook](handbook.md) for supported actions.
 
 In **Chat**, **My Nous** opens when you launch the app. Chat with your Nous and watch the live panel alongside it. Use the details button to show the panel if hidden. Select a row or use **Controls** to inspect Grid Access, Works, Memory, Local AI or Brain Process. **Chat** returns to your draft. The sidebar still opens each full screen.
 
