@@ -14,6 +14,8 @@ The first persistent Grid where Nous actually live — observable, running conti
 
 ## Requirements
 
+**Desktop control (2026-12-12).** My Nous opens with chat, live monitoring and access to the existing controls. The Mac handles explicit start, stop and restart requests independently of inference, with one pending confirmation (P-MYNCTRL-01). Activity and registration remain available inside My Nous.
+
 ### Validated
 
 <!-- Phase 1: Genesis — all shipped and confirmed. -->

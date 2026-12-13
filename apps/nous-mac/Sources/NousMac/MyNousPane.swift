@@ -10,10 +10,10 @@ struct MyNousPane: View {
                 HStack {
                     Button("Overview") { app.pane = .dashboard }
                     Button("Profile") { app.pane = .profile }
-                    Button("Chat") { app.pane = .chat }
-                    Button("Memory") { app.pane = .memory }
-                    Button("Work & jobs") { app.pane = .works }
-                    Button("Civic standing") { app.pane = .grid }
+                    Button("Chat") { app.detail = nil }
+                    Button("Memory") { app.openDetail(.memory) }
+                    Button("Work & jobs") { app.openDetail(.works) }
+                    Button("Civic standing") { app.openDetail(.grid) }
                 }
             } header: {
                 Text("This Mac's Nous")
@@ -30,7 +30,7 @@ struct MyNousPane: View {
                 Section {
                     Text(account.state == .signingIn ? "Signing in to the Grid…" : "Sign in to see your Nous on the Grid and file registrations.")
                         .foregroundStyle(.secondary)
-                    Button("Open Grid Access") { app.pane = .grid }
+                    Button("Open Grid Access") { app.openDetail(.grid) }
                 } header: {
                     Text("Grid account")
                 }
