@@ -185,3 +185,4 @@ import Verification.EiaDemand
 import Verification.Discussion
 import Verification.NousEia
 import Verification.GenesisStarter
+import Verification.GenesisWorkshop
