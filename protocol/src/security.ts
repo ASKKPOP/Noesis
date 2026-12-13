@@ -33,6 +33,7 @@ export interface EncryptionConfig {
     algorithm: 'x25519-xsalsa20-poly1305' | 'aes-256-gcm' | 'chacha20-poly1305';
     keyRotationInterval: number;  // ms
     forwardSecrecy: boolean;
+    maxPreviousKeys?: number;
 }
 
 export interface Permission {
@@ -88,18 +89,44 @@ export interface ThreatIntel {
 
 export class E2EEncryption {
     private keys = new Map<string, CryptoKeyPair>();
+    private previousKeys = new Map<string, CryptoKeyPair[]>();
     private sharedSecrets = new Map<string, Uint8Array>();
     private config: EncryptionConfig;
+    private rotationTimer?: ReturnType<typeof setInterval>;
+    private rotationListeners: Array<(identityId: string, keyPair: CryptoKeyPair) => void> = [];
 
     constructor(config?: Partial<EncryptionConfig>) {
         this.config = {
             algorithm: config?.algorithm || 'aes-256-gcm',
             keyRotationInterval: config?.keyRotationInterval || 24 * 60 * 60 * 1000,  // 24h
-            forwardSecrecy: config?.forwardSecrecy ?? true
+            forwardSecrecy: config?.forwardSecrecy ?? true,
+            maxPreviousKeys: Math.max(1, config?.maxPreviousKeys ?? 2),
         };
 
-        // Rotacionar chaves periodicamente
-        setInterval(() => this.rotateKeys(), this.config.keyRotationInterval);
+        // Rotacionar chaves periodicamente sem bloquear o encerramento do processo
+        this.rotationTimer = setInterval(() => {
+            void this.rotateKeys();
+        }, this.config.keyRotationInterval);
+        this.rotationTimer.unref?.();
+    }
+
+    destroy(): void {
+        if (this.rotationTimer) {
+            clearInterval(this.rotationTimer);
+            this.rotationTimer = undefined;
+        }
+        this.sharedSecrets.clear();
+    }
+
+    onKeyRotated(listener: (identityId: string, keyPair: CryptoKeyPair) => void): void {
+        this.rotationListeners.push(listener);
+    }
+
+    async getPublicKeyRaw(identityId: string): Promise<Uint8Array | undefined> {
+        const pair = this.keys.get(identityId);
+        if (!pair) return undefined;
+        const exported = await crypto.subtle.exportKey('raw', pair.publicKey);
+        return new Uint8Array(exported);
     }
 
     /**
@@ -131,7 +158,17 @@ export class E2EEncryption {
             throw new Error('Key pair not found');
         }
 
-        // Importar chave pública do outro
+        const key = await this.deriveKeyWithPrivateKey(myKeyPair.privateKey, theirPublicKey);
+        const cacheKey = `${myId}:${Buffer.from(theirPublicKey).toString('hex')}`;
+        this.sharedSecrets.set(cacheKey, key);
+
+        return key;
+    }
+
+    private async deriveKeyWithPrivateKey(
+        privateKey: webcrypto.CryptoKey,
+        theirPublicKey: Uint8Array
+    ): Promise<Uint8Array> {
         const theirKey = await crypto.subtle.importKey(
             'raw',
             theirPublicKey,
@@ -140,25 +177,16 @@ export class E2EEncryption {
             []
         );
 
-        // Derivar segredo
         const sharedSecret = await crypto.subtle.deriveBits(
             {
                 name: 'X25519',
                 public: theirKey
             },
-            myKeyPair.privateKey,
+            privateKey,
             256
         );
 
-        const secret = new Uint8Array(sharedSecret);
-        
-        // Derivar chave de criptografia
-        const key = await this.deriveEncryptionKey(secret);
-        
-        const cacheKey = `${myId}:${Buffer.from(theirPublicKey).toString('hex')}`;
-        this.sharedSecrets.set(cacheKey, key);
-
-        return key;
+        return this.deriveEncryptionKey(new Uint8Array(sharedSecret));
     }
 
     /**
@@ -201,27 +229,46 @@ export class E2EEncryption {
         senderPublicKey: Uint8Array,
         recipientId: string
     ): Promise<string> {
-        const key = await this.deriveSharedSecret(recipientId, senderPublicKey);
-        
-        let plaintext: Uint8Array;
-        
-        if (this.config.algorithm === 'aes-256-gcm') {
-            const decipher = createDecipheriv(
-                'aes-256-gcm',
-                key.slice(0, 32),
-                nonce
-            );
-            const authTag = ciphertext.slice(-16);
-            decipher.setAuthTag(authTag);
-            const encrypted = ciphertext.slice(0, -16);
-            plaintext = new Uint8Array(Buffer.concat([
-                decipher.update(encrypted),
-                decipher.final()
-            ]));
-        } else {
+        if (this.config.algorithm !== 'aes-256-gcm') {
             throw new Error(`Unsupported encryption algorithm: ${this.config.algorithm}`);
         }
+        if (ciphertext.byteLength < 16) {
+            throw new Error('Ciphertext too short');
+        }
 
+        const primaryKey = await this.deriveSharedSecret(recipientId, senderPublicKey);
+        try {
+            return this.decryptAesGcm(ciphertext, nonce, primaryKey);
+        } catch (primaryErr) {
+            const history = this.previousKeys.get(recipientId) || [];
+            for (let i = history.length - 1; i >= 0; i--) {
+                try {
+                    const fallbackKey = await this.deriveKeyWithPrivateKey(
+                        history[i].privateKey,
+                        senderPublicKey
+                    );
+                    return this.decryptAesGcm(ciphertext, nonce, fallbackKey);
+                } catch {
+                    // Continue trying remaining retained keys within the bounded window.
+                }
+            }
+            throw primaryErr;
+        }
+    }
+
+    private decryptAesGcm(ciphertext: Uint8Array, nonce: Uint8Array, key: Uint8Array): string {
+        const decipher = createDecipheriv(
+            'aes-256-gcm',
+            key.slice(0, 32),
+            nonce
+        );
+        const authTag = ciphertext.slice(-16);
+        decipher.setAuthTag(authTag);
+        const encrypted = ciphertext.slice(0, -16);
+        const plaintext = new Uint8Array(Buffer.concat([
+            decipher.update(encrypted),
+            decipher.final()
+        ]));
         return new TextDecoder().decode(plaintext);
     }
 
@@ -259,13 +306,29 @@ export class E2EEncryption {
         return result;
     }
 
-    private rotateKeys(): void {
-        // Implementar rotação de chaves
-        console.log('[security] Rotating encryption keys...');
-        
+    async rotateKeys(): Promise<void> {
+        const entries = Array.from(this.keys.entries());
+        const maxWindow = Math.max(1, this.config.maxPreviousKeys ?? 2);
+
         if (this.config.forwardSecrecy) {
-            // Limpar segredos antigos
             this.sharedSecrets.clear();
+        }
+
+        for (const [identityId, currentPair] of entries) {
+            const history = this.previousKeys.get(identityId) || [];
+            history.push(currentPair);
+            this.previousKeys.set(identityId, history.slice(-maxWindow));
+
+            const freshPair = await crypto.subtle.generateKey(
+                { name: 'X25519' },
+                true,
+                ['deriveBits']
+            ) as CryptoKeyPair;
+            this.keys.set(identityId, freshPair);
+
+            for (const listener of this.rotationListeners) {
+                listener(identityId, freshPair);
+            }
         }
     }
 }
@@ -703,31 +766,77 @@ export class ContentSanitizer {
     sanitize(input: string): string {
         let sanitized = input;
 
-        // Remover scripts e eventos
-        sanitized = sanitized.replace(/<script[^>]*>.*?<\/script>/gi, '');
-        sanitized = sanitized.replace(/on\w+\s*=\s*["'][^"']*["']/gi, '');
-        sanitized = sanitized.replace(/javascript:/gi, '');
+        // Remover blocos <script> multiline/aninhados e tags <script> residuais
+        let prev = '';
+        while (prev !== sanitized) {
+            prev = sanitized;
+            sanitized = sanitized.replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, '');
+        }
+        sanitized = sanitized.replace(/<\/?script\b[^>]*>/gi, '');
+        sanitized = sanitized.replace(/\bon\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
 
-        // Validar links
-        sanitized = sanitized.replace(/href=["']([^"']*)["']/gi, (match, url) => {
+        // Validar links antes de remover esquemas residuais para substituir href="javascript:..." por href="#"
+        sanitized = sanitized.replace(/href\s*=\s*(["'])([^"']*)\1/gi, (match, _quote: string, url: string) => {
+            const trimmed = url.trim();
             try {
-                const parsed = new URL(url);
-                if (this.allowedSchemes.has(parsed.protocol.slice(0, -1))) {
+                const parsed = new URL(trimmed);
+                if (this.allowedSchemes.has(parsed.protocol.slice(0, -1).toLowerCase())) {
                     return match;
                 }
             } catch {
-                // URL relativa - permitir
-                return match;
+                // Permitir apenas URLs relativas sem esquema
+                if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed)) {
+                    return match;
+                }
             }
             return 'href="#"';
         });
 
-        // Limitar tamanho
+        sanitized = sanitized.replace(/javascript\s*:/gi, '');
+
+        // Limitar tamanho por valor string
         if (sanitized.length > 10000) {
             sanitized = sanitized.slice(0, 10000) + '... [truncated]';
         }
 
         return sanitized;
+    }
+
+    /**
+     * Sanitizar recursivamente valores string preservando a estrutura JSON
+     */
+    sanitizeValue<T>(value: T): T {
+        return this.sanitizeNode(value, 0, new WeakSet<object>()) as T;
+    }
+
+    private sanitizeNode(value: unknown, depth: number, seen: WeakSet<object>): unknown {
+        if (typeof value === 'string') {
+            return this.sanitize(value);
+        }
+        if (value === null || value === undefined || typeof value !== 'object') {
+            return value;
+        }
+        if (value instanceof Uint8Array) {
+            return value;
+        }
+        if (depth >= 32 || seen.has(value)) {
+            return null;
+        }
+        seen.add(value);
+        if (Array.isArray(value)) {
+            const out = value.map((item) => this.sanitizeNode(item, depth + 1, seen));
+            seen.delete(value);
+            return out;
+        }
+        const out: Record<string, unknown> = {};
+        for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+            if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
+                continue;
+            }
+            out[key] = this.sanitizeNode(entry, depth + 1, seen);
+        }
+        seen.delete(value);
+        return out;
     }
 
     /**
@@ -784,6 +893,13 @@ export class SecurityManager {
         const config = hasIdentity ? undefined : identityOrConfig;
 
         this.encryption = new E2EEncryption(config?.encryption);
+        this.encryption.onKeyRotated((identityId, keyPair) => {
+            if (identityId === this.localEncryptionId) {
+                void crypto.subtle.exportKey('raw', keyPair.publicKey).then((exported) => {
+                    this.localEncryptionPublicKey = new Uint8Array(exported);
+                });
+            }
+        });
         this.permissions = new PermissionManager();
         this.audit = new AuditLogger();
         this.threats = new ThreatDetector();
@@ -796,6 +912,10 @@ export class SecurityManager {
         }
     }
 
+    destroy(): void {
+        this.encryption.destroy();
+    }
+
     /**
      * Pipeline completo de segurança para mensagem
      */
@@ -804,12 +924,15 @@ export class SecurityManager {
         reason?: string;
         sanitized?: SwpEnvelope;
     }> {
-        // 1. Verificar ameaças
+        // 1. Verificar ameaças (bloquear tanto 'high' quanto 'critical')
         const threatCheck = this.threats.analyzeEnvelope(envelope);
-        if (threatCheck.threat && threatCheck.severity === 'critical') {
+        if (
+            threatCheck.threat &&
+            (threatCheck.severity === 'high' || threatCheck.severity === 'critical')
+        ) {
             await this.audit.log({
                 type: 'violation',
-                severity: 'critical',
+                severity: threatCheck.severity === 'critical' ? 'critical' : 'error',
                 actor: envelope.from.did,
                 resource: 'network',
                 action: 'receive',
@@ -819,13 +942,10 @@ export class SecurityManager {
             return { allowed: false, reason: threatCheck.reason };
         }
 
-        // 2. Sanitizar conteúdo
-        const sanitizedBody = this.sanitizer.sanitize(
-            JSON.stringify(envelope.body)
-        );
+        // 2. Sanitizar valores folha preservando a estrutura JSON
         const sanitized: SwpEnvelope = {
             ...envelope,
-            body: JSON.parse(sanitizedBody)
+            body: this.sanitizer.sanitizeValue(envelope.body)
         };
 
         // 3. Auditar

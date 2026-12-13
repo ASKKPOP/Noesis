@@ -103,13 +103,27 @@ describe('Persona IntegrationEngine routing', () => {
         );
     });
 
-    it('applies explicit persona.preference.update messages', async () => {
+    it('applies explicit persona.preference.update messages from vault owner and blocks foreign DIDs', async () => {
         const vault = await persona.createVault({ name: 'Preference Vault' });
+
+        await (integration as any).handlePersonaEnvelope('room_pref', {
+            id: 'env_pref_spoof',
+            t: 'persona.preference.update',
+            from: { did: 'did:key:remote-pref', name: 'remote' },
+            ts: Date.now(),
+            body: {
+                vault_id: vault.id,
+                key: 'hijacked_theme',
+                value: 'evil',
+                domain: 'preferences',
+                confidence: 1,
+            },
+        });
 
         await (integration as any).handlePersonaEnvelope('room_pref', {
             id: 'env_pref',
             t: 'persona.preference.update',
-            from: { did: 'did:key:remote-pref', name: 'remote' },
+            from: { did: identity.did, name: 'owner-replica' },
             ts: Date.now(),
             body: {
                 vault_id: vault.id,
@@ -127,6 +141,7 @@ describe('Persona IntegrationEngine routing', () => {
             limit: 10,
         });
         expect(prefs.nodes.some((node) => node.title === 'theme')).toBe(true);
+        expect(prefs.nodes.some((node) => node.title === 'hijacked_theme')).toBe(false);
     });
 
     it('triggers snapshot repair when persona.sync.ack requests snapshot and has vault_id', async () => {
