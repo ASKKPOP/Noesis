@@ -61,6 +61,10 @@ The 27 dashboard unit tests and the SC#5 Playwright test that were quarantined w
 
 Not in CI: ESLint (no config file exists yet), brain `mypy` (212 errors on 2026-11-23) and the nightly rig bench (scheduled separately in `nightly-rig-bench.yml`).
 
+## Production public and Immigration smoke
+
+Run `node scripts/smoke/prod-smoke.mjs` after a production release. Inside routes must respond with HTTP 401 and `immigration_required` to anonymous requests. Public routes still check their response shape where applicable. Signed-in response shape and writes require an approved browser fixture or isolated integration tests. The smoke accepts no credentials. If production returns HTTP 429, allow the response’s Retry-After window to pass before repeating the suite.
+
 ## Why gates, not policy text
 
 Each gate exists because the rule it guards is load-bearing and easy to violate silently. The pattern: a philosophy commitment (sovereignty, zero custody, plaintext-never, Nous-only governance, zero-diff audit) becomes a grep/AST check that fails the build, so the invariant survives refactors and new contributors. New audit events, routes, and intervals must satisfy their gate **in the same commit** that introduces them.

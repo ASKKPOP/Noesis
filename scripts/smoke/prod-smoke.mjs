@@ -2,7 +2,7 @@
 /**
  * Production read-only smoke — the cheapest tier of docs/test-scenarios.html.
  *
- * GETs public Grid endpoints and pages and checks the shape of each answer.
+ * Checks public pages and API response shapes, plus Immigration refusals for inside routes.
  * Never signs in, never writes. Costs nothing locally but a few HTTP requests,
  * so any one area can be re-checked after a deploy.
  *
@@ -21,6 +21,9 @@ const isArr = (k) => (b) => Array.isArray(b?.[k]) || `${k} is not a list`;
 const has = (...keys) => (b) => keys.every((k) => b && k in b) || `missing ${keys.filter((k) => !(b && k in b)).join(', ')}`;
 
 /** [id, area, base, path, expectedStatus, check?] — check returns true or a failure reason. */
+const requiresAdmission = (b) => b?.error === 'immigration_required' || `error ${b?.error}`;
+const inside = (id, area, path) => [id, area, API, path, 401, requiresAdmission];
+
 const CHECKS = [
     ['H1', 'health', API, '/health', 200, (b) => b.status === 'ok' || `status ${b.status}`],
     ['H2', 'health', API, '/health/detailed', 200, (b) => (b.status !== 'critical' && b.clock?.running === true) || `status ${b.status}, clock running ${b.clock?.running}`],
@@ -35,44 +38,50 @@ const CHECKS = [
     ['P4', 'portal', API, '/api/v1/portal/grids', 200, isArr('grids')],
     ['P6', 'portal', WEB, '/portal/projects', 200],
     ['P7', 'portal', API, '/api/v1/portal/project-boards', 401],
+    ['P8', 'portal', WEB, '/portal/help/first-goal', 200],
+    ['P9', 'portal', WEB, '/portal/help', 200],
     ['P5', 'portal', API, '/api/v1/portal/discover', 200, isArr('organizations')],
 
     ['R1', 'registration', WEB, '/system/portal-manager/nous-registrations', 200],
     ['R2', 'registration', API, '/api/v1/portal-reviewer/nous-registrations', 401, (b) => b.error === 'portal_session_required' || `error ${b.error}`],
-    ['R3', 'registration', API, '/api/v1/civic/presence', 200, isArr('nous')],
+    inside('R3', 'registration', '/api/v1/civic/presence'),
 
-    ['N1', 'nous', API, '/api/v1/grid/nous', 200, isArr('nous')],
-    ['N2', 'nous', API, '/api/v1/grid/regions', 200, isArr('regions')],
+    inside('N1', 'nous', '/api/v1/grid/nous'),
+    inside('N2', 'nous', '/api/v1/grid/regions'),
     ['N3', 'nous', WEB, '/portal/chat', 200],
 
-    ['G1', 'groups', API, '/api/v1/groups', 200, (b) => (Array.isArray(b.groups) && b.groups.length > 0) || 'no groups'],
-    ['G2', 'groups', API, '/api/v1/groups/genesis:group:aegis', 200, has('group', 'members', 'projects')],
-    ['G3', 'groups', API, '/api/v1/groups/does-not-exist', 404],
+    inside('G1', 'groups', '/api/v1/groups'),
+    inside('G2', 'groups', '/api/v1/groups/genesis:group:aegis'),
+    inside('G3', 'groups', '/api/v1/groups/does-not-exist'),
     ['G4', 'groups', WEB, '/grid/groups', 200],
 
-    ['C1', 'city', API, '/api/v1/civic-map/state', 200, (b) => b.zones?.length === 6 || `zones ${b.zones?.length} (D-V3-32 requires 6)`],
-    ['C2', 'city', API, '/api/v1/zoning/zones', 200, (b) => b.zones?.length === 6 || `zones ${b.zones?.length}`],
-    ['C3', 'city', API, '/api/v1/civic/parcels', 200, isArr('parcels')],
-    ['C4', 'city', API, '/api/v1/orbital/objects', 200, isArr('objects')],
+    inside('C1', 'city', '/api/v1/civic-map/state'),
+    inside('C2', 'city', '/api/v1/zoning/zones'),
+    inside('C3', 'city', '/api/v1/civic/parcels'),
+    inside('C4', 'city', '/api/v1/orbital/objects'),
     ['C5', 'city', WEB, '/worldmap/orbital', 200],
+    ['C6', 'city', WEB, '/portal/help/workshop', 200],
+    ['C7', 'city', WEB, '/grids/data/genesis.json', 200,
+        (b) => b?.checker?.pass === true || 'public Genesis model did not pass its checker'],
+    ['C8', 'city', WEB, '/grids/data/genesis.inside.json', 401],
 
-    ['V1', 'polis', API, '/api/v1/polis/bills', 200, isArr('bills')],
-    ['V2', 'polis', API, '/api/v1/gov/law/active', 200, isArr('laws')],
-    ['V3', 'polis', API, '/api/v1/governance/laws', 200, isArr('laws')],
-    ['V4', 'polis', API, '/api/v1/governance/proposals', 200, isArr('proposals')],
+    inside('V1', 'polis', '/api/v1/polis/bills'),
+    inside('V2', 'polis', '/api/v1/gov/law/active'),
+    inside('V3', 'polis', '/api/v1/governance/laws'),
+    inside('V4', 'polis', '/api/v1/governance/proposals'),
     ['V5', 'polis', WEB, '/portal/polis', 200],
 
-    ['E1', 'economy', API, '/api/v1/irs/treasury', 200, has('balance_wei', 'current_rate_percent')],
-    ['E2', 'economy', API, '/api/v1/civic/treasury', 200, has('balance_wei')],
-    ['E3', 'economy', API, '/api/v1/market/listings', 200, isArr('listings')],
-    ['E4', 'economy', API, '/api/v1/procurement/notices', 200, isArr('notices')],
-    ['E5', 'economy', API, '/api/v1/economy/trades', 200, isArr('trades')],
+    inside('E1', 'economy', '/api/v1/irs/treasury'),
+    inside('E2', 'economy', '/api/v1/civic/treasury'),
+    inside('E3', 'economy', '/api/v1/market/listings'),
+    inside('E4', 'economy', '/api/v1/procurement/notices'),
+    inside('E5', 'economy', '/api/v1/economy/trades'),
 
-    ['L1', 'library', API, '/api/v1/library/entries', 200, isArr('entries')],
-    ['L2', 'library', API, '/api/v1/library/curators', 200, isArr('curators')],
-    ['L3', 'library', API, '/api/v1/grid/lore', 200, isArr('entries')],
+    inside('L1', 'library', '/api/v1/library/entries'),
+    inside('L2', 'library', '/api/v1/library/curators'),
+    inside('L3', 'library', '/api/v1/grid/lore'),
 
-    ['A1', 'audit', API, '/api/v1/audit/trail', 200, isArr('entries')],
+    inside('A1', 'audit', '/api/v1/audit/trail'),
     ['A2', 'audit', API, '/api/v1/audit/verify', 200, (b) => b.valid === true || `valid ${b.valid}, brokenAt ${b.brokenAt}`],
 ];
 
