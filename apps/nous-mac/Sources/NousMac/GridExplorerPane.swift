@@ -121,8 +121,15 @@ private struct GridSectionContent: View {
     }
 }
 
-private struct GridZoneMap: View {
+struct GridZoneMap: View {
     let zones: [JSON]
+
+    static func outline(_ points: [CGPoint]) -> Path {
+        var path = Path()
+        path.addLines(points)
+        path.closeSubpath()
+        return path
+    }
 
     var body: some View {
         Canvas { context, size in
@@ -133,11 +140,8 @@ private struct GridZoneMap: View {
                     guard xy.count == 2, xy.allSatisfy(\.isFinite) else { return nil }
                     return CGPoint(x: xy[0] * scale, y: xy[1] * scale)
                 }
-                guard let first = points.first, points.count >= 3 else { continue }
-                var path = Path()
-                path.move(to: first)
-                path.addLines(Array(points.dropFirst()))
-                path.closeSubpath()
+                guard points.count >= 3 else { continue }
+                let path = Self.outline(points)
                 context.fill(path, with: .color(.accentColor.opacity(0.15)))
                 context.stroke(path, with: .color(.accentColor.opacity(0.65)))
                 if case .number(let x) = zone["labelX"], case .number(let y) = zone["labelY"] {
