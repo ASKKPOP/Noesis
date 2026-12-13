@@ -60,7 +60,7 @@ export default function GridStationModel({ grid = 'genesis' }: { grid?: string }
                     key={snap.viewKey /* the inside opened or closed: the viewer reloads and reads (or loses) the inside file */}
                     ref={frameRef}
                     title={`Grid ${id}: 3D view of the station as built`}
-                    src={`${GRIDS_BASE}/?grid=${id}&embed=1`}
+                    src={`${GRIDS_BASE}/?grid=${id}&embed=1${app ? '&app=1' : ''}`}
                     onLoad={store.viewerLoaded}
                     style={{ ...S.frame, visibility: bevyOn ? 'hidden' : 'visible' }}
                     data-testid="grid-frame"

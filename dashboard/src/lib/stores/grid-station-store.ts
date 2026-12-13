@@ -25,7 +25,7 @@ import {
 import { parseCrewModel, type CrewModel } from '@/components/worldmap/crew-layout';
 import { bevyShown, INITIAL_OUTSIDE, outsideStep, type OutsideEvent, type OutsideState } from '@/components/worldmap/crew-view';
 import { isSuperseded, mountCrewBevy, rendererChoice, type CameraPreset, type CrewHandle } from '@/components/worldmap/orbital-bevy';
-import { gridTarget, type CrewGrid } from '@/components/worldmap/crew-grids';
+import { gridLabel, gridTarget, type CrewGrid } from '@/components/worldmap/crew-grids';
 import { keyDir, mapOwnsKey, panDrag, PanHold, realClock, type PanDir, type Schedule } from '@/components/worldmap/map-pan';
 import { acceptsBoardIntent, BOARD_ROOM } from '@/components/worldmap/board-intent';
 import { insideOpen, INITIAL_BORDER, roomsOpen, type BorderState } from '@/components/worldmap/border-state';
@@ -52,8 +52,8 @@ export type ViewQuality = 'high' | 'light';
 export type MountCrew = (host: HTMLElement, modelJson: string, onPick: (id: string | null) => void, onFatal: (why: string) => void, onGrid: (name: CrewGrid) => void) => Promise<CrewHandle>;
 
 export class GridStationStore {
-    // the first stop is the arrival dock and its Immigration Center (D-V3-48)
-    private snap: GridStationSnapshot = { load: { kind: 'loading' }, map: INITIAL_MAP_STATE, sales: null, occupants: null, outside: INITIAL_OUTSIDE, camera: 'dock', labels: true, quality: storedQuality(), grid: 'genesis', border: INITIAL_BORDER, rooms: [], inside: 'closed', viewKey: 0 };
+    // The desktop starts above Earth. The browser starts at the Immigration Center.
+    private snap: GridStationSnapshot = { load: { kind: 'loading' }, map: INITIAL_MAP_STATE, sales: null, occupants: null, outside: INITIAL_OUTSIDE, camera: inApp() ? 'earth' : 'dock', labels: true, quality: storedQuality(), grid: 'genesis', border: INITIAL_BORDER, rooms: [], inside: 'closed', viewKey: 0 };
     private readonly listeners = new Set<() => void>();
     private started = false;
     private frame: Window | null = null;
@@ -84,7 +84,6 @@ export class GridStationStore {
         /** The clock of the arrows' hold-to-repeat (map-pan.ts). */
         schedule: Schedule = realClock,
     ) {
-        if (inApp()) this.snap.camera = 'overview';
         this.border = border ?? new BorderStore(gridOrigin, fetchFn);
         this.hold = new PanHold(this.pan, schedule);
     }
@@ -138,9 +137,9 @@ export class GridStationStore {
         this.step({ type: 'detached' });
     };
 
-    /** Native Genesis views use the crew renderer. The dock, other-wing presets and forming Grids use Bevy's navigation. */
+    /** Whether Bevy draws the outside. The Mac embed uses the crew viewer. */
     showsBevy(s: GridStationSnapshot): boolean {
-        return bevyShown(s.outside) && (!inApp() || s.grid !== 'genesis' || s.camera === 'dock' || s.camera.startsWith('wing:'));
+        return bevyShown(s.outside);
     }
 
     /** Ease Bevy's camera to a preset (the viewer's Overview, Along the spine, With Earth, Close to wing A; Bevy's own arrival dock and the other wings). */
@@ -158,8 +157,12 @@ export class GridStationStore {
     goToGrid = (name: unknown): void => {
         const g = gridTarget(name);
         if (g === null) return;
-        if (g === 'genesis') { this.cameraPreset('overview'); return; }
-        this.handle?.grid(g);
+        if (g === 'genesis') { this.cameraPreset(inApp() ? 'earth' : 'overview'); return; }
+        if (inApp()) {
+            pressViewer(this.frame, 'gCam', gridLabel(g));
+        } else {
+            this.handle?.grid(g);
+        }
         this.set({ grid: g });
     };
 
@@ -220,6 +223,11 @@ export class GridStationStore {
             }) | null;
             const lines = viewer?.__gridScene?.traffic?.trafficLines;
             if (lines) lines.visible = false;
+            if (this.snap.grid === 'genesis') {
+                pressViewer(this.frame, 'gCam', cameraLabel(this.snap.camera, this.crew?.wings[0]?.id));
+            } else {
+                pressViewer(this.frame, 'gCam', gridLabel(this.snap.grid));
+            }
         }
         this.syncViewerLabels(this.snap.labels);
     };
@@ -341,7 +349,10 @@ export class GridStationStore {
 
     private tryMount(): void {
         const host = this.host;
-        if (!host || !this.crew || this.handle || this.mounting === host || this.snap.outside.renderer === 'three') return;
+        if (!host || this.snap.outside.renderer === 'three') return;
+        // WKWebView terminates the Bevy renderer for exceeding its memory limit.
+        if (inApp()) { this.fail('Nous for Mac uses the crew viewer'); return; }
+        if (!this.crew || this.handle || this.mounting === host) return;
         if (typeof window !== 'undefined' && rendererChoice(window.location.search) === 'three') { this.fail('?renderer=three'); return; }
         this.mounting = host;
         this.mountFn(host, JSON.stringify(this.crew), (id) => this.step({ type: 'pick', id }), (why) => {

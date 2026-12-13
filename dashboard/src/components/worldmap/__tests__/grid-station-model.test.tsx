@@ -1,3 +1,4 @@
+import fc from 'fast-check';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resetGridStationStores } from '@/lib/stores/grid-station-store';
@@ -404,10 +405,45 @@ describe('GridStationModel — the side panel, as in the Nous app (D-APP-11)', (
             });
             d.getElementById(box)!.appendChild(b);
         });
-        add('gCam', ['Overview', 'Along the spine', 'With Earth', 'Close to wing A']);
+        add('gCam', ['Overview', 'Along the spine', 'With Earth', 'Close to wing A', 'Moon', 'Mars']);
         add('gView', ['Labels', 'High quality', 'Light']);
         return { pressed };
     }
+
+    it('P-APPMAP-05 keeps the Mac map in Three.js and selects Earth, Moon and Mars', async () => {
+        mockFetch(data);
+        const oldURL = window.location.href;
+        window.history.replaceState(null, '', '/worldmap/orbital?app=1&renderer=bevy');
+        const send = vi.fn<(message: string) => void>();
+        vi.stubGlobal('webkit', { messageHandlers: { nous: { postMessage: send } } });
+        type BridgeWindow = Window & { __nousMap?: { command(command: unknown): void } };
+        try {
+            render(<GridStationModel />);
+            await waitFor(() => expect(JSON.parse(send.mock.lastCall![0]).load).toBe('ok'));
+            expect(frame().getAttribute('src')).toBe('/grids/?grid=genesis&embed=1&app=1');
+            const { pressed } = viewerPanel();
+            fireEvent.load(frame());
+            expect(pressed).toEqual(['With Earth']);
+            const status = () => JSON.parse(send.mock.lastCall![0]);
+            expect(status().renderer).toBe('three');
+            expect(status().camera).toBe('earth');
+            expect(status().grids.map((g: { id: string }) => g.id)).toEqual(['genesis', 'moon', 'mars']);
+            const bridge = (window as BridgeWindow).__nousMap!;
+            const seed = Number(process.env.PBT_SEED ?? 20261212);
+            const numRuns = 1000;
+            console.info(`[P-APPMAP-05] seed=${seed} runs=${numRuns}`);
+            fc.assert(fc.property(fc.array(fc.constantFrom('genesis', 'moon', 'mars'), { minLength: 1, maxLength: 8 }), (actions) => {
+                for (const id of actions) {
+                    act(() => bridge.command({ do: 'grid', id }));
+                    expect(pressed.at(-1)).toBe({ genesis: 'With Earth', moon: 'Moon', mars: 'Mars' }[id]);
+                    expect(status().aim).toBe(id);
+                    expect(status().renderer).toBe('three');
+                }
+            }), { seed, numRuns });
+        } finally {
+            window.history.replaceState(null, '', oldURL);
+        }
+    });
 
     it('has the app panel\'s sections in the app\'s order, and nothing under the map', async () => {
         mockFetch(data);

@@ -81,4 +81,22 @@ def guide (site : Nat × Nat × Nat) (guidePath : Nat) : (Nat × Nat × Nat) × 
 /-- P-APPMAP-03: the guide map never leaves the site the map is on. -/
 theorem appmap_03_guide_same_site (site : Nat × Nat × Nat) (p : Nat) : (guide site p).1 = site := rfl
 
+/-- P-APPMAP-05: Genesis opens on Earth, and the desktop routes forming Grids to their own views. -/
+inductive DesktopGrid where
+  | genesis | moon | mars
+
+inductive DesktopView where
+  | overview | spine | earth | wing | moon | mars
+
+def desktopView (grid : DesktopGrid) (genesisCamera : DesktopView) : DesktopView :=
+  match grid with
+  | .genesis => genesisCamera
+  | .moon => .moon
+  | .mars => .mars
+
+theorem appmap_05_earth : desktopView .genesis .earth = .earth := rfl
+
+theorem appmap_05_forming (camera : DesktopView) :
+    desktopView .moon camera = .moon ∧ desktopView .mars camera = .mars := ⟨rfl, rfl⟩
+
 end AppMap
