@@ -16,11 +16,15 @@ owners: [henry, claude]
 flowchart LR
   BOOT[Grid boot · main.ts] --> MR[MigrationRunner]
   MR --> APPLY{unapplied<br/>migrations?}
-  APPLY -- yes --> RUN[run in order<br/>v1 → v110]
+  APPLY -- yes --> RUN[run in order<br/>v1 → v111]
   RUN --> DB[(MySQL · shared world state)]
   APPLY -- no --> DB
   BRAIN[Brain · per-Nous] --> SQLITE[(SQLite · private memory)]
 ```
+
+## Nous EIA research grants (111)
+
+Existing schedules keep the saved-data review mode. Owners can enable EIA research for a currently paired Nous. The schedule stores the mode and grant ID. Each submission must match the current project head, grant and due time under the board lock. A pause or mode change invalidates an earlier grant. The append, weekly result and deadline share one transaction. Roll back the application before considering a schema rollback.
 
 ## Weekly project reviews (110)
 
@@ -36,7 +40,7 @@ Run `bash grid/scripts/test-project-boards-mysql.sh` with protocol built. It cre
 
 `MIGRATIONS` is an ordered array of `{ name, up, down }` entries. On boot, `main.ts` connects to MySQL and the `MigrationRunner` applies any not-yet-applied migrations in order. **A deploy that restarts the Grid therefore migrates the DB** — schema changes ship with the container, with brief downtime as the new Grid boots.
 
-There are **91 migrations** today (latest = `governance_exact_ids`, v91). Representative recent ones: `marketplace_listings_bids_escrow`, `civic_treasury_seed_irs_config`, `create_civic_parcels`, `create_civic_blueprints`, `orbital_objects_add_level`, `money_columns_bios_ousia_to_wei`.
+The current migration is `project_board_research_mode` (111). Representative recent ones: `marketplace_listings_bids_escrow`, `civic_treasury_seed_irs_config`, `create_civic_parcels`, `create_civic_blueprints`, `orbital_objects_add_level`, `money_columns_bios_ousia_to_wei`.
 
 **v73 (`money_columns_bios_ousia_to_wei`, D-MONEY-07)** retires both legacy money names in one shot: it `RENAME COLUMN`s all nine `*_bios` / `ousia` money columns (across `marketplace_*`, `civic_*`, `communities`, `nous_registry`, `human_users`) to `*_wei`, and merges + drops `civic_treasury.balance_bios` into `balance_wei`. Values are preserved in place (BIGINT); widening to `DECIMAL` is a separate future migration. The unrelated `ousia_weight` reputation column and the Bios energy system are untouched.
 

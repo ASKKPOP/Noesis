@@ -66,17 +66,21 @@ export function Changes({ old, current }: { old: Input; current: Input }) {
     </details>;
 }
 
+export type ReviewMode = 'saved' | 'nous_eia';
+
 export type Schedule = {
+    mode?: ReviewMode;
     enabled: boolean;
     nextRun: string | null;
     lastRun: string | null;
     result: { revisionId: string; isSimulation: boolean; peaks: (number | null)[]; counts: number[] } | null;
 };
 
-export function WeeklyReview({ data, schedule, onChange }: {
+export function WeeklyReview({ data, schedule, canEnableNous, onChange }: {
     data: Input & { revisionId: string };
     schedule: Schedule;
-    onChange?: (enabled: boolean) => void;
+    canEnableNous: boolean;
+    onChange?: (enabled: boolean, mode?: ReviewMode) => void;
 }) {
     const { enabled, nextRun, lastRun, result } = schedule;
     const [a, b] = result?.peaks ?? [null, null];
@@ -88,9 +92,17 @@ export function WeeklyReview({ data, schedule, onChange }: {
             {onChange && <button type="button" onClick={() => onChange(!enabled)}>
                 {enabled ? 'Pause weekly review' : 'Start weekly review'}
             </button>}
+            {!enabled && onChange && canEnableNous && <button type="button" onClick={() => onChange(true, 'nous_eia')}>
+                Start Nous EIA research
+            </button>}
         </div>
-        <p>The Grid compares Monday through Friday peak hours in the latest saved revision.
-            It runs once on activation and every seven days in UTC. It uses saved readings only and takes no external actions.</p>
+        {schedule.mode === 'nous_eia' ? <p>The assigned Nous fetches EIA readings when due and can save a new revision.
+            Keep the updated Brain online with Automatic mode and Allow public research enabled.</p> :
+            <p>The Grid compares weekday peaks on the latest saved revision on activation and every seven days in UTC.</p>}
+        {enabled && schedule.mode === 'nous_eia' && onChange && !canEnableNous &&
+            <p>The assigned Nous needs an active registration and pairing before it can save a result.</p>}
+        {!enabled && onChange && canEnableNous && <p>Starting Nous EIA research lets this project's assigned Nous save
+            a revision from the public EIA feed every seven days. Its Brain needs Automatic mode and Allow public research.</p>}
         {(lastRun || enabled) && <div className={styles.row}>
             {nextRun && <span>Next run · {stamp(nextRun, 0)}</span>}
             {lastRun && <span>Last run · {stamp(lastRun, 0)}</span>}

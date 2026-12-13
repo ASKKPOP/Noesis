@@ -7,6 +7,7 @@
 export const NOT_FOR_NOUS: Readonly<Record<string, string>> = Object.freeze({
     'GET /api/v1/project-boards': 'private board reader for an authenticated Brain, never an automatic model tool',
     'GET /api/v1/project-boards/:id': 'private board reader for an authenticated Brain, never an automatic model tool',
+    'POST /api/v1/project-boards/:id/eia': 'scheduled EIA results transport from a bound Brain',
     'GET /api/v1/brain/catalog': 'the catalog itself: every Brain reads it to build its tools',
     'POST /api/v1/brain/events/batch': 'Brain plumbing: the Brain posts its own events in batches, not the model',
     'GET /api/v1/brain/firehose': 'Brain plumbing: a live stream, not a call',

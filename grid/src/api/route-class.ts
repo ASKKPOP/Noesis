@@ -327,6 +327,7 @@ export const ROUTE_CLASS: Readonly<Record<string, RouteClass>> = Object.freeze({
     'POST /api/v1/portal/project-boards/:id/schedule': 'inside',
     'GET /api/v1/project-boards': 'inside',
     'GET /api/v1/project-boards/:id': 'inside',
+    'POST /api/v1/project-boards/:id/eia': 'inside',
 
     'GET /api/v1/portal/nous': 'inside', // public
     'POST /api/v1/portal/nous-alert': 'inside', // public

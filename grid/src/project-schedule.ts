@@ -1,6 +1,8 @@
 import type { Pool, PoolConnection, RowDataPacket } from 'mysql2/promise';
 import { review } from './project-review.js';
 
+export type ResearchMode = 'saved' | 'nous_eia';
+
 const week = 7 * 24 * 60 * 60 * 1000;
 
 export function changeSchedule(nextRun: string | null, board: { ownerDid: string; revisionId: string },
@@ -26,9 +28,13 @@ export async function lockSchedule(db: PoolConnection, grid: string, id: string,
         'SELECT did FROM human_users WHERE grid_name = ? AND did = ? AND frozen = 0 AND banned = 0 FOR SHARE',
         [grid, ownerDid]);
     const [current] = await db.execute<RowDataPacket[]>(
-        'SELECT nextRun FROM project_board_schedules WHERE grid_name = ? AND board_id = ? FOR UPDATE',
+        'SELECT nextRun, researchMode, researchGrantId, researchNextRun FROM project_board_schedules WHERE grid_name = ? AND board_id = ? FOR UPDATE',
         [grid, id]);
-    return { active: owners[0]?.did === ownerDid, nextRun: current[0]?.nextRun ?? null };
+    const row = current[0];
+    const mode = (row?.researchMode ?? 'saved') as ResearchMode;
+    const nextRun = (mode === 'nous_eia' ? row.researchNextRun : row?.nextRun) as string | null | undefined;
+    return { active: owners[0]?.did === ownerDid, nextRun: nextRun ?? null, mode,
+        grantId: (row?.researchGrantId ?? null) as string | null };
 }
 
 async function runOne(pool: Pool, grid: string, id: string, now: number): Promise<boolean> {
@@ -38,8 +44,8 @@ async function runOne(pool: Pool, grid: string, id: string, now: number): Promis
         // Acquire the same board lock as append and pause, then recheck the owner and deadline.
         const [boards] = await db.execute<RowDataPacket[]>(
             'SELECT ownerDid, revisionId FROM project_boards WHERE grid_name = ? AND id = ? FOR UPDATE', [grid, id]);
-        const { active, nextRun } = await lockSchedule(db, grid, id, boards[0].ownerDid);
-        const next = dueReview(nextRun, active, now);
+        const { active, nextRun, mode } = await lockSchedule(db, grid, id, boards[0].ownerDid);
+        const next = mode === 'saved' ? dueReview(nextRun, active, now) : null;
         if (!next) {
             await db.rollback();
             return false;
@@ -68,7 +74,7 @@ export async function runDueReviews(pool: Pool, grid: string, now = Date.now()):
     for (;;) {
         const [due] = await pool.execute<RowDataPacket[]>(`
             SELECT board_id FROM project_board_schedules
-            WHERE grid_name = ? AND nextRun <= ? AND board_id > ? ORDER BY board_id LIMIT 100`,
+            WHERE grid_name = ? AND researchMode = 'saved' AND nextRun <= ? AND board_id > ? ORDER BY board_id LIMIT 100`,
             [grid, new Date(now).toISOString(), cursor]);
         for (const { board_id } of due) {
             try {

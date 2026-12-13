@@ -65,6 +65,10 @@ export function makeRevision(board: Board | null, authorDid: string, save: Save)
     if (board && (authorDid !== board.ownerDid || save.nousDid !== board.nousDid)) return 'board_not_found';
     if (save.parentId !== (board?.revisionId ?? null)) return 'stale_parent';
 
+    return buildRevision(authorDid, save);
+}
+
+export function buildRevision(authorDid: string, save: Save) {
     const { parentId, sourceUrl, series, startUtc, values, isSimulation, nextQuestion } = save;
     const peaks: (number | null)[] = [];
     const counts: number[] = [];
