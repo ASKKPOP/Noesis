@@ -56,11 +56,14 @@ describe('Government v3 routes — Phase 46 integration', () => {
         return await startSession({ court_conviction_ref: 'session-ref-1', iss: GOV_ISSUER }, 3600);
     }
 
-    async function buildApp() {
+    async function buildApp(opts?: { governanceStore?: import('../src/governance/store.js').GovernanceStore }) {
         const audit = new AuditChainCtor();
         const govStore = new InMemoryGovBillStore('genesis');
         let tick = 100;
-        const services = { audit, gridName: 'genesis', currentTick: () => tick, govStore };
+        const services: Record<string, unknown> = { audit, gridName: 'genesis', currentTick: () => tick, govStore };
+        if (opts?.governanceStore) {
+            services.governance = { store: opts.governanceStore };
+        }
         const app = Fastify({ logger: false });
         void app.addHook('onRequest', async (req, reply) => {
             const routePath = (req as { routeOptions?: { url?: string } }).routeOptions?.url ?? req.url.split('?')[0];
@@ -141,8 +144,12 @@ describe('Government v3 routes — Phase 46 integration', () => {
         expect(active1.statusCode).toBe(200);
         expect((active1.json().laws as { law_id: string }[]).some(l => l.law_id === lawId)).toBe(true);
 
-        // 11. Repeal it.
-        const repeal = await app.inject({ method: 'POST', url: `/api/v1/gov/law/${lawId}/repeal`, headers: gov(jwt), payload: { repealing_bill_id: UUID } });
+        // 11. Draft a repealing bill and repeal the law.
+        const repealDraft = await app.inject({ method: 'POST', url: '/api/v1/gov/bill/draft', headers: civic(ALICE),
+            payload: { title: 'Repeal Carbon Levy', body: 'Repeals the levy.', category: 'tax' } });
+        expect(repealDraft.statusCode).toBe(201);
+        const repealingBillId = repealDraft.json().bill_id as string;
+        const repeal = await app.inject({ method: 'POST', url: `/api/v1/gov/law/${lawId}/repeal`, headers: gov(jwt), payload: { repealing_bill_id: repealingBillId } });
         expect(repeal.statusCode).toBe(200);
 
         // 12. Law book no longer lists it.
@@ -206,5 +213,141 @@ describe('Government v3 routes — Phase 46 integration', () => {
         expect(/['"`][^'"`]*\/(propose|commit|reveal)\b/.test(src)).toBe(false);
         expect(src.includes('operator-events')).toBe(false);
         expect(/appendProposal|appendBallot/.test(src)).toBe(false);
+    });
+
+    // ── P-GOV-ENACT-01..02 regression tests ────────────────────────────────────
+    it('P-GOV-ENACT-01: rejects enactment of drafted, cosponsored, unlinked in_session, withdrawn, and already-enacted bills', async () => {
+        const { app } = await buildApp();
+        const jwt = await mintGovJwt();
+
+        // Drafted bill cannot be enacted.
+        const d1 = await app.inject({ method: 'POST', url: '/api/v1/gov/bill/draft', headers: civic(ALICE),
+            payload: { title: 'Bill 1', body: 'Body 1', category: 'tax' } });
+        const b1 = d1.json().bill_id as string;
+        const eDraft = await app.inject({ method: 'POST', url: '/api/v1/gov/law/enact', headers: gov(jwt), payload: { bill_id: b1 } });
+        expect(eDraft.statusCode).toBe(422);
+        expect(eDraft.json().error).toBe('bill_not_eligible_for_enactment');
+
+        // Cosponsored bill cannot be enacted.
+        await app.inject({ method: 'POST', url: `/api/v1/gov/bill/${b1}/cosponsor`, headers: civic(BOB), payload: {} });
+        await app.inject({ method: 'POST', url: `/api/v1/gov/bill/${b1}/cosponsor`, headers: civic(CAROL), payload: {} });
+        const eCosp = await app.inject({ method: 'POST', url: '/api/v1/gov/law/enact', headers: gov(jwt), payload: { bill_id: b1 } });
+        expect(eCosp.statusCode).toBe(422);
+        expect(eCosp.json().error).toBe('bill_not_eligible_for_enactment');
+
+        // In-session bill without proposal_id cannot be enacted.
+        const open = await app.inject({ method: 'POST', url: '/api/v1/gov/session/open', headers: gov(jwt), payload: { bill_id: b1 } });
+        const sessionId = open.json().session_id as string;
+        const eInSessionNoProp = await app.inject({ method: 'POST', url: '/api/v1/gov/law/enact', headers: gov(jwt), payload: { bill_id: b1 } });
+        expect(eInSessionNoProp.statusCode).toBe(422);
+        expect(eInSessionNoProp.json().error).toBe('bill_not_eligible_for_enactment');
+
+        // Cosponsoring an in_session bill is rejected with 422 bill_not_open_for_cosponsor.
+        const lateCosp = await app.inject({ method: 'POST', url: `/api/v1/gov/bill/${b1}/cosponsor`, headers: civic('did:civic:noesis:dave'), payload: {} });
+        expect(lateCosp.statusCode).toBe(422);
+        expect(lateCosp.json().error).toBe('bill_not_open_for_cosponsor');
+
+        // Link proposal via session close -> enact succeeds once -> second enact fails with 409 already_enacted.
+        await app.inject({ method: 'POST', url: '/api/v1/gov/session/close', headers: gov(jwt),
+            payload: { session_id: sessionId, outcome: 'advanced_to_vote', proposal_id: UUID } });
+        const eOk = await app.inject({ method: 'POST', url: '/api/v1/gov/law/enact', headers: gov(jwt), payload: { bill_id: b1 } });
+        expect(eOk.statusCode).toBe(201);
+        const eDup = await app.inject({ method: 'POST', url: '/api/v1/gov/law/enact', headers: gov(jwt), payload: { bill_id: b1 } });
+        expect(eDup.statusCode).toBe(409);
+        expect(eDup.json().error).toBe('already_enacted');
+
+        // Cosponsoring an enacted bill is rejected with 422 bill_not_open_for_cosponsor.
+        const enactedCosp = await app.inject({ method: 'POST', url: `/api/v1/gov/bill/${b1}/cosponsor`, headers: civic('did:civic:noesis:eve'), payload: {} });
+        expect(enactedCosp.statusCode).toBe(422);
+        expect(enactedCosp.json().error).toBe('bill_not_open_for_cosponsor');
+    });
+
+    it('P-GOV-ENACT-01/02: verifies linked governance proposal status/outcome, supersedes_law_id active, and repealing_bill_id exists', async () => {
+        const { createInMemoryStore } = await import('../src/governance/store.js');
+        const govProposalStore = createInMemoryStore('genesis');
+        const { app } = await buildApp({ governanceStore: govProposalStore });
+        const jwt = await mintGovJwt();
+
+        async function advanceBillToVote(proposalId: string): Promise<string> {
+            const d = await app.inject({ method: 'POST', url: '/api/v1/gov/bill/draft', headers: civic(ALICE),
+                payload: { title: 'Act', body: 'Text', category: 'tax' } });
+            const billId = d.json().bill_id as string;
+            await app.inject({ method: 'POST', url: `/api/v1/gov/bill/${billId}/cosponsor`, headers: civic(BOB), payload: {} });
+            await app.inject({ method: 'POST', url: `/api/v1/gov/bill/${billId}/cosponsor`, headers: civic(CAROL), payload: {} });
+            const o = await app.inject({ method: 'POST', url: '/api/v1/gov/session/open', headers: gov(jwt), payload: { bill_id: billId } });
+            await app.inject({ method: 'POST', url: '/api/v1/gov/session/close', headers: gov(jwt),
+                payload: { session_id: o.json().session_id, outcome: 'advanced_to_vote', proposal_id: proposalId } });
+            return billId;
+        }
+
+        const pMissing = '11111111-1111-4111-8111-111111111111';
+        const pOpen = '22222222-2222-4222-8222-222222222222';
+        const pRejected = '44444444-4444-4444-8444-444444444444';
+        const pPassed1 = '55555555-5555-4555-8555-555555555555';
+        const pPassed2 = '66666666-6666-4666-8666-666666666666';
+
+        for (const pid of [pOpen, pRejected, pPassed1, pPassed2]) {
+            await govProposalStore.insertProposal({
+                proposal_id: pid,
+                proposer_did: 'did:noesis:nous:alice',
+                title_hash: 'a'.repeat(64),
+                body_text: 'proposal',
+                quorum_pct: 50,
+                supermajority_pct: 50,
+                deadline_tick: 200,
+                opened_at_tick: 100,
+            });
+        }
+        await govProposalStore.updateProposalTallied({ proposal_id: pRejected, outcome: 'rejected', tallied_at_tick: 201 });
+        await govProposalStore.updateProposalTallied({ proposal_id: pPassed1, outcome: 'passed', tallied_at_tick: 201 });
+        await govProposalStore.updateProposalTallied({ proposal_id: pPassed2, outcome: 'passed', tallied_at_tick: 201 });
+
+        // Missing proposal -> 422 proposal_not_passed.
+        const bMissing = await advanceBillToVote(pMissing);
+        const rMissing = await app.inject({ method: 'POST', url: '/api/v1/gov/law/enact', headers: gov(jwt), payload: { bill_id: bMissing } });
+        expect(rMissing.statusCode).toBe(422);
+        expect(rMissing.json().error).toBe('proposal_not_passed');
+
+        // Open proposal -> 422 proposal_not_passed.
+        const bOpen = await advanceBillToVote(pOpen);
+        const rOpen = await app.inject({ method: 'POST', url: '/api/v1/gov/law/enact', headers: gov(jwt), payload: { bill_id: bOpen } });
+        expect(rOpen.statusCode).toBe(422);
+        expect(rOpen.json().error).toBe('proposal_not_passed');
+
+        // Tallied rejected proposal -> 422 proposal_not_passed.
+        const bRej = await advanceBillToVote(pRejected);
+        const rRej = await app.inject({ method: 'POST', url: '/api/v1/gov/law/enact', headers: gov(jwt), payload: { bill_id: bRej } });
+        expect(rRej.statusCode).toBe(422);
+        expect(rRej.json().error).toBe('proposal_not_passed');
+
+        // Superseding a non-existent law -> 422 superseded_law_not_active.
+        const bPass1 = await advanceBillToVote(pPassed1);
+        const rBadSup = await app.inject({ method: 'POST', url: '/api/v1/gov/law/enact', headers: gov(jwt),
+            payload: { bill_id: bPass1, supersedes_law_id: UUID } });
+        expect(rBadSup.statusCode).toBe(422);
+        expect(rBadSup.json().error).toBe('superseded_law_not_active');
+
+        // Valid passed proposal -> 201 enacted.
+        const rPass1 = await app.inject({ method: 'POST', url: '/api/v1/gov/law/enact', headers: gov(jwt), payload: { bill_id: bPass1 } });
+        expect(rPass1.statusCode).toBe(201);
+        const law1 = rPass1.json().law_id as string;
+
+        // Repeal with non-existent repealing_bill_id -> 404 repealing_bill_not_found.
+        const rBadRepeal = await app.inject({ method: 'POST', url: `/api/v1/gov/law/${law1}/repeal`, headers: gov(jwt),
+            payload: { repealing_bill_id: '77777777-7777-4777-8777-777777777777' } });
+        expect(rBadRepeal.statusCode).toBe(404);
+        expect(rBadRepeal.json().error).toBe('repealing_bill_not_found');
+
+        // Repeal with existing bill -> 200.
+        const rOkRepeal = await app.inject({ method: 'POST', url: `/api/v1/gov/law/${law1}/repeal`, headers: gov(jwt),
+            payload: { repealing_bill_id: bPass1 } });
+        expect(rOkRepeal.statusCode).toBe(200);
+
+        // Superseding a repealed law -> 422 superseded_law_not_active.
+        const bPass2 = await advanceBillToVote(pPassed2);
+        const rSupRepealed = await app.inject({ method: 'POST', url: '/api/v1/gov/law/enact', headers: gov(jwt),
+            payload: { bill_id: bPass2, supersedes_law_id: law1 } });
+        expect(rSupRepealed.statusCode).toBe(422);
+        expect(rSupRepealed.json().error).toBe('superseded_law_not_active');
     });
 });
