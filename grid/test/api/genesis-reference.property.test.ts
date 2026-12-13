@@ -77,5 +77,9 @@ it('P-GENREF-03: subject words find the packet inside a longer search with punct
         assert.equal(referencePage('genesis', unrelated, undefined, 1, 0).entry, undefined);
         const withinWord = `guide x${topic.replaceAll(' ', '')}x reference`;
         assert.equal(referencePage('genesis', withinWord, undefined, 1, 0).entry, undefined);
-    }), { seed, numRuns });
+    }), {
+        seed,
+        numRuns,
+        examples: [['source BATTERIES comparison 0', 'genesis civic rules 0', 'BATTERIES']],
+    });
 });
