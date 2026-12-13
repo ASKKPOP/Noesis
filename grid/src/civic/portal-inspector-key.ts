@@ -15,6 +15,7 @@ import { DEFAULT_SUITES, SUITES, generateNodeKeyPair, isRoleKeyObject, signNodeS
 import type { InspectorKeys } from './crew-inspector.js';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
+import { logger } from '../util/logger.js';
 
 const CLASSICAL: SuiteId = DEFAULT_SUITES.inspector.find((s) => !SUITES[s].pq)!;
 const PQ: SuiteId = DEFAULT_SUITES.inspector.find((s) => SUITES[s].pq)!;
@@ -103,7 +104,16 @@ export function portalInspector(): Promise<PortalInspector> {
             console.warn('[portal-inspector] GRID_PORTAL_INSPECTOR_KEY_PATH unset: keys for this process only');
             cached = Promise.resolve(ephemeralPortalInspector());
         }
-        cached.catch((err: unknown) => { console.error(`[portal-inspector] ${(err as Error).message}`); cached = null; });
+        cached.catch((err: unknown) => {
+            logger.error(
+                {
+                    event: 'portal_inspector_key_load_failed',
+                    error_message: err instanceof Error ? err.message : String(err),
+                },
+                'failed to load portal inspector key',
+            );
+            cached = null;
+        });
     }
     return cached;
 }

@@ -14,7 +14,7 @@
  *      filter chips) — all subscribed to the shared stores.
  *
  * Lifecycle invariants:
- *   - The [origin, stores] effect owns the WsClient — cleanup runs on unmount
+ *   - The GridWsStore subscription owns the WsClient — cleanup runs on unmount
  *     and calls client.close() + abort.abort() so StrictMode's double-invoke
  *     in development does not leak a second socket (T-03-19 mitigation).
  *   - The AbortController cancels any in-flight refill fetch when the page
@@ -24,12 +24,10 @@
  *     arrives (SC-5 / MAP-03). Firehose + heartbeat updates stay batched.
  */
 
-import { useEffect, useRef } from 'react';
-import { flushSync } from 'react-dom';
+import { useMemo, useSyncExternalStore } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { StoresProvider, useStores } from './use-stores';
-import { WsClient } from '@/lib/transport/ws-client';
-import { refillFromDropped } from '@/lib/transport/refill';
+import { createGridWsStore } from '@/lib/stores/grid-ws-store';
 import { Firehose } from './components/firehose';
 import { Heartbeat } from './components/heartbeat';
 import { RegionMap } from './components/region-map';
@@ -38,7 +36,6 @@ import { TabBar } from './components/tab-bar';
 import { EconomyPanel } from './economy/economy-panel';
 import { useHashSync } from '@/lib/hooks/use-hash-sync';
 import type { Region, RegionConnection } from '@/lib/protocol/region-types';
-import type { AuditEntry } from '@/lib/protocol/audit-types';
 
 /**
  * HashSyncMount — mounts useHashSync() exactly once inside the client tree
@@ -82,87 +79,13 @@ export function GridClient(props: GridClientProps): React.ReactElement {
 
 function GridLayout({ origin, initialRegions, initialError }: GridClientProps): React.ReactElement {
     const stores = useStores();
-    const wsRef = useRef<WsClient | null>(null);
     // Plan 04-06: `?tab=economy` gates the Economy panel; anything else (or
     // absent) leaves the inherited Phase-3 firehose + map layout active.
     const searchParams = useSearchParams();
     const activeTab = searchParams.get('tab') === 'economy' ? 'economy' : 'firehose';
 
-    useEffect(() => {
-        // Derive WS URL by swapping the scheme on the (validated) origin.
-        // The Grid exposes /ws/events per Plan 03-03.
-        const wsUrl = origin.replace(/^http/, 'ws') + '/ws/events';
-        const client = new WsClient({
-            url: wsUrl,
-            onError: (err) => {
-                // Non-fatal — log for developer visibility. Reconnect loop
-                // inside WsClient handles transient failures.
-                console.error('[GridClient] WsClient error', err);
-            },
-        });
-        wsRef.current = client;
-
-        const abort = new AbortController();
-
-        /** Batch-apply a set of entries to all three stores in one shot. */
-        const ingestAll = (entries: readonly AuditEntry[]): void => {
-            if (entries.length === 0) return;
-            stores.firehose.ingest(entries);
-            // flushSync so the Nous marker position commits in the same render
-            // cycle as the nous.moved frame arrives (SC-5 + MAP-03). React 19
-            // batches by default across async boundaries; flushSync is the
-            // explicit escape hatch for this synchronous-UX guarantee.
-            // Firehose + heartbeat updates stay OUTSIDE the flushSync so React
-            // can batch them normally — only presence needs one-render-cycle
-            // consistency.
-            flushSync(() => {
-                stores.presence.applyEvents(entries);
-            });
-            stores.heartbeat.ingestBatch(entries);
-        };
-
-        const offEvent = client.on('event', (entry) => ingestAll([entry]));
-        const offDropped = client.on('dropped', (frame) => {
-            // Fire-and-forget: refillFromDropped resolves with the collected
-            // entries; the onEntries callback inside has already ingested them.
-            // We still await it here to bump lastSeenId atomically on success.
-            void (async () => {
-                try {
-                    const entries = await refillFromDropped(
-                        frame,
-                        origin,
-                        ingestAll,
-                        abort.signal,
-                    );
-                    // Advance the WsClient resume pointer past the refilled range
-                    // so the server does not replay entries we already have.
-                    if (entries.length > 0) {
-                        const last = entries[entries.length - 1];
-                        if (typeof last.id === 'number') {
-                            client.bumpLastSeenId(last.id);
-                        }
-                    } else if (frame.latestId > 0) {
-                        // Empty refill (ring buffer trimmed past our window). Skip
-                        // forward to latestId so we do not request the same gap
-                        // on the next reconnect.
-                        client.bumpLastSeenId(frame.latestId);
-                    }
-                } catch (err) {
-                    console.error('[GridClient] refill failed', err);
-                }
-            })();
-        });
-
-        client.connect();
-
-        return () => {
-            offEvent();
-            offDropped();
-            abort.abort();
-            client.close();
-            wsRef.current = null;
-        };
-    }, [origin, stores]);
+    const wsStore = useMemo(() => createGridWsStore(origin, stores), [origin, stores]);
+    useSyncExternalStore(wsStore.subscribe, wsStore.getSnapshot, wsStore.getServerSnapshot);
 
     // Plan 06: the Plan-05 placeholder is replaced by <RegionMap/>. The
     // component reads presence from the same PresenceStore that the firehose

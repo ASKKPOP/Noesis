@@ -11,10 +11,10 @@
  * wrapper owns the HUD / legend / Grid-focus picker / DID-gated info panel and the
  * live fetch. Mounted ssr:false (WebGL is client-only).
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import useSWR from 'swr';
-import { GENESIS_SEED, type ParcelFeedEntry } from './OrbitalGenesisMap';
-import { mountOrbitalStation, type OrbitalHandle, type OrbitalObjectEntry } from './orbital-station-scene';
+import { type ParcelFeedEntry } from './OrbitalGenesisMap';
+import { mountOrbitalStation, type OrbitalHandle } from './orbital-station-scene';
 import { mountOrbitalBevy, rendererChoice, type OrbitalRenderer } from './orbital-bevy';
 
 declare global {
@@ -28,9 +28,10 @@ import GridCard from './GridCard';
 import DistrictView from './DistrictView';
 import type { DistrictHandle } from './district-scene';
 import { LANGS, pickLang, translator, type Lang } from './map-i18n';
-import { parseSceneEvents, refreshNeeded, sceneLine, type SceneEvent, type SceneKind } from './scene-events';
-import { applySceneEvents, nousColor, parseRoster, placeOf, type NousView } from './nous-places';
-import { TEMPLATE_ZONES, landCounts, parseZones, zoneColor, zoneLabel, zoneLegend, type GridZoneView } from './zone-view';
+import { sceneLine, type SceneEvent } from './scene-events';
+import { nousColor, placeOf } from './nous-places';
+import { landCounts, zoneColor, zoneLabel, zoneLegend } from './zone-view';
+import { createSceneFeedStore } from './scene-feed-store';
 
 const GRID_ORIGIN = process.env.NEXT_PUBLIC_GRID_ORIGIN ?? 'http://localhost:8080';
 /** The Grid's own host (e.g. grid.noesiis.com). Unset = enter on this origin. */
@@ -39,12 +40,6 @@ const GRID_HOST = process.env.NEXT_PUBLIC_GRID_HOST;
 /** Where the chosen map language is remembered in this browser. */
 const LANG_KEY = 'noesis.map.lang';
 /** The scene's own worlds: their focus line is worded in the viewer's language. */
-/** How often the map asks the Grid what has happened (the Grid ticks far slower). */
-const FEED_EVERY_MS = 5000;
-/** How many recent events the list keeps on screen. */
-const FEED_LINES = 6;
-/** The sign shown above a Nous for a moment when it does something. */
-const ACT_SIGN: Partial<Record<SceneKind, string>> = { spoke: '…', traded: '⇄', proposed: '✎', used_tool: '⚙', slept: 'z z', woke: '☀', arrived: '✦' };
 const FOCUS_KEYS = { Genesis: 'focusGenesis', Moon: 'focusMoon', Mars: 'focusMars' } as const;
 
 function nyClock(): string {
@@ -58,9 +53,17 @@ function nyClock(): string {
 export function OrbitalStation3D({ portal = false, backHref }: { portal?: boolean; backHref?: string } = {}): React.ReactElement {
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const handleRef = useRef<OrbitalHandle | null>(null);
-    const [parcels, setParcels] = useState<ParcelFeedEntry[]>(GENESIS_SEED);
-    const [objects, setObjects] = useState<OrbitalObjectEntry[]>([]);
-    const [source, setSource] = useState<'seed' | 'live'>('seed');
+    const districtRef = useRef<DistrictHandle | null>(null);
+    const [feedStore] = useState(() => createSceneFeedStore({
+        origin: GRID_ORIGIN,
+        getHandle: () => handleRef.current,
+        getDistrict: () => districtRef.current,
+    }));
+    const { parcels, objects, zones, source, happened, feedLive, nous } = useSyncExternalStore(
+        feedStore.subscribe,
+        feedStore.getSnapshot,
+        feedStore.getServerSnapshot,
+    );
     const [picked, setPicked] = useState<ParcelFeedEntry | null>(null);
     const [focusLabel, setFocusLabel] = useState('Genesis · near Earth');
     const [activeGrid, setActiveGrid] = useState('Genesis');
@@ -81,19 +84,8 @@ export function OrbitalStation3D({ portal = false, backHref }: { portal?: boolea
         { revalidateOnMount: true, dedupingInterval: 0, revalidateOnFocus: false, shouldRetryOnError: false },
     );
     const grids = loadedGrids ?? null;
-    // The Grid's zone set (D-V3-40). The six-zone template is the offline fallback.
-    const [zones, setZones] = useState<readonly GridZoneView[]>(TEMPLATE_ZONES);
-    // English until the browser is read (the page is prerendered in English).
-    // The most recent scene events, newest first; null = the feed has not answered yet.
-    const [happened, setHappened] = useState<SceneEvent[]>([]);
-    const [feedLive, setFeedLive] = useState<boolean | null>(null);
     // The zone whose district is open (the second level of the Grid Station View).
     const [district, setDistrict] = useState<string | null>(null);
-    const districtRef = useRef<DistrictHandle | null>(null);
-    // The Grid's Nous: who they are and which region each is in (no balances).
-    const [nous, setNous] = useState<NousView[]>([]);
-    const nousRef = useRef<NousView[]>([]);
-    nousRef.current = nous;
     // Which renderer draws the station (null until one has mounted).
     const [renderer, setRenderer] = useState<OrbitalRenderer | null>(null);
     const [lang, setLang] = useState<Lang>('en');
@@ -102,10 +94,6 @@ export function OrbitalStation3D({ portal = false, backHref }: { portal?: boolea
         setLang(next);
         try { window.localStorage.setItem(LANG_KEY, next); } catch { /* storage blocked — the choice lasts for this visit */ }
     };
-
-    // The latest feed state, so a scene that mounts late (Bevy loads asynchronously) starts current.
-    const sceneState = useRef({ parcels: GENESIS_SEED, zones: TEMPLATE_ZONES as readonly GridZoneView[], objects: [] as OrbitalObjectEntry[] });
-    sceneState.current = { parcels, zones, objects };
 
     // Mount the scene once (WebGL — client only), initialize saved language, and run the 60s clock tick.
     useEffect(() => {
@@ -120,7 +108,7 @@ export function OrbitalStation3D({ portal = false, backHref }: { portal?: boolea
         const opts = { onPick: setPicked, onFocusLabel: setFocusLabel, onFocusGrid: (name: string) => { setActiveGrid(name); setDescribed(name); } };
         const attach = (h: OrbitalHandle, kind: OrbitalRenderer): void => {
             handleRef.current = h;
-            const now = sceneState.current;
+            const now = feedStore.getSnapshot();
             h.setParcels(now.parcels); h.setZones(now.zones); h.setObjects(now.objects);
             setRenderer(kind);
             window.__forestScene = h;
@@ -129,94 +117,7 @@ export function OrbitalStation3D({ portal = false, backHref }: { portal?: boolea
         if (rendererChoice(window.location.search) === 'three') three();
         else mountOrbitalBevy(canvas, opts, three).then((h) => { if (cancelled) h.dispose(); else attach(h, 'bevy'); }).catch(three);
         return () => { cancelled = true; clearInterval(clockId); handleRef.current?.dispose(); handleRef.current = null; };
-    }, []);
-
-    // Live parcels — the same source of truth the Nous act on. Seed = offline fallback.
-    const loadParcels = useCallback(async (): Promise<void> => {
-        try {
-            const res = await fetch(`${GRID_ORIGIN}/api/v1/civic/parcels`, { cache: 'no-store', credentials: 'include' });
-            if (!res.ok) throw new Error(`feed ${res.status}`);
-            const payload = (await res.json()) as { parcels?: ParcelFeedEntry[] };
-            if (Array.isArray(payload.parcels) && payload.parcels.length > 0) { setParcels(payload.parcels); setSource('live'); }
-        } catch { /* unreachable — the map keeps what it last had (the founding seed at first) */ }
-    }, []);
-
-    // The Grid's current zones — its Polis may have added, relabeled or removed some.
-    const loadZones = useCallback(async (): Promise<void> => {
-        try {
-            const res = await fetch(`${GRID_ORIGIN}/api/v1/zoning/zones`, { cache: 'no-store', credentials: 'include' });
-            if (!res.ok) return;
-            const live = parseZones(await res.json());
-            if (live) setZones(live);
-        } catch { /* zones unreachable — the map keeps what it last had */ }
-    }, []);
-
-    // Built orbital objects — the economy-built world the Nous now perceives too.
-    const loadObjects = useCallback(async (): Promise<void> => {
-        try {
-            const res = await fetch(`${GRID_ORIGIN}/api/v1/orbital/objects`, { cache: 'no-store', credentials: 'include' });
-            if (!res.ok) return;
-            const payload = (await res.json()) as { objects?: OrbitalObjectEntry[] };
-            if (Array.isArray(payload.objects)) setObjects(payload.objects);
-        } catch { /* objects are optional — map still renders without them */ }
-    }, []);
-
-    // The Grid's public list of Nous: names and where each one is.
-    const loadNous = useCallback(async (): Promise<void> => {
-        try {
-            const res = await fetch(`${GRID_ORIGIN}/api/v1/grid/nous`, { cache: 'no-store', credentials: 'include' });
-            const list = res.ok ? parseRoster(await res.json()) : null;
-            // Sleep is known only from events, so keep what has been seen for a Nous still listed.
-            if (list) setNous((was) => list.map((n) => ({ ...n, asleep: was.find((w) => w.did === n.did)?.asleep ?? false })));
-        } catch { /* unreachable — the roster keeps what it last had */ }
-    }, []);
-
-    // The scene feed (D-V3-43): load initial world state and poll what has happened in the Grid.
-    // Each new event is listed, pulses the place it happened, and makes the map re-read whatever
-    // it changed. The first answer is recent history: listed, but not replayed.
-    useEffect(() => {
-        void loadParcels(); void loadZones(); void loadObjects(); void loadNous();
-        let stopped = false;
-        let cursor: number | null = null;
-        const ask = async (): Promise<void> => {
-            if (document.hidden) return;
-            try {
-                const res = await fetch(`${GRID_ORIGIN}/api/v1/scene/events${cursor === null ? '' : `?since=${cursor}`}`, { cache: 'no-store', credentials: 'include' });
-                const page = res.ok ? parseSceneEvents(await res.json()) : null;
-                if (stopped) return;
-                if (!page) { setFeedLive(false); return; }
-                const first = cursor === null;
-                cursor = page.cursor;
-                setFeedLive(true);
-                if (page.events.length === 0) return;
-                setHappened((was) => [...page.events].reverse().concat(was).slice(0, FEED_LINES));
-                if (first) return;
-                // Follow each Nous: where it moved, whether it sleeps; re-read the list for a newcomer.
-                const followed = applySceneEvents(nousRef.current, page.events);
-                setNous(followed.nous);
-                if (followed.unknown) void loadNous();
-                for (const e of page.events) { const sign = ACT_SIGN[e.kind]; if (sign && e.actor) districtRef.current?.act(e.actor.did, sign); }
-                page.events.forEach((e, i) => {
-                    const delayMs = i * 400;
-                    handleRef.current?.pulse(e.parcel_id, delayMs);
-                    districtRef.current?.pulse(e.parcel_id, delayMs);
-                });
-                const changed = refreshNeeded(page.events);
-                if (changed.has('parcels')) void loadParcels();
-                if (changed.has('objects')) void loadObjects();
-                if (changed.has('zones')) void loadZones();
-            } catch { if (!stopped) setFeedLive(false); }
-        };
-        void ask();
-        const id = setInterval(() => { void ask(); }, FEED_EVERY_MS);
-        return () => { stopped = true; clearInterval(id); };
-    }, [loadParcels, loadObjects, loadZones, loadNous]);
-
-    useEffect(() => {
-        handleRef.current?.setParcels(parcels);
-        handleRef.current?.setObjects(objects);
-        handleRef.current?.setZones(zones);
-    }, [parcels, objects, zones]);
+    }, [feedStore]);
 
     const entries = pickerEntries(grids);
     const activeEntry = entries.find((e) => e.name === activeGrid);
