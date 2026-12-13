@@ -23,12 +23,10 @@
  */
 
 import {
-    useEffect,
     useMemo,
-    useRef,
-    useState,
     useSyncExternalStore,
 } from 'react';
+import type { FirehoseStore } from '@/lib/stores/firehose-store';
 import {
     fetchRoster,
     fetchTrades,
@@ -64,27 +62,37 @@ function resolveOrigin(): string {
     return fromEnv && fromEnv.length > 0 ? fromEnv : 'http://localhost:8080';
 }
 
-export function EconomyPanel(): React.ReactElement {
-    const stores = useStores();
-    const origin = useMemo(resolveOrigin, []);
-    const firehose = stores.firehose;
-    const snapshot = useSyncExternalStore(
-        firehose.subscribe.bind(firehose),
-        firehose.getSnapshot.bind(firehose),
-        firehose.getSnapshot.bind(firehose),
-    );
+interface EconomyState {
+    roster: Slot<RosterResponse>;
+    trades: Slot<TradesResponse>;
+    shops: Slot<ShopsResponse>;
+}
 
-    const [roster, setRoster] = useState<Slot<RosterResponse>>(LOADING);
-    const [trades, setTrades] = useState<Slot<TradesResponse>>(LOADING);
-    const [shops, setShops] = useState<Slot<ShopsResponse>>(LOADING);
+function latestTradeSettledId(firehose: FirehoseStore): number | null {
+    const entries = firehose.getSnapshot().entries;
+    for (let i = entries.length - 1; i >= 0; i -= 1) {
+        const e = entries[i]!;
+        if (e.eventType === 'trade.settled' && typeof e.id === 'number') {
+            return e.id;
+        }
+    }
+    return null;
+}
 
-    // Dedup anchor for trade.settled-driven invalidations.
-    const lastTradeId = useRef<number | null>(null);
+function createEconomyStore(origin: string, firehose: FirehoseStore) {
+    let state: EconomyState = { roster: LOADING, trades: LOADING, shops: LOADING };
+    let lastTradeId: number | null = null;
+    const listeners = new Set<() => void>();
+    const emit = () => { for (const l of listeners) l(); };
 
-    // Initial mount: parallel fetch all three endpoints. Shops do NOT get
-    // re-fetched on trade.settled — they're launcher-registered.
-    useEffect(() => {
-        const ac = new AbortController();
+    let initialAc: AbortController | null = null;
+    let tradeAc: AbortController | null = null;
+    let unsubFirehose: (() => void) | null = null;
+
+    function start(): void {
+        lastTradeId = latestTradeSettledId(firehose);
+        initialAc = new AbortController();
+        const ac = initialAc;
         void (async () => {
             const [r, t, s] = await Promise.all([
                 fetchRoster(origin, ac.signal).catch(() => null),
@@ -92,42 +100,63 @@ export function EconomyPanel(): React.ReactElement {
                 fetchShops(origin, ac.signal).catch(() => null),
             ]);
             if (ac.signal.aborted) return;
-            setRoster(toSlot(r));
-            setTrades(toSlot(t));
-            setShops(toSlot(s));
+            state = { roster: toSlot(r), trades: toSlot(t), shops: toSlot(s) };
+            emit();
         })();
-        return () => ac.abort();
-    }, [origin]);
 
-    // Firehose-driven invalidation: on each store change, look for the
-    // newest `trade.settled` entry. If its id differs from lastTradeId,
-    // bump the ref and re-fetch roster + trades (NOT shops).
-    useEffect(() => {
-        const entries = snapshot.entries;
-        // Scan from end (newest-first in the ring buffer's natural order).
-        let latest: number | null = null;
-        for (let i = entries.length - 1; i >= 0; i -= 1) {
-            const e = entries[i]!;
-            if (e.eventType === 'trade.settled' && typeof e.id === 'number') {
-                latest = e.id;
-                break;
-            }
-        }
-        if (latest === null || latest === lastTradeId.current) return;
-        lastTradeId.current = latest;
+        unsubFirehose = firehose.subscribe(() => {
+            const latest = latestTradeSettledId(firehose);
+            if (latest === null || latest === lastTradeId) return;
+            lastTradeId = latest;
 
-        const ac = new AbortController();
-        void (async () => {
-            const [r, t] = await Promise.all([
-                fetchRoster(origin, ac.signal).catch(() => null),
-                fetchTrades(origin, ac.signal).catch(() => null),
-            ]);
-            if (ac.signal.aborted) return;
-            setRoster(toSlot(r));
-            setTrades(toSlot(t));
-        })();
-        return () => ac.abort();
-    }, [snapshot, origin]);
+            tradeAc?.abort();
+            tradeAc = new AbortController();
+            const tac = tradeAc;
+            void (async () => {
+                const [r, t] = await Promise.all([
+                    fetchRoster(origin, tac.signal).catch(() => null),
+                    fetchTrades(origin, tac.signal).catch(() => null),
+                ]);
+                if (tac.signal.aborted) return;
+                state = { ...state, roster: toSlot(r), trades: toSlot(t) };
+                emit();
+            })();
+        });
+    }
+
+    function stop(): void {
+        initialAc?.abort();
+        initialAc = null;
+        tradeAc?.abort();
+        tradeAc = null;
+        unsubFirehose?.();
+        unsubFirehose = null;
+    }
+
+    return {
+        subscribe(l: () => void): () => void {
+            const wasEmpty = listeners.size === 0;
+            listeners.add(l);
+            if (wasEmpty) start();
+            return () => {
+                listeners.delete(l);
+                if (listeners.size === 0) stop();
+            };
+        },
+        getSnapshot: (): EconomyState => state,
+    };
+}
+
+export function EconomyPanel(): React.ReactElement {
+    const stores = useStores();
+    const origin = useMemo(resolveOrigin, []);
+    const firehose = stores.firehose;
+    const store = useMemo(() => createEconomyStore(origin, firehose), [origin, firehose]);
+    const { roster, trades, shops } = useSyncExternalStore(
+        store.subscribe,
+        store.getSnapshot,
+        store.getSnapshot,
+    );
 
     const rosterEntries = roster.state === 'ready' ? roster.data.nous : [];
 

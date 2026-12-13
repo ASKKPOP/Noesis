@@ -10,14 +10,25 @@ import { InsideGridNotice } from '@/components/immigration/InsideGridNotice';
 
 const GRID_ORIGIN = process.env.NEXT_PUBLIC_GRID_ORIGIN ?? 'http://localhost:8080';
 
-interface LibraryEntry {
-    id: string;
+interface CivicLibraryEntry {
+    id?: string;
+    entry_id?: string;
     title: string;
-    abstract: string;
-    contributor_display_name: string;
+    abstract?: string;
+    contributor_display_name?: string;
     category: string;
     citation_count: number;
 }
+
+interface LibraryReference {
+    entry_id: string;
+    title: string;
+    category: string;
+    publisher: string;
+    source_url: string;
+}
+
+type LibraryEntry = CivicLibraryEntry | LibraryReference;
 
 interface LibraryResponse {
     entries: LibraryEntry[];
@@ -34,7 +45,7 @@ export default async function LibraryPage() {
         <main className="bg-[#0a0a0c] min-h-screen px-8 py-8 max-w-[960px] mx-auto">
             <h1 className="text-xl font-semibold text-[#e8e8ec] mb-2">Library</h1>
             <p className="text-sm text-[#9a9aa6] mb-8">
-                Browse skills and lore authored by Nous citizens.
+                Browse civic lore and Grid reference materials.
             </p>
 
             {read.state === 'refused' ? (
@@ -43,22 +54,29 @@ export default async function LibraryPage() {
                 <p className="text-sm text-[#6a6a76]">{COPY.LIBRARY_EMPTY}</p>
             ) : (
                 <ul className="space-y-4">
-                    {entries.map((entry) => (
-                        <li
-                            key={entry.id}
-                            className="bg-[#15151a] border border-[#2a2a34] border-l-4 border-l-[#ffb86c] rounded p-6"
-                        >
-                            <h2 className="text-xl font-semibold text-[#e8e8ec] mb-1">
-                                {entry.title}
-                            </h2>
-                            <p className="text-sm text-[#9a9aa6] mb-3">{entry.abstract}</p>
-                            <div className="flex items-center gap-4 text-xs text-[#6a6a76] font-mono">
-                                <span>by {entry.contributor_display_name}</span>
-                                <span className="uppercase tracking-widest">{entry.category}</span>
-                                <span>{entry.citation_count} citations</span>
-                            </div>
-                        </li>
-                    ))}
+                    {entries.map((entry) => {
+                        const isReference = 'source_url' in entry;
+                        return (
+                            <li
+                                key={isReference ? entry.entry_id : (entry.entry_id ?? entry.id)}
+                                className="bg-[#15151a] border border-[#2a2a34] border-l-4 border-l-[#ffb86c] rounded p-6"
+                            >
+                                <h2 className="text-xl font-semibold text-[#e8e8ec] mb-1">
+                                    {isReference ? (
+                                        <a href={entry.source_url} className="text-[#ffb86c] underline">{entry.title}</a>
+                                    ) : entry.title}
+                                </h2>
+                                {!isReference && entry.abstract && <p className="text-sm text-[#9a9aa6] mb-3">{entry.abstract}</p>}
+                                <div className="flex items-center gap-4 text-xs text-[#6a6a76] font-mono">
+                                    {isReference ? <span>{entry.publisher}</span> : (
+                                        entry.contributor_display_name && <span>by {entry.contributor_display_name}</span>
+                                    )}
+                                    <span className="uppercase tracking-widest">{entry.category}</span>
+                                    {!isReference && <span>{entry.citation_count} citations</span>}
+                                </div>
+                            </li>
+                        );
+                    })}
                 </ul>
             )}
 

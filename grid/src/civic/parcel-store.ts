@@ -11,7 +11,7 @@
  * Occupants are NOT persisted: presence is memory-only (R-H-09), so there is no
  * occupants column and no write for it here.
  */
-import type { Pool, RowDataPacket, ResultSetHeader } from 'mysql2/promise';
+import type { Pool, PoolConnection, RowDataPacket, ResultSetHeader } from 'mysql2/promise';
 import type { ParcelRegistry } from './parcel-registry.js';
 import type { Parcel, StructureType, Visibility, Interior, ParcelCondition } from './types.js';
 import type { Role, RoleEdge } from './roles.js';
@@ -265,9 +265,14 @@ export class ParcelStore {
         return { set, ownedUnbuilt };
     }
 
-    /** Persist a purchase DB-first (owner + acquisition tick). The route mirrors memory after. */
-    async persistPurchase(parcel: Parcel): Promise<void> {
-        await this.pool.query<ResultSetHeader>(
+    /**
+     * Persist a purchase DB-first (owner + acquisition tick). When `conn` is supplied,
+     * executes on the caller's transaction so buyer debit + treasury credit + parcel
+     * ownership commit or roll back atomically (P-PARCELBUY-01).
+     */
+    async persistPurchase(parcel: Parcel, conn?: PoolConnection): Promise<void> {
+        const executor = conn ?? this.pool;
+        await executor.query<ResultSetHeader>(
             `UPDATE civic_parcels
                 SET owner_civic_did = ?, acquired_at_tick = ?
               WHERE parcel_id = ?`,

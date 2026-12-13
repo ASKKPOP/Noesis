@@ -289,3 +289,78 @@ describe('civic-parcels routes — public feed privacy (R-58-09 / D-58-08)', () 
         await app.close();
     });
 });
+
+// ── Purchase Atomicity (P-PARCELBUY-01) ──────────────────────────────────────
+
+describe('civic-parcels routes — purchase atomicity on persist failure (P-PARCELBUY-01)', () => {
+    it('rolls back buyer debit, treasury credit, and parcel ownership when persistPurchase throws', async () => {
+        const { app, appReady, audit, accts, parcelRegistry, store } = buildApp({ ctx: nousCtx(), buyerWei: 1_000 });
+        await appReady;
+        const appendSpy = vi.spyOn(audit, 'append');
+        store.persistPurchase.mockRejectedValueOnce(new Error('DB_WRITE_FAILED'));
+
+        const res = await app.inject({ method: 'POST', url: `/api/v1/civic/parcels/${ADDR}/purchase` });
+        expect(res.statusCode).toBe(500);
+        expect(res.json()).toMatchObject({ error: 'parcel_purchase_persist_failed' });
+
+        // Zero lost wei: buyer and treasury balances are completely unchanged.
+        expect(accts.balanceOf(NOUS_DID)).toBe(1_000n);
+        expect(accts.treasuryOf()).toBe(0n);
+
+        // Parcel ownership and acquisition tick are rolled back cleanly.
+        const parcel = parcelRegistry.get(ADDR);
+        expect(parcel?.ownerDid).toBeNull();
+        expect(parcel?.acquiredAtTick).toBeNull();
+
+        // No purchase/revenue audit events emitted on failed persist.
+        expect(appendSpy.mock.calls.some((c) => c[0] === 'zoning.parcel_purchased')).toBe(false);
+        expect(appendSpy.mock.calls.some((c) => c[0] === 'treasury.parcel_revenue')).toBe(false);
+
+        // Once DB recovers, the buyer can purchase cleanly.
+        const retry = await app.inject({ method: 'POST', url: `/api/v1/civic/parcels/${ADDR}/purchase` });
+        expect(retry.statusCode).toBe(201);
+        expect(accts.balanceOf(NOUS_DID)).toBe(600n);
+        expect(accts.treasuryOf()).toBe(400n);
+        expect(parcelRegistry.get(ADDR)?.ownerDid).toBe(NOUS_DID);
+        await app.close();
+    });
+
+    it('rolls back atomically when real ParcelStore SQL fails inside the shared transaction', async () => {
+        const { ParcelStore } = await import('../../src/civic/parcel-store.js');
+        const audit = new AuditChain();
+        const parcelRegistry = new ParcelRegistry('genesis');
+        parcelRegistry.seedZone({ zoneId: 'residential', count: 2, priceWei: 400, ring: 3 });
+
+        const accts = makeAccountsPool({
+            otherQuery: () => {
+                throw new Error('ER_LOCK_WAIT_TIMEOUT');
+            },
+        });
+        accts.seedAccount(NOUS_DID, 2_500);
+        accts.seedTreasury(100);
+        const realStore = new ParcelStore(accts.pool, 'genesis');
+
+        const nousRegistry = new NousRegistry();
+        nousRegistry.spawn({ name: 'treasury', did: TREASURY_DID, publicKey: 'pk', region: 'r0' }, 'genesis.local', 0, 0);
+
+        const app = Fastify({ logger: false });
+        app.addHook('onRequest', async (req) => { req.didContext = nousCtx(); });
+        registerCivicParcelRoutes(app, {
+            audit,
+            gridName: 'genesis',
+            currentTick: () => 200,
+            registry: nousRegistry,
+            pool: accts.pool,
+            parcels: { registry: parcelRegistry, store: realStore },
+        } as unknown as GridServices);
+        await app.ready();
+
+        const res = await app.inject({ method: 'POST', url: `/api/v1/civic/parcels/${ADDR}/purchase` });
+        expect(res.statusCode).toBe(500);
+        expect(accts.balanceOf(NOUS_DID)).toBe(2_500n);
+        expect(accts.treasuryOf()).toBe(100n);
+        expect(parcelRegistry.get(ADDR)?.ownerDid).toBeNull();
+        expect(parcelRegistry.get(ADDR)?.acquiredAtTick).toBeNull();
+        await app.close();
+    });
+});

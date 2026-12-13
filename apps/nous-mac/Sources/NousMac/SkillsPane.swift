@@ -28,6 +28,11 @@ struct SkillsPane: View {
                 }
             }
         }
+        .discussionEdit(.pane(.skills)) {
+            guard case .skill(let name) = $0, let skill = skills.first(where: { $0.name == name }) else { return false }
+            selected = skill.id
+            return true
+        }
         .onAppear(perform: reload)
         .onChange(of: app.settings.configPath) { _, _ in reload() }
         .sheet(isPresented: $addingLink) { linkSheet }

@@ -183,6 +183,39 @@ describe('POST /api/v1/procurement/notices/:noticeId/bids', () => {
         await app.close();
     });
 
+    it('409 notice_expired when currentTick is past deadline_tick (P-PROCBID-01)', async () => {
+        const conn = {
+            beginTransaction: vi.fn().mockResolvedValue(undefined),
+            commit: vi.fn().mockResolvedValue(undefined),
+            rollback: vi.fn().mockResolvedValue(undefined),
+            release: vi.fn(),
+            query: vi.fn().mockResolvedValue([[{ status: 'open', deadline_tick: 50 }], {}]),
+        };
+        const pool = {
+            query: vi.fn().mockResolvedValue([[], {}]),
+            getConnection: vi.fn().mockResolvedValue(conn),
+        } as unknown as Pool;
+        const app = buildServer({
+            clock: new WorldClock({ tickRateMs: 100_000 }),
+            space: new SpatialMap(),
+            logos: new LogosEngine(),
+            audit: new AuditChain(),
+            gridName: 'genesis',
+            pool: pool as never,
+            currentTick: () => 51,
+        });
+        const token = await makeCivicBearer();
+        const res = await app.inject({
+            method: 'POST',
+            url: `/api/v1/procurement/notices/${NOTICE_UUID}/bids`,
+            headers: { authorization: `Bearer ${token}` },
+            payload: { price_wei: '4000', artifact_spec: 'module:power-v1' },
+        });
+        expect(res.statusCode).toBe(409);
+        expect(res.json()).toEqual({ error: 'notice_expired' });
+        await app.close();
+    });
+
     it('400 when price_wei is not a digit string', async () => {
         const app = makeApp(poolReturning([]));
         const token = await makeCivicBearer();

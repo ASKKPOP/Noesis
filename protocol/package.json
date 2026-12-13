@@ -20,7 +20,7 @@
     "build": "tsc",
     "dev": "tsx src/index.ts",
     "start": "node dist/index.js",
-    "test": "vitest run test/unit test/integration",
+    "test": "vitest run test/unit test/integration test/human test/ousia",
     "test:all": "vitest run",
     "test:unit": "vitest run test/unit",
     "test:integration": "vitest run test/integration",

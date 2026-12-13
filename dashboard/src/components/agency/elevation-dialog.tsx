@@ -17,7 +17,7 @@
 
 'use client';
 
-import { useEffect, useRef, type ReactElement } from 'react';
+import { useCallback, type ReactElement } from 'react';
 import { TIER_NAME, type HumanAgencyTier } from '@/lib/protocol/agency-types';
 
 // ElevatedTier: H2/H3/H4 — the tiers useElevatedAction manages.
@@ -49,10 +49,7 @@ export function ElevationDialog({
     onConfirm,
     onCancel,
 }: ElevationDialogProps): ReactElement {
-    const ref = useRef<HTMLDialogElement | null>(null);
-
-    useEffect(() => {
-        const dlg = ref.current;
+    const setDialogRef = useCallback((dlg: HTMLDialogElement | null) => {
         if (!dlg) return;
         if (open && !dlg.open) dlg.showModal();
         else if (!open && dlg.open) dlg.close();
@@ -63,7 +60,7 @@ export function ElevationDialog({
 
     return (
         <dialog
-            ref={ref}
+            ref={setDialogRef}
             onClose={onCancel}
             data-testid="elevation-dialog"
             aria-labelledby="elevation-title"

@@ -6,6 +6,7 @@ struct WorkDiscussion: Identifiable {
     let goal: String
     let audience: String
     let stage: String?
+    var workID: String?
 
     var summary: String {
         goal.isEmpty && audience.isEmpty ? "" : "Goal: \(goal)\nFor whom: \(audience)"
@@ -65,6 +66,16 @@ struct WorksPane: View {
                 .frame(maxWidth: 760, alignment: .leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+        }
+        .discussionEdit(.pane(.works)) { action in
+            guard let id = discussion?.workID, model.open?.id == id, !sending else { return false }
+            switch action {
+            case .definition(let fields) where model.may.contains("define"):
+                (forWhat, how, which, checks) = (fields[0], fields[1], fields[2], fields[3])
+            case .plan(let rows) where model.may.contains("set_plan"): plan = rows
+            default: return false
+            }
+            return true
         }
         .sheet(item: $discussion) { topic in
             if let stage = topic.stage {
@@ -240,7 +251,7 @@ struct WorksPane: View {
     private func discussButton(_ card: WorkCard? = nil) -> some View {
         Button {
             if card == nil { composing = true }
-            discussion = WorkDiscussion(goal: card?.goal ?? goal, audience: card?.for_whom ?? forWhom, stage: card?.standing)
+            discussion = WorkDiscussion(goal: card?.goal ?? goal, audience: card?.for_whom ?? forWhom, stage: card?.standing, workID: card?.id)
         } label: {
             Label("Discuss with \(app.nousName)", systemImage: "bubble.left.and.bubble.right")
         }

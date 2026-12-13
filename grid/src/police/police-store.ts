@@ -53,6 +53,18 @@ export class ChargeNotConvictedError extends Error {
     constructor() { super('charge_not_convicted'); this.name = 'ChargeNotConvictedError'; }
 }
 
+/** P-POLICE-07: a charge was asked to be filed on an investigation that is not (or no longer) 'open'. */
+export class InvestigationNotOpenError extends Error {
+    readonly code = 'investigation_not_open' as const;
+    constructor() { super('investigation_not_open'); this.name = 'InvestigationNotOpenError'; }
+}
+
+/** P-POLICE-08: an investigation was asked to be opened on a complaint that is not (or no longer) 'filed'. */
+export class ComplaintNotOpenError extends Error {
+    readonly code = 'complaint_not_open' as const;
+    constructor() { super('complaint_not_open'); this.name = 'ComplaintNotOpenError'; }
+}
+
 export interface AppealRow {
     appeal_id: string; sanction_id: string; appellant_civic_did: string; status: string;
 }
@@ -85,8 +97,11 @@ export class PoliceStore {
     }
 
     /** POL-02 — open an investigation from a complaint OR a marketplace dispute (exactly
-     *  one). Inserts police_investigations, marks the complaint 'investigating', emits
-     *  police.investigation_opened. Returns the investigation_id. */
+     *  one). For a complaint, one transaction atomically claims the complaint ('filed' →
+     *  'investigating', P-POLICE-08) before inserting police_investigations so concurrent
+     *  requests cannot open duplicate investigations; if the claim fails, ComplaintNotOpenError
+     *  is thrown and nothing is written or emitted. Emits police.investigation_opened ONLY
+     *  after commit. Returns the investigation_id. */
     async openInvestigation(p: {
         gridName: string; complaintId?: string | null; disputeId?: string | null; tick: number;
     }): Promise<string> {
@@ -98,16 +113,35 @@ export class PoliceStore {
         const investigationId = randomUUID();
         const sourceType = complaintId !== null ? 'complaint' : 'marketplace_dispute';
         const sourceRef = (complaintId ?? disputeId) as string;
-        await this.pool.query(
-            `INSERT INTO police_investigations
-               (investigation_id, grid_name, source_type, source_ref, status, opened_at_tick)
-             VALUES (?, ?, ?, ?, 'open', ?)`,
-            [investigationId, p.gridName, sourceType, sourceRef, p.tick],
-        );
         if (complaintId !== null) {
+            const conn = await this.pool.getConnection();
+            try {
+                await conn.beginTransaction();
+                const [claim] = await conn.query<ResultSetHeader>(
+                    `UPDATE police_complaints SET status = 'investigating'
+                       WHERE grid_name = ? AND complaint_id = ? AND status = 'filed'`,
+                    [p.gridName, complaintId],
+                );
+                if (claim.affectedRows !== 1) throw new ComplaintNotOpenError();
+                await conn.query(
+                    `INSERT INTO police_investigations
+                       (investigation_id, grid_name, source_type, source_ref, status, opened_at_tick)
+                     VALUES (?, ?, ?, ?, 'open', ?)`,
+                    [investigationId, p.gridName, sourceType, sourceRef, p.tick],
+                );
+                await conn.commit();
+            } catch (err) {
+                try { await conn.rollback(); } catch { /* the original error is what matters */ }
+                throw err;
+            } finally {
+                conn.release();
+            }
+        } else {
             await this.pool.query(
-                `UPDATE police_complaints SET status = 'investigating' WHERE grid_name = ? AND complaint_id = ? AND status = 'filed'`,
-                [p.gridName, complaintId],
+                `INSERT INTO police_investigations
+                   (investigation_id, grid_name, source_type, source_ref, status, opened_at_tick)
+                 VALUES (?, ?, ?, ?, 'open', ?)`,
+                [investigationId, p.gridName, sourceType, sourceRef, p.tick],
             );
         }
         appendPoliceInvestigationOpened(this.audit, {
@@ -127,18 +161,50 @@ export class PoliceStore {
     }
 
     /** POL-03 — file formal charges with the Government court (after an investigation).
-     *  Inserts police_charges (status 'filed'), emits police.charges_filed. Returns charge_id. */
+     *  One transaction: the investigation is CLAIMED first ('open' → 'closed', P-POLICE-07),
+     *  then police_charges is inserted (and if linked to a complaint, the complaint is marked
+     *  'charged'); all commit together or not at all. If the claim finds the investigation no
+     *  longer 'open', nothing is written and InvestigationNotOpenError is thrown. Emits
+     *  police.charges_filed ONLY after commit. Returns charge_id. */
     async fileCharges(p: {
         gridName: string; investigationId: string; accusedDid: string; allegedLawId: string;
         evidenceSummaryHash: string; recommendedSanction: SanctionType; tick: number;
     }): Promise<string> {
         const chargeId = randomUUID();
-        await this.pool.query(
-            `INSERT INTO police_charges
-               (charge_id, grid_name, investigation_id, accused_civic_did, alleged_law_id, evidence_summary_hash, recommended_sanction, status, filed_at_tick)
-             VALUES (?, ?, ?, ?, ?, ?, ?, 'filed', ?)`,
-            [chargeId, p.gridName, p.investigationId, p.accusedDid, p.allegedLawId, p.evidenceSummaryHash, p.recommendedSanction, p.tick],
-        );
+        const conn = await this.pool.getConnection();
+        try {
+            await conn.beginTransaction();
+            const [claim] = await conn.query<ResultSetHeader>(
+                `UPDATE police_investigations SET status = 'closed', closed_at_tick = ?
+                   WHERE grid_name = ? AND investigation_id = ? AND status = 'open'`,
+                [p.tick, p.gridName, p.investigationId],
+            );
+            if (claim.affectedRows !== 1) throw new InvestigationNotOpenError();
+            await conn.query(
+                `INSERT INTO police_charges
+                   (charge_id, grid_name, investigation_id, accused_civic_did, alleged_law_id, evidence_summary_hash, recommended_sanction, status, filed_at_tick)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, 'filed', ?)`,
+                [chargeId, p.gridName, p.investigationId, p.accusedDid, p.allegedLawId, p.evidenceSummaryHash, p.recommendedSanction, p.tick],
+            );
+            const [invRows] = await conn.query<({ source_type: string; source_ref: string } & RowDataPacket)[]>(
+                `SELECT source_type, source_ref
+                   FROM police_investigations WHERE grid_name = ? AND investigation_id = ? LIMIT 1`,
+                [p.gridName, p.investigationId],
+            );
+            if (invRows[0]?.source_type === 'complaint') {
+                await conn.query(
+                    `UPDATE police_complaints SET status = 'charged'
+                       WHERE grid_name = ? AND complaint_id = ?`,
+                    [p.gridName, invRows[0].source_ref],
+                );
+            }
+            await conn.commit();
+        } catch (err) {
+            try { await conn.rollback(); } catch { /* the original error is what matters */ }
+            throw err;
+        } finally {
+            conn.release();
+        }
         appendPoliceChargesFiled(this.audit, {
             accused_did_hash: sha256Hex(p.accusedDid),
             alleged_law_id: p.allegedLawId,

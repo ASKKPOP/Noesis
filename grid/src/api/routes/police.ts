@@ -20,7 +20,7 @@
 import { createHash } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { GridServices } from '../server.js';
-import { PoliceStore, ChargeNotConvictedError, disputeAccused } from '../../police/police-store.js';
+import { PoliceStore, ChargeNotConvictedError, InvestigationNotOpenError, ComplaintNotOpenError, disputeAccused } from '../../police/police-store.js';
 import { SANCTION_TYPES, type SanctionType } from '../../police/types.js';
 import { CIVIC_DID_RE } from '../../util/id-patterns.js';
 
@@ -91,7 +91,14 @@ export function registerPoliceRoutes(app: FastifyInstance, services: GridService
             if (!complaint) return reply.code(404).send({ error: 'unknown_complaint' });
             if (complaint.status !== 'filed') return reply.code(409).send({ error: 'complaint_not_open', status: complaint.status });
 
-            const investigationId = await store.openInvestigation({ gridName: grid, complaintId, tick: tick() });
+            // P-POLICE-08: openInvestigation claims the complaint atomically; a losing race gets 409.
+            let investigationId: string;
+            try {
+                investigationId = await store.openInvestigation({ gridName: grid, complaintId, tick: tick() });
+            } catch (err) {
+                if (err instanceof ComplaintNotOpenError) return reply.code(409).send({ error: 'complaint_not_open' });
+                throw err;
+            }
             return reply.code(201).send({ investigation_id: investigationId, complaint_id: complaintId, status: 'open' });
         },
     );
@@ -142,10 +149,17 @@ export function registerPoliceRoutes(app: FastifyInstance, services: GridService
             }
             if (sourceAccused !== accused) return reply.code(409).send({ error: 'accused_not_in_investigation' });
 
-            const chargeId = await store.fileCharges({
-                gridName: grid, investigationId, accusedDid: accused, allegedLawId: allegedLaw,
-                evidenceSummaryHash, recommendedSanction: req.body.recommended_sanction, tick: tick(),
-            });
+            // P-POLICE-07: fileCharges claims the investigation atomically; a losing race gets 409.
+            let chargeId: string;
+            try {
+                chargeId = await store.fileCharges({
+                    gridName: grid, investigationId, accusedDid: accused, allegedLawId: allegedLaw,
+                    evidenceSummaryHash, recommendedSanction: req.body.recommended_sanction, tick: tick(),
+                });
+            } catch (err) {
+                if (err instanceof InvestigationNotOpenError) return reply.code(409).send({ error: 'investigation_not_open' });
+                throw err;
+            }
             // D-POL-03: the charge goes to a jury of Nous drawn at random (or waits for one).
             const caseId = services.court ? await services.court.openTrial(chargeId) : null;
             return reply.code(201).send({ charge_id: chargeId, status: 'filed', case_id: caseId });

@@ -128,6 +128,22 @@ describe('POST /api/v1/civic/approvals', () => {
         await app.close();
     });
 
+    it('400 cannot_self_approve when human_did equals caller', async () => {
+        const app = makeApp(poolReturning([]));
+        const token = await makeCivicBearer(NOUS_DID);
+
+        const res = await app.inject({
+            method: 'POST',
+            url: '/api/v1/civic/approvals',
+            headers: { authorization: `Bearer ${token}` },
+            payload: { human_did: NOUS_DID, kind: 'buy', deadline_tick: 200 },
+        });
+
+        expect(res.statusCode).toBe(400);
+        expect(res.json().error).toBe('cannot_self_approve');
+        await app.close();
+    });
+
     it('503 without a pool', async () => {
         const app = makeApp(undefined);
         const token = await makeCivicBearer(NOUS_DID);
@@ -372,7 +388,7 @@ describe('POST /api/v1/civic/approvals/:id/reject', () => {
             commit: vi.fn().mockResolvedValue(undefined),
             rollback: vi.fn().mockResolvedValue(undefined),
             release: vi.fn(),
-            query: vi.fn().mockResolvedValue([[{ status: 'pending', human_did: HUMAN_DID }], {}]),
+            query: vi.fn().mockResolvedValue([[{ status: 'pending', human_did: HUMAN_DID, deadline_tick: 100 }], {}]),
         };
         const pool = {
             query: vi.fn().mockResolvedValue([[{
