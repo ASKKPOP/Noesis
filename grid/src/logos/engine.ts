@@ -6,10 +6,23 @@
  */
 
 import type { LawChange, KeptLaws } from './law-store.js';
+import { InvalidLawError, MAX_CONDITION_DEPTH, isLaw } from './law-shape.js';
 import type {
     Law, ActionContext, EvaluationResult, RuleCondition,
     CompareCondition, LogicalCondition, NotCondition, ContextCondition,
 } from './types.js';
+
+function withinConditionDepth(c: unknown, depth = 0): boolean {
+    if (depth > MAX_CONDITION_DEPTH || !c || typeof c !== 'object') return false;
+    const rec = c as Record<string, unknown>;
+    if (rec['type'] === 'not') {
+        return withinConditionDepth(rec['condition'], depth + 1);
+    }
+    if (rec['type'] === 'and' || rec['type'] === 'or') {
+        return Array.isArray(rec['conditions']) && rec['conditions'].every((sub) => withinConditionDepth(sub, depth + 1));
+    }
+    return true;
+}
 
 export class LogosEngine {
     private readonly laws: Map<string, Law> = new Map();
@@ -37,20 +50,25 @@ export class LogosEngine {
         return run;
     }
 
-    /** Add or replace a law, stored first. */
+    /** Add or replace a law, validated and stored first. */
     enact(law: Law): Promise<void> {
         return this.serial(async () => {
+            if (!isLaw(law)) throw new InvalidLawError('Invalid law shape');
             await this.save?.({ kind: 'set', law });
             this.laws.set(law.id, law);
         });
     }
 
-    /** Amend a law, stored first. Undefined if the id is unknown. */
+    /** Amend a law, validated and stored first. Undefined if the id is unknown. */
     amend(id: string, updates: Partial<Omit<Law, 'id'>>): Promise<Law | undefined> {
         return this.serial(async () => {
+            if (!updates || typeof updates !== 'object' || Array.isArray(updates)) {
+                throw new InvalidLawError('Invalid law updates');
+            }
             const existing = this.laws.get(id);
             if (!existing) return undefined;
             const amended: Law = { ...existing, ...updates, id };
+            if (!isLaw(amended)) throw new InvalidLawError('Invalid amended law shape');
             await this.save?.({ kind: 'set', law: amended });
             this.laws.set(id, amended);
             return amended;
@@ -138,21 +156,31 @@ export class LogosEngine {
         return result;
     }
 
-    /** Recursively evaluate a rule condition tree. */
-    evaluateCondition(condition: RuleCondition, context: ActionContext): boolean {
+    /** Recursively evaluate a rule condition tree with bounded depth. */
+    evaluateCondition(condition: RuleCondition, context: ActionContext, depth = 0): boolean {
+        if (depth === 0 && !withinConditionDepth(condition)) {
+            return false;
+        }
+        if (depth > MAX_CONDITION_DEPTH || !condition || typeof condition !== 'object') {
+            return false;
+        }
         switch (condition.type) {
             case 'compare':
                 return this.evalCompare(condition, context);
-            case 'and':
-                return (condition as LogicalCondition).conditions.every(
-                    c => this.evaluateCondition(c, context)
+            case 'and': {
+                const sub = (condition as LogicalCondition).conditions;
+                return Array.isArray(sub) && sub.every(
+                    c => this.evaluateCondition(c, context, depth + 1),
                 );
-            case 'or':
-                return (condition as LogicalCondition).conditions.some(
-                    c => this.evaluateCondition(c, context)
+            }
+            case 'or': {
+                const sub = (condition as LogicalCondition).conditions;
+                return Array.isArray(sub) && sub.some(
+                    c => this.evaluateCondition(c, context, depth + 1),
                 );
+            }
             case 'not':
-                return !this.evaluateCondition((condition as NotCondition).condition, context);
+                return !this.evaluateCondition((condition as NotCondition).condition, context, depth + 1);
             case 'has_role':
                 return context.actor_role === (condition as ContextCondition).role;
             case 'in_region':
@@ -161,6 +189,7 @@ export class LogosEngine {
                 const tiers = ['unverified', 'bronze', 'silver', 'gold', 'platinum'];
                 const actorIdx = tiers.indexOf(context.actor_reputation_tier || 'unverified');
                 const reqIdx = tiers.indexOf((condition as ContextCondition).tier || 'unverified');
+                if (reqIdx === -1 || actorIdx === -1) return false;
                 return actorIdx >= reqIdx;
             }
             case 'lifecycle_phase':

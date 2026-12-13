@@ -5,7 +5,7 @@
  * city along the inside of its ring, drawn from the Grid's own lots. Opens over the
  * station view and closes back to it.
  */
-import { useEffect, useRef } from 'react';
+import { useCallback, useRef, useSyncExternalStore } from 'react';
 import type { ParcelFeedEntry } from './OrbitalGenesisMap';
 import { districtCounts, layoutDistrict } from './district-layout';
 import { mountDistrict, type DistrictHandle, type DistrictNous } from './district-scene';
@@ -32,46 +32,77 @@ export interface DistrictViewProps {
     onHandle(handle: DistrictHandle | null): void;
 }
 
+const getNull = (): null => null;
+
 export default function DistrictView({ zoneId, zoneLabel, color, parcels, residents, t, onClose, onHandle }: DistrictViewProps): React.ReactElement {
-    const canvasRef = useRef<HTMLCanvasElement>(null);
-    const overlayRef = useRef<HTMLDivElement>(null);
     const handleRef = useRef<DistrictHandle | null>(null);
+    const appliedKeyRef = useRef('');
     const lots = layoutDistrict(parcels, zoneId);
     const counts = districtCounts(lots);
-
-    // The latest lots, Nous, and handle callback, so a scene that takes over (Bevy stopped) starts current.
-    const now = useRef({ lots, residents });
-    now.current = { lots, residents };
-    const onHandleRef = useRef(onHandle);
-    onHandleRef.current = onHandle;
-
-    useEffect(() => {
-        const canvas = canvasRef.current; const overlay = overlayRef.current;
-        if (!canvas || !overlay) return;
-        let h: DistrictHandle;
-        const attach = (next: DistrictHandle): void => {
-            h = next; handleRef.current = next; onHandleRef.current(next);
-            window.__districtScene = next; // for inspection, like __forestScene
-            next.setLots(now.current.lots); next.setNous(now.current.residents);
-        };
-        // Bevy when it draws the station (option C, D-V3-45); three.js otherwise, or if Bevy stops.
-        const bevy = rendererChoice(window.location.search) === 'three' ? null : mountBevyDistrict(overlay, canvas, color, () => attach(mountDistrict(canvas, color)));
-        attach(bevy ?? mountDistrict(canvas, color));
-        return () => { onHandleRef.current(null); h.dispose(); handleRef.current = null; };
-    }, [zoneId, color]);
 
     // Redraw when the Grid's lots or residents change (a purchase, a new building, someone entering).
     const signature = lots.map((l) => `${l.id}:${l.kind}:${l.condition}:${l.occupied ? 1 : 0}`).join('|');
     const who = residents.map((n) => `${n.did}:${n.asleep ? 1 : 0}`).join('|');
-    useEffect(() => {
-        handleRef.current?.setLots(now.current.lots);
-        handleRef.current?.setNous(now.current.residents);
-    }, [signature, who, zoneId]);
+    const sceneKey = `${zoneId}\0${signature}\0${who}`;
+
+    // The latest lots, Nous, colour, and handle callback, so a scene that takes over (Bevy stopped) starts current.
+    const now = useRef({ lots, residents, color, sceneKey });
+    now.current = { lots, residents, color, sceneKey };
+    const onHandleRef = useRef(onHandle);
+    onHandleRef.current = onHandle;
+
+    const mountCanvas = useCallback((canvas: HTMLCanvasElement | null) => {
+        if (!canvas) return;
+        const overlay = canvas.parentElement;
+        if (!overlay) return;
+        const accent = now.current.color;
+        let stopped = false;
+        let inner: DistrictHandle | null = null;
+        const attach = (next: DistrictHandle): void => {
+            if (stopped) {
+                next.dispose();
+                return;
+            }
+            inner = next;
+            handleRef.current = next;
+            onHandleRef.current(next);
+            window.__districtScene = next; // for inspection, like __forestScene
+            next.setLots(now.current.lots);
+            next.setNous(now.current.residents);
+            appliedKeyRef.current = now.current.sceneKey;
+        };
+        // Bevy when it draws the station (option C, D-V3-45); three.js otherwise, or if Bevy stops.
+        const bevy = rendererChoice(window.location.search) === 'three'
+            ? null
+            : mountBevyDistrict(overlay, canvas, accent, () => {
+                  if (!stopped) attach(mountDistrict(canvas, accent));
+              });
+        attach(bevy ?? mountDistrict(canvas, accent));
+        return () => {
+            stopped = true;
+            onHandleRef.current(null);
+            handleRef.current = null;
+            inner?.dispose();
+        };
+    }, []);
+
+    const syncScene = useCallback((): (() => void) => {
+        const h = handleRef.current;
+        if (h && appliedKeyRef.current !== sceneKey) {
+            appliedKeyRef.current = sceneKey;
+            h.setLots(now.current.lots);
+            h.setNous(now.current.residents);
+        }
+        return () => {};
+    }, [sceneKey]);
+    useSyncExternalStore(syncScene, getNull, getNull);
 
     const mono = '"DM Sans", "Inter Tight", sans-serif';
     return (
-        <div ref={overlayRef} role="region" aria-label={t('districtOf', { zone: zoneLabel })} style={{ position: 'fixed', inset: 0, zIndex: 11, background: '#020610' }}>
-            <canvas ref={canvasRef} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block' }} />
+        <div role="region" aria-label={t('districtOf', { zone: zoneLabel })} style={{ position: 'fixed', inset: 0, zIndex: 11, background: '#020610' }}>
+            <div key={`${zoneId}:${color}`} style={{ position: 'absolute', inset: 0 }}>
+                <canvas ref={mountCanvas} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block' }} />
+            </div>
             <div style={{ position: 'absolute', top: 18, left: 22, fontFamily: mono, color: '#f5f0ea' }}>
                 <button
                     onClick={onClose}

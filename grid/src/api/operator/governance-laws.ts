@@ -35,6 +35,7 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import type { GridServices } from '../server.js';
 import type { Law } from '../../logos/types.js';
+import { InvalidLawError, isLaw } from '../../logos/law-shape.js';
 import type { ApiError } from '../types.js';
 import { appendOperatorEvent } from '../../audit/operator-events.js';
 
@@ -44,17 +45,6 @@ interface AddBody {
 
 interface AmendBody {
     updates?: unknown;
-}
-
-function isLawShape(v: unknown): v is Law {
-    if (!v || typeof v !== 'object') return false;
-    const x = v as Record<string, unknown>;
-    return typeof x.id === 'string'
-        && typeof x.title === 'string'
-        && typeof x.description === 'string'
-        && typeof x.ruleLogic === 'object'
-        && typeof x.status === 'string'
-        && typeof x.severity === 'string';
 }
 
 function notSaved(reply: FastifyReply, e: unknown): ApiError {
@@ -86,12 +76,20 @@ export function registerGovernanceOperatorRoutes(
             }
 
             const body = req.body ?? {};
-            if (!isLawShape(body.law)) {
+            if (!isLaw(body.law)) {
                 reply.code(400);
                 return { error: 'invalid_law' } satisfies ApiError;
             }
             // Stored first (D-LAW-02): a law that cannot be stored is not added.
-            try { await services.logos.enact(body.law); } catch (e) { return notSaved(reply, e); }
+            try {
+                await services.logos.enact(body.law);
+            } catch (e) {
+                if (e instanceof InvalidLawError) {
+                    reply.code(400);
+                    return { error: 'invalid_law' } satisfies ApiError;
+                }
+                return notSaved(reply, e);
+            }
             appendOperatorEvent(services.audit, 'operator.law_changed', resolvedOperatorId, {
                 tier: resolvedTier,
                 action: 'add',
@@ -122,14 +120,20 @@ export function registerGovernanceOperatorRoutes(
 
             const body = req.body ?? {};
             const updates = body.updates;
-            if (!updates || typeof updates !== 'object') {
+            if (!updates || typeof updates !== 'object' || Array.isArray(updates)) {
                 reply.code(400);
                 return { error: 'invalid_updates' } satisfies ApiError;
             }
             let amended: Law | undefined;
             try {
                 amended = await services.logos.amend(req.params.id, updates as Partial<Omit<Law, 'id'>>);
-            } catch (e) { return notSaved(reply, e); }
+            } catch (e) {
+                if (e instanceof InvalidLawError) {
+                    reply.code(400);
+                    return { error: 'invalid_updates' } satisfies ApiError;
+                }
+                return notSaved(reply, e);
+            }
             if (!amended) {
                 reply.code(404);
                 return { error: 'law_not_found' } satisfies ApiError;

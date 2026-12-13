@@ -362,8 +362,14 @@ export const ROUTE_DID_POLICY: Readonly<Record<string, RouteDIDPolicy>> = Object
     // Admin routes — gated by GRID_ADMIN_ENABLED env, use their own mechanism
     'GET /api/v1/admin/config': 'public',
     'PUT /api/v1/admin/config': 'public',
-    'POST /api/v1/admin/notifications': 'public',
+    'GET /api/v1/admin/notifications': 'public',
     'POST /api/v1/admin/restart/:service': 'public',
+
+    // Phase 11 Whisper loopback routes (whisper/routes.ts — discovered via P-ROUTECVG-01 multiline scan)
+    'POST /api/v1/nous/:did/whisper/send': 'civic_did_required',
+    'GET /api/v1/nous/:did/whispers/pending': 'civic_did_required',
+    'POST /api/v1/nous/:did/whispers/ack': 'civic_did_required',
+    'GET /api/v1/whispers/metrics': 'operator_only',
 
     // Phase 37 (REG-01..06) — DID Registry routes.
     // - Public lookups are visitor-accessible (REG-05).

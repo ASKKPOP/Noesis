@@ -12,8 +12,17 @@
 import type { FastifyInstance } from 'fastify';
 import type { WsFirehoseHub } from '../../audit/firehose-hub.js';
 import { tryDid } from '../preHandlers/tryDid.js';
+import type { BrainTokenStore } from '../../db/stores/brain-token-store.js';
 
-type ServicesWithDidStore = { didStore?: { isRevoked(did: string): boolean | Promise<boolean> } };
+type ServicesWithDidStore = {
+    didStore?: { isRevoked(did: string): boolean | Promise<boolean> };
+    brainTokenStore?: BrainTokenStore;
+    civicDidStore?: import('../../civic-registry/civic-did-store.js').CivicDidStore;
+    gridName?: string;
+    passes?: import('../../immigration/service.js').PassVerifier;
+    immigration?: { verifier: import('../../immigration/service.js').PassVerifier };
+    presenceService?: { isFrozen(civicDid: string): boolean | Promise<boolean> };
+};
 
 export function registerAuditFirehoseRoute(
     instance: FastifyInstance,
@@ -47,7 +56,23 @@ export function registerAuditFirehoseRoute(
         // prefer it if available, otherwise call tryDid directly.
         const didContext = req.didContext !== undefined
             ? req.didContext
-            : await tryDid(req, { didStore: services?.didStore });
+            : await tryDid(req, {
+                didStore: services?.didStore,
+                brainTokenStore: services?.brainTokenStore,
+                civicDidStore: services?.civicDidStore,
+                gridName: services?.gridName,
+                passes: services?.passes ?? services?.immigration?.verifier,
+            });
+
+        // P-AUDITPRIV-02: reject frozen DIDs before attaching to the firehose hub (matches brain-firehose.ts).
+        if (didContext?.did && services?.presenceService && (await services.presenceService.isFrozen(didContext.did))) {
+            try {
+                socket.close(4403, 'civic_did_frozen');
+            } catch {
+                /* swallow */
+            }
+            return;
+        }
 
         // ServerSocket adapter — cloned verbatim from server.ts /ws/events block.
         const adapter = {
