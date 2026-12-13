@@ -31,7 +31,18 @@ theorem pageAgreesWithCombinedList (referenceMatches : Bool) (civicRows : List S
   | zero => exact False.elim (Nat.not_lt_zero 0 positive)
   | succ limit => cases referenceMatches <;> cases offset <;> simp [page, combined]
 
+def referenceMatchesQuery (inGenesis categoryMatches titleMatches topicMatches : Bool) : Bool :=
+  inGenesis && categoryMatches && (titleMatches || topicMatches)
+
+-- P-GENREF-03
+theorem matchesTitleOrTopicWithinGrid (inGenesis categoryMatches titleMatches topicMatches : Bool) :
+    referenceMatchesQuery inGenesis categoryMatches titleMatches topicMatches = true ↔
+      inGenesis = true ∧ categoryMatches = true ∧ (titleMatches = true ∨ topicMatches = true) := by
+  cases inGenesis <;> cases categoryMatches <;> cases titleMatches <;> cases topicMatches <;>
+    simp [referenceMatchesQuery]
+
 #print axioms reservedDetailRequiresGenesis
 #print axioms pageAgreesWithCombinedList
+#print axioms matchesTitleOrTopicWithinGrid
 
 end Verification.GenesisReference
