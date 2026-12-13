@@ -15,6 +15,7 @@ import type { AuditEntry } from '../audit/types.js';
 import type { LoreStorage } from './LoreStorage.js';
 import { createHash } from 'node:crypto';
 import { LORE_CONTRIBUTED_EVENT } from './appendLoreContributed.js';
+import { logger } from '../util/logger.js';
 
 export class LoreCommonsListener {
     constructor(
@@ -41,7 +42,7 @@ export class LoreCommonsListener {
         // title_hash: Grid stores sha256 of content_hash as a derived proxy.
         // Brain holds the actual title; Grid never sees title text (Brain-private invariant).
         const titleHash = createHash('sha256').update(contentHash).digest('hex');
-        // Fire-and-forget upsert — errors swallowed (audit chain is truth)
+        // Fire-and-forget upsert — non-fatal (audit chain is truth); log failures structurally
         this.storage.upsertContribution(
             this.gridName,
             contentHash,
@@ -49,6 +50,17 @@ export class LoreCommonsListener {
             titleHash,
             categoryTag,
             tick,
-        ).catch(() => {});
+        ).catch((err: unknown) => {
+            logger.warn(
+                {
+                    event: 'lore_commons_upsert_failed',
+                    grid_name: this.gridName,
+                    content_hash: contentHash,
+                    tick,
+                    error_message: err instanceof Error ? err.message : String(err),
+                },
+                'failed to upsert lore contribution into lore_commons',
+            );
+        });
     }
 }

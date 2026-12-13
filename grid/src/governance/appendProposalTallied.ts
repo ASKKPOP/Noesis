@@ -37,6 +37,7 @@ import { onPoliceLawEnacted, type PoliceLawDeps } from '../police/police-law.js'
 import type { ProcurementBridgeDeps } from './engine.js';
 import { ProcurementStore } from '../economy/procurement-store.js';
 import { getImportantJobBudgetWei } from '../civic/founding-law.js';
+import { logger } from '../util/logger.js';
 
 export interface AppendProposalTalliedInput {
     proposal_id: string;
@@ -200,7 +201,17 @@ export async function appendProposalTallied(
         // it cites. Fire-and-forget like the bridges above; a failure is logged, never thrown.
         if (input.policeLawDeps) {
             void onPoliceLawEnacted(proposal.body_text, input.proposal_id, input.currentTick, input.policeLawDeps)
-                .catch((e) => console.error('[police] law act failed', e instanceof Error ? e.message : e));
+                .catch((err: unknown) => {
+                    logger.error(
+                        {
+                            event: 'police_law_act_failed',
+                            proposal_id: input.proposal_id,
+                            tick: input.currentTick,
+                            error_message: err instanceof Error ? err.message : String(err),
+                        },
+                        'police law act failed on enactment',
+                    );
+                });
         }
     }
 }
