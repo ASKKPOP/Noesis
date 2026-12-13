@@ -52,6 +52,15 @@
 <body>
 <div class="wrap">
 <section>
+  <h2>13 December 2026 · Portal Grid Approval TOCTOU race fix &amp; Triple Verification (P-GRIDAPP-01..03)</h2>
+  <p>Class A (10 seeds). Fixed the TOCTOU concurrency race in <code>GridApprovalStore.decide()</code> by wrapping <code>SELECT ... FOR UPDATE</code>, rolling-quarter <code>COUNT(*) ... FOR UPDATE</code>, and guarded <code>UPDATE ... WHERE request_id = ? AND status = 'pending_review'</code> inside one transaction (with <code>.query</code>-only unit-mock fallback), handled duplicate <code>request_id</code> collisions cleanly in <code>GridApprovalStore.request()</code> (HTTP 409 <code>duplicate</code>), and moved all audit emissions strictly post-commit.</p>
+  <table><thead><tr><th>Property</th><th>TLC bounds and states</th><th>Lean theorem</th><th>Generated sequences</th><th>Mutation caught</th></tr></thead><tbody>
+    <tr><td>P-GRIDAPP-01</td><td rowspan="3"><code>GridApproval.tla</code>: 3 requests, 2 concurrent reviewers, <code>QuarterTicks=1</code>, <code>QuarterLimit=2</code>, <code>MaxTick=2</code>, <code>MaxSteps=11</code>. 15,286 distinct of 74,049 generated states (depth 12), without <code>-deadlock</code>, twice.</td><td><code>approve_blocked_at_quarter_limit</code>, <code>decide_preserves_quarter_cap</code></td><td rowspan="3">1,000 stateful concurrent sequences + 1,000 HTTP route cases × 10 seeds (<code>20261213..20261222</code>) + TOCTOU/rollback regressions.</td><td>TLC: dropping <code>ApprovalsInQuarter &lt; QuarterLimit</code> violated <code>P_GRIDAPP_01_QuarterCap</code> (10-state trace). Lean: changing <code>&ge;</code> to <code>&gt;</code> broke both cap theorems. PBT: bypassing tx lock failed stateful property (3 &le; 2) and 2/quarter TOCTOU regression.</td></tr>
+    <tr><td>P-GRIDAPP-02</td><td><code>duplicate_request_refused</code>, <code>terminal_decision_immutable</code></td><td>Bypassing tx lock / commit guard failed concurrent decision &amp; commit-failure regressions.</td></tr>
+    <tr><td>P-GRIDAPP-03</td><td><code>nongov_caller_refused</code>, <code>fileRequest_preserves_audit</code>, <code>decideRequest_preserves_audit</code></td><td>Bypassing tx commit guard emitted audit event on simulated commit failure.</td></tr>
+  </tbody></table>
+</section>
+<section>
   <h2>13 December 2026 · Marketplace escrow bugfixes &amp; Triple Verification (P-MARKET-01..04)</h2>
   <p>Class A (money, escrow, cross-grid isolation). Fixed three defects in <code>grid/src/marketplace/marketplace-store.ts</code> and <code>grid/src/api/routes/market.ts</code>: enforced <code>MIN_LISTING_PRICE_WEI = 50n</code> on bids and accepts (D-44-02), added <code>AND grid_name = ?</code> and store-level <code>FOR UPDATE</code> party AuthZ to disputes (T-44-04-03), and refused expired-listing bids, seller self-bids, and concurrent/repeat settlement races.</p>
   <table><thead><tr><th>Property</th><th>TLC bounds and states</th><th>Lean theorem</th><th>Generated cases × seeds</th><th>V-6 mutation caught</th></tr></thead><tbody>
