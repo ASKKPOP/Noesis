@@ -17,7 +17,192 @@ import { InputValidator } from './prompt-guard.js';
 import { type CocEngine } from './coc.js';
 import { EventEmitter } from 'events';
 import type { Artifact, AdapterProfile, AdapterCapabilities } from './swp.js';
-import { createHash } from 'crypto';
+import { createHash, timingSafeEqual } from 'crypto';
+
+export const DEFAULT_MAX_ADAPTERS = 256;
+export const WEBHOOK_TIMEOUT_MS = 5_000;
+export const VALID_ADAPTER_KINDS = ['task', 'review', 'merge', 'decision', 'synthesis', 'verification'] as const;
+export const VALID_ADAPTER_RUNTIMES = ['claude-code', 'nanobot', 'ollama', 'openai', 'custom', 'docker'] as const;
+export const VALID_ADAPTER_AUTH_TYPES = ['none', 'token', 'mtls'] as const;
+
+export function isLocalhostOrigin(origin: string): boolean {
+    if (typeof origin !== 'string' || origin.length === 0) {
+        return false;
+    }
+    try {
+        const parsed = new URL(origin);
+        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+            return false;
+        }
+        if (parsed.username !== '' || parsed.password !== '') {
+            return false;
+        }
+        return (
+            parsed.hostname === 'localhost' ||
+            parsed.hostname === '127.0.0.1' ||
+            parsed.hostname === '[::1]'
+        );
+    } catch {
+        // Malformed origin URL
+        return false;
+    }
+}
+
+export function isPrivateIpv4Octets(a: number, b: number, c: number, d: number): boolean {
+    if (
+        !Number.isInteger(a) || !Number.isInteger(b) || !Number.isInteger(c) || !Number.isInteger(d) ||
+        a < 0 || a > 255 || b < 0 || b > 255 || c < 0 || c > 255 || d < 0 || d > 255
+    ) {
+        return true;
+    }
+    if (a === 0) return true;                            // 0.0.0.0/8
+    if (a === 10) return true;                           // 10.0.0.0/8
+    if (a === 127) return true;                          // 127.0.0.0/8
+    if (a === 169 && b === 254) return true;             // 169.254.0.0/16 (link-local / metadata)
+    if (a === 172 && b >= 16 && b <= 31) return true;    // 172.16.0.0/12
+    if (a === 192 && b === 168) return true;             // 192.168.0.0/16
+    if (a === 100 && b >= 64 && b <= 127) return true;   // 100.64.0.0/10 (CGNAT)
+    return false;
+}
+
+export function parseIpv6Groups(rawHost: string): number[] | null {
+    const zoneIdx = rawHost.indexOf('%');
+    const host = zoneIdx >= 0 ? rawHost.slice(0, zoneIdx) : rawHost;
+    if (!host.includes(':') || host.includes(':::')) {
+        return null;
+    }
+
+    const halves = host.split('::');
+    if (halves.length > 2) {
+        return null;
+    }
+
+    const left = halves[0] ? halves[0].split(':') : [];
+    const right = halves.length === 2 && halves[1] ? halves[1].split(':') : [];
+
+    const expandIpv4Tail = (segments: string[]): boolean => {
+        if (segments.length === 0) return true;
+        const tail = segments[segments.length - 1];
+        if (!tail.includes('.')) return true;
+        if (!/^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(tail)) {
+            return false;
+        }
+        const octets = tail.split('.').map((part) => Number(part));
+        if (octets.some((o) => !Number.isInteger(o) || o < 0 || o > 255)) {
+            return false;
+        }
+        const hi = (((octets[0] << 8) | octets[1]) >>> 0).toString(16);
+        const lo = (((octets[2] << 8) | octets[3]) >>> 0).toString(16);
+        segments.splice(segments.length - 1, 1, hi, lo);
+        return true;
+    };
+
+    if (halves.length === 2) {
+        if (right.length > 0) {
+            if (!expandIpv4Tail(right)) return null;
+        } else if (left.length > 0 && left[left.length - 1].includes('.')) {
+            return null;
+        }
+    } else if (!expandIpv4Tail(left)) {
+        return null;
+    }
+
+    const parseHexGroup = (seg: string): number | null => {
+        if (!/^[0-9a-f]{1,4}$/i.test(seg)) return null;
+        const val = parseInt(seg, 16);
+        return val >= 0 && val <= 0xffff ? val : null;
+    };
+
+    const leftNums: number[] = [];
+    for (const seg of left) {
+        const parsed = parseHexGroup(seg);
+        if (parsed === null) return null;
+        leftNums.push(parsed);
+    }
+    const rightNums: number[] = [];
+    for (const seg of right) {
+        const parsed = parseHexGroup(seg);
+        if (parsed === null) return null;
+        rightNums.push(parsed);
+    }
+
+    if (halves.length === 2) {
+        const missing = 8 - (leftNums.length + rightNums.length);
+        if (missing < 1) return null;
+        return [...leftNums, ...new Array<number>(missing).fill(0), ...rightNums];
+    }
+
+    if (leftNums.length !== 8) {
+        return null;
+    }
+    return leftNums;
+}
+
+export function isPrivateHostAddress(rawHostname: string): boolean {
+    if (typeof rawHostname !== 'string') return true;
+    let host = rawHostname.trim().toLowerCase();
+    if (host.startsWith('[') || host.endsWith(']')) {
+        if (!host.startsWith('[') || !host.endsWith(']')) {
+            return true;
+        }
+        host = host.slice(1, -1);
+    }
+    while (host.endsWith('.')) {
+        host = host.slice(0, -1);
+    }
+    if (host.length === 0) {
+        return true;
+    }
+    if (host === 'localhost' || host.endsWith('.localhost')) {
+        return true;
+    }
+
+    if (/^\d+\.\d+\.\d+\.\d+$/.test(host)) {
+        const parts = host.split('.').map((p) => Number(p));
+        return isPrivateIpv4Octets(parts[0], parts[1], parts[2], parts[3]);
+    }
+
+    if (host.includes(':')) {
+        const groups = parseIpv6Groups(host);
+        if (!groups) {
+            return true;
+        }
+        const [g0, g1, g2, g3, g4, g5, g6, g7] = groups;
+        // Unspecified (::), loopback (::1), and IPv4-compatible (::w.x.y.z)
+        if (g0 === 0 && g1 === 0 && g2 === 0 && g3 === 0 && g4 === 0 && g5 === 0) {
+            if (g6 === 0 && (g7 === 0 || g7 === 1)) {
+                return true;
+            }
+            return isPrivateIpv4Octets((g6 >> 8) & 0xff, g6 & 0xff, (g7 >> 8) & 0xff, g7 & 0xff);
+        }
+        // IPv4-mapped IPv6 (::ffff:0:0/96) & SIIT IPv4-translated (::ffff:0:0:0/96)
+        if (
+            (g0 === 0 && g1 === 0 && g2 === 0 && g3 === 0 && g4 === 0 && g5 === 0xffff) ||
+            (g0 === 0 && g1 === 0 && g2 === 0 && g3 === 0 && g4 === 0xffff && g5 === 0)
+        ) {
+            return isPrivateIpv4Octets((g6 >> 8) & 0xff, g6 & 0xff, (g7 >> 8) & 0xff, g7 & 0xff);
+        }
+        // 6to4 (2002::/16) embedding private IPv4
+        if (g0 === 0x2002 && isPrivateIpv4Octets((g1 >> 8) & 0xff, g1 & 0xff, (g2 >> 8) & 0xff, g2 & 0xff)) {
+            return true;
+        }
+        // Link-local fe80::/10
+        if ((g0 & 0xffc0) === 0xfe80) {
+            return true;
+        }
+        // Unique local fc00::/7 (fc00::..fdff::)
+        if ((g0 & 0xfe00) === 0xfc00) {
+            return true;
+        }
+        // Multicast ff00::/8
+        if ((g0 & 0xff00) === 0xff00) {
+            return true;
+        }
+        return false;
+    }
+
+    return false;
+}
 
 // ─── Security Types ─────────────────────────────────────────────
 
@@ -37,6 +222,7 @@ export interface SecurityConfig {
     
     // Input Validation
     maxBodySize?: string;               // Max request body (default: 10mb)
+    maxAdapters?: number;               // Max registered adapters (default: 256)
     
     // Security Headers
     securityHeaders?: boolean;          // Add security headers (default: true)
@@ -48,6 +234,7 @@ export interface AdapterConfig {
     port: number;
     host?: string;
     webhookSecret?: string;
+    maxAdapters?: number;
     security?: SecurityConfig;
 }
 
@@ -169,17 +356,14 @@ export class AdapterHost extends EventEmitter {
         // 2. CORS - Restrictive by default
         this.app.use((req, res, next) => {
             const origin = req.headers.origin;
-            const host = this.config.host || '127.0.0.1';
             
-            // Always allow localhost
-            const isLocalhost = !origin || 
-                origin.startsWith('http://localhost') || 
-                origin.startsWith('http://127.0.0.1');
-            
-            if (isLocalhost) {
-                res.setHeader('Access-Control-Allow-Origin', origin || '*');
-            } else if (security.allowedOrigins?.includes(origin || '')) {
-                res.setHeader('Access-Control-Allow-Origin', origin || '');
+            // Allow non-browser requests (no Origin header) or exact parsed loopback origins
+            if (!origin) {
+                res.setHeader('Access-Control-Allow-Origin', '*');
+            } else if (isLocalhostOrigin(origin)) {
+                res.setHeader('Access-Control-Allow-Origin', origin);
+            } else if (security.allowedOrigins?.includes(origin)) {
+                res.setHeader('Access-Control-Allow-Origin', origin);
             }
             // Otherwise, no CORS headers (browser will block)
             
@@ -238,7 +422,8 @@ export class AdapterHost extends EventEmitter {
                     return;
                 }
                 
-                const providedKey = req.headers[headerName.toLowerCase()] as string;
+                const rawHeader = req.headers[headerName.toLowerCase()];
+                const providedKey = typeof rawHeader === 'string' ? rawHeader : undefined;
                 
                 if (!providedKey) {
                     res.status(401).json({
@@ -306,15 +491,17 @@ export class AdapterHost extends EventEmitter {
     }
 
     /**
-     * Constant-time string comparison to prevent timing attacks
+     * Constant-time UTF-8 buffer comparison using crypto.timingSafeEqual
      */
     private constantTimeCompare(a: string, b: string): boolean {
-        if (a.length !== b.length) return false;
-        let result = 0;
-        for (let i = 0; i < a.length; i++) {
-            result |= a.charCodeAt(i) ^ b.charCodeAt(i);
+        const bufA = Buffer.from(a, 'utf8');
+        const bufB = Buffer.from(b, 'utf8');
+        if (bufA.byteLength !== bufB.byteLength) {
+            const dummy = Buffer.alloc(bufB.byteLength);
+            timingSafeEqual(dummy, bufB);
+            return false;
         }
-        return result === 0;
+        return timingSafeEqual(bufA, bufB);
     }
 
     start(): void {
@@ -382,24 +569,37 @@ export class AdapterHost extends EventEmitter {
     }
 
     private isPrivateHost(hostname: string): boolean {
-        // Block localhost variants
-        if (['localhost', '127.0.0.1', '::1', '0.0.0.0'].includes(hostname)) {
-            return true;
-        }
-        // Block private IPv4 ranges (RFC 1918) and link-local
-        const privateRanges = [
-            /^10\./,                          // 10.0.0.0/8
-            /^172\.(1[6-9]|2\d|3[01])\./,    // 172.16.0.0/12
-            /^192\.168\./,                     // 192.168.0.0/16
-            /^169\.254\./,                     // 169.254.0.0/16 (link-local)
-            /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./, // 100.64.0.0/10 (CGNAT)
-            /^0\./,                            // 0.0.0.0/8
-            /^::ffff:127\./,                   // IPv4-mapped localhost
-            /^fc/i,                            // IPv6 ULA fc00::/7
-            /^fd/i,                            // IPv6 ULA
-            /^fe80/i,                          // IPv6 link-local
-        ];
-        return privateRanges.some(re => re.test(hostname));
+        return isPrivateHostAddress(hostname);
+    }
+
+    private getMaxAdapters(): number {
+        const raw = this.config.maxAdapters ?? this.config.security?.maxAdapters ?? DEFAULT_MAX_ADAPTERS;
+        return Number.isFinite(raw) && Number.isInteger(raw) && raw >= 1 ? raw : DEFAULT_MAX_ADAPTERS;
+    }
+
+    private persistAdapterProfile(
+        adapterId: string,
+        profile: AdapterProfile,
+        health: 'healthy' | 'degraded' | 'unhealthy'
+    ): void {
+        this.storage.registerAdapter(
+            adapterId,
+            profile.runtime,
+            profile.display_name,
+            profile.specialties || [],
+            profile.kinds,
+            profile.max_concurrency,
+            profile.endpoint || '',
+            profile.auth_type || 'none',
+            {
+                ownerDid: profile.owner_did,
+                roomId: profile.room_id,
+                missionTags: profile.mission_tags,
+                health,
+                hostId: profile.host_id,
+                peerId: profile.peer_id,
+            }
+        );
     }
 
     // ─── Routes ───────────────────────────────────────────────────
@@ -469,10 +669,18 @@ export class AdapterHost extends EventEmitter {
     // ─── Route Handlers ───────────────────────────────────────────
 
     private handleRegister(req: express.Request, res: express.Response): void {
-        const profile: AdapterProfile = req.body;
+        if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
+            res.status(400).json({ error: 'Invalid adapter registration payload' });
+            return;
+        }
+        const profile: Partial<AdapterProfile> = req.body;
 
         // Validate required fields
-        if (!profile.display_name || !profile.kinds || profile.kinds.length === 0) {
+        if (
+            typeof profile.display_name !== 'string' ||
+            !Array.isArray(profile.kinds) ||
+            profile.kinds.length === 0
+        ) {
             res.status(400).json({
                 error: 'Missing required fields: display_name, kinds',
                 required: ['display_name', 'kinds', 'runtime'],
@@ -480,71 +688,161 @@ export class AdapterHost extends EventEmitter {
             return;
         }
 
-        // Input sanitization
-        const sanitizedProfile: AdapterProfile = {
-            ...profile,
-            display_name: this.sanitizeString(profile.display_name, 100),
-            description: profile.description ? this.sanitizeString(profile.description, 500) : undefined,
-            endpoint: profile.endpoint ? (this.sanitizeUrl(profile.endpoint) || '') : '',
-            kinds: profile.kinds.map(k => this.sanitizeString(k, 50)).filter(k => k),
-            specialties: profile.specialties?.map(s => this.sanitizeString(s, 50)).filter(s => s) || [],
-        };
+        const sanitizedDisplayName = this.sanitizeString(profile.display_name, 100);
+        if (!sanitizedDisplayName) {
+            res.status(400).json({ error: 'display_name must not be empty after sanitization' });
+            return;
+        }
+
+        const sanitizedKinds = profile.kinds
+            .filter((k): k is string => typeof k === 'string')
+            .map((k) => this.sanitizeString(k, 50))
+            .filter((k) => k.length > 0);
+        if (sanitizedKinds.length === 0) {
+            res.status(400).json({
+                error: 'Missing required fields: kinds',
+                valid_kinds: [...VALID_ADAPTER_KINDS],
+            });
+            return;
+        }
 
         // Validate kinds
-        const validKinds = ['task', 'review', 'merge', 'decision', 'synthesis', 'verification'];
-        const invalidKinds = sanitizedProfile.kinds.filter(k => !validKinds.includes(k));
+        const validKinds: readonly string[] = VALID_ADAPTER_KINDS;
+        const invalidKinds = sanitizedKinds.filter((k) => !validKinds.includes(k));
         if (invalidKinds.length > 0) {
             res.status(400).json({
                 error: `Invalid kinds: ${invalidKinds.join(', ')}`,
-                valid_kinds: validKinds,
+                valid_kinds: [...VALID_ADAPTER_KINDS],
             });
             return;
         }
 
         // Validate runtime
-        const validRuntimes = ['claude-code', 'nanobot', 'ollama', 'openai', 'custom', 'docker'];
-        if (!validRuntimes.includes(sanitizedProfile.runtime)) {
+        const validRuntimes: readonly string[] = VALID_ADAPTER_RUNTIMES;
+        if (typeof profile.runtime !== 'string' || !validRuntimes.includes(profile.runtime)) {
             res.status(400).json({
-                error: `Invalid runtime: ${sanitizedProfile.runtime}`,
-                valid_runtimes: validRuntimes,
+                error: `Invalid runtime: ${String(profile.runtime)}`,
+                valid_runtimes: [...VALID_ADAPTER_RUNTIMES],
             });
             return;
         }
 
-        const adapterId = `adapter_${ulid()}`;
+        // Validate max_concurrency when supplied
+        let maxConcurrency = 1;
+        if (profile.max_concurrency !== undefined) {
+            if (
+                typeof profile.max_concurrency !== 'number' ||
+                !Number.isFinite(profile.max_concurrency) ||
+                !Number.isInteger(profile.max_concurrency) ||
+                profile.max_concurrency < 1
+            ) {
+                res.status(400).json({ error: 'max_concurrency must be a finite positive integer' });
+                return;
+            }
+            maxConcurrency = profile.max_concurrency;
+        }
+
+        const requestedId = typeof profile.adapter_id === 'string'
+            ? this.sanitizeString(profile.adapter_id, 100)
+            : '';
+        const cleanRequestedId = /^[A-Za-z0-9:_-]{1,100}$/.test(requestedId) ? requestedId : '';
+        const existingRegistration = cleanRequestedId ? this.adapters.get(cleanRequestedId) : undefined;
+        const sanitizedOwnerDid = typeof profile.owner_did === 'string'
+            ? (this.sanitizeString(profile.owner_did, 200) || undefined)
+            : undefined;
+
+        if (existingRegistration) {
+            if (
+                existingRegistration.profile.owner_did &&
+                existingRegistration.profile.owner_did !== sanitizedOwnerDid
+            ) {
+                res.status(403).json({ error: 'Cannot overwrite existing adapter with different owner_did' });
+                return;
+            }
+        } else {
+            const maxAdapters = this.getMaxAdapters();
+            if (this.adapters.size >= maxAdapters) {
+                res.status(429).json({
+                    error: 'Adapter registry capacity reached',
+                    max_adapters: maxAdapters,
+                });
+                return;
+            }
+        }
+
+        const adapterId = existingRegistration
+            ? existingRegistration.adapter_id
+            : (cleanRequestedId || `adapter_${ulid()}`);
+
+        const validAuthTypes: readonly string[] = VALID_ADAPTER_AUTH_TYPES;
+        const sanitizedAuthType: AdapterProfile['auth_type'] =
+            typeof profile.auth_type === 'string' && validAuthTypes.includes(profile.auth_type)
+                ? profile.auth_type
+                : 'none';
+
+        const sanitizedProfile: AdapterProfile = {
+            adapter_id: adapterId,
+            runtime: profile.runtime,
+            version: typeof profile.version === 'string'
+                ? (this.sanitizeString(profile.version, 50) || '1.0.0')
+                : '1.0.0',
+            display_name: sanitizedDisplayName,
+            description: typeof profile.description === 'string'
+                ? (this.sanitizeString(profile.description, 500) || undefined)
+                : undefined,
+            specialties: Array.isArray(profile.specialties)
+                ? profile.specialties
+                    .filter((s): s is string => typeof s === 'string')
+                    .map((s) => this.sanitizeString(s, 50))
+                    .filter((s) => s.length > 0)
+                : [],
+            kinds: sanitizedKinds,
+            max_concurrency: maxConcurrency,
+            endpoint: typeof profile.endpoint === 'string' && profile.endpoint.length > 0
+                ? (this.sanitizeUrl(profile.endpoint) || '')
+                : '',
+            auth_type: sanitizedAuthType,
+            capabilities: Array.isArray(profile.capabilities)
+                ? profile.capabilities
+                    .filter((c): c is string => typeof c === 'string')
+                    .map((c) => this.sanitizeString(c, 50))
+                    .filter((c) => c.length > 0)
+                : undefined,
+            owner_did: sanitizedOwnerDid,
+            room_id: typeof profile.room_id === 'string'
+                ? (this.sanitizeString(profile.room_id, 100) || undefined)
+                : undefined,
+            peer_id: typeof profile.peer_id === 'string'
+                ? (this.sanitizeString(profile.peer_id, 100) || undefined)
+                : undefined,
+            host_id: typeof profile.host_id === 'string'
+                ? (this.sanitizeString(profile.host_id, 100) || undefined)
+                : undefined,
+            mission_tags: Array.isArray(profile.mission_tags)
+                ? profile.mission_tags
+                    .filter((t): t is string => typeof t === 'string')
+                    .map((t) => this.sanitizeString(t, 50))
+                    .filter((t) => t.length > 0)
+                : undefined,
+        };
+
+        const now = Date.now();
         const registration: AdapterRegistration = {
             adapter_id: adapterId,
-            profile: { ...sanitizedProfile, adapter_id: adapterId },
-            registered_at: Date.now(),
-            last_heartbeat: Date.now(),
-            active_tasks: 0,
-            total_tasks_completed: 0,
+            profile: sanitizedProfile,
+            registered_at: existingRegistration?.registered_at ?? now,
+            last_heartbeat: now,
+            active_tasks: existingRegistration?.active_tasks ?? 0,
+            total_tasks_completed: existingRegistration?.total_tasks_completed ?? 0,
             health: 'healthy',
         };
 
         this.adapters.set(adapterId, registration);
 
-        // Store in persistent storage
-        this.storage.registerAdapter(
-            adapterId,
-            profile.runtime,
-            profile.display_name,
-            profile.specialties || [],
-            profile.kinds,
-            profile.max_concurrency || 1,
-            profile.endpoint || '',
-            profile.auth_type || 'none',
-            {
-                ownerDid: profile.owner_did,
-                roomId: profile.room_id,
-                missionTags: profile.mission_tags,
-                health: 'healthy',
-                hostId: profile.host_id,
-                peerId: profile.peer_id,
-            }
-        );
+        // Persist sanitizedProfile (never raw profile) to SQLite
+        this.persistAdapterProfile(adapterId, sanitizedProfile, 'healthy');
 
-        this.emit('adapter:registered', adapterId, profile);
+        this.emit('adapter:registered', adapterId, sanitizedProfile);
 
         res.status(201).json({
             adapter_id: adapterId,
@@ -570,19 +868,106 @@ export class AdapterHost extends EventEmitter {
 
     private handleUpdateCapabilities(req: express.Request, res: express.Response): void {
         const adapter_id = this.getParam(req.params.adapter_id);
-        const capabilities: Partial<AdapterCapabilities> = req.body;
-
         const adapter = this.adapters.get(adapter_id);
         if (!adapter) {
             res.status(404).json({ error: 'Adapter not found' });
             return;
         }
 
-        // Update capabilities
-        adapter.profile = {
+        if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
+            res.status(400).json({ error: 'Invalid capabilities payload' });
+            return;
+        }
+
+        const body: Partial<AdapterCapabilities> & Record<string, unknown> = req.body;
+        const validKinds: readonly string[] = VALID_ADAPTER_KINDS;
+
+        let nextKinds = adapter.profile.kinds;
+        if (body.kinds !== undefined) {
+            if (!Array.isArray(body.kinds) || body.kinds.some((k) => typeof k !== 'string')) {
+                res.status(400).json({ error: 'kinds must be a non-empty array of strings' });
+                return;
+            }
+            const sanitizedKinds = body.kinds
+                .map((k) => this.sanitizeString(k, 50))
+                .filter((k) => k.length > 0);
+            if (sanitizedKinds.length === 0) {
+                res.status(400).json({
+                    error: 'kinds must not be empty',
+                    valid_kinds: [...VALID_ADAPTER_KINDS],
+                });
+                return;
+            }
+            const invalidKinds = sanitizedKinds.filter((k) => !validKinds.includes(k));
+            if (invalidKinds.length > 0) {
+                res.status(400).json({
+                    error: `Invalid kinds: ${invalidKinds.join(', ')}`,
+                    valid_kinds: [...VALID_ADAPTER_KINDS],
+                });
+                return;
+            }
+            nextKinds = sanitizedKinds;
+        }
+
+        let nextMaxConcurrency = adapter.profile.max_concurrency;
+        if (body.max_concurrency !== undefined) {
+            if (
+                typeof body.max_concurrency !== 'number' ||
+                !Number.isFinite(body.max_concurrency) ||
+                !Number.isInteger(body.max_concurrency) ||
+                body.max_concurrency < 1
+            ) {
+                res.status(400).json({ error: 'max_concurrency must be a finite positive integer' });
+                return;
+            }
+            nextMaxConcurrency = body.max_concurrency;
+        }
+
+        let nextSpecialties = adapter.profile.specialties;
+        if (body.specialties !== undefined) {
+            if (!Array.isArray(body.specialties) || body.specialties.some((s) => typeof s !== 'string')) {
+                res.status(400).json({ error: 'specialties must be an array of strings' });
+                return;
+            }
+            nextSpecialties = body.specialties
+                .map((s) => this.sanitizeString(s, 50))
+                .filter((s) => s.length > 0);
+        }
+
+        let nextCapabilities = adapter.profile.capabilities;
+        if (body.capabilities !== undefined) {
+            if (!Array.isArray(body.capabilities) || body.capabilities.some((c) => typeof c !== 'string')) {
+                res.status(400).json({ error: 'capabilities must be an array of strings' });
+                return;
+            }
+            nextCapabilities = body.capabilities
+                .map((c) => this.sanitizeString(c, 50))
+                .filter((c) => c.length > 0);
+        }
+
+        let nextMissionTags = adapter.profile.mission_tags;
+        if (body.mission_tags !== undefined) {
+            if (!Array.isArray(body.mission_tags) || body.mission_tags.some((t) => typeof t !== 'string')) {
+                res.status(400).json({ error: 'mission_tags must be an array of strings' });
+                return;
+            }
+            nextMissionTags = body.mission_tags
+                .map((t) => this.sanitizeString(t, 50))
+                .filter((t) => t.length > 0);
+        }
+
+        // Explicit field allowlist only — never spread arbitrary req.body fields
+        const updatedProfile: AdapterProfile = {
             ...adapter.profile,
-            ...capabilities,
+            kinds: nextKinds,
+            max_concurrency: nextMaxConcurrency,
+            specialties: nextSpecialties,
+            capabilities: nextCapabilities,
+            mission_tags: nextMissionTags,
         };
+
+        adapter.profile = updatedProfile;
+        this.persistAdapterProfile(adapter_id, updatedProfile, adapter.health);
 
         res.json({ status: 'updated', adapter_id });
     }
@@ -899,8 +1284,12 @@ export class AdapterHost extends EventEmitter {
     }
 
     private async sendWebhookNotification(adapter: AdapterRegistration, step: CocStepRow): Promise<void> {
+        const safeEndpoint = this.sanitizeUrl(adapter.profile.endpoint);
+        if (!safeEndpoint) {
+            return;
+        }
         try {
-            await fetch(adapter.profile.endpoint, {
+            await fetch(safeEndpoint, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -919,6 +1308,7 @@ export class AdapterHost extends EventEmitter {
                     },
                     timestamp: Date.now(),
                 }),
+                signal: AbortSignal.timeout(WEBHOOK_TIMEOUT_MS),
             });
         } catch (err) {
             // Webhook failed, ignore
