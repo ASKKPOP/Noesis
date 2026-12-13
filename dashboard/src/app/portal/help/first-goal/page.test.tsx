@@ -80,6 +80,19 @@ describe('Genesis goal starter editor', () => {
         expect(fetch).not.toHaveBeenCalled();
         expect(screen.getByRole('link', { name: 'Open Projects' }).getAttribute('href')).toBe('/portal/projects');
     });
+    it('copies only the selected draft after an explicit action', async () => {
+        const writeText = vi.fn().mockResolvedValue(undefined);
+        vi.stubGlobal('navigator', Object.create(window.navigator, { clipboard: { value: { writeText } } }));
+        render(<FirstGoalPage />);
+        edit('Starter template', 'energy');
+        edit('Question', 'Compare weekdays only.');
+        expect(writeText).not.toHaveBeenCalled();
+        fireEvent.click(screen.getByRole('button', { name: 'Copy draft' }));
+        await screen.findByText('Draft copied to the clipboard.');
+        expect(writeText).toHaveBeenCalledWith(expect.stringContaining('Compare weekdays only.'));
+        expect(writeText).toHaveBeenCalledWith(expect.stringContaining('https://www.eia.gov/'));
+    });
+
     it('P-START-01 preserves and exports the active draft after generated switches', () => {
         const seed = Number(process.env.STARTER_UI_SEED ?? '24101');
         const ids = ['game', 'ai', 'energy', 'biotechnology', 'economy'] as const;

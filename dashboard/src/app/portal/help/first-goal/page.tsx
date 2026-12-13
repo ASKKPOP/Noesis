@@ -16,7 +16,7 @@ const topicLabels: Record<Starter['id'], string> = {
 };
 
 const destinationLabels: Record<Starter['id'], string> = {
-    game: 'Explore Genesis',
+    game: 'Play the workshop puzzle',
     ai: 'Open research library',
     energy: 'Open Projects',
     biotechnology: 'Open research library',
@@ -25,6 +25,7 @@ const destinationLabels: Record<Starter['id'], string> = {
 
 export default function FirstGoalPage() {
     const [starterId, setStarterId] = useState<Starter['id']>('game');
+    const [copyNotice, setCopyNotice] = useState('');
     const [drafts, setDrafts] = useState<Partial<Record<Starter['id'], Draft>>>({});
     const starter = STARTERS.find(item => item.id === starterId) ?? STARTERS[0];
     const draft = drafts[starter.id] ?? freshDraft(starter);
@@ -34,6 +35,15 @@ export default function FirstGoalPage() {
             ...previous,
             [starter.id]: { ...(previous[starter.id] ?? freshDraft(starter)), [field]: value },
         }));
+    }
+
+    async function copyDraft() {
+        try {
+            await navigator.clipboard.writeText(formatDraft(draft, starter).toWellFormed());
+            setCopyNotice('Draft copied to the clipboard.');
+        } catch {
+            setCopyNotice('Clipboard unavailable. Use Download draft.');
+        }
     }
 
     function download() {
@@ -94,8 +104,10 @@ export default function FirstGoalPage() {
                 <p className={styles.source}>Suggested source <a href={starter.source.url}>{starter.source.title}</a></p>
                 <div className={styles.actions}>
                     <button type="submit">Download draft</button>
+                    <button type="button" onClick={copyDraft}>Copy draft</button>
                     <Link href={starter.href} prefetch={false}>{destinationLabels[starter.id]}</Link>
                 </div>
+                {copyNotice && <p role="status">{copyNotice}</p>}
             </form>
         </div>
     );

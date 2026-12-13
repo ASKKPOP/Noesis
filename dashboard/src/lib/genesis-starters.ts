@@ -29,7 +29,7 @@ export const STARTERS: readonly Starter[] = [
             title: 'Godot 3D introduction',
             url: 'https://docs.godotengine.org/en/stable/getting_started/first_3d_game/index.html',
         },
-        href: '/worldmap/orbital',
+        href: '/portal/help/workshop',
     },
     {
         id: 'ai',

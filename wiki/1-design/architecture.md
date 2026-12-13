@@ -37,7 +37,7 @@ flowchart TD
 
 ## Visitor goal drafts
 
-The Portal offers first-goal drafts for a 3D game and for research in AI, energy, biotechnology and economics. A visitor can edit a plan and schedule before signing in, then download it. Downloads contain the selected draft and its reference. The editor keeps changes in the open page. A registered owner activates scheduled energy research separately from the project.
+The Portal offers first-goal drafts for a 3D game and for research in AI, energy, biotechnology and economics. A visitor can edit a plan and schedule before signing in, then download it. Downloads contain the selected draft and its reference. The editor keeps changes in the open page. The game draft links to a playable browser workshop with a 3D beam display, keyboard controls and a text board. A registered owner activates scheduled energy research separately from the project.
 
 ## Private research projects
 

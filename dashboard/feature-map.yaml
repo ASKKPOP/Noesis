@@ -182,6 +182,12 @@ routes:
     auth: public
     summary: Portal Help Center hub linking guide, FAQ, glossary, wiki, and support.
 
+  - file: src/app/portal/help/workshop/page.tsx
+    route: /portal/help/workshop
+    surface: portal
+    auth: public
+    summary: Original playable 3D mirror puzzle with a keyboard-operated board.
+
   - file: src/app/portal/leaderboard/page.tsx
     route: /portal/leaderboard
     surface: portal
