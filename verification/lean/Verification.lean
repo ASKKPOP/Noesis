@@ -164,6 +164,7 @@ import Verification.ChatFirst
 import Verification.PortalNav
 import Verification.PortalTransfers
 import Verification.MacMyNous
+import Verification.MyNousConsent
 import Verification.NousCloud
 import Verification.ChatVisual
 import Verification.ChatDiscussion
@@ -182,5 +183,3 @@ import Verification.GenesisBoard
 import Verification.ProjectReview
 import Verification.EiaDemand
 import Verification.NousEia
-
-import Verification.MyNousConsent
