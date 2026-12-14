@@ -249,6 +249,9 @@ export class MarketplaceStore {
      * Inside a transaction: locks bid + listing, checks buyer balance_wei >= price,
      * deducts from buyer, creates escrow row, marks listing+bid accepted.
      * D-44-10: Buyer Bios checked at accept time, not bid time (Pitfall 6).
+     * P-MKTACCEPT-01: refuses ('listing_expired') once `currentTick` (a lifetime tick) reaches the
+     * listing's expires_at_tick. A bid is only placed while the listing is unexpired, so a bid that
+     * can be accepted is never older than the listing's own expiry window (≤ MAX_EXPIRY_TICKS).
      * Throws 'insufficient_wei' if buyer balance is too low.
      * Returns {escrowId, amountWei, buyerCivicDid, sellerCivicDid}.
      */
@@ -264,7 +267,8 @@ export class MarketplaceStore {
             await conn.beginTransaction();
             // Lock bid + listing in single query; both must be this Grid's (P-SUPPLY-05)
             const [bidRows] = await conn.query<RowDataPacket[]>(
-                `SELECT b.*, l.seller_civic_did AS listing_seller, l.status AS listing_status
+                `SELECT b.*, l.seller_civic_did AS listing_seller, l.status AS listing_status,
+                        l.expires_at_tick AS listing_expires_at_tick
                  FROM marketplace_bids b
                  JOIN marketplace_listings l ON l.listing_id = b.listing_id AND l.grid_name = b.grid_name
                  WHERE b.bid_id = ? AND b.listing_id = ? AND b.grid_name = ?
@@ -276,6 +280,11 @@ export class MarketplaceStore {
             if (bid.status !== 'pending') { await conn.rollback(); throw new Error('bid_not_pending'); }
             if (bid.listing_status !== 'active') { await conn.rollback(); throw new Error('listing_not_active'); }
             if (bid.listing_seller !== params.sellerCivicDid) { await conn.rollback(); throw new Error('not_seller'); }
+            // P-MKTACCEPT-01 (Wave-J2): an expired listing cannot be accepted — checked on the row
+            // locked above, on the lifetime-tick scale expires_at_tick is written in. A missing or
+            // non-numeric expiry is treated as expired (fail closed: no buyer debit).
+            const expiresAt = Number(bid.listing_expires_at_tick);
+            if (!Number.isFinite(expiresAt) || expiresAt <= params.currentTick) { await conn.rollback(); throw new Error('listing_expired'); }
             if (bid.bidder_civic_did === bid.listing_seller) { await conn.rollback(); throw new Error('self_bid_not_allowed'); }
             const amountWei = BigInt(bid.offer_price_wei);
             if (amountWei < MIN_LISTING_PRICE_WEI) { await conn.rollback(); throw new Error('price_too_low'); }

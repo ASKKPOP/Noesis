@@ -31,6 +31,8 @@ export interface ProcurementDb {
     pool: Pool;
     accts: AccountsPool;
     notices: Map<string, Row>;
+    /** procurement_bids (P-PROCBID-02 reads them). */
+    bids: Map<string, Row>;
     contracts: Map<string, Row>;
     escrow: Map<string, Row>;
     ious: Map<string, Row>;
@@ -100,8 +102,26 @@ export function makeProcurementDb(): ProcurementDb {
                 && notices.get(String(c.notice_id))?.parcel_id != null).slice(0, 1));
         }
         if (q.startsWith('INSERT INTO procurement_bids')) {
-            bids.set(String(p[0]), { bid_id: p[0], notice_id: p[1], bidder_did: p[3], price_wei: p[4] });
+            // placeBid writes 'submitted' (params end with created_at); takeAtBudget writes 'take', 'awarded'.
+            const status = q.includes("'submitted'") ? 'submitted' : 'awarded';
+            bids.set(String(p[0]), { bid_id: p[0], notice_id: p[1], grid_name: p[2], bidder_did: p[3], price_wei: p[4], status,
+                artifact_spec: status === 'submitted' ? p[5] : 'take', created_at: status === 'submitted' ? p[6] : p[5] });
             return done(1);
+        }
+        // P-PROCBID-02: placeBid's one-live-bid-per-bidder check, matched exactly.
+        if (q === "SELECT bid_id FROM procurement_bids WHERE notice_id = ? AND grid_name = ? AND bidder_did = ? AND status = 'submitted' LIMIT 1") {
+            return rows([...bids.values()].filter((b) => b.notice_id === p[0] && b.grid_name === p[1] && b.bidder_did === p[2] && b.status === 'submitted')
+                .slice(0, 1).map((b) => ({ bid_id: b.bid_id })));
+        }
+        // The public notice read (getNotice + listBids), matched exactly.
+        if (q === 'SELECT notice_id, title, spec, budget_wei, zone, function_type, status, deadline_tick, parcel_id FROM procurement_notices WHERE grid_name = ? AND notice_id = ?') {
+            const n = notices.get(String(p[1]));
+            return rows(n && n.grid_name === p[0] ? [{ notice_id: n.notice_id, title: n.title, spec: n.spec, budget_wei: n.budget_wei, zone: n.zone, function_type: n.function_type, status: n.status, deadline_tick: n.deadline_tick, parcel_id: n.parcel_id ?? null }] : []);
+        }
+        if (q === 'SELECT bid_id, bidder_did, price_wei, status FROM procurement_bids WHERE grid_name = ? AND notice_id = ? ORDER BY created_at ASC LIMIT 200') {
+            return rows([...bids.values()].filter((b) => b.grid_name === p[0] && b.notice_id === p[1])
+                .sort((x, y) => Number(x.created_at) - Number(y.created_at)).slice(0, 200)
+                .map((b) => ({ bid_id: b.bid_id, bidder_did: b.bidder_did, price_wei: b.price_wei, status: b.status })));
         }
         if (q.startsWith('INSERT INTO labor_escrow')) {
             escrow.set(String(p[0]), { escrow_id: p[0], worker_did: p[3], amount_wei: String(p[4]), status: 'funded' });
@@ -242,7 +262,7 @@ export function makeProcurementDb(): ProcurementDb {
                 rollback: async () => {
                     if (snap) {
                         [notices, bids, contracts, escrow, ious, parcels] = snap;
-                        db.notices = notices; db.contracts = contracts; db.escrow = escrow; db.ious = ious; db.parcels = parcels;
+                        db.notices = notices; db.bids = bids; db.contracts = contracts; db.escrow = escrow; db.ious = ious; db.parcels = parcels;
                         snap = null;
                     }
                     await conn.rollback();
@@ -253,7 +273,7 @@ export function makeProcurementDb(): ProcurementDb {
     } as unknown as Pool;
 
     const db: ProcurementDb = {
-        pool, accts, notices, contracts, escrow, ious, parcels,
+        pool, accts, notices, bids, contracts, escrow, ious, parcels,
         seedParcel(id) { parcels.set(id, { parcel_id: id, owner_civic_did: null, structure_type: null, structure_name: null }); },
         seedIou(r) {
             ious.set(r.iou_id, { iou_id: r.iou_id, grid_name: 'genesis', creditor_civic_did: r.creditor, debtor_civic_did: r.debtor, amount_wei: r.amount, reason_ref: 'test', created_tick: r.created_tick, settled_tick: null, paid_tick: null });

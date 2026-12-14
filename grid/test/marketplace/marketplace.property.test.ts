@@ -294,6 +294,7 @@ function makeMarketMemoryDb(): MarketMemoryDb {
                     offer_price_wei: b.offer_price_wei.toString(),
                     listing_seller: l.seller_civic_did,
                     listing_status: l.status,
+                    listing_expires_at_tick: l.expires_at_tick,
                 } as unknown as RowDataPacket], {}];
             }
             return [[] as RowDataPacket[], {}];

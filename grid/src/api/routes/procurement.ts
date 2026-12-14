@@ -1,8 +1,9 @@
 /**
  * W — procurement member routes: members see open RFPs + place bids.
  *   GET  /api/v1/procurement/notices?status=open  — list notices (public-readable)
- *   GET  /api/v1/procurement/notices/:noticeId    — one notice + its bids
- *   POST /api/v1/procurement/notices/:noticeId/bids — place a bid (civic_member)
+ *   GET  /api/v1/procurement/notices/:noticeId    — one notice + its bids (bidders as sha256(DID), P-PROCBID-02)
+ *   POST /api/v1/procurement/notices/:noticeId/bids — place a bid (civic_member; one live bid per
+ *        bidder per notice, artifact_spec ≤ 4000 chars — P-PROCBID-02)
  *
  * Issuance is NOT exposed over HTTP at all: a notice comes only from a passed bill
  * (VOTE-05 / D-V3-21). Award and settlement are Polis-only acts (government_only in
@@ -30,7 +31,8 @@
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import type { GridServices } from '../server.js';
-import { AlreadyHasJobError, ProcurementStore } from '../../economy/procurement-store.js';
+import { AlreadyHasJobError, MAX_ARTIFACT_SPEC_CHARS, ProcurementStore } from '../../economy/procurement-store.js';
+import { lifetimeTickFn } from '../../util/lifetime-tick.js';
 import { verifyDisbursementAuth } from '../../civic-registry/government-session.js';
 import { CIVIC_DID_RE, CIVIC_HUMAN_DID_PREFIX_RE as HUMAN_CIVIC_DID_RE } from '../../util/id-patterns.js';
 import { isHumanDid } from '../../civic/roles.js';
@@ -41,6 +43,9 @@ import { notify } from '../../operator-services/notifications.js';
 import { parseHallDesign } from '../../economy/hall-design.js';
 
 export function registerProcurementRoutes(app: FastifyInstance, services: GridServices): void {
+    // P-LIFETICK-01 (Wave-J2): every tick procurement stores or compares (deadline, created,
+    // updated) is a lifetime tick, so a restart (clock back to 0) never reopens an expired notice.
+    const tickNow = (): number => procurementTick(services);
     // GET /api/v1/procurement/notices?status=open
     // Public-readable: anyone (including visitors) can browse open RFPs.
     app.get<{ Querystring: { status?: string } }>(
@@ -68,6 +73,7 @@ export function registerProcurementRoutes(app: FastifyInstance, services: GridSe
             const notice = await store.getNotice(gridName, req.params.noticeId);
             if (!notice) return reply.code(404).send({ error: 'notice_not_found' });
             const bids = await store.listBids(gridName, req.params.noticeId);
+            // P-PROCBID-02: bidders appear only as sha256(bidder_did) (store.listBids).
             return reply.send({ notice, bids });
         },
     );
@@ -99,14 +105,14 @@ export function registerProcurementRoutes(app: FastifyInstance, services: GridSe
                 return reply.code(400).send({ error: 'invalid_price_wei' });
             }
 
-            // Validate artifact_spec: must be a non-empty string
-            if (typeof artifact_spec !== 'string' || artifact_spec.trim().length === 0) {
+            // Validate artifact_spec: a non-empty string of at most MAX_ARTIFACT_SPEC_CHARS (P-PROCBID-02)
+            if (typeof artifact_spec !== 'string' || artifact_spec.trim().length === 0 || artifact_spec.length > MAX_ARTIFACT_SPEC_CHARS) {
                 return reply.code(400).send({ error: 'invalid_artifact_spec' });
             }
 
             const gridName = services.gridName ?? 'genesis';
             const bidId = randomUUID();
-            const tick = services.currentTick ? services.currentTick() : 0;
+            const tick = tickNow();
 
             let priceWeiBigint: bigint;
             try {
@@ -128,10 +134,13 @@ export function registerProcurementRoutes(app: FastifyInstance, services: GridSe
                 });
             } catch (err) {
                 const msg = (err as Error).message;
-                if (msg === 'notice_not_open' || msg === 'build_job_use_take' || msg === 'notice_expired') {
+                if (msg === 'notice_not_open' || msg === 'build_job_use_take' || msg === 'notice_expired' || msg === 'already_bid') {
                     return reply.code(409).send({ error: msg });
                 }
                 if (msg === 'invalid_amount') {
+                    return reply.code(400).send({ error: msg });
+                }
+                if (msg === 'invalid_artifact_spec') {
                     return reply.code(400).send({ error: msg });
                 }
                 throw err;
@@ -158,7 +167,7 @@ export function registerProcurementRoutes(app: FastifyInstance, services: GridSe
             try {
                 await store.award({
                     gridName: services.gridName ?? 'genesis', noticeId: req.params.noticeId, bidId,
-                    contractId, escrowId: randomUUID(), currentTick: services.currentTick ? services.currentTick() : 0,
+                    contractId, escrowId: randomUUID(), currentTick: tickNow(),
                 });
             } catch (err) {
                 const msg = (err as Error).message;
@@ -190,7 +199,7 @@ export function registerProcurementRoutes(app: FastifyInstance, services: GridSe
             try {
                 await store.settleContract({
                     gridName: services.gridName ?? 'genesis', contractId: req.params.contractId,
-                    attestationRef, currentTick: services.currentTick ? services.currentTick() : 0,
+                    attestationRef, currentTick: tickNow(),
                 });
             } catch (err) {
                 const m = (err as Error).message;
@@ -205,7 +214,6 @@ export function registerProcurementRoutes(app: FastifyInstance, services: GridSe
     /** The caller's Civic-DID when it is a Nous civic member; null for anyone else (humans included). */
     const nousMember = (did: string | undefined, tier: string | undefined): string | null =>
         did && tier === 'civic_member' && CIVIC_DID_RE.test(did) && !HUMAN_CIVIC_DID_RE.test(did) && !isHumanDid(did) ? did : null;
-    const tickNow = () => (services.currentTick ? services.currentTick() : 0);
 
     // POST /api/v1/procurement/notices/:noticeId/take — a Nous takes a build job at its budget.
     app.post<{ Params: { noticeId: string } }>(
@@ -346,6 +354,15 @@ export function registerProcurementRoutes(app: FastifyInstance, services: GridSe
 }
 
 /**
+ * P-LIFETICK-01: the lifetime tick procurement stores and compares (0 when no clock is wired,
+ * as before). Shared by the member routes and applyVerdict (the crew's and the Portal's verdicts).
+ */
+function procurementTick(services: GridServices): number {
+    const fn = lifetimeTickFn(services);
+    return fn ? fn() : 0;
+}
+
+/**
  * Apply a verdict whose signature the caller has checked: the store pays the working time (debts
  * first), fires on a fail, builds the hall on a pass, all in one transaction under the ledger lock;
  * then memory copies the touched debt rows and the hall. Shared by the crew's route and the Portal
@@ -361,7 +378,7 @@ export async function applyVerdict(
     if (!pool) return { status: 503, body: { error: 'db_unavailable' } };
     const gridName = services.gridName ?? 'genesis';
     const store = new ProcurementStore(pool, services.audit);
-    const tick = services.currentTick ? services.currentTick() : 0;
+    const tick = procurementTick(services);
     try {
         return await withLedger(async () => {
             const registry = services.parcels?.registry;

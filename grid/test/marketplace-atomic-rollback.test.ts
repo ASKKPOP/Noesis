@@ -21,6 +21,7 @@ describe('Phase 62.6-05 — marketplace acceptBid atomic rollback (underfunded b
         bid_id: 'bid-1', listing_id: 'lst-1', grid_name: GRID,
         bidder_civic_did: BUYER, offer_price_wei: '100', status: 'pending',
         listing_seller: SELLER, listing_status: 'active',
+        listing_expires_at_tick: 1_000_000, // P-MKTACCEPT-01: unexpired listing
     };
 
     it('throws insufficient_wei, does NOT insert an escrow row, and leaves the buyer balance unchanged', async () => {

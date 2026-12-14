@@ -75,6 +75,18 @@ export interface MyContract {
 /** How many of its contracts a Nous reads at once; its live job always comes first. */
 export const MY_CONTRACTS_LIMIT = 200;
 
+/** P-PROCBID-02: the longest artifact spec a bid may carry (characters). */
+export const MAX_ARTIFACT_SPEC_CHARS = 4000;
+
+/** One bid as the public notice read returns it (P-PROCBID-02): no raw DID. */
+export interface PublicBid {
+    bid_id: string;
+    /** sha256 (hex) of the bidder's Civic-DID. */
+    bidder_did_hash: string;
+    price_wei: string;
+    status: string;
+}
+
 export interface InspectPayment { iouId: string; creditorDid: string; amountWei: bigint; full: boolean; after: IouEntry }
 export type InspectVerdict = 'pass' | 'fail' | 'return';
 export interface InspectResult {
@@ -156,6 +168,8 @@ export class ProcurementStore {
     async placeBid(p: { gridName: string; bidId: string; noticeId: string; bidderDid: string; priceWei: bigint; artifactSpec: string; currentTick: number }): Promise<void> {
         // A bid of 0 wei is an offer to do the work unpaid, as a civic duty (D-MONEY-10).
         if (p.priceWei < 0n) throw new Error('invalid_amount');
+        // P-PROCBID-02: a bounded spec, so one bid cannot fill the table.
+        if (p.artifactSpec.length > MAX_ARTIFACT_SPEC_CHARS) throw new Error('invalid_artifact_spec');
         const conn = await this.pool.getConnection();
         try {
             await conn.beginTransaction();
@@ -176,6 +190,17 @@ export class ProcurementStore {
             if (notice.deadline_tick !== null && notice.deadline_tick !== undefined && p.currentTick > Number(notice.deadline_tick)) {
                 await conn.rollback();
                 throw new Error('notice_expired');
+            }
+            // P-PROCBID-02: one live ('submitted') bid per bidder on a notice. Checked under the
+            // notice's FOR UPDATE lock above, so two concurrent bids by one bidder serialise and the
+            // second sees the first. Early spam by one DID cannot push other bidders out of the list.
+            const [mine] = await conn.query<RowDataPacket[]>(
+                `SELECT bid_id FROM procurement_bids WHERE notice_id = ? AND grid_name = ? AND bidder_did = ? AND status = 'submitted' LIMIT 1`,
+                [p.noticeId, p.gridName, p.bidderDid],
+            );
+            if (mine.length > 0) {
+                await conn.rollback();
+                throw new Error('already_bid');
             }
             await conn.query(
                 `INSERT INTO procurement_bids (bid_id, notice_id, grid_name, bidder_did, price_wei, artifact_spec, status, created_at)
@@ -807,13 +832,23 @@ export class ProcurementStore {
         return rows[0];
     }
 
-    async listBids(gridName: string, noticeId: string): Promise<RowDataPacket[]> {
+    /**
+     * The bids on a notice, for the public read (P-PROCBID-02): the bidder is shown only as
+     * sha256(bidder_did), like the procurement.bid_placed audit event and the Grid's other public
+     * feeds. A bidder recognises its own bid by the bid_id it was given (or by hashing its DID).
+     */
+    async listBids(gridName: string, noticeId: string): Promise<PublicBid[]> {
         const [rows] = await this.pool.query<RowDataPacket[]>(
             `SELECT bid_id, bidder_did, price_wei, status
              FROM procurement_bids WHERE grid_name = ? AND notice_id = ? ORDER BY created_at ASC LIMIT 200`,
             [gridName, noticeId],
         );
-        return rows;
+        return rows.map((r) => ({
+            bid_id: String(r.bid_id),
+            bidder_did_hash: sha256Hex(String(r.bidder_did)),
+            price_wei: String(r.price_wei),
+            status: String(r.status),
+        }));
     }
 
     async cancelNotice(p: { gridName: string; noticeId: string; currentTick: number }): Promise<void> {

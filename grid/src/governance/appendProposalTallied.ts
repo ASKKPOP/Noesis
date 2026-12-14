@@ -36,6 +36,7 @@ import { enactPolisOverride } from '../civic/founding-law.js';
 import { onPoliceLawEnacted, type PoliceLawDeps } from '../police/police-law.js';
 import type { ProcurementBridgeDeps } from './engine.js';
 import { ProcurementStore } from '../economy/procurement-store.js';
+import { lifetimeTick } from '../util/lifetime-tick.js';
 import { getImportantJobBudgetWei } from '../civic/founding-law.js';
 import { logger } from '../util/logger.js';
 
@@ -282,6 +283,9 @@ async function onProcurementBillEnacted(
     }
 
     try {
+        // P-LIFETICK-01: the deadline is stored as a lifetime tick (earlier boots + this boot's
+        // tick), so a restart (clock back to 0) never reopens an expired notice.
+        const lifetime = lifetimeTick(deps.ticksBeforeStart?.() ?? 0, currentTick);
         const store = new ProcurementStore(deps.pool, deps.audit);
         await store.issueNotice({
             gridName,
@@ -292,8 +296,8 @@ async function onProcurementBillEnacted(
             budgetWei: BigInt(budget_wei),
             zone: zone.trim(),
             functionType: function_type.trim(),
-            deadlineTick: currentTick + deadline_offset_ticks,
-            currentTick,
+            deadlineTick: lifetime + deadline_offset_ticks,
+            currentTick: lifetime,
             ...(typeof parcelId === 'string'
                 ? { parcelId, structureName: typeof structureName === 'string' ? structureName.trim() : title.trim(),
                     // D-MONEY-12 (3): the budget threshold only a Genesis Polis law sets (null = none).

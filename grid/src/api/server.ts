@@ -442,6 +442,14 @@ export interface GridServices {
      * Tests: `() => 0` or a fixture tick.
      */
     currentTick?: () => number;
+    /**
+     * P-LIFETICK-01/02 (Wave-J2): the lifetime tick — ticks of every earlier boot plus the clock
+     * tick (`ticksBeforeStart + launcher.clock.currentTick`, as the court counts). Procurement
+     * deadlines and marketplace expiry/acceptance ticks are stored and compared on this scale,
+     * so a restart (clock back to 0) never reopens an expired notice or listing.
+     * Production: main.ts. Tests that leave it unset fall back to `currentTick` (no earlier boots).
+     */
+    lifetimeTick?: () => number;
     /** Work Card store. Left unset in production: the routes then use the `works` table through `pool`. */
     workStore?: import('../work/work-service.js').WorkStore;
     /**
