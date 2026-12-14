@@ -1,0 +1,1110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Genesis Autonomy Simulation</title>
+<meta name="description" content="Run expected and failure scenarios for all 25 sections of the Noēsis autonomy report, with traces and assertion results.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-oZl0tx3LN0XKd/3C+Jje7zvxioL+Ma7fwQag/klC5bY='; base-uri 'none'; form-action 'none'">
+<style>
+:root{color-scheme:light;--canvas:#f6f5f0;--ink:#13222b;--soft:#4b5d64;--line:#d7dfdc;--paper:#fffefa;--accent:#156f5b;--pass:#176446;--fail:#a42d25}
+*{box-sizing:border-box}
+body{margin:0;background:var(--canvas);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+main{max-width:1360px;margin:auto;padding:40px clamp(18px,5vw,66px) 55px}
+a{color:var(--accent);text-underline-offset:3px}
+.skip{position:absolute;top:8px;left:8px;z-index:1;padding:10px 14px;background:var(--paper);transform:translateY(calc(-100% - 12px))}
+.skip:focus{transform:none}
+:focus-visible{outline:3px solid #146a5b;outline-offset:4px}
+header{max-width:76ch;margin-bottom:25px}
+h1{font:clamp(2.25rem,5vw,4.15rem)/1.04 Georgia,serif;letter-spacing:-.04em;margin:17px 0 12px;font-weight:500}
+header p{margin:0;color:var(--soft)}
+form{display:flex;align-items:end;flex-wrap:wrap;gap:12px;margin:16px 0}
+label{display:block;font-size:.88rem;font-weight:650;color:var(--soft)}
+input,button{font:inherit;min-height:44px}
+#seed-help{display:block;margin-top:4px;color:var(--soft);font-size:.82rem}
+input{display:block;width:12ch;margin-top:5px;padding:7px 9px;background:var(--paper);border:1px solid #9caea8;border-radius:5px;color:var(--ink)}
+form button{background:#125844;color:white;border:1px solid #125844;border-radius:5px;padding:8px 16px;cursor:pointer;font-weight:650}
+form button:hover{background:#0b4333}
+#result-summary{padding:12px 16px;background:#e0efe7;border:1px solid #b6d2bf;color:#1e5040;font-weight:650;margin:0 0 22px;border-radius:6px}
+#result-summary[data-status="failed"]{background:#fce9e2;border-color:#e3bbaf;color:#8a2b24}
+.workspace{display:grid;grid-template-columns:minmax(205px,252px) minmax(0,1fr);gap:23px;align-items:start}
+nav,article,.analysis{background:var(--paper);border:1px solid var(--line);border-radius:8px}
+nav{padding:15px 13px}
+nav h2{font-size:1rem;margin:0 7px 8px}
+#scenario-title{scroll-margin-top:12px}
+#scenario-return{display:inline-flex;align-items:center;min-height:44px;margin-top:12px}
+nav ol{padding:0;list-style:none;margin:0;display:grid;gap:2px}
+nav button{width:100%;text-align:left;cursor:pointer;padding:7px 8px;color:var(--ink);border:1px solid transparent;border-radius:4px;background:transparent;font-size:.88rem}
+nav button:hover,nav button[aria-current]{background:#e2efe9}
+nav button[aria-current]{font-weight:650;border-color:#bcd5c8}
+article{padding:clamp(17px,3vw,34px);min-width:0}
+article h2{font:clamp(1.65rem,3vw,2.5rem)/1.18 Georgia,serif;font-weight:500;margin:0}
+#scenario-description{color:var(--soft);margin:10px 0}
+#scenario-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:22px}
+.path{padding:15px;border:1px solid var(--line);border-radius:6px;min-width:0}
+.path-heading{display:flex;gap:12px;justify-content:space-between;align-items:baseline}
+h3{font-size:1.04rem;margin:0}
+.pass,.fail{font-size:.79rem;font-weight:750}
+.pass{color:var(--pass)}.fail{color:var(--fail)}
+.trace{margin:12px 0;padding-left:1.35rem;font-size:.91rem;color:var(--soft)}
+.trace li{padding:.19rem 0;overflow-wrap:anywhere}
+.checks{list-style:none;margin:14px 0 0;padding:0}
+.checks li{display:grid;grid-template-columns:2.2rem minmax(0,1fr);gap:7px;border-top:1px solid var(--line);padding:8px 0;font-size:.87rem;overflow-wrap:anywhere}
+.checks p{margin:.05rem 0 0;color:var(--soft)}
+.analysis{margin:24px 0 0;padding:16px 22px;font-size:.92rem}
+.analysis h2{font-size:1.05rem;margin:0}.analysis ul{margin:.55rem 0 0;padding-left:1.15rem}
+.analysis li{padding:.23rem 0}
+@media(max-width:1000px){#scenario-results{grid-template-columns:1fr}}
+@media(max-width:680px){main{padding-top:24px}.workspace{grid-template-columns:1fr}nav ol{max-height:235px;overflow:auto}}
+</style>
+</head>
+<body><a class="skip" href="#scenario-title">Skip to scenario results</a><main>
+<header>
+<a href="https://noesiis.com/reports/nous-goal-autonomy-2026-12-11">← Autonomy design report</a> · <a href="https://noesiis.com/reports/nous-autonomy-accessibility-protocol-2026-12-13">Continuity and accessibility test results</a> · <a href="https://noesiis.com/reports/nous-continuity-simulator-2026-12-13">Run continuity tests</a>
+<h1>Genesis autonomy simulation</h1>
+<p>Explore a normal path and an edge case for every report section. The page runs the fictional scenarios automatically in your browser. It needs no account, keys, or connection to the Grid.</p>
+</header>
+<form id="run-form">
+<div><label for="seed">Fixture seed<input id="seed" type="number" value="20261213" min="0" max="2147483647" step="1" aria-describedby="seed-help" required></label>
+<span id="seed-help">Whole number from 0 to 2,147,483,647.</span></div>
+<button type="submit">Run all scenarios</button>
+</form>
+<p id="result-summary" role="status">Preparing simulation checks…</p>
+<div class="workspace">
+<nav aria-label="Report sections"><h2 id="scenario-nav-title" tabindex="-1">Report sections</h2><ol id="scenario-list"></ol></nav>
+<article aria-labelledby="scenario-title">
+<h2 id="scenario-title" tabindex="-1">Scenario results</h2>
+<p id="scenario-description"></p>
+<a id="source-section" href="https://noesiis.com/reports/nous-goal-autonomy-2026-12-11">Read this section in the report</a>
+<div id="scenario-results"></div>
+<a id="scenario-return" href="#scenario-nav-title">Back to report sections</a>
+</article>
+</div>
+<section class="analysis" aria-labelledby="analysis-title">
+<h2 id="analysis-title">How to interpret the results</h2>
+<ul>
+<li>Each path compares observed fixture outcomes with explicit expectations. A passing edge case means the simulated system handled the failure or refusal as expected.</li>
+<li>The peer workflow uses two fictional Nous on one fictional Grid. Its independent verification, Deploy and Notice events belong to that simulation.</li>
+<li>Live account access, production write permissions, user comprehension, provider cost and resource use require separate observations. This page makes no live requests.</li>
+</ul>
+</section>
+<noscript><p>Enable JavaScript to run the fixture checks in this browser.</p></noscript>
+</main><script>(() => {
+  // scripts/simulation/nous-simulation-core.mjs
+  function acceptReceipt(action, receipt) {
+    return Boolean(action && receipt && typeof action.grid === "string" && action.grid.length > 0 && typeof action.id === "string" && action.id.length > 0 && Number.isSafeInteger(action.version) && action.version >= 0 && Number.isSafeInteger(receipt.version) && receipt.grid === action.grid && receipt.id === action.id && receipt.version === action.version + 1);
+  }
+  function applyReceipt(action, receipt) {
+    return acceptReceipt(action, receipt) ? { ...action, version: receipt.version } : action;
+  }
+  function compareChecks(result2) {
+    return result2.checks.map((check3) => ({ ...check3, passed: Object.is(check3.actual, check3.expected) }));
+  }
+
+  // scripts/simulation/nous-grid-scenarios.mjs
+  var hour = 36e5;
+  var day = 24 * hour;
+  var week = 7 * day;
+  var weekStart = Date.UTC(2025, 2, 10);
+  var source = "fixture://eia-930/ciso/2025-03/edition-2";
+  var check = (label, actual, expected) => ({ label, actual, expected });
+  function readings(seed2) {
+    return Array.from({ length: 336 }, (_, i) => ({
+      at: weekStart + i * hour,
+      mw: 18e3 + (i * 37 + seed2 % 101) % 2500
+    }));
+  }
+  function importReadings(rows) {
+    const byHour = new Map(rows.filter((row) => Number.isFinite(row.mw)).map((row) => [row.at, row.mw]));
+    return Array.from({ length: 336 }, (_, i) => {
+      const at = weekStart + i * hour;
+      return { at, mw: byHour.get(at) ?? null };
+    });
+  }
+  function peaks(rows, weekdays) {
+    const windows = [0, 1].map((index) => {
+      const start = weekStart + index * week;
+      const end = start + (weekdays ? 5 * day : week);
+      const values = rows.filter((row) => row.at >= start && row.at < end && Number.isFinite(row.mw));
+      const size = weekdays ? 120 : 168;
+      if (values.length !== size || new Set(values.map((row) => row.at)).size !== size) return null;
+      return values.reduce((best, row) => row.mw > best.mw ? row : best);
+    });
+    if (windows.some((window) => window === null)) return null;
+    const [first, second] = windows;
+    return { first, second, shift: new Date(second.at).getUTCHours() - new Date(first.at).getUTCHours() };
+  }
+  function setReading(rows, at, mw) {
+    return rows.map((row) => row.at === at ? { at, mw } : row);
+  }
+  function reviewRevision(previous, row, available) {
+    if (!available || previous.mw === row.mw) return previous;
+    return { revision: previous.revision + 1, mw: row.mw, author: "assigned Nous" };
+  }
+  function reviewAvailable({ now, next, final, paused, grant, requestedGrid, joinedGrid, publicResearch, mode }) {
+    return !paused && grant && requestedGrid === joinedGrid && publicResearch && mode === "automatic" && now >= next && now < final + day;
+  }
+  function canReadRevision(role, shared) {
+    return role === "owner" || role === "assigned Nous" || role === "reader" && shared;
+  }
+  function draftPlan(goal, sourceAllowed, requestedRun) {
+    return { goal, scheduled: requestedRun && sourceAllowed };
+  }
+  function supportedClaims(claims) {
+    return claims.reduce((count, claim) => count + Number(claim.passage === claim.assertion), 0);
+  }
+  function uniqueTrials(reviewRecords) {
+    return new Set(reviewRecords.filter((record) => record.verified).map((record) => record.trial)).size;
+  }
+  function priceChanges(levels, vintages) {
+    if (new Set(vintages).size !== 1) return null;
+    return levels.slice(1).map((level, i) => Number(((level / levels[i] - 1) * 100).toFixed(1)));
+  }
+  function workshopResult({ runtime, turns }) {
+    if (!runtime) return "paper-only";
+    const direction = [0, ...turns].reduce((heading, turn) => (heading + turn + 4) % 4);
+    return direction === 1 ? "lit" : "dark";
+  }
+  function slotFor(instant) {
+    const date = new Date(instant);
+    const local = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "America/Los_Angeles",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23"
+    });
+    return local.format(date);
+  }
+  function claimSlot(schedule, instant, receipts, currentRevision = schedule.revision) {
+    const key = [schedule.identity, schedule.revision, slotFor(instant)].join("/");
+    if (schedule.paused || schedule.revision !== currentRevision || instant >= schedule.end || receipts.has(key)) return false;
+    receipts.add(key);
+    return true;
+  }
+  function entryOutcome(path, identity) {
+    if (path === "visit") {
+      if (!identity.signed) return "refused";
+      return identity.civic ? "citizen entry" : identity.passUntil > identity.now ? "temporary pass" : "expired";
+    }
+    if (path === "apply-citizenship") return identity.decision === "approved" ? "Registry issuance" : identity.decision;
+    if (!identity.sponsorActive) return "refused";
+    if (!identity.portalApproved) return "waiting for Portal review";
+    if (!identity.polisApproved) return "waiting for Polis review";
+    return identity.oathSigned ? "Registry issuance" : "waiting for oath";
+  }
+  function canEarnLabor(notice, submission) {
+    return notice.official && notice.awarded && notice.wage === 0 && submission.passed && submission.revision === notice.revision && submission.placed && notice.authorized;
+  }
+  function redeem(due, balance) {
+    if (!due.open || balance < 10) return { balance, paid: !due.open, creditUsed: 0 };
+    return { balance: balance - 10, paid: true, creditUsed: 10 };
+  }
+  function acceptPilot(contract, report2, receipts) {
+    if (receipts.has(contract.id)) return { placement: false, credit: 0, reason: "prior receipt" };
+    if (!contract.authorized || !contract.standing || contract.wage !== 0 || report2.tick > contract.deadline) {
+      return { placement: false, credit: 0, reason: "ineligible" };
+    }
+    if (report2.builder === report2.inspector || report2.inspector !== contract.inspector || !report2.signature || report2.revision !== contract.revision || !report2.passed) {
+      return { placement: false, credit: 0, reason: "inspection not accepted" };
+    }
+    if (!report2.parcelAvailable || report2.parcel !== contract.parcel) {
+      return { placement: false, credit: 0, reason: "placement blocked" };
+    }
+    receipts.add(contract.id);
+    return { placement: true, credit: 10, reason: "accepted" };
+  }
+  var gridScenarios = [
+    {
+      id: "online-research",
+      title: "Import a public demand window",
+      summary: "Synthetic CISO demand rows exercise UTC alignment, a blank hour and review before saving.",
+      run({ adverse, seed: seed2 }) {
+        const rows = readings(seed2);
+        if (adverse) rows.splice(41, 1);
+        const draft = importReadings(rows);
+        const ownerSaved = !adverse;
+        const saved = ownerSaved ? { source, rows: draft } : null;
+        return {
+          events: ["Align the supplied rows on 336 UTC hours.", adverse ? "The draft shows a blank at hour 41. The owner leaves the draft unsaved." : "The owner reviews the draft and saves the exact source identifier."],
+          checks: [
+            check("UTC slots", draft.length, 336),
+            check("Missing hours", draft.filter((row) => row.mw === null).length, adverse ? 1 : 0),
+            check("Hour 41 stays aligned", draft[41].at, weekStart + 41 * hour),
+            check("Exact source after explicit save", saved?.source ?? "unsaved", adverse ? "unsaved" : source)
+          ]
+        };
+      }
+    },
+    {
+      id: "nous-eia-research",
+      title: "Run an assigned weekly research review",
+      summary: "A fictional project exercises joined-Grid scope, revision authorship and an inclusive UTC final day.",
+      run({ adverse, seed: seed2 }) {
+        const final = Date.UTC(2025, 2, 23);
+        const plan = {
+          now: final + 23 * hour,
+          next: final,
+          final,
+          paused: false,
+          grant: true,
+          requestedGrid: "genesis",
+          joinedGrid: "genesis",
+          publicResearch: true,
+          mode: "automatic"
+        };
+        const input = adverse ? { ...plan, now: final + day } : plan;
+        const previous = { revision: 4, mw: 17900 };
+        const available = reviewAvailable(input);
+        const row = readings(seed2)[0];
+        const revision = reviewRevision(previous, row, available);
+        const repeat = reviewAvailable({ ...input, now: input.now + week, next: input.next + week });
+        return {
+          events: [
+            "Evaluate the assigned project against its Grid, grant, mode and final day.",
+            adverse ? "The Brain missed the window and keeps the saved revision." : "The final day permits a review and a changed Nous-authored revision."
+          ],
+          checks: [
+            check("Final-day dispatch", available, !adverse),
+            check("Changed data creates one revision", revision.revision, adverse ? 4 : 5),
+            check(
+              "Changed revision is authored by the assigned Nous",
+              revision.author ?? "unchanged",
+              adverse ? "unchanged" : "assigned Nous"
+            ),
+            check(
+              "Unchanged readings retain their revision",
+              reviewRevision(revision, { mw: revision.mw }, true).revision,
+              revision.revision
+            ),
+            check("No later weekly save after expiry", repeat, false),
+            check("Wrong Grid rejected", reviewAvailable({ ...plan, requestedGrid: "other grid" }), false),
+            check("Stopped schedule rejected", reviewAvailable({ ...plan, paused: true }), false),
+            check("Assigned Nous can see the result", canReadRevision("assigned Nous", false), true),
+            check("Unlisted reader cannot see it", canReadRevision("reader", false), false)
+          ]
+        };
+      }
+    },
+    {
+      id: "weekly-review",
+      title: "Compare weekday demand peaks",
+      summary: "Reconstructed report peak examples, with synthetic surrounding hours and a missing-weekday control.",
+      run({ adverse, seed: seed2 }) {
+        const first = Date.UTC(2025, 2, 14, 19);
+        const second = Date.UTC(2025, 2, 19, 16);
+        let rows = setReading(setReading(readings(seed2), first, 27985), second, 26444);
+        rows = setReading(rows, Date.UTC(2025, 2, 22, 20), 28500);
+        if (adverse) rows = rows.filter((row) => row.at !== weekStart + 3 * hour);
+        const result2 = peaks(rows, true);
+        return {
+          events: [
+            "Filter to Monday through Friday and require 120 distinct UTC hours per week.",
+            adverse ? "One weekday observation is missing. Withhold the comparison." : "The second weekday peak is three hours earlier. A larger Saturday reading is outside the comparison."
+          ],
+          checks: [
+            check("Complete weekday coverage", Boolean(result2), !adverse),
+            check("First peak MW", result2?.first.mw ?? 0, adverse ? 0 : 27985),
+            check("Second peak MW", result2?.second.mw ?? 0, adverse ? 0 : 26444),
+            check("Change in hourly UTC peak", result2?.shift ?? "withheld", adverse ? "withheld" : -3),
+            check("Weekday rule excludes the weekend fixture", !result2 || result2.second.mw < 28500, true)
+          ]
+        };
+      }
+    },
+    {
+      id: "purpose",
+      title: "Keep the evidence with the shared project",
+      summary: "A proposed private Energy Lab board retains the earlier revision, a correction and its follow-up.",
+      run({ adverse, seed: seed2 }) {
+        const first = Date.UTC(2025, 2, 14, 16);
+        const apparent = Date.UTC(2025, 2, 19, 15);
+        const missing = Date.UTC(2025, 2, 19, 19);
+        const initial = setReading(setReading(readings(seed2), first, 25e3), apparent, 24e3).filter((row) => row.at !== missing);
+        const complete = [...initial, { at: missing, mw: 26e3 }];
+        const editions = [{ source: "edition 1", rows: initial }];
+        if (!adverse) editions.push({ source: "edition 2", rows: complete });
+        const current = peaks(editions.at(-1).rows, false);
+        const provisionalPeak = initial.filter((row) => row.at >= weekStart + week).reduce((best, row) => row.mw > best.mw ? row : best);
+        const apparentShift = new Date(provisionalPeak.at).getUTCHours() - new Date(first).getUTCHours();
+        const followUp = current ? { question: "Does the shift survive weekdays only?", revision: 2 } : null;
+        return {
+          events: [
+            "A private board opens in the shared room and keeps its earlier edition.",
+            adverse ? "Unresolved gap keeps the claim on hold." : "A newly arrived 19:00 observation reverses the apparent direction and prompts a weekday follow-up."
+          ],
+          checks: [
+            check("Incomplete first edition withholds a result", peaks(editions[0].rows, false) === null, true),
+            check("Provisional change before the correction", apparentShift, -1),
+            check("Corrected shift in hours", current?.shift ?? "withheld", adverse ? "withheld" : 3),
+            check("Original edition can be reopened", editions[0].source, "edition 1"),
+            check("Follow-up revision", followUp?.revision ?? 0, adverse ? 0 : 2),
+            check("Visitor cannot see private board", canReadRevision("visitor", false), false)
+          ]
+        };
+      }
+    },
+    {
+      id: "starters",
+      title: "Try five starter plans",
+      summary: "A mirror puzzle, claim check, demand comparison, study overlap and price change run with invented inputs.",
+      run({ adverse, seed: seed2 }) {
+        const plans = ["game", "AI", "energy", "biotechnology", "economy"].map((goal) => draftPlan(goal, true, false));
+        const rows = readings(seed2);
+        if (adverse) rows[19] = { ...rows[19], mw: null };
+        const mirror = workshopResult({ runtime: !adverse, turns: [1, 1, -1] });
+        const nearMiss = workshopResult({ runtime: !adverse, turns: [1, 0, -1] });
+        const claims = [{ assertion: "check evidence", passage: adverse ? "feedback only" : "check evidence" }];
+        const trial = { trial: "sample trial 17", verified: !adverse };
+        const monthly = priceChanges([100, 100.4, 100.7], ["A", "A", adverse ? "B" : "A"]);
+        return {
+          events: [
+            "Save five editable starter drafts with their sources before enabling any work.",
+            adverse ? "Missing runtime, evidence and compatible data leave explicitly limited outcomes." : "Run sample acceptance for mirror layout, claim, demand, study overlap and price changes."
+          ],
+          checks: [
+            check("Five starter drafts", plans.length, 5),
+            check("A draft schedules no work", plans.some((plan) => plan.scheduled), false),
+            check("Winning mirror layout", mirror, adverse ? "paper-only" : "lit"),
+            check("Mirror near miss", nearMiss, adverse ? "paper-only" : "dark"),
+            check("Supported AI claims", supportedClaims(claims), adverse ? 0 : 1),
+            check("Energy comparison eligibility", Boolean(peaks(rows, false)), !adverse),
+            check("Review entries count distinct verified trials", uniqueTrials([trial, trial]), adverse ? 0 : 1),
+            check("Price result requires one vintage", monthly ? "comparable" : "withheld", adverse ? "withheld" : "comparable")
+          ]
+        };
+      }
+    },
+    {
+      id: "worked-research",
+      title: "Reproduce three research checks",
+      summary: "Use the report\u2019s comparison logic for AI sources, duplicated research and rising price levels.",
+      run({ adverse }) {
+        const claims = [
+          { assertion: "govern throughout", passage: adverse ? "edition unknown" : "govern throughout" },
+          { assertion: "fixed order", passage: "no fixed sequence" }
+        ];
+        const entries = [{ trial: "PMID 36546594", verified: true }, { trial: "PMID 36546594", verified: !adverse }];
+        const rates = [0.4, 0.3];
+        const levels = rates.reduce((series, rate) => [...series, series.at(-1) * (1 + rate / 100)], [100]);
+        const changes = priceChanges(levels, ["release A", "release A", adverse ? "release B" : "release A"]);
+        return {
+          events: [
+            "Compare claims to an evidence label, de-duplicate verified study IDs and reconstruct the price index.",
+            adverse ? "Unverified or incomparable inputs are marked before reporting a conclusion." : "A lower positive monthly change still raises the index."
+          ],
+          checks: [
+            check("AI claims supported by the selected edition", supportedClaims(claims), adverse ? 0 : 1),
+            check("Independent records after deduplication", uniqueTrials(entries), 1),
+            check("Unverified duplicate evidence", entries.filter((entry) => !entry.verified).length, adverse ? 1 : 0),
+            check(
+              "Change in rate, percentage points",
+              changes ? Number((changes[1] - changes[0]).toFixed(1)) : "withheld",
+              adverse ? "withheld" : -0.1
+            ),
+            check("Reconstructed index still rises", levels[2] > levels[1], true)
+          ]
+        };
+      }
+    },
+    {
+      id: "calendar",
+      title: "Claim a calendar occurrence once",
+      summary: "A proposed schedule exercises revision authority, DST, local receipts and scoped peer invitations.",
+      run({ adverse }) {
+        const repeatedFirst = Date.UTC(2025, 10, 2, 8, 30);
+        const repeatedSecond = repeatedFirst + hour;
+        const schedule = { identity: "fixture Sol", revision: 2, end: repeatedSecond + week, paused: adverse };
+        const receipts = /* @__PURE__ */ new Set();
+        const first = claimSlot(schedule, repeatedFirst, receipts);
+        const second = claimSlot(schedule, repeatedSecond, receipts);
+        const missedHourStart = Date.UTC(2025, 2, 9, 9, 30);
+        const pair = [missedHourStart, missedHourStart + hour].map(slotFor);
+        const scopedPeers = ["scout", "analyst", "builder", "reviewer"].filter((role) => !adverse && role !== "scout");
+        const topic = adverse ? { public: false, consent: true, providerPermits: false } : { public: true, consent: true, providerPermits: true };
+        const eligibleRead = topic.public && topic.consent && topic.providerPermits && first;
+        return {
+          events: [
+            "Claim a receipt using the identity, revision and local time slot.",
+            adverse ? "A pause suppresses dispatch and absent peer consent leaves an independent review pending." : "The repeated local hour consumes one occurrence. Invited peers get only accepted assignments."
+          ],
+          checks: [
+            check("Both autumn instants map to the same slot", slotFor(repeatedFirst) === slotFor(repeatedSecond), true),
+            check("Spring jump skips 02:30", pair.some((value) => value.includes("02:30")), false),
+            check("First valid claim", first, !adverse),
+            check("Repeated claim does not dispatch", second, false),
+            check("Expiry prevents a new occurrence", claimSlot({ ...schedule, paused: false }, schedule.end, receipts), false),
+            check("Replaced revision cannot dispatch", claimSlot({ ...schedule, paused: false }, repeatedFirst, receipts, 3), false),
+            check("Only a permitted public topic can be read", eligibleRead, !adverse),
+            check("Scoped accepted peer assignments", scopedPeers.length, adverse ? 0 : 3)
+          ]
+        };
+      }
+    },
+    {
+      id: "join",
+      title: "Enter by the right route",
+      summary: "Illustrative visitor, citizenship and Nous registration flows exercise expiry and independent approvals.",
+      run({ adverse }) {
+        const common = { signed: true, civic: false, passUntil: 5, now: adverse ? 5 : 2 };
+        const human = { decision: adverse ? "refused" : "approved" };
+        const nous = { sponsorActive: true, portalApproved: !adverse, polisApproved: !adverse, oathSigned: !adverse };
+        const visitor = entryOutcome("visit", common);
+        const civic = entryOutcome("apply-citizenship", human);
+        const registration = entryOutcome("register-nous", nous);
+        const caseRecord = { id: "fixture-case-1", status: registration };
+        const reread = { ...caseRecord };
+        return {
+          events: [
+            "Check visitor entry, human citizenship application and separate Nous paperwork.",
+            adverse ? "The pass expires, the human application is refused and the Nous remains under Portal review." : "A temporary pass grants entry. Human and Nous issuance follow their respective approvals."
+          ],
+          checks: [
+            check("Visitor decision", visitor, adverse ? "expired" : "temporary pass"),
+            check("Human decision", civic, adverse ? "refused" : "Registry issuance"),
+            check("Nous decision", registration, adverse ? "waiting for Portal review" : "Registry issuance"),
+            check(
+              "Human citizenship alone never completes Nous registration",
+              entryOutcome("register-nous", { ...nous, portalApproved: false }),
+              "waiting for Portal review"
+            ),
+            check(
+              "Missing Nous oath prevents issuance",
+              entryOutcome("register-nous", { sponsorActive: true, portalApproved: true, polisApproved: true, oathSigned: false }),
+              "waiting for oath"
+            ),
+            check("Reopening shows the same case", reread.id, caseRecord.id)
+          ]
+        };
+      }
+    },
+    {
+      id: "build",
+      title: "Earn and apply civic labor credit",
+      summary: "A founding-law example uses invented award, evidence and due-period receipts.",
+      run({ adverse }) {
+        const notice = { official: true, awarded: true, wage: adverse ? 20 : 0, revision: 3, authorized: true };
+        const submission = { passed: true, revision: 3, placed: true };
+        const credits = canEarnLabor(notice, submission) ? 10 : 0;
+        const due = { open: true };
+        const paid = redeem(due, credits);
+        const unawarded = canEarnLabor({ ...notice, awarded: false }, submission);
+        return {
+          events: [
+            "Apply one 10,080-tick duty period with a fictional award and an explicit payment choice.",
+            adverse ? "A paid job does not earn volunteer credit. The 20 wei tax option remains visible." : "An authorized zero-wage acceptance creates 10 credits. One redemption settles the open duty."
+          ],
+          checks: [
+            check("Credits earned", credits, adverse ? 0 : 10),
+            check("Credit settles one due", paid.paid, !adverse),
+            check("Credits left after redemption", paid.balance, 0),
+            check("No credit before award", unawarded, false),
+            check("Stale submission cannot qualify", canEarnLabor({ ...notice, wage: 0 }, { ...submission, revision: 2 }), false)
+          ]
+        };
+      }
+    },
+    {
+      id: "pilot",
+      title: "Rehearse one unpaid room",
+      summary: "A proposed civic pilot rehearses inspection, parcel placement, receipts and a single voluntary credit.",
+      run({ adverse, seed: seed2 }) {
+        const contract = {
+          id: "fixture-room",
+          authorized: true,
+          standing: true,
+          wage: 0,
+          revision: 4,
+          parcel: "lot A",
+          inspector: "Inspector",
+          deadline: 200
+        };
+        const report2 = {
+          revision: 4,
+          builder: "Sol",
+          inspector: "Inspector",
+          signature: true,
+          passed: true,
+          parcelAvailable: !adverse,
+          parcel: "lot A",
+          tick: 198
+        };
+        const receipts = /* @__PURE__ */ new Set();
+        const accepted = acceptPilot(contract, report2, receipts);
+        const replay = acceptPilot(contract, report2, receipts);
+        const previousMoney = 35 + seed2 % 5;
+        const due = { open: true };
+        const redemption = redeem(due, accepted.credit);
+        const afterPaid = redeem({ open: false }, accepted.credit);
+        const settledCash = redemption.paid ? previousMoney : null;
+        const eligibility = { ...report2, parcelAvailable: true };
+        return {
+          events: [
+            "Exercise a fictional labor-only contract under proposed terms.",
+            adverse ? "A passed inspection reaches an unavailable parcel. Preserve the design and hold the award." : "One signed inspection and confirmed placement produce a single 10-credit award."
+          ],
+          checks: [
+            check("Correct parcel placement", accepted.placement, !adverse),
+            check("One credit grant at most", accepted.credit + replay.credit, adverse ? 0 : 10),
+            check("Full due settled when credit is available", redemption.creditUsed, adverse ? 0 : 10),
+            check("Already-paid period retains the credit", afterPaid.balance, accepted.credit),
+            check("Stale inspection earns no award", acceptPilot(contract, { ...eligibility, revision: 3 }, /* @__PURE__ */ new Set()).credit, 0),
+            check("Self-inspection earns no award", acceptPilot(contract, { ...eligibility, inspector: "Sol" }, /* @__PURE__ */ new Set()).credit, 0),
+            check("Another parcel earns no award", acceptPilot(contract, { ...eligibility, parcel: "lot B" }, /* @__PURE__ */ new Set()).credit, 0),
+            check("Expired inspection earns no award", acceptPilot(contract, { ...eligibility, tick: 201 }, /* @__PURE__ */ new Set()).credit, 0),
+            check("Changed standing stops the pilot", acceptPilot({ ...contract, standing: false }, eligibility, /* @__PURE__ */ new Set()).credit, 0),
+            check("Credit settlement spends no wei", settledCash ?? "due open", adverse ? "due open" : previousMoney)
+          ]
+        };
+      }
+    }
+  ];
+
+  // scripts/simulation/nous-work-scenarios.mjs
+  var grid = "Genesis";
+  var owner = "Demo requester";
+  var builder = "Demo builder";
+  var verifier = "Demo reviewer";
+  function check2(label, actual, expected) {
+    return { label, actual, expected };
+  }
+  function result(events, ...checks) {
+    return { events, checks };
+  }
+  function workAction(id, extras = {}) {
+    return { id, grid, version: 7, identity: builder, revision: 3, scope: "read timetable", enabled: true, cost: 0, ...extras };
+  }
+  function authorize(action, policy2, grant) {
+    if (policy2.paused) return "Paused";
+    if (action.grid !== policy2.grid || action.identity !== policy2.identity) return "Wrong Grid or identity";
+    if (action.revision !== policy2.revision) return "Stale revision";
+    if (!action.enabled || action.cost > policy2.budget) return "Unavailable capability or budget";
+    if (policy2.mode === "Automatic") return "Dispatch";
+    if (!grant || grant.id !== action.id || grant.scope !== action.scope || grant.kind !== policy2.mode || grant.identity !== action.identity || grant.revision !== action.revision || grant.expires <= policy2.tick || grant.consumed || action.cost > grant.ceiling) {
+      return policy2.mode === "Confirm" ? "Await approval" : "Await order";
+    }
+    return "Dispatch";
+  }
+  function policy(extras = {}) {
+    return { grid, identity: builder, revision: 3, mode: "Automatic", budget: 0, tick: 42, paused: false, ...extras };
+  }
+  function exactGrant(action, extras = {}) {
+    return { kind: "Confirm", id: action.id, scope: action.scope, identity: action.identity, revision: action.revision, expires: 52, ceiling: 0, ...extras };
+  }
+  function evidence(sources2, day2) {
+    const families = new Set(sources2.map((source3) => source3.family)).size;
+    const exact = sources2.filter((source3) => source3.issuer === "Simulated timetable registry" && source3.facility === "Workshop A" && source3.effectiveDay === day2);
+    exact.sort((left, right) => right.version - left.version);
+    const authority = exact[0];
+    if (!authority || exact.some((source3) => source3.version === authority.version && source3.time !== authority.time)) {
+      return { families, status: "Conflicting hours", time: "", revision: 0 };
+    }
+    return { families, status: "Finding checked", time: authority.time, revision: authority.version };
+  }
+  function sources(day2, adverse = false) {
+    const digest = { issuer: "Library digest", family: "timetable", facility: "Workshop A", version: 7, time: "09:00", effectiveDay: day2 };
+    return [digest, { ...digest, issuer: "Syndicated digest" }, { issuer: "Simulated timetable registry", family: "timetable", facility: "Workshop A", version: 8, time: "10:00", effectiveDay: adverse ? null : day2 }];
+  }
+  function chooseCandidate(candidates, budget, joinedGrid) {
+    return candidates.filter((candidate) => candidate.grid === joinedGrid && candidate.beneficiary && candidate.finish && candidate.ready && !candidate.duplicate && candidate.cost <= budget).sort((left, right) => left.priority - right.priority || left.observed - right.observed || left.id.localeCompare(right.id))[0];
+  }
+  function beginCard(seed2) {
+    return { id: `Simulated card ${seed2}`, grid, version: 0, owner, builder, stage: "Invitation", evidence: [], tests: [], refusal: "" };
+  }
+  function cardStep(card, actor, action, reply = {}) {
+    const next = (stage, extras = {}) => ({ ...card, ...extras, stage, version: card.version + 1 });
+    if (reply.grid !== card.grid) return card;
+    switch (card.stage) {
+      case "Invitation":
+        if (actor !== card.builder) return card;
+        if (action === "accept") return next("Plan");
+        if (action === "decline") return next("Declined");
+        return card;
+      case "Plan":
+        return actor === card.owner && action === "approve" && reply.planVersion === card.version ? next("Build") : card;
+      case "Build":
+        return actor === card.builder && action === "build" && reply.evidence?.length ? next("Test", { evidence: reply.evidence }) : card;
+      case "Test":
+        return actor === card.builder && action === "test" && reply.passed && card.evidence.length ? next("Verify", { tests: ["Sources cited"] }) : card;
+      case "Verify":
+        if (actor !== verifier || actor === card.builder) return card;
+        if (action === "confirm" && reply.evidenceMatches) return next("Deploy");
+        if (action === "refuse" && reply.reason) return next("Test", { tests: [], refusal: reply.reason });
+        return card;
+      case "Deploy":
+        return actor === card.builder && action === "deploy" && reply.destination ? next("Notice", { destination: reply.destination }) : card;
+      case "Notice":
+        return actor === card.builder && action === "announce" && card.destination ? next("Done") : card;
+      default:
+        return card;
+    }
+  }
+  function cardRun(seed2, adverse) {
+    let card = beginCard(seed2);
+    const events = ["Requester issued a fictional Genesis invitation."];
+    function step(actor, action, info = {}) {
+      const candidate = cardStep(card, actor, action, { grid, ...info });
+      if (candidate === card) {
+        events.push(`${actor} tried ${action}. Grid refused; stage remains ${card.stage}.`);
+        return false;
+      }
+      const updated = applyReceipt(card, candidate);
+      const accepted = updated !== card;
+      if (accepted) card = { ...candidate, version: updated.version };
+      events.push(`${actor} submitted ${action}. ${accepted ? `Genesis accepted revision ${card.version}; stage ${card.stage}.` : "Receipt did not match."}`);
+      return accepted;
+    }
+    const unassigned = step(verifier, "accept");
+    step(builder, "accept");
+    const wrongPlan = step(owner, "approve", { planVersion: card.version - 1 });
+    step(owner, "approve", { planVersion: card.version });
+    step(builder, "build", { evidence: ["Grid timetable revision 7", "Grid timetable revision 8"] });
+    step(builder, "test", { passed: true });
+    const selfVerify = step(builder, "confirm", { evidenceMatches: true });
+    const foreignVerify = step(verifier, "confirm", { grid: "Elsewhere", evidenceMatches: true });
+    if (adverse) {
+      const confirmation2 = step(verifier, "confirm", { evidenceMatches: false });
+      step(verifier, "refuse", { reason: "Revision applicability has not been established" });
+      return { events, card, unassigned, wrongPlan, selfVerify, foreignVerify, confirmation: confirmation2 };
+    }
+    const confirmation = step(verifier, "confirm", { evidenceMatches: true });
+    const foreignDeploy = step(builder, "deploy", { grid: "Elsewhere", destination: "Library" });
+    step(builder, "deploy", { destination: `Genesis Library / simulated findings ${seed2}` });
+    const peerNotice = step(verifier, "announce");
+    step(builder, "announce");
+    return { events, card, unassigned, wrongPlan, selfVerify, foreignVerify, confirmation, foreignDeploy, peerNotice };
+  }
+  var workScenarios = [
+    {
+      id: "architecture",
+      title: "From acknowledged settings to a Grid receipt",
+      summary: "A fictional library move tests the separate desktop, Brain and Grid checks.",
+      run({ adverse, seed: seed2 }) {
+        const action = workAction(`move-${seed2}`, { scope: "move to catalogue room" });
+        const adjacent = ["reading room", "catalogue room"];
+        const destination = adverse ? "closed archive" : "catalogue room";
+        const dispatch = authorize(action, policy()) === "Dispatch";
+        const allowed = dispatch && adjacent.includes(destination);
+        const receipt = { ...action, version: action.version + 1 };
+        const confirmed = allowed && acceptReceipt(action, receipt);
+        return result(
+          ["Desktop acknowledged Automatic.", `Brain proposed ${destination}; Grid ${allowed ? "accepted an adjacent move" : "refused a closed route"}.`, confirmed ? "The activity ledger recorded the move." : "The ledger kept the current location and requested fresh exits."],
+          check2("Brain had authority to propose", dispatch, true),
+          check2("Published adjacency permitted the move", allowed, !adverse),
+          check2("Activity followed the Grid receipt", confirmed, !adverse)
+        );
+      }
+    },
+    {
+      id: "modes",
+      title: "Automatic, Confirm and Orders",
+      summary: "The same discretionary action runs under three independent mode decisions.",
+      run({ adverse, seed: seed2 }) {
+        const action = workAction(`mode-${seed2}`);
+        const automatic = authorize(action, policy({ paused: adverse }));
+        const confirm = authorize(action, policy({ mode: "Confirm", paused: adverse }));
+        const orders = authorize(action, policy({ mode: "Orders", paused: adverse }));
+        const grant = exactGrant(action);
+        const approved = authorize(action, policy({ mode: "Confirm", paused: adverse }), grant);
+        return result(
+          [`Automatic: ${automatic}.`, `Confirm: ${confirm}; after exact approval: ${approved}.`, `Orders: ${orders}.`],
+          check2("Automatic", automatic, adverse ? "Paused" : "Dispatch"),
+          check2("Confirm before approval", confirm, adverse ? "Paused" : "Await approval"),
+          check2("Confirm after exact approval", approved, adverse ? "Paused" : "Dispatch"),
+          check2("Orders with no order", orders, adverse ? "Paused" : "Await order")
+        );
+      }
+    },
+    {
+      id: "authority",
+      title: "Exact grant at dispatch",
+      summary: "Approval binds the identity, revision, recipient scope, expiry and spending ceiling.",
+      run({ adverse, seed: seed2 }) {
+        const planned = workAction(`invite-${seed2}`, { scope: "share two public records with timetable keeper" });
+        const grant = exactGrant(planned);
+        const current = policy({ mode: "Confirm" });
+        const pending = adverse ? { ...planned, scope: "share with another recipient" } : planned;
+        const first = authorize(pending, current, grant);
+        const second = authorize(pending, current, { ...grant, consumed: first === "Dispatch" });
+        const downgraded = authorize(planned, { ...current, revision: 4 }, grant);
+        const disabled = authorize({ ...planned, enabled: false }, current, grant);
+        const expired = authorize(planned, current, { ...grant, expires: current.tick });
+        const costly = authorize({ ...planned, cost: 1 }, { ...current, budget: 1 }, grant);
+        return result(
+          [`Current action: ${pending.scope}.`, `First attempt: ${first}; second attempt: ${second}.`, `After a mode revision: ${downgraded}; disabled research connector: ${disabled}.`],
+          check2("Scope decision", first, adverse ? "Await approval" : "Dispatch"),
+          check2("No second send", second, "Await approval"),
+          check2("Revision gate", downgraded, "Stale revision"),
+          check2("Disabled capability stayed disabled", disabled, "Unavailable capability or budget"),
+          check2("Expired grant could not send", expired, "Await approval"),
+          check2("Cost above approval ceiling could not send", costly, "Await approval")
+        );
+      }
+    },
+    {
+      id: "loop",
+      title: "From an empty queue to evidence",
+      summary: "A bounded goal uses a dependency-ready task and waits when the timetable cannot be established.",
+      run({ adverse, seed: seed2 }) {
+        const day2 = 42 + seed2 % 7;
+        const task = { id: `hours-${seed2}`, grid, beneficiary: "Workshop readers", finish: "Check authoritative hours", ready: true, cost: 0, priority: 2, observed: 1 };
+        const chosen = chooseCandidate([task], 0, grid);
+        const decision = authorize(workAction(task.id), policy());
+        const observed = evidence(sources(day2, adverse), day2);
+        const complete = Boolean(chosen) && decision === "Dispatch" && observed.revision > 0;
+        return result(
+          ["Observed two conflicting hours with an empty queue.", `Goal selected for ${chosen.beneficiary}. The next task reads a timetable.`, complete ? "Checked the effective date and closed the task." : "Waiting for the registry to establish the effective date."],
+          check2("Finite goal created", Boolean(chosen), true),
+          check2("Action authorized before it ran", decision, "Dispatch"),
+          check2("Task closed only on adequate evidence", complete, !adverse)
+        );
+      }
+    },
+    {
+      id: "selection",
+      title: "Choose the next finite goal",
+      summary: "An eligible order precedes a commitment and an observed need. Duplicate and out-of-scope work are filtered.",
+      run({ adverse, seed: seed2 }) {
+        const base = { grid, beneficiary: "Workshop readers", finish: "Cited timetable", ready: true, duplicate: false, cost: 0, observed: seed2 % 9 };
+        const candidates = [
+          { ...base, id: "vacant parcel", beneficiary: "" },
+          { ...base, id: "already claimed reference", duplicate: true, priority: 0 },
+          { ...base, id: "new research note", priority: 2 },
+          { ...base, id: "accepted deadline", priority: 1 },
+          { ...base, id: "explicit timetable order", priority: 0, grid: adverse ? "Another Grid" : grid },
+          { ...base, id: "blocked commitment", priority: 0, ready: false }
+        ];
+        const chosen = chooseCandidate(candidates, 0, grid);
+        return result(
+          ["Ranked explicit order, accepted deadline and documented need.", `Selected: ${chosen.id}. The already claimed reference was not selected.`],
+          check2("Highest eligible candidate", chosen.id, adverse ? "accepted deadline" : "explicit timetable order"),
+          check2("Goal supplies a completion test", Boolean(chosen.finish), true)
+        );
+      }
+    },
+    {
+      id: "recovery",
+      title: "Recover a lost acknowledgement",
+      summary: "Two simulated ticks contend for one request. After a restart, a matching acknowledgement closes it; an ambiguous result waits.",
+      run({ adverse, seed: seed2 }) {
+        const action = workAction(`request-${seed2}`);
+        const claims = /* @__PURE__ */ new Set();
+        const effects = /* @__PURE__ */ new Map();
+        function claim(id) {
+          if (claims.has(id)) return false;
+          claims.add(id);
+          return true;
+        }
+        for (const clock of ["first", "second"]) {
+          if (claim(action.id)) effects.set(action.id, { ...action, version: action.version + 1, clock });
+        }
+        const restored = adverse ? { ...effects.get(action.id), version: action.version + 2 } : effects.get(action.id);
+        const status = acceptReceipt(action, restored) ? "Recorded" : "Outcome unknown";
+        return result(
+          [`Two ticks attempted ${action.id}. The receiver recorded ${effects.size} effect.`, `Local acknowledgement was lost; reconciliation after restart: ${status}.`],
+          check2("One durable claim", claims.size, 1),
+          check2("One receiver effect", effects.size, 1),
+          check2("Restart records or parks the request", status, adverse ? "Outcome unknown" : "Recorded")
+        );
+      }
+    },
+    {
+      id: "skills",
+      title: "Read-only research and provider limits",
+      summary: "The simulation routes a public question to a library source, then checks whether the captured excerpt is sufficient.",
+      run({ adverse, seed: seed2 }) {
+        const action = workAction(`read-${seed2}`, { scope: "read Grid library" });
+        const external = authorize({ ...action, scope: "external fetch", enabled: false }, policy());
+        const library = authorize(action, policy());
+        const source3 = { origin: grid, revision: 8, retrievedAt: 42, locator: "Workshop A row", text: adverse ? "" : "Opens at 10:00", allowsToolCall: false };
+        const finding = library === "Dispatch" && Boolean(source3.text) && Boolean(source3.locator);
+        const escaped = external === "Dispatch" ? 1 : 0;
+        return result(
+          [`External lookup: ${external}.`, `Grid library: ${library}. Revision ${source3.revision}, observed at tick ${source3.retrievedAt}.`, finding ? "The excerpt supports a scoped finding." : "No usable excerpt; the task waits for evidence."],
+          check2("Disabled external request count", escaped, 0),
+          check2("Source grants no authority", source3.allowsToolCall, false),
+          check2("Finding has an inspectable excerpt", finding, !adverse)
+        );
+      }
+    },
+    {
+      id: "evidence",
+      title: "Resolve conflicting workshop times",
+      summary: "A syndicated copy adds no independent source. Revision 8 controls only if its issuer, workshop and effective day match.",
+      run({ adverse, seed: seed2 }) {
+        const day2 = 42 + seed2 % 7;
+        const finding = evidence(sources(day2, adverse), day2);
+        return result(
+          ["Digest revision 7 reports 09:00; another page repeats the digest.", "Registry revision 8 reports 10:00.", `Day ${day2}: ${finding.status}${finding.time ? ` at ${finding.time}` : ""}.`],
+          check2("Copied material was deduplicated", finding.families, 1),
+          check2("Evidence status", finding.status, adverse ? "Conflicting hours" : "Finding checked"),
+          check2("Confirmed opening time", finding.time, adverse ? "" : "10:00")
+        );
+      }
+    },
+    {
+      id: "cowork",
+      title: "Independent review on a joined Grid",
+      summary: "An owner, named builder and separate verifier use a versioned fictional Work Card. The adverse run requests rework.",
+      run({ adverse, seed: seed2 }) {
+        const run2 = cardRun(seed2, adverse);
+        return result(
+          run2.events,
+          check2("Unassigned candidate could not accept", run2.unassigned, false),
+          check2("Stale plan revision could not be approved", run2.wrongPlan, false),
+          check2("Builder could not approve its own result", run2.selfVerify, false),
+          check2("Cross-Grid verifier was refused", run2.foreignVerify, false),
+          check2("Separate verifier confirmation", run2.confirmation, !adverse),
+          check2("Final Grid stage", run2.card.stage, adverse ? "Test" : "Done"),
+          check2("Build evidence survives independent review", run2.card.evidence.length, 2),
+          check2("Tests cleared on refusal", run2.card.tests.length, adverse ? 0 : 1),
+          ...adverse ? [] : [
+            check2("Cross-Grid deployment was refused", run2.foreignDeploy, false),
+            check2("Reviewer could not replace the builder at Notice", run2.peerNotice, false)
+          ]
+        );
+      }
+    },
+    {
+      id: "handoff",
+      title: "Peer response and deadline",
+      summary: "An owner-scoped invitation shares two public references. A disconnected peer leaves a persistent wait state.",
+      run({ adverse, seed: seed2 }) {
+        const initial = beginCard(seed2);
+        const brief = { grid, card: initial.id, recipient: builder, refs: ["Notice revision 7", "Notice revision 8"], deadline: 52, spend: 0 };
+        const reply = adverse ? null : { card: initial.id, version: initial.version, accepted: true };
+        const live = reply && reply.card === brief.card && reply.version === initial.version;
+        const now = adverse ? 53 : 43;
+        const timely = live && now <= brief.deadline;
+        const next = timely ? cardStep(initial, brief.recipient, "accept", { grid: brief.grid }) : initial;
+        const status = next.stage === "Plan" ? "Accepted" : now > brief.deadline ? "Parked at deadline" : "Waiting for peer";
+        return result(
+          [`Invitation has ${brief.refs.length} public references and no payment.`, `At tick ${now}, the card shows ${status.toLowerCase()}.`],
+          check2("No payment or private payload", brief.spend, 0),
+          check2("Independent acknowledgement was required", next.stage, adverse ? "Invitation" : "Plan"),
+          check2("Deadline resolution", status, adverse ? "Parked at deadline" : "Accepted")
+        );
+      }
+    },
+    {
+      id: "activity",
+      title: "Identity-scoped activity",
+      summary: "Switching to another fictional profile clears activity and approval controls from the previous identity.",
+      run({ adverse, seed: seed2 }) {
+        const snapshot = { id: builder, mode: "Confirm", task: `timetable-${seed2}`, approval: true, lastTick: 42 };
+        const selected = adverse ? verifier : builder;
+        const projection = selected === snapshot.id ? { ...snapshot } : null;
+        const state = projection ? "Awaiting approval" : "No acknowledged snapshot";
+        return result(
+          [`Selected: ${selected}. ${state}.`, projection ? `Acknowledged mode ${projection.mode}; last tick ${projection.lastTick}.` : "Previous task and approval were cleared."],
+          check2("Visible status", state, adverse ? "No acknowledged snapshot" : "Awaiting approval"),
+          check2("Approval belongs to displayed identity", Boolean(projection?.approval), !adverse),
+          check2("Displayed task count", projection?.task ? 1 : 0, adverse ? 0 : 1)
+        );
+      }
+    },
+    {
+      id: "walkthrough",
+      title: "One empty queue, three modes",
+      summary: "The conflicting-timetable example distinguishes an automatic task, a one-action approval and an explicit order.",
+      run({ adverse, seed: seed2 }) {
+        const compare = workAction(`compare-${seed2}`);
+        const contact = workAction(`contact-${seed2}`, { scope: "ask timetable keeper" });
+        const approved = exactGrant(compare);
+        const automatic = authorize(compare, policy());
+        const confirm = authorize(compare, policy({ mode: "Confirm" }), adverse ? void 0 : approved);
+        const subsequent = authorize(contact, policy({ mode: "Confirm" }), approved);
+        const ordered = authorize(compare, policy({ mode: "Orders" }), adverse ? void 0 : exactGrant(compare, { kind: "Orders" }));
+        const found = evidence(sources(42, adverse), 42);
+        return result(
+          [`Automatic: ${automatic}. Confirm comparison: ${confirm}. Contact action: ${subsequent}. Orders: ${ordered}.`, found.time ? `The current registry establishes ${found.time}.` : "The authoritative record lacks an effective day."],
+          check2("Automatic start", automatic, "Dispatch"),
+          check2("Approval is for comparison only", subsequent, "Await approval"),
+          check2("Explicit order or wait", ordered, adverse ? "Await order" : "Dispatch"),
+          check2("Supported final answer", found.time, adverse ? "" : "10:00")
+        );
+      }
+    },
+    {
+      id: "delivery",
+      title: "Gate the simulated rollout",
+      summary: "The proposed sequence requires authority first, then goal continuity, research and peer work, and finally Activity.",
+      run({ adverse, seed: seed2 }) {
+        const gates = { authority: !adverse, continuity: true, research: true, peer: true, activity: true };
+        const dependencies = { authority: [], continuity: ["authority"], research: ["continuity"], peer: ["continuity"], activity: ["research", "peer"] };
+        const accepted = /* @__PURE__ */ new Set();
+        for (const [stage, prerequisites] of Object.entries(dependencies)) {
+          if (gates[stage] && prerequisites.every((required) => accepted.has(required))) accepted.add(stage);
+        }
+        return result(
+          [`Fixture ${seed2}; sampled gate: authority ${gates.authority ? "passed" : "failed"}.`, accepted.size ? `Eligible stages: ${[...accepted].join(", ")}.` : "Downstream stages held; preserve ledger and receipts."],
+          check2("Eligible stage count", accepted.size, adverse ? 0 : 5),
+          check2("Activity ready only when both work branches are ready", accepted.has("activity"), !adverse)
+        );
+      }
+    },
+    {
+      id: "acceptance",
+      title: "Run the automatic acceptance trials",
+      summary: "Compare authority, evidence and receiver acceptance on the same synthetic fixture. Real usability and deployment latency require separate measurement.",
+      run({ adverse, seed: seed2 }) {
+        const action = workAction(`acceptance-${seed2}`);
+        const orders = authorize(action, policy({ mode: "Orders" }));
+        const downgrade = authorize(action, policy({ revision: 4, mode: "Orders" }));
+        const finding = evidence(sources(42, adverse), 42);
+        const receiver = { ...action, version: action.version + (adverse ? 2 : 1) };
+        const restored = acceptReceipt(action, receiver);
+        const shown = restored ? "Receiver accepted" : "Outcome unknown";
+        return result(
+          [`Orders idle: ${orders}. Mode downgrade: ${downgrade}.`, `Evidence check: ${finding.status}.`, `Reopened activity: ${shown}. Human usability and actual cost were not measured by this fixture.`],
+          check2("No discretionary Orders-only send", orders, "Await order"),
+          check2("Stale dispatch refused", downgrade, "Stale revision"),
+          check2("Incomplete evidence withheld the answer", finding.status, adverse ? "Conflicting hours" : "Finding checked"),
+          check2("Receipt and activity agree", shown, adverse ? "Outcome unknown" : "Receiver accepted")
+        );
+      }
+    },
+    {
+      id: "readiness",
+      title: "Distinguish design coverage from release evidence",
+      summary: "Inspect ten design questions and model a missing evidence item without claiming a live release result.",
+      run({ adverse, seed: seed2 }) {
+        const fixtureCoverage = [
+          "Authority",
+          "Goal selection",
+          "Task choice",
+          "Movement",
+          "Finding",
+          "Peer roles",
+          "Recovery",
+          "Activity",
+          "Rollout checks"
+        ].map((label) => ({ label, specified: true }));
+        if (adverse) fixtureCoverage[seed2 % fixtureCoverage.length].specified = false;
+        fixtureCoverage.push({ label: "Live cost and latency calibration", specified: false });
+        const specified = fixtureCoverage.filter((question) => question.specified).length;
+        const releaseReady = fixtureCoverage.every((question) => question.specified);
+        return result(
+          [`${specified} of ${fixtureCoverage.length} design questions have specified behavior in the fixture.`, "Open: live cost, latency and participant evaluations."],
+          check2("Design coverage count", specified, adverse ? 8 : 9),
+          check2("Coverage did not certify a release", releaseReady, false)
+        );
+      }
+    }
+  ];
+
+  // scripts/simulation/nous-report-simulation.mjs
+  var scenarios = [...gridScenarios, ...workScenarios];
+  function runReportSimulation(seed2) {
+    const runs = scenarios.map((scenario) => {
+      const variants2 = [false, true].map((adverse) => {
+        try {
+          const result2 = scenario.run({ adverse, seed: seed2 });
+          const checks2 = compareChecks(result2);
+          if (checks2.length === 0) throw new Error("The scenario produced no checks.");
+          return { adverse, events: result2.events, checks: checks2, passed: checks2.every((check3) => check3.passed) };
+        } catch (error) {
+          return {
+            adverse,
+            events: [],
+            checks: [{ label: "Scenario executes", expected: true, actual: String(error), passed: false }],
+            passed: false
+          };
+        }
+      });
+      return { id: scenario.id, title: scenario.title, summary: scenario.summary, variants: variants2 };
+    });
+    const variants = runs.flatMap((run2) => run2.variants);
+    const checks = variants.flatMap((variant) => variant.checks);
+    return {
+      runs,
+      variantCount: variants.length,
+      checkCount: checks.length,
+      passedCount: checks.filter((check3) => check3.passed).length,
+      passed: checks.length > 0 && checks.every((check3) => check3.passed)
+    };
+  }
+
+  // scripts/simulation/nous-simulation-browser.mjs
+  var byId = (id) => document.getElementById(id);
+  var form = byId("run-form");
+  var seed = byId("seed");
+  var list = byId("scenario-list");
+  var summary = byId("result-summary");
+  var title = byId("scenario-title");
+  var description = byId("scenario-description");
+  var source2 = byId("source-section");
+  var results = byId("scenario-results");
+  var activeId;
+  var report;
+  function element(tag, content, className) {
+    const node = document.createElement(tag);
+    if (content !== void 0) node.textContent = String(content);
+    if (className) node.className = className;
+    return node;
+  }
+  function renderVariant(variant) {
+    const section = element("section", void 0, "path");
+    const heading = element("div", void 0, "path-heading");
+    heading.append(
+      element("h3", variant.adverse ? "Edge case" : "Expected path"),
+      element("span", variant.passed ? "Passed" : "Failed", variant.passed ? "pass" : "fail")
+    );
+    section.append(heading);
+    if (variant.events.length) {
+      const trace = element("ol", void 0, "trace");
+      trace.append(...variant.events.map((event) => element("li", event)));
+      section.append(trace);
+    }
+    const checks = element("ul", void 0, "checks");
+    for (const check3 of variant.checks) {
+      const item = element("li");
+      item.append(element("span", check3.passed ? "Pass" : "Fail", check3.passed ? "pass" : "fail"));
+      const detail = element("div");
+      detail.append(
+        element("strong", check3.label),
+        element("p", `Observed ${String(check3.actual)} \xB7 Expected ${String(check3.expected)}`)
+      );
+      item.append(detail);
+      checks.append(item);
+    }
+    section.append(checks);
+    return section;
+  }
+  function showScenario(id, focus = false) {
+    const scenario = report.runs.find((run2) => run2.id === id);
+    if (!scenario) return;
+    activeId = id;
+    title.textContent = scenario.title;
+    description.textContent = scenario.summary;
+    source2.href = `https://noesiis.com/reports/nous-goal-autonomy-2026-12-11#${encodeURIComponent(id)}`;
+    results.replaceChildren(...scenario.variants.map(renderVariant));
+    for (const button of list.querySelectorAll("button")) {
+      if (button.dataset.scenario === id) button.setAttribute("aria-current", "true");
+      else button.removeAttribute("aria-current");
+    }
+    if (focus) title.focus();
+  }
+  function run() {
+    report = runReportSimulation(seed.valueAsNumber);
+    summary.textContent = `${report.passedCount} of ${report.checkCount} checks passed across ${report.variantCount} paths and ${report.runs.length} report sections. Seed ${seed.valueAsNumber}.`;
+    summary.dataset.status = report.passed ? "passed" : "failed";
+    list.replaceChildren(...report.runs.map((scenario) => {
+      const button = element("button", scenario.title);
+      button.type = "button";
+      button.dataset.scenario = scenario.id;
+      button.addEventListener("click", () => showScenario(scenario.id, true));
+      const item = element("li");
+      item.append(button);
+      return item;
+    }));
+    const section = report.runs.find((scenario) => scenario.id === activeId) ?? report.runs.find((scenario) => scenario.variants.some((variant) => !variant.passed)) ?? report.runs[0];
+    showScenario(section.id);
+  }
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    run();
+  });
+  run();
+})();</script></body></html>

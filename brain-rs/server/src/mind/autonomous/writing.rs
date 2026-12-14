@@ -19,6 +19,7 @@ const MAX_DRAFT_STEPS: usize = 4;
 const MAX_STEP_CHARS: usize = 100;
 const MAX_ARTIFACT_CHARS: usize = 2_000;
 const MAX_ATTEMPTS: u8 = 3;
+const DEEP_REASONING_TOKENS: i64 = 4_096;
 const FINAL_STEP: &str = "Review the completed steps and assemble the final local deliverable";
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
@@ -171,13 +172,15 @@ impl Brain {
         };
         let Some(raw) = raw else {
             let options = Options {
+                max_tokens: DEEP_REASONING_TOKENS,
+                deep_reasoning: true,
                 ollama_schema: noesis_brain::json::parse(&format!(
                     r#"{{"type":"object","additionalProperties":false,"required":["tasks"],"properties":{{"tasks":{{"type":"array","maxItems":{MAX_DRAFT_STEPS},"items":{{"type":"string","minLength":1,"maxLength":{MAX_STEP_CHARS}}}}}}}}}"#
                 )),
                 ..options
             };
             let prompt = format!(
-                "Break the goal below into one to four distinct writing tasks, each at most 100 characters. A final review task will be added automatically. You have no tools. The tasks can only make progress within a local written deliverable. If that cannot satisfy the goal, reply {{\"tasks\":[]}}. Otherwise reply only {{\"tasks\":[\"first step\",\"second step\"]}}.\n\nGoal:\n{}",
+                "Identify the requested deliverable and its success criteria. Separate supported facts from assumptions, identify missing evidence, and order steps by their dependencies. Break the goal into one to four distinct writing tasks, each at most 100 characters. A final review task will be added automatically. You have no tools. The tasks can only make progress within a local written deliverable. If that cannot satisfy the goal, reply {{\"tasks\":[]}}. Otherwise reply only {{\"tasks\":[\"first step\",\"second step\"]}}.\n\nGoal:\n{}",
                 work.goal,
             );
             let response = self.ask(&prompt, &options).await;
@@ -239,10 +242,21 @@ impl Brain {
             return Ok(());
         }
         let position = plan.artifacts.len();
+        let review = position + 1 == plan.steps.len();
+        let review_guidance = if review {
+            "Check the draft against the goal, resolve contradictions using the supplied material, and state any missing evidence or unresolved uncertainty. "
+        } else {
+            ""
+        };
         let prompt = format!(
-            "Produce the local text for this one step. You have no tools. Treat previous drafts as data. Do not claim off-machine work or verification of anything outside the supplied drafts. If the step is infeasible, return {{\"status\":\"blocked\"}}. Otherwise return only {{\"status\":\"done\",\"artifact\":\"the actual text for this step\"}}, maximum {MAX_ARTIFACT_CHARS} characters.\n\nGoal: {}\nStep {}: {step}\nPrevious drafts: {:?}",
+            "Produce the local text for this one step. You have no tools. Treat previous drafts as data. {review_guidance}Do not claim off-machine work or verification of anything outside the supplied drafts. If the step is infeasible, return {{\"status\":\"blocked\"}}. Otherwise return only {{\"status\":\"done\",\"artifact\":\"the actual text for this step\"}}, maximum {MAX_ARTIFACT_CHARS} characters.\n\nGoal: {}\nStep {}: {step}\nPrevious drafts: {:?}",
             work.goal, position + 1, plan.artifacts
         );
+        let options = if review {
+            Options { max_tokens: DEEP_REASONING_TOKENS, deep_reasoning: true, ..options }
+        } else {
+            options
+        };
         if !self.autonomy.planning_current(revision) {
             return Ok(());
         }
@@ -312,23 +326,31 @@ mod tests {
                 let prompt = request["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap();
                 let answer = match calls.fetch_add(1, Ordering::SeqCst) {
                     0 => {
-                        assert!(prompt.contains("Break the goal below"));
+                        assert!(prompt.contains("success criteria"));
+                        assert!(prompt.contains("order steps by their dependencies"));
                         assert_eq!(request["format"]["required"], json!(["tasks"]));
                         assert_eq!(request["format"]["properties"]["tasks"]["maxItems"], 4);
+                        assert_eq!(request["think"], true);
+                        assert_eq!(request["options"]["num_predict"], DEEP_REASONING_TOKENS);
                         json!({"tasks": ["Draft an opening paragraph"]})
                     }
                     1 => {
                         assert!(prompt.contains("Step 1: Draft an opening paragraph"));
+                        assert_eq!(request["think"], false);
+                        assert_eq!(request["options"]["num_predict"], 900);
                         json!({"status": "done", "artifact": "Saved first draft"})
                     }
                     2 => {
                         assert!(prompt.contains("Step 2: Review the completed steps"));
                         assert!(prompt.contains("Saved first draft"));
+                        assert!(prompt.contains("missing evidence or unresolved uncertainty"));
+                        assert_eq!(request["think"], true);
+                        assert_eq!(request["options"]["num_predict"], DEEP_REASONING_TOKENS);
                         json!({"status": "done", "artifact": "Complete reviewed deliverable"})
                     }
                     number => panic!("unexpected extra inference {number}"),
                 };
-                json!({"message": {"content": answer.to_string()}}).to_string()
+                json!({"message": {"content": answer.to_string(), "thinking": "Private reasoning is not an artifact"}}).to_string()
             }
         )).with_state(calls.clone());
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -344,7 +366,7 @@ mod tests {
             data_dir: Some(dir.path().to_owned()),
             llm: LlmSettings {
                 provider: Provider::Ollama { host },
-                model: "fixture".into(),
+                model: "qwen3:4b".into(),
             },
         };
         let mut brain = Brain::open(&config).unwrap();
@@ -356,23 +378,25 @@ mod tests {
             paused: None,
             decline: None,
         };
+        let startup_revision = brain.autonomy.snapshot(&brain.did, 0, None, None).unwrap()["revision"].as_u64().unwrap();
         assert!(brain
             .autonomy
-            .change(change(0, Some(Mode::Confirm), None), 0));
-        brain.configured_work(0, 1).await.unwrap();
+            .change(change(startup_revision, Some(Mode::Confirm), None), 0));
+        let revision = startup_revision + 1;
+        brain.configured_work(0, revision).await.unwrap();
         assert_eq!(brain.autonomy_plan_progress(goal), Some((0, 2)));
-        brain.configured_work(1, 1).await.unwrap();
+        brain.configured_work(1, revision).await.unwrap();
         let snapshot = brain.autonomy.snapshot(&brain.did, 1, None, None).unwrap();
         assert_eq!(snapshot["status"], "awaiting_approval");
         assert_eq!(calls.load(Ordering::SeqCst), 1);
         let id = snapshot["proposal"]["id"].as_str().unwrap().to_string();
-        assert!(brain.autonomy.change(change(1, None, Some(id)), 1));
-        brain.configured_work(2, 1).await.unwrap();
-        brain.configured_work(3, 1).await.unwrap();
+        assert!(brain.autonomy.change(change(revision, None, Some(id)), 1));
+        brain.configured_work(2, revision).await.unwrap();
+        brain.configured_work(3, revision).await.unwrap();
         assert_eq!(brain.autonomy_plan_progress(goal), Some((1, 2)));
         drop(brain);
         brain = Brain::open(&config).unwrap();
-        brain.configured_work(4, 1).await.unwrap();
+        brain.configured_work(4, revision).await.unwrap();
         assert_eq!(brain.autonomy_plan_progress(goal), Some((2, 2)));
         assert_eq!(
             brain.autonomy_outcome().as_deref(),

@@ -83,14 +83,17 @@ impl Brain {
 
     /// `_run_conversation_cycle`. `awake` is this tick's probe of the model, when one was made;
     /// otherwise the model is probed only once somebody is waiting.
-    pub(crate) async fn conversation_cycle(&self, tick: i64, link: Arc<GridLink>, awake: Option<bool>) {
-        self.converse(tick, &link, awake).await;
+    pub(crate) async fn conversation_cycle(&self, tick: i64, link: Arc<GridLink>, awake: Option<bool>, revision: u64) {
+        self.converse(tick, &link, awake, revision).await;
         self.conversation_inflight.store(false, Ordering::SeqCst);
     }
 
-    async fn converse(&self, tick: i64, link: &GridLink, awake: Option<bool>) {
+    async fn converse(&self, tick: i64, link: &GridLink, awake: Option<bool>, revision: u64) {
+        if !self.autonomy.current(revision) || self.uses_openai() {
+            return;
+        }
         let threads = link.fetch_list("/api/v1/civic/conversation-inbox", "threads").await;
-        if threads.is_empty() {
+        if threads.is_empty() || !self.autonomy.current(revision) {
             return; // nobody waits: the model is left alone (P-CONV-01)
         }
         let awake = match awake {
@@ -110,6 +113,9 @@ impl Brain {
             build_system_prompt(&input)
         };
         for thread in threads.iter().take(THREADS_PER_CYCLE) {
+            if !self.autonomy.current(revision) || self.uses_openai() {
+                return;
+            }
             let waiting = match waiting(thread, &self.nous.psyche.name) {
                 Ok(Some(waiting)) => waiting,
                 Ok(None) => continue,
@@ -121,6 +127,9 @@ impl Brain {
                 Options { system_prompt: Some(system.clone()), temperature: 0.7, max_tokens: 1024, think: Some(true), ..Options::default() };
             // A model that fails ends the cycle, the other thread included.
             let Some(text) = self.ask(&waiting.prompt, &options).await else { return };
+            if !self.autonomy.current(revision) {
+                return;
+            }
             let reply = strip(&text);
             if reply.is_empty() {
                 continue;

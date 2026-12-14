@@ -149,6 +149,7 @@ fn p_compact_06_num_ctx_bodies() {
             json_mode,
             ollama_schema: None,
             think,
+            deep_reasoning: false,
             images: Vec::new(),
         });
     let model = prop::sample::select(vec!["qwen3:4b", "gpt-oss:20b", "llama3.2", ""]);

@@ -94,12 +94,14 @@ impl OpenAi {
         options: &Options,
     ) -> Outcome<(Request, &'a [ToolSpec])> {
         let offered = &tools[..tools.len().min(Self::TOOL_LIMIT)];
+        let deep_reasoning = options.deep_reasoning && options.json_mode && offered.is_empty()
+            && options.stop_sequences.is_empty() && options.images.is_empty();
         let mut body = vec![
             ("model", s(self.model())),
             ("messages", Value::List(messages_for(messages, options)?)),
             ("stream", Value::Bool(false)),
             ("store", Value::Bool(false)),
-            ("reasoning_effort", s("none")),
+            ("reasoning_effort", s(if deep_reasoning { "high" } else { "none" })),
             (
                 "max_completion_tokens",
                 Value::Int(options.max_tokens.clamp(1, 65_536)),
@@ -433,6 +435,39 @@ mod tests {
             description: "Inspect a location in the simulated Grid.".into(),
             input_schema: obj(vec![("type", s("object"))]),
         }
+    }
+
+    // P-NAUTO-10: deep effort is reserved for structured, text-only requests without tools.
+    #[test]
+    fn deep_effort_respects_the_request_contract() {
+        let dimensions = (
+            prop::sample::select(OPENAI_MODELS.to_vec()),
+            any::<bool>(), any::<bool>(), any::<bool>(), any::<bool>(), any::<bool>(),
+        );
+        runner("P-NAUTO-10 OpenAI effort")
+            .run(&dimensions, |(model, deep, json_mode, with_tools, with_stop, with_images)| {
+                let client = OpenAi::new(model, "unit-test-key").unwrap();
+                let messages = Value::List(vec![message("user", s("Evaluate evidence"))]);
+                let tools = if with_tools { vec![tool()] } else { Vec::new() };
+                let options = Options {
+                    max_tokens: 4_096,
+                    json_mode,
+                    deep_reasoning: deep,
+                    stop_sequences: if with_stop { vec!["stop".into()] } else { Vec::new() },
+                    images: if with_images { vec![crate::chat_images::Image {
+                        media_type: "image/png".into(), data: "dGVzdA==".into(),
+                    }] } else { Vec::new() },
+                    ..Options::default()
+                };
+                let (request, _) = client.request(&messages, &tools, &options).unwrap();
+                let body: serde_json::Value = serde_json::from_slice(request.body().unwrap().as_bytes().unwrap()).unwrap();
+                let eligible = json_mode && !with_tools && !with_stop && !with_images;
+                prop_assert_eq!(&body["reasoning_effort"], if deep && eligible { "high" } else { "none" });
+                prop_assert_eq!(body["response_format"].is_object(), json_mode && !with_tools);
+                prop_assert_eq!(body["max_completion_tokens"].as_i64(), Some(4_096));
+                prop_assert_eq!(&body["store"], false);
+                Ok(())
+            }).unwrap();
     }
 
     // P-NOUSCLOUD-01 / P-NOUSCLOUD-05: provider, transport, credential and model remain bound together.

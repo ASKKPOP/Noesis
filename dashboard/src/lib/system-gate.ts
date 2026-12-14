@@ -21,12 +21,11 @@ const under = (p: string, prefix: string): boolean => p === prefix || p.startsWi
 /** One path segment with a file extension: /favicon.ico, /manifest.webmanifest, /sw.js. */
 const STATIC_FILE = /^\/[^/]+\.[A-Za-z0-9]+$/;
 
-/** The paths the system host serves as they are. */
+/** The paths the system host serves as they are (P-SYSGATE-02, P-SYSAUTH-03: exact /portal/auth only, no OAuth). */
 export function systemHostServes(pathname: string): boolean {
     return under(pathname, HOME)
-        || under(pathname, '/portal/auth')
+        || pathname === '/portal/auth'
         || pathname.startsWith('/_next/')
-        || under(pathname, '/api/auth')
         || STATIC_FILE.test(pathname);
 }
 

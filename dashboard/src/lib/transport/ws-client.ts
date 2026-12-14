@@ -115,6 +115,13 @@ export class WsClient {
             );
             return;
         }
+        if (
+            this.state_.phase === 'connecting' ||
+            this.state_.phase === 'open' ||
+            this.state_.phase === 'reconnecting'
+        ) {
+            return;
+        }
         this.openSocket();
     }
 
@@ -122,23 +129,8 @@ export class WsClient {
     close(): void {
         this.clearReconnectTimer();
         this.halted = true;
+        this.detachAndCloseSocket(1000, 'client close');
         this.setPhase('closed');
-        if (this.socket) {
-            const s = this.socket;
-            // Detach listeners before closing so our onclose handler doesn't
-            // try to schedule a reconnect (halted flag would block it anyway,
-            // but this is belt-and-braces).
-            s.onopen = null;
-            s.onmessage = null;
-            s.onclose = null;
-            s.onerror = null;
-            try {
-                s.close(1000, 'client close');
-            } catch {
-                // Socket already CLOSED — ignore.
-            }
-            this.socket = null;
-        }
     }
 
     on<K extends keyof WsEventMap>(type: K, handler: Handler<K>): () => void {
@@ -177,10 +169,20 @@ export class WsClient {
         }
         this.socket = socket;
 
-        socket.onopen = () => this.handleOpen();
-        socket.onmessage = (ev: MessageEvent) => this.handleMessage(ev);
-        socket.onclose = () => this.handleClose();
+        socket.onopen = () => {
+            if (socket !== this.socket) return;
+            this.handleOpen();
+        };
+        socket.onmessage = (ev: MessageEvent) => {
+            if (socket !== this.socket) return;
+            this.handleMessage(ev);
+        };
+        socket.onclose = () => {
+            if (socket !== this.socket) return;
+            this.handleClose();
+        };
         socket.onerror = () => {
+            if (socket !== this.socket) return;
             // Browser WS does not surface useful error info; log + rely on
             // the subsequent onclose for reconnect scheduling.
             this.emitError(new Error('WebSocket error event'));
@@ -247,6 +249,8 @@ export class WsClient {
                 break;
             case 'bye':
                 this.halted = true;
+                this.clearReconnectTimer();
+                this.detachAndCloseSocket(1000, 'server bye');
                 this.setPhase('halted');
                 this.emit('bye', frame as ByeFrame);
                 break;
@@ -283,6 +287,21 @@ export class WsClient {
         if (this.reconnectTimer !== null) {
             clearTimeout(this.reconnectTimer);
             this.reconnectTimer = null;
+        }
+    }
+
+    private detachAndCloseSocket(code: number, reason: string): void {
+        const s = this.socket;
+        if (!s) return;
+        this.socket = null;
+        s.onopen = null;
+        s.onmessage = null;
+        s.onclose = null;
+        s.onerror = null;
+        try {
+            s.close(code, reason);
+        } catch {
+            // Socket already CLOSED — ignore.
         }
     }
 

@@ -346,8 +346,6 @@ enum Receipt {
 enum Automation {
     Legacy,
     Automatic,
-    Confirm,
-    Orders,
     Paused,
 }
 
@@ -466,12 +464,7 @@ async fn observe_joined_work(trial: &Trial) -> JoinedWorkObservation {
         assert!(brain.grid.set(joined).is_ok());
     }
     if trial.mode != Automation::Legacy {
-        let mode = match trial.mode {
-            Automation::Confirm => "confirm",
-            Automation::Orders => "orders",
-            _ => "automatic",
-        };
-        let command = json!({"did":did,"mode":mode,"paused":trial.mode == Automation::Paused,"revision":0});
+        let command = json!({"did":did,"mode":"automatic","paused":trial.mode == Automation::Paused,"revision":0});
         assert_eq!(change(command).await.unwrap().status(), 200);
     }
     follow_once(&brain, &mut None, &|_| {}).await;
@@ -574,7 +567,7 @@ fn joined_grid_work_evidence_and_receipt_properties() {
     let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
     runner.run(&(
         any::<bool>(), any::<bool>(),
-        prop::sample::select(vec![Automation::Legacy, Automation::Automatic, Automation::Confirm, Automation::Orders, Automation::Paused]),
+        prop::sample::select(vec![Automation::Legacy, Automation::Automatic, Automation::Paused]),
         prop::sample::select(vec![Evidence::Readable, Evidence::Long, Evidence::EmptyObject, Evidence::EmptyList, Evidence::EmptyLibrary, Evidence::Unavailable, Evidence::Denied, Evidence::Error, Evidence::NotOk, Evidence::Malformed, Evidence::Redirect]),
         prop::sample::select(vec![Model::Read, Model::TryWriting, Model::Invent]),
         prop::sample::select(vec![Receipt::Matching, Receipt::WrongCard, Receipt::OldVersion, Receipt::Conflict]),

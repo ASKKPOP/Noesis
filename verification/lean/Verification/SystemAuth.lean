@@ -29,16 +29,16 @@ inductive Dest where
 
 def afterSignIn (n : Next) (system : Bool) : Dest :=
   match n with
-  | .portal => .given .portal
+  | .portal => if !system then .given .portal else .systemHome
   | .systemPath => if system then .given .systemPath else .portalHome
   | _ => if system then .systemHome else .portalHome
 
-/-- An internal place for this site: a /portal path anywhere, a /system path on the system site. -/
+/-- An internal place for this site: a /portal path off the system site, a /system path on the system site. -/
 def internal (system : Bool) : Dest → Bool
-  | .given .portal => true
+  | .given .portal => !system
   | .given .systemPath => system
   | .given _ => false
-  | .portalHome => true
+  | .portalHome => !system
   | .systemHome => system
 
 /-- P-SYSAUTH-01: on the system site no way in but email. -/
