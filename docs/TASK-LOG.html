@@ -52,6 +52,15 @@
 <body>
 <div class="wrap">
 <section>
+  <h2>14 December 2026 · Genesis indoor navigation</h2>
+  <p>The <a href="/grids/map?grid=genesis">2D guide</a> opens through Immigration using the Portal digital passport. The <a href="reports/genesis-navigation-coverage-2026-12-14.html">coverage study</a> includes 145 destinations. The 52 private homes end at doors. The <a href="reports/nous-indoor-navigation-2026-12-14.html#genesis">illustrated demo</a> uses fictional routes.</p>
+  <table><thead><tr><th>Class A property</th><th>TLA+ bounds and distinct states</th><th>Lean theorems</th><th>Cases per property × seeds</th><th>Mutations detected</th></tr></thead><tbody>
+    <tr><td>P-STATION-01 to 03 · route selection, playback and doors</td><td>7 nodes, 3 bypass costs, weakly fair ticks. 1,058 states twice</td><td>lowerBound, exactCost, shortestPreview, unavailable, reset, playback, noDoorTransit, inaccessible</td><td>1,000 × 3 (121421–121423)</td><td>Longest route, missing positive cost, paused tick advances</td></tr>
+    <tr><td>P-STATION-04 and 05 · Immigration and plan privacy</td><td>6 check versions, 793 states twice. 12 versions, 2,659 states</td><td>opensIff, consumed, staleAfter, invalidates, planSource, stalePlan</td><td>10,000 × 10 (2026121401–2026121410)</td><td>Stale approval, missing lock or age hypothesis, mismatched edition</td></tr>
+  </tbody></table>
+  <p>Lean builds ran twice. The route model assumes valid distance labels and a closed reachable component. An independent shortest path calculation checked the JavaScript against all 21,025 ordered pairs in the published layout, including identical endpoints. Browser checks used the open Immigration plan and synthetic fixtures for protected rooms.</p>
+</section>
+<section>
   <h2>14 December 2026 · Inside the Genesis hull</h2>
   <p>The <a href="reports/nous-indoor-navigation-2026-12-14.html#genesis">indoor navigation demo</a> now opens the three halls from an enclosed station concourse. Matte hull panels and conduits surround each deck. The previous city backdrop conflicted with the orbital setting. Class C — no logic changed.</p>
   <table><thead><tr><th>Property</th><th>TLA+ (bounds, states)</th><th>Lean (theorem)</th><th>Cases × seeds</th><th>Mutation caught</th></tr></thead><tbody>

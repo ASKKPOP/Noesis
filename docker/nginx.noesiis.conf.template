@@ -68,6 +68,13 @@ map $uri $console_to_system {
     ~^/console/economy(/|$)       /system/grid/economy;
 }
 
+# The flat map defaults to Genesis. Only a plain Grid id may reach pass/check.
+map $arg_grid $navigation_grid {
+    "" genesis;
+    ~^[a-z0-9-]+$ $arg_grid;
+    default "";
+}
+
 # ── Apex: dashboard (/) + guide docs (/docs) ─────────────────────────────────
 server {
     listen 80;
@@ -94,6 +101,24 @@ server {
     # Live Grid view (viewer page + data pushed by the builder) — served by the guide container.
     location /grids/  { proxy_pass http://noesis_guide; }
     location = /grids { return 302 /grids/; }
+    # Both the Nous web view and the web sidebar use this same document.
+    # Protect the copy under /docs and the legacy .html URLs as well.
+    location ~ ^/(?:docs/)?grids/map(?:\.html)?$ {
+        set $inside_grid $navigation_grid;
+        auth_request /_immigration/pass-check;
+        error_page 401 403 500 502 503 504 = @map_immigration;
+        add_header Cache-Control "private, no-store" always;
+        proxy_pass http://noesis_guide;
+    }
+    location @map_immigration {
+        rewrite ^ /grids/immigration break;
+        add_header Cache-Control "private, no-store" always;
+        proxy_pass http://noesis_guide;
+    }
+    location = /grids/pass-check {
+        set $inside_grid $navigation_grid;
+        rewrite ^ /_immigration/pass-check last;
+    }
     # D-V3-48: the crew's published Grid files, as an allowlist (nothing else under /grids/data/ is served):
     #   <grid>.json          open (the outside and the Immigration Center), as is grids.json
     #   <grid>.inside.json   the inside (rooms): only past the border — a live visitor pass of THAT Grid (the
@@ -115,6 +140,7 @@ server {
     }
     location = /_immigration/pass-check {
         internal;
+        add_header Cache-Control "private, no-store" always;
         # the Grid asked for (set from the location above; subrequests share the request's variables):
         # pass/check refuses a pass of another Grid, and an empty name
         proxy_pass http://noesis_grid/api/v1/immigration/pass/check?grid=$inside_grid;
