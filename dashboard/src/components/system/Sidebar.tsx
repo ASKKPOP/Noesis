@@ -13,7 +13,7 @@ export interface SidebarProps {
     pathname: string;
     /** Icon rail only (desktop). */
     collapsed: boolean;
-    counts?: Partial<Record<SystemBadge, number>>;
+    counts?: Partial<Record<SystemBadge, number | null>>;
     onToggle?: () => void;
     /** Called when an entry is followed (the mobile drawer closes). */
     onNavigate?: () => void;

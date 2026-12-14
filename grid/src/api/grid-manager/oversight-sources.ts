@@ -133,7 +133,9 @@ async function capped(pool: Pool, sql: string, params: unknown[]): Promise<{ row
 
 async function count(pool: { query(sql: string, values?: unknown[]): Promise<[unknown, unknown]> }, sql: string, params: unknown[]): Promise<number> {
     const [rows] = await pool.query(sql, params);
-    return Number((rows as Array<{ n: unknown }>)[0]?.n ?? 0);
+    const n = (rows as Array<{ n: unknown }>)[0]?.n;
+    if (n == null) throw new Error('Missing count');
+    return Number(n);
 }
 
 function govStoreOf(services: GridServices): GovBillStore | null {
@@ -557,16 +559,24 @@ export interface Overview {
     };
 }
 
+export async function readQueueCounts({ pool, humanPool, gridName }: GridServices) {
+    const [open_registrations, open_inspections, open_tickets] = await Promise.all([
+        pool ? count(pool, `SELECT COUNT(*) AS n FROM nous_registrations WHERE target_grid = ? AND status IN ('requested','polis_pending')`, [gridName]) : null,
+        pool ? count(pool, `SELECT COUNT(*) AS n FROM procurement_contracts c JOIN procurement_notices n ON n.notice_id = c.notice_id
+            WHERE c.grid_name = ? AND c.status = 'built' AND n.importance = 'important'`, [gridName]) : null,
+        humanPool ? count(humanPool, `SELECT COUNT(*) AS n FROM support_tickets WHERE status = 'open'`, []) : null,
+    ]);
+    return { open_registrations, open_inspections, open_tickets };
+}
+
 /** Each count comes from the store its own page reads; null when that store is not wired. */
 export async function readOverview(services: GridServices, startedAtMs: number, nowMs: number): Promise<Overview> {
     const pool = services.pool;
     const grid = services.gridName;
-    const [nous, citizens, openRegistrations, openInspections, openTickets, laws, bills] = await Promise.all([
+    const [nous, citizens, queues, laws, bills] = await Promise.all([
         nousRecords(services)?.filter((n) => n.status !== 'deleted').length ?? null,
         pool ? count(pool, `SELECT COUNT(*) AS n FROM civic_did_registry WHERE grid_name = ? AND status = 'active'`, [grid]) : null,
-        pool ? count(pool, `SELECT COUNT(*) AS n FROM nous_registrations WHERE target_grid = ? AND status IN ('requested','polis_pending')`, [grid]) : null,
-        pool ? new ProcurementStore(pool, services.audit).listImportantBuilt(grid).then((r) => r.length) : null,
-        services.humanPool ? count(services.humanPool, `SELECT COUNT(*) AS n FROM support_tickets WHERE status = 'open'`, []) : null,
+        readQueueCounts(services),
         lawsInForce(services),
         billItems(services),
     ]);
@@ -577,9 +587,7 @@ export async function readOverview(services: GridServices, startedAtMs: number, 
             nous,
             humans: services.humanRegistry ? services.humanRegistry.listByGrid(grid).length : null,
             citizens,
-            open_registrations: openRegistrations,
-            open_inspections: openInspections,
-            open_tickets: openTickets,
+            ...queues,
             laws: laws.length,
             open_bills: bills ? bills.filter((b) => OPEN_BILL_STATUSES.has(b.status)).length : null,
         },

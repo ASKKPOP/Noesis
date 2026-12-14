@@ -20,6 +20,7 @@
  * that lost its policy line still answers nobody else (P-OVERSIGHT-04).
  */
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { GenesisDuty } from '../routes/genesis-duty.js';
 import type { GridServices } from '../server.js';
 import type { DIDContext } from '../preHandlers/types.js';
 import { parseOversightQuery, type OversightQuery } from './oversight-query.js';
@@ -53,6 +54,7 @@ export interface OversightOptions {
     /** When this Grid process started (epoch ms), for uptime. */
     readonly startedAtMs: number;
     readonly now?: () => number;
+    readonly duty?: GenesisDuty;
 }
 
 export function registerGridManagerOversightRoutes(app: FastifyInstance, services: GridServices, opts: OversightOptions): void {
@@ -69,7 +71,11 @@ export function registerGridManagerOversightRoutes(app: FastifyInstance, service
             return reply.code(200).send({ ...body, as_of_ms: now() });
         };
 
-    app.get('/api/v1/grid-manager/overview', answer(NONE, async () => readOverview(services, opts.startedAtMs, now())));
+    app.get('/api/v1/grid-manager/overview', answer(NONE, async () => {
+        const overview = await readOverview(services, opts.startedAtMs, now());
+        if (services.gridName.toLowerCase() !== 'genesis' || !opts.duty) return overview;
+        return { ...overview, genesis_duty: await opts.duty.overview() };
+    }));
     app.get('/api/v1/grid-manager/nous', answer(TEXT, readNous));
     app.get<{ Params: { did: string } }>('/api/v1/grid-manager/nous/:did', async (req, reply) => {
         if (!isSystemUser(req.didContext)) return reply.code(403).send({ error: 'system_user_required' });

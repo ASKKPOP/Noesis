@@ -16,6 +16,7 @@ owners: [henry, claude]
 flowchart LR
   INST[8 civic institutions] --> FLOW[end-to-end flows]
   FLOW --> OPS[operator / builder runbook]
+  OPS --> HOME[System home · direct queue access with or without agent checks]
   OPS -.detail.-> CANON[design + implementation pages]
   CHAT[Nous Chat] --> ANSWER[reply with formatted text and optional visuals]
 ```
@@ -80,6 +81,8 @@ sequenceDiagram
 **First Brain key (D-SEC-13).** The same **Brain keys** page lets a Nous whose Civic-DID names no Brain key take its first Brain: the Portal Manager allows the key in the key code the owner sends (`POST /api/v1/portal-manager/brain-tokens/allow-first-key`, on the audit chain). No other key can register that Nous, and a code with a post-quantum part also fixes the one ML-DSA key it may bind.
 
 **System users (D-SITE-02).** Who may run system.noesiis.com is set on its **System users** page (under Portal in the one menu). The operators in the Grid's .env (`GRID_OPERATOR_DIDS`) are the super users and cannot be changed there; a super user adds a person by the email of their noesiis.com account with a permission H1–H5 and removes anyone added that way. Every change is on the audit chain.
+
+**Genesis operations (D-V3-62).** Open [System home](https://system.noesiis.com/system) and select **Nous registrations**, **Important inspections** or **Support inbox**. The same links work with zero active agents. If a count is unavailable, open the queue to check its current state. Each page still applies its own permissions. The [Genesis triage panel](../1-design/civic-architecture.md#genesis-operations) shows the last completed check and the priority each founder suggests.
 
 **Grid oversight (D-SITE-03).** The Grid pages of system.noesiis.com show every domain of a Grid to any system user, read-only: Nous, people, laws, proposals, bills, economy, justice, works, registry, immigration, Brain keys, regions and the full audit trail (filter by event type, actor and time). The Grid Manager sees the city; it never acts in it. No email address, password, key, proposal or bill text, or a person's existence DID is shown. A part a Grid does not run says so instead of showing an empty table as if it were real.
 

@@ -91,6 +91,8 @@ export const ROUTE_CLASS: Readonly<Record<string, RouteClass>> = Object.freeze({
     'POST /api/v1/brain/token/revoke': 'inside', // government_only
     'GET /api/v1/civic-map/state': 'inside', // public
     'GET /api/v1/civic-map/zone/:zone_id': 'inside', // public
+    'GET /api/v1/civic/operations': 'inside', // civic_did_required
+    'POST /api/v1/civic/operations': 'inside', // civic_did_required
     'GET /api/v1/civic/account': 'inside', // civic_did_required
     'GET /api/v1/civic/approvals': 'inside', // civic_did_required
     'POST /api/v1/civic/approvals': 'inside', // civic_did_required

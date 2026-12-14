@@ -2,7 +2,7 @@
 
 ## Genesis operations coverage
 
-[Three-Nous operations plan](../docs/reports/genesis-operator-agents-2026-12-13.html) · D-V3-62 · GOPS-01 · planned. Verify founder identity and existing authority first. Observe all System queues without writes, then pilot a single reversible read retry. Test human confirmation, service outages and withdrawal of grants before expanding scope. The shared compute meter and the proposal to replace a fourth operator Brain remain open.
+[Three-Nous operations plan](../docs/reports/genesis-operator-agents-2026-12-13.html) · D-V3-62 · GOPS-01 pilot implemented. Direct human management is independent of active agent count. Authenticated founder checks cover registrations, important inspections, support and clock status. One transient read retry is permitted. GOPS-02 remains open for durable case tracking and evaluated routine actions. The shared compute meter and the proposal to replace a fourth operator Brain remain open.
 
 ## Goal-directed autonomy
 
