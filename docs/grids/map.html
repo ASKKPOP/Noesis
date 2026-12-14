@@ -99,18 +99,15 @@ svg text{pointer-events:none;user-select:none}
 @media(min-width:901px){#closeRail{display:none}}
 @media(max-width:600px){.tools:last-child{position:absolute;right:0;top:44px}#journey{right:12px;left:12px;width:auto;bottom:12px;max-height:45vh}#zoneMenu{width:auto;max-width:75%;top:57px;bottom:auto;z-index:2}#zoneMenu summary{padding:8px 10px;font-size:12px}.decks button{padding:0 5px}.decks{flex-wrap:wrap}#mini{height:45px}.row{margin:6px 0}#target{font-size:16px}.actions{margin-top:8px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
-#plan{color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:22px;width:min(810px,94vw);max-height:92dvh;box-shadow:0 26px 90px #0006}
-#plan::backdrop{background:#030812c9;backdrop-filter:blur(5px)}
-#closePlan{float:right}#plan h2{margin:4px 0 14px}
-.planTools{display:flex;align-items:center;justify-content:space-between;gap:12px;color:var(--mute);font-variant-numeric:tabular-nums}
-.planTools select{padding:7px;max-width:67%;color:var(--ink);background:var(--band);border-radius:7px;border:1px solid var(--line)}
-#planContent svg{display:block;background:#0a1423;width:100%;max-height:57dvh;margin:14px auto;border-radius:10px}
-#planContent p{margin-bottom:0}
 #openPlan{background:var(--strip);margin-top:4px}
 </style>
 <script src="/grids/navigation-core.js?v=20261214"></script>
 <script src="/grids/navigation-access.js?v=20261214"></script>
-<script src="/grids/navigation-ui.js?v=20261214"></script>
+<link rel="stylesheet" href="/grids/room-view.css?v=20261214b">
+<script src="/grids/room-routing.js?v=20261214b"></script>
+<script src="/grids/room-playback.js?v=20261214b"></script>
+<script src="/grids/room-view.js?v=20261214b"></script>
+<script src="/grids/navigation-ui.js?v=20261214b"></script>
 </head>
 <body>
 <div id="cover" role="status"><strong id="checkMessage">Checking Immigration clearance…</strong><a href="/grids/immigration">Immigration Center</a></div>
@@ -158,10 +155,55 @@ svg text{pointer-events:none;user-select:none}
  </section>
 </main>
 <dialog id="plan" aria-labelledby="planName">
- <button class="iconbtn" id="closePlan" aria-label="Close room plan">✕</button>
- <div class="eyebrow">Room plan</div><h2 id="planName"></h2>
- <div id="planContent" role="status"></div>
+  <div id="roomStage">
+    <canvas id="roomCanvas" tabindex="0" aria-label="Room plan. Select a landmark or a floor point to preview a walk."></canvas>
+    <header id="roomHeader">
+      <button type="button" id="closePlan" aria-label="Back to station map">← &nbsp; Station map</button>
+      <div><div class="eyebrow" id="roomAddress"></div><h2 id="planName"></h2><div id="roomHint"></div></div>
+    </header>
+    <p id="planContent" role="status"></p>
+    <div id="camera">
+      <div role="group" aria-label="Floor projection">
+        <button id="isoView" aria-pressed="true">2.5D Iso</button>
+        <button id="topView" aria-pressed="false">2D Top</button>
+      </div>
+      <div role="group" aria-label="Room zoom">
+        <button aria-label="Zoom out of room" id="roomOut">−</button><button id="roomFit">Fit</button><button aria-label="Zoom into room" id="roomIn">+</button>
+        <button id="roomCenter" title="Center on Nous" aria-label="Center on Nous"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/></svg></button>
+      </div>
+    </div>
+  </div>
+  <section id="roomPanel" aria-label="Map navigation">
+    <div class="panelHead"><span class="eyebrow"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#92baff" stroke-width="2"><path d="M3 11 21 3l-8 18-2-8Z"/></svg> Map Navigation</span>
+      <div id="deckControl">
+        <button id="prevRoom" aria-label="Next hall or higher deck">▲</button><b id="roomDeck"></b><button id="nextRoom" aria-label="Previous hall or lower deck">▼</button>
+      </div>
+      <button id="foldPanel" aria-expanded="true" aria-label="Toggle navigation panel">−</button>
+    </div>
+    <div id="roomTabs"><button id="roomInside" aria-pressed="true">Navigate Inside</button><button id="roomAll" aria-pressed="false">All rooms</button></div>
+    <div id="insideTab" class="roomTab">
+      <div id="walkCard">
+        <strong id="walkTarget"></strong>
+        <div id="walkInfo" role="status"></div>
+        <div class="actions"><button id="roomWalk" disabled>Walk Route</button><button id="clearWalk" aria-label="Clear walk" title="Reset walk">Clear</button></div>
+        <details id="walkDetails" hidden><summary>Directions · 2D Top</summary><ol id="walkSteps"></ol></details>
+      </div>
+      <input type="search" id="roomSearch" placeholder="Search desks, terminals, doors…" aria-label="Search landmarks">
+      <div id="quickRooms" class="roomChips"></div>
+      <div id="poiList" class="roomList"></div>
+    </div>
+    <div id="allTab" class="roomTab" hidden>
+      <input type="search" id="allSearch" placeholder="Search rooms, halls or addresses" aria-label="Search all rooms">
+      <div id="wingChoices" class="roomChips"></div>
+      <div id="allRooms" class="roomList"></div>
+    </div>
+    <div id="floorOverview">
+      <button id="floorFit" aria-label="Fit room plan"><canvas id="floorMini" aria-hidden="true"></canvas></button>
+      <div><b>Floor overview</b><span id="roomSize"></span><span>Route preview</span></div>
+    </div>
+  </section>
 </dialog>
+
 <script>
 // The guide map's pure core: the flat layout of a Grid and the room search. Plain script (no imports, no DOM):
 // generateGuideMap inlines it into the page, and guide-map.ts evaluates the same text for the tests, so the page and
@@ -677,7 +719,7 @@ function guideSearch(rooms, q) {
   }
 
   // ---------- room card
-  function select(r, zoom) {
+  function select(r, zoom, inside = true) {
     if ($('plan').open) plans.close();
     selected = r || null;
     $('q').value = ''; $('results').hidden = true; hits = {};
@@ -706,7 +748,7 @@ function guideSearch(rooms, q) {
     from.onclick = () => journey.setOrigin(r.id);
     side.append(from);
     if (!r.home && !from.disabled) {
-      const view = el('button','View room plan','secondary');
+      const view = el('button','Navigate inside','secondary');
       view.id = 'openPlan';
       view.onclick = () => plans.show(r);
       side.append(view);
@@ -730,6 +772,7 @@ function guideSearch(rooms, q) {
     else if (r.home) side.appendChild(el('p', 'Private home. Navigation ends at the door.', 'note'));
     else side.appendChild(el('p', 'The open map data does not list what is inside this room.', 'note'));
     history.replaceState(null, '', '#room=' + encodeURIComponent(r.id));
+    if (inside && !r.home && !from.disabled) plans.show(r);
   }
 
   // ---------- search
@@ -770,11 +813,11 @@ function guideSearch(rooms, q) {
     if (navigator.userAgent.includes('NousMac')) $('stationLink').href += '?app=1';
     drawBase(); drawDecks(); drawLegend([...new Set(L.rooms.map(r=>r.zone))]); drawRooms();
     journey = stationJourney({network,layout:L,world,$,sv,el,fit,select,guard,grid,scale:()=>k});
-    plans = stationPlans({$,sv,el,publication:d,guard,pause:journey.pause});
+    plans = stationPlans({$,el,publication:d,guard,pause:journey.pause,layout:L,select});
     function fromHash() {
       const id = new URLSearchParams(location.hash.slice(1)).get('room');
       const target = L.rooms.find(r=>r.id===id);
-      if (target) select(target);
+      if (target) select(target,true,false);
       else select(null);
     }
     fromHash();

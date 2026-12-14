@@ -61,14 +61,16 @@ drawn at `/grids/`. Two parts, shipped two ways:
   (`crew viewer --out`). Ships by PR in this repo like any page: baked into the `guide` image at
   `/grids/`. Regenerate and PR it whenever the builder's scene changes.
 - **Indoor guide** (`D-MAP-04`) — the desktop web view and the browser both load `/grids/map?grid=genesis`.
-  Keep the Immigration page, the map shell and the three `docs/grids/navigation-*.js` scripts together.
+  Keep the Immigration page, the map shell, `docs/grids/navigation-*.js`, `room-*.js` and `room-view.css` together.
   When refreshing the builder's flat layout, merge its geometry into `map.html` and preserve the border
   checks. Bump script URLs when scripts change because the guide caches static assets for seven days.
   Deploy the apex proxy template with the guide. Check the clean path, the legacy HTML path and
   the copy under `/docs/grids/` without credentials. Each must return only the checkpoint.
   The map validates the current Grid again before route playback and before opening a room plan.
   Only a requested non-home plan from the same publication can be displayed. The inside file stays
-  behind the existing Grid-specific Immigration check.
+  behind the existing Grid-specific Immigration check. The room canvas uses local x/z metres and
+  the published item rotations. Run the room routing and playback tests when geometry changes.
+  Check both projections, home doors, an expired clearance and the room catalog against GRID_KINDS.
 - **Data** `grids/data/<grid>.json` + `grids.json` — pushed over SSH by crewd after every land that moves
   a Grid's `main` (public model + checker results only). It lives in a host directory **outside the repo
   checkout** (`GRIDS_DATA_DIR`, default `/home/ec2-user/noesiis-grids`), mounted read-only over

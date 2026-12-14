@@ -1,0 +1,118 @@
+#plan {
+  --pad:clamp(14px,2.2vw,34px);
+  --box:clamp(300px,25vw,360px);
+  --panel:#101b2bdc;
+  --rule:#32435a;
+  --faint:#a0b2cc;
+  color-scheme:dark;color:#f1f6ff;
+  background:radial-gradient(ellipse at 40% 45%,#1b2a40 0%,#0c1625 48%,#060e19 100%);
+  width:100%;height:100%;max-width:none;max-height:none;padding:0;margin:0;border:none;overflow:hidden;
+}
+#plan::backdrop{background:#070e18}
+#roomStage{position:absolute;inset:0 calc(var(--box) + var(--pad)) 0 0;transition:right .15s}
+#plan.folded #roomStage{right:0}
+#roomCanvas{width:100%;height:100%;display:block;cursor:crosshair;touch-action:none;outline-offset:-4px;
+  background-image:radial-gradient(circle,#809cc121 .85px,transparent 1px);background-size:24px 24px}
+#roomHeader{position:absolute;top:var(--pad);left:var(--pad);right:12px;display:flex;align-items:center;gap:18px;pointer-events:none}
+#roomHeader>div{min-width:0}
+#roomHeader h2{margin:3px 0 0;font-size:clamp(19px,2vw,30px);line-height:1.16;letter-spacing:-.6px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-shadow:0 1px 6px #020a16}
+#plan .eyebrow{color:#b6cbe7;letter-spacing:1.6px;font-size:10px;font-weight:650;text-transform:uppercase;margin:0}
+#camera,#camera>div,#roomTabs,.panelHead,#deckControl,#floorOverview,.roomChips{display:flex;align-items:center;gap:8px}
+#camera{position:absolute;left:var(--pad);bottom:var(--pad);flex-wrap:wrap}
+#camera>div,#closePlan,#roomPanel{background:var(--panel);backdrop-filter:blur(20px);border:1px solid var(--rule);box-shadow:0 8px 32px #02081338;border-radius:12px}
+#camera>div{padding:4px;gap:1px}
+#camera button,#closePlan,#deckControl button,#foldPanel,#clearWalk{border-radius:8px;min-width:32px;min-height:32px;display:grid;place-items:center;color:#c9d9ee}
+#closePlan{padding:10px 14px;pointer-events:auto;flex:none;font-weight:550;font-size:13px}
+#camera button{font-size:13px;padding:0 10px}#camera :is(#roomIn,#roomOut),#foldPanel,#deckControl button,#clearWalk{font-size:18px}
+#camera button[aria-pressed=true],#roomTabs [aria-pressed=true],.roomChips button[aria-pressed=true]{background:#2a415e;color:white}
+#plan button:hover:not(:disabled){background-color:#213652;color:white}
+#plan :focus-visible{outline-color:#8eb9ff}
+#planContent{position:absolute;left:8%;right:8%;top:43%;text-align:center;color:#c5d6f1;pointer-events:none}
+#roomPanel{position:absolute;right:var(--pad);bottom:var(--pad);width:var(--box);height:min(702px,calc(100% - 2 * var(--pad)));border-radius:18px;overflow:hidden;display:flex;flex-direction:column;background:#0d1829ef}
+.panelHead{flex:none;padding:10px 13px 9px 18px;gap:5px}
+.panelHead .eyebrow{flex:1}
+#deckControl{font-size:11px;letter-spacing:.7px;gap:2px;border:1px solid var(--rule);border-radius:9px;color:#ffcf86}
+#deckControl button{min-width:28px;min-height:27px}
+#plan.folded #roomPanel{height:auto;width:min(260px,90%)}
+#plan.folded #roomPanel>:not(.panelHead),#plan.folded #deckControl{display:none}
+#roomTabs{flex:none;margin:0 15px 14px;background:#070f1c;border:1px solid #1f3149;border-radius:10px;padding:4px;gap:2px}
+#roomTabs button{flex:1;padding:7px 0;border-radius:7px;color:var(--faint);font-size:13px;font-weight:560}
+.roomTab{padding:0 16px 2px;display:flex;flex:1;flex-direction:column;gap:11px;min-height:0;overflow:auto;overscroll-behavior:contain}
+.roomTab>*{flex:none}
+#walkCard{padding:3px 0 2px}
+#walkTarget{display:block;font-size:18px;font-weight:610;line-height:1.24;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#walkInfo{color:#b3c7e5;font-size:13px;margin-top:5px;font-variant-numeric:tabular-nums}
+#walkCard .actions{margin-top:12px}
+#clearWalk{border:1px solid var(--rule);width:40px;height:40px}
+#roomWalk{height:40px;flex:1;background:linear-gradient(105deg,#ffdb98,#ffb955);border-radius:9px;color:#21190c!important;font-weight:650}
+#roomWalk:disabled{opacity:.45}#roomWalk:hover{filter:brightness(1.07)}
+#walkDetails{font-size:12px;color:#c3d4ef;margin:9px 0 0}
+#walkSteps{max-height:92px;overflow:auto;margin:4px 0 0;padding-left:19px}
+#plan input{background:#081320;color:white;border:1px solid var(--rule);padding:9px 12px;border-radius:9px;font-size:13px;width:100%}
+#plan input::placeholder{color:#92a6c2}
+.roomChips{gap:5px;flex-wrap:wrap}
+.roomChips button{padding:4px 9px;border-radius:7px;border:1px solid var(--rule);font-size:12px;color:#c2d2e9}
+.roomList{flex:1;min-height:96px;overflow:auto;scrollbar-width:thin;scrollbar-color:#334966 transparent}
+.roomList p,.roomList h3{font-size:12px;color:var(--faint);margin:6px 0}
+.roomList h3{font-size:10px;text-transform:uppercase;letter-spacing:1.3px;margin-top:12px}
+.roomList button{display:flex;align-items:center;width:100%;gap:10px;text-align:left;border-radius:8px;padding:9px 7px;font-size:13px}
+.roomList button[aria-current=true]{background:#2c2a25;color:#ffd28b}
+.roomList button span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.roomList button small{font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums}
+.roomList i{display:grid;place-items:center;width:26px;height:26px;border-radius:8px;background:#243753;color:#bdd9ff;font-size:14px;font-style:normal}
+#floorOverview{flex:none;margin-top:8px;border-top:1px solid #28394f;padding:13px 17px;gap:15px;font-size:12px}
+#floorOverview span{display:block;color:var(--faint);font-size:11px;margin-top:3px}
+#floorFit{width:46%;height:78px;padding:5px;background:#070f1b;border-radius:8px;border:1px solid #334863}
+#floorMini{width:100%;height:100%}
+@media(max-width:840px),(max-height:505px){
+  #plan{--pad:12px;--sheet:min(43dvh,312px)}
+  #roomStage{right:0;bottom:calc(var(--sheet) + 14px)}
+  #plan.folded #roomStage{bottom:62px}
+  #roomHeader{gap:10px}#closePlan{font-size:12px;padding:7px 9px}
+  #roomPanel{left:var(--pad);width:auto;height:var(--sheet);border-radius:14px}
+  #plan.folded #roomPanel{left:auto;width:192px}
+  .panelHead{padding:5px 11px}
+  #roomTabs{margin:0 12px 6px;padding:2px}#roomTabs button{padding:4px}
+  #floorOverview{position:absolute;right:10px;top:83px;display:block;width:102px;padding:0;margin:0;border:none;text-align:center}
+  #floorFit{width:100%;height:58px}#floorOverview span{margin:0}
+  .roomTab{padding:0 120px 8px 12px;gap:6px}
+  #walkTarget{font-size:15px}#walkInfo{font-size:11px;margin-top:2px}
+  #walkCard .actions{margin-top:6px}#roomWalk,#clearWalk{height:32px}
+  #plan input{padding:6px 8px}
+  #camera button{font-size:11px;padding:0 6px;min-width:26px;min-height:28px}
+  #camera{gap:4px}
+}
+@media(max-height:505px) and (min-width:590px){
+  #roomPanel{width:280px;left:auto;height:calc(100% - 24px)}
+  #roomStage{right:295px;bottom:0}
+  #plan.folded #roomStage{bottom:0}
+  .roomTab{padding-right:12px}#floorOverview{display:none}
+}
+#roomHint{font-size:12px;color:#b6cbe7;margin-top:5px;line-height:1.4}
+#roomPanel .panelHead .eyebrow{font-size:11px;letter-spacing:1px}
+#quickRooms button{font-size:11px;padding:3px 7px}
+#walkCard{border:1px solid #344961;background:#16263c;padding:12px;border-radius:11px}
+#walkCard.active{background:#252738;border-color:#b88c50}
+#walkCard.active #walkTarget{color:#ffcf85}
+#walkCard .actions{margin-top:8px}
+.roomList i{border-radius:50%}
+.roomList button{padding:7px}
+.roomList button>span>b{display:block;font-weight:550;overflow:hidden;text-overflow:ellipsis}
+.roomList span small{display:block;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+#plan summary{cursor:pointer}
+@media(max-width:840px),(max-height:505px){
+  #roomHint{font-size:10px}#walkCard{padding:7px}
+  #quickRooms{display:none}
+}
+@media(max-width:520px){#roomHint{display:none}#camera button{padding:0 5px}}
+#plan .panelHead .eyebrow{display:flex;align-items:center;gap:6px;font-size:13px;text-transform:none;letter-spacing:0;color:#f4f7ff}
+#deckControl button{font-size:10px}
+#clearWalk{width:29%;font-size:12px}
+#walkSteps{max-height:55px}
+#walkCard .actions button{height:32px}
+#walkCard #walkTarget{font-size:15px}
+#roomTabs [aria-pressed=true]{color:#fff;background:#293f60}
+#walkCard summary{color:#c8d8f2}
+#plan.folded #roomPanel{width:205px}
+#roomPanel button:disabled{cursor:default}
+#deckControl button:disabled{opacity:.4}

@@ -80,3 +80,19 @@ it('discards an unfinished passport check on departure and refuses a later denia
     expect(replace).toHaveBeenCalledWith('/grids/immigration?grid=genesis');
     expect(document.documentElement.classList.contains('cleared')).toBe(false);
 });
+
+it('maps every published interior kind to the cutaway and keeps wall labels as text', () => {
+    const kinds = JSON.parse(read('index.html').match(/window\.GRID_KINDS = (.*);/)![1]).drawW;
+    const { roomCatalog, roomFixtures } = new Function(read('room-view.js') + '\nreturn {roomCatalog,roomFixtures}')();
+    expect(Object.keys(roomCatalog).sort()).toEqual(Object.keys(kinds).sort());
+    const item = { pos: [0, 1, 0], size: [2, 1, 2], label: '<b>Reception</b>', rotY: Math.PI / 2 };
+    const items = [...Object.keys(kinds), 'tree', 'grass'].map(kind => ({ ...item, kind }));
+    const fixtures = roomFixtures([...items, null, { ...item, kind: 'door', rotY: Infinity }]);
+    expect(fixtures).toHaveLength(Object.keys(kinds).length);
+    for (const fixture of fixtures) {
+        expect(fixture.name).toBe(item.label);
+        expect(fixture.s).toBeCloseTo(1);
+        expect(fixture.c).toBeCloseTo(0);
+        expect(fixture.color).toMatch(/^#[0-9a-f]{6}$/);
+    }
+});
