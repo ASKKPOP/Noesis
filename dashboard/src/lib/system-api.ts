@@ -12,7 +12,7 @@ import { goSignIn } from './system-redirect';
 import type { Overview } from './grid-oversight';
 
 export type SystemResult<T> =
-    | { ok: true; data: T }
+    | { ok: true; data: T; overviewStartedMs?: number }
     /** `status` 0: the request got no answer (network, CORS). `error`: the Grid's `{ error }` code. */
     | { ok: false; status: number; error: string };
 
@@ -27,6 +27,8 @@ export interface SystemFetchInit extends Omit<RequestInit, 'body' | 'credentials
 
 export async function systemFetch<T>(path: string, init: SystemFetchInit = {}): Promise<SystemResult<T>> {
     const { json, keepUnauthorized, headers, ...rest } = init;
+    // Cache the local start with this overview so a remount cannot restart its freshness window.
+    const overview = path === '/api/v1/grid-manager/overview' ? { overviewStartedMs: Date.now() } : {};
     let resp: Response;
     try {
         resp = await fetch(`${gridOrigin()}${path}`, {
@@ -47,7 +49,7 @@ export async function systemFetch<T>(path: string, init: SystemFetchInit = {}): 
     let body: unknown = null;
     try { body = await resp.json(); } catch { /* an empty or non-JSON answer */ }
 
-    if (resp.ok) return { ok: true, data: body as T };
+    if (resp.ok) return { ok: true, data: body as T, ...overview };
     const error = typeof (body as { error?: unknown } | null)?.error === 'string' ? (body as { error: string }).error : `http_${resp.status}`;
     if (resp.status === 401 && !keepUnauthorized && !isImmigrationRefusal(401, body) && typeof window !== 'undefined') goSignIn();
     return { ok: false, status: resp.status, error };

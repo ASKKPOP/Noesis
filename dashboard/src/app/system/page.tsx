@@ -26,20 +26,28 @@ const PRIORITY = {
 const CHECK_TTL_MS = 180_000;
 
 // The clock only needs to tick when a cached check expires, even if the Grid stops answering.
-function useNextExpiry(reports: GenesisDuty[], asOf: number) {
+function useNextExpiry(reports: GenesisDuty[], asOf: number, started: number) {
     const deadlines = reports.flatMap(r => r?.checked_at_ms != null && Number.isSafeInteger(r.checked_at_ms) && r.checked_at_ms <= asOf
         ? [r.checked_at_ms + CHECK_TTL_MS] : []);
-    const next = () => Math.min(...deadlines.filter(t => t > Math.max(Date.now(), asOf)));
+    // Both absolute timestamps are from the Grid. Use only elapsed time from the browser.
+    const gridTime = () => {
+        const elapsed = Date.now() - started;
+        return elapsed < 0 ? Infinity : asOf + elapsed;
+    };
+    const next = () => {
+        const now = gridTime();
+        return Math.min(...deadlines.filter(t => t > now));
+    };
     return useSyncExternalStore(notify => {
         const deadline = next();
         if (!Number.isFinite(deadline)) return () => {};
-        const timer = setInterval(notify, Math.max(1, deadline - Date.now()));
+        const timer = setInterval(notify, Math.max(1, deadline - gridTime()));
         return () => clearInterval(timer);
     }, next, () => Infinity);
 }
 
-function GenesisTriage({ reports, asOf }: { reports: GenesisDuty[]; asOf: number }) {
-    const next = useNextExpiry(reports, asOf);
+function GenesisTriage({ reports, asOf, started }: { reports: GenesisDuty[]; asOf: number; started: number }) {
+    const next = useNextExpiry(reports, asOf, started);
     const rows = Object.entries(ROLES).map(([name, role]) => {
         const matches = reports.filter(r => r?.name === name);
         const report = matches.length === 1 ? matches[0] : undefined;
@@ -83,6 +91,7 @@ export default function SystemHomePage() {
     const { data } = useSystemData<GridOverview>('/api/v1/grid-manager/overview', 60_000);
     const o = data?.ok ? data.data : null;
     const counts = o?.counts;
+    const started = data?.ok ? data.overviewStartedMs : undefined;
     const reports = Array.isArray(o?.genesis_duty) && o.genesis_duty.length <= 3 && Number.isSafeInteger(o.as_of_ms)
         ? o.genesis_duty : null;
     const ready = o?.grid && counts && typeof o.grid.name === 'string' && typeof o.grid.paused === 'boolean'
@@ -113,7 +122,7 @@ export default function SystemHomePage() {
                             ))}
                         </ul>
                     </Card>
-                    {o && reports && <GenesisTriage reports={reports} asOf={o.as_of_ms} />}
+                    {o && reports && <GenesisTriage reports={reports} asOf={o.as_of_ms} started={started ?? Infinity} />}
                 </div>
                 {!ready ? (
                     <p className="text-sm" style={{ color: 'var(--sys-muted)' }}>{data === undefined ? 'Reading the Grid…' : 'Grid overview unavailable.'}</p>

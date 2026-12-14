@@ -3,6 +3,7 @@ import fc from 'fast-check';
 import { SWRConfig } from 'swr';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import SystemHomePage from '@/app/system/page';
+import { systemFetch } from '@/lib/system-api';
 import { SystemShell } from '@/components/system/SystemShell';
 import { AS_OF } from '@/test/system-grid';
 
@@ -14,7 +15,7 @@ const queues = [
 ] as const;
 const grid = { name: 'genesis', tick: 42, epoch: 1, paused: false, uptime_s: 30 };
 const counts = { nous: 3, humans: null, citizens: null, laws: 2, open_bills: null, open_registrations: 0, open_inspections: null, open_tickets: 1 };
-const success = (data: unknown) => ({ ok: true, data });
+const success = (data: unknown) => ({ ok: true, data, overviewStartedMs: AS_OF });
 const failed = { ok: false, status: 503, error: 'unavailable' };
 // Seed 13003 shrank to these malformed counts, one elapsed minute, then a loading state.
 const malformed = success({ grid, counts: { ...counts, laws: {}, open_tickets: {} } });
@@ -135,3 +136,38 @@ it('shows no active agents when all three report slots are empty, without adding
     expect(screen.queryByRole('button')).toBeNull();
     for (const [href, name] of queues) expect(screen.getByRole('link', { name }).getAttribute('href')).toBe(href);
 });
+
+it.each([-300_000, 300_000])('expires a cached recommendation on Grid time despite %i ms browser skew', async skew => {
+    vi.setSystemTime(AS_OF + skew);
+    const genesis_duty = [{ name: 'Hermes', checked_at_ms: AS_OF - 60_000, focus: 'support', active: true }];
+    const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ grid, counts, as_of_ms: AS_OF, genesis_duty }));
+    try {
+        const result = await systemFetch(path);
+        const first = render(home(result));
+        expect(screen.getByText('Active')).toBeTruthy();
+        first.unmount();
+        act(() => { vi.advanceTimersByTime(119_999); });
+        render(home(result));
+        expect(screen.getByText('Active')).toBeTruthy();
+        act(() => { vi.advanceTimersByTime(1); });
+        expect(screen.getByText('Stale')).toBeTruthy();
+        expect(screen.queryByText('Active')).toBeNull();
+    } finally { fetch.mockRestore(); }
+});
+
+it('P-GOPS-02 ages any cached check by the elapsed time even with different device clocks', () => {
+    const seed = Number(process.env.PBT_SEED ?? Math.floor(Math.random() * 2 ** 31));
+    const numRuns = Number(process.env.PBT_RUNS ?? 1000);
+    console.log(`[P-GOPS-02 dashboard] seed=${seed} runs=${numRuns}`);
+    const { container, rerender } = render(home(undefined));
+    fc.assert(fc.property(fc.integer({ min: -86_400_000, max: 86_400_000 }), fc.integer({ min: 0, max: 179_999 }),
+        fc.integer({ min: 0, max: 240_000 }), (skew, age, elapsed) => {
+            rerender(home(undefined));
+            const start = AS_OF + skew;
+            vi.setSystemTime(start + elapsed);
+            const genesis_duty = [{ name: 'Themis', checked_at_ms: AS_OF - age, focus: 'idle', active: true }];
+            const result = { ...success({ grid, counts, as_of_ms: AS_OF, genesis_duty }), overviewStartedMs: start };
+            rerender(home(result));
+            expect(container.textContent?.includes('1 of 3 active')).toBe(age + elapsed < 180_000);
+        }), { seed, numRuns });
+}, 60_000);
