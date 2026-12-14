@@ -313,6 +313,20 @@ export function makePoliceDb(): PoliceDb {
                 return !a || a.status !== 'overturned';
             }).map((sn) => ({ sanction_id: sn.sanction_id })));
         }
+        // P-COURT-12: an overturned freeze is lifted in decide()'s transaction (CourtStore → liftFreezeFromRegistry)
+        if (q === "SELECT s.sanction_id FROM police_sanctions s LEFT JOIN police_appeals a ON a.sanction_id = s.sanction_id AND a.grid_name = s.grid_name WHERE s.grid_name = ? AND s.sanction_type = 'freeze' AND s.accused_civic_did = ? AND s.sanction_id <> ? AND (a.status IS NULL OR a.status <> 'overturned') FOR UPDATE") {
+            return rows([...sanctions.values()].filter((sn) => {
+                if (sn.grid_name !== p[0] || sn.sanction_type !== 'freeze' || sn.accused_civic_did !== p[1] || sn.sanction_id === p[2]) return false;
+                const a = [...appeals.values()].find((x) => x.sanction_id === sn.sanction_id && x.grid_name === sn.grid_name);
+                return !a || a.status !== 'overturned';
+            }).map((sn) => ({ sanction_id: sn.sanction_id })));
+        }
+        if (q === "UPDATE civic_did_registry SET frozen = 0, presence_status = 'awake' WHERE grid_name = ? AND civic_did = ?") {
+            const c = citizens.get(String(p[1]));
+            if (!c || c.grid_name !== p[0]) return done(0);
+            patch(citizens, String(p[1]), { frozen: false, presence_status: 'awake' });
+            return done(1);
+        }
         if (q === 'DELETE FROM portal_sanction_register WHERE existence_did = ? AND grid_name = ?') {
             const k = `${p[0]}|${p[1]}`;
             if (!register.has(k)) return done(0);

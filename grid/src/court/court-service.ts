@@ -26,7 +26,11 @@ export interface CourtDeps {
     gridName: string;
     /** Lifetime tick: ticks of every earlier boot + the current tick. */
     nowTick: () => number;
-    /** Reverse a freeze when an appeal overturns a freeze sanction. */
+    /**
+     * @deprecated P-COURT-12: no longer called. An overturned freeze is lifted inside
+     * CourtStore.decide()'s transaction (with the standing-freeze check); kept only so existing
+     * wiring still type-checks.
+     */
     unfreeze?: (gridName: string, civicDid: string) => Promise<unknown>;
     /** The nonce source (a test passes a deterministic one). */
     nonce?: () => string;
@@ -130,10 +134,8 @@ export class CourtService {
             case_id: decided.caseId, cast: decided.cast, draw_nonce: decided.drawNonce, jury_size: decided.jurySize,
             kind: decided.kind, outcome: decided.outcome, tick: decided.tick, votes_for: decided.votesFor,
         });
-        if (decided.kind === 'appeal' && decided.outcome === 'overturned' && this.deps.unfreeze) {
-            const s = await this.store.appealSanction(this.deps.gridName, decided.subjectId);
-            if (s?.sanction_type === 'freeze') await this.deps.unfreeze(this.deps.gridName, s.accused_civic_did);
-        }
+        // P-COURT-12: an overturned freeze was already lifted inside store.decide()'s transaction
+        // (unless another freeze of the Nous still stands) — nothing is applied after the commit.
         return true;
     }
 

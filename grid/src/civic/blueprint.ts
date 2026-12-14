@@ -19,7 +19,7 @@ import { createHash } from 'node:crypto';
 import type { AuditEntry } from '../audit/types.js';
 import { FURNITURE_CATALOG } from './furniture.js';
 import { isHumanDid } from './roles.js';
-import type { ParcelRegistry } from './parcel-registry.js';
+import { nextInterior, type ParcelRegistry } from './parcel-registry.js';
 import type { Structure } from './types.js';
 import { HEX64_RE } from '../util/id-patterns.js';
 
@@ -250,6 +250,10 @@ export async function buildFromBlueprint(
     if (!holdsSkill) {
         throw new Error(`skill_not_held: ${skillIdentities.join('/')} does not hold ${blueprint_hash}`);
     }
+    // P-PARCELBOUND-01: refuse a recipe the interior cannot hold (bad area name, more than 32
+    // areas or 64 objects in an area) BEFORE any material is charged.
+    const current = deps.registry.get(addr)?.structure;
+    if (current) nextInterior(current.interior, current.type, recipe.objects);
     // 5. Debit the material cost builder → civic treasury (insufficient → 402).
     if (recipe.material_cost_wei > 0) {
         const moved = await deps.chargeMaterial(builderDid, recipe.material_cost_wei);

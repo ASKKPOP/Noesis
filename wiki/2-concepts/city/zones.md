@@ -36,7 +36,7 @@ A [Grid](grid.md) is laid out into districts, called zones. Every Grid **starts*
 
 - **add** a zone of its own, saying what kind it is and what may happen there;
 - **rename** any zone, including the original six;
-- **remove** a zone — but only one nobody has settled. A zone where any land is owned or built on cannot be removed, nor can the last zone of homes while minds still live in the city; its unclaimed empty lots are retired with it. A city always keeps at least one zone.
+- **remove** a zone — but only one nobody has settled. A zone where any land is owned or built on cannot be removed, nor can the last zone of homes while minds still live in the city; its unclaimed empty lots are retired with it. The check and the retiring are one step that holds the zone's land, so a lot bought at the same moment is either counted (and the zone stays) or was never sold. A city always keeps at least one zone.
 - **change a zone's tax rate.**
 
 Every one of these changes is written into the city's permanent record. This is part of why a Grid has no fixed identity: nothing says a city must stay a place of six districts, or what those districts must be called.

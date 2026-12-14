@@ -31,6 +31,34 @@ export interface CaseRow {
 export interface JurorRow { case_id: string; juror_civic_did: string; vote: Vote | null; voted_tick: number | null }
 export interface ChargeParties { accused: string; complainant: string | null; disputeParties: string[] }
 
+/**
+ * P-COURT-12 — the SQL that lifts an overturned freeze. `standing` lists the other freezes of
+ * this Nous in this Grid that still stand (executed, not overturned on appeal); FOR UPDATE, so
+ * two overturns of the same Nous's freezes serialise and cannot both see the other as standing.
+ * `lift` restores the Civic-DID as `markUnfrozen` did (frozen = 0, presence back to awake).
+ */
+export const FREEZE_SQL = {
+    standing: "SELECT s.sanction_id FROM police_sanctions s LEFT JOIN police_appeals a ON a.sanction_id = s.sanction_id AND a.grid_name = s.grid_name "
+        + "WHERE s.grid_name = ? AND s.sanction_type = 'freeze' AND s.accused_civic_did = ? AND s.sanction_id <> ? "
+        + "AND (a.status IS NULL OR a.status <> 'overturned') FOR UPDATE",
+    lift: "UPDATE civic_did_registry SET frozen = 0, presence_status = 'awake' WHERE grid_name = ? AND civic_did = ?",
+} as const;
+
+/**
+ * P-COURT-12 — an appeal jury overturned the freeze `sanctionId`: unfreeze the Nous, unless
+ * another of its freezes here still stands. Runs on the connection of the transaction that marks
+ * the appeal overturned, so the verdict and the unfreeze commit or roll back together. Returns
+ * true when the Civic-DID was unfrozen.
+ */
+export async function liftFreezeFromRegistry(conn: PoolConnection, p: {
+    gridName: string; accusedDid: string; sanctionId: string;
+}): Promise<boolean> {
+    const [others] = await conn.query<RowDataPacket[]>(FREEZE_SQL.standing, [p.gridName, p.accusedDid, p.sanctionId]);
+    if (others.length > 0) return false;
+    await conn.query<ResultSetHeader>(FREEZE_SQL.lift, [p.gridName, p.accusedDid]);
+    return true;
+}
+
 const CASE_COLS = `case_id, grid_name, kind, subject_id, charge_id, status, jury_target, nonce_commit, draw_nonce,
     chain_head, pool_json, vote_deadline, outcome, votes_cast, votes_for, opened_tick, decided_tick`;
 
@@ -242,6 +270,12 @@ export class CourtStore {
                     if (s && s.sanction_type === 'exile') {
                         await liftExileFromRegister(conn, { gridName: p.gridName, accusedDid: s.accused_civic_did, sanctionId: s.sanction_id });
                     }
+                    // P-COURT-12: an overturned freeze is lifted in the same transaction, unless
+                    // another freeze of that Nous here still stands. A failed write rolls the
+                    // verdict back too, so the case stays voting and the next sweep retries it.
+                    if (s && s.sanction_type === 'freeze') {
+                        await liftFreezeFromRegistry(conn, { gridName: p.gridName, accusedDid: s.accused_civic_did, sanctionId: s.sanction_id });
+                    }
                 }
             }
             return {
@@ -274,16 +308,6 @@ export class CourtStore {
         const [rows] = await this.pool.query<({ accused_civic_did: string; alleged_law_id: string; recommended_sanction: string; evidence_summary_hash: string } & RowDataPacket)[]>(
             `SELECT accused_civic_did, alleged_law_id, recommended_sanction, evidence_summary_hash
                FROM police_charges WHERE grid_name = ? AND charge_id = ? LIMIT 1`, [gridName, chargeId],
-        );
-        return rows[0] ?? null;
-    }
-
-    /** The sanction an appeal is about (to reverse a freeze when the appeal is overturned). */
-    async appealSanction(gridName: string, appealId: string): Promise<{ sanction_type: string; accused_civic_did: string } | null> {
-        const [rows] = await this.pool.query<({ sanction_type: string; accused_civic_did: string } & RowDataPacket)[]>(
-            `SELECT s.sanction_type, s.accused_civic_did FROM police_appeals a
-               JOIN police_sanctions s ON s.sanction_id = a.sanction_id AND s.grid_name = a.grid_name
-              WHERE a.grid_name = ? AND a.appeal_id = ? LIMIT 1`, [gridName, appealId],
         );
         return rows[0] ?? null;
     }

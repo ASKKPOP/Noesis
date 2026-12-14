@@ -63,7 +63,7 @@ Base law, version 1, 2026-12-08. The same text is in the Genesis space-definitio
 | **8.** Civic land | Civic land takes no private structure. A hall is built there only by a public build job, on a parcel with no owner and nothing built, and the hall belongs to the Polis. | `ParcelRegistry.buildForLaw`, `isOpenCivicParcel` | Polis; no path yet |
 | **9.** Founding rooms | A room the crew built at founding is sold built. When such a parcel is reclaimed, the room returns as it was founded, with an empty interior. It is never razed. | `foundingStructureOf`, `reclaimToTreasury` (D-V3-46) | Polis; no path yet |
 | **10.** Zones and new land | The zone set belongs to the Polis: it adds, relabels and removes zones. A zone is not removed while its land is owned or built on, or while it is the last home zone with residents. New land opens by law: a deck the crew has built (up to deck 3), or a new ring of 24 parcels at the gravity price. | `ZoneRegistry` (government tier), `open_deck`, `seed_ring` (D-V3-40) | Polis, by bill today |
-| **11.** Furnishing | An owner furnishes its structure only with kinds of the Genesis catalog. A mirror kind goes in a home only. | `isValidFurniture` | Polis; no path yet |
+| **11.** Furnishing | An owner furnishes its structure only with kinds of the Genesis catalog. A mirror kind goes in a home only. A structure holds at most 32 named rooms, each with at most 64 objects. | `isValidFurniture` | Polis; no path yet |
 
 ### Part III. Rooms
 
