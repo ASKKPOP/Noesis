@@ -11,6 +11,7 @@ afterEach(() => {
     document.body.replaceChildren();
     document.documentElement.classList.remove('cleared');
     document.documentElement.removeAttribute('inert');
+    delete document.documentElement.dataset.theme;
     vi.restoreAllMocks();
 });
 
@@ -87,12 +88,30 @@ it('maps every published interior kind to the cutaway and keeps wall labels as t
     expect(Object.keys(roomCatalog).sort()).toEqual(Object.keys(kinds).sort());
     const item = { pos: [0, 1, 0], size: [2, 1, 2], label: '<b>Reception</b>', rotY: Math.PI / 2 };
     const items = [...Object.keys(kinds), 'tree', 'grass'].map(kind => ({ ...item, kind }));
-    const fixtures = roomFixtures([...items, null, { ...item, kind: 'door', rotY: Infinity }]);
-    expect(fixtures).toHaveLength(Object.keys(kinds).length);
-    for (const fixture of fixtures) {
-        expect(fixture.name).toBe(item.label);
-        expect(fixture.s).toBeCloseTo(1);
-        expect(fixture.c).toBeCloseTo(0);
-        expect(fixture.color).toMatch(/^#[0-9a-f]{6}$/);
-    }
+    const style = document.createElement('style');
+    style.textContent = read('room-view.css');
+    const panel = document.createElement('dialog');
+    panel.id = 'plan';
+    document.body.append(style, panel);
+    const finishes = (theme: string) => {
+        document.documentElement.dataset.theme = theme;
+        const css = getComputedStyle(panel);
+        const finish = (name: string) => css.getPropertyValue('--' + name).trim();
+        const fixtures = roomFixtures([...items, null, { ...item, kind: 'door', rotY: Infinity }], finish);
+        expect(fixtures).toHaveLength(Object.keys(kinds).length);
+        for (const fixture of fixtures) {
+            expect(fixture.name).toBe(item.label);
+            expect(fixture.s).toBeCloseTo(1);
+            expect(fixture.c).toBeCloseTo(0);
+            expect(fixture.color).toMatch(/^#[0-9a-f]{6}$/);
+            expect(fixture.color).toBe(finish(roomCatalog[fixture.kind][1]));
+        }
+        return { deck: finish('deck'), colors: fixtures.map((fixture: { color: string }) => fixture.color) };
+    };
+    const dark = finishes('dark'), light = finishes('light');
+    expect(dark.deck).toBe('#303138');
+    expect(dark.deck).not.toBe(light.deck);
+    expect(dark.colors).not.toEqual(light.colors);
+    expect(roomCatalog.battery_bank[1]).toBe('iron');
+    expect(roomCatalog.power_core[1]).toBe('bronze');
 });
