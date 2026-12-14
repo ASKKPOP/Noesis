@@ -80,7 +80,8 @@ async function requestCivicDid(app: ReturnType<typeof makeApp>['app'], key: { pr
 }
 
 function registerToken(app: ReturnType<typeof makeApp>['app'], civicDid: string, key: { privateKey: KeyObject; jwk: object }) {
-    const body = { brain_did: NOUS, civic_did: civicDid, public_key_jwk: key.jwk, issued_at: 1, expires_at: 2 };
+    const issuedAt = Math.floor(Date.now() / 1000);
+    const body = { brain_did: NOUS, civic_did: civicDid, public_key_jwk: key.jwk, issued_at: issuedAt, expires_at: issuedAt + 86_400 };
     const signature = cryptoSign(null, Buffer.from(JSON.stringify(body), 'utf8'), key.privateKey).toString('base64url');
     return app.inject({ method: 'POST', url: '/api/v1/brain/token/register', payload: { ...body, signature } });
 }

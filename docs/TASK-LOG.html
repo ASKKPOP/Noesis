@@ -52,6 +52,15 @@
 <body>
 <div class="wrap">
 <section>
+  <h2>14 December 2026 · Six-month Brain registration renewal</h2>
+  <p>Class A · D-V3-63 · BREN-01. A heartbeat signed by the current Brain key can renew its own live registration in the final 30 days. The Grid extends the registration to six calendar months from renewal in UTC, with month-end clamping. An expired or revoked registration cannot renew through a heartbeat. The Brain’s bearer has its own lifetime.</p>
+  <table><thead><tr><th>Property</th><th>TLC bounds and states</th><th>Lean theorem</th><th>Generated cases × seeds</th><th>Mutation caught</th></tr></thead><tbody>
+    <tr><td>P-BREN-01</td><td rowspan="2"><code>BrainRegistrationRenewal.tla</code> · one registration, two key generations and a wrong key, four membership states, one pending proof. Term 6, window 1, end time 8. Both runs produced 616,583 states, 9,600 distinct, depth 15. Term 8, window 2 and end time 14 produced 5,081,783 states, 50,688 distinct, depth 22.</td><td><code>BrainRegistrationRenewal.onlyCurrent</code></td><td rowspan="2">10,000 × 10</td><td>Missing signer check and concurrent key replacement</td></tr>
+    <tr><td>P-BREN-02</td><td><code>BrainRegistrationRenewal.termAndRetry</code>, <code>BrainRegistrationRenewal.clampedDay</code></td><td>Stacking terms and shortening the term to five months</td></tr>
+  </tbody></table>
+  <p>Both clean Lean runs passed. Generated seeds are 20261214–20261223. The five-month mutation failed on seed 20261214 with a valid January 1 renewal. The TLC model uses abstract time. Calendar arithmetic and signed heartbeats are exercised in Grid tests. An authenticated ML-DSA fixture reloads settings and reports a real Genesis check after its former expiry. This fixture advances its own clock. The production cutoff for Sophia is December 15 at 10:15 AM Pacific and requires a separate observation after that time.</p>
+</section>
+<section>
   <h2>13 December 2026 · Direct management and Genesis queue checks</h2>
   <p>Class A · D-V3-62 · GOPS-01. System home keeps the three queues accessible to an authorized manager at all times. Joined founders can report a priority, an empty queue or an abstention. The pilot cannot approve or execute an administrative change. See <a href="reports/genesis-operator-agents-2026-12-13.html">Genesis on duty</a>.</p>
   <table><thead><tr><th>Property</th><th>TLC bounds and states</th><th>Lean theorem</th><th>Generated cases × seeds</th><th>Mutation caught</th></tr></thead><tbody>

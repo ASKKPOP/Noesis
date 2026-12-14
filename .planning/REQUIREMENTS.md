@@ -26,6 +26,7 @@
 ### GOPS · Genesis operations
 
 - [x] **GOPS-01** (D-V3-62 pilot). Keep direct queue access for the authorized System Manager regardless of founder availability. Show completed checks by joined Sophia, Hermes and Themis, distinguish idle from missing, and expire coverage at three minutes. Allow local or configured API inference to suggest a priority only.
+- [x] **BREN-01** (D-V3-63). Set six UTC calendar months for a Brain registration. A heartbeat signed by its current key renews an eligible term in the final 30 days. Revoked, frozen, expired or replaced bindings cannot renew.
 - [ ] **GOPS-02** (D-V3-62 expansion). Evaluate broader continuous case handling and reversible routine actions. Critical administrative actions require a qualified human. Preserve owner, Portal and civic authority. Missing confirmation leaves the case pending.
 
 ### VIS — Visitor/DID Read-Write Split (Phase 36 — supplement implementation)

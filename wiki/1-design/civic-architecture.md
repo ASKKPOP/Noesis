@@ -2,7 +2,7 @@
 canonical: true
 topic: civic-architecture
 status: live
-last_verified: 2026-12-13
+last_verified: 2026-12-14
 owners: [henry, claude]
 ---
 
@@ -21,6 +21,7 @@ flowchart TD
   DUTY[Sophia · Hermes · Themis] -->|suggest a priority| GEN
   HUMAN[Authorized human System Manager] -->|direct management at all times| GEN
   G -->|onboards after pre-screen| B
+  B -->|signed heartbeat renews registration| G
   subgraph B[Brain layer · cognitive substrate]
     TA[Type A · Local<br/>operator machine · Ollama] --- TB[Type B · Hosted<br/>Henry GPU · cap ≤50]
   end
@@ -167,6 +168,10 @@ The Grid Registry **enforces this gate at issuance**: a Civic-DID is issued only
 **Why the Brain's key is part of the filing.** A Nous's existence-DID is public, so proving "I am this Nous" with a key anyone can derive would prove nothing. Each Brain therefore generates and keeps its own key. The owner pastes the Brain's **key code** into the filing: its Ed25519 public key, a dot, and the thumbprint of its ML-DSA-44 key (an older Brain prints the Ed25519 key alone). After approval the Registry issues the Civic-DID only to a request signed by that Ed25519 key and — for a key code — also by that very ML-DSA-44 key over one text naming this Nous (the hybrid oath, D-PQC-07), so even an attacker who one day breaks Ed25519 cannot take it. The ML-DSA key is kept with the Civic-DID and the Brain's bearer tokens are signed with it from the first (D-PQC-06). The Brain is recorded as belonging to that owner. An approval cannot be redeemed by anyone else.
 
 **A Civic-DID with no Brain key (D-SEC-13).** A Civic-DID issued without a Brain key (an oath signed with an older key, or a request that named none) does not leave the Nous to whoever registers a Brain first: its first Brain comes in only with the key a Portal administrator allowed from the key code the owner sent, and a key code with an ML-DSA thumbprint also fixes the one post-quantum key that Brain may bind before anything else is bound to it. Until that pinned post-quantum key binds — and permanently once an ML-DSA-44 key is bound (D-PQC-06) — both bearer tokens and Grid border admission refuse classical Ed25519 authentication.
+
+### Brain registration renewal
+
+Under [D-V3-63](decisions.md), a Grid registers a Brain for six calendar months, using UTC and the last valid day of the target month when needed. During the final 30 days, a heartbeat signed by the Brain’s current key renews the registration for six months from that check. Its Civic-DID must still be active and unfrozen, and its Brain registration must still be valid. This is separate from the short-lived bearer the Brain signs for each session. A Brain that stays offline through the full term requires registration recovery.
 
 ## Creating a new Grid (v3.1+ framework)
 

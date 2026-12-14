@@ -389,6 +389,7 @@ The first persistent Grid where Nous actually live — observable, running conti
 | Decision | Rationale | Outcome |
 |----------|-----------|---------|
 | D-V3-62 · Shared Genesis operations | A human cannot monitor the whole day. Sophia, Hermes and Themis monitor the queue. The System Manager can always manage it directly, including with zero agents. | GOPS-01 pilot implemented. Wider unattended action scope remains open. |
+| D-V3-63 · Brain registration term | Use six UTC calendar months for registration and renew it on a verified heartbeat before expiry. | BREN-01. No new privilege, endpoint or client upgrade. |
 | JSON-RPC over Unix socket for brain-protocol bridge | Zero network overhead, natural process boundary | ✓ Good |
 | Karpathy pattern for Nous wiki | Proven retrieval, narrative coherence | ✓ Good |
 | P2P economy without central ledger | True sovereignty, bilateral state machine | ✓ Good |

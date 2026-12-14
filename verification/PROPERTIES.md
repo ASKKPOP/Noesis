@@ -7,6 +7,8 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
 
 | ID | Property | TLA+ | Lean | Property test |
 |----|----------|------|------|---------------|
+| P-BREN-01 | Only the existing key and current signed identity of a live, unfrozen Brain may renew its current Grid registration. | verification/tla/BrainRegistrationRenewal.tla | verification/lean/Verification/BrainRegistrationRenewal.lean | grid/test/api/brain-registration-renewal.property.test.ts |
+| P-BREN-02 | A live registration renews only in its last 30 days to six UTC calendar months from renewal. Concurrent heartbeats do not stack terms. | verification/tla/BrainRegistrationRenewal.tla | verification/lean/Verification/BrainRegistrationRenewal.lean | grid/test/api/brain-registration-renewal.property.test.ts |
 | P-GOPS-01 | Only a current Genesis founder can report its own check once against a fresh outstanding assignment. | verification/tla/GenesisDuty.tla | verification/lean/Verification/GenesisDuty.lean | grid/test/api/genesis-duty.property.test.ts |
 | P-GOPS-02 | A completed check ages out at 180 seconds. The dashboard also checks elapsed time under device clock skew in dashboard/test/genesis-duty.property.test.tsx. Stale, missing or invalid reports never count as active coverage. | verification/tla/GenesisDuty.tla | verification/lean/Verification/GenesisDuty.lean | grid/test/api/genesis-duty.property.test.ts |
 | P-GOPS-03 | Model output can select only a present queue or a hold. An empty check needs no inference. No response can authorize a management action. | verification/tla/GenesisDuty.tla | verification/lean/Verification/GenesisDuty.lean | brain-rs/server/tests/genesis_duty_properties.rs |
