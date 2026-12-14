@@ -19,7 +19,7 @@ import { CURATE_ACTIONS, type CurateAction } from '../../library/types.js';
 import { IrsStore, isPayeeInForce } from '../../irs/irs-store.js';
 import { appendIrsDisbursementAuthorized } from '../../audit/append-irs-disbursement-authorized.js';
 import { appendIrsDisbursementExecuted } from '../../audit/append-irs-disbursement-executed.js';
-import { GOV_SESSION_ISSUER_DID } from '../../civic-registry/government-session.js';
+import { GOV_SESSION_ISSUER_DID, verifyDisbursementAuth } from '../../civic-registry/government-session.js';
 import { createHash } from 'node:crypto';
 import { CIVIC_DID_RE, HEX64_RE } from '../../util/id-patterns.js';
 
@@ -76,12 +76,16 @@ export function registerLibraryRoutes(app: FastifyInstance, services: GridServic
             }
             const pool = services.pool; const audit = services.audit;
             if (!pool || !audit) return reply.code(503).send({ error: 'library_unavailable' });
-            const title = typeof req.body?.title === 'string' ? req.body.title.trim() : '';
-            const body = typeof req.body?.body === 'string' ? req.body.body.trim() : '';
+            const rawTitle = typeof req.body?.title === 'string' ? req.body.title : '';
+            const rawBody = typeof req.body?.body === 'string' ? req.body.body : '';
             const category = typeof req.body?.category === 'string' ? req.body.category.trim() : '';
-            if (!title) return reply.code(400).send({ error: 'empty_title' });
-            if (!body) return reply.code(400).send({ error: 'empty_body' });
+            if (rawTitle.trim().length === 0) return reply.code(400).send({ error: 'empty_title' });
+            if (rawTitle.length > 255) return reply.code(400).send({ error: 'title_too_long' });
+            if (rawBody.trim().length === 0) return reply.code(400).send({ error: 'empty_body' });
+            if (rawBody.length > 65_536) return reply.code(400).send({ error: 'body_too_long' });
             if (!VALID_LORE_CATEGORIES.has(category)) return reply.code(400).send({ error: 'invalid_category' });
+            const title = rawTitle.trim();
+            const body = rawBody.trim();
 
             if (!quota.tryConsume(contributor, tick())) {
                 return reply.code(429).send({ error: 'quota_exhausted', detail: 'K=3 contributions per epoch' });
@@ -105,7 +109,14 @@ export function registerLibraryRoutes(app: FastifyInstance, services: GridServic
             if (!pool || !audit) return reply.code(503).send({ error: 'library_unavailable' });
             const contentHash = typeof req.body?.content_hash === 'string' ? req.body.content_hash.trim() : '';
             if (!HEX64_RE.test(contentHash)) return reply.code(400).send({ error: 'invalid_content_hash' });
-            await new LibraryStore(pool, audit).cite({ gridName: grid, citingDid: citer, contentHash, tick: tick() });
+            try {
+                await new LibraryStore(pool, audit).cite({ gridName: grid, citingDid: citer, contentHash, tick: tick() });
+            } catch (err) {
+                const msg = err instanceof Error ? err.message : '';
+                if (msg === 'entry_not_found') return reply.code(404).send({ error: 'entry_not_found' });
+                if (msg === 'self_citation_forbidden') return reply.code(409).send({ error: 'self_citation_forbidden' });
+                throw err;
+            }
             return reply.send({ ok: true });
         },
     );
@@ -161,8 +172,18 @@ export function registerLibraryRoutes(app: FastifyInstance, services: GridServic
             const relatedEntryId = typeof req.body?.related_entry_id === 'string' && UUID_RE.test(req.body.related_entry_id) ? req.body.related_entry_id : undefined;
             if (action === 'categorize' && !category) return reply.code(400).send({ error: 'invalid_category' });
             if (action === 'link' && !relatedEntryId) return reply.code(400).send({ error: 'invalid_related_entry_id' });
+            if (action === 'link' && relatedEntryId === entryId) return reply.code(400).send({ error: 'self_link_forbidden' });
 
-            await store.curate({ gridName: grid, curatorDid: caller, entryId, action: action as CurateAction, category, relatedEntryId, tick: tick() });
+            try {
+                await store.curate({ gridName: grid, curatorDid: caller, entryId, action: action as CurateAction, category, relatedEntryId, tick: tick() });
+            } catch (err) {
+                const msg = err instanceof Error ? err.message : '';
+                if (msg === 'self_link_forbidden') return reply.code(400).send({ error: 'self_link_forbidden' });
+                if (msg === 'entry_not_found' || msg === 'related_entry_not_found') {
+                    return reply.code(404).send({ error: msg });
+                }
+                throw err;
+            }
             return reply.send({ ok: true, action });
         },
     );
@@ -180,6 +201,11 @@ export function registerLibraryRoutes(app: FastifyInstance, services: GridServic
             if (req.didContext?.tier !== 'government') return reply.code(403).send({ error: 'government_required' });
             const pool = services.pool; const audit = services.audit; const civicDids = services.civicDidStore;
             if (!pool || !audit || !civicDids) return reply.code(503).send({ error: 'library_unavailable' });
+            // P-LIB-PAY-01: require legislative Polis authorization (rejecting court-conviction-only JWTs with 403).
+            const authResult = await verifyDisbursementAuth(req.headers.authorization);
+            if (!authResult.ok) return reply.code(403).send({ error: authResult.reason });
+            const { legislationRef } = authResult;
+
             let rate: bigint;
             try { rate = BigInt(String(req.body?.rate_bios ?? '0')); } catch { return reply.code(400).send({ error: 'invalid_rate_bios' }); }
             if (rate <= 0n) return reply.code(400).send({ error: 'invalid_rate_bios' });
@@ -195,12 +221,6 @@ export function registerLibraryRoutes(app: FastifyInstance, services: GridServic
                 }
             }
 
-            for (const c of curators) {
-                appendIrsDisbursementAuthorized(audit, {
-                    amount_wei: rate, authorized_by_civic_did_hash: sha256Hex(GOV_SESSION_ISSUER_DID),
-                    grid_name: grid, legislation_ref_hash: sha256Hex(`curator-pay:${c.curator_civic_did}`), tick: t,
-                });
-            }
             try {
                 await new IrsStore(pool).disburseBatch({
                     gridName: grid,
@@ -213,6 +233,17 @@ export function registerLibraryRoutes(app: FastifyInstance, services: GridServic
                     return reply.code(402).send({ error: 'insufficient_treasury_balance', paid: 0 });
                 }
                 return reply.code(500).send({ error: 'internal', paid: 0 });
+            }
+            const legislationRefHash = sha256Hex(legislationRef);
+            const authorizedByHash = sha256Hex(GOV_SESSION_ISSUER_DID);
+            for (let i = 0; i < curators.length; i++) {
+                appendIrsDisbursementAuthorized(audit, {
+                    amount_wei: rate,
+                    authorized_by_civic_did_hash: authorizedByHash,
+                    grid_name: grid,
+                    legislation_ref_hash: legislationRefHash,
+                    tick: t,
+                });
             }
             for (let i = 0; i < curators.length; i++) {
                 appendIrsDisbursementExecuted(audit, {

@@ -44,4 +44,8 @@ export interface SpokeObservation {
 export interface DialogueAggregatorConfig {
     readonly windowTicks: number;
     readonly minExchanges: number;
+    /** P-DIALOGUE-BOUND-01: cap on tracked pair buffers, whisper buffers, and delivery keys (default 4_096). */
+    readonly maxTrackedPairs?: number;
+    /** P-DIALOGUE-BOUND-01: cap on per-(pair, DID) delivered dialogue_id set size (default 256). */
+    readonly maxDeliveredPerDid?: number;
 }

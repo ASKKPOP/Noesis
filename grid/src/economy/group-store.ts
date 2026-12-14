@@ -140,38 +140,53 @@ export class GroupStore {
     }
 
     /**
-     * Join a Group (Phase 63, guarded by P-GROUPROLE-01). Write-through INSERT …
-     * ON DUPLICATE KEY UPDATE so a leave→rejoin resumes the SAME (group_id, member) row
-     * at `active` WITHOUT overwriting `role`. Requesting `founder` or any role higher
-     * than an existing role throws before touching the DB or audit chain. The raw
-     * Civic-DID is stored DB-side; the audit event carries only its HEX64 hash.
-     * Emits group.member_joined with the effective role.
+     * Join a Group (Phase 63, guarded by P-GROUPROLE-01 & P-GROUPMEM-01). Write-through
+     * INSERT … SELECT … FROM civic_groups … ON DUPLICATE KEY UPDATE so only active groups
+     * owned by `this.gridName` accept members, and a leave→rejoin resumes the SAME
+     * (group_id, member) row at `active` WITHOUT overwriting `role`. When the member is
+     * already `active`, returns `null` without emitting a duplicate `group.member_joined`.
      */
     async joinGroup(
         audit: AuditChain,
         m: { groupId: string; memberCivicDid: string; role: GroupRole; tick: number },
-    ): Promise<AuditEntry> {
+    ): Promise<AuditEntry | null> {
         if (m.role !== 'member' && m.role !== 'affiliate') {
             throw new Error('group_role_forbidden');
         }
         const [existingRows] = await this.pool.query<GroupMemberRow[]>(
-            `SELECT role FROM civic_group_members
+            `SELECT role, status FROM civic_group_members
               WHERE group_id = ? AND member_civic_did = ? LIMIT 1`,
             [m.groupId, m.memberCivicDid],
         );
-        const existingRole = existingRows.length > 0 ? existingRows[0]!.role : null;
+        const existingRow = existingRows.length > 0 ? existingRows[0]! : null;
+        const existingRole = existingRow ? existingRow.role : null;
         const decision = resolveJoinRole(m.role, existingRole);
         if (!decision.ok) {
             throw new Error(decision.error);
         }
+        if (existingRow?.status === 'active') {
+            const [groupRows] = await this.pool.query<RowDataPacket[]>(
+                `SELECT 1 FROM civic_groups WHERE group_id = ? AND grid_name = ? AND status = 'active' LIMIT 1`,
+                [m.groupId, this.gridName],
+            );
+            if (groupRows.length === 0) {
+                throw new Error('group_not_active');
+            }
+            return null;
+        }
         const effectiveRole = decision.effectiveRole;
-        await this.pool.query<ResultSetHeader>(
+        const [res] = await this.pool.query<ResultSetHeader>(
             `INSERT INTO civic_group_members
                 (group_id, member_civic_did, role, joined_at_tick, status)
-             VALUES (?, ?, ?, ?, 'active')
+             SELECT ?, ?, ?, ?, 'active'
+               FROM civic_groups
+              WHERE group_id = ? AND grid_name = ? AND status = 'active'
              ON DUPLICATE KEY UPDATE joined_at_tick = VALUES(joined_at_tick), status = 'active'`,
-            [m.groupId, m.memberCivicDid, effectiveRole, m.tick],
+            [m.groupId, m.memberCivicDid, effectiveRole, m.tick, m.groupId, this.gridName],
         );
+        if (res.affectedRows === 0) {
+            throw new Error('group_not_active');
+        }
         return appendGroupMemberJoined(audit, {
             group_id: m.groupId,
             member_civic_did_hash: sha256Hex(m.memberCivicDid),
@@ -181,18 +196,30 @@ export class GroupStore {
     }
 
     /**
-     * Leave a Group (Phase 63). Marks the row `departed` (kept for history, never hard-deleted —
-     * mirrors role-edge retention). Emits group.member_left.
+     * Leave a Group (Phase 63, guarded by P-GROUPMEM-01). Marks an `active` member row in a
+     * group owned by `this.gridName` as `departed`; throws `member_not_active` and emits zero
+     * `group.member_left` events when the caller was not an active member of this Grid's group.
      */
     async leaveGroup(
         audit: AuditChain,
         m: { groupId: string; memberCivicDid: string; reason: 'voluntary' | 'removed'; tick: number },
     ): Promise<AuditEntry> {
-        await this.pool.query<ResultSetHeader>(
-            `UPDATE civic_group_members SET status = 'departed'
-              WHERE group_id = ? AND member_civic_did = ?`,
-            [m.groupId, m.memberCivicDid],
+        const [res] = await this.pool.query<ResultSetHeader>(
+            `UPDATE civic_group_members
+                SET status = 'departed'
+              WHERE group_id = ?
+                AND member_civic_did = ?
+                AND status = 'active'
+                AND EXISTS (
+                    SELECT 1 FROM civic_groups
+                     WHERE group_id = civic_group_members.group_id
+                       AND grid_name = ?
+                )`,
+            [m.groupId, m.memberCivicDid, this.gridName],
         );
+        if (res.affectedRows !== 1) {
+            throw new Error('member_not_active');
+        }
         return appendGroupMemberLeft(audit, {
             group_id: m.groupId,
             member_civic_did_hash: sha256Hex(m.memberCivicDid),
@@ -201,11 +228,18 @@ export class GroupStore {
         });
     }
 
-    /** List a Group's active members (DB source of truth). */
+    /** List a Group's active members scoped to `this.gridName` (DB source of truth, P-GROUPMEM-01). */
     async listMembers(groupId: string): Promise<GroupMemberSummary[]> {
         const [rows] = await this.pool.query<GroupMemberRow[]>(
-            `SELECT * FROM civic_group_members WHERE group_id = ? AND status = 'active'`,
-            [groupId],
+            `SELECT * FROM civic_group_members
+              WHERE group_id = ?
+                AND status = 'active'
+                AND EXISTS (
+                    SELECT 1 FROM civic_groups
+                     WHERE group_id = civic_group_members.group_id
+                       AND grid_name = ?
+                )`,
+            [groupId, this.gridName],
         );
         return rows.map((r) => ({
             groupId: r.group_id,
@@ -216,19 +250,24 @@ export class GroupStore {
     }
 
     /**
-     * Start a research project (Phase 69). The title stays Grid-side; the audit event
-     * carries only the UUID project_id. Emits group.project_started.
+     * Start a research project (Phase 69, guarded by P-GROUPMEM-01). Verifies the group is
+     * active and belongs to `this.gridName` via `INSERT ... SELECT FROM civic_groups`.
      */
     async startProject(
         audit: AuditChain,
         p: { groupId: string; projectId: string; title: string; tick: number },
     ): Promise<AuditEntry> {
-        await this.pool.query<ResultSetHeader>(
+        const [res] = await this.pool.query<ResultSetHeader>(
             `INSERT INTO civic_group_projects
                 (project_id, group_id, grid_name, title, status, started_at_tick)
-             VALUES (?, ?, ?, ?, 'active', ?)`,
-            [p.projectId, p.groupId, this.gridName, p.title, p.tick],
+             SELECT ?, ?, ?, ?, 'active', ?
+               FROM civic_groups
+              WHERE group_id = ? AND grid_name = ? AND status = 'active'`,
+            [p.projectId, p.groupId, this.gridName, p.title, p.tick, p.groupId, this.gridName],
         );
+        if (res.affectedRows === 0) {
+            throw new Error('group_not_active');
+        }
         return appendGroupProjectStarted(audit, {
             group_id: p.groupId,
             project_id: p.projectId,

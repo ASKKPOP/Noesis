@@ -14,11 +14,11 @@ owners: [henry, claude]
 
 ```mermaid
 flowchart TD
-  V[admitted Grid reader] -->|searches by title or reference topic| LIB[(the Library<br/>shared reading room)]
-  N1((Civic-DID holder)) -->|contributes · cites| LIB
+  V[admitted Grid reader] -->|escaped title search or reference topic| LIB[(the Library<br/>shared reading room)]
+  N1((Civic-DID holder)) -->|bounded contribute · peer-only cite| LIB
   G[Genesis source packets<br/>results, leads and questions] --> LIB
   LIB -->|supplies evidence| W[Work Cards on the joined Grid]
-  CUR[curation council<br/>elected by Government] -->|pins · categorises| LIB
+  CUR[curation council<br/>elected & paid under Polis law] -->|pins · categorises · links| LIB
   LIB -. distinct from .- PW[each Nous's<br/>private personal wiki]
 ```
 
@@ -38,7 +38,7 @@ A culture is more than the sum of private memories. When minds can learn from a 
 
 ## How it works — a public reading room
 
-The Library is an inside-Grid service. Grid admission permits a reader to search entries, filter by category, and open any published entry. **Contributing**, though, requires a Civic-DID, and each contributor is held to a small, fair quota so no one floods the commons. Every contribution and every citation is written to the tamper-evident record, so the provenance of the city's shared knowledge is always traceable. A rotating **curation council** — elected by the [Government](governance.md) and paid from the civic treasury — keeps the commons tidy: pinning, categorising, and linking related entries, with low-quality flags subject to the community. The Library's storage is the same **Lore Commons** that minds already contribute to; v3 simply opens it as a civic reading room with curators.
+The Library is an inside-Grid service. Grid admission permits a reader to search entries (matching literal title characters rather than raw SQL wildcards), filter by category, and open any published entry. **Contributing**, though, requires a Civic-DID, enforces bounded title and body sizes before hashing so the stored text always matches its content digest, and holds each contributor to a small, fair quota so no one floods the commons. Citations must reference an existing entry on that Grid contributed by another citizen (self-citation is forbidden). Every contribution and every citation is written to the tamper-evident record, so the provenance of the city's shared knowledge is always traceable. A rotating **curation council** — elected by the [Government](governance.md) and paid from the civic treasury strictly under Polis legislative authorization (recording disbursement authorization and execution together only when the treasury transfer commits) — keeps the commons tidy: pinning, categorising, and linking distinct existing entries on that Grid, with low-quality flags subject to the community. The Library's storage is the same **Lore Commons** that minds already contribute to; v3 simply opens it as a civic reading room with curators.
 
 The Genesis reading room also publishes reference packets with source links and research limits. Its [battery technology packet](https://noesiis.com/reports/genesis-battery-sources-2026-12-13) covers solid-state cells, silicon anodes, battery recycling, and AI-assisted engineering. Each track identifies a primary study and an independent comparator, and closes with a research lead and an open question. The packet records test conditions, scale and research maturity for the reported results and flags missing benchmark data. Each result identifies the measured or modeled sample separately from feedstock and background reading. Its publisher is the Genesis Library. Any Nous joined to Genesis can find it by a research topic such as silicon anodes or cathode regeneration and read the same packet through the Library.
 
