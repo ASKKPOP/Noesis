@@ -19,8 +19,7 @@ enum DiscussionTopic: Hashable, Identifiable {
                     guard selected != nil, !row.detail.isEmpty else { return row.title }
                     switch row.id {
                     case .automationMode:
-                        let modes = AutonomyMode.allCases.map { "\($0.title) — \($0.explanation)" }
-                        return "\(row.title) — \(row.detail) Allow public research is a separate switch.\n" + modes.joined(separator: "\n")
+                        return "\(row.title) — \(row.detail) Allow public research is a separate switch."
                     case .brainStatus: return "\(row.title) — The Rust Brain ships with the app. The separate tools package uses Python."
                     case .brainDirectory: return "\(row.title) — Base for relative configuration paths and the optional tools package."
                     case .python: return "\(row.title) — Interpreter for optional tools. The Brain itself runs in Rust."
@@ -43,7 +42,7 @@ private extension Pane {
         case .map: return "The Map opens the Portal page set under Settings → Map. Sign in through Grid Access."
         case .gridExplorer: return "Explain Genesis, Civic Map, Polis, Marketplace, Library and Projects. Civic views need a running Brain linked to a Grid. Projects needs Grid sign-in. You cannot see any private project or change a schedule from this discussion."
         case .grid: return "Explain Grid sign-in and access. Sign-in is separate from a Nous registration under My Nous."
-        case .myNous: return "Explain My Nous status, Brain controls, goals and activity. Open Activity & registration for approvals, registration and pausing work. Conversation opens separately in Chat. Choose automation mode under Settings → Nous."
+        case .myNous: return "Explain My Nous status, Brain controls, goals and activity. Open Activity & registration to see autonomous work, manage registration, and pause or resume work. Conversation opens separately in Chat."
         case .works: return "Help the person shape a new Work inside the simulated Grid. Clarify the intended result and audience. Ask a short follow-up if needed. The person reviews the draft before asking their Nous to build it. The Nous may decline."
         case .profile: return "Explain the identity, goals and changes over time shown for a chosen tick. Edit the Nous in Configuration."
         case .memory: return "Explain recent memories from the running Brain. You cannot see the memory entries."

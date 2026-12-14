@@ -2,38 +2,30 @@ import XCTest
 @testable import NousMac
 
 final class AutonomyTests: XCTestCase {
-    func testLegacySnapshotDoesNotPresentItsStoredDefaultAsEffective() throws {
-        let snapshot = try decode("""
-        {"did":"did:noesis:nous:demo","revision":1,"mode":"automatic","paused":false,
-         "configured":false,"status":"choose_mode"}
-        """)
-        XCTAssertNil(snapshot.effectiveMode)
-        XCTAssertEqual(snapshot.statusLabel, "Choose an automation mode")
+    func testLegacySnapshotRequestsBrainUpdate() throws {
+        for mode in ["automatic", "confirm", "orders"] {
+            let snapshot = try decode("""
+            {"did":"did:noesis:nous:demo","revision":1,"mode":"\(mode)","paused":false,
+             "configured":\(mode == "automatic" ? "false" : "true"),"status":"choose_mode"}
+            """)
+            XCTAssertFalse(snapshot.automaticActive)
+            XCTAssertEqual(snapshot.automationLabel, "Brain update required")
+            XCTAssertEqual(snapshot.statusLabel, "Brain update required")
+        }
     }
 
-    func testApprovalCarriesTheIdentityRevisionAndOnlyTheDisplayedProposal() throws {
+    func testPauseCarriesOnlyTheActiveIdentityAndRevision() throws {
         let snapshot = try decode("""
-        {"did":"did:noesis:nous:demo","revision":16777217,"mode":"confirm","paused":false,
-         "configured":true,"status":"awaiting_approval","proposal":{"id":"task-a",
-         "summary":"Compare the Grid records","expires_tick":25}}
+        {"did":"did:noesis:nous:demo","revision":16777217,"mode":"automatic","paused":false,
+         "configured":true,"status":"planning"}
         """)
-        let proposal = try XCTUnwrap(snapshot.proposal)
-        let change = AutonomyChange.approve(proposal.id)
+        XCTAssertTrue(snapshot.automaticActive)
+        XCTAssertEqual(snapshot.automationLabel, "100% Automatic")
+        let change = AutonomyChange.pause(true)
         let payload = try JSONEncoder().encode(change.command(for: snapshot))
         let object = try XCTUnwrap(JSONSerialization.jsonObject(with: payload) as? NSDictionary)
-        XCTAssertEqual(object, ["did": "did:noesis:nous:demo", "revision": 16777217, "approve": "task-a"] as NSDictionary)
-        XCTAssertEqual(proposal.expiresTick, 25)
+        XCTAssertEqual(object, ["did": snapshot.did, "revision": 16777217, "paused": true] as NSDictionary)
         XCTAssertEqual(change.path, "/local/autonomy")
-    }
-
-    func testOrdersUseTheBrainLimitForScalarCount() {
-        XCTAssertNil(AutonomyChange.orderGoal(" \n "))
-        XCTAssertEqual(AutonomyChange.orderGoal("  Compare the records\n"), "Compare the records")
-        // One displayed grapheme with two scalars. The HTTP contract counts the scalars.
-        let atLimit = String(repeating: "e\u{301}", count: 250)
-        XCTAssertEqual(AutonomyChange.orderGoal(atLimit), atLimit)
-        XCTAssertNil(AutonomyChange.orderGoal(atLimit + "x"))
-        XCTAssertEqual(AutonomyChange.order("Compare the records").path, "/local/autonomy/order")
     }
 
     func testResearchGrantIsAnExplicitIdentityAndRevisionScopedCommand() throws {

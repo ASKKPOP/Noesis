@@ -220,14 +220,14 @@ fn launch_reads_the_environment_like_the_python_brain() {
 }
 
 #[tokio::test]
-async fn autonomy_http_checks_identity_revision_and_reopens_saved_order() {
+async fn autonomy_http_starts_automatic_and_reopens_pause_and_research() {
     let fixture = fixture("local_http");
     let tmp = tempfile::tempdir().unwrap();
     let mut settings = settings(&fixture["scenarios"][0], tmp.path());
     settings.data_dir = Some(tmp.path().to_path_buf());
     let did = settings.did.clone();
     let open = || router(Arc::new(App {
-        brain: Arc::new(Brain::open(&settings).unwrap()),
+        brain: Arc::new(Brain::open_automatic(&settings).unwrap()),
         secret: "test-autonomy-secret".into(),
         streaming: Default::default(),
         cohere: Cohere::from_env(&|_| None),
@@ -249,22 +249,35 @@ async fn autonomy_http_checks_identity_revision_and_reopens_saved_order() {
     let (status, before) = call(&app, "GET", path, secret, J::Null).await;
     assert_eq!(status, 200);
     assert_eq!(before["did"], did);
-    assert_eq!(before["configured"], false);
-    let invalid = serde_json::json!({"mode":"orders","revision":0,"did":"other"});
+    assert_eq!(before["configured"], true);
+    assert_eq!(before["mode"], "automatic");
+    assert_eq!(before["revision"], 0);
+    let invalid = serde_json::json!({"paused":true,"revision":0,"did":"other"});
     assert_eq!(call(&app, "POST", path, secret, invalid).await.0, 400);
-    let change = serde_json::json!({"mode":"orders","revision":0,"did":did});
-    let (status, after) = call(&app, "POST", path, secret, change.clone()).await;
+    for mode in ["confirm", "orders"] {
+        let change = serde_json::json!({"mode":mode,"revision":0,"did":did});
+        assert_eq!(call(&app, "POST", path, secret, change).await.0, 409);
+    }
+    for key in ["approve", "decline"] {
+        let mut change = serde_json::json!({"revision":0,"did":did});
+        change[key] = serde_json::json!("legacy-proposal");
+        assert_eq!(call(&app, "POST", path, secret, change).await.0, 409);
+    }
+    let order = serde_json::json!({"goal":"Visit the library","revision":0,"did":did});
+    assert_eq!(call(&app, "POST", "/local/autonomy/order", secret, order).await.0, 410);
+    let pause = serde_json::json!({"paused":true,"revision":0,"did":did});
+    let (status, paused) = call(&app, "POST", path, secret, pause.clone()).await;
     assert_eq!(status, 200);
-    assert_eq!(after["status"], "waiting_for_order");
-    assert_eq!(call(&app, "POST", path, secret, change).await.0, 409);
-    let order = serde_json::json!({"goal":"Visit the library","revision":1,"did":did});
-    assert_eq!(call(&app, "POST", "/local/autonomy/order", secret, order).await.0, 200);
+    assert_eq!(paused["status"], "paused");
+    assert_eq!(call(&app, "POST", path, secret, pause).await.0, 409);
     drop(app);
     let app = open();
     let (_, persisted) = call(&app, "GET", path, secret, J::Null).await;
-    assert_eq!(persisted["mode"], "orders");
-    assert_eq!(persisted["goal"], "Visit the library");
-    assert_eq!(persisted["revision"], 2);
+    assert_eq!(persisted["mode"], "automatic");
+    assert_eq!(persisted["paused"], true);
+    assert_eq!(persisted["revision"], 1);
+    let resume = serde_json::json!({"paused":false,"revision":1,"did":did});
+    assert_eq!(call(&app, "POST", path, secret, resume).await.0, 200);
 
     let research = "/local/autonomy/research";
     let topic = "/local/autonomy/research-topic";
@@ -275,21 +288,18 @@ async fn autonomy_http_checks_identity_revision_and_reopens_saved_order() {
     let (code, enabled) = call(&app, "POST", research, secret, grant(true, 2)).await;
     assert_eq!(code, 200);
     assert_eq!(enabled["public_research"], true);
-    assert_eq!(enabled["status"], "waiting_for_order");
-    assert_eq!(call(&app, "POST", topic, secret, submit(3)).await.0, 409);
-    let automatic = serde_json::json!({ "did": did, "revision": 3, "mode": "automatic" });
-    assert_eq!(call(&app, "POST", path, secret, automatic).await.0, 200);
-    let (code, queued) = call(&app, "POST", topic, secret, submit(4)).await;
+    assert_eq!(enabled["mode"], "automatic");
+    let (code, queued) = call(&app, "POST", topic, secret, submit(3)).await;
     assert_eq!(code, 200);
     assert_eq!(queued["public_topic"], "Robots exclusion protocol");
-    assert_eq!(queued["revision"], 5);
+    assert_eq!(queued["revision"], 4);
     drop(app);
     let app = open();
     let (_, queued) = call(&app, "GET", path, secret, J::Null).await;
     assert_eq!(queued["public_topic"], "Robots exclusion protocol");
-    let (code, disabled) = call(&app, "POST", research, secret, grant(false, 5)).await;
+    let (code, disabled) = call(&app, "POST", research, secret, grant(false, 4)).await;
     assert_eq!(code, 200);
     assert_eq!(disabled["public_research"], false);
     assert!(disabled["public_topic"].is_null());
-    assert_eq!(call(&app, "POST", topic, secret, submit(6)).await.0, 409);
+    assert_eq!(call(&app, "POST", topic, secret, submit(5)).await.0, 409);
 }
