@@ -52,6 +52,14 @@
 <body>
 <div class="wrap">
 <section>
+  <h2>14 December 2026 · Genesis at night</h2>
+  <p>The <a href="reports/nous-indoor-navigation-2026-12-14.html">indoor navigation demo</a> now shows the station and three illustrated decks at night. The floor plan and mini-map share an angled view, white and blue position markers and an amber route. Class C — no logic changed.</p>
+  <table><thead><tr><th>Property</th><th>TLA+</th><th>Lean</th><th>Generated cases × seeds</th><th>Mutation</th></tr></thead><tbody>
+    <tr><td>Artwork and styling</td><td>N/A</td><td>N/A</td><td>Existing route regression suite, 1,000 × 2</td><td>N/A</td></tr>
+  </tbody></table>
+  <p>The original palette failed the color check. Layout checks caught label overlap at smaller desktop widths. After adjustment, all 360 label placements across 20 viewport sizes cleared the controls. The navigation controller and connections are unchanged.</p>
+</section>
+<section>
   <h2>14 December 2026 · Nous indoor navigation demo</h2>
   <p>Class A. The <a href="reports/nous-indoor-navigation-2026-12-14.html#genesis">desktop concept</a> lets a visitor enter City Hall, preview a route, pause and choose a new destination. Three illustrative decks share one lift. It runs entirely in the browser.</p>
   <table><thead><tr><th>Property</th><th>TLC bounds and states</th><th>Lean theorem</th><th>Cases × seeds</th><th>Mutation caught</th></tr></thead><tbody>
