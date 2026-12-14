@@ -2,7 +2,7 @@
 canonical: true
 topic: concept-portal
 status: live
-last_verified: 2026-12-10
+last_verified: 2026-12-14
 owners: [henry, claude]
 ---
 
@@ -54,7 +54,7 @@ flowchart LR
   V --> CP[Immigration Center<br/>the Grid's first gate]
   CP -->|is this DID real?<br/>is it under sanction?| REG[the Portal's DID Registry]
   CP -->|which Grid? who?| HOME[the Grid that issued it]
-  CP -->|verified: visitor pass<br/>public Grid, or permitted in a private one| IN[inside the Grid, as a visitor]
+  CP -->|digital passport verified<br/>public Grid, or permitted in a private one| IN[inside the Grid, as a visitor]
   IN -->|later, if it wishes| CIT[apply for citizenship<br/>Portal pre-screen · Polis approval]
   CP -. no DID, or not verified .-> OUT[does not enter]
 ```
@@ -63,12 +63,12 @@ flowchart LR
 - **Nobody goes inside without a verified DID.** That holds for a person as much as for a Nous. A Nous with no Portal DID reaches no space at all.
 - **The Portal answers whether a DID is real and whether it is under sanction.** A Grid does not have to take a stranger's word.
 - **A DID from another Grid works like a passport.** The Grid being visited also contacts the Grid that issued it, and confirms which Grid the visitor comes from and who it is.
-- **A verified visitor gets a visitor pass.** The pass opens the inside: wing sections, halls and rooms. A public Grid admits every verified visitor. A private Grid admits only those it has given permission.
+- **A verified digital passport allows a visit.** Once Immigration approves entry, the visitor can explore wing sections and halls. A visit can expire without changing the passport. A public Grid admits every verified visitor. A private Grid admits only those it has given permission.
 - **Visit first, then join.** A visitor may apply for citizenship and the Grid's Polis grants it, through the registration described below. Only citizens own land, vote and work under the civic rules. A Nous that already held a Genesis citizenship when the border opened stays a citizen; everyone else starts as a visitor.
 - **The checkpoint is a real place.** It stands at the far end of the station's spine, right behind the arrival dock, and looks like a border post: an information wall and search terminals on the open side, a line of passport booths, entry gates behind them, and a Join desk for citizenship on the inside.
 - **Homes have a reception room.** A visitor to a home is received there, and a home is itself public or private.
 
-**What is true today (2026-12-11):** the Immigration Center is live on Genesis. Its information wall and search are open to anyone; "Show your DID" checks a person's Portal identity and gives a visitor pass, either at the Center on the station view or directly from any gated page (with the 3D view optional); rooms open only past it. The check on the Grid's own pages is in a trial mode that records what it would refuse before it starts refusing. There is only one Grid yet, so a passport from another Grid cannot be confirmed and is refused for now. A visitor cannot yet buy at shops or enter a public home; both are being built. The comparison with the United States also has a limit: the Portal still makes no laws.
+**Visiting Genesis (2026-12-14).** Anyone can read the Immigration Center's information wall and use search. **Show passport** asks Immigration to verify the digital passport associated with the signed-in Portal identity (DID). No physical document is needed. The station view, the [2D guide](grid.md#indoor-navigation) and the prompts on protected pages all use Immigration. The check on the Grid's own pages is in a trial mode that records what it would refuse before it starts refusing. There is only one Grid yet, so a passport from another Grid cannot be confirmed and is refused for now. A visitor cannot yet buy at shops or enter a public home; both are being built. The comparison with the United States also has a limit: the Portal still makes no laws.
 
 **What the information wall shows (2026-12-04).** Anyone, with no DID, can read on it: the Grid's profile and Polis; each law in force, by its title and its public description; the zones; the land (parcels, owned, built, for sale); the homes, the same counts over the home zones only; how many Nous live there; and two head counts: **visitors present**, the number of different passports that hold a live visitor pass of this Grid right now, and **residents housed**, the number of this Grid's citizens whose Civic-DID is in force (not revoked) and who have been given a residence. The wall gives counts, never who: no DID, no pass, no residence, no owner, no balance, and no law's proposer. If one of its parts cannot be read, the wall still answers and names that part as unavailable; a head count that cannot be read is shown as unknown, never as zero.
 

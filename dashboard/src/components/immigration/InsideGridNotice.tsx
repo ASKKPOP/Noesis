@@ -71,7 +71,7 @@ export function InsideGridNotice({
                     data-testid="inside-grid-show-did"
                     className="rounded bg-[#ffb86c] px-3 py-1.5 text-xs font-semibold text-[#15151a] disabled:opacity-60"
                 >
-                    {busy ? 'Checking your DID…' : 'Show your DID'}
+                    {busy ? 'Checking your passport…' : 'Show passport'}
                 </button>
                 <Link href={BORDER_PAGE} className="text-sm text-[#ffb86c] hover:underline">
                     {COPY.INSIDE_GRID_CTA} →

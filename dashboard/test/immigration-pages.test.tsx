@@ -103,7 +103,7 @@ describe('server pages', () => {
     it('the notice links to the arrival dock (/map) and says how to come in', async () => {
         fakeGrid('refuse', LIB);
         render(await (await import('@/app/portal/library/page')).default());
-        expect(screen.getByText('This part is inside Genesis. Show your DID at the Immigration Center to come in.')).toBeTruthy();
+        expect(screen.getByText('This part is inside Genesis. Show your digital passport at the Immigration Center to enter.')).toBeTruthy();
         expect(within(screen.getByTestId(NOTICE)).getByRole('link').getAttribute('href')).toBe('/map');
     });
 

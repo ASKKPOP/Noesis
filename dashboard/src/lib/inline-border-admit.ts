@@ -14,9 +14,9 @@ import { admitState, type RefusalReason } from '@/components/worldmap/border-sta
 export const PORTAL_SIGNIN_HREF = '/portal/auth';
 
 const REFUSAL_MESSAGE: Record<RefusalReason, string> = {
-    unknown_did: 'The Portal does not know this DID.',
-    frozen: 'This DID cannot enter Genesis at this time.',
-    exiled: 'This DID cannot enter Genesis at this time.',
+    unknown_did: 'The Portal does not recognize this passport.',
+    frozen: 'You cannot enter Genesis at this time.',
+    exiled: 'You cannot enter Genesis at this time.',
     foreign_unconfirmed: 'The Grid that holds your citizenship has not confirmed it yet.',
     not_permitted: 'Genesis is private: only its citizens may go inside.',
     lookup_failed: 'The Portal could not be asked just now. Try again shortly.',
@@ -43,7 +43,7 @@ export function decideInlineAdmit(status: number, body: unknown, now: number): I
         case 'signin':
             return {
                 outcome: 'signin',
-                message: 'Sign in at the Portal first, then show your DID.',
+                message: 'Sign in at the Portal first, then show your passport.',
                 signInHref: PORTAL_SIGNIN_HREF,
             };
         case 'refused':

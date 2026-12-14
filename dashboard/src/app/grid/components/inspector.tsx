@@ -58,7 +58,7 @@ const ERR_COPY: Record<FetchError['kind'], { title: string; description: string 
     immigration_required: {
         // D-V3-48: shown as the "Inside the Grid" notice instead (below); kept for the Record's completeness.
         title: 'Inside the Grid',
-        description: 'This part is inside Genesis. Show your DID at the Immigration Center to come in.',
+        description: 'This part is inside Genesis. Show your digital passport at the Immigration Center to enter.',
     },
     invalid_did: {
         title: 'Invalid Nous ID',

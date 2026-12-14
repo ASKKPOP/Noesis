@@ -2,7 +2,7 @@
 
 /**
  * The Immigration Center panel (D-V3-48): the map's first stop inside a Grid. Its info wall and search
- * terminal are open to anyone (B4); "Show your DID" sends the signed-in Portal session to the border (B2)
+ * terminal are open to anyone (B4); "Show passport" sends the signed-in Portal session to the border (B2)
  * and the answer is shown in plain words — never a sanction's reason. The inside opens on the map only
  * while the border says visitor or citizen (border-state.ts, P-IMMMAP-01); a pass that ends brings the
  * person back here.

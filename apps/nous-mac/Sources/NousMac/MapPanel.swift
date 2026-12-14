@@ -35,7 +35,7 @@ struct MapPanel: View {
                     }
                 } else if MapBridge.isGuide(browser.current) {
                     InspectorSection("Guide map") {
-                        Text("The Grid laid flat, like a street map, drawn by the Grid Builder Crew: the spine with its halls, and each wing unrolled deck by deck with its rooms at true size. Search a room, a hall or a sign; tap a room for its card. Homes never show what is inside.")
+                        Text("Show your digital passport at Immigration. Choose City Hall or search for a room, then select Start navigation in the lower right. The guide previews the route across floors and wings. Directions to private homes end at the door.")
                             .font(.callout).fixedSize(horizontal: false, vertical: true)
                         Text("Population, laws and build status are on the 3D station.").font(.caption).foregroundStyle(.secondary)
                     }
@@ -125,7 +125,7 @@ struct MapPanel: View {
             }
             if !b["search"].isNull { searchHits(b["search"]) }
             HStack(spacing: 8) {
-                if b["canShow"] == .bool(true) { Button("Show your DID") { send(.show) }.buttonStyle(.borderedProminent) }
+                if b["canShow"] == .bool(true) { Button("Show passport") { send(.show) }.buttonStyle(.borderedProminent) }
                 if b["at"].text == "signin" { Button("Sign in") { app.pane = .grid } }
                 if b["at"].text == "visitor", s["grid"].text == "genesis" {
                     Button("Apply for citizenship") { openPage("/apply/genesis") }
@@ -304,11 +304,11 @@ struct MapPanel: View {
 
     private func borderTitle(_ at: String) -> String {
         switch at {
-        case "visitor": return "Visitor pass"
+        case "visitor": return "Visitor"
         case "citizen": return "Citizen"
-        case "checking": return "Checking your DID…"
-        case "signin": return "Sign in to show your DID"
-        case "refused": return "Not let in"
+        case "checking": return "Checking your passport…"
+        case "signin": return "Sign in to show your passport"
+        case "refused": return "Entry declined"
         default: return "At the border"
         }
     }

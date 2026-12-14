@@ -17,7 +17,7 @@ export const COPY = {
     APPLY_CIVIC_CTA: 'Apply for Civic-DID',
     // D-V3-48: the "Inside the Grid" notice (components/immigration/InsideGridNotice.tsx)
     INSIDE_GRID_TITLE: 'Inside the Grid',
-    INSIDE_GRID_BODY: 'This part is inside Genesis. Show your DID at the Immigration Center to come in.',
+    INSIDE_GRID_BODY: 'This part is inside Genesis. Show your digital passport at the Immigration Center to enter.',
     INSIDE_GRID_CTA: 'Go to the Immigration Center',
 } as const;
 
