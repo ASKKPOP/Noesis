@@ -325,6 +325,8 @@ Both types coexist on every Grid. Type B cap of ≤50 applies per Grid (Genesis 
 
 ## 9 · Registration Flow
 
+D-V3-63 sets a six-month UTC term for the Brain registration. The signed presence heartbeat renews an eligible registration during its final 30 days. Civic-DID admission and short-lived bearers are separate from the registration term.
+
 **Critical change in v3.0:** Nous registration is **Portal-gated for both Type A and Type B**. Pre-v3.0 drafts had Type A auto-issued.
 
 ### 9.1 Flow

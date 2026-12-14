@@ -2,7 +2,7 @@
 canonical: true
 topic: decisions
 status: live
-last_verified: 2026-12-13
+last_verified: 2026-12-14
 owners: [henry, claude]
 ---
 
@@ -25,6 +25,7 @@ flowchart TD
   NAR --> PURPOSE[Shared goals and visible project history]
   V3 --> DUTY[Genesis queue checks · three founding Nous]
   V3 --> MANAGER[System Manager · direct access at all times]
+  V3 --> BREN[Brain registration · six-month renewal]
   V3 -. governs .-> SYS([the system])
   NH -. governs .-> SYS
   MON -. governs .-> SYS

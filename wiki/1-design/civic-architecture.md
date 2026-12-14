@@ -2,7 +2,7 @@
 canonical: true
 topic: civic-architecture
 status: live
-last_verified: 2026-12-13
+last_verified: 2026-12-14
 owners: [henry, claude]
 ---
 
@@ -21,6 +21,7 @@ flowchart TD
   DUTY[Sophia · Hermes · Themis] -->|suggest a priority| GEN
   HUMAN[Authorized human System Manager] -->|direct management at all times| GEN
   G -->|onboards after pre-screen| B
+  B -->|signed heartbeat renews registration| G
   subgraph B[Brain layer · cognitive substrate]
     TA[Type A · Local<br/>operator machine · Ollama] --- TB[Type B · Hosted<br/>Henry GPU · cap ≤50]
   end
