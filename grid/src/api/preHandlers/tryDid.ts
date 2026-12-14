@@ -8,7 +8,7 @@ import { verifySession, COOKIE_NAME } from '../portal/auth.js';
 import { DID_RE } from '../../audit/append-human-joined.js';
 import type { DIDContext } from './types.js';
 import { PASS_COOKIE } from '../../immigration/pass.js';
-import type { BrainTokenStore } from '../../db/stores/brain-token-store.js';
+import { brainRegistrationDue, type BrainTokenStore } from '../../db/stores/brain-token-store.js';
 import { ANY_KIND_NOESIS_DID_RE as ANY_DID_RE, NOUS_OR_SYSTEM_DID_RE as NOUS_DID_RE } from '../../util/id-patterns.js';
 
 /**
@@ -148,6 +148,13 @@ export async function tryDid(
                             // D-36-09: Civic-DID revocation check still applies to the sub.
                             const didStore = services?.didStore;
                             if (didStore && (await didStore.isRevoked(sub))) return null;
+                            // The heartbeat may renew only with the same binding that verified this bearer.
+                            if (req.method === 'POST' && req.routeOptions?.url === '/api/v1/civic/presence'
+                                && rec && services?.civicDidStore && !rec.revoked && rec.pqRebindKid == null
+                                && typeof payload.exp === 'number' && Number.isSafeInteger(payload.exp)
+                                && brainRegistrationDue(Math.floor(Date.now() / 1000), rec.expiresAt)) {
+                                req.brainRenewalProof = { brainDid: iss, civicDid: sub, bearerExpiresAt: payload.exp, registration: rec };
+                            }
                             // Brain token verified (and bound when the registry is wired) —
                             // civic_member tier with operatorDid = iss.
                             return { did: sub, tier: 'civic_member', operatorDid: iss };

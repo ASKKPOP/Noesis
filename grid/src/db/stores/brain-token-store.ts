@@ -77,6 +77,30 @@ function rowToRecord(row: BrainTokenRow): BrainTokenRecord {
     };
 }
 
+export const BRAIN_REGISTRATION_RENEWAL_WINDOW = 30 * 86_400;
+
+export function brainRegistrationEnd(nowSeconds: number): number {
+    const end = new Date(nowSeconds * 1000);
+    const day = end.getUTCDate();
+    end.setUTCDate(1);
+    end.setUTCMonth(end.getUTCMonth() + 6);
+    const lastDay = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() + 1, 0)).getUTCDate();
+    end.setUTCDate(Math.min(day, lastDay));
+    return end.getTime() / 1000;
+}
+
+export function brainRegistrationDue(nowSeconds: number, expiresAt: number): boolean {
+    return Number.isSafeInteger(expiresAt) && nowSeconds < expiresAt
+        && expiresAt - nowSeconds <= BRAIN_REGISTRATION_RENEWAL_WINDOW;
+}
+
+export interface BrainRenewalProof {
+    readonly brainDid: string;
+    readonly civicDid: string;
+    readonly bearerExpiresAt: number;
+    readonly registration: BrainTokenRecord;
+}
+
 export class BrainTokenStore {
     private readonly gridName: string;
     private readonly pool: Pool;
@@ -84,6 +108,31 @@ export class BrainTokenStore {
     constructor(opts: { gridName: string; pool: Pool }) {
         this.gridName = opts.gridName;
         this.pool = opts.pool;
+    }
+
+    // Compare the verified key binding and registration revision in the same statement that extends it.
+    async renewRegistration(proof: BrainRenewalProof): Promise<boolean> {
+        const { brainDid, civicDid, bearerExpiresAt, registration } = proof;
+        const now = Math.floor(Date.now() / 1000);
+        if (!Number.isSafeInteger(bearerExpiresAt) || bearerExpiresAt <= now
+            || registration.revoked || registration.pqRebindKid != null
+            || !brainRegistrationDue(now, registration.expiresAt)) return false;
+        const pq = registration.pqPublicKeyJwk ? JSON.stringify(registration.pqPublicKeyJwk) : null;
+        const [res] = await this.pool.query<ResultSetHeader>(
+            `UPDATE brain_tokens SET expires_at = ?
+             WHERE grid_name = ? AND brain_did = ? AND revoked = 0 AND pq_rebind_kid IS NULL
+               AND issued_at = ? AND expires_at = ? AND expires_at > UNIX_TIMESTAMP() AND ? > UNIX_TIMESTAMP()
+               AND JSON_EXTRACT(public_key_jwk, '$') = JSON_EXTRACT(?, '$')
+               AND ((pq_public_key_jwk IS NULL AND ? IS NULL) OR JSON_EXTRACT(pq_public_key_jwk, '$') = JSON_EXTRACT(?, '$'))
+               AND EXISTS (
+                   SELECT 1 FROM civic_did_registry c
+                   WHERE c.grid_name = brain_tokens.grid_name AND c.existence_did = brain_tokens.brain_did
+                     AND c.civic_did = ? AND c.status = 'active' AND c.frozen = 0
+               )`,
+            [brainRegistrationEnd(now), this.gridName, brainDid, registration.issuedAt, registration.expiresAt,
+                bearerExpiresAt, JSON.stringify(registration.publicKeyJwk), pq, pq, civicDid],
+        );
+        return res.affectedRows === 1;
     }
 
     /**

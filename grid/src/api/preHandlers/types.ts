@@ -1,3 +1,5 @@
+import type { BrainRenewalProof } from '../../db/stores/brain-token-store.js';
+
 /**
  * DIDContext interface and FastifyRequest module augmentation.
  *
@@ -42,5 +44,6 @@ export interface DIDContext {
 declare module 'fastify' {
     interface FastifyRequest {
         didContext?: DIDContext | null;
+        brainRenewalProof?: BrainRenewalProof;
     }
 }

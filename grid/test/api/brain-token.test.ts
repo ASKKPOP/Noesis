@@ -214,7 +214,7 @@ describe('POST /api/v1/brain/token/register — happy path', () => {
 
     afterAll(async () => { await app.close(); });
 
-    it('valid existence-signed payload upserts the JWK and returns 200', async () => {
+    it('uses the Grid clock for the registration term while preserving the client token expiry', async () => {
         const now = Math.floor(Date.now() / 1000);
         const { publicKeyJwk, signCanonical } = generateBrainKeyPair();
         const issued_at = now;
@@ -229,6 +229,11 @@ describe('POST /api/v1/brain/token/register — happy path', () => {
         expect(await store.getByDid(BRAIN_DID)).toBeNull();
 
         await store.allowFirstKey(BRAIN_DID, { x: publicKeyJwk.x, pqKid: null });
+        const old = { ...payload, issued_at: now - 3600 };
+        old.signature = signCanonical(BRAIN_DID, CIVIC_DID, publicKeyJwk, old.issued_at, old.expires_at);
+        const stale = await app.inject({ method: 'POST', url: '/api/v1/brain/token/register', payload: old });
+        expect(stale.json()).toEqual({ error: 'stale_request' });
+        expect(await store.getByDid(BRAIN_DID)).toBeNull();
         const res = await app.inject({ method: 'POST', url: '/api/v1/brain/token/register', payload });
 
         expect(res.statusCode).toBe(200);
@@ -240,6 +245,9 @@ describe('POST /api/v1/brain/token/register — happy path', () => {
         expect(rec).not.toBeNull();
         expect(rec?.publicKeyJwk).toMatchObject(publicKeyJwk);
         expect(rec?.revoked).toBe(false);
+        expect(rec?.issuedAt).toBeGreaterThanOrEqual(issued_at);
+        expect(rec?.expiresAt).toBeGreaterThan(issued_at + 180 * 86400);
+        expect(rec?.expiresAt).toBeLessThanOrEqual(issued_at + 185 * 86400);
     });
 });
 

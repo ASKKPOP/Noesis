@@ -25,7 +25,7 @@ import { verifyDetached, isRoleJwk, kidOf } from '../../crypto/suite.js';
 import { decidePqBind, PQ_BIND_PURPOSE } from '../brain-bearer-key.js';
 import type { FastifyInstance } from 'fastify';
 import type { GridServices } from '../server.js';
-import type { BrainTokenStore, FirstKeyAllowance } from '../../db/stores/brain-token-store.js';
+import { brainRegistrationEnd, type BrainTokenStore, type FirstKeyAllowance } from '../../db/stores/brain-token-store.js';
 import { NousRegistrationStore } from '../../portal-workflows/nous-registration-store.js';
 import { claimBrainWithinQuota } from '../../operator/data/operator-brain-store.js';
 import { getQuotaLimit } from '../../operator/data/operator-quota-store.js';
@@ -275,12 +275,19 @@ export async function registerBrainTokenRoutes(
             // (follow-up), never this anonymous route.
             // operatorDid is not set by the insert (D-39-01): it is bound just below from the
             // approved Portal registration (D-V3-39), or claimed via POST /api/v1/operator/me/brains.
+            const registeredAt = Math.floor(Date.now() / 1000);
+            // A captured old proof cannot initialize a new six-month term.
+            if (!Number.isSafeInteger(issued_at) || !Number.isSafeInteger(expires_at)
+                || Math.abs(issued_at - registeredAt) > REGISTRATION_SKEW_S
+                || expires_at <= Math.max(issued_at, registeredAt)) {
+                return reply.code(400).send({ error: 'stale_request' });
+            }
             const rec = {
                 brainDid: brain_did,
                 publicKeyJwk: jwk,
                 pqPublicKeyJwk: issuedPq,
-                issuedAt: issued_at,
-                expiresAt: expires_at,
+                issuedAt: registeredAt,
+                expiresAt: brainRegistrationEnd(registeredAt),
                 revoked: false,
                 operatorDid: null,
             };

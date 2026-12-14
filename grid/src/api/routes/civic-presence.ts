@@ -8,6 +8,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { GridServices } from '../server.js';
 import { CIVIC_DID_RE } from '../../util/id-patterns.js';
+import { logger } from '../../util/logger.js';
 
 export async function registerCivicPresenceRoutes(
     app: FastifyInstance,
@@ -25,6 +26,16 @@ export async function registerCivicPresenceRoutes(
         }
         const tick = tickFn();
         const record = await svc.onHeartbeat(civicDid, tick);
+        const proof = req.brainRenewalProof;
+        if (proof && proof.civicDid === civicDid && proof.brainDid === req.didContext.operatorDid) {
+            try {
+                if (await services.brainTokenStore?.renewRegistration(proof)) {
+                    logger.info({ event: 'brain_registration.renewed' }, 'Brain registration renewed on heartbeat');
+                }
+            } catch {
+                logger.warn({ event: 'brain_registration.renewal_failed' }, 'Could not renew Brain registration on heartbeat');
+            }
+        }
         return reply.code(200).send({
             status: record?.presenceStatus ?? 'awake',
             grace_timer_active: false,
