@@ -32,7 +32,7 @@ describe('LibraryStore.contribute (CIVLIB-02)', () => {
 
 describe('LibraryStore.cite (CIVLIB-02)', () => {
     it('increments the citation count and emits lore.cited', async () => {
-        const p = pool(); const audit = new AuditChain();
+        const p = pool([{ contributor_civic_did: ALICE }]); const audit = new AuditChain();
         await new LibraryStore(p, audit).cite({ gridName: 'genesis', citingDid: 'did:civic:noesis:bob', contentHash: 'a'.repeat(64), tick: 6 });
         expect((p.query as ReturnType<typeof vi.fn>).mock.calls.some((c) => /UPDATE library_entries SET citation_count/i.test(c[0]))).toBe(true);
         expect(audit.query({ eventType: 'lore.cited' })).toHaveLength(1);
@@ -79,9 +79,9 @@ describe('LibraryStore curation (CIVLIB-03)', () => {
         expect(params).toEqual(['genesis', 50]);
     });
     it('curate(pin) updates the entry + emits library.entry_curated', async () => {
-        const p = pool(); const audit = new AuditChain();
+        const p = pool([{ entry_id: ENTRY }]); const audit = new AuditChain();
         await new LibraryStore(p, audit).curate({ gridName: 'genesis', curatorDid: ALICE, entryId: ENTRY, action: 'pin', tick: 12 });
-        expect((p.query as ReturnType<typeof vi.fn>).mock.calls[0][0]).toMatch(/UPDATE library_entries SET pinned = 1/i);
+        expect((p.query as ReturnType<typeof vi.fn>).mock.calls.some((c) => /UPDATE library_entries SET pinned = 1/i.test(c[0]))).toBe(true);
         expect((audit.query({ eventType: 'library.entry_curated' })[0].payload as Record<string, unknown>).action).toBe('pin');
     });
 });

@@ -33,6 +33,9 @@ import type {
 const MAX_TEXT_LEN = 200;           // D-09 utterance text truncation cap
 const MAX_UTTERANCES = 5;           // D-09 per-context utterance cap
 const BUFFER_FACTOR = 4;            // Per-pair buffer cap = windowTicks * BUFFER_FACTOR (T-07-04)
+const MIN_WHISPER_BUFFER_CAP = 32;  // P-DIALOGUE-BOUND-01 minimum per-pair whisper buffer cap
+const DEFAULT_MAX_TRACKED_PAIRS = 4_096;
+const DEFAULT_MAX_DELIVERED_PER_DID = 256;
 
 interface PairBuffer {
     /** Sorted DIDs that define this pair. */
@@ -60,6 +63,8 @@ interface WhisperObservation {
 export class DialogueAggregator {
     private readonly audit: AuditChain;
     private readonly config: DialogueAggregatorConfig;
+    private readonly maxTrackedPairs: number;
+    private readonly maxDeliveredPerDid: number;
 
     /** Key: sortedDids.join('|') + '|' + channel. */
     private buffers: Map<string, PairBuffer> = new Map();
@@ -83,6 +88,8 @@ export class DialogueAggregator {
     constructor(audit: AuditChain, config: DialogueAggregatorConfig) {
         this.audit = audit;
         this.config = config;
+        this.maxTrackedPairs = Math.max(1, config.maxTrackedPairs ?? DEFAULT_MAX_TRACKED_PAIRS);
+        this.maxDeliveredPerDid = Math.max(1, config.maxDeliveredPerDid ?? DEFAULT_MAX_DELIVERED_PER_DID);
         this.audit.onAppend((entry) => this.handleEntry(entry));
     }
 
@@ -107,33 +114,52 @@ export class DialogueAggregator {
             const buf = this.buffers.get(key);
             if (!buf) continue;
 
-            // Only emit for pairs that include this DID.
-            if (!buf.sortedDids.includes(did)) continue;
+            if (buf.utterances.length === 0) {
+                this.buffers.delete(key);
+                continue;
+            }
 
-            // Do NOT prune based on currentTick here — the buffer is kept
-            // window-valid by ingestSpoke as new utterances arrive. drainPending
-            // is a pure read of whatever bidirectional window has already
-            // formed. Suppress unused-param warning by referencing currentTick:
-            void currentTick;
+            const windowStartTick = buf.windowStartTick;
+            const windowEndTick = buf.utterances[buf.utterances.length - 1]?.tick ?? windowStartTick;
+            const isExpired = windowEndTick < currentTick - this.config.windowTicks + 1;
 
             // Bidirectional + threshold gate (D-01).
-            if (buf.speakersInWindow.size < 2) continue;
+            if (buf.speakersInWindow.size < 2) {
+                if (isExpired) {
+                    this.buffers.delete(key);
+                }
+                continue;
+            }
 
-            // D-11-09: combine unique ticks from both 'spoke' and 'whisper' buffers
-            // for this pair. A spoke at tick=5 and a whisper at tick=5 count as 1
-            // (same dialogue moment, different channels). Equal weighting per D-11-09.
+            const dialogueId = computeDialogueId(buf.sortedDids, buf.channel, windowStartTick);
+
+            // Only emit for pairs that include this DID.
+            if (!buf.sortedDids.includes(did)) {
+                if (isExpired && buf.sortedDids.every((d) => this.delivered.get(`${key}|${d}`)?.has(dialogueId))) {
+                    this.buffers.delete(key);
+                }
+                continue;
+            }
+
+            // D-11-09 + P-DIALOGUE-BOUND-01: combine unique ticks from 'spoke' and
+            // active-window 'whisper' observations so ancient whispers from prior windows
+            // never permanently unlock minExchanges on 2-utterance exchanges.
+            const windowCeiling = Math.max(windowEndTick, currentTick);
+            const windowFloor = windowCeiling - this.config.windowTicks + 1;
             const whisperKey = buf.sortedDids.join('|') + '|whisper';
-            const whisperObs = this.whisperBuffers.get(whisperKey) ?? [];
+            const whisperObs = (this.whisperBuffers.get(whisperKey) ?? []).filter(
+                (w) => w.tick >= windowFloor && w.tick <= windowCeiling,
+            );
             const combinedUniqueTicks = new Set([
                 ...buf.utterances.map((u) => u.tick),
                 ...whisperObs.map((w) => w.tick),
             ]);
-            if (combinedUniqueTicks.size < this.config.minExchanges) continue;
-
-            const windowStartTick = buf.windowStartTick;
-            const windowEndTick = buf.utterances[buf.utterances.length - 1]?.tick ?? windowStartTick;
-
-            const dialogueId = computeDialogueId(buf.sortedDids, buf.channel, windowStartTick);
+            if (combinedUniqueTicks.size < this.config.minExchanges) {
+                if (isExpired) {
+                    this.buffers.delete(key);
+                }
+                continue;
+            }
 
             // D-08 + D-11: each participant receives a given dialogue_id
             // at most once. Key by (pair_key, did) so drainPending(A) then
@@ -142,10 +168,20 @@ export class DialogueAggregator {
             const deliveryKey = `${key}|${did}`;
             let deliveredForDid = this.delivered.get(deliveryKey);
             if (!deliveredForDid) {
+                while (this.delivered.size >= this.maxTrackedPairs) {
+                    const oldestKey = this.delivered.keys().next().value;
+                    if (oldestKey === undefined) break;
+                    this.delivered.delete(oldestKey);
+                }
                 deliveredForDid = new Set();
                 this.delivered.set(deliveryKey, deliveredForDid);
             }
-            if (deliveredForDid.has(dialogueId)) continue;
+            if (deliveredForDid.has(dialogueId)) {
+                if (isExpired && buf.sortedDids.every((d) => this.delivered.get(`${key}|${d}`)?.has(dialogueId))) {
+                    this.buffers.delete(key);
+                }
+                continue;
+            }
 
             // Pick the counterparty (the other DID in the sorted pair).
             const counterparty = buf.sortedDids.find((d) => d !== did);
@@ -170,7 +206,16 @@ export class DialogueAggregator {
             };
 
             results.push(ctx);
+            while (deliveredForDid.size >= this.maxDeliveredPerDid) {
+                const oldestId = deliveredForDid.values().next().value;
+                if (oldestId === undefined) break;
+                deliveredForDid.delete(oldestId);
+            }
             deliveredForDid.add(dialogueId);
+
+            if (isExpired && buf.sortedDids.every((d) => this.delivered.get(`${key}|${d}`)?.has(dialogueId))) {
+                this.buffers.delete(key);
+            }
         }
 
         return results;
@@ -193,7 +238,8 @@ export class DialogueAggregator {
      * Phase 11 Wave 3 — D-11-09.
      */
     getWhisperBuffer(pairKey: string): readonly WhisperObservation[] {
-        return Object.freeze(this.whisperBuffers.get(pairKey) ?? []);
+        const arr = this.whisperBuffers.get(pairKey);
+        return Object.freeze(arr ? [...arr] : []);
     }
 
     // -------------------- internals --------------------
@@ -224,8 +270,30 @@ export class DialogueAggregator {
 
             const sortedDids = [fromDid, toDid].sort();
             const key = sortedDids.join('|') + '|whisper';
-            const existing = this.whisperBuffers.get(key) ?? [];
-            this.whisperBuffers.set(key, [...existing, { tick, ciphertext_hash: ciphertextHash }]);
+            const minTick = tick - this.config.windowTicks + 1;
+            const whisperCap = Math.max(MIN_WHISPER_BUFFER_CAP, this.config.windowTicks * BUFFER_FACTOR);
+            const existing = this.whisperBuffers.get(key);
+            if (existing) {
+                let writeIdx = 0;
+                for (let i = 0; i < existing.length; i++) {
+                    const obs = existing[i]!;
+                    if (obs.tick >= minTick) {
+                        existing[writeIdx++] = obs;
+                    }
+                }
+                existing.length = writeIdx;
+                existing.push({ tick, ciphertext_hash: ciphertextHash });
+                if (existing.length > whisperCap) {
+                    existing.splice(0, existing.length - whisperCap);
+                }
+            } else {
+                while (this.whisperBuffers.size >= this.maxTrackedPairs) {
+                    const oldestKey = this.whisperBuffers.keys().next().value;
+                    if (oldestKey === undefined) break;
+                    this.whisperBuffers.delete(oldestKey);
+                }
+                this.whisperBuffers.set(key, [{ tick, ciphertext_hash: ciphertextHash }]);
+            }
         }
     }
 
@@ -349,6 +417,9 @@ export class DialogueAggregator {
             };
             this.enforceBufferCap(promoted);
             this.buffers.delete(key);
+            if (!this.buffers.has(newKey)) {
+                this.ensureBuffersCapacity(tick);
+            }
             this.buffers.set(newKey, promoted);
             return;
         }
@@ -368,6 +439,7 @@ export class DialogueAggregator {
             return;
         }
 
+        this.ensureBuffersCapacity(tick);
         const solo: PairBuffer = {
             sortedDids: [speaker_did],
             channel,
@@ -376,6 +448,27 @@ export class DialogueAggregator {
             speakersInWindow: new Set([speaker_did]),
         };
         this.buffers.set(soloKey, solo);
+    }
+
+    /** P-DIALOGUE-BOUND-01: cap tracked pair/solo buffers, evicting stale (< tick - windowTicks) first, else FIFO. */
+    private ensureBuffersCapacity(currentTick: number): void {
+        while (this.buffers.size >= this.maxTrackedPairs) {
+            let staleKey: string | undefined;
+            for (const [k, b] of this.buffers) {
+                const latestTick = b.utterances[b.utterances.length - 1]?.tick ?? b.windowStartTick;
+                if (b.utterances.length === 0 || latestTick < currentTick - this.config.windowTicks) {
+                    staleKey = k;
+                    break;
+                }
+            }
+            if (staleKey !== undefined) {
+                this.buffers.delete(staleKey);
+                continue;
+            }
+            const oldestKey = this.buffers.keys().next().value;
+            if (oldestKey === undefined) break;
+            this.buffers.delete(oldestKey);
+        }
     }
 
     /** Drop utterances older than (currentTick - windowTicks + 1). D-07. */
