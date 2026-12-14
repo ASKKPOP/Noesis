@@ -54,6 +54,7 @@
 <section>
   <h2>14 December 2026 · Inside a Genesis room</h2>
   <p>Choose City Hall after Immigration on the <a href="/grids/map?grid=genesis">Genesis guide</a>. The isometric cutaway and the top-down view share a floor route. The navigation panel includes the room directory, civic shortcuts, landmark search, estimated time and a floor overview. The desktop app uses this same guide.</p>
+  <p>Class C — no route or access logic changed in the compact layout. The right panel keeps its civic shortcuts in a split desktop window. Phone widths use a bottom panel with a scrolling shortcut row.</p>
   <table><thead><tr><th>Class A property</th><th>TLA+ bounds and distinct states</th><th>Lean theorems</th><th>Cases per property × seeds</th><th>Mutations detected</th></tr></thead><tbody>
     <tr><td>P-ROOM-01 and 02 · shortest walk and collision checks</td><td>3 × 2 cells, all 64 masks, weights 2 and 1, 439 states twice. 3 × 3, 512 masks, 887 states</td><td>safeSteps, optimal, disconnected, clearSolid, overlay, rasterBound, snapOpen</td><td>1,000 × 3 (121431–121433)</td><td>Diagonal jump, row wrap, reversed rotation</td></tr>
     <tr><td>P-ROOM-03 · walk progress</td><td>Same runs, lengths 0–4 and ticks −1 to 4, weakly fair positive ticks</td><td>bounded, tickProgress, pauseStops</td><td>10,000 × 2 (2026121401–2026121402)</td><td>Missing positive tick assumption, motion while paused</td></tr>

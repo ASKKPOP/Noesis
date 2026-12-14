@@ -64,7 +64,7 @@
 #floorOverview span{display:block;color:var(--faint);font-size:11px;margin-top:3px}
 #floorFit{width:46%;height:78px;padding:5px;background:#070f1b;border-radius:8px;border:1px solid #334863}
 #floorMini{width:100%;height:100%}
-@media(max-width:840px),(max-height:505px){
+@media(max-width:589px){
   #plan{--pad:12px;--sheet:min(43dvh,312px)}
   #roomStage{right:0;bottom:calc(var(--sheet) + 14px)}
   #plan.folded #roomStage{bottom:62px}
@@ -82,12 +82,6 @@
   #camera button{font-size:11px;padding:0 6px;min-width:26px;min-height:28px}
   #camera{gap:4px}
 }
-@media(max-height:505px) and (min-width:590px){
-  #roomPanel{width:280px;left:auto;height:calc(100% - 24px)}
-  #roomStage{right:295px;bottom:0}
-  #plan.folded #roomStage{bottom:0}
-  .roomTab{padding-right:12px}#floorOverview{display:none}
-}
 #roomHint{font-size:12px;color:#b6cbe7;margin-top:5px;line-height:1.4}
 #roomPanel .panelHead .eyebrow{font-size:11px;letter-spacing:1px}
 #quickRooms button{font-size:11px;padding:3px 7px}
@@ -102,7 +96,8 @@
 #plan summary{cursor:pointer}
 @media(max-width:840px),(max-height:505px){
   #roomHint{font-size:10px}#walkCard{padding:7px}
-  #quickRooms{display:none}
+  #quickRooms{gap:4px}
+  #quickRooms button{padding:3px 6px}
 }
 @media(max-width:520px){#roomHint{display:none}#camera button{padding:0 5px}}
 #plan .panelHead .eyebrow{display:flex;align-items:center;gap:6px;font-size:13px;text-transform:none;letter-spacing:0;color:#f4f7ff}
@@ -116,3 +111,39 @@
 #plan.folded #roomPanel{width:205px}
 #roomPanel button:disabled{cursor:default}
 #deckControl button:disabled{opacity:.4}
+
+/* Keep the station tools beside the floor in a narrow desktop split view. */
+@media(min-width:590px) and (max-width:840px), (min-width:590px) and (max-height:505px){
+  #plan{--pad:9px;--box:clamp(270px,44vw,340px)}
+  #roomHeader{display:grid;grid-template-columns:minmax(0,1fr);justify-items:start;gap:15px}
+  #roomHeader>div{max-width:100%;padding:11px 13px;background:#121e31e6;border:1px solid var(--rule);border-radius:11px}
+  #roomHeader h2{font-size:18px}
+  #closePlan{font-size:12px;padding:6px 9px}
+  #roomPanel{height:min(690px,calc(100% - 18px));border-radius:14px}
+  .panelHead{padding:8px 9px 7px 12px;gap:3px}
+  #plan .panelHead .eyebrow{font-size:12px;gap:4px}
+  #deckControl button{min-width:24px}
+  #roomTabs{margin:0 10px 10px;padding:3px}
+  #roomTabs button{font-size:12px}
+  .roomTab{padding:0 11px 3px;gap:8px}
+  #plan input{padding:8px 9px;font-size:12px}
+  #walkInfo{font-size:12px}
+  #floorOverview{gap:10px;padding:10px 12px;margin-top:5px}
+  #floorFit{height:72px;width:52%}
+  #camera{gap:4px}
+  #camera button{font-size:12px;padding:0 6px;min-width:27px;min-height:29px}
+}
+@media(min-width:590px) and (max-height:575px){
+  #roomHeader{display:flex;gap:8px}
+  #roomHeader>div{border:0;background:none;padding:0}
+  #roomHint{display:none}
+  #floorOverview{padding:5px 10px}
+  #floorFit{height:53px}
+  .panelHead{padding-block:4px}
+  #roomTabs{margin-bottom:5px}
+  #roomTabs button{padding-block:4px}
+}
+@media(max-width:589px){
+  #quickRooms{flex-wrap:nowrap;overflow:auto;padding-bottom:3px}
+  #quickRooms button{flex:none}
+}
