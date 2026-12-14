@@ -13,8 +13,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { GridServices } from '../server.js';
 import { CommunityStore } from '../../community/community-store.js';
-import { validateCharter, FOUND_WEI_COST, INTERNAL_DECISION_SCOPES, type MembershipCriteria } from '../../community/types.js';
-import { NousAccountStore } from '../../economy/nous-account-store.js';
+import { validateCharter, FOUND_WEI_COST, INTERNAL_DECISION_SCOPES } from '../../community/types.js';
 import { CIVIC_DID_RE } from '../../util/id-patterns.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -40,39 +39,29 @@ export function registerCommunityRoutes(app: FastifyInstance, services: GridServ
             const v = validateCharter(req.body?.charter);
             if (!v.ok) return reply.code(400).send({ error: 'invalid_charter', clause: v.clause });
 
-            // D-V3-09 Bios sybil cost, charged on the unified in-DB ledger (nous_accounts →
-            // civic_treasury, Phase 62.5-02 / Issue #9) and kept atomic across it and MySQL
-            // (communities): (1) pre-check funds WITHOUT moving them, (2) persist the community
-            // in a transaction, (3) charge LAST — so a DB failure can never leave the founder
-            // debited with no community (the money move is the last thing that happens).
-            const accountStore = new NousAccountStore(pool);
-            const balance = await accountStore.getBalance(grid, founder);
-            if (balance < BigInt(FOUND_WEI_COST)) {
-                return reply.code(402).send({ error: 'insufficient_wei', required: FOUND_WEI_COST });
-            }
-
+            // P-COMM-04: atomic single-transaction ledger debit (FOR UPDATE) + community & founder
+            // persistence + post-commit-only community.founded emission. On insufficient balance or
+            // DB error, everything rolls back cleanly with zero unpaid active visibility or audit drift.
             const store = new CommunityStore(pool, audit);
             let communityId: string;
             try {
                 communityId = await store.found({
-                    gridName: grid, founderDid: founder, name, purpose, charter: v.charter, weiPaid: FOUND_WEI_COST, tick: tick(),
+                    gridName: grid,
+                    founderDid: founder,
+                    name,
+                    purpose,
+                    charter: v.charter,
+                    weiPaid: FOUND_WEI_COST,
+                    tick: tick(),
+                    chargeLedger: true,
                 });
             } catch (err) {
-                req.log.error({ err: err instanceof Error ? err.message : 'unknown' }, 'community_found_failed');
+                const msg = err instanceof Error ? err.message : 'unknown';
+                if (msg === 'insufficient_balance') {
+                    return reply.code(402).send({ error: 'insufficient_wei', required: FOUND_WEI_COST });
+                }
+                req.log.error({ err: msg }, 'community_found_failed');
                 return reply.code(503).send({ error: 'community_unavailable' });
-            }
-
-            // Charge last. chargeToTreasury re-checks the balance atomically (debit under
-            // SELECT … FOR UPDATE); a failure here (a concurrent drain since the pre-check)
-            // dissolves the just-created community so no active-but-unpaid community is ever
-            // left behind — conservation holds either way.
-            try {
-                await accountStore.chargeToTreasury({ gridName: grid, civicDid: founder, amountWei: BigInt(FOUND_WEI_COST), currentTick: tick() });
-            } catch (err) {
-                await store.dissolve({ gridName: grid, communityId, byDid: founder, tick: tick() });
-                const msg = err instanceof Error ? err.message : 'charge_failed';
-                if (msg === 'insufficient_balance') return reply.code(402).send({ error: 'insufficient_wei', required: FOUND_WEI_COST });
-                return reply.code(400).send({ error: msg });
             }
 
             return reply.code(201).send({ community_id: communityId, wei_paid: FOUND_WEI_COST, status: 'active' });
@@ -105,33 +94,19 @@ export function registerCommunityRoutes(app: FastifyInstance, services: GridServ
             const communityId = req.params.communityId;
             if (!UUID_RE.test(communityId)) return reply.code(400).send({ error: 'invalid_community_id' });
 
+            // P-COMM-05: atomic locked join (community status + existing membership + bios_fee debit + insert + post-commit audit).
             const store = new CommunityStore(pool, audit);
-            const c = await store.getCommunity(grid, communityId);
-            if (!c) return reply.code(404).send({ error: 'unknown_community' });
-            if (c.status !== 'active') return reply.code(409).send({ error: 'community_dissolved' });
-            // P-COMM-01: reject re-join by an already-active member before charging bios_fee or mutating membership.
-            if (await store.isMember(grid, communityId, joiner)) {
-                return reply.code(409).send({ error: 'already_member' });
-            }
-            const membership = (JSON.parse(c.charter_json).membership) as MembershipCriteria;
-
-            if (membership === 'approval_required') {
-                await store.addMember({ gridName: grid, communityId, memberDid: joiner, status: 'pending', tick: tick() });
-                return reply.code(202).send({ status: 'pending', clause: 'approval_required' });
-            }
-            if (typeof membership === 'object' && typeof membership.bios_fee === 'number') {
-                // Bios join fee on the unified ledger: joiner → civic_treasury (Phase 62.5-02).
-                try {
-                    await new NousAccountStore(pool).chargeToTreasury({ gridName: grid, civicDid: joiner, amountWei: BigInt(membership.bios_fee), currentTick: tick() });
-                } catch (err) {
-                    const msg = err instanceof Error ? err.message : 'charge_failed';
-                    if (msg === 'insufficient_balance') return reply.code(402).send({ error: 'insufficient_wei', clause: 'bios_fee', required: membership.bios_fee });
-                    return reply.code(400).send({ error: msg });
+            const outcome = await store.join({ gridName: grid, communityId, memberDid: joiner, tick: tick() });
+            if (!outcome.ok) {
+                if (outcome.code === 402) {
+                    return reply.code(402).send({ error: outcome.error, clause: outcome.clause, required: outcome.required });
                 }
+                return reply.code(outcome.code).send({ error: outcome.error });
             }
-            // 'open' or a paid 'bios_fee' → immediate active membership.
-            await store.addMember({ gridName: grid, communityId, memberDid: joiner, status: 'active', tick: tick() });
-            return reply.code(201).send({ status: 'joined', community_id: communityId });
+            if (outcome.status === 'pending') {
+                return reply.code(202).send({ status: 'pending', clause: outcome.clause });
+            }
+            return reply.code(201).send({ status: 'joined', community_id: outcome.community_id });
         },
     );
 

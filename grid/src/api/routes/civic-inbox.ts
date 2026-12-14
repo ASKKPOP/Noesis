@@ -32,8 +32,8 @@ export async function registerCivicInboxRoutes(
         if (sinceTick !== undefined && (!Number.isFinite(sinceTick) || sinceTick < 0)) {
             return reply.code(400).send({ error: 'invalid_since_param' });
         }
-        const limit = query.limit !== undefined ? Number(query.limit) : undefined;
-        if (limit !== undefined && (!Number.isInteger(limit) || limit < 1 || limit > MAX_INBOX_LIMIT)) {
+        const limit = query.limit !== undefined ? Number(query.limit) : MAX_INBOX_LIMIT;
+        if (!Number.isInteger(limit) || limit < 1 || limit > MAX_INBOX_LIMIT) {
             return reply.code(400).send({ error: 'invalid_limit_param' });
         }
         const { messages, queueDepth } = await svc.listInbox(civicDid, sinceTick, limit);
@@ -56,8 +56,9 @@ export async function registerCivicInboxRoutes(
         if (!civicDid || !CIVIC_DID_RE.test(civicDid) || req.didContext?.tier !== 'civic_member') {
             return reply.code(401).send({ error: 'unauthorized' });
         }
-        const body = req.body as { message_ids?: unknown };
+        const body = (req.body ?? {}) as { message_ids?: unknown };
         if (!Array.isArray(body.message_ids) ||
+            body.message_ids.length > MAX_INBOX_LIMIT ||
             !body.message_ids.every(id => Number.isInteger(id) && (id as number) > 0)) {
             return reply.code(400).send({ error: 'invalid_message_ids' });
         }

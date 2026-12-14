@@ -96,7 +96,7 @@ export function registerPortalNousRegistrationRoutes(app: FastifyInstance, servi
                 return reply.code(403).send({ error: 'founding_nous_operator_only' });
             }
             const sponsorCivic = await civic.getByExistenceDid(grid, humanDid);
-            if (!sponsorCivic || sponsorCivic.status !== 'active') {
+            if (!sponsorCivic || sponsorCivic.status !== 'active' || sponsorCivic.frozen) {
                 return reply.code(403).send({ error: 'civic_did_required' });
             }
             const nousCivic = await civic.getByExistenceDid(grid, nousDid);

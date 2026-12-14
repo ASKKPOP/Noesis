@@ -20,7 +20,7 @@
 import { createHash } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { GridServices } from '../server.js';
-import { PoliceStore, ChargeNotConvictedError, InvestigationNotOpenError, ComplaintNotOpenError, disputeAccused } from '../../police/police-store.js';
+import { PoliceStore, ChargeNotConvictedError, InvestigationNotOpenError, ComplaintNotOpenError, DuplicateAppealError, disputeAccused } from '../../police/police-store.js';
 import { SANCTION_TYPES, type SanctionType } from '../../police/types.js';
 import { CIVIC_DID_RE } from '../../util/id-patterns.js';
 
@@ -228,16 +228,28 @@ export function registerPoliceRoutes(app: FastifyInstance, services: GridService
             const pool = services.pool; const audit = services.audit;
             if (!pool || !audit) return reply.code(503).send({ error: 'police_unavailable' });
             const sanctionId = typeof req.body?.sanction_id === 'string' ? req.body.sanction_id.trim() : '';
-            const grounds = typeof req.body?.grounds === 'string' ? req.body.grounds.trim() : '';
+            const rawGrounds = req.body?.grounds;
             if (!UUID_RE.test(sanctionId)) return reply.code(400).send({ error: 'invalid_sanction_id' });
-            if (!grounds) return reply.code(400).send({ error: 'empty_grounds' });
+            if (typeof rawGrounds !== 'string' || rawGrounds.trim().length === 0) {
+                return reply.code(400).send({ error: 'empty_grounds' });
+            }
+            if (rawGrounds.length > 4000) {
+                return reply.code(400).send({ error: 'grounds_too_long' });
+            }
+            const grounds = rawGrounds.trim();
 
             const store = new PoliceStore(pool, audit);
             const sanction = await store.getSanction(grid, sanctionId);
             if (!sanction) return reply.code(404).send({ error: 'unknown_sanction' });
             if (sanction.accused_civic_did !== caller) return reply.code(403).send({ error: 'not_your_sanction' });
 
-            const appealId = await store.fileAppeal({ gridName: grid, sanctionId, appellantDid: caller, grounds, tick: tick() });
+            let appealId: string;
+            try {
+                appealId = await store.fileAppeal({ gridName: grid, sanctionId, appellantDid: caller, grounds, tick: tick() });
+            } catch (err) {
+                if (err instanceof DuplicateAppealError) return reply.code(409).send({ error: 'duplicate_appeal' });
+                throw err;
+            }
             // D-POL-03: an appeal jury of 7, none from the first jury, decides it.
             const caseId = services.court ? await services.court.openAppeal(appealId, sanction.charge_id) : null;
             return reply.code(201).send({ appeal_id: appealId, status: 'pending', case_id: caseId });

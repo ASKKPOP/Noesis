@@ -28,10 +28,52 @@ function rowToMessage(row: MessageRow): QueuedMessage {
     };
 }
 
-export class MessageQueueStore {
-    constructor(private readonly pool: Pool) {}
+/**
+ * Per-(Pool, gridName, recipientCivicDid) async mutex so concurrent in-process enqueue
+ * bursts serialize cleanly on both real mysql2 pools and mock test pools (P-CIVICMSG-01).
+ */
+const recipientEnqueueLocks = new WeakMap<object, Map<string, Promise<void>>>();
 
-    /** Returns the inserted row id, or null if queue depth cap (T-41-02) hit. */
+async function withRecipientEnqueueLock<T>(
+    pool: Pool,
+    gridName: string,
+    recipientCivicDid: string,
+    fn: () => Promise<T>,
+): Promise<T> {
+    let byKey = recipientEnqueueLocks.get(pool);
+    if (!byKey) {
+        byKey = new Map<string, Promise<void>>();
+        recipientEnqueueLocks.set(pool, byKey);
+    }
+    const key = `${gridName}\0${recipientCivicDid}`;
+    const prev = byKey.get(key) ?? Promise.resolve();
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    const tail = prev.then(() => gate);
+    byKey.set(key, tail);
+    await prev;
+    try {
+        return await fn();
+    } finally {
+        release();
+        if (byKey.get(key) === tail) {
+            byKey.delete(key);
+        }
+    }
+}
+
+export class MessageQueueStore {
+    constructor(
+        private readonly pool: Pool,
+        private readonly maxDepth: number = QUEUE_DEPTH_MAX,
+    ) {}
+
+    /**
+     * Returns the inserted row id, or null if queue depth cap (T-41-02 / P-CIVICMSG-01) hit.
+     * Serializes per (gridName, recipientCivicDid) and, when `pool.getConnection` is available,
+     * locks the recipient's `civic_did_registry` row `FOR UPDATE` inside a transaction so
+     * concurrent multi-worker bursts never exceed `maxDepth`.
+     */
     async enqueue(
         gridName: string,
         recipientCivicDid: string,
@@ -39,16 +81,53 @@ export class MessageQueueStore {
         messageJson: unknown,
         sentAtTick: number,
     ): Promise<number | null> {
-        // T-41-02 mitigation: cap pending depth per recipient at QUEUE_DEPTH_MAX.
-        const depth = await this.depth(gridName, recipientCivicDid);
-        if (depth >= QUEUE_DEPTH_MAX) return null;
-        const [result] = await this.pool.query<ResultSetHeader>(
-            `INSERT INTO civic_message_queue
-                (grid_name, recipient_civic_did, sender_civic_did, message_json, sent_at_tick)
-             VALUES (?, ?, ?, ?, ?)`,
-            [gridName, recipientCivicDid, senderCivicDid, JSON.stringify(messageJson), sentAtTick],
-        );
-        return result.insertId;
+        return withRecipientEnqueueLock(this.pool, gridName, recipientCivicDid, async () => {
+            const hasGetConn = typeof (this.pool as { getConnection?: unknown }).getConnection === 'function';
+            if (hasGetConn) {
+                const conn = await this.pool.getConnection();
+                try {
+                    await conn.beginTransaction();
+                    await conn.query(
+                        `SELECT civic_did FROM civic_did_registry WHERE grid_name = ? AND civic_did = ? FOR UPDATE`,
+                        [gridName, recipientCivicDid],
+                    );
+                    const [rows] = await conn.query<RowDataPacket[]>(
+                        `SELECT COUNT(*) AS n FROM civic_message_queue
+                         WHERE grid_name = ? AND recipient_civic_did = ? AND status='pending'`,
+                        [gridName, recipientCivicDid],
+                    );
+                    const depth = Number(rows[0]?.n ?? 0);
+                    if (depth >= this.maxDepth) {
+                        await conn.rollback();
+                        return null;
+                    }
+                    const [result] = await conn.query<ResultSetHeader>(
+                        `INSERT INTO civic_message_queue
+                            (grid_name, recipient_civic_did, sender_civic_did, message_json, sent_at_tick)
+                         VALUES (?, ?, ?, ?, ?)`,
+                        [gridName, recipientCivicDid, senderCivicDid, JSON.stringify(messageJson), sentAtTick],
+                    );
+                    await conn.commit();
+                    return result.insertId;
+                } catch (err) {
+                    try { await conn.rollback(); } catch { /* preserve original error */ }
+                    throw err;
+                } finally {
+                    conn.release();
+                }
+            }
+
+            // Lightweight mock-pool fallback (serialized via withRecipientEnqueueLock).
+            const depth = await this.depth(gridName, recipientCivicDid);
+            if (depth >= this.maxDepth) return null;
+            const [result] = await this.pool.query<ResultSetHeader>(
+                `INSERT INTO civic_message_queue
+                    (grid_name, recipient_civic_did, sender_civic_did, message_json, sent_at_tick)
+                 VALUES (?, ?, ?, ?, ?)`,
+                [gridName, recipientCivicDid, senderCivicDid, JSON.stringify(messageJson), sentAtTick],
+            );
+            return result.insertId;
+        });
     }
 
     /** Pending message count for the recipient (used by depth-cap + Steward Console). */
