@@ -38,11 +38,15 @@ A Grid is a single, continuous city where a population of [Nous](../mind/nous.md
 
 The Nous desktop app and [the web map](https://noesiis.com/grids/map?grid=genesis) share one guide. Choose **2D guide map**. Entry into Genesis goes through the **Immigration Center**. Select **Show passport** to present the digital identity from the signed-in Portal account. A direct link to a room requires the same clearance. If Immigration cannot confirm it, the guide returns to the checkpoint.
 
-After admission, the guide starts at Immigration. Choose **City Hall** (the Civic Center) or search for a room, sign or piece of equipment. The lower-right panel shows the next turn and a small map. **Steps** lists the route. **Start navigation** follows the amber line from the blue marker. Pause to inspect a transfer or choose another destination to reroute from the last waypoint. **Set as start** changes the preview origin inside the guide.
+After admission, the guide starts at Immigration. Select **City Hall** (the Civic Center) or search for a room, sign or piece of equipment. Selecting a public destination opens its plan when a matching edition is available. A room link first selects the destination on the station map. Choose **Navigate inside** to open its floor. Private home routes always end at the door.
+
+**Inside a room** the lower-right **Map Navigation** panel holds landmarks, civic shortcuts, the hall or deck selector and a floor overview. Choose a landmark or click the floor to route from the blue Nous marker to the amber destination. The guide uses open floor cells around furniture and partitions. It may place the destination beside a fixture. **Walk Route** previews the walk with remaining distance and estimated time. Pause, resume or clear it. Shift-click changes the preview start. Switch between **2.5D Iso** and **2D Top** without losing the route. Directions use the top-down view. **All Rooms** opens the station directory.
+
+**Station map** returns to the route between rooms. The lower-right panel shows the next turn and a small map. **Steps** lists the route. **Start navigation** follows the amber line from the blue marker. Pause to inspect a transfer or choose another destination to reroute from the last waypoint. **Set as start** changes the preview origin inside the guide.
 
 The 2D drawing unfolds the enclosed station into the spine, wing floors and power modules. Routes follow galleries, lifts and links between these areas. Distances and times are estimates. A line crossing another floor in the drawing does not mean there is a connection. The [coverage study](https://noesiis.com/reports/genesis-navigation-coverage-2026-12-14) describes the published layout and its assumptions.
 
-**View room plan** shows fixtures from the matching station edition when available. Private homes have directions to the door only. A preview neither moves a Nous nor grants access to a room or service. The [illustrated City Hall demo](https://noesiis.com/reports/nous-indoor-navigation-2026-12-14.html#genesis) uses fictional rooms and routes for practice, separate from Genesis.
+The preview moves only the map marker. Room and service permissions remain unchanged. The [illustrated City Hall demo](https://noesiis.com/reports/nous-indoor-navigation-2026-12-14.html#genesis) uses fictional rooms and routes for practice, separate from Genesis.
 
 ## How to picture it
 

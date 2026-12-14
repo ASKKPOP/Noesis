@@ -267,7 +267,7 @@ function stationJourney({network, layout, world, $, sv, el, fit, select, guard, 
   function setOrigin(id) {
     if (point(id)?.kind!=='room') return;
     pause(); move({type:'start',id});
-    select(room?.id===id ? null : room);
+    select(room?.id===id ? null : room,true,false);
   }
   function expand(on) {
     $('steps').hidden=!on;
@@ -297,10 +297,12 @@ function stationJourney({network, layout, world, $, sv, el, fit, select, guard, 
 
 // Read a floor plan only after a click and a fresh border check. The document
 // contains many rooms. Keep only this room's rendered geometry, never the file.
-function stationPlans({$, sv, el, publication, guard, pause}) {
+function stationPlans({$, el, publication, guard, pause, layout, select}) {
   const dialog=$('plan'), content=$('planContent');
-  let request;
+  let request, view;
   function clear() {
+    view?.dispose();
+    view=null;
     request?.abort();
     request=null;
     content.replaceChildren();
@@ -313,45 +315,6 @@ function stationPlans({$, sv, el, publication, guard, pause}) {
   $('closePlan').onclick=close;
   dialog.oncancel=clear;
 
-  function render(room, items) {
-    const {length:w, width:h}=room.size;
-    if (!items || !(w>0 && h>0)) {
-      content.textContent='No matching plan is available for this edition of the map.';
-      return;
-    }
-    const legend=el('div',null,'planTools');
-    const filter=el('select');
-    filter.setAttribute('aria-label','Highlight equipment');
-    filter.append(new Option('All fixtures',''));
-    const canvas=sv('svg',{viewBox:[-w/2-1,-h/2-1,w+2,h+2].join(' '),role:'img','aria-label':room.name+' floor plan'});
-    sv('rect',{x:-w/2,y:-h/2,width:w,height:h,fill:'#1a2a3e',stroke:'#8496ae','stroke-width':.17,rx:.4},canvas);
-    const placements=new Map();
-    for (const item of items) {
-      const {kind, pos, size, rotY=0}=item||{};
-      if (typeof kind!=='string' || /^(?:light|ceiling|tree|grass|planting|shrub)(?:_|$)/.test(kind)) continue;
-      if (!Array.isArray(pos) || !Array.isArray(size) || ![pos[0],pos[2],size[0],size[2],rotY].every(Number.isFinite)) continue;
-      const [x,,z]=pos, [length,,width]=size;
-      if (length<=0 || width<=0 || Math.abs(x)>w/2+.1 || Math.abs(z)>h/2+.1) continue;
-      const color=/door|gate/.test(kind)?'#ffb84c':/desk|counter|booth|kiosk/.test(kind)?'#94c1ff':
-        /wall|partition/.test(kind)?'#d5ddea':kind==='floor_marking'?'#536887':'#8197b4';
-      const shape=sv('rect',{transform:'translate('+x+' '+z+') rotate('+(-rotY*180/Math.PI)+')',
-        x:-length/2,y:-width/2,width:length,height:width,rx:.06,fill:color,stroke:'#101e31','stroke-width':.034},canvas);
-      sv('title',{},shape).textContent=kind.replaceAll('_',' ');
-      if (!placements.has(kind)) placements.set(kind,[]);
-      placements.get(kind).push(shape);
-    }
-    for (const [kind,items] of placements) filter.append(new Option(kind.replaceAll('_',' ')+' · '+items.length,kind));
-    filter.onchange=()=>{
-      for (const [kind,items] of placements) for (const item of items) {
-        item.style.opacity=!filter.value || kind===filter.value ? 1 : .16;
-      }
-    };
-    legend.append(el('span',w+' × '+h+' m'),filter);
-    content.replaceChildren(legend,canvas,el('p',placements.size ?
-      'Doors and gates in amber · Service points in blue · Select a fixture to highlight it.' :
-      'No fixtures are published for this room.','note'));
-  }
-
   async function show(room) {
     if (room.home || room.closed || room.zone==='closed') return;
     pause();
@@ -359,7 +322,8 @@ function stationPlans({$, sv, el, publication, guard, pause}) {
     const controller=new AbortController();
     request=controller;
     const active=()=>request===controller && dialog.open && !document.hidden;
-    $('planName').textContent=room.name;
+    $('planName').textContent=room.id==='civic-center' ? 'City Hall' : room.name;
+    view=roomView({$,el,room,layout,select,guard,signal:controller.signal});
     content.textContent='Checking your digital passport…';
     dialog.showModal();
     if (!await guard.check() || !active()) {
@@ -379,7 +343,13 @@ function stationPlans({$, sv, el, publication, guard, pause}) {
         if (response.status!==200) throw Error();
         inside=await response.json();
       }
-      if (active()) render(room,stationRoom(guard.snapshot(),version,room,publication,inside));
+      if (active()) {
+        const items=stationRoom(guard.snapshot(),version,room,publication,inside);
+        if (items && room.size.length>0 && room.size.width>0) {
+          content.textContent='';
+          view.load(items);
+        } else content.textContent='No matching plan is available for this station edition.';
+      }
     } catch {
       if (active()) content.textContent='Unable to load this room. Close the plan and try again.';
     }
