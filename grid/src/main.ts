@@ -55,6 +55,7 @@ import { getEnvironment } from './registry/grid-environments.js';
 import { gridRecordFromConfig } from './registry/grid-record-from-config.js';
 import { deckParcels, gravityPrice, recordPolisOverride, subscribePolisOverrides, genesisBaseParcels, genesisBaseParcelIds, GENESIS_BASE } from './civic/founding-law.js';
 import { ProcurementStore } from './economy/procurement-store.js';
+import { lifetimeTick } from './util/lifetime-tick.js';
 import { randomUUID } from 'node:crypto';
 import { TREASURY_DID } from './api/routes/registry.js';
 import type { GenesisConfig } from './genesis/types.js';
@@ -190,7 +191,8 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
         // `procurement` bills can call ProcurementStore.issueNotice fire-and-forget.
         // Mirrors attachRingExpansion (same late-wire-after-pool pattern). Absent in
         // DB-less contexts; the bridge is a no-op until pool is available (VOTE-05 safe).
-        launcher.governance.attachProcurementBridge({ pool: dbConn.getPool(), audit: chain ?? undefined });
+        // P-LIFETICK-01: a bill's deadline is a lifetime tick; ticksBeforeStart is read after the restore.
+        launcher.governance.attachProcurementBridge({ pool: dbConn.getPool(), audit: chain ?? undefined, ticksBeforeStart: () => ticksBeforeStart });
     }
 
     // Phase 5 (REV-03, D-06, D-07): Construct the ReviewerNous singleton once per Grid.
@@ -343,7 +345,8 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
             if (fresh.length > 0) await parcelStore.insertParcels(fresh);
             const free = genesisBaseParcelIds(gridName).filter((id) => parcelRegistry.isOpenCivicParcel(id));
             if (free.length > 0) {
-                const tick = launcher.clock.currentTick;
+                // P-LIFETICK-01: deadlines are lifetime ticks (the clock restarts from 0 on every boot).
+                const tick = lifetimeTick(ticksBeforeStart, launcher.clock.currentTick);
                 const founded = await new ProcurementStore(presencePool, chain ?? undefined).foundBase({
                     gridName, lawRef: GENESIS_BASE.lawRef, currentTick: tick, deadlineTick: tick + 5_256_000,
                     jobs: free.map((id, i) => ({
@@ -697,6 +700,8 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
         // Phase 41 SLEEP-01: PresenceService + currentTick for presence/inbox/message routes.
         ...(dbConn ? { pool: dbConn.getPool() } : {}),
         ...(presenceService ? { presenceService, currentTick: () => launcher.clock.currentTick } : {}),
+        // P-LIFETICK-01/02: procurement and marketplace store and compare lifetime ticks.
+        lifetimeTick: () => lifetimeTick(ticksBeforeStart, launcher.clock.currentTick),
         // DID Registry stores — read by registry routes (Phase 37) + human civic application (civic.ts).
         ...(civicDidStore ? { civicDidStore } : {}),
         ...(court ? { court } : {}),

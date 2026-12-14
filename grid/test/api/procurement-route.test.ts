@@ -10,6 +10,7 @@
  *     award is a Polis-only act and refuses a member
  */
 import { describe, it, expect, vi } from 'vitest';
+import { createHash } from 'node:crypto';
 import type { Pool, RowDataPacket } from 'mysql2/promise';
 import { buildServer } from '../../src/api/server.js';
 import { WorldClock } from '../../src/clock/ticker.js';
@@ -108,6 +109,10 @@ describe('GET /api/v1/procurement/notices/:noticeId', () => {
         expect(res.statusCode).toBe(200);
         expect(res.json().notice).toMatchObject({ notice_id: 'n1' });
         expect(res.json().bids[0]).toMatchObject({ bid_id: 'b1' });
+        // P-PROCBID-02: the public read shows the bidder only as sha256(bidder_did).
+        expect(res.json().bids[0].bidder_did).toBeUndefined();
+        expect(res.json().bids[0].bidder_did_hash).toBe(createHash('sha256').update('did:civic:noesis:bob').digest('hex'));
+        expect(res.body).not.toContain('did:civic:noesis:bob');
         await app.close();
     });
 
@@ -232,7 +237,18 @@ describe('POST /api/v1/procurement/notices/:noticeId/bids', () => {
     it('a price of zero is a bid: work offered unpaid, as a civic duty (D-MONEY-10)', async () => {
         // Until D-MONEY-10 a zero price was refused as invalid_amount. It now means "I will
         // build this for the Polis for nothing"; the store accepts it for an open notice.
-        const app = makeApp(poolReturning([{ status: 'open', deadline_tick: 100 }]));
+        // The notice row, then no live bid by this bidder (P-PROCBID-02), then the INSERT.
+        const conn = {
+            beginTransaction: vi.fn().mockResolvedValue(undefined),
+            commit: vi.fn().mockResolvedValue(undefined),
+            rollback: vi.fn().mockResolvedValue(undefined),
+            release: vi.fn(),
+            query: vi.fn()
+                .mockResolvedValueOnce([[{ status: 'open', deadline_tick: 100 }], {}])
+                .mockResolvedValue([[], {}]),
+        };
+        const pool = { query: vi.fn().mockResolvedValue([[], {}]), getConnection: vi.fn().mockResolvedValue(conn) } as unknown as Pool;
+        const app = makeApp(pool);
         const token = await makeCivicBearer();
         const res = await app.inject({
             method: 'POST',

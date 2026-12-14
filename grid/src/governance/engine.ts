@@ -39,6 +39,12 @@ export interface ProcurementBridgeDeps {
      * (civic zone kind, unowned, unbuilt). Absent → every bill that names a parcel is skipped.
      */
     isOpenCivicParcel?: (parcelId: string) => boolean;
+    /**
+     * P-LIFETICK-01 (Wave-J2): ticks the Grid ran in every earlier boot. The tally runs on the
+     * boot tick; a notice's deadline and created tick are stored as lifetime ticks (this + the
+     * boot tick), the scale procurement compares them on. Absent → 0 (no earlier boots).
+     */
+    ticksBeforeStart?: () => number;
 }
 
 export class GovernanceEngine {

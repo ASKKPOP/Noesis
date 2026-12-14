@@ -328,6 +328,7 @@ describe('POST /api/v1/market/listing/:id/accept', () => {
                     return [[{
                         bid_id: BID_ID, listing_id: LISTING_ID,
                         listing_seller: ALICE_DID, listing_status: 'active',
+                        listing_expires_at_tick: 1_000_000, // P-MKTACCEPT-01: unexpired listing
                         offer_price_wei: '10000', bidder_civic_did: 'did:civic:noesis:buyer',
                         status: 'pending',
                     }], {}];

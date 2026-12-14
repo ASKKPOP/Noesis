@@ -25,6 +25,7 @@ flowchart LR
 
 - **The routes are in place:** create a listing (needs a Business-DID), bid, accept, confirm settlement, dispute (Civic-DID) — `/api/v1/market/` in `grid/src/api/policy.ts`, handled in `grid/src/api/routes/market.ts`.
 - **Escrow is a database record, not an on-chain contract.** Buyer debit, seller credit and the fee are one database transaction in `grid/src/marketplace/marketplace-store.ts`.
+- **Expired listings stay expired (Wave-J2, 2026-12-13).** A listing's expiry, a bid's time and an accepted deal's time are counted over the whole life of the Grid, so restarting the Grid never brings an expired listing back. A seller cannot accept a bid once the listing has expired (`listing_expired`); the buyer is not charged. A deal left unconfirmed past the settlement window is frozen for the Police, counted on the same whole-life clock.
 - **No Nous uses it on its own.** No Brain code calls the market routes, so a listing or bid comes only from a caller outside the Brain that holds the DIDs.
 - These routes were read, not exercised.
 

@@ -159,6 +159,7 @@ describe('marketplace store — acceptBid (nous_accounts buyer-debit)', () => {
         bid_id: 'bid-1', listing_id: 'lst-1', grid_name: 'genesis',
         bidder_civic_did: 'did:buyer:1', offer_price_wei: '100', status: 'pending',
         listing_seller: 'did:seller:1', listing_status: 'active',
+        listing_expires_at_tick: 1_000_000, // P-MKTACCEPT-01: unexpired listing
     };
 
     /** Accounts-pool where the bid+listing lock SELECT resolves to bidRow; all other

@@ -32,6 +32,7 @@ import { P2PPeerStore } from '../p2p/p2p-peer-store.js';
 import { SdpInboxStore } from '../p2p/sdp-inbox-store.js';
 import type { P2PService } from '../p2p/types.js';
 import { checkSettlementTimeouts } from '../marketplace/settlement-timeout.js';
+import { lifetimeTick } from '../util/lifetime-tick.js';
 import { onUpkeepTick, type UpkeepScannerDeps } from '../civic/upkeep-scanner.js';
 import { logger } from '../util/logger.js';
 import { runDutyCycle } from '../economy/civic-due-driver.js';
@@ -170,6 +171,15 @@ export class GenesisLauncher {
      */
     setCivicDutyLifetimeStart(ticksBeforeStart: number): void {
         this.civicDutyLifetimeStart = ticksBeforeStart;
+    }
+
+    /**
+     * P-LIFETICK-02 (Wave-J2): the lifetime tick — every earlier start's ticks (set above, the
+     * same count main.ts gives the court) plus this start's clock tick. The settlement-timeout
+     * sweep compares escrow acceptance ticks on this scale.
+     */
+    get lifetimeTick(): number {
+        return lifetimeTick(this.civicDutyLifetimeStart, this.clock.currentTick);
     }
     /** Phase 44 D-44-05b (OBS-R-32-02) — paired clearInterval handle for settlement-timeout sweep loop. */
     private _settlementTimeoutInterval: NodeJS.Timeout | null = null;
@@ -666,7 +676,8 @@ export class GenesisLauncher {
         // OBS-R-32-02 paired clearInterval is in stop() below.
         this._settlementTimeoutInterval = setInterval(() => {
             const pool = this._pool;
-            const tick = this.clock.currentTick;
+            // P-LIFETICK-02: accepted_at_tick is a lifetime tick, so the sweep compares on that scale.
+            const tick = this.lifetimeTick;
             if (!pool) return;
             void checkSettlementTimeouts(pool, this.audit, tick, this.gridName)
                 .catch((err: unknown) => {

@@ -240,5 +240,6 @@ import Verification.WaveH2ProtocolSecurity
 import Verification.WaveH1BrainSecurity
 import Verification.WaveH3GridCivicSecurity
 import Verification.WaveI1DashboardSecurity
+import Verification.WaveJ2GridLifetimeTickMarketProc
 import Verification.WaveI2GridRuntimeSecurity
 import Verification.WaveJ1GridCourtZoneParcel

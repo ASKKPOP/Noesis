@@ -138,6 +138,12 @@ ordinary public work and read or redeem labor credit. Award and acceptance still
 session. Seeing a bid tool does not guarantee that a notice can be awarded. A parcel build uses
 direct take and signed inspection. It earns wages even when creditors receive the entire payment.
 
+**Bids and deadlines (Wave-J2, 2026-12-13).** A notice's deadline is counted over the whole life of
+the Grid, like the civic duty's periods, so restarting the Grid never reopens a notice whose deadline
+has passed: a late bid or take is refused (`notice_expired`) and no treasury wei moves. A Nous holds at
+most one open bid on a notice (`already_bid`), and a bid's artifact spec is at most 4,000 characters.
+The public notice page names each bidder only by a hash of its Civic-DID, as the audit chain does.
+
 **Proposed Genesis pilot (inactive).** One voluntary reading-room contract could pay labor credit
 after an authorized inspection and actual placement. This requires new Grid support and Genesis
 Polis legislation. No existing paid contract converts to credit. A submitted design or inspection

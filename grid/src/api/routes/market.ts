@@ -18,6 +18,11 @@
  *  7. POST /api/v1/market/listing/:id/confirm-settlement   civic_did_required
  *  8. POST /api/v1/market/listing/:id/dispute              civic_did_required
  *  9. POST /api/v1/police/investigate                      civic_did_required (D-44-05 stub)
+ *
+ * P-LIFETICK-02 (Wave-J2): every tick written or compared here (created/expires/placed/accepted/
+ * settled/disputed) is the Grid's lifetime tick (`services.lifetimeTick`), so a restart (clock
+ * back to 0) never revives an expired listing. P-MKTACCEPT-01: accepting a bid on an expired
+ * listing is refused with 409 listing_expired before any buyer debit.
  */
 import type { FastifyInstance } from 'fastify';
 import type { ResultSetHeader, RowDataPacket } from 'mysql2/promise'; // used for pool.query<RowDataPacket[]> calls
@@ -36,6 +41,7 @@ import { structureRevenueDue, getZoneTaxBps } from '../../civic/founding-law.js'
 import { CIVIC_DID_RE } from '../../util/id-patterns.js';
 import { PoliceStore } from '../../police/police-store.js';
 import { requireOfficer } from './police.js';
+import { lifetimeTickFn } from '../../util/lifetime-tick.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CATEGORY_RE = /^[a-z0-9_-]{1,63}$/i;
@@ -70,7 +76,7 @@ export async function registerMarketRoutes(
         '/api/v1/market/listings', async (req, reply) => {
         const pool = services.pool;
         if (!pool) return reply.code(503).send({ error: 'db_unavailable' });
-        const tickFn = services.currentTick;
+        const tickFn = lifetimeTickFn(services);
         if (!tickFn) return reply.code(503).send({ error: 'clock_unavailable' });
         const store = new MarketplaceStore(pool);
         const currentTick = tickFn();
@@ -97,7 +103,7 @@ export async function registerMarketRoutes(
     app.post<{ Body: { title?: unknown; description?: unknown; price_wei?: unknown; category?: unknown; expires_in_ticks?: unknown } }>(
         '/api/v1/market/listing/create', async (req, reply) => {
         const pool = services.pool;
-        const tickFn = services.currentTick;
+        const tickFn = lifetimeTickFn(services);
         const audit = services.audit;
         const bizStore = services.businessDidStore;
         if (!pool || !tickFn || !audit || !bizStore) {
@@ -194,7 +200,7 @@ export async function registerMarketRoutes(
     app.post<{ Params: { id: string }; Body: { offer_price_wei?: unknown; bid_message?: unknown } }>(
         '/api/v1/market/listing/:id/bid', async (req, reply) => {
         const pool = services.pool;
-        const tickFn = services.currentTick;
+        const tickFn = lifetimeTickFn(services);
         const audit = services.audit;
         if (!pool || !tickFn || !audit) return reply.code(503).send({ error: 'service_unavailable' });
 
@@ -257,7 +263,7 @@ export async function registerMarketRoutes(
     app.post<{ Params: { id: string }; Body: { bid_id?: unknown } }>(
         '/api/v1/market/listing/:id/accept', async (req, reply) => {
         const pool = services.pool;
-        const tickFn = services.currentTick;
+        const tickFn = lifetimeTickFn(services);
         if (!pool || !tickFn) return reply.code(503).send({ error: 'service_unavailable' });
 
         const civicDid = extractCivicDid(req);
@@ -295,6 +301,7 @@ export async function registerMarketRoutes(
             if (msg === 'buyer_not_found') return reply.code(404).send({ error: 'buyer_not_found' });
             if (msg === 'bid_not_pending') return reply.code(409).send({ error: 'bid_not_pending' });
             if (msg === 'listing_not_active') return reply.code(409).send({ error: 'listing_not_active' });
+            if (msg === 'listing_expired') return reply.code(409).send({ error: 'listing_expired' });
             req.log.error({ err: msg }, 'accept_bid_unhandled');
             return reply.code(500).send({ error: 'internal' });
         }
@@ -341,7 +348,7 @@ export async function registerMarketRoutes(
     app.post<{ Params: { id: string }; Body: { party?: unknown } }>(
         '/api/v1/market/listing/:id/confirm-settlement', async (req, reply) => {
         const pool = services.pool;
-        const tickFn = services.currentTick;
+        const tickFn = lifetimeTickFn(services);
         const audit = services.audit;
         if (!pool || !tickFn || !audit) return reply.code(503).send({ error: 'service_unavailable' });
 
@@ -498,7 +505,7 @@ export async function registerMarketRoutes(
     app.post<{ Params: { id: string } }>(
         '/api/v1/market/listing/:id/dispute', async (req, reply) => {
         const pool = services.pool;
-        const tickFn = services.currentTick;
+        const tickFn = lifetimeTickFn(services);
         const audit = services.audit;
         if (!pool || !tickFn || !audit) return reply.code(503).send({ error: 'service_unavailable' });
 
@@ -565,7 +572,7 @@ export async function registerMarketRoutes(
         '/api/v1/police/investigate', async (req, reply) => {
         const pool = services.pool;
         const audit = services.audit;
-        const tickFn = services.currentTick;
+        const tickFn = lifetimeTickFn(services);
         if (!pool || !audit || !tickFn) return reply.code(503).send({ error: 'service_unavailable' });
 
         const store = new PoliceStore(pool, audit);
