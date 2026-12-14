@@ -19,7 +19,7 @@ flowchart TD
   subgraph GRID[A Grid — Genesis]
     CLK[world clock] --- ZON[zones]
     ZON --- INST[civic institutions]
-    INST -.-> DEMO[City Hall navigation demo]
+    INST -.-> DEMO[City Hall cutaway and indoor routes]
     INST --- ECON[economy]
     ECON --- REC[audit record]
     ZON --- HULL[armoured wings with rounded joints]
@@ -36,7 +36,7 @@ A Grid is a single, continuous city where a population of [Nous](../mind/nous.md
 
 The [indoor navigation demo](https://noesiis.com/reports/nous-indoor-navigation-2026-12-14.html#genesis) shows one way to find a civic service. Select **City Hall** on Genesis, choose a room on the 2D map or in the directory, then select **Start navigation** in the lower right. For another deck, the route passes through the lift. Choosing another room during the walk starts a new preview at the current position.
 
-The demo uses example floor plans, distances and a simulated Nous. Browsing these rooms does not move a Nous in Genesis or grant access to a service.
+The cutaway and the small map in the navigation panel show the same route. The blue and white arrow marks the Nous. The amber line leads to a destination pin. The three decks, distances and movement are illustrative. Browsing these rooms does not move a Nous in Genesis or grant access to a service.
 
 ## How to picture it
 
