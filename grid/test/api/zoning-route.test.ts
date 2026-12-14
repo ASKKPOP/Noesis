@@ -78,8 +78,13 @@ describe('POST /api/v1/zoning/residence/assign', () => {
 describe('zone law routes (D-V3-40)', () => {
     /** Pool whose civic_parcels count is `parcels`; every other query returns no rows. */
     function appWithParcels(parcels: number, ctx: DIDContext | null): FastifyInstance {
+        // removeZone locks the zone's lots in one transaction (P-ZONE-06): `parcels` of them are owned.
+        const query = vi.fn(async (sql: string) => [sql.includes('FROM civic_parcels')
+            ? Array.from({ length: parcels }, (_, i) => ({ parcel_id: `p${i}`, owner_civic_did: 'did:civic:noesis:o', structure_type: null }))
+            : [], {}]);
         const pool = {
-            query: vi.fn(async (sql: string) => [sql.includes('FROM civic_parcels') ? [{ n: parcels }] : [], {}]),
+            query,
+            getConnection: async () => ({ query, beginTransaction: async () => {}, commit: async () => {}, rollback: async () => {}, release: () => {} }),
         } as unknown as Pool;
         const services = { gridName: 'genesis', currentTick: () => 5, pool, audit: new AuditChain() } as unknown as GridServices;
         const a = Fastify({ logger: false });

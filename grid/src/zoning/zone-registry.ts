@@ -7,7 +7,7 @@
  * no rows therefore has exactly the template — nothing is seeded.
  */
 import { createHash } from 'node:crypto';
-import type { Pool, RowDataPacket } from 'mysql2/promise';
+import type { Pool, PoolConnection, RowDataPacket } from 'mysql2/promise';
 import type { AuditChain } from '../audit/chain.js';
 import { appendZoningZoneAmended } from '../audit/append-zoning-zone-amended.js';
 import { appendZoningZoneSetChanged } from '../audit/append-zoning-zone-set-changed.js';
@@ -21,6 +21,12 @@ const sha256Hex = (s: string): string => createHash('sha256').update(s).digest('
 export type ZoneErrorCode =
     | 'unknown_zone' | 'zone_exists' | 'zone_occupied' | 'last_zone'
     | 'invalid_zone_id' | 'invalid_label' | 'invalid_kind' | 'invalid_activities' | 'invalid_tax_modifier';
+
+/** P-ZONE-06 — the zone law's land SQL: lock a zone's lots, then retire only the free ones. */
+export const ZONE_SQL = {
+    lockParcels: 'SELECT parcel_id, owner_civic_did, structure_type FROM civic_parcels WHERE grid_name = ? AND zone_id = ? FOR UPDATE',
+    retireLots: 'DELETE FROM civic_parcels WHERE grid_name = ? AND zone_id = ? AND owner_civic_did IS NULL AND structure_type IS NULL',
+} as const;
 
 export class ZoneError extends Error {
     constructor(readonly code: ZoneErrorCode) { super(code); this.name = 'ZoneError'; }
@@ -145,28 +151,37 @@ export class ZoneRegistry {
         const zone = zones.find((z) => z.zone_id === p.zoneId);
         if (!zone) throw new ZoneError('unknown_zone');
         if (zones.length <= 1) throw new ZoneError('last_zone');
-        if ((await this.count(
-            `SELECT COUNT(*) AS n FROM civic_parcels WHERE grid_name = ? AND zone_id = ?
-               AND (owner_civic_did IS NOT NULL OR structure_type IS NOT NULL)`, [p.gridName, p.zoneId])) > 0) {
-            throw new ZoneError('zone_occupied');
+        // P-ZONE-06: one transaction. Lock every lot of the zone first (a purchase's UPDATE of a
+        // lot waits for this), recheck on the locked rows, and delete only lots that are still
+        // unowned and unbuilt — land a Nous has bought is never deleted.
+        const conn = await this.pool.getConnection();
+        try {
+            await conn.beginTransaction();
+            const [lots] = await conn.query<({ parcel_id: string; owner_civic_did: string | null; structure_type: string | null } & RowDataPacket)[]>(
+                ZONE_SQL.lockParcels, [p.gridName, p.zoneId],
+            );
+            if (lots.some((l) => l.owner_civic_did !== null || l.structure_type !== null)) throw new ZoneError('zone_occupied');
+            // Residences live in the Grid's home zones — the last one cannot go while Nous hold them.
+            if (zone.kind === 'home' && !zones.some((z) => z.kind === 'home' && z.zone_id !== p.zoneId)) {
+                const [r] = await conn.query<({ n: number } & RowDataPacket)[]>(
+                    `SELECT COUNT(*) AS n FROM residence_assignments WHERE grid_name = ?`, [p.gridName],
+                );
+                if (Number(r[0]?.n ?? 0) > 0) throw new ZoneError('zone_occupied');
+            }
+            await conn.query(ZONE_SQL.retireLots, [p.gridName, p.zoneId]);
+            await this.upsert(p.gridName, zone, false, p.tick, conn);
+            await conn.commit();
+        } catch (err) {
+            try { await conn.rollback(); } catch { /* the original error is what matters */ }
+            throw err;
+        } finally {
+            conn.release();
         }
-        // Residences live in the Grid's home zones — the last one cannot go while Nous hold them.
-        if (zone.kind === 'home' && !zones.some((z) => z.kind === 'home' && z.zone_id !== p.zoneId)
-            && (await this.count(`SELECT COUNT(*) AS n FROM residence_assignments WHERE grid_name = ?`, [p.gridName])) > 0) {
-            throw new ZoneError('zone_occupied');
-        }
-        await this.pool.query(`DELETE FROM civic_parcels WHERE grid_name = ? AND zone_id = ?`, [p.gridName, p.zoneId]);
-        await this.upsert(p.gridName, zone, false, p.tick);
         this.emit('removed', p.zoneId, zone.label, p.changedByDid, p.tick);
     }
 
-    private async count(sql: string, params: unknown[]): Promise<number> {
-        const [rows] = await this.pool.query<({ n: number } & RowDataPacket)[]>(sql, params);
-        return Number(rows[0]?.n ?? 0);
-    }
-
-    private async upsert(gridName: string, z: Pick<GridZone, 'zone_id' | 'label' | 'kind' | 'tax_modifier_bps' | 'allowed_activities'>, active: boolean, tick: number): Promise<void> {
-        await this.pool.query(
+    private async upsert(gridName: string, z: Pick<GridZone, 'zone_id' | 'label' | 'kind' | 'tax_modifier_bps' | 'allowed_activities'>, active: boolean, tick: number, db: Pool | PoolConnection = this.pool): Promise<void> {
+        await db.query(
             `INSERT INTO grid_zones (grid_name, zone_id, label, zone_kind, tax_modifier_bps, allowed_activities, active, changed_tick)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?)
              ON DUPLICATE KEY UPDATE label = VALUES(label), zone_kind = VALUES(zone_kind), tax_modifier_bps = VALUES(tax_modifier_bps),

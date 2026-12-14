@@ -34,7 +34,7 @@
 import type { FastifyInstance } from 'fastify';
 import { createHash } from 'node:crypto';
 import type { GridServices } from '../server.js';
-import type { Parcel, StructureType, Visibility } from '../../civic/types.js';
+import type { Parcel, Structure, StructureType, Visibility } from '../../civic/types.js';
 import { isValidFurniture, FURNITURE_CATALOG } from '../../civic/furniture.js';
 import { appendZoningParcelPurchased } from '../../audit/append-zoning-parcel-purchased.js';
 import { appendTreasuryParcelRevenue } from '../../audit/append-treasury-parcel-revenue.js';
@@ -49,7 +49,7 @@ import { crewParcelOf, parcelDutyCredit } from '../../civic/founding-law.js';
 import { appendZoningCoworkSession } from '../../audit/append-zoning-cowork-session.js';
 import { appendSkillBlueprintExecuted } from '../../audit/append-skill-blueprint-executed.js';
 import { isHumanDid, type RoleEdge } from '../../civic/roles.js';
-import type { ParcelRegistry } from '../../civic/parcel-registry.js';
+import { isValidAllowlist, isValidAreaName, normalizeStructureName, type ParcelRegistry } from '../../civic/parcel-registry.js';
 import { postTask, claimTask, completeTask, getAgreement, removeAgreement } from '../../civic/cowork.js';
 import { recordIou, settleIou, allIous, type LedgerDeps, type IouEntry } from '../../civic/credit-ledger.js';
 import { buildFromBlueprint } from '../../civic/blueprint.js';
@@ -57,6 +57,25 @@ import { coBuildStaffOf } from '../../civic/co-build.js';
 import { NousAccountStore } from '../../economy/nous-account-store.js';
 import { debitAccountOnConn, creditTreasuryWeiOnConn } from '../../economy/wei-ops.js';
 import { CIVIC_DID_RE, CIVIC_HUMAN_DID_PREFIX_RE as HUMAN_CIVIC_DID_RE, EXISTENCE_DID_RE, NOUS_EXISTENCE_DID_RE } from '../../util/id-patterns.js';
+
+/**
+ * P-PARCELBOUND-01 — run one parcel's interior writes one at a time (per registry, per parcel),
+ * so two concurrent extensions cannot both build on the same tree and lose one.
+ */
+const parcelWriteTails = new WeakMap<ParcelRegistry, Map<string, Promise<unknown>>>();
+export async function serializeParcelWrite<T>(registry: ParcelRegistry, addr: string, fn: () => Promise<T>): Promise<T> {
+    let tails = parcelWriteTails.get(registry);
+    if (!tails) { tails = new Map(); parcelWriteTails.set(registry, tails); }
+    const prev = tails.get(addr) ?? Promise.resolve();
+    const run = prev.then(fn, fn);
+    const tail = run.then(() => undefined, () => undefined);
+    tails.set(addr, tail);
+    try {
+        return await run;
+    } finally {
+        if (tails.get(addr) === tail) tails.delete(addr);
+    }
+}
 
 /** Clamp a wei balance (bigint) to a Number for the ParcelRegistry affordability check.
  *  Land prices are small integers; only the real chargeToTreasury debit is authoritative,
@@ -243,10 +262,11 @@ export function registerCivicParcelRoutes(app: FastifyInstance, services: GridSe
             const addr = req.params.id;
 
             const body = (req.body ?? {}) as Record<string, unknown>;
-            const name = body['name'];
+            // P-PARCELBOUND-02: 1–120 characters after trimming, no control characters.
+            const name = normalizeStructureName(body['name']);
             const type = body['type'];
             const visibility = body['visibility'];
-            if (typeof name !== 'string' || name.length === 0) {
+            if (name === null) {
                 return reply.code(400).send({ error: 'invalid_name' });
             }
             if (type !== 'home' && type !== 'shop' && type !== 'workshop' && type !== 'venue') {
@@ -273,7 +293,13 @@ export function registerCivicParcelRoutes(app: FastifyInstance, services: GridSe
                 return reply.code(409).send({ error: result.reason });
             }
             const parcel = result.parcel;
-            await store.persistBuild(parcel);
+            try {
+                await store.persistBuild(parcel);
+            } catch (err) {
+                // P-PARCELBOUND-02: a failed write leaves no structure that memory alone knows.
+                parcelRegistry.revertBuild(addr, buyerDid, tick);
+                throw err;
+            }
 
             // Event 84 — owner DID + structure name HASHED (name_hash discipline).
             appendZoningStructureBuilt(services.audit, {
@@ -324,6 +350,7 @@ export function registerCivicParcelRoutes(app: FastifyInstance, services: GridSe
             // ownership / Ousia / the human check / the emitted civic hash stay on buyerDid.
             const skillHolderDid = req.didContext?.operatorDid;
             try {
+                const interiorBefore = parcelRegistry.get(addr)?.structure?.interior;
                 const structure = await buildFromBlueprint(addr, buyerDid, blueprintHash, tick, {
                     registry: parcelRegistry,
                     // Material cost debits the builder's ledger account → civic treasury atomically;
@@ -349,8 +376,14 @@ export function registerCivicParcelRoutes(app: FastifyInstance, services: GridSe
                         appendSkillBlueprintExecuted(services.audit, payload);
                     },
                 });
-                // Persist the mutated interior tree (DB-first then memory, Phase 59 discipline).
-                await store.persistInterior(parcelRegistry.get(addr)!);
+                // Persist the mutated interior tree; a failed write puts memory back
+                // (P-PARCELBOUND-01) so memory never holds furniture the database does not.
+                try {
+                    await store.persistInterior(parcelRegistry.get(addr)!);
+                } catch (persistErr) {
+                    parcelRegistry.applyInterior(addr, interiorBefore);
+                    throw persistErr;
+                }
                 return reply.code(201).send({ built: true, parcel_id: addr, areas: structure.interior?.areas.length ?? 0 });
             } catch (err) {
                 const msg = err instanceof Error ? err.message : 'build_error';
@@ -438,11 +471,14 @@ export function registerCivicParcelRoutes(app: FastifyInstance, services: GridSe
             if (policy !== 'open' && policy !== 'allowlist') {
                 return reply.code(400).send({ error: 'invalid_policy' });
             }
-            const rawAllowlist = body['allowlist'];
-            const allowlist = Array.isArray(rawAllowlist)
-                ? rawAllowlist.filter((d): d is string => typeof d === 'string')
-                : [];
+            // P-PARCELBOUND-02: at most 256 entries, each a Civic-DID.
+            const rawAllowlist = body['allowlist'] ?? [];
+            if (!isValidAllowlist(rawAllowlist)) {
+                return reply.code(400).send({ error: 'invalid_allowlist' });
+            }
+            const allowlist = rawAllowlist;
 
+            const before = parcelRegistry.get(addr);
             const result = parcelRegistry.setEntryPolicy(addr, buyerDid, { policy, allowlist });
             if (!result.ok) {
                 if (result.reason === 'parcel_not_found') {
@@ -453,7 +489,13 @@ export function registerCivicParcelRoutes(app: FastifyInstance, services: GridSe
                 }
                 return reply.code(409).send({ error: result.reason });
             }
-            await store.persistEntryPolicy(result.parcel);
+            try {
+                await store.persistEntryPolicy(result.parcel);
+            } catch (err) {
+                // P-PARCELBOUND-02: a failed write puts memory back as the database still has it.
+                if (before) parcelRegistry.restoreEntryPolicy(addr, before, result.ejected);
+                throw err;
+            }
             // Going private sent out whoever may no longer stay (P-HOME-04): the record says they left.
             const tick = currentTick(services);
             for (const did of result.ejected) {
@@ -485,7 +527,8 @@ export function registerCivicParcelRoutes(app: FastifyInstance, services: GridSe
             const body = (req.body ?? {}) as Record<string, unknown>;
             const area = body['area'];
             const kind = body['kind'];
-            if (typeof area !== 'string' || area.length === 0) {
+            // P-PARCELBOUND-01: 1–64 letters, digits, `_`, space, `.` or `-`.
+            if (!isValidAreaName(area)) {
                 return reply.code(400).send({ error: 'invalid_area' });
             }
             if (typeof kind !== 'string') {
@@ -496,9 +539,23 @@ export function registerCivicParcelRoutes(app: FastifyInstance, services: GridSe
                 return reply.code(422).send({ error: 'invalid_furniture' });
             }
 
-            // Mutate the Grid-side interior tree, then persist DB-first + mirror memory.
-            const structure = parcelRegistry.extendInterior(addr, buyerDid, { area, kind });
-            await store.persistInterior(parcelRegistry.get(addr)!);
+            // P-PARCELBOUND-01: compute the next tree (bounded: 32 areas, 64 objects an area),
+            // persist it DB-first, and only then mirror it into memory — a failed write leaves
+            // memory as the database has it. One write per parcel at a time, so none is lost.
+            let structure: Structure;
+            try {
+                structure = await serializeParcelWrite(parcelRegistry, addr, async () => {
+                    const next = parcelRegistry.previewInterior(addr, buyerDid, [{ area, kind }]);
+                    await store.persistInterior(next);
+                    parcelRegistry.applyInterior(addr, next.structure!.interior);
+                    return next.structure!;
+                });
+            } catch (err) {
+                const msg = err instanceof Error ? err.message : '';
+                if (msg.startsWith('interior_full')) return reply.code(409).send({ error: 'interior_full' });
+                if (msg.startsWith('not_owner')) return reply.code(403).send({ error: 'not_owner' });
+                throw err;
+            }
 
             // EMIT (Wave 3): zoning.interior_extended carries ONLY the closed 4-tuple
             // {object_class, object_kind, parcel_id, tick} — catalog enums, NEVER interior
@@ -757,6 +814,10 @@ export function registerCivicParcelRoutes(app: FastifyInstance, services: GridSe
             //    changes whether the place is public or private (P-HOME-05).
             const parcel = parcelRegistry.get(addr);
             const policyResult = parcelRegistry.admitToAllowlist(addr, invitee);
+            // P-PARCELBOUND-02: a full entry list takes no more invitations.
+            if (!policyResult.ok && policyResult.reason === 'allowlist_full') {
+                return reply.code(409).send({ error: 'allowlist_full' });
+            }
             if (policyResult.ok) await guarded.store.persistEntryPolicy(policyResult.parcel);
             // 2. Mint the durable guest role edge (the social bond beside the allowlist entry).
             // Someone who already holds a role here keeps it: an invitation admits, it does

@@ -33,6 +33,74 @@ import { type Role, type GrantableRole, type RoleEdge, isHumanDid } from './role
 import { advanceSeverance, type SeveranceState } from './severance.js';
 import { registerPlace } from './place-registry.js';
 import type { ShopRegistry } from '../economy/shop-registry.js';
+import { CIVIC_DID_RE } from '../util/id-patterns.js';
+
+/**
+ * P-PARCELBOUND-01/02 — the bounds on what a Nous may write into its land. The interior is
+ * re-persisted whole on every change, and the entry list is one JSON column: without a cap a
+ * single owner could grow either without limit.
+ */
+export const INTERIOR_MAX_AREAS = 32;
+export const INTERIOR_MAX_OBJECTS_PER_AREA = 64;
+/** An area name: 1–64 letters (any script), digits, `_`, space, `.` or `-`; no edge spaces. */
+export const AREA_NAME_RE = /^[\p{L}\p{N}_ .-]{1,64}$/u;
+export const STRUCTURE_NAME_MAX = 120;
+export const ENTRY_ALLOWLIST_MAX = 256;
+/** A DID on an entry list: a Civic-DID (CIVIC_DID_RE) of at most 255 characters (the civic_did column). */
+const ALLOWLIST_DID_MAX = 255;
+
+/** True when `area` is a well-formed interior area name (P-PARCELBOUND-01). */
+export function isValidAreaName(area: unknown): area is string {
+    return typeof area === 'string' && AREA_NAME_RE.test(area) && area.trim() === area;
+}
+
+/**
+ * A structure name as it is stored (P-PARCELBOUND-02): trimmed, 1–120 characters, no control
+ * characters. Returns null for anything else.
+ */
+export function normalizeStructureName(name: unknown): string | null {
+    if (typeof name !== 'string') return null;
+    const t = name.trim();
+    const len = [...t].length;
+    if (len === 0 || len > STRUCTURE_NAME_MAX || /\p{Cc}/u.test(t)) return null;
+    return t;
+}
+
+/** True when `list` is a valid entry list: at most 256 Civic-DIDs (P-PARCELBOUND-02). */
+export function isValidAllowlist(list: unknown): list is string[] {
+    return Array.isArray(list) && list.length <= ENTRY_ALLOWLIST_MAX
+        && list.every((d) => typeof d === 'string' && d.length <= ALLOWLIST_DID_MAX && CIVIC_DID_RE.test(d));
+}
+
+/** One furniture object to place in an area. */
+export interface InteriorItem { area: string; kind: string }
+
+/**
+ * P-PARCELBOUND-01 — the interior after placing `items`, computed without touching `current`.
+ * Throws `invalid_area`, `invalid_furniture` or `interior_full` (more than 32 areas, or more
+ * than 64 objects in one area); a throw leaves nothing changed.
+ */
+export function nextInterior(current: Interior | undefined, structureType: StructureType, items: readonly InteriorItem[]): Interior {
+    const out: Interior = { areas: (current?.areas ?? []).map((a) => ({ name: a.name, objects: a.objects.map((o) => ({ ...o })) })) };
+    for (const item of items) {
+        if (!isValidAreaName(item.area)) throw new Error(`invalid_area: area name must match ${AREA_NAME_RE}`);
+        if (!isValidFurniture(item.kind, structureType)) {
+            throw new Error(`invalid_furniture: ${item.kind} not valid in ${structureType}`);
+        }
+        const entry = FURNITURE_CATALOG[item.kind];
+        let area = out.areas.find((a) => a.name === item.area);
+        if (!area) {
+            if (out.areas.length >= INTERIOR_MAX_AREAS) throw new Error(`interior_full: at most ${INTERIOR_MAX_AREAS} areas`);
+            area = { name: item.area, objects: [] };
+            out.areas.push(area);
+        }
+        if (area.objects.length >= INTERIOR_MAX_OBJECTS_PER_AREA) {
+            throw new Error(`interior_full: at most ${INTERIOR_MAX_OBJECTS_PER_AREA} objects in an area`);
+        }
+        area.objects.push({ kind: entry.kind, class: entry.class });
+    }
+    return out;
+}
 
 export interface SeedZoneInput {
     zoneId: ZoneId;
@@ -112,10 +180,16 @@ export class ParcelRegistry {
         return [...this.zones].filter(([, z]) => z.kind === kind).map(([id]) => id);
     }
 
-    /** Drop a removed zone's land from the read cache (the zone law already deleted the rows). */
+    /**
+     * Drop a removed zone's land from the read cache (the zone law already deleted the rows).
+     * P-ZONE-06: only unowned, unbuilt lots go — the zone law never deletes owned or built land,
+     * so a parcel a Nous holds (or is buying) is never dropped from memory either.
+     */
     dropZone(zoneId: string): void {
         for (const [id, p] of this.parcels) {
-            if (p.zoneId === zoneId) { this.parcels.delete(id); this.presence.delete(id); }
+            if (p.zoneId === zoneId && p.ownerDid === null && p.structure === null) {
+                this.parcels.delete(id); this.presence.delete(id);
+            }
         }
     }
 
@@ -273,6 +347,18 @@ export class ParcelRegistry {
     }
 
     /**
+     * P-PARCELBOUND-02 — undo a build() whose database write failed, so memory never says
+     * `already_built` for a structure the database does not hold. Only the structure built at
+     * `builtAtTick` by this owner is removed.
+     */
+    revertBuild(address: string, ownerDid: string, builtAtTick: number): void {
+        const p = this.parcels.get(address);
+        if (p && p.ownerDid === ownerDid && p.structure !== null && p.structure.builtAtTick === builtAtTick) {
+            p.structure = null;
+        }
+    }
+
+    /**
      * A law's build job finished and passed the crew's inspection (operator 2026-12-01): the
      * parcel gets an open civic hall (`venue`, the type every civic structure has). It stays
      * ownerless — the building is the Polis's, not the worker's. Only free civic land.
@@ -307,6 +393,8 @@ export class ParcelRegistry {
         if (!p) return { ok: false, reason: 'parcel_not_found' };
         if (p.ownerDid !== ownerDid) return { ok: false, reason: 'not_owner' };
         if (p.structure === null) return { ok: false, reason: 'no_structure' };
+        // P-PARCELBOUND-02: the entry list is bounded (the route answers 400 before this).
+        if (policy.allowlist.length > ENTRY_ALLOWLIST_MAX) return { ok: false, reason: 'allowlist_full' };
         p.entryPolicy = { policy: policy.policy, allowlist: [...policy.allowlist] };
         p.structure.visibility = policy.policy === 'open' ? 'open' : 'private';
         const ejected: string[] = [];
@@ -323,15 +411,35 @@ export class ParcelRegistry {
     }
 
     /**
+     * P-PARCELBOUND-02 — undo a setEntryPolicy() whose database write failed: the previous
+     * policy, list and visibility come back, and whoever it sent out is inside again.
+     */
+    restoreEntryPolicy(address: string, before: Pick<Parcel, 'entryPolicy' | 'structure'>, ejected: readonly string[]): void {
+        const p = this.parcels.get(address);
+        if (!p) return;
+        p.entryPolicy = { policy: before.entryPolicy.policy, allowlist: [...before.entryPolicy.allowlist] };
+        if (p.structure && before.structure) p.structure.visibility = before.structure.visibility;
+        if (ejected.length > 0) {
+            const set = this.presence.get(address) ?? new Set<string>();
+            for (const did of ejected) set.add(did);
+            this.presence.set(address, set);
+        }
+    }
+
+    /**
      * Put one DID on a structure's entry list (an invitation). It never changes whether the
      * structure is public or private (P-HOME-05): inviting someone to an open shop leaves it
      * open, and inviting someone to a private home leaves it private.
      */
-    admitToAllowlist(address: string, did: string): ParcelResult<'parcel_not_found' | 'no_structure'> {
+    admitToAllowlist(address: string, did: string): ParcelResult<'parcel_not_found' | 'no_structure' | 'allowlist_full'> {
         const p = this.parcels.get(address);
         if (!p) return { ok: false, reason: 'parcel_not_found' };
         if (p.structure === null) return { ok: false, reason: 'no_structure' };
-        if (!p.entryPolicy.allowlist.includes(did)) p.entryPolicy.allowlist.push(did);
+        if (!p.entryPolicy.allowlist.includes(did)) {
+            // P-PARCELBOUND-02: an invitation never grows the list past its cap.
+            if (p.entryPolicy.allowlist.length >= ENTRY_ALLOWLIST_MAX) return { ok: false, reason: 'allowlist_full' };
+            p.entryPolicy.allowlist.push(did);
+        }
         return { ok: true, parcel: this.clone(p) };
     }
 
@@ -379,19 +487,35 @@ export class ParcelRegistry {
      */
     extendInterior(address: string, ownerDid: string, opts: { area: string; kind: string }): Structure {
         const p = this.ensureOwnedStructure(address, ownerDid);
-        if (!isValidFurniture(opts.kind, p.structure!.type)) {
-            throw new Error(`invalid_furniture: ${opts.kind} not valid in ${p.structure!.type}`);
-        }
-        const entry = FURNITURE_CATALOG[opts.kind];
-        const interior: Interior = p.structure!.interior ?? { areas: [] };
-        let area = interior.areas.find(a => a.name === opts.area);
-        if (!area) {
-            area = { name: opts.area, objects: [] };
-            interior.areas.push(area);
-        }
-        area.objects.push({ kind: entry.kind, class: entry.class });
-        p.structure!.interior = interior;
+        // P-PARCELBOUND-01: computed first; an invalid area, bad furniture or a full interior
+        // throws before anything changes.
+        p.structure!.interior = nextInterior(p.structure!.interior, p.structure!.type, [opts]);
         return this.cloneStructure(p.structure!);
+    }
+
+    /**
+     * P-PARCELBOUND-01 — the parcel as it would be after placing `items`, without changing the
+     * registry: the caller persists this first, then applies it with applyInterior(). Throws
+     * `not_owner` (missing parcel, other owner or no structure), `invalid_area`,
+     * `invalid_furniture` or `interior_full`.
+     */
+    previewInterior(address: string, ownerDid: string, items: readonly InteriorItem[]): Parcel {
+        const p = this.parcels.get(address);
+        if (!p || p.ownerDid !== ownerDid || p.structure === null) {
+            throw new Error(`not_owner: ${ownerDid} has no structure at ${address}`);
+        }
+        const out = this.clone(p);
+        out.structure!.interior = nextInterior(p.structure.interior, p.structure.type, items);
+        return out;
+    }
+
+    /** Set a structure's interior to one already persisted (previewInterior's result, or a rollback). */
+    applyInterior(address: string, interior: Interior | undefined): void {
+        const p = this.parcels.get(address);
+        if (!p || p.structure === null) return;
+        p.structure.interior = interior
+            ? { areas: interior.areas.map((a) => ({ name: a.name, objects: a.objects.map((o) => ({ ...o })) })) }
+            : undefined;
     }
 
     /* ───────────────────── Condition ladder (D-NH-03/05 / D-59-07) ─────────────────────
