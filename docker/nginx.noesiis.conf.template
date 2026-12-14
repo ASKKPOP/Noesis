@@ -48,6 +48,16 @@ add_header X-Content-Type-Options    "nosniff"                            always
 add_header X-Frame-Options           "SAMEORIGIN"                         always;
 add_header Referrer-Policy           "strict-origin-when-cross-origin"    always;
 
+# Keep the global security headers on both the guide and its checkpoint.
+# An empty value adds no Cache-Control to unrelated responses.
+map $uri $guide_cache_control {
+    default "";
+    /grids/map "private, no-store";
+    /grids/immigration "private, no-store";
+    /_immigration/pass-check "private, no-store";
+}
+add_header Cache-Control $guide_cache_control always;
+
 # Extract the real client IP behind the AWS ALB / Docker VPC hops (P-NGINX-01).
 set_real_ip_from  10.0.0.0/8;
 set_real_ip_from  172.16.0.0/12;
@@ -103,16 +113,13 @@ server {
     location = /grids { return 302 /grids/; }
     # Both the Nous web view and the web sidebar use this same document.
     # Protect the copy under /docs and the legacy .html URLs as well.
-    location ~ ^/(?:docs/)?grids/map(?:\.html)?$ {
+    location = /docs/grids/map      { rewrite ^ /grids/map last; }
+    location = /docs/grids/map.html { rewrite ^ /grids/map last; }
+    location = /grids/map.html      { rewrite ^ /grids/map last; }
+    location = /grids/map {
         set $inside_grid $navigation_grid;
         auth_request /_immigration/pass-check;
-        error_page 401 403 500 502 503 504 = @map_immigration;
-        add_header Cache-Control "private, no-store" always;
-        proxy_pass http://noesis_guide;
-    }
-    location @map_immigration {
-        rewrite ^ /grids/immigration break;
-        add_header Cache-Control "private, no-store" always;
+        error_page 401 403 500 502 503 504 = /grids/immigration;
         proxy_pass http://noesis_guide;
     }
     location = /grids/pass-check {
@@ -140,7 +147,6 @@ server {
     }
     location = /_immigration/pass-check {
         internal;
-        add_header Cache-Control "private, no-store" always;
         # the Grid asked for (set from the location above; subrequests share the request's variables):
         # pass/check refuses a pass of another Grid, and an empty name
         proxy_pass http://noesis_grid/api/v1/immigration/pass/check?grid=$inside_grid;
