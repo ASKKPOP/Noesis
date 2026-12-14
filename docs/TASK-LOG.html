@@ -52,6 +52,17 @@
 <body>
 <div class="wrap">
 <section>
+  <h2>13 December 2026 · Direct management and Genesis queue checks</h2>
+  <p>Class A · D-V3-62 · GOPS-01. System home keeps the three queues accessible to an authorized manager at all times. Joined founders can report a priority, an empty queue or an abstention. The pilot cannot approve or execute an administrative change. See <a href="reports/genesis-operator-agents-2026-12-13.html">Genesis on duty</a>.</p>
+  <table><thead><tr><th>Property</th><th>TLC bounds and states</th><th>Lean theorem</th><th>Generated cases × seeds</th><th>Mutation caught</th></tr></thead><tbody>
+    <tr><td>P-GOPS-01</td><td rowspan="4"><code>GenesisDuty.tla</code> · one slot, three founders and an outsider, four queues, two assignments, three minutes. 109,266 generated, 11,442 distinct, depth 8 on both runs. Four assignments and four minutes gave 478,056 generated, 42,870 distinct, depth 13.</td><td><code>GenesisDuty.currentOnce</code></td><td>10,000 × 10</td><td>Replay after acceptance</td></tr>
+    <tr><td>P-GOPS-02</td><td><code>GenesisDuty.coverage</code></td><td>10,000 × 10</td><td>Accepting exactly 180 seconds</td></tr>
+    <tr><td>P-GOPS-03</td><td><code>GenesisDuty.presentOnly</code></td><td>10,000 × 10</td><td>Invalid output became approval</td></tr>
+    <tr><td>P-GOPS-04</td><td><code>GenesisDuty.directAccess</code></td><td>1,000 × 2</td><td>Missing reports hid the links</td></tr>
+  </tbody></table>
+  <p>Seeds 26121311–26121320 cover the two Grid properties together. Seeds 20261213–20261222 exercise Brain selection and 13001–13002 exercise System home. TLC caught a missing owner check and Lean rejected a proof after removing the binding check. Both clean Lean builds passed. These checks cover the decision boundaries. They do not establish model quality, uninterrupted operation, or live participation by all three founders.</p>
+</section>
+<section>
   <h2>13 December 2026 · Genesis operations design</h2>
   <p><a href="reports/genesis-operator-agents-2026-12-13.html">Genesis on duty</a> covers three founding Nous, critical human approvals and local or approved API inference. D-V3-62 records the direction. Class C — no logic changed. V-9 exempts documentation. No founder, credential or workflow changed.</p>
   <table><thead><tr><th>Property</th><th>TLC bounds and states</th><th>Lean theorem</th><th>Cases × seeds</th><th>Mutation</th></tr></thead><tbody>

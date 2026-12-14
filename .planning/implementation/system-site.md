@@ -2,7 +2,7 @@
 canonical: true
 topic: system-site
 status: live
-last_verified: 2026-12-07
+last_verified: 2026-12-13
 owners: [henry, claude]
 ---
 
@@ -23,6 +23,14 @@ owners: [henry, claude]
 | 388 | W3 | EMR shell + UI kit (`dashboard/src/components/system/`), final menu (`dashboard/src/lib/system-nav.ts`), sign-in gate, Home, restyled Portal pages |
 | 403 | W4 | Grid · Genesis pages (`/system/grid/**`); steward app retired; `/console/*` → 301 `/system/grid/*` |
 | 407 | W5 | Settings, Notifications, Support inbox, Releases, Server & backups; `GET /api/v1/operator/ops/status`; `scripts/ops/*` |
+
+## Genesis triage (D-V3-62, GOPS-01)
+
+System home keeps its three direct links through loading, failure, missing counts and zero active checks. The operator-only overview adds `genesis_duty` for Genesis. Its only records are the three founder names, latest check times, priorities and eligibility for the active count. A Grid restart drops these observations. There is no management mode flag.
+
+The Rust Brain’s independent duty loop uses the existing joined Brain bearer. A civic GET on `/api/v1/civic/operations` requests the three counts and clock state. Each eligible founder has one pending check, valid for less than 180 seconds. A POST to the same path consumes the matching check once. Only an available category, an idle result for no demand or a hold can be reported. The signed session, current membership and key binding still apply. The Grid stores no model prose. No business record, permission or broadcast event changes.
+
+The client checks on startup and about once a minute. It respects automatic operation and pause, retries a failed read once on transport errors, 408 or 5xx, and never retries a POST. For multiple categories the primary model receives the role and category names. The process limits inference to once per 15 minutes, with a 15-second timeout. A changed choice set during that interval can result in a hold. Single and empty choices require no inference. The server and System view both age completed checks out of coverage at three minutes.
 
 ## How the gate works
 

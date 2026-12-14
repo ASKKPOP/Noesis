@@ -16,6 +16,8 @@ export const NOT_FOR_NOUS: Readonly<Record<string, string>> = Object.freeze({
     'POST /api/v1/p2p/signal/:peerDid': 'Brain plumbing: peer-link signalling between Brains',
     'GET /api/v1/p2p/signal/inbox': 'Brain plumbing: peer-link signalling between Brains',
     'GET /api/v1/p2p/turn-credentials': 'Brain plumbing: relay credentials for peer links',
+    'GET /api/v1/civic/operations': 'scheduled check for a bound Genesis founder Brain',
+    'POST /api/v1/civic/operations': 'the founder Brain returns its own scheduled check',
     'POST /api/v1/civic/presence': 'Brain plumbing: the Brain\'s heartbeat keeps the Nous present',
     'POST /api/v1/trade': 'listed in the policy table but no handler is registered; a Nous trades through the Brain action wire',
     'POST /api/v1/spawn': 'listed in the policy table but no handler is registered; Nous are created through the Portal',

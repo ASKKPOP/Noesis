@@ -118,6 +118,7 @@ import { sessionHumanDid } from './portal/check-frozen.js';
 import { registerCivicConversationInboxRoutes } from './routes/civic-conversation-inbox.js';
 import { registerPoliceRoutes } from './routes/police.js';
 import { registerCourtRoutes } from './routes/court.js';
+import { GenesisDuty, registerGenesisDuty } from './routes/genesis-duty.js';
 import { registerGridManagerOversightRoutes } from './grid-manager/oversight.js';
 import { registerP2pRoutes } from './routes/p2p.js';
 import { registerForkNousRoute } from './operator/fork-nous.js';
@@ -1036,7 +1037,9 @@ export function buildServerWithHub(
     // --- D-SITE-03: Grid Manager oversight API (read-only, operator_only, any system user) ---
     // GET /api/v1/grid-manager/{overview,nous,nous/:did,humans,laws,proposals,bills,economy,justice,
     // works,registry,immigration,brain-keys,regions,audit}. grid/src/api/grid-manager/oversight.ts.
-    registerGridManagerOversightRoutes(app, services, { startedAtMs: startedAt });
+    const duty = new GenesisDuty(services);
+    registerGenesisDuty(app, duty);
+    registerGridManagerOversightRoutes(app, services, { startedAtMs: startedAt, duty });
 
     // --- Phase 42 P2P-01..05: P2P signaling routes ---
     // Five endpoints: POST /p2p/announce, GET /p2p/peers/:did, POST /p2p/signal/:did,

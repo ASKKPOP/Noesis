@@ -109,7 +109,7 @@ function Frame({ me, children }: { me: Whoami; children: ReactNode }) {
     const closeHelp = useCallback(() => setHelpOpen(false), []);
 
     const { data: overview } = useSystemData<GridOverview>('/api/v1/grid-manager/overview', OVERVIEW_POLL_MS);
-    const counts = overview?.ok ? overview.data.counts : undefined;
+    const counts = overview?.ok ? overview.data?.counts : undefined;
     const { data: settings } = useSystemData<SystemSettingsResponse>('/api/v1/operator/system-settings');
     const notice = settings?.ok ? settings.data.settings.maintenance_notice.trim() : '';
     const contact = settings?.ok ? settings.data.settings.help_contact.trim() : '';

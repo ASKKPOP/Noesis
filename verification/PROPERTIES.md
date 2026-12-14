@@ -7,6 +7,10 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
 
 | ID | Property | TLA+ | Lean | Property test |
 |----|----------|------|------|---------------|
+| P-GOPS-01 | Only a current Genesis founder can report its own check once against a fresh outstanding assignment. | verification/tla/GenesisDuty.tla | verification/lean/Verification/GenesisDuty.lean | grid/test/api/genesis-duty.property.test.ts |
+| P-GOPS-02 | A completed check ages out at 180 seconds. Stale, missing or invalid reports never count as active coverage. | verification/tla/GenesisDuty.tla | verification/lean/Verification/GenesisDuty.lean | grid/test/api/genesis-duty.property.test.ts |
+| P-GOPS-03 | Model output can select only a present queue or a hold. An empty check needs no inference. No response can authorize a management action. | verification/tla/GenesisDuty.tla | verification/lean/Verification/GenesisDuty.lean | brain-rs/server/tests/genesis_duty_properties.rs |
+| P-GOPS-04 | An authorized manager always has direct queue links independent of agent availability, even when the overview is unavailable. | verification/tla/GenesisDuty.tla | verification/lean/Verification/GenesisDuty.lean | dashboard/test/genesis-duty.property.test.tsx |
 | P-DISCAPPLY-01 | Only explicit Apply can consume a valid proposal from the latest reply once. Sending or resetting invalidates it. | verification/tla/DiscussApply.tla | verification/lean/Verification/DiscussApply.lean | apps/nous-mac/Tests/NousMacTests/DiscussApplyTests.swift |
 | P-DISCAPPLY-02 | Wiki creation inserts the whole valid batch of distinct fresh titles or leaves the wiki unchanged. | verification/tla/DiscussApply.tla | verification/lean/Verification/DiscussApply.lean | brain-rs/server/tests/local_properties.rs |
 | P-DISCUSS-01 | Only authorized discussion can call inference. Tools and ordinary chat state stay untouched. | verification/tla/Discussion.tla | verification/lean/Verification/Discussion.lean | brain-rs/server/tests/chat_properties.rs |

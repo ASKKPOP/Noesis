@@ -22,6 +22,8 @@ use crate::brain::Brain;
 use crate::grid_tools::{GridCaller, Request};
 use crate::hooks::BoxFuture;
 
+pub mod genesis_duty;
+
 pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 
 pub fn key_path(data_dir: &Path) -> PathBuf {
@@ -665,6 +667,9 @@ async fn join(g: &crate::env::GridLaunch, settings: &crate::brain::Settings, env
 /// off (`BRAIN_CLOCK_FOLLOW=off`) the clock is still read, for chat, and no tick is delivered.
 pub fn spawn_loops(brain: Arc<Brain>, deliver: bool, say: Arc<dyn Fn(String) + Send + Sync>) {
     let Some(link) = brain.grid.get().cloned() else { return };
+    if deliver {
+        genesis_duty::spawn(&brain, &link, say.clone());
+    }
     let (hb, s1) = (link.clone(), say.clone());
     tokio::spawn(async move {
         loop {

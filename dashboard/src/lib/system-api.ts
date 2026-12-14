@@ -9,6 +9,7 @@
  */
 import { isImmigrationRefusal } from './immigration-refusal';
 import { goSignIn } from './system-redirect';
+import type { Overview } from './grid-oversight';
 
 export type SystemResult<T> =
     | { ok: true; data: T }
@@ -63,14 +64,16 @@ export interface Whoami {
     super_user: boolean;
 }
 
+export interface GenesisDuty {
+    name: 'Sophia' | 'Hermes' | 'Themis';
+    checked_at_ms: number | null;
+    focus: 'registrations' | 'inspections' | 'support' | 'clock' | 'idle' | 'hold' | null;
+    active: boolean;
+}
+
 /** GET /api/v1/grid-manager/overview */
-export interface GridOverview {
-    grid: { name: string; tick: number; epoch: number; paused: boolean; uptime_s: number };
-    counts: {
-        nous: number; humans: number; citizens: number; open_registrations: number;
-        open_inspections: number; open_tickets: number; laws: number; open_bills: number;
-    };
-    as_of_ms: number;
+export interface GridOverview extends Overview {
+    genesis_duty?: GenesisDuty[];
 }
 
 /** GET /api/v1/operator/system-settings */
