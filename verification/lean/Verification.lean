@@ -1,6 +1,9 @@
 import Verification.NousPlanFormat
 import Verification.ReplayTier
 import Verification.NousAutonomy
+import Verification.NousAutomaticDefault
+import Verification.NousDeepReasoning
+import Verification.NousInboundAutonomy
 import Verification.NousWritingPlan
 import Verification.ResearchFindings
 import Verification.NousPeerInvitation
@@ -13,6 +16,8 @@ import Verification.CardMerge
 import Verification.Work
 import Verification.NousProperty
 import Verification.NousWork
+import Verification.NousReportSimulation
+import Verification.NousContinuitySandbox
 import Verification.GridMap
 import Verification.CrewParcels
 import Verification.CrewLayout
@@ -233,4 +238,5 @@ import Verification.WaveG1ProtocolMesh
 import Verification.WaveG2GridAdminWhisper
 import Verification.WaveH2ProtocolSecurity
 import Verification.WaveH1BrainSecurity
+import Verification.WaveH3GridCivicSecurity
 import Verification.WaveI1DashboardSecurity

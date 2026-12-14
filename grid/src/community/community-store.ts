@@ -1,6 +1,10 @@
 /**
- * Phase 49 Communities v3 (Plan 1) — found + join. The sybil cost is charged by the
- * route (nous_accounts debit → civic_treasury credit) BEFORE found(); this store persists + emits.
+ * Phase 49 Communities v3 — found, join, post, dissolve.
+ *
+ * P-COMM-04 & P-COMM-05: `found` (when `chargeLedger` is enabled) and `join` execute their
+ * `nous_accounts` → `civic_treasury` wei movements AND community/membership persistence inside
+ * one serialized MySQL transaction (`FOR UPDATE` + `debitAccountOnConn` + `creditTreasuryWeiOnConn`
+ * + `INSERT` + `commit()`), emitting `community.founded` / `community.joined` strictly AFTER commit.
  * Raw DIDs/charter live in the tables; the audit chain carries only hashes.
  */
 import { randomUUID, createHash } from 'node:crypto';
@@ -10,52 +14,221 @@ import { appendCommunityFounded } from '../audit/append-community-founded.js';
 import { appendCommunityJoined } from '../audit/append-community-joined.js';
 import { appendCommunityPosted } from '../audit/append-community-posted.js';
 import { appendCommunityDissolved } from '../audit/append-community-dissolved.js';
-import type { Charter } from './types.js';
+import { creditTreasuryWeiOnConn, debitAccountOnConn } from '../economy/wei-ops.js';
+import type { Charter, MembershipCriteria } from './types.js';
 
 const sha256Hex = (s: string): string => createHash('sha256').update(s).digest('hex');
 
 export interface CommunityRow {
-    community_id: string; founder_civic_did: string; name: string; charter_json: string; charter_hash: string; status: string; founded_tick: number;
+    community_id: string;
+    founder_civic_did: string;
+    name: string;
+    charter_json: string;
+    charter_hash: string;
+    status: string;
+    founded_tick: number;
+}
+
+export type CommunityJoinResult =
+    | { readonly ok: true; readonly status: 'joined'; readonly community_id: string }
+    | { readonly ok: true; readonly status: 'pending'; readonly clause: 'approval_required' }
+    | { readonly ok: false; readonly code: 404; readonly error: 'unknown_community' }
+    | { readonly ok: false; readonly code: 409; readonly error: 'community_dissolved' | 'already_member' }
+    | { readonly ok: false; readonly code: 402; readonly error: 'insufficient_wei'; readonly clause: 'bios_fee'; readonly required: number }
+    | { readonly ok: false; readonly code: 400; readonly error: string };
+
+/**
+ * Per-Pool async mutex so concurrent in-process `found` / `join` / `dissolve` calls never
+ * interleave transactions on single-connection fake test pools (`makeAccountsPool`) or race
+ * in-process before acquiring MySQL row locks.
+ */
+const communityPoolLocks = new WeakMap<object, Promise<void>>();
+
+async function withCommunityPoolLock<T>(pool: Pool, fn: () => Promise<T>): Promise<T> {
+    const prev = communityPoolLocks.get(pool) ?? Promise.resolve();
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    const tail = prev.then(() => gate);
+    communityPoolLocks.set(pool, tail);
+    await prev;
+    try {
+        return await fn();
+    } finally {
+        release();
+        if (communityPoolLocks.get(pool) === tail) {
+            communityPoolLocks.delete(pool);
+        }
+    }
 }
 
 export class CommunityStore {
     constructor(private readonly pool: Pool, private readonly audit: AuditChain) {}
 
-    /** COMM-01 — found a community + seat the founder + emit community.founded.
-     *  The community row and the founder-member row commit together or not at all
-     *  (one MySQL transaction, matching the IRS disburse idiom) so a mid-way failure
-     *  never leaves an orphan community without its founder. community.founded is
-     *  emitted only after commit — a rolled-back found() emits nothing. */
-    async found(p: { gridName: string; founderDid: string; name: string; purpose: string; charter: Charter; weiPaid: number; tick: number }): Promise<string> {
-        const communityId = randomUUID();
-        const charterJson = JSON.stringify(p.charter);
-        const charterHash = sha256Hex(charterJson);
-        const conn = await this.pool.getConnection();
-        try {
-            await conn.beginTransaction();
-            await conn.query(
-                `INSERT INTO communities
-                   (community_id, grid_name, founder_civic_did, name, purpose, charter_json, charter_hash, wei_paid, status, founded_tick)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', ?)`,
-                [communityId, p.gridName, p.founderDid, p.name.slice(0, 255), p.purpose, charterJson, charterHash, p.weiPaid, p.tick],
-            );
-            await conn.query(
-                `INSERT INTO community_members (grid_name, community_id, member_civic_did, role, status, joined_tick)
-                 VALUES (?, ?, ?, 'founder', 'active', ?)`,
-                [p.gridName, communityId, p.founderDid, p.tick],
-            );
-            await conn.commit();
-        } catch (err) {
-            await conn.rollback();
-            throw err;
-        } finally {
-            conn.release();
-        }
-        appendCommunityFounded(this.audit, {
-            wei_paid: p.weiPaid, charter_hash: charterHash, community_id: communityId,
-            founder_did_hash: sha256Hex(p.founderDid), name_hash: sha256Hex(p.name), tick: p.tick,
+    /**
+     * COMM-01 & P-COMM-04 — found a community + seat the founder + emit `community.founded`.
+     * When `chargeLedger: true` and `weiPaid > 0`, the founder account debit (`FOR UPDATE`) and
+     * civic treasury credit execute inside the SAME transaction as the `communities` and
+     * `community_members` inserts, so a failed debit or mid-tx DB error rolls back completely
+     * with zero unpaid `'active'` visibility and zero premature `community.founded` / `community.dissolved` events.
+     */
+    async found(p: {
+        gridName: string;
+        founderDid: string;
+        name: string;
+        purpose: string;
+        charter: Charter;
+        weiPaid: number;
+        tick: number;
+        chargeLedger?: boolean;
+    }): Promise<string> {
+        return withCommunityPoolLock(this.pool, async () => {
+            const communityId = randomUUID();
+            const charterJson = JSON.stringify(p.charter);
+            const charterHash = sha256Hex(charterJson);
+            const conn = await this.pool.getConnection();
+            try {
+                await conn.beginTransaction();
+                if (p.chargeLedger && p.weiPaid > 0) {
+                    const amountWei = BigInt(p.weiPaid);
+                    await debitAccountOnConn(conn, {
+                        gridName: p.gridName,
+                        civicDid: p.founderDid,
+                        amountWei,
+                        currentTick: p.tick,
+                    });
+                    await creditTreasuryWeiOnConn(conn, {
+                        gridName: p.gridName,
+                        amountWei,
+                        currentTick: p.tick,
+                    });
+                }
+                await conn.query(
+                    `INSERT INTO communities
+                       (community_id, grid_name, founder_civic_did, name, purpose, charter_json, charter_hash, wei_paid, status, founded_tick)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', ?)`,
+                    [communityId, p.gridName, p.founderDid, p.name.slice(0, 255), p.purpose, charterJson, charterHash, p.weiPaid, p.tick],
+                );
+                await conn.query(
+                    `INSERT INTO community_members (grid_name, community_id, member_civic_did, role, status, joined_tick)
+                     VALUES (?, ?, ?, 'founder', 'active', ?)`,
+                    [p.gridName, communityId, p.founderDid, p.tick],
+                );
+                await conn.commit();
+            } catch (err) {
+                try { await conn.rollback(); } catch { /* preserve original error */ }
+                throw err;
+            } finally {
+                conn.release();
+            }
+            appendCommunityFounded(this.audit, {
+                wei_paid: p.weiPaid,
+                charter_hash: charterHash,
+                community_id: communityId,
+                founder_did_hash: sha256Hex(p.founderDid),
+                name_hash: sha256Hex(p.name),
+                tick: p.tick,
+            });
+            return communityId;
         });
-        return communityId;
+    }
+
+    /**
+     * COMM-03 & P-COMM-05 — atomically evaluate charter membership, lock community & membership rows,
+     * charge any `bios_fee` on the unified ledger, insert membership, commit, and emit `community.joined`
+     * strictly post-commit (at most once per active join; never on dissolved communities or re-joins).
+     */
+    async join(p: {
+        gridName: string;
+        communityId: string;
+        memberDid: string;
+        tick: number;
+    }): Promise<CommunityJoinResult> {
+        return withCommunityPoolLock(this.pool, async () => {
+            const conn = await this.pool.getConnection();
+            let pendingOnly = false;
+            let feeAmount = 0;
+            try {
+                await conn.beginTransaction();
+                const [cRows] = await conn.query<(CommunityRow & RowDataPacket)[]>(
+                    `SELECT community_id, founder_civic_did, name, charter_json, charter_hash, status, founded_tick
+                       FROM communities WHERE grid_name = ? AND community_id = ? LIMIT 1 FOR UPDATE`,
+                    [p.gridName, p.communityId],
+                );
+                const c = cRows[0] ?? null;
+                if (!c) {
+                    await conn.rollback();
+                    return { ok: false, code: 404, error: 'unknown_community' };
+                }
+                if (c.status !== 'active') {
+                    await conn.rollback();
+                    return { ok: false, code: 409, error: 'community_dissolved' };
+                }
+                const [mRows] = await conn.query<RowDataPacket[]>(
+                    `SELECT 1 FROM community_members
+                      WHERE grid_name = ? AND community_id = ? AND member_civic_did = ? AND status = 'active'
+                      LIMIT 1 FOR UPDATE`,
+                    [p.gridName, p.communityId, p.memberDid],
+                );
+                if (mRows.length > 0) {
+                    await conn.rollback();
+                    return { ok: false, code: 409, error: 'already_member' };
+                }
+
+                const membership = (JSON.parse(c.charter_json) as { membership: MembershipCriteria }).membership;
+                if (membership === 'approval_required') {
+                    pendingOnly = true;
+                    await conn.query(
+                        `INSERT INTO community_members (grid_name, community_id, member_civic_did, role, status, joined_tick)
+                         VALUES (?, ?, ?, 'member', ?, ?)
+                         ON DUPLICATE KEY UPDATE status = CASE WHEN status = 'active' THEN 'active' ELSE VALUES(status) END`,
+                        [p.gridName, p.communityId, p.memberDid, 'pending', p.tick],
+                    );
+                    await conn.commit();
+                    return { ok: true, status: 'pending', clause: 'approval_required' };
+                }
+
+                if (typeof membership === 'object' && typeof membership.bios_fee === 'number' && membership.bios_fee > 0) {
+                    feeAmount = membership.bios_fee;
+                    const amountWei = BigInt(feeAmount);
+                    await debitAccountOnConn(conn, {
+                        gridName: p.gridName,
+                        civicDid: p.memberDid,
+                        amountWei,
+                        currentTick: p.tick,
+                    });
+                    await creditTreasuryWeiOnConn(conn, {
+                        gridName: p.gridName,
+                        amountWei,
+                        currentTick: p.tick,
+                    });
+                }
+
+                await conn.query(
+                    `INSERT INTO community_members (grid_name, community_id, member_civic_did, role, status, joined_tick)
+                     VALUES (?, ?, ?, 'member', ?, ?)
+                     ON DUPLICATE KEY UPDATE status = CASE WHEN status = 'active' THEN 'active' ELSE VALUES(status) END`,
+                    [p.gridName, p.communityId, p.memberDid, 'active', p.tick],
+                );
+                await conn.commit();
+            } catch (err) {
+                try { await conn.rollback(); } catch { /* preserve original error */ }
+                const msg = err instanceof Error ? err.message : 'charge_failed';
+                if (msg === 'insufficient_balance') {
+                    return { ok: false, code: 402, error: 'insufficient_wei', clause: 'bios_fee', required: feeAmount };
+                }
+                if (pendingOnly) throw err;
+                return { ok: false, code: 400, error: msg };
+            } finally {
+                conn.release();
+            }
+
+            appendCommunityJoined(this.audit, {
+                community_id: p.communityId,
+                member_did_hash: sha256Hex(p.memberDid),
+                tick: p.tick,
+            });
+            return { ok: true, status: 'joined', community_id: p.communityId };
+        });
     }
 
     async getCommunity(gridName: string, communityId: string): Promise<CommunityRow | null> {
@@ -107,13 +280,15 @@ export class CommunityStore {
      *  P-COMM-03: returns true and emits community.dissolved ONLY when affectedRows === 1
      *  (atomic active → dissolved transition), preventing concurrent double-dissolve audit emission. */
     async dissolve(p: { gridName: string; communityId: string; byDid: string; tick: number }): Promise<boolean> {
-        const [res] = await this.pool.query<ResultSetHeader>(
-            `UPDATE communities SET status = 'dissolved' WHERE grid_name = ? AND community_id = ? AND status = 'active'`,
-            [p.gridName, p.communityId],
-        );
-        if (res.affectedRows !== 1) return false;
-        appendCommunityDissolved(this.audit, { community_id: p.communityId, dissolved_by_did_hash: sha256Hex(p.byDid), tick: p.tick });
-        return true;
+        return withCommunityPoolLock(this.pool, async () => {
+            const [res] = await this.pool.query<ResultSetHeader>(
+                `UPDATE communities SET status = 'dissolved' WHERE grid_name = ? AND community_id = ? AND status = 'active'`,
+                [p.gridName, p.communityId],
+            );
+            if (res.affectedRows !== 1) return false;
+            appendCommunityDissolved(this.audit, { community_id: p.communityId, dissolved_by_did_hash: sha256Hex(p.byDid), tick: p.tick });
+            return true;
+        });
     }
 
     async memberCount(gridName: string, communityId: string): Promise<number> {

@@ -89,10 +89,8 @@ pub(crate) struct Change {
     pub decline: Option<String>,
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
+#[cfg(test)]
 pub(crate) struct Order {
-    pub did: String,
     pub revision: u64,
     pub goal: String,
 }
@@ -117,19 +115,52 @@ pub struct Autonomy(Mutex<Connection>);
 
 impl Autonomy {
     pub fn open(dir: Option<&Path>, did: &str) -> Result<Self, String> {
-        let connection = match dir {
+        Self::open_with_default(dir, did, true)
+    }
+
+    pub(crate) fn open_legacy(dir: Option<&Path>, did: &str) -> Result<Self, String> {
+        Self::open_with_default(dir, did, false)
+    }
+
+    fn open_with_default(dir: Option<&Path>, did: &str, automatic: bool) -> Result<Self, String> {
+        let mut connection = Self::connect(dir, did).map_err(|e| e.to_string())?;
+        let tx = connection
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(|e| e.to_string())?;
+        tx.execute_batch("CREATE TABLE IF NOT EXISTS autonomy (
+            id INTEGER PRIMARY KEY CHECK (id = 1), policy TEXT NOT NULL
+        );").map_err(|e| e.to_string())?;
+        let defaults = if automatic { r#"{"mode":"automatic","configured":true}"# } else { "{}" };
+        tx.execute("INSERT OR IGNORE INTO autonomy VALUES (1, ?1)", [defaults])
+            .map_err(|e| e.to_string())?;
+        if automatic {
+            let mut policy = Self::read(&tx).ok_or("Invalid autonomy policy")?;
+            if !policy.configured || policy.mode != Mode::Automatic
+                || policy.order.is_some() || policy.proposal.is_some()
+            {
+                policy.revision = policy.revision.checked_add(1).ok_or("Autonomy revision exhausted")?;
+                policy.configured = true;
+                policy.mode = Mode::Automatic;
+                policy.order = None;
+                policy.proposal = None;
+                tx.execute(
+                    "UPDATE autonomy SET policy = ?1 WHERE id = 1",
+                    [serde_json::to_string(&policy).map_err(|e| e.to_string())?],
+                ).map_err(|e| e.to_string())?;
+            }
+        }
+        tx.commit().map_err(|e| e.to_string())?;
+        Ok(Self(Mutex::new(connection)))
+    }
+
+    fn connect(dir: Option<&Path>, did: &str) -> rusqlite::Result<Connection> {
+        match dir {
             Some(dir) => {
                 let key = format!("{:x}", Sha256::digest(did.as_bytes()));
                 Connection::open(dir.join(format!("autonomy_{key}.db")))
             }
             None => Connection::open_in_memory(),
         }
-        .map_err(|e| e.to_string())?;
-        connection.execute_batch(
-            "CREATE TABLE IF NOT EXISTS autonomy (id INTEGER PRIMARY KEY CHECK (id = 1), policy TEXT NOT NULL);
-             INSERT OR IGNORE INTO autonomy VALUES (1, '{}');",
-        ).map_err(|e| e.to_string())?;
-        Ok(Self(Mutex::new(connection)))
     }
 
     fn read(conn: &Connection) -> Option<Policy> {
@@ -379,6 +410,7 @@ impl Autonomy {
         .is_some()
     }
 
+    #[cfg(test)]
     pub(crate) fn submit_order(&self, cmd: Order) -> bool {
         let goal = cmd.goal.trim();
         if goal.is_empty() || goal.chars().count() > 500 {
@@ -475,8 +507,101 @@ mod tests {
         }
     }
 
+    #[test]
+    fn fresh_automatic_policy_is_persisted_without_a_research_grant() {
+        let dir = tempfile::tempdir().unwrap();
+        let policy = Autonomy::open(Some(dir.path()), "new").unwrap();
+        let state = policy.policy().unwrap();
+        assert!(state.configured);
+        assert_eq!(state.mode, Mode::Automatic);
+        assert_eq!(state.revision, 0);
+        assert_eq!(policy.planning(), Some(0));
+        assert_eq!(state.public_research, None);
+        assert!(policy.change(Change { paused: Some(true), ..change(0) }, 0));
+        drop(policy);
+        let reopened = Autonomy::open(Some(dir.path()), "new").unwrap();
+        assert_eq!(reopened.planning(), None);
+        assert_eq!(reopened.policy().unwrap().revision, 1);
+        assert_eq!(Autonomy::open(Some(dir.path()), "other").unwrap().planning(), Some(0));
+    }
+
+    #[test]
+    fn invalid_or_exhausted_policy_is_preserved_and_never_dispatched() {
+        let dir = tempfile::tempdir().unwrap();
+        let target = "bad";
+        let legacy = Autonomy::open_legacy(Some(dir.path()), target).unwrap();
+        drop(legacy);
+        let db = Autonomy::connect(Some(dir.path()), target).unwrap();
+        for stored in [
+            "{",
+            r#"{"mode":"orders","configured":true,"revision":18446744073709551615}"#,
+        ] {
+            db.execute("UPDATE autonomy SET policy = ?1 WHERE id = 1", [stored]).unwrap();
+            assert!(Autonomy::open(Some(dir.path()), target).is_err());
+            let persisted: String = db.query_row("SELECT policy FROM autonomy WHERE id = 1", [],
+                |row| row.get(0)).unwrap();
+            assert_eq!(persisted, stored);
+        }
+    }
+
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(1000))]
+        // P-NAUTO-09: upgrade is identity-scoped, preserves safety settings and
+        // never carries manual authorization across the policy fence.
+        #[test]
+        fn startup_fences_legacy_manual_work_once(
+            mode in prop_oneof![Just(Mode::Automatic), Just(Mode::Confirm), Just(Mode::Orders)],
+            configured in any::<bool>(),
+            paused in any::<bool>(),
+            revision in 0..u64::MAX,
+            public_research in proptest::option::of(any::<bool>()),
+            public_topic in proptest::option::of("[a-z]{1,24}"),
+            order in proptest::option::of("[a-z]{1,24}"),
+            approved in any::<bool>(),
+        ) {
+            let dir = tempfile::tempdir().unwrap();
+            let identity = "legacy";
+            let legacy = Autonomy::open_legacy(Some(dir.path()), identity).unwrap();
+            let migrate = !configured || mode != Mode::Automatic || order.is_some() || approved;
+            legacy.update(|policy| {
+                *policy = Policy {
+                    mode,
+                    configured,
+                    paused,
+                    revision,
+                    order,
+                    proposal: approved.then(|| Proposal {
+                        id: "old".into(), summary: "manual".into(), issued_tick: 0,
+                        expires_tick: 20, decision: Decision::Approved,
+                    }),
+                    public_research,
+                    public_topic: public_topic.clone(),
+                };
+                Some(())
+            }).unwrap();
+            drop(legacy);
+
+            let expected_revision = revision + u64::from(migrate);
+            for _ in 0..2 {
+                let policy = Autonomy::open(Some(dir.path()), identity).unwrap();
+                let state = policy.policy().unwrap();
+                prop_assert_eq!(state.mode, Mode::Automatic);
+                prop_assert!(state.configured);
+                prop_assert_eq!(state.paused, paused);
+                prop_assert_eq!(state.revision, expected_revision);
+                prop_assert_eq!(state.public_research, public_research);
+                prop_assert_eq!(state.public_topic.as_ref(), public_topic.as_ref());
+                prop_assert!(state.order.is_none());
+                prop_assert!(state.proposal.is_none());
+                prop_assert_eq!(policy.planning(), (!paused).then_some(expected_revision));
+                if migrate {
+                    prop_assert!(!policy.current(revision));
+                    let stale = Change { paused: Some(!paused), ..change(revision) };
+                    prop_assert!(!policy.change(stale, 2));
+                }
+            }
+        }
+
         // P-NAUTO-01: the real SQLite policy gate consumes only an exact live approval
         // and refuses it after a generated change, independent of the previous grant.
         #[test]

@@ -18,6 +18,7 @@
  */
 import type { Pool, RowDataPacket } from 'mysql2/promise';
 import { creditAccountOnConn, debitTreasuryWeiOnConn } from '../economy/wei-ops.js';
+import { normalizeGridConfigNumber } from '../util/grid-config-value.js';
 import { CIVIC_DID_RE } from '../util/id-patterns.js';
 
 const IRS_EVENT_TYPES = [
@@ -59,8 +60,8 @@ export class IrsStore {
             `SELECT config_value FROM grid_config WHERE grid_name = ? AND config_key = 'irs_fee_rate'`,
             [gridName],
         );
-        const rateRaw = rateRows[0]?.config_value ?? '0.02';
-        const current_rate_percent = Number.parseFloat(String(rateRaw)) * 100;
+        const rate = normalizeGridConfigNumber(rateRows[0]?.config_value, 0.02, { min: 0, max: 1 });
+        const current_rate_percent = Number((rate * 100).toFixed(6));
         return {
             balance_wei: String(balanceRows[0]?.balance_wei ?? 0),
             last_updated_tick: Number(balanceRows[0]?.last_updated_tick ?? 0),

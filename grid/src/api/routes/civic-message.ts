@@ -19,7 +19,7 @@ export async function registerCivicMessageRoute(
         if (!sender || !CIVIC_DID_RE.test(sender) || req.didContext?.tier !== 'civic_member') {
             return reply.code(401).send({ error: 'unauthorized' });
         }
-        const body = req.body as { recipient_civic_did?: unknown; message?: unknown };
+        const body = (req.body ?? {}) as { recipient_civic_did?: unknown; message?: unknown };
         const recipient = body.recipient_civic_did;
         if (typeof recipient !== 'string' || !CIVIC_DID_RE.test(recipient)) {
             return reply.code(400).send({ error: 'invalid_recipient_did' });
@@ -30,7 +30,7 @@ export async function registerCivicMessageRoute(
         // `kind: 'direct_message'` rows are written only by NousRunner, after the mute
         // check and the audit record. Accepting one here would let a Brain skip both and
         // name any sender it likes inside the envelope.
-        if ((body.message as { kind?: unknown }).kind === PEER_MESSAGE_KIND) {
+        if (typeof body.message === 'object' && !Array.isArray(body.message) && (body.message as { kind?: unknown }).kind === PEER_MESSAGE_KIND) {
             return reply.code(400).send({ error: 'reserved_kind' });
         }
         const serialized = JSON.stringify(body.message);

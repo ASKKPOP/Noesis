@@ -24,7 +24,6 @@ struct AutonomyPanel: View {
     @State private var commandProblem: String?
     @State private var activeCommand: Task<Void, Never>?
     @State private var epoch = 0
-    @State private var order = ""
     @State private var topic = ""
 
     private var scope: Scope? {
@@ -45,13 +44,9 @@ struct AutonomyPanel: View {
                 if let snapshot {
                     if surface == .settings { settings(snapshot, scope: current) }
                     else if surface == .overview {
-                        LabeledContent("Automation", value: snapshot.effectiveMode?.title ?? "Choose a mode")
+                        LabeledContent("Automation", value: snapshot.automationLabel)
                         if readProblem == nil {
-                            if snapshot.status == "awaiting_approval", snapshot.proposal != nil {
-                                Button("Review pending approval") { app.openRegistration() }.buttonStyle(.link)
-                            } else {
-                                LabeledContent("Status", value: snapshot.statusLabel)
-                            }
+                            LabeledContent("Status", value: snapshot.statusLabel)
                         }
                     } else { activity(snapshot, scope: current) }
                 } else if readProblem == nil {
@@ -81,24 +76,17 @@ struct AutonomyPanel: View {
 
     private func settings(_ snapshot: AutonomySnapshot, scope: Scope) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Picker("Effective automation mode", selection: Binding(get: { snapshot.effectiveMode }, set: { mode in
-                if let mode, mode != snapshot.effectiveMode { send(.mode(mode), snapshot: snapshot, scope: scope) }
-            })) {
-                if !snapshot.configured { Text("Choose a mode").tag(nil as AutonomyMode?) }
-                ForEach(AutonomyMode.allCases) { mode in Text(mode.title).tag(Optional(mode)) }
+            LabeledContent("Automation", value: snapshot.automationLabel)
+            if snapshot.automaticActive {
+                Text("Nous chooses goals and starts permitted work. Pause or resume it in Activity.")
+                    .font(.callout).foregroundStyle(.secondary)
             }
-            .disabled(activeCommand != nil || readProblem != nil)
-            if let mode = snapshot.effectiveMode {
-                Text(mode.explanation).font(.callout).foregroundStyle(.secondary)
-            } else {
-                Text("Choose a mode to enable discretionary work for this Nous.").font(.callout).foregroundStyle(.secondary)
-            }
-            if snapshot.configured, let enabled = snapshot.publicResearch {
+            if snapshot.automaticActive, let enabled = snapshot.publicResearch {
                 Toggle("Allow public research", isOn: Binding(get: { enabled }, set: { value in
                     if value != enabled { send(.publicResearch(value), snapshot: snapshot, scope: scope) }
                 }))
                 .disabled(activeCommand != nil || readProblem != nil)
-                Text("Topics marked public may be sent to a search service. Changing access clears pending orders and approvals.")
+                Text("Topics marked public may be sent to a search service.")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
@@ -106,7 +94,7 @@ struct AutonomyPanel: View {
 
     private func activity(_ snapshot: AutonomySnapshot, scope: Scope) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            LabeledContent("Automation mode", value: snapshot.effectiveMode?.title ?? "Choose a mode")
+            LabeledContent("Automation", value: snapshot.automationLabel)
             LabeledContent("Status", value: readProblem == nil ? snapshot.statusLabel : "Last known · \(snapshot.statusLabel)")
             if let tick = snapshot.tick {
                 LabeledContent("Brain tick", value: tick.formatted())
@@ -172,36 +160,7 @@ struct AutonomyPanel: View {
                     Button("Open Work Cards") { app.pane = .works }
                 }
             }
-            if let proposal = snapshot.proposal, snapshot.status == "awaiting_approval" {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Needs your approval").font(.headline)
-                    Text(proposal.summary)
-                    Text("Expires at tick \(proposal.expiresTick, format: .number.grouping(.never)).")
-                        .font(.caption).foregroundStyle(.secondary)
-                    HStack {
-                        Button("Approve once") { send(.approve(proposal.id), snapshot: snapshot, scope: scope) }
-                        Button("Decline") { send(.decline(proposal.id), snapshot: snapshot, scope: scope) }
-                    }
-                    .disabled(activeCommand != nil || snapshot.paused || readProblem != nil)
-                }
-            }
-            if snapshot.effectiveMode == .orders && snapshot.status == "waiting_for_order" {
-                HStack(alignment: .firstTextBaseline) {
-                    TextField("Order", text: $order, prompt: Text("What should your Nous do?"))
-                    Button("Give order") {
-                        guard let goal = AutonomyChange.orderGoal(order) else { return }
-                        send(.order(goal), snapshot: snapshot, scope: scope)
-                    }
-                    .disabled(AutonomyChange.orderGoal(order) == nil)
-                }
-                .disabled(activeCommand != nil || readProblem != nil)
-                Text("For online research, use Research public: followed by a public topic. To invite a peer, use Ask a Nous to check the Grid clock.")
-                    .font(.caption).foregroundStyle(.secondary)
-                if order.trimmingCharacters(in: .whitespacesAndNewlines).unicodeScalars.count > 500 {
-                    Text("Use at most 500 characters.").font(.caption).foregroundStyle(coral)
-                }
-            }
-            if snapshot.publicResearch == true, let mode = snapshot.effectiveMode, mode != .orders {
+            if snapshot.automaticActive, snapshot.publicResearch == true {
                 if let queued = snapshot.publicTopic {
                     LabeledContent("Public research topic", value: queued)
                 } else {
@@ -216,13 +175,11 @@ struct AutonomyPanel: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
-            if snapshot.configured {
+            if snapshot.automaticActive {
                 Button(snapshot.paused ? "Resume work" : "Pause work") {
                     send(.pause(!snapshot.paused), snapshot: snapshot, scope: scope)
                 }
                 .disabled(activeCommand != nil || readProblem != nil)
-            } else {
-                SettingsLink { Text("Choose an automation mode in Settings") }
             }
             if let history = snapshot.history, !history.isEmpty {
                 DisclosureGroup("Recent autonomous tasks") {
@@ -268,7 +225,6 @@ struct AutonomyPanel: View {
         tasks = []
         readProblem = nil
         commandProblem = nil
-        order = ""
         topic = ""
         guard let current else { return }
 
@@ -321,7 +277,6 @@ struct AutonomyPanel: View {
                 guard !Task.isCancelled, current == scope, epoch == started else { return }
                 self.snapshot = updated
                 fetchedAt = .now
-                if case .order = change { order = "" }
                 if case .publicTopic = change { topic = "" }
             } catch {
                 guard !Task.isCancelled, current == scope, epoch == started else { return }

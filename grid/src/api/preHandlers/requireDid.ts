@@ -4,6 +4,7 @@ import type { FastifyRequest, FastifyReply } from 'fastify';
 import type { DIDContext } from './types.js';
 import type { DidStoreRef, TryDidServices } from './tryDid.js';
 import { tryDid } from './tryDid.js';
+import { HUMAN_DID_RE } from '../../util/id-patterns.js';
 
 /**
  * Phase 41 SLEEP-04 frozen-DID deps — extends TryDidServices with optional
@@ -13,6 +14,8 @@ import { tryDid } from './tryDid.js';
  */
 export interface RequireDidServices extends TryDidServices {
     presenceService?: import('../../civic-presence/presence-service.js').PresenceService;
+    /** P-APPEAL-01: allow a frozen Civic-DID bearer through on POST /api/v1/gov/appeal only. */
+    allowFrozen?: boolean;
 }
 
 export interface RequirePortalSessionServices extends TryDidServices {
@@ -43,8 +46,9 @@ export async function requireDid(
         });
         return null;
     }
-    // Phase 41 T-41-04: frozen Civic-DID gate — 409 before any handler runs.
-    if (services?.presenceService !== undefined) {
+    // Phase 41 T-41-04: frozen Civic-DID gate — 409 before any handler runs
+    // (unless allowFrozen is set for POST /api/v1/gov/appeal per P-APPEAL-01).
+    if (services?.presenceService !== undefined && !services.allowFrozen) {
         const frozen = await services.presenceService.isFrozen(ctx.did);
         if (frozen) {
             await reply.code(409).send({ error: 'civic_did_frozen' });
@@ -81,7 +85,7 @@ export async function requirePortalSession(
     // Frozen humans remain allowed on read-only GET/HEAD, and fail non-GET/HEAD writes (403 human_frozen).
     if (services?.humanSanctionStore) {
         const humanDid = ctx.operatorDid ?? ctx.did;
-        if (humanDid.startsWith('did:noesis:human:')) {
+        if (HUMAN_DID_RE.test(humanDid)) {
             const flags = await services.humanSanctionStore.getFlags(humanDid);
             if (flags) {
                 if (flags.banned === 1) {

@@ -51,7 +51,7 @@ async function seed(): Promise<GridServices> {
     const govStore = new InMemoryGovBillStore(GRID);
     await govStore.insertBill({ bill_id: 'bill-1', author_civic_did: 'did:noesis:civic:a', title: 'Roads', title_hash: 'h', body_text: `${LEAK} body`, body_hash: 'bh', category: 'works', created_at_tick: 3 });
     await govStore.insertBill({ bill_id: 'bill-2', author_civic_did: 'did:noesis:civic:b', title: 'Parks', title_hash: 'h2', body_text: `${LEAK} body`, body_hash: 'bh2', category: 'works', created_at_tick: 4 });
-    await govStore.setBillStatus('bill-1', 'enacted');
+    await govStore.setBillStatus('bill-1', 'in_session');
     await govStore.enactLaw({ law_id: 'law-1', bill_id: 'bill-1', enacted_at_tick: 5, supersedes_law_id: null });
     const govRaw = createInMemoryStore(GRID);
     await govRaw.insertProposal({ proposal_id: 'prop-1', proposer_did: NOUS_A, title_hash: 'th', body_text: `${LEAK} proposal`, quorum_pct: 50, supermajority_pct: 67, deadline_tick: 99, opened_at_tick: 6 });

@@ -30,13 +30,14 @@ pub struct Options {
     pub json_mode: bool,
     pub ollama_schema: Option<Value>,
     pub think: Option<bool>,
+    pub deep_reasoning: bool,
     /// Images for the first user message (chat, D-APP-17); none sends the request as before.
     pub images: Vec<crate::chat_images::Image>,
 }
 
 impl Default for Options {
     fn default() -> Self {
-        Options { temperature: 0.7, max_tokens: 2048, system_prompt: None, stop_sequences: Vec::new(), json_mode: false, ollama_schema: None, think: None, images: Vec::new() }
+        Options { temperature: 0.7, max_tokens: 2048, system_prompt: None, stop_sequences: Vec::new(), json_mode: false, ollama_schema: None, think: None, deep_reasoning: false, images: Vec::new() }
     }
 }
 
@@ -278,17 +279,7 @@ fn ollama_chat_body_with_schema(
     if let Some(n) = num_ctx {
         model_options.push(("num_ctx", Value::Int(n as i64)));
     }
-    let think = options.think.unwrap_or(false);
-    // gpt-oss cannot switch reasoning off; "low" is its floor.
-    let think = if think {
-        Value::Bool(true)
-    } else {
-        match model {
-            Value::Str(name) if name.starts_with("gpt-oss") => s("low"),
-            Value::Str(_) => Value::Bool(false),
-            _ => return Err(Failure::Crash("AttributeError")), // `model.startswith` on a non-string
-        }
-    };
+    let think = ollama_chat_thinking(model, options, schema_supported)?;
     let mut payload = vec![
         ("model", model.clone()),
         ("messages", Value::List(messages)),
@@ -300,6 +291,25 @@ fn ollama_chat_body_with_schema(
         payload.push(("format", format));
     }
     dumps_compact(&obj(payload)).ok_or(Failure::Crash("ValueError"))
+}
+
+fn ollama_chat_thinking(model: &Value, options: &Options, local: bool) -> Outcome<Value> {
+    if options.think == Some(true) {
+        return Ok(Value::Bool(true));
+    }
+    let Value::Str(name) = model else {
+        return Err(Failure::Crash("AttributeError"));
+    };
+    let family = name.split(':').next().unwrap_or(name);
+    if local && options.deep_reasoning && options.json_mode && options.think.is_none() {
+        match family {
+            "qwen3" => return Ok(Value::Bool(true)),
+            "gpt-oss" => return Ok(s("high")),
+            _ => {}
+        }
+    }
+    // gpt-oss cannot switch reasoning off; "low" is its floor.
+    Ok(if name.starts_with("gpt-oss") { s("low") } else { Value::Bool(false) })
 }
 
 fn ollama_status_error(answer: &Answer, url: &str) -> Option<String> {
@@ -1065,6 +1075,34 @@ mod structured_output_tests {
 
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(1000))]
+        // P-NAUTO-10: a deliberate structured turn uses thinking only on known local families.
+        #[test]
+        fn deep_thinking_preserves_the_ollama_format(
+            local in any::<bool>(),
+            deep in any::<bool>(),
+            json_mode in any::<bool>(),
+            explicit in prop::option::of(any::<bool>()),
+            model_index in 0..4usize,
+        ) {
+            let models = ["qwen3:4b", "gpt-oss:20b", "llama3.2", "qwen3:cloud"];
+            let model = s(models[model_index]);
+            let host = url::Url::parse(if local { "http://localhost:11434" } else { "https://example.test" }).unwrap();
+            let schema = obj(vec![("type", s("object"))]);
+            let options = Options { json_mode, ollama_schema: Some(schema.clone()), deep_reasoning: deep, think: explicit, ..Options::default() };
+            let body = ollama_chat_body_with_schema(&model, "Evaluate evidence", &options, None, local_schema_supported(&host, &model)).unwrap();
+            let Some(Value::Object(body)) = noesis_brain::json::parse(&body) else { panic!("invalid request JSON"); };
+            let expected = if explicit == Some(true) || (explicit.is_none() && local && deep && json_mode && model_index == 0) {
+                Value::Bool(true)
+            } else if model_index == 1 {
+                s(if explicit.is_none() && local && deep && json_mode { "high" } else { "low" })
+            } else {
+                Value::Bool(false)
+            };
+            let format = json_mode.then(|| if local && model_index != 3 { schema } else { s("json") });
+            prop_assert_eq!(noesis_brain::json::get(&body, "think"), Some(&expected));
+            prop_assert_eq!(noesis_brain::json::get(&body, "format").cloned(), format);
+        }
+
         // P-NAUTO-08: a local schema augments only a JSON turn that supports it.
         #[test]
         fn schema_is_local_and_opt_in(

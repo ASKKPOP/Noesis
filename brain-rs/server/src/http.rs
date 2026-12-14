@@ -485,10 +485,7 @@ async fn autonomy(brain: &Brain, path: &str, method: Method, request: Request) -
             Err(response) => return response,
         };
         let applied = if order {
-            match serde_json::from_slice::<crate::autonomy::Order>(&body) {
-                Ok(cmd) if cmd.did == brain.did => brain.autonomy.submit_order(cmd),
-                _ => return text(StatusCode::BAD_REQUEST, "Invalid order or Nous identity".into()),
-            }
+            return text(StatusCode::GONE, "Order-only mode has been retired".into());
         } else if topic {
             match serde_json::from_slice::<crate::autonomy::ResearchTopic>(&body) {
                 Ok(cmd) if cmd.did == brain.did => brain.autonomy.submit_research_topic(cmd),
@@ -501,7 +498,14 @@ async fn autonomy(brain: &Brain, path: &str, method: Method, request: Request) -
             }
         } else {
             match serde_json::from_slice::<crate::autonomy::Change>(&body) {
-                Ok(cmd) if cmd.did == brain.did => brain.autonomy.change(cmd, brain.seen_tick()),
+                Ok(cmd) if cmd.did == brain.did => {
+                    if cmd.mode.is_some_and(|mode| mode != crate::autonomy::Mode::Automatic)
+                        || cmd.approve.is_some() || cmd.decline.is_some()
+                    {
+                        return text(StatusCode::CONFLICT, "100% Automatic is the only automation mode".into());
+                    }
+                    brain.autonomy.change(cmd, brain.seen_tick())
+                }
                 _ => return text(StatusCode::BAD_REQUEST, "Invalid change or Nous identity".into()),
             }
         };

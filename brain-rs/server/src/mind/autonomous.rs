@@ -906,7 +906,6 @@ mod grid_tests {
         ));
         let itinerary = "Visit Garden then Gallery";
         assert!(brain.autonomy.submit_order(Order {
-            did: DID.into(),
             revision: 1,
             goal: itinerary.into(),
         }));

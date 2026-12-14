@@ -34,6 +34,7 @@ import {
     GOV_SESSION_ISSUER_DID,
 } from '../../civic-registry/government-session.js';
 import { IrsStore, isPayeeInForce } from '../../irs/irs-store.js';
+import { normalizeGridConfigNumber } from '../../util/grid-config-value.js';
 import { CIVIC_DID_RE } from '../../util/id-patterns.js';
 
 function sha256Hex(input: string): string {
@@ -65,8 +66,8 @@ export async function registerIrsRoutes(
             `SELECT config_value FROM grid_config WHERE grid_name = ? AND config_key = 'irs_fee_rate'`,
             [services.gridName],
         );
-        const rateRaw = rateRows[0]?.config_value ?? '0.02';
-        const currentRatePercent = Number.parseFloat(String(rateRaw)) * 100;
+        const rate = normalizeGridConfigNumber(rateRows[0]?.config_value, 0.02, { min: 0, max: 1 });
+        const currentRatePercent = Number((rate * 100).toFixed(6));
 
         void reply.header('Cache-Control', 'public, max-age=10');
         return reply.code(200).send({

@@ -70,9 +70,15 @@ impl Brain {
 
     /// `_run_peer_inbox_cycle`. A read that fails finds nothing; a row that cannot be handled does
     /// not stop the rest.
-    pub(crate) async fn inbox_cycle(&self, tick: i64, link: Arc<GridLink>) {
+    pub(crate) async fn inbox_cycle(&self, tick: i64, link: Arc<GridLink>, revision: u64) {
+        if !self.autonomy.current(revision) {
+            return;
+        }
         let rows = link.fetch_list(&format!("/api/v1/civic/inbox?limit={PER_CYCLE}"), "messages").await;
         for row in rows.iter().take(PER_CYCLE) {
+            if !self.autonomy.current(revision) {
+                return;
+            }
             let Some(id) = peer_inbox::message_id(row) else { continue };
             let notice = peer_inbox::system_notice(row);
             if !link.claim_message(id).await {
@@ -81,14 +87,24 @@ impl Brain {
             if let Some(notice) = notice {
                 self.note(&format!("The Grid sent me a notice ({}): \"{}\"", notice.kind, notice.text), "", tick);
             } else if let Some(message) = peer_inbox::peer_message(row, &self.did) {
-                self.hear(&message, tick);
+                if let Some(reply) = self.hear(&message, tick) {
+                    let configured = self.autonomy.configured();
+                    if !self.autonomy.current(revision) {
+                        return;
+                    }
+                    if configured {
+                        crate::queue::post_actions(&link.caller(), None, tick, vec![reply]).await;
+                    } else {
+                        self.lock_mind().pending_actions.push(reply);
+                    }
+                }
             }
             // Anything else was claimed and is dropped (P-DM-04).
         }
     }
 
     /// The peer-inbox path of `on_message`.
-    fn hear(&self, message: &PeerMessage, tick: i64) {
+    fn hear(&self, message: &PeerMessage, tick: i64) -> Option<Value> {
         match peer_inbox::heard(&message.text) {
             Heard::Dropped => {}
             Heard::LoreResponse(lore) => self.keep_lore(&lore, &message.sender_did),
@@ -96,8 +112,7 @@ impl Brain {
                 let held = self.with_memory(|conn| store::lore_by_hash(conn, hash).ok().flatten());
                 if let Some((title, content)) = held {
                     let payload = peer_inbox::lore_answer(hash, &title, &content);
-                    // It goes to the Grid with the next tick's actions.
-                    self.lock_mind().pending_actions.push(action("lore_response", &[("recipient_did", &message.sender_did), ("payload", &payload)]));
+                    return Some(action("lore_response", &[("recipient_did", &message.sender_did), ("payload", &payload)]));
                 }
             }
             Heard::Word => {
@@ -106,6 +121,7 @@ impl Brain {
                 self.note(&format!("{} wrote to me privately: \"{said}\"", message.sender_name), &message.sender_did, tick);
             }
         }
+        None
     }
 
     fn keep_lore(&self, lore: &Lore, contributor: &str) {

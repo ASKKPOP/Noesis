@@ -14,7 +14,7 @@ import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import type { GridServices } from '../server.js';
 import { COOKIE_NAME, verifySession } from '../portal/auth.js';
 import { ConversationStore } from '../../economy/conversation-store.js';
-import { NOESIS_DID_WITH_COLONS_RE as NOUS_DID_RE } from '../../util/id-patterns.js';
+import { HUMAN_DID_RE, NOESIS_DID_WITH_COLONS_RE as NOUS_DID_RE } from '../../util/id-patterns.js';
 
 /** Resolve the human DID from the Portal session cookie, or send 401 and return null. */
 async function humanFromSession(req: FastifyRequest, reply: FastifyReply): Promise<string | null> {
@@ -23,7 +23,7 @@ async function humanFromSession(req: FastifyRequest, reply: FastifyReply): Promi
     try {
         const { payload } = await verifySession(token);
         const did = payload['did'];
-        if (typeof did !== 'string' || !did.startsWith('did:noesis:')) { await reply.code(401).send({ error: 'invalid_token' }); return null; }
+        if (typeof did !== 'string' || !HUMAN_DID_RE.test(did)) { await reply.code(401).send({ error: 'invalid_token' }); return null; }
         return did;
     } catch { await reply.code(401).send({ error: 'invalid_token' }); return null; }
 }

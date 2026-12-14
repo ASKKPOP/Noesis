@@ -101,6 +101,7 @@ describe('a Nous that has not met its duty', () => {
             'POST /api/v1/brain/token/register-pq',
             'POST /api/v1/civic/dues/:dueId/pay',
             'POST /api/v1/civic/parcels/:id/give-to-polis',
+            'POST /api/v1/gov/appeal',
             'POST /api/v1/procurement/notices/:noticeId/bids',
         ]);
     });

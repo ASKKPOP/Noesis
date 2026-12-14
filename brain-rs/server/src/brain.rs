@@ -387,8 +387,21 @@ impl Brain {
         Brain::open_with(settings, None)
     }
 
-    /// `open`, on a Grid: the models are the Grid's choice (`grid_tier_models`).
+    /// Start an installed Nous with its durable Automatic policy.
+    pub fn open_automatic(settings: &Settings) -> Result<Brain, String> {
+        Self::open_with_policy(settings, None, crate::autonomy::Autonomy::open)
+    }
+
+    /// Opens a Brain for legacy parity and replay fixtures with optional Grid model tiers.
     pub fn open_with(settings: &Settings, grid_tiers: Option<&[Value; 3]>) -> Result<Brain, String> {
+        Self::open_with_policy(settings, grid_tiers, crate::autonomy::Autonomy::open_legacy)
+    }
+
+    fn open_with_policy(
+        settings: &Settings,
+        grid_tiers: Option<&[Value; 3]>,
+        open_policy: fn(Option<&Path>, &str) -> Result<crate::autonomy::Autonomy, String>,
+    ) -> Result<Brain, String> {
         let nous = spawn(&settings.yaml)?;
         let config = parse_yaml(&settings.yaml)?;
         let bridge = BridgeGate::from_config(json::get(&config, "bridge"))?;
@@ -401,7 +414,7 @@ impl Brain {
         let ledger = store::open_ledger(settings.data_dir.as_deref(), &settings.did).map_err(|Fault(e)| e)?;
         Brain::init_autonomous_tasks(&ledger).map_err(|e| e.to_string())?;
         Ok(Brain {
-            autonomy: crate::autonomy::Autonomy::open(settings.data_dir.as_deref(), &settings.did)?,
+            autonomy: open_policy(settings.data_dir.as_deref(), &settings.did)?,
             thymos: Mutex::new(nous.thymos.clone()),
             telos: Mutex::new(nous.telos.clone()),
             mind: Mutex::new(Mind { aisthesis, ..Mind::default() }),
