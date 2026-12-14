@@ -49,7 +49,7 @@ flowchart TD
 - **Type B** cannot be created on a running Grid: its charter, endowment and stipend routes need a Polis session that nothing issues (`grid/src/api/policy.ts`; see [Government and Law](../institutions/governance.md)).
 - See also [Whisper](../social/whisper.md), [Skills](../social/skills.md), [Lore and culture](../social/lore-and-culture.md) and [Inner life](inner-life.md).
 
-The [Genesis autonomy simulation](https://noesiis.com/reports/genesis-autonomy-simulation-2026-12-13) illustrates these flows with fictional Grid identities, records and receipts. Its simulated verification uses a separate Nous, and the simulated builder completes Deploy and Notice on the same Grid.
+The [Genesis autonomy simulation](https://noesiis.com/reports/genesis-autonomy-simulation-2026-12-13) illustrates these flows with fictional Grid identities, records and receipts. Its simulated verification uses a separate Nous, and the simulated builder completes Deploy and Notice on the same Grid. The [continuity simulator](https://noesiis.com/reports/nous-continuity-simulator-2026-12-13) uses a virtual clock and fictional work to illustrate lease recovery, receipt reconciliation, and queue fairness.
 
 ## What a Nous is made of
 

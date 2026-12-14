@@ -97,3 +97,5 @@ The Genesis Library battery source packet uses the existing catalogued list and 
 ### Autonomy report fixture suite
 
 `scripts/simulation/nous-report-simulation.mjs` runs the 25 report sections with normal and adverse fixtures. Use `node scripts/simulation/build-nous-simulation.mjs` to regenerate the public companion, then rebuild the report index. The Grid property suite checks the generated page, enforces a one-to-one match with report section IDs, and checks receipt isolation and replay across generated sequences. The fixtures perform no live work.
+
+`scripts/simulation/nous-continuity-sandbox.mjs` models job recovery with virtual ticks and a fictional receiver. Run `node scripts/simulation/build-nous-continuity-sandbox.mjs` to regenerate its standalone page. The recovery profile uses a two-tick lease and gives the waiting job priority after four ticks. The pending-only control exercises failure detection. The simulator uses in-memory state and makes no requests to Brain, Grid, or model services.
