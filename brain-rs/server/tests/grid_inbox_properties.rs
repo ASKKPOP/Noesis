@@ -26,6 +26,7 @@ use proptest::prelude::*;
 use proptest::test_runner::{Config, RngAlgorithm, TestRng, TestRunner};
 use rusqlite::Connection;
 use serde_json::{json, Value as J};
+use tokio::sync::Notify;
 use tower::ServiceExt;
 
 const DID: &str = "did:noesis:nous:kai";
@@ -92,6 +93,12 @@ enum Claim {
 }
 
 #[derive(Default)]
+struct ReadGate {
+    arrived: Notify,
+    release: Notify,
+}
+
+#[derive(Default)]
 struct World {
     rows: Vec<(i64, Kind)>,
     delivered: BTreeSet<i64>,
@@ -105,6 +112,7 @@ struct World {
     /// hold the same list.
     gather: usize,
     reads: usize,
+    read_gate: Option<Arc<ReadGate>>,
 }
 
 fn row(id: i64, kind: Kind) -> J {
@@ -123,12 +131,16 @@ async fn serve(State(world): State<Arc<Mutex<World>>>, request: Request) -> Resp
     let body = body.collect().await.unwrap().to_bytes();
     let (status, text) = match (parts.method.as_str(), parts.uri.path()) {
         ("GET", "/api/v1/civic/inbox") => {
-            let list = {
+            let (list, gate) = {
                 let mut w = world.lock().unwrap();
                 w.reads += 1;
                 let rows: Vec<J> = w.rows.iter().filter(|(id, _)| !w.delivered.contains(id)).take(10).map(|(id, k)| row(*id, *k)).collect();
-                json!({"messages": rows}).to_string()
+                (json!({"messages": rows}).to_string(), w.read_gate.take())
             };
+            if let Some(gate) = gate {
+                gate.arrived.notify_one();
+                gate.release.notified().await;
+            }
             for _ in 0..2_000 {
                 let ready = {
                     let w = world.lock().unwrap();
@@ -327,8 +339,9 @@ async fn set_pause(brain: &Arc<Brain>, revision: u64, paused: bool) {
 #[tokio::test]
 async fn p_nauto_11_inbox_claim_waits_for_a_fresh_active_revision() {
     let tmp = tempfile::tempdir().unwrap();
+    let gate = Arc::new(ReadGate::default());
     let world = Arc::new(Mutex::new(World {
-        rows: vec![(1, Kind::Word), (2, Kind::Notice)], gather: 2, ..World::default()
+        rows: vec![(1, Kind::Word), (2, Kind::Notice)], read_gate: Some(gate.clone()), ..World::default()
     }));
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}", listener.local_addr().unwrap());
@@ -336,13 +349,9 @@ async fn p_nauto_11_inbox_claim_waits_for_a_fresh_active_revision() {
     let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
     let brain = open(tmp.path(), &url);
     brain.tick(1).await;
-    tokio::time::timeout(Duration::from_secs(4), async {
-        while world.lock().unwrap().reads == 0 {
-            tokio::time::sleep(Duration::from_millis(1)).await;
-        }
-    }).await.unwrap();
+    tokio::time::timeout(Duration::from_secs(5), gate.arrived.notified()).await.unwrap();
     set_pause(&brain, 0, true).await;
-    world.lock().unwrap().gather = 0;
+    gate.release.notify_one();
     brain.settle().await;
     assert!(world.lock().unwrap().taken.is_empty());
     assert!(memories(tmp.path()).is_empty());
