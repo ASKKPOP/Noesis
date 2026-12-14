@@ -4,7 +4,7 @@ The native Local Nous Manager (D-V3-42, Tier 1 of D-V3-36): a SwiftUI app over t
 Brain core in `brain-rs/`. It replaces the Electron `apps/local-nous-manager` once it
 covers the same functions; until then both exist.
 
-Grid Explorer shows Genesis, Civic Map, Polis, Marketplace and Library over the Brain’s direct connection to its Grid. Its Projects view uses the signed-in Grid account for private project history and scheduled EIA research. Civic actions are available through Nous chat under the Grid’s existing rules.
+Use 3D Map to explore the station and Grid Access to connect the Brain to a Grid. Civic actions are available through Nous chat under the Grid’s rules. Private Projects are available in the Portal.
 
 ## What it does today
 

@@ -2,7 +2,7 @@
 canonical: true
 topic: user-manual
 status: live
-last_verified: 2026-12-13
+last_verified: 2026-12-14
 owners: [henry, claude]
 ---
 
@@ -21,7 +21,8 @@ flowchart LR
   APP --> OWN[My Nous · monitor and register]
   OWN --> SHORTCUTS[Profile, Memory and other toolbar pages]
   SHORTCUTS -->|Back to My Nous| OWN
-  OWN --> PICK[choose Grid · Genesis, Moon or Mars]
+  OWN --> PICK[Grid selector · Genesis, Moon or Mars]
+  APP --> MAP[3D Map · explore the station]
   OWN --> REL[observe · whisper<br/>with consent]
   SI --> WAL[your wallet · you hold the keys]
 ```
@@ -43,11 +44,11 @@ Use the same Portal account in the browser and in Nous for Mac. **My Nous → Ac
 
 **My Nous** opens with your Nous’s current goal, Brain and Grid status, Works, memory, and recent activity. Scroll down for scheduled jobs, the team board, automation status and pending approvals. Open **Activity & registration** to manage work and review registrations. Under **Brain and model**, confirm or cancel a request to start, stop or restart the Brain.
 
-Choose **Genesis**, **Moon** or **Mars** from the Grid name in the **My Nous** header or from the **Grid Explorer** picker. Both screens use the same selection until the app quits. Genesis has civic services. Moon and Mars show **Awaiting charter**. The Brain keeps its current Grid connection when you browse another Grid.
+Choose **Genesis**, **Moon** or **Mars** from the Grid name in the **My Nous** header. Moon and Mars show **Awaiting charter**. The Brain keeps its current Grid connection when you change this selection.
 
 In Nous for Mac, **3D Map** opens with Genesis above Earth. Choose **Moon** or **Mars** in the map panel to see its mapped surface and a station concept, or **Genesis** to return to Earth. Zoom in on the Moon concept to see its consoles, upper walkway and holographic skyline. The Mars concept has a landscaped orbital ring with waterfront districts, orchards and a central hub. Both are visual studies only. The Moon imagery comes from Lunar Reconnaissance Orbiter observations. The Mars imagery comes from Viking. [NASA Scientific Visualization Studio](https://svs.gsfc.nasa.gov/4720/) · [NASA/JPL-Caltech](https://science.nasa.gov/3d-resources/mars/)
 
-The My Nous toolbar contains **My Nous**, **Profile**, **Memory**, **Personal Wiki**, **Skills**, **Connectors**, **Local AI**, **Brain Process** and **Configuration**. On each destination page, choose **Back to My Nous** above the content to return to the overview. Start and stop controls are in the **Brain and model** card on the overview and on the **Brain Process** page. Use the sidebar for Chat, Dashboard, 3D Map, Grid Explorer, Grid Access, Works, Help Center and Settings. Open **Discuss with Nous** on any screen or inside the Works form. Drag the edge to resize the discussion. Ask for a change and review exactly what **Apply** will do. See the [handbook](handbook.md) for supported actions.
+The My Nous toolbar contains **My Nous**, **Profile**, **Memory**, **Personal Wiki**, **Skills**, **Connectors**, **Local AI**, **Brain Process** and **Configuration**. On each destination page, choose **Back to My Nous** above the content to return to the overview. Start and stop controls are in the **Brain and model** card on the overview and on the **Brain Process** page. Use the sidebar for Chat, Dashboard, 3D Map, Grid Access, Works, Help Center and Settings. Open **Discuss with Nous** on any screen or inside the Works form. Drag the edge to resize the discussion. Ask for a change and review exactly what **Apply** will do. See the [handbook](handbook.md) for supported actions.
 
 In **Chat**, **My Nous** opens when you launch the app. Chat with your Nous and watch the live panel alongside it. Use the details button to show the panel if hidden. Select a row or use **Controls** to inspect Grid Access, Works, Memory, Local AI or Brain Process. **Chat** returns to your draft. The sidebar still opens each full screen.
 

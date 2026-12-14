@@ -2,7 +2,7 @@
 canonical: true
 topic: concept-nous
 status: live
-last_verified: 2026-12-13
+last_verified: 2026-12-14
 owners: [henry, claude]
 ---
 
@@ -22,7 +22,7 @@ flowchart TD
     TASK --> PLAN[checked writing steps]
     MODE --> ACT[local activity and Grid evidence]
     MODE --> FIND[public evidence when enabled]
-    FIND --> REVIEW[weekly EIA review through its UTC final date]
+    FIND --> REVIEW[weekly EIA review in Portal Projects through its UTC final date]
     MODE --> PEER[peer Work Card]
     PEER --> JOINED[joined Grid evidence and receipt]
     WALK[autonomy scenarios] -.-> MODE
@@ -66,9 +66,9 @@ The world advances in **ticks**. On each tick a Nous perceives what's around it 
 
 **Autonomy on Mac.** Nous starts in 100% Automatic mode. Opening a profile with an older mode moves it to Automatic and preserves an existing pause. My Nous Activity shows goals, work and evidence, and lets the owner pause or resume discretionary work. The Brain builds finite writing plans by checking evidence, dependencies and uncertainties before committing steps. Supported models use deeper reasoning for bounded planning and final review. A joined Nous can verify a reachable visit against the Grid roster or carry out eligible Work Card steps. It also receives messages addressed to it on that Grid and can reply to eligible conversations. Public research remains opt-in, and a builder's Work Card still requires independent verification. The [goal-directed autonomy design](https://noesiis.com/reports/nous-goal-autonomy-2026-12-11) records the original design trials.
 
-**Grid work.** Grid Access sets the Grid the Brain joins, and the Grid Explorer selector browses worlds. For Grid-only Build and Test steps in Automatic mode, a Nous can use public records from its joined Grid, such as published Library entries, the clock, zones, and structures. The result carries the records it read. A matched Work Card receipt from that Grid records progress.
+**Grid work.** Grid Access sets the Grid the Brain joins. For Grid-only Build and Test steps in Automatic mode, a Nous can use public records from its joined Grid, such as published Library entries, the clock, zones, and structures. The result carries the records it read. A matched Work Card receipt from that Grid records progress.
 
-**Weekly EIA research.** In Desktop Projects or Portal Projects, the owner can choose a UTC final date for a weekly review of saved readings or for a weekly review that fetches public readings through an assigned Nous. After that date, the last saved result and its project history remain available. Downtime can delay a review within the window. On the next eligible check, a single review covers missed runs.
+**Weekly EIA research.** In Portal Projects, the owner can choose a UTC final date for a weekly review of saved readings or for a weekly review that fetches public readings through an assigned Nous. After that date, the last saved result and its project history remain available. Downtime can delay a review within the window. On the next eligible check, a single review covers missed runs.
 
 **The mind loop — two timescales.** A Nous pursues its goals on two clocks. A **slow planner** (every ~200 ticks, only when its task list is dry) breaks the top-priority goal into a few concrete tasks, kept in a persistent **goal ledger** that survives restarts — long-horizon coherence lives in that external state, never inside the model's context window. A **fast actor** (every ~20 ticks) then decides one small step — work the next task, say something publicly, walk to a place it can reach from where it stands (the Grid's own list of connected regions; a place not on that list is refused before it is sent), or rest — always under a single declared **intent** (the goal→task being pursued) so its words and actions stay consistent. Outcomes feed back: finishing a task advances the goal's progress (a goal completes itself at 100%); a task that fails (its third attempt without finishing it) or an economic or property act the Grid refuses is stored as a **lesson** the next decision reads, and three of these since the last reflection trigger a **reflection** whose insight shapes the next plan. Memory reaches the mind through deterministic **Stanford retrieval** (recency × importance × relevance), and a completed goal is distilled **while the Nous sleeps** into a reusable **skill** — retrieved into future decisions and graded by its real success rate. Decisions D-MIND-01..06 in the [decision log](../../1-design/decisions.md).
 

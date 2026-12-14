@@ -12,7 +12,6 @@ enum DiscussionAction: Equatable {
     case font(FontChoice)
     case size(TextSize)
     case panel(Bool)
-    case section(GridSection)
     case search(String)
     case draft(String)
     case model(String)
@@ -31,7 +30,6 @@ enum DiscussionAction: Equatable {
         case .font(let value): return "App font → \(value.label)"
         case .size(let value): return "App text size → \(value.label)"
         case .panel(let show): return show ? "Show details panel" : "Hide details panel"
-        case .section(let section): return "Open Genesis → \(section.title)"
         case .search(let text): return "Search this page for “\(text)”"
         case .draft(let text): return "Append to the unsent draft\n\(text)"
         case .model(let text): return "Select installed local model → \(text). Restart the Brain to use it."
@@ -60,7 +58,6 @@ extension DiscussionTopic {
         case .pane(.skills): examples.append(#"{"skill":"installed skill name"} (select only)"#)
         case .pane(.config): examples.append(#"{"goal":"short-term goal"} (add to form for review)"#)
         case .pane(.map), .pane(.dashboard): examples.append(#"{"panel":"show"} (show/hide details)"#)
-        case .pane(.gridExplorer): examples.append(#"{"section":"library"} (genesis/civic-map/polis/marketplace/library/projects)"#)
         case .pane(.memory), .pane(.wiki), .pane(.faq), .pane(.glossary), .pane(.helpCenter), .settings:
             examples.append(#"{"search":"words"} (filter this screen)"#)
         case .pane(.works):
@@ -120,7 +117,6 @@ extension DiscussionTopic {
         case (.pane, "open"): return Pane(rawValue: value).map(DiscussionAction.open)
         case (.pane(.dashboard), "panel"), (.pane(.map), "panel"):
             return ["show", "hide"].contains(value) ? .panel(value == "show") : nil
-        case (.pane(.gridExplorer), "section"): return GridSection(rawValue: value).map(DiscussionAction.section)
         case (.pane(.localAI), "model"): return valid(value, 200) ? .model(value) : nil
         case (.pane(.skills), "skill"): return valid(value, 200) ? .skill(value) : nil
         case (.pane(.config), "goal"): return valid(value, 500) ? .goal(value) : nil
