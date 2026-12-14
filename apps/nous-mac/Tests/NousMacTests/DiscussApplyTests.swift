@@ -59,7 +59,7 @@ extension DiscussApplyTests {
             XCTAssertEqual(topic.parse(block(json))?.action, .pages(pages))
             XCTAssertEqual(topic.parse(block(#"{"appearance":"dark"}"#))?.action, .appearance(.dark))
             XCTAssertTrue(topic.instructions.contains("nous-apply"))
-            for bad in [#"{"pages":[]}"#, #"{"command":"run"}"#, #"{"size":"large","send":"now"}"#,
+            for bad in [#"{"open":"gridExplorer"}"#, #"{"section":"projects"}"#, #"{"pages":[]}"#, #"{"command":"run"}"#, #"{"size":"large","send":"now"}"#,
                         #"{"pages":[{"title":"X","content":"a"},{"title":"X","content":"b"}]}"#,
                         #"{"pages":[{"title":"X","content":" "} ]}"#] {
                 XCTAssertNil(topic.parse(block(bad)))
@@ -70,7 +70,7 @@ extension DiscussApplyTests {
         }
         let cases: [(Pane, String)] = [
             (.chat, #"{"draft":"hello"}"#), (.support, #"{"draft":"help"}"#),
-            (.gridExplorer, #"{"section":"projects"}"#), (.wiki, #"{"search":"notes"}"#),
+            (.wiki, #"{"search":"notes"}"#),
             (.config, #"{"goal":"read"}"#), (.skills, #"{"skill":"test"}"#),
             (.localAI, #"{"model":"abc"}"#), (.dashboard, #"{"panel":"hide"}"#),
             (.works, #"{"plan":[{"todo":"read","tick":42}]}"#),
