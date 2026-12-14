@@ -178,6 +178,22 @@ describe('the nginx config (docker/nginx.noesiis.conf.template)', () => {
         expect(serverLevel).toEqual([]);
     });
 
+    it('routes all 2D guide aliases through Immigration and preserves the global headers', () => {
+        for (const alias of ['/docs/grids/map', '/docs/grids/map.html', '/grids/map.html']) {
+            const line = apex.split('\n').find(l => l.trim().startsWith('location = ' + alias + ' '));
+            expect(line).toContain('{ rewrite ^ /grids/map last; }');
+        }
+        const guide = block('location = /grids/map {');
+        expect(guide).toContain('set $inside_grid $navigation_grid;');
+        expect(guide).toContain('auth_request /_immigration/pass-check;');
+        expect(guide).toContain('error_page 401 403 500 502 503 504 = /grids/immigration;');
+        expect(block('location = /grids/pass-check {')).toContain('rewrite ^ /_immigration/pass-check last;');
+        expect(conf).toContain('\nadd_header Cache-Control $guide_cache_control always;');
+        for (const uri of ['/grids/map', '/grids/immigration', '/_immigration/pass-check']) {
+            expect(conf).toContain(uri + ' "private, no-store";');
+        }
+    });
+
     it('the check is internal, names the Grid asked for, sends the client cookie and no body', () => {
         const chk = block('location = /_immigration/pass-check {');
         expect(chk).toMatch(/\binternal;/);

@@ -1,5 +1,5 @@
 /**
- * InsideGridNotice — audit 2026-12-10 C8 (P-IMMINLINE-01): "Show your DID" directly from any gated
+ * InsideGridNotice — audit 2026-12-10 C8 (P-IMMINLINE-01): "Show passport" directly from any gated
  * page, with the 3D Immigration Center link (/map) optional.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -16,9 +16,9 @@ afterEach(() => {
 });
 
 describe('InsideGridNotice (audit C8)', () => {
-    it('offers "Show your DID" inline while keeping the 3D map link optional', () => {
+    it('offers "Show passport" inline while keeping the 3D map link optional', () => {
         render(<InsideGridNotice />);
-        expect(screen.getByRole('button', { name: 'Show your DID' })).toBeTruthy();
+        expect(screen.getByRole('button', { name: 'Show passport' })).toBeTruthy();
         expect(screen.getByRole('link').getAttribute('href')).toBe('/map');
     });
 
@@ -28,7 +28,7 @@ describe('InsideGridNotice (audit C8)', () => {
         vi.stubGlobal('fetch', fetchMock);
         render(<InsideGridNotice onAdmitted={onAdmitted} />);
 
-        fireEvent.click(screen.getByRole('button', { name: 'Show your DID' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Show passport' }));
         await waitFor(() => expect(onAdmitted).toHaveBeenCalledTimes(1));
 
         const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
@@ -43,7 +43,7 @@ describe('InsideGridNotice (audit C8)', () => {
         vi.stubGlobal('fetch', vi.fn(async () => jsonResp({ error: 'portal_session_required' }, 401)));
         render(<InsideGridNotice onAdmitted={onAdmitted} />);
 
-        fireEvent.click(screen.getByRole('button', { name: 'Show your DID' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Show passport' }));
         const link = await screen.findByRole('link', { name: 'Sign in at the Portal' });
         expect(link.getAttribute('href')).toBe('/portal/auth');
         expect(onAdmitted).not.toHaveBeenCalled();
@@ -54,7 +54,7 @@ describe('InsideGridNotice (audit C8)', () => {
         vi.stubGlobal('fetch', vi.fn(async () => jsonResp({ status: 'refused', reason: 'frozen' }, 403)));
         render(<InsideGridNotice onAdmitted={onAdmitted} />);
 
-        fireEvent.click(screen.getByRole('button', { name: 'Show your DID' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Show passport' }));
         const status = await screen.findByTestId('inside-grid-admit-status');
         expect(status.textContent).toContain('cannot enter Genesis at this time');
         expect(status.textContent?.toLowerCase()).not.toContain('frozen');

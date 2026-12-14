@@ -68,7 +68,7 @@ afterEach(() => {
 });
 
 describe('the Immigration Center is the first stop', () => {
-    it('opens at the Center: info wall, search, "Show your DID"; no room, no inside file asked for', async () => {
+    it('opens at the Center: info wall, search, "Show passport"; no room, no inside file asked for', async () => {
         const calls = serve({ open: OPEN, inside: { status: 401 }, check: { status: 401 }, admit: { status: 401 } });
         render(<GridStationModel />);
         await screen.findByTestId('wings');
@@ -76,7 +76,7 @@ describe('the Immigration Center is the first stop', () => {
         expect(await within(panel()).findByText('Genesis Polis')).toBeTruthy();
         expect(within(panel()).getByText('Land Act')).toBeTruthy();
         expect(within(panel()).getByText('52 parcels · 40 built · 9 for sale')).toBeTruthy();
-        expect(within(panel()).getByRole('button', { name: 'Show your DID' })).toBeTruthy();
+        expect(within(panel()).getByRole('button', { name: 'Show passport' })).toBeTruthy();
         expect(within(panel()).getByText('Rooms open once you have passed the border.')).toBeTruthy();
         // the viewer lists every room it has; the map opens none of them
         ready(['immigration', 'A-01-d1', 'B-01-d1']);
@@ -101,14 +101,14 @@ describe('the Immigration Center is the first stop', () => {
     });
 });
 
-describe('Show your DID → the inside opens (split publish)', () => {
+describe('Show passport → the inside opens (split publish)', () => {
     it('visitor: the pass time is shown, the inside file is read, its rooms listed, the viewer reloaded', async () => {
         const calls = serve({ open: OPEN, inside: { status: 200, body: INSIDE }, check: { status: 401 }, admit: VISITOR(3_600_000) });
         render(<GridStationModel />);
         await screen.findByTestId('wings');
         const before = frame();
-        fireEvent.click(await within(panel()).findByRole('button', { name: 'Show your DID' }));
-        expect((await screen.findByTestId('border-status')).textContent).toMatch(/^Welcome, visitor — your pass lasts until /);
+        fireEvent.click(await within(panel()).findByRole('button', { name: 'Show passport' }));
+        expect((await screen.findByTestId('border-status')).textContent).toMatch(/^Passport verified\. Your visit ends at /);
         const admit = calls.find((c) => c.url.endsWith('/api/v1/immigration/admit'))!;
         expect(admit.init?.method).toBe('POST');
         expect(admit.init?.credentials).toBe('include');
@@ -120,21 +120,21 @@ describe('Show your DID → the inside opens (split publish)', () => {
         // the wing summary counts the rooms from the inside file
         await waitFor(() => expect(screen.queryAllByText('—')).toHaveLength(0));
         expect(calls.find((c) => c.url.endsWith('.inside.json'))?.init?.credentials).toBe('same-origin');
-        expect(within(panel()).queryByRole('button', { name: 'Show your DID' })).toBeNull();
+        expect(within(panel()).queryByRole('button', { name: 'Show passport' })).toBeNull();
         expect(within(panel()).getByRole('link', { name: 'Apply to join Genesis' }).getAttribute('href')).toBe('/apply/genesis');
     });
 
     it('citizen: "Citizen — welcome home"', async () => {
         serve({ open: OPEN, inside: { status: 200, body: INSIDE }, check: { status: 401 }, admit: { status: 200, body: { status: 'citizen' } } });
         render(<GridStationModel />);
-        fireEvent.click(await within(await screen.findByTestId('border-panel')).findByRole('button', { name: 'Show your DID' }));
+        fireEvent.click(await within(await screen.findByTestId('border-panel')).findByRole('button', { name: 'Show passport' }));
         expect((await screen.findByTestId('border-status')).textContent).toBe('Citizen — welcome home');
     });
 
     it('a pass already held (pass/check 204 on arrival) opens the inside without asking again', async () => {
         const calls = serve({ open: OPEN, inside: { status: 200, body: INSIDE }, check: { status: 204 }, admit: { status: 500 } });
         render(<GridStationModel />);
-        expect((await screen.findByTestId('border-status')).textContent).toBe('Welcome, visitor — you hold a pass for this Grid.');
+        expect((await screen.findByTestId('border-status')).textContent).toBe('Passport verified. You may enter.');
         ready(['immigration', 'A-01-d1']);
         expect(await screen.findByRole('option', { name: /^A-01-d1 ·/ })).toBeTruthy();
         expect(calls.some((c) => c.url.includes('/admit'))).toBe(false);
@@ -152,7 +152,7 @@ describe('refusals, in plain words', () => {
     it('no Portal session: sign in first', async () => {
         serve({ open: OPEN, inside: { status: 401 }, check: { status: 401 }, admit: { status: 401, body: { error: 'portal_session_required' } } });
         render(<GridStationModel />);
-        fireEvent.click(await within(await screen.findByTestId('border-panel')).findByRole('button', { name: 'Show your DID' }));
+        fireEvent.click(await within(await screen.findByTestId('border-panel')).findByRole('button', { name: 'Show passport' }));
         expect((await screen.findByTestId('border-status')).textContent).toMatch(/^Sign in at the Portal first/);
         expect(screen.getByRole('link', { name: 'Sign in at the Portal' }).getAttribute('href')).toBe('/portal/auth');
     });
@@ -161,12 +161,12 @@ describe('refusals, in plain words', () => {
         for (const [status, reason] of [[409, 'frozen'], [403, 'exiled']] as const) {
             serve({ open: OPEN, inside: { status: 401 }, check: { status: 401 }, admit: { status, body: { status: 'refused', reason } } });
             render(<GridStationModel />);
-            fireEvent.click(await within(await screen.findByTestId('border-panel')).findByRole('button', { name: 'Show your DID' }));
+            fireEvent.click(await within(await screen.findByTestId('border-panel')).findByRole('button', { name: 'Show passport' }));
             const text = (await screen.findByTestId('border-status')).textContent ?? '';
-            expect(text).toBe('This DID cannot enter Genesis at this time.');
+            expect(text).toBe('You cannot enter Genesis at this time.');
             expect(text).not.toMatch(/froz|exil|sanction|police/i);
             expect(screen.getByTestId('border-panel').dataset.border).toBe('refused');
-            expect(within(screen.getByTestId('border-panel')).getByRole('button', { name: 'Show your DID' })).toBeTruthy(); // may try again
+            expect(within(screen.getByTestId('border-panel')).getByRole('button', { name: 'Show passport' })).toBeTruthy(); // may try again
             cleanup();
             resetGridStationStores();
         }
@@ -175,7 +175,7 @@ describe('refusals, in plain words', () => {
     it('a 200 that is not the border\'s answer is not a pass (fail-closed)', async () => {
         serve({ open: OPEN, inside: { status: 200, body: INSIDE }, check: { status: 401 }, admit: { status: 200, body: { status: 'visitor' } } });
         render(<GridStationModel />);
-        fireEvent.click(await within(await screen.findByTestId('border-panel')).findByRole('button', { name: 'Show your DID' }));
+        fireEvent.click(await within(await screen.findByTestId('border-panel')).findByRole('button', { name: 'Show passport' }));
         expect((await screen.findByTestId('border-status')).textContent).toMatch(/^The border could not be reached/);
         ready(['A-01-d1']);
         expect(roomButton('A-01-d1')).toBeNull();
@@ -186,15 +186,15 @@ describe('Review Focus 1: a pass that ends mid-visit → back to the Center pane
     it('the pass time runs out', async () => {
         const calls = serve({ open: OPEN, inside: { status: 200, body: INSIDE }, check: { status: 401 }, admit: VISITOR(400) });
         render(<GridStationModel />);
-        fireEvent.click(await within(await screen.findByTestId('border-panel')).findByRole('button', { name: 'Show your DID' }));
-        await screen.findByText(/^Welcome, visitor/);
+        fireEvent.click(await within(await screen.findByTestId('border-panel')).findByRole('button', { name: 'Show passport' }));
+        await screen.findByText(/^Passport verified/);
         ready(['immigration', 'A-01-d1']);
         expect(await screen.findByRole('option', { name: /^A-01-d1 ·/ })).toBeTruthy();
         const inFrame = frame();
         // …the pass ends
         await waitFor(() => expect(screen.getByTestId('border-panel').dataset.border).toBe('center'), { timeout: 3000 });
-        expect(screen.getByTestId('border-status').textContent).toBe('Your pass has ended. Show your DID again to go inside.');
-        expect(within(panel()).getByRole('button', { name: 'Show your DID' })).toBeTruthy();
+        expect(screen.getByTestId('border-status').textContent).toBe('Your visit has ended. Show your passport again to enter.');
+        expect(within(panel()).getByRole('button', { name: 'Show passport' })).toBeTruthy();
         expect(roomButton('A-01-d1')).toBeNull();
         // not blank: the summary, the panel and a (reloaded) view of the station are all there
         expect(screen.getAllByText('812 · 0 failed').length).toBeGreaterThan(0);
@@ -210,11 +210,11 @@ describe('Review Focus 1: a pass that ends mid-visit → back to the Center pane
             const w: World = { open: OPEN, inside: { status: 200, body: INSIDE }, check: { status: 204 }, admit: { status: 500 } };
             serve(w);
             render(<GridStationModel />);
-            await screen.findByText('Welcome, visitor — you hold a pass for this Grid.');
+            await screen.findByText('Passport verified. You may enter.');
             w.check = { status: 401 };
             await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
             await waitFor(() => expect(panel().dataset.border).toBe('center'));
-            expect(screen.getByTestId('border-status').textContent).toBe('Your pass has ended. Show your DID again to go inside.');
+            expect(screen.getByTestId('border-status').textContent).toBe('Your visit has ended. Show your passport again to enter.');
         } finally {
             vi.useRealTimers();
         }
@@ -224,7 +224,7 @@ describe('Review Focus 1: a pass that ends mid-visit → back to the Center pane
         serve({ open: OPEN, inside: { status: 401 }, check: { status: 204 }, admit: { status: 500 } });
         render(<GridStationModel />);
         await waitFor(() => expect(screen.getByTestId('border-panel').dataset.border).toBe('center'));
-        await waitFor(() => expect(screen.getByTestId('border-status').textContent).toBe('Your pass has ended. Show your DID again to go inside.'));
+        await waitFor(() => expect(screen.getByTestId('border-status').textContent).toBe('Your visit has ended. Show your passport again to enter.'));
         ready(['A-01-d1']);
         expect(roomButton('A-01-d1')).toBeNull();
     });
@@ -244,11 +244,11 @@ describe('the parcel registry feed is an inside route', () => {
             await screen.findByText(/Prices, owners and who is inside are shown past the border\./);
             expect(feedCalls()).toHaveLength(0);
             // the feed answers 401 (enforce mode, the pass refused since)
-            fireEvent.click(within(screen.getByTestId('border-panel')).getByRole('button', { name: 'Show your DID' }));
+            fireEvent.click(within(screen.getByTestId('border-panel')).getByRole('button', { name: 'Show passport' }));
             await waitFor(() => expect(feedCalls()).toHaveLength(1));
             expect(feedCalls()[0].init?.credentials).toBe('include');
             await waitFor(() => expect(screen.getByTestId('border-panel').dataset.border).toBe('center'));
-            expect(screen.getByTestId('border-status').textContent).toBe('Your pass has ended. Show your DID again to go inside.');
+            expect(screen.getByTestId('border-status').textContent).toBe('Your visit has ended. Show your passport again to enter.');
             cleanup();
             reset();
         } finally {
@@ -264,8 +264,8 @@ describe('a one-file publish (before the split): as today, past the border', () 
         await screen.findByTestId('wings');
         ready(['immigration', 'A-01-d1', 'B-01-d1']);
         expect(roomButton('A-01-d1')).toBeNull(); // even though genesis.json holds it: not before the border
-        fireEvent.click(within(panel()).getByRole('button', { name: 'Show your DID' }));
-        await screen.findByText(/^Welcome, visitor/);
+        fireEvent.click(within(panel()).getByRole('button', { name: 'Show passport' }));
+        await screen.findByText(/^Passport verified/);
         ready(['immigration', 'A-01-d1', 'B-01-d1']);
         expect(await screen.findByRole('option', { name: /^B-01-d1 · business/ })).toBeTruthy();
         expect(screen.queryByText('The rooms could not be loaded just now.')).toBeNull();
