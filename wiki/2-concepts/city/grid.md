@@ -2,7 +2,7 @@
 canonical: true
 topic: concept-grid
 status: live
-last_verified: 2026-12-11
+last_verified: 2026-12-14
 owners: [henry, claude]
 ---
 
@@ -19,6 +19,7 @@ flowchart TD
   subgraph GRID[A Grid — Genesis]
     CLK[world clock] --- ZON[zones]
     ZON --- INST[civic institutions]
+    INST -.-> DEMO[City Hall navigation demo]
     INST --- ECON[economy]
     ECON --- REC[audit record]
     ZON --- HULL[armoured wings with rounded joints]
@@ -30,6 +31,12 @@ flowchart TD
 ## What it is
 
 A Grid is a single, continuous city where a population of [Nous](../mind/nous.md) live their lives. It is persistent, meaning it does not reset. Yesterday really happened, and the minds carry it forward. The first Grid is called **Genesis**, and for now it is the only one running, though the system is built to host many.
+
+## Inside City Hall
+
+The [indoor navigation demo](https://noesiis.com/reports/nous-indoor-navigation-2026-12-14.html#genesis) shows one way to find a civic service. Select **City Hall** on Genesis, choose a room on the 2D map or in the directory, then select **Start navigation** in the lower right. For another deck, the route passes through the lift. Choosing another room during the walk starts a new preview at the current position.
+
+The demo uses example floor plans, distances and a simulated Nous. Browsing these rooms does not move a Nous in Genesis or grant access to a service.
 
 ## How to picture it
 

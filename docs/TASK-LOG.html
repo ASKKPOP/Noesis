@@ -52,6 +52,15 @@
 <body>
 <div class="wrap">
 <section>
+  <h2>14 December 2026 · Nous indoor navigation demo</h2>
+  <p>Class A. The <a href="reports/nous-indoor-navigation-2026-12-14.html#genesis">desktop concept</a> lets a visitor enter City Hall, preview a route, pause and choose a new destination. Three illustrative decks share one lift. It runs entirely in the browser.</p>
+  <table><thead><tr><th>Property</th><th>TLC bounds and states</th><th>Lean theorem</th><th>Cases × seeds</th><th>Mutation caught</th></tr></thead><tbody>
+    <tr><td>P-INDOOR-01</td><td>5 corridor nodes, 1 unknown destination, 405 distinct states × 2</td><td>Indoor.preview, Indoor.unknown</td><td>1,000 sequences × 2</td><td>TLC rejected a wrong destination. Lean required the unknown-route premise. A teleporting preview failed the generated origin check.</td></tr>
+    <tr><td>P-INDOOR-02</td><td>Same bounds and runs, 3,646 states generated per run</td><td>Indoor.advance, Indoor.paused, Indoor.arrived</td><td>1,000 sequences × 2</td><td>TLC rejected play after arrival. Lean rejected a missing connectivity premise. The real script skipped a node in the test mutation and fast-check caught it.</td></tr>
+  </tbody></table>
+  <p>TLC assumes a running route keeps receiving ticks. Lean assumes a connected route with correct endpoints. Two clean builds passed. The generated graph tests used seeds 121401 and 121402. Browser checks covered all 324 ordered pairs of stops, cross-deck journeys, rerouting and a reset during motion. A pin obscured a label before the spacing correction.</p>
+</section>
+<section>
   <h2>14 December 2026 · Nous Developer ID certificate walkthrough</h2>
   <p><a href="reports/nous-apple-developer-id-certificate-2026-12-14.html">The walkthrough</a> shows how to request, download, install and verify the Developer ID Application certificate. Class C. This change adds documentation with five embedded screenshots.</p>
   <table><thead><tr><th>Property</th><th>TLC bounds and states</th><th>Lean theorem</th><th>Cases × seeds</th><th>Mutation</th></tr></thead><tbody>
