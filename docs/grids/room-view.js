@@ -107,7 +107,7 @@ function roomView({$,el,room,layout,select,guard,signal}) {
       legs.at(-1).d+=Math.abs(dx)+Math.abs(dz);
     }
     $('walkDetails').hidden=!legs.length;
-    $('walkDetails').open=!!legs.length && innerWidth>840 && innerHeight>=675;
+    $('walkDetails').open=!!legs.length && innerWidth>=590 && innerHeight>=675;
     $('walkSteps').replaceChildren(...legs.map(l=>el('li','Go '+l.dir+' '+l.d.toFixed(1)+' m')));
     if (legs.length) $('walkSteps').append(el('li','Arrive at '+dest.name));
   }
