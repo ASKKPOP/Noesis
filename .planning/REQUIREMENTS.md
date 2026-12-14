@@ -23,6 +23,10 @@
 
 ## v3.0 Active Requirements
 
+### GOPS · Genesis operations
+
+- [ ] **GOPS-01** (D-V3-62). Sophia, Hermes and Themis cover the full Genesis operations queue continuously with local or approved API inference. Require the authorized human System Manager to confirm critical administrative actions. Preserve existing owner, Portal and civic decisions. Missing confirmation leaves the case on hold.
+
 ### VIS — Visitor/DID Read-Write Split (Phase 36 — supplement implementation)
 
 <!-- Per D-V3-11..15: visit (read-only) is open; action (state mutation) requires Civic-DID.

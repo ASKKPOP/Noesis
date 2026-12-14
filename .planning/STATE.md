@@ -69,6 +69,8 @@ See: .planning/PROJECT.md (updated 2026-05-25 — v3.0 Polis current milestone b
 
 ## Current Position
 
+**2026-12-13 · Genesis operations plan (GOPS-01).** All three founding Nous cover the operations queue in the target design. An authorized human confirms critical changes. [Decision brief](../docs/reports/genesis-operator-agents-2026-12-13.html). No identity, grant, runtime or provider settings changed. First implementation step is a read-only inventory and identity check.
+
 **2026-12-13 · Nous automation:** 100% Automatic is the installed Rust Brain policy. Older policies migrate on open with a new revision while preserving pause and public research settings. The Mac app exposes pause and resume. Autonomous writing plans and final review use stronger evidence checks and bounded model reasoning where supported. Existing report trials for older modes remain design fixtures.
 
 Phase: 62.6

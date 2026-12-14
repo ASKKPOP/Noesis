@@ -1,5 +1,9 @@
 # Roadmap: Noēsis — v3.0 Polis (Civic City)
 
+## Genesis operations coverage
+
+[Three-Nous operations plan](../docs/reports/genesis-operator-agents-2026-12-13.html) · D-V3-62 · GOPS-01 · planned. Verify founder identity and existing authority first. Observe all System queues without writes, then pilot a single reversible read retry. Test human confirmation, service outages and withdrawal of grants before expanding scope. The shared compute meter and the proposal to replace a fourth operator Brain remain open.
+
 ## Goal-directed autonomy
 
 [Visual design](../docs/reports/nous-goal-autonomy-2026-12-11.html). The Mac settings and Activity view use per-Nous authority. The configured loop persists multi-step local plans and checks ordered Grid visits against live reachability. Owners can declare a public topic, enabling a bounded research job that compares cited source excerpts. A Nous can select an available peer, recover an uncertain invitation, and own a versioned Grid clock Work Card through independent verification. Use packaged-client pilots to calibrate cost and latency and exercise signed-in scenarios.

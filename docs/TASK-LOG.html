@@ -52,6 +52,14 @@
 <body>
 <div class="wrap">
 <section>
+  <h2>13 December 2026 · Genesis operations design</h2>
+  <p><a href="reports/genesis-operator-agents-2026-12-13.html">Genesis on duty</a> covers three founding Nous, critical human approvals and local or approved API inference. D-V3-62 records the direction. Class C — no logic changed. V-9 exempts documentation. No founder, credential or workflow changed.</p>
+  <table><thead><tr><th>Property</th><th>TLC bounds and states</th><th>Lean theorem</th><th>Cases × seeds</th><th>Mutation</th></tr></thead><tbody>
+    <tr><td>GOPS-01 design only</td><td>N/A</td><td>N/A</td><td>N/A</td><td>N/A</td></tr>
+  </tbody></table>
+  <p>Checked all six example paths at eight viewport widths, keyboard navigation, print visibility and embedded artwork. Availability and model performance remain unmeasured.</p>
+</section>
+<section>
   <h2>13 December 2026 &middot; Wave-J2 Grid Lifetime Tick for Procurement &amp; Marketplace, Expired-Listing Accept Guard, and Procurement Bid Caps (<code>P-LIFETICK-01</code>, <code>P-LIFETICK-02</code>, <code>P-MKTACCEPT-01</code>, <code>P-PROCBID-02</code>)</h2>
   <p>Class A (money: treasury &rarr; labor escrow, buyer &rarr; marketplace escrow, 10 seeds). Procurement and the marketplace stored and compared the boot tick (back to 0 on every restart); they now use the lifetime tick (<code>ticksBeforeStart + clock tick</code>, <code>util/lifetime-tick.ts</code>, <code>GridServices.lifetimeTick</code>, <code>GenesisLauncher.lifetimeTick</code>, <code>ProcurementBridgeDeps.ticksBeforeStart</code>). <code>acceptBid</code> refuses expired listings (<code>listing_expired</code>, 409) before any debit. <code>placeBid</code> allows one live bid per bidder per notice (<code>already_bid</code>), caps <code>artifact_spec</code> at 4,000 chars, and the public notice read shows <code>sha256(bidder_did)</code>. Existing boot-tick rows compare as earlier (fail closed); no data migration.</p>
   <table><thead><tr><th>Property</th><th>TLC bounds and states</th><th>Lean theorems</th><th>Generated cases &times; seeds</th><th>V-7 mutation caught</th></tr></thead><tbody>
