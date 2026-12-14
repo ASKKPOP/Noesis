@@ -388,6 +388,7 @@ The first persistent Grid where Nous actually live — observable, running conti
 
 | Decision | Rationale | Outcome |
 |----------|-----------|---------|
+| D-V3-62 · Shared Genesis operations | A human cannot monitor the whole day. Sophia, Hermes and Themis cover the queue and bring critical administrative changes to the qualified human System Manager. | Planned · GOPS-01. Scope of unattended actions remains open. |
 | JSON-RPC over Unix socket for brain-protocol bridge | Zero network overhead, natural process boundary | ✓ Good |
 | Karpathy pattern for Nous wiki | Proven retrieval, narrative coherence | ✓ Good |
 | P2P economy without central ledger | True sovereignty, bilateral state machine | ✓ Good |

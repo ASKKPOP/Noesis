@@ -442,6 +442,8 @@ Full v3.0 decision list after all reshapes:
 
 ---
 
+**Later staffing direction (D-V3-62, 2026-12-13).** Sophia, Hermes and Themis are to handle Genesis operations continuously. The authorized human System Manager confirms critical administrative actions. The [proposed operating model](../../../docs/reports/genesis-operator-agents-2026-12-13.html) keeps D-V3-36 and the D-V3-49 compute limit. The proposed replacement of the separate operator Brain has no runtime effect today.
+
 ## 13 · PHILOSOPHY §1 + §9 Reframe
 
 ### 13.1 §1 preserved (substrate sovereignty)

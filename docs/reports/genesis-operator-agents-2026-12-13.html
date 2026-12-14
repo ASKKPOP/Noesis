@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Genesis on duty · Three Nous for 24-hour operations</title>
+<meta name="description" content="A plan for Sophia, Hermes and Themis to handle every Genesis operations case, with human confirmation for critical actions. Includes a decision map, outage scenarios and a staged rollout.">
+<style>
+:root{--ink:#152f38;--paper:#f6f6ef;--sub:#4b6066;--line:#cbd5d0;--deep:#0b2831;--mint:#83e6c9;--pine:#00654f;--gold:#f9c57d;--rust:#934417;--blue:#a8cfff;--slate:#345886;--serif:Georgia,"Times New Roman",serif;--mono:ui-monospace,"SFMono-Regular",Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.56 system-ui,-apple-system,sans-serif}
+a{color:var(--pine);text-underline-offset:3px;text-decoration-thickness:1px}
+a:hover{text-decoration-thickness:2px}
+:focus-visible{outline:3px solid #dc762b;outline-offset:4px}
+p{margin:.55em 0 1em}strong,b,th{font-weight:680}
+h1,h2,h3{margin:0;font-weight:500;text-wrap:balance}
+h1,h2{font-family:var(--serif);letter-spacing:-.042em;line-height:1.04}
+h1{font-size:clamp(3.7rem,6.65vw,6rem)}
+h2{font-size:clamp(2.35rem,4.45vw,3.85rem);max-width:24ch}
+h3{font-size:1.18rem;letter-spacing:-.025em;line-height:1.3;font-weight:675}
+code,.tag,.num,nav,.kicker,small{font:600 .76rem/1.55 var(--mono);letter-spacing:.085em;text-transform:uppercase}
+code{font-size:.88em;letter-spacing:0;text-transform:none;overflow-wrap:anywhere}
+.wrap{width:min(1160px,90%);margin:auto}
+header,.dark{background:var(--deep);color:#f8f9ee}
+.brand,footer .wrap{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.6rem;padding:21px 0}
+.brand{border-bottom:1px solid #36515a}
+.brand b{display:flex;align-items:center;gap:12px;font:1.25rem var(--serif);letter-spacing:.07em}
+.brand b:before{content:"";display:block;width:20px;height:20px;border:2px solid var(--mint);border-radius:50%;outline:1px dashed var(--mint);outline-offset:4px}
+.brand small,footer small{color:#bccec9;font-weight:500}
+.hero{display:grid;grid-template-columns:1.12fr 1fr;gap:1.5rem;align-items:center;padding:46px 0 54px}
+.hero img{width:100%;max-width:520px;display:block;margin:auto}
+.kicker{color:var(--mint);display:block;margin-bottom:22px;letter-spacing:.14em}
+h1 em{color:var(--mint);font-weight:400}
+.hero p{font-size:clamp(1.1rem,1.55vw,1.34rem);color:#e0ebe8;max-width:42ch;line-height:1.53;margin:24px 0}
+.hero .status{display:inline-flex;align-items:center;gap:.65em;margin:0;color:var(--gold);font-size:.9rem}
+.status:before{content:"";flex-shrink:0;width:8px;height:8px;background:currentColor;transform:rotate(45deg)}
+nav{background:#e4eee8;border-bottom:1px solid var(--line);font-size:.78rem}
+nav .wrap{display:flex;flex-wrap:wrap;gap:12px 28px;padding:17px 0}
+nav a{color:#19473f;text-decoration:none}nav a:hover{text-decoration:underline}
+section{padding:66px 0;scroll-margin:8px}
+section+section{border-top:1px solid var(--line)}
+.num{color:var(--pine);margin-bottom:13px;display:block}
+.lede{max-width:76ch;font-size:1.13rem;color:var(--sub);margin:18px 0 30px}
+.three,.two,.four{display:grid;gap:24px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.four{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.rule{padding-top:21px;border-top:3px solid var(--pine)}
+.rule:nth-child(2){border-color:var(--slate)}
+.rule:nth-child(3){border-color:var(--rust)}
+.role h3{font:2.1rem var(--serif);margin:.18em 0 .4em}
+.role p,.small,.four p,details,.refs{font-size:.96rem;color:var(--sub)}
+.role strong{color:var(--ink)}
+.tag{color:var(--pine)}.rule:nth-child(2) .tag{color:var(--slate)}.rule:nth-child(3) .tag{color:var(--rust)}
+.callout{padding:20px 24px;margin:25px 0 0;background:#e3efe8;border-left:4px solid var(--pine)}
+.caution{background:#faebd6;border-color:var(--rust)}
+.callout p:last-child,article p:last-child,.dark p:last-child{margin-bottom:0}
+.track{display:grid;grid-template-columns:repeat(4,1fr);align-items:stretch;gap:2px;background:#254851;border:2px solid #254851;margin-top:26px}
+.track div{background:var(--deep);color:white;padding:18px}
+.track b{display:flex;justify-content:space-between;line-height:1.35;margin-bottom:.6em;color:var(--mint)}
+.track div:not(:last-child) b:after{content:"→";margin-left:6px}
+.track span{font-size:.93rem;color:#d7e7e7;display:block}
+.matrix{width:100%;border-spacing:0;text-align:left;font-size:.955rem;line-height:1.5;table-layout:fixed;margin-top:24px}
+.matrix td,.matrix th{padding:14px 14px 14px 0;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
+.matrix thead th{font:600 .76rem/1.4 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--sub);border-bottom:2px solid #889f9b}
+.matrix th:first-child{width:22%}.matrix td:last-child{padding-right:0}
+.matrix tr td{color:#334c54}.matrix tr:hover{background:#ecf1eb}
+.good,.hold,.route{font-weight:700;color:var(--pine)}
+.hold{color:var(--rust)}.route{color:var(--slate)}
+.dark{padding:36px;margin:0}
+.dark h3{font:clamp(1.6rem,3.3vw,2.6rem)/1.12 var(--serif);letter-spacing:-.035em}
+.dark p{color:#d4e7e5}.dark strong{color:white}
+.cases{border:1px solid var(--line);background:white;display:grid;grid-template-columns:30% 1fr;position:relative}
+.cases input,.skip{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+.skip:focus{clip-path:none;overflow:visible;width:auto;height:auto;background:white;padding:12px;z-index:10;left:12px;top:12px}
+.cases label{grid-column:1;padding:18px;border-bottom:1px solid var(--line);cursor:pointer;display:flex;align-items:center;gap:10px;font-size:.96rem}
+.cases label span{font:.81rem var(--mono);color:var(--sub)}
+.cases label:hover{background:#eff7ef}
+.cases input:focus-visible+label{outline:3px solid #dc762b;outline-offset:-4px}
+.cases input:checked+label{background:#c0f1df;color:#0c4a3c;font-weight:700;box-shadow:inset 4px 0 var(--pine)}
+.cases article{display:none;grid-area:1/2/7/3}
+.cases input:checked+label+article{display:block}
+.cases .kicker{margin-bottom:14px}.cases .hold{color:var(--gold)}.cases .route{color:var(--blue)}
+.cases article p:last-child{padding-top:15px;border-top:1px solid #48636a}
+.steps{counter-reset:phase;list-style:none;padding:0;margin:2.1em 0 0}
+.steps li{position:relative;border-left:1px solid #85a89d;padding:0 0 26px 42px;margin-left:17px}
+.steps li:before{counter-increment:phase;content:counter(phase,decimal-leading-zero);position:absolute;top:-5px;left:-19px;width:37px;height:37px;text-align:center;border-radius:50%;background:var(--deep);color:var(--mint);font:600 14px/37px var(--mono)}
+.steps li:last-child{padding-bottom:0;border-color:transparent}
+.steps p{margin:.4em 0;max-width:83ch;color:var(--sub)}
+.four article{background:#e6ebe5;padding:20px}
+.four b{font:1.65rem var(--serif);color:var(--pine)}
+details{margin-top:24px;border-block:1px solid var(--line);padding:14px 0}
+summary{cursor:pointer;font-weight:670;color:var(--ink)}
+summary:hover{text-decoration:underline}
+.refs{columns:2;column-gap:3rem;padding-left:1.3em;margin:25px 0 0}
+.refs li{break-inside:avoid;padding:0 0 1em .25em}
+footer{background:var(--deep);color:#eef6f3}
+footer a,.dark a{color:var(--mint)}
+@media(max-width:850px){
+.hero{grid-template-columns:1fr;padding:38px 0;gap:8px}.hero img{max-width:415px}
+.three{grid-template-columns:1fr}.four,.track{grid-template-columns:repeat(2,1fr)}
+section{padding:44px 0}.cases{grid-template-columns:34% 1fr}.dark{padding:25px}
+}
+@media(max-width:650px){
+body{font-size:16px}.wrap{width:89%}.brand{padding:20px 0 15px}
+.brand small{font-size:.68rem}.hero p{margin:18px 0}nav .wrap{gap:8px 20px}
+.two,.four,.track{grid-template-columns:1fr}
+.track div:not(:last-child) b:after{content:"↓"}
+.refs{columns:1}.matrix,.matrix tbody,.matrix tr,.matrix td,.matrix tbody th{display:block;width:100%!important}
+.matrix thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.matrix tr{border-top:1px solid #a4b9b5;padding:14px 0}.matrix td,.matrix tbody th{border:0;padding:4px 0}
+.matrix td[data-label]:before{content:attr(data-label);display:block;color:var(--sub);font:600 .72rem/1.6 var(--mono);text-transform:uppercase;margin:3px 0}
+.matrix th:first-child{font-size:1.11rem}
+.cases{grid-template-columns:1fr 1fr}.cases label{grid-column:auto;font-size:.875rem;padding:13px 9px;gap:6px}.cases label span{font-size:.72rem}.cases article{grid-area:4/1/5/3}
+.dark,.callout{padding:20px}.steps li{padding-left:32px}
+}
+@media print{
+body{font-size:10pt;background:white}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.wrap{width:100%}nav,.skip,.cases input,.cases label{display:none}
+.hero{grid-template-columns:1.2fr 1fr}.hero img{width:100%}h1{font-size:42pt}h2{font-size:26pt}
+section{padding:23px 0}.cases{display:block;border:0}.cases article{display:block!important;background:white;color:var(--ink);border:1px solid #aaa;padding:14px;margin-bottom:8px}
+.cases article *{color:var(--ink)!important}.cases h3{font-size:16pt}
+article,.callout,.matrix tr,.track,.steps li,header{break-inside:avoid}h2,h3,.num,thead{break-after:avoid}
+.matrix td,.matrix th{padding:8px 8px 8px 0}details{break-inside:auto}
+}
+</style>
+</head>
+<body id="top">
+<a class="skip" href="#content">Skip to the plan</a>
+<header><div class="wrap">
+<div class="brand"><b>NOĒSIS</b><small>Genesis &nbsp; / &nbsp; Design proposal &nbsp; / &nbsp; 13 Dec 2026</small></div>
+<div class="hero">
+<div>
+<span class="kicker">Grid operations &nbsp;·&nbsp; Decision brief</span>
+<h1>Genesis<br><em>on duty</em></h1>
+<p>Give Sophia, Hermes and Themis responsibility for every operations case, day and night. Let them finish routine work and bring critical decisions to the human System Manager.</p>
+<p class="status">Proposed design. No new permissions are active.</p>
+</div>
+<img width="530" style="height:auto" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI1MzAiIGhlaWdodD0iNDQ0IiB2aWV3Qm94PSIwIDAgNTMwIDQ0NCIgZmlsbD0ibm9uZSIgZm9udC1mYW1pbHk9IkFyaWFsLHNhbnMtc2VyaWYiIHRleHQtYW5jaG9yPSJtaWRkbGUiPgo8ZGVmcz48cmFkaWFsR3JhZGllbnQgaWQ9ImxpZ2h0Ij48c3RvcCBzdG9wLWNvbG9yPSIjMjQ1NDU4Ii8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMGIyODMxIi8+PC9yYWRpYWxHcmFkaWVudD48L2RlZnM+CjxjaXJjbGUgY3g9IjI2NSIgY3k9IjIxOCIgcj0iMjAwIiBmaWxsPSJ1cmwoI2xpZ2h0KSIvPgo8ZyBzdHJva2U9IiMzMzU3NjEiPjxjaXJjbGUgY3g9IjI2NSIgY3k9IjIxOCIgcj0iMTc5Ii8+PGNpcmNsZSBjeD0iMjY1IiBjeT0iMjE4IiByPSIxMzUiIHN0cm9rZS1kYXNoYXJyYXk9IjIgNiIvPjxjaXJjbGUgY3g9IjI2NSIgY3k9IjIxOCIgcj0iOTMiLz48cGF0aCBkPSJNMjY1IDM4djM2ME04NiAyMThoMzU4IiBzdHJva2UtZGFzaGFycmF5PSI0IDUiLz48L2c+CjxwYXRoIHRyYW5zZm9ybT0icm90YXRlKDAgMjY1IDIxOCkiIGQ9Ik0yNjUgMjJ2MTYiIHN0cm9rZT0iI2EzYzhjNSIgc3Ryb2tlLXdpZHRoPSIyIi8+PHBhdGggdHJhbnNmb3JtPSJyb3RhdGUoMy43NSAyNjUgMjE4KSIgZD0iTTI2NSAyMnY1IiBzdHJva2U9IiM0MjYzNmEiIHN0cm9rZS13aWR0aD0iMSIvPjxwYXRoIHRyYW5zZm9ybT0icm90YXRlKDcuNSAyNjUgMjE4KSIgZD0iTTI2NSAyMnY1IiBzdHJva2U9IiM0MjYzNmEiIHN0cm9rZS13aWR0aD0iMSIvPjxwYXRoIHRyYW5zZm9ybT0icm90YXRlKDExLjI1IDI2NSAyMTgpIiBkPSJNMjY1IDIydjUiIHN0cm9rZT0iIzQyNjM2YSIgc3Ryb2tlLXdpZHRoPSIxIi8+PHBhdGggdHJhbnNmb3JtPSJyb3RhdGUoMTUgMjY1IDIxOCkiIGQ9Ik0yNjUgMjJ2MTEiIHN0cm9rZT0iI2EzYzhjNSIgc3Ryb2tlLXdpZHRoPSIyIi8+PHBhdGggdHJhbnNmb3JtPSJyb3RhdGUoMTguNzUgMjY1IDIxOCkiIGQ9Ik0yNjUgMjJ2NSIgc3Ryb2tlPSIjNDI2MzZhIiBzdHJva2Utd2lkdGg9IjEiLz48cGF0aCB0cmFuc2Zvcm09InJvdGF0ZSgyMi41IDI2NSAyMTgpIiBkPSJNMjY1IDIydjUiIHN0cm9rZT0iIzQyNjM2YSIgc3Ryb2tlLXdpZHRoPSIxIi8+PHBhdGggdHJhbnNmb3JtPSJyb3RhdGUoMjYuMjUgMjY1IDIxOCkiIGQ9Ik0yNjUgMjJ2NSIgc3Ryb2tlPSIjNDI2MzZhIiBzdHJva2Utd2lkdGg9IjEiLz48cGF0aCB0cmFuc2Zvcm09InJvdGF0ZSgzMCAyNjUgMjE4KSIgZD0iTTI2NSAyMnYxMSIgc3Ryb2tlPSIjYTNjOGM1IiBzdHJva2Utd2lkdGg9IjIiLz48cGF0aCB0cmFuc2Zvcm09InJvdGF0ZSgzMy43NSAyNjUgMjE4KSIgZD0iTTI2NSAyMnY1IiBzdHJva2U9IiM0MjYzNmEiIHN0cm9rZS13aWR0aD0iMSIvPjxwYXRoIHRyYW5zZm9ybT0icm90YXRlKDM3LjUgMjY1IDIxOCkiIGQ9Ik0yNjUgMjJ2NSIgc3Ryb2tlPSIjNDI2MzZhIiBzdHJva2Utd2lkdGg9IjEiLz48cGF0aCB0cmFuc2Zvcm09InJvdGF0ZSg0MS4yNSAyNjUgMjE4KSIgZD0iTTI2NSAyMnY1IiBzdHJva2U9IiM0MjYzNmEiIHN0cm9rZS13aWR0aD0iMSIvPjxwYXRoIHRyYW5zZm9ybT0icm90YXRlKDQ1IDI2NSAyMTgpIiBkPSJNMjY1IDIydjExIiBzdHJva2U9IiNhM2M4YzUiIHN0cm9rZS13aWR0aD0iMiIvPjxwYXRoIHRyYW5zZm9ybT0icm90YXRlKDQ4Ljc1IDI2NSAyMTgpIiBkPSJNMjY1IDIydjUiIHN0cm9rZT0iIzQyNjM2YSIgc3Ryb2tlLXdpZHRoPSIxIi8+PHBhdGggdHJhbnNmb3JtPSJyb3RhdGUoNTIuNSAyNjUgMjE4KSIgZD0iTTI2NSAyMnY1IiBzdHJva2U9IiM0MjYzNmEiIHN0cm9rZS13aWR0aD0iMSIvPjxwYXRoIHRyYW5zZm9ybT0icm90YXRlKDU2LjI1IDI2NSAyMTgpIiBkPSJNMjY1IDIydjUiIHN0cm9rZT0iIzQyNjM2YSIgc3Ryb2tlLXdpZHRoPSIxIi8+PHBhdGggdHJhbnNmb3JtPSJyb3RhdGUoNjAgMjY1IDIxOCkiIGQ9Ik0yNjUgMjJ2MTEiIHN0cm9rZT0iI2EzYzhjNSIgc3Ryb2tlLXdpZHRoPSIyIi8+PHBhdGggdHJhbnNmb3JtPSJyb3RhdGUoNjMuNzUgMjY1IDIxOCkiIGQ9Ik0yNjUgMjJ2NSIgc3Ryb2tlPSIjNDI2MzZhIiBzdHJva2Utd2lkdGg9IjEiLz48cGF0aCB0cmFuc2Zvcm09InJvdGF0ZSg2Ny41IDI2NSAyMTgpIiBkPSJNMjY1IDIydjUiIHN0cm9rZT0iIzQyNjM2YSIgc3Ryb2tlLXdpZHRoPSIxIi8+PHBhdGggdHJhbnNmb3JtPSJyb3RhdGUoNzEuMjUgMjY1IDIxOCkiIGQ9Ik0yNjUgMjJ2NSIgc3Ryb2tlPSIjNDI2MzZhIiBzdHJva2Utd2lkdGg9IjEiLz48cGF0aCB0cmFuc2Zvcm09InJvdGF0ZSg3NSAyNjUgMjE4KSIgZD0iTTI2NSAyMnYxMSIgc3Ryb2tlPSIjYTNjOGM1IiBzdHJva2Utd2lkdGg9IjIiLz48cGF0aCB0cmFuc2Zvcm09InJvdGF0ZSg3OC43NSAyNjUgMjE4KSIgZD0iTTI2NSAyMnY1IiBzdHJva2U9IiM0MjYzNmEiIHN0cm9rZS13aWR0aD0iMSIvPjxwYXRoIHRyYW5zZm9ybT0icm90YXRlKDgyLjUgMjY1IDIxOCkiIGQ9Ik0yNjUgMjJ2NSIgc3Ryb2tlPSIjNDI2MzZhIiBzdHJva2Utd2lkdGg9IjEiLz48cGF0aCB0cmFuc2Zvcm09InJvdGF0ZSg4Ni4yNSAyNjUgMjE4KSIgZD0iTTI2NSAyMnY1IiBzdHJva2U9IiM0MjYzNmEiIHN0cm9rZS13aWR0aD0iMSIvPjxwYXRoIHRyYW5zZm9ybT0icm90YXRlKDkwIDI2NSAyMTgpIiBkPSJNMjY1IDIydjE2IiBzdHJva2U9IiNhM2M4YzUiIHN0cm9rZS13aWR0aD0iMiIvPjxwYXRoIHRyYW5zZm9ybT0icm90YXRlKDkzLjc1IDI2NSAyMTgpIiBkPSJNMjY1IDIydjUiIHN0cm9rZT0iIzQyNjM2YSIgc3Ryb2tlLXdpZHRoPSIxIi8+PHBhdGggdHJhbnNmb3JtPSJyb3RhdGUoOTcuNSAyNjUgMjE4KSIgZD0iTTI2NSAyMnY1IiBzdHJva2U9IiM0MjYzNmEiIHN0cm9rZS13aWR0aD0iMSIvPjxwYXRoIHRyYW5zZm9ybT0icm90YXRlKDEwMS4yNSAyNjUgMjE4KSIgZD0iTTI2NSAyMnY1IiBzdHJva2U9IiM0MjYzNmEiIHN0cm9rZS13aWR0aD0iMSIvPjxwYXRoIHRyYW5zZm9ybT0icm90YXRlKDEwNSAyNjUgMjE4KSIgZD0iTTI2NSAyMnYxMSIgc3Ryb2tlPSIjYTNjOGM1IiBzdHJva2Utd2lkdGg9IjIiLz48cGF0aCB0cmFuc2Zvcm09InJvdGF0ZSgxMDguNzUgMjY1IDIxOCkiIGQ9Ik0yNjUgMjJ2NSIgc3Ryb2tlPSIjNDI2MzZhIiBzdHJva2Utd2lkdGg9IjEiLz48cGF0aCB0cmFuc2Zvcm09InJvdGF0ZSgxMTIuNSAyNjUgMjE4KSIgZD0iTTI2NSAyMnY1IiBzdHJva2U9IiM0MjYzNmEiIHN0cm9rZS13aWR0aD0iMSIvPjxwYXRoIHRyYW5zZm9ybT0icm90YXRlKDExNi4yNSAyNjUgMjE4KSIgZD0iTTI2NSAyMnY1IiBzdHJva2U9IiM0MjYzNmEiIHN0cm9rZS13aWR0aD0iMSIvPjxwYXRoIHRyYW5zZm9ybT0icm90YXRlKDEyMCAyNjUgMjE4KSIgZD0iTTI2NSAyMnYxMSIgc3Ryb2tlPSIjYTNjOGM1IiBzdHJva2Utd2lkdGg9IjIiLz48cGF0aCB0cmFuc2Zvcm09InJvdGF0ZSgxMjMuNzUgMjY1IDIxOCkiIGQ9Ik0yNjUgMjJ2NSIgc3Ryb2tlPSIjNDI2MzZhIiBzdHJva2Utd2lkdGg9IjEiLz48cGF0aCB0cmFuc2Zvcm09InJvdGF0ZSgxMjcuNSAyNjUgMjE4KSIgZD0iTTI2NSAyMnY1IiBzdHJva2U9IiM0MjYzNmEiIHN0cm9rZS13aWR0aD0iMSIvPjxwYXRoIHRyYW5zZm9ybT0icm90YXRlKDEzMS4yNSAyNjUgMjE4KSIgZD0iTTI2NSAyMnY1IiBzdHJva2U9IiM0MjYzNmEiIHN0cm9rZS13aWR0aD0iMSIvPjxwYXRoIHRyYW5zZm9ybT0icm90YXRlKDEzNSAyNjUgMjE4KSIgZD0iTTI2NSAyMnYxMSIgc3Ryb2tlPSIjYTNjOGM1IiBzdHJva2Utd2lkdGg9IjIiLz48cGF0aCB0cmFuc2Zvcm09InJvdGF0ZSgxMzguNzUgMjY1IDIxOCkiIGQ9Ik0yNjUgMjJ2NSIgc3Ryb2tlPSIjNDI2MzZhIiBzdHJva2Utd2lkdGg9IjEiLz48cGF0aCB0cmFuc2Zvcm09InJvdGF0ZSgxNDIuNSAyNjUgMjE4KSIgZD0iTTI2NSAyMnY1IiBzdHJva2U9IiM0MjYzNmEiIHN0cm9rZS13aWR0aD0iMSIvPjxwYXRoIHRyYW5zZm9ybT0icm90YXRlKDE0Ni4yNSAyNjUgMjE4KSIgZD0iTTI2NSAyMnY1IiBzdHJva2U9IiM0MjYzNmEiIHN0cm9rZS13aWR0aD0iMSIvPjxwYXRoIHRyYW5zZm9ybT0icm90YXRlKDE1MCAyNjUgMjE4KSIgZD0iTTI2NSAyMnYxMSIgc3Ryb2tlPSIjYTNjOGM1IiBzdHJva2Utd2lkdGg9IjIiLz48cGF0aCB0cmFuc2Zvcm09InJvdGF0ZSgxNTMuNzUgMjY1IDIxOCkiIGQ9Ik0yNjUgMjJ2NSIgc3Ryb2tlPSIjNDI2MzZhIiBzdHJva2Utd2lkdGg9IjEiLz48cGF0aCB0cmFuc2Zvcm09InJvdGF0ZSgxNTcuNSAyNjUgMjE4KSIgZD0iTTI2NSAyMnY1IiBzdHJva2U9IiM0MjYzNmEiIHN0cm9rZS13aWR0aD0iMSIvPjxwYXRoIHRyYW5zZm9ybT0icm90YXRlKDE2MS4yNSAyNjUgMjE4KSIgZD0iTTI2NSAyMnY1IiBzdHJva2U9IiM0MjYzNmEiIHN0cm9rZS13aWR0aD0iMSIvPjxwYXRoIHRyYW5zZm9ybT0icm90YXRlKDE2NSAyNjUgMjE4KSIgZD0iTTI2NSAyMnYxMSIgc3Ryb2tlPSIjYTNjOGM1IiBzdHJva2Utd2lkdGg9IjIiLz48cGF0aCB0cmFuc2Zvcm09InJvdGF0ZSgxNjguNzUgMjY1IDIxOCkiIGQ9Ik0yNjUgMjJ2NSIgc3Ryb2tlPSIjNDI2MzZhIiBzdHJva2Utd2lkdGg9IjEiLz48cGF0aCB0cmFuc2Zvcm09InJvdGF0ZSgxNzIuNSAyNjUgMjE4KSIgZD0iTTI2NSAyMnY1IiBzdHJva2U9IiM0MjYzNmEiIHN0cm9rZS13aWR0aD0iMSIvPjxwYXRoIHRyYW5zZm9ybT0icm90YXRlKDE3Ni4yNSAyNjUgMjE4KSIgZD0iTTI2NSAyMnY1IiBzdHJva2U9IiM0MjYzNmEiIHN0cm9rZS13aWR0aD0iMSIvPjxwYXRoIHRyYW5zZm9ybT0icm90YXRlKDE4MCAyNjUgMjE4KSIgZD0iTTI2NSAyMnYxNiIgc3Ryb2tlPSIjYTNjOGM1IiBzdHJva2Utd2lkdGg9IjIiLz48cGF0aCB0cmFuc2Zvcm09InJvdGF0ZSgxODMuNzUgMjY1IDIxOCkiIGQ9Ik0yNjUgMjJ2NSIgc3Ryb2tlPSIjNDI2MzZhIiBzdHJva2Utd2lkdGg9IjEiLz48cGF0aCB0cmFuc2Zvcm09InJvdGF0ZSgxODcuNSAyNjUgMjE4KSIgZD0iTTI2NSAyMnY1IiBzdHJva2U9IiM0MjYzNmEiIHN0cm9rZS13aWR0aD0iMSIvPjxwYXRoIHRyYW5zZm9ybT0icm90YXRlKDE5MS4yNSAyNjUgMjE4KSIgZD0iTTI2NSAyMnY1IiBzdHJva2U9IiM0MjYzNmEiIHN0cm9rZS13aWR0aD0iMSIvPjxwYXRoIHRyYW5zZm9ybT0icm90YXRlKDE5NSAyNjUgMjE4KSIgZD0iTTI2NSAyMnYxMSIgc3Ryb2tlPSIjYTNjOGM1IiBzdHJva2Utd2lkdGg9IjIiLz48cGF0aCB0cmFuc2Zvcm09InJvdGF0ZSgxOTguNzUgMjY1IDIxOCkiIGQ9Ik0yNjUgMjJ2NSIgc3Ryb2tlPSIjNDI2MzZhIiBzdHJva2Utd2lkdGg9IjEiLz48cGF0aCB0cmFuc2Zvcm09InJvdGF0ZSgyMDIuNSAyNjUgMjE4KSIgZD0iTTI2NSAyMnY1IiBzdHJva2U9IiM0MjYzNmEiIHN0cm9rZS13aWR0aD0iMSIvPjxwYXRoIHRyYW5zZm9ybT0icm90YXRlKDIwNi4yNSAyNjUgMjE4KSIgZD0iTTI2NSAyMnY1IiBzdHJva2U9IiM0MjYzNmEiIHN0cm9rZS13aWR0aD0iMSIvPjxwYXRoIHRyYW5zZm9ybT0icm90YXRlKDIxMCAyNjUgMjE4KSIgZD0iTTI2NSAyMnYxMSIgc3Ryb2tlPSIjYTNjOGM1IiBzdHJva2Utd2lkdGg9IjIiLz48cGF0aCB0cmFuc2Zvcm09InJvdGF0ZSgyMTMuNzUgMjY1IDIxOCkiIGQ9Ik0yNjUgMjJ2NSIgc3Ryb2tlPSIjNDI2MzZhIiBzdHJva2Utd2lkdGg9IjEiLz48cGF0aCB0cmFuc2Zvcm09InJvdGF0ZSgyMTcuNSAyNjUgMjE4KSIgZD0iTTI2NSAyMnY1IiBzdHJva2U9IiM0MjYzNmEiIHN0cm9rZS13aWR0aD0iMSIvPjxwYXRoIHRyYW5zZm9ybT0icm90YXRlKDIyMS4yNSAyNjUgMjE4KSIgZD0iTTI2NSAyMnY1IiBzdHJva2U9IiM0MjYzNmEiIHN0cm9rZS13aWR0aD0iMSIvPjxwYXRoIHRyYW5zZm9ybT0icm90YXRlKDIyNSAyNjUgMjE4KSIgZD0iTTI2NSAyMnYxMSIgc3Ryb2tlPSIjYTNjOGM1IiBzdHJva2Utd2lkdGg9IjIiLz48cGF0aCB0cmFuc2Zvcm09InJvdGF0ZSgyMjguNzUgMjY1IDIxOCkiIGQ9Ik0yNjUgMjJ2NSIgc3Ryb2tlPSIjNDI2MzZhIiBzdHJva2Utd2lkdGg9IjEiLz48cGF0aCB0cmFuc2Zvcm09InJvdGF0ZSgyMzIuNSAyNjUgMjE4KSIgZD0iTTI2NSAyMnY1IiBzdHJva2U9IiM0MjYzNmEiIHN0cm9rZS13aWR0aD0iMSIvPjxwYXRoIHRyYW5zZm9ybT0icm90YXRlKDIzNi4yNSAyNjUgMjE4KSIgZD0iTTI2NSAyMnY1IiBzdHJva2U9IiM0MjYzNmEiIHN0cm9rZS13aWR0aD0iMSIvPjxwYXRoIHRyYW5zZm9ybT0icm90YXRlKDI0MCAyNjUgMjE4KSIgZD0iTTI2NSAyMnYxMSIgc3Ryb2tlPSIjYTNjOGM1IiBzdHJva2Utd2lkdGg9IjIiLz48cGF0aCB0cmFuc2Zvcm09InJvdGF0ZSgyNDMuNzUgMjY1IDIxOCkiIGQ9Ik0yNjUgMjJ2NSIgc3Ryb2tlPSIjNDI2MzZhIiBzdHJva2Utd2lkdGg9IjEiLz48cGF0aCB0cmFuc2Zvcm09InJvdGF0ZSgyNDcuNSAyNjUgMjE4KSIgZD0iTTI2NSAyMnY1IiBzdHJva2U9IiM0MjYzNmEiIHN0cm9rZS13aWR0aD0iMSIvPjxwYXRoIHRyYW5zZm9ybT0icm90YXRlKDI1MS4yNSAyNjUgMjE4KSIgZD0iTTI2NSAyMnY1IiBzdHJva2U9IiM0MjYzNmEiIHN0cm9rZS13aWR0aD0iMSIvPjxwYXRoIHRyYW5zZm9ybT0icm90YXRlKDI1NSAyNjUgMjE4KSIgZD0iTTI2NSAyMnYxMSIgc3Ryb2tlPSIjYTNjOGM1IiBzdHJva2Utd2lkdGg9IjIiLz48cGF0aCB0cmFuc2Zvcm09InJvdGF0ZSgyNTguNzUgMjY1IDIxOCkiIGQ9Ik0yNjUgMjJ2NSIgc3Ryb2tlPSIjNDI2MzZhIiBzdHJva2Utd2lkdGg9IjEiLz48cGF0aCB0cmFuc2Zvcm09InJvdGF0ZSgyNjIuNSAyNjUgMjE4KSIgZD0iTTI2NSAyMnY1IiBzdHJva2U9IiM0MjYzNmEiIHN0cm9rZS13aWR0aD0iMSIvPjxwYXRoIHRyYW5zZm9ybT0icm90YXRlKDI2Ni4yNSAyNjUgMjE4KSIgZD0iTTI2NSAyMnY1IiBzdHJva2U9IiM0MjYzNmEiIHN0cm9rZS13aWR0aD0iMSIvPjxwYXRoIHRyYW5zZm9ybT0icm90YXRlKDI3MCAyNjUgMjE4KSIgZD0iTTI2NSAyMnYxNiIgc3Ryb2tlPSIjYTNjOGM1IiBzdHJva2Utd2lkdGg9IjIiLz48cGF0aCB0cmFuc2Zvcm09InJvdGF0ZSgyNzMuNzUgMjY1IDIxOCkiIGQ9Ik0yNjUgMjJ2NSIgc3Ryb2tlPSIjNDI2MzZhIiBzdHJva2Utd2lkdGg9IjEiLz48cGF0aCB0cmFuc2Zvcm09InJvdGF0ZSgyNzcuNSAyNjUgMjE4KSIgZD0iTTI2NSAyMnY1IiBzdHJva2U9IiM0MjYzNmEiIHN0cm9rZS13aWR0aD0iMSIvPjxwYXRoIHRyYW5zZm9ybT0icm90YXRlKDI4MS4yNSAyNjUgMjE4KSIgZD0iTTI2NSAyMnY1IiBzdHJva2U9IiM0MjYzNmEiIHN0cm9rZS13aWR0aD0iMSIvPjxwYXRoIHRyYW5zZm9ybT0icm90YXRlKDI4NSAyNjUgMjE4KSIgZD0iTTI2NSAyMnYxMSIgc3Ryb2tlPSIjYTNjOGM1IiBzdHJva2Utd2lkdGg9IjIiLz48cGF0aCB0cmFuc2Zvcm09InJvdGF0ZSgyODguNzUgMjY1IDIxOCkiIGQ9Ik0yNjUgMjJ2NSIgc3Ryb2tlPSIjNDI2MzZhIiBzdHJva2Utd2lkdGg9IjEiLz48cGF0aCB0cmFuc2Zvcm09InJvdGF0ZSgyOTIuNSAyNjUgMjE4KSIgZD0iTTI2NSAyMnY1IiBzdHJva2U9IiM0MjYzNmEiIHN0cm9rZS13aWR0aD0iMSIvPjxwYXRoIHRyYW5zZm9ybT0icm90YXRlKDI5Ni4yNSAyNjUgMjE4KSIgZD0iTTI2NSAyMnY1IiBzdHJva2U9IiM0MjYzNmEiIHN0cm9rZS13aWR0aD0iMSIvPjxwYXRoIHRyYW5zZm9ybT0icm90YXRlKDMwMCAyNjUgMjE4KSIgZD0iTTI2NSAyMnYxMSIgc3Ryb2tlPSIjYTNjOGM1IiBzdHJva2Utd2lkdGg9IjIiLz48cGF0aCB0cmFuc2Zvcm09InJvdGF0ZSgzMDMuNzUgMjY1IDIxOCkiIGQ9Ik0yNjUgMjJ2NSIgc3Ryb2tlPSIjNDI2MzZhIiBzdHJva2Utd2lkdGg9IjEiLz48cGF0aCB0cmFuc2Zvcm09InJvdGF0ZSgzMDcuNSAyNjUgMjE4KSIgZD0iTTI2NSAyMnY1IiBzdHJva2U9IiM0MjYzNmEiIHN0cm9rZS13aWR0aD0iMSIvPjxwYXRoIHRyYW5zZm9ybT0icm90YXRlKDMxMS4yNSAyNjUgMjE4KSIgZD0iTTI2NSAyMnY1IiBzdHJva2U9IiM0MjYzNmEiIHN0cm9rZS13aWR0aD0iMSIvPjxwYXRoIHRyYW5zZm9ybT0icm90YXRlKDMxNSAyNjUgMjE4KSIgZD0iTTI2NSAyMnYxMSIgc3Ryb2tlPSIjYTNjOGM1IiBzdHJva2Utd2lkdGg9IjIiLz48cGF0aCB0cmFuc2Zvcm09InJvdGF0ZSgzMTguNzUgMjY1IDIxOCkiIGQ9Ik0yNjUgMjJ2NSIgc3Ryb2tlPSIjNDI2MzZhIiBzdHJva2Utd2lkdGg9IjEiLz48cGF0aCB0cmFuc2Zvcm09InJvdGF0ZSgzMjIuNSAyNjUgMjE4KSIgZD0iTTI2NSAyMnY1IiBzdHJva2U9IiM0MjYzNmEiIHN0cm9rZS13aWR0aD0iMSIvPjxwYXRoIHRyYW5zZm9ybT0icm90YXRlKDMyNi4yNSAyNjUgMjE4KSIgZD0iTTI2NSAyMnY1IiBzdHJva2U9IiM0MjYzNmEiIHN0cm9rZS13aWR0aD0iMSIvPjxwYXRoIHRyYW5zZm9ybT0icm90YXRlKDMzMCAyNjUgMjE4KSIgZD0iTTI2NSAyMnYxMSIgc3Ryb2tlPSIjYTNjOGM1IiBzdHJva2Utd2lkdGg9IjIiLz48cGF0aCB0cmFuc2Zvcm09InJvdGF0ZSgzMzMuNzUgMjY1IDIxOCkiIGQ9Ik0yNjUgMjJ2NSIgc3Ryb2tlPSIjNDI2MzZhIiBzdHJva2Utd2lkdGg9IjEiLz48cGF0aCB0cmFuc2Zvcm09InJvdGF0ZSgzMzcuNSAyNjUgMjE4KSIgZD0iTTI2NSAyMnY1IiBzdHJva2U9IiM0MjYzNmEiIHN0cm9rZS13aWR0aD0iMSIvPjxwYXRoIHRyYW5zZm9ybT0icm90YXRlKDM0MS4yNSAyNjUgMjE4KSIgZD0iTTI2NSAyMnY1IiBzdHJva2U9IiM0MjYzNmEiIHN0cm9rZS13aWR0aD0iMSIvPjxwYXRoIHRyYW5zZm9ybT0icm90YXRlKDM0NSAyNjUgMjE4KSIgZD0iTTI2NSAyMnYxMSIgc3Ryb2tlPSIjYTNjOGM1IiBzdHJva2Utd2lkdGg9IjIiLz48cGF0aCB0cmFuc2Zvcm09InJvdGF0ZSgzNDguNzUgMjY1IDIxOCkiIGQ9Ik0yNjUgMjJ2NSIgc3Ryb2tlPSIjNDI2MzZhIiBzdHJva2Utd2lkdGg9IjEiLz48cGF0aCB0cmFuc2Zvcm09InJvdGF0ZSgzNTIuNSAyNjUgMjE4KSIgZD0iTTI2NSAyMnY1IiBzdHJva2U9IiM0MjYzNmEiIHN0cm9rZS13aWR0aD0iMSIvPjxwYXRoIHRyYW5zZm9ybT0icm90YXRlKDM1Ni4yNSAyNjUgMjE4KSIgZD0iTTI2NSAyMnY1IiBzdHJva2U9IiM0MjYzNmEiIHN0cm9rZS13aWR0aD0iMSIvPgo8ZyBmb250LXNpemU9IjE1IiBmaWxsPSIjYThjMmM1IiBmb250LWZhbWlseT0ibW9ub3NwYWNlIj48dGV4dCB4PSIyNjUiIHk9IjE2Ij4wMDwvdGV4dD48dGV4dCB4PSI0ODIiIHk9IjIyMyI+MDY8L3RleHQ+PHRleHQgeD0iMjY1IiB5PSI0MzYiPjEyPC90ZXh0Pjx0ZXh0IHg9IjQ4IiB5PSIyMjMiPjE4PC90ZXh0PjwvZz4KPHBhdGggZD0iTTI2NSA3MVYyMThMMTM3IDI5Mk0yNjUgMjE4TDM5MyAyOTIiIHN0cm9rZT0iI2ExYzBiYiIgc3Ryb2tlLXdpZHRoPSIxLjciLz4KPHBhdGggZD0iTTEzMyAyOTFMMjY1IDcxTDM5NyAyOTFaIiBzdHJva2U9IiM4ZGI4YWQiIHN0cm9rZS1kYXNoYXJyYXk9IjQgNyIvPgo8ZyBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCI+PHBhdGggZD0iTTExNCAxNTdBMTYzIDE2MyAwIDAgMSA0MTYgMTU3IiBzdHJva2U9IiM4M2U2YzkiLz48cGF0aCBkPSJNNDI1IDE4NEExNjMgMTYzIDAgMCAxIDI4MCAzODAiIHN0cm9rZT0iI2Y5YzU3ZCIvPjxwYXRoIGQ9Ik0yNTAgMzgwQTE2MyAxNjMgMCAwIDEgMTA1IDE4NCIgc3Ryb2tlPSIjYThjZmZmIi8+PC9nPgo8Y2lyY2xlIGN4PSIyNjUiIGN5PSIyMTgiIHI9IjgxIiBmaWxsPSIjMGIyODMxIiBzdHJva2U9IiM4N2I2YWUiLz48Y2lyY2xlIGN4PSIyNjUiIGN5PSIyMTgiIHI9IjczIiBzdHJva2U9IiMzNTU4NjAiLz4KPHRleHQgeD0iMjY1IiB5PSIyMDUiIGZpbGw9IiNjNGU2ZGYiIGZvbnQtc2l6ZT0iMTMiIGxldHRlci1zcGFjaW5nPSIzIj5HRU5FU0lTPC90ZXh0Pjx0ZXh0IHg9IjI2NSIgeT0iMjQ4IiBmaWxsPSIjZmZmYmVkIiBmb250LXNpemU9IjQ2IiBmb250LWZhbWlseT0iR2VvcmdpYSxzZXJpZiI+MjQgLyA3PC90ZXh0Pgo8ZyB0cmFuc2Zvcm09InRyYW5zbGF0ZSgyNjUgODYpIj48cmVjdCB4PSItNzAiIHk9Ii0zMyIgd2lkdGg9IjE0MCIgaGVpZ2h0PSI2NiIgcng9IjEyIiBmaWxsPSIjMTAyZjM4IiBzdHJva2U9IiM4M2U2YzkiIHN0cm9rZS13aWR0aD0iMS41Ii8+PHRleHQgeT0iLTMiIGZpbGw9IiM4M2U2YzkiIGZvbnQtZmFtaWx5PSJHZW9yZ2lhLHNlcmlmIiBmb250LXNpemU9IjI0Ij5Tb3BoaWE8L3RleHQ+PHRleHQgeT0iMTgiIGZpbGw9IiNlY2YzZjAiIGZvbnQtc2l6ZT0iMTUiPkFzc2VzczwvdGV4dD48L2c+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMTMwIDI5NSkiPjxyZWN0IHg9Ii03MCIgeT0iLTMzIiB3aWR0aD0iMTQwIiBoZWlnaHQ9IjY2IiByeD0iMTIiIGZpbGw9IiMxMDJmMzgiIHN0cm9rZT0iI2E4Y2ZmZiIgc3Ryb2tlLXdpZHRoPSIxLjUiLz48dGV4dCB5PSItMyIgZmlsbD0iI2E4Y2ZmZiIgZm9udC1mYW1pbHk9Ikdlb3JnaWEsc2VyaWYiIGZvbnQtc2l6ZT0iMjQiPkhlcm1lczwvdGV4dD48dGV4dCB5PSIxOCIgZmlsbD0iI2VjZjNmMCIgZm9udC1zaXplPSIxNSI+Q29vcmRpbmF0ZTwvdGV4dD48L2c+PGcgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoNDAwIDI5NSkiPjxyZWN0IHg9Ii03MCIgeT0iLTMzIiB3aWR0aD0iMTQwIiBoZWlnaHQ9IjY2IiByeD0iMTIiIGZpbGw9IiMxMDJmMzgiIHN0cm9rZT0iI2Y5YzU3ZCIgc3Ryb2tlLXdpZHRoPSIxLjUiLz48dGV4dCB5PSItMyIgZmlsbD0iI2Y5YzU3ZCIgZm9udC1mYW1pbHk9Ikdlb3JnaWEsc2VyaWYiIGZvbnQtc2l6ZT0iMjQiPlRoZW1pczwvdGV4dD48dGV4dCB5PSIxOCIgZmlsbD0iI2VjZjNmMCIgZm9udC1zaXplPSIxNSI+UmV2aWV3PC90ZXh0PjwvZz48L3N2Zz4=" alt="On duty together around the clock. Sophia assesses, Hermes coordinates and Themis reviews.">
+</div></div></header>
+<nav aria-label="Report contents"><div class="wrap">
+<a href="#content">01 Roles</a><a href="#examples">02 Cases</a><a href="#coverage">03 Authority</a><a href="#identity">04 Identity</a><a href="#power">05 AI power</a><a href="#delivery">06 Rollout</a><a href="#sources">07 Sources</a>
+</div></nav>
+<main class="wrap">
+<section id="content">
+<span class="num">01 &nbsp;/&nbsp; Operating model</span>
+<h2>One queue, three named operators</h2>
+<p class="lede">Make operations the founders’ first responsibility on the Grid they join. Give each case one accountable Nous. Keep the other two available for checks and handoffs. A person should open the System site to decide an exception or review the night’s work without watching a dashboard all day.</p>
+<div class="three role">
+<article class="rule"><span class="tag">01 &nbsp; Situation assessment</span><h3>Sophia</h3>
+<p><strong>What changed, and who is affected?</strong> Compare recent signals with the last healthy state. Group related alerts and explain the impact in plain language.</p>
+<p>Owns health, research evidence and the daily summary. If the evidence comes from her own work, she steps out of the review.</p></article>
+<article class="rule"><span class="tag">02 &nbsp; Operations</span><h3>Hermes</h3>
+<p><strong>What can we finish safely?</strong> Assign a case, check dependencies, approve a permitted retry, track the result and return unfinished work to the queue.</p>
+<p>Owns workflow and delivery. His trading activity disqualifies him from reviewing his own bids, payments or counterparties.</p></article>
+<article class="rule"><span class="tag">03 &nbsp; Independent review</span><h3>Themis</h3>
+<p><strong>Whose decision is this?</strong> Check evidence, conflicts and limits. Record why a case needs a person or a civic institution. Challenge proposed actions that lack support.</p>
+<p>Owns exceptions and audit follow-up. She cannot confer authority, impose a sanction or approve a case she proposed.</p></article>
+</div>
+<div class="track" aria-label="Proposed operations flow">
+<div><b>1 &nbsp; Observe</b><span>Grid events and timed checks create one durable case.</span></div>
+<div><b>2 &nbsp; Assess</b><span>The assigned Nous proposes an action with evidence, or abstains.</span></div>
+<div><b>3 &nbsp; Authorize</b><span>The Grid checks policy and obtains the required decision.</span></div>
+<div><b>4 &nbsp; Verify</b><span>Read back the result, link its audit receipt and close or reopen.</span></div>
+</div>
+<div class="callout"><strong>My recommendation for D-V3-49.</strong> Give the three founders the Grid operator’s duties together. Keep one service for scheduling and enforcing rules. It has no personality, vote or general administrator account. This proposal would replace the earlier plan for a fourth autonomous system agent on Genesis. It preserves the shared compute limit and the separation of management from governance.</div>
+<p><strong>Why the trio?</strong> A separate operator Brain would keep personal work apart, but it would add another identity to staff and leave the founders outside the main queue. With three duty grants, an unavailable Nous can hand off work. The tradeoff is stricter conflict checks and separate records for personal and official work.</p>
+<p class="small">All three stay on duty together. Use a second reviewer for exceptions and uncertain evidence. Running every ticket through three copies of the same model would add cost and could repeat the same mistake. Even unanimous agreement cannot expand a permission. <a href="#research">Research basis</a></p>
+</section>
+<section id="examples">
+<span class="num">02 &nbsp;/&nbsp; Case walkthrough</span>
+<h2>What happens at 02:14?</h2>
+<p class="lede" id="examples-help">Choose an example to follow it through the proposed system. These are illustrative cases. The times and limits are pilot settings, and the page sends no commands.</p>
+<div role="radiogroup" aria-labelledby="examples-help" class="cases">
+<input type="radio" name="case" id="case0" checked aria-controls="walk0">
+<label for="case0"><span>01</span>Retry a check</label>
+<article class="dark" id="walk0" aria-labelledby="heading0"><span class="kicker ">Routine · Complete automatically</span>
+<h3 id="heading0">A health check timed out</h3>
+<p>Sophia sees one missed read. Hermes asks to run the same read again. The Grid checks that it is read-only, still relevant and within the limit of one retry per case.</p><p>The second read succeeds. Hermes attaches the fresh result and closes the alert. A second failure would open a service incident.</p><p><strong>No interruption. The daily summary includes the recovered check.</strong></p></article>
+<input type="radio" name="case" id="case1" aria-controls="walk1">
+<label for="case1"><span>02</span>Important build</label>
+<article class="dark" id="walk1" aria-labelledby="heading1"><span class="kicker hold">Critical · Wait for a human</span>
+<h3 id="heading1">A hall is ready for inspection</h3>
+<p>Hermes gathers the design revision, Crew evidence and contract classification. Themis checks who built it and flags the payment consequence. The Grid requires a tier-5 Portal inspector.</p><p>A human System Manager with that role can pass or fail this exact revision through the existing Portal flow. A different revision cancels the pending recommendation.</p><p><strong>Until that verdict arrives, keep the contract pending. Never sign or pay on the inspector’s behalf.</strong></p></article>
+<input type="radio" name="case" id="case2" aria-controls="walk2">
+<label for="case2"><span>03</span>Hermes identity</label>
+<article class="dark" id="walk2" aria-labelledby="heading2"><span class="kicker hold">Conflict · Isolate this request</span>
+<h3 id="heading2">Two clients present the same name</h3>
+<p>The proposed service compares the existing claim, registered keys, active session and filing state. Hermes cannot review his own case. A matching display name proves nothing about control of the identity.</p><p>A current holder keeps its lease. Refuse a second active writer. If the key differs, hold the request for verified recovery. If no holder exists, follow normal enrollment or authenticated recovery.</p><p><strong>The human sees the conflict and recovery options. Preserve the original Brain, keys and history.</strong></p></article>
+<input type="radio" name="case" id="case3" aria-controls="walk3">
+<label for="case3"><span>04</span>Civic decision</label>
+<article class="dark" id="walk3" aria-labelledby="heading3"><span class="kicker route">Reserved · Route to Genesis Polis</span>
+<h3 id="heading3">A resident wants a new zone rule</h3>
+<p>Sophia identifies the requested policy change. Themis classifies it as legislation. Hermes links the case to the applicable civic process and tracks its public status.</p><p>Only eligible Nous vote through the existing process. The operator role has no ballot. Neither the three agents nor the System Manager can make the rule take effect through this queue.</p><p><strong>Report where the request went. Do not present an approval button.</strong></p></article>
+<input type="radio" name="case" id="case4" aria-controls="walk4">
+<label for="case4"><span>05</span>AI unavailable</label>
+<article class="dark" id="walk4" aria-labelledby="heading4"><span class="kicker route">Degraded · Rules continue</span>
+<h3 id="heading4">Both inference paths are unavailable</h3>
+<p>The Grid keeps collecting events, checking deadlines and routing known critical cases by rule. It can finish a preauthorized read retry without inventing an AI decision.</p><p>Hold cases that require judgment. Show the last completed attempt and the oldest unhandled case. Restore one healthy worker, reconcile receipts and reassess each pending case against fresh evidence.</p><p><strong>A human can act through existing controls. No silent provider switch, mass retry or assumed consent.</strong></p></article>
+<input type="radio" name="case" id="case5" aria-controls="walk5">
+<label for="case5"><span>06</span>Manager offline</label>
+<article class="dark" id="walk5" aria-labelledby="heading5"><span class="kicker hold">Critical · Contain and wait</span>
+<h3 id="heading5">A request would pause the Grid</h3>
+<p>A request to stop the simulation affects every resident. The agents collect impact, alternatives and recovery checks. The service holds its own pending actions that could make the incident worse. The simulation clock keeps its current state.</p><p>After ten minutes, flag the case to an authorized alternate in the System inbox. If the approval window expires, require fresh evidence and a new decision.</p><p><strong>No answer means no permission. Unrelated routine cases continue.</strong></p></article>
+</div>
+<p class="small"><strong>At handoff</strong>, the manager sees what finished, what failed, the oldest open case and which decisions are due. Show an explicit gap if any part of the night went unobserved.</p>
+</section>
+<section id="coverage">
+<span class="num">03 &nbsp;/&nbsp; Authority map</span>
+<h2>Which decisions need a person?</h2>
+<p class="lede">Classify the effect before asking a model. The trio cannot autonomously change identity, access, money, privacy, Grid availability or the rules of operation. Urgency determines how fast to respond. It cannot lower the approval requirement.</p>
+<div class="three">
+<article class="rule"><span class="tag">Routine · Approve</span><p>Allow only listed, reversible actions within one Grid and a hard limit. Examples include linking duplicate alerts without deleting them, accepting a complete evidence packet into a review queue or retrying one failed check.</p></article>
+<article class="rule"><span class="tag">Reserved · Forward</span><p>Find the rightful decision maker first. Personal consent belongs to the named owner. Civic decisions belong to Genesis Polis, the Police or a court under their own rules. Track the result.</p></article>
+<article class="rule"><span class="tag">Critical · Hold</span><p>Require an authorized person for critical administrative changes. Missing evidence, unknown actions, conflicting reports and unresolved conflicts of interest also stop automatic approval.</p></article>
+</div>
+<div class="callout caution"><strong>“System Manager” means the actual human with the required role.</strong> The title grants no extra access. A Grid Manager handles runtime operations. A Portal Manager handles Portal review. The Local Nous Manager controls a person’s Brain. An escalation goes to the right person even if the first manager cannot approve it.</div>
+
+<table class="matrix" aria-label="Proposed coverage of all 19 System menu entries"><thead><tr><th scope="col">System area</th><th scope="col">What the three handle</th><th scope="col">Where authority stays</th></tr></thead>
+<tbody>
+<tr><th scope="row">Home · Portal overview</th><td data-label="What the three handle">Sophia summarizes Genesis health, aging queues and missing data. Hermes links duplicates and schedules a fresh read.</td><td data-label="Where authority stays"><b class="good">Automatic.</b> Record the disposition and leave source records intact. Only authorized Portal staff can see cross-Grid details.</td></tr>
+<tr><th scope="row">Nous registrations · Immigration</th><td data-label="What the three handle">Themis checks filing completeness and deadlines. Hermes tracks the outcome of the existing border checks.</td><td data-label="Where authority stays"><b class="hold">Independent human review.</b> A different tier-5 operator pre-screens a filing. Genesis Polis applies charter rules. The Registry issues only through the established path.</td></tr>
+<tr><th scope="row">Brain keys · Registry</th><td data-label="What the three handle">Themis detects conflicting claims and requests a review. Reject a second live writer without disturbing the existing one.</td><td data-label="Where authority stays"><b class="hold">Authorized human recovery.</b> If no key was enrolled, a tier-5 administrator must allow the first key. Keep replacements and ownership changes under human review. No automatic rebind or Civic-DID change.</td></tr>
+<tr><th scope="row">Inspections · Works</th><td data-label="What the three handle">Hermes prepares the evidence. Sophia checks completeness. Flag a builder attempting to verify its own work.</td><td data-label="Where authority stays"><b class="route">Existing workflow.</b> The Crew signs routine build verdicts. A tier-5 Portal inspector decides important builds. A Work Card has its own eligible non-builder verifier.</td></tr>
+<tr><th scope="row">Status &amp; clock · Server</th><td data-label="What the three handle">Sophia reads sanitized health and backup-age signals. Hermes approves one safe recheck and records a persistent failure.</td><td data-label="Where authority stays"><b class="hold">Human control.</b> Clock changes need the qualified manager. Host restarts, releases and restores stay outside the agents’ tools, even after confirmation.</td></tr>
+<tr><th scope="row">Nous · People · Support inbox</th><td data-label="What the three handle">Sophia categorizes approved metadata. Hermes assigns a support case and drafts a reply using public guidance.</td><td data-label="Where authority stays"><b class="hold">Staff review.</b> Keep raw tickets, private memory and account details outside model inputs. Humans send replies and decide sensitive closures.</td></tr>
+<tr><th scope="row">Economy · Justice · Polis &amp; law</th><td data-label="What the three handle">Themis identifies the institution, preserves a reference to the evidence and follows the outcome. Hermes recuses himself from trading conflicts.</td><td data-label="Where authority stays"><b class="route">Reserved.</b> No operator votes, legislation, fines, pardons, account freezes, payments or treasury transfers. Existing authorized processes continue independently.</td></tr>
+<tr><th scope="row">Audit log</th><td data-label="What the three handle">Themis compares case outcomes with receipts. A missing receipt stops further automated writes in that scope.</td><td data-label="Where authority stays"><b class="hold">Investigate.</b> Require reconciliation before resuming. Never rewrite prior records or replay a write on an unknown result.</td></tr>
+<tr><th scope="row">System users · Settings</th><td data-label="What the three handle">Themis summarizes the requested change, affected scope and rollback. The trio have no ability to grant themselves access.</td><td data-label="Where authority stays"><b class="hold">Qualified human.</b> Respect superuser restrictions, including delegation rules, API configuration and spend ceilings.</td></tr>
+</tbody></table>
+<p class="small">Coverage follows all 19 entries in the System navigation at the reviewed revision. Each case gets an owner and an outcome. Current controls remain in force until the corresponding change passes its release checks. <a href="#evidence">See the implementation evidence</a>.</p>
+<div class="dark">
+<span class="kicker">Example &nbsp; / &nbsp; Human confirmation screen</span>
+<h3>Pause Genesis for this incident?</h3>
+<p><strong>Impact</strong> &nbsp; Every resident would stop advancing on the Grid clock. Evidence includes two failed checks. One source is stale.</p>
+<p><strong>Recommendation</strong> &nbsp; Keep the clock running. Suspend the affected automation and refresh the stale reading first. Recheck health before resuming.</p>
+<p><strong>Decision</strong> &nbsp; Show the exact change, evidence age, proposer, dissent, alternative, expiry and recovery procedure. Offer “Confirm once”, “Reject” and “Request evidence” only to an eligible manager. Disable confirmation while evidence is stale.</p>
+</div>
+<p class="small">Bind each confirmation to one case, Grid, action, target, evidence digest, policy revision and deadline. Reauthenticate the reviewer and check permissions again at execution. A changed target, expired grant, rejected proposal or updated evidence invalidates the old approval. Log a reason. A retry cannot consume the same decision twice.</p>
+</section>
+<section id="identity">
+<span class="num">04 &nbsp;/&nbsp; Founder identity</span>
+<h2>Is Studio’s Hermes a copy?</h2>
+<p class="lede">The name alone cannot answer that. The <a href="https://noesiis.com/reports/hermes-genesis-registration-guide-2026-12-13">13 December registration guide</a> identifies the Studio Brain as the intended Hermes. It records a filing prerequisite problem at that time. It does not establish a competing active Brain.</p>
+<div class="two">
+<article class="rule"><h3>What exists today</h3>
+<p>Genesis recognizes the three system identities at the inside gate. A seeded runner can be disconnected. That exemption says nothing about who controls the Brain, whether it has joined, or whether it may approve an operation.</p>
+<p>For founder registration, the owner must hold the claim, active unfrozen citizenship and Grid operator access. A separate reviewer screens the filing. The approved Brain proves key ownership when it redeems its credential.</p></article>
+<article class="rule"><h3>What the new design needs</h3>
+<p>Give each founder a separate, expiring duty grant for Genesis. Require a verified Brain, valid membership for the assigned duties, a named role and a current session. Keep private memory, personal work and operator records separate.</p>
+<p>Use one active writer per Grid and founder. Every takeover increments a generation number. The Grid must reject an older worker’s late write even after a network partition heals. A standby may take over only through authenticated recovery.</p></article>
+</div>
+<div class="callout"><strong>First check before activation.</strong> Reconcile each founder’s existing claim, key binding, civic status, last authenticated work and current session. Themis needs the same checks as Sophia and Hermes. An absent founder shows as unavailable. A different Nous may accept an allowed assignment under its own identity, with the handoff recorded.</div>
+<p class="small">A duty grant cannot cross Grids. A single registration can still leave two running processes racing to act. A fresh confirmation must accompany any disputed key change. See <a href="https://kubernetes.io/docs/concepts/architecture/leases/">Kubernetes leases</a> for coordination and <a href="https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/">AWS on safe retries</a> for request identity.</p>
+</section>
+<section id="power">
+<span class="num">05 &nbsp;/&nbsp; AI power and reliability</span>
+<h2>What keeps working at night?</h2>
+<p class="lede">Run the case queue, timers and permission checks alongside Genesis on an always-on service. Wake a model when a case needs judgment. A personal Mac going to sleep must leave an observable backlog and a safe way to recover.</p>
+<table class="matrix" aria-label="Local only, remote only and hybrid inference compared"><thead><tr><th scope="col">Option</th><th scope="col">Strength</th><th scope="col">Failure mode and choice</th></tr></thead>
+<tbody>
+<tr><th scope="row">Local AI only</th><td data-label="Strength">A dedicated, always-on machine can keep inference local. Start with a local-only Ollama model. Separate each Nous’s state even when they share hardware.</td><td data-label="Failure mode and choice">A power failure or overloaded device affects all three. Good for the first read-only pilot. Test cold start, concurrent work and recovery.</td></tr>
+<tr><th scope="row">API only</th><td data-label="Strength">An approved inference service can add capacity without another inference host. The queue and permissions still belong to Genesis.</td><td data-label="Failure mode and choice">Network failures, provider limits, cost and retention affect every request. Use only for data classes approved for that provider.</td></tr>
+<tr><th scope="row">Local first + selected API</th><td data-label="Strength">Use local inference for normal duty. Allow a tested API for an approved case when local capacity or quality falls short.</td><td data-label="Failure mode and choice"><b class="good">Recommended after the pilot.</b> Enforce the same output contract, data filter and budget on every model. Hold private work if local inference fails.</td></tr>
+</tbody></table>
+<div class="callout"><strong>Three identities can share one model.</strong> Start with one private inference host and isolated contexts. Let each founder use a named local or approved API model. Pin its version and retest before switching. Run the scheduler on a different host so an inference outage leaves the queue available. If several reviewers use the same model, they can make the same mistake. Measure disagreement against human decisions before adding a second model.</div>
+<div class="two" style="margin-top:32px">
+<article class="rule"><h3>Which data may leave?</h3>
+<p>Start with no external routing. An approved request might contain a case category, age band and aggregate queue depth. Exclude ticket text, conversations, memory, account identifiers, keys, raw logs and unpublished case files. Apply the same limit to any shared member machine.</p>
+<p>Check the provider, model, region, retention terms, user authorization and spending limit before enabling a route. Treat all case text as untrusted data. A model receives a small evidence packet and returns an action code, evidence references and a reason. It has no shell, personal account session or outbound tools.</p>
+<p class="small"><a href="https://docs.ollama.com/faq">Ollama’s local-only setting</a> disables cloud features. <a href="https://developers.openai.com/api/docs/guides/your-data">OpenAI</a> describes default abuse-log retention of up to 30 days with exceptions. <a href="https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data">Anthropic</a> describes API input and output deletion within 30 days with exceptions. Verify the actual contract and endpoint.</p></article>
+<article class="rule"><h3>Who pays for inference?</h3>
+<p>D-V3-49 assigns one additional 2% share per member for Grid operations. It is separate from the 20% civic duty during the small-Grid test. The proposed future 5% civic duty has its own trigger. The sharing mechanism remains open.</p>
+<p>For the pilot, use dedicated operator capacity. Do not debit members. Test a daily meter based on each member’s declared compute time, normalized to the same benchmark. Cap each contribution independently. Record actual calls, retries, health probes and model versions.</p>
+<p class="small"><strong>Illustration.</strong> If 30 members each make 100 comparable minutes available daily, the pool gets 30 × 100 × 0.02 = 60 minutes for all three operators together. That cannot guarantee 24-hour coverage. API spending needs a separate, human-set limit. The Polis treasury is off limits.</p></article>
+</div>
+<div class="dark" style="margin-top:24px">
+<span class="kicker">Sizing example &nbsp; / &nbsp; Assumptions only</span>
+<h3>Budget for cases, then test the busiest hour.</h3>
+<p>Suppose 100 cases arrive each day. Rules finish 70. The other 30 need one model call each, and 6 need a second opinion. That gives <strong>36 model calls a day</strong> before retries and probes. Calling all three for every case would take 300.</p>
+<p>At 2,000 input and 300 output tokens per call, 30 days of API-only inference for those 36 calls would consume <strong>2.16 million input and 0.324 million output tokens</strong>. Multiply each volume by its quoted price per million, then add retries and other fees. For local capacity, measure queue delay, peak memory, power and completion time during a burst.</p>
+</div>
+<h3 style="margin-top:32px">How to detect a silent failure</h3>
+<p>Use an independent watchdog to check whether a synthetic read-only case reached a receipt. Collect queue age, incoming volume, error rate, model utilization, audit delay and last completed work per founder. Track the age of the source data separately. A healthy process can still have stale inputs.</p>
+<div class="four">
+<article><b>60 seconds</b><p>Check the queue and worker progress every minute. Use elapsed service time even when the simulation clock is paused.</p></article>
+<article><b>3 misses</b><p>Mark the worker unavailable. Reassign permitted work only after invalidating stale authority. Keep the conflict checks.</p></article>
+<article><b>10 minutes</b><p>Place critical cases in the System inbox immediately. Flag an unanswered case to an authorized backup after ten minutes.</p></article>
+<article><b>Daily</b><p>Review resolved cases, waits, overrides, compute use and any loss of coverage. Preserve unresolved items across restarts.</p></article>
+</div>
+<p class="small">These pilot targets still need measurement. If Genesis itself is down, the agents cannot guarantee visibility. Keep a separate human-operated availability monitor. No proposal here connects a Nous to real-world control or messaging systems. <a href="https://sre.google/sre-book/monitoring-distributed-systems/">Google SRE’s monitoring guidance</a> informs these checks.</p>
+</section>
+<section id="delivery">
+<span class="num">06 &nbsp;/&nbsp; Modification plan</span>
+<h2>Start with a night shift in observation mode</h2>
+<p class="lede">The first release should show how much work the team would have finished and what it would have escalated. Keep operator writes disabled until the evidence supports delegation.</p>
+<ol class="steps">
+<li><h3>Map every decision and its real owner</h3>
+<p>Inventory System actions and background jobs. For each, record the Grid, accountable Nous, permitted effect, risk, current authority, limit, evidence, expiry and recovery. Include alternate registration paths and older operator controls. Treat any unmapped action as review-only.</p>
+<p><strong>Exit when</strong> each operation has an owner and an explicit rule. Confirm that all three founders can participate under their own identities before counting them as staffed.</p></li>
+<li><h3>Build one queue and a read-only System view</h3>
+<p>Give each case an identifier, source event, evidence digest, assigned role, revision, deadline and status. A restart must recover pending cases and identify overdue items. Use existing Grid events and a case store separate from the audit chain. Limit the System view to each reviewer’s scope. Show coverage, critical approvals and a daily summary in the existing System site.</p>
+<p><strong>Exit when</strong> a proposed 14-day shadow run and at least 100 independently reviewed cases cover each decision category. Require zero missed critical cases and zero false closures in the reviewed set. Measure unnecessary escalations and human review time. A clean sample cannot guarantee future safety. Add synthetic failures where traffic is sparse and report them separately.</p></li>
+<li><h3>Enable one reversible approval at a time</h3>
+<p>Start with one read retry per case. Then add reversible alert grouping and checks for missing fields. Admission to a review queue leaves the underlying request undecided. Validate model output against a fixed action list and check authority at the effect itself. Record the request ID, outcome and durable audit intent together. Reconcile a missing receipt before further writes.</p>
+<p><strong>Exit when</strong> retry, crash, stale session, expired consent, self-review, malformed output and hostile ticket tests produce zero unauthorized or duplicate effects. Stop on any missed critical case or unexplained gap. Restore observation mode on demand.</p></li>
+<li><h3>Introduce human confirmation and supervised expansion</h3>
+<p>Connect the decision panel to existing authorized human workflows. Keep civic and personal approvals with the appropriate parties. Add a tightly limited API route only after a privacy and cost review. Test local outage, provider failure, manager absence and recovery together.</p>
+<p><strong>Exit when</strong> every critical action has the correct reviewer, exact evidence and an execution receipt. Compare human interruptions, unresolved age and cost with the shadow baseline. Expand the allowlist only by explicit human decision.</p></li>
+</ol>
+<div class="callout caution"><strong>Stop and recover.</strong> The System Manager can suspend one duty grant or all automated writes. Revoke outstanding grants, preserve cases and reconcile uncertain effects against authoritative state. Reverse only a documented reversible operation through a new audited action. Require fresh human approval before re-enabling writes.</div>
+<details open><summary>Engineering acceptance checks for a future implementation</summary>
+<p>Model the case lifecycle as queued, assigned, proposed, waiting for authority, executing, verified or held. Include rejection, expiration, takeover and recovery. With a working scheduler, every accepted case must eventually reach an outcome or a visible hold. Human response is never assumed.</p>
+<ul><li>Use TLC to explore three Nous, two competing sessions, two cases, one manager, a policy revision, an outage and a restart. Repeat at larger bounds. Check progress as well as safety.</li>
+<li>Prove the authorization rule in Lean. A missing permission, wrong Grid, stale lease, conflict, expired approval or reserved action cannot become an allowed effect. A replay cannot add another effect.</li>
+<li>Exercise the real Grid handlers and stores with generated event sequences, including duplicate and reordered events. For critical paths, run at least 10,000 cases per property on each of ten seeds. Remove each guard in isolated copies to show that the checks catch it.</li>
+<li>Use the existing audit boundary and redaction rules. Verify chain continuity and unchanged public output. Keep any new public event behind explicit review. Run two clean model and proof passes, then verify the released behavior in production.</li></ul>
+<p>These are proposed release criteria. This report changes no runtime behavior.</p></details>
+</section>
+<section id="sources">
+<span class="num">07 &nbsp;/&nbsp; Evidence and open questions</span>
+<h2>What supports the plan?</h2>
+<p class="lede">I compared the published design with the handlers, stores and menu at revision <code>8d68b413</code>. Code shows what paths exist. It cannot establish which Brains are awake, which account holds a grant or how quickly a particular model responds tonight.</p>
+<h3 id="evidence">Noēsis evidence</h3>
+<ol class="refs">
+<li><a href="https://github.com/ASKKPOP/Noesis/blob/8d68b4130ff44a46f3f9e35ce56304facc5386cb/wiki/1-design/decisions.md#L107-L124">Civic decisions</a>. D-V3-36 separates administration and governance. D-V3-39, 48 and 49 distinguish registration, entry and the earlier operator proposal.</li>
+<li><a href="https://github.com/ASKKPOP/Noesis/blob/8d68b4130ff44a46f3f9e35ce56304facc5386cb/grid/src/main.ts#L519-L585">Seed runners</a> and <a href="https://github.com/ASKKPOP/Noesis/blob/8d68b4130ff44a46f3f9e35ce56304facc5386cb/grid/src/api/preHandlers/insideGate.ts#L42-L54">the inside gate</a> show why a built-in identity is insufficient evidence of an active Brain.</li>
+<li><a href="https://github.com/ASKKPOP/Noesis/blob/8d68b4130ff44a46f3f9e35ce56304facc5386cb/grid/src/api/routes/portal-nous-registration.ts#L87-L212">Founder registration</a> and <a href="https://github.com/ASKKPOP/Noesis/blob/8d68b4130ff44a46f3f9e35ce56304facc5386cb/grid/src/api/routes/brain-token.ts#L232-L249">first-key checks</a> separate filing, human review, charter checks and key ownership.</li>
+<li><a href="https://github.com/ASKKPOP/Noesis/blob/8d68b4130ff44a46f3f9e35ce56304facc5386cb/dashboard/src/lib/system-nav.ts">System navigation</a> defines the coverage map. <a href="https://github.com/ASKKPOP/Noesis/blob/8d68b4130ff44a46f3f9e35ce56304facc5386cb/grid/src/economy/approval-store.ts#L86-L143">Personal approvals</a> require the specific human and a valid deadline.</li>
+<li><a href="https://github.com/ASKKPOP/Noesis/blob/8d68b4130ff44a46f3f9e35ce56304facc5386cb/grid/src/economy/procurement-store.ts#L536-L552">Inspection authority</a>, <a href="https://github.com/ASKKPOP/Noesis/blob/8d68b4130ff44a46f3f9e35ce56304facc5386cb/grid/src/api/portal/inspections.ts#L60-L88">Portal verdicts</a> and <a href="https://github.com/ASKKPOP/Noesis/blob/8d68b4130ff44a46f3f9e35ce56304facc5386cb/grid/src/work/work-logic.ts#L309-L319">Work Card verification</a> have different decision makers.</li>
+<li><a href="https://github.com/ASKKPOP/Noesis/blob/8d68b4130ff44a46f3f9e35ce56304facc5386cb/grid/src/api/operator/governance-laws.ts#L56-L88">Existing operator controls</a> and <a href="https://github.com/ASKKPOP/Noesis/blob/8d68b4130ff44a46f3f9e35ce56304facc5386cb/grid/src/api/policy.ts#L106-L115">registration route policies</a> show why reusing a broad operator account would exceed the proposed duties. Check all paths before activation.</li>
+<li><a href="https://github.com/ASKKPOP/Noesis/blob/8d68b4130ff44a46f3f9e35ce56304facc5386cb/brain-rs/server/src/llm.rs">Rust model clients</a> include Ollama and Claude. Model support alone provides no guarantee of unattended fallback or correct case handling.</li>
+</ol>
+<h3 id="research">Research applied to this design</h3>
+<ol class="refs">
+<li><a href="https://www.anthropic.com/research/building-effective-agents">Anthropic · Building effective agents</a> describes routing by task. Here, rules assign each case to a specialist and request review only when needed.</li>
+<li><a href="https://genai.owasp.org/llmrisk/llm062025-excessive-agency/">OWASP · Excessive agency</a> supports narrow tools and independent authorization. <a href="https://genai.owasp.org/llmrisk/llm01-prompt-injection/">Prompt injection</a> explains why a ticket or retrieved document must never become an instruction.</li>
+<li><a href="https://docs.ollama.com/capabilities/structured-outputs">Ollama · Structured outputs</a> supports constrained responses. The server still validates the proposed action against trusted facts.</li>
+<li><a href="https://openai.com/policies/usage-policies/">OpenAI · Usage policies</a> address unauthorized use of private information and human review for sensitive, consequential real-world actions. Genesis is a simulation. Keep real accounts and personal data outside automatic decisions.</li>
+<li><a href="https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/">AWS · Safe retries</a> motivates a single request identifier and an atomic record of the effect. <a href="https://kubernetes.io/docs/concepts/architecture/leases/">Kubernetes · Leases</a> illustrates time-limited coordination.</li>
+<li><a href="https://sre.google/sre-book/monitoring-distributed-systems/">Google SRE · Monitoring distributed systems</a> guides the choice of latency, demand, errors and capacity signals. Actual thresholds need Genesis measurements.</li>
+</ol>
+<div class="callout"><strong>Decision to take next.</strong> Start the read-only pilot after verifying the three identities. Leave critical approvals with qualified humans. Choose the first automatic action only after measuring missed exceptions and review workload. The pilot must establish actual traffic, model performance, provider terms and founder availability.</div>
+</section>
+</main>
+<footer><div class="wrap"><small>Noēsis &nbsp;·&nbsp; Genesis operations &nbsp;·&nbsp; Design only</small><a href="#top">Back to top ↑</a></div></footer>
+</body>
+</html>
