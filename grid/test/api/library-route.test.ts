@@ -13,7 +13,15 @@ import { AuditChain } from '../../src/audit/chain.js';
 import { registerLibraryRoutes } from '../../src/api/routes/library.js';
 import type { GridServices } from '../../src/api/server.js';
 import type { DIDContext } from '../../src/api/preHandlers/types.js';
+import { startSession } from '../../src/api/portal/auth.js';
+import { GOV_SESSION_ISSUER_DID } from '../../src/civic-registry/government-session.js';
 import { makeAccountsPool } from '../helpers/accounts-pool.js';
+
+let govLegJwtPromise: Promise<string> | null = null;
+const getGovLegJwt = (): Promise<string> => {
+    govLegJwtPromise ??= startSession({ iss: GOV_SESSION_ISSUER_DID, legislation_ref: 'bill-curator-pay' }, 3600);
+    return govLegJwtPromise;
+};
 
 const ALICE = 'did:civic:noesis:alice';
 const aliceCtx = (): DIDContext => ({ did: ALICE, tier: 'civic_member' });
@@ -36,7 +44,14 @@ function app(opts: { ctx?: DIDContext | null; rows?: unknown[]; treasuryBios?: s
     } as unknown as Pool;
     const services = { gridName: opts.gridName ?? 'genesis', currentTick: () => 5, pool, audit: new AuditChain(), civicDidStore: registry() } as unknown as GridServices;
     const a = Fastify({ logger: false });
-    if (opts.ctx !== undefined) a.addHook('onRequest', async (req) => { req.didContext = opts.ctx ?? undefined; });
+    if (opts.ctx !== undefined) {
+        a.addHook('onRequest', async (req) => {
+            req.didContext = opts.ctx ?? undefined;
+            if (opts.ctx?.tier === 'government' && req.headers.authorization === undefined) {
+                req.headers.authorization = `Bearer ${await getGovLegJwt()}`;
+            }
+        });
+    }
     registerLibraryRoutes(a, services);
     return a;
 }
@@ -146,9 +161,21 @@ describe('POST /api/v1/library/contribute (CIVLIB-02)', () => {
 
 describe('POST /api/v1/library/cite (CIVLIB-02)', () => {
     it('200 for a valid citation', async () => {
-        const a = app({ ctx: aliceCtx() });
+        const a = app({ ctx: aliceCtx(), rows: [{ contributor_civic_did: 'did:civic:noesis:bob' }] });
         const res = await a.inject({ method: 'POST', url: '/api/v1/library/cite', payload: { content_hash: HASH } });
         expect(res.statusCode).toBe(200);
+        await a.close();
+    });
+    it('404 when the cited entry does not exist', async () => {
+        const a = app({ ctx: aliceCtx(), rows: [] });
+        const res = await a.inject({ method: 'POST', url: '/api/v1/library/cite', payload: { content_hash: HASH } });
+        expect(res.statusCode).toBe(404);
+        await a.close();
+    });
+    it('409 when citing own entry (self-citation forbidden)', async () => {
+        const a = app({ ctx: aliceCtx(), rows: [{ contributor_civic_did: ALICE }] });
+        const res = await a.inject({ method: 'POST', url: '/api/v1/library/cite', payload: { content_hash: HASH } });
+        expect(res.statusCode).toBe(409);
         await a.close();
     });
     it('400 on an invalid content_hash', async () => {
@@ -255,7 +282,12 @@ describe('POST /api/v1/library/curators/pay — each curator receives the pay', 
         const audit = new AuditChain();
         const services = { gridName: 'genesis', currentTick: () => 5, pool: db.pool, audit, civicDidStore: registry(frozen) } as unknown as GridServices;
         const a = Fastify({ logger: false });
-        a.addHook('onRequest', async (req) => { req.didContext = govCtx(); });
+        a.addHook('onRequest', async (req) => {
+            req.didContext = govCtx();
+            if (req.headers.authorization === undefined) {
+                req.headers.authorization = `Bearer ${await getGovLegJwt()}`;
+            }
+        });
         registerLibraryRoutes(a, services);
         return { a, db, audit };
     }
@@ -277,6 +309,7 @@ describe('POST /api/v1/library/curators/pay — each curator receives the pay', 
         expect(db.balanceOf(ALICE)).toBe(0n);
         expect(db.balanceOf(BOB)).toBe(0n);
         expect(db.treasuryOf()).toBe(500n);
+        expect(audit.query({ eventType: 'irs.disbursement_authorized' }).length).toBe(0);
         expect(audit.query({ eventType: 'irs.disbursement_executed' }).length).toBe(0);
         db.seedTreasury(600n);
         const retry = await a.inject({ method: 'POST', url: '/api/v1/library/curators/pay', payload: { rate_bios: '300' } });
@@ -328,7 +361,12 @@ describe('Library curator term-expiry filter (P-LIB-CURATOR-01/02)', () => {
             civicDidStore: registry(opts.frozen ?? []),
         } as unknown as GridServices;
         const a = Fastify({ logger: false });
-        a.addHook('onRequest', async (req) => { req.didContext = govCtx(); });
+        a.addHook('onRequest', async (req) => {
+            req.didContext = govCtx();
+            if (req.headers.authorization === undefined) {
+                req.headers.authorization = `Bearer ${await getGovLegJwt()}`;
+            }
+        });
         registerLibraryRoutes(a, services);
         return { a, db, audit };
     }

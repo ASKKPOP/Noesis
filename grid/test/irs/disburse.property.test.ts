@@ -388,7 +388,7 @@ describe('POST /api/v1/irs/disburse and /api/v1/library/curators/pay (stateful, 
                     rig.arm(s.fail, s.failNth);
                     const res = await libApp.inject({
                         method: 'POST', url: '/api/v1/library/curators/pay',
-                        headers: s.gov ? { 'x-test-gov': '1' } : {},
+                        headers: s.gov ? { 'x-test-gov': '1', authorization: `Bearer ${jwt}` } : {},
                         payload: body({ rate_bios: { raw: s.rate.raw, missing: s.rate.missing } }),
                     });
                     rig.arm('none', 0);
@@ -417,9 +417,9 @@ describe('POST /api/v1/irs/disburse and /api/v1/library/curators/pay (stateful, 
                     }
                     const ops = rig.ops(opsFrom);
                     expect(ops).toMatch(TX); // P-DISBURSE-04
-                    expect(count(audit, 'irs.disbursement_authorized') - authBefore).toBe(n);
                     if (want === 200) {
-                        // P-DISBURSE-05, -06: every curator, each into their own account, one transaction.
+                        // P-DISBURSE-05, -06, P-LIB-PAY-01: every curator, each into their own account, one transaction, post-commit authorized+executed.
+                        expect(count(audit, 'irs.disbursement_authorized') - authBefore).toBe(n);
                         expect(res.json().paid).toBe(n);
                         const expected = new Map(before);
                         for (const c of s.curators) expected.set(acctKey(c), (expected.get(acctKey(c)) ?? 0n) + rate);
@@ -428,12 +428,13 @@ describe('POST /api/v1/irs/disburse and /api/v1/library/curators/pay (stateful, 
                         expect(count(audit, 'irs.disbursement_executed') - execBefore).toBe(n);
                         expect(ops).toBe(`BLD${s.curators.map((c) => `C(${c})`).join('')}K`);
                     } else {
-                        // P-DISBURSE-06: nobody is paid.
+                        // P-DISBURSE-06 & P-LIB-PAY-01: nobody is paid and zero orphaned irs.disbursement_authorized events on 402/500.
                         if (tBefore >= rate) cov.pSomePayable!++;
                         if (s.fail === 'credit' && s.failNth > 0 && want === 500) cov.pFailMidCredits!++;
                         expect(res.json().paid).toBe(0);
                         expect(rig.db.treasuryOf()).toBe(tBefore);
                         expect(rig.db.allAccounts()).toEqual(before);
+                        expect(count(audit, 'irs.disbursement_authorized')).toBe(authBefore);
                         expect(count(audit, 'irs.disbursement_executed')).toBe(execBefore);
                         expect(ops.endsWith('R')).toBe(true);
                     }

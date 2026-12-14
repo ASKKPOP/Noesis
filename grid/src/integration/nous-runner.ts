@@ -644,17 +644,56 @@ export class NousRunner {
                     if (this.muteFlag) {
                         break;
                     }
+                    // P-RUNNER-WHISPER-01: validate non-null object envelope, sender DID ownership,
+                    // and field size bounds before routing; pin from_did + tick; never return/abort batch.
+                    const env = action.envelope;
+                    if (env === null || typeof env !== 'object' || Array.isArray(env)) {
+                        console.warn(JSON.stringify({
+                            event: 'whisper.dispatch.malformed_envelope',
+                            did: this.nousDid,
+                            reason: 'missing or non-object envelope',
+                            tick,
+                        }));
+                        break;
+                    }
+                    if (env.from_did !== this.nousDid) {
+                        console.warn(JSON.stringify({
+                            event: 'whisper.dispatch.sender_mismatch',
+                            did: this.nousDid,
+                            from_did: String(env.from_did ?? ''),
+                            tick,
+                        }));
+                        break;
+                    }
+                    if (
+                        typeof env.ciphertext_b64 !== 'string' ||
+                        env.ciphertext_b64.length === 0 ||
+                        env.ciphertext_b64.length > 65_536 ||
+                        typeof env.nonce_b64 !== 'string' ||
+                        env.nonce_b64.length > 256 ||
+                        typeof env.ephemeral_pub_b64 !== 'string' ||
+                        env.ephemeral_pub_b64.length > 256
+                    ) {
+                        console.warn(JSON.stringify({
+                            event: 'whisper.dispatch.envelope_bounds_exceeded',
+                            did: this.nousDid,
+                            tick,
+                        }));
+                        break;
+                    }
                     // Phase 11 WHISPER-03 / D-11-05: route pre-encrypted envelope
                     // through WhisperRouter (validate → tombstone → ratelimit → emit → queue).
                     // Silent drop on tombstone or rate-limit per D-11-18 / D-11-08 (return false).
                     // Throws only on validation errors (bad DID regex, bad hash) — catch and log.
-                    // Transport-error fallback mirrors trade_request pattern.
                     if (this.whisperRouter) {
                         try {
-                            const accepted = this.whisperRouter.route(action.envelope, tick);
+                            const accepted = this.whisperRouter.route(
+                                { ...env, from_did: this.nousDid, tick },
+                                tick,
+                            );
                             if (!accepted) {
-                                // Silent drop — tombstone or rate-limit. NO log, NO retry.
-                                return;
+                                // Silent drop — tombstone or rate-limit. NO log, NO retry, do NOT abort batch.
+                                break;
                             }
                         } catch (err) {
                             // Validation failures (bad DID regex, bad hash, etc.) are programmer
@@ -1036,7 +1075,8 @@ export class NousRunner {
                         const md = (action.metadata ?? {}) as Record<string, unknown>;
                         const groupId = typeof md['group_id'] === 'string' ? md['group_id'] : null;
                         const reason = typeof md['reason'] === 'string' ? md['reason'] : null;
-                        const validReasons: ReadonlySet<string> = new Set(['voluntary', 'removed']);
+                        // P-GROUPMEM-01: self-acting Brain can only leave voluntarily (never forge 'removed').
+                        const validReasons: ReadonlySet<string> = new Set(['voluntary']);
 
                         if (groupId === null || reason === null || !validReasons.has(reason)) {
                             console.warn(JSON.stringify({
@@ -1052,7 +1092,7 @@ export class NousRunner {
                             await this.groupStore.leaveGroup(this.audit, {
                                 groupId,
                                 memberCivicDid: this.nousDid,
-                                reason: reason as 'voluntary' | 'removed',
+                                reason: 'voluntary',
                                 tick,
                             });
                         } catch (err) {

@@ -45,10 +45,13 @@ function makeStatefulGroupPool(seedFounder?: { groupId: string; did: string }) {
     const pool = {
         query: async (sql: string, params: unknown[] = []) => {
             const norm = sql.replace(/\s+/g, ' ').trim();
-            if (/^SELECT role FROM civic_group_members/i.test(norm)) {
+            if (/^SELECT 1 FROM civic_groups/i.test(norm)) {
+                return [[{ '1': 1 }], []];
+            }
+            if (/^SELECT role(?:,\s*status)? FROM civic_group_members/i.test(norm)) {
                 const [groupId, did] = params as [string, string];
                 const row = rows.get(key(groupId, did));
-                return [row ? [{ role: row.role }] : [], []];
+                return [row ? [{ role: row.role, status: row.status }] : [], []];
             }
             if (/^SELECT \* FROM civic_group_members/i.test(norm)) {
                 const [groupId] = params as [string];
@@ -78,8 +81,9 @@ function makeStatefulGroupPool(seedFounder?: { groupId: string; did: string }) {
             if (/^UPDATE civic_group_members SET status = 'departed'/i.test(norm)) {
                 const [groupId, did] = params as [string, string];
                 const row = rows.get(key(groupId, did));
-                if (row) row.status = 'departed';
-                return [{ affectedRows: row ? 1 : 0 } as ResultSetHeader, []];
+                const wasActive = row?.status === 'active';
+                if (wasActive && row) row.status = 'departed';
+                return [{ affectedRows: wasActive ? 1 : 0 } as ResultSetHeader, []];
             }
             throw new Error(`Unexpected SQL in group-role PBT: ${norm}`);
         },
@@ -143,12 +147,27 @@ describe('P-GROUPROLE-01 Group membership role guard', () => {
                 for (const op of ops) {
                     tick++;
                     if (op.kind === 'leave') {
-                        await store.leaveGroup(audit, {
-                            groupId: GROUP,
-                            memberCivicDid: op.actor,
-                            reason: 'voluntary',
-                            tick,
-                        });
+                        const existing = rows.get(key(GROUP, op.actor));
+                        const beforeLeaves = audit.query({ eventType: 'group.member_left' }).length;
+                        if (existing?.status !== 'active') {
+                            await expect(
+                                store.leaveGroup(audit, {
+                                    groupId: GROUP,
+                                    memberCivicDid: op.actor,
+                                    reason: 'voluntary',
+                                    tick,
+                                }),
+                            ).rejects.toThrow('member_not_active');
+                            expect(audit.query({ eventType: 'group.member_left' }).length).toBe(beforeLeaves);
+                        } else {
+                            await store.leaveGroup(audit, {
+                                groupId: GROUP,
+                                memberCivicDid: op.actor,
+                                reason: 'voluntary',
+                                tick,
+                            });
+                            expect(audit.query({ eventType: 'group.member_left' }).length).toBe(beforeLeaves + 1);
+                        }
                         continue;
                     }
 
@@ -180,8 +199,15 @@ describe('P-GROUPROLE-01 Group membership role guard', () => {
                         const afterRow = rows.get(key(GROUP, op.actor))!;
                         expect(afterRow.status).toBe('active');
                         expect(afterRow.role).toBe(expected.effectiveRole);
-                        // Audit matches stored effective role
-                        expect((entry.payload as { role?: string }).role).toBe(afterRow.role);
+                        if (beforeSnapshot?.status === 'active') {
+                            expect(entry).toBeNull();
+                            expect(audit.query({ eventType: 'group.member_joined' }).length).toBe(beforeAuditCount);
+                        } else {
+                            expect(entry).not.toBeNull();
+                            // Audit matches stored effective role
+                            expect((entry!.payload as { role?: string }).role).toBe(afterRow.role);
+                            expect(audit.query({ eventType: 'group.member_joined' }).length).toBe(beforeAuditCount + 1);
+                        }
                         // Role immutable once assigned
                         const first = initialRoleByActor.get(op.actor);
                         if (first) {

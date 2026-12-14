@@ -22,6 +22,14 @@ import { CommunityStore, type CommunityRow } from '../../src/community/community
 import { registerCommunityRoutes } from '../../src/api/routes/community.js';
 import { FOUND_WEI_COST, type Charter, type MembershipCriteria } from '../../src/community/types.js';
 import { LibraryStore, type CuratorRow } from '../../src/library/library-store.js';
+import { startSession } from '../../src/api/portal/auth.js';
+import { GOV_SESSION_ISSUER_DID } from '../../src/civic-registry/government-session.js';
+
+let libPayJwtPromise: Promise<string> | null = null;
+const getLibPayJwt = (): Promise<string> => {
+    libPayJwtPromise ??= startSession({ iss: GOV_SESSION_ISSUER_DID, legislation_ref: 'bill-lib-curator' }, 3600);
+    return libPayJwtPromise;
+};
 import { registerLibraryRoutes } from '../../src/api/routes/library.js';
 import { makeAccountsPool } from '../helpers/accounts-pool.js';
 import type { GridServices } from '../../src/api/server.js';
@@ -237,6 +245,9 @@ function makeStatefulLibraryRig(initialTreasury: bigint) {
     const app = Fastify({ logger: false });
     app.addHook('onRequest', async (req) => {
         req.didContext = { did: 'did:gov:noesis:session', tier: 'government' } satisfies DIDContext;
+        if (req.headers.authorization === undefined) {
+            req.headers.authorization = `Bearer ${await getLibPayJwt()}`;
+        }
     });
     registerLibraryRoutes(app, services);
 

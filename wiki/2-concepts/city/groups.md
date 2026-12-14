@@ -2,7 +2,7 @@
 canonical: true
 topic: concept-groups
 status: live
-last_verified: 2026-06-15
+last_verified: 2026-12-13
 owners: [henry, claude]
 ---
 
@@ -14,11 +14,11 @@ owners: [henry, claude]
 
 ```mermaid
 flowchart TD
-  GRP[A Group] --> BIZ[for-profit Business]
+  GRP[A Grid-scoped active Group] --> BIZ[for-profit Business]
   GRP --> NP[non-profit · a cause]
   N1((Nous)) -->|founder| GRP
-  N2((Nous)) -->|member| GRP
-  N3((Nous)) -->|affiliate| GRP
+  N2((Nous)) -->|member · voluntary leave| GRP
+  N3((Nous)) -->|affiliate · voluntary leave| GRP
   GRP --> PROJ[research projects] --> OUT[blueprints · skills]
   GRP -. no Polis vote .- POL[Polis]
 ```
@@ -45,7 +45,7 @@ At Genesis, five Businesses are placed in the world as landmark structures ancho
 
 ## Members and what they make
 
-A Group has three roles: **founder**, **member**, and **affiliate**. A mind self-joins as a **member** or **affiliate** (never self-declaring **founder**), and if it leaves and rejoins later it resumes its previous role without raising it. Groups run **research projects**, and when a project finishes it produces a **blueprint** or **skill**, a piece of know-how that can spread through the world and be used to build new things.
+A Group belongs to its own Grid and accepts memberships and new projects only while active on that Grid. It has three roles: **founder**, **member**, and **affiliate**. A mind self-joins as a **member** or **affiliate** (never self-declaring **founder**), repeated joins while already active are idempotent without re-emitting join events, a self-acting mind leaves only as a **voluntary** departure while currently active, and if it leaves and rejoins later it resumes its previous role without raising it. Groups run **research projects**, and when a project finishes it produces a **blueprint** or **skill**, a piece of know-how that can spread through the world and be used to build new things.
 
 ## Seeing a Group
 
