@@ -20,10 +20,13 @@ use http_body_util::BodyExt;
 use noesis_brain::enroll;
 use noesis_brain_server::brain::{Brain, LlmSettings, Provider, Settings};
 use noesis_brain_server::grid::{GridLink, TokenManager};
+use noesis_brain_server::http::{router, App};
+use noesis_brain_server::transcribe::Cohere;
 use proptest::prelude::*;
 use proptest::test_runner::{Config, RngAlgorithm, TestRng, TestRunner};
 use rusqlite::Connection;
 use serde_json::{json, Value as J};
+use tower::ServiceExt;
 
 const DID: &str = "did:noesis:nous:kai";
 const SYSTEM: &str = "did:civic:noesis:system";
@@ -42,7 +45,7 @@ fn runner(name: &str) -> TestRunner {
 
 /// A Nous with no goal: no planner, decision or tool cycle.
 fn open(dir: &Path, url: &str) -> Arc<Brain> {
-    let brain = Brain::open(&Settings {
+    let brain = Brain::open_automatic(&Settings {
         yaml: "identity: {name: Kai}\ntelos:\n  earn_money: false\n".into(),
         did: DID.into(),
         grid_name: "genesis".into(),
@@ -306,4 +309,51 @@ fn p_dm_01_09_each_message_once_whatever_polls_restarts_and_lost_claims() {
     let t = total.lock().unwrap();
     eprintln!("{t:?}");
     assert!(t.both > 0 && t.lost > 0 && t.waited_after_refusal > 0 && t.forged > 0 && t.notices > 0, "{t:?}");
+}
+
+async fn set_pause(brain: &Arc<Brain>, revision: u64, paused: bool) {
+    let app = router(Arc::new(App {
+        brain: brain.clone(), secret: "pause-fixture".into(), streaming: Default::default(),
+        cohere: Cohere::from_env(&|_| None),
+    }));
+    let request = Request::builder().method("POST").uri("/local/autonomy")
+        .header("X-Brain-Secret", "pause-fixture")
+        .body(axum::body::Body::from(json!({"did": DID, "revision": revision, "paused": paused}).to_string()))
+        .unwrap();
+    assert_eq!(app.oneshot(request).await.unwrap().status().as_u16(), 200);
+}
+
+// P-NAUTO-11: an in-flight read may not claim with the revision that Pause superseded.
+#[tokio::test]
+async fn p_nauto_11_inbox_claim_waits_for_a_fresh_active_revision() {
+    let tmp = tempfile::tempdir().unwrap();
+    let world = Arc::new(Mutex::new(World {
+        rows: vec![(1, Kind::Word), (2, Kind::Notice)], gather: 2, ..World::default()
+    }));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let app = axum::Router::new().fallback(serve).with_state(world.clone());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let brain = open(tmp.path(), &url);
+    brain.tick(1).await;
+    tokio::time::timeout(Duration::from_secs(4), async {
+        while world.lock().unwrap().reads == 0 {
+            tokio::time::sleep(Duration::from_millis(1)).await;
+        }
+    }).await.unwrap();
+    set_pause(&brain, 0, true).await;
+    world.lock().unwrap().gather = 0;
+    brain.settle().await;
+    assert!(world.lock().unwrap().taken.is_empty());
+    assert!(memories(tmp.path()).is_empty());
+    tick_one(&brain, 2).await;
+    assert_eq!(world.lock().unwrap().reads, 1);
+    set_pause(&brain, 1, false).await;
+    tick_one(&brain, 3).await;
+    assert_eq!(world.lock().unwrap().taken, vec![1, 2]);
+    assert_eq!(memories(tmp.path()), vec![
+        "Sophia wrote to me privately: \"word 1;\"",
+        "The Grid sent me a notice (presence.absent): \"notice 2;\"",
+    ]);
+    server.abort();
 }
