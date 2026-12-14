@@ -77,14 +77,14 @@ Brain-private content (memory, beliefs, drive floats, whisper plaintext, goal te
 
 ## Configured Mac autonomy
 
-The Rust Brain stores mode, pause, order and proposal state per existence DID. A configured finite movement task has a durable send intent. If delivery is uncertain, the task waits for a fresh roster read and sends no duplicate movement. The exact Grid route, card version or task payload scopes approval.
+The installed Rust Brain opens every identity in configured Automatic. Startup migrates old policy rows in one transaction. Migration advances the revision, clears stale mode approvals and orders, and preserves pause and public research preferences. The Mac UI exposes Pause, Resume and a separate public research control. Legacy policy behavior remains available to the replay and parity fixtures. Automatic continues to read peer and system inbox messages and eligible Portal conversation threads while active. It checks the current revision again before a claim or reply. A claim acknowledged before a policy change can still be recorded locally. A configured finite movement task has a durable send intent. If delivery is uncertain, the task waits for a fresh roster read and sends no duplicate movement. The exact Grid route, card version or task payload scopes approval.
 
 Public reference retrieval is opt-in. `NOUS_AUTONOMOUS_RESEARCH=on` enables the compatible first-party connector in Automatic mode. The finite Telos goals are `Read the W3C PROV-O public reference` and `Read the IETF robots exclusion public reference`. The private source record preserves the requested URL, digest, excerpt bounds and retrieval time. Revision changes fence dispatch. OpenAI keeps external extensions disabled.
 
 
 ### Multi-step plans, public topics and invitations
 
-A writing plan holds a sequential prefix of committed local artifacts. For local Ollama, plan generation sends a task-list JSON schema. The Brain still checks the returned steps before saving the plan. Cloud-backed and remote Ollama preserve their existing JSON request shape. Automatic mode may use finite Telos goals, Confirm mode authorizes a bounded displayed plan, and Orders mode uses the explicit scoped command. Ordered Grid visits recheck each live adjacency and reconcile each sent leg before advancing.
+A writing plan holds a sequential prefix of committed local artifacts. For local Ollama, plan generation sends a task-list JSON schema. The Brain still checks the returned steps before saving the plan. Cloud-backed and remote Ollama preserve their existing JSON request shape. Automatic uses finite Telos goals. Autonomous plan creation and final review account for evidence, dependencies and uncertainty. Supported providers use a higher bounded reasoning budget for those two calls. Grid visits check live adjacency and reconcile receipts before advancing.
 
 Authenticated local settings grant or revoke research per Nous. The Brain sends only an owner-declared public topic to the first-party search connector and collects bounded, cited text from distinct source hosts. The snapshot exposes source coverage and differences without claiming corroboration from shared terms. Configured profile goals or explicit orders may also declare topics. Live model-added Telos text does not grant public egress.
 

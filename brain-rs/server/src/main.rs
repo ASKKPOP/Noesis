@@ -21,7 +21,7 @@ async fn main() {
     // D-APP-19 ("Nous is local AI engine, always must be chat with user"): the Brain opens as it does with no
     // Grid, on the launch's own models, and answers chat at once; joining the Grid (port piece P3a) runs in
     // the background below and attaches the Grid when it completes.
-    let mut brain = match Brain::open(&launch.settings) {
+    let mut brain = match Brain::open_automatic(&launch.settings) {
         Ok(brain) => brain,
         Err(why) => {
             eprintln!("[Brain] cannot start: {why}");

@@ -26,12 +26,15 @@ use noesis_brain::enroll;
 use noesis_brain_server::brain::{Brain, LlmSettings, Provider, Settings};
 use noesis_brain_server::conversation::{waiting, Unreadable, Waiting};
 use noesis_brain_server::grid::{GridLink, TokenManager};
+use noesis_brain_server::http::{router, App};
+use noesis_brain_server::transcribe::Cohere;
 use proptest::prelude::*;
 use proptest::test_runner::{Config, RngAlgorithm, TestRng, TestRunner};
 use rusqlite::Connection;
 use serde_json::{json, Value as J};
 use stub::{from_json, Stub};
 use tokio::sync::oneshot;
+use tower::ServiceExt;
 
 const DID: &str = "did:noesis:nous:kai";
 const INBOX: &str = "/api/v1/civic/conversation-inbox";
@@ -55,7 +58,7 @@ fn rt() -> tokio::runtime::Runtime {
 
 /// A Nous with no goal: no planner, decision or tool cycle, so only the conversation asks anything.
 fn open(dir: &Path, url: &str) -> Arc<Brain> {
-    let brain = Brain::open(&Settings {
+    let brain = Brain::open_automatic(&Settings {
         yaml: "identity: {name: Kai}\ntelos:\n  earn_money: false\n".into(),
         did: DID.into(),
         grid_name: "genesis".into(),
@@ -423,4 +426,48 @@ fn p_conv_03_a_slow_model_never_answers_a_message_twice() {
     let (replies, held_ticks) = *seen.lock().unwrap();
     eprintln!("replies={replies} ticks_while_the_model_was_busy={held_ticks}");
     assert!(replies > 0 && held_ticks > 0);
+}
+
+async fn set_pause(brain: &Arc<Brain>, revision: u64, paused: bool) {
+    let app = router(Arc::new(App {
+        brain: brain.clone(), secret: "pause-fixture".into(), streaming: Default::default(),
+        cohere: Cohere::from_env(&|_| None),
+    }));
+    let request = Request::builder().method("POST").uri("/local/autonomy")
+        .header("X-Brain-Secret", "pause-fixture")
+        .body(axum::body::Body::from(json!({"did": DID, "revision": revision, "paused": paused}).to_string()))
+        .unwrap();
+    assert_eq!(app.oneshot(request).await.unwrap().status().as_u16(), 200);
+}
+
+// P-NAUTO-11: finish inference without delivering a reply under a paused revision.
+#[tokio::test]
+async fn p_nauto_11_portal_discards_a_pre_pause_reply_and_answers_its_waiting_recipient_after_resume() {
+    let tmp = tempfile::tempdir().unwrap();
+    let world = Arc::new(Mutex::new(World { threads: [vec![], vec![true], vec![]], ..World::default() }));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let app = axum::Router::new().fallback(serve).with_state(world.clone());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let brain = open(tmp.path(), &url);
+    brain.tick(1).await;
+    quiet(&brain, &world).await;
+    let pending = world.lock().unwrap().held.pop_front().unwrap();
+    set_pause(&brain, 0, true).await;
+    pending.send("stale reply".into()).unwrap();
+    brain.settle().await;
+    assert_eq!(world.lock().unwrap().threads, [vec![], vec![true], vec![]]);
+    assert!(memories(tmp.path()).is_empty());
+    brain.tick(2).await;
+    brain.settle().await;
+    assert_eq!(world.lock().unwrap().inbox_reads, 1);
+    set_pause(&brain, 1, false).await;
+    brain.tick(3).await;
+    quiet(&brain, &world).await;
+    let pending = world.lock().unwrap().held.pop_front().unwrap();
+    pending.send("current reply".into()).unwrap();
+    brain.settle().await;
+    assert_eq!(world.lock().unwrap().threads, [vec![], vec![true, false], vec![]]);
+    assert_eq!(memories(tmp.path()), vec!["A human told me: \"words\" — I answered: \"current reply\""]);
+    server.abort();
 }

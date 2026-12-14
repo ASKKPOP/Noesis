@@ -680,7 +680,6 @@ mod tests {
         mode(&brain, Mode::Orders);
         assert!(brain.start_autonomous_research(10).is_none());
         assert!(brain.autonomy.submit_order(Order {
-            did: brain.did.clone(),
             revision: 2,
             goal: "Research public: observatory".into(),
         }));
@@ -800,7 +799,6 @@ mod tests {
             enabled: false,
         }));
         assert!(brain.autonomy.submit_order(Order {
-            did: brain.did.clone(),
             revision: 3,
             goal: "Research public: observatory".into(),
         }));

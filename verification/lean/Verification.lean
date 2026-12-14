@@ -1,6 +1,9 @@
 import Verification.NousPlanFormat
 import Verification.ReplayTier
 import Verification.NousAutonomy
+import Verification.NousAutomaticDefault
+import Verification.NousDeepReasoning
+import Verification.NousInboundAutonomy
 import Verification.NousWritingPlan
 import Verification.ResearchFindings
 import Verification.NousPeerInvitation

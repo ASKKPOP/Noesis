@@ -41,7 +41,7 @@ enum SettingsCatalog {
         SettingsSection(id: .nous, title: "Nous", symbol: "brain.head.profile", rows: [
             SettingsRow(id: .configFile, title: "Configuration file", detail: "The Nous's YAML file. This app manages the Nous it names."),
             SettingsRow(id: .nousName, title: "Nous name", detail: "Read from the configuration file."),
-            SettingsRow(id: .automationMode, title: "Automation mode", detail: "Choose who starts work for this Nous. Manage approvals and orders under My Nous."),
+            SettingsRow(id: .automationMode, title: "Autonomy", detail: "Nous starts permitted work automatically. Pause or resume in My Nous Activity."),
         ]),
         SettingsSection(id: .account, title: "Account", symbol: "person.crop.circle", rows: [
             SettingsRow(id: .gridAddress, title: "Grid address", detail: "Your account and the Grid the Nous may join. It must start with https://."),

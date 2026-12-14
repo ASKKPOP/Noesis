@@ -69,6 +69,8 @@ See: .planning/PROJECT.md (updated 2026-05-25 — v3.0 Polis current milestone b
 
 ## Current Position
 
+**2026-12-13 · Nous automation:** 100% Automatic is the installed Rust Brain policy. Older policies migrate on open with a new revision while preserving pause and public research settings. The Mac app exposes pause and resume. Autonomous writing plans and final review use stronger evidence checks and bounded model reasoning where supported. Existing report trials for older modes remain design fixtures.
+
 Phase: 62.6
 Plan 62.6-05 (regression + invariant gate) — ✅ COMPLETE 2026-07-10 (commits `263e59bb`/`c776d964`):
   Retargeted the four deferred trade tests (`trade-review-flow`/`trade-review-abort`/`zero-diff` wired
