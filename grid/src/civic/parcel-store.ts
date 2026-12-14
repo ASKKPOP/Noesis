@@ -272,12 +272,16 @@ export class ParcelStore {
      */
     async persistPurchase(parcel: Parcel, conn?: PoolConnection): Promise<void> {
         const executor = conn ?? this.pool;
-        await executor.query<ResultSetHeader>(
+        // P-ZONE-06: the row must still exist and be unowned. A zone law that retired the lot
+        // first (ZoneRegistry.removeZone holds its rows FOR UPDATE) leaves nothing to update:
+        // throwing rolls the buyer's debit back instead of charging for land that is gone.
+        const [res] = await executor.query<ResultSetHeader>(
             `UPDATE civic_parcels
                 SET owner_civic_did = ?, acquired_at_tick = ?
-              WHERE parcel_id = ?`,
+              WHERE parcel_id = ? AND owner_civic_did IS NULL`,
             [parcel.ownerDid, parcel.acquiredAtTick, parcel.id],
         );
+        if (res.affectedRows !== 1) throw new Error('parcel_unavailable');
     }
 
     /** Persist a built structure DB-first (embedded structure columns). */

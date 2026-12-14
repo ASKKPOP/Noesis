@@ -198,7 +198,9 @@ export class CivicDidStore implements ReissueRegistry {
     }
 
     /** Phase 47 (POL-04 / appeals) — reverse a freeze when a Government appeal is upheld
-     *  (overturns the sanction). Restores the Civic-DID to active. */
+     *  (overturns the sanction). Restores the Civic-DID to active.
+     *  It does not check for another standing freeze: the court no longer calls it — an
+     *  overturned freeze is lifted in CourtStore.decide()'s transaction (P-COURT-12). */
     async markUnfrozen(gridName: string, civicDid: string): Promise<boolean> {
         const [result] = await this.pool.query<ResultSetHeader>(
             `UPDATE civic_did_registry SET frozen = 0, presence_status = 'awake'

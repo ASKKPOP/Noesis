@@ -117,7 +117,8 @@ export type LeaveReason =
 export type EntryPolicyReason =
     | 'parcel_not_found'
     | 'not_owner'
-    | 'no_structure';
+    | 'no_structure'
+    | 'allowlist_full';
 
 /** The owner's public/private change: the parcel after it, and who had to leave (P-HOME-04). */
 export type EntryPolicyResult =

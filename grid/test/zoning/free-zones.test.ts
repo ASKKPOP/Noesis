@@ -33,11 +33,19 @@ function fakeDb(seed: { parcels?: Record<string, number>; residences?: number } 
             if (s.includes('FROM zone_config')) return [[...overrides].map(([zone_id, tax_modifier_bps]) => ({ zone_id, tax_modifier_bps })), {}];
             if (s.includes('INSERT INTO zone_config')) { overrides.set(String(params[1]), Number(params[2])); return [{}, {}]; }
             if (s.startsWith('DELETE FROM civic_parcels')) { retired.push(String(params[1])); return [{}, {}]; }
+            // P-ZONE-06: removeZone locks the zone's lots; `seed.parcels` of them are held.
+            if (s.includes('FROM civic_parcels') && s.includes('FOR UPDATE')) {
+                return [Array.from({ length: seed.parcels?.[String(params[1])] ?? 0 }, (_, i) => ({ parcel_id: `p${i}`, owner_civic_did: 'did:civic:noesis:o', structure_type: null })), {}];
+            }
             if (s.includes('FROM civic_parcels')) return [[{ n: seed.parcels?.[String(params[1])] ?? 0 }], {}];
             if (s.includes('FROM residence_assignments')) return [[{ n: seed.residences ?? 0 }], {}];
             throw new Error(`unexpected SQL: ${s}`);
         },
-    } as unknown as Pool;
+        // removeZone runs in one transaction (P-ZONE-06).
+        async getConnection() {
+            return { query: pool.query, beginTransaction: async () => {}, commit: async () => {}, rollback: async () => {}, release: () => {} };
+        },
+    } as unknown as Pool & { query: (q: string, p?: unknown[]) => Promise<unknown> };
     return { pool, zones, retired };
 }
 
@@ -160,12 +168,15 @@ describe('ZoneError', () => {
 });
 
 describe('zone removal and land (D-V3-40 part 2)', () => {
-    it('counts only claimed or built land as occupying a zone', async () => {
-        let sql = '';
+    it('locks the zone\'s lots and retires only unclaimed, unbuilt ones (P-ZONE-06)', async () => {
+        const seen: string[] = [];
         const { pool } = fakeDb();
-        const spy = { query: async (q: string, p: unknown[]) => { if (q.includes('COUNT(*)') && q.includes('civic_parcels')) sql = q; return (pool as unknown as { query: (q: string, p: unknown[]) => Promise<unknown> }).query(q, p); } } as unknown as Pool;
+        const q = (pool as unknown as { query: (q: string, p: unknown[]) => Promise<unknown> }).query;
+        const conn = { query: async (s: string, p: unknown[]) => { seen.push(s.replace(/\s+/g, ' ')); return q(s, p); }, beginTransaction: async () => {}, commit: async () => {}, rollback: async () => {}, release: () => {} };
+        const spy = { query: q, getConnection: async () => conn } as unknown as Pool;
         await new ZoneRegistry(spy, new AuditChain()).removeZone({ gridName: 'Genesis', zoneId: 'shopping', changedByDid: GOV, tick: 4 });
-        expect(sql).toMatch(/owner_civic_did IS NOT NULL OR structure_type IS NOT NULL/);
+        expect(seen.find((s) => s.includes('FROM civic_parcels'))).toMatch(/FOR UPDATE$/);
+        expect(seen.find((s) => s.startsWith('DELETE FROM civic_parcels'))).toMatch(/owner_civic_did IS NULL AND structure_type IS NULL/);
     });
 
     it('retires the removed zone\'s unclaimed lots with it', async () => {

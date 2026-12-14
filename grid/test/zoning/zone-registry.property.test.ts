@@ -109,6 +109,11 @@ function makeInMemoryZoneDb() {
             if (s.startsWith('DELETE FROM civic_parcels')) {
                 return [[], {}];
             }
+            // P-ZONE-06: removeZone locks the zone's lots (FOR UPDATE); the occupied ones are held.
+            if (s.includes('FROM civic_parcels') && s.includes('FOR UPDATE')) {
+                const n = occupiedParcels.get(key(String(params[0]), String(params[1]))) ?? 0;
+                return [Array.from({ length: n }, (_, i) => ({ parcel_id: `p${i}`, owner_civic_did: 'did:civic:noesis:o', structure_type: null })), {}];
+            }
             if (s.includes('FROM civic_parcels')) {
                 const gridName = String(params[0]);
                 const zoneId = String(params[1]);
@@ -120,7 +125,11 @@ function makeInMemoryZoneDb() {
             }
             throw new Error(`Unexpected SQL in ZoneRegistry property test: ${s}`);
         },
-    } as unknown as Pool;
+        // removeZone runs in one transaction (P-ZONE-06).
+        async getConnection() {
+            return { query: pool.query, beginTransaction: async () => {}, commit: async () => {}, rollback: async () => {}, release: () => {} };
+        },
+    } as unknown as Pool & { query: (sql: string, params?: unknown[]) => Promise<[unknown[], unknown]> };
 
     return {
         pool,
