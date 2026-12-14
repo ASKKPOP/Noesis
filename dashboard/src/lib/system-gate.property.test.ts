@@ -47,13 +47,12 @@ describe('P-SYSGATE-01 off the system host nothing changes', () => {
 });
 
 describe('P-SYSGATE-02 the system host serves only the admin site', () => {
-    it('a path passes exactly when it is an admin page, the sign-in flow, Next files, auth API or a static file; all else goes to /system', () => {
+    it('a path passes exactly when it is an admin page, exact /portal/auth, Next files or a static file; OAuth and all else go to /system', () => {
         fc.assert(fc.property(systemHost, path, (h, p) => {
             const r = systemHostRoute(h, p);
             const served = p === '/system' || p.startsWith('/system/')
-                || p === '/portal/auth' || p.startsWith('/portal/auth/')
+                || p === '/portal/auth'
                 || p.startsWith('/_next/')
-                || p === '/api/auth' || p.startsWith('/api/auth/')
                 || /^\/[^/]+\.[A-Za-z0-9]+$/.test(p);
             expect(systemHostServes(p)).toBe(served);
             expect(r).toEqual(served ? { kind: 'pass' } : { kind: 'redirect', to: '/system' });
@@ -67,11 +66,12 @@ describe('P-SYSGATE-02 the system host serves only the admin site', () => {
         expect(systemHostRoute(SYSTEM, '/worldmap/orbital')).toEqual({ kind: 'redirect', to: '/system' });
         expect(systemHostRoute(SYSTEM, '/system-map')).toEqual({ kind: 'redirect', to: '/system' });
         expect(systemHostRoute(SYSTEM, '/portal/authx')).toEqual({ kind: 'redirect', to: '/system' });
+        expect(systemHostRoute(SYSTEM, '/portal/auth/google')).toEqual({ kind: 'redirect', to: '/system' });
         expect(systemHostRoute(SYSTEM, '/system')).toEqual({ kind: 'pass' });
         expect(systemHostRoute(SYSTEM, '/system/grid/nous')).toEqual({ kind: 'pass' });
         expect(systemHostRoute(SYSTEM, '/portal/auth')).toEqual({ kind: 'pass' });
         expect(systemHostRoute(SYSTEM, '/_next/static/chunks/a.js')).toEqual({ kind: 'pass' });
-        expect(systemHostRoute(SYSTEM, '/api/auth/session')).toEqual({ kind: 'pass' });
+        expect(systemHostRoute(SYSTEM, '/api/auth/session')).toEqual({ kind: 'redirect', to: '/system' });
         expect(systemHostRoute(SYSTEM, '/favicon.ico')).toEqual({ kind: 'pass' });
         expect(systemHostRoute(SYSTEM, '/landing/hero.png')).toEqual({ kind: 'redirect', to: '/system' });
         expect(systemHostRoute('noesiis.com', '/')).toEqual({ kind: 'pass' });

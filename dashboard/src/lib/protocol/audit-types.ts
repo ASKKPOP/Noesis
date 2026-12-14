@@ -44,8 +44,14 @@ export interface AuditQuery {
 export function normalizeAuditEntry(raw: AuditEntry | Record<string, unknown>): AuditEntry {
     const rec: Record<string, unknown> = { ...raw };
     const pick = (camel: string, snake: string): unknown => rec[camel] ?? rec[snake];
+    const resolvedId =
+        typeof rec.id === 'number' && Number.isFinite(rec.id)
+            ? rec.id
+            : typeof rec.tick === 'number' && Number.isFinite(rec.tick) && 'event_type' in rec
+              ? rec.tick
+              : undefined;
     return {
-        id: rec.id as number | undefined,
+        id: resolvedId,
         eventType: (pick('eventType', 'event_type') as string | undefined) ?? '',
         actorDid: (pick('actorDid', 'actor_did') as string | undefined) ?? '',
         targetDid: pick('targetDid', 'target_did') as string | undefined,

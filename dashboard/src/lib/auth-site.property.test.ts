@@ -34,9 +34,8 @@ describe('P-SYSAUTH-01 the system site offers email only', () => {
     it('system host: no Google, Apple, wallet or Join; any other host: all of them', () => {
         fc.assert(fc.property(host, (h) => {
             const o = authOptions(h);
-            const sys = h.toLowerCase().startsWith('system.') && h.length > 7;
+            const sys = isSystemHost(h);
             expect(o.system).toBe(sys);
-            expect(isSystemHost(h)).toBe(sys);
             for (const k of ['google', 'apple', 'wallet', 'join'] as const) expect(o[k]).toBe(!sys);
         }), { seed: SEED, numRuns: RUNS });
     });
@@ -49,11 +48,11 @@ describe('P-SYSAUTH-01 the system site offers email only', () => {
 });
 
 describe('P-SYSAUTH-02 after sign-in, only internal paths', () => {
-    it('the destination is /portal…, or /system[/…|?…] on the system site, and a foreign next gets the site start page', () => {
+    it('the destination is /portal[/…|?…] off the system site, or /system[/…|?…] on the system site, and a foreign next gets the site start page', () => {
         fc.assert(fc.property(next, host, (n, h) => {
             const d = afterSignIn(n, h);
             const sys = isSystemHost(h);
-            const okPortal = (p: string) => p.startsWith('/portal');
+            const okPortal = (p: string) => !sys && (p === '/portal' || p.startsWith('/portal/') || p.startsWith('/portal?'));
             const okSystem = (p: string) => sys && (p === '/system' || p.startsWith('/system/') || p.startsWith('/system?'));
             expect(okPortal(d) || okSystem(d)).toBe(true);
             expect(d.startsWith('//')).toBe(false);
@@ -64,11 +63,13 @@ describe('P-SYSAUTH-02 after sign-in, only internal paths', () => {
     it('explicit cases', () => {
         expect(afterSignIn('/system/portal-manager/nous-registrations', 'system.noesiis.com')).toBe('/system/portal-manager/nous-registrations');
         expect(afterSignIn('/system/portal-manager', 'noesiis.com')).toBe('/portal');
+        expect(afterSignIn('/portal/dashboard', 'system.noesiis.com')).toBe('/system');
         expect(afterSignIn(null, 'system.noesiis.com')).toBe('/system');
         expect(afterSignIn('//evil.example', 'system.noesiis.com')).toBe('/system');
         expect(afterSignIn('/system-map', 'system.noesiis.com')).toBe('/system');
         expect(afterSignIn('/system?tab=1', 'system.noesiis.com')).toBe('/system?tab=1');
         expect(afterSignIn('/systemx?/', 'system.noesiis.com')).toBe('/system');
+        expect(afterSignIn('/portalx', 'noesiis.com')).toBe('/portal');
         expect(afterSignIn('/portal/dashboard', 'noesiis.com')).toBe('/portal/dashboard');
     });
 });

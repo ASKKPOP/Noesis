@@ -1,8 +1,9 @@
 /-
   P-SYSGATE-01..05 — the administration site's sign-in gate (dashboard/src/lib/system-gate.ts).
   Model: a request path is classified into the kinds the system host serves (`admin` = /system[/…],
-  `signin` = /portal/auth[/…], `nextFile` = /_next/…, `authApi` = /api/auth[/…], `staticFile` =
-  one segment with an extension) or `other`. Whoami answers with an HTTP status (a Nat).
+  `signin` = exact /portal/auth, `nextFile` = /_next/…, `staticFile` = one segment with an extension)
+  or paths it refuses (`authApi` = /api/auth[/…] or /portal/auth/… OAuth subroutes, `other`).
+  Whoami answers with an HTTP status (a Nat).
 -/
 namespace SystemGate
 
@@ -19,8 +20,9 @@ inductive Gate where
   | inside | signIn | notOperator | unavailable
   deriving DecidableEq, Repr
 
-/-- `systemHostServes`. -/
+/-- `systemHostServes` (revised P-SYSAUTH-03: OAuth `/api/auth` and `/portal/auth/*` subroutes are blocked). -/
 def serves : PathKind → Bool
+  | .authApi => false
   | .other => false
   | _ => true
 
@@ -48,11 +50,11 @@ theorem off_host_passes (k : PathKind) : route false k = .pass := by
   simp [route]
 
 /-- P-SYSGATE-02: on the system host a path passes exactly when it is served; the rest go to Home. -/
-theorem on_host_pass_iff (k : PathKind) : route true k = .pass ↔ k ≠ .other := by
+theorem on_host_pass_iff (k : PathKind) : route true k = .pass ↔ serves k = true := by
   cases k <;> simp [route, serves]
 
 theorem on_host_redirect_home (k : PathKind) (t : PathKind) :
-    route true k = .redirect t → t = .admin ∧ k = .other := by
+    route true k = .redirect t → t = .admin ∧ serves k = false := by
   cases k <;> simp [route, serves] <;> intro h <;> exact h.symm
 
 /-- P-SYSGATE-03: no redirect loop — wherever the gate sends a request, that place passes. -/

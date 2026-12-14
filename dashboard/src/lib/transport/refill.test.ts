@@ -58,13 +58,15 @@ describe('refillFromDropped', () => {
         expect(received).toEqual(entries);
     });
 
-    it('paginates when gap exceeds PAGE_LIMIT (1000)', async () => {
-        // 5 pages of 1000 entries each to span sinceId=0 → latestId=5000.
+    it('caps backfill span to MAX_REFILL_ENTRIES (1000) and paginates partial pages within the window', async () => {
+        // Gap 0 → 5000 is capped to startId = 4000 (the server's 1000-entry sliding window, D-36-06).
+        // Simulate a server returning 500 entries per page so 2 bounded pages cover (4000, 5000].
         const fetchMock = vi.fn(async (url: string) => {
             const offset = Number(new URL(url).searchParams.get('offset'));
             const limit = Number(new URL(url).searchParams.get('limit'));
+            const pageCount = Math.min(500, limit, Math.max(0, 5000 - offset));
             const page: AuditEntry[] = [];
-            for (let i = 0; i < limit; i += 1) {
+            for (let i = 0; i < pageCount; i += 1) {
                 page.push(makeAuditEntry({ id: offset + i + 1 }));
             }
             return mockJsonResponse({ entries: page, total: 5000 });
@@ -77,17 +79,19 @@ describe('refillFromDropped', () => {
             () => {},
         );
 
-        expect(fetchMock).toHaveBeenCalledTimes(5);
-        // Every call must request limit<=1000.
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+        expect(String(fetchMock.mock.calls[0]![0])).toContain('offset=4000');
         for (const call of fetchMock.mock.calls) {
             const url = call[0] as string;
             const limit = Number(new URL(url).searchParams.get('limit'));
             expect(limit).toBeLessThanOrEqual(1000);
         }
-        expect(out).toHaveLength(5000);
+        expect(out).toHaveLength(1000);
+        expect(out[0]!.id).toBe(4001);
+        expect(out[out.length - 1]!.id).toBe(5000);
     });
 
-    it('coalesces concurrent calls with the same (origin, sinceId, latestId) key', async () => {
+    it('coalesces concurrent calls with the same (origin, sinceId, latestId) key and invokes onEntries for every caller', async () => {
         // Manually-controlled fetch promise — we resolve it once both callers
         // have subscribed to the same in-flight promise.
         let resolveFetch!: (value: Response) => void;
@@ -98,15 +102,17 @@ describe('refillFromDropped', () => {
         vi.stubGlobal('fetch', fetchMock);
 
         const entries: AuditEntry[] = [makeAuditEntry({ id: 10 }), makeAuditEntry({ id: 11 })];
+        const cb1 = vi.fn();
+        const cb2 = vi.fn();
         const p1 = refillFromDropped(
             { sinceId: 9, latestId: 11 },
             'http://localhost:8080',
-            () => {},
+            cb1,
         );
         const p2 = refillFromDropped(
             { sinceId: 9, latestId: 11 },
             'http://localhost:8080',
-            () => {},
+            cb2,
         );
         // Second call must NOT trigger a new fetch.
         expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -114,6 +120,10 @@ describe('refillFromDropped', () => {
         const [r1, r2] = await Promise.all([p1, p2]);
         expect(r1).toEqual(entries);
         expect(r2).toEqual(entries);
+        expect(cb1).toHaveBeenCalledTimes(1);
+        expect(cb1).toHaveBeenCalledWith(entries);
+        expect(cb2).toHaveBeenCalledTimes(1);
+        expect(cb2).toHaveBeenCalledWith(entries);
         // Exactly one network round-trip.
         expect(fetchMock).toHaveBeenCalledTimes(1);
     });
