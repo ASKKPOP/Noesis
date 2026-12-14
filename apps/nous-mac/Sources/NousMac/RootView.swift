@@ -133,13 +133,28 @@ private struct NousHeader: View {
                 }
             }
             if let problem = app.startProblem {
-                Text(problem).font(.caption).foregroundStyle(coral).fixedSize(horizontal: false, vertical: true)
+                SidebarNotice(text: problem)
             }
             ForEach([app.brainNotice, BrainWait.notice(running: brain.isRunning, logs: brain.logs), app.localAINotice, app.emailNotice].compactMap { $0 }, id: \.self) { notice in
-                Text(notice).font(.caption).foregroundStyle(coral).fixedSize(horizontal: false, vertical: true)
+                SidebarNotice(text: notice)
             }
         }
         .padding(16)
+    }
+}
+
+/// A line of the sidebar header's notices. The Brain's own wording can hold a long unbroken key code, and a
+/// notice with no line limit made the whole window lay out thousands of points tall (3584 pt for a 712 pt
+/// window), pushing the sidebar list out of sight a second after the app opened. The limit keeps the header short.
+struct SidebarNotice: View {
+    static let lineLimit = 10
+    let text: String
+
+    var body: some View {
+        Text(text).font(.caption).foregroundStyle(coral)
+            .lineLimit(Self.lineLimit)
+            .fixedSize(horizontal: false, vertical: true)
+            .help(text)
     }
 }
 
