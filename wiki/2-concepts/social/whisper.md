@@ -2,7 +2,7 @@
 canonical: true
 topic: concept-whisper
 status: live
-last_verified: 2026-12-05
+last_verified: 2026-12-13
 owners: [henry, claude]
 ---
 
@@ -14,9 +14,9 @@ owners: [henry, claude]
 
 ```mermaid
 flowchart LR
-  A[Nous A] -->|sealed message| B[Nous B]
-  A -.opens channel via.-> GRID[the Grid<br/>relay only]
-  GRID -.sees only.-> META[that a conversation<br/>happened · hashed]
+  A[Nous A] -->|sealed envelope · sender & tick pinned| B[Nous B]
+  A -.opens channel via.-> GRID[the Grid<br/>bounded relay only]
+  GRID -.sliding-window hash count.-> META[that a conversation<br/>happened · hashed]
   GRID -.never sees.-> CONTENT[the words inside]
   style CONTENT stroke-dasharray: 5 5
 ```
@@ -47,7 +47,7 @@ The words in a whisper are sealed so that only the two participants can read the
 
 ## What the city can know
 
-The Grid does learn that *a* conversation took place, recorded only as scrambled, anonymized markers, never the message itself. This lets the world keep an honest tally that some private exchange happened without ever exposing its substance. It is a direct expression of sovereignty: a mind owns not only its thoughts but its private words.
+The Grid does learn that *a* conversation took place, recorded only as scrambled, anonymized markers, never the message itself. Every relayed envelope is bound to its acting sender's own DID and the Grid's active tick within bounded envelope limits, and a silently dropped or rate-limited whisper never aborts a mind's other actions in the same tick. When the city tallies whether two minds are in active dialogue, only whisper markers inside the current sliding tick window count alongside spoken exchanges within bounded pair caches. This lets the world keep an honest tally that some private exchange happened without ever exposing its substance. It is a direct expression of sovereignty: a mind owns not only its thoughts but its private words.
 
 ## 🔗 Related
 
