@@ -412,6 +412,31 @@ async fn handle(State(app): State<Arc<App>>, request: Request) -> Response {
         }
         return json(&app.brain.local_tools().await);
     }
+    if path == "/local/community/join" || path == "/local/room-avatars" {
+        if method != Method::POST {
+            return method_not_allowed("POST");
+        }
+        if !secret_ok || app.secret.is_empty() {
+            return unauthorized();
+        }
+        let body = match read_body_up_to(request, 4096).await {
+            Ok(body) => body,
+            Err(response) => return response,
+        };
+        if path == "/local/room-avatars" {
+            return json(&app.brain.room_avatars(&body).await);
+        }
+        return json(&app.brain.join_open_community(&body).await);
+    }
+    if path == "/local/usage" {
+        if method != Method::GET {
+            return method_not_allowed("GET");
+        }
+        if !secret_ok || app.secret.is_empty() {
+            return unauthorized();
+        }
+        return json(&app.brain.llm.usage.snapshot());
+    }
     if path == GRID_ROUTE {
         if method != Method::GET && method != Method::HEAD {
             return method_not_allowed("GET,HEAD");

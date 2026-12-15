@@ -133,13 +133,16 @@ export const ROUTE_CLASS: Readonly<Record<string, RouteClass>> = Object.freeze({
     'POST /api/v1/civic/parcels/:id/roles/revoke': 'inside', // civic_did_required
     'POST /api/v1/civic/parcels/:id/unbind-shop': 'inside', // civic_did_required
     'GET /api/v1/civic/presence': 'inside', // public
+    'POST /api/v1/civic/room-avatars': 'inside',
     'POST /api/v1/civic/presence': 'inside', // civic_did_required
     'GET /api/v1/civic/presence/me': 'inside', // civic_did_required
     'GET /api/v1/civic/treasury': 'inside', // public
+    'GET /api/v1/communities': 'inside', // public
     'GET /api/v1/community/:communityId': 'inside', // public
     'POST /api/v1/community/:communityId/decision': 'inside', // civic_did_required
     'POST /api/v1/community/:communityId/dissolve': 'inside', // civic_did_required
     'POST /api/v1/community/:communityId/join': 'inside', // civic_did_required
+    'POST /api/v1/community/:communityId/join-open': 'inside', // civic_did_required
     'POST /api/v1/community/:communityId/post': 'inside', // civic_did_required
     'POST /api/v1/community/found': 'inside', // civic_did_required
     'GET /api/v1/court/open': 'inside', // public policy (P-COURT-08): the border gate, and the handler asks again (strict, like pass/check)

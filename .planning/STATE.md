@@ -69,6 +69,8 @@ See: .planning/PROJECT.md (updated 2026-05-25 — v3.0 Polis current milestone b
 
 ## Current Position
 
+2026-12-15 · My Nous activity and contacts. See [desktop behavior](implementation/desktop-my-nous.md) and P-PULSE-01 through 06. Room sharing is explicit and temporary. Community membership requires a fresh owner decision in the app. The illustrated autonomy report distinguishes available records from proposed evidence.
+
 **2026-12-14 · Brain registration term.** Existing Brains renew in the last 30 days of a valid term with a verified heartbeat. New registrations and renewals last six UTC calendar months. Genesis operations use the same renewal as other Brain sessions. Sophia’s previous registration end was December 15 at 10:15 AM Pacific.
 
 **2026-12-13 · Genesis operations pilot (GOPS-01).** A System Manager can work directly at any time. Joined founders can report priorities without approval powers. No new founder memberships or model settings. [Pilot and expansion plan](../docs/reports/genesis-operator-agents-2026-12-13.html). Confirm actual check coverage before expanding to GOPS-02.

@@ -10,7 +10,7 @@
  * (founder → civic_treasury via nous_accounts, Phase 62.5-02); dissolution keeps it in the
  * treasury (Plan 2), never refunds the founder.
  */
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import type { GridServices } from '../server.js';
 import { CommunityStore } from '../../community/community-store.js';
 import { validateCharter, FOUND_WEI_COST, INTERNAL_DECISION_SCOPES } from '../../community/types.js';
@@ -68,6 +68,12 @@ export function registerCommunityRoutes(app: FastifyInstance, services: GridServ
         },
     );
 
+    app.get('/api/v1/communities', async (_req, reply) => {
+        if (!services.pool) return reply.code(503).send({ error: 'community_unavailable' });
+        const communities = await new CommunityStore(services.pool, services.audit!).directory(grid);
+        return reply.send({ communities });
+    });
+
     // Community detail (public).
     app.get<{ Params: { communityId: string } }>(
         '/api/v1/community/:communityId',
@@ -82,9 +88,8 @@ export function registerCommunityRoutes(app: FastifyInstance, services: GridServ
     );
 
     // COMM-03 — join, evaluated against the charter.
-    app.post<{ Params: { communityId: string } }>(
-        '/api/v1/community/:communityId/join',
-        async (req, reply) => {
+    const join = (openOnly: boolean) =>
+        async (req: FastifyRequest<{ Params: { communityId: string } }>, reply: FastifyReply) => {
             const joiner = req.didContext?.did;
             if (!joiner || req.didContext?.tier !== 'civic_member' || !CIVIC_DID_RE.test(joiner)) {
                 return reply.code(401).send({ error: 'civic_did_required' });
@@ -96,7 +101,7 @@ export function registerCommunityRoutes(app: FastifyInstance, services: GridServ
 
             // P-COMM-05: atomic locked join (community status + existing membership + bios_fee debit + insert + post-commit audit).
             const store = new CommunityStore(pool, audit);
-            const outcome = await store.join({ gridName: grid, communityId, memberDid: joiner, tick: tick() });
+            const outcome = await store.join({ gridName: grid, communityId, memberDid: joiner, openOnly, tick: tick() });
             if (!outcome.ok) {
                 if (outcome.code === 402) {
                     return reply.code(402).send({ error: outcome.error, clause: outcome.clause, required: outcome.required });
@@ -107,8 +112,9 @@ export function registerCommunityRoutes(app: FastifyInstance, services: GridServ
                 return reply.code(202).send({ status: 'pending', clause: outcome.clause });
             }
             return reply.code(201).send({ status: 'joined', community_id: outcome.community_id });
-        },
-    );
+        };
+    app.post('/api/v1/community/:communityId/join', join(false));
+    app.post('/api/v1/community/:communityId/join-open', join(true));
 
     // COMM-04 — a member posts in the community.
     app.post<{ Params: { communityId: string }; Body: { body?: unknown } }>(

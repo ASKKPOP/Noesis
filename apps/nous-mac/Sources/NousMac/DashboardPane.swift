@@ -9,6 +9,7 @@ struct DashboardPane: View {
     var myNous = false
     @EnvironmentObject private var account: GridAccount
     @StateObject private var grid = LiveData()
+    @StateObject private var usage = LiveData()
     @EnvironmentObject private var app: AppModel
     @EnvironmentObject private var brain: BrainProcess
     @EnvironmentObject private var viewer: ViewerModel
@@ -49,10 +50,14 @@ struct DashboardPane: View {
         if myNous {
             main
                 .task(id: app.settings.grid) { await app.restoreAccount() }
-                .task {
-                    guard let record = brain.runningRecord else { return }
+                .task(id: brain.pid) {
+                    grid.clear()
+                    usage.clear()
+                    guard brain.isRunning, let record = brain.runningRecord else { return }
                     let api = BrainAPI(port: record.port, secret: app.secret)
-                    await grid.poll("/local/grid", every: 5) { api }
+                    async let gridRead: Void = grid.poll("/local/grid", every: 5) { api }
+                    async let counters: Void = usage.poll("/local/usage", every: 5) { api }
+                    _ = await (gridRead, counters)
                 }
         } else {
             dashboard
@@ -128,7 +133,7 @@ struct DashboardPane: View {
             if myNous, let record = brain.runningRecord {
                 let api = BrainAPI(port: record.port, secret: app.secret)
                 async let a: Void = state.poll("/local/state", every: 3) { api }
-                async let b: Void = memory.poll("/local/memory/recent?limit=5", every: 6) { api }
+                async let b: Void = memory.poll("/local/memory/recent?limit=200", every: 6) { api }
                 _ = await (a, b)
                 return
             }
@@ -634,6 +639,15 @@ private extension DashboardPane {
         }
     }
 
+    private var currentActivity: String {
+        if app.waitingForReply {
+            if case .tool(let name, .running) = app.liveSteps.last?.kind { return "Running · " + name }
+            return app.stopping ? "Stopping reply…" : "Responding…"
+        }
+        guard brain.isRunning else { return "Brain stopped" }
+        return live?["active_goals"].items.first.map { "Current goal · " + $0.text } ?? "No active goal reported"
+    }
+
     var overview: some View {
         ScrollView {
             VStack(spacing: 16) {
@@ -645,6 +659,15 @@ private extension DashboardPane {
                            brainStatus: "Brain " + brainStatus.0.lowercased(), gridStatus: gridBadge.0,
                            brainColor: brainStatus.1, gridColor: gridBadge.1)
                 metrics
+                ActivityChart(day: ActivityDay(now: now, messages: app.messages,
+                                               memories: brain.isRunning ? memory.value?["memories"].items ?? [] : []),
+                              current: currentActivity,
+                              balance: GridLifeText.balance(brain.isRunning ? grid.value?["account"]["balance_wei"].text : nil),
+                              usage: brain.isRunning ? usage.value : nil,
+                              dues: brain.isRunning ? grid.value?["dues"].items ?? [] : [],
+                              source: !brain.isRunning ? "Brain stopped" : memory.value != nil ? "latest 200 memories" :
+                                  memory.problem == nil ? "loading memories" : "memories unavailable")
+                PulseSocial()
                 HStack(alignment: .top, spacing: 16) {
                     VStack(spacing: 16) {
                         goalSummary

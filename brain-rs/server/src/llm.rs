@@ -18,6 +18,7 @@ use noesis_brain::pytext::{py_repr, strip, truthy};
 use reqwest::header::{HeaderMap, ACCEPT, CONTENT_TYPE, LOCATION};
 
 mod cloud;
+pub mod usage;
 pub use cloud::{OpenAi, OPENAI_MODEL, OPENAI_MODELS};
 
 /// `GenerateOptions`. `purpose` only names the call in Python's logs, so it is not kept.
@@ -668,6 +669,7 @@ impl Adapter {
 
 /// `ModelRouter` with its three tiers and no cloud fallback, as a Nous off the Grid has it.
 pub struct Router {
+    pub usage: usage::Usage,
     pub small: Adapter,
     pub primary: Adapter,
     pub large: Adapter,
@@ -704,6 +706,12 @@ impl Router {
     /// one. A model that is not up is passed over; one that fails with an `LLMError` is
     /// passed over and remembered; any other failure ends the call.
     pub async fn generate(&self, prompt: &str, options: &Options) -> Outcome<Reply> {
+        let reply = self.generate_unmetered(prompt, options).await?;
+        self.usage.record(&reply.usage);
+        Ok(reply)
+    }
+
+    async fn generate_unmetered(&self, prompt: &str, options: &Options) -> Outcome<Reply> {
         // OpenAI requests carry conversation data and can bill. Use only the configured
         // adapter for this turn and surface its failure directly.
         if let Adapter::OpenAi(cloud) = &self.primary {
@@ -1042,6 +1050,12 @@ impl Router {
     /// Run tool chat on the PRIMARY chain. OpenAI is called once. The existing Ollama and Claude
     /// chain skips unavailable adapters and model errors; a crash ends it.
     pub async fn generate_with_tools(&self, messages: &Value, tools: &[ToolSpec], options: &Options) -> Outcome<ToolReply> {
+        let reply = self.generate_with_tools_unmetered(messages, tools, options).await?;
+        self.usage.record(&reply.usage);
+        Ok(reply)
+    }
+
+    async fn generate_with_tools_unmetered(&self, messages: &Value, tools: &[ToolSpec], options: &Options) -> Outcome<ToolReply> {
         // OpenAI requests carry conversation data and can bill. Use only the configured
         // adapter for this turn and surface its failure directly.
         if let Adapter::OpenAi(cloud) = &self.primary {

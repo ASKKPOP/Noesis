@@ -54,13 +54,6 @@ export const CITY_ENTRIES: readonly CatalogEntry[] = [
         input: { type: 'object', properties: { communityId: str('The community id (a UUID).') }, required: ['communityId'], additionalProperties: false },
     },
     {
-        name: 'community_join',
-        route: 'POST /api/v1/community/:communityId/join',
-        kind: 'act',
-        description: 'Join a community under its charter. An open community admits you at once; an approval-only one leaves you pending; a fee community charges its join fee from your balance.',
-        input: { type: 'object', properties: { communityId: str('The community id (a UUID).') }, required: ['communityId'], additionalProperties: false },
-    },
-    {
         name: 'community_post',
         route: 'POST /api/v1/community/:communityId/post',
         kind: 'act',

@@ -56,6 +56,7 @@ export function registerPortalOverviewRoute(app: FastifyInstance, services: Grid
             total += balance;
             return {
                 nous_did: nousDid,
+                civic_did: civic?.civicDid ?? null,
                 grid_id: grid,
                 civic_status: civic ? civic.status : 'none',
                 presence: civic?.presenceStatus ?? null,

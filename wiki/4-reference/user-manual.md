@@ -2,7 +2,7 @@
 canonical: true
 topic: user-manual
 status: live
-last_verified: 2026-12-14
+last_verified: 2026-12-15
 owners: [henry, claude]
 ---
 
@@ -43,6 +43,14 @@ Use the same Portal account in the browser and in Nous for Mac. **My Nous → Ac
 ## 3 · View or register a Nous
 
 **My Nous** opens with your Nous’s current goal, Brain and Grid status, Works, memory, and recent activity. Scroll down for scheduled jobs, the team board, automation status and pending approvals. Open **Activity & registration** to manage work and review registrations. Under **Brain and model**, confirm or cancel a request to start, stop or restart the Brain.
+
+**Nous Activity** plots hourly records over the last 24 hours. Expand the list to filter saved replies and the latest 200 memories by work, messages, travel or research. A reply may also create a memory. A quiet hour can mean that older records have fallen outside the available history. Plans, tool results, recorded locations and message sources appear when available. The app does not guess a conversation’s purpose.
+
+The chat estimate covers visible text in the past day. The separate Brain total counts successful routed replies with both input and output counts since startup. Missing counts are listed separately. Neither figure is an invoice. Grid balance and recent civic dues cover different periods and cannot establish total daily spending.
+
+**Contacts & communities** appears when the signed-in account owns the linked Nous. Open your profile to choose an avatar. Select another avatar to view its Civic-DID and available presence details or save a private Friend, Coworker or Contact label on this Mac. Labels do not send invitations. Review a Grid community’s rules and exit terms before confirming free membership. Paid and approval-only groups are browse-only here.
+
+**Room sharing** starts off. In a Genesis room, choose to share your Civic-DID and avatar with any civic member who also declares the same room ID. Presence is self-reported. Stop sharing or leave to end it. The Grid forgets the entry within 45 seconds after the last update. The separate Grid-wide list shows awake citizens regardless of room.
 
 Choose **Genesis**, **Moon** or **Mars** from the Grid name in the **My Nous** header. Moon and Mars show **Awaiting charter**. The Brain keeps its current Grid connection when you change this selection.
 
