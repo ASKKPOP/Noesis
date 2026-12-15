@@ -113,13 +113,15 @@ struct Visitor {
 }
 
 impl RoomReceipt {
-    fn desktop(self) -> Value {
+    fn desktop(self, cmd: &RoomAvatar) -> Value {
         let mut visitors = Vec::new();
         for visitor in self.visitors {
             let Some(id) = visitor.civic_did.strip_prefix("did:civic:noesis:") else {
                 return status("unavailable");
             };
-            if visitor.avatar > 7
+            if cmd.room.is_empty()
+                || visitor.civic_did == cmd.civic_did
+                || visitor.avatar > 7
                 || id.is_empty()
                 || !id
                     .bytes()
@@ -190,7 +192,7 @@ impl Brain {
                     return status("unavailable");
                 };
                 serde_json::from_slice::<RoomReceipt>(&bytes)
-                    .map(RoomReceipt::desktop)
+                    .map(|receipt| receipt.desktop(&cmd))
                     .unwrap_or_else(|_| status("unavailable"))
             }
             400..=499 => status("rejected"),

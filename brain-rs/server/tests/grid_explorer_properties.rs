@@ -350,8 +350,18 @@ async fn scoped_desktop_writes_bind_identity_and_check_receipts() {
     let peer = "did:civic:noesis:peer";
     let ready = json!({"status":"ready","data":{"visitors":[{"civic_did":peer,"avatar":7}]}});
     for (room, status, receipt, expected) in [
-        ("A-1", 200, json!({"visitors":[{"civic_did":did,"avatar":7}]}), json!({"status":"unavailable"})),
-        ("", 200, json!({"visitors":[{"civic_did":peer,"avatar":7}]}), json!({"status":"unavailable"})),
+        (
+            "A-1",
+            200,
+            json!({"visitors":[{"civic_did":did,"avatar":7}]}),
+            json!({"status":"unavailable"}),
+        ),
+        (
+            "",
+            200,
+            json!({"visitors":[{"civic_did":peer,"avatar":7}]}),
+            json!({"status":"unavailable"}),
+        ),
         (
             "A-1",
             200,
