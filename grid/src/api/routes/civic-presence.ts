@@ -14,6 +14,41 @@ export async function registerCivicPresenceRoutes(
     app: FastifyInstance,
     services: GridServices,
 ): Promise<void> {
+    // P-PULSE-04. One map per Grid server. No persistence or public presence feed.
+    const visitors = new Map<string, { room: string; avatar: number; expires: number; timer: NodeJS.Timeout }>();
+    app.addHook('onClose', async () => {
+        for (const entry of visitors.values()) clearTimeout(entry.timer);
+        visitors.clear();
+    });
+    app.post<{ Body: { room?: unknown; avatar?: unknown } }>('/api/v1/civic/room-avatars', async (req, reply) => {
+        reply.header('Cache-Control', 'no-store');
+        const did = req.didContext?.did;
+        if (!did || !CIVIC_DID_RE.test(did) || req.didContext?.tier !== 'civic_member') {
+            return reply.code(401).send({ error: 'unauthorized' });
+        }
+        const { room, avatar } = req.body ?? {};
+        if (typeof room !== 'string' || (room !== '' && !/^[A-Za-z0-9_-]{1,64}$/.test(room))
+            || typeof avatar !== 'number' || !Number.isInteger(avatar) || avatar < 0 || avatar > 7) {
+            return reply.code(400).send({ error: 'invalid_room_avatar' });
+        }
+        clearTimeout(visitors.get(did)?.timer);
+        if (!room) {
+            visitors.delete(did);
+            return { visitors: [] };
+        }
+        const now = Date.now();
+        const ttl = 45_000;
+        const timer = setTimeout(() => visitors.delete(did), ttl).unref();
+        visitors.set(did, { room, avatar, expires: now + ttl, timer });
+        const others = [];
+        for (const [peer, entry] of visitors) {
+            if (peer !== did && entry.room === room && now < entry.expires) {
+                others.push({ civic_did: peer, avatar: entry.avatar });
+            }
+        }
+        return { visitors: others };
+    });
+
     app.post('/api/v1/civic/presence', async (req, reply) => {
         const svc = services.presenceService;
         if (!svc) return reply.code(503).send({ error: 'presence_service_unavailable' });

@@ -208,7 +208,7 @@ fn p_toolwire_03_the_router_order() {
                 chats.push(json!({"status": 404, "body": "unused"}));
                 let stub = Stub::start(&json!({"GET /api/tags": tags, "POST /api/chat": chats})).await;
                 let tier = || Adapter::Ollama(Ollama::new(st("qwen3:4b"), &stub.url).unwrap());
-                let router = Router { small: tier(), primary: tier(), large: tier() };
+                let router = Router { usage: Default::default(), small: tier(), primary: tier(), large: tier() };
                 let first = Value::List(vec![ob(vec![("role", st("user")), ("content", st("hi"))])]);
                 let spec = ToolSpec { name: "t".into(), description: "d".into(), input_schema: ob(vec![]) };
                 let got = router.generate_with_tools(&first, &[spec], &Options::default()).await;

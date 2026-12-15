@@ -19,6 +19,10 @@ struct MapPanel: View {
                     borderSection(s)
                     Divider()
                     populationSection(s)
+                    if s["passed"] == .bool(true), s["grid"].text.lowercased() == "genesis" {
+                        let inside = s["inside"].text
+                        PulseSocial(place: s["rooms"].items.contains { $0["id"] == .string(inside) } ? inside : "")
+                    }
                     if s["load"].text == "ok" {
                         Divider()
                         buildSection(s)

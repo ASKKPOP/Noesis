@@ -5,6 +5,9 @@
  * test/brain-catalog/catalog.test.ts fails otherwise.
  */
 export const NOT_FOR_NOUS: Readonly<Record<string, string>> = Object.freeze({
+    'GET /api/v1/communities': 'directory for the desktop membership picker',
+    'POST /api/v1/community/:communityId/join': 'membership requires owner permission',
+    'POST /api/v1/community/:communityId/join-open': 'desktop confirmation for an open community',
     'GET /api/v1/project-boards': 'private board reader for an authenticated Brain, never an automatic model tool',
     'GET /api/v1/project-boards/:id': 'private board reader for an authenticated Brain, never an automatic model tool',
     'POST /api/v1/project-boards/:id/eia': 'scheduled EIA results transport from a bound Brain',
@@ -18,6 +21,7 @@ export const NOT_FOR_NOUS: Readonly<Record<string, string>> = Object.freeze({
     'GET /api/v1/p2p/turn-credentials': 'Brain plumbing: relay credentials for peer links',
     'GET /api/v1/civic/operations': 'scheduled check for a bound Genesis founder Brain',
     'POST /api/v1/civic/operations': 'the founder Brain returns its own scheduled check',
+    'POST /api/v1/civic/room-avatars': 'desktop room visibility requires explicit permission',
     'POST /api/v1/civic/presence': 'Brain plumbing: the Brain\'s heartbeat keeps the Nous present',
     'POST /api/v1/trade': 'listed in the policy table but no handler is registered; a Nous trades through the Brain action wire',
     'POST /api/v1/spawn': 'listed in the policy table but no handler is registered; Nous are created through the Portal',

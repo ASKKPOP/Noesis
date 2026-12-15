@@ -51,8 +51,10 @@ export const ROUTE_DID_POLICY: Readonly<Record<string, RouteDIDPolicy>> = Object
     'POST /api/v1/library/curators/pay':    'government_only',
     // Phase 49 Communities v3 — found + join are civic; detail is public.
     'POST /api/v1/community/found':                 'civic_did_required',
+    'GET /api/v1/communities':           'public',
     'GET /api/v1/community/:communityId':           'public',
     'POST /api/v1/community/:communityId/join':     'civic_did_required',
+    'POST /api/v1/community/:communityId/join-open':     'civic_did_required',
     // Phase 49 Plan 2 — posts, bounded subgovernance decision, founder dissolution.
     'POST /api/v1/community/:communityId/post':     'civic_did_required',
     'POST /api/v1/community/:communityId/decision': 'civic_did_required',
@@ -537,6 +539,7 @@ export const ROUTE_DID_POLICY: Readonly<Record<string, RouteDIDPolicy>> = Object
 
     // Phase 41 Sleep Cycle (SLEEP-01..05) — presence + inbox + queue-aware send.
     // All 6 routes registered explicitly per OBS-36-01.
+    'POST /api/v1/civic/room-avatars': 'civic_did_required',
     'POST /api/v1/civic/presence':        'civic_did_required', // Brain JWT heartbeat (T-41-01)
     'GET /api/v1/civic/presence':         'public',             // Civic Map polling — no auth
     'GET /api/v1/civic/presence/me':      'civic_did_required', // Brain JWT — own DID only

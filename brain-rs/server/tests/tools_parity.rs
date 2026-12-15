@@ -87,7 +87,7 @@ async fn tool_use_is_sent_and_read_as_python_does() {
         let name = case["name"].as_str().unwrap();
         let stub = Stub::start(&case["script"]).await;
         let tier = || Adapter::Ollama(Ollama::new(noesis_brain::json::Value::Str("qwen3:4b".into()), &stub.url).unwrap());
-        let router = Router { small: tier(), primary: tier(), large: tier() };
+        let router = Router { usage: Default::default(), small: tier(), primary: tier(), large: tier() };
         let got = router.generate_with_tools(&first, &search, &opts).await;
         assert_eq!(outcome(&got, &stub.url), case["result"], "router {name}");
         assert_eq!(J::Array(stub.sent()), case["sent"], "router {name}: sent");

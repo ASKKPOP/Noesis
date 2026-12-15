@@ -1,6 +1,8 @@
 /**
  * Phase 49 Communities v3 (Plan 1) — found + charter + join routes.
  */
+import fc from 'fast-check';
+import { CommunityStore } from '../../src/community/community-store.js';
 import { describe, it, expect } from 'vitest';
 import Fastify, { type FastifyInstance } from 'fastify';
 import type { RowDataPacket } from 'mysql2/promise';
@@ -33,6 +35,7 @@ function app(opts: {
             if (/UPDATE communities SET status = 'dissolved'/i.test(sql)) {
                 return [{ affectedRows: opts.dissolveAffected ?? 1 } as unknown as RowDataPacket[], {}];
             }
+            if (/AS member_count/i.test(sql)) return [(opts.rows ?? []) as RowDataPacket[], {}];
             if (/FROM community_members/i.test(sql)) {
                 return [(opts.memberRows ?? []) as RowDataPacket[], {}];
             }
@@ -215,3 +218,51 @@ describe('Community Plan 2 (COMM-04/05)', () => {
         await a.close();
     });
 });
+
+describe('My Nous directory', () => {
+    it('returns public fields and charter without the founder DID', async () => {
+        const rows = [{ ...activeCommunity()[0], purpose: 'study', member_count: 2 }];
+        const { a } = app({ rows });
+        const res = await a.inject({ method: 'GET', url: '/api/v1/communities' });
+        expect(res.json()).toEqual({ communities: [{ community_id: CID, name: 'Stoics', purpose: 'study', member_count: 2, charter: CHARTER }] });
+        await a.close();
+    });
+    // P-PULSE-03 regression, seed 151203: an active charter with a 1 wei fee.
+    it.each([[null, 'open', 401], [aliceCtx(), 'open', 201], [aliceCtx(), 'approval_required', 409],
+        [aliceCtx(), { bios_fee: 1 }, 409]] as const)('requires civic identity and an open charter %j %j', async (ctx, membership, code) => {
+        const { a } = app({ ctx, rows: activeCommunity({ ...CHARTER, membership }) });
+        const res = await a.inject({ method: 'POST', url: `/api/v1/community/${CID}/join-open` });
+        expect(res.statusCode).toBe(code);
+        await a.close();
+    });
+});
+
+// P-PULSE-03. Read an open listing, then change its charter before the locked join.
+it('join-open checks the locked row and never pays or requests approval', async () => {
+    const seed = Number(process.env.PBT_SEED ?? 151203);
+    const numRuns = Number(process.env.PBT_RUNS ?? 10000);
+    console.log('P-PULSE-03', { seed, numRuns });
+    await fc.assert(fc.asyncProperty(
+        fc.oneof(fc.constant('open'), fc.constant('approval_required'), fc.record({ bios_fee: fc.integer({ min: 1, max: 100 }) })),
+        fc.boolean(),
+        async (membership, dissolved) => {
+            let rows = activeCommunity();
+            let writes = 0;
+            const accounts = makeAccountsPool({ otherQuery: sql => {
+                if (/FROM communities/i.test(sql)) {
+                    if (!/AS member_count/i.test(sql) && !/FOR UPDATE/i.test(sql)) throw new Error('missing lock');
+                    return [rows as unknown as RowDataPacket[], {}];
+                }
+                if (/INSERT INTO community_members/i.test(sql)) writes++;
+                return [[], {}];
+            } });
+            accounts.seedAccount(ALICE, 100);
+            const store = new CommunityStore(accounts.pool, new AuditChain());
+            const [listed] = await store.directory('genesis');
+            rows = activeCommunity({ ...CHARTER, membership }, dissolved ? 'dissolved' : 'active');
+            const result = await store.join({ gridName: 'genesis', communityId: listed!.community_id, memberDid: ALICE, tick: 1, openOnly: true });
+            const accepted = !dissolved && membership === 'open';
+            return result.ok === accepted && writes === Number(accepted) && accounts.balanceOf(ALICE) === 100n;
+        },
+    ), { seed, numRuns });
+}, 30000);

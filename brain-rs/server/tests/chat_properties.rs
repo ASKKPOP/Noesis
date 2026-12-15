@@ -294,6 +294,7 @@ fn p_localchat_04_router_order() {
     let (primary, large) = rt.block_on(async { (Stub::start(&json!({})).await, Stub::start(&json!({})).await) });
     let model = || Value::Str("qwen3:4b".into());
     let router = Router {
+        usage: Default::default(),
         small: Adapter::Ollama(Ollama::new(model(), &primary.url).unwrap()),
         primary: Adapter::Ollama(Ollama::new(model(), &primary.url).unwrap()),
         large: Adapter::Ollama(Ollama::new(model(), &large.url).unwrap()),

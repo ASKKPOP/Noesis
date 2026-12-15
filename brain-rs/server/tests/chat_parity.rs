@@ -148,7 +148,7 @@ async fn the_router_tries_the_models_in_pythons_order() {
         let name = case["name"].as_str().unwrap();
         let stub = Stub::start(&case["script"]).await;
         let tier = || Adapter::Ollama(Ollama::new(noesis_brain::json::Value::Str("qwen3:4b".into()), &stub.url).unwrap());
-        let router = Router { small: tier(), primary: tier(), large: tier() };
+        let router = Router { usage: Default::default(), small: tier(), primary: tier(), large: tier() };
         let got = router.generate("Say hello.", &chat_options).await;
         let mut expected = case["result"].clone();
         if let Some(ok) = expected.get_mut("ok") {

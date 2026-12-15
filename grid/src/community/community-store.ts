@@ -33,7 +33,7 @@ export type CommunityJoinResult =
     | { readonly ok: true; readonly status: 'joined'; readonly community_id: string }
     | { readonly ok: true; readonly status: 'pending'; readonly clause: 'approval_required' }
     | { readonly ok: false; readonly code: 404; readonly error: 'unknown_community' }
-    | { readonly ok: false; readonly code: 409; readonly error: 'community_dissolved' | 'already_member' }
+    | { readonly ok: false; readonly code: 409; readonly error: 'community_dissolved' | 'already_member' | 'community_not_open' }
     | { readonly ok: false; readonly code: 402; readonly error: 'insufficient_wei'; readonly clause: 'bios_fee'; readonly required: number }
     | { readonly ok: false; readonly code: 400; readonly error: string };
 
@@ -138,6 +138,7 @@ export class CommunityStore {
      * strictly post-commit (at most once per active join; never on dissolved communities or re-joins).
      */
     async join(p: {
+        openOnly?: boolean;
         gridName: string;
         communityId: string;
         memberDid: string;
@@ -175,6 +176,11 @@ export class CommunityStore {
                 }
 
                 const membership = (JSON.parse(c.charter_json) as { membership: MembershipCriteria }).membership;
+                // P-PULSE-03. Discovery may be stale. Check the locked charter before any write.
+                if (p.openOnly && membership !== 'open') {
+                    await conn.rollback();
+                    return { ok: false, code: 409, error: 'community_not_open' };
+                }
                 if (membership === 'approval_required') {
                     pendingOnly = true;
                     await conn.query(
@@ -229,6 +235,22 @@ export class CommunityStore {
             });
             return { ok: true, status: 'joined', community_id: p.communityId };
         });
+    }
+
+    async directory(gridName: string) {
+        const [rows] = await this.pool.query<RowDataPacket[]>(
+            `SELECT c.community_id, c.name, c.purpose, c.charter_json,
+                    (SELECT COUNT(*) FROM community_members m
+                      WHERE m.grid_name = c.grid_name AND m.community_id = c.community_id
+                        AND m.status = 'active') AS member_count
+               FROM communities c WHERE c.grid_name = ? AND c.status = 'active'
+              ORDER BY c.name, c.community_id`,
+            [gridName],
+        );
+        return rows.map(row => ({
+            community_id: row.community_id, name: row.name, purpose: row.purpose,
+            member_count: Number(row.member_count), charter: JSON.parse(row.charter_json) as Charter,
+        }));
     }
 
     async getCommunity(gridName: string, communityId: string): Promise<CommunityRow | null> {

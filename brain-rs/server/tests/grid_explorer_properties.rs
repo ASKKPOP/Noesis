@@ -18,7 +18,9 @@ use tower::ServiceExt;
 const PREFIX: &str = "/local/grid-explorer/";
 const SECRET: &str = "explorer-test-app-secret";
 const DID: &str = "did:noesis:nous:explorer";
-const PATHS: [(&str, &str); 5] = [
+const PATHS: [(&str, &str); 7] = [
+    ("communities", "/api/v1/communities"),
+    ("presence", "/api/v1/civic/presence"),
     ("genesis", "/api/v1/grid/status"),
     ("civic-map", "/api/v1/civic-map/state"),
     ("polis", "/api/v1/polis/bills"),
@@ -83,6 +85,7 @@ async fn local_request(
 struct Fixture {
     requests: Mutex<Vec<(String, String, String, bool)>>,
     response: Mutex<(StatusCode, String)>,
+    body: Mutex<Vec<u8>>,
 }
 
 async fn grid(
@@ -106,6 +109,8 @@ async fn grid(
     if request.uri().path() == "/unexpected" {
         return (StatusCode::OK, [(header::LOCATION, "")], "{}".into());
     }
+    let bytes = request.into_body().collect().await.unwrap().to_bytes();
+    *fixture.body.lock().unwrap() = bytes.to_vec();
     (status, [(header::LOCATION, "/unexpected")], body)
 }
 
@@ -207,6 +212,12 @@ fn p_direct_02_only_the_authorized_linked_desktop_can_read_fixed_grid_sections()
                         json!({"status":"not_linked"})
                     } else {
                         match answer {
+                            0 if section == "communities" => {
+                                let mut data = payload.clone();
+                                data["grid_url"] = json!(format!("http://{address}"));
+                                data["civic_did"] = json!("did:civic:noesis:explorer");
+                                json!({"status":"ready", "data":data})
+                            }
                             0 => json!({"status":"ready", "data":payload}),
                             1..=3 => json!({"status":"access_required"}),
                             _ => json!({"status":"unavailable"}),
@@ -231,5 +242,170 @@ fn p_direct_02_only_the_authorized_linked_desktop_can_read_fixed_grid_sections()
             },
         )
         .unwrap();
+    handle.abort();
+}
+
+#[tokio::test]
+async fn desktop_join_requires_secret_and_explicit_confirmation() {
+    let app = desktop(None);
+    for (secret, status) in [("bad", 401), (SECRET, 200)] {
+        let req = Request::post("/local/community/join")
+            .header("X-Brain-Secret", secret)
+            .body(Body::from("{}"))
+            .unwrap();
+        let response = app.clone().oneshot(req).await.unwrap();
+        assert_eq!(response.status().as_u16(), status);
+        if status == 200 {
+            let bytes = response.into_body().collect().await.unwrap().to_bytes();
+            assert_eq!(
+                serde_json::from_slice::<Value>(&bytes).unwrap(),
+                json!({"status":"rejected"})
+            );
+        }
+    }
+}
+
+async fn desktop_post(app: &Router, path: &str, body: Value) -> Value {
+    let request = Request::post(path)
+        .header("X-Brain-Secret", SECRET)
+        .body(Body::from(body.to_string()))
+        .unwrap();
+    let response = app.clone().oneshot(request).await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let bytes = response.into_body().collect().await.unwrap().to_bytes();
+    serde_json::from_slice(&bytes).unwrap()
+}
+
+#[tokio::test]
+async fn scoped_desktop_writes_bind_identity_and_check_receipts() {
+    let fixture = Arc::new(Fixture::default());
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let origin = format!("http://{}", listener.local_addr().unwrap());
+    let server = Router::new().fallback(grid).with_state(fixture.clone());
+    let handle = tokio::spawn(async move { axum::serve(listener, server).await.unwrap() });
+    let did = "did:civic:noesis:explorer";
+    let tokens = Arc::new(TokenManager::new(
+        DID,
+        did,
+        SigningKey::from_bytes(&[8; 32]),
+    ));
+    let app = desktop(Some(GridLink::new(&origin, tokens.clone())));
+    let id = "aaaaaaaa-1111-2222-3333-444444444444";
+    let join = json!({"grid":origin, "civic_did":did, "community_id":id, "confirmed":true});
+    for (status, receipt, expected) in [
+        (201, json!({"status":"joined","community_id":id}), "joined"),
+        (
+            201,
+            json!({"status":"joined","community_id":"wrong"}),
+            "unavailable",
+        ),
+        (
+            201,
+            json!({"status":"pending","community_id":id}),
+            "unavailable",
+        ),
+        (307, json!({}), "unavailable"),
+        (403, json!({}), "rejected"),
+    ] {
+        *fixture.response.lock().unwrap() =
+            (StatusCode::from_u16(status).unwrap(), receipt.to_string());
+        let result = desktop_post(&app, "/local/community/join", join.clone()).await;
+        assert_eq!(result, json!({"status":expected}));
+        assert_eq!(
+            std::mem::take(&mut *fixture.requests.lock().unwrap()),
+            vec![(
+                "POST".into(),
+                format!("/api/v1/community/{id}/join-open"),
+                format!("Bearer {}", tokens.token()),
+                false
+            )]
+        );
+    }
+    let path = "/local/room-avatars";
+    let cmd = json!({"grid":origin, "civic_did":did, "room":"A-1", "avatar":7, "confirmed":true});
+    let req = Request::post(path)
+        .body(Body::from(cmd.to_string()))
+        .unwrap();
+    assert_eq!(
+        app.clone().oneshot(req).await.unwrap().status(),
+        StatusCode::UNAUTHORIZED
+    );
+    for (key, value) in [
+        ("room", json!("a/b")),
+        ("avatar", json!(8)),
+        ("avatar", json!(-1)),
+        ("confirmed", json!(false)),
+        ("grid", json!("https://other")),
+        ("civic_did", json!("other")),
+        ("other", json!(true)),
+    ] {
+        let mut invalid = cmd.clone();
+        invalid[key] = value;
+        assert_eq!(
+            desktop_post(&app, path, invalid).await,
+            json!({"status":"rejected"})
+        );
+    }
+    assert!(fixture.requests.lock().unwrap().is_empty());
+    let peer = "did:civic:noesis:peer";
+    let ready = json!({"status":"ready","data":{"visitors":[{"civic_did":peer,"avatar":7}]}});
+    for (room, status, receipt, expected) in [
+        (
+            "A-1",
+            200,
+            json!({"visitors":[{"civic_did":did,"avatar":7}]}),
+            json!({"status":"unavailable"}),
+        ),
+        (
+            "",
+            200,
+            json!({"visitors":[{"civic_did":peer,"avatar":7}]}),
+            json!({"status":"unavailable"}),
+        ),
+        (
+            "A-1",
+            200,
+            json!({"visitors":[{"civic_did":peer,"avatar":7,"private":"omit"}]}),
+            ready,
+        ),
+        (
+            "",
+            200,
+            json!({"visitors":[]}),
+            json!({"status":"ready","data":{"visitors":[]}}),
+        ),
+        (
+            "A-1",
+            200,
+            json!({"visitors":[{"civic_did":peer,"avatar":8}]}),
+            json!({"status":"unavailable"}),
+        ),
+        (
+            "A-1",
+            200,
+            json!({"visitors":[{"civic_did":"wrong","avatar":0}]}),
+            json!({"status":"unavailable"}),
+        ),
+        ("A-1", 307, json!({}), json!({"status":"unavailable"})),
+    ] {
+        *fixture.response.lock().unwrap() =
+            (StatusCode::from_u16(status).unwrap(), receipt.to_string());
+        let mut request = cmd.clone();
+        request["room"] = json!(room);
+        assert_eq!(desktop_post(&app, path, request).await, expected);
+        assert_eq!(
+            std::mem::take(&mut *fixture.requests.lock().unwrap()),
+            vec![(
+                "POST".into(),
+                "/api/v1/civic/room-avatars".into(),
+                format!("Bearer {}", tokens.token()),
+                false
+            )]
+        );
+        assert_eq!(
+            serde_json::from_slice::<Value>(&fixture.body.lock().unwrap()).unwrap(),
+            json!({"room":room,"avatar":7})
+        );
+    }
     handle.abort();
 }

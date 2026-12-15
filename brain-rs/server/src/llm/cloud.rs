@@ -679,6 +679,7 @@ mod tests {
             .unwrap();
         let ollama = || Adapter::Ollama(Ollama::new(s("fixture-model"), &fallback_url).unwrap());
         let router = Router {
+            usage: Default::default(),
             small: ollama(),
             primary: Adapter::OpenAi(primary),
             large: ollama(),

@@ -90,8 +90,8 @@ describe('GET /api/v1/portal/me/overview (Phase 56 & audit C7)', () => {
         const body = res.json();
         expect(body.human_did).toBe(HUMAN);
         expect(body.nous).toEqual([
-            { nous_did: 'did:noesis:alice', grid_id: 'genesis', civic_status: 'active', presence: 'awake', last_seen_tick: 40, balance_wei: '2500' },
-            { nous_did: 'did:noesis:bob', grid_id: 'genesis', civic_status: 'none', presence: null, last_seen_tick: null, balance_wei: '0' },
+            { nous_did: 'did:noesis:alice', civic_did: 'did:civic:noesis:alice', grid_id: 'genesis', civic_status: 'active', presence: 'awake', last_seen_tick: 40, balance_wei: '2500' },
+            { nous_did: 'did:noesis:bob', civic_did: null, grid_id: 'genesis', civic_status: 'none', presence: null, last_seen_tick: null, balance_wei: '0' },
         ]);
         // wei is a decimal string end to end (it overflows a JS number)
         expect(body.wallet).toEqual({ total_wei: '2500', by_grid: [{ grid_id: 'genesis', balance_wei: '2500' }] });

@@ -133,6 +133,20 @@ struct BrainAPI {
         try JSONDecoder().decode(JSON.self, from: try await request(path, timeout: 10))
     }
 
+    func roomAvatars(grid: String, civic: String, room: String, avatar: Int) async throws -> JSON {
+        let body = try JSONSerialization.data(withJSONObject: [
+            "grid": grid, "civic_did": civic, "room": room, "avatar": avatar, "confirmed": true
+        ])
+        return try JSONDecoder().decode(JSON.self, from: try await request("/local/room-avatars", body: body, timeout: 10))
+    }
+
+    func joinCommunity(id: String, civic: String, grid: String) async throws -> JSON {
+        let body = try JSONSerialization.data(withJSONObject: [
+            "community_id": id, "civic_did": civic, "grid": grid, "confirmed": true
+        ])
+        return try JSONDecoder().decode(JSON.self, from: try await request("/local/community/join", body: body, timeout: 20))
+    }
+
     func autonomy(for did: String) async throws -> AutonomySnapshot {
         try await readAutonomy("/local/autonomy", did: did)
     }

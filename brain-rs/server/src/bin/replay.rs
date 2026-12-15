@@ -187,7 +187,7 @@ async fn tools_call(req: &noesis_brain::json::Object) -> Value {
         "claude" => Claude::new(model("claude-sonnet-4-6"), &text("key"), Some(&url)).unwrap().generate_with_tools(&messages, &tools, &options).await,
         _ => {
             let tier = || Adapter::Ollama(Ollama::new(model("qwen3:4b"), &url).unwrap());
-            Router { small: tier(), primary: tier(), large: tier() }.generate_with_tools(&messages, &tools, &options).await
+            Router { usage: Default::default(), small: tier(), primary: tier(), large: tier() }.generate_with_tools(&messages, &tools, &options).await
         }
     };
     let o = |entries: Vec<(&str, Value)>| Value::Object(entries.into_iter().map(|(k, v)| (k.to_string(), v)).collect());

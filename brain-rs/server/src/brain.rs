@@ -267,7 +267,7 @@ pub fn build_router_with(llm: &LlmSettings, config: &Object, grid_tiers: Option<
             },
         }
     };
-    Ok(Router { small: make(small)?, primary: make(primary)?, large: make(large)? })
+    Ok(Router { usage: Default::default(), small: make(small)?, primary: make(primary)?, large: make(large)? })
 }
 
 /// D-APP-19: the router a Brain that joined its Grid while running thinks with — the Grid's model choice
@@ -471,7 +471,8 @@ impl Brain {
 
     /// D-APP-19: the Nous joins its Grid while the Brain runs — the Grid's models first, then the link (ticks,
     /// presence, the Grid's tools in chat). Once only; `false` when it was already joined.
-    pub fn attach_grid(&self, link: Arc<crate::grid::GridLink>, router: Router) -> bool {
+    pub fn attach_grid(&self, link: Arc<crate::grid::GridLink>, mut router: Router) -> bool {
+        router.usage = self.llm.usage.clone();
         if self.grid.get().is_some() || self.grid_llm.set(router).is_err() {
             return false;
         }
