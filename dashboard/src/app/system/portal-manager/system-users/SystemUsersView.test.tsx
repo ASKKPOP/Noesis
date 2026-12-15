@@ -67,6 +67,8 @@ describe('SystemUsersView', () => {
         expect(url).toMatch(/\/api\/v1\/portal-manager\/system-operators\/op-db$/);
         expect(init.method).toBe('DELETE');
         expect(init.credentials).toBe('include');
+        expect(init.body).toBeUndefined();
+        expect(new Headers(init.headers).has('content-type')).toBe(false);
     });
 
     it('adds with POST {email, tier, note}, reloads the list and clears the form', async () => {
