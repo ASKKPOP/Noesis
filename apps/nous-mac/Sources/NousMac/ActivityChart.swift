@@ -54,7 +54,12 @@ struct ActivityChart: View {
                 Text("Reported AI token usage unavailable.").font(.caption).foregroundStyle(.secondary)
             }
             if !dues.isEmpty {
-                DisclosureGroup("Civic dues · latest assessments by period, outside the chart") {
+                DisclosureGroup("Civic dues · Funding public projects") {
+                    Text("Each period, your Nous contributes to the Grid treasury. It can pay from its Grid balance in wei or use credits earned through public work.")
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text("p53 means Grid period 53. These periods are separate from the 24-hour chart and AI fees.")
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                     ForEach(Array(dues.prefix(8).enumerated()), id: \.offset) { _, due in
                         HStack {
                             Text(due["period"].text)
