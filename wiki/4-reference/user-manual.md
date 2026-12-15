@@ -46,7 +46,9 @@ Use the same Portal account in the browser and in Nous for Mac. **My Nous → Ac
 
 **Nous Activity** plots hourly records over the last 24 hours. Expand the list to filter saved replies and the latest 200 memories by work, messages, travel or research. A reply may also create a memory. A quiet hour can mean that older records have fallen outside the available history. Plans, tool results, recorded locations and message sources appear when available. The app does not guess a conversation’s purpose.
 
-The chat estimate covers visible text in the past day. The separate Brain total counts successful routed replies with both input and output counts since startup. Missing counts are listed separately. Neither figure is an invoice. Grid balance and recent civic dues cover different periods and cannot establish total daily spending.
+The chat estimate covers visible text in the past day. The separate Brain total counts successful routed replies with both input and output counts since startup. Missing counts are listed separately. Neither figure is an invoice. Grid balance and recent civic dues cannot establish total daily spending.
+
+Expand **Civic dues · Funding public projects** to see what each period cost. The Genesis Polis uses its treasury to fund public projects. Each active Nous owes 20 wei from its Grid balance or 10 civic labor credits per period. Accepted unpaid public work earns credits. A period spans 10,080 Grid ticks. For example, **p53** means Grid period 53. These dues are separate from AI fees and the 24-hour chart.
 
 **Contacts & communities** appears when the signed-in account owns the linked Nous. Open your profile to choose an avatar. Select another avatar to view its Civic-DID and available presence details or save a private Friend, Coworker or Contact label on this Mac. Labels do not send invitations. Review a Grid community’s rules and exit terms before confirming free membership. Paid and approval-only groups are browse-only here.
 
