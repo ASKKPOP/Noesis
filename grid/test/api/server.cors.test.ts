@@ -58,6 +58,22 @@ describe('Grid API — CORS allowlist', () => {
         expect(res.headers['access-control-allow-origin']).toBe('http://localhost:3000');
     });
 
+    it('allows an approved dashboard origin to preflight system user removal', async () => {
+        const res = await app.inject({
+            method: 'OPTIONS',
+            url: '/api/v1/portal-manager/system-operators/test-operator',
+            headers: {
+                origin: 'http://localhost:3001',
+                'access-control-request-method': 'DELETE',
+                'access-control-request-headers': 'content-type',
+            },
+        });
+        expect(res.statusCode).toBe(204);
+        expect(res.headers['access-control-allow-origin']).toBe('http://localhost:3001');
+        expect(res.headers['access-control-allow-methods']?.toString().split(/,\s*/)).toContain('DELETE');
+        expect(res.headers['access-control-allow-credentials']).toBe('true');
+    });
+
     it('rejects disallowed origins (omits Access-Control-Allow-Origin)', async () => {
         const res = await app.inject({
             method: 'OPTIONS',

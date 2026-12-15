@@ -584,7 +584,7 @@ export function buildServerWithHub(
     void app.register(cors, {
         origin: corsOrigins,
         credentials: true,
-        methods: ['GET', 'POST', 'PATCH', 'OPTIONS'],
+        methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
     });
 
     // Phase 36 D-36-05/07: visitor rate limiter — registered FIRST (before policy hook).
