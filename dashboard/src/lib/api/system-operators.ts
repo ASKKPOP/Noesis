@@ -29,7 +29,9 @@ export interface OperatorAdded { ok: true; operator_id: string; tier: Tier }
 async function call<T>(path: string, init: RequestInit): Promise<ApiResult<T>> {
     let resp: Response;
     try {
-        resp = await fetch(`${GRID_ORIGIN()}${path}`, { credentials: 'include', ...init, headers: { accept: 'application/json', 'content-type': 'application/json' } });
+        const headers = new Headers({ accept: 'application/json' });
+        if (init.body != null) headers.set('content-type', 'application/json');
+        resp = await fetch(`${GRID_ORIGIN()}${path}`, { credentials: 'include', ...init, headers });
     } catch {
         return { ok: false, code: 'network' };
     }
