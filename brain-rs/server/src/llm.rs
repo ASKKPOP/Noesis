@@ -706,7 +706,9 @@ impl Router {
     /// one. A model that is not up is passed over; one that fails with an `LLMError` is
     /// passed over and remembered; any other failure ends the call.
     pub async fn generate(&self, prompt: &str, options: &Options) -> Outcome<Reply> {
+        let span = self.usage.activity.begin(crate::activity::Kind::Inference);
         let reply = self.generate_unmetered(prompt, options).await?;
+        span.reply(&reply.usage);
         self.usage.record(&reply.usage);
         Ok(reply)
     }
@@ -1050,7 +1052,9 @@ impl Router {
     /// Run tool chat on the PRIMARY chain. OpenAI is called once. The existing Ollama and Claude
     /// chain skips unavailable adapters and model errors; a crash ends it.
     pub async fn generate_with_tools(&self, messages: &Value, tools: &[ToolSpec], options: &Options) -> Outcome<ToolReply> {
+        let span = self.usage.activity.begin(crate::activity::Kind::Inference);
         let reply = self.generate_with_tools_unmetered(messages, tools, options).await?;
+        span.reply(&reply.usage);
         self.usage.record(&reply.usage);
         Ok(reply)
     }

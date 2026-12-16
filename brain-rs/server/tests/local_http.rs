@@ -303,3 +303,33 @@ async fn autonomy_http_starts_automatic_and_reopens_pause_and_research() {
     assert!(disabled["public_topic"].is_null());
     assert_eq!(call(&app, "POST", topic, secret, submit(5)).await.0, 409);
 }
+
+// The Mac reads aggregate activity through the existing private usage endpoint.
+#[tokio::test]
+async fn usage_tracks_the_active_router_and_requires_the_local_secret() {
+    use noesis_brain_server::activity::Kind;
+    let doc = fixture("local_http");
+    let tmp = tempfile::tempdir().unwrap();
+    let brain = Arc::new(Brain::open(&settings(&doc["scenarios"][0], tmp.path())).unwrap());
+    let app = router(Arc::new(App {
+        brain: brain.clone(), secret: "test".into(), streaming: Default::default(),
+        cohere: Cohere::from_env(&|_| None),
+    }));
+    let request = |secret: &str| Request::builder().uri("/local/usage")
+        .header("X-Brain-Secret", secret).body(Body::empty()).unwrap();
+    assert_eq!(app.clone().oneshot(request("")).await.unwrap().status(), 401);
+    let span = brain.router().usage.activity.begin(Kind::Tools);
+    let snapshot = |router: axum::Router| async move {
+        let response = router.oneshot(request("test")).await.unwrap();
+        assert_eq!(response.status(), 200);
+        serde_json::from_slice::<J>(&response.into_body().collect().await.unwrap().to_bytes()).unwrap()
+    };
+    let during = snapshot(app.clone()).await;
+    assert_eq!(during["activity"]["tools"]["active"], 1);
+    assert_eq!(during["input"], 0);
+    drop(span);
+    let after = snapshot(app).await;
+    assert_eq!(after["activity"]["tools"]["active"], 0);
+    assert_eq!(after["activity"]["tools"]["finished"], 1);
+    assert!(after["activity"]["inference"]["tokens_per_second"].is_null());
+}

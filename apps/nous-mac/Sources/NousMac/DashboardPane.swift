@@ -9,7 +9,7 @@ struct DashboardPane: View {
     var myNous = false
     @EnvironmentObject private var account: GridAccount
     @StateObject private var grid = LiveData()
-    @StateObject private var usage = LiveData()
+    @State private var processSample: (cpu: Double, memory: String)?
     @EnvironmentObject private var app: AppModel
     @EnvironmentObject private var brain: BrainProcess
     @EnvironmentObject private var viewer: ViewerModel
@@ -52,12 +52,10 @@ struct DashboardPane: View {
                 .task(id: app.settings.grid) { await app.restoreAccount() }
                 .task(id: brain.pid) {
                     grid.clear()
-                    usage.clear()
+                    processSample = nil
                     guard brain.isRunning, let record = brain.runningRecord else { return }
                     let api = BrainAPI(port: record.port, secret: app.secret)
-                    async let gridRead: Void = grid.poll("/local/grid", every: 5) { api }
-                    async let counters: Void = usage.poll("/local/usage", every: 5) { api }
-                    _ = await (gridRead, counters)
+                    await grid.poll("/local/grid", every: 5) { api }
                 }
         } else {
             dashboard
@@ -639,13 +637,13 @@ private extension DashboardPane {
         }
     }
 
-    private var currentActivity: ActivityStatus {
-        ActivityStatus.resolve(running: brain.isRunning, replying: app.waitingForReply, stopping: app.stopping,
-                               step: app.liveSteps.last, goal: live?["active_goals"].items.first?.text.nilIfEmpty,
-                               available: state.problem == nil && live != nil)
+    var overview: some View {
+        ScrollViewReader { scroll in
+            overviewContent(scroll)
+        }
     }
 
-    var overview: some View {
+    private func overviewContent(_ scroll: ScrollViewProxy) -> some View {
         ScrollView {
             VStack(spacing: 16) {
                 MyNousHero(name: app.nousName,
@@ -658,34 +656,44 @@ private extension DashboardPane {
                 metrics
                 ActivityChart(messages: app.messages,
                               memories: brain.isRunning ? memory.value?["memories"].items ?? [] : [],
-                              current: currentActivity,
+                              process: processSample,
                               balance: GridLifeText.balance(brain.isRunning ? grid.value?["account"]["balance_wei"].text : nil),
-                              usage: brain.isRunning ? usage.value : nil,
                               dues: brain.isRunning ? grid.value?["dues"].items ?? [] : [],
                               source: !brain.isRunning ? "Brain stopped" : memory.value != nil ? "latest 200 memories" :
                                   memory.problem == nil ? "loading memories" : "memories unavailable")
                 PulseSocial()
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 126), spacing: 8)], spacing: 8) {
+                    ForEach(OverviewSection.allCases, id: \.self) { section in
+                        Button {
+                            withAnimation { scroll.scrollTo(section, anchor: .top) }
+                        } label: {
+                            Label(section.rawValue, systemImage: section.icon)
+                                .frame(maxWidth: .infinity).padding(.vertical, 5)
+                        }
+                        .buttonStyle(.bordered)
+                    }
+                }
                 HStack(alignment: .top, spacing: 16) {
                     VStack(spacing: 16) {
-                        goalSummary
+                        goalSummary.id(OverviewSection.goals)
                         taskFigures
                         MyNousCard(title: "Schedule and team", action: "Open plan", open: { app.pane = .works }) {
                             scheduledContent
                             Divider()
                             Text("Team board").font(.headline)
                             boardContent
-                        }
+                        }.id(OverviewSection.schedule)
                         MyNousCard(title: "Memory highlights", action: "Open wiki", open: { app.pane = .wiki }) {
                             if let live { highlightContent(live) }
                             else { Text("Waiting for the Brain.").foregroundStyle(.secondary) }
-                        }
+                        }.id(OverviewSection.memory)
                     }
                     .frame(maxWidth: .infinity)
                     VStack(spacing: 16) {
-                        recentActivity
-                        brainSummary
-                        identitySummary
-                        researchCard
+                        recentActivity.id(OverviewSection.recent)
+                        brainSummary.id(OverviewSection.brain)
+                        identitySummary.id(OverviewSection.identity)
+                        researchCard.id(OverviewSection.research)
                     }
                     .frame(maxWidth: .infinity)
                 }
@@ -701,7 +709,7 @@ private extension DashboardPane {
         HStack(spacing: 16) {
             Button { app.pane = .logs } label: {
                 if let record = brain.runningRecord, brain.isRunning {
-                    BrainUsage(overview: true, record: record)
+                    BrainUsage(overview: true, record: record) { processSample = $0 }
                 } else {
                     MyNousMetric(pane: .logs, value: brainStatus.0, caption: "Process and logs", color: coral)
                 }
@@ -821,6 +829,23 @@ private extension DashboardPane {
             KeyValue(key: "Location", value: live?["location"].text ?? "")
             KeyValue(key: "Perceptions", value: live?["aisthesis"]["percept_count"].text ?? "")
             AutonomyPanel(surface: .overview)
+        }
+    }
+}
+
+private enum OverviewSection: String, CaseIterable {
+    case goals = "Goals", recent = "Recent activity", schedule = "Schedule", brain = "Brain"
+    case memory = "Highlights", identity = "Identity", research = "Research"
+
+    var icon: String {
+        switch self {
+        case .goals: "target"
+        case .recent: "clock"
+        case .schedule: "calendar"
+        case .brain: "cpu"
+        case .memory: "bookmark"
+        case .identity: "person"
+        case .research: "books.vertical"
         }
     }
 }

@@ -449,7 +449,10 @@ impl Brain {
             (key.into(), Value::Str(value.into())),
             ("public_evidence".into(), Value::Bool(true)),
         ]);
-        let response = tools.execute(name.into(), input).await;
+        let response = {
+            let _tool = self.router().usage.activity.begin(crate::activity::Kind::Tools);
+            tools.execute(name.into(), input).await
+        };
         match target {
             Some(url) => {
                 job.next += 1;

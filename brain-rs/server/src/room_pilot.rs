@@ -818,6 +818,9 @@ impl Brain {
         let request = self
             .desktop_post(path, |grid, did| pilot.matches(grid, did))
             .map_err(|_| "Grid link changed")?;
+        let activity = &self.llm.usage.activity;
+        let _grid = activity.begin(crate::activity::Kind::Grid);
+        let _social = (path == FRIENDS_PATH).then(|| activity.begin(crate::activity::Kind::Social));
         let result = request
             .timeout(Duration::from_secs(4))
             .header("Content-Type", "application/json")

@@ -178,6 +178,7 @@ impl Brain {
             Err(result) => return result,
         };
         let data = serde_json::json!({"room":cmd.room,"avatar":cmd.avatar});
+        let _grid = self.llm.usage.activity.begin(crate::activity::Kind::Grid);
         let Ok(response) = request
             .header("Content-Type", "application/json")
             .body(data.to_string())
@@ -209,6 +210,7 @@ impl Brain {
             Ok(request) => request,
             Err(result) => return result,
         };
+        let _grid = self.llm.usage.activity.begin(crate::activity::Kind::Grid);
         let Ok(response) = request.send().await else {
             return status("unavailable");
         };

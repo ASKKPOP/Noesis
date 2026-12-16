@@ -175,6 +175,7 @@ pub async fn run_tools_with(brain: &Brain, router: &Router, tools: &dyn ToolSet,
                 None => {
                     let ran = match &call.name {
                         Value::Str(n) if known.contains(n) && crate::autonomy::legacy_dispatch_allowed() => {
+                            let _tool = router.usage.activity.begin(crate::activity::Kind::Tools);
                             tools.execute(n.clone(), call.input.clone()).await
                         }
                         // `ToolRegistry.execute`: KeyError(f"unknown tool: {name!r}"), whose str() is its repr

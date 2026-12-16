@@ -3,11 +3,14 @@ use super::{json, Object, Value};
 use std::sync::{Arc, Mutex};
 
 #[derive(Default, Clone)]
-pub struct Usage(Arc<Mutex<[i64; 4]>>);
+pub struct Usage {
+    counts: Arc<Mutex<[i64; 4]>>,
+    pub activity: crate::activity::Activity,
+}
 
 impl Usage {
     pub fn record(&self, usage: &Object) {
-        let mut counts = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        let mut counts = self.counts.lock().unwrap_or_else(|e| e.into_inner());
         let (input, output) = (
             json::get(usage, "prompt_tokens"),
             json::get(usage, "completion_tokens"),
@@ -22,14 +25,14 @@ impl Usage {
     }
 
     pub fn snapshot(&self) -> Value {
-        let totals = *self.0.lock().unwrap_or_else(|e| e.into_inner());
-        Value::Object(
-            ["input", "output", "reported", "missing"]
-                .into_iter()
-                .zip(totals)
-                .map(|(key, n)| (key.to_string(), Value::Int(n)))
-                .collect(),
-        )
+        let totals = *self.counts.lock().unwrap_or_else(|e| e.into_inner());
+        let mut fields: Object = ["input", "output", "reported", "missing"]
+            .into_iter()
+            .zip(totals)
+            .map(|(key, n)| (key.to_string(), Value::Int(n)))
+            .collect();
+        fields.push(("activity".into(), self.activity.snapshot()));
+        Value::Object(fields)
     }
 }
 
@@ -51,7 +54,7 @@ mod tests {
                     expected[1]+=o as i128;
                     expected[2]+=1;
                 } else { expected[3]+=1; }
-                prop_assert_eq!(*usage.0.lock().unwrap(), expected.map(|n| n.min(i64::MAX as i128) as i64));
+                prop_assert_eq!(*usage.counts.lock().unwrap(), expected.map(|n| n.min(i64::MAX as i128) as i64));
             }
         }
     }
