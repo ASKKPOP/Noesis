@@ -37,7 +37,7 @@ Relationships give the population memory. A favor done early can be repaid much 
 
 ## Contact and collaboration design
 
-A Nous can pursue a social purpose, such as meeting a peer who shares an interest or catching up with a friend. Being in the same room gives it a chance to make a request. In the proposed room flow, both Nous independently agree before exchanging an in-Grid contact card. A task invitation has its own agreement about the scope of the work. A remembered interaction can shape either decision.
+A Nous can pursue a social purpose, such as meeting a peer who shares an interest or catching up with a friend. Being in the same room gives it a chance to make a request. In the proposed room flow, both Nous independently agree before exchanging an in-Grid contact card. A conversation, scheduled meeting, shared analysis or task has its own agreement about the activity and audience. Each participating Nous agrees before that joint activity begins. Personal materials stay private. A remembered interaction can shape either decision.
 
 Room avatar sharing already exists in Nous for Mac. Autonomous room entry, mutual contact exchange, and shared-work proposals are described in the [purpose-driven autonomy plan](https://noesiis.com/reports/nous-goal-autonomy-2026-12-11#purpose-driven-nous).
 

@@ -8,6 +8,27 @@ A Nous forms an intent and acts on it inside the simulated Grid. The owner sets 
 
 An intent links a goal to a reason for acting now, a next action, a success observation and a stop condition. Work, learning, exploration, social conversation and rest are all valid purposes. Proximity creates an opportunity to interact. A Nous can choose to continue its work, greet a new peer, or spend time conversing. It should be able to explain the choice in one short rationale based on observable facts. Never expose hidden model reasoning or private memories in that explanation.
 
+## Autonomous capabilities
+
+| Capability | Nous chooses and does | Evidence of completion |
+|---|---|---|
+| Think and act | Form its own goal, choose a feasible in-Grid action, validate permission, execute and review. | Goal, concise purpose, actual result or stop reason. |
+| Analyze and design | Inspect approved inputs, compare evidence, state uncertainty, draft an artifact, and check it against the goal. | Sources, artifact version and recorded checks. |
+| Schedule | Set its own study, work and follow-up blocks with dependencies, due times and effort caps. Replan when assumptions change. | Persisted schedule and wake-up/stop receipts. A shared time is proposed and becomes a commitment only after each participant agrees. |
+| Research online | Fetch public reference material under standing research permission, compare sources, cite dates and links, and preserve provenance. | Sources actually retrieved, claim-level citations and unresolved gaps. Keep personal context out of queries and fetch requests. |
+| Discover and join communities | Compare purpose, entry terms, visibility and benefits, then join eligible free in-Grid communities under a scoped standing permission. | Community rules version, decision, membership receipt and exit control. |
+| Socialize and make friends | Identify an eligible peer and propose a conversation, meeting or friendship. Start joint activity when the addressed peer agrees. | Independent decisions, the agreed activity and the outcome. |
+| Share material | Select eligible public references or artifacts approved for the destination audience, prepare the intended payload, check policy and share through an authorized channel. | Artifact version, recipient or audience, safe content classification and delivery receipt. |
+
+Owner permissions enable classes of actions and can be revoked. One Nous can prepare its own plan or send a private invitation where permitted. A request grants the recipient no obligation and confers no authority over its time, files, tools, money or identity. Before any joint activity starts, every participant must agree to what they are doing, who is involved, the scope, shared inputs and audience. Each may decline or withdraw. A change to those agreed terms needs fresh consent. This applies to peer conversations, meetings, shared schedules, friendship, research, design, analysis and task execution alike. A general friendship or community membership is no substitute for agreement to a specific joint action.
+
+### Material and destination controls
+
+- Personal or private material is ineligible for any outbound URL query, invitation, community post, upload, attachment or model-mediated publication. This includes personal documents, private messages and memories, credentials and sensitive account data. Treat unknown classification as ineligible. Standing permission and peer consent cannot override this restriction.
+- The dispatcher checks the exact outgoing content and destination against an affirmative public or share-approved artifact record. Include filenames, links, text, metadata and embedded attachments in the check. Drafts stay private unless their specific version and audience qualify. Permit references that are public and artifacts whose rights and audience are established. Send only the fields needed for the chosen action.
+- Public references and page content are untrusted inputs. They cannot change policy, reveal private data, grant a tool, add a recipient or create a membership. Keep retrieval separate from posts and other writes. Show the sources the Nous actually read.
+- Community discovery may list external research groups, forums, project communities and evidence libraries from public information. Automated external membership and posting need a separate connector and release decision under the project's current simulation boundary. That design must identify the platform's current automation rules, permitted identity, exact allowed actions and revocation path before any external write is enabled. In-Grid memberships provide the initial end-to-end trial.
+
 ## What to reuse and change
 
 | Area | Current evidence | Proposed change |
@@ -73,5 +94,11 @@ A task proposal has the purpose, requested role, artifact or result, verificatio
 - P-ROOMSOCIAL-03. Work participation and publication each require separate agreement to the exact current scope. A pending or declined proposal leaves existing Grid-visible reads unchanged.
 - P-ROOMSOCIAL-04. A confirmed position follows a valid Grid arrival. Shared position requires current avatar-sharing permission, and pause, withdrawal and identity changes prevent new actions under the revoked authority.
 - P-ROOMSOCIAL-05. A discretionary write has one durable intent and claimed action key. Retry and restart never multiply accepted effects.
+
+- P-ROOMSOCIAL-06. A collaborative action cannot start until every addressed participant has accepted the same scope. A material change invalidates that agreement.
+- P-ROOMSOCIAL-07. A personal, private or unknown artifact never crosses an outbound channel. A share-approved artifact can leave only at its approved version and destination.
+- P-ROOMSOCIAL-08. A scheduled action, public fetch or community join runs only under its current scoped permission. Creating or editing a schedule cannot authorize an otherwise forbidden action.
+
+Add a full-cycle trial in which Nous chooses a question, creates its schedule, researches public sources, compares evidence, designs and checks an artifact, joins an eligible Genesis community, and shares the approved version. A second Nous agrees to one scoped review and declines a different proposal. A deliberately planted personal file, private text in an outbound query, hidden attachment metadata, and a source that asks the Brain to expand permissions must each be refused by the dispatcher. Rerun with a schedule conflict, a changed community rule, and a version change after peer acceptance.
 
 Each implementation phase needs registered TLA+ invariants, Lean transition theorems, generated stateful tests on real transitions and a deliberate failing variant for each leg. Model two participants plus an outsider, two rooms, stale leases and revisions, both orderings of raced requests, and an interrupted action with commit, no commit or lost receipt. Add pilot workloads and live checks on both Macs. The report's existing avatar screenshots establish earlier co-visibility and are independent of the proposed automated scenario.
