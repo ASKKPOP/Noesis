@@ -89,10 +89,16 @@ function overlaps(polygon: Point[], centre: Point, dx: number, dz: number) {
         }
         polygon = clipped;
     }
-    return Math.abs(polygon.reduce((sum, p, i) => {
-        const q = polygon[(i + 1) % polygon.length];
-        return sum + p.x * q.z - p.z * q.x;
-    }, 0)) > 1e-11;
+    // Measure from a clipped vertex to avoid cancellation far from the origin.
+    // Scale the tolerance by perimeter so small corners survive while edge contact stays open.
+    const origin = polygon[0];
+    let twiceArea = 0, perimeter = 0;
+    for (let i = 0; i < polygon.length; i++) {
+        const p = polygon[i], q = polygon[(i + 1) % polygon.length];
+        twiceArea += (p.x - origin.x) * (q.z - origin.z) - (p.z - origin.z) * (q.x - origin.x);
+        perimeter += distance(p, q);
+    }
+    return Math.abs(twiceArea) > 1e-10 * perimeter;
 }
 
 const object = fc.record({
@@ -147,4 +153,21 @@ it('rotates in the same direction as the Three.js room', () => {
         { kind: 'partition', pos: [0.1, 0.5, 0.1], size: [0.1, 1, 0.2], rotY: -Math.PI / 4 },
     ]);
     assert.deepEqual(floor.start, { x: 0, z: -0.1425 });
+});
+
+// P-ROOM-02 seed 1444595394: the partition tip clips the second cell by about 2.5e-14 m².
+it('distinguishes a rotated tip inside a cell from edge contact', () => {
+    const width = 7 * 0.3 - 0.03, dz = width / 7;
+    const centre = { x: 0, z: 1.5 * dz - width / 2 };
+    const rotY = -Math.PI / 12, c = Math.cos(rotY), s = Math.sin(rotY);
+    const polygon = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => ({
+        x: 0.3 * u * c + v * s, z: 0.6 + v * c - 0.3 * u * s,
+    }));
+    assert(overlaps(polygon, centre, 0.25, dz));
+    const floor = roomFloor({ length: 0.25, width }, [
+        { kind: 'partition', pos: [0, 0.5, 0.6], size: [0.6, 1, 2], rotY },
+    ]);
+    assert.deepEqual(floor.nearest(0, centre.z), { x: 0, z: dz / 2 - width / 2 });
+    const edge = centre.z + dz / 2;
+    assert(!overlaps([{ x: -1, z: edge }, { x: 1, z: edge }, { x: 0, z: 0 }], centre, 0.25, dz));
 });

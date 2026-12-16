@@ -52,6 +52,13 @@
 <body>
 <div class="wrap">
 <section>
+  <h2>15 December 2026 · Room routing overlap regression</h2>
+  <p>Class B. The independent polygon check now measures area from a clipped vertex and scales its tolerance by perimeter. Seed 1444595394 reproduced a rotated partition clipping the second cell of a seven-cell floor. The regression also checks exact edge contact.</p>
+  <table><thead><tr><th>Property</th><th>TLC bounds and distinct states</th><th>Lean theorem</th><th>Generated cases × seeds</th><th>Mutation caught</th></tr></thead><tbody>
+    <tr><td>P-ROOM-02</td><td>3 × 2 cells, maximum length 4, 439 distinct states × 2</td><td>RoomRouting.clearSolid, overlay, snapOpen</td><td>10,000 × 2 (1444595394, 202612154)</td><td>TLC rejected a blocked start, Lean rejected a missing separation premise, and the old area cutoff failed the regression.</td></tr>
+  </tbody></table>
+</section>
+<section>
   <h2>15 December 2026 · Nous Activity ranges and live status</h2>
   <p>Class A. The chart, records and chat estimate share one rolling range. Now follows the Brain and reply stream independently.</p>
   <table><thead><tr><th>Property</th><th>TLC bounds and distinct states</th><th>Lean theorem</th><th>Generated cases × seeds</th><th>Mutation caught</th></tr></thead><tbody>
