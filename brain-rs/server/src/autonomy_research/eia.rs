@@ -1,8 +1,6 @@
-use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
-use tokio::task::JoinHandle;
 
 use crate::brain::Brain;
 use crate::grid::GridLink;
@@ -164,25 +162,20 @@ fn evidence_request(client: &reqwest::Client, base_url: &str) -> Option<reqwest:
 }
 
 impl Brain {
-    pub(crate) fn start_eia_research(self: &Arc<Self>) -> Option<JoinHandle<()>> {
-        let revision = self.autonomy.scheduled_research_revision()?;
-        if self.grid_name != "genesis" {
-            return None;
+    pub(crate) async fn poll_eia_research(&self, revision: u64) -> bool {
+        if self.grid_name != "genesis" || self.autonomy.scheduled_research_revision() != Some(revision) {
+            return false;
         }
-        let link = self.grid.get()?.clone();
-        let mut poll = self.eia_poll.clone().try_lock_owned().ok()?;
+        let Some(link) = self.grid.get() else { return false };
+        let Ok(mut poll) = self.eia_poll.try_lock() else { return true };
         if !poll.start(Instant::now()) {
-            return None;
+            return false;
         }
-        let brain = self.clone();
-        Some(tokio::spawn(async move {
-            if let Some(cursor) = brain
-                .run_eia_research(&link, revision, &poll.cursor)
-                .await
-            {
-                poll.cursor = cursor;
-            }
-        }))
+        let Some(cursor) = self.run_eia_research(link, revision, &poll.cursor).await else {
+            return false;
+        };
+        poll.cursor = cursor;
+        true
     }
 
     async fn run_eia_research(
@@ -266,6 +259,7 @@ impl Brain {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
     use super::*;
     use crate::autonomy::{Change, Mode, ResearchAccess};
     use crate::brain::{LlmSettings, Provider, Settings};

@@ -137,7 +137,6 @@ impl Brain {
         if self.autonomy.configured() {
             let work = self.start_autonomous_research(tick).or_else(|| self.start_configured_work(tick));
             let peer = self.start_configured_peer_work(tick);
-            let eia = self.start_eia_research();
             let inbox = self.autonomy.started().and_then(|revision| {
                 let link = self.inbox_due(tick)?;
                 let brain = self.clone();
@@ -150,7 +149,7 @@ impl Brain {
             });
             let mut background = self.background.lock().unwrap_or_else(|p| p.into_inner());
             background.retain(|handle| !handle.is_finished());
-            background.extend(work.into_iter().chain(peer).chain(reveal).chain(eia).chain(inbox));
+            background.extend(work.into_iter().chain(peer).chain(reveal).chain(inbox));
             return;
         }
         let Some(revision) = self.autonomy.started() else { return };
@@ -532,6 +531,7 @@ mod idle_turn_tests {
         let host = format!("http://{}", listener.local_addr().unwrap());
         let router = Router::new()
             .route("/api/v1/civic/conversation-inbox", get(|| async { r#"{"threads":[]}"# }))
+            .route("/api/v1/project-boards", get(|| async { r#"{"boards":[]}"# }))
             .route("/api/v1/works", get(|| async { r#"{"works":[]}"# }))
             .route("/api/chat", post(|| async {
                 serde_json::json!({"message":{"content":r#"{"entry":"One draft"}"#}}).to_string()
@@ -552,6 +552,11 @@ mod idle_turn_tests {
         let key = noesis_brain::enroll::key_from_seed(&[7; 32]);
         let tokens = Arc::new(TokenManager::new(&brain.did, "did:civic:genesis:0001", key));
         assert!(brain.grid.set(Arc::new(GridLink::new(&host, tokens))).is_ok());
+        assert!(brain.autonomy.change_research_access(crate::autonomy::ResearchAccess {
+            did: brain.did.clone(),
+            revision: brain.autonomy.started().unwrap(),
+            enabled: true,
+        }));
         brain.lock_mind().last_plan_tick = 19;
         brain.start_mind(20, MindDue::default()).await;
         brain.settle().await;

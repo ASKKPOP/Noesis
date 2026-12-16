@@ -323,6 +323,10 @@ impl Brain {
                 return false;
             }
         }
+        let researched = self.poll_eia_research(revision).await;
+        if !self.idle_turn_available(revision, researched) {
+            return false;
+        }
         if let Some(link) = self.conversation_due(tick) {
             let attempted = self.conversation_cycle(tick, link, None, revision).await;
             return self.idle_turn_available(revision, attempted);
