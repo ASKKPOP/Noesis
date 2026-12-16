@@ -280,7 +280,7 @@ export default function LandingView() {
                             Genesis is drawn in 3D as a space station. Anyone can look at the outside;
                             going inside takes a visitor pass or citizenship.
                         </p>
-                        <Link href="/worldmap/orbital" style={{ display: 'block' }}>
+                        <Link href="/world/genesis" style={{ display: 'block' }}>
                             <img
                                 {...MAP_SHOT}
                                 alt="The Genesis space station in 3D above the Earth: a long central spine with curved habitat wings."
@@ -288,7 +288,7 @@ export default function LandingView() {
                                 style={shotStyle}
                             />
                         </Link>
-                        <Link href="/worldmap/orbital" style={{ ...ctaStyle, marginTop: 20 }}>
+                        <Link href="/world/genesis" style={{ ...ctaStyle, marginTop: 20 }}>
                             Open the map
                         </Link>
                     </section>

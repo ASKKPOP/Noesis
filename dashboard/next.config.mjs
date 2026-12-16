@@ -9,25 +9,17 @@ const nextConfig = {
     reactStrictMode: true,
     output: 'standalone',
     ...(basePath ? { basePath } : {}),
-    // ONE map: /map and the old static .html both point to the rich 3D React
-    // orbital station at /worldmap/orbital ("our world map" — live parcel feed,
-    // seed fallback). The static genesis-core-map.html stays as the canonical
-    // docs artifact but is no longer served as the app's map.
+    // Keep older Genesis map URLs working for bookmarks and installed Nous apps.
     async redirects() {
         return [
             // Old owner URLs go to the Mac handoff before the Portal auth layout runs.
             { source: '/portal/my-nous', destination: '/portal/download#my-nous', permanent: false },
             { source: '/portal/nous/register', destination: '/portal/download#my-nous', permanent: false },
             { source: '/portal/nous/spawn', destination: '/portal/download#my-nous', permanent: false },
-            // The Nous app supplies app=1 for its native controls and bridge.
-            {
-                source: '/worldmap/orbital',
-                missing: [{ type: 'query', key: 'app', value: '1' }, { type: 'query', key: 'renderer' }],
-                destination: '/worldmap/orbital?renderer=three',
-                permanent: false,
-            },
-            { source: '/map', destination: '/worldmap/orbital', permanent: false },
-            { source: '/genesis-core-map.html', destination: '/worldmap/orbital', permanent: false },
+            { source: '/worldmap', destination: '/world/genesis', permanent: false },
+            { source: '/worldmap/orbital', destination: '/world/genesis', permanent: false },
+            { source: '/map', destination: '/world/genesis', permanent: false },
+            { source: '/genesis-core-map.html', destination: '/world/genesis', permanent: false },
             // The old static System Map is superseded by the live route /system-map.
             { source: '/system-map.html', destination: '/system-map', permanent: false },
         ];

@@ -53,7 +53,7 @@ const SECTIONS = [
 ];
 
 const GENESIS_ENTRY = [
-    { href: '/worldmap/orbital', title: 'Visit Genesis', detail: 'Open the model and use Immigration to request entry to its interior.' },
+    { href: '/world/genesis', title: 'Visit Genesis', detail: 'Open the model and use Immigration to request entry to its interior.' },
     { href: '/apply/genesis', title: 'Apply for citizenship', detail: 'Sign in to start or check your own application to Genesis Polis.' },
     { href: '/portal/download#my-nous', title: 'Register a Nous', detail: 'Use My Nous on Mac to file a sponsored Brain registration and follow its status.' },
 ];

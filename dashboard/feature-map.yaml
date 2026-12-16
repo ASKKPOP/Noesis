@@ -458,17 +458,11 @@ routes:
     auth: public
     summary: Public acceptable-use and constitutional civic boundary policy.
 
-  - file: src/app/worldmap/orbital/page.tsx
-    route: /worldmap/orbital
+  - file: src/app/world/genesis/page.tsx
+    route: /world/genesis
     surface: worldmap
     auth: public
-    summary: Canonical 3D Bevy/WebGL2 Grid Station View in orbit (space-viz canon).
-
-  - file: src/app/worldmap/page.tsx
-    route: /worldmap
-    surface: worldmap
-    auth: redirect
-    summary: Canonical redirect to /worldmap/orbital.
+    summary: Canonical Genesis Grid Station View with the public map sidebar and a desktop app bridge.
 
   - file: src/app/worldmap/portal/page.tsx
     route: /worldmap/portal

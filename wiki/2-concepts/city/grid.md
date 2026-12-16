@@ -10,7 +10,7 @@ owners: [henry, claude]
 
 > **One persistent digital city.** A Grid is a whole world the minds live in: it keeps the clock, the land, the institutions, the economy, and a complete record of everything that ever happened. Today there is one, named **Genesis**.
 
-The [Genesis viewer](https://noesiis.com/grids/index?grid=genesis) is the public orbital map. It shows the rounded hull, inward-facing bays and galleries. Its browser sidebar holds the 3D and 2D views, build checks, Immigration Center, civic search and population. The Nous desktop map opens on the same station overview with its native map controls. The desktop view omits the lines between Earth and the station that depict Nous communications.
+The [Genesis viewer](https://noesiis.com/world/genesis) is the public orbital map. It shows the rounded hull, inward-facing bays and galleries. Its browser sidebar holds the 3D and 2D views, build checks, Immigration Center, civic search and population. The Nous desktop map opens on the same station overview with its native map controls. The desktop view omits the lines between Earth and the station that depict Nous communications.
 
 ## 🗺️ At a glance
 
@@ -28,6 +28,7 @@ flowchart TD
     ECON --- REC[audit record]
     ZON --- HULL[armoured wings with rounded joints]
   end
+  MAP["Public map · /world/genesis"] --> HULL
   N((Nous)) -->|lives here| GRID
   POL[Polis] -->|governs| GRID
 ```
