@@ -83,25 +83,26 @@ impl Brain {
 
     /// `_run_conversation_cycle`. `awake` is this tick's probe of the model, when one was made;
     /// otherwise the model is probed only once somebody is waiting.
-    pub(crate) async fn conversation_cycle(&self, tick: i64, link: Arc<GridLink>, awake: Option<bool>, revision: u64) {
-        self.converse(tick, &link, awake, revision).await;
+    pub(crate) async fn conversation_cycle(&self, tick: i64, link: Arc<GridLink>, awake: Option<bool>, revision: u64) -> bool {
+        let attempted = self.converse(tick, &link, awake, revision).await;
         self.conversation_inflight.store(false, Ordering::SeqCst);
+        attempted
     }
 
-    async fn converse(&self, tick: i64, link: &GridLink, awake: Option<bool>, revision: u64) {
+    async fn converse(&self, tick: i64, link: &GridLink, awake: Option<bool>, revision: u64) -> bool {
         if !self.autonomy.current(revision) || self.uses_openai() {
-            return;
+            return false;
         }
         let threads = link.fetch_list("/api/v1/civic/conversation-inbox", "threads").await;
         if threads.is_empty() || !self.autonomy.current(revision) {
-            return; // nobody waits: the model is left alone (P-CONV-01)
+            return false; // nobody waits: the model is left alone (P-CONV-01)
         }
         let awake = match awake {
             Some(known) => known,
             None => self.router().is_available().await,
         };
         if !awake {
-            return; // the message stays on the Grid for a later tick
+            return true; // the message stays on the Grid for a later tick
         }
         let location = self.place();
         let system = {
@@ -112,23 +113,28 @@ impl Brain {
             input.location = &location;
             build_system_prompt(&input)
         };
+        let mut attempted = false;
         for thread in threads.iter().take(THREADS_PER_CYCLE) {
             if !self.autonomy.current(revision) || self.uses_openai() {
-                return;
+                return attempted;
             }
             let waiting = match waiting(thread, &self.nous.psyche.name) {
                 Ok(Some(waiting)) => waiting,
                 Ok(None) => continue,
-                Err(Unreadable) => return,
+                Err(Unreadable) => return attempted,
             };
             // No home layer here (D-MIND-12, P-NOUSMD-04): the reply goes to another person on the Grid, who must
             // not be able to draw out the owner's NOUS.md or skill list.
             let options =
                 Options { system_prompt: Some(system.clone()), temperature: 0.7, max_tokens: 1024, think: Some(true), ..Options::default() };
             // A model that fails ends the cycle, the other thread included.
-            let Some(text) = self.ask(&waiting.prompt, &options).await else { return };
+            if self.autonomy.configured() && self.foreground.try_write().is_err() {
+                return true;
+            }
+            attempted = true;
+            let Some(text) = self.ask(&waiting.prompt, &options).await else { return true };
             if !self.autonomy.current(revision) {
-                return;
+                return attempted;
             }
             let reply = strip(&text);
             if reply.is_empty() {
@@ -138,6 +144,7 @@ impl Brain {
                 self.remember(&format!("A human told me: \"{}\" \u{2014} I answered: \"{reply}\"", waiting.asked), tick);
             }
         }
+        attempted
     }
 }
 

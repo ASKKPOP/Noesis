@@ -138,16 +138,10 @@ impl Brain {
             let work = self.start_autonomous_research(tick).or_else(|| self.start_configured_work(tick));
             let peer = self.start_configured_peer_work(tick);
             let eia = self.start_eia_research();
-            let inbound = self.autonomy.started().map(|revision| {
-                let conversation = self.conversation_due(tick).map(|link| {
-                    let brain = self.clone();
-                    tokio::spawn(async move { brain.conversation_cycle(tick, link, None, revision).await })
-                });
-                let inbox = self.inbox_due(tick).map(|link| {
-                    let brain = self.clone();
-                    tokio::spawn(async move { brain.inbox_cycle(tick, link, revision).await })
-                });
-                conversation.into_iter().chain(inbox)
+            let inbox = self.autonomy.started().and_then(|revision| {
+                let link = self.inbox_due(tick)?;
+                let brain = self.clone();
+                Some(tokio::spawn(async move { brain.inbox_cycle(tick, link, revision).await }))
             });
             let reveal = self.reveal_due(tick).map(|link| {
                 self.lock_mind().last_reveal_tick = tick;
@@ -156,7 +150,7 @@ impl Brain {
             });
             let mut background = self.background.lock().unwrap_or_else(|p| p.into_inner());
             background.retain(|handle| !handle.is_finished());
-            background.extend(work.into_iter().chain(peer).chain(reveal).chain(eia).chain(inbound.into_iter().flatten()));
+            background.extend(work.into_iter().chain(peer).chain(reveal).chain(eia).chain(inbox));
             return;
         }
         let Some(revision) = self.autonomy.started() else { return };
@@ -247,7 +241,7 @@ impl Brain {
         }
         if let Some(link) = converse {
             let brain = self.clone();
-            started.push(tokio::spawn(async move { brain.clone().autonomy_legacy_scope(revision, brain.conversation_cycle(tick, link, awake, revision)).await }));
+            started.push(tokio::spawn(async move { brain.clone().autonomy_legacy_scope(revision, brain.conversation_cycle(tick, link, awake, revision)).await; }));
         }
         if let Some(link) = work {
             self.start_work(tick);
@@ -522,5 +516,103 @@ impl Brain {
             None => text,
         };
         let _ = self.with_memory(|conn| store::add_reflection(conn, insight, tick, &now_isoformat()));
+    }
+}
+
+#[cfg(test)]
+mod idle_turn_tests {
+    use super::*;
+    use crate::brain::{LlmSettings, Provider, Settings};
+    use crate::grid::{GridLink, TokenManager};
+    use axum::{routing::{get, post}, Router};
+
+    #[tokio::test]
+    async fn idle_turn_after_empty_peer_and_conversation_polls() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let host = format!("http://{}", listener.local_addr().unwrap());
+        let router = Router::new()
+            .route("/api/v1/civic/conversation-inbox", get(|| async { r#"{"threads":[]}"# }))
+            .route("/api/v1/works", get(|| async { r#"{"works":[]}"# }))
+            .route("/api/chat", post(|| async {
+                serde_json::json!({"message":{"content":r#"{"entry":"One draft"}"#}}).to_string()
+            }));
+        let server = tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+        let dir = tempfile::tempdir().unwrap();
+        let brain = Arc::new(Brain::open_automatic(&Settings {
+            yaml: "identity: {name: Writer}\ntelos:\n  long_term:\n    - Explore ethics\n".into(),
+            did: "did:noesis:nous:writer".into(),
+            grid_name: "genesis".into(),
+            location: "Here".into(),
+            data_dir: Some(dir.path().to_owned()),
+            llm: LlmSettings {
+                provider: Provider::Ollama { host: host.clone() },
+                model: "qwen3:4b".into(),
+            },
+        }).unwrap());
+        let key = noesis_brain::enroll::key_from_seed(&[7; 32]);
+        let tokens = Arc::new(TokenManager::new(&brain.did, "did:civic:genesis:0001", key));
+        assert!(brain.grid.set(Arc::new(GridLink::new(&host, tokens))).is_ok());
+        brain.lock_mind().last_plan_tick = 19;
+        brain.start_mind(20, MindDue::default()).await;
+        brain.settle().await;
+        assert_eq!(brain.lock_mind().last_work_tick, 20);
+        assert_eq!(brain.lock_mind().last_conversation_tick, 20);
+        let notes = brain.recent(10).unwrap();
+        assert_eq!(notes.len(), 1);
+        assert!(matches!(&notes[0].content, Value::Str(note) if note.ends_with("One draft")));
+        let revision = brain.autonomy.started().unwrap();
+        assert!(!brain.idle_turn_available(revision, true));
+        assert!(brain.configured_peer_due(21).is_none());
+        brain.lock_mind().work_waits.follow_up = true;
+        assert!(brain.configured_peer_due(21).is_some());
+        assert!(!brain.lock_mind().work_waits.follow_up);
+        server.abort();
+    }
+
+    // P-IDLETURN-01. Replays cannot retry the idle fallback on an already reserved tick.
+    #[tokio::test]
+    async fn idle_turn_sequences() {
+        use proptest::prelude::*;
+        use proptest::test_runner::{Config, RngAlgorithm, TestRng, TestRunner};
+        let seed: u64 = std::env::var("PBT_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(1);
+        let mut bytes = [0; 32];
+        bytes[..8].copy_from_slice(&seed.to_le_bytes());
+        let mut runner = TestRunner::new_with_rng(
+            Config { cases: 1_000, failure_persistence: None, ..Config::default() },
+            TestRng::from_seed(RngAlgorithm::ChaCha, &bytes),
+        );
+        eprintln!("[P-IDLETURN-01] PBT_SEED={seed} PBT_CASES=1000");
+        let brain = Arc::new(Brain::open_automatic(&Settings {
+            yaml: "identity: {name: Writer}".into(),
+            did: "did:noesis:nous:writer".into(),
+            grid_name: "genesis".into(),
+            location: "Here".into(),
+            data_dir: None,
+            llm: LlmSettings {
+                provider: Provider::Ollama { host: "http://127.0.0.1:1".into() },
+                model: "local".into(),
+            },
+        }).unwrap());
+        let revision = brain.autonomy.started().unwrap();
+        let event = (0i64..20, any::<bool>(), any::<bool>(), 0u8..4);
+        runner.run(&prop::collection::vec(event, 1..24), |events| {
+            let mut last = -1;
+            brain.lock_mind().last_decision_tick = last;
+            for (tick, attempted, stale, activity) in events {
+                let _chat = (activity == 1).then(|| brain.foreground.try_read().unwrap());
+                brain.work_inflight.store(activity == 2, Ordering::SeqCst);
+                brain.conversation_inflight.store(activity == 3, Ordering::SeqCst);
+                let turn = brain.start_configured_work(tick);
+                let idle = turn.is_some() && brain.idle_turn_available(revision + u64::from(stale), attempted);
+                prop_assert_eq!(idle, tick > last && !attempted && !stale && activity == 0);
+                if let Some(turn) = turn {
+                    prop_assert!(brain.start_configured_work(tick + 1).is_none());
+                    turn.abort();
+                    brain.mind_step_inflight.store(false, Ordering::SeqCst);
+                }
+                last = last.max(tick);
+            }
+            Ok(())
+        }).unwrap();
     }
 }

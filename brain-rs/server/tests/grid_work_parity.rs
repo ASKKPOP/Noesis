@@ -600,7 +600,11 @@ async fn automatic_builder_prepares_work_and_waits_for_owner_and_verifier() {
         } else {
             json!({"steps":["Read the Grid library records","Compare rooms with citations"]})
         };
-        let plan = if has_plan { json!([{"step":1,"do":"Review","done":true}]) } else {json!([])};
+        let plan = if has_plan {
+            json!([{"step":1,"do":"Review","done":true}])
+        } else {
+            json!([])
+        };
         let world = Arc::new(Mutex::new(World {
             clock:(200,json!({"tick":25,"epoch":0,"tickRateMs":30000}).to_string()),
             built:(200,json!({"works":[{
@@ -614,30 +618,71 @@ async fn automatic_builder_prepares_work_and_waits_for_owner_and_verifier() {
             replies:HashMap::from([("other".into(),vec![json!({"status":200,"body":json!({"message":{"content":draft.to_string()}}).to_string()})])]),
             ..World::default()
         }));
-        let (grid_url, grid_task) = listen(axum::Router::new().fallback(grid).with_state(world.clone())).await;
-        let (host, model_task) = listen(axum::Router::new().fallback(model).with_state(world.clone())).await;
+        let (grid_url, grid_task) =
+            listen(axum::Router::new().fallback(grid).with_state(world.clone())).await;
+        let (host, model_task) = listen(
+            axum::Router::new()
+                .fallback(model)
+                .with_state(world.clone()),
+        )
+        .await;
         let did = nous_did("kai", None).unwrap();
-        let brain = Arc::new(Brain::open_automatic(&Settings {
-            yaml:"identity: {name: Kai}".into(), did:did.clone(), grid_name:"genesis".into(),
-            location:"Agora Central".into(), data_dir:None, llm:LlmSettings{provider:Provider::Ollama{host},model:"qwen3:4b".into()},
-        }).unwrap());
-        let joined = Arc::new(GridLink::new(&grid_url, Arc::new(TokenManager::new(&did, me, SigningKey::from_bytes(&[1;32])))));
+        let brain = Arc::new(
+            Brain::open_automatic(&Settings {
+                yaml: "identity: {name: Kai}".into(),
+                did: did.clone(),
+                grid_name: "genesis".into(),
+                location: "Agora Central".into(),
+                data_dir: None,
+                llm: LlmSettings {
+                    provider: Provider::Ollama { host },
+                    model: "qwen3:4b".into(),
+                },
+            })
+            .unwrap(),
+        );
+        let joined = Arc::new(GridLink::new(
+            &grid_url,
+            Arc::new(TokenManager::new(
+                &did,
+                me,
+                SigningKey::from_bytes(&[1; 32]),
+            )),
+        ));
         assert!(brain.grid.set(joined).is_ok());
         follow_once(&brain, &mut None, &|_| {}).await;
         brain.settle().await;
-        let w = world.lock().unwrap();
-        assert_eq!(w.posts.len(),usize::from(expected.is_some()),"{stage} plan={has_plan}");
-        if let Some(route) = expected {
-            let (path, data) = w.posts[0].split_once(' ').unwrap();
-            assert_eq!(path,format!("{WORKS}/{JOINED_WORK_ID}/{route}"));
-            let sent: J=serde_json::from_str(data).unwrap();
-            assert_eq!(sent["version"],3);
-            if route=="plan" {
-                assert_eq!(sent["steps"][0]["do"],draft["steps"][0]);
-                assert!(sent["steps"][0]["by_tick"].as_i64().unwrap()>25);
-            } else {
-                assert_eq!(sent["checks"],draft["checks"]);
+        {
+            let mut w = world.lock().unwrap();
+            if expected.is_some() {
+                w.built = (200, r#"{"works":[]}"#.into());
             }
+            assert_eq!(
+                w.posts.len(),
+                usize::from(expected.is_some()),
+                "{stage} plan={has_plan}"
+            );
+            if let Some(route) = expected {
+                let (path, data) = w.posts[0].split_once(' ').unwrap();
+                assert_eq!(path, format!("{WORKS}/{JOINED_WORK_ID}/{route}"));
+                let sent: J = serde_json::from_str(data).unwrap();
+                assert_eq!(sent["version"], 3);
+                if route == "plan" {
+                    assert_eq!(sent["steps"][0]["do"], draft["steps"][0]);
+                    assert!(sent["steps"][0]["by_tick"].as_i64().unwrap() > 25);
+                } else {
+                    assert_eq!(sent["checks"], draft["checks"]);
+                }
+            }
+        }
+        if expected.is_some() {
+            brain.tick(26).await;
+            brain.settle().await;
+            assert_eq!(brain.lock_mind().last_work_tick, 26);
+            brain.tick(27).await;
+            brain.settle().await;
+            assert_eq!(brain.lock_mind().last_work_tick, 26);
+            assert_eq!(world.lock().unwrap().posts.len(), 1);
         }
         grid_task.abort();
         model_task.abort();

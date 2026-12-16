@@ -309,6 +309,27 @@ impl Brain {
         }))
     }
 
+    pub(super) fn idle_turn_available(&self, revision: u64, attempted: bool) -> bool {
+        !attempted && self.autonomy.current(revision) && !self.other_work_active()
+    }
+
+    async fn automatic_polls_empty(&self, tick: i64, revision: u64) -> bool {
+        if !self.idle_turn_available(revision, false) {
+            return false;
+        }
+        if let Some(link) = self.configured_peer_due(tick) {
+            let attempted = self.poll_configured_peer(&link, tick, revision).await;
+            if !self.idle_turn_available(revision, attempted) {
+                return false;
+            }
+        }
+        if let Some(link) = self.conversation_due(tick) {
+            let attempted = self.conversation_cycle(tick, link, None, revision).await;
+            return self.idle_turn_available(revision, attempted);
+        }
+        true
+    }
+
     async fn configured_work(&self, tick: i64, revision: u64) -> rusqlite::Result<()> {
         let order = self
             .autonomy
@@ -326,7 +347,7 @@ impl Brain {
             return Ok(());
         }
         let automatic = self.autonomy.current(revision);
-        if automatic && self.other_work_active() {
+        if automatic && !self.automatic_polls_empty(tick, revision).await {
             return Ok(());
         }
         let uncertain_work = uncertain(&self.lock_ledger())?;
