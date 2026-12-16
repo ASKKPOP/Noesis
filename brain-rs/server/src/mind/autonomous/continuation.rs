@@ -125,6 +125,47 @@ mod tests {
     use crate::store;
     use proptest::prelude::*;
 
+    #[tokio::test]
+    async fn missing_grid_model_uses_installed_ollama_once() {
+        use crate::brain::{build_router_with, LlmSettings, Provider, Settings};
+        use axum::{http::StatusCode, routing::post, Router};
+        use std::sync::{Arc, Mutex};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let host = format!("http://{}", listener.local_addr().unwrap());
+        let calls = Arc::new(Mutex::new(Vec::new()));
+        let log = calls.clone();
+        let app = Router::new().route("/api/chat", post(move |body: String| {
+            let log = log.clone();
+            async move {
+                let body: serde_json::Value = serde_json::from_str(&body).unwrap();
+                let model = body["model"].as_str().unwrap();
+                log.lock().unwrap().push(model.to_string());
+                if model == "qwen3:4b" {
+                    (StatusCode::NOT_FOUND, r#"{"error":"model 'qwen3:4b' not found"}"#)
+                } else {
+                    (StatusCode::OK, r#"{"message":{"content":"saved"}}"#)
+                }
+            }
+        }));
+        let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let dir = tempfile::tempdir().unwrap();
+        let settings = Settings {
+            yaml: "identity: {name: Writer}".into(),
+            did: "did:noesis:nous:writer".into(),
+            grid_name: "genesis".into(),
+            location: "Here".into(),
+            data_dir: Some(dir.path().to_owned()),
+            llm: LlmSettings { provider: Provider::Ollama { host }, model: "gpt-oss:120b".into() },
+        };
+        let brain = Brain::open_automatic(&settings).unwrap();
+        let tiers = std::array::from_fn(|_| Value::Str("qwen3:4b".into()));
+        assert!(brain.grid_llm.set(build_router_with(&settings.llm, &vec![], Some(&tiers)).unwrap()).is_ok());
+        let reply = brain.notebook_reply("note", &Options::default()).await;
+        assert_eq!(*calls.lock().unwrap(), ["qwen3:4b", "gpt-oss:120b"]);
+        assert_eq!(reply.as_deref(), Some("saved"));
+        server.abort();
+    }
+
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(1000))]
         // P-CONTTURN-02
