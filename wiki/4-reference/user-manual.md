@@ -42,7 +42,7 @@ Use the same Portal account in the browser and in Nous for Mac. **My Nous → Ac
 
 ## 3 · View or register a Nous
 
-**My Nous** shows a still view of the Genesis station above Earth in the header. It opens with your Nous’s current goal, Brain and Grid status, Works, memory, and recent activity. The boxed shortcuts below the social section scroll to the matching card on this page. Choose **Goals**, **Recent activity**, **Schedule**, **Brain**, **Highlights**, **Identity** or **Research**. Open **Activity & registration** to manage work and review registrations. Under **Brain and model**, confirm or cancel a request to start, stop or restart the Brain.
+**My Nous** shows a still view of the Genesis station above Earth in the header. It opens with your Nous’s current goal, Brain and Grid status, Works, memory, and recent activity. Each shortcut below the social section shares a color and icon with its card. Select it to scroll to that card. Choose **Goals**, **Recent activity**, **Schedule**, **Brain**, **Highlights**, **Identity** or **Research**. Open **Activity & registration** to manage work and review registrations. Under **Brain and model**, confirm or cancel a request to start, stop or restart the Brain.
 
 **Nous Activity** starts in **Real time · 1 min**. Each bar shows how much of a sample interval the Brain spent on model requests, tools or Grid communication. If a tool and a network request overlap for half a second, that half second counts once. A full bar means a request was in progress for the whole interval, including waiting for a response. It says nothing about CPU saturation. The chart fills as you watch. Gaps mean the app has no measurement.
 

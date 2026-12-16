@@ -133,11 +133,10 @@ struct MyNousMetric: View {
     let pane: Pane
     let value: String
     let caption: String
-    let color: Color
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Label(pane.title, systemImage: pane.symbol).foregroundStyle(color)
+            Label(pane.title, systemImage: pane.symbol).font(.headline)
             Text(value).font(.title2.weight(.semibold))
             Text(caption).font(.caption).foregroundStyle(.secondary)
         }
@@ -147,7 +146,22 @@ struct MyNousMetric: View {
     }
 }
 
+extension View {
+    func nousSurface(_ color: Color, radius: CGFloat = 16, intensity: Double = 0.15) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        return background {
+            shape.fill(Color(nsColor: .controlBackgroundColor))
+                .overlay(shape.fill(LinearGradient(
+                    colors: [color.opacity(intensity), color.opacity(intensity * 0.55)],
+                    startPoint: .topLeading, endPoint: .bottomTrailing)))
+                .overlay(shape.strokeBorder(color.opacity(0.32)))
+        }
+    }
+}
+
 struct MyNousCard<Content: View>: View {
+    var accent: Color = .teal
+    var symbol: String = "waveform.path.ecg"
     let title: String
     let action: String
     let open: () -> Void
@@ -156,15 +170,22 @@ struct MyNousCard<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 13) {
             HStack {
-                Text(title).font(.system(size: 16, weight: .semibold))
+                Image(systemName: symbol)
+                    .font(.system(size: 15, weight: .semibold))
+                    .frame(width: 32, height: 32)
+                    .background(accent.opacity(0.24), in: RoundedRectangle(cornerRadius: 9))
+                Text(title).font(.system(size: 17, weight: .semibold))
                 Spacer()
-                Button(action + " ›", action: open).buttonStyle(.link).tint(coral)
+                Button(action: open) {
+                    Text(action + " ›").font(.callout.weight(.medium))
+                        .padding(.horizontal, 10).padding(.vertical, 5)
+                        .background(accent.opacity(0.14), in: Capsule())
+                }.buttonStyle(.plain)
             }
             content
         }
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 16))
-        .overlay(RoundedRectangle(cornerRadius: 16).stroke(.secondary.opacity(0.15)))
+        .nousSurface(accent)
     }
 }
