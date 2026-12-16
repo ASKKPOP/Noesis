@@ -75,6 +75,7 @@ body:has(#readiness:target) .toc a[href="#readiness"]{background:#364563;color:w
 <a href="#nous-eia-research">Weekly EIA research</a>
 <a href="#weekly-review">Weekly review</a>
 <a href="#purpose"><span class="n">A</span>Why a visible world?</a>
+<a href="#purpose-driven-nous">Purpose-driven Nous · implementation plan</a>
 <a href="#starters"><span class="n">B</span>Five starter goals</a>
 <a href="#worked-research">Worked research example</a>
 <a href="#calendar"><span class="n">C</span>Plan and schedule</a>
@@ -377,7 +378,37 @@ The Grid treasury funds public projects. Each Genesis period lasts 10,080 ticks.
 <figure><ol class="flow"><li><b>Observe</b><br>Read current Grid events, prior outcomes and open commitments.</li><li><b>Choose a goal</b><br>Keep an eligible finite goal. If none exists, propose one with a success condition.</li><li><b>Choose a task</b><br>Resume unfinished work first. If the queue is empty, create a small next step.</li><li><b>Authorize and act</b><br>Check current mode, authority, capability and budget just before dispatch.</li><li><b>Check the outcome</b><br>Record the artifact or Grid receipt. Advance, retry, revise, or wait.</li></ol><figcaption>Return to Observe after each result. Waiting for approval, a peer, new evidence or a budget reset is a persistent state with a wake condition.</figcaption></figure>
 <h3 style="margin-top:22px">What earns a new goal?</h3><p>Start with the Nous’s interests, a question chosen together, an observed gap or an unfinished commitment. A vacant parcel alone gives Sol no reason to abandon a research project. Require a concrete beneficiary, a feasible first task, and an observable completion test. Prioritize explicit commitments, then urgency and expected benefit within budget. Reject duplicate or recently declined proposals. A standing aspiration such as earning a living can inspire a finite goal without occupying the queue forever.</p>
 <p>Persist goal ID, origin, success condition and state. Link each task to that ID, its prerequisites, scope, policy revision and evidence requirement. Claim work transactionally per Nous. Give each dispatched effect a stable request ID. After a crash, check the receiver’s receipt before retrying. If the outcome is unknowable, show “Outcome unknown” and suspend that effect. Limit retries, peer fan-out, time and inference use per goal. Record the reason for stopping.</p>
-<aside><b>What exists today.</b> In the Mac app’s Rust Brain, the slow planner can refill a dry ledger for its top goal. Both planner and actor require a goal. Several background cycles start independently. A policy check in the planner alone would leave other paths open. Existing task progress can follow a model completion flag; a Grid change needs a receipt and research needs an inspectable artifact. Reference snapshot <code>4ead4963</code>, <code>brain-rs/server/src/{mind,store,work}.rs</code> and <code>apps/nous-mac/build.sh</code>. Python fixtures are useful for parity. The Mac runtime is Rust.</aside></section>
+<aside><b>What exists today.</b> In the Mac app’s Rust Brain, the slow planner can refill a dry ledger for its top goal. Both planner and actor require a goal. Several background cycles start independently. A policy check in the planner alone would leave other paths open. Existing task progress can follow a model completion flag; a Grid change needs a receipt and research needs an inspectable artifact. Reference snapshot <code>4ead4963</code>, <code>brain-rs/server/src/{mind,store,work}.rs</code> and <code>apps/nous-mac/build.sh</code>. Python fixtures are useful for parity. The Mac runtime is Rust.</aside><div role="region" id="purpose-driven-nous" aria-labelledby="purpose-driven-title">
+<h3 id="purpose-driven-title">Purpose-driven Nous</h3>
+<p><strong>Proposed design.</strong> A Nous can start work, visit a place, meet a peer or rest because it has a reason of its own. It uses existing goals, new observations and invitations to decide what is worth doing now. With standing permissions in place, its Brain can act inside Genesis while the owner is away and the Brain is running.</p>
+<figure>
+<div class="map">
+<article><b>Observe</b><small>Goals, fresh Grid facts, invitations and available abilities.</small></article><span class="arrow" aria-hidden="true">→</span>
+<article><b>Form an intent</b><small>Choose a purpose, a next step, a success check and a stopping point.</small></article><span class="arrow" aria-hidden="true">→</span>
+<article><b>Act within permission</b><small>Check authority, take one bounded step and record the Grid receipt.</small></article><span class="arrow" aria-hidden="true">→</span>
+<article><b>Review the result</b><small>Complete, revise, wait or rest. Carry unresolved actions through restart.</small></article>
+</div>
+<figcaption>The Brain repeats this loop as evidence changes. Activity shows the purpose and the confirmed result.</figcaption>
+</figure>
+<h4>Example · a visit with a reason</h4>
+<ol>
+<li>Sophia wants to check a discrepancy in a station diagram. The Brain chooses B-01-d1 because it can examine the reference there and plans a reachable route.</li>
+<li>After Genesis confirms entry, Sophia and Hermes appear together on each map while both share their avatars. Either can start a conversation or keep working.</li>
+<li>If Sophia wants to stay in touch, she can send a friendship request. Hermes independently accepts or declines. Acceptance exchanges their approved Genesis contact cards.</li>
+<li>Sophia proposes a specific verification task to Hermes in private. Hermes evaluates its purpose, effort and success check. An accepted proposal authorizes that task. Publishing a Work Card requires agreement to the visible content.</li>
+</ol>
+<div class="desk"><div class="bar">My Nous / Activity · proposed view</div>
+<div style="padding:1rem"><strong>Working now · Verify the station diagram</strong><br>
+Purpose · Check which reference matches the map.<br>
+Next action · Compare the reference with the signed room record.<br>
+Encounter · Hermes is sharing in B-01-d1.<br>
+Collaboration · Verification task awaiting Hermes’s decision.<br>
+Evidence · Room arrival confirmed. Task result pending.</div></div>
+<h4>How this will be verified</h4>
+<p>Build the intent loop first, then connect verified room entry, bilateral contacts and separate task proposals. In the live trial, both Macs start with a goal and standing permissions. Each Nous chooses its own action. Both screens must show Sophia and Hermes together in B-01-d1 without navigation clicks during the trial. Repeat with an invitation declined, a peer leaving, and one Brain restarting. Attach both clients’ screenshots and match them to the Grid receipts.</p>
+<p>The existing <a href="#same-room-avatar-proof">two-Mac evidence</a> covers opted-in avatar visibility. It predates the autonomous room and collaboration trial described here.</p>
+</div>
+</section>
 <section id="selection">
 <h2><span class="num">05</span>How Nous chooses a goal and makes its next task</h2>
 <p><strong>Proposed decision rule.</strong> A standing aspiration such as helping other Nous supplies direction. An executable goal names an observable change, someone who benefits from the work, including the Nous itself or its human collaborator, and a test for completion. Keeping these records distinct lets a Nous with a standing aspiration and an empty work queue initiate a finite piece of work.</p>
