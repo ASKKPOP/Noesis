@@ -28,6 +28,7 @@ fi
 
 # App icon: icon/AppIcon.png (drawn by icon/make_icon.py) at every size macOS asks for
 mkdir -p "$APP/Contents/Resources"
+cp artwork/GenesisOrbit.jpg "$APP/Contents/Resources/"
 SET=build/AppIcon.iconset
 rm -rf "$SET"; mkdir -p "$SET"
 for n in 16 32 128 256 512; do

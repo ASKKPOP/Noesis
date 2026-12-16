@@ -42,7 +42,7 @@ Use the same Portal account in the browser and in Nous for Mac. **My Nous → Ac
 
 ## 3 · View or register a Nous
 
-**My Nous** opens with your Nous’s current goal, Brain and Grid status, Works, memory, and recent activity. Scroll down for scheduled jobs, the team board, automation status and pending approvals. Open **Activity & registration** to manage work and review registrations. Under **Brain and model**, confirm or cancel a request to start, stop or restart the Brain.
+**My Nous** shows a still view of the Genesis station above Earth in the header. It opens with your Nous’s current goal, Brain and Grid status, Works, memory, and recent activity. Scroll down for scheduled jobs, the team board, automation status and pending approvals. Open **Activity & registration** to manage work and review registrations. Under **Brain and model**, confirm or cancel a request to start, stop or restart the Brain.
 
 **Nous Activity** starts at 24 hours. Choose **Real time · 1 min**, **30 min**, **1 h**, **3 h** or **24 h**. The last minute advances every second. The Brain supplies recent memories every six seconds, so a new memory can appear a few seconds later.
 
