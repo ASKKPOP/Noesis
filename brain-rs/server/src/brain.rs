@@ -367,6 +367,7 @@ pub struct Brain {
     pub tools: std::sync::OnceLock<std::sync::Arc<dyn crate::tool_loop::ToolSet>>,
     /// D-MIND-16: Stop was pressed for the running chat turn (`request_chat_stop`).
     pub chat_stop: AtomicBool,
+    pub(crate) foreground: tokio::sync::RwLock<()>,
     /// A setting change `my_settings_set` asked about; the next chat message answers it.
     pub pending_setting: Mutex<Option<(String, String)>>,
     /// A connector change `my_connector_add` / `my_connector_remove` asked about (the `connector`
@@ -441,6 +442,7 @@ impl Brain {
             team: std::sync::OnceLock::new(),
             helper_running: tokio::sync::Mutex::new(()),
             chat_stop: AtomicBool::new(false),
+            foreground: Default::default(),
             pending_setting: Default::default(),
             pending_connector: Default::default(),
             chat_action_log: Mutex::new(Vec::new()),
@@ -541,6 +543,7 @@ impl Brain {
     /// P-DISCUSS-01. The desktop sends the context for this discussion. Keep the normal
     /// chat prompt (including private home files), hooks, tools and memory out of it.
     pub async fn discuss(&self, text: &str, history: &[(chat::Role, String)]) -> ChatAnswer {
+        let _active = self.foreground.read().await;
         let name = &self.nous.psyche.name;
         let guidance = format!(
             "You are {name}, the human's Nous in the Noēsis desktop app. Help them make decisions \
@@ -774,6 +777,7 @@ impl Brain {
     /// (`say`, `tool_start`, `tool_end`, `ask`, `stopped`), `ask_owner` is offered (a question ends
     /// the turn; it is the reply), and `request_chat_stop` ends the turn before its next tool.
     pub async fn chat_turn_with(self: &Arc<Self>, request: &ChatRequest, events: Option<Arc<dyn Fn(Value) + Send + Sync>>) -> (ChatAnswer, Vec<Value>) {
+        let _active = self.foreground.read().await;
         self.chat_stop.store(false, std::sync::atomic::Ordering::SeqCst);
         if let Some(why) = self.router().blind_to(&request.images).await {
             return (ChatAnswer::ModelFailed(why), Vec::new());
