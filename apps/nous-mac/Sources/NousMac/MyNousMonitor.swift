@@ -138,7 +138,7 @@ struct WorkSummary: View {
             if overview { app.pane = .works } else { app.openDetail(.works) }
         } label: {
             if overview {
-                MyNousMetric(pane: .works, value: summary, caption: workCaption, color: .indigo)
+                MyNousMetric(pane: .works, value: summary, caption: workCaption)
             } else {
                 MonitorRow(pane: .works, detail: summary)
             }
@@ -183,7 +183,7 @@ struct BrainUsage: View {
             let uptime = Text(Date(timeIntervalSince1970: record.startedAt), style: .timer)
             if overview {
                 VStack(alignment: .leading, spacing: 6) {
-                    Label("Brain Process", systemImage: "waveform").foregroundStyle(coral)
+                    Label("Brain Process", systemImage: "waveform").font(.headline)
                     Text(usage.map { String(format: "%.1f%% CPU", $0.cpu) } ?? "—")
                         .font(.title2.weight(.semibold))
                     Text("\(usage?.memory ?? "—") · Up \(uptime)").font(.caption).foregroundStyle(.secondary)

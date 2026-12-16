@@ -587,16 +587,20 @@ struct DashboardPane: View {
 
     private var researchCard: some View {
         Card(title: "Research") {
-            if let s = live, !s["synopsis"]["latest"].isNull {
-                InfoRow(label: "Digests", value: s["synopsis"]["count"].text)
-                InfoRow(label: "Latest", value: s["synopsis"]["latest"]["topic"].text)
-                ForEach(Array(s["synopsis"]["latest"]["key_points"].items.prefix(3).enumerated()), id: \.offset) { _, p in
-                    Text("• " + p.text).font(.callout).foregroundStyle(.secondary).lineLimit(2)
-                }
-            } else {
-                Text("No research digests yet.").font(.callout).foregroundStyle(.secondary)
-            }
+            researchContent
             Button("Personal Wiki") { app.pane = .wiki }.buttonStyle(.link)
+        }
+    }
+
+    @ViewBuilder private var researchContent: some View {
+        if let s = live, !s["synopsis"]["latest"].isNull {
+            InfoRow(label: "Digests", value: s["synopsis"]["count"].text)
+            InfoRow(label: "Latest", value: s["synopsis"]["latest"]["topic"].text)
+            ForEach(Array(s["synopsis"]["latest"]["key_points"].items.prefix(3).enumerated()), id: \.offset) { _, p in
+                Text("• " + p.text).font(.callout).foregroundStyle(.secondary).lineLimit(2)
+            }
+        } else {
+            Text("No research digests yet.").font(.callout).foregroundStyle(.secondary)
         }
     }
 }
@@ -662,6 +666,9 @@ private extension DashboardPane {
                               source: !brain.isRunning ? "Brain stopped" : memory.value != nil ? "latest 200 memories" :
                                   memory.problem == nil ? "loading memories" : "memories unavailable")
                 PulseSocial()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(16)
+                    .nousSurface(.mint)
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 126), spacing: 8)], spacing: 8) {
                     // Reserve the section IDs for scroll destinations.
                     ForEach(OverviewSection.allCases, id: \.rawValue) { section in
@@ -669,22 +676,27 @@ private extension DashboardPane {
                             withAnimation { scroll.scrollTo(section, anchor: .top) }
                         } label: {
                             Label(section.rawValue, systemImage: section.icon)
-                                .frame(maxWidth: .infinity).padding(.vertical, 5)
+                                .font(.callout.weight(.semibold))
+                                .frame(maxWidth: .infinity, minHeight: 42)
+                                .nousSurface(section.color, radius: 11, intensity: 0.29)
+                                .contentShape(Rectangle())
                         }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.plain)
                     }
                 }
                 HStack(alignment: .top, spacing: 16) {
                     VStack(spacing: 16) {
                         goalSummary.id(OverviewSection.goals)
                         taskFigures
-                        MyNousCard(title: "Schedule and team", action: "Open plan", open: { app.pane = .works }) {
+                        MyNousCard(accent: OverviewSection.schedule.color, symbol: OverviewSection.schedule.icon,
+                                   title: "Schedule and team", action: "Open plan", open: { app.pane = .works }) {
                             scheduledContent
                             Divider()
                             Text("Team board").font(.headline)
                             boardContent
                         }.id(OverviewSection.schedule)
-                        MyNousCard(title: "Memory highlights", action: "Open wiki", open: { app.pane = .wiki }) {
+                        MyNousCard(accent: OverviewSection.memory.color, symbol: OverviewSection.memory.icon,
+                                   title: "Memory highlights", action: "Open wiki", open: { app.pane = .wiki }) {
                             if let live { highlightContent(live) }
                             else { Text("Waiting for the Brain.").foregroundStyle(.secondary) }
                         }.id(OverviewSection.memory)
@@ -694,7 +706,10 @@ private extension DashboardPane {
                         recentActivity.id(OverviewSection.recent)
                         brainSummary.id(OverviewSection.brain)
                         identitySummary.id(OverviewSection.identity)
-                        researchCard.id(OverviewSection.research)
+                        MyNousCard(accent: OverviewSection.research.color, symbol: OverviewSection.research.icon,
+                                   title: "Research", action: "Personal Wiki", open: { app.pane = .wiki }) {
+                            researchContent
+                        }.id(OverviewSection.research)
                     }
                     .frame(maxWidth: .infinity)
                 }
@@ -707,41 +722,42 @@ private extension DashboardPane {
     }
 
     var metrics: some View {
-        HStack(spacing: 16) {
+        HStack(spacing: 12) {
             Button { app.pane = .logs } label: {
                 if let record = brain.runningRecord, brain.isRunning {
                     BrainUsage(overview: true, record: record) { processSample = $0 }
                 } else {
-                    MyNousMetric(pane: .logs, value: brainStatus.0, caption: "Process and logs", color: coral)
+                    MyNousMetric(pane: .logs, value: brainStatus.0, caption: "Process and logs")
                 }
             }
-            Divider()
+            .padding(16).nousSurface(OverviewSection.brain.color)
             Button { app.pane = .grid } label: {
                 MyNousMetric(pane: .grid, value: grid.value?["tick"].text.nilIfEmpty ?? "—",
-                             caption: "Linked Grid tick", color: .teal)
+                             caption: "Linked Grid tick")
             }
-            Divider()
-            if let session = account.activeSession(for: app.settings.grid) {
-                WorkSummary(overview: true, session: session).id(session)
-            } else {
-                Button { app.pane = .grid } label: {
-                    MyNousMetric(pane: .works, value: "Sign in", caption: "Open Grid Access", color: .indigo)
+            .padding(16).nousSurface(.teal)
+            Group {
+                if let session = account.activeSession(for: app.settings.grid) {
+                    WorkSummary(overview: true, session: session).id(session)
+                } else {
+                    Button { app.pane = .grid } label: {
+                        MyNousMetric(pane: .works, value: "Sign in", caption: "Open Grid Access")
+                    }
                 }
             }
-            Divider()
+            .padding(16).nousSurface(OverviewSection.goals.color)
             Button { app.pane = .memory } label: {
                 MyNousMetric(pane: .memory, value: memory.value?["memories"].items.first?["tick"].text.nilIfEmpty ?? "—",
-                             caption: "Latest memory tick", color: .purple)
+                             caption: "Latest memory tick")
             }
+            .padding(16).nousSurface(OverviewSection.memory.color)
         }
         .buttonStyle(.plain)
-        .padding(18)
-        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 16))
-        .overlay(RoundedRectangle(cornerRadius: 16).stroke(.secondary.opacity(0.15)))
     }
 
     var goalSummary: some View {
-        MyNousCard(title: "Goals and tasks", action: "View works", open: { app.pane = .works }) {
+        MyNousCard(accent: OverviewSection.goals.color, symbol: OverviewSection.goals.icon,
+                   title: "Goals and tasks", action: "View works", open: { app.pane = .works }) {
             if groups.isEmpty && activeGoals.isEmpty { Text("No goals yet.").foregroundStyle(.secondary) }
             ForEach(groups.prefix(3), id: \.goal) { group in
                 Divider()
@@ -750,7 +766,7 @@ private extension DashboardPane {
                     Spacer()
                     Text("\(group.done) of \(group.tasks.count)").foregroundStyle(.secondary).fixedSize()
                 }
-                if let next = group.next { Text(next.description).foregroundStyle(.secondary).lineLimit(2) }
+                if let next = group.next { Text(next.description).foregroundStyle(.primary.opacity(0.8)).lineLimit(2) }
                 ProgressView(value: Double(group.done), total: Double(group.tasks.count))
                     .tint(group.done == group.tasks.count ? .mint : coral)
             }
@@ -772,7 +788,7 @@ private extension DashboardPane {
             figure(live?["synopsis"]["count"].text.nilIfEmpty ?? "—", "Digests")
         }
         .padding(16)
-        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 16))
+        .nousSurface(OverviewSection.goals.color)
     }
 
     func figure(_ value: String, _ title: String) -> some View {
@@ -783,7 +799,8 @@ private extension DashboardPane {
     }
 
     var recentActivity: some View {
-        MyNousCard(title: "Recent activity", action: "View memories", open: { app.pane = .memory }) {
+        MyNousCard(accent: OverviewSection.recent.color, symbol: OverviewSection.recent.icon,
+                   title: "Recent activity", action: "View memories", open: { app.pane = .memory }) {
             let entries = memory.value?["memories"].items ?? []
             if entries.isEmpty {
                 Text(!brain.isRunning ? "Brain stopped." : memory.problem != nil ? "Memory unavailable." :
@@ -792,11 +809,11 @@ private extension DashboardPane {
             ForEach(Array(entries.prefix(4).enumerated()), id: \.offset) { _, entry in
                 Divider()
                 HStack(spacing: 12) {
-                    Image(systemName: "clock.arrow.circlepath").foregroundStyle(coral)
-                        .frame(width: 34, height: 34).background(coral.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
+                    Image(systemName: "clock.arrow.circlepath")
+                        .frame(width: 34, height: 34).background(OverviewSection.recent.color.opacity(0.18), in: RoundedRectangle(cornerRadius: 10))
                     VStack(alignment: .leading, spacing: 4) {
                         Text(entry["memory_type"].text.nilIfEmpty ?? "Memory").font(.headline)
-                        Text(entry["content"].text).lineLimit(2).foregroundStyle(.secondary)
+                        Text(entry["content"].text).lineLimit(2).foregroundStyle(.primary.opacity(0.8))
                     }
                     Spacer(minLength: 0)
                     Text("Tick " + entry["tick"].text).font(.caption).foregroundStyle(.secondary)
@@ -806,7 +823,8 @@ private extension DashboardPane {
     }
 
     var brainSummary: some View {
-        MyNousCard(title: "Brain and model", action: "Inspect process", open: { app.pane = .logs }) {
+        MyNousCard(accent: OverviewSection.brain.color, symbol: OverviewSection.brain.icon,
+                   title: "Brain and model", action: "Inspect process", open: { app.pane = .logs }) {
             KeyValue(key: "Model", value: modelLabel)
             KeyValue(key: "Clock", value: clockText.0)
             KeyValue(key: "Skills", value: "\(files.skills.filter { $0.enabled && $0.problem == nil }.count) enabled")
@@ -825,7 +843,8 @@ private extension DashboardPane {
     }
 
     var identitySummary: some View {
-        MyNousCard(title: "Identity and activity", action: "View profile", open: { app.pane = .profile }) {
+        MyNousCard(accent: OverviewSection.identity.color, symbol: OverviewSection.identity.icon,
+                   title: "Identity and activity", action: "View profile", open: { app.pane = .profile }) {
             KeyValue(key: "Mood", value: live?["mood"].text ?? "")
             KeyValue(key: "Location", value: live?["location"].text ?? "")
             KeyValue(key: "Perceptions", value: live?["aisthesis"]["percept_count"].text ?? "")
@@ -837,6 +856,18 @@ private extension DashboardPane {
 private enum OverviewSection: String, CaseIterable {
     case goals = "Goals", recent = "Recent activity", schedule = "Schedule", brain = "Brain"
     case memory = "Highlights", identity = "Identity", research = "Research"
+
+    var color: Color {
+        switch self {
+        case .goals: .orange
+        case .recent: .blue
+        case .schedule: .green
+        case .brain: .indigo
+        case .memory: .purple
+        case .identity: .pink
+        case .research: .yellow
+        }
+    }
 
     var icon: String {
         switch self {
