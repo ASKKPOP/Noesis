@@ -18,6 +18,7 @@ use noesis_brain::suite::kem::KemKey;
 use noesis_brain::suite::pq::PqKey;
 use noesis_brain::json::{dumps_compact, Value};
 
+use crate::activity::{Activity, Kind};
 use crate::brain::Brain;
 use crate::grid_tools::{GridCaller, Request};
 use crate::hooks::BoxFuture;
@@ -324,6 +325,7 @@ impl TokenManager {
 
 /// The Nous API relay's HTTP caller: the Nous's own Grid, the Nous's own token (P-CHATCTL-01).
 pub struct HttpGrid {
+    pub(crate) activity: Activity,
     pub base_url: String,
     pub tokens: Arc<TokenManager>,
     pub client: reqwest::Client,
@@ -331,8 +333,38 @@ pub struct HttpGrid {
 
 fn method_writes(method: &str) -> bool { !matches!(method, "GET" | "HEAD") }
 
+// P-DOING-01. Classify the transport attempt once, even for a batch. No text,
+// request payloads, addresses or identities go to the activity snapshot.
+fn activity_flags(method: &str, path: &str, body: Option<&Value>) -> (bool, bool) {
+    use noesis_brain::json::get;
+    let path = path.split('?').next().unwrap_or_default();
+    let mut social = path == "/api/v1/grid/relationships/graph"
+        || (path.starts_with("/api/v1/nous/") && path.ends_with("/relationships"))
+        || path.starts_with("/api/v1/civic/conversation/")
+        || matches!(path, "/api/v1/civic/conversation-inbox" | "/api/v1/civic/conversation-inbox/reply"
+            | "/api/v1/civic/inbox" | "/api/v1/civic/inbox/ack");
+    let mut construction = false;
+    if method == "POST" {
+        if let Some((_, verb)) = path.strip_prefix("/api/v1/civic/parcels/").and_then(|p| p.split_once('/')) {
+            construction = matches!(verb, "build" | "build-from-blueprint" | "interior/extend");
+        }
+        if let ("/api/v1/brain/actions", Some(Value::Object(fields))) = (path, body) {
+            if let Some(Value::List(actions)) = get(fields, "actions") {
+                for action in actions {
+                    let Value::Object(row) = action else { continue };
+                    let Some(Value::Str(verb)) = get(row, "action_type") else { continue };
+                    social |= matches!(verb.as_str(), "direct_message" | "speak");
+                    construction |= matches!(verb.as_str(), "build" | "build_from_blueprint" | "extend_interior" | "co_build");
+                }
+            }
+        }
+    }
+    (social, construction)
+}
+
 impl GridCaller for HttpGrid {
     fn call(&self, request: Request) -> BoxFuture<Result<(i64, String), String>> {
+        let activity = self.activity.clone();
         let url = format!("{}{}", self.base_url.trim_end_matches('/'), request.path);
         let (client, token) = (self.client.clone(), self.tokens.token());
         Box::pin(async move {
@@ -347,6 +379,10 @@ impl GridCaller for HttpGrid {
             if method_writes(&request.method) && !crate::autonomy::legacy_dispatch_allowed() {
                 return Ok((409, "Automation policy changed before dispatch".into()));
             }
+            let (social, construction) = activity_flags(&request.method, &request.path, request.body.as_ref());
+            let _grid = activity.begin(Kind::Grid);
+            let _social = social.then(|| activity.begin(Kind::Social));
+            let _construction = construction.then(|| activity.begin(Kind::Construction));
             let response = builder.send().await.map_err(|e| format!("the Grid could not be reached: {e}"))?;
             let status = i64::from(response.status().as_u16());
             Ok((status, response.text().await.unwrap_or_default()))
@@ -357,6 +393,7 @@ impl GridCaller for HttpGrid {
 /// Port piece P3a: what a Brain on a Grid holds — the Grid's address, the token manager, and the
 /// last Grid tick it has seen (the Grid is the only clock; the Brain never invents a tick).
 pub struct GridLink {
+    pub(crate) activity: Activity,
     pub base_url: String,
     pub tokens: Arc<TokenManager>,
     pub client: reqwest::Client,
@@ -376,11 +413,11 @@ pub const HEARTBEAT_SECONDS: u64 = 60;
 
 impl GridLink {
     pub fn new(base_url: &str, tokens: Arc<TokenManager>) -> GridLink {
-        GridLink { base_url: base_url.trim_end_matches('/').to_string(), tokens, client: crate::tls::client(), tick: std::sync::atomic::AtomicI64::new(-1), catalog: Mutex::new(None), outbox: std::sync::OnceLock::new() }
+        GridLink { activity: Activity::default(), base_url: base_url.trim_end_matches('/').to_string(), tokens, client: crate::tls::client(), tick: std::sync::atomic::AtomicI64::new(-1), catalog: Mutex::new(None), outbox: std::sync::OnceLock::new() }
     }
 
     pub fn caller(&self) -> HttpGrid {
-        HttpGrid { base_url: self.base_url.clone(), tokens: self.tokens.clone(), client: self.client.clone() }
+        HttpGrid { activity: self.activity.clone(), base_url: self.base_url.clone(), tokens: self.tokens.clone(), client: self.client.clone() }
     }
 
     /// `GridTools.refresh`: the catalog, read again when never read or older than the TTL; a read
@@ -404,10 +441,12 @@ impl GridLink {
     }
 
     async fn get(&self, path: &str) -> Result<(u16, String), String> {
+        let _social = activity_flags("GET", path, None).0.then(|| self.activity.begin(Kind::Social));
         self.get_with_client(&self.client, &format!("{}{path}", self.base_url)).await
     }
 
     async fn get_with_client(&self, client: &reqwest::Client, url: &str) -> Result<(u16, String), String> {
+        let _grid = self.activity.begin(Kind::Grid);
         let response = client
             .get(url)
             .bearer_auth(self.tokens.token())
@@ -465,6 +504,7 @@ impl GridLink {
     /// `post_presence_heartbeat`: keep this Nous present. Errors are said, never raised: the Grid's
     /// grace timer is the safety net.
     pub async fn heartbeat(&self, say: &(dyn Fn(String) + Send + Sync)) {
+        let _grid = self.activity.begin(Kind::Grid);
         let sent = self
             .client
             .post(format!("{}/api/v1/civic/presence", self.base_url))
@@ -568,7 +608,7 @@ pub async fn follow_once(brain: &Arc<Brain>, last: &mut Option<i64>, say: &(dyn 
 pub fn spawn_join(brain: Arc<Brain>, launch: crate::env::Launch, env_model: Option<String>, poll: Duration, say: Arc<dyn Fn(String) + Send + Sync>) -> tokio::task::JoinHandle<bool> {
     tokio::spawn(async move {
         let Some(g) = launch.grid.clone() else { return false };
-        let (link, tiers) = match join(&g, &launch.settings, env_model.as_deref(), poll, say.as_ref()).await {
+        let (link, tiers) = match join(&g, &launch.settings, brain.llm.usage.activity.clone(), env_model.as_deref(), poll, say.as_ref()).await {
             Ok(joined) => joined,
             Err(Ended::Refused(why)) => {
                 // The line the Mac app reads (BrainExit.swift); the Brain keeps answering chat (P-CHATFIRST-03).
@@ -608,7 +648,7 @@ impl From<Refused> for Ended {
 }
 
 /// The join steps of `spawn_join`, in order: the link and the Grid's model choice, or why they ended.
-async fn join(g: &crate::env::GridLaunch, settings: &crate::brain::Settings, env_model: Option<&str>, poll: Duration, say: &(dyn Fn(String) + Send + Sync)) -> Result<(Arc<GridLink>, [Value; 3]), Ended> {
+async fn join(g: &crate::env::GridLaunch, settings: &crate::brain::Settings, activity: Activity, env_model: Option<&str>, poll: Duration, say: &(dyn Fn(String) + Send + Sync)) -> Result<(Arc<GridLink>, [Value; 3]), Ended> {
     let data_dir = settings.data_dir.clone().expect("checked by launch");
     let key = load_or_create_key(&data_dir).map_err(|e| {
         say(format!("[Brain] cannot read or make the Brain key, so it stays off the Grid: {e}"));
@@ -640,7 +680,7 @@ async fn join(g: &crate::env::GridLaunch, settings: &crate::brain::Settings, env
         Err(e) => say(format!("[Brain] cannot read or create the ML-KEM key, whispers and P2P stay classical: {e}")),
     }
     let tokens = Arc::new(TokenManager::new(&settings.did, &civic_did, key).with_pq_key(bound.then_some(pq_key)));
-    let link = Arc::new(GridLink::new(&g.url, tokens));
+    let link = Arc::new(GridLink { activity, ..GridLink::new(&g.url, tokens) });
     // PR 9: the offline queue, in the data folder; without one (it will not open) a failed post is dropped, said.
     match crate::queue::WireQueue::open(&data_dir.join(crate::queue::QUEUE_FILE)) {
         Ok(queue) => {
@@ -694,4 +734,34 @@ pub fn spawn_loops(brain: Arc<Brain>, deliver: bool, say: Arc<dyn Fn(String) + S
             tokio::time::sleep(Duration::from_secs_f64(wait)).await;
         }
     });
+}
+
+#[cfg(test)]
+mod activity_tests {
+    use super::*;
+    use proptest::prelude::*;
+
+    // P-DOING-01. One transport request can include several actions of one kind.
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(1000))]
+        #[test]
+        fn activity_routes(id in "[a-zA-Z0-9:_-]{1,48}", actions in prop::collection::vec(0..4u8, 0..12)) {
+            for tail in ["build", "build-from-blueprint", "interior/extend"] {
+                let path = format!("/api/v1/civic/parcels/{id}/{tail}");
+                prop_assert_eq!(activity_flags("POST", &path, None), (false, true));
+                prop_assert_eq!(activity_flags("GET", &path, None), (false, false));
+            }
+            let work = format!("/api/v1/works/{id}/build");
+            prop_assert_eq!(activity_flags("POST", &work, None), (false, false));
+            let ties = format!("/api/v1/nous/{id}/relationships");
+            prop_assert_eq!(activity_flags("GET", &ties, None), (true, false));
+            let rows = actions.iter().map(|&i| Value::Object(vec![
+                ("action_type".into(), Value::Str(["move","direct_message","build","speak"][i as usize].into())),
+                ("text".into(), Value::Str("direct_message build".into())),
+            ])).collect();
+            let body = Value::Object(vec![("actions".into(), Value::List(rows))]);
+            let flags = activity_flags("POST", "/api/v1/brain/actions", Some(&body));
+            prop_assert_eq!(flags, (actions.contains(&1) || actions.contains(&3), actions.contains(&2)));
+        }
+    }
 }

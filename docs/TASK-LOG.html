@@ -52,6 +52,17 @@
 <body>
 <div class="wrap">
 <section>
+  <h2>16 December 2026 · Live Nous activity below the graph</h2>
+  <p>Class A. The last minute shows the fraction of measured time in progress. The lower dashboard has boxed navigation and the range selector has plain underlined text.</p>
+  <table><thead><tr><th>Property</th><th>TLC bounds, 4,072 distinct states per run × 2</th><th>Lean, two clean builds</th><th>Cases × seeds</th><th>Mutation caught</th></tr></thead><tbody>
+    <tr><td>P-DOING-01</td><td>3 requests, 2 groups</td><td>Doing.exact_counts</td><td>1,000 × 2 per Rust property</td><td>Double completion, wrong route method, missing live guard in Lean</td></tr>
+    <tr><td>P-DOING-02</td><td>Missing, 0 or 3 tokens, 0/7/100 ms</td><td>Doing.latest_rate</td><td>1,000 × 2 Rust</td><td>Wrong rate multiplier, zero duration in TLC</td></tr>
+    <tr><td>P-DOING-03</td><td>10 live flags and history</td><td>Doing.first_live</td><td>1,000 × 2 Swift</td><td>Ignored construction requests</td></tr>
+    <tr><td>P-DOING-04</td><td>Unit intervals and 0/1/3000/3001 ms</td><td>Doing.busy_once, Doing.valid_point</td><td>1,000 × 2 each in Rust and Swift</td><td>Overlap reset and rejecting the 3,000 ms boundary</td></tr>
+  </tbody></table>
+  <p>Rust seeds 161201/161202 and 19201/19202 for route classification. Swift seeds 161217/161218. The models cover counters, rate arithmetic, signal priority and time intervals. Provider internals and UI rendering are outside the models.</p>
+</section>
+<section>
   <h2>15 December 2026 · Load the packaged Genesis header image</h2>
   <p>Class C — no logic changed. Build 135 displayed a blank header. Load the bundled JPEG directly. The SwiftUI render check counted zero bright pixels in the right-hand sample before the fix, then 5,328 at 760 points and 7,787 at 1,280 points on two runs. TLC, Lean, generated cases and mutations are N/A under V-9 for styling.</p>
 </section>

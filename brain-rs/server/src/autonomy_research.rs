@@ -170,10 +170,12 @@ impl Brain {
         if !self.autonomy.current(revision) {
             return Err(ResearchError::PolicyChanged);
         }
+        let tool = self.router().usage.activity.begin(crate::activity::Kind::Tools);
         let raw = tools
             .execute("web_fetch".into(), input)
             .await
             .map_err(|_| ResearchError::Unavailable)?;
+        drop(tool);
         let evidence =
             PublicEvidence::read(reference, &raw).ok_or(ResearchError::MissingEvidence)?;
         self.with_memory(|conn| {

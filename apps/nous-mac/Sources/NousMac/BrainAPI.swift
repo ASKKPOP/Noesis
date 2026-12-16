@@ -129,8 +129,8 @@ struct BrainAPI {
         }
     }
 
-    func get(_ path: String) async throws -> JSON {
-        try JSONDecoder().decode(JSON.self, from: try await request(path, timeout: 10))
+    func get(_ path: String, timeout: TimeInterval = 10) async throws -> JSON {
+        try JSONDecoder().decode(JSON.self, from: try await request(path, timeout: timeout))
     }
 
     func roomAvatars(grid: String, civic: String, room: String, avatar: Int) async throws -> JSON {

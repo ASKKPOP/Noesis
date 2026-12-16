@@ -90,10 +90,12 @@ impl Brain {
             _ if mode == "selected" => return self.ask(prompt, options).await,
             _ => return None,
         };
+        let span = self.router().usage.activity.begin(crate::activity::Kind::Inference);
         let Ok(reply) = adapter.generate(prompt, options).await else {
             eprintln!("[Brain] automatic work: local inference unavailable");
             return None;
         };
+        span.reply(&reply.usage);
         self.router().usage.record(&reply.usage);
         let Value::Str(text) = reply.text else {
             return None;

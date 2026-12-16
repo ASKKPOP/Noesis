@@ -62,8 +62,10 @@ async fn advise(brain: &Brain, role: &str, labels: String) -> Option<String> {
     let options = Options {
         temperature: 0.0, max_tokens: 16, think: Some(false), ..Options::default()
     };
+    let span = brain.router().usage.activity.begin(crate::activity::Kind::Inference);
     let call = brain.router().primary.generate(&prompt, &options);
     let reply = timeout(Duration::from_secs(15), call).await.ok()?.ok()?;
+    span.reply(&reply.usage);
     match reply.text {
         noesis_brain::json::Value::Str(s) => Some(s),
         _ => None,
@@ -96,6 +98,7 @@ async fn check_once(
         return Outcome::Skipped;
     }
     // Never retry or enqueue a report. Only the Grid can confirm a fresh check.
+    let _grid = link.activity.begin(crate::activity::Kind::Grid);
     let response = client.post(url).bearer_auth(link.tokens.token())
         .header("content-type", "application/json")
         .body(serde_json::json!({"check_id": check.check_id, "focus": focus}).to_string())

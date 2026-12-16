@@ -55,6 +55,7 @@ impl WorkMode {
 
 fn joined_caller(link: &GridLink) -> Option<HttpGrid> {
     Some(HttpGrid {
+        activity: link.activity.clone(),
         base_url: link.base_url.clone(),
         tokens: link.tokens.clone(),
         client: crate::tls::client_builder().redirect(reqwest::redirect::Policy::none()).build().ok()?,

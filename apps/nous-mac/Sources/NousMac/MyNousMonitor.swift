@@ -175,6 +175,7 @@ struct WorkSummary: View {
 struct BrainUsage: View {
     var overview = false
     let record: BrainRecord
+    var onSample: (((cpu: Double, memory: String)?) -> Void)?
     @State private var usage: (cpu: Double, memory: String)?
 
     var body: some View {
@@ -198,10 +199,13 @@ struct BrainUsage: View {
                 .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
             }
         }
-        .task {
+        .task(id: record.startedAt) {
             let current = record
             while !Task.isCancelled {
-                usage = await Task.detached { Self.sample(current) }.value
+                let sample = await Task.detached { Self.sample(current) }.value
+                guard !Task.isCancelled else { return }
+                usage = sample
+                onSample?(sample)
                 try? await Task.sleep(for: LocalAIMonitor.every)
             }
         }

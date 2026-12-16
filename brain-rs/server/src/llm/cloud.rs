@@ -701,6 +701,13 @@ mod tests {
             expected
         );
         assert_eq!(contacted.load(Ordering::Relaxed), 0);
+        // P-DOING-01/02. Both failed entry points close their span without inventing speed.
+        let snapshot = dumps_compact(&router.usage.snapshot()).unwrap();
+        let usage: serde_json::Value = serde_json::from_str(&snapshot).unwrap();
+        let model = &usage["activity"]["inference"];
+        assert_eq!(model["active"], 0);
+        assert_eq!(model["finished"], 2);
+        assert!(model["tokens_per_second"].is_null());
         refused.abort();
         fallback_server.abort();
     }
