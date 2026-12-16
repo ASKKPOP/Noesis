@@ -107,7 +107,7 @@ svg text{pointer-events:none;user-select:none}
 <script src="/grids/room-routing.js?v=20261214b"></script>
 <script src="/grids/room-playback.js?v=20261214b"></script>
 <script src="/grids/room-view.js?v=20261214d"></script>
-<script src="/grids/navigation-ui.js?v=20261214b"></script>
+<script src="/grids/navigation-ui.js?v=20261215a"></script>
 </head>
 <body>
 <div id="cover" role="status"><strong id="checkMessage">Checking Immigration clearance…</strong><a href="/grids/immigration">Immigration Center</a></div>
@@ -813,7 +813,9 @@ function guideSearch(rooms, q) {
     if (navigator.userAgent.includes('NousMac')) $('stationLink').href += '?app=1';
     drawBase(); drawDecks(); drawLegend([...new Set(L.rooms.map(r=>r.zone))]); drawRooms();
     journey = stationJourney({network,layout:L,world,$,sv,el,fit,select,guard,grid,scale:()=>k});
-    plans = stationPlans({$,el,publication:d,guard,pause:journey.pause,layout:L,select});
+    const appHandler = grid === 'genesis' ? window.webkit?.messageHandlers?.nous : null;
+    const reportRoom = (room) => appHandler?.postMessage(JSON.stringify({v: 1, guideRoom: room}));
+    plans = stationPlans({$,el,publication:d,guard,pause:journey.pause,layout:L,select,reportRoom});
     function fromHash() {
       const id = new URLSearchParams(location.hash.slice(1)).get('room');
       const target = L.rooms.find(r=>r.id===id);

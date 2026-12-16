@@ -89,6 +89,14 @@ final class MapBrowser: NSObject, ObservableObject, WKNavigationDelegate {
     let web: WKWebView
     /// What the map page's panel shows, as the page sent it (MapBridge); nil on any other page.
     @Published var panel: JSON?
+    @Published private(set) var guideRoom: String?
+
+    var avatarRoom: String? {
+        if let guideRoom { return guideRoom }
+        guard let panel, panel["passed"] == .bool(true), panel["grid"].text.lowercased() == "genesis" else { return nil }
+        let inside = panel["inside"].text
+        return panel["rooms"].items.contains { $0["id"] == .string(inside) } ? inside : nil
+    }
     @Published var loading = false
     @Published var canGoBack = false
     @Published var current: URL?
@@ -112,8 +120,13 @@ final class MapBrowser: NSObject, ObservableObject, WKNavigationDelegate {
         web.navigationDelegate = self
     }
 
-    fileprivate func received(_ body: Any) {
-        if let state = MapBridge.state(body) { panel = state }
+    fileprivate func received(_ body: Any, on page: URL) {
+        guard let state = MapBridge.state(body) else { return }
+        if MapBridge.isGuide(page) {
+            guideRoom = MapBridge.guideRoom(state)
+        } else {
+            panel = state
+        }
     }
 
     func open(_ url: URL) {
@@ -126,6 +139,7 @@ final class MapBrowser: NSObject, ObservableObject, WKNavigationDelegate {
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         loading = true
         panel = nil // the next page sends its own, if it is the map
+        guideRoom = nil
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
@@ -164,7 +178,7 @@ private final class MessageRelay: NSObject, WKScriptMessageHandler {
         guard message.frameInfo.isMainFrame, let page = message.webView?.url, let browser else { return }
         let body = message.body
         Task { @MainActor in
-            if MapBridge.accepts(page: page, site: browser.site) { browser.received(body) }
+            if MapBridge.accepts(page: page, site: browser.site) { browser.received(body, on: page) }
         }
     }
 }

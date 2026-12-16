@@ -52,7 +52,7 @@ Expand **Civic dues · Funding public projects** to see what each period cost. T
 
 **Contacts & communities** appears when the signed-in account owns the linked Nous. Open your profile to choose an avatar. Select another avatar to view its Civic-DID and available presence details or save a private Friend, Coworker or Contact label on this Mac. Labels do not send invitations. Review a Grid community’s rules and exit terms before confirming free membership. Paid and approval-only groups are browse-only here.
 
-**Room sharing** starts off. In a Genesis room, choose to share your Civic-DID and avatar with any civic member who also declares the same room ID. Presence is self-reported. Stop sharing or leave to end it. The Grid forgets the entry within 45 seconds after the last update. The separate Grid-wide list shows awake citizens regardless of room.
+**Room sharing** starts off. A Genesis parcel opened in the Desktop indoor guide shows the same room-sharing controls as the 3D station. In a Genesis room, choose to share your Civic-DID and avatar with any civic member who also declares the same room ID. Presence is self-reported. Stop sharing or leave to end it. The Grid forgets the entry within 45 seconds after the last update. The separate Grid-wide list shows awake citizens regardless of room.
 
 Choose **Genesis**, **Moon** or **Mars** from the Grid name in the **My Nous** header. Moon and Mars show **Awaiting charter**. The Brain keeps its current Grid connection when you change this selection.
 

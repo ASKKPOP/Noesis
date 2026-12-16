@@ -24,6 +24,11 @@ enum MapBridge {
     /// The handler name the page posts to (`window.webkit.messageHandlers.nous`).
     static let handler = "nous"
 
+    static func guideRoom(_ state: JSON) -> String? {
+        guard case .string(let room) = state["guideRoom"], RoomSharing.valid(room) else { return nil }
+        return room
+    }
+
     /// The map address with `app=1` added (kept once; every other query item and the fragment unchanged).
     static func appURL(_ address: URL) -> URL {
         guard var parts = URLComponents(url: address, resolvingAgainstBaseURL: false) else { return address }

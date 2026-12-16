@@ -297,10 +297,11 @@ function stationJourney({network, layout, world, $, sv, el, fit, select, guard, 
 
 // Read a floor plan only after a click and a fresh border check. The document
 // contains many rooms. Keep only this room's rendered geometry, never the file.
-function stationPlans({$, el, publication, guard, pause, layout, select}) {
+function stationPlans({$, el, publication, guard, pause, layout, select, reportRoom = () => {}}) {
   const dialog=$('plan'), content=$('planContent');
   let request, view;
   function clear() {
+    reportRoom(null);
     view?.dispose();
     view=null;
     request?.abort();
@@ -348,6 +349,7 @@ function stationPlans({$, el, publication, guard, pause, layout, select}) {
         if (items && room.size.length>0 && room.size.width>0) {
           content.textContent='';
           view.load(items);
+          if (room.kind !== 'hall' && room.id !== 'immigration') reportRoom(room.id);
         } else content.textContent='No matching plan is available for this station edition.';
       }
     } catch {

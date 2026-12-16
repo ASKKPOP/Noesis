@@ -215,10 +215,14 @@ private struct SocialDirectory: View {
         if sharing.room == room {
             Button("Stop sharing in " + room) { stopSharing() }
             if let visitors {
-                if visitors.isEmpty { Text("No other avatars shared here.").font(.caption) }
-                ScrollView(.horizontal) {
-                    HStack {
-                        ForEach(visitors.keys.sorted(), id: \.self) { id in profile(id) }
+                if visitors.isEmpty {
+                    Text("No other avatars shared here.").font(.caption)
+                } else {
+                    Text("Avatars in this room").font(.caption)
+                    ScrollView(.horizontal) {
+                        HStack {
+                            ForEach(visitors.keys.sorted(), id: \.self) { id in profile(id) }
+                        }
                     }
                 }
             } else { Text(shareError ? "Update failed. Retrying…" : "Checking this room…").font(.caption) }
@@ -242,7 +246,7 @@ private struct SocialDirectory: View {
         guard let room = sharing.room else { return }
         while !Task.isCancelled && sharing.room == room {
             var checked = sharing
-            checked.reconcile(room: app.map.panel?["inside"].text, session: account.activeSession(for: app.settings.grid))
+            checked.reconcile(room: app.map.avatarRoom, session: account.activeSession(for: app.settings.grid))
             guard checked.room == room else { stopSharing(); return }
             let next = ContinuousClock.now.advanced(by: .seconds(15))
             let reply = try? await app.api.roomAvatars(grid: grid, civic: civic, room: room, avatar: icon(civic))
