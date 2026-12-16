@@ -37,6 +37,9 @@ struct NousMacApp: App {
                 .onDisappear { app.happened(.windowClosed) }
         }
         .commands {
+            CommandGroup(after: .help) {
+                Button("Apple Setup Guide…") { NSWorkspace.shared.open(AppleSetupGuide.url) }
+            }
             CommandGroup(replacing: .newItem) {
                 Button("Choose Nous Configuration…") { app.chooseConfigFile() }.keyboardShortcut("o")
             }
