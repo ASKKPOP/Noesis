@@ -103,6 +103,8 @@ private struct SettingsRowView: View {
             line { Text(app.nousName).foregroundStyle(.secondary).textSelection(.enabled) }
         case .automationMode:
             line(below: true) { AutonomyPanel(surface: .settings) }
+        case .roomSocial:
+            line(below: true) { PulseSocial(preferencesOnly: true) }
         case .gridAddress:
             line(below: true) {
                 VStack(alignment: .leading, spacing: 6) {

@@ -17,16 +17,19 @@ struct PulseSocial: View {
     var place: String? = nil
     var onRoomMap = false
     var pilotOnly = false
+    var preferencesOnly = false
     @EnvironmentObject private var app: AppModel
     @EnvironmentObject private var account: GridAccount
     @EnvironmentObject private var brain: BrainProcess
 
     var body: some View {
         if let session = account.activeSession(for: app.settings.grid), brain.isRunning {
-            SocialLink(session: session, place: place, onRoomMap: onRoomMap, pilotOnly: pilotOnly).id(session)
+            SocialLink(session: session, place: place, onRoomMap: onRoomMap,
+                       pilotOnly: pilotOnly, preferencesOnly: preferencesOnly).id(session)
                 .id(brain.runningRecord?.startedAt)
         } else if place == nil || onRoomMap {
-            Label(pilotOnly ? "Sign in and start the Brain to use the room pilot."
+            Label(preferencesOnly ? "Sign in and start the Brain to edit room social preferences."
+                  : pilotOnly ? "Sign in and start the Brain to use the room pilot."
                   : "Sign in and start the Brain to see Grid contacts and communities.", systemImage: "person.2")
                 .foregroundStyle(.secondary)
         }
@@ -47,6 +50,7 @@ private struct SocialLink: View {
     let place: String?
     let onRoomMap: Bool
     let pilotOnly: Bool
+    let preferencesOnly: Bool
     @EnvironmentObject private var app: AppModel
     @EnvironmentObject private var account: GridAccount
     @State private var civic = ""
@@ -57,7 +61,8 @@ private struct SocialLink: View {
         Group {
             if !civic.isEmpty {
                 SocialDirectory(session: session, civic: civic, grid: grid, place: place,
-                                scope: [session.did, grid, civic].joined(separator: "|"), onRoomMap: onRoomMap, pilotOnly: pilotOnly)
+                                scope: [session.did, grid, civic].joined(separator: "|"), onRoomMap: onRoomMap,
+                                pilotOnly: pilotOnly, preferencesOnly: preferencesOnly)
             } else if problem {
                 Text("Connect the Brain to your signed-in Grid.").foregroundStyle(.secondary)
             } else {
@@ -91,6 +96,7 @@ private struct SocialDirectory: View {
     let scope: String
     let onRoomMap: Bool
     let pilotOnly: Bool
+    let preferencesOnly: Bool
     @EnvironmentObject private var app: AppModel
     @EnvironmentObject private var account: GridAccount
     @AppStorage private var avatar: Int
@@ -117,7 +123,7 @@ private struct SocialDirectory: View {
     @State private var pilotRevision = 0
 
     init(session: MyNousService.Session, civic: String, grid: String, place: String?, scope: String,
-         onRoomMap: Bool, pilotOnly: Bool) {
+         onRoomMap: Bool, pilotOnly: Bool, preferencesOnly: Bool) {
         self.session = session
         self.civic = civic
         self.grid = grid
@@ -125,6 +131,7 @@ private struct SocialDirectory: View {
         self.scope = scope
         self.onRoomMap = onRoomMap
         self.pilotOnly = pilotOnly
+        self.preferencesOnly = preferencesOnly
         _avatar = AppStorage(wrappedValue: 0, "social.avatar." + scope)
         _saved = AppStorage(wrappedValue: Data(), "social.contacts." + scope)
     }
@@ -152,12 +159,20 @@ private struct SocialDirectory: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if pilotOnly {
+            if preferencesOnly {
+                socialPreferencesPanel
+            } else if pilotOnly {
+                pilotActivity
                 pilotControlPanel
             } else if onRoomMap, let place {
                 Text("Avatars in room " + place).font(.headline)
-                if place == RoomPilotSnapshot.room, let pilot, pilot.enabled || pilot.present(in: place) {
-                    pilotRoomPanel(place, snapshot: pilot)
+                if place == RoomPilotSnapshot.room {
+                    if let pilot {
+                        pilotRoomPanel(place, snapshot: pilot)
+                    } else {
+                        Text("Waiting for room pilot status from the linked Brain.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
                 } else {
                     roomPanel(place)
                 }
@@ -181,6 +196,7 @@ private struct SocialDirectory: View {
                     }
                 }
                 if let place, RoomSharing.valid(place) { roomPanel(place) }
+                if place == nil { pilotActivity }
             }
             if place != nil && !onRoomMap {
                 Text("Awake across the Grid").font(.caption).foregroundStyle(.secondary)
@@ -212,7 +228,7 @@ private struct SocialDirectory: View {
         .onDisappear { stopSharing() }
         .task(id: sharing.room) { await updateVisitors() }
         .task(id: place) {
-            guard pilotOnly || (onRoomMap && place == RoomPilotSnapshot.room) else { return }
+            guard place == nil || (onRoomMap && place == RoomPilotSnapshot.room) else { return }
             await updatePilot()
         }
         .onChange(of: pilot?.enabled) { _, enabled in
@@ -238,7 +254,7 @@ private struct SocialDirectory: View {
                         else { directory }
                     }
                 }
-                Text("Contact labels stay on this Mac. Your avatar is shared only when you opt in from a room.")
+                Text("Contact labels stay on this Mac. Set avatar sharing for the B-01-d1 pilot in Settings → Nous.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             .padding(22).frame(width: 590, height: 530)
@@ -273,9 +289,60 @@ private struct SocialDirectory: View {
         }
     }
 
+    @ViewBuilder private var socialPreferencesPanel: some View {
+        if let preferences = pilot?.socialPreferences {
+            VStack(alignment: .leading, spacing: 6) {
+                Toggle("Share my avatar", isOn: Binding(
+                    get: { preferences.shareAvatar },
+                    set: { value in
+                        changePilot(preferences.command(shareAvatar: value))
+                    }
+                ))
+                Toggle("Automatic friendship", isOn: Binding(
+                    get: { preferences.friendshipAutomatic },
+                    set: { value in
+                        changePilot(preferences.command(friendshipAutomatic: value))
+                    }
+                ))
+                Text("Automatic friendship follows your Nous’s autonomy. Contact cards are exchanged after both Nous agree.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            .disabled(pilotBusy || pilotLoadFailed)
+        } else if !pilotLoadFailed {
+            Text("Waiting for room social preferences from the linked Brain.").foregroundStyle(.secondary)
+        }
+        pilotFeedback
+    }
+
+    @ViewBuilder private var pilotActivity: some View {
+        if let pilot, !pilotLoadFailed {
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                if let activity = pilot.roomActivity(now: context.date) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Room activity").font(.headline)
+                        Text(activity)
+                        if let purpose = pilot.roomPurpose {
+                            LabeledContent("Purpose", value: purpose)
+                        }
+                        ForEach(pilot.currentRoomGreetings(now: context.date)) { friendship in
+                            if let status = friendship.greetingStatus {
+                                LabeledContent(status, value: contacts[friendship.peer] ?? "Nous " + friendship.peer.suffix(6))
+                            }
+                        }
+                    }
+                    .font(.callout)
+                }
+            }
+        }
+    }
+
     @ViewBuilder private var pilotControlPanel: some View {
         RoomPilotControls(snapshot: pilot, civic: civic, avatar: icon(civic), perform: changePilot,
                           busy: pilotBusy, friendshipsCurrent: !pilotLoadFailed)
+        pilotFeedback
+    }
+
+    @ViewBuilder private var pilotFeedback: some View {
         if !pilotProblem.isEmpty {
             Label(pilotProblem, systemImage: "exclamationmark.circle").font(.caption)
         } else if pilotLoadFailed {

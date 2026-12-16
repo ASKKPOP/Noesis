@@ -1,7 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
-    nextFriendState, parseFriendCommand, projectFriend, type Friendship,
+    nextFriendState, parseFriendCommand, projectFriend, roomGreetingDecision, type Friendship, type GreetingCommand, type RoomGreeting,
 } from '../../src/civic-presence/room-friends.js';
 
 const seed = Number(process.env.PBT_SEED ?? 181511);
@@ -87,4 +87,43 @@ describe('private room friendship', () => {
                 expect(parseFriendCommand({ action: 'offer', peer: 'did:civic:noesis:sophia\n' })).toBeNull();
             }), options);
     });
+});
+
+it('P-ROOMSOCIAL-10 accepts only the addressed live greeting and never replaces a current one', () => {
+    const event = fc.record({
+        actor: fc.constantFrom('lower', 'upper', 'outsider'),
+        act: fc.constantFrom('greet', 'ack_greeting'),
+        currentGreeting: fc.boolean(), currentFriend: fc.boolean(),
+        shared: fc.option(fc.integer({ min: 0, max: 4 }), { nil: null }),
+        friends: fc.boolean(),
+    });
+    fc.assert(fc.property(fc.array(event, { minLength: 1, maxLength: 40 }), history => {
+        let greeting: RoomGreeting | null = null;
+        let next = 0;
+        const row: Friendship = {
+            id: 'relation', version: 2, lower_did: 'lower', upper_did: 'upper',
+            offered_by_lower: true, state: 'friends', expires_at_ms: null,
+        };
+        for (const event of history) {
+            row.state = event.friends ? 'friends' : 'removed';
+            const target = { id: row.id, version: event.currentFriend ? 2 : 1 };
+            const command: GreetingCommand = event.act === 'greet' ? { action: event.act, ...target } : {
+                action: event.act, ...target,
+                greeting_id: event.currentGreeting ? (greeting?.id ?? 'missing') : 'stale',
+            };
+            const visit = event.shared === null ? null : String(event.shared);
+            const decision = roomGreetingDecision(row, greeting, event.actor, command, visit);
+            const allowed = event.actor !== 'outsider' && event.currentFriend && event.friends && visit !== null;
+            const current: boolean = greeting !== null && greeting.visitHash === visit;
+            if (!allowed) expect(decision).toBe('reject');
+            else if (event.act === 'greet') expect(decision).toBe(current ? 'keep' : 'offer');
+            else if (!current || !event.currentGreeting || greeting?.fromLower === (event.actor === 'lower')) {
+                expect(decision).toBe('reject');
+            } else expect(decision).toBe(greeting?.acknowledged ? 'keep' : 'acknowledge');
+            if (decision === 'offer') greeting = {
+                id: String(next++), visitHash: visit!, fromLower: event.actor === 'lower', acknowledged: false,
+            };
+            if (decision === 'acknowledge') greeting!.acknowledged = true;
+        }
+    }), options);
 });

@@ -2570,4 +2570,22 @@ export const MIGRATIONS: Migration[] = [
         `,
         down: 'DROP TABLE IF EXISTS room_pilot_friends',
     },
+    {
+        version: 118,
+        name: 'pilot_room_greeting_receipt',
+        up: `
+            ALTER TABLE room_pilot_friends
+                ADD COLUMN greeting_id CHAR(36) NULL,
+                ADD COLUMN greeting_receipt_hash CHAR(64) NULL,
+                ADD COLUMN greeting_by_lower BOOLEAN NULL,
+                ADD COLUMN greeting_ack BOOLEAN NOT NULL DEFAULT FALSE
+        `,
+        down: `
+            ALTER TABLE room_pilot_friends
+                DROP COLUMN greeting_id,
+                DROP COLUMN greeting_receipt_hash,
+                DROP COLUMN greeting_by_lower,
+                DROP COLUMN greeting_ack
+        `,
+    },
 ];

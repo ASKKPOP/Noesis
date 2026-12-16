@@ -28,7 +28,7 @@ struct RoomPilotSnapshot {
     var config: JSON { data["config"] }
     var enabled: Bool { config["enabled"] == .bool(true) }
     var paused: Bool { config["paused"] == .bool(true) }
-    var sharesOnArrival: Bool { config["share_avatar"] == .bool(true) }
+    var socialPreferences: RoomSocialPreferences? { RoomSocialPreferences(data["social_preferences"]) }
     var visit: JSON { data["visit"] }
     var works: [JSON] { data["work"]["works"].items.filter { row in
         row["room"] == .string(Self.room) && row["kind"] == .string("verify_room_arrivals")
@@ -36,6 +36,28 @@ struct RoomPilotSnapshot {
     var error: String { data["last_error"].text }
     var friendships: [RoomPilotFriendship] {
         data["friendships"].items.compactMap { RoomPilotFriendship($0, civic: civic) }
+    }
+
+    var roomPurpose: String? {
+        switch config["purpose"].text {
+        case "inspect_reference": return "Inspect the station reference"
+        case "verify_reference": return "Verify the station reference"
+        default: return nil
+        }
+    }
+
+    func roomActivity(now: Date) -> String? {
+        guard enabled else { return nil }
+        if present(in: Self.room, now: now) {
+            return paused ? "In B-01-d1 · Room autonomy paused" : "In B-01-d1 · Grid-confirmed arrival"
+        }
+        return paused ? "Target B-01-d1 · Paused before entry" : "Target B-01-d1 · Waiting for confirmed entry"
+    }
+
+    func currentRoomGreetings(now: Date) -> [RoomPilotFriendship] {
+        guard enabled else { return [] }
+        let peers = peerAvatars(in: Self.room, now: now)
+        return friendships.filter { $0.greetingStatus != nil && peers[$0.peer] != nil }
     }
 
     func present(in room: String, now: Date = Date()) -> Bool {
@@ -96,16 +118,23 @@ struct RoomPilotSnapshot {
     }
 }
 
-enum RoomPilotFriendshipRole: String {
-    case disabled, offer, accept
+struct RoomSocialPreferences: Equatable {
+    let shareAvatar: Bool
+    let friendshipAutomatic: Bool
 
-    func command(peer: String, civic: String) -> [String: String]? {
-        var command = ["action": "friendship", "friendship_role": rawValue]
-        if self != .disabled {
-            guard RoomPilotSnapshot.validPeer(peer), peer != civic else { return nil }
-            command["friendship_peer"] = peer
-        }
-        return command
+    init?(_ data: JSON) {
+        guard case .bool(let shareAvatar) = data["share_avatar"],
+              case .bool(let friendshipAutomatic) = data["friendship_automatic"] else { return nil }
+        self.shareAvatar = shareAvatar
+        self.friendshipAutomatic = friendshipAutomatic
+    }
+
+    func command(shareAvatar: Bool? = nil, friendshipAutomatic: Bool? = nil) -> [String: Any] {
+        [
+            "action": "social_preferences",
+            "share_avatar": shareAvatar ?? self.shareAvatar,
+            "friendship_automatic": friendshipAutomatic ?? self.friendshipAutomatic
+        ]
     }
 }
 
@@ -120,6 +149,7 @@ struct RoomPilotFriendship: Identifiable {
     let state: State
     let sent: Bool
     let contactGrid: String?
+    let greetingStatus: String?
 
     init?(_ row: JSON, civic: String) {
         guard case .string(let id) = row["id"], !id.isEmpty,
@@ -135,6 +165,22 @@ struct RoomPilotFriendship: Identifiable {
         let contact = row["contact"]
         self.contactGrid = state == .friends && contact["civic_did"] == .string(peer)
             && contact["grid"] == .string("genesis") ? "Genesis" : nil
+
+        let greeting = row["greeting"]
+        if self.contactGrid != nil, case .string(let greetingID) = greeting["id"], !greetingID.isEmpty {
+            switch (greeting["state"], greeting["direction"]) {
+            case (.string("acknowledged"), .string("sent")), (.string("acknowledged"), .string("received")):
+                self.greetingStatus = "Room greeting acknowledged"
+            case (.string("offered"), .string("sent")):
+                self.greetingStatus = "Room greeting sent"
+            case (.string("offered"), .string("received")):
+                self.greetingStatus = "Room greeting received"
+            default:
+                self.greetingStatus = nil
+            }
+        } else {
+            self.greetingStatus = nil
+        }
     }
 
     var status: String {
@@ -170,6 +216,7 @@ struct RoomPilotContactCard: View {
                 Label("Grid contact card", systemImage: "person.crop.rectangle")
                 Text(grid).textSelection(.enabled)
                 Text(friendship.maskedCivicAddress)
+                if let status = friendship.greetingStatus { Text(status).foregroundStyle(.secondary) }
                 DisclosureGroup("Show full Civic-DID") {
                     Text(friendship.peer).textSelection(.enabled)
                 }
@@ -187,11 +234,8 @@ struct RoomPilotControls: View {
     var busy: Bool
     var friendshipsCurrent: Bool
     @State private var purpose = "inspect_reference"
-    @State private var shareAvatar = false
     @State private var workRole = "disabled"
     @State private var peer = ""
-    @State private var friendshipRole: RoomPilotFriendshipRole = .disabled
-    @State private var friendshipPeer = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -212,43 +256,16 @@ struct RoomPilotControls: View {
         .onChange(of: snapshot?.config, initial: true) { _, config in
             guard let config, !config.isNull else { return }
             purpose = config["purpose"].text
-            shareAvatar = config["share_avatar"] == .bool(true)
             workRole = config["work_role"].text
             peer = config["peer"].text
-            friendshipRole = RoomPilotFriendshipRole(rawValue: config["friendship_role"].text) ?? .disabled
-            friendshipPeer = config["friendship_peer"].text
         }
     }
 
     @ViewBuilder private func friendshipControls(_ snapshot: RoomPilotSnapshot) -> some View {
         Divider()
         Text("Friendship in B-01-d1").font(.headline)
-        if snapshot.enabled {
-            Text("Choose one peer. Grid contact cards are exchanged after both Nous agree.")
-                .font(.caption).foregroundStyle(.secondary)
-            Picker("Friendship permission", selection: $friendshipRole) {
-                Text("Disabled").tag(RoomPilotFriendshipRole.disabled)
-                Text("Offer friendship").tag(RoomPilotFriendshipRole.offer)
-                Text("Accept a friendship offer").tag(RoomPilotFriendshipRole.accept)
-            }
-            if friendshipRole != .disabled {
-                TextField("Peer's Genesis Civic-DID", text: $friendshipPeer)
-                    .textFieldStyle(.roundedBorder)
-                let peers = snapshot.peerAvatars(in: RoomPilotSnapshot.room).keys.sorted()
-                if !peers.isEmpty {
-                    Menu("Choose from this room") {
-                        ForEach(peers, id: \.self) { id in
-                            Button(id) { friendshipPeer = id }
-                        }
-                    }
-                }
-            }
-            let command = friendshipRole.command(peer: friendshipPeer, civic: civic)
-            Button("Set friendship permission") {
-                if let command { perform(command) }
-            }
-            .disabled(command == nil)
-        }
+        Text("Manage automatic friendship in Settings → Nous.")
+            .font(.caption).foregroundStyle(.secondary)
         ForEach(friendshipsCurrent ? snapshot.friendships : []) { friendship in
             VStack(alignment: .leading, spacing: 3) {
                 Text(friendship.status)
@@ -280,9 +297,6 @@ struct RoomPilotControls: View {
                 Button(snapshot.paused ? "Resume" : "Pause") {
                     perform(["action": snapshot.paused ? "resume" : "pause"])
                 }
-                Button(snapshot.sharesOnArrival ? "Stop sharing" : "Share avatar") {
-                    perform(["action": "sharing", "share_avatar": !snapshot.sharesOnArrival, "avatar": avatar])
-                }
                 Button("Leave B-01-d1") { perform(["action": "leave"]) }
             }
         } else {
@@ -290,7 +304,6 @@ struct RoomPilotControls: View {
                 Text("Inspect the station reference").tag("inspect_reference")
                 Text("Verify the station reference").tag("verify_reference")
             }
-            Toggle("Share my avatar when Genesis confirms arrival", isOn: $shareAvatar)
             Text("The Brain can visit this room while it runs. Use the room map to observe its confirmed arrival.")
                 .font(.caption).foregroundStyle(.secondary)
             Divider()
@@ -298,7 +311,7 @@ struct RoomPilotControls: View {
             Button("Allow autonomous visit to B-01-d1") {
                 var command = workScope(action: "enable")
                 command["purpose"] = purpose
-                command["share_avatar"] = shareAvatar
+                command["share_avatar"] = snapshot.socialPreferences?.shareAvatar ?? false
                 command["avatar"] = avatar
                 perform(command)
             }

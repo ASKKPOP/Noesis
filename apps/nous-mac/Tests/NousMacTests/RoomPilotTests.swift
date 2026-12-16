@@ -20,6 +20,8 @@ final class RoomPilotTests: XCTestCase {
             let current = gen.int(2) == 0
             let sharing = gen.int(2) == 0
             let receipt = gen.int(2) == 0
+            let paused = gen.int(2) == 0
+            let purpose = ["inspect_reference", "verify_reference", "unknown"][gen.int(3)]
             let avatar = gen.int(10) - 1
             let anonymous = gen.int(5) - 1
             let countIsInteger = gen.int(2) == 0
@@ -30,7 +32,21 @@ final class RoomPilotTests: XCTestCase {
                 "data": .object([
                     "grid": .string(sameGrid ? grid : "https://other.example"),
                     "civic_did": .string(identityMatches ? civic : peer),
-                    "config": .object(["enabled": .bool(true)]),
+                    "config": .object([
+                        "enabled": .bool(true), "paused": .bool(paused), "purpose": .string(purpose)
+                    ]),
+                    "friendships": .array([
+                        .object([
+                            "id": .string("friend"), "version": .number(2),
+                            "peer": .string(peer), "direction": .string("received"),
+                            "state": .string("friends"),
+                            "contact": .object(["civic_did": .string(peer), "grid": .string("genesis")]),
+                            "greeting": .object([
+                                "id": .string("greeting"), "direction": .string("received"),
+                                "state": .string("acknowledged")
+                            ])
+                        ])
+                    ]),
                     "anonymous_peers": suppliedCount,
                     "visit": .object([
                         "room": .string(inRoom ? room : "B-04-d2"),
@@ -51,6 +67,16 @@ final class RoomPilotTests: XCTestCase {
                 let snapshot = try XCTUnwrap(snapshot)
                 XCTAssertEqual(snapshot.present(in: room, now: now), inRoom && current && receipt)
                 let visible = inRoom && current && receipt && sharing && (0..<8).contains(avatar)
+                let confirmed = inRoom && current && receipt
+                XCTAssertEqual(snapshot.roomActivity(now: now)?.hasPrefix("In B-01-d1"), confirmed)
+                XCTAssertEqual(snapshot.roomActivity(now: now)?.contains("Paused"),
+                               paused && !confirmed)
+                let purposes = [
+                    "inspect_reference": "Inspect the station reference",
+                    "verify_reference": "Verify the station reference"
+                ]
+                XCTAssertEqual(snapshot.roomPurpose, purposes[purpose])
+                XCTAssertEqual(snapshot.currentRoomGreetings(now: now).map(\.peer), visible ? [peer] : [])
                 XCTAssertEqual(snapshot.peerAvatars(in: room, now: now), visible ? [peer: avatar] : [:])
                 XCTAssertEqual(snapshot.peerAvatars(in: "B-04-d2", now: now), [:])
                 let pins = snapshot.floorAvatars(in: room, localIcon: 4, now: now)
@@ -99,39 +125,65 @@ final class RoomPilotTests: XCTestCase {
         ])), "Verified both arrival receipts")
     }
 
-    // P-ROOMSOCIAL-01/02. Local permission names one peer. Only an accepted
-    // relationship with the matching Genesis contact renders a card.
-    func testFriendshipPermissionAndContactScope() throws {
+    func testRoomSocialPreferencesUseOneScopedCommandWithoutPeerOrVisit() throws {
         let seed = UInt64(ProcessInfo.processInfo.environment["MAPB_SEED"] ?? "") ?? 20261215
         var gen = NousHomeTests.Gen(state: seed)
-        let roles: [RoomPilotFriendshipRole] = [.disabled, .offer, .accept]
+        print("Room social preference seed \(seed)")
+        XCTAssertNil(RoomSocialPreferences(.object(["share_avatar": .bool(false)])))
+        XCTAssertNil(RoomSocialPreferences(.object([
+            "share_avatar": .string("false"), "friendship_automatic": .bool(true)
+        ])))
+        for _ in 0..<1500 {
+            let sharing = gen.int(2) == 0
+            let automatic = gen.int(2) == 0
+            let updateSharing = gen.int(2) == 0
+            let snapshot = try XCTUnwrap(RoomPilotSnapshot(.object([
+                "status": .string("ready"),
+                "data": .object([
+                    "grid": .string(grid), "civic_did": .string(civic),
+                    "config": .null, "visit": .null,
+                    "social_preferences": .object([
+                        "share_avatar": .bool(sharing), "friendship_automatic": .bool(automatic)
+                    ])
+                ])
+            ]), grid: grid, civic: civic))
+            XCTAssertFalse(snapshot.enabled)
+            let settings = try XCTUnwrap(snapshot.socialPreferences)
+            let command = updateSharing ? settings.command(shareAvatar: !sharing)
+                : settings.command(friendshipAutomatic: !automatic)
+            XCTAssertEqual(Set(command.keys), ["action", "share_avatar", "friendship_automatic"])
+            XCTAssertEqual(command["action"] as? String, "social_preferences")
+            XCTAssertEqual(command["share_avatar"] as? Bool, updateSharing ? !sharing : sharing)
+            XCTAssertEqual(command["friendship_automatic"] as? Bool, updateSharing ? automatic : !automatic)
+        }
+    }
+
+    // P-ROOMSOCIAL-01/02. Only an accepted relationship with the matching Genesis contact renders a card.
+    func testFriendshipContactScope() throws {
+        let seed = UInt64(ProcessInfo.processInfo.environment["MAPB_SEED"] ?? "") ?? 20261215
+        var gen = NousHomeTests.Gen(state: seed)
         let states = ["offered", "friends", "declined", "withdrawn", "removed", "expired"]
         print("Room friendship scope seed \(seed)")
         for index in 0..<1500 {
             let peer = "did:civic:noesis:genesis:peer-\(index)"
-            let role = roles[gen.int(roles.count)]
-            let target = [peer, civic, "", peer + " "][gen.int(4)]
-            let command = role.command(peer: target, civic: civic)
-            if role == .disabled {
-                XCTAssertEqual(command, ["action": "friendship", "friendship_role": "disabled"])
-            } else if target == peer {
-                XCTAssertEqual(command, [
-                    "action": "friendship", "friendship_role": role.rawValue, "friendship_peer": peer
-                ])
-            } else {
-                XCTAssertNil(command)
-            }
-
             let state = states[gen.int(states.count)]
             let sent = gen.int(2) == 0
             let matchingContact = gen.int(2) == 0
             let matchingGrid = gen.int(2) == 0
+            let receiptID = gen.int(2) == 0 ? "greeting-\(index)" : ""
+            let greetingState = ["offered", "acknowledged", "unknown"][gen.int(3)]
+            let greetingDirection = ["sent", "received", "unknown"][gen.int(3)]
             let row = try XCTUnwrap(RoomPilotFriendship(.object([
                 "id": .string("friend-\(index)"),
                 "version": .number(Double(index + 1)),
                 "peer": .string(peer),
                 "state": .string(state),
                 "direction": .string(sent ? "sent" : "received"),
+                "greeting": .object([
+                    "id": .string(receiptID),
+                    "state": .string(greetingState),
+                    "direction": .string(greetingDirection)
+                ]),
                 "contact": .object([
                     "grid": .string(matchingGrid ? "genesis" : "other"),
                     "civic_did": .string(matchingContact ? peer : civic)
@@ -140,6 +192,13 @@ final class RoomPilotTests: XCTestCase {
             XCTAssertEqual(row.contactGrid, state == "friends" && matchingContact && matchingGrid ? "Genesis" : nil)
             XCTAssertEqual(row.maskedCivicAddress, "Civic-DID ending in …" + peer.suffix(6))
             XCTAssertFalse(row.maskedCivicAddress.contains(peer))
+            let statuses = [
+                "offered": ["sent": "Room greeting sent", "received": "Room greeting received"],
+                "acknowledged": ["sent": "Room greeting acknowledged", "received": "Room greeting acknowledged"]
+            ]
+            let greetingStatus = state == "friends" && matchingContact && matchingGrid && !receiptID.isEmpty
+                ? statuses[greetingState]?[greetingDirection] : nil
+            XCTAssertEqual(row.greetingStatus, greetingStatus)
             let cleanup = [
                 "offered": sent ? "withdraw_friendship" : "decline_friendship",
                 "friends": "remove_friendship"

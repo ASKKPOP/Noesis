@@ -136,6 +136,14 @@ final class SettingsCatalogTests: XCTestCase {
         }
     }
 
+    func testRoomSocialPreferencesAreDiscoverableInNousSettings() {
+        for query in ["Share my avatar", "Automatic friendship"] {
+            let found = SettingsCatalog.search(query, in: SettingsCatalog.sections)
+            XCTAssertEqual(found.map(\.id), [.nous])
+            XCTAssertEqual(found.flatMap(\.rows).map(\.id), [.roomSocial])
+        }
+    }
+
     func testGenesisMapDefaultAndSavedOverride() throws {
         let address = "https://noesiis.com/world/genesis"
         XCTAssertEqual(AppSettings().mapURL, address)

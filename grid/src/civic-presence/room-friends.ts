@@ -6,10 +6,14 @@ export const FRIEND_OFFER_MS = 15 * 60_000;
 export type FriendState = 'offered' | 'friends' | 'declined' | 'withdrawn' | 'removed';
 export type FriendAction = 'accept' | 'decline' | 'withdraw' | 'remove';
 export type FriendRole = 'proposer' | 'recipient' | 'outsider';
+export type GreetingCommand =
+    | { action: 'greet'; id: string; version: number }
+    | { action: 'ack_greeting'; id: string; version: number; greeting_id: string };
 export type FriendCommand =
     | { action: 'list' }
     | { action: 'offer'; peer: string }
-    | { action: FriendAction; id: string; version: number };
+    | { action: FriendAction; id: string; version: number }
+    | GreetingCommand;
 
 export type Friendship = {
     id: string;
@@ -25,6 +29,10 @@ export function parseFriendCommand(input: unknown): FriendCommand | null {
     if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
     const body = input as Record<string, unknown>;
     const size = Object.keys(body).length;
+    const { id, version } = body;
+    const target = typeof id === 'string' && UUID_RE.test(id)
+        && typeof version === 'number' && Number.isSafeInteger(version) && version > 0
+        ? { id, version } : null;
     switch (body.action) {
         case 'list':
             return size === 1 ? { action: 'list' } : null;
@@ -36,9 +44,11 @@ export function parseFriendCommand(input: unknown): FriendCommand | null {
         case 'decline':
         case 'withdraw':
         case 'remove':
-            return size === 3 && typeof body.id === 'string' && UUID_RE.test(body.id)
-                && typeof body.version === 'number' && Number.isSafeInteger(body.version) && body.version > 0
-                ? { action: body.action, id: body.id, version: body.version } : null;
+        case 'greet':
+            return size === 3 && target ? { action: body.action, ...target } : null;
+        case 'ack_greeting':
+            return size === 4 && target && typeof body.greeting_id === 'string' && UUID_RE.test(body.greeting_id)
+                ? { action: body.action, ...target, greeting_id: body.greeting_id } : null;
         default:
             return null;
     }
@@ -78,4 +88,27 @@ export function projectFriend(row: Friendship, caller: string, grid: string, now
         state,
         ...(state === 'friends' ? { contact: { civic_did: peer, grid } } : {}),
     };
+}
+
+export type RoomGreeting = {
+    id: string;
+    visitHash: string;
+    fromLower: boolean;
+    acknowledged: boolean;
+};
+
+// P-ROOMSOCIAL-10. The current mutual friendship and shared visit authorize
+// exactly one greeting. Only the opposite member may acknowledge the exact receipt.
+export function roomGreetingDecision(
+    friendship: Friendship, previous: RoomGreeting | null, caller: string,
+    command: GreetingCommand, visitHash: string | null,
+): 'offer' | 'acknowledge' | 'keep' | 'reject' {
+    if (friendRole(friendship, caller) === 'outsider' || friendship.state !== 'friends'
+        || friendship.id !== command.id || friendship.version !== command.version || !visitHash) return 'reject';
+    const current = previous?.visitHash === visitHash ? previous : null;
+    if (command.action === 'greet') return current ? 'keep' : 'offer';
+    if (!current || current.id !== command.greeting_id || current.fromLower === (caller === friendship.lower_did)) {
+        return 'reject';
+    }
+    return current.acknowledged ? 'keep' : 'acknowledge';
 }
