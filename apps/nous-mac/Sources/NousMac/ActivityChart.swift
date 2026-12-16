@@ -3,41 +3,78 @@ import SwiftUI
 
 struct ActivityChart: View {
     @EnvironmentObject private var app: AppModel
-    let day: ActivityDay
-    let current: String
+    let messages: [ChatMessage]
+    let memories: [JSON]
+    let current: ActivityStatus
     let balance: String
     let usage: JSON?
     let dues: [JSON]
     let source: String
+    @State private var window = ActivityDay.Window.day
     @State private var topic = ActivityDay.Topic.all
 
     var body: some View {
-        MyNousCard(title: "Nous Activity · Last 24 hours", action: "Open Works", open: { app.openDetail(.works) }) {
-            Label(current, systemImage: "waveform").lineLimit(2)
-            Chart(day.hours.indices, id: \.self) { hour in
-                AreaMark(x: .value("Hour", hour), y: .value("Records", day.hours[hour]))
+        MyNousCard(title: "Nous Activity", action: "Open Works", open: { app.openDetail(.works) }) {
+            Label {
+                if case .reply = current {
+                    TimelineView(.periodic(from: app.workingSince, by: WorkingWords.interval)) { context in
+                        let tick = Int(context.date.timeIntervalSince(app.workingSince) / WorkingWords.interval)
+                        let word = WorkingWords.word(app.workingWords, tick: tick)
+                        Text("Now · \(current.label(word: word))")
+                    }
+                } else {
+                    Text("Now · \(current.label(word: ""))")
+                }
+            } icon: {
+                Image(systemName: "waveform")
+            }.lineLimit(2)
+            Picker("Activity range", selection: $window) {
+                ForEach(ActivityDay.Window.allCases, id: \.self) { range in
+                    Text(range == .realtime ? "Real time · 1 min" : duration(range.rawValue)).tag(range)
+                }
+            }.pickerStyle(.segmented).labelsHidden()
+            TimelineView(.periodic(from: .now, by: window == .realtime ? 1 : 4)) { context in
+                history(ActivityDay(now: context.date, messages: messages, memories: memories, window: window))
+            }
+        }
+    }
+
+    private func duration(_ seconds: Int) -> String {
+        if seconds.isMultiple(of: 3600) { return "\(seconds / 3600) h" }
+        if seconds.isMultiple(of: 60) { return "\(seconds / 60) min" }
+        return "\(seconds) s"
+    }
+
+    private func history(_ day: ActivityDay) -> some View {
+        let end = Double(window.count)
+        return VStack(alignment: .leading, spacing: 13) {
+            Chart(day.hours.indices, id: \.self) { index in
+                let midpoint = Double(index) + 0.5
+                AreaMark(x: .value("Interval", midpoint), y: .value("Records", day.hours[index]))
                     .foregroundStyle(.teal.opacity(0.2))
-                LineMark(x: .value("Hour", hour), y: .value("Records", day.hours[hour]))
+                LineMark(x: .value("Interval", midpoint), y: .value("Records", day.hours[index]))
                     .foregroundStyle(.teal)
-                PointMark(x: .value("Hour", hour), y: .value("Records", day.hours[hour]))
+                PointMark(x: .value("Interval", midpoint), y: .value("Records", day.hours[index]))
                     .foregroundStyle(.teal).symbolSize(10)
             }
+            .chartXScale(domain: 0...end)
             .chartYScale(domain: 0...max(1, day.hours.max() ?? 0))
             .chartXAxis {
-                AxisMarks(values: [0, 5, 11, 17, 23]) { value in
+                AxisMarks(values: [0, end / 3, 2 * end / 3, end]) { value in
                     AxisGridLine()
                     AxisValueLabel {
-                        if let i = value.as(Int.self) {
-                            Text(i == 23 ? "Now" : i == 0 ? "24h ago" : "\(23 - i)h")
+                        if let i = value.as(Double.self) {
+                            let age = (window.count - Int(i)) * window.width
+                            Text(age == 0 ? "Now" : duration(age) + " ago")
                         }
                     }
                 }
             }
             .frame(height: 122)
-            Text("Hourly records · Saved chat replies + \(source). A reply can also create a memory.")
+            Text("Records per \(duration(window.width)) · Saved chat replies + \(source). A reply can also create a memory.")
                 .font(.caption).foregroundStyle(.secondary)
             HStack {
-                Text("24h chat text ≈ \(day.inputTokens) tokens in · \(day.outputTokens) out")
+                Text("\(duration(window.rawValue)) chat text ≈ \(day.inputTokens) tokens in · \(day.outputTokens) out")
                 Spacer()
                 Text("Grid balance · \(balance)")
             }.monospacedDigit()
@@ -57,7 +94,7 @@ struct ActivityChart: View {
                 DisclosureGroup("Civic dues · Funding public projects") {
                     Text("Each period, your Nous contributes to the Grid treasury. It can pay from its Grid balance in wei or use credits earned through public work.")
                         .fixedSize(horizontal: false, vertical: true)
-                    Text("p53 means Grid period 53. These periods are separate from the 24-hour chart and AI fees.")
+                    Text("p53 means Grid period 53. These periods are separate from the activity chart and AI fees.")
                         .font(.caption).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     ForEach(Array(dues.prefix(8).enumerated()), id: \.offset) { _, due in

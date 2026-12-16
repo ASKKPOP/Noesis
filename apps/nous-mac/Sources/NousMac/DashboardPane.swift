@@ -639,13 +639,10 @@ private extension DashboardPane {
         }
     }
 
-    private var currentActivity: String {
-        if app.waitingForReply {
-            if case .tool(let name, .running) = app.liveSteps.last?.kind { return "Running · " + name }
-            return app.stopping ? "Stopping reply…" : "Responding…"
-        }
-        guard brain.isRunning else { return "Brain stopped" }
-        return live?["active_goals"].items.first.map { "Current goal · " + $0.text } ?? "No active goal reported"
+    private var currentActivity: ActivityStatus {
+        ActivityStatus.resolve(running: brain.isRunning, replying: app.waitingForReply, stopping: app.stopping,
+                               step: app.liveSteps.last, goal: live?["active_goals"].items.first?.text.nilIfEmpty,
+                               available: state.problem == nil && live != nil)
     }
 
     var overview: some View {
@@ -659,8 +656,8 @@ private extension DashboardPane {
                            brainStatus: "Brain " + brainStatus.0.lowercased(), gridStatus: gridBadge.0,
                            brainColor: brainStatus.1, gridColor: gridBadge.1)
                 metrics
-                ActivityChart(day: ActivityDay(now: now, messages: app.messages,
-                                               memories: brain.isRunning ? memory.value?["memories"].items ?? [] : []),
+                ActivityChart(messages: app.messages,
+                              memories: brain.isRunning ? memory.value?["memories"].items ?? [] : [],
                               current: currentActivity,
                               balance: GridLifeText.balance(brain.isRunning ? grid.value?["account"]["balance_wei"].text : nil),
                               usage: brain.isRunning ? usage.value : nil,
