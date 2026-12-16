@@ -300,10 +300,18 @@ impl Brain {
             }
             mind.last_decision_tick = tick;
         }
+        // Publish the inbox reservation before tick returns. A slow reply owns this turn.
+        let conversation = self.autonomy.current(revision).then(|| self.conversation_due(tick)).flatten();
         let brain = self.clone();
         Some(tokio::spawn(async move {
-            if let Err(error) = brain.configured_work(tick, revision).await {
-                eprintln!("[Brain] autonomous task ledger: {error}");
+            let attempted = match conversation {
+                Some(link) => brain.conversation_cycle(tick, link, None, revision).await,
+                None => false,
+            };
+            if !attempted {
+                if let Err(error) = brain.configured_work(tick, revision).await {
+                    eprintln!("[Brain] autonomous task ledger: {error}");
+                }
             }
             brain.mind_step_inflight.store(false, Ordering::SeqCst);
         }))
@@ -324,14 +332,7 @@ impl Brain {
             }
         }
         let researched = self.poll_eia_research(revision).await;
-        if !self.idle_turn_available(revision, researched) {
-            return false;
-        }
-        if let Some(link) = self.conversation_due(tick) {
-            let attempted = self.conversation_cycle(tick, link, None, revision).await;
-            return self.idle_turn_available(revision, attempted);
-        }
-        true
+        self.idle_turn_available(revision, researched)
     }
 
     async fn configured_work(&self, tick: i64, revision: u64) -> rusqlite::Result<()> {

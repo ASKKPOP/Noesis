@@ -136,6 +136,18 @@ impl Brain {
     pub(crate) async fn start_mind(self: &Arc<Self>, tick: i64, due: MindDue) {
         if self.autonomy.configured() {
             let work = self.start_autonomous_research(tick).or_else(|| self.start_configured_work(tick));
+            // A previous turn may still be running. Keep checking the Portal inbox
+            // once per tick, but leave any waiting reply for a free turn.
+            let conversation = self.autonomy.started().and_then(|revision| {
+                if work.is_some() {
+                    return None;
+                }
+                let link = self.conversation_due(tick)?;
+                let brain = self.clone();
+                Some(tokio::spawn(async move {
+                    brain.conversation_cycle(tick, link, Some(false), revision).await;
+                }))
+            });
             let peer = self.start_configured_peer_work(tick);
             let inbox = self.autonomy.started().and_then(|revision| {
                 let link = self.inbox_due(tick)?;
@@ -149,7 +161,7 @@ impl Brain {
             });
             let mut background = self.background.lock().unwrap_or_else(|p| p.into_inner());
             background.retain(|handle| !handle.is_finished());
-            background.extend(work.into_iter().chain(peer).chain(reveal).chain(inbox));
+            background.extend(work.into_iter().chain(conversation).chain(peer).chain(reveal).chain(inbox));
             return;
         }
         let Some(revision) = self.autonomy.started() else { return };
