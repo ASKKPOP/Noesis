@@ -20,8 +20,7 @@ struct MapPanel: View {
                     Divider()
                     populationSection(s)
                     if s["passed"] == .bool(true), s["grid"].text.lowercased() == "genesis" {
-                        let inside = s["inside"].text
-                        PulseSocial(place: s["rooms"].items.contains { $0["id"] == .string(inside) } ? inside : "")
+                        PulseSocial(place: browser.avatarRoom ?? "")
                     }
                     if s["load"].text == "ok" {
                         Divider()
@@ -38,6 +37,10 @@ struct MapPanel: View {
                         }
                     }
                 } else if MapBridge.isGuide(browser.current) {
+                    if let room = browser.avatarRoom {
+                        PulseSocial(place: room)
+                        Divider()
+                    }
                     InspectorSection("Guide map") {
                         Text("Show your digital passport at Immigration. Choose City Hall or search for a room, then select Start navigation in the lower right. The guide previews the route across floors and wings. Directions to private homes end at the door.")
                             .font(.callout).fixedSize(horizontal: false, vertical: true)

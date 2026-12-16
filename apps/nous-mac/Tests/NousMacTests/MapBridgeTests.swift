@@ -8,6 +8,19 @@ final class MapBridgeTests: XCTestCase {
     let seed = UInt64(ProcessInfo.processInfo.environment["MAPB_SEED"] ?? "") ?? UInt64(Date().timeIntervalSince1970 * 1000)
     let runs = Int(ProcessInfo.processInfo.environment["MAPB_RUNS"] ?? "") ?? 1500
 
+    func testGuideRoomAcceptsOnlyValidRoomIDs() throws {
+        var gen = Gen(state: seed)
+        for i in 0..<runs {
+            let room = "B-\(i)-d\(gen.int(4) + 1)"
+            let candidate = gen.int(2) == 0 ? room : room + "/"
+            let encoded = try JSONSerialization.data(withJSONObject: ["v": 1, "guideRoom": candidate])
+            let state = try XCTUnwrap(MapBridge.state(String(decoding: encoded, as: UTF8.self)))
+            XCTAssertEqual(MapBridge.guideRoom(state), candidate == room ? room : nil)
+        }
+        let closed = try XCTUnwrap(MapBridge.state(#"{"v":1,"guideRoom":null}"#))
+        XCTAssertNil(MapBridge.guideRoom(closed))
+    }
+
     /// Text that tries to break out of a script: quotes, backslashes, a closing call, line separators, emoji.
     private func nasty(_ g: inout Gen) -> String {
         let parts = ["\"", "'", "\\", ")", "});alert(1);(", "</script>", "\u{2028}", "\u{2029}", "\n", "${x}", "`", "한글", "🙂", "a", "A-01-d1", " ", "\0"]

@@ -115,3 +115,34 @@ it('maps every published interior kind to the cutaway and keeps wall labels as t
     expect(roomCatalog.battery_bank[1]).toBe('iron');
     expect(roomCatalog.power_core[1]).toBe('bronze');
 });
+
+it('reports only the open, cleared and loaded parcel to the Desktop bridge', async () => {
+    const create = new Function('roomView', 'stationRoom', 'document', 'fetch', ui + '\nreturn stationPlans;');
+    const seed = Number(process.env.GUIDE_ROOM_SEED ?? 601);
+    let state = seed;
+    const choose = () => ((state = (Math.imul(state, 1664525) + 1013904223) >>> 0) >>> 16) & 1;
+    console.log('P-PULSE-05 guide inputs', { seed, cases: 1000 });
+    for (let test = 0; test < 1000; test++) {
+        const admitted = Boolean(choose()), planAvailable = Boolean(choose());
+        const hall = Boolean(choose()), home = Boolean(choose()), earlyClose = Boolean(choose());
+        const nodes = { plan: { open: false, showModal() { this.open = true; }, close() { this.open = false; } },
+            planContent: { textContent: '', replaceChildren() {} }, closePlan: {}, planName: { textContent: '' } };
+        const parcels: Array<string | null> = [];
+        const load = vi.fn();
+        const open = create(() => ({ load, dispose() {} }), () => planAvailable ? [] : null,
+            { hidden: false }, async () => ({ status: 200, json: async () => ({}) }));
+        const plans = open({
+            $: (id: keyof typeof nodes) => nodes[id], publication: { grid: 'genesis' },
+            guard: { check: async () => admitted, snapshot: () => ({ version: 1 }) },
+            pause() {}, reportRoom: (room: string | null) => parcels.push(room),
+        });
+        const id = hall ? 'civic-center' : `B-${test}-d1`;
+        const pending = plans.show({ id, kind: hall ? 'hall' : 'parcel', home, size: { length: 1, width: 1 } });
+        if (earlyClose) plans.close();
+        await pending;
+        if (admitted && planAvailable && !hall && !home && !earlyClose) expect(parcels.at(-1)).toBe(id);
+        else expect(parcels.filter(Boolean)).toEqual([]);
+        plans.close();
+        expect(parcels.at(-1)).toBeNull();
+    }
+});
