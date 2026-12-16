@@ -51,6 +51,21 @@
 </head>
 <body>
 <div class="wrap">
+<section id="autonomy-72h">
+  <h2>16 December 2026 UTC · Five-agent autonomy review</h2>
+  <p>Class C — no logic changed. Class A behavior examined at <code>d53a06a3</code>. The <a href="reports/nous-goal-autonomy-2026-12-11.html#autonomy-verification">72-hour audit</a> found background activity, zero new construction runs, zero scheduled research jobs at inspection and no completed Work Card among 25 that changed stages. The live EIA sample matched all 336 source hours twice. No new production jobs or transactions were initiated.</p>
+  <p>Each model ran twice. Counts are distinct states per run. Both Lean builds passed. Generated cases are per property or sequence, per seed. The first two rows describe the design simulator. The other rows are additional checks of existing components.</p>
+  <table><thead><tr><th>Property</th><th>TLC bounds and states</th><th>Lean theorem</th><th>Cases × seeds</th><th>Negative control or gap</th></tr></thead><tbody>
+    <tr><td>P-REPORTSIM-01/02</td><td>2 Grids × 2 cards, versions 0–4 · 404</td><td>progressRequiresExactReceipt, replayLeavesCardUnchanged</td><td>1,000 × 2 · 161201/161202</td><td>TLC, Lean and generated checks caught a missing Grid check. The smallest case used a one-space Grid and card ID at version zero.</td></tr>
+    <tr><td>P-CONTINUITYSIM-01/02</td><td>12 ticks, age 4, lease 2 · 741</td><td>stableEffectReplay, agedPendingWins</td><td>1,000 × 2 · 161201/161202</td><td>TLC and Lean caught duplicate effects. Generated checks distinguished the faulty pending-only worker. Four adverse scenarios failed as expected.</td></tr>
+    <tr><td>P-NAUTO-01/02/03</td><td>Limit 3 · 146. Plan size 5 · 11</td><td>successful_claim_cannot_be_repeated, committed_step_extends_prefix</td><td>1,000 × 2 · 62101/62102</td><td>Unresolved dispatch stalled unrelated writing for 81 ticks. Independent replay stalled for 256 ticks.</td></tr>
+    <tr><td>P-GRIDTICK-01…04</td><td>Ticks 0–3, one restart, cooldown 2 · 8,988</td><td>one_batch_per_tick</td><td>1,000 × 2 · 62101/62102</td><td>One missed batch at tick zero on 62102. Ten same-seed repeats passed. Cause unresolved.</td></tr>
+    <tr><td>P-CREWBUILT-01…03</td><td>5 parcels, 2 Nous · 2,651</td><td>reconcile_idempotent</td><td>10,000 × 2 · 12015/12016</td><td>A submitted contract remained built through 1,000 reads without an inspector verdict. The automatic settlement expectation failed.</td></tr>
+    <tr><td>P-GREV-02, P-NEIA-01/02</td><td>4 hours, 2 revisions · 896. 4 days, 3 grants, 3 revisions, 2 windows · 3,752. 3 boards, 2 origins, batch 2, epoch 2, 3 polls · 30,096</td><td>labeled_peaks, replay_cannot_commit, dispatch_current_policy</td><td>1,000 × 2 · Grid 54001/54002, Rust 62101/62102</td><td>Replay refused. A correctly shaped synthetic sample passed parsing. The isolated Python environment needed its declared search dependency for all 8 tool tests to pass.</td></tr>
+    <tr><td>P-WORK-01…09</td><td>3 Nous, 1 person, 1 outsider, 2 steps, 2 checks, 14 writes · 10,100,936</td><td>verifier_is_not_builder, done_is_complete</td><td>1,000 × 2 · 4152/4153</td><td>Unauthorized answers, self-checks and early delivery were refused. An arbitrary text destination survived a valid review.</td></tr>
+  </tbody></table>
+  <p>The model checks cover bounded rules. Three runs of the actual scheduled-task recovery harness failed four of six cases. No sustained live, self-initiated build, second scheduled research cycle or verified business delivery was demonstrated. No financial release certification, live model quality test or full accessibility certification was attempted.</p>
+</section>
 <section>
   <h2>15 December 2026 · Room routing overlap regression</h2>
   <p>Class B. The independent polygon check now measures area from a clipped vertex and scales its tolerance by perimeter. Seed 1444595394 reproduced a rotated partition clipping the second cell of a seven-cell floor. The regression also checks exact edge contact.</p>
