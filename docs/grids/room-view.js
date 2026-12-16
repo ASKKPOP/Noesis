@@ -1,3 +1,45 @@
+let currentRoomPresence;
+if (typeof window !== 'undefined') {
+  window.NoesisRoomView = {
+    setPresence(room, markers) { currentRoomPresence?.(room, markers); },
+  };
+}
+
+// P-FLOORAV-01: only the currently displayed room can replace its floor markers.
+function floorPresence(room, incomingRoom, markers) {
+  if (room !== incomingRoom || !Array.isArray(markers)) return null;
+  let hasLocal = false;
+  const valid = markers.filter(marker => {
+    if (!marker || typeof marker.label !== 'string' || !marker.label.trim() || marker.label.length > 64
+        || !Number.isInteger(marker.icon) || marker.icon < -1 || marker.icon > 7
+        || typeof marker.self !== 'boolean') return false;
+    if (marker.self) {
+      if (hasLocal) return false;
+      hasLocal=true;
+    }
+    return true;
+  });
+  return hasLocal ? valid : [];
+}
+
+// Peer positions are room-level presence. Lay out the pins near the entry on
+// the projected floor and keep the local marker at its own preview position.
+function floorPresencePoints(markers, local, entry, center) {
+  let slot = 0;
+  const direction = center[0] >= entry[0] ? 1 : -1;
+  const depth = center[1] >= entry[1] ? 1 : -1;
+  return markers.map(marker => {
+    if (marker.self) return local;
+    let point;
+    do {
+      const column = slot % 4 + 1;
+      const row = Math.floor(slot++ / 4);
+      point = [entry[0] + direction * column * 54, entry[1] + depth * row * 48];
+    } while (Math.abs(point[0] - local[0]) < 48 && Math.abs(point[1] - local[1]) < 44);
+    return point;
+  });
+}
+
 // The map and the cutaway share one floor, one route and one preview position.
 // Only the current room survives the response. The owner aborts every listener on exit.
 function roomView({$,el,room,layout,select,guard,signal}) {
@@ -76,7 +118,14 @@ function roomView({$,el,room,layout,select,guard,signal}) {
   }
   listen($('allSearch'),'input',directory);
 
-  let floor,here,route,dest,scene,frame,previous=0,landmarks=[];
+  let floor,here,route,dest,scene,frame,previous=0,landmarks=[],presence=[];
+  const updatePresence = (incomingRoom, markers) => {
+    const next=floorPresence(room.id,incomingRoom,markers);
+    if (next===null || signal.aborted) return;
+    presence=next;
+    scene?.setPresence(presence, floor?.start);
+  };
+  currentRoomPresence=updatePresence;
   let walk=roomWalk(null,{type:'clear'});
   const speed=1.3;
   function status() {
@@ -191,10 +240,12 @@ function roomView({$,el,room,layout,select,guard,signal}) {
       nearby();
     }
     scene=roomScene({$,L,W,fixtures,finish,landmarks,listen,click,pressed,choose,redraw});
+    scene.setPresence(presence, floor?.start);
     fit();
     if (!outlineReason && !here) text('planContent','No walkable floor is available.');
   }
   function dispose() {
+    if (currentRoomPresence===updatePresence) currentRoomPresence=null;
     cancelAnimationFrame(frame);
     scene?.dispose();
     scene=floor=route=here=dest=null;
@@ -265,6 +316,9 @@ function roomFixtures(items,finish) {
 
 function roomScene({$,L,W,fixtures,finish,landmarks,listen,click,pressed,choose,redraw}) {
   const canvas=$('roomCanvas'), mini=$('floorMini'), layer=document.createElement('canvas');
+  const avatarLayer=$('roomAvatars');
+  const avatarColors=['#1264cf','#3153b7','#1c7259','#2f6893','#934d19','#7545a5','#8c3c6f','#1c6481'];
+  let avatarNodes=[], avatarMarkers=[], arrival;
   const ctx=canvas.getContext('2d'), small=mini.getContext('2d'), art=layer.getContext('2d');
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const cos=Math.sqrt(3)/2;
@@ -473,13 +527,39 @@ function roomScene({$,L,W,fixtures,finish,landmarks,listen,click,pressed,choose,
     for (const p of sorted) if (!['lamp','mark','ring','line','platform'].includes(p.shape)) drawObject(p);
     redraw();
   }
-  function markers(here,end,dest) {
+  function setPresence(markers, entry) {
+    avatarMarkers=markers; arrival=entry;
+    avatarNodes=entry ? markers.map(marker=>{
+      const node=document.createElement('div');
+      node.className='room-avatar-pin'+(marker.self?' is-local':'');
+      node.style.setProperty('--portrait',marker.icon===-1?'#4d5b70':avatarColors[marker.icon]);
+      node.textContent=marker.label;
+      node.title=marker.self ? 'Your Nous' : 'Room presence near the entry';
+      return node;
+    }) : [];
+    avatarLayer.replaceChildren(...avatarNodes);
+    if (latest) draw(...latest);
+  }
+  function positionPresence(here) {
+    if (!here || !arrival || !avatarNodes.length) return [];
+    const points=floorPresencePoints(avatarMarkers,project(here.x,here.z),
+      project(arrival.x,arrival.z),project(0,0));
+    for (let i=0;i<points.length;i++) {
+      const [x,y]=points[i];
+      avatarNodes[i].style.left=x+'px';
+      avatarNodes[i].style.top=y+'px';
+    }
+    return points;
+  }
+  function markers(here,end,dest,avatars) {
     const occupied=[], seen=new Set();
     const rect=(x,y,w,h)=>({x:x-w/2,y:y-h/2,w,h});
     const fits=b=>b.x>4 && b.y>40 && b.x+b.w<width-4 && b.y+b.h<height-42 &&
       !occupied.some(a=>b.x<a.x+a.w+4 && b.x+b.w>a.x-4 && b.y<a.y+a.h+4 && b.y+b.h>a.y-4);
     hit=[];
-    if (here) occupied.push(rect(...project(here.x,here.z),32,32));
+    if (avatars.length) {
+      for (const [x,y] of avatars) occupied.push(rect(x,y-12,62,54));
+    } else if (here) occupied.push(rect(...project(here.x,here.z),32,32));
     if (end) {
       const [x,y]=project(end.x,end.z);
       occupied.push(rect(x,y-18,32,40));
@@ -552,7 +632,7 @@ function roomScene({$,L,W,fixtures,finish,landmarks,listen,click,pressed,choose,
       ctx.setLineDash([4,10]); ctx.lineDashOffset=-performance.now()/75;
       path(ctx,route,null,'#fff2cf',2); ctx.setLineDash([]);
     }
-    markers(here,end,dest);
+    markers(here,end,dest,positionPresence(here));
     if (end) {
       const [x,y]=project(end.x,end.z);
       const gold=ctx.createLinearGradient(x,y-38,x,y);
@@ -563,7 +643,7 @@ function roomScene({$,L,W,fixtures,finish,landmarks,listen,click,pressed,choose,
       ctx.fillStyle=gold; ctx.fill(); ctx.strokeStyle='#8c450e'; ctx.lineWidth=1.6; ctx.stroke();
       ctx.restore(); disk(ctx,x,y-23,7,'#8d470e','#fff5ce',2);
     }
-    if (here) {
+    if (here && !avatarMarkers.some(marker=>marker.self)) {
       const [x,y]=route[0];
       const r=reduced.matches?20:21+4*Math.sin(performance.now()/365);
       disk(ctx,x,y,r,'#176bff27','#3487ff72');
@@ -636,8 +716,9 @@ function roomScene({$,L,W,fixtures,finish,landmarks,listen,click,pressed,choose,
   const observer=new ResizeObserver(resize);
   observer.observe(canvas); observer.observe(mini);
   if (!reduced.matches) pulse=setInterval(()=>{ if (latest && performance.now()-dirtyTime>75) draw(...latest); },90);
-  return {fit,draw,dispose() {
+  return {fit,draw,setPresence,dispose() {
     observer.disconnect(); clearInterval(pulse);
+    avatarLayer.replaceChildren();
     for (const c of [canvas,layer,mini]) c.width=c.height=0;
     latest=null; hit=[];
   }};

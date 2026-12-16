@@ -24,9 +24,14 @@ export type Lease = {
     avatar: number;
 };
 type Receipt = Pick<Lease, 'receipt_id' | 'lease_epoch'>;
+type Occupant = Pick<Lease, 'civic_did' | 'avatar' | 'expires_at_ms'> & {
+    existence_did: string;
+    sharing_active: boolean | number;
+};
 type VisitResult = {
     visit: (Pick<Lease, 'receipt_id' | 'lease_epoch' | 'expires_at_ms' | 'sharing_active'> & { room: string }) | null;
     visitors: Array<{ civic_did: string; avatar: number }>;
+    anonymous_peers: number;
     action_receipt?: Receipt;
 };
 
@@ -152,26 +157,35 @@ async function readVisit(
     conn: PoolConnection, services: GridServices, lease: Lease | null, receipt?: Receipt,
 ): Promise<VisitResult> {
     const now = Date.now();
-    const result: VisitResult = { visit: null, visitors: [] };
+    const result: VisitResult = { visit: null, visitors: [], anonymous_peers: 0 };
     if (receipt) result.action_receipt = receipt;
     if (!live(services, lease, now)) return result;
     result.visit = {
         room: PILOT_ROOM, receipt_id: lease.receipt_id, lease_epoch: lease.lease_epoch,
         expires_at_ms: lease.expires_at_ms, sharing_active: lease.sharing_active,
     };
-    if (!lease.sharing_active) return result;
-    const [rows] = await conn.execute<RowDataPacket[]>(
-        `SELECT r.civic_did, r.avatar, r.expires_at_ms, c.existence_did FROM pilot_room_visits r
+    const [rows] = await conn.execute<(RowDataPacket & Occupant)[]>(
+        `SELECT r.civic_did, r.avatar, r.expires_at_ms, r.sharing_active, c.existence_did FROM pilot_room_visits r
          JOIN civic_did_registry c ON c.grid_name = r.grid_name AND c.civic_did = r.civic_did
-         WHERE r.grid_name = ? AND r.civic_did <> ? AND r.sharing_active = 1 AND r.expires_at_ms > ?
+         WHERE r.grid_name = ? AND r.civic_did <> ? AND r.expires_at_ms > ?
              AND c.status = 'active' AND c.frozen = 0 ORDER BY r.civic_did`,
         [services.gridName, lease.civic_did, now],
     );
-    if (!live(services, lease, Date.now())) return { ...result, visit: null };
-    result.visitors = rows
-        .filter(row => row.expires_at_ms > Date.now() && NOUS_ACTOR_DID_RE.test(row.existence_did) && admittedToPilot(services, row.civic_did))
-        .map(row => ({ civic_did: row.civic_did, avatar: row.avatar }));
-    return result;
+    const checkedAt = Date.now();
+    if (!live(services, lease, checkedAt)) return { ...result, visit: null };
+    const occupants = rows.filter(row => admittedToPilot(services, row.civic_did));
+    return { ...result, ...projectRoomOccupants(occupants, lease, checkedAt) };
+}
+
+// P-FLOORAV-01. A private co-occupant contributes one pin without revealing its identity.
+export function projectRoomOccupants(rows: Occupant[], viewer: Lease, now: number) {
+    const occupants = rows.filter(row => row.civic_did !== viewer.civic_did
+        && row.expires_at_ms > now && NOUS_ACTOR_DID_RE.test(row.existence_did));
+    const visitors = viewer.sharing_active
+        ? occupants.filter(row => Number(row.sharing_active) === 1)
+            .map(row => ({ civic_did: row.civic_did, avatar: row.avatar }))
+        : [];
+    return { visitors, anonymous_peers: occupants.length - visitors.length };
 }
 
 type VisitError = { status: 403 | 409; error: string };

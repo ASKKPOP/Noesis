@@ -21,6 +21,11 @@ enum MapBridge {
         return path == "/grids/map" || path == "/grids/map.html"
     }
 
+    static func acceptsFloorAvatars(page: URL?, room: String) -> Bool {
+        guard room == RoomPilotSnapshot.room, let page, isGuide(page) else { return false }
+        return page.scheme == "https" && page.host == "noesiis.com" && (page.port == nil || page.port == 443)
+    }
+
     /// The handler name the page posts to (`window.webkit.messageHandlers.nous`).
     static let handler = "nous"
 

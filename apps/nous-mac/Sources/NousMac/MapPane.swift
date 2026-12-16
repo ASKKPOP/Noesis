@@ -57,14 +57,15 @@ struct MapPane: View {
                 HStack(spacing: 0) {
                     WebView(web: browser.web)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .overlay(alignment: .topLeading) {
+                        .overlay(alignment: browser.avatarRoom == RoomPilotSnapshot.room ? .bottomLeading : .topLeading) {
                             if MapBridge.isGuide(browser.current), let room = browser.avatarRoom {
                                 PulseSocial(place: room, onRoomMap: true)
                                     .padding(12)
                                     .frame(width: 264, alignment: .leading)
                                     .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
                                     .padding(.leading, 16)
-                                    .padding(.top, 88)
+                                    .padding(.top, room == RoomPilotSnapshot.room ? 0 : 88)
+                                    .padding(.bottom, room == RoomPilotSnapshot.room ? 64 : 0)
                             }
                         }
                     if panelShown {
@@ -137,6 +138,21 @@ final class MapBrowser: NSObject, ObservableObject, WKNavigationDelegate {
         } else {
             panel = state
         }
+    }
+
+    func showFloorAvatars(_ markers: [RoomFloorAvatar], in room: String) {
+        guard MapBridge.acceptsFloorAvatars(page: web.url, room: room),
+              markers.isEmpty || (!loading && guideRoom == room) else { return }
+        web.callAsyncJavaScript(
+            """
+            if (window.location.origin === "https://noesiis.com" &&
+                ["/grids/map", "/grids/map.html"].includes(window.location.pathname)) {
+              window.NoesisRoomView?.setPresence(room, markers);
+            }
+            """,
+            arguments: ["room": room, "markers": markers.map(\.object)],
+            in: nil, in: .page, completionHandler: nil
+        )
     }
 
     func open(_ url: URL) {

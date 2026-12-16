@@ -191,6 +191,23 @@ private struct SocialDirectory: View {
                 }
             }
         }
+        .background {
+            if onRoomMap, place == RoomPilotSnapshot.room {
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    let room = RoomPilotSnapshot.room
+                    let markers = pilotLoadFailed ? [] :
+                        (pilot?.floorAvatars(in: room, localIcon: icon(civic), now: context.date) ?? [])
+                    Color.clear
+                        .onChange(of: markers, initial: true) { _, avatars in
+                            app.map.showFloorAvatars(avatars, in: room)
+                        }
+                        .onChange(of: app.map.loading) { _, loading in
+                            if !loading { app.map.showFloorAvatars(markers, in: room) }
+                        }
+                        .onDisappear { app.map.showFloorAvatars([], in: room) }
+                }.allowsHitTesting(false).accessibilityHidden(true)
+            }
+        }
         .onChange(of: place) { stopSharing() }
         .onDisappear { stopSharing() }
         .task(id: sharing.room) { await updateVisitors() }

@@ -103,10 +103,10 @@ svg text{pointer-events:none;user-select:none}
 </style>
 <script src="/grids/navigation-core.js?v=20261214"></script>
 <script src="/grids/navigation-access.js?v=20261215"></script>
-<link rel="stylesheet" href="/grids/room-view.css?v=20261215d">
+<link rel="stylesheet" href="/grids/room-view.css?v=20261215-presence">
 <script src="/grids/room-routing.js?v=20261214b"></script>
 <script src="/grids/room-playback.js?v=20261214b"></script>
-<script src="/grids/room-view.js?v=20261215"></script>
+<script src="/grids/room-view.js?v=20261215-presence"></script>
 <script src="/grids/navigation-ui.js?v=20261215b"></script>
 </head>
 <body>
@@ -157,6 +157,7 @@ svg text{pointer-events:none;user-select:none}
 <dialog id="plan" aria-labelledby="planName">
   <div id="roomStage">
     <canvas id="roomCanvas" tabindex="0" aria-label="Room plan. Select a landmark or a floor point to preview a walk."></canvas>
+    <div id="roomAvatars" role="group" aria-label="Nous present on this floor"></div>
     <header id="roomHeader">
       <button type="button" id="closePlan" aria-label="Back to station map">← &nbsp; Station map</button>
       <div><div class="eyebrow" id="roomAddress"></div><h2 id="planName"></h2><div id="roomHint"></div></div>
