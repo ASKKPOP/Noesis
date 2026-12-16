@@ -14,6 +14,8 @@ const ROOM: &str = "B-01-d1";
 const PILOT_WORK_KIND: &str = "verify_room_arrivals";
 const VISIT_PATH: &str = "/api/v1/civic/room-visit";
 const WORK_PATH: &str = "/api/v1/civic/room-work";
+const FRIENDS_PATH: &str = "/api/v1/civic/room-friends";
+const CONTACT_GRID: &str = "genesis";
 const POLL: Duration = Duration::from_secs(5);
 const RENEW_BELOW_MS: u64 = 40_000;
 
@@ -33,6 +35,15 @@ enum WorkRole {
     Accept,
 }
 
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+enum FriendshipRole {
+    #[default]
+    Disabled,
+    Offer,
+    Accept,
+}
+
 #[derive(Clone, Debug, Deserialize, Serialize)]
 struct Config {
     enabled: bool,
@@ -42,6 +53,9 @@ struct Config {
     avatar: u8,
     work_role: WorkRole,
     peer: Option<String>,
+    #[serde(default)]
+    friendship_role: FriendshipRole,
+    friendship_peer: Option<String>,
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -87,6 +101,22 @@ enum Control {
     Work {
         work_role: WorkRole,
         peer: Option<String>,
+    },
+    Friendship {
+        friendship_role: FriendshipRole,
+        friendship_peer: Option<String>,
+    },
+    RemoveFriendship {
+        id: String,
+        version: u64,
+    },
+    DeclineFriendship {
+        id: String,
+        version: u64,
+    },
+    WithdrawFriendship {
+        id: String,
+        version: u64,
     },
 }
 
@@ -159,6 +189,56 @@ struct WorkStatus {
     works: Vec<Work>,
 }
 
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+enum FriendshipState {
+    Offered,
+    Friends,
+    Declined,
+    Withdrawn,
+    Removed,
+    Expired,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+struct ContactCard {
+    civic_did: String,
+    grid: String,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+struct Friendship {
+    id: String,
+    version: u64,
+    peer: String,
+    state: FriendshipState,
+    direction: Direction,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    contact: Option<ContactCard>,
+}
+
+#[derive(Default, Deserialize)]
+struct Friendships {
+    friendships: Vec<Friendship>,
+}
+
+impl Friendships {
+    // P-ROOMSOCIAL-01/02. Display only a peer's Grid card, and only after mutual consent.
+    fn sanitize(mut self, did: &str) -> Vec<Friendship> {
+        self.friendships.retain_mut(|friendship| {
+            if friendship.state != FriendshipState::Friends
+                || friendship.contact.as_ref().is_some_and(|card| {
+                    card.civic_did != friendship.peer || card.grid != CONTACT_GRID
+                })
+            {
+                friendship.contact = None;
+            }
+            friendship.peer != did && civic_did(&friendship.peer)
+        });
+        self.friendships
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct Runtime {
     last_poll: Option<Instant>,
@@ -166,6 +246,7 @@ pub(crate) struct Runtime {
     visit: Option<Visit>,
     visitors: Vec<Visitor>,
     work: Option<WorkStatus>,
+    friendships: Vec<Friendship>,
     last_error: Option<&'static str>,
 }
 
@@ -239,6 +320,8 @@ impl Pilot {
                 self.config.share_avatar = false;
                 self.config.work_role = WorkRole::Disabled;
                 self.config.peer = None;
+                self.config.friendship_role = FriendshipRole::Disabled;
+                self.config.friendship_peer = None;
             }
             Control::Sharing {
                 share_avatar,
@@ -268,8 +351,38 @@ impl Pilot {
                 self.config.peer = Some(peer);
             }
             Control::Work { .. } => return None,
+            Control::Friendship {
+                friendship_role: FriendshipRole::Disabled,
+                ..
+            } => {
+                self.config.friendship_role = FriendshipRole::Disabled;
+                self.config.friendship_peer = None;
+            }
+            Control::Friendship {
+                friendship_role,
+                friendship_peer: Some(peer),
+            } if self.config.enabled && civic_did(&peer) && peer != self.civic_did => {
+                self.config.friendship_role = friendship_role;
+                self.config.friendship_peer = Some(peer);
+            }
+            Control::Friendship { .. }
+            | Control::RemoveFriendship { .. }
+            | Control::DeclineFriendship { .. }
+            | Control::WithdrawFriendship { .. } => return None,
         }
         Some(())
+    }
+}
+
+impl Control {
+    fn friendship_command(&self) -> Option<Value> {
+        let (action, id, version) = match self {
+            Self::RemoveFriendship { id, version } => ("remove", id, version),
+            Self::DeclineFriendship { id, version } => ("decline", id, version),
+            Self::WithdrawFriendship { id, version } => ("withdraw", id, version),
+            _ => return None,
+        };
+        Some(json!({"action":action,"id":id,"version":version}))
     }
 }
 
@@ -303,9 +416,8 @@ fn work_action(config: &Config, list: &WorkStatus, visitors: &[Visitor]) -> Opti
     if !visitors.iter().any(|visitor| &visitor.civic_did == peer) {
         return None;
     }
-    let matches_scope = |work: &&Work| {
-        work.room == ROOM && work.kind == PILOT_WORK_KIND && &work.peer == peer
-    };
+    let matches_scope =
+        |work: &&Work| work.room == ROOM && work.kind == PILOT_WORK_KIND && &work.peer == peer;
     match config.work_role {
         WorkRole::Disabled => None,
         WorkRole::Offer => {
@@ -328,6 +440,29 @@ fn work_action(config: &Config, list: &WorkStatus, visitors: &[Visitor]) -> Opti
             .filter(matches_scope)
             .find(|w| w.direction == Direction::Received && w.state == WorkState::Offered)
             .map(|w| json!({"action":"accept","id":w.id,"version":w.version})),
+    }
+}
+
+// P-ROOMSOCIAL-01. Only an exact, independently granted peer in the room can
+// receive or accept a standing friendship offer. Terminal history blocks re-offers.
+fn friendship_action(config: &Config, list: &[Friendship], visitors: &[Visitor]) -> Option<Value> {
+    let peer = config.friendship_peer.as_ref()?;
+    if !visitors.iter().any(|visitor| &visitor.civic_did == peer) {
+        return None;
+    }
+    let mut matches = list.iter().filter(|friendship| &friendship.peer == peer);
+    match config.friendship_role {
+        FriendshipRole::Offer if matches.next().is_none() => {
+            Some(json!({"action":"offer","peer":peer}))
+        }
+        FriendshipRole::Accept => {
+            let entry = matches.next()?;
+            (matches.next().is_none()
+                && entry.direction == Direction::Received
+                && entry.state == FriendshipState::Offered)
+                .then(|| json!({"action":"accept","id":entry.id,"version":entry.version}))
+        }
+        _ => None,
     }
 }
 
@@ -377,74 +512,93 @@ impl Brain {
             if !command.identity.matches(&grid, &did) || self.db.is_none() {
                 return json!({"status":"rejected"});
             }
-            match command.action {
-                Control::Enable {
-                    purpose,
-                    share_avatar,
-                    avatar,
-                    work_role,
-                    peer,
-                } => {
-                    if avatar > 7 || !self.autonomy.configured() {
-                        return json!({"status":"rejected"});
+            if let Some(action) = command.action.friendship_command() {
+                let Some(pilot) = pilot.as_ref() else {
+                    return json!({"status":"rejected"});
+                };
+                match self
+                    .pilot_post::<Friendships>(pilot, FRIENDS_PATH, action)
+                    .await
+                {
+                    Ok(list) => runtime.friendships = list.sanitize(&did),
+                    Err(error) => {
+                        runtime.friendships.clear();
+                        runtime.last_poll = None;
+                        return json!({"status":"unavailable","reason":error});
                     }
-                    if !pilot.as_ref().is_some_and(|pilot| pilot.config.enabled) {
-                        let Ok(action_key) = new_action_key() else {
-                            return json!({"status":"unavailable"});
-                        };
-                        let mut proposed = Pilot {
-                            grid: grid.clone(),
-                            civic_did: did.clone(),
-                            action_key,
-                            config: Config {
-                                enabled: true,
-                                paused: false,
-                                purpose,
-                                share_avatar,
-                                avatar,
-                                work_role: WorkRole::Disabled,
-                                peer: None,
-                            },
-                        };
-                        if proposed
-                            .control(Control::Work { work_role, peer })
+                }
+            } else {
+                match command.action {
+                    Control::Enable {
+                        purpose,
+                        share_avatar,
+                        avatar,
+                        work_role,
+                        peer,
+                    } => {
+                        if avatar > 7 || !self.autonomy.configured() {
+                            return json!({"status":"rejected"});
+                        }
+                        if !pilot.as_ref().is_some_and(|pilot| pilot.config.enabled) {
+                            let Ok(action_key) = new_action_key() else {
+                                return json!({"status":"unavailable"});
+                            };
+                            let mut proposed = Pilot {
+                                grid: grid.clone(),
+                                civic_did: did.clone(),
+                                action_key,
+                                config: Config {
+                                    enabled: true,
+                                    paused: false,
+                                    purpose,
+                                    share_avatar,
+                                    avatar,
+                                    work_role: WorkRole::Disabled,
+                                    peer: None,
+                                    friendship_role: FriendshipRole::Disabled,
+                                    friendship_peer: None,
+                                },
+                            };
+                            if proposed
+                                .control(Control::Work { work_role, peer })
+                                .is_none()
+                            {
+                                return json!({"status":"rejected"});
+                            }
+                            pilot = Some(proposed);
+                            runtime.visit = None;
+                            runtime.visitors.clear();
+                            runtime.work = None;
+                        }
+                    }
+                    action => {
+                        if pilot
+                            .as_mut()
+                            .and_then(|pilot| pilot.control(action))
                             .is_none()
                         {
                             return json!({"status":"rejected"});
                         }
-                        pilot = Some(proposed);
-                        runtime.visit = None;
-                        runtime.visitors.clear();
-                        runtime.work = None;
                     }
                 }
-                action => {
-                    if pilot
-                        .as_mut()
-                        .and_then(|pilot| pilot.control(action))
-                        .is_none()
-                    {
-                        return json!({"status":"rejected"});
+                let Some(pilot) = pilot.as_ref() else {
+                    return json!({"status":"rejected"});
+                };
+                if save_pilot(&self.lock_ledger(), pilot).is_err() {
+                    return json!({"status":"unavailable"});
+                }
+                // A stop request hides stale locally cached sharing immediately.
+                if !pilot.config.share_avatar {
+                    runtime.visitors.clear();
+                    if let Some(visit) = &mut runtime.visit {
+                        visit.sharing_active = false;
                     }
                 }
-            }
-            let Some(pilot) = pilot.as_ref() else {
-                return json!({"status":"rejected"});
-            };
-            if save_pilot(&self.lock_ledger(), pilot).is_err() {
-                return json!({"status":"unavailable"});
+                if !pilot.config.enabled {
+                    runtime.visit = None;
+                }
             }
             runtime.last_poll = None;
-            // A stop request hides stale locally cached sharing immediately.
-            if !pilot.config.share_avatar {
-                runtime.visitors.clear();
-                if let Some(visit) = &mut runtime.visit {
-                    visit.sharing_active = false;
-                }
-            }
-            if !pilot.config.enabled {
-                runtime.visit = None;
-            }
         }
         let config = pilot.as_ref().map(|pilot| &pilot.config);
         let visit = runtime.visit.as_ref().filter(|visit| {
@@ -458,6 +612,7 @@ impl Brain {
         json!({"status":"ready","data":{
             "grid":grid, "civic_did":did, "config":config, "visit":visit, "visitors":visitors,
             "work": if config.is_some() {runtime.work.as_ref()} else {None},
+            "friendships": if config.is_some() {runtime.friendships.as_slice()} else {&[]},
             "last_error":runtime.last_error,
         }})
     }
@@ -519,11 +674,24 @@ impl Brain {
         runtime: &mut Runtime,
         mut pilot: Pilot,
     ) -> Result<(), &'static str> {
+        let visit = self.room_visit_step(runtime, &mut pilot).await;
+        let revision = visit.as_ref().ok().copied().flatten();
+        let friendship = self.room_friendship_step(runtime, &pilot, revision).await;
+        visit?;
+        self.room_work_step(runtime, &pilot, revision).await?;
+        friendship
+    }
+
+    async fn room_visit_step(
+        &self,
+        runtime: &mut Runtime,
+        pilot: &mut Pilot,
+    ) -> Result<Option<u64>, &'static str> {
         // The previous feed cannot authorize contact if the next Grid read fails.
         runtime.visitors.clear();
         let mut status: RoomStatus = self
             .pilot_post(
-                &pilot,
+                pilot,
                 VISIT_PATH,
                 json!({
                     "action":"status","action_key":pilot.action_key
@@ -534,7 +702,7 @@ impl Brain {
             if let Some(visit) = status.owned_visit() {
                 let _: RoomStatus = self
                     .pilot_post(
-                        &pilot,
+                        pilot,
                         VISIT_PATH,
                         json!({
                             "action":"leave","lease_epoch":visit.lease_epoch
@@ -545,11 +713,11 @@ impl Brain {
             runtime.visit = None;
             runtime.visitors.clear();
             runtime.work = None;
-            return Ok(());
+            return Ok(None);
         }
         let linked = self.pilot_identity();
         let revision = eligible_revision(
-            &pilot,
+            pilot,
             linked
                 .as_ref()
                 .map(|(grid, did)| (grid.as_str(), did.as_str())),
@@ -566,7 +734,7 @@ impl Brain {
             {
                 status = self
                     .pilot_post(
-                        &pilot,
+                        pilot,
                         VISIT_PATH,
                         json!({
                             "action":"sharing","lease_epoch":visit.lease_epoch,
@@ -578,7 +746,7 @@ impl Brain {
             } else if visit.expires_at_ms.saturating_sub(now_ms()) <= RENEW_BELOW_MS {
                 status = self
                     .pilot_post(
-                        &pilot,
+                        pilot,
                         VISIT_PATH,
                         json!({
                             "action":"renew","lease_epoch":visit.lease_epoch
@@ -590,13 +758,13 @@ impl Brain {
             if status.action_receipt.is_some() {
                 // The previous action was committed and expired. A fresh attempt uses a new key.
                 pilot.action_key = new_action_key().map_err(|_| "Could not claim next arrival")?;
-                save_pilot(&self.lock_ledger(), &pilot)
+                save_pilot(&self.lock_ledger(), pilot)
                     .map_err(|_| "Could not claim next arrival")?;
             }
             if revision.is_some_and(|rev| self.autonomy.current(rev)) {
                 status = self
                     .pilot_post(
-                        &pilot,
+                        pilot,
                         VISIT_PATH,
                         json!({
                             "action":"enter","room":ROOM,"action_key":pilot.action_key,
@@ -619,7 +787,7 @@ impl Brain {
         if status.visit.is_some() && status.action_receipt.is_none() {
             status = self
                 .pilot_post(
-                    &pilot,
+                    pilot,
                     VISIT_PATH,
                     json!({
                         "action":"status","action_key":pilot.action_key
@@ -644,18 +812,54 @@ impl Brain {
         } else {
             Vec::new()
         };
+        Ok(revision)
+    }
+
+    async fn room_work_step(
+        &self,
+        runtime: &mut Runtime,
+        pilot: &Pilot,
+        revision: Option<u64>,
+    ) -> Result<(), &'static str> {
         if runtime.visit.is_some()
             && (pilot.config.work_role != WorkRole::Disabled || runtime.work.is_some())
         {
             let list: WorkStatus = self
-                .pilot_post(&pilot, WORK_PATH, json!({"action":"list"}))
+                .pilot_post(pilot, WORK_PATH, json!({"action":"list"}))
                 .await?;
             let command = work_action(&pilot.config, &list, &runtime.visitors);
             runtime.work = Some(list);
             if let Some(command) =
                 command.filter(|_| revision.is_some_and(|rev| self.autonomy.current(rev)))
             {
-                runtime.work = Some(self.pilot_post(&pilot, WORK_PATH, command).await?);
+                runtime.work = Some(self.pilot_post(pilot, WORK_PATH, command).await?);
+            }
+        }
+        Ok(())
+    }
+
+    async fn room_friendship_step(
+        &self,
+        runtime: &mut Runtime,
+        pilot: &Pilot,
+        revision: Option<u64>,
+    ) -> Result<(), &'static str> {
+        runtime.friendships.clear();
+        let list: Friendships = self
+            .pilot_post(pilot, FRIENDS_PATH, json!({"action":"list"}))
+            .await?;
+        runtime.friendships = list.sanitize(&pilot.civic_did);
+        if revision.is_some_and(|rev| self.autonomy.current(rev))
+            && runtime
+                .visit
+                .as_ref()
+                .is_some_and(|visit| visit.expires_at_ms > now_ms())
+        {
+            if let Some(action) =
+                friendship_action(&pilot.config, &runtime.friendships, &runtime.visitors)
+            {
+                let result: Friendships = self.pilot_post(pilot, FRIENDS_PATH, action).await?;
+                runtime.friendships = result.sanitize(&pilot.civic_did);
             }
         }
         Ok(())
@@ -694,7 +898,34 @@ mod tests {
             avatar: 2,
             work_role: WorkRole::Accept,
             peer: Some(PEER.into()),
+            friendship_role: FriendshipRole::Disabled,
+            friendship_peer: None,
         }
+    }
+
+    #[test]
+    fn older_room_pilot_has_no_standing_friendship_grant() {
+        let stored = json!({
+            "enabled":true,"paused":false,"purpose":"inspect_reference","share_avatar":true,
+            "avatar":2,"work_role":"accept","peer":PEER
+        });
+        let config: Config = serde_json::from_value(stored).unwrap();
+        let restored = serde_json::to_value(config).unwrap();
+        assert_eq!(restored["friendship_role"], "disabled");
+        assert!(restored["friendship_peer"].is_null());
+        assert_eq!(restored["work_role"], "accept");
+    }
+
+    #[test]
+    fn declined_friendship_cannot_disclose_a_matching_card() {
+        let list: Friendships = serde_json::from_value(json!({"friendships":[{
+            "id":"friendship","version":1,"peer":PEER,"state":"declined","direction":"received",
+            "contact":{"civic_did":PEER,"grid":CONTACT_GRID}
+        }]}))
+        .unwrap();
+        let entries = list.sanitize(CIVIC);
+        assert_eq!(entries.len(), 1);
+        assert!(entries[0].contact.is_none());
     }
 
     // P-ROOMSOCIAL-06. A grant can answer only an addressed, exact-scope offer.
@@ -749,6 +980,51 @@ mod tests {
             })));
         }
 
+        // P-ROOMSOCIAL-01. Work consent never implies a friendship grant.
+        #[test]
+        fn p_roomsocial_01_exact_friend(peer_visible: bool, right_peer: bool, entry_exists: bool,
+                                       direction in 0..2u8, stage in 0..6u8, role in 0..3u8,
+                                       version in 1..u64::MAX) {
+            let mut config = config();
+            config.friendship_role = [FriendshipRole::Disabled, FriendshipRole::Offer, FriendshipRole::Accept][role as usize];
+            config.friendship_peer = Some(PEER.into());
+            let state = [FriendshipState::Offered, FriendshipState::Friends, FriendshipState::Declined,
+                FriendshipState::Withdrawn, FriendshipState::Removed, FriendshipState::Expired][stage as usize];
+            let entries: Vec<_> = entry_exists.then(|| Friendship {
+                id:"friendship".into(), version, state, contact:None,
+                peer:if right_peer {PEER} else {"did:civic:noesis:other"}.into(),
+                direction:if direction == 0 {Direction::Sent} else {Direction::Received},
+            }).into_iter().collect();
+            let visitors: Vec<_> = peer_visible.then(|| Visitor { civic_did:PEER.into(), avatar:1 }).into_iter().collect();
+            let expected = if peer_visible && role == 1 && !(entry_exists && right_peer) {
+                Some(json!({"action":"offer","peer":PEER}))
+            } else if peer_visible && role == 2 && entry_exists && right_peer && direction == 1 && stage == 0 {
+                Some(json!({"action":"accept","id":"friendship","version":version}))
+            } else {
+                None
+            };
+            prop_assert_eq!(friendship_action(&config, &entries, &visitors), expected);
+        }
+
+        // P-ROOMSOCIAL-02. Unmatched, pre-consent and revoked cards cannot reach Desktop.
+        #[test]
+        fn p_roomsocial_02_card_release(stage in 0..6u8, card_peer: bool, card_grid: bool,
+                                        row_peer in 0..3u8, version in 1..u64::MAX) {
+            let state = [FriendshipState::Offered, FriendshipState::Friends, FriendshipState::Declined,
+                FriendshipState::Withdrawn, FriendshipState::Removed, FriendshipState::Expired][stage as usize];
+            let peer = [PEER, CIVIC, "invalid"][row_peer as usize];
+            let output = Friendships { friendships: vec![Friendship {
+                id:"friendship".into(), version, state, peer:peer.into(), direction:Direction::Received,
+                contact:Some(ContactCard {
+                    civic_did:if card_peer {peer} else {"did:civic:noesis:other"}.into(),
+                    grid:if card_grid {CONTACT_GRID} else {"other"}.into(),
+                }),
+            }] }.sanitize(CIVIC);
+            prop_assert_eq!(output.len(), usize::from(row_peer == 0));
+            prop_assert_eq!(output.first().and_then(|row| row.contact.as_ref()).is_some(),
+                row_peer == 0 && stage == 1 && card_peer && card_grid);
+        }
+
         // P-ROOMSOCIAL-04/05. A live visit belongs to this durable entry only with a matching receipt and epoch.
         #[test]
         fn receipt_match(room: bool, id: bool, epoch: bool, receipt: bool, sequence in 1..u64::MAX - 1) {
@@ -773,6 +1049,9 @@ mod tests {
         entry_key: Option<String>,
         actions: Vec<String>,
         accepted: bool,
+        friendship_actions: Vec<String>,
+        friendship_state: Option<&'static str>,
+        left: bool,
     }
 
     async fn grid(
@@ -790,7 +1069,11 @@ mod tests {
                 .unwrap();
         let action = data["action"].as_str().unwrap();
         let mut fixture = fixture.lock().unwrap();
-        fixture.actions.push(action.into());
+        if route == FRIENDS_PATH {
+            fixture.friendship_actions.push(action.into());
+        } else {
+            fixture.actions.push(action.into());
+        }
         let response = match (route.as_str(), action) {
             (VISIT_PATH, "enter") => {
                 assert!(
@@ -802,7 +1085,7 @@ mod tests {
                 return (StatusCode::SERVICE_UNAVAILABLE, String::new());
             }
             (VISIT_PATH, "status" | "sharing") => {
-                if let Some(key) = &fixture.entry_key {
+                if let Some(key) = fixture.entry_key.as_ref().filter(|_| !fixture.left) {
                     if action == "status" {
                         assert_eq!(data["action_key"], *key);
                     }
@@ -816,6 +1099,10 @@ mod tests {
                     json!({"visit":null,"visitors":[]})
                 }
             }
+            (VISIT_PATH, "leave") => {
+                fixture.left = true;
+                json!({"visit":null,"visitors":[]})
+            }
             (WORK_PATH, "list" | "accept") => {
                 if action == "accept" {
                     assert_eq!(data["id"], "first-proposal");
@@ -828,6 +1115,30 @@ mod tests {
                     "room":ROOM,"kind":"verify_room_arrivals","peer":PEER,"direction":"received",
                     "state":if fixture.accepted {"accepted"} else {"offered"}
                 }]})
+            }
+            (FRIENDS_PATH, "list" | "accept" | "remove") => {
+                if action == "accept" {
+                    assert!(!fixture.left);
+                    assert_eq!(
+                        data,
+                        json!({"action":"accept","id":"friendship","version":1})
+                    );
+                    assert_eq!(fixture.friendship_state, Some("offered"));
+                    fixture.friendship_state = Some("friends");
+                } else if action == "remove" {
+                    assert_eq!(
+                        data,
+                        json!({"action":"remove","id":"friendship","version":2})
+                    );
+                    assert_eq!(fixture.friendship_state, Some("friends"));
+                    fixture.friendship_state = Some("removed");
+                }
+                let friendships: Vec<_> = fixture.friendship_state.map(|state| json!({
+                    "id":"friendship", "version": match state {"offered" => 1, "friends" => 2, _ => 3},
+                    "peer":PEER,"direction":"received","state":state,
+                    "contact":{"civic_did":PEER,"grid":CONTACT_GRID,"private":"discard this"}
+                })).into_iter().collect();
+                json!({"friendships":friendships})
             }
             _ => panic!("Unexpected Grid call {route} {action}"),
         };
@@ -888,12 +1199,16 @@ mod tests {
 
     #[tokio::test]
     async fn autonomous_recovery_uses_one_entry_and_one_independently_granted_acceptance() {
-        let fixture = Arc::new(Mutex::new(Fixture::default()));
+        let fixture = Arc::new(Mutex::new(Fixture {
+            friendship_state: Some("offered"),
+            ..Default::default()
+        }));
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let url = format!("http://{}", listener.local_addr().unwrap());
         let routes = Router::new()
             .route(VISIT_PATH, post(grid))
             .route(WORK_PATH, post(grid))
+            .route(FRIENDS_PATH, post(grid))
             .with_state(fixture.clone());
         let server = tokio::spawn(async move { axum::serve(listener, routes).await.unwrap() });
         let dir = tempfile::tempdir().unwrap();
@@ -926,10 +1241,39 @@ mod tests {
         assert_eq!(state["data"]["visit"]["receipt_id"], "first-arrival");
         assert_eq!(state["data"]["visitors"][0]["civic_did"], PEER);
         assert_eq!(state["data"]["work"]["works"][0]["state"], "accepted");
+        assert_eq!(state["data"]["friendships"][0]["state"], "offered");
+        assert!(state["data"]["friendships"][0].get("contact").is_none());
         assert_eq!(
             fixture.lock().unwrap().actions,
             ["status", "enter", "status", "sharing", "list", "accept"]
         );
+        assert_eq!(fixture.lock().unwrap().friendship_actions, ["list", "list"]);
+
+        let grant = json!({"action":"friendship","grid":url,"civic_did":CIVIC,
+            "friendship_role":"accept","friendship_peer":PEER});
+        let (_, state) = local(&restarted, Some(grant), true).await;
+        assert_eq!(state["data"]["config"]["friendship_role"], "accept");
+        assert!(state["data"]["friendships"][0].get("contact").is_none());
+        restarted.start_room_pilot().unwrap().await.unwrap();
+        let (_, state) = local(&restarted, None, true).await;
+        let card = json!({"civic_did":PEER,"grid":CONTACT_GRID});
+        assert_eq!(state["data"]["friendships"][0]["contact"], card);
+        assert_eq!(
+            fixture.lock().unwrap().friendship_actions,
+            ["list", "list", "list", "accept"]
+        );
+
+        let leave = json!({"action":"leave","grid":url,"civic_did":CIVIC});
+        local(&restarted, Some(leave), true).await;
+        restarted.start_room_pilot().unwrap().await.unwrap();
+        let (_, state) = local(&restarted, None, true).await;
+        assert!(state["data"]["visit"].is_null());
+        assert_eq!(state["data"]["friendships"][0]["contact"], card);
+        let remove = json!({"action":"remove_friendship","grid":url,"civic_did":CIVIC,
+            "id":"friendship","version":2});
+        let (_, state) = local(&restarted, Some(remove), true).await;
+        assert_eq!(state["data"]["friendships"][0]["state"], "removed");
+        assert!(state["data"]["friendships"][0].get("contact").is_none());
         server.abort();
     }
 }

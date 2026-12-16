@@ -542,6 +542,7 @@ export const ROUTE_DID_POLICY: Readonly<Record<string, RouteDIDPolicy>> = Object
     'POST /api/v1/civic/room-avatars': 'civic_did_required',
     'POST /api/v1/civic/room-visit': 'civic_did_required',
     'POST /api/v1/civic/room-work': 'civic_did_required',
+    'POST /api/v1/civic/room-friends': 'civic_did_required',
     'POST /api/v1/civic/presence':        'civic_did_required', // Brain JWT heartbeat (T-41-01)
     'GET /api/v1/civic/presence':         'public',             // Civic Map polling — no auth
     'GET /api/v1/civic/presence/me':      'civic_did_required', // Brain JWT — own DID only

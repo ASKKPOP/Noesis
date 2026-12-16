@@ -257,7 +257,8 @@ private struct SocialDirectory: View {
     }
 
     @ViewBuilder private var pilotControlPanel: some View {
-        RoomPilotControls(snapshot: pilot, civic: civic, avatar: icon(civic), perform: changePilot, busy: pilotBusy)
+        RoomPilotControls(snapshot: pilot, civic: civic, avatar: icon(civic), perform: changePilot,
+                          busy: pilotBusy, friendshipsCurrent: !pilotLoadFailed)
         if !pilotProblem.isEmpty {
             Label(pilotProblem, systemImage: "exclamationmark.circle").font(.caption)
         } else if pilotLoadFailed {
@@ -323,6 +324,12 @@ private struct SocialDirectory: View {
                     }
                 }
             }.frame(height: 64)
+            ForEach(snapshot.friendships.filter {
+                peers.contains($0.peer) && ($0.state == .offered || $0.state == .friends)
+            }) { friendship in
+                Text(friendship.status).font(.caption.weight(.semibold))
+                RoomPilotContactCard(friendship: friendship)
+            }
             if snapshot.visit["sharing_active"] != .bool(true) {
                 Text("Your avatar is private.").font(.caption).foregroundStyle(.secondary)
             } else if peers.isEmpty {
