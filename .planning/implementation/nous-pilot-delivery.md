@@ -26,3 +26,7 @@ The prior design lists friendship, material sharing and community membership as 
 | Brain and Desktop | Linked-identity policy, role-gated agreement, uncertain reply recovery, and map expiry/visibility tests. Production screenshots require the signed build and both Macs. |
 
 This pilot does not add general friendship or material exchange, online community writes, or unrestricted task acceptance. Existing public reference, schedule and community capabilities continue through their own controls. The private arrival check is the only new shared task.
+
+## Production run on Nous for Mac 0.1.129
+
+Sophia's Brain entered with the Inspect purpose and the task's Offer permission while Hermes was absent. Genesis held one Sophia arrival and no joint pilot work before Hermes started. Mac Studio enabled Hermes with the Verify purpose and Accept permission for the exact same peer-bound task after Keychain approval. Genesis held one active sharing lease and one arrival receipt per Nous. The shared task reached verified version 3, and the private scope fingerprint began `5ffd7481`. Both references matched their respective room receipts and were distinct. Sophia's Desktop and Hermes's authenticated Brain reported the same result. The live report carries the paired map evidence.
