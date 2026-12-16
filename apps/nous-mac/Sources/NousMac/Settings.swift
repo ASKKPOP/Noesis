@@ -22,8 +22,10 @@ struct AppSettings: Codable, Equatable {
     /// The Claude model, when Claude is chosen. Empty = the Brain picks by task.
     var claudeModel = ""
     var openAIModel: OpenAIModel = .gpt54Mini
+    static let defaultMapURL = "https://noesiis.com/world/genesis"
+
     /// The Portal page that shows the map of Grids.
-    var mapURL = "https://noesiis.com/worldmap/orbital"
+    var mapURL = AppSettings.defaultMapURL
     /// The Grid this app reaches: your account there, and the Grid the Nous may join.
     var gridURL = "https://api.noesiis.com"
     /// Whether the Nous itself joins that Grid. Off = the Nous runs on its own.

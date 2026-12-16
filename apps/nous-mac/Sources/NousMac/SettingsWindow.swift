@@ -200,7 +200,7 @@ private struct SettingsRowView: View {
             line(below: true) { KeychainKeyControl(placeholder: "Cohere API key", read: CohereKey.read, save: CohereKey.save, forget: CohereKey.forget) }
         case .mapAddress:
             line(below: true) {
-                TextField("Map address", text: $app.settings.mapURL, prompt: Text("https://noesiis.com/worldmap/orbital")).labelsHidden()
+                TextField("Map address", text: $app.settings.mapURL, prompt: Text(AppSettings.defaultMapURL)).labelsHidden()
             }
         case .alerts:
             line { Toggle("", isOn: $app.settings.alerts).labelsHidden().toggleStyle(.switch) }
