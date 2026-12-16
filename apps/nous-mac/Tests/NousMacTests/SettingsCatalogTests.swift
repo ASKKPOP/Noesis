@@ -136,6 +136,18 @@ final class SettingsCatalogTests: XCTestCase {
         }
     }
 
+    func testGenesisMapDefaultAndSavedOverride() throws {
+        let address = "https://noesiis.com/world/genesis"
+        XCTAssertEqual(AppSettings().mapURL, address)
+        let oldSettings = try JSONDecoder().decode(AppSettings.self, from: Data("{}".utf8))
+        XCTAssertEqual(oldSettings.mapURL, address)
+
+        var custom = AppSettings()
+        custom.mapURL = "https://example.test/map?grid=moon"
+        let restored = try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(custom))
+        XCTAssertEqual(restored.mapURL, custom.mapURL)
+    }
+
     /// Settings saved before Appearance and Notifications existed keep everything else and get the
     /// defaults (system look, alerts on); a choice made is read back.
     func testAppearanceAndAlertsAreSaved() throws {

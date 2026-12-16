@@ -43,7 +43,7 @@ struct MapPane: View {
             Divider()
             if address == nil {
                 Notice(symbol: "globe", title: "No map address",
-                       message: "Set the Portal's map address under Settings, for example https://noesiis.com/worldmap/orbital.")
+                       message: "Set the Portal's map address under Settings, for example \(AppSettings.defaultMapURL).")
             } else if let problem = browser.problem {
                 VStack(spacing: 14) {
                     Notice(symbol: "wifi.exclamationmark", title: "The map could not be opened", message: problem)
