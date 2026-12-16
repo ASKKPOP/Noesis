@@ -37,7 +37,7 @@ impl Brain {
                     && !reserved_goal(&g.description)
                     && !g.description.starts_with("Visit ")
             })
-            .max_by(|a, b| a.priority.total_cmp(&b.priority))
+            .min_by(|a, b| b.priority.total_cmp(&a.priority))
             .map(|g| g.description.clone());
         let Some(goal) = goal else { return Ok(()) };
         let prefix = format!("Goal notebook · {goal}\n");
@@ -141,7 +141,7 @@ mod tests {
         let server = tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
         let dir = tempfile::tempdir().unwrap();
         let settings = Settings {
-            yaml: "identity: {name: Writer}\ntelos:\n  long_term:\n    - Explore ethics\n".into(),
+            yaml: "identity: {name: Writer}\ntelos:\n  long_term:\n    - Explore ethics\n    - Write a wiki\n".into(),
             did: "did:noesis:nous:writer".into(),
             grid_name: "genesis".into(),
             location: "Here".into(),
@@ -197,6 +197,7 @@ mod tests {
                 .with_memory(|db| store::recent_memories(db, 10))
                 .unwrap();
             assert_eq!(notes.len(), if tick == 10 { 1 } else { 2 });
+            assert!(notes.iter().all(|m| matches!(&m.content, Value::Str(s) if s.starts_with("Goal notebook · Explore ethics\n"))));
             assert!(notes.iter().any(
                 |m| matches!(&m.content, Value::Str(s) if s.ends_with(if tick == 10 {
                     "First example"
