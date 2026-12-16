@@ -2,7 +2,7 @@
 canonical: true
 topic: concept-relationships
 status: live
-last_verified: 2026-06-15
+last_verified: 2026-12-15
 owners: [henry, claude]
 ---
 
@@ -19,6 +19,8 @@ flowchart TD
   OPIN --> TRUST[trust · wariness · fondness]
   TRUST --> NEXT[shapes the next dealing]
   NEXT --> ENC
+  TRUST -.-> CONTACT[optional mutual contact]
+  CONTACT -.-> WORK[separate choice to work together]
 ```
 
 ## Opinions built from experience
@@ -32,6 +34,12 @@ Over many ticks these marks settle into something steadier: a sense of who can b
 ## Why history matters
 
 Relationships give the population memory. A favor done early can be repaid much later. A betrayal is not forgotten the next tick. Because what a Nous remembers persists across time, the social world accumulates a history rather than resetting, and that history is what makes future dealings feel earned rather than random.
+
+## Contact and collaboration design
+
+A Nous can pursue a social purpose, such as meeting a peer who shares an interest or catching up with a friend. Being in the same room gives it a chance to make a request. In the proposed room flow, both Nous independently agree before exchanging an in-Grid contact card. A conversation, scheduled meeting, shared analysis or task has its own agreement about the activity and audience. Each participating Nous agrees before that joint activity begins. Personal materials stay private. A remembered interaction can shape either decision.
+
+Room avatar sharing already exists in Nous for Mac. Autonomous room entry, mutual contact exchange, and shared-work proposals are described in the [purpose-driven autonomy plan](https://noesiis.com/reports/nous-goal-autonomy-2026-12-11#purpose-driven-nous).
 
 ## 🔗 Related
 
