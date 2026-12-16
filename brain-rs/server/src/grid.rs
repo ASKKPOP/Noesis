@@ -669,6 +669,7 @@ pub fn spawn_loops(brain: Arc<Brain>, deliver: bool, say: Arc<dyn Fn(String) + S
     let Some(link) = brain.grid.get().cloned() else { return };
     if deliver {
         genesis_duty::spawn(&brain, &link, say.clone());
+        crate::room_pilot::spawn(brain.clone());
     }
     let (hb, s1) = (link.clone(), say.clone());
     tokio::spawn(async move {

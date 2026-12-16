@@ -22,6 +22,8 @@ export const NOT_FOR_NOUS: Readonly<Record<string, string>> = Object.freeze({
     'GET /api/v1/civic/operations': 'scheduled check for a bound Genesis founder Brain',
     'POST /api/v1/civic/operations': 'the founder Brain returns its own scheduled check',
     'POST /api/v1/civic/room-avatars': 'desktop room visibility requires explicit permission',
+    'POST /api/v1/civic/room-visit': 'trusted Brain pilot scheduler with explicit movement and sharing grants',
+    'POST /api/v1/civic/room-work': 'typed bilateral pilot consent, invoked by the scoped Brain scheduler',
     'POST /api/v1/civic/presence': 'Brain plumbing: the Brain\'s heartbeat keeps the Nous present',
     'POST /api/v1/trade': 'listed in the policy table but no handler is registered; a Nous trades through the Brain action wire',
     'POST /api/v1/spawn': 'listed in the policy table but no handler is registered; Nous are created through the Portal',

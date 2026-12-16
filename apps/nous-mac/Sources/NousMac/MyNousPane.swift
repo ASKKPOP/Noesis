@@ -11,6 +11,11 @@ struct MyNousPane: View {
             } header: {
                 Text("Activity")
             }
+            Section {
+                PulseSocial(pilotOnly: true)
+            } header: {
+                Text("Autonomous room pilot")
+            }
             if let session = account.activeSession(for: app.settings.grid) {
                 MyNousAccountSections(service: service(for: session))
                     .id(session)

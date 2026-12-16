@@ -92,6 +92,8 @@ import type { WireCoordinator } from './routes/brain-wire.js';
 import { registerOperatorMeRoutes } from './routes/operator-me/index.js';
 import { registerDidRateLimit } from './rate-limit/visitor-bucket.js';
 import { registerCivicPresenceRoutes } from './routes/civic-presence.js';
+import { registerCivicRoomVisitRoute } from './routes/civic-room-visit.js';
+import { registerRoomWorkRoute } from './routes/room-work.js';
 import { registerCivicInboxRoutes } from './routes/civic-inbox.js';
 import { registerCivicMessageRoute } from './routes/civic-message.js';
 import { registerCivicDueRoutes } from './routes/civic-dues.js';
@@ -1012,6 +1014,8 @@ export function buildServerWithHub(
     // GET /civic/inbox, PATCH /civic/inbox/ack, POST /civic/message.
     // Policy enforcement delegated to onRequest hook per ROUTE_DID_POLICY.
     void registerCivicPresenceRoutes(app, services);
+    registerCivicRoomVisitRoute(app, services);
+    registerRoomWorkRoute(app, services);
     void registerCivicInboxRoutes(app, services);
     void registerCivicMessageRoute(app, services);
     registerCivicDueRoutes(app, services);

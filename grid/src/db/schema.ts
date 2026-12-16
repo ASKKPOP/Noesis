@@ -2498,4 +2498,53 @@ export const MIGRATIONS: Migration[] = [
         `,
         down: `DROP TABLE IF EXISTS orbital_object_upgrades`,
     },
+    {
+        version: 115,
+        name: 'authoritative_pilot_room_visits',
+        up: `
+            CREATE TABLE IF NOT EXISTS pilot_room_visits (
+                grid_name VARCHAR(63) NOT NULL,
+                civic_did VARCHAR(255) NOT NULL,
+                receipt_id CHAR(36) NOT NULL,
+                lease_epoch BIGINT UNSIGNED NOT NULL,
+                expires_at_ms BIGINT UNSIGNED NOT NULL,
+                sharing_active BOOLEAN NOT NULL,
+                avatar TINYINT UNSIGNED NOT NULL,
+                PRIMARY KEY (grid_name, civic_did),
+                INDEX by_expiry (grid_name, sharing_active, expires_at_ms)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+            CREATE TABLE IF NOT EXISTS pilot_room_receipts (
+                grid_name VARCHAR(63) NOT NULL,
+                civic_did VARCHAR(255) NOT NULL,
+                action_key VARCHAR(128) NOT NULL,
+                receipt_id CHAR(36) NOT NULL,
+                lease_epoch BIGINT UNSIGNED NOT NULL,
+                PRIMARY KEY (grid_name, civic_did, action_key)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+        `,
+        down: 'DROP TABLE IF EXISTS pilot_room_receipts; DROP TABLE IF EXISTS pilot_room_visits',
+    },
+    {
+        version: 116,
+        name: 'private_pilot_room_work',
+        up: `
+            CREATE TABLE IF NOT EXISTS room_pilot_work (
+                grid_name VARCHAR(63) NOT NULL,
+                id CHAR(36) NOT NULL,
+                proposer_did VARCHAR(255) NOT NULL,
+                peer_did VARCHAR(255) NOT NULL,
+                proposer_receipt_id CHAR(36) NOT NULL,
+                peer_receipt_id CHAR(36) NOT NULL,
+                scope_hash CHAR(64) NOT NULL,
+                state ENUM('offered', 'accepted', 'declined', 'withdrawn', 'verified') NOT NULL,
+                version INT UNSIGNED NOT NULL,
+                created_at_ms BIGINT UNSIGNED NOT NULL,
+                expires_at_ms BIGINT UNSIGNED NOT NULL,
+                PRIMARY KEY (grid_name, id),
+                UNIQUE KEY room_work_pair (grid_name, proposer_did, peer_did),
+                INDEX room_work_recipient (grid_name, peer_did, created_at_ms)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+        `,
+        down: 'DROP TABLE IF EXISTS room_pilot_work',
+    },
 ];

@@ -412,6 +412,27 @@ async fn handle(State(app): State<Arc<App>>, request: Request) -> Response {
         }
         return json(&app.brain.local_tools().await);
     }
+    if path == "/local/room-pilot" {
+        if method != Method::GET && method != Method::POST {
+            return method_not_allowed("GET,POST");
+        }
+        if !secret_ok || app.secret.is_empty() {
+            return unauthorized();
+        }
+        let body = if method == Method::POST {
+            match read_body_up_to(request, 4096).await {
+                Ok(body) => Some(body),
+                Err(response) => return response,
+            }
+        } else {
+            None
+        };
+        let value = app.brain.local_room_pilot(body.as_deref()).await;
+        let mut response = Response::new(Body::from(value.to_string()));
+        response.headers_mut().insert(header::CONTENT_TYPE, HeaderValue::from_static("application/json; charset=utf-8"));
+        response.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+        return response;
+    }
     if path == "/local/community/join" || path == "/local/room-avatars" {
         if method != Method::POST {
             return method_not_allowed("POST");

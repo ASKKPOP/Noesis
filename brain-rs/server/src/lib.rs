@@ -25,6 +25,7 @@ pub mod conversation;
 pub mod env;
 pub mod grid;
 mod grid_explorer;
+mod room_pilot;
 pub mod grid_tools;
 pub mod helpers;
 pub mod home;
