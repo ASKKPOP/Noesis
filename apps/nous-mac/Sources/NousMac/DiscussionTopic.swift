@@ -46,7 +46,7 @@ private extension Pane {
         case .profile: return "Explain the identity, goals and changes over time shown for a chosen tick. Edit the Nous in Configuration."
         case .memory: return "Explain recent memories from the running Brain. You cannot see the memory entries."
         case .wiki: return "Explain the Nous's personal wiki and categories. You cannot see private pages."
-        case .skills: return "Explain installing and reviewing a skill. A GitHub folder needs SKILL.md. New skills start disabled. Review scripts before enabling them."
+        case .skills: return "Explain installing and reviewing a skill. A GitHub folder needs SKILL.md. The 12 built-in Base Skills start enabled. Imported skills start disabled. Review scripts before enabling them."
         case .connectors: return "Explain connector settings, allowed tools and Keychain storage. Never request secrets or initiate external actions."
         case .localAI: return "Choose Local AI (Ollama) under Settings → Brain, select an installed model here and restart the Brain to use it."
         case .logs: return "Explain starting and stopping the Brain and interpreting errors. Ask for a redacted description, never raw logs."

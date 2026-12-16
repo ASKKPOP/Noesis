@@ -191,7 +191,7 @@ final class AppModel: ObservableObject {
     init() {
         settings = AppFiles.loadSettings()
         secret = AppFiles.brainSecret()
-        viewer.load(path: settings.configPath)
+        loadProfile()
         messages = loadMessages()
         stopBrainWhenKilled()
         brain.onExit = { [weak self] in self?.brainExited() }
@@ -293,11 +293,22 @@ final class AppModel: ObservableObject {
         settings = next
     }
 
+    private func loadProfile() {
+        viewer.load(path: settings.configPath)
+        // Settings also sends partial paths while typing. Only seed an existing configuration.
+        let config = BrainLaunch.configFile(settings)
+        var directory: ObjCBool = false
+        guard !settings.configPath.isEmpty, FileManager.default.fileExists(atPath: config, isDirectory: &directory),
+              !directory.boolValue else { return }
+        do { try BaseSkills.install(home: BrainEnv.home(configPath: config)) }
+        catch { startProblem = "Could not install base skills: \(error.localizedDescription)" }
+    }
+
     private func settingsChanged(from old: AppSettings) {
         AppFiles.save(settings)
         if settings.appearance != old.appearance { applyAppearance() }
         if settings.configPath != old.configPath {
-            viewer.load(path: settings.configPath)
+            loadProfile()
             messages = loadMessages()
         }
     }

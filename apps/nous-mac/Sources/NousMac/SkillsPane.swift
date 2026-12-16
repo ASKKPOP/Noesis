@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// A Nous's skills (D-MIND-12, D-APP-08): `NOUS_HOME/skills/<name>/SKILL.md`, the same files Claude Code uses.
-/// Add them from GitHub (Anthropic's Claude skills or any open skill) or from a folder on this Mac. A new skill
+/// Add them from GitHub (Anthropic's Claude skills or any open skill) or from a folder on this Mac. An imported skill
 /// starts off, in `skills-off/`, until its owner has read it and turned it on.
 struct SkillsPane: View {
     @EnvironmentObject private var app: AppModel
@@ -70,7 +70,7 @@ struct SkillsPane: View {
                     }
                 }
             }
-            Text("Skills live in \(home.lastPathComponent)/skills on this Mac and belong to \(app.nousName) only.")
+            Text("Skills live in \(home.lastPathComponent)/skills on this Mac and belong to \(app.nousName) only. Restart the Brain to apply skill changes.")
                 .font(.caption).foregroundStyle(.secondary)
         }
         .padding(20)
