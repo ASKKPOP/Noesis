@@ -449,14 +449,22 @@ async fn handle(State(app): State<Arc<App>>, request: Request) -> Response {
         }
         return json(&app.brain.join_open_community(&body).await);
     }
-    if path == "/local/usage" {
+    if matches!(path.as_str(), "/local/usage" | "/local/assets" | "/local/relationships") {
         if method != Method::GET {
             return method_not_allowed("GET");
         }
         if !secret_ok || app.secret.is_empty() {
             return unauthorized();
         }
-        return json(&app.brain.llm.usage.snapshot());
+        let snapshot = match path.as_str() {
+            "/local/assets" => app.brain.local_assets().await,
+            "/local/relationships" => app.brain.local_relationships().await,
+            _ => return json(&app.brain.llm.usage.snapshot()),
+        };
+        let mut response = Response::new(Body::from(snapshot.to_string()));
+        response.headers_mut().insert(header::CONTENT_TYPE, HeaderValue::from_static("application/json; charset=utf-8"));
+        response.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+        return response;
     }
     if path == GRID_ROUTE {
         if method != Method::GET && method != Method::HEAD {

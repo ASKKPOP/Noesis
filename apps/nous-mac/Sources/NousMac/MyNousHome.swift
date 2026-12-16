@@ -71,6 +71,7 @@ struct MyNousNavigation {
 struct MyNousHome: View {
     @EnvironmentObject private var app: AppModel
     @EnvironmentObject private var brain: BrainProcess
+    @State private var showAssets = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -103,6 +104,8 @@ struct MyNousHome: View {
                         }
                     }
             }
+        }.sheet(isPresented: $showAssets) {
+            MyAssets().id(brain.runningRecord?.startedAt)
         }
     }
 
@@ -113,6 +116,9 @@ struct MyNousHome: View {
                 tool(pane.symbol, pane.title, selected: pane == app.pane)
             }
             .help(pane.title)
+            if pane == .myNous {
+                Button { showAssets = true } label: { tool("shippingbox", "My Assets") }.help("My Assets")
+            }
         }
     }
 
@@ -147,14 +153,14 @@ struct MyNousMetric: View {
 }
 
 extension View {
-    func nousSurface(_ color: Color, radius: CGFloat = 16, intensity: Double = 0.15) -> some View {
+    func nousSurface(_ color: Color, radius: CGFloat = 16, intensity: Double = 0.12) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         return background {
             shape.fill(Color(nsColor: .controlBackgroundColor))
                 .overlay(shape.fill(LinearGradient(
                     colors: [color.opacity(intensity), color.opacity(intensity * 0.55)],
                     startPoint: .topLeading, endPoint: .bottomTrailing)))
-                .overlay(shape.strokeBorder(color.opacity(0.32)))
+                .overlay(shape.strokeBorder(color.opacity(0.25)))
         }
     }
 }
@@ -173,13 +179,13 @@ struct MyNousCard<Content: View>: View {
                 Image(systemName: symbol)
                     .font(.system(size: 15, weight: .semibold))
                     .frame(width: 32, height: 32)
-                    .background(accent.opacity(0.24), in: RoundedRectangle(cornerRadius: 9))
+                    .background(accent.opacity(0.19), in: RoundedRectangle(cornerRadius: 9))
                 Text(title).font(.system(size: 17, weight: .semibold))
                 Spacer()
                 Button(action: open) {
                     Text(action + " ›").font(.callout.weight(.medium))
                         .padding(.horizontal, 10).padding(.vertical, 5)
-                        .background(accent.opacity(0.14), in: Capsule())
+                        .background(accent.opacity(0.11), in: Capsule())
                 }.buttonStyle(.plain)
             }
             content

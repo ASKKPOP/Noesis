@@ -467,6 +467,12 @@ impl GridLink {
 
     /// An Explorer read sends the same signed Grid request and declines redirects.
     pub(crate) async fn get_explorer_json(&self, path: &'static str) -> Option<(u16, noesis_brain::json::Value)> {
+        let (status, text) = self.get_explorer_text(path).await?;
+        Some((status, noesis_brain::json::parse(&text)?))
+    }
+
+    pub(crate) async fn get_explorer_text(&self, path: &str) -> Option<(u16, String)> {
+        let _social = activity_flags("GET", path, None).0.then(|| self.activity.begin(Kind::Social));
         static CLIENT: std::sync::OnceLock<reqwest::Client> = std::sync::OnceLock::new();
         let client = CLIENT.get_or_init(|| {
             crate::tls::client_builder()
@@ -475,8 +481,7 @@ impl GridLink {
                 .expect("the Grid Explorer's TLS client configuration is valid")
         });
         let origin = reqwest::Url::parse(&self.base_url).ok()?.origin().ascii_serialization();
-        let (status, text) = self.get_with_client(client, &format!("{origin}{path}")).await.ok()?;
-        Some((status, noesis_brain::json::parse(&text)?))
+        self.get_with_client(client, &format!("{origin}{path}")).await.ok()
     }
 
     /// `fetch_parcels` / `fetch_objects`: the list under `key`, empty when the answer is not a 2xx

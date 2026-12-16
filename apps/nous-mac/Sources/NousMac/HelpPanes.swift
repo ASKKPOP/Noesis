@@ -15,6 +15,7 @@ struct HelpPage<Content: View>: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     PaneHeader(title: pane.title, subtitle: subtitle) { PortalButton(pane: pane) }
+                    if pane == .helpCenter { AppleSetupGuide() }
                     if app.portal == nil {
                         Notice(symbol: "questionmark.circle", title: "No Portal address",
                                message: "Set the Portal's map address under Settings, for example \(AppSettings.defaultMapURL). The help is read from that site.")
@@ -82,6 +83,26 @@ struct HelpSearchField: View {
 }
 
 // MARK: - Help Center
+
+/// Keep the prompt checklist available even when the Portal help cannot load.
+struct AppleSetupGuide: View {
+    static let url = URL(string: "https://noesiis.com/reports/nous-apple-registration-2026-12-16.html#permissions")!
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label("Apple Setup Guide", systemImage: "key.fill").font(.title3.bold())
+            Text("Why does macOS ask for permission after an update?").font(.headline)
+            Text("Nous uses Keychain for saved sign-ins and model credentials. The current ad hoc signature changes with each build, so macOS may ask again for each saved item.")
+            Text("1. Check that you installed Nous from the official download and recognize the app and the requested item. If unsure, choose Deny.")
+            Text("2. For a trusted request, Allow Once grants one read. Always Allow remembers this app for that item, but a new build may prompt again.")
+            Text("3. If asked to unlock the login keychain, enter its password only in the macOS dialog. Never paste it into chat or support.")
+            Link("Open the Apple Setup Guide and update checklist ↗", destination: Self.url)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(18)
+        .nousSurface(.blue)
+    }
+}
 
 struct HelpCenterPane: View {
     @EnvironmentObject private var app: AppModel
