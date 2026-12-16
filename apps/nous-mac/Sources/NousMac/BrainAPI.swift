@@ -140,6 +140,15 @@ struct BrainAPI {
         return try JSONDecoder().decode(JSON.self, from: try await request("/local/room-avatars", body: body, timeout: 10))
     }
 
+    func actOnRoomPilot(grid: String, civic: String, fields: [String: Any]) async throws -> JSON {
+        var command = fields
+        command["grid"] = grid
+        command["civic_did"] = civic
+        let body = try JSONSerialization.data(withJSONObject: command)
+        let data = try await request("/local/room-pilot", body: body, timeout: 10)
+        return try JSONDecoder().decode(JSON.self, from: data)
+    }
+
     func joinCommunity(id: String, civic: String, grid: String) async throws -> JSON {
         let body = try JSONSerialization.data(withJSONObject: [
             "community_id": id, "civic_did": civic, "grid": grid, "confirmed": true

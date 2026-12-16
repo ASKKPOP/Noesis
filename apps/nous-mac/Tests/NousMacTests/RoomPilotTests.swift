@@ -1,0 +1,73 @@
+import XCTest
+@testable import NousMac
+
+final class RoomPilotTests: XCTestCase {
+    private let civic = "did:civic:noesis:genesis:self"
+    private let grid = "https://noesiis.com"
+    private let now = Date(timeIntervalSince1970: 1_000)
+    private let room = RoomPilotSnapshot.room
+
+    // P-ROOMSOCIAL-04. The map lists only current, shared, Grid-confirmed peers of the linked identity.
+    func testRoomPeerDisplayRequiresCurrentScopedReceipt() throws {
+        let seed = UInt64(ProcessInfo.processInfo.environment["MAPB_SEED"] ?? "") ?? 20261215
+        var gen = NousHomeTests.Gen(state: seed)
+        print("Room pilot snapshot seed \(seed)")
+        for i in 0..<1500 {
+            let peer = "did:civic:noesis:genesis:peer-\(i)"
+            let identityMatches = gen.int(2) == 0
+            let sameGrid = gen.int(2) == 0
+            let inRoom = gen.int(2) == 0
+            let current = gen.int(2) == 0
+            let sharing = gen.int(2) == 0
+            let receipt = gen.int(2) == 0
+            let avatar = gen.int(10) - 1
+            let answer: JSON = .object([
+                "status": .string("ready"),
+                "data": .object([
+                    "grid": .string(sameGrid ? grid : "https://other.example"),
+                    "civic_did": .string(identityMatches ? civic : peer),
+                    "visit": .object([
+                        "room": .string(inRoom ? room : "B-04-d2"),
+                        "receipt_id": .string(receipt ? "receipt-\(i)" : ""),
+                        "expires_at_ms": .number(current ? 1_000_001 : 1_000_000),
+                        "sharing_active": .bool(sharing)
+                    ]),
+                    "visitors": .array([
+                        .object(["civic_did": .string(peer), "avatar": .number(Double(avatar))]),
+                        .object(["civic_did": .string(civic), "avatar": .number(0)]),
+                        .object(["civic_did": .string("not a Civic-DID"), "avatar": .number(0)])
+                    ])
+                ])
+            ])
+            let snapshot = RoomPilotSnapshot(answer, grid: grid, civic: civic)
+            if identityMatches && sameGrid {
+                let snapshot = try XCTUnwrap(snapshot)
+                XCTAssertEqual(snapshot.present(in: room, now: now), inRoom && current && receipt)
+                let visible = inRoom && current && receipt && sharing && (0..<8).contains(avatar)
+                XCTAssertEqual(snapshot.peerAvatars(in: room, now: now), visible ? [peer: avatar] : [:])
+                XCTAssertEqual(snapshot.peerAvatars(in: "B-04-d2", now: now), [:])
+            } else {
+                XCTAssertNil(snapshot)
+            }
+        }
+    }
+
+    // P-ROOMSOCIAL-03/06. An offer does not display agreement, and verification needs a matching result.
+    func testWorkStatusSeparatesWaitingAgreementAndEvidence() {
+        XCTAssertEqual(RoomPilotSnapshot.workStatus(.object([
+            "state": .string("offered"), "direction": .string("sent")
+        ])), "Waiting for the other Nous to agree")
+        XCTAssertEqual(RoomPilotSnapshot.workStatus(.object([
+            "state": .string("offered"), "direction": .string("received")
+        ])), "Waiting for this Nous to agree")
+        XCTAssertEqual(RoomPilotSnapshot.workStatus(.object([
+            "state": .string("accepted")
+        ])), "Both Nous agreed")
+        XCTAssertEqual(RoomPilotSnapshot.workStatus(.object([
+            "state": .string("verified"), "verified": .object(["room": .string(room), "arrival_count": .number(1)])
+        ])), "Verification receipt unavailable")
+        XCTAssertEqual(RoomPilotSnapshot.workStatus(.object([
+            "state": .string("verified"), "verified": .object(["room": .string(room), "arrival_count": .number(2)])
+        ])), "Verified both arrival receipts")
+    }
+}

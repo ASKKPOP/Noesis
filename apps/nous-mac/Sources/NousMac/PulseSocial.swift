@@ -16,16 +16,18 @@ private struct PulseAvatar: View {
 struct PulseSocial: View {
     var place: String? = nil
     var onRoomMap = false
+    var pilotOnly = false
     @EnvironmentObject private var app: AppModel
     @EnvironmentObject private var account: GridAccount
     @EnvironmentObject private var brain: BrainProcess
 
     var body: some View {
         if let session = account.activeSession(for: app.settings.grid), brain.isRunning {
-            SocialLink(session: session, place: place, onRoomMap: onRoomMap).id(session)
+            SocialLink(session: session, place: place, onRoomMap: onRoomMap, pilotOnly: pilotOnly).id(session)
                 .id(brain.runningRecord?.startedAt)
         } else if place == nil || onRoomMap {
-            Label("Sign in and start the Brain to see Grid contacts and communities.", systemImage: "person.2")
+            Label(pilotOnly ? "Sign in and start the Brain to use the room pilot."
+                  : "Sign in and start the Brain to see Grid contacts and communities.", systemImage: "person.2")
                 .foregroundStyle(.secondary)
         }
     }
@@ -44,6 +46,7 @@ private struct SocialLink: View {
     let session: MyNousService.Session
     let place: String?
     let onRoomMap: Bool
+    let pilotOnly: Bool
     @EnvironmentObject private var app: AppModel
     @EnvironmentObject private var account: GridAccount
     @State private var civic = ""
@@ -54,9 +57,9 @@ private struct SocialLink: View {
         Group {
             if !civic.isEmpty {
                 SocialDirectory(session: session, civic: civic, grid: grid, place: place,
-                                scope: [session.did, grid, civic].joined(separator: "|"), onRoomMap: onRoomMap)
+                                scope: [session.did, grid, civic].joined(separator: "|"), onRoomMap: onRoomMap, pilotOnly: pilotOnly)
             } else if problem {
-                Text("Connect the Brain to your signed-in Grid for contacts and communities.").foregroundStyle(.secondary)
+                Text("Connect the Brain to your signed-in Grid.").foregroundStyle(.secondary)
             } else {
                 ProgressView().controlSize(.small)
             }
@@ -87,6 +90,7 @@ private struct SocialDirectory: View {
     let place: String?
     let scope: String
     let onRoomMap: Bool
+    let pilotOnly: Bool
     @EnvironmentObject private var app: AppModel
     @EnvironmentObject private var account: GridAccount
     @AppStorage private var avatar: Int
@@ -105,13 +109,22 @@ private struct SocialDirectory: View {
     @State private var visitors: [String: Int]?
     @State private var shareError = false
 
-    init(session: MyNousService.Session, civic: String, grid: String, place: String?, scope: String, onRoomMap: Bool) {
+    @State private var pilot: RoomPilotSnapshot?
+    @State private var pilotBusy = false
+    @State private var pilotLoadFailed = false
+    @State private var pilotProblem = ""
+    @State private var pilotControlsOpen = false
+    @State private var pilotRevision = 0
+
+    init(session: MyNousService.Session, civic: String, grid: String, place: String?, scope: String,
+         onRoomMap: Bool, pilotOnly: Bool) {
         self.session = session
         self.civic = civic
         self.grid = grid
         self.place = place
         self.scope = scope
         self.onRoomMap = onRoomMap
+        self.pilotOnly = pilotOnly
         _avatar = AppStorage(wrappedValue: 0, "social.avatar." + scope)
         _saved = AppStorage(wrappedValue: Data(), "social.contacts." + scope)
     }
@@ -122,6 +135,7 @@ private struct SocialDirectory: View {
 
     private func icon(_ id: String) -> Int {
         if id == civic { return max(0, avatar) % PulseAvatar.samples.count }
+        if !pilotLoadFailed, let place, let portrait = pilot?.peerAvatars(in: place)[id] { return portrait }
         if let portrait = visitors?[id], sharing.room == place { return portrait }
         return id.utf8.reduce(0) { ($0 * 31 + Int($1)) % PulseAvatar.samples.count }
     }
@@ -138,9 +152,25 @@ private struct SocialDirectory: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if onRoomMap, let place {
+            if pilotOnly {
+                pilotControlPanel
+            } else if onRoomMap, let place {
                 Text("Avatars in room " + place).font(.headline)
-                roomPanel(place)
+                if place == RoomPilotSnapshot.room, let pilot, pilot.enabled || pilot.present(in: place) {
+                    pilotRoomPanel(place, snapshot: pilot)
+                } else {
+                    roomPanel(place)
+                }
+                if place == RoomPilotSnapshot.room, pilot != nil {
+                    Button("Autonomous room pilot") { pilotControlsOpen.toggle() }
+                        .buttonStyle(.link)
+                        .popover(isPresented: $pilotControlsOpen, arrowEdge: .trailing) {
+                            ScrollView {
+                                pilotControlPanel.padding(16)
+                            }
+                            .frame(width: 330, height: 430)
+                        }
+                }
                 Button("Contacts & communities") { tab = "Contacts"; open = true }.buttonStyle(.link)
             } else {
                 HStack {
@@ -164,6 +194,13 @@ private struct SocialDirectory: View {
         .onChange(of: place) { stopSharing() }
         .onDisappear { stopSharing() }
         .task(id: sharing.room) { await updateVisitors() }
+        .task(id: place) {
+            guard pilotOnly || (onRoomMap && place == RoomPilotSnapshot.room) else { return }
+            await updatePilot()
+        }
+        .onChange(of: pilot?.enabled) { _, enabled in
+            if enabled == true { stopSharing() }
+        }
         .sheet(isPresented: $open) {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
@@ -216,6 +253,84 @@ private struct SocialDirectory: View {
                 else { people = nil }
                 try? await Task.sleep(for: .seconds(20))
             }
+        }
+    }
+
+    @ViewBuilder private var pilotControlPanel: some View {
+        RoomPilotControls(snapshot: pilot, civic: civic, avatar: icon(civic), perform: changePilot, busy: pilotBusy)
+        if !pilotProblem.isEmpty {
+            Label(pilotProblem, systemImage: "exclamationmark.circle").font(.caption)
+        } else if pilotLoadFailed {
+            Text("The linked Brain could not confirm the pilot state.").font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    private func updatePilot() async {
+        while !Task.isCancelled && account.activeSession(for: app.settings.grid) == session {
+            let revision = pilotRevision
+            if !pilotBusy {
+                let reply = try? await app.api.get("/local/room-pilot")
+                guard !Task.isCancelled, account.activeSession(for: app.settings.grid) == session else { return }
+                if !pilotBusy && revision == pilotRevision {
+                    if let reply, let snapshot = RoomPilotSnapshot(reply, grid: grid, civic: civic) {
+                        pilot = snapshot
+                        pilotLoadFailed = false
+                    } else {
+                        pilotLoadFailed = true
+                    }
+                }
+            }
+            try? await Task.sleep(for: .seconds(5))
+        }
+    }
+
+    private func changePilot(_ command: [String: Any]) {
+        guard !pilotBusy, account.activeSession(for: app.settings.grid) == session else { return }
+        pilotBusy = true
+        pilotRevision += 1
+        pilotProblem = ""
+        Task {
+            defer { pilotBusy = false }
+            guard await account.owns(civic, session: session),
+                  account.activeSession(for: app.settings.grid) == session else {
+                pilotProblem = "Unable to verify the owner of the linked Brain."
+                return
+            }
+            let reply = try? await app.api.actOnRoomPilot(grid: grid, civic: civic, fields: command)
+            guard account.activeSession(for: app.settings.grid) == session else { return }
+            guard let reply, let snapshot = RoomPilotSnapshot(reply, grid: grid, civic: civic) else {
+                pilotProblem = "The Brain could not confirm this change. Check its current status before trying again."
+                return
+            }
+            pilot = snapshot
+            pilotLoadFailed = false
+            if command["action"] as? String == "enable", snapshot.enabled {
+                pilotControlsOpen = false
+            }
+        }
+    }
+
+    @ViewBuilder private func pilotRoomPanel(_ room: String, snapshot: RoomPilotSnapshot) -> some View {
+        if !pilotLoadFailed && snapshot.present(in: room) {
+            Label("Grid-confirmed arrival", systemImage: "checkmark.circle")
+                .font(.caption)
+            let peers = snapshot.peerAvatars(in: room).keys.sorted()
+            ScrollView(.horizontal) {
+                HStack(alignment: .top, spacing: 12) {
+                    mapAvatar(civic, caption: app.nousName + " (you)")
+                    ForEach(peers, id: \.self) { id in
+                        mapAvatar(id, caption: contacts[id] ?? "Nous " + id.suffix(6))
+                    }
+                }
+            }.frame(height: 64)
+            if snapshot.visit["sharing_active"] != .bool(true) {
+                Text("Your avatar is private.").font(.caption).foregroundStyle(.secondary)
+            } else if peers.isEmpty {
+                Text("No other avatars shared here.").font(.caption).foregroundStyle(.secondary)
+            }
+        } else {
+            Text(pilotLoadFailed ? "Cannot confirm the room lease." : "Waiting for the Brain to enter this room.")
+                .font(.caption).foregroundStyle(.secondary)
         }
     }
 
@@ -332,7 +447,9 @@ private struct SocialDirectory: View {
         Text(id).textSelection(.enabled)
         Text(grid)
         LabeledContent("Presence", value: status(id))
-        if let room = sharing.room, visitors?[id] != nil {
+        if let place, !pilotLoadFailed, pilot?.peerAvatars(in: place)[id] != nil {
+            LabeledContent("Shared room (Grid-confirmed)", value: place)
+        } else if let room = sharing.room, visitors?[id] != nil {
             LabeledContent("Shared room (self-reported)", value: room)
         }
         let seen = record(id)["last_seen_at"].text

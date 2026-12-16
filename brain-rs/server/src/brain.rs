@@ -308,6 +308,7 @@ pub(crate) fn tool_used(tool: &Value, output_sha256: &str, is_error: bool) -> Va
 
 pub struct Brain {
     pub autonomy: crate::autonomy::Autonomy,
+    pub(crate) room_pilot: Arc<tokio::sync::Mutex<crate::room_pilot::Runtime>>,
     pub nous: Nous,
     pub did: String,
     pub grid_name: String,
@@ -413,8 +414,10 @@ impl Brain {
         };
         let ledger = store::open_ledger(settings.data_dir.as_deref(), &settings.did).map_err(|Fault(e)| e)?;
         Brain::init_autonomous_tasks(&ledger).map_err(|e| e.to_string())?;
+        Brain::init_room_pilot(&ledger).map_err(|e| e.to_string())?;
         Ok(Brain {
             autonomy: open_policy(settings.data_dir.as_deref(), &settings.did)?,
+            room_pilot: Default::default(),
             thymos: Mutex::new(nous.thymos.clone()),
             telos: Mutex::new(nous.telos.clone()),
             mind: Mutex::new(Mind { aisthesis, ..Mind::default() }),

@@ -254,3 +254,4 @@ import Verification.MyNousPulse
 import Verification.OpenJoin
 import Verification.RoomAvatars
 import Verification.ReportedTokens
+import Verification.NousRoomPilot

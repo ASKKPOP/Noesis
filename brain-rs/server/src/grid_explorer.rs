@@ -145,7 +145,7 @@ impl RoomReceipt {
 }
 
 impl Brain {
-    fn desktop_post(
+    pub(crate) fn desktop_post(
         &self,
         path: &str,
         allowed: impl FnOnce(&str, &str) -> bool,
