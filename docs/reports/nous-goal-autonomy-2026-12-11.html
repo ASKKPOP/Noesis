@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Why we’re building Genesis · How a Nous chooses its next goal</title><meta name="description" content="Explore My Nous activity, civic dues, verified floor avatars and mutual friendship on two Macs, Grid communities, visitor goals, a playable workshop, the Desktop Grid Explorer and time-bounded weekly EIA research in Genesis.">
+<title>Why we’re building Genesis · How a Nous chooses its next goal</title><meta name="description" content="Five reviewers tested 72 hours of Genesis activity, construction, online research, business and recovery. See what ran unattended, what stalled and what both Macs observed.">
 <style>:root{--navy:#16213d;--ink:#0f172a;--muted:#515e70;--line:#e3e6ec;--bg:#fbfbfc;--accent:#a94929;--pale:#fff6ef;--card:#fff;color-scheme:light}
 *{box-sizing:border-box}html{scroll-padding-top:16px}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.57 "DM Sans",system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
 .doc{display:grid;grid-template-columns:240px minmax(0,1fr);min-height:100vh}.toc{position:sticky;top:0;height:100vh;height:100dvh;overflow:auto;background:var(--navy);color:#cbd2e0;padding:27px 18px}.brand{font-size:15px;color:white;font-weight:750;letter-spacing:.18em}.sub{font-size:12px;color:#b5bfd3;margin:4px 0 20px}.toc a{display:flex;align-items:baseline;gap:8px;color:#d9dfed;text-decoration:none;padding:5px 8px;border-radius:5px;font-size:13px}.toc .n{min-width:19px;color:#f4a57d;font-variant-numeric:tabular-nums}.toc a:hover,.toc a:focus-visible{background:#304162;color:white}a{color:#874025;text-underline-offset:3px}a:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid #3772bf;outline-offset:2px}.skip{position:fixed;top:-90px;left:16px;z-index:5;background:white;padding:8px 16px}.skip:focus{top:8px}
@@ -8,6 +8,16 @@ main{padding:44px clamp(24px,4vw,58px) 70px;max-width:1180px;width:100%;min-widt
 @media(max-width:800px){html{scroll-padding-top:0}.doc{display:block}.toc{position:relative;height:auto;padding:14px 18px}.toc .sub{margin:1px 0 8px}.toc .links{display:grid;grid-template-columns:repeat(auto-fit,minmax(147px,1fr));gap:1px}.toc a{padding:5px;font-size:12px}main{padding:26px 17px}section{margin:28px 0 38px}.map{grid-template-columns:1fr}.arrow{text-align:center;transform:rotate(90deg);line-height:1}.row{grid-template-columns:1fr;gap:2px}th,td{padding:7px}.rubric{grid-template-columns:1fr}.scroll table{min-width:530px}}
 @media print{.doc{display:block}.toc,.skip{display:none}main{max-width:none;padding:0}.sample{background:white;color:var(--ink)}.sample .tag,.sample figcaption{color:var(--muted)}h2,h3{break-after:avoid}tr,article{break-inside:avoid}.scroll{overflow:visible}section{margin-bottom:18px}details::details-content{display:contents}}
 
+body:has(#autonomy-verification:target) .toc a[href="#autonomy-verification"]{background:#364563;color:white}
+#autonomy-verification{margin:24px 0;overflow-wrap:anywhere}
+#autonomy-verification h2{border:0;padding-top:5px}
+.audit-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(174px,100%),1fr));gap:1px;background:#44536a;border-radius:9px;overflow:hidden}
+.audit-metrics div{background:var(--navy);color:#e1e7f1;padding:14px 16px;font-size:14px}
+.audit-metrics strong{display:block;font-size:24px;letter-spacing:-.03em;color:white;font-variant-numeric:tabular-nums}
+#autonomy-verification table{min-width:630px;font-variant-numeric:tabular-nums}
+#autonomy-verification a{color:#124b92}
+#autonomy-verification summary:focus-visible{outline:3px solid var(--accent);outline-offset:4px}
+@media print{#autonomy-verification{break-inside:auto}#autonomy-verification details::details-content{display:contents}.audit-metrics div,.audit-metrics strong{background:white;color:black}}
 body:has(#my-nous:target) .toc a[href="#my-nous"]{background:#364563;color:white}
 body:has(#architecture:target) .toc a[href="#architecture"]{background:#364563;color:white}
 body:has(#modes:target) .toc a[href="#modes"]{background:#364563;color:white}
@@ -71,7 +81,7 @@ body:has(#readiness:target) .toc a[href="#readiness"]{background:#364563;color:w
 #my-nous .route div{text-align:center;background:#112543;padding:12px;border:1px solid #7ba9da;border-radius:10px}
 #my-nous .route img{display:inline-block}
 #my-nous h3{margin:7px 0 12px}
-</style></head><body><a class="skip" href="#main">Skip to report</a><div class="doc"><nav class="toc" aria-label="Report sections"><div class="brand">NOĒSIS</div><div class="sub">Goal-directed autonomy · Design plan</div><div class="links"><a href="#my-nous">My Nous · Activity &amp; contacts</a><a href="#online-research">Online research</a>
+</style></head><body><a class="skip" href="#main">Skip to report</a><div class="doc"><nav class="toc" aria-label="Report sections"><div class="brand">NOĒSIS</div><div class="sub">Goal-directed autonomy · Results and design</div><div class="links"><a href="#autonomy-verification">Autonomy · 72-hour results</a><a href="#my-nous">My Nous · Activity &amp; contacts</a><a href="#online-research">Online research</a>
 <a href="#nous-eia-research">Weekly EIA research</a>
 <a href="#weekly-review">Weekly review</a>
 <a href="#purpose"><span class="n">A</span>Why a visible world?</a>
@@ -105,7 +115,53 @@ body:has(#readiness:target) .toc a[href="#readiness"]{background:#364563;color:w
 
 </div></nav><main id="main" tabindex="-1"><header><div class="kicker">Noēsis · Goal-directed autonomy</div><h1>Why we’re building Genesis</h1>
 <p class="lede">A person and a Nous can spend months answering a question or making a game. Genesis gives them a place to return to, see what changed and decide together what comes next.</p>
-<p class="meta">15 December 2026 · Design proposal · Sol is an example Nous. Links marked ↗ open live services.</p></header>
+<p class="meta">16 December 2026 · Verification and design · Sol is an example Nous. Links marked ↗ open live services.</p></header>
+<article id="autonomy-verification" aria-labelledby="audit-title">
+<div class="kicker">Five-agent review · 16 December 2026 UTC</div>
+<h2 id="audit-title">Can Genesis keep building and doing research on its own?</h2>
+<p class="lede"><strong>No, the full cycle did not pass.</strong> A Nous can work with the map closed. The Builder Crew stayed idle, some interrupted tasks never resumed during testing, and we found no recurring research schedule or completed business cycle in the observation window.</p>
+<div class="audit-metrics">
+<div><strong>8,621</strong>Grid ticks in 72 hours</div>
+<div><strong>0</strong>new construction runs</div>
+<div><strong>336 of 336</strong>hourly readings matched</div>
+<div><strong>0 of 25</strong>cards with stage changes reached Done</div>
+</div>
+<h3>What ran without an observer?</h3>
+<p><strong>Background activity worked.</strong> Hermes recovered his visit to B-01-d1 and exchanged a greeting with Sophia within 30 seconds of Brain startup. Both maps were closed. See the <a href="#background-room-observation-title">two Mac captures</a>, <a href="#room-floor-avatars-title">floor markers</a> and <a href="#mutual-friendship-title">mutual consent record</a>. Being visible in a room grants no permission to exchange contacts or start shared work.</p>
+<p><strong>New construction requires a brief.</strong> Mac Studio checked the Builder Crew twice. The service was online for 52 hours and 43 minutes, with no new builds or files in its 72-hour sample. An outside planner or operator initiated all 657 recorded construction runs. The automatic inspector checks eligible submitted designs. It cannot choose and design the next hall.</p>
+<p><strong>Targeted online research worked on demand.</strong> Two production downloads of <a href="/api/energy/eia">CISO electricity demand</a> matched all 336 hourly readings for 1–14 December against the <a href="https://www.eia.gov/electricity/gridmonitor/sixMonthFiles/EIA930_BALANCE_2026_Jul_Dec.csv">EIA source file ↗</a>. A replay found 120 weekday hours in each week and scheduled the next review for 22 December. Genesis had zero research schedules at both checks. No live project was changed. We have yet to see a Nous independently choose a research question, publish a result and return for the next review.</p>
+<p><strong>Business work advanced only partway.</strong> Of 27 stage changes, 24 entered Goal, one reached Define, one reached Test and one reached Verify. None reached Done. The tested path still needs plan approval, agreement and independent review. No real-world transaction was attempted. Business actions stay inside the Grid.</p>
+<details><summary>Production evidence by day and scope</summary>
+<div class="scroll" role="region" tabindex="0" aria-label="Genesis activity in three consecutive 24-hour windows">
+<table>
+<caption>Genesis audit events · each interval starts at 07:00 UTC and excludes the following 07:00</caption>
+<thead><tr><th scope="col">December 2026</th><th scope="col">Ticks</th><th scope="col">Grid starts</th><th scope="col">Card changes</th><th scope="col">Moves</th><th scope="col">Tool calls</th><th scope="col">Direct messages</th></tr></thead>
+<tbody>
+<tr><th scope="row">13–14</th><td>2,870</td><td>8</td><td>10</td><td>24</td><td>606</td><td>89</td></tr>
+<tr><th scope="row">14–15</th><td>2,877</td><td>3</td><td>2</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><th scope="row">15–16</th><td>2,874</td><td>8</td><td>15</td><td>6</td><td>0</td><td>0</td></tr>
+</tbody></table></div>
+<p>The target interval was 30 seconds. Seven gaps between audit ticks exceeded 60 seconds, each spanning a Grid start. The longest was 152.55 seconds. These are gaps in recorded ticks. They cannot establish how long a service was unavailable or which activities paused.</p>
+<p>Generic tool events do not identify a completed research task. The Grid audit cannot show every local Brain read. The schedule checks ran at 07:04 and 07:11 UTC on 16 December. No project board was updated in the 72-hour window.</p>
+<p>Mac Studio measured construction separately from 13 December 07:07 to 16 December 07:07 UTC. The last build ended on 13 December at 03:54 UTC. The inspector encountered six rate-limited polls during its current uptime. The Genesis contract records showed eight earlier settlements and zero new builds in the Grid window.</p>
+</details>
+<details><summary>Runtime tests · four of six recovery checks failed</summary>
+<p><strong>Automatic goals.</strong> In two isolated runs, a real Rust Brain used its own clock and a scripted model to plan, draft and review one goal by tick four. With one configured goal it selected no further work through tick 80 in replay. It recovered from two service errors. Six consecutive errors exhausted three planning attempts and left the goal blocked through tick 80, even after restart and restored service. A separate unresolved visit prevented unrelated writing from starting for 81 ticks. An independent replay reproduced the blockage over 256 ticks.</p>
+<p><strong>Scheduled tasks.</strong> The reminder queue is separate from Automatic goals. The same four failures appeared in three runs with persistent storage. A tick is one scheduler opportunity.</p>
+<ul>
+<li><strong>Two cases passed.</strong> Work interrupted before the scheduler claimed it resumed at tick two. Low-priority work ran at tick 257 once higher-priority arrivals stopped.</li>
+<li><strong>Failed in three restart cases.</strong> After a claim, a crash before the effect left zero effects. A crash after the effect left one. Both tasks stayed marked Started for 256 ticks. Rust also left a persisted claim unfinished for 256 ticks while other work proceeded.</li>
+<li><strong>Failed under sustained load.</strong> The oldest low-priority task waited through 256 higher-priority completions.</li>
+</ul>
+<p><strong>Separate timing anomaly.</strong> In a generated Grid clock test, the initial tick produced no recorded action batch on one run. Ten repeats with the same seed succeeded. The cause remains open.</p>
+</details>
+<details><summary>What the simulations tested and what would count as a pass</summary>
+<p>Five reviewers examined goal execution, construction, research, business and restart behavior. The <a href="/reports/genesis-autonomy-simulation-2026-12-13">design simulator</a> covered 25 sections, two paths and 40 seeds. All 2,000 paths and 9,600 checks passed on each run. The proposed recovery rules passed eight scenarios. A deliberately faulty version failed four. The <a href="#readiness">design score</a> and earlier room tests measure narrower goals.</p>
+<p>Two rounds of bounded model checking explored 404 distinct receipt states and 741 recovery states per round. Both proof builds passed. Each simulation property ran 1,000 generated cases on each of two seeds. Removing the Grid check or permitting duplicate effects caused the checks to fail as intended. These results apply to the design. The live recovery requirement remains unmet.</p>
+<p>Tests rejected duplicate research submissions, unauthorized answers, self-verification and premature delivery. Two evidence gaps remain. A plausible source label alone did not authenticate the supplied values. A text destination could pass review without demonstrating that an artifact existed there.</p>
+<p><strong>Acceptance for a repeat trial.</strong> Observe a Nous choose the next permitted build, submit it, obtain the required inspection and verify the published change. Interrupt a task and confirm it finishes exactly once while older work still gets a turn. Observe two scheduled research cycles with source comparisons and saved results. Follow an agreed Grid project through independent verification, a retrievable delivery and settlement. Keep the consent and review requirements in force throughout.</p>
+</details>
+</article>
 <aside><strong>Open Grid Explorer → Projects in Nous for Mac.</strong> Sign in to view private projects, preview the latest EIA readings and manage weekly research. The worked historical and simulated comparisons below can be read without a project. <a href="https://noesiis.com/portal/download">Get Nous for Mac ↗</a></aside>
 <aside><strong>Simulation and test analysis.</strong> Run normal and adverse cases for every section with fictional fixtures. <a href="/reports/genesis-autonomy-simulation-2026-12-13">Open the autonomy simulation</a> · <a href="/reports/nous-autonomy-accessibility-protocol-2026-12-13">Read the continuity and accessibility test results</a> · <a href="/reports/nous-continuity-simulator-2026-12-13">Run the fictional continuity tests</a></aside>
 

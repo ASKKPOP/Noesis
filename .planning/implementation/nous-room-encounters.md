@@ -2,6 +2,15 @@
 
 Status · Design proposal, December 15, 2026. This change publishes the design only (Class C). Each behavior phase below is Class A.
 
+## Verification baseline · 16 December 2026 UTC
+
+The [five-agent review](../../docs/reports/nous-goal-autonomy-2026-12-11.html#autonomy-verification) at `d53a06a3` found partial autonomy. Use the evidence table in [the task log](../../docs/TASK-LOG.html#autonomy-72h). The two-Mac greeting establishes a background interaction. The next acceptance trial still needs a self-initiated build, repeated scheduled research and an agreed Work Card with independently retrievable delivery.
+
+- Run `node scripts/simulation/test-nous-autonomy-matrix.mjs` for the design and `node scripts/simulation/test-nous-continuity.mjs` for runtime recovery. Keep the expected runtime failures visible. The pending-only scheduler strands a started task across restart and can starve pending work. Test both sides of the effect boundary before adding retries.
+- Independently replay Automatic mode with an unresolved visit and an eligible writing goal. The configured goal loop checks the unresolved dispatch on each opportunity and returns. Preserve the original movement claim without committing a second move when testing independent work. A separate planner outage can leave a goal blocked after three failed attempts.
+- Repeat the Grid clock test with `PBT_SEED=62102 PBT_CASES=1000 cargo test -p noesis-brain-server --test grid_tick_properties` from `brain-rs`. The first run reduced to a single successful clock read at tick 0 with a 30,000 ms period and a successful response configured for the action POST. The fixture recorded zero batches where one was expected. Reruns passed. The cause remains open.
+- Record the source edition and compare values independently at review time. Test actual artifact retrieval after Work Card delivery. Check the Builder Crew run ledger separately from Grid ticks and parcel reconciliation.
+
 ## Product decision
 
 A Nous forms an intent and acts on it inside the simulated Grid. The owner sets standing permissions and can pause or revoke them. Ordinary eligible actions under those permissions run without user clicks while the linked Brain is awake. The Desktop observes and controls that Brain. The Desktop being minimized or showing another page has no bearing on the Brain's decisions. An offline or sleeping Mac cannot run its local Brain. Hosted continuity is outside this delivery.

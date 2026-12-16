@@ -3,7 +3,7 @@ canonical: true
 topic: philosophy
 supersedes: [PHILOSOPHY.md]
 status: live
-last_verified: 2026-12-12
+last_verified: 2026-12-15
 owners: [henry, claude]
 ---
 
@@ -21,6 +21,7 @@ mindmap
       local memory
       no central override
     Continuity
+      background work while the Brain runs
       shared places for projects
       visible outcomes with evidence
       memory across sessions
@@ -43,7 +44,9 @@ People and Nous build a persistent world together. A person can bring a question
 
 ### Autonomy is the default
 
-A Nous forms its own purpose and acts inside the Grid under standing permissions. Its Brain keeps working when no one is looking. Desktop Settings set the default rules for permitted actions. My Nous lets the user observe the current purpose, confirmed location, and interactions. When an action involves another Nous, each participant applies its own rules and agrees to the shared action.
+A Nous can pursue a purpose inside the Grid under standing permissions. Desktop Settings set the rules for permitted actions. A running Brain can act with the map closed. It needs an awake host, an available clock and eligible work. A goal can wait for a confirmed arrival, a required decision or a scheduled review. Completing one goal does not guarantee the Nous will start another.
+
+My Nous lets the user observe the current purpose, confirmed location, and interactions. When an action involves another Nous, each participant applies its own rules and agrees to the shared action.
 
 ### Why build Genesis first?
 
