@@ -265,4 +265,5 @@ import Verification.ActivityWindow
 import Verification.ContinuousTurn
 import Verification.WorkSetup
 import Verification.Doing
+import Verification.NoteLocal
 import Verification.Assets

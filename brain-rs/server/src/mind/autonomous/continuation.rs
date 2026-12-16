@@ -5,6 +5,11 @@ fn fresh(current: bool, text: &str, previous: &[String]) -> bool {
     current && !previous.iter().any(|p| p == text) && (1..=1200).contains(&text.chars().count())
 }
 
+// P-NOTELOCAL-01. A 404 for the model is different from an unavailable server.
+fn retry_local(status: u16, error: &str, eligible: bool, current: bool, free: bool) -> bool {
+    status == 404 && error.starts_with("model ") && error.contains("not found") && eligible && current && free
+}
+
 impl Brain {
     pub(super) fn other_work_active(&self) -> bool {
         self.foreground.try_write().is_err()
@@ -68,13 +73,13 @@ impl Brain {
         if !self.autonomy.current(revision) || self.other_work_active() {
             return Ok(());
         }
-        if let Some(text) = self.notebook_reply(&prompt, &options).await {
+        if let Some(text) = self.notebook_reply(&prompt, &options, revision).await {
             self.save_note(tick, revision, &prefix, &previous, &text);
         }
         Ok(())
     }
 
-    pub(crate) async fn notebook_reply(&self, prompt: &str, options: &Options) -> Option<String> {
+    pub(crate) async fn notebook_reply(&self, prompt: &str, options: &Options, revision: u64) -> Option<String> {
         let mode = std::env::var("NOUS_CONTINUATION").unwrap_or_default();
         let local;
         let adapter = match &self.router().primary {
@@ -91,7 +96,28 @@ impl Brain {
             _ => return None,
         };
         let span = self.router().usage.activity.begin(crate::activity::Kind::Inference);
-        let Ok(reply) = adapter.generate(prompt, options).await else {
+        let Ok(answer) = adapter.chat_answer(prompt, options).await else {
+            eprintln!("[Brain] automatic work: local inference unavailable");
+            return None;
+        };
+        let error = if answer.status == 404 {
+            serde_json::from_slice::<serde_json::Value>(&answer.body).ok()
+        } else {
+            None
+        };
+        let message = error.as_ref().and_then(|v| v["error"].as_str()).unwrap_or_default();
+        let result = match &self.llm.primary {
+            Adapter::Ollama(app) if retry_local(
+                answer.status,
+                message,
+                mode != "local" && app.base == adapter.base && app.model != adapter.model
+                    && crate::llm::local_schema_supported(&app.base, &app.model),
+                self.autonomy.current(revision),
+                self.foreground.try_write().is_ok(),
+            ) => app.generate(prompt, options).await,
+            _ => crate::llm::read_ollama_chat(&answer, adapter.url("api/chat").as_str(), &adapter.model),
+        };
+        let Ok(reply) = result else {
             eprintln!("[Brain] automatic work: local inference unavailable");
             return None;
         };
@@ -125,8 +151,66 @@ mod tests {
     use crate::store;
     use proptest::prelude::*;
 
+    #[tokio::test]
+    async fn missing_grid_model_uses_installed_ollama_once() {
+        use crate::brain::{build_router_with, LlmSettings, Provider, Settings};
+        use axum::{http::StatusCode, routing::post, Router};
+        use std::sync::{Arc, Mutex};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let host = format!("http://{}", listener.local_addr().unwrap());
+        let calls = Arc::new(Mutex::new(Vec::new()));
+        let log = calls.clone();
+        let app = Router::new().route("/api/chat", post(move |body: String| {
+            let log = log.clone();
+            async move {
+                let body: serde_json::Value = serde_json::from_str(&body).unwrap();
+                let model = body["model"].as_str().unwrap();
+                log.lock().unwrap().push(model.to_string());
+                if model == "qwen3:4b" {
+                    (StatusCode::NOT_FOUND, r#"{"error":"model 'qwen3:4b' not found"}"#)
+                } else {
+                    (StatusCode::OK, r#"{"message":{"content":"saved"}}"#)
+                }
+            }
+        }));
+        let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let dir = tempfile::tempdir().unwrap();
+        let settings = Settings {
+            yaml: "identity: {name: Writer}".into(),
+            did: "did:noesis:nous:writer".into(),
+            grid_name: "genesis".into(),
+            location: "Here".into(),
+            data_dir: Some(dir.path().to_owned()),
+            llm: LlmSettings { provider: Provider::Ollama { host }, model: "gpt-oss:120b".into() },
+        };
+        let brain = Brain::open_automatic(&settings).unwrap();
+        let tiers = std::array::from_fn(|_| Value::Str("qwen3:4b".into()));
+        assert!(brain.grid_llm.set(build_router_with(&settings.llm, &vec![], Some(&tiers)).unwrap()).is_ok());
+        let reply = brain.notebook_reply("note", &Options::default(), brain.autonomy.started().unwrap()).await;
+        assert_eq!(*calls.lock().unwrap(), ["qwen3:4b", "gpt-oss:120b"]);
+        assert_eq!(reply.as_deref(), Some("saved"));
+        calls.lock().unwrap().clear();
+        let stale = brain.autonomy.started().unwrap() + 1;
+        assert!(brain.notebook_reply("note", &Options::default(), stale).await.is_none());
+        assert_eq!(*calls.lock().unwrap(), ["qwen3:4b"]);
+        calls.lock().unwrap().clear();
+        let _chat = brain.foreground.read().await;
+        assert!(brain.notebook_reply("note", &Options::default(), brain.autonomy.started().unwrap()).await.is_none());
+        assert_eq!(*calls.lock().unwrap(), ["qwen3:4b"]);
+        server.abort();
+    }
+
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(1000))]
+        // P-NOTELOCAL-01
+        #[test]
+        fn retry_sequence(status in prop_oneof![Just(404u16), 100u16..600], missing in any::<bool>(),
+                          eligible in any::<bool>(), current in any::<bool>(), free in any::<bool>(), second in 100u16..600) {
+            let error = if missing { "model 'qwen3:4b' not found" } else { "route not found" };
+            let retry = retry_local(status, error, eligible, current, free);
+            prop_assert_eq!(retry, status == 404 && missing && eligible && current && free);
+            prop_assert!(!retry_local(second, error, false, current, free));
+        }
         // P-CONTTURN-02
         #[test]
         fn note_progress(current in any::<bool>(), repeated in any::<bool>(), n in 0usize..=1300, ch in prop_oneof![Just('문'),Just('x')]) {
