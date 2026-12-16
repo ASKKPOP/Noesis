@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nous for Mac · Apple app registration, signing and notarization</title>
+<meta name="description" content="Step-by-step Apple Developer guide for Nous. Register the bundle ID, issue a Developer ID certificate, notarize a direct download or prepare a Mac App Store submission.">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f5f0;color:#192f39;font:16px/1.58 system-ui,sans-serif}main{max-width:920px;margin:auto;padding:34px 24px 80px}header{background:#163345;color:white;border-radius:22px;padding:clamp(24px,5vw,52px)}h1,h2,h3,p{margin:0 0 .7em}h1{font-size:clamp(34px,6vw,56px);line-height:1.08;letter-spacing:-.04em;max-width:680px}header p{max-width:670px;color:#e0ecef}small{display:block;font-weight:700;font-size:12px;letter-spacing:.13em;text-transform:uppercase;color:#24615b;margin:0 0 14px}header small{color:#ace4da}a{color:#075a77;text-underline-offset:3px}nav{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px}nav a{padding:8px 14px;color:#173744;background:#c5ede3;border-radius:9px;text-decoration:none;font-weight:650}nav a:last-child{background:#e3def6}section{margin-top:38px}h2{font-size:28px;line-height:1.2;letter-spacing:-.025em}h3{font-size:19px;line-height:1.4}article,aside{background:white;padding:22px 24px;margin:12px 0;border-radius:14px;border:1px solid #d7dfde;break-inside:avoid}aside{background:#f9ebd4;border-color:#efd4a4}article>:last-child,aside>:last-child{margin-bottom:0}ol,ul{padding-left:22px}li{margin:7px 0}code{font: .93em ui-monospace,monospace;background:#eaf0f2;padding:2px 5px;border-radius:4px;overflow-wrap:anywhere}pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:16px;border-radius:10px;background:#192f39;color:#f1fbff;line-height:1.65;font-size:14px}pre code{background:none;padding:0}label{display:block;padding:10px 12px;border-radius:8px;background:#e6f3ed;color:#154e46;font-weight:550}input{accent-color:#166252;width:17px;height:17px;vertical-align:middle;margin-right:8px}#store label{background:#eeeaf8;color:#433369}dt{color:#49616d;font-weight:600}dd{margin:0 0 8px}dl{display:grid;grid-template-columns:32% auto;gap:4px 16px}footer{margin-top:30px;font-size:14px;color:#485d66}a:focus-visible,input:focus-visible{outline:3px solid #bc642f} @media(max-width:550px){main{padding:12px}article{padding:18px}dl{display:block}}@media print{body,header,header p,header small,pre{background:white;color:black}main,header{padding:0}nav{display:none}article{padding:12px}h2{break-after:avoid}}
+</style>
+</head>
+<body><main>
+<header><small>Noēsis &nbsp; / &nbsp; Mac release guide &nbsp; / &nbsp; 16 Dec 2026</small>
+<h1>Register Nous with Apple</h1>
+<p>For the ZIP on noesiis.com, follow Setup and Route A. Choose Route B only if you also want a Mac App Store listing. Apple handles notarization and App Review separately.</p>
+<nav><a href="#setup">01 &nbsp; Setup</a><a href="#direct">A &nbsp; Direct download</a><a href="#store">B &nbsp; Mac App Store</a><a href="#help">Troubleshooting</a></nav>
+</header>
+<aside><strong>Where Nous stands</strong><p>The public build reviewed on 16 December uses an ad hoc signature. The workflow signs the app again after setting its version. Installing a certificate on a Mac alone will leave that release step unchanged. This guide does not establish whether the Apple team already owns the identifier or a certificate.</p></aside>
+<section id="setup"><small>01 &nbsp; / &nbsp; Apple Developer</small><h2>Check the team and app identity</h2>
+<article><h3>1 &nbsp; Choose the publisher</h3>
+<ol><li>Sign in to the <a href="https://developer.apple.com/account/">Apple Developer account</a> with two-factor authentication. Select the team that will distribute Nous.</li>
+<li>Open Membership details. Confirm active Apple Developer Program membership and record the Team ID privately. If you need to <a href="https://developer.apple.com/help/account/membership/program-enrollment/">enroll</a>, choose individual or organization according to the publisher. For an organization, prepare its legal details, D‑U‑N‑S number where required, and someone authorized to enroll it.</li>
+<li>Have the Account Holder review any pending agreements. On the signing Mac, install current Xcode and check that <code>xcrun notarytool --version</code> works.</li></ol>
+<label><input type="checkbox">I have the right team and access to its Account Holder.</label></article>
+<article><h3>2 &nbsp; Find or register the explicit App ID</h3>
+<p>The App ID identifies the app for Apple services and provisioning. It is needed for Route B. A basic Developer ID download can skip manual registration when no capabilities require a profile.</p>
+<ol><li>Open <a href="https://developer.apple.com/account/resources/identifiers/list">Certificates, Identifiers &amp; Profiles → Identifiers</a>. Search for <code>com.noesiis.nous</code>. If your team already owns it, open the existing entry and check its capabilities.</li>
+<li>For a new entry, click <strong>+</strong> → <strong>App IDs</strong> → Continue. Choose <strong>App</strong> if prompted and continue.</li>
+<li>Enter the following values. Enable only capabilities that the release actually uses. Review the matching entitlements and any profile requirements before signing.</li></ol>
+<dl><dt>Description</dt><dd>Nous for Mac</dd><dt>Platform</dt><dd>macOS, if shown</dd><dt>Bundle ID type</dt><dd>Explicit</dd><dt>Bundle ID</dt><dd><code>com.noesiis.nous</code></dd></dl>
+<p>Click <strong>Continue → Register</strong>. Check the spelling against the built app. The bundle ID contains two consecutive i’s in <strong>noesiis</strong>.</p>
+<pre><code>/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' Nous.app/Contents/Info.plist</code></pre>
+<label><input type="checkbox">The team and bundle ID match, or manual registration is unnecessary for my direct build.</label>
+<p><a href="https://developer.apple.com/help/account/identifiers/register-an-app-id">Apple’s App ID instructions</a></p></article></section>
+<section id="direct"><small>Route A &nbsp; / &nbsp; noesiis.com</small><h2>Sign and notarize the direct download</h2>
+<p>Use a private, trusted signing Mac. Start in a clean release folder containing a copy of the final <code>Nous.app</code>. Keep the installed app untouched. Check each result before continuing.</p>
+<article><h3>A1 &nbsp; Check for a usable signing identity</h3>
+<pre><code>security find-identity -v -p codesigning</code></pre>
+<p>Look for <strong>Developer ID Application</strong> under the correct team. If valid and paired with its private key, skip to A3. Developer ID Installer is for a signed installer package. The Nous ZIP needs the application identity.</p>
+<label><input type="checkbox">I found a valid identity or need to create one in A2.</label></article>
+<article><h3>A2 &nbsp; Issue the certificate if needed</h3>
+<ol><li>Open <strong>Keychain Access → Certificate Assistant → Request a Certificate From a Certificate Authority</strong>. Supply the account email and a descriptive common name. Leave the CA email blank, choose <strong>Saved to disk</strong>, then save the CSR.</li>
+<li>As the Account Holder, go to <a href="https://developer.apple.com/account/resources/certificates/list">Certificates → +</a>. Under Software, choose <strong>Developer ID Application</strong>. If Apple first shows Developer ID, continue to the Application option.</li>
+<li>Upload the CSR, continue and download the issued <code>.cer</code>. Open it on the same Mac. In Keychain Access → My Certificates, expand the certificate to confirm the private key is present. Repeat A1.</li></ol>
+<p>Only the CSR goes to Apple here. Keep the private key and any exported signing identity out of documents, chat, source control and build logs.</p>
+<label><input type="checkbox">A1 lists the team’s Developer ID Application identity.</label>
+<p><a href="https://developer.apple.com/help/account/certificates/create-a-certificate-signing-request">Apple CSR instructions</a> · <a href="https://developer.apple.com/help/account/certificates/create-developer-id-certificates/">Certificate roles and steps</a> · <a href="https://noesiis.com/reports/nous-apple-developer-id-certificate-2026-12-14.html">Illustrated certificate walkthrough</a></p></article>
+<article><h3>A3 &nbsp; Sign the Brain helper, then Nous</h3>
+<p>Set both version fields before signing. In the same Terminal window, run the first line and paste the matching identity hash from A1 when prompted. Press Return. These commands cover the current two executables. Include reviewed entitlements and any required provisioning profile if the build gains restricted capabilities.</p>
+<pre><code>printf "Developer ID identity hash &gt; " &amp;&amp; read -r IDENTITY
+codesign --force --options runtime --timestamp --sign "${IDENTITY:?Choose the Developer ID Application identity}" Nous.app/Contents/MacOS/noesis-brain
+codesign --force --options runtime --timestamp --sign "${IDENTITY:?}" Nous.app
+codesign --verify --deep --strict --verbose=2 Nous.app
+codesign -dv --verbose=4 Nous.app
+codesign -dv --verbose=4 Nous.app/Contents/MacOS/noesis-brain</code></pre>
+<label><input type="checkbox">Both signatures show the intended Developer ID authority, team, runtime flag and secure timestamp.</label></article>
+<article><h3>A4 &nbsp; Submit a ZIP to Apple</h3>
+<p>On the first run, create a named Keychain profile interactively. For the Apple Account method supply the Apple Account, Team ID and an app-specific password at the private prompts. Create it under <a href="https://support.apple.com/en-us/102654">Apple Account → Sign-In and Security → App-Specific Passwords</a>. Skip the first command when that profile is already valid.</p>
+<pre><code>xcrun notarytool store-credentials "nous-notary"
+ditto -c -k --keepParent Nous.app Nous-submit.zip
+xcrun notarytool submit Nous-submit.zip --keychain-profile "nous-notary" --wait</code></pre>
+<p>Save the submission ID privately. If the status is Invalid, paste that ID at the prompt to retrieve the log. Resolve each reported issue and repeat A3 and A4 with a fresh archive.</p>
+<pre><code>printf "Submission ID &gt; " &amp;&amp; read -r SUBMISSION_ID
+xcrun notarytool log "${SUBMISSION_ID:?}" --keychain-profile "nous-notary" notarization.json</code></pre>
+<label><input type="checkbox">Apple returned Accepted for this exact build.</label>
+<p><a href="https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution/">Apple notarization requirements</a></p></article>
+<article><h3>A5 &nbsp; Attach the ticket and package again</h3>
+<p>Staple the ticket to the same signed app. Apple accepts ZIP submissions but cannot attach a ticket to the ZIP itself.</p>
+<pre><code>xcrun stapler staple Nous.app
+xcrun stapler validate Nous.app
+codesign --verify --deep --strict Nous.app
+spctl --assess --type execute --verbose=4 Nous.app
+ditto -c -k --keepParent Nous.app Nous-macOS.zip
+shasum -a 256 Nous-macOS.zip</code></pre>
+<p>Check for an accepted Gatekeeper assessment with a notarized Developer ID source. Publish only the repacked <code>Nous-macOS.zip</code> and its final checksum. Download it from the <a href="https://noesiis.com/portal/download">Portal</a> on a separate supported Mac, compare the checksum, and test launch, Brain startup, Grid access and an upgrade.</p>
+<label><input type="checkbox">The downloaded app passes verification and opens normally.</label>
+<p><a href="https://developer.apple.com/documentation/security/customizing-the-notarization-workflow">Apple ticket and packaging guidance</a></p></article>
+<aside><strong>Before automating releases</strong><p>Replace the final ad hoc signing commands in the release workflow with the steps above. The runner needs its own protected signing identity and notarization authentication. Stop publishing if signing or notarization fails. A change of signing identity may trigger a Keychain prompt during an upgrade.</p></aside></section>
+<section id="store"><small>Route B &nbsp; / &nbsp; Optional</small><h2>Register a Mac App Store listing</h2>
+<article><h3>B1 &nbsp; Create the app record</h3>
+<p>Complete steps 1 and 2 first. With the Account Holder, Admin or App Manager role, open <a href="https://appstoreconnect.apple.com/apps">App Store Connect → Apps</a>. Check for an existing record. For a new listing click <strong>+ → New App</strong>.</p>
+<dl><dt>Platform</dt><dd>macOS</dd><dt>Name</dt><dd>Nous, subject to availability</dd><dt>Primary language</dt><dd>English, if it is the main listing language</dd><dt>Bundle ID</dt><dd><code>com.noesiis.nous</code></dd><dt>SKU</dt><dd><code>NOUS-MAC-001</code> as an example if unused</dd><dt>User access</dt><dd>Choose the intended team members</dd></dl>
+<p>Review the values and click <strong>Create</strong>. Record the numeric Apple ID assigned by App Store Connect separately from the bundle ID.</p>
+<label><input type="checkbox">The macOS app record shows the correct bundle ID.</label>
+<p><a href="https://developer.apple.com/help/app-store-connect/create-an-app-record/add-a-new-app">Apple’s app record instructions</a></p></article>
+<article><h3>B2 &nbsp; Prepare a Store build</h3>
+<p>Enable App Sandbox and review the Brain helper, local networking, file access and external tool execution against sandbox limits. Test the sandboxed build. Configure Mac App Store distribution signing and provisioning with the correct team. The existing website ZIP is unsuitable for this upload.</p>
+<p>Archive and validate the Store build using an appropriate Xcode target or Store packaging pipeline. Upload using Xcode Organizer or Transporter with a supported Store package. Wait for processing and resolve any reported issues.</p>
+<label><input type="checkbox">The processed build appears under the expected app and version.</label>
+<p><a href="https://developer.apple.com/macos/distribution/">Compare Mac distribution routes</a> · <a href="https://developer.apple.com/help/app-store-connect/manage-builds/upload-builds/">Upload a build</a></p></article>
+<article><h3>B3 &nbsp; Submit for App Review</h3>
+<p>Choose the processed build. Complete screenshots, description, support and privacy URLs, privacy disclosures, age rating, export compliance, pricing and availability. Provide review instructions and working test access where needed through Apple’s private review fields.</p>
+<p>Choose <strong>Add for Review</strong>, open the draft submission, review its contents and select <strong>Submit for Review</strong>. Track review messages and confirm the release setting after approval.</p>
+<label><input type="checkbox">App Store Connect shows the submission in review or waiting for review.</label>
+<p><a href="https://developer.apple.com/help/app-store-connect/manage-submissions-to-app-review/submit-an-app/">Apple’s submission steps</a></p></article></section>
+<section id="help"><small>Reference</small><h2>If a step fails</h2>
+<article><dl><dt>Bundle ID unavailable</dt><dd>Check the selected team and existing identifiers. Resolve ownership before changing an established bundle ID.</dd><dt>Certificate missing</dt><dd>Check the team, role and expiry. A downloaded certificate needs the private key created with its CSR.</dd><dt>Signature invalid</dt><dd>Check for edits after signing. Sign nested code first and the containing app last.</dd><dt>Build missing</dt><dd>Check upload processing messages, bundle ID, marketing version and build number.</dd></dl></article></section>
+<footer>Checklist marks are temporary. Print or save a PDF to keep your notes. No credentials are collected. <a href="#setup">Back to setup</a></footer>
+</main></body></html>
