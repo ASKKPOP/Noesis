@@ -10,6 +10,10 @@ struct MyNousHero: View {
     var brainColor: Color = .secondary
     var gridColor: Color = .secondary
 
+    // build.sh copies the JPEG directly into Resources, outside an asset catalog.
+    private static let orbit = Bundle.main.url(forResource: "GenesisOrbit", withExtension: "jpg")
+        .flatMap { NSImage(contentsOf: $0) } ?? NSImage()
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
@@ -60,7 +64,7 @@ struct MyNousHero: View {
         .background {
             GeometryReader { proxy in
                 let size = proxy.size
-                Image("GenesisOrbit", bundle: .main)
+                Image(nsImage: Self.orbit)
                     .resizable()
                     .scaledToFit()
                     .frame(width: size.height * 720 / 220, height: size.height)
