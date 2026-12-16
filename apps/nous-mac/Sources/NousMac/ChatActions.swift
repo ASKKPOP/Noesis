@@ -88,7 +88,7 @@ enum ChatActions {
 /// One event of `POST /local/chat/stream` (D-MIND-16 working messages), one JSON object per line.
 enum ChatEvent: Equatable {
     case say(String)
-    case toolStart(String, input: String)
+    case toolStart(String, input: JSON)
     case toolEnd(String, refused: Bool, output: String)
     case plan([PlanStep])
     case setting(String, value: String)
@@ -104,7 +104,7 @@ enum ChatEvent: Equatable {
         guard let data = line.data(using: .utf8), let json = try? JSONDecoder().decode(JSON.self, from: data) else { return nil }
         switch json["type"].text {
         case "say": return .say(json["text"].text)
-        case "tool_start": return .toolStart(json["tool"].text, input: json["input"] == .null ? "" : json["input"].text)
+        case "tool_start": return .toolStart(json["tool"].text, input: json["input"])
         case "tool_end": return .toolEnd(json["tool"].text, refused: json["error"] == .bool(true), output: json["output"].text)
         case "plan": return .plan(PlanStep.read(json["steps"]))
         case "setting": return .setting(json["setting"].text, value: json["value"].text)
@@ -130,6 +130,7 @@ struct LiveStep: Identifiable, Equatable {
     /// For a tool: what it was asked and what it answered, as the stream said (empty until known).
     var input = ""
     var output = ""
+    var buildsHome = false
 }
 
 /// One line of the Nous's step list for a longer job (D-MIND-16).
@@ -240,7 +241,8 @@ enum LiveTurn {
         case .say(let text) where !text.isEmpty:
             steps.append(LiveStep(id: steps.count, kind: .say(text)))
         case .toolStart(let tool, let input):
-            steps.append(LiveStep(id: steps.count, kind: .tool(tool, .running), input: input))
+            steps.append(LiveStep(id: steps.count, kind: .tool(tool, .running), input: input.text,
+                                  buildsHome: tool == "parcel_build" && input["type"] == .string("home")))
         case .toolEnd(let tool, let refused, let output):
             if let i = steps.lastIndex(where: { $0.kind == .tool(tool, .running) }) {
                 steps[i].kind = .tool(tool, refused ? .refused : .done)

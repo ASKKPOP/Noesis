@@ -261,3 +261,4 @@ import Verification.NousRoomFriends
 import Verification.FloorAvatarPresence
 import Verification.NousRoomSocialSettings
 import Verification.NousRoomGreeting
+import Verification.ActivityWindow
