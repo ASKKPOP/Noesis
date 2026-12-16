@@ -160,7 +160,7 @@ pub(super) async fn prepare(
     if !brain.autonomy.current(revision) {
         return None;
     }
-    let Some(reply) = brain.notebook_reply(&prompt, &options).await else {
+    let Some(reply) = brain.notebook_reply(&prompt, &options, revision).await else {
         return Some(false);
     };
     let Some(payload) = body(stage, &reply, tick, *version) else {

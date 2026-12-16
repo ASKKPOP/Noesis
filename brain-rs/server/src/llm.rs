@@ -194,6 +194,11 @@ impl Ollama {
     }
 
     pub async fn generate(&self, prompt: &str, options: &Options) -> Outcome<Reply> {
+        let answer = self.chat_answer(prompt, options).await?;
+        read_ollama_chat(&answer, self.url("api/chat").as_str(), &self.model)
+    }
+
+    pub(crate) async fn chat_answer(&self, prompt: &str, options: &Options) -> Outcome<Answer> {
         let schema = local_schema_supported(&self.base, &self.model);
         let body = ollama_chat_body_with_schema(&self.model, prompt, options, self.num_ctx, schema)?;
         let url = self.url("api/chat");
@@ -203,7 +208,7 @@ impl Ollama {
             Err(e) => Err(e),
         };
         match answer {
-            Ok(answer) => read_ollama_chat(&answer, url.as_str(), &self.model),
+            Ok(answer) => Ok(answer),
             Err(e) => Err(Failure::Llm(format!("[ollama] HTTP error: {}", httpx_transport_message(transport(&e), &e.to_string())))),
         }
     }
@@ -240,7 +245,7 @@ impl Ollama {
     }
 }
 
-fn local_schema_supported(base: &url::Url, model: &Value) -> bool {
+pub(crate) fn local_schema_supported(base: &url::Url, model: &Value) -> bool {
     if !matches!(model, Value::Str(name) if !name.ends_with("-cloud") && !name.ends_with(":cloud")) {
         return false;
     }
