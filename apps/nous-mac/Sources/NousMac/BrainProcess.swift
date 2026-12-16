@@ -48,9 +48,10 @@ final class BrainProcess: ObservableObject {
         process.arguments = command.arguments
         process.currentDirectoryURL = URL(fileURLWithPath: command.directory)
         var environment = command.environment
-        // The Nous's home folder exists before the Brain looks in it (an empty one turns nothing on).
+        // The Brain reads its skill catalog once at startup.
         if let home = command.environment["NOUS_HOME"] {
-            try? FileManager.default.createDirectory(atPath: home, withIntermediateDirectories: true)
+            do { try BaseSkills.install(home: URL(fileURLWithPath: home)) }
+            catch { append("[app] Could not install base skills: \(error.localizedDescription)") }
             if !settings.brainProvider.simulationToolsOnly {
                 // Provide only the connector secrets referenced by mcp.json (P-CONNAPP-02).
                 let service = Connectors.keychainService(nous: nousName)

@@ -70,7 +70,7 @@ struct SkillsPane: View {
                     }
                 }
             }
-            Text("Skills live in \(home.lastPathComponent)/skills on this Mac and belong to \(app.nousName) only.")
+            Text("Skills live in \(home.lastPathComponent)/skills on this Mac and belong to \(app.nousName) only. Restart the Brain to apply skill changes.")
                 .font(.caption).foregroundStyle(.secondary)
         }
         .padding(20)
@@ -156,7 +156,10 @@ struct SkillsPane: View {
     // MARK: Actions
 
     private func reload() {
-        skills = app.settings.configPath.isEmpty ? [] : NousHomeFiles.skills(home: home)
+        guard !app.settings.configPath.isEmpty else { skills = []; selected = nil; return }
+        do { try BaseSkills.install(home: home) }
+        catch { problem = "Could not install base skills: \(error.localizedDescription)" }
+        skills = NousHomeFiles.skills(home: home)
         if let sel = selected, !skills.contains(where: { $0.id == sel }) { selected = nil }
     }
 

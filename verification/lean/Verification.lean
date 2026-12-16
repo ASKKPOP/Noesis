@@ -266,3 +266,4 @@ import Verification.ContinuousTurn
 import Verification.WorkSetup
 import Verification.Doing
 import Verification.Assets
+import Verification.BaseSkills
