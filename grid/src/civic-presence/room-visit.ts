@@ -85,7 +85,7 @@ function admittedToPilot(services: GridServices, did: string): boolean {
     return !!parcel && (parcel.condition !== 'derelict' || parcel.ownerDid === did) && mayEnter(parcel, did);
 }
 
-async function lockActiveNous(conn: PoolConnection, grid: string, did: string): Promise<boolean> {
+export async function lockActiveNous(conn: PoolConnection, grid: string, did: string): Promise<boolean> {
     const [rows] = await conn.execute<RowDataPacket[]>(
         'SELECT civic_did, existence_did, status, frozen FROM civic_did_registry WHERE grid_name = ? AND civic_did = ? FOR UPDATE',
         [grid, did],

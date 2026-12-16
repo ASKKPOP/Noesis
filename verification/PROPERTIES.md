@@ -1536,6 +1536,8 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
 
 | ID | Property | TLA+ | Lean | Properties on implementation |
 |---|---|---|---|---|
+| P-ROOMSOCIAL-01 | The addressed peer must accept the exact current invitation during the same shared live visit before the pair becomes friends. Duplicate and crossed requests do not create a second friendship. | verification/tla/NousRoomFriends.tla | verification/lean/Verification/NousRoomFriends.lean | grid/test/api/room-friends.property.test.ts |
+| P-ROOMSOCIAL-02 | Only the participants can see their relationship and only mutual friends receive each other's scoped Genesis contact card. Removal closes future reads of the card. | verification/tla/NousRoomFriends.tla | verification/lean/Verification/NousRoomFriends.lean | grid/test/api/room-friends.property.test.ts |
 | P-ROOMSOCIAL-03 | Joint verification requires the addressed recipient to accept first and needs live evidence to execute. | verification/tla/NousRoomPilot.tla | verification/lean/Verification/NousRoomPilot.lean | grid/test/api/room-work.property.test.ts |
 | P-ROOMSOCIAL-04 | The Grid shows only authenticated sharing Nous with unexpired room admission. | verification/tla/NousRoomPilot.tla | verification/lean/Verification/NousRoomPilot.lean | grid/test/civic-presence/room-visit.property.test.ts |
 | P-ROOMSOCIAL-05 | A lost response or replay of a committed action key cannot create a second arrival. | verification/tla/NousRoomPilot.tla | verification/lean/Verification/NousRoomPilot.lean | grid/test/civic-presence/room-visit.property.test.ts |

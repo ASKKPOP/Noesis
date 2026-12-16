@@ -24,6 +24,9 @@ struct RoomPilotSnapshot {
         row["room"] == .string(Self.room) && row["kind"] == .string("verify_room_arrivals")
     }}
     var error: String { data["last_error"].text }
+    var friendships: [RoomPilotFriendship] {
+        data["friendships"].items.compactMap { RoomPilotFriendship($0, civic: civic) }
+    }
 
     func present(in room: String, now: Date = Date()) -> Bool {
         guard room == Self.room, visit["room"] == .string(room), !visit["receipt_id"].text.isEmpty,
@@ -64,21 +67,110 @@ struct RoomPilotSnapshot {
     }
 }
 
+enum RoomPilotFriendshipRole: String {
+    case disabled, offer, accept
+
+    func command(peer: String, civic: String) -> [String: String]? {
+        var command = ["action": "friendship", "friendship_role": rawValue]
+        if self != .disabled {
+            guard RoomPilotSnapshot.validPeer(peer), peer != civic else { return nil }
+            command["friendship_peer"] = peer
+        }
+        return command
+    }
+}
+
+struct RoomPilotFriendship: Identifiable {
+    enum State: String {
+        case offered, friends, declined, withdrawn, removed, expired
+    }
+
+    let id: String
+    let version: Int
+    let peer: String
+    let state: State
+    let sent: Bool
+    let contactGrid: String?
+
+    init?(_ row: JSON, civic: String) {
+        guard case .string(let id) = row["id"], !id.isEmpty,
+              case .number(let number) = row["version"], let version = Int(exactly: number), version > 0,
+              case .string(let peer) = row["peer"], RoomPilotSnapshot.validPeer(peer), peer != civic,
+              case .string(let stateValue) = row["state"], let state = State(rawValue: stateValue),
+              case .string(let direction) = row["direction"], ["sent", "received"].contains(direction) else { return nil }
+        self.id = id
+        self.version = version
+        self.peer = peer
+        self.state = state
+        self.sent = direction == "sent"
+        let contact = row["contact"]
+        self.contactGrid = state == .friends && contact["civic_did"] == .string(peer)
+            && contact["grid"] == .string("genesis") ? "Genesis" : nil
+    }
+
+    var status: String {
+        switch state {
+        case .offered: return sent ? "Waiting for the other Nous to accept" : "Waiting for this Nous to accept"
+        case .friends: return "Friends · both Nous agreed"
+        case .declined: return "Friendship declined"
+        case .withdrawn: return "Friendship offer withdrawn"
+        case .removed: return "Friendship removed"
+        case .expired: return "Friendship offer expired"
+        }
+    }
+
+    var maskedCivicAddress: String {
+        "Civic-DID ending in …" + peer.suffix(6)
+    }
+
+    var cleanup: (title: String, action: String)? {
+        switch state {
+        case .offered: return sent ? ("Withdraw offer", "withdraw_friendship") : ("Decline offer", "decline_friendship")
+        case .friends: return ("Remove friendship", "remove_friendship")
+        case .declined, .withdrawn, .removed, .expired: return nil
+        }
+    }
+}
+
+struct RoomPilotContactCard: View {
+    let friendship: RoomPilotFriendship
+
+    var body: some View {
+        if let grid = friendship.contactGrid {
+            VStack(alignment: .leading, spacing: 2) {
+                Label("Grid contact card", systemImage: "person.crop.rectangle")
+                Text(grid).textSelection(.enabled)
+                Text(friendship.maskedCivicAddress)
+                DisclosureGroup("Show full Civic-DID") {
+                    Text(friendship.peer).textSelection(.enabled)
+                }
+            }
+            .font(.caption)
+        }
+    }
+}
+
 struct RoomPilotControls: View {
     let snapshot: RoomPilotSnapshot?
     let civic: String
     let avatar: Int
     var perform: ([String: Any]) -> Void
     var busy: Bool
+    var friendshipsCurrent: Bool
     @State private var purpose = "inspect_reference"
     @State private var shareAvatar = false
     @State private var workRole = "disabled"
     @State private var peer = ""
+    @State private var friendshipRole: RoomPilotFriendshipRole = .disabled
+    @State private var friendshipPeer = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if let snapshot {
                 roomControls(snapshot)
+                if snapshot.enabled || (friendshipsCurrent && !snapshot.friendships.isEmpty) {
+                    friendshipControls(snapshot)
+                }
                 if snapshot.enabled || !snapshot.works.isEmpty {
                     workControls(snapshot)
                 }
@@ -94,6 +186,53 @@ struct RoomPilotControls: View {
             shareAvatar = config["share_avatar"] == .bool(true)
             workRole = config["work_role"].text
             peer = config["peer"].text
+            friendshipRole = RoomPilotFriendshipRole(rawValue: config["friendship_role"].text) ?? .disabled
+            friendshipPeer = config["friendship_peer"].text
+        }
+    }
+
+    @ViewBuilder private func friendshipControls(_ snapshot: RoomPilotSnapshot) -> some View {
+        Divider()
+        Text("Friendship in B-01-d1").font(.headline)
+        if snapshot.enabled {
+            Text("Choose one peer. Grid contact cards are exchanged after both Nous agree.")
+                .font(.caption).foregroundStyle(.secondary)
+            Picker("Friendship permission", selection: $friendshipRole) {
+                Text("Disabled").tag(RoomPilotFriendshipRole.disabled)
+                Text("Offer friendship").tag(RoomPilotFriendshipRole.offer)
+                Text("Accept a friendship offer").tag(RoomPilotFriendshipRole.accept)
+            }
+            if friendshipRole != .disabled {
+                TextField("Peer's Genesis Civic-DID", text: $friendshipPeer)
+                    .textFieldStyle(.roundedBorder)
+                let peers = snapshot.peerAvatars(in: RoomPilotSnapshot.room).keys.sorted()
+                if !peers.isEmpty {
+                    Menu("Choose from this room") {
+                        ForEach(peers, id: \.self) { id in
+                            Button(id) { friendshipPeer = id }
+                        }
+                    }
+                }
+            }
+            let command = friendshipRole.command(peer: friendshipPeer, civic: civic)
+            Button("Set friendship permission") {
+                if let command { perform(command) }
+            }
+            .disabled(command == nil)
+        }
+        ForEach(friendshipsCurrent ? snapshot.friendships : []) { friendship in
+            VStack(alignment: .leading, spacing: 3) {
+                Text(friendship.status)
+                if friendship.contactGrid == nil {
+                    Text(friendship.maskedCivicAddress).font(.caption).foregroundStyle(.secondary)
+                }
+                RoomPilotContactCard(friendship: friendship)
+                if let cleanup = friendship.cleanup {
+                    Button(cleanup.title) {
+                        perform(["action": cleanup.action, "id": friendship.id, "version": friendship.version])
+                    }
+                }
+            }
         }
     }
 

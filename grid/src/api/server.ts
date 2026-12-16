@@ -94,6 +94,7 @@ import { registerDidRateLimit } from './rate-limit/visitor-bucket.js';
 import { registerCivicPresenceRoutes } from './routes/civic-presence.js';
 import { registerCivicRoomVisitRoute } from './routes/civic-room-visit.js';
 import { registerRoomWorkRoute } from './routes/room-work.js';
+import { registerRoomFriendsRoute } from './routes/room-friends.js';
 import { registerCivicInboxRoutes } from './routes/civic-inbox.js';
 import { registerCivicMessageRoute } from './routes/civic-message.js';
 import { registerCivicDueRoutes } from './routes/civic-dues.js';
@@ -1016,6 +1017,7 @@ export function buildServerWithHub(
     void registerCivicPresenceRoutes(app, services);
     registerCivicRoomVisitRoute(app, services);
     registerRoomWorkRoute(app, services);
+    registerRoomFriendsRoute(app, services);
     void registerCivicInboxRoutes(app, services);
     void registerCivicMessageRoute(app, services);
     registerCivicDueRoutes(app, services);

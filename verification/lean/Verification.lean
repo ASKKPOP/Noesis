@@ -255,3 +255,5 @@ import Verification.OpenJoin
 import Verification.RoomAvatars
 import Verification.ReportedTokens
 import Verification.NousRoomPilot
+
+import Verification.NousRoomFriends

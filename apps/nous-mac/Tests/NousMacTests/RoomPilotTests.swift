@@ -70,4 +70,56 @@ final class RoomPilotTests: XCTestCase {
             "state": .string("verified"), "verified": .object(["room": .string(room), "arrival_count": .number(2)])
         ])), "Verified both arrival receipts")
     }
+
+    // P-ROOMSOCIAL-01/02. Local permission names one peer. Only an accepted
+    // relationship with the matching Genesis contact renders a card.
+    func testFriendshipPermissionAndContactScope() throws {
+        let seed = UInt64(ProcessInfo.processInfo.environment["MAPB_SEED"] ?? "") ?? 20261215
+        var gen = NousHomeTests.Gen(state: seed)
+        let roles: [RoomPilotFriendshipRole] = [.disabled, .offer, .accept]
+        let states = ["offered", "friends", "declined", "withdrawn", "removed", "expired"]
+        print("Room friendship scope seed \(seed)")
+        for index in 0..<1500 {
+            let peer = "did:civic:noesis:genesis:peer-\(index)"
+            let role = roles[gen.int(roles.count)]
+            let target = [peer, civic, "", peer + " "][gen.int(4)]
+            let command = role.command(peer: target, civic: civic)
+            if role == .disabled {
+                XCTAssertEqual(command, ["action": "friendship", "friendship_role": "disabled"])
+            } else if target == peer {
+                XCTAssertEqual(command, [
+                    "action": "friendship", "friendship_role": role.rawValue, "friendship_peer": peer
+                ])
+            } else {
+                XCTAssertNil(command)
+            }
+
+            let state = states[gen.int(states.count)]
+            let sent = gen.int(2) == 0
+            let matchingContact = gen.int(2) == 0
+            let matchingGrid = gen.int(2) == 0
+            let row = try XCTUnwrap(RoomPilotFriendship(.object([
+                "id": .string("friend-\(index)"),
+                "version": .number(Double(index + 1)),
+                "peer": .string(peer),
+                "state": .string(state),
+                "direction": .string(sent ? "sent" : "received"),
+                "contact": .object([
+                    "grid": .string(matchingGrid ? "genesis" : "other"),
+                    "civic_did": .string(matchingContact ? peer : civic)
+                ])
+            ]), civic: civic))
+            XCTAssertEqual(row.contactGrid, state == "friends" && matchingContact && matchingGrid ? "Genesis" : nil)
+            XCTAssertEqual(row.maskedCivicAddress, "Civic-DID ending in …" + peer.suffix(6))
+            XCTAssertFalse(row.maskedCivicAddress.contains(peer))
+            let cleanup = [
+                "offered": sent ? "withdraw_friendship" : "decline_friendship",
+                "friends": "remove_friendship"
+            ]
+            XCTAssertEqual(row.cleanup?.action, cleanup[state])
+            if state == "offered" {
+                XCTAssertEqual(row.status, sent ? "Waiting for the other Nous to accept" : "Waiting for this Nous to accept")
+            }
+        }
+    }
 }

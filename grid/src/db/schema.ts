@@ -2547,4 +2547,27 @@ export const MIGRATIONS: Migration[] = [
         `,
         down: 'DROP TABLE IF EXISTS room_pilot_work',
     },
+    {
+        version: 117,
+        name: 'private_pilot_room_friends',
+        up: `
+            CREATE TABLE IF NOT EXISTS room_pilot_friends (
+                grid_name VARCHAR(63) NOT NULL,
+                id CHAR(36) NOT NULL,
+                lower_did VARCHAR(255) NOT NULL,
+                upper_did VARCHAR(255) NOT NULL,
+                offered_by_lower BOOLEAN NOT NULL,
+                receipt_hash CHAR(64) NULL,
+                state ENUM('offered', 'friends', 'declined', 'withdrawn', 'removed') NOT NULL,
+                version INT UNSIGNED NOT NULL,
+                updated_at_ms BIGINT UNSIGNED NOT NULL,
+                expires_at_ms BIGINT UNSIGNED NULL,
+                PRIMARY KEY (grid_name, id),
+                UNIQUE KEY room_friends_pair (grid_name, lower_did, upper_did),
+                CHECK (lower_did < upper_did),
+                INDEX room_friends_upper (grid_name, upper_did, updated_at_ms)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+        `,
+        down: 'DROP TABLE IF EXISTS room_pilot_friends',
+    },
 ];
