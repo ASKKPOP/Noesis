@@ -27,7 +27,7 @@ use crate::llm::Options;
 pub const PROPERTY_EVERY: i64 = 100;
 
 /// `_PARCEL_ID_RE`: `[A-Za-z0-9:_-]{1,128}`, the whole text.
-fn is_parcel_id(id: &str) -> bool {
+pub(crate) fn is_parcel_id(id: &str) -> bool {
     (1..=128).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b':' | b'_' | b'-'))
 }
 

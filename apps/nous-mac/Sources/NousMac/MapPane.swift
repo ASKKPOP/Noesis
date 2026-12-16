@@ -41,6 +41,15 @@ struct MapPane: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
             Divider()
+            if let target = browser.assetLocation {
+                HStack {
+                    Label(target.address, systemImage: "mappin").textSelection(.enabled)
+                    Text(target.room.isEmpty ? "No room supplied." : "Entry requires Grid access and a listed room.")
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Dismiss") { browser.assetLocation = nil }
+                }.padding(10)
+            }
             if address == nil {
                 Notice(symbol: "globe", title: "No map address",
                        message: "Set the Portal's map address under Settings, for example \(AppSettings.defaultMapURL).")
@@ -86,6 +95,7 @@ struct MapPane: View {
             // Signing in or out changes what the Portal shows.
             if old != new, new != .signingIn, browser.started { browser.web.reload() }
         }
+        .onDisappear { browser.assetLocation = nil }
         .onChange(of: app.settings.mapURL) { _, _ in open() }
     }
 
@@ -100,6 +110,7 @@ final class MapBrowser: NSObject, ObservableObject, WKNavigationDelegate {
     let web: WKWebView
     /// What the map page's panel shows, as the page sent it (MapBridge); nil on any other page.
     @Published var panel: JSON?
+    @Published var assetLocation: AssetLocation?
     @Published private(set) var guideRoom: String?
 
     var avatarRoom: String? {
@@ -137,6 +148,10 @@ final class MapBrowser: NSObject, ObservableObject, WKNavigationDelegate {
             guideRoom = MapBridge.guideRoom(state)
         } else {
             panel = state
+            if let command = assetLocation?.roomCommand(state) {
+                assetLocation = nil
+                web.evaluateJavaScript(command.script)
+            }
         }
     }
 
@@ -155,7 +170,8 @@ final class MapBrowser: NSObject, ObservableObject, WKNavigationDelegate {
         )
     }
 
-    func open(_ url: URL) {
+    func open(_ url: URL, asset: AssetLocation? = nil) {
+        assetLocation = asset
         started = true
         site = url.host
         problem = nil

@@ -71,6 +71,7 @@ struct MyNousNavigation {
 struct MyNousHome: View {
     @EnvironmentObject private var app: AppModel
     @EnvironmentObject private var brain: BrainProcess
+    @State private var showAssets = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -103,6 +104,8 @@ struct MyNousHome: View {
                         }
                     }
             }
+        }.sheet(isPresented: $showAssets) {
+            MyAssets().id(brain.runningRecord?.startedAt)
         }
     }
 
@@ -113,6 +116,9 @@ struct MyNousHome: View {
                 tool(pane.symbol, pane.title, selected: pane == app.pane)
             }
             .help(pane.title)
+            if pane == .myNous {
+                Button { showAssets = true } label: { tool("shippingbox", "My Assets") }.help("My Assets")
+            }
         }
     }
 

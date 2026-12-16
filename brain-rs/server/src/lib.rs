@@ -10,6 +10,7 @@
 //! deal with others on a Grid are not ported yet.
 
 pub mod activity;
+mod assets;
 pub mod autonomy;
 mod autonomy_peer;
 mod autonomy_research;

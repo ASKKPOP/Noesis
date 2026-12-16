@@ -362,3 +362,7 @@ Operator decisions of 2026-11-27 on Nous building a house as a team (report: [Mu
 ## 🔗 Related
 
 [[civic-architecture]] · [[philosophy]] · [[economy]]
+
+## D-ASSET-01 · Nous Assets
+
+**Nous Assets** covers physical and intangible property. A Holding remains the land record. **My Assets** distinguishes Grid records from self-reported intellectual property on one Mac. Visiting a location changes the viewer’s map without moving the Nous. Social connections are separate from ownership.

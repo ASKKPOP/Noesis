@@ -333,3 +333,98 @@ async fn usage_tracks_the_active_router_and_requires_the_local_secret() {
     assert_eq!(after["activity"]["tools"]["finished"], 1);
     assert!(after["activity"]["inference"]["tokens_per_second"].is_null());
 }
+
+mod stub;
+
+#[tokio::test]
+async fn assets_require_local_secret_and_scope_to_linked_owner() {
+    use noesis_brain::property::civic_did_hash;
+    use noesis_brain_server::grid::{GridLink, TokenManager};
+    use serde_json::json;
+    let doc = fixture("local_http");
+    let tmp = tempfile::tempdir().unwrap();
+    let brain = Arc::new(Brain::open(&settings(&doc["scenarios"][0], tmp.path())).unwrap());
+    let router_for = |secret: &str| router(Arc::new(App {
+        brain: brain.clone(), secret: secret.into(), streaming: Default::default(),
+        cohere: Cohere::from_env(&|_| None),
+    }));
+    let request = |method: &str, secret: &str| Request::builder().uri("/local/assets?did=other")
+        .method(method).header("X-Brain-Secret", secret).body(Body::empty()).unwrap();
+    let app = router_for("test");
+    assert_eq!(router_for("").oneshot(request("GET", "")).await.unwrap().status(), 401);
+    assert_eq!(app.clone().oneshot(request("GET", "wrong")).await.unwrap().status(), 401);
+    assert_eq!(app.clone().oneshot(request("POST", "test")).await.unwrap().status(), 405);
+    let snapshot = |router: axum::Router| async move {
+        let response = router.oneshot(request("GET", "test")).await.unwrap();
+        assert_eq!(response.status(), 200);
+        assert_eq!(response.headers()["cache-control"], "no-store");
+        serde_json::from_slice::<J>(&response.into_body().collect().await.unwrap().to_bytes()).unwrap()
+    };
+    assert_eq!(snapshot(app.clone()).await, json!({"joined": false}));
+    let me = "did:civic:noesis:ce789501-7417-4476-8e76-26423d885c9e";
+    let reply = |body: J| json!([{"body": body.to_string()}]);
+    let stub = stub::Stub::start(&json!({
+        "GET /api/v1/civic/parcels": reply(json!({"parcels": [
+            {"id":"B-01", "owner_civic_did_hash":civic_did_hash(me),"status":"owned","crew_parcel":"B-01-d1",
+             "ring":2, "sector":0, "level":1, "structure":{"type":"home","visibility":"allowlist"}},
+            {"id":"other", "owner_civic_did_hash":civic_did_hash("other"),"status":"owned","structure":{"type":"shop"}}]})),
+        "GET /api/v1/civic/parcels/B-01/interior": reply(json!({"parcel_id":"B-01", "interior":{"areas":[
+            {"name":"Library","objects":[{"kind":"desk","class":"mirror","state":"private"}]}]}})),
+        "GET /api/v1/orbital/objects": reply(json!({"objects":[{"owner_did":"treasury","builder_did":me,"object_id":"office"}]})),
+        "GET /api/v1/economy/shops": reply(json!({"shops":[{"ownerDid":me,"name":"Books"},{"ownerDid":"other","name":"Other"}]})),
+        "GET /api/v1/civic/account": reply(json!({"civic_did":me, "balance_wei":"123456789012345678901234"})),
+        "GET /api/v1/civic/credit": reply(json!({"civic_did":"other", "credit_balance":"3"})),
+        "GET /api/v1/civic/ious": [{"status":503, "body":"{\"owed_to_me\":[]}"}]
+    })).await;
+    let tokens = TokenManager::new("did:noesis:nous:june", me, ed25519_dalek::SigningKey::from_bytes(&[1; 32]));
+    assert!(brain.grid.set(Arc::new(GridLink::new(&stub.url, Arc::new(tokens)))).is_ok());
+    let result = snapshot(app).await;
+    assert_eq!(result["civic_did"], me);
+    assert_eq!(result["parcels"].as_array().unwrap().len(), 1);
+    assert_eq!(result["parcels"][0]["crew_parcel"], "B-01-d1");
+    assert_eq!(result["parcels"][0]["sector"], 0);
+    assert_eq!(result["parcels"][0]["furnishings"], json!([{"area":"Library","kind":"desk","class":"mirror"}]));
+    assert_eq!(result["balance_wei"], "123456789012345678901234");
+    assert_eq!(result["objects"], json!([]));
+    assert_eq!(result["shops"], json!([{"name":"Books"}]));
+    assert_eq!(result.get("credit_balance"), Some(&J::Null));
+    assert_eq!(result.get("owed_to_me"), Some(&J::Null));
+    assert_eq!(stub.sent().len(), 7);
+    assert!(stub.sent().iter().all(|r| r["method"] == "GET"));
+}
+
+#[tokio::test]
+async fn relationships_uses_own_did_and_only_public_edge_fields() {
+    use noesis_brain_server::grid::{GridLink, TokenManager};
+    use serde_json::json;
+    let doc = fixture("local_http");
+    let tmp = tempfile::tempdir().unwrap();
+    let brain = Arc::new(Brain::open(&settings(&doc["scenarios"][0], tmp.path())).unwrap());
+    let app = router(Arc::new(App {
+        brain: brain.clone(), secret: "test".into(), streaming: Default::default(),
+        cohere: Cohere::from_env(&|_| None),
+    }));
+    let request = |secret: &str| Request::builder().uri("/local/relationships?did=other")
+        .header("X-Brain-Secret", secret).body(Body::empty()).unwrap();
+    assert_eq!(app.clone().oneshot(request("")).await.unwrap().status(), 401);
+    let snapshot = |router: axum::Router| async move {
+        let response = router.oneshot(request("test")).await.unwrap();
+        assert_eq!(response.status(), 200);
+        serde_json::from_slice::<J>(&response.into_body().collect().await.unwrap().to_bytes()).unwrap()
+    };
+    assert_eq!(snapshot(app.clone()).await, json!({"joined":false}));
+    let edge = json!({"counterparty_did":"peer","warmth_bucket":"warm","recency_tick":3,"edge_hash":"abc"});
+    let mut extra = edge.clone();
+    extra["valence"] = json!(1);
+    let path = format!("GET /api/v1/nous/{}/relationships", brain.did);
+    let stub = stub::Stub::start(&json!({(path):[
+        {"body":json!({"edges":[extra]}).to_string()},
+        {"body":"{\"edges\":[]}"},
+        {"status":503,"body":"{\"edges\":[]}"}
+    ]})).await;
+    let tokens = TokenManager::new(&brain.did, "did:civic:noesis:self", ed25519_dalek::SigningKey::from_bytes(&[1; 32]));
+    assert!(brain.grid.set(Arc::new(GridLink::new(&stub.url, Arc::new(tokens)))).is_ok());
+    assert_eq!(snapshot(app.clone()).await, json!({"joined":true,"grid_url":stub.url,"civic_did":"did:civic:noesis:self","edges":[edge]}));
+    assert_eq!(snapshot(app.clone()).await["edges"],json!([]));
+    assert_eq!(snapshot(app).await.get("edges"),Some(&J::Null));
+}
