@@ -23,7 +23,7 @@ struct AppSettings: Codable, Equatable {
     var claudeModel = ""
     var openAIModel: OpenAIModel = .gpt54Mini
     /// The Portal page that shows the map of Grids.
-    var mapURL = "https://noesiis.com/worldmap/orbital"
+    var mapURL = "https://noesiis.com/worldmap/genesis"
     /// The Grid this app reaches: your account there, and the Grid the Nous may join.
     var gridURL = "https://api.noesiis.com"
     /// Whether the Nous itself joins that Grid. Off = the Nous runs on its own.

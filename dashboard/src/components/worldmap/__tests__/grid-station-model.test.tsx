@@ -413,7 +413,7 @@ describe('GridStationModel — the side panel, as in the Nous app (D-APP-11)', (
     it('P-APPMAP-05 keeps the Mac map in Three.js and selects Earth, Moon and Mars', async () => {
         mockFetch(data);
         const oldURL = window.location.href;
-        window.history.replaceState(null, '', '/worldmap/orbital?app=1&renderer=bevy');
+        window.history.replaceState(null, '', '/worldmap/genesis?app=1&renderer=bevy');
         const send = vi.fn<(message: string) => void>();
         vi.stubGlobal('webkit', { messageHandlers: { nous: { postMessage: send } } });
         type BridgeWindow = Window & { __nousMap?: { command(command: unknown): void } };
@@ -500,7 +500,7 @@ describe('GridStationModel — the side panel, as in the Nous app (D-APP-11)', (
     it('inside the Nous app: no web side panel (the app draws its own) and the arrows stay over the view', async () => {
         const postMessage = vi.fn();
         Object.assign(window, { webkit: { messageHandlers: { nous: { postMessage } } } });
-        window.history.replaceState(null, '', '/worldmap/orbital?app=1');
+        window.history.replaceState(null, '', '/worldmap/genesis?app=1');
         try {
             mockFetch(data);
             render(<GridStationModel />);

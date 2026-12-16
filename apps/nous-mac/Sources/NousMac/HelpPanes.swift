@@ -17,7 +17,7 @@ struct HelpPage<Content: View>: View {
                     PaneHeader(title: pane.title, subtitle: subtitle) { PortalButton(pane: pane) }
                     if app.portal == nil {
                         Notice(symbol: "questionmark.circle", title: "No Portal address",
-                               message: "Set the Portal's map address under Settings, for example https://noesiis.com/worldmap/orbital. The help is read from that site.")
+                               message: "Set the Portal's map address under Settings, for example https://noesiis.com/worldmap/genesis. The help is read from that site.")
                     } else {
                         switch help.state {
                         case .loaded(let c): content(c, proxy)

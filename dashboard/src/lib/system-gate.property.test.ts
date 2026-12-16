@@ -63,6 +63,7 @@ describe('P-SYSGATE-02 the system host serves only the admin site', () => {
         expect(systemHostRoute(SYSTEM, '/portal')).toEqual({ kind: 'redirect', to: '/system' });
         expect(systemHostRoute(SYSTEM, '/portal/dashboard')).toEqual({ kind: 'redirect', to: '/system' });
         expect(systemHostRoute(SYSTEM, '/apply')).toEqual({ kind: 'redirect', to: '/system' });
+        expect(systemHostRoute(SYSTEM, '/worldmap/genesis')).toEqual({ kind: 'redirect', to: '/system' });
         expect(systemHostRoute(SYSTEM, '/worldmap/orbital')).toEqual({ kind: 'redirect', to: '/system' });
         expect(systemHostRoute(SYSTEM, '/system-map')).toEqual({ kind: 'redirect', to: '/system' });
         expect(systemHostRoute(SYSTEM, '/portal/authx')).toEqual({ kind: 'redirect', to: '/system' });
