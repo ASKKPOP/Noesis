@@ -60,8 +60,9 @@ export interface VizModule {
 export type OrbitalRenderer = 'bevy' | 'three';
 
 /** `?renderer=three` forces the three.js scene, `?renderer=bevy` the Bevy one; Bevy is the default. */
-export function rendererChoice(search: string): OrbitalRenderer {
-    return new URLSearchParams(search).get('renderer') === 'three' ? 'three' : 'bevy';
+export function rendererChoice(search: string, fallback: OrbitalRenderer = 'bevy'): OrbitalRenderer {
+    const renderer = new URLSearchParams(search).get('renderer');
+    return renderer === null ? fallback : renderer === 'three' ? 'three' : 'bevy';
 }
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? '';

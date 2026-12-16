@@ -101,7 +101,10 @@ const flush = async (): Promise<void> => { for (let i = 0; i < 6; i++) await Pro
 
 type FakeHandle = CrewHandle & { disposed: boolean; dead: boolean; shows: boolean[]; cams: string[]; aim: string; onPick: (id: string | null) => void; onFatal: (why: string) => void; onGrid: (g: CrewGrid) => void };
 
-afterEach(() => { document.body.innerHTML = ''; });
+afterEach(() => {
+    document.body.innerHTML = '';
+    window.history.replaceState(null, '', '/');
+});
 
 const PASSED: BorderSource = {
     subscribe: () => () => {},
@@ -111,6 +114,7 @@ const PASSED: BorderSource = {
 
 describe('grid station store (stateful)', () => {
     it('P-CREWVIEW-01/02: any sequence of mounts, failures, viewer messages and picks keeps the view rules', async () => {
+        window.history.replaceState(null, '', '/world/genesis?renderer=bevy');
         await fc.assert(
             fc.asyncProperty(fc.array(act, { maxLength: 30 }), async (acts) => {
                 document.body.innerHTML = '';

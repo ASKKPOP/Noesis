@@ -55,6 +55,8 @@ afterEach(() => { document.body.innerHTML = ''; vi.useRealTimers(); });
 describe('orbital renderer choice', () => {
     it('is Bevy by default and three.js only when asked', () => {
         expect(rendererChoice('')).toBe('bevy');
+        expect(rendererChoice('', 'three')).toBe('three');
+        expect(rendererChoice('?renderer=bevy', 'three')).toBe('bevy');
         expect(rendererChoice('?renderer=bevy')).toBe('bevy');
         expect(rendererChoice('?lang=ko&renderer=three')).toBe('three');
         expect(rendererChoice('?renderer=THREE')).toBe('bevy');

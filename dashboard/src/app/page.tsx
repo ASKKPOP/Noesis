@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 /**
  * Root page — the service information (marketing) page, first (operator, 2026-11-29: "marketing page
  * first"). It shows a screenshot of the Grid Station View of Genesis (D-V3-46) and links to the live map
- * at /worldmap/orbital. The same page is also served at /about; the Portal's map of every Grid (D-V3-41) is
+ * at /world/genesis. The same page is also served at /about; the Portal's map of every Grid (D-V3-41) is
  * at /worldmap/portal; the Steward dashboard stays at /grid and the Portal experience under /portal.
  */
 export default function Home() {

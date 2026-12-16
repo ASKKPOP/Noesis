@@ -353,7 +353,12 @@ export class GridStationStore {
         // WKWebView terminates the Bevy renderer for exceeding its memory limit.
         if (inApp()) { this.fail('Nous for Mac uses the crew viewer'); return; }
         if (!this.crew || this.handle || this.mounting === host) return;
-        if (typeof window !== 'undefined' && rendererChoice(window.location.search) === 'three') { this.fail('?renderer=three'); return; }
+        if (typeof window !== 'undefined') {
+            const search = window.location.search;
+            // The three.js browser default used to come from a redirect query parameter.
+            const fallback = new URLSearchParams(search).get('app') === '1' ? 'bevy' : 'three';
+            if (rendererChoice(search, fallback) === 'three') { this.fail('three.js selected'); return; }
+        }
         this.mounting = host;
         this.mountFn(host, JSON.stringify(this.crew), (id) => this.step({ type: 'pick', id }), (why) => {
             this.handle = null; // it has stopped and left the page
