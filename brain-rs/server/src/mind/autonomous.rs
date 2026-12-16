@@ -649,6 +649,19 @@ mod tests {
         }
     }
 
+    #[tokio::test]
+    async fn automatic_turn_starts_on_next_tick_without_a_ready_goal() {
+        let dir = tempfile::tempdir().unwrap();
+        let brain = Arc::new(open(dir.path(), "http://127.0.0.1:1"));
+        brain.lock_mind().last_decision_tick = 10;
+        assert!(brain.start_configured_work(10).is_none());
+        let turn = brain
+            .start_configured_work(11)
+            .expect("next automatic turn");
+        assert!(brain.start_configured_work(12).is_none());
+        turn.abort();
+    }
+
     // P-NAUTO-02: a durable dispatch intent cannot be claimed and sent again.
     #[test]
     fn autonomous_claim_survives_reopen_and_reverse_observation() {
@@ -804,6 +817,19 @@ mod grid_tests {
         let tokens = Arc::new(TokenManager::new(DID, "did:civic:genesis:0001", key));
         assert!(brain.grid.set(Arc::new(GridLink::new(url, tokens))).is_ok());
         brain
+    }
+
+    #[tokio::test]
+    async fn automatic_turn_starts_on_next_tick_without_a_ready_goal() {
+        let dir = tempfile::tempdir().unwrap();
+        let brain = Arc::new(open(dir.path(), "http://127.0.0.1:1"));
+        brain.lock_mind().last_decision_tick = 10;
+        assert!(brain.start_configured_work(10).is_none());
+        let turn = brain
+            .start_configured_work(11)
+            .expect("next automatic turn");
+        assert!(brain.start_configured_work(12).is_none());
+        turn.abort();
     }
 
     // P-NAUTO-02: after an ambiguous response, reopen and reconcile through
