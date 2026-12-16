@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// A Nous's skills (D-MIND-12, D-APP-08): `NOUS_HOME/skills/<name>/SKILL.md`, the same files Claude Code uses.
-/// Add them from GitHub (Anthropic's Claude skills or any open skill) or from a folder on this Mac. A new skill
+/// Add them from GitHub (Anthropic's Claude skills or any open skill) or from a folder on this Mac. An imported skill
 /// starts off, in `skills-off/`, until its owner has read it and turned it on.
 struct SkillsPane: View {
     @EnvironmentObject private var app: AppModel
@@ -156,10 +156,7 @@ struct SkillsPane: View {
     // MARK: Actions
 
     private func reload() {
-        guard !app.settings.configPath.isEmpty else { skills = []; selected = nil; return }
-        do { try BaseSkills.install(home: home) }
-        catch { problem = "Could not install base skills: \(error.localizedDescription)" }
-        skills = NousHomeFiles.skills(home: home)
+        skills = app.settings.configPath.isEmpty ? [] : NousHomeFiles.skills(home: home)
         if let sel = selected, !skills.contains(where: { $0.id == sel }) { selected = nil }
     }
 

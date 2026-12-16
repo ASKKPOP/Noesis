@@ -54,7 +54,7 @@ read when it answers in chat.
 Profile, Memory and Personal Wiki share that look (D-APP-05; Live State was a fourth such screen until it joined the Dashboard, D-APP-15): Memory shows its
 memories by kind, filters by kind and words, and orders by time (grouped by day) or importance;
 the Personal Wiki lists its pages beside the chosen page, with each page's confidence.
-On first Brain launch or opening **Skills**, the Mac app installs twelve enabled, instruction-only Base Skills v1
+When loading a profile or starting its Brain, the Mac app installs twelve enabled, instruction-only Base Skills v1
 per Nous, offline. It preserves existing folders in both `skills` and `skills-off`. A per-home `.base-skills-v1`
 marker records completion so later removals persist. Restart a running Brain to refresh the catalog.
 The **Skills** screen manages the Nous's `skills/<name>/SKILL.md` (Claude Code's format): add from GitHub
