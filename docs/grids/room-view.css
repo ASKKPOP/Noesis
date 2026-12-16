@@ -181,3 +181,6 @@
   #quickRooms{flex-wrap:nowrap;overflow:auto;padding-bottom:3px}
   #quickRooms button{flex:none}
 }
+
+#plan[data-outline] :is(#walkCard,#roomSearch,#roomCenter,#floorOverview span:last-child){display:none}
+#plan[data-outline] #roomCanvas{cursor:grab}

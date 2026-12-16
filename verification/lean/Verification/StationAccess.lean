@@ -113,6 +113,29 @@ theorem stalePlan (s : State) (events : List Event) (v : Nat) (p : Plan)
       simp only [access]
       split <;> exact older
 
+inductive Display where
+  | hidden | footprint | interior
+  deriving DecidableEq
+
+def display (current footprint restricted refused : Bool) (validPlan : Option Source) : Display :=
+  if current && footprint then
+    if restricted then .footprint
+    else if refused then .hidden
+    else if validPlan.isSome then .interior else .footprint
+  else .hidden
+
+-- P-STATION-07
+theorem restrictedDisplay (current footprint refused : Bool) (plan : Option Source) :
+    display current footprint true refused plan =
+      (if current && footprint then .footprint else .hidden) := by
+  simp [display]
+
+theorem interiorNeedsCurrentPlan (current footprint restricted refused : Bool) (plan : Option Source) :
+    display current footprint restricted refused plan = .interior ↔
+      current = true ∧ footprint = true ∧ restricted = false ∧ refused = false ∧ plan.isSome = true := by
+  cases current <;> cases footprint <;> cases restricted <;> cases refused <;>
+    cases plan <;> simp [display]
+
 #print axioms planSource
 #print axioms stalePlan
 end StationAccess

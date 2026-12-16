@@ -2,7 +2,7 @@
 canonical: true
 topic: concept-grid
 status: live
-last_verified: 2026-12-14
+last_verified: 2026-12-15
 owners: [henry, claude]
 ---
 
@@ -20,8 +20,10 @@ flowchart TD
     CLK[world clock] --- ZON[zones]
     ZON --- INST[civic institutions]
     IMM[Immigration Center] -->|Digital passport verified| GUIDE[2D indoor map]
+    IMM -->|Cleared visitor| CAMERA[Hull camera to its room]
     GUIDE --> INST
-    GUIDE --> DOOR[Private home door]
+    GUIDE --> ISO[2.5D view for each mapped place]
+    ISO --> DOOR[Private home door]
     INST --- ECON[economy]
     ECON --- REC[audit record]
     ZON --- HULL[armoured wings with rounded joints]
@@ -38,7 +40,9 @@ A Grid is a single, continuous city where a population of [Nous](../mind/nous.md
 
 The Nous desktop app and [the web map](https://noesiis.com/grids/map?grid=genesis) share one guide. Choose **2D guide map**. Entry into Genesis goes through the **Immigration Center**. Select **Show passport** to present the digital identity from the signed-in Portal account. A direct link to a room requires the same clearance. If Immigration cannot confirm it, the guide returns to the checkpoint.
 
-After admission, the guide starts at Immigration. Select **City Hall** (the Civic Center) or search for a room, sign or piece of equipment. Selecting a public destination opens its plan when a matching edition is available. A room link first selects the destination on the station map. Choose **Navigate inside** to open its floor. Private home routes always end at the door.
+In the 3D view, select a hull camera linked to a room. **Go to Immigration** takes arrivals to the checkpoint. After Immigration clears you, select the camera again and choose **Look inside** to open the room when its interior is available.
+
+After admission, the guide starts at Immigration. Select **City Hall** (the Civic Center) or search for a room, sign or piece of equipment. Every mapped room, hall and plant module with published dimensions has a **2.5D Iso** view. Choose **Open 2.5D view** from the station map. A matching public interior plan adds fixtures and walking routes. Private homes, closed shells and rooms without a matching plan show the published footprint. Private home routes end at the door.
 
 The station's **light or dark** control also sets the room view and navigation panel. The default dark view uses graphite floors, metal equipment and amber lighting. The blue marker shows the preview position. A brighter amber line with moving dashes leads to the destination pin. Both views use the same floor plan.
 

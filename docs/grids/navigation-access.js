@@ -8,18 +8,22 @@ function stationAccess(state, event) {
   return state;
 }
 
+function stationRoomRestriction(room) {
+  if (room.home || room.zoneKind === 'home' || ['home', 'residential'].includes(room.zone)) return 'Private home';
+  if (room.closed || room.state === 'closed' || room.zone === null || room.zone === 'closed') return 'Closed space';
+  return '';
+}
+
 // Check the captured pass again after the fetch, before exposing any items.
 function stationRoom(access, version, room, open, inside) {
   if (access?.phase !== 'open' || !Number.isSafeInteger(version) || version < 0 || access.version !== version) return null;
-  const restricted = r => r.home || r.closed || r.state === 'closed' || r.zoneKind === 'home' ||
-    r.zone === null || ['home', 'residential', 'closed'].includes(r.zone);
-  if (typeof room?.id !== 'string' || restricted(room) || open?.version !== 1 ||
+  if (typeof room?.id !== 'string' || stationRoomRestriction(room) || open?.version !== 1 ||
       typeof open.grid !== 'string' || !open.grid || typeof open.commit !== 'string' || !open.commit) return null;
 
   const halls = open.model?.halls ?? [], parcels = open.model?.parcels ?? [], definitions = open.definitions ?? [];
   if (![halls, parcels, definitions].every(Array.isArray)) return null;
   const matches = [...halls, ...parcels].filter(r => r?.id === room.id);
-  if (matches.length !== 1 || restricted(matches[0]) ||
+  if (matches.length !== 1 || stationRoomRestriction(matches[0]) ||
       definitions.some(d => d?.parcel === room.id && d.zoneKind === 'home')) return null;
 
   const source = room.id === 'immigration' ? open : inside;

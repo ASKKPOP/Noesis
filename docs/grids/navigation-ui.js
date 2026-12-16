@@ -317,7 +317,8 @@ function stationPlans({$, el, publication, guard, pause, layout, select, reportR
   dialog.oncancel=clear;
 
   async function show(room) {
-    if (room.home || room.closed || room.zone==='closed') return;
+    const { length, width } = room.size;
+    if (![length, width].every(n => Number.isFinite(n) && n > 0)) return;
     pause();
     clear();
     const controller=new AbortController();
@@ -332,29 +333,37 @@ function stationPlans({$, el, publication, guard, pause, layout, select, reportR
       return;
     }
     const version=guard.snapshot().version;
+    const current = () => active() && guard.open() && guard.snapshot().version === version;
+    const showOutline = reason => {
+      if (!current()) return;
+      content.textContent = '';
+      view.load([], reason);
+    };
+    const restriction = stationRoomRestriction(room);
+    if (restriction) return showOutline(restriction + ' · Published footprint only');
+
     content.textContent='Loading room plan…';
+    let inside;
     try {
-      let inside;
       if (room.id!=='immigration') {
         const response=await fetch('/grids/data/'+publication.grid+'.inside.json',{
           cache:'no-store',credentials:'same-origin',redirect:'error',signal:controller.signal
         });
-        if (!active()) return;
+        if (!current()) return;
         if (response.status===401 || response.status===403) return guard.refuse();
+        if (response.status===404) return showOutline('No interior plan published · Footprint only');
         if (response.status!==200) throw Error();
         inside=await response.json();
       }
-      if (active()) {
-        const items=stationRoom(guard.snapshot(),version,room,publication,inside);
-        if (items && room.size.length>0 && room.size.width>0) {
-          content.textContent='';
-          view.load(items);
-          if (room.kind !== 'hall' && room.id !== 'immigration') reportRoom(room.id);
-        } else content.textContent='No matching plan is available for this station edition.';
-      }
     } catch {
-      if (active()) content.textContent='Unable to load this room. Close the plan and try again.';
+      return showOutline('Interior plan unavailable · Footprint only');
     }
+    if (!current()) return;
+    const items=stationRoom(guard.snapshot(),version,room,publication,inside);
+    if (!items) return showOutline('No matching interior plan · Footprint only');
+    content.textContent='';
+    view.load(items);
+    if (room.kind !== 'hall' && room.id !== 'immigration') reportRoom(room.id);
   }
   return {show,close};
 }

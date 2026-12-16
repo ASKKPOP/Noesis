@@ -676,6 +676,8 @@ else {
   if (data && data.version === 1 && data.grid === grid) {
     const openOnly = data;
     data = mergeInside(openOnly, await getInside(grid));
+    // A protected response for this exact build is the admission signal for camera shortcuts.
+    window.GRID_ADMITTED = data !== openOnly;
     // the inside is shown when its file was read, or when this is an old one-file publish that still has it all
     window.GRID_INSIDE = data !== openOnly || ((openOnly.model || {}).interiors || []).some((i) => i && i.parcel !== 'immigration');
     render(data);
@@ -3363,6 +3365,20 @@ function interiorRows(id) {
   return rows;
 }
 // what a pick is, as a title and rows of [field, value] (plain text; escaped where it is shown)
+function cameraRoomAction(part, wing) {
+  if (part.kind !== 'hull_camera' || typeof part.parcel !== 'string' ||
+      !wing?.parcels.some(p => p.id === part.parcel)) return null;
+
+  if (window.GRID_ADMITTED !== true) {
+    const lobby = PICKS.find(p => p.hall && p.id === 'immigration') || null;
+    return { enter: lobby, label: 'Go to Immigration', status: 'Pass Immigration before entering' };
+  }
+  const room = INTERIORS.has(part.parcel) ? PICKS.find(p => !p.hall && p.id === part.parcel) : null;
+  return room
+    ? { enter: room, label: 'Look inside ' + part.parcel }
+    : { enter: null, status: 'Room interior unavailable' };
+}
+
 function describe(info) {
   if (!info) return null;
   if (info.type === 'parcel') {
@@ -3386,7 +3402,10 @@ function describe(info) {
     const rows = [['Kind', words(p.kind)], ['What it does', (KINDS.detail || {})[p.kind] || '—'], ['Label', p.label || '—'], ['Size', s.map(x => fmt(x)).join(' × ') + ' m'], ['Where', where], ['Position', at]];
     if (p.lit != null) rows.push(['Lit', fmt(p.lit, 2)]);
     const w = (KINDS.detailDrawW || {})[p.kind]; if (w) rows.push(['Electric draw', watts(w)]);
-    return { title: words(p.kind).replace(/^./, c => c.toUpperCase()) + (p.label ? ': ' + p.label : ''), rows };
+    const action = cameraRoomAction(p, info.a);
+    if (action?.status) rows.push(['Room ' + p.parcel, action.status]);
+    return { title: words(p.kind).replace(/^./, c => c.toUpperCase()) + (p.label ? ': ' + p.label : ''), rows,
+      ...(action?.enter && { enter: action.enter, enterLabel: action.label }) };
   }
   if (info.type === 'craft') {
     const c = info.c, t = craftText(c), o = c.doc.orbit || {};
@@ -3418,13 +3437,18 @@ const panel = document.createElement('div'); panel.className = 'pick'; panel.hid
 if (canvas.parentElement && canvas.parentElement.appendChild) canvas.parentElement.appendChild(panel);
 function detailHtml(d) {
   return '<div class="pick-head"><b>' + esc(d.title) + '</b><button type="button" class="pick-x" aria-label="Close">×</button></div><table>' +
-    d.rows.map(([k, v]) => '<tr><th>' + esc(k) + '</th><td>' + esc(v) + '</td></tr>').join('') + '</table>' + (d.enter ? '<button type="button" class="pick-in">Look inside</button>' : '');
+    d.rows.map(([k, v]) => '<tr><th>' + esc(k) + '</th><td>' + esc(v) + '</td></tr>').join('') + '</table>' + (d.enter ? '<button type="button" class="pick-in">' + esc(d.enterLabel || 'Look inside') + '</button>' : '');
 }
 function showDetail(info, at) {
   const d = describe(info); if (!d) return clearSelection();
   selected = { info, d }; panel.innerHTML = detailHtml(d); panel.hidden = false;
   const x = panel.querySelector && panel.querySelector('.pick-x'); if (x) x.onclick = () => clearSelection();
-  const b = panel.querySelector && panel.querySelector('.pick-in'); if (b) b.onclick = () => { const p = d.enter; clearSelection(); if (enter(p)) { cam = p === CHAMBER ? 'chamber' : 'parcel'; pick.value = String(PICKS.indexOf(p)); groups.forEach(s => s()); } };
+  const b = panel.querySelector && panel.querySelector('.pick-in');
+  if (b) b.onclick = () => {
+    clearSelection();
+    pick.value = String(PICKS.indexOf(d.enter));
+    pick.dispatchEvent(new Event('change'));
+  };
   placeMarker(info, at);
 }
 function placeMarker(info, at) {

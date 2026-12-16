@@ -63,4 +63,21 @@ PlanPrivacy ==
             valid == phase = "open" /\ t = version /\ p = "single"
         IN /\ result = "openFile" <=> (valid /\ r = "immigration")
            /\ result = "insideFile" <=> (valid /\ r = "public" /\ b = "same")
+\* P-STATION-07: a current, cleared room always has a visual representation
+\* when its published footprint exists. Only a valid plan can add fixtures.
+Display(t, r, p, b, active, footprint, refused) ==
+    IF ~active \/ ~footprint \/ phase # "open" \/ t # version
+    THEN "none"
+    ELSE IF r \in {"home","closed"} THEN "footprint"
+         ELSE IF refused THEN "none"
+              ELSE IF ReadPlan(t,r,p,b) # "none" THEN "interior" ELSE "footprint"
+
+ProjectionPrivacy ==
+    \A t \in 0..(MaxVersion+1), r \in Rooms, p \in Plans, b \in Builds,
+       active \in BOOLEAN, footprint \in BOOLEAN, refused \in BOOLEAN :
+        LET display == Display(t,r,p,b,active,footprint,refused)
+            cleared == active /\ footprint /\ phase = "open" /\ t = version
+        IN /\ display # "none" <=> (cleared /\ (~refused \/ r \in {"home","closed"}))
+           /\ display = "interior" => r \in {"immigration","public"}
+           /\ cleared /\ r \in {"home","closed"} => display = "footprint"
 ============================================================================

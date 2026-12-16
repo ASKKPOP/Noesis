@@ -117,30 +117,49 @@ it('maps every published interior kind to the cutaway and keeps wall labels as t
 });
 
 it('reports only the open, cleared and loaded parcel to the Desktop bridge', async () => {
-    const create = new Function('roomView', 'stationRoom', 'document', 'fetch', ui + '\nreturn stationPlans;');
+    const restriction = new Function(access + '\nreturn stationRoomRestriction;')();
+    const create = new Function('roomView', 'stationRoom', 'stationRoomRestriction', 'document', 'fetch',
+        ui + '\nreturn stationPlans;');
     const seed = Number(process.env.GUIDE_ROOM_SEED ?? 601);
     let state = seed;
     const choose = () => ((state = (Math.imul(state, 1664525) + 1013904223) >>> 0) >>> 16) & 1;
-    console.log('P-PULSE-05 guide inputs', { seed, cases: 1000 });
+    console.log('P-STATION-07 and P-PULSE-05 guide inputs', { seed, cases: 1000 });
     for (let test = 0; test < 1000; test++) {
         const admitted = Boolean(choose()), planAvailable = Boolean(choose());
         const hall = Boolean(choose()), home = Boolean(choose()), earlyClose = Boolean(choose());
+        const closed = Boolean(choose()), stale = Boolean(choose()), denied = Boolean(choose());
         const nodes = { plan: { open: false, showModal() { this.open = true; }, close() { this.open = false; } },
             planContent: { textContent: '', replaceChildren() {} }, closePlan: {}, planName: { textContent: '' } };
         const parcels: Array<string | null> = [];
         const load = vi.fn();
-        const open = create(() => ({ load, dispose() {} }), () => planAvailable ? [] : null,
-            { hidden: false }, async () => ({ status: 200, json: async () => ({}) }));
+        let version = 1;
+        const refuse = vi.fn();
+        const fetchPlan = vi.fn(async () => {
+            if (stale) version++;
+            return { status: denied ? 401 : 200, json: async () => ({}) };
+        });
+        const open = create(() => ({ load, dispose() {} }), () => planAvailable ? [{ kind: 'seat' }] : null,
+            restriction, { hidden: false }, fetchPlan);
         const plans = open({
             $: (id: keyof typeof nodes) => nodes[id], publication: { grid: 'genesis' },
-            guard: { check: async () => admitted, snapshot: () => ({ version: 1 }) },
+            guard: { check: async () => admitted, open: () => admitted, snapshot: () => ({ version }), refuse },
             pause() {}, reportRoom: (room: string | null) => parcels.push(room),
         });
         const id = hall ? 'civic-center' : `B-${test}-d1`;
-        const pending = plans.show({ id, kind: hall ? 'hall' : 'parcel', home, size: { length: 1, width: 1 } });
+        const pending = plans.show({ id, kind: hall ? 'hall' : 'parcel', home, closed, size: { length: 1, width: 1 } });
         if (earlyClose) plans.close();
         await pending;
-        if (admitted && planAvailable && !hall && !home && !earlyClose) expect(parcels.at(-1)).toBe(id);
+        const active = admitted && !earlyClose;
+        const restricted = home || closed;
+        const requested = active && !restricted;
+        expect(fetchPlan).toHaveBeenCalledTimes(Number(requested));
+        expect(refuse).toHaveBeenCalledTimes(Number(requested && !stale && denied));
+        const fitted = requested && !stale && !denied && planAvailable;
+        if (fitted) expect(load).toHaveBeenCalledWith([{ kind: 'seat' }]);
+        else if (active && (restricted || (!stale && !denied))) {
+            expect(load).toHaveBeenCalledWith([], expect.stringMatching(/footprint only/i));
+        } else expect(load).not.toHaveBeenCalled();
+        if (fitted && !hall) expect(parcels.at(-1)).toBe(id);
         else expect(parcels.filter(Boolean)).toEqual([]);
         plans.close();
         expect(parcels.at(-1)).toBeNull();

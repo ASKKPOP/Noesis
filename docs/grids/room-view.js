@@ -8,6 +8,8 @@ function roomView({$,el,room,layout,select,guard,signal}) {
   const pins = new Map([['civic-center','City Hall'],['hub','Polis Hub'],['treasury','Treasury'],
     ['court','Court'],['immigration','Immigration'],['commons-archive','Archive'],['commons-workshop','Workshop']]);
   const rooms = layout.rooms;
+  const plan = $('plan');
+  delete plan.dataset.outline;
   const {length:L,width:W} = room.size;
   const hall = room.kind==='hall';
   const stack = id => id.replace(/-d\d+$/,'');
@@ -164,8 +166,12 @@ function roomView({$,el,room,layout,select,guard,signal}) {
     scene.draw(here,points.slice(i),dest,points.at(-1));
   }
   function fit() { scene?.fit(); }
-  function load(items) {
-    const style=getComputedStyle($('plan'));
+  function load(items, outlineReason) {
+    if (outlineReason) plan.dataset.outline = 'true';
+    $('roomCanvas').setAttribute('aria-label', outlineReason
+      ? 'Room footprint. Use the floor projection and zoom controls to inspect it.'
+      : 'Room plan. Select a landmark or a floor point to preview a walk.');
+    const style=getComputedStyle(plan);
     const finish=name=>style.getPropertyValue('--'+name).trim();
     const fixtures=roomFixtures(items,finish);
     const counts=new Map();
@@ -175,13 +181,18 @@ function roomView({$,el,room,layout,select,guard,signal}) {
       counts.set(p.name,n);
       if (n>1) p.name+=' '+n;
     }
-    floor=roomFloor(room.size,fixtures.map(p=>p.item));
-    here=floor.start;
-    text('roomHint',fixtures.length+' objects  ·  Select a landmark to route  ·  Shift-click to move Nous');
-    nearby();
+    if (outlineReason) {
+      text('roomHint', outlineReason);
+      $('poiList').replaceChildren();
+    } else {
+      floor=roomFloor(room.size,fixtures.map(p=>p.item));
+      here=floor.start;
+      text('roomHint',fixtures.length+' objects  ·  Select a landmark to route  ·  Shift-click to move Nous');
+      nearby();
+    }
     scene=roomScene({$,L,W,fixtures,finish,landmarks,listen,click,pressed,choose,redraw});
     fit();
-    if (!here) text('planContent','No walkable floor is available.');
+    if (!outlineReason && !here) text('planContent','No walkable floor is available.');
   }
   function dispose() {
     cancelAnimationFrame(frame);
