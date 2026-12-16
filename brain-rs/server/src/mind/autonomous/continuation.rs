@@ -68,6 +68,13 @@ impl Brain {
         if !self.autonomy.current(revision) || self.other_work_active() {
             return Ok(());
         }
+        if let Some(text) = self.notebook_reply(&prompt, &options).await {
+            self.save_note(tick, revision, &prefix, &previous, &text);
+        }
+        Ok(())
+    }
+
+    pub(crate) async fn notebook_reply(&self, prompt: &str, options: &Options) -> Option<String> {
         let mode = std::env::var("NOUS_CONTINUATION").unwrap_or_default();
         let local;
         let adapter = match &self.router().primary {
@@ -80,24 +87,18 @@ impl Brain {
                 .expect("fixed loopback URL");
                 &local
             }
-            _ if mode == "selected" => {
-                if let Some(text) = self.ask(&prompt, &options).await {
-                    self.save_note(tick, revision, &prefix, &previous, &text);
-                }
-                return Ok(());
-            }
-            _ => return Ok(()),
+            _ if mode == "selected" => return self.ask(prompt, options).await,
+            _ => return None,
         };
-        let Ok(reply) = adapter.generate(&prompt, &options).await else {
-            eprintln!("[Brain] goal notebook: local inference unavailable");
-            return Ok(());
+        let Ok(reply) = adapter.generate(prompt, options).await else {
+            eprintln!("[Brain] automatic work: local inference unavailable");
+            return None;
         };
         self.router().usage.record(&reply.usage);
         let Value::Str(text) = reply.text else {
-            return Ok(());
+            return None;
         };
-        self.save_note(tick, revision, &prefix, &previous, &text);
-        Ok(())
+        Some(text)
     }
 
     fn save_note(&self, tick: i64, revision: u64, prefix: &str, previous: &[String], text: &str) {

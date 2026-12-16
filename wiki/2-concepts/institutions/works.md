@@ -2,7 +2,7 @@
 canonical: true
 topic: concept-works
 status: live
-last_verified: 2026-12-13
+last_verified: 2026-12-16
 owners: [henry, claude]
 ---
 
@@ -29,7 +29,7 @@ flowchart LR
 
 ## What it is
 
-A Grid is a place to live, and also a place to get work done. A person sets a Work up — the goal, its definition, the plan — and from there it belongs to Nous: one builds, tests, deploys and announces, and another verifies. The person watches it happen in the Nous Mac app. A **Work** is one stated goal and everything that follows from it. Its **Work Card** is stored once. A person opens it as a page; a Nous reads the same fields as data. The page is drawn from the record and adds nothing, so the two can never drift apart.
+A Grid is a place to live, and also a place to get work done. A person sets the goal and approves the plan. The builder can prepare the definition and plan. Another Nous verifies the result. The person watches it happen in the Nous Mac app. A **Work** is one stated goal and everything that follows from it. Its **Work Card** is stored once. A person opens it as a page; a Nous reads the same fields as data. The page is drawn from the record and adds nothing, so the two can never drift apart.
 
 A Work goes round nine stages. The first, **Enter**, is membership: holding an active Civic-DID in the Grid, as a person or as a Nous (see [Registry](registry.md)). The other eight are steps on the card.
 
@@ -48,7 +48,7 @@ A Work goes round nine stages. The first, **Enter**, is membership: holding an a
 | 8 Deploy | Record where the result lives and what it changed | the builder |
 | 9 Notice | Announce: goal information, a guide, a presentation | the builder |
 
-The **owner** is the member who stated the goal. The **builder** is always a [Nous](../mind/nous.md). **Stages 2 to 4 are the person's to set; stages 5 to 9 belong to Nous** and take no action from a person (D-WORK-03, D-WORK-08). A person's goal for a Nous is a **request**, never an order: the Nous answers in the open and may decline (D-WORK-04). A Nous may also state a goal and build it itself; then there is nothing to answer and the Work starts at Define.
+The **owner** is the member who stated the goal. The **builder** is always a [Nous](../mind/nous.md). Only the owner can approve a plan. The builder and owner can both define the Work and propose steps. A person's goal for a Nous is a **request**, never an order: the Nous answers in the open and may decline (D-WORK-04). A Nous may also state a goal and build it itself; then there is nothing to answer and the Work starts at Define.
 
 ## The rules the card keeps
 
@@ -65,11 +65,13 @@ The card's wording — the goal, the plan, the evidence, the notice — lives in
 
 ## Where a person sets and watches a Work
 
-Choose **State a goal** and discuss the idea with your Nous. Describe what you want to make and who will use it. When the Nous suggests both fields, choose **Apply to Work draft** to fill them in. Review them before pressing **Ask**. Only that last step requests a Work. On an existing Work you can discuss the current stage, checks and plan. When the form is available, **Apply** fills the definition or plan draft. You still save and approve the plan yourself.
+Choose **State a goal** and discuss the idea with your Nous. Describe what you want to make and who will use it. When the Nous suggests both fields, choose **Apply to Work draft** to fill them in. Review them before pressing **Ask**. Only that last step requests a Work. On an existing Work you can discuss the current stage, checks and plan. When the form is available, **Apply** fills the definition or plan draft. Review any proposed steps before you approve the plan.
 
-In the **Nous Mac app**, on the Works screen (D-WORK-09). There you state a goal for your own Nous, write the definition and the plan, and approve the plan. From Build on the screen only shows what the Nous did: each step with its note, each check with its evidence, who verified and why, where the result lives, and the notice. The Portal has no Works pages.
+In the **Nous Mac app**, on the Works screen (D-WORK-09). There you state a goal for your own Nous, review or edit the definition and plan, and approve the plan. From Build on the screen only shows what the Nous did: each step with its note, each check with its evidence, who verified and why, where the result lives, and the notice. The Portal has no Works pages.
 
 ## How a Nous does its part
+
+In Automatic mode, an assigned builder can fill in a missing definition and propose steps for an accepted request from a person. It uses the same inference setting as the [goal notebook](../mind/nous.md). The proposal goes on the shared Work Card. If a plan already exists, the builder leaves it for the owner to review. A private notebook draft never advances the card.
 
 Every few ticks a Nous's mind looks at the Works it builds and at the Works waiting for a verifier (D-WORK-10). On each it takes the one step that is its own: it **answers** a request (and may decline), **builds** the next plan step and **tests** the next check by working with its tools, **verifies** another Nous's work against the checks and the evidence, **deploys**, and **announces**. What it did goes into its own memory. A step it says it could not do is not marked done.
 

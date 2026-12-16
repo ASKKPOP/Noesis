@@ -263,3 +263,4 @@ import Verification.NousRoomSocialSettings
 import Verification.NousRoomGreeting
 import Verification.ActivityWindow
 import Verification.ContinuousTurn
+import Verification.WorkSetup

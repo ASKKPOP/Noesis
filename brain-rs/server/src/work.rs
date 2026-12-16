@@ -8,6 +8,8 @@
 //! records progress only after the Grid acknowledges the same versioned Work Card.
 //! `brain/parity/fixtures/ticks_grid_work.json`.
 
+mod setup;
+
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
@@ -46,7 +48,7 @@ impl WorkMode {
     fn active(self, brain: &Brain) -> bool {
         match self {
             Self::Legacy => crate::autonomy::legacy_dispatch_allowed(),
-            Self::ConfiguredAutomatic(revision) => brain.autonomy.current(revision),
+            Self::ConfiguredAutomatic(revision) => brain.autonomy.current(revision) && brain.foreground.try_write().is_ok(),
         }
     }
 }
@@ -180,6 +182,7 @@ impl ToolSet for JoinedWorkReads {
 /// The Works left alone, and which count of the Grid's clock they belong to.
 #[derive(Debug, Default)]
 pub struct Waits {
+    pub(crate) follow_up: bool,
     epoch: u64,
     until: HashMap<String, i64>,
 }
@@ -190,6 +193,7 @@ impl Waits {
     pub fn forget(&mut self) {
         self.epoch += 1;
         self.until.clear();
+        self.follow_up = false;
     }
 
     /// The waits in order of Work id (for tests).
@@ -230,6 +234,10 @@ fn acknowledges(text: &str, work_id: &str, expected: Option<i64>) -> bool {
 }
 
 async fn post_step(caller: &dyn GridCaller, work_id: &str, step: Step, body: Object, strict: bool) -> bool {
+    post_route(caller, work_id, step.as_str(), body, strict).await
+}
+
+async fn post_route(caller: &dyn GridCaller, work_id: &str, route: &str, body: Object, strict: bool) -> bool {
     if !is_work_id(work_id) {
         return false;
     }
@@ -239,7 +247,6 @@ async fn post_step(caller: &dyn GridCaller, work_id: &str, step: Step, body: Obj
     } else {
         None
     };
-    let route = step.as_str();
     let path = format!("/api/v1/works/{work_id}/{route}");
     let request = Request { method: "POST".into(), path, query: Vec::new(), body: Some(Value::Object(body)) };
     match caller.call(request).await {
@@ -301,45 +308,63 @@ impl Brain {
         self.work_inflight.store(false, Ordering::SeqCst);
     }
 
-    /// A configured Automatic Brain advances eligible ordinary Grid Build/Test steps.
-    pub(crate) async fn configured_joined_work(&self, tick: i64, link: &GridLink, revision: u64) {
-        self.work(tick, link, WorkMode::ConfiguredAutomatic(revision)).await;
+    /// Report actual Work attempts so an empty poll leaves time for a local goal.
+    pub(crate) async fn configured_joined_work(&self, tick: i64, link: &GridLink, revision: u64) -> bool {
+        self.work(tick, link, WorkMode::ConfiguredAutomatic(revision)).await
     }
 
     /// `WorkCycle.run`.
-    async fn work(&self, tick: i64, link: &GridLink, mode: WorkMode) {
+    async fn work(&self, tick: i64, link: &GridLink, mode: WorkMode) -> bool {
         if !self.grid.get().is_some_and(|joined| std::ptr::eq(joined.as_ref(), link)) || !mode.active(self) {
-            return;
+            return false;
         }
         let me = link.tokens.civic_did().to_string();
         let epoch = self.lock_mind().work_waits.epoch;
         let use_grid_evidence = matches!(mode, WorkMode::ConfiguredAutomatic(_)) || self.tools.get().is_none();
         let caller = if use_grid_evidence {
-            let Some(caller) = joined_caller(link) else { return };
+            let Some(caller) = joined_caller(link) else { return false };
             Some(Arc::new(caller))
         } else {
             None
         };
         let cards = work_cards(link, caller.as_deref()).await;
         let mut applied = 0;
+        let mut attempted = false;
         for card in &cards {
             if applied >= WRITES_PER_CYCLE || !mode.active(self) {
                 break;
             }
-            let Some(step) = work::my_step(card, &me) else { continue };
             let Value::Object(fields) = card else { continue };
-            let grid_work = matches!(step, Step::Build | Step::Test);
-            if matches!(mode, WorkMode::ConfiguredAutomatic(_)) && (!grid_work ||
-                matches!(get(fields, "goal"), Some(Value::Str(goal)) if crate::autonomy_peer::is_clock_work_goal(goal))) {
-                continue;
-            }
             let Some(Value::Str(work_id)) = get(fields, "work_id") else { continue };
             if self.lock_mind().work_waits.until.get(work_id).is_some_and(|until| *until > tick) {
                 continue;
             }
+            if let WorkMode::ConfiguredAutomatic(revision) = mode {
+                if matches!(get(fields, "goal"), Some(Value::Str(goal)) if crate::autonomy_peer::is_clock_work_goal(goal)) {
+                    continue;
+                }
+                if let Some(confirmed) = setup::prepare(self, link, card, tick, revision).await {
+                    let mut mind = self.lock_mind();
+                    if mind.work_waits.epoch == epoch {
+                        mind.work_waits.follow_up = true;
+                        if confirmed {
+                            mind.work_waits.until.remove(work_id);
+                        } else {
+                            mind.work_waits.until.insert(work_id.clone(), tick.saturating_add(20));
+                        }
+                    }
+                    return true;
+                }
+            }
+            let Some(step) = work::my_step(card, &me) else { continue };
+            let grid_work = matches!(step, Step::Build | Step::Test);
+            if matches!(mode, WorkMode::ConfiguredAutomatic(_)) && !grid_work {
+                continue;
+            }
             let step_caller = caller.as_ref().filter(|_| grid_work);
+            attempted = true;
             let body = self.body_for(step, card, fields, step_caller.cloned(), tick, mode).await;
-            if !mode.active(self) { return };
+            if !mode.active(self) { return true };
             let mut done = false;
             if let (Some(body), Some(version)) = (&body, work::card_version(card)) {
                 let mut sent = vec![("version".to_string(), version)];
@@ -364,6 +389,7 @@ impl Brain {
                 self.remember(&memory_of(step, fields, body), tick);
             }
         }
+        attempted
     }
 
     /// `WorkCycle._body_for`: let the mind take the step. Nothing when it did not, could not, or

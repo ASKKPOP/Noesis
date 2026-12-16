@@ -48,27 +48,42 @@ impl Brain {
         tick: i64,
     ) -> Option<tokio::task::JoinHandle<()>> {
         let revision = self.autonomy.planning()?;
-        let link = self.grid.get()?.clone();
-        {
-            let mut mind = self.lock_mind();
-            if tick.saturating_sub(mind.last_work_tick) < 20
-                || self.work_inflight.swap(true, Ordering::SeqCst)
-            {
-                return None;
-            }
-            mind.last_work_tick = tick;
+        if self.autonomy.current(revision) {
+            return None; // Automatic polls belong to the single reserved mind turn.
         }
+        let link = self.configured_peer_due(tick)?;
         let brain = self.clone();
         Some(tokio::spawn(async move {
-            brain.configured_peer_step(&link, tick, revision).await;
-            brain.work_inflight.store(false, Ordering::SeqCst);
+            brain.poll_configured_peer(&link, tick, revision).await;
         }))
     }
 
-    async fn configured_peer_step(&self, link: &GridLink, tick: i64, revision: u64) {
+    pub(crate) fn configured_peer_due(&self, tick: i64) -> Option<Arc<GridLink>> {
+        let link = self.grid.get()?.clone();
+        let mut mind = self.lock_mind();
+        if (!mind.work_waits.follow_up && tick.saturating_sub(mind.last_work_tick) < 20)
+            || self.work_inflight.swap(true, Ordering::SeqCst)
+        {
+            return None;
+        }
+        mind.last_work_tick = tick;
+        mind.work_waits.follow_up = false;
+        Some(link)
+    }
+
+    pub(crate) async fn poll_configured_peer(&self, link: &GridLink, tick: i64, revision: u64) -> bool {
+        let attempted = self.configured_peer_step(link, tick, revision).await;
+        self.work_inflight.store(false, Ordering::SeqCst);
+        attempted
+    }
+
+    async fn configured_peer_step(&self, link: &GridLink, tick: i64, revision: u64) -> bool {
+        if self.autonomy.current(revision) && self.configured_joined_work(tick, link, revision).await {
+            return true;
+        }
         let progressed = self.configured_invitation_step(link, tick, revision).await;
         if progressed || self.autonomy.orders_mode() {
-            return;
+            return progressed;
         }
         for card in works(link).await {
             let Value::Object(fields) = &card else {
@@ -112,9 +127,9 @@ impl Brain {
                     tick,
                 );
             }
-            return;
+            return true;
         }
-        self.configured_joined_work(tick, link, revision).await;
+        false
     }
 }
 
