@@ -102,12 +102,12 @@ svg text{pointer-events:none;user-select:none}
 #openPlan{background:var(--strip);margin-top:4px}
 </style>
 <script src="/grids/navigation-core.js?v=20261214"></script>
-<script src="/grids/navigation-access.js?v=20261214"></script>
-<link rel="stylesheet" href="/grids/room-view.css?v=20261214d">
+<script src="/grids/navigation-access.js?v=20261215"></script>
+<link rel="stylesheet" href="/grids/room-view.css?v=20261215d">
 <script src="/grids/room-routing.js?v=20261214b"></script>
 <script src="/grids/room-playback.js?v=20261214b"></script>
-<script src="/grids/room-view.js?v=20261214d"></script>
-<script src="/grids/navigation-ui.js?v=20261215a"></script>
+<script src="/grids/room-view.js?v=20261215"></script>
+<script src="/grids/navigation-ui.js?v=20261215b"></script>
 </head>
 <body>
 <div id="cover" role="status"><strong id="checkMessage">Checking Immigration clearance…</strong><a href="/grids/immigration">Immigration Center</a></div>
@@ -747,8 +747,8 @@ function guideSearch(rooms, q) {
     from.disabled = !network.nodes.has(r.id);
     from.onclick = () => journey.setOrigin(r.id);
     side.append(from);
-    if (!r.home && !from.disabled) {
-      const view = el('button','Navigate inside','secondary');
+    if (r.size.length > 0 && r.size.width > 0) {
+      const view = el('button','Open 2.5D view','secondary');
       view.id = 'openPlan';
       view.onclick = () => plans.show(r);
       side.append(view);
@@ -772,7 +772,7 @@ function guideSearch(rooms, q) {
     else if (r.home) side.appendChild(el('p', 'Private home. Navigation ends at the door.', 'note'));
     else side.appendChild(el('p', 'The open map data does not list what is inside this room.', 'note'));
     history.replaceState(null, '', '#room=' + encodeURIComponent(r.id));
-    if (inside && !r.home && !from.disabled) plans.show(r);
+    if (inside) plans.show(r);
   }
 
   // ---------- search
