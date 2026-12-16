@@ -678,7 +678,7 @@ private extension DashboardPane {
                             Label(section.rawValue, systemImage: section.icon)
                                 .font(.callout.weight(.semibold))
                                 .frame(maxWidth: .infinity, minHeight: 42)
-                                .nousSurface(section.color, radius: 11, intensity: 0.29)
+                                .nousSurface(section.color, radius: 11, intensity: 0.23)
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
@@ -810,7 +810,7 @@ private extension DashboardPane {
                 Divider()
                 HStack(spacing: 12) {
                     Image(systemName: "clock.arrow.circlepath")
-                        .frame(width: 34, height: 34).background(OverviewSection.recent.color.opacity(0.18), in: RoundedRectangle(cornerRadius: 10))
+                        .frame(width: 34, height: 34).background(OverviewSection.recent.color.opacity(0.14), in: RoundedRectangle(cornerRadius: 10))
                     VStack(alignment: .leading, spacing: 4) {
                         Text(entry["memory_type"].text.nilIfEmpty ?? "Memory").font(.headline)
                         Text(entry["content"].text).lineLimit(2).foregroundStyle(.primary.opacity(0.8))
