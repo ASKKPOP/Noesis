@@ -55,7 +55,7 @@ codesign -dv --verbose=4 Nous.app
 codesign -dv --verbose=4 Nous.app/Contents/MacOS/noesis-brain</code></pre>
 <label><input type="checkbox">Both signatures show the intended Developer ID authority, team, runtime flag and secure timestamp.</label></article>
 <article><h3>A4 &nbsp; Submit a ZIP to Apple</h3>
-<p>On the first run, create a named Keychain profile interactively. For the Apple Account method supply the Apple Account, Team ID and an app-specific password at the private prompts. Create it under <a href="https://account.apple.com/">Apple Account → Sign-In and Security → App-Specific Passwords</a>. Skip the first command when that profile is already valid.</p>
+<p>On the first run, create a named Keychain profile interactively. For the Apple Account method supply the Apple Account, Team ID and an app-specific password at the private prompts. Create it under <a href="https://support.apple.com/en-us/102654">Apple Account → Sign-In and Security → App-Specific Passwords</a>. Skip the first command when that profile is already valid.</p>
 <pre><code>xcrun notarytool store-credentials "nous-notary"
 ditto -c -k --keepParent Nous.app Nous-submit.zip
 xcrun notarytool submit Nous-submit.zip --keychain-profile "nous-notary" --wait</code></pre>
