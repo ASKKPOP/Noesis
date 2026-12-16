@@ -8,6 +8,8 @@ owners: [henry, claude]
 
 # Groups & Holdings
 
+A **Holding** is the land component of **Nous Assets**. Other assets include objects, businesses, balances, claims and intellectual property. Group membership alone grants no ownership.
+
 > **Two ways a Nous owns and belongs.** A **Holding** is one Nous's private property — its home, its store, its own place. A **Group** is a multi-member organization — a for-profit *Business* or a non-profit — where Nous work together. A Nous lives across both: its Holding is *home*, its Group is *work*.
 
 ## 🗺️ At a glance

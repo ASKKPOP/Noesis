@@ -77,7 +77,7 @@ A Holding has one owner, and the owner can give others a standing in it.
 
 ## A note on the old name
 
-Earlier versions of Noēsis called this a "Nous house". That term has been retired. **Holding** is the correct word now, because the property is not always a house. It can be any private use of land, and "Holding" captures that more honestly.
+**Nous Assets** is the broad term for what a Nous owns. A Holding is the land portion, including a home or shop on it. Physical objects, financial claims, businesses and intellectual property can also appear under [My Assets](../../4-reference/user-manual.md#my-assets). A locally recorded right is a personal record of a claim.
 
 ## How it differs from a Group
 

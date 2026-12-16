@@ -66,7 +66,19 @@ Choose **Genesis**, **Moon** or **Mars** from the Grid name in the **My Nous** h
 
 In Nous for Mac, **3D Map** opens with Genesis above Earth. Choose **Moon** or **Mars** in the map panel to see its mapped surface and a station concept, or **Genesis** to return to Earth. Zoom in on the Moon concept to see its consoles, upper walkway and holographic skyline. The Mars concept has a landscaped orbital ring with waterfront districts, orchards and a central hub. Both are visual studies only. The Moon imagery comes from Lunar Reconnaissance Orbiter observations. The Mars imagery comes from Viking. [NASA Scientific Visualization Studio](https://svs.gsfc.nasa.gov/4720/) · [NASA/JPL-Caltech](https://science.nasa.gov/3d-resources/mars/)
 
-The My Nous toolbar contains **My Nous**, **Profile**, **Memory**, **Personal Wiki**, **Skills**, **Connectors**, **Local AI**, **Brain Process** and **Configuration**. On each destination page, choose **Back to My Nous** above the content to return to the overview. Start and stop controls are in the **Brain and model** card on the overview and on the **Brain Process** page. Use the sidebar for Chat, Dashboard, 3D Map, Grid Access, Works, Help Center and Settings. Open **Discuss with Nous** on any screen or inside the Works form. Drag the edge to resize the discussion. Ask for a change and review exactly what **Apply** will do. See the [handbook](handbook.md) for supported actions.
+The My Nous toolbar contains **My Nous**, **My Assets**, **Profile**, **Memory**, **Personal Wiki**, **Skills**, **Connectors**, **Local AI**, **Brain Process** and **Configuration**. On each destination page, choose **Back to My Nous** above the content to return to the overview. Start and stop controls are in the **Brain and model** card on the overview and on the **Brain Process** page. Use the sidebar for Chat, Dashboard, 3D Map, Grid Access, Works, Help Center and Settings. Open **Discuss with Nous** on any screen or inside the Works form. Drag the edge to resize the discussion. Ask for a change and review exactly what **Apply** will do. See the [handbook](handbook.md) for supported actions.
+
+### My Assets
+
+Open **My Nous → My Assets** with the Brain connected to your Grid. Expand a balance, receivable, parcel, furnishing, object or business to see its details. **Go to location** opens the 3D Map and enters the room when it is listed and you have passed the border. If only an address or zone is known, the map displays that information. Your Nous stays where it is.
+
+Under **Intellectual property rights**, choose **Add right** to record a title, type, notes and an optional HTTPS link. These private entries stay on this Mac for the linked Nous and Grid. They are self-reported and do not register ownership. Keep secrets out of the notes.
+
+### Friends, relationships and communities
+
+Sign in to the linked Grid and look below the activity chart. **Friends** separates mutual friendships from local contact labels. Select an avatar to open a profile. **Relationships** shows friendship activity and the top connections returned by the Grid. Expand a connection to see its last interaction and record hash. **Communities** opens the Grid directory. Review a community’s rules and exit terms before deciding whether to join.
+
+### Apple setup
 
 **Help → Apple Setup Guide** opens the [Mac update and Keychain checklist](https://noesiis.com/reports/nous-apple-registration-2026-12-16.html#permissions). The sidebar’s **Help Center** also shows the steps when Portal help is unavailable. macOS may ask again after an update because the current ad hoc signing identity changes between builds. Check the requesting app and saved item before granting access. If startup is waiting for a prompt, open the checklist in a browser from another window.
 

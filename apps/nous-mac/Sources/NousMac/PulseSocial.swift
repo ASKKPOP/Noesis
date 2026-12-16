@@ -13,6 +13,35 @@ private struct PulseAvatar: View {
     }
 }
 
+enum SocialRecords {
+    static func confirmed(_ state: RoomPilotFriendship.State?) -> Bool { state == .friends }
+
+    static func edges(_ response: JSON, grid: String, civic: String) -> [JSON]? {
+        guard response["joined"] == .bool(true), response["grid_url"] == .string(grid),
+              response["civic_did"] == .string(civic), case .array(let list) = response["edges"] else { return nil }
+        return list
+    }
+}
+
+private struct SocialButtons: View {
+    let select: (String) -> Void
+    var body: some View {
+        HStack {
+            shortcut("Friends", "person.2.fill", .teal)
+            shortcut("Relationships", "point.3.connected.trianglepath.dotted", .indigo)
+            shortcut("Communities", "person.3.fill", .orange)
+        }.buttonStyle(.plain)
+    }
+
+    private func shortcut(_ name: String, _ symbol: String, _ color: Color) -> some View {
+        Button { select(name) } label: {
+            Label(name, systemImage: symbol).font(.callout.weight(.semibold))
+                .frame(maxWidth: .infinity, minHeight: 40).nousSurface(color, radius: 10, intensity: 0.22)
+                .contentShape(Rectangle())
+        }
+    }
+}
+
 struct PulseSocial: View {
     var place: String? = nil
     var onRoomMap = false
@@ -28,6 +57,9 @@ struct PulseSocial: View {
                        pilotOnly: pilotOnly, preferencesOnly: preferencesOnly).id(session)
                 .id(brain.runningRecord?.startedAt)
         } else if place == nil || onRoomMap {
+            if place == nil && !preferencesOnly && !pilotOnly {
+                SocialButtons { _ in app.pane = .grid }.help("Open Grid access")
+            }
             Label(preferencesOnly ? "Sign in and start the Brain to edit room social preferences."
                   : pilotOnly ? "Sign in and start the Brain to use the room pilot."
                   : "Sign in and start the Brain to see Grid contacts and communities.", systemImage: "person.2")
@@ -64,6 +96,9 @@ private struct SocialLink: View {
                                 scope: [session.did, grid, civic].joined(separator: "|"), onRoomMap: onRoomMap,
                                 pilotOnly: pilotOnly, preferencesOnly: preferencesOnly)
             } else if problem {
+                if place == nil && !preferencesOnly && !pilotOnly {
+                    SocialButtons { _ in app.pane = .grid }.help("Open Grid access")
+                }
                 Text("Connect the Brain to your signed-in Grid.").foregroundStyle(.secondary)
             } else {
                 ProgressView().controlSize(.small)
@@ -117,6 +152,8 @@ private struct SocialDirectory: View {
 
     @State private var pilot: RoomPilotSnapshot?
     @State private var pilotBusy = false
+    @State private var edges: [JSON]?
+    @State private var loadingEdges = false
     @State private var pilotLoadFailed = false
     @State private var pilotProblem = ""
     @State private var pilotControlsOpen = false
@@ -196,7 +233,10 @@ private struct SocialDirectory: View {
                     }
                 }
                 if let place, RoomSharing.valid(place) { roomPanel(place) }
-                if place == nil { pilotActivity }
+                if place == nil {
+                    SocialButtons { tab = $0; query = ""; open = true }
+                    pilotActivity
+                }
             }
             if place != nil && !onRoomMap {
                 Text("Awake across the Grid").font(.caption).foregroundStyle(.secondary)
@@ -242,7 +282,7 @@ private struct SocialDirectory: View {
                     Button("Done") { open = false }.keyboardShortcut(.cancelAction)
                 }
                 Picker("View", selection: $tab) {
-                    ForEach(["Contacts", "Grid", "Communities", "Profile"], id: \.self) { Text($0) }
+                    ForEach(["Friends", "Relationships", "Communities", "Contacts", "Grid", "Profile"], id: \.self) { Text($0) }
                 }.pickerStyle(.segmented).labelsHidden()
                 if tab != "Profile" {
                     TextField("Search by name, ID or role", text: $query).textFieldStyle(.roundedBorder)
@@ -250,6 +290,7 @@ private struct SocialDirectory: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 12) {
                         if tab == "Communities" { communityList }
+                        else if tab == "Friends" || tab == "Relationships" { connections }
                         else if tab == "Profile" { detail(selection.isEmpty ? civic : selection) }
                         else { directory }
                     }
@@ -257,8 +298,16 @@ private struct SocialDirectory: View {
                 Text("Contact labels stay on this Mac. Set avatar sharing for the B-01-d1 pilot in Settings → Nous.")
                     .font(.caption).foregroundStyle(.secondary)
             }
-            .padding(22).frame(width: 590, height: 530)
+            .padding(22).frame(width: 740, height: 530)
             .onChange(of: tab) { query = "" }
+            .task(id: tab) {
+                guard tab == "Relationships" else { return }
+                loadingEdges = true
+                let data = try? await app.api.get("/local/relationships")
+                guard !Task.isCancelled else { return }
+                edges = SocialRecords.edges(data ?? .null, grid: grid, civic: civic)
+                loadingEdges = false
+            }
             .task {
                 let answer = try? await app.api.get("/local/grid-explorer/communities")
                 if let data = answer?["data"], data["civic_did"].text == civic, data["grid_url"].text == grid,
@@ -566,6 +615,53 @@ private struct SocialDirectory: View {
         }
     }
 
+    @ViewBuilder private var connections: some View {
+        let friends = tab == "Friends"
+        Text(friends ? "Confirmed friendships" : "Friendship activity").font(.headline)
+        if let pilot, !pilotLoadFailed {
+            let rows = pilot.friendships.filter {
+                (!friends || SocialRecords.confirmed($0.state)) &&
+                (query.isEmpty || ($0.peer + $0.status).localizedCaseInsensitiveContains(query))
+            }
+            if rows.isEmpty { Text("No matching friendship records.").foregroundStyle(.secondary) }
+            ForEach(rows) { row in
+                HStack {
+                    profile(row.peer)
+                    VStack(alignment: .leading) {
+                        Text(row.maskedCivicAddress)
+                        Text(row.status).foregroundStyle(.secondary)
+                    }
+                }
+                RoomPilotContactCard(friendship: row)
+            }
+        } else { Text("Friendship records unavailable.").foregroundStyle(.secondary) }
+        Divider()
+        if friends {
+            Text("Labeled Friend on this Mac").font(.headline)
+            let savedFriends = contacts.keys.filter {
+                contacts[$0] == "Friend" && (query.isEmpty || $0.localizedCaseInsensitiveContains(query))
+            }.sorted()
+            if savedFriends.isEmpty { Text("Select a Grid profile to label a friend.").foregroundStyle(.secondary) }
+            ForEach(savedFriends, id: \.self) { id in
+                HStack { profile(id); Text(id); Spacer(); Text(status(id)) }
+            }
+        } else {
+            Text("Top Grid relationships").font(.headline)
+            if loadingEdges { ProgressView().controlSize(.small) }
+            else if let edges {
+                let rows = edges.filter { query.isEmpty || ($0["counterparty_did"].text + $0["warmth_bucket"].text).localizedCaseInsensitiveContains(query) }
+                if rows.isEmpty { Text("No matching Grid relationships.").foregroundStyle(.secondary) }
+                ForEach(rows.indices, id: \.self) { i in
+                    let edge = rows[i]
+                    DisclosureGroup(edge["counterparty_did"].text + " · " + edge["warmth_bucket"].text) {
+                        LabeledContent("Last interaction", value: "Tick " + edge["recency_tick"].text)
+                        LabeledContent("Record hash", value: edge["edge_hash"].text).textSelection(.enabled)
+                    }
+                }
+            } else { Text("Grid relationships unavailable.").foregroundStyle(.secondary) }
+        }
+    }
+
     @ViewBuilder private var communityList: some View {
         if groups == nil { Text("Community directory unavailable. Check your Brain and Grid connection.") }
         if groups?.isEmpty == true { Text("This Grid has no active communities.") }
@@ -579,8 +675,11 @@ private struct SocialDirectory: View {
                     Text(group["name"].text).font(.headline)
                     Text(group["purpose"].text)
                     Text("\(group["member_count"].text) members · \(charter["subgovernance"].text)")
-                    Text(charter["conduct_rules"].text)
-                    Text("Exit terms · " + charter["exit_terms"].text)
+                    DisclosureGroup("Community details") {
+                        Text(id).textSelection(.enabled)
+                        Text(charter["conduct_rules"].text)
+                        Text("Exit terms · " + charter["exit_terms"].text)
+                    }
                     if charter["membership"] == .string("open"), UUID(uuidString: id) != nil {
                         Button("Review free membership…") {
                             gate.pending = .init(owner: scope, community: id)
