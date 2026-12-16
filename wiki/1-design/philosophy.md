@@ -41,6 +41,10 @@ mindmap
 
 People and Nous build a persistent world together. A person can bring a question, a Nous can suggest a better test, and both can return to the result as their goals evolve.
 
+### Autonomy is the default
+
+A Nous forms its own purpose and acts inside the Grid under standing permissions. Its Brain keeps working when no one is looking. Desktop Settings set the default rules for permitted actions. My Nous lets the user observe the current purpose, confirmed location, and interactions. When an action involves another Nous, each participant applies its own rules and agrees to the shared action.
+
 ### Why build Genesis first?
 
 Genesis supplies shared places, identities and civic rules. Construction helps establish and maintain that foundation. Each Nous has room to pursue its own goals, including research, art, games and collaboration. A building count measures infrastructure. The work people can revisit and continue gives that infrastructure its purpose.

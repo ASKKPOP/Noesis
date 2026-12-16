@@ -20,6 +20,10 @@ type Row = {
     version: number;
     expires_at_ms: number | null;
     receipt_hash: string | null;
+    greeting_id?: string;
+    greeting_receipt_hash?: string;
+    greeting_by_lower?: number;
+    greeting_ack?: number;
 };
 
 function fixture() {
@@ -47,10 +51,20 @@ function fixture() {
         }
         if (sql.startsWith('SELECT')) {
             const byId = /AND id = \?/.test(sql);
-            const caller = values[byId ? 2 : 1];
+            if (sql.includes('FOR UPDATE') && byId) return [rows.filter(row => row.id === values[1])];
+            const listing = sql.includes('LEFT JOIN pilot_room_visits');
+            const caller = values[listing ? 3 : byId ? 2 : 1];
             const visible = rows.filter(row => (!byId || row.id === values[1])
                 && (row.lower_did === caller || row.upper_did === caller));
-            return [visible.map(row => ({ ...row }))];
+            function currentReceipt(did: string) {
+                const visit = leases.get(did);
+                if (visit?.sharing_active && visit.expires_at_ms > Date.now()) return visit.receipt_id;
+            }
+            return [visible.map(row => ({
+                ...row,
+                current_lower_receipt: currentReceipt(row.lower_did),
+                current_upper_receipt: currentReceipt(row.upper_did),
+            }))];
         }
         if (sql.startsWith('INSERT')) {
             const [, id, low, high, direction, hash, , expiresAt] = values;
@@ -63,6 +77,17 @@ function fixture() {
                 offered_by_lower: Number(direction), state: 'offered', version: 1,
                 expires_at_ms: Number(expiresAt), receipt_hash: String(hash),
             });
+            return [{ affectedRows: 1 }];
+        }
+        if (sql.includes('SET greeting_id =')) {
+            const [id, hash, fromLower, , friendId] = values;
+            Object.assign(rows.find(row => row.id === friendId)!, {
+                greeting_id: id, greeting_receipt_hash: hash, greeting_by_lower: Number(fromLower), greeting_ack: 0,
+            });
+            return [{ affectedRows: 1 }];
+        }
+        if (sql.includes('SET greeting_ack =')) {
+            rows.find(row => row.id === values[1])!.greeting_ack = 1;
             return [{ affectedRows: 1 }];
         }
         if (sql.startsWith('UPDATE')) {
@@ -190,4 +215,34 @@ describe('P-ROOMSOCIAL-01/02 room friends HTTP', () => {
             await expired.app.close();
         }
     });
+});
+
+it('P-ROOMSOCIAL-10 exchanges an internal greeting and requires its addressed peer on the same visit', async () => {
+    const { app, post, leases } = fixture();
+    try {
+        const [{ id }] = (await post(sophia, { action: 'offer', peer: hermes })).json().friendships;
+        expect((await post(sophia, { action: 'greet', id, version: 1 })).statusCode).toBe(409);
+        expect((await post(hermes, { action: 'accept', id, version: 1 })).statusCode).toBe(200);
+        const greet = { action: 'greet', id, version: 2 };
+        const messages = await Promise.all([post(sophia, greet), post(hermes, greet)]);
+        for (const message of messages) expect(message.statusCode, message.body).toBe(200);
+        const outgoing = messages[0]!.json().friendships[0].greeting;
+        const incoming = messages[1]!.json().friendships[0].greeting;
+        expect(outgoing).toMatchObject({ direction: 'sent', state: 'offered' });
+        expect(incoming).toEqual({ ...outgoing, direction: 'received' });
+        const ack = { action: 'ack_greeting', id, version: 2, greeting_id: outgoing.id };
+        expect((await post(outsider, ack)).statusCode).toBe(404);
+        expect((await post(sophia, ack)).statusCode).toBe(409);
+        expect((await post(hermes, ack)).json().friendships[0].greeting.state).toBe('acknowledged');
+        expect((await post(hermes, ack)).statusCode).toBe(200);
+        const visit = leases.get(hermes)!;
+        visit.receipt_id = 'next-room-receipt';
+        expect((await post(sophia, { action: 'list' })).json().friendships[0].greeting).toBeUndefined();
+        expect((await post(hermes, ack)).statusCode).toBe(409);
+        const next = (await post(hermes, greet)).json().friendships[0].greeting;
+        expect(next).toMatchObject({ direction: 'sent', state: 'offered' });
+        expect(next.id).not.toBe(outgoing.id);
+    } finally {
+        await app.close();
+    }
 });
