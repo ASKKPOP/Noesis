@@ -57,6 +57,16 @@ struct MapPane: View {
                 HStack(spacing: 0) {
                     WebView(web: browser.web)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .overlay(alignment: .topLeading) {
+                            if MapBridge.isGuide(browser.current), let room = browser.avatarRoom {
+                                PulseSocial(place: room, onRoomMap: true)
+                                    .padding(12)
+                                    .frame(width: 264, alignment: .leading)
+                                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+                                    .padding(.leading, 16)
+                                    .padding(.top, 88)
+                            }
+                        }
                     if panelShown {
                         Divider()
                         MapPanel(browser: browser)

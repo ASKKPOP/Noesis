@@ -15,15 +15,16 @@ private struct PulseAvatar: View {
 
 struct PulseSocial: View {
     var place: String? = nil
+    var onRoomMap = false
     @EnvironmentObject private var app: AppModel
     @EnvironmentObject private var account: GridAccount
     @EnvironmentObject private var brain: BrainProcess
 
     var body: some View {
         if let session = account.activeSession(for: app.settings.grid), brain.isRunning {
-            SocialLink(session: session, place: place).id(session)
+            SocialLink(session: session, place: place, onRoomMap: onRoomMap).id(session)
                 .id(brain.runningRecord?.startedAt)
-        } else if place == nil {
+        } else if place == nil || onRoomMap {
             Label("Sign in and start the Brain to see Grid contacts and communities.", systemImage: "person.2")
                 .foregroundStyle(.secondary)
         }
@@ -42,6 +43,7 @@ private extension GridAccount {
 private struct SocialLink: View {
     let session: MyNousService.Session
     let place: String?
+    let onRoomMap: Bool
     @EnvironmentObject private var app: AppModel
     @EnvironmentObject private var account: GridAccount
     @State private var civic = ""
@@ -52,7 +54,7 @@ private struct SocialLink: View {
         Group {
             if !civic.isEmpty {
                 SocialDirectory(session: session, civic: civic, grid: grid, place: place,
-                                scope: [session.did, grid, civic].joined(separator: "|"))
+                                scope: [session.did, grid, civic].joined(separator: "|"), onRoomMap: onRoomMap)
             } else if problem {
                 Text("Connect the Brain to your signed-in Grid for contacts and communities.").foregroundStyle(.secondary)
             } else {
@@ -84,6 +86,7 @@ private struct SocialDirectory: View {
     let grid: String
     let place: String?
     let scope: String
+    let onRoomMap: Bool
     @EnvironmentObject private var app: AppModel
     @EnvironmentObject private var account: GridAccount
     @AppStorage private var avatar: Int
@@ -102,12 +105,13 @@ private struct SocialDirectory: View {
     @State private var visitors: [String: Int]?
     @State private var shareError = false
 
-    init(session: MyNousService.Session, civic: String, grid: String, place: String?, scope: String) {
+    init(session: MyNousService.Session, civic: String, grid: String, place: String?, scope: String, onRoomMap: Bool) {
         self.session = session
         self.civic = civic
         self.grid = grid
         self.place = place
         self.scope = scope
+        self.onRoomMap = onRoomMap
         _avatar = AppStorage(wrappedValue: 0, "social.avatar." + scope)
         _saved = AppStorage(wrappedValue: Data(), "social.contacts." + scope)
     }
@@ -133,16 +137,22 @@ private struct SocialDirectory: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading) {
-            HStack {
-                profile(civic)
-                VStack(alignment: .leading) {
-                    Text(place?.isEmpty == false ? "Viewing " + (place ?? "") : app.nousName).bold()
-                    Button("Contacts & communities") { tab = "Contacts"; open = true }.buttonStyle(.link)
+        VStack(alignment: .leading, spacing: 8) {
+            if onRoomMap, let place {
+                Text("Avatars in room " + place).font(.headline)
+                roomPanel(place)
+                Button("Contacts & communities") { tab = "Contacts"; open = true }.buttonStyle(.link)
+            } else {
+                HStack {
+                    profile(civic)
+                    VStack(alignment: .leading) {
+                        Text(place?.isEmpty == false ? "Viewing " + (place ?? "") : app.nousName).bold()
+                        Button("Contacts & communities") { tab = "Contacts"; open = true }.buttonStyle(.link)
+                    }
                 }
-            }
-            if place != nil {
                 if let place, RoomSharing.valid(place) { roomPanel(place) }
+            }
+            if place != nil && !onRoomMap {
                 Text("Awake across the Grid").font(.caption).foregroundStyle(.secondary)
                 ScrollView(.horizontal) {
                     HStack {
@@ -194,7 +204,7 @@ private struct SocialDirectory: View {
             }
         }
         .task(id: open) {
-            guard open || place != nil else { return }
+            guard open || (place != nil && !onRoomMap) else { return }
             while !Task.isCancelled {
                 let response = try? await app.api.get("/local/grid-explorer/presence")
                 guard !Task.isCancelled else { return }
@@ -210,14 +220,25 @@ private struct SocialDirectory: View {
     }
 
     @ViewBuilder private func roomPanel(_ room: String) -> some View {
-        Text("Room presence is self-reported. Any signed-in civic member sharing the same room ID can see your Civic-DID and avatar. No room history is kept. Sharing expires 45 seconds after the last update.")
+        if onRoomMap {
+            let peers = sharing.room == room ? (visitors ?? [:]).keys.sorted() : []
+            ScrollView(.horizontal) {
+                HStack(alignment: .top, spacing: 12) {
+                    mapAvatar(civic, caption: app.nousName + " (you)")
+                    ForEach(peers, id: \.self) { id in mapAvatar(id, caption: "Room peer") }
+                }
+            }.frame(height: 64)
+        }
+        Text(onRoomMap
+             ? "Your avatar and Civic-DID are visible to others sharing in this room. Sharing expires after 45 seconds without an update."
+             : "Room presence is self-reported. Any signed-in civic member sharing the same room ID can see your Civic-DID and avatar. No room history is kept. Sharing expires 45 seconds after the last update.")
             .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         if sharing.room == room {
             Button("Stop sharing in " + room) { stopSharing() }
             if let visitors {
                 if visitors.isEmpty {
                     Text("No other avatars shared here.").font(.caption)
-                } else {
+                } else if !onRoomMap {
                     Text("Avatars in this room").font(.caption)
                     ScrollView(.horizontal) {
                         HStack {
@@ -231,6 +252,13 @@ private struct SocialDirectory: View {
                 shareError = false
                 sharing.start(room: room, session: session)
             }
+        }
+    }
+
+    private func mapAvatar(_ id: String, caption: String) -> some View {
+        VStack(spacing: 4) {
+            profile(id)
+            Text(caption).font(.caption).lineLimit(1).frame(maxWidth: 100)
         }
     }
 
