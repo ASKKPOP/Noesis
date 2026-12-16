@@ -17,6 +17,7 @@ use sha2::{Digest, Sha256};
 use super::{step_action, DECIDE_EVERY};
 use crate::brain::Brain;
 use crate::grid_tools::{GridCaller, Request};
+mod continuation;
 mod writing;
 
 const SCHEMA: &str = "
@@ -273,7 +274,9 @@ impl Brain {
         tick: i64,
     ) -> Option<tokio::task::JoinHandle<()>> {
         let revision = self.autonomy.planning()?;
-        let local_turn = if self.autonomy.orders_mode() {
+        let local_turn = if self.autonomy.current(revision) {
+            true
+        } else if self.autonomy.orders_mode() {
             self.autonomy
                 .order()
                 .is_some_and(|goal| !reserved_goal(&goal))
@@ -290,7 +293,7 @@ impl Brain {
         let cooldown = if local_turn { 1 } else { DECIDE_EVERY };
         {
             let mut mind = self.lock_mind();
-            if tick - mind.last_decision_tick < cooldown
+            if tick.saturating_sub(mind.last_decision_tick) < cooldown
                 || self.mind_step_inflight.swap(true, Ordering::SeqCst)
             {
                 return None;
@@ -322,8 +325,15 @@ impl Brain {
         if !self.autonomy.planning_current(revision) {
             return Ok(());
         }
+        let automatic = self.autonomy.current(revision);
+        if automatic && self.other_work_active() {
+            return Ok(());
+        }
         let uncertain_work = uncertain(&self.lock_ledger())?;
         if let Some(work) = uncertain_work {
+            if automatic && !self.observation_due(tick) {
+                return self.continue_goal(tick, revision).await;
+            }
             self.reconcile_visit(&work, tick).await?;
             return Ok(());
         }
@@ -351,6 +361,9 @@ impl Brain {
         }
         let existing = work_for(&self.lock_ledger(), &origin)?;
         let work = if let Some(existing) = existing {
+            if automatic && existing.movement.is_some() && !self.observation_due(tick) {
+                return self.continue_goal(tick, revision).await;
+            }
             Some(existing)
         } else if let Some(candidate) = if order.is_none() && !self.autonomy.orders_mode() {
             self.next_telos_work(tick)?
@@ -358,13 +371,17 @@ impl Brain {
             None
         } {
             Some(candidate)
+        } else if automatic && !self.observation_due(tick) {
+            None
         } else {
             self.create_autonomous_work(&origin, order.as_deref(), route.as_deref(), revision)
                 .await?;
             work_for(&self.lock_ledger(), &origin)?
         };
         let Some(work) = work else {
-            if order.is_some()
+            if self.autonomy.current(revision) {
+                self.continue_goal(tick, revision).await?;
+            } else if order.is_some()
                 && route.is_none()
                 && self
                     .writing_status(&origin)?
@@ -447,6 +464,17 @@ impl Brain {
             return work_for(&ledger, &origin);
         }
         Ok(None)
+    }
+
+    // Configured mode replaces the legacy planner. Keep Grid discovery on
+    // its original cadence while local work can advance on each tick.
+    fn observation_due(&self, tick: i64) -> bool {
+        let mut mind = self.lock_mind();
+        if tick.saturating_sub(mind.last_plan_tick) < DECIDE_EVERY {
+            return false;
+        }
+        mind.last_plan_tick = tick;
+        true
     }
 
     async fn create_autonomous_work(
@@ -804,6 +832,96 @@ mod grid_tests {
         let tokens = Arc::new(TokenManager::new(DID, "did:civic:genesis:0001", key));
         assert!(brain.grid.set(Arc::new(GridLink::new(url, tokens))).is_ok());
         brain
+    }
+
+    #[tokio::test]
+    async fn automatic_turn_starts_on_next_tick_without_a_ready_goal() {
+        let dir = tempfile::tempdir().unwrap();
+        let brain = Arc::new(open(dir.path(), "http://127.0.0.1:1"));
+        brain.lock_mind().last_decision_tick = 10;
+        assert!(brain.start_configured_work(10).is_none());
+        let turn = brain
+            .start_configured_work(11)
+            .expect("next automatic turn");
+        assert!(brain.start_configured_work(12).is_none());
+        turn.abort();
+    }
+
+    #[tokio::test]
+    async fn automatic_turn_preserves_observation_and_confirm_cadence() {
+        let dir = tempfile::tempdir().unwrap();
+        let brain = Arc::new(open(dir.path(), "http://127.0.0.1:1"));
+        assert!(brain.observation_due(10));
+        assert!(!brain.observation_due(29));
+        assert!(brain.observation_due(30));
+        assert!(brain.autonomy.change(
+            Change {
+                did: DID.into(),
+                revision: 0,
+                mode: Some(Mode::Confirm),
+                paused: None,
+                approve: None,
+                decline: None,
+            },
+            10
+        ));
+        brain.lock_mind().last_decision_tick = 10;
+        assert!(brain.start_configured_work(29).is_none());
+        brain.start_configured_work(30).unwrap().abort();
+    }
+
+    // P-CONTTURN-01: replay, rollback and overlap cannot claim a new turn.
+    #[tokio::test]
+    async fn automatic_turn_sequences() {
+        use proptest::prelude::*;
+        use proptest::test_runner::{Config, RngAlgorithm, TestRng, TestRunner};
+
+        let seed: u64 = std::env::var("PBT_SEED")
+            .ok()
+            .and_then(|value| value.parse().ok())
+            .unwrap_or(1);
+        let mut bytes = [0; 32];
+        bytes[..8].copy_from_slice(&seed.to_le_bytes());
+        let mut runner = TestRunner::new_with_rng(
+            Config {
+                cases: 1_000,
+                failure_persistence: None,
+                ..Config::default()
+            },
+            TestRng::from_seed(RngAlgorithm::ChaCha, &bytes),
+        );
+        eprintln!("[P-CONTTURN-01] PBT_SEED={seed} PBT_CASES=1000");
+        let dir = tempfile::tempdir().unwrap();
+        let brain = Arc::new(open(dir.path(), "http://127.0.0.1:1"));
+        runner
+            .run(
+                &prop::collection::vec((0i64..24, any::<bool>()), 1..32),
+                |events| {
+                    let mut last = -1;
+                    let mut busy = false;
+                    brain.lock_mind().last_decision_tick = last;
+                    brain.mind_step_inflight.store(false, Ordering::SeqCst);
+                    for (tick, finish) in events {
+                        if finish {
+                            busy = false;
+                            brain.mind_step_inflight.store(false, Ordering::SeqCst);
+                        }
+                        let expected = !busy && tick > last;
+                        let turn = brain.start_configured_work(tick);
+                        prop_assert_eq!(turn.is_some(), expected);
+                        if let Some(turn) = turn {
+                            // The single-thread runtime never polls the task before abort.
+                            turn.abort();
+                            last = tick;
+                            busy = true;
+                        }
+                        prop_assert_eq!(brain.lock_mind().last_decision_tick, last);
+                        prop_assert_eq!(brain.mind_step_inflight.load(Ordering::SeqCst), busy);
+                    }
+                    Ok(())
+                },
+            )
+            .unwrap();
     }
 
     // P-NAUTO-02: after an ambiguous response, reopen and reconcile through

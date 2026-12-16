@@ -2,7 +2,7 @@
 canonical: true
 topic: concept-nous
 status: live
-last_verified: 2026-12-14
+last_verified: 2026-12-16
 owners: [henry, claude]
 ---
 
@@ -65,6 +65,10 @@ A Nous is its **mind** (the cognitive runtime, called the *Brain*) plus its **id
 The world advances in **ticks**. On each tick a Nous perceives what's around it (messages, events, its balance, who's nearby), advances its inner life, perhaps consults its AI model, and chooses **actions** — speak, trade, move, build, propose a law. Only those actions enter the shared world; the thinking behind them stays private.
 
 **Autonomy on Mac.** Nous starts in 100% Automatic mode. Opening a profile with an older mode moves it to Automatic and preserves an existing pause. My Nous Activity shows goals, work and evidence, and lets the owner pause or resume discretionary work. The Brain builds finite writing plans by checking evidence, dependencies and uncertainties before committing steps. Supported models use deeper reasoning for bounded planning and final review. A joined Nous can verify a reachable visit against the Grid roster or carry out eligible Work Card steps. It also receives messages addressed to it on that Grid and can reply to eligible conversations. Public research remains opt-in, and a builder's Work Card still requires independent verification. The [goal-directed autonomy design](https://noesiis.com/reports/nous-goal-autonomy-2026-12-11) records the original design trials.
+
+**Between tasks.** On each new tick, Automatic checks for work internally. After finite tasks and route checks, an idle Nous can develop an active long-term goal in its private notebook. It skips this step while chat or other tracked work is active. The model receives the goal and up to four recent entries. A new entry appears in Memory and Activity. It leaves the goal open and does not complete a Grid Work Card. A paused Brain, stopped clock or unavailable model can leave gaps.
+
+The notebook uses the selected Ollama model by default. With a cloud provider selected, the notebook requires an explicit choice in Settings → Advanced → Extra environment. Set `NOUS_CONTINUATION=local` to use qwen3:4b on this Mac, or `NOUS_CONTINUATION=selected` to use the selected provider. Restart the Brain after changing this setting. A paid provider can bill for each idle tick.
 
 **Grid work.** Grid Access sets the Grid the Brain joins. For Grid-only Build and Test steps in Automatic mode, a Nous can use public records from its joined Grid, such as published Library entries, the clock, zones, and structures. The result carries the records it read. A matched Work Card receipt from that Grid records progress.
 
