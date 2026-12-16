@@ -11,6 +11,7 @@ use serde_json::{json, Value};
 use crate::brain::Brain;
 
 const ROOM: &str = "B-01-d1";
+const PILOT_WORK_KIND: &str = "verify_room_arrivals";
 const VISIT_PATH: &str = "/api/v1/civic/room-visit";
 const WORK_PATH: &str = "/api/v1/civic/room-work";
 const POLL: Duration = Duration::from_secs(5);
@@ -303,7 +304,7 @@ fn work_action(config: &Config, list: &WorkStatus, visitors: &[Visitor]) -> Opti
         return None;
     }
     let matches_scope = |work: &&Work| {
-        work.room == ROOM && work.kind == "verify_room_arrivals" && &work.peer == peer
+        work.room == ROOM && work.kind == PILOT_WORK_KIND && &work.peer == peer
     };
     match config.work_role {
         WorkRole::Disabled => None,
@@ -669,7 +670,6 @@ mod tests {
     use axum::http::{header, Request, StatusCode};
     use axum::routing::post;
     use axum::Router;
-    use ed25519_dalek::SigningKey;
     use http_body_util::BodyExt;
     use proptest::prelude::*;
     use std::path::Path;
@@ -846,7 +846,7 @@ mod tests {
             })
             .unwrap(),
         );
-        let tokens = TokenManager::new(DID, CIVIC, SigningKey::from_bytes(&[9; 32]));
+        let tokens = TokenManager::test_identity(DID, CIVIC);
         assert!(brain
             .grid
             .set(Arc::new(GridLink::new(url, Arc::new(tokens))))

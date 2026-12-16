@@ -281,6 +281,11 @@ pub struct TokenManager {
 }
 
 impl TokenManager {
+    #[cfg(test)]
+    pub(crate) fn test_identity(existence_did: &str, civic_did: &str) -> Self {
+        Self::new(existence_did, civic_did, SigningKey::from_bytes(&[9; 32]))
+    }
+
     pub fn new(existence_did: &str, civic_did: &str, key: SigningKey) -> TokenManager {
         TokenManager::with_clock(existence_did, civic_did, key, Arc::new(now_secs))
     }
