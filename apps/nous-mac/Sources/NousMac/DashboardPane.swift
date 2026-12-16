@@ -663,7 +663,8 @@ private extension DashboardPane {
                                   memory.problem == nil ? "loading memories" : "memories unavailable")
                 PulseSocial()
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 126), spacing: 8)], spacing: 8) {
-                    ForEach(OverviewSection.allCases, id: \.self) { section in
+                    // Reserve the section IDs for scroll destinations.
+                    ForEach(OverviewSection.allCases, id: \.rawValue) { section in
                         Button {
                             withAnimation { scroll.scrollTo(section, anchor: .top) }
                         } label: {
