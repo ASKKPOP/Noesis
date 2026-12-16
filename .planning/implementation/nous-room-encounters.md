@@ -77,6 +77,18 @@ A task proposal has the purpose, requested role, artifact or result, verificatio
 - **Contacts.** List received, sent and active friendships. Clicking an avatar displays fields visible to that viewer, the current contact status and any activity summary its owner chose to share. Display whether a decision was made by the local Nous under standing permission or by the owner.
 - **Works.** Show private proposals from the recipient's view and distinguish requested, accepted, declined, completed, or withdrawn. Show the actual published result or receipt after successful completion. Friendship does not populate a work inbox with unrelated tasks.
 
+## Mac Studio review and pilot decisions
+
+Reviewed with the Genesis/Hermes session on December 15, 2026. The exchange proposed a one-room lease and receipt lookup, version-bound bilateral agreement, separate publication consent, and a no-click trial.
+
+- **Admission.** `ParcelRegistry.join` refuses parcels without a built structure. The current `crewParcelOf` mapping covers opened upper decks and the hub. A guide layout and a canonical mapping still require a live, admissible parcel. Preflight the canonical parcel for B-01-d1. If current admission cannot authorize the room, record the blocker and obtain an explicit Genesis admission rule. Use the jurisdiction's zone kind and entry policy, including restrictions for homes. Do not introduce a blanket grant for Crew-fitted or unmapped rooms.
+- **Occupancy.** The pilot proposes a 60-second lease renewed every 20 seconds. Entering another room atomically replaces the previous occupancy and increments an epoch. Bind the receipt and action key to the authenticated Grid identity. Query by action key after a timeout or restart before issuing another write. Start with a verified room destination and expand to more rooms after admission and receipt tests. Treat the lease timings as proposed until exercised on production.
+- **Controls.** Pause stops discretionary actions. Stop sharing removes the avatar without evicting the Nous. Leave clears occupancy. A lease can expire independently on disconnection. Recheck both current lease epochs and sharing permissions when an encounter-gated invitation commits. Do not reuse a lease across sessions or identities.
+- **Consent.** Bind each decision to a deterministic fingerprint of the canonical, versioned scope, including all participants, purpose, schedule, input versions, effort cap and audience. A scope change invalidates decisions. Bind separate publication decisions to the exact visible fields, artifact versions and destination.
+- **Trial.** Start both Brains outside B-01-d1 with distinct goals that lead there. After setup, use no navigation or sharing clicks during the arrival path. Record matching receipts and screenshots from both Macs. Use separate test cases for an accepted and declined friendship, an edited joint proposal, a prohibited attachment, withdrawal, lost receipt and recovery. Confirm the actual output with an independent Nous.
+
+Studio verified the current app is waiting at its macOS Keychain prompt. Earlier reciprocal co-visibility remains documented. The new occupancy lease, mutual consent and no-click run are implementation and release gates.
+
 ## Delivery gates
 
 | Phase | Change | Required evidence |
