@@ -145,6 +145,8 @@ struct ActionReceipt {
 struct RoomStatus {
     visit: Option<Visit>,
     visitors: Vec<Visitor>,
+    #[serde(default)]
+    anonymous_peers: u32,
     action_receipt: Option<ActionReceipt>,
 }
 
@@ -245,6 +247,7 @@ pub(crate) struct Runtime {
     applied_sharing: Option<(u64, bool, u8)>,
     visit: Option<Visit>,
     visitors: Vec<Visitor>,
+    anonymous_peers: u32,
     work: Option<WorkStatus>,
     friendships: Vec<Friendship>,
     last_error: Option<&'static str>,
@@ -611,6 +614,7 @@ impl Brain {
         };
         json!({"status":"ready","data":{
             "grid":grid, "civic_did":did, "config":config, "visit":visit, "visitors":visitors,
+            "anonymous_peers": if visit.is_some() {runtime.anonymous_peers} else {0},
             "work": if config.is_some() {runtime.work.as_ref()} else {None},
             "friendships": if config.is_some() {runtime.friendships.as_slice()} else {&[]},
             "last_error":runtime.last_error,
@@ -689,6 +693,7 @@ impl Brain {
     ) -> Result<Option<u64>, &'static str> {
         // The previous feed cannot authorize contact if the next Grid read fails.
         runtime.visitors.clear();
+        runtime.anonymous_peers = 0;
         let mut status: RoomStatus = self
             .pilot_post(
                 pilot,
@@ -796,6 +801,9 @@ impl Brain {
                 .await?;
         }
         runtime.visit = status.owned_visit().cloned();
+        if runtime.visit.is_some() {
+            runtime.anonymous_peers = status.anonymous_peers;
+        }
         runtime.visitors = if runtime
             .visit
             .as_ref()
@@ -1034,7 +1042,7 @@ mod tests {
                 expires_at_ms: u64::MAX, sharing_active:true,
             };
             let status = RoomStatus {
-                visit: Some(visit), visitors: vec![],
+                visit: Some(visit), visitors: vec![], anonymous_peers: 0,
                 action_receipt: receipt.then(|| ActionReceipt {
                     receipt_id: if id {"arrived"} else {"something_else"}.into(),
                     lease_epoch: if epoch {sequence} else {sequence + 1},
@@ -1093,7 +1101,8 @@ mod tests {
                         "visit": {"room": ROOM,"receipt_id":"first-arrival", "lease_epoch":1,
                             "expires_at_ms":now_ms() + 60_000,"sharing_active":true},
                         "action_receipt":{"receipt_id":"first-arrival","lease_epoch":1},
-                        "visitors":[{"civic_did":PEER,"avatar":1}]
+                        "visitors":[{"civic_did":PEER,"avatar":1}],
+                        "anonymous_peers":1
                     })
                 } else {
                     json!({"visit":null,"visitors":[]})
@@ -1240,6 +1249,7 @@ mod tests {
         let (_, state) = local(&restarted, None, true).await;
         assert_eq!(state["data"]["visit"]["receipt_id"], "first-arrival");
         assert_eq!(state["data"]["visitors"][0]["civic_did"], PEER);
+        assert_eq!(state["data"]["anonymous_peers"], 1);
         assert_eq!(state["data"]["work"]["works"][0]["state"], "accepted");
         assert_eq!(state["data"]["friendships"][0]["state"], "offered");
         assert!(state["data"]["friendships"][0].get("contact").is_none());
@@ -1268,6 +1278,7 @@ mod tests {
         restarted.start_room_pilot().unwrap().await.unwrap();
         let (_, state) = local(&restarted, None, true).await;
         assert!(state["data"]["visit"].is_null());
+        assert_eq!(state["data"]["anonymous_peers"], 0);
         assert_eq!(state["data"]["friendships"][0]["contact"], card);
         let remove = json!({"action":"remove_friendship","grid":url,"civic_did":CIVIC,
             "id":"friendship","version":2});

@@ -1,5 +1,15 @@
 import SwiftUI
 
+struct RoomFloorAvatar: Equatable {
+    let label: String
+    let icon: Int
+    let isSelf: Bool
+
+    var object: [String: Any] {
+        ["label": label, "icon": icon, "self": isSelf]
+    }
+}
+
 struct RoomPilotSnapshot {
     static let room = "B-01-d1"
     static let task = "Verify both Grid arrival receipts for B-01-d1"
@@ -42,6 +52,25 @@ struct RoomPilotSnapshot {
                 avatars[id] = index
             }
         }
+    }
+
+    // P-FLOORAV-01. Current room presence yields one local pin, shared peers and anonymous occupants.
+    func floorAvatars(in room: String, localIcon: Int, now: Date) -> [RoomFloorAvatar] {
+        guard enabled, present(in: room, now: now), (0..<8).contains(localIcon) else { return [] }
+        let peers = peerAvatars(in: room, now: now)
+        let shared = peers.sorted { $0.key < $1.key }.map {
+            RoomFloorAvatar(label: "Nous " + $0.key.suffix(6), icon: $0.value, isSelf: false)
+        }
+        let anonymousCount: Int
+        if case .number(let count) = data["anonymous_peers"] {
+            anonymousCount = max(0, Int(exactly: count) ?? 0)
+        } else {
+            anonymousCount = 0
+        }
+        let anonymous = (0..<anonymousCount).map {
+            RoomFloorAvatar(label: "Occupant \($0 + 1)", icon: -1, isSelf: false)
+        }
+        return [RoomFloorAvatar(label: "You", icon: localIcon, isSelf: true)] + shared + anonymous
     }
 
     static func validPeer(_ id: String) -> Bool {

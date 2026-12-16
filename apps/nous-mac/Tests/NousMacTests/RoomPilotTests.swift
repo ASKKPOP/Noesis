@@ -7,7 +7,7 @@ final class RoomPilotTests: XCTestCase {
     private let now = Date(timeIntervalSince1970: 1_000)
     private let room = RoomPilotSnapshot.room
 
-    // P-ROOMSOCIAL-04. The map lists only current, shared, Grid-confirmed peers of the linked identity.
+    // P-ROOMSOCIAL-04 and P-FLOORAV-01. The map lists only current, shared, Grid-confirmed peers of the linked identity.
     func testRoomPeerDisplayRequiresCurrentScopedReceipt() throws {
         let seed = UInt64(ProcessInfo.processInfo.environment["MAPB_SEED"] ?? "") ?? 20261215
         var gen = NousHomeTests.Gen(state: seed)
@@ -21,11 +21,17 @@ final class RoomPilotTests: XCTestCase {
             let sharing = gen.int(2) == 0
             let receipt = gen.int(2) == 0
             let avatar = gen.int(10) - 1
+            let anonymous = gen.int(5) - 1
+            let countIsInteger = gen.int(2) == 0
+            let suppliedCount: JSON = countIsInteger ? .number(Double(anonymous))
+                : [JSON.number(2.5), .string("2"), .null][gen.int(3)]
             let answer: JSON = .object([
                 "status": .string("ready"),
                 "data": .object([
                     "grid": .string(sameGrid ? grid : "https://other.example"),
                     "civic_did": .string(identityMatches ? civic : peer),
+                    "config": .object(["enabled": .bool(true)]),
+                    "anonymous_peers": suppliedCount,
                     "visit": .object([
                         "room": .string(inRoom ? room : "B-04-d2"),
                         "receipt_id": .string(receipt ? "receipt-\(i)" : ""),
@@ -33,6 +39,7 @@ final class RoomPilotTests: XCTestCase {
                         "sharing_active": .bool(sharing)
                     ]),
                     "visitors": .array([
+                        .object(["civic_did": .string(peer), "avatar": .number(Double(avatar))]),
                         .object(["civic_did": .string(peer), "avatar": .number(Double(avatar))]),
                         .object(["civic_did": .string(civic), "avatar": .number(0)]),
                         .object(["civic_did": .string("not a Civic-DID"), "avatar": .number(0)])
@@ -46,9 +53,30 @@ final class RoomPilotTests: XCTestCase {
                 let visible = inRoom && current && receipt && sharing && (0..<8).contains(avatar)
                 XCTAssertEqual(snapshot.peerAvatars(in: room, now: now), visible ? [peer: avatar] : [:])
                 XCTAssertEqual(snapshot.peerAvatars(in: "B-04-d2", now: now), [:])
+                let pins = snapshot.floorAvatars(in: room, localIcon: 4, now: now)
+                if inRoom && current && receipt {
+                    XCTAssertEqual(pins.first, RoomFloorAvatar(label: "You", icon: 4, isSelf: true))
+                    let expectedAnonymous = countIsInteger ? max(0, anonymous) : 0
+                    XCTAssertEqual(pins.count, 1 + expectedAnonymous + (visible ? 1 : 0))
+                    XCTAssertEqual(pins.filter { $0.icon == -1 }.count, expectedAnonymous)
+                    XCTAssertEqual(pins.filter { $0.label == "Nous " + peer.suffix(6) }.count, visible ? 1 : 0)
+                } else {
+                    XCTAssertTrue(pins.isEmpty)
+                }
+                XCTAssertTrue(snapshot.floorAvatars(in: "B-04-d2", localIcon: 4, now: now).isEmpty)
+
             } else {
                 XCTAssertNil(snapshot)
             }
+        }
+    }
+
+    func testFloorAvatarBridgeLimitsDestination() {
+        XCTAssertTrue(MapBridge.acceptsFloorAvatars(page: URL(string: "https://noesiis.com/grids/map?grid=genesis"), room: room))
+        XCTAssertFalse(MapBridge.acceptsFloorAvatars(page: URL(string: "https://noesiis.com/grids/map"), room: "A-01-d1"))
+        for address in ["http://noesiis.com/grids/map", "https://noesiis.com:8443/grids/map",
+                        "https://noesiis.com.example.org/grids/map", "https://noesiis.com/world/genesis"] {
+            XCTAssertFalse(MapBridge.acceptsFloorAvatars(page: URL(string: address), room: room))
         }
     }
 

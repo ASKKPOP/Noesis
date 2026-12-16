@@ -50,7 +50,7 @@ function testRoom() {
             if (sql.includes('JOIN civic_did_registry')) return [[...leases.values()].filter(row => {
                 const id = ids[String(row.civic_did)];
                 return id?.status === 'active' && !id.frozen && row.civic_did !== did
-                    && row.sharing_active && Number(row.expires_at_ms) > Number(args[2]);
+                    && Number(row.expires_at_ms) > Number(args[2]);
             }).map(row => ({ ...row, existence_did: ids[String(row.civic_did)]?.existence_did }))];
             throw new Error(`Unexpected SQL: ${sql}`);
         },
@@ -89,15 +89,19 @@ describe('P-ROOMSOCIAL-04/05 signed pilot room', () => {
             expect((await post(alice, enter('one'))).json().visitors).toEqual([]);
             expect((await post(bob, enter('two'))).json().visitors).toEqual([{ civic_did: alice, avatar: 3 }]);
             expect((await post(alice, { action: 'status' })).json().visitors).toEqual([{ civic_did: bob, avatar: 3 }]);
-            expect((await post(charlie, enter('three', false))).json().visitors).toEqual([]);
-            expect((await post(alice, { action: 'status' })).json().visitors).toEqual([{ civic_did: bob, avatar: 3 }]);
+            expect((await post(charlie, enter('three', false))).json())
+                .toMatchObject({ anonymous_peers: 2, visitors: [] });
+            expect((await post(alice, { action: 'status' })).json())
+                .toMatchObject({ anonymous_peers: 1, visitors: [{ civic_did: bob, avatar: 3 }] });
             const hidden = (await post(bob, { action: 'sharing', lease_epoch: 1, share_avatar: false, avatar: 5 })).json();
             expect(hidden.visit.sharing_active).toBe(false);
-            expect(hidden.visitors).toEqual([]);
-            expect((await post(alice, { action: 'status' })).json().visitors).toEqual([]);
+            expect(hidden).toMatchObject({ anonymous_peers: 2, visitors: [] });
+            expect((await post(alice, { action: 'status' })).json())
+                .toMatchObject({ anonymous_peers: 2, visitors: [] });
             expect((await post(bob, { action: 'sharing', lease_epoch: 1, share_avatar: true, avatar: 5 })).statusCode).toBe(200);
             ids[bob]!.frozen = 1;
-            expect((await post(alice, { action: 'status' })).json().visitors).toEqual([]);
+            expect((await post(alice, { action: 'status' })).json())
+                .toMatchObject({ anonymous_peers: 1, visitors: [] });
             expect((await post(bob, { action: 'status' })).statusCode).toBe(403);
         } finally {
             await app.close();
@@ -124,7 +128,7 @@ describe('P-ROOMSOCIAL-04/05 signed pilot room', () => {
             expect((await post(alice, { action: 'renew', lease_epoch: 1 })).statusCode).toBe(409);
             vi.advanceTimersByTime(60_000);
             expect((await post(alice, { action: 'status', action_key: 'new' })).json())
-                .toEqual({ visit: null, visitors: [], action_receipt: reentry.action_receipt });
+                .toEqual({ visit: null, visitors: [], anonymous_peers: 0, action_receipt: reentry.action_receipt });
             expect((await post(alice, { action: 'renew', lease_epoch: 2 })).statusCode).toBe(409);
         } finally {
             await app.close();

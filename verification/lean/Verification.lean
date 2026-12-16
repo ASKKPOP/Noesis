@@ -257,3 +257,5 @@ import Verification.ReportedTokens
 import Verification.NousRoomPilot
 
 import Verification.NousRoomFriends
+
+import Verification.FloorAvatarPresence
