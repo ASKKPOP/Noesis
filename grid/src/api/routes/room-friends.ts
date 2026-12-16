@@ -55,17 +55,13 @@ async function offer(conn: PoolConnection, services: GridServices, caller: strin
     // The shared room check locks both members in canonical order throughout this transaction.
     const overlap = await getSharedPilotRoom(conn, services, lower, upper);
     if (!overlap) return false;
-    const [rows] = await conn.execute<FriendRow[]>(
-        `SELECT id FROM room_pilot_friends WHERE grid_name = ? AND lower_did = ? AND upper_did = ? FOR UPDATE`,
-        [grid, lower, upper],
-    );
-    // Retain earlier consent decisions. Delayed or crossed offers cannot reopen this pair.
-    if (rows.length > 0) return true;
+    // Preserve every existing pair and its consent decision across retries or crossed offers.
     const now = Date.now();
     await conn.execute(
         `INSERT INTO room_pilot_friends
             (grid_name, id, lower_did, upper_did, offered_by_lower, receipt_hash, updated_at_ms, expires_at_ms, state, version)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'offered', 1)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'offered', 1)
+         ON DUPLICATE KEY UPDATE id = id`,
         [grid, randomUUID(), lower, upper, caller === lower, receiptHash(overlap), now, now + FRIEND_OFFER_MS],
     );
     return true;

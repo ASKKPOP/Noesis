@@ -46,20 +46,18 @@ function fixture() {
             return [lease ? [{ ...lease }] : []];
         }
         if (sql.startsWith('SELECT')) {
-            let visible: Row[];
-            if (sql.includes('FOR UPDATE')) {
-                visible = rows.filter(row => row.lower_did === values[1] && row.upper_did === values[2]);
-            } else {
-                const byId = /AND id = \?/.test(sql);
-                const caller = values[byId ? 2 : 1];
-                visible = rows.filter(row => (!byId || row.id === values[1])
-                    && (row.lower_did === caller || row.upper_did === caller));
-            }
+            const byId = /AND id = \?/.test(sql);
+            const caller = values[byId ? 2 : 1];
+            const visible = rows.filter(row => (!byId || row.id === values[1])
+                && (row.lower_did === caller || row.upper_did === caller));
             return [visible.map(row => ({ ...row }))];
         }
         if (sql.startsWith('INSERT')) {
             const [, id, low, high, direction, hash, , expiresAt] = values;
-            if (rows.some(row => row.lower_did === low && row.upper_did === high)) throw new Error('Duplicate pair');
+            if (rows.some(row => row.lower_did === low && row.upper_did === high)) {
+                expect(sql).toContain('ON DUPLICATE KEY UPDATE id = id');
+                return [{ affectedRows: 0 }];
+            }
             rows.push({
                 id: String(id), lower_did: String(low), upper_did: String(high),
                 offered_by_lower: Number(direction), state: 'offered', version: 1,
