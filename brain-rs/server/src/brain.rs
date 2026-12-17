@@ -331,6 +331,7 @@ pub struct Brain {
     /// The launch's own models. A model call goes through `router()`, which is the Grid's choice once joined.
     pub llm: Router,
     /// D-APP-19: the Grid's model choice, set when the Nous joins its Grid while the Brain runs; unset, the launch's.
+    pub(crate) desktop_model: bool,
     pub grid_llm: std::sync::OnceLock<Router>,
     automatic_local: std::sync::OnceLock<()>,
     /// The goals: the tick evolves them, chat and `/local/state` read them.
@@ -392,18 +393,19 @@ impl Brain {
 
     /// Start an installed Nous with its durable Automatic policy.
     pub fn open_automatic(settings: &Settings) -> Result<Brain, String> {
-        Self::open_with_policy(settings, None, crate::autonomy::Autonomy::open)
+        Self::open_with_policy(settings, None, crate::autonomy::Autonomy::open, true)
     }
 
     /// Opens a Brain for legacy parity and replay fixtures with optional Grid model tiers.
     pub fn open_with(settings: &Settings, grid_tiers: Option<&[Value; 3]>) -> Result<Brain, String> {
-        Self::open_with_policy(settings, grid_tiers, crate::autonomy::Autonomy::open_legacy)
+        Self::open_with_policy(settings, grid_tiers, crate::autonomy::Autonomy::open_legacy, false)
     }
 
     fn open_with_policy(
         settings: &Settings,
         grid_tiers: Option<&[Value; 3]>,
         open_policy: fn(Option<&Path>, &str) -> Result<crate::autonomy::Autonomy, String>,
+        desktop_model: bool,
     ) -> Result<Brain, String> {
         let nous = spawn(&settings.yaml)?;
         let config = parse_yaml(&settings.yaml)?;
@@ -439,6 +441,7 @@ impl Brain {
             hooks: std::sync::OnceLock::new(),
             tools: std::sync::OnceLock::new(),
             grid: std::sync::OnceLock::new(),
+            desktop_model,
             grid_llm: std::sync::OnceLock::new(),
             automatic_local: std::sync::OnceLock::new(),
             team: std::sync::OnceLock::new(),
@@ -487,17 +490,18 @@ impl Brain {
     }
 
     pub fn automatic_router(&self) -> &Router {
-        if self.automatic_local.get().is_some() { &self.llm } else { self.router() }
+        if self.desktop_model || self.automatic_local.get().is_some() { &self.llm } else { self.router() }
     }
 
-    /// The models a call thinks with: the Grid's choice once the Nous joined its Grid, else the launch's (D-APP-19).
+    /// Installed Nous use the desktop selection in every Grid. Legacy fixtures retain their model tiers.
     pub fn router(&self) -> &Router {
-        self.grid_llm.get().unwrap_or(&self.llm)
+        if self.desktop_model { &self.llm } else { self.grid_llm.get().unwrap_or(&self.llm) }
     }
 
     /// D-APP-19: the Nous joins its Grid while the Brain runs — the Grid's models first, then the link (ticks,
     /// presence, the Grid's tools in chat). Once only; `false` when it was already joined.
     pub fn attach_grid(&self, link: Arc<crate::grid::GridLink>, mut router: Router) -> bool {
+        if self.desktop_model { return self.grid.set(link).is_ok(); }
         router.usage = self.llm.usage.clone();
         if self.grid.get().is_some() || self.grid_llm.set(router).is_err() {
             return false;
@@ -1182,6 +1186,33 @@ mod automatic_model_tests {
 
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(1000))]
+        // P-DESKMODEL-01
+        #[test]
+        fn desktop_selection_survives_join(model in "[a-z][a-z0-9_]{0,20}", grid_model in "[a-z][a-z0-9_]{0,20}", calls in prop::collection::vec(any::<bool>(),1..13)) {
+            let settings = Settings {
+                yaml: "identity: {name: Fixture}".into(), did: "did:noesis:nous:model".into(),
+                grid_name: "genesis".into(), location: "Here".into(), data_dir: None,
+                llm: LlmSettings { provider: Provider::Ollama { host: "http://127.0.0.1:9".into() }, model: model.clone() }
+            };
+            let brain = Brain::open_automatic(&settings).unwrap();
+            let other = LlmSettings { model: grid_model, ..settings.llm };
+            let link = Arc::new(crate::grid::GridLink::new("http://127.0.0.1:9", Arc::new(
+                crate::grid::TokenManager::test_identity(&settings.did,"did:civic:noesis:model")
+            )));
+            for join in calls {
+                if join && brain.grid.get().is_none() {
+                    prop_assert!(brain.attach_grid(link.clone(),build_router(&other,&vec![]).unwrap()));
+                    // Also exercise a populated legacy router injected by older callers.
+                    let _ = brain.grid_llm.set(build_router(&other,&vec![]).unwrap());
+                }
+                for route in [brain.router(),brain.automatic_router()] {
+                    for adapter in [&route.primary,&route.small,&route.large] {
+                        let Adapter::Ollama(adapter)=adapter else { return Err(TestCaseError::fail("provider changed")); };
+                        prop_assert_eq!(&adapter.model,&Value::Str(model.clone()));
+                    }
+                }
+            }
+        }
         // P-AUTOLOCAL-01
         #[test]
         fn installed_selection(app in any::<bool>(), grid in any::<bool>(), latest in any::<bool>(), noise in 0..20usize) {

@@ -91,7 +91,8 @@ impl Brain {
     }
 
     pub(crate) async fn notebook_reply(&self, prompt: &str, options: &Options, revision: u64) -> Option<String> {
-        let mode = std::env::var("NOUS_CONTINUATION").unwrap_or_default();
+        let setting = std::env::var("NOUS_CONTINUATION").unwrap_or_default();
+        let mode = if self.desktop_model && setting == "local" { "" } else { setting.as_str() };
         let local;
         let adapter = match &self.automatic_router().primary {
             Adapter::Ollama(a) if mode != "local" => a,
@@ -121,7 +122,7 @@ impl Brain {
             Adapter::Ollama(app) if retry_local(
                 answer.status,
                 message,
-                mode != "local" && app.base == adapter.base && app.model != adapter.model
+                !self.desktop_model && mode != "local" && app.base == adapter.base && app.model != adapter.model
                     && crate::llm::local_schema_supported(&app.base, &app.model),
                 self.autonomy.current(revision),
                 self.foreground.try_write().is_ok(),
@@ -194,7 +195,8 @@ mod tests {
             data_dir: Some(dir.path().to_owned()),
             llm: LlmSettings { provider: Provider::Ollama { host }, model: "gpt-oss:120b".into() },
         };
-        let brain = Brain::open_automatic(&settings).unwrap();
+        let mut brain = Brain::open_automatic(&settings).unwrap();
+        brain.desktop_model = false; // Exercise the legacy retry path.
         let tiers = std::array::from_fn(|_| Value::Str("qwen3:4b".into()));
         assert!(brain.grid_llm.set(build_router_with(&settings.llm, &vec![], Some(&tiers)).unwrap()).is_ok());
         let reply = brain.notebook_reply("note", &Options::default(), brain.autonomy.started().unwrap()).await;

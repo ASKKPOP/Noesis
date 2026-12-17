@@ -326,8 +326,20 @@ fn ollama_status_error(answer: &Answer, url: &str) -> Option<String> {
     Some(httpx_status_message(answer.status, &answer.reason, url, location.as_deref()))
 }
 
+fn missing_ollama_model(answer: &Answer, model: &Value) -> Option<Failure> {
+    let Value::Str(name) = model else { return None };
+    if answer.status != 404 { return None; }
+    let body: serde_json::Value = serde_json::from_slice(&answer.body).ok()?;
+    let error = body["error"].as_str()?;
+    (error.starts_with("model ") && error.contains("not found"))
+        .then(|| Failure::Llm(format!("Ollama model {name} is not installed. Choose an installed model in Nous Settings.")))
+}
+
 /// How `OllamaAdapter.generate` reads what `/api/chat` answered.
 pub fn read_ollama_chat(answer: &Answer, url: &str, model: &Value) -> Outcome<Reply> {
+    if let Some(error) = missing_ollama_model(answer,model) {
+        return Err(error);
+    }
     if let Some(message) = ollama_status_error(answer, url) {
         return Err(Failure::Llm(format!("[ollama] HTTP error: {message}")));
     }
@@ -916,6 +928,9 @@ pub fn read_ollama_tools(answer: &Answer, url: &str, model: &Value) -> Outcome<T
     if answer.status == 400 && String::from_utf8_lossy(&answer.body).contains("does not support tools") {
         return Err(Failure::Llm(format!("[ollama] {NO_TOOLS}")));
     }
+    if let Some(error) = missing_ollama_model(answer,model) {
+        return Err(error);
+    }
     if let Some(message) = ollama_status_error(answer, url) {
         return Err(Failure::Llm(format!("[ollama] HTTP error: {message}")));
     }
@@ -1095,6 +1110,20 @@ impl Router {
 mod structured_output_tests {
     use super::*;
     use proptest::prelude::*;
+
+    #[test]
+    fn selected_missing_model_reports_the_desktop_name() {
+        let answer = Answer {
+            status: 404,
+            reason: "Not Found".into(),
+            headers: HeaderMap::new(),
+            body: br#"{"error":"model 'unknown' not found"}"#.to_vec(),
+        };
+        let model = s("gpt-oss:120b");
+        let err = "Ollama model gpt-oss:120b is not installed. Choose an installed model in Nous Settings.";
+        assert!(matches!(read_ollama_chat(&answer,"http://localhost/api/chat",&model),Err(Failure::Llm(text)) if text==err));
+        assert!(matches!(read_ollama_tools(&answer,"http://localhost/api/chat",&model),Err(Failure::Llm(text)) if text==err));
+    }
 
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(1000))]
