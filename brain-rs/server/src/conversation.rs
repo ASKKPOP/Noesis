@@ -99,7 +99,7 @@ impl Brain {
         }
         let awake = match awake {
             Some(known) => known,
-            None => self.router().is_available().await,
+            None => self.automatic_router().is_available().await,
         };
         if !awake {
             return true; // the message stays on the Grid for a later tick

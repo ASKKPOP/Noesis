@@ -314,7 +314,7 @@ impl Brain {
 
     /// The model's answer as text, or nothing (a failure, or a reply that is not text).
     pub(crate) async fn ask(&self, prompt: &str, options: &Options) -> Option<String> {
-        match self.router().generate(prompt, options).await {
+        match self.automatic_router().generate(prompt, options).await {
             Ok(Reply { text: Value::Str(text), .. }) => Some(text),
             _ => None,
         }

@@ -332,6 +332,7 @@ pub struct Brain {
     pub llm: Router,
     /// D-APP-19: the Grid's model choice, set when the Nous joins its Grid while the Brain runs; unset, the launch's.
     pub grid_llm: std::sync::OnceLock<Router>,
+    automatic_local: std::sync::OnceLock<()>,
     /// The goals: the tick evolves them, chat and `/local/state` read them.
     pub telos: Mutex<TelosManager>,
     /// What the tick keeps between ticks (`tick.rs`).
@@ -439,6 +440,7 @@ impl Brain {
             tools: std::sync::OnceLock::new(),
             grid: std::sync::OnceLock::new(),
             grid_llm: std::sync::OnceLock::new(),
+            automatic_local: std::sync::OnceLock::new(),
             team: std::sync::OnceLock::new(),
             helper_running: tokio::sync::Mutex::new(()),
             chat_stop: AtomicBool::new(false),
@@ -469,11 +471,26 @@ impl Brain {
         !self.uses_openai()
     }
 
-    /// The models a call thinks with: the Grid's choice once the Nous joined its Grid, else the launch's (D-APP-19).
-    pub fn automatic_router(&self) -> &Router {
-        self.router()
+    /// Probe the local inventory once before attaching the Grid. Do not run inference here.
+    pub(crate) async fn check_automatic_model(&self, grid: &Router, selected: Option<&str>) {
+        let (Adapter::Ollama(app), Adapter::Ollama(primary)) = (&self.llm.primary, &grid.primary) else { return };
+        let (Value::Str(model), Value::Str(wanted)) = (&app.model, &primary.model) else { return };
+        if !self.autonomy.configured() || selected != Some(model.as_str()) || model.is_empty()
+            || app.base != primary.base || model == wanted || !crate::llm::local_schema_supported(&app.base, &app.model)
+        {
+            return;
+        }
+        let Ok(Ok(names)) = tokio::time::timeout(std::time::Duration::from_secs(2), app.list_models()).await else { return };
+        if prefer_installed(&names, model, wanted) {
+            let _ = self.automatic_local.set(());
+        }
     }
 
+    pub fn automatic_router(&self) -> &Router {
+        if self.automatic_local.get().is_some() { &self.llm } else { self.router() }
+    }
+
+    /// The models a call thinks with: the Grid's choice once the Nous joined its Grid, else the launch's (D-APP-19).
     pub fn router(&self) -> &Router {
         self.grid_llm.get().unwrap_or(&self.llm)
     }
@@ -1149,4 +1166,30 @@ fn s(text: &str) -> Value {
 
 fn obj(entries: Vec<(&str, Value)>) -> Value {
     Value::Object(entries.into_iter().map(|(k, v)| (k.to_string(), v)).collect())
+}
+
+fn prefer_installed(names: &[Value], selected: &str, grid: &str) -> bool {
+    let installed = |name: &str| names.iter().any(|tag| {
+        matches!(tag, Value::Str(s) if s == name || s.strip_suffix(":latest") == Some(name) || name.strip_suffix(":latest") == Some(s))
+    });
+    installed(selected) && !installed(grid)
+}
+
+#[cfg(test)]
+mod automatic_model_tests {
+    use super::*;
+    use proptest::prelude::*;
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(1000))]
+        // P-AUTOLOCAL-01
+        #[test]
+        fn installed_selection(app in any::<bool>(), grid in any::<bool>(), latest in any::<bool>(), noise in 0..20usize) {
+            let mut names = vec![Value::Str("unrelated".into()); noise];
+            if app { names.push(Value::Str("gpt-oss:120b".into())); }
+            if grid { names.push(Value::Str(if latest { "grid:latest" } else { "grid" }.into())); }
+            prop_assert_eq!(prefer_installed(&names, "gpt-oss:120b", "grid"), app && !grid);
+            prop_assert!(!prefer_installed(&names, "grid", "grid:latest"));
+        }
+    }
 }
