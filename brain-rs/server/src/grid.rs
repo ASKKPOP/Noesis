@@ -629,6 +629,7 @@ pub fn spawn_join(brain: Arc<Brain>, launch: crate::env::Launch, env_model: Opti
                 return false;
             }
         };
+        brain.check_automatic_model(&router, env_model.as_deref()).await;
         if !brain.attach_grid(link, router) {
             return false;
         }

@@ -435,7 +435,7 @@ impl Brain {
     /// `_work_think`.
     async fn work_think(&self, prompt: &str) -> Option<Value> {
         let options = Options { system_prompt: Some(self.with_home(&self.work_system())), temperature: 0.4, max_tokens: 900, json_mode: true, ..Options::default() };
-        Some(self.router().generate(prompt, &options).await.ok()?.text)
+        Some(self.automatic_router().generate(prompt, &options).await.ok()?.text)
     }
 
     async fn work_act(&self, prompt: &str, caller: Option<Arc<HttpGrid>>, tick: i64, mode: WorkMode) -> Option<(Value, Vec<String>)> {
@@ -444,7 +444,7 @@ impl Brain {
         }
         let tools: Arc<dyn ToolSet> = self.tools.get()?.clone();
         let tick = self.lock_mind().last_tick_seen.unwrap_or(0).max(0);
-        let result = run_tools(self, self.router(), tools.as_ref(), &self.work_system(), prompt, ACT_TURNS, tick).await.ok()?;
+        let result = run_tools(self, self.automatic_router(), tools.as_ref(), &self.work_system(), prompt, ACT_TURNS, tick).await.ok()?;
         Some((if truthy(Some(&result.final_text)) { result.final_text } else { Value::Str(String::new()) }, Vec::new()))
     }
 
@@ -462,7 +462,7 @@ impl Brain {
         let stop = || !mode.active(self);
         let hooks = RunHooks { should_stop: Some(&stop), ..RunHooks::default() };
         let prompt = prompt.replace(work::ABILITIES, "");
-        let result = run_tools_with(self, self.router(), &reads, &system, &prompt, ACT_TURNS, tick, &hooks).await.ok()?;
+        let result = run_tools_with(self, self.automatic_router(), &reads, &system, &prompt, ACT_TURNS, tick, &hooks).await.ok()?;
         let refs = std::mem::take(&mut *references.lock().unwrap_or_else(|e| e.into_inner()));
         (!result.stopped && !result.truncated && !refs.is_empty()).then_some((result.final_text, refs))
     }

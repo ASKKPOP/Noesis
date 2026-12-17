@@ -482,3 +482,32 @@ fn p_chatfirst_01_a_grid_that_cannot_be_reached_never_stops_chat() {
     })
     .unwrap();
 }
+
+#[tokio::test]
+async fn joined_automatic_work_can_use_the_installed_model_without_rerouting_owner_chat() {
+    let dir = tempfile::tempdir().unwrap();
+    let model = Stub::start(&model_script()).await;
+    let script = Script {
+        from: Origin::Given,
+        civic: vec![],
+        register: vec![],
+        pq: vec![A::Ok200],
+        kem: vec![A::Ok200],
+        settings: vec![A::Settings200],
+    };
+    let (url, state) = start_grid(&script).await;
+    let settings = settings(&model, dir.path());
+    let brain = Arc::new(Brain::open_automatic(&settings).unwrap());
+    let _ = state.brain.set(brain.clone());
+    state.gate.add_permits(10);
+    let grid = GridLaunch { url, civic_did: Some(GIVEN.into()) };
+    assert!(grid::spawn_join(brain.clone(), launch(settings, grid, false), Some(LAUNCH_MODEL.into()),
+        Duration::ZERO, Arc::new(|_| {})).await.unwrap());
+    assert!(brain.grid.get().is_some());
+    let name = |router: &noesis_brain_server::llm::Router| {
+        let noesis_brain_server::llm::Adapter::Ollama(a) = &router.primary else { panic!() };
+        a.model.clone()
+    };
+    assert_eq!(name(brain.router()), noesis_brain::json::Value::Str(GRID_MODELS[1].into()));
+    assert_eq!(name(brain.automatic_router()), noesis_brain::json::Value::Str(LAUNCH_MODEL.into()));
+}

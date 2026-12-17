@@ -82,7 +82,7 @@ impl Brain {
     pub(crate) async fn notebook_reply(&self, prompt: &str, options: &Options, revision: u64) -> Option<String> {
         let mode = std::env::var("NOUS_CONTINUATION").unwrap_or_default();
         let local;
-        let adapter = match &self.router().primary {
+        let adapter = match &self.automatic_router().primary {
             Adapter::Ollama(a) if mode != "local" => a,
             _ if mode == "local" => {
                 local = Ollama::new(
