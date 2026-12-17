@@ -470,6 +470,10 @@ impl Brain {
     }
 
     /// The models a call thinks with: the Grid's choice once the Nous joined its Grid, else the launch's (D-APP-19).
+    pub fn automatic_router(&self) -> &Router {
+        self.router()
+    }
+
     pub fn router(&self) -> &Router {
         self.grid_llm.get().unwrap_or(&self.llm)
     }
