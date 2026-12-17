@@ -15,4 +15,12 @@ theorem providerBackoff (now due : Nat) : now + 120 ≤ backoff now due := by
 
 #print axioms permitted
 #print axioms providerBackoff
+-- P-READPACE-02
+theorem idleOnly (current busy : Bool) (now due future : Nat) :
+    reserve (current && !busy) now due = some future ↔
+    current = true ∧ busy = false ∧ due ≤ now ∧ future = now + 25 := by
+  rw [permitted]
+  simp [and_assoc]
+
+#print axioms idleOnly
 end ReadPace

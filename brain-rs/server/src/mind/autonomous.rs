@@ -318,7 +318,7 @@ impl Brain {
         }))
     }
 
-    pub(super) fn idle_turn_available(&self, revision: u64, attempted: bool) -> bool {
+    pub(crate) fn idle_turn_available(&self, revision: u64, attempted: bool) -> bool {
         !attempted && self.autonomy.current(revision) && !self.other_work_active()
     }
 
