@@ -159,7 +159,6 @@ mod tests {
     use crate::grid::TokenManager;
     use axum::body::to_bytes;
     use axum::extract::Request as HttpRequest;
-    use ed25519_dalek::SigningKey;
     use serde_json::{json, Value as Json};
 
     const ID: &str = "00000000-0000-4000-8000-000000000003";
@@ -241,7 +240,7 @@ mod tests {
         .unwrap();
         let link = Arc::new(GridLink::new(
             &host,
-            Arc::new(TokenManager::new(did, ME, SigningKey::from_bytes(&[1; 32]))),
+            Arc::new(TokenManager::test_identity(did, ME)),
         ));
         assert!(brain.grid.set(link.clone()).is_ok());
         brain
