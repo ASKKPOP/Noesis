@@ -39,7 +39,7 @@ pub(super) fn reserve(db: &Connection, did: &str, now: i64) -> rusqlite::Result<
             let turn: usize = row.get(0)?;
             let (topic, battery) = TOPICS[turn % TOPICS.len()];
             // Revisit the most relevant pages as the index changes. DOIs remain unique.
-            let offset = (turn / TOPICS.len() % 100) * ROWS;
+            let offset = (turn / TOPICS.len() % 2000) * ROWS;
             Ok(Query {
                 topic,
                 battery,
@@ -345,7 +345,7 @@ mod tests {
         );
     }
 
-    // P-NEWREAD-01, P-READPACE-01
+    // P-NEWREAD-01, P-READPACE-01, P-READPACE-02
     #[test]
     fn terminal_seed_reserves_one_due_read_even_when_the_network_fails() {
         let seed = std::env::var("PBT_SEED")
@@ -385,8 +385,8 @@ mod tests {
                     2,
                     0,
                 );
-                let (mut now, mut tick, mut last, mut due, mut revision, mut enabled) =
-                    (10000, 10, 0, 0, 2, true);
+                let (mut now, mut tick, mut due, mut revision, mut enabled) =
+                    (10000, 10, 0, 2, true);
                 brain.lock_mind().last_tool_tick = 0;
                 for (seconds, ticks, action) in events {
                     now += seconds;
@@ -403,7 +403,7 @@ mod tests {
                     }
                     let stale = action == 1;
                     let busy = (action == 2).then(|| brain.foreground.try_read().unwrap());
-                    let expected = enabled && !stale && busy.is_none() && tick > last && now >= due;
+                    let expected = enabled && !stale && busy.is_none() && now >= due;
                     let mut reads = 0;
                     let actual = runtime.block_on(brain.genesis_research_at(
                         tick,
@@ -424,7 +424,6 @@ mod tests {
                     prop_assert!(calls.lock().unwrap().is_empty());
                     if expected {
                         due = now + if action == 3 { 180 } else { 25 };
-                        last = tick;
                     }
                 }
                 Ok(())

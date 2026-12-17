@@ -302,7 +302,7 @@ enum Reading {
 
 fn reading_due(tick: i64, last: i64, job: &Job) -> Option<Reading> {
     if job.blocked.is_some() || job.findings.is_some() {
-        (tick > last).then_some(Reading::Followup)
+        Some(Reading::Followup)
     } else {
         (tick.saturating_sub(last) >= STEP_INTERVAL).then_some(Reading::Seed)
     }
@@ -317,6 +317,29 @@ impl Brain {
     /// Called inside the reserved automatic turn. This declaration never uses personal goal text.
     pub(crate) async fn genesis_research_step(&self, tick: i64, revision: u64) -> bool {
         self.genesis_reading(tick, revision, Reading::Seed).await
+    }
+
+    pub(crate) fn spawn_genesis_followup(self: &Arc<Self>) {
+        if self.grid_name != "genesis" || !self.autonomy.configured() {
+            return;
+        }
+        let brain = self.clone();
+        tokio::spawn(async move {
+            loop {
+                tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+                let Some(revision) = brain.autonomy.scheduled_research_revision() else { continue };
+                let Some(tick) = brain.grid.get().map(|grid| grid.tick()).filter(|tick| *tick >= 0) else { continue };
+                if !brain.idle_turn_available(revision, false)
+                    || brain.mind_step_inflight.compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst).is_err()
+                {
+                    continue;
+                }
+                let _turn = Inflight(&brain.mind_step_inflight);
+                if brain.idle_turn_available(revision, false) {
+                    brain.genesis_followup(tick, revision).await;
+                }
+            }
+        });
     }
 
     pub(crate) async fn genesis_followup(&self, tick: i64, revision: u64) -> bool {
@@ -378,8 +401,8 @@ impl Brain {
             let Ok(Some(query)) = self.with_memory(|db| followup::reserve(db, &self.did, now)) else {
                 return false;
             };
-            self.lock_mind().last_tool_tick = tick;
             if current() {
+                let _activity = self.router().usage.activity.begin(crate::activity::Kind::Tools);
                 let started = std::time::Instant::now();
                 eprintln!("[Brain] public follow-up {} tick={tick} start", crate::brain::now_isoformat());
                 let outcome = match read(query).await {

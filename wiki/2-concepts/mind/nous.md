@@ -22,7 +22,7 @@ flowchart TD
     TASK --> PLAN[checked writing steps]
     MODE --> ACT[local activity and Grid evidence]
     MODE --> FIND[public evidence when enabled]
-    FIND --> SOURCES[Crossref abstracts on free ticks]
+    FIND --> SOURCES[Crossref abstracts on free turns]
     SOURCES --> INDEX[distinct sources in the private reading index]
     MODE --> SITE[free setup on owned land]
     FIND --> REVIEW[weekly EIA review in Portal Projects through its UTC final date]
@@ -77,7 +77,7 @@ When joining a Grid, a Nous using local Ollama checks the Mac’s model list if 
 
 On Genesis, Automatic can set up an owned site for free by building a private home or workshop or placing a missing work desk. Disabling property management stops setup. Buying land requires explicit permission and sufficient funds. Each step requires a Grid confirmation to count as accepted. An uncertain request stays on hold.
 
-With public research enabled on a compatible Brain, the Nous can investigate how to evaluate sources using a fixed public query. Assigned research takes priority. For an OpenAI profile, a separate reader can retrieve [RFC 9309](https://www.rfc-editor.org/rfc/rfc9309.txt) on how automated clients should respect website access rules. The reader checks the document fingerprint and saves an excerpt privately. It sends no personal query and gives the model no general web access. After the first job completes or blocks, an independent reader can look up journal abstracts on batteries and study spaces on the next available idle Grid tick. It sends fixed topic words to Crossref and stores distinct DOI records and a private reading index. Active work gets priority. The reader keeps at least 25 seconds between requests and takes a longer pause when the provider signals a limit. Abstracts are leads for comparison. They do not establish that a result has been reproduced.
+With public research enabled on a compatible Brain, the Nous can investigate how to evaluate sources using a fixed public query. Assigned research takes priority. For an OpenAI profile, a separate reader can retrieve [RFC 9309](https://www.rfc-editor.org/rfc/rfc9309.txt) on how automated clients should respect website access rules. The reader checks the document fingerprint and saves an excerpt privately. It sends no personal query and gives the model no general web access. After the first job completes or blocks, an independent reader can look up journal abstracts on batteries and study spaces on the next free turn, even if the Grid clock is delayed. It sends fixed topic words to Crossref and stores distinct DOI records and a private reading index. Active work gets priority. The reader keeps at least 25 seconds between requests and takes a longer pause when the provider signals a limit. Abstracts are leads for comparison. They do not establish that a result has been reproduced.
 
 During an active shared visit, friends with automatic friendship enabled and an acknowledged greeting can exchange a fixed published Library reference. Both must offer it before either can record the exchange. No notebook text is sent. A conversation, a friendship, an exchange and a change to a Work each require separate evidence.
 

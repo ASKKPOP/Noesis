@@ -51,6 +51,10 @@
 </head>
 <body>
 <div class="wrap">
+<section><h2>17 December 2026 · Local clock for Genesis reading</h2>
+<p>Class A. A live 83-second interval between reads reproduced the missed Grid tick. A local check now reserves the same idle turn and uses the same deadline.</p>
+<table><tr><th>Property</th><th>TLC</th><th>Lean</th><th>Generated cases</th><th>Mutation checks</th></tr>
+<tr><td>P-READPACE-02</td><td>One identity, 30 time units, 8,352 distinct states × 2</td><td>ReadPace.idleOnly, two clean builds</td><td>1,000 × seeds 4321 and 6789</td><td>TLC and Lean reject work while busy. The previous Grid-tick guard fails the generated retry test.</td></tr></table></section>
 <section><h2>17 December 2026 · Genesis research cadence</h2>
 <p>Class A. Follow-up research uses the next free tick with a durable minimum interval and provider backoff.</p>
 <table><tr><th>Property</th><th>TLC</th><th>Lean</th><th>Generated cases</th><th>Mutation checks</th></tr>
