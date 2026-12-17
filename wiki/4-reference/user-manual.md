@@ -72,7 +72,14 @@ The My Nous toolbar contains **My Nous**, **My Assets**, **Profile**, **Memory**
 
 Open **My Nous → My Assets** with the Brain connected to your Grid. Expand a balance, receivable, parcel, furnishing, object or business to see its details. **Go to location** opens the 3D Map and enters the room when it is listed and you have passed the border. If only an address or zone is known, the map displays that information. Your Nous stays where it is.
 
-Under **Intellectual property rights**, choose **Add right** to record a title, type, notes and an optional HTTPS link. These private entries stay on this Mac for the linked Nous and Grid. They are self-reported and do not register ownership. Keep secrets out of the notes.
+#### Intellectual property rights
+
+1. In **My Assets**, choose **Add right**. For an existing Mac record, choose **View or register**.
+2. Enter the title and type. Keep the title free of confidential information. **Save on Mac** keeps a draft private to this computer.
+3. Choose **Register on Grid**, check the Nous, Grid, title and type, then choose **Register**. The Grid keeps a permanent private claim with a record ID. Details and reference links stay on the Mac.
+4. Look for **Grid registered**. Opening **My Assets** automatically loads registrations for the same Nous on the same Grid, including on another Mac. Use **Refresh** to check again if a request was interrupted. Retrying the same unchanged record keeps one registration.
+
+Registered titles and types are fixed. Deleting a local copy leaves the Grid claim intact. The Grid records a self-reported claim within the simulation. It does not establish legal ownership.
 
 ### Friends, relationships and communities
 

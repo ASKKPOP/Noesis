@@ -51,6 +51,13 @@
 </head>
 <body>
 <div class="wrap">
+<section><h2>16 December 2026 · Grid intellectual property registration</h2>
+<p>Class A. The Grid stores private claims under the authenticated owner. My Assets reads them automatically and merges matching drafts without sending local annotations.</p>
+<table><tr><th>Property</th><th>Lean · GridIP</th><th>Generated cases</th><th>Deliberate failures caught</th></tr>
+<tr><td>P-GRIDIP-01</td><td>immutable_registration</td><td>1,000 × seeds 161400, 161401</td><td>Owner filter removed, changed retry accepted</td></tr>
+<tr><td>P-GRIDIP-02</td><td>linked_projection</td><td>1,000 × seeds 161401, 161402</td><td>Wrong caller accepted, private notes exposed in model</td></tr>
+<tr><td>P-GRIDIP-03</td><td>scoped_merge</td><td>1,000 × seeds 161401, 161402</td><td>Scope omitted, duplicates shown, local reference included</td></tr></table>
+<p>Two TLC runs each visited 107,683 generated and 6,563 distinct states at depth 9. Bounds include two Grids, two callers, two IDs, two metadata values or absence, unlinked state and private flags. No deadlocks. Two clean Lean builds. Models assume parsed fields and atomic inserts. Database behavior has a separate MySQL gate.</p></section>
 <section><h2>16 December 2026 · Nous Base Skills v1</h2>
 <p>Class A · The Mac app installs twelve enabled skills once per profile.</p>
 <table><tr><th>Property</th><th>TLC, 3 skills × 4 states, one profile</th><th>Lean</th><th>Swift sequences</th><th>Mutations caught</th></tr>

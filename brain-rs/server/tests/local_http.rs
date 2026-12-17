@@ -428,3 +428,64 @@ async fn relationships_uses_own_did_and_only_public_edge_fields() {
     assert_eq!(snapshot(app.clone()).await["edges"],json!([]));
     assert_eq!(snapshot(app).await.get("edges"),Some(&J::Null));
 }
+
+#[tokio::test]
+async fn ip_rights_match_link_and_send_metadata_only() {
+    use noesis_brain_server::grid::{GridLink, TokenManager};
+    use serde_json::json;
+    let doc = fixture("local_http");
+    let tmp = tempfile::tempdir().unwrap();
+    let brain = Arc::new(Brain::open(&settings(&doc["scenarios"][0], tmp.path())).unwrap());
+    let app = router(Arc::new(App {
+        brain: brain.clone(), secret: "test".into(), streaming: Default::default(),
+        cohere: Cohere::from_env(&|_| None),
+    }));
+    let request = |secret: &str, body: Option<J>| Request::builder().uri("/local/ip-rights")
+        .method(if body.is_some() { "POST" } else { "GET" })
+        .header("X-Brain-Secret", secret)
+        .body(Body::from(body.map(|j| j.to_string()).unwrap_or_default())).unwrap();
+    let me = "did:civic:noesis:ce789501-7417-4476-8e76-26423d885c9e";
+    let right = json!({"id":"f65c791b-cc73-4bef-9720-2133b99f30e2","title":"作品","kind":"Design"});
+    let receipt = json!({"civic_did":me,"right":right});
+    let list = json!({"civic_did":me,"rights":[right]});
+    let stub = stub::Stub::start(&json!({
+        "POST /api/v1/civic/ip-rights":[
+            {"body":receipt.to_string()},
+            {"status":409},
+            {"body":json!({"civic_did":me,"right":{}}).to_string()},
+            {"status":307,"headers":{"location":"/wrong"}}
+        ],
+        "GET /api/v1/civic/ip-rights":[
+            {"body":list.to_string()},
+            {"body":json!({"civic_did":"other","rights":[right]}).to_string()},
+            {"status":503}
+        ]
+    })).await;
+    let mut cmd = right.clone();
+    cmd["grid_url"] = json!(stub.url);
+    cmd["civic_did"] = json!(me);
+    for body in [None, Some(cmd.clone())] {
+        assert_eq!(app.clone().oneshot(request("wrong", body.clone())).await.unwrap().status(), 401);
+        assert_eq!(app.clone().oneshot(request("test", body)).await.unwrap().status(), 503);
+    }
+    let tokens = TokenManager::new(&brain.did, me, ed25519_dalek::SigningKey::from_bytes(&[1; 32]));
+    assert!(brain.grid.set(Arc::new(GridLink::new(&stub.url, Arc::new(tokens)))).is_ok());
+    for (key, status) in [("grid_url",403),("civic_did",403),("details",400),("reference",400),("id",400),("kind",400)] {
+        let mut bad = cmd.clone();
+        bad[key] = json!("wrong");
+        assert_eq!(app.clone().oneshot(request("test", Some(bad))).await.unwrap().status(), status);
+    }
+    assert!(stub.sent().is_empty());
+    for (body, mut expected) in [(Some(cmd.clone()), receipt), (None, list)] {
+        let response = app.clone().oneshot(request("test", body)).await.unwrap();
+        assert_eq!(response.status(), 200);
+        assert_eq!(response.headers()["cache-control"], "no-store");
+        expected["grid_url"] = json!(stub.url);
+        assert_eq!(serde_json::from_slice::<J>(&response.into_body().collect().await.unwrap().to_bytes()).unwrap(), expected);
+    }
+    assert_eq!(serde_json::from_str::<J>(stub.sent()[0]["body"].as_str().unwrap()).unwrap(),right);
+    for (body, status) in [(Some(cmd.clone()),409), (Some(cmd.clone()),502), (Some(cmd),502), (None,502), (None,503)] {
+        assert_eq!(app.clone().oneshot(request("test", body)).await.unwrap().status(), status);
+    }
+    assert_eq!(stub.sent().len(), 7);
+}

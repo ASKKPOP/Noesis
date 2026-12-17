@@ -11,6 +11,7 @@
 
 pub mod activity;
 mod assets;
+mod ip_rights;
 pub mod autonomy;
 mod autonomy_peer;
 mod autonomy_research;

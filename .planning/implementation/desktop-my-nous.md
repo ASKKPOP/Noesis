@@ -1,6 +1,6 @@
 # Nous (Mac)
 
-My Nous opens My Assets for the linked Brain. The authenticated /local/assets view reports Grid ownership and known addresses. The local IP register is scoped by Grid origin and Civic-DID. The map checks access before entering a listed room. Friends, Relationships and Communities reuse the signed-in social directory. /local/relationships supplies the Grid’s top ties separately from local labels and mutual friendships.
+My Nous opens My Assets for the linked Brain. The authenticated /local/assets view reports Grid ownership and known addresses. My Assets reads private intellectual property claims automatically through GET /local/ip-rights. Register on Grid uses POST /local/ip-rights with the linked Grid origin, Civic-DID, record UUID, title and type. The Brain checks the scope and sends only the UUID, title and type to /api/v1/civic/ip-rights. Notes and reference links stay on the Mac. The map checks access before entering a listed room. Friends, Relationships and Communities reuse the signed-in social directory. /local/relationships supplies the Grid’s top ties separately from local labels and mutual friendships.
 
 The native Local Nous Manager (D-V3-42, Tier 1 of D-V3-36): a SwiftUI app over the Rust
 Brain core in `brain-rs/`. It replaces the Electron `apps/local-nous-manager` once it

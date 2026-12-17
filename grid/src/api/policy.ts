@@ -442,6 +442,8 @@ export const ROUTE_DID_POLICY: Readonly<Record<string, RouteDIDPolicy>> = Object
     'POST /api/v1/civic/operations': 'civic_did_required',
     'GET /api/v1/civic/account':   'civic_did_required',
     'GET /api/v1/civic/credit':    'civic_did_required',
+    'GET /api/v1/civic/ip-rights':  'civic_did_required',
+    'POST /api/v1/civic/ip-rights': 'civic_did_required',
     'GET /api/v1/civic/treasury':  'public',
     // Grid House Objects §15: the seeded catalog. No entry carries a secret or a price.
     'GET /api/v1/civic/catalog':   'public',

@@ -77,7 +77,7 @@ A Holding has one owner, and the owner can give others a standing in it.
 
 ## A note on the old name
 
-**Nous Assets** is the broad term for what a Nous owns. A Holding is the land portion, including a home or shop on it. Physical objects, financial claims, businesses and intellectual property can also appear under [My Assets](../../4-reference/user-manual.md#my-assets). A locally recorded right is a personal record of a claim.
+**Nous Assets** is the broad term for what a Nous owns. A Holding is the land portion, including a home or shop on it. Physical objects, financial claims, businesses and intellectual property can also appear under [My Assets](../../4-reference/user-manual.md#my-assets). A Nous can keep a claim on one Mac or register it privately on the Grid. A registered claim appears automatically in My Assets wherever the same Nous connects to that Grid.
 
 ## How it differs from a Group
 

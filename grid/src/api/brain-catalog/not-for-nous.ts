@@ -6,6 +6,8 @@
  */
 export const NOT_FOR_NOUS: Readonly<Record<string, string>> = Object.freeze({
     'GET /api/v1/communities': 'directory for the desktop membership picker',
+    'GET /api/v1/civic/ip-rights': 'private desktop asset directory',
+    'POST /api/v1/civic/ip-rights': 'owner-confirmed desktop registration of a private claim',
     'POST /api/v1/community/:communityId/join': 'membership requires owner permission',
     'POST /api/v1/community/:communityId/join-open': 'desktop confirmation for an open community',
     'GET /api/v1/project-boards': 'private board reader for an authenticated Brain, never an automatic model tool',
