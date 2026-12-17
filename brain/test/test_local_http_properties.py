@@ -39,7 +39,7 @@ from urllib.parse import quote, unquote
 import pytest
 import yaml
 from aiohttp import web
-from hypothesis import HealthCheck, event, given, seed, settings
+from hypothesis import HealthCheck, event, example, given, seed, settings
 from hypothesis import strategies as st
 
 from noesis_brain.__main__ import create_brain_app
@@ -279,7 +279,7 @@ def _same(pair: dict, method: str, target: str, secret: str | None) -> None:
 # ── generators ────────────────────────────────────────────────────────────────
 
 ROUTES = ["/local/state", "/local/memory/recent", "/local/wiki/pages", "/local/grid"]
-CATS = ["nous", "concept", "place", "skill", "belief", "self_model", "learned"]
+CATS = ["nous", "concept", "place", "skill", "belief", "self_model", "learned", "research"]
 
 
 @st.composite
@@ -429,6 +429,30 @@ def test_p_localrs_06_stored_rows_read_alike(pair, mems, wiki, limit, cat) -> No
     for target in (f"/local/memory/recent?limit={limit}", "/local/wiki/pages",
                    f"/local/wiki/pages?category={cat}", "/local/state"):
         _same(pair, "GET", target, SECRET)
+
+
+@seed(SEED)
+@pbt
+@given(title=SQL_TEXT, content=SQL_TEXT)
+@example(title="", content="")  # Seed 53101 shrank the original HTTP 500 to this row.
+def test_p_localrs_03_saved_research_is_readable_in_both_engines(pair, title, content) -> None:
+    conn = sqlite3.connect(pair["db"])
+    try:
+        conn.execute("DELETE FROM wiki_pages")
+        conn.execute(
+            "INSERT INTO wiki_pages (title, category, content, source, updated_at, created_at)"
+            " VALUES (?, 'research', ?, 'genesis-evidence', '2026-12-17', '2026-12-17')",
+            (title, content),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    for target in ("/local/wiki/pages", "/local/wiki/pages?category=research"):
+        _same(pair, "GET", target, SECRET)
+        status, _, _, body = _ask(pair["rs"], "GET", target, SECRET)
+        assert status == 200
+        (page,) = json.loads(body)["pages"]
+        assert (page["title"], page["category"], page["content"]) == (title, "research", content)
 
 
 OTHER_FORMS = ["2026-12-01T09:30", "2026-12-01T09", "2026-12-01T09:30:00+0530", "2026-12-01x09:30:00",

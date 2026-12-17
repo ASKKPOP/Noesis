@@ -111,6 +111,16 @@ theorem unknown_category_refused (known : List String) (c : String) (ps : List P
     (h1 : c ≠ "") (h2 : c ∉ known) : wikiAnswer known c ps = none := by
   simp [wikiAnswer, h1, h2]
 
+/-- Categories readable by both engines. -/
+def wikiCategories : List String :=
+  ["nous", "concept", "place", "skill", "belief", "self_model", "learned", "research"]
+
+/-- P-LOCALRS-03: research pages remain visible in the full and filtered views. -/
+theorem research_pages_visible (ps : List Page) :
+    wikiAnswer wikiCategories "" ps = some ps ∧
+    wikiAnswer wikiCategories "research" ps = some (byCategory "research" ps) := by
+  simp [wikiAnswer, wikiCategories]
+
 /-! ### P-LOCALRS-04 — an offset written back as Python writes it -/
 
 /-- `read_back` writes an offset of `s` seconds (0 ≤ s < 86400) as hours, minutes, seconds. -/
@@ -134,6 +144,7 @@ theorem split_round_trip (s : Nat) (h : s < 86400) :
 #print axioms page_sorted
 #print axioms by_category_only
 #print axioms by_category_all
+#print axioms research_pages_visible
 #print axioms unknown_category_refused
 #print axioms split_round_trip
 

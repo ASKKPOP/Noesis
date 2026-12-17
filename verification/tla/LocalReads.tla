@@ -13,15 +13,15 @@ EXTENDS Integers, Sequences, FiniteSets
 
 CONSTANTS Times, MaxMems, MaxArrivals
 
-\* The wiki: two categories, three pages (pages do not change in this model).
-Categories == {"concept", "place"}
-Pages == {[cat |-> "concept", title |-> "a"], [cat |-> "concept", title |-> "b"], [cat |-> "place", title |-> "c"]}
+\* The wiki: three categories, four pages (pages do not change in this model).
+ReadCategories == {"concept", "place", "research"}
+Pages == {[cat |-> "concept", title |-> "a"], [cat |-> "concept", title |-> "b"], [cat |-> "place", title |-> "c"], [cat |-> "research", title |-> "d"]}
 
 \* A limit as read by Python's int(): a number, or unreadable (ok = FALSE).
 LimitInputs == {[ok |-> TRUE, n |-> v] : v \in {-3, 0, 1, 2, 300}} \cup {[ok |-> FALSE, n |-> 0]}
 Paths == {"state", "memory", "wiki", "other"}
 Methods == {"GET", "POST"}
-CatInputs == Categories \cup {"", "unknown"}
+CatInputs == {"concept", "place", "research", "", "unknown"}
 
 \* The limit matters only to the memory route, the category only to the wiki route.
 NoLimit == [ok |-> FALSE, n |-> 0]
@@ -60,9 +60,12 @@ Respond(r) ==
     ELSE IF r.method # "GET" THEN [status |-> 405, page |-> <<>>, pages |-> {}]
     ELSE IF ~r.secret THEN [status |-> 401, page |-> <<>>, pages |-> {}]
     ELSE IF r.path = "memory" THEN [status |-> 200, page |-> Newest(mems, Clamp(r.limit)), pages |-> {}]
-    ELSE IF r.path = "wiki" /\ r.cat = "unknown" THEN [status |-> 400, page |-> <<>>, pages |-> {}]
+    ELSE IF r.path = "wiki" /\ r.cat # "" /\ r.cat \notin ReadCategories THEN [status |-> 400, page |-> <<>>, pages |-> {}]
     ELSE IF r.path = "wiki"
-         THEN [status |-> 200, page |-> <<>>, pages |-> IF r.cat = "" THEN Pages ELSE {p \in Pages : p.cat = r.cat}]
+         THEN LET selected == IF r.cat = "" THEN Pages ELSE {p \in Pages : p.cat = r.cat}
+              IN IF \A p \in selected : p.cat \in ReadCategories
+                 THEN [status |-> 200, page |-> <<>>, pages |-> selected]
+                 ELSE [status |-> 500, page |-> <<>>, pages |-> {}]
     ELSE [status |-> 200, page |-> <<>>, pages |-> {}]
 
 TypeOK ==
@@ -104,8 +107,9 @@ AnswerOK(r, a) ==
          /\ \A x \in Times : Count(a.page, x) <= Count(mems, x)
          /\ \A x \in Times : Count(a.page, x) < Count(mems, x) => \A i \in 1..Len(a.page) : a.page[i] >= x
     \* P-LOCALRS-03
-    /\ (a.status = 200 /\ r.path = "wiki") =>
-         a.pages = (IF r.cat = "" THEN Pages ELSE {p \in Pages : p.cat = r.cat})
+    /\ (r.secret /\ r.method = "GET" /\ r.path = "wiki" /\ r.cat # "unknown") =>
+         /\ a.status = 200
+         /\ a.pages = (IF r.cat = "" THEN Pages ELSE {p \in Pages : p.cat = r.cat})
     /\ a.status = 400 => r.path = "wiki" /\ r.cat = "unknown"
 
 AnswersAreRight == [][Answer => AnswerOK(Head(queue), Respond(Head(queue)))]_vars

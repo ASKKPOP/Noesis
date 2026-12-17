@@ -28,7 +28,7 @@ impl From<rusqlite::Error> for Fault {
 pub type Result<T> = std::result::Result<T, Fault>;
 
 pub const MEMORY_TYPES: [&str; 4] = ["observation", "conversation", "reflection", "event"];
-pub const WIKI_CATEGORIES: [&str; 7] = ["nous", "concept", "place", "skill", "belief", "self_model", "learned"];
+pub const WIKI_CATEGORIES: [&str; 8] = ["nous", "concept", "place", "skill", "belief", "self_model", "learned", "research"];
 const TASK_STATUSES: [&str; 4] = ["pending", "started", "done", "failed"];
 
 /// `did.replace(":", "_")`, or `unknown` for an empty DID.
