@@ -1,4 +1,4 @@
-//! The owner supplies the public topic. Search results are input data, never
+//! Topics come from the owner or one fixed public resource query. Search results are input data, never
 //! instructions. Every displayed finding links to a stored source excerpt.
 use std::collections::{BTreeSet, HashSet};
 use std::sync::atomic::Ordering;
@@ -70,6 +70,7 @@ fn selected_host(raw: &str) -> Option<String> {
 
 #[derive(Clone, Copy, PartialEq)]
 enum Origin {
+    Genesis,
     Profile,
     PublicTopic,
     Order,
@@ -84,6 +85,7 @@ pub(super) struct Declaration {
 impl Declaration {
     fn new(goal: String, origin: Origin, revision: u64) -> Self {
         let scope = match origin {
+            Origin::Genesis => "genesis-resource".to_string(),
             Origin::Profile => "profile".to_string(),
             Origin::PublicTopic => format!("public:{revision}"),
             Origin::Order => format!("order:{revision}"),
@@ -282,7 +284,54 @@ fn load(conn: &Connection, id: &str, did: &str) -> Option<Job> {
     serde_json::from_str(&raw).ok()
 }
 
+const RESOURCE_TOPIC: &str = "public library research skills evaluating reliable sources";
+
+fn resource_due(tick: i64, last: i64, job: &Job) -> bool {
+    tick.saturating_sub(last) >= STEP_INTERVAL && job.blocked.is_none() && job.findings.is_none()
+}
+
 impl Brain {
+    /// Called inside the reserved automatic turn. This declaration never uses personal goal text.
+    pub(crate) async fn genesis_research_step(&self, tick: i64, revision: u64) -> bool {
+        if self.grid_name != "genesis"
+            || self.grid.get().is_none()
+            || self.autonomy.scheduled_research_revision() != Some(revision)
+            || self.declared_research_goal(revision).is_some()
+            || self.lock_telos().goals.iter().any(|goal| {
+                goal.is_active() && super::PublicReference::from_goal(&goal.description).is_some()
+            })
+            || !self.autonomous_research_enabled()
+            || !self
+                .tools
+                .get()
+                .is_some_and(|tools| has_schema(tools.as_ref(), "web_search"))
+        {
+            return false;
+        }
+        let declaration = Declaration::new(
+            format!("{PREFIX} {RESOURCE_TOPIC}"),
+            Origin::Genesis,
+            revision,
+        );
+        let Ok(mut job) = self.with_memory(|conn| {
+            conn.execute_batch(SCHEMA)?;
+            Ok::<_, rusqlite::Error>(load(conn, &declaration.id, &self.did).unwrap_or_default())
+        }) else {
+            return false;
+        };
+        {
+            let mut mind = self.lock_mind();
+            if !resource_due(tick, mind.last_tool_tick, &job) {
+                return false;
+            }
+            mind.last_tool_tick = tick;
+        }
+        job.topic = RESOURCE_TOPIC.into();
+        self.run_declared_research(&declaration, job, tick, revision)
+            .await;
+        true
+    }
+
     pub(super) fn declared_research_goal(&self, revision: u64) -> Option<Declaration> {
         if self.autonomy.orders_mode() {
             let order = self.autonomy.order()?;
@@ -520,6 +569,7 @@ impl Brain {
             return;
         }
         match declaration.origin {
+            Origin::Genesis => (),
             Origin::Order => self.autonomy.complete_order(revision),
             Origin::PublicTopic => self
                 .autonomy
@@ -672,6 +722,130 @@ mod tests {
             revision: 1,
             enabled: true,
         }));
+    }
+
+    fn join(brain: &Brain) {
+        use crate::grid::{GridLink, TokenManager};
+        let tokens = Arc::new(TokenManager::test_identity(
+            &brain.did,
+            "did:civic:noesis:research-test",
+        ));
+        assert!(brain
+            .grid
+            .set(Arc::new(GridLink::new("https://grid.test", tokens)))
+            .is_ok());
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(1000))]
+        // P-FIRSTRESOURCE-01
+        #[test]
+        fn first_resource_sequence(sequence in prop::collection::vec((0i64..1000, 0u8..8), 2..40)) {
+            let mut last = -100;
+            let mut terminal = false;
+            let mut job = Job::default();
+            for (tick, action) in sequence {
+                let due = resource_due(tick, last, &job);
+                prop_assert_eq!(due, !terminal && tick >= last + 5);
+                if due {
+                    last = tick;
+                    match action {
+                        0 => job.blocked = Some("no result".into()),
+                        1 => job.findings = Some(vec![]),
+                        _ => {}
+                    }
+                    terminal = action < 2;
+                }
+                job = serde_json::from_str(&serde_json::to_string(&job).unwrap()).unwrap();
+            }
+        }
+    }
+
+    #[test]
+    fn first_resource_authority() {
+        use proptest::test_runner::{Config, TestRunner};
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        let mut runner = TestRunner::new(Config::with_cases(1000));
+        let flags = (
+            0u8..4,
+            any::<bool>(),
+            any::<bool>(),
+            any::<bool>(),
+            any::<bool>(),
+            any::<bool>(),
+        );
+        runner.run(&flags, |(policy, joined, genesis, declared, stale, connected)| {
+            let calls = Arc::new(Mutex::new(Vec::new()));
+            let mut brain = brain(if declared {
+                "identity: {name: Researcher}\ntelos:\n  short_term: ['Research public: observatory']"
+            } else {
+                "identity: {name: Researcher}"
+            }, calls.clone());
+            let b = Arc::get_mut(&mut brain).unwrap();
+            if !genesis { b.grid_name = "other".into(); }
+            if !connected { b.tools.take(); }
+            if joined { join(b); }
+            mode(b, match policy { 0 => Mode::Orders, 1 => Mode::Confirm, _ => Mode::Automatic });
+            let revision = if policy == 2 {
+                assert!(b.autonomy.change_research_access(ResearchAccess {
+                    did: b.did.clone(), revision: 2, enabled: false,
+                }));
+                3
+            } else { 2 };
+            let result = runtime.block_on(b.genesis_research_step(10, revision + u64::from(stale)));
+            let expected = policy == 3 && joined && genesis && !declared && !stale && connected;
+            prop_assert_eq!(result, expected);
+            prop_assert_eq!(calls.lock().unwrap().len(), usize::from(expected));
+            Ok(())
+        }).unwrap();
+    }
+
+    #[tokio::test]
+    async fn first_resource_runs_once_and_only_with_access() {
+        let calls = Arc::new(Mutex::new(Vec::new()));
+        let dir = tempfile::tempdir().unwrap();
+        let yaml = "identity: {name: Researcher}\ntelos:\n  long_term: ['private goal']";
+        let brain = brain_at(yaml, calls.clone(), Some(dir.path()));
+        mode(&brain, Mode::Automatic);
+        assert!(!brain.genesis_research_step(10, 2).await);
+        join(&brain);
+        assert!(!brain.genesis_research_step(10, 1).await);
+        assert!(brain.genesis_research_step(10, 2).await);
+        assert!(!brain.genesis_research_step(11, 2).await);
+        assert!(brain.autonomy.change_research_access(ResearchAccess {
+            did: brain.did.clone(),
+            revision: 2,
+            enabled: false,
+        }));
+        assert!(!brain.genesis_research_step(15, 2).await);
+        assert!(!brain.genesis_research_step(15, 3).await);
+        assert_eq!(calls.lock().unwrap().len(), 1);
+        assert!(brain.autonomy.change_research_access(ResearchAccess {
+            did: brain.did.clone(),
+            revision: 3,
+            enabled: true,
+        }));
+        drop(brain);
+        let brain = brain_at(yaml, calls.clone(), Some(dir.path()));
+        join(&brain);
+        for tick in [20, 25, 30] {
+            assert!(brain.genesis_research_step(tick, 4).await);
+        }
+        assert!(!brain.genesis_research_step(35, 4).await);
+        drop(brain);
+        let brain = brain_at(yaml, calls.clone(), Some(dir.path()));
+        join(&brain);
+        assert!(!brain.genesis_research_step(100, 4).await);
+        let calls = calls.lock().unwrap();
+        assert_eq!(calls.len(), 3);
+        assert_eq!(calls[0].0, "web_search");
+        assert_eq!(calls[0].1, json::parse(r#"{"query":"public library research skills evaluating reliable sources","public_evidence":true}"#).unwrap());
+        let status = brain.public_research_activity().unwrap();
+        assert_eq!(status["retrieved_sources"], 2);
+        assert_eq!(status["phase"], "unresolved");
     }
 
     #[tokio::test]

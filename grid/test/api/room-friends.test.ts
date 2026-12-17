@@ -235,8 +235,22 @@ it('P-ROOMSOCIAL-10 exchanges an internal greeting and requires its addressed pe
         expect((await post(sophia, ack)).statusCode).toBe(409);
         expect((await post(hermes, ack)).json().friendships[0].greeting.state).toBe('acknowledged');
         expect((await post(hermes, ack)).statusCode).toBe(200);
+        // P-REFSHARE-01
+        const share = { ...ack, action: 'exchange_reference', entry_id: 'genesis-battery-sources-2026-12-13' };
+        expect((await post(sophia, { ...share, text: 'private' })).statusCode).toBe(400);
+        expect((await post(sophia, { ...share, entry_id: 'other' })).statusCode).toBe(400);
+        expect((await post(outsider, share)).statusCode).toBe(404);
+        for (const caller of [sophia, sophia]) {
+            expect((await post(caller, share)).json()).toEqual({ state: 'waiting' });
+        }
+        for (const caller of [hermes, sophia]) {
+            expect((await post(caller, share)).json()).toEqual({
+                state: 'exchanged', greeting_id: outgoing.id, entry_id: share.entry_id,
+            });
+        }
         const visit = leases.get(hermes)!;
         visit.receipt_id = 'next-room-receipt';
+        expect((await post(sophia, share)).statusCode).toBe(409);
         expect((await post(sophia, { action: 'list' })).json().friendships[0].greeting).toBeUndefined();
         expect((await post(hermes, ack)).statusCode).toBe(409);
         const next = (await post(hermes, greet)).json().friendships[0].greeting;

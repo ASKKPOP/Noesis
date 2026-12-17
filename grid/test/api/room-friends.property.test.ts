@@ -1,7 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
-    nextFriendState, parseFriendCommand, projectFriend, roomGreetingDecision, type Friendship, type GreetingCommand, type RoomGreeting,
+    nextFriendState, parseFriendCommand, projectFriend, roomGreetingDecision, referenceOffers, type Friendship, type GreetingCommand, type RoomGreeting,
 } from '../../src/civic-presence/room-friends.js';
 
 const seed = Number(process.env.PBT_SEED ?? 181511);
@@ -124,6 +124,31 @@ it('P-ROOMSOCIAL-10 accepts only the addressed live greeting and never replaces 
                 id: String(next++), visitHash: visit!, fromLower: event.actor === 'lower', acknowledged: false,
             };
             if (decision === 'acknowledge') greeting!.acknowledged = true;
+        }
+    }), options);
+});
+
+it('P-REFSHARE-01 requires both current friends within one offer window', () => {
+    fc.assert(fc.property(fc.array(fc.tuple(fc.constantFrom('a', 'b', 'c'), fc.boolean(), fc.boolean(),
+        fc.constantFrom(0, 100, 299999, 300000)), { minLength: 1, maxLength: 24 }), events => {
+        const offer = referenceOffers();
+        const pair: Friendship = { id: 'pair', version: 2, lower_did: 'a', upper_did: 'b',
+            offered_by_lower: true, state: 'friends', expires_at_ms: null };
+        const cmd = { action: 'exchange_reference', id: pair.id, version: 2, greeting_id: 'g',
+            entry_id: 'genesis-battery-sources-2026-12-13' } as const;
+        let now = 0, start = -300000;
+        const seen = new Set<string>();
+        for (const [caller, acknowledged, current, delta] of events) {
+            now += delta;
+            const result = offer(pair, { id: 'g', acknowledged, visitHash: 'v', fromLower: true },
+                caller, cmd, current ? 'v' : 'old', now);
+            if (caller === 'c' || !acknowledged || !current) {
+                expect(result).toBeNull();
+                continue;
+            }
+            if (now - start >= 300000) { seen.clear(); start = now; }
+            seen.add(caller);
+            expect(result).toBe(seen.size === 2 ? 'exchanged' : 'waiting');
         }
     }), options);
 });

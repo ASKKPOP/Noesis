@@ -10,6 +10,7 @@ use serde_json::{json, Value};
 
 use crate::brain::Brain;
 
+mod reference;
 const ROOM: &str = "B-01-d1";
 const PILOT_WORK_KIND: &str = "verify_room_arrivals";
 const VISIT_PATH: &str = "/api/v1/civic/room-visit";
@@ -282,6 +283,9 @@ impl Friendships {
 #[derive(Default)]
 pub(crate) struct Runtime {
     last_poll: Option<Instant>,
+    first_friend_saved: bool,
+    last_exchange: Option<Instant>,
+    exchange_cursor: usize,
     applied_sharing: Option<(u64, bool, u8)>,
     visit: Option<Visit>,
     visitors: Vec<Visitor>,
@@ -289,6 +293,45 @@ pub(crate) struct Runtime {
     work: Option<WorkStatus>,
     friendships: Vec<Friendship>,
     last_error: Option<&'static str>,
+}
+
+// P-FIRSTFRIEND-01. The sanitized Grid list supplies both the bilateral contact
+// and the acknowledgment. No peer identifier or private message enters memory.
+fn record_first_friend(
+    db: &Connection,
+    did: &str,
+    tick: i64,
+    friends: &[Friendship],
+) -> rusqlite::Result<bool> {
+    if !friends.iter().any(|friend| {
+        friend.state == FriendshipState::Friends
+            && !friend.id.is_empty()
+            && friend.contact.is_some()
+            && friend
+                .greeting
+                .as_ref()
+                .is_some_and(|g| !g.id.is_empty() && g.state == GreetingState::Acknowledged)
+    }) {
+        return Ok(false);
+    }
+    save_social_event(
+        db,
+        did,
+        tick,
+        "Genesis confirmed a friendship and an acknowledged room greeting.",
+    )?;
+    Ok(true)
+}
+
+fn save_social_event(db: &Connection, did: &str, tick: i64, note: &str) -> rusqlite::Result<usize> {
+    db.execute(
+        "INSERT INTO memories (memory_type,content,importance,source_did,location,tick,created_at)
+         SELECT 'event',?1,7.0,?2,'',?3,?4
+         WHERE NOT EXISTS (
+            SELECT 1 FROM memories WHERE memory_type='event' AND content=?1 AND source_did=?2
+         )",
+        params![note, did, tick, crate::brain::now_isoformat()],
+    )
 }
 
 fn now_ms() -> u64 {
@@ -1045,6 +1088,29 @@ impl Brain {
                 runtime.friendships = result.sanitize(&pilot.civic_did);
             }
         }
+        if !runtime.first_friend_saved
+            && self.grid_name == CONTACT_GRID
+            && friendship_automatic
+            && pilot.config.share_avatar
+            && can_dispatch_friendship(
+                revision.is_some_and(|rev| self.autonomy.current(rev)),
+                runtime.visit.as_ref(),
+                now_ms(),
+            )
+        {
+            let link = self.grid.get().ok_or("Grid link changed")?;
+            runtime.first_friend_saved = self
+                .with_memory(|db| {
+                    record_first_friend(db, &self.did, link.tick(), &runtime.friendships)
+                })
+                .map_err(|_| "Cannot save the friendship milestone")?;
+        }
+        if let Some(rev) = revision {
+            let enabled = friendship_automatic
+                && std::env::var("NOUS_SHARE_GENESIS_REFERENCE").as_deref() == Ok("on");
+            self.exchange_reference(runtime, pilot, rev, enabled)
+                .await?;
+        }
         Ok(())
     }
 }
@@ -1069,10 +1135,10 @@ mod tests {
     use crate::transcribe::Cohere;
 
     const DID: &str = "did:noesis:nous:sophia";
-    const CIVIC: &str = "did:civic:noesis:sophia";
-    const PEER: &str = "did:civic:noesis:hermes";
+    pub(super) const CIVIC: &str = "did:civic:noesis:sophia";
+    pub(super) const PEER: &str = "did:civic:noesis:hermes";
 
-    fn config() -> Config {
+    pub(super) fn config() -> Config {
         Config {
             enabled: true,
             paused: false,
@@ -1109,6 +1175,33 @@ mod tests {
         let entries = list.sanitize(CIVIC);
         assert_eq!(entries.len(), 1);
         assert!(entries[0].contact.is_none());
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(1000))]
+        // P-FIRSTFRIEND-01. A new read after restart may replay the same acknowledgment.
+        #[test]
+        fn first_friend_once(sequence in prop::collection::vec(0u8..8, 1..12)) {
+            let db = crate::store::memory_only().unwrap();
+            let mut recorded = false;
+            for (tick, fault) in sequence.into_iter().enumerate() {
+                let list: Friendships = serde_json::from_value(json!({"friendships":[{
+                    "id":"friendship","version":2,"direction":"received",
+                    "peer":if fault == 1 { CIVIC } else { PEER },
+                    "state":if fault == 2 { "removed" } else { "friends" },
+                    "contact":{"grid":if fault == 3 { "other" } else { CONTACT_GRID },
+                               "civic_did":if fault == 4 { CIVIC } else { PEER }},
+                    "greeting":{"state":if fault == 5 { "offered" } else { "acknowledged" },
+                                "direction":"sent","id":if fault == 6 { "" } else { "hello" }}
+                }]})).unwrap();
+                let friends = list.sanitize(CIVIC);
+                let valid = fault == 0 || fault == 7;
+                prop_assert_eq!(record_first_friend(&db, DID, tick as i64, &friends).unwrap(), valid);
+                recorded |= valid;
+                let count: usize = db.query_row("SELECT count(*) FROM memories", [], |r| r.get(0)).unwrap();
+                prop_assert_eq!(count, usize::from(recorded));
+            }
+        }
     }
 
     // P-ROOMSOCIAL-06. A grant can answer only an addressed, exact-scope offer.
@@ -1361,7 +1454,7 @@ mod tests {
         (StatusCode::OK, response.to_string())
     }
 
-    fn open(dir: &Path, url: &str) -> Arc<Brain> {
+    pub(super) fn open(dir: &Path, url: &str) -> Arc<Brain> {
         let brain = Arc::new(
             Brain::open_automatic(&Settings {
                 yaml: "{}\n".into(),
@@ -1521,6 +1614,20 @@ mod tests {
             state["data"]["social_preferences"],
             json!({"share_avatar":true,"friendship_automatic":false})
         );
+        let milestones = |brain: &Brain| {
+            brain.with_memory(|db| {
+                db.query_row(
+                    "SELECT count(*) FROM memories WHERE source_did=?1 AND content=?2",
+                    params![
+                        DID,
+                        "Genesis confirmed a friendship and an acknowledged room greeting."
+                    ],
+                    |row| row.get::<_, i64>(0),
+                )
+                .unwrap()
+            })
+        };
+        assert_eq!(milestones(&restarted), 0);
         let mut grant = settings;
         grant["friendship_automatic"] = true.into();
         let (_, state) = local(&restarted, Some(grant), true).await;
@@ -1531,6 +1638,7 @@ mod tests {
         assert!(state["data"]["friendships"][0].get("contact").is_none());
         restarted.start_room_pilot().unwrap().await.unwrap();
         let (_, state) = local(&restarted, None, true).await;
+        assert_eq!(milestones(&restarted), 0);
         let card = json!({"civic_did":PEER,"grid":CONTACT_GRID});
         assert_eq!(state["data"]["friendships"][0]["contact"], card);
         assert_eq!(
@@ -1554,6 +1662,11 @@ mod tests {
             json!({"id":"room_greeting","direction":"received","state":"acknowledged"})
         );
         assert!(fixture.lock().unwrap().greeting_acknowledged);
+        assert_eq!(milestones(&restarted), 1);
+        drop(restarted);
+        let restarted = open(dir.path(), &url);
+        restarted.start_room_pilot().unwrap().await.unwrap();
+        assert_eq!(milestones(&restarted), 1);
 
         let leave = json!({"action":"leave","grid":url,"civic_did":CIVIC});
         local(&restarted, Some(leave), true).await;

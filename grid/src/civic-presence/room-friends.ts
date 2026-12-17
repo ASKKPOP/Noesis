@@ -9,7 +9,12 @@ export type FriendRole = 'proposer' | 'recipient' | 'outsider';
 export type GreetingCommand =
     | { action: 'greet'; id: string; version: number }
     | { action: 'ack_greeting'; id: string; version: number; greeting_id: string };
+export type ReferenceCommand = {
+    action: 'exchange_reference'; id: string; version: number; greeting_id: string;
+    entry_id: 'genesis-battery-sources-2026-12-13';
+};
 export type FriendCommand =
+    | ReferenceCommand
     | { action: 'list' }
     | { action: 'offer'; peer: string }
     | { action: FriendAction; id: string; version: number }
@@ -44,6 +49,11 @@ export function parseFriendCommand(input: unknown): FriendCommand | null {
         case 'decline':
         case 'withdraw':
         case 'remove':
+            return size === 3 && target ? { action: body.action, ...target } : null;
+        case 'exchange_reference':
+            return size === 5 && target && typeof body.greeting_id === 'string' && UUID_RE.test(body.greeting_id)
+                && body.entry_id === 'genesis-battery-sources-2026-12-13'
+                ? { action: body.action, ...target, greeting_id: body.greeting_id, entry_id: body.entry_id } : null;
         case 'greet':
             return size === 3 && target ? { action: body.action, ...target } : null;
         case 'ack_greeting':
@@ -111,4 +121,23 @@ export function roomGreetingDecision(
         return 'reject';
     }
     return current.acknowledged ? 'keep' : 'acknowledge';
+}
+
+// P-REFSHARE-01. A server restart forgets offers. Each new visit has a fresh greeting UUID.
+export function referenceOffers() {
+    const offers = new Map<string, { expires: number; lower: boolean; upper: boolean }>();
+    return (pair: Friendship, greeting: RoomGreeting | null, caller: string, cmd: ReferenceCommand,
+        visit: string, now: number): 'waiting' | 'exchanged' | null => {
+        if (pair.state !== 'friends' || pair.id !== cmd.id || pair.version !== cmd.version
+            || friendRole(pair, caller) === 'outsider' || !visit || greeting?.visitHash !== visit
+            || !greeting.acknowledged || greeting.id !== cmd.greeting_id) return null;
+        for (const [id, value] of offers) if (value.expires <= now) offers.delete(id);
+        const existing = offers.get(greeting.id);
+        if (!existing && offers.size >= 1024) return null;
+        const offer = existing ?? { expires: now + 300_000, lower: false, upper: false };
+        if (caller === pair.lower_did) offer.lower = true;
+        else offer.upper = true;
+        offers.set(greeting.id, offer);
+        return offer.lower && offer.upper ? 'exchanged' : 'waiting';
+    };
 }

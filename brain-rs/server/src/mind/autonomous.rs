@@ -18,6 +18,7 @@ use super::{step_action, DECIDE_EVERY};
 use crate::brain::Brain;
 use crate::grid_tools::{GridCaller, Request};
 mod continuation;
+mod desk;
 mod writing;
 
 const SCHEMA: &str = "
@@ -325,11 +326,17 @@ impl Brain {
         if !self.idle_turn_available(revision, false) {
             return false;
         }
+        if self.genesis_space_step(tick, revision).await || !self.idle_turn_available(revision,false) {
+            return false;
+        }
         if let Some(link) = self.configured_peer_due(tick) {
             let attempted = self.poll_configured_peer(&link, tick, revision).await;
             if !self.idle_turn_available(revision, attempted) {
                 return false;
             }
+        }
+        if self.genesis_research_step(tick, revision).await || !self.idle_turn_available(revision,false) {
+            return false;
         }
         let researched = self.poll_eia_research(revision).await;
         self.idle_turn_available(revision, researched)
@@ -354,6 +361,10 @@ impl Brain {
         let automatic = self.autonomy.current(revision);
         if automatic && !self.automatic_polls_empty(tick, revision).await {
             return Ok(());
+        }
+        if automatic {
+            self.index_genesis(tick, revision).await?;
+            if !self.idle_turn_available(revision,false) { return Ok(()) }
         }
         let uncertain_work = uncertain(&self.lock_ledger())?;
         if let Some(work) = uncertain_work {

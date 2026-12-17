@@ -67,6 +67,10 @@ impl GridLink {
     /// the Grid's own code when its answer carries a code-shaped one, else `http_<status>`; no answer
     /// is `transport_error`. Never raises and never queues.
     pub async fn post_civic_land(&self, verb: &str, parcel: &str, metadata: &Object) -> (bool, Option<String>) {
+        self.send_civic_land(verb, parcel, metadata, None).await
+    }
+
+    async fn send_civic_land(&self, verb: &str, parcel: &str, metadata: &Object, receipt: Option<&str>) -> (bool, Option<String>) {
         if !is_parcel_id(parcel) {
             return (false, Some("invalid_parcel".into()));
         }
@@ -74,7 +78,15 @@ impl GridLink {
         let body: Object = metadata.iter().filter(|(k, _)| !matches!(k.as_str(), "parcel" | "zone" | "max_price")).cloned().collect();
         let request = Request { method: "POST".into(), path, query: Vec::new(), body: Some(Value::Object(body)) };
         match GridCaller::call(&self.caller(), request).await {
-            Ok((status, _)) if (200..300).contains(&status) => (true, None),
+            Ok((status, text)) if (200..300).contains(&status) => {
+                if let Some(key) = receipt {
+                    if !matches!(json::parse(&text), Some(Value::Object(o)) if get(&o, key) == Some(&Value::Bool(true))
+                        && matches!(get(&o, "parcel_id"), Some(Value::Str(id)) if id == parcel)) {
+                        return (false, Some("unconfirmed".into()));
+                    }
+                }
+                (true, None)
+            }
             Ok((status, text)) => {
                 let code = match json::parse(&text) {
                     Some(Value::Object(payload)) => match get(&payload, "error") {
@@ -213,3 +225,5 @@ impl Brain {
         self.remember(first_chars(content, 300), tick);
     }
 }
+
+mod genesis;
