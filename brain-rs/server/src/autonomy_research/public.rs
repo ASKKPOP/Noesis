@@ -1,4 +1,4 @@
-//! Topics come from the owner or one fixed public resource query. Search results are input data, never
+//! Topics come from the owner or a fixed public reading list. Search results are input data, never
 //! instructions. Every displayed finding links to a stored source excerpt.
 use std::collections::{BTreeSet, HashSet};
 use std::sync::atomic::Ordering;
@@ -11,6 +11,7 @@ use sha2::{Digest, Sha256};
 use tokio::task::JoinHandle;
 use url::Url;
 
+mod followup;
 mod standard;
 use super::{Inflight, PublicEvidence};
 use crate::brain::Brain;
@@ -26,6 +27,9 @@ const STEP_INTERVAL: i64 = 5;
 const SCHEMA: &str = "
     CREATE TABLE IF NOT EXISTS autonomous_public_research (
         job_id TEXT PRIMARY KEY, did TEXT NOT NULL, record TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS genesis_reading_schedule (
+        did TEXT PRIMARY KEY, turn INTEGER NOT NULL, next_due INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS autonomous_public_research_owner
         ON autonomous_public_research (did);
@@ -287,16 +291,43 @@ fn load(conn: &Connection, id: &str, did: &str) -> Option<Job> {
 
 const RESOURCE_TOPIC: &str = "public library research skills evaluating reliable sources";
 
-fn resource_due(tick: i64, last: i64, job: &Job) -> bool {
-    tick.saturating_sub(last) >= STEP_INTERVAL && job.blocked.is_none() && job.findings.is_none()
+#[derive(PartialEq)]
+enum Reading {
+    Seed,
+    Followup,
+}
+
+fn reading_due(tick: i64, last: i64, job: &Job) -> Option<Reading> {
+    if tick.saturating_sub(last) < STEP_INTERVAL {
+        None
+    } else if job.blocked.is_some() || job.findings.is_some() {
+        Some(Reading::Followup)
+    } else {
+        Some(Reading::Seed)
+    }
 }
 
 impl Brain {
     /// Called inside the reserved automatic turn. This declaration never uses personal goal text.
     pub(crate) async fn genesis_research_step(&self, tick: i64, revision: u64) -> bool {
+        let Ok(now) = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) else {
+            return false;
+        };
+        self.genesis_research_at(tick, revision, now.as_secs() as i64, followup::read).await
+    }
+
+    async fn genesis_research_at(
+        &self,
+        tick: i64,
+        revision: u64,
+        now: i64,
+        read: impl AsyncFnOnce(followup::Query) -> Option<Vec<u8>>,
+    ) -> bool {
+        let current = || self.autonomy.scheduled_research_revision() == Some(revision)
+            && self.foreground.try_write().is_ok();
         if self.grid_name != "genesis"
             || self.grid.get().is_none()
-            || self.autonomy.scheduled_research_revision() != Some(revision)
+            || !current()
             || self.declared_research_goal(revision).is_some()
             || self.lock_telos().goals.iter().any(|goal| {
                 goal.is_active() && super::PublicReference::from_goal(&goal.description).is_some()
@@ -324,17 +355,28 @@ impl Brain {
         }) else {
             return false;
         };
-        {
-            let mut mind = self.lock_mind();
-            if !resource_due(tick, mind.last_tool_tick, &job) {
+        let Some(step) = reading_due(tick, self.lock_mind().last_tool_tick, &job) else {
+            return false;
+        };
+        if step == Reading::Followup {
+            let Ok(Some(query)) = self.with_memory(|db| followup::reserve(db, &self.did, now)) else {
                 return false;
+            };
+            self.lock_mind().last_tool_tick = tick;
+            if current() {
+                if let Some(bytes) = read(query).await {
+                    if current() {
+                        if let Err(error) = self.with_memory(|db| followup::save(db, &self.did, query, &bytes)) {
+                            eprintln!("[Brain] saving public reading: {error}");
+                        } else { self.index_readings(revision,tick); }
+                    }
+                }
             }
-            mind.last_tool_tick = tick;
+            return true;
         }
+        self.lock_mind().last_tool_tick = tick;
         job.topic = topic.into();
         if topic == standard::TOPIC {
-            let current = || self.autonomy.scheduled_research_revision() == Some(revision)
-                && self.foreground.try_write().is_ok();
             let evidence = standard::read(current).await;
             if !current() {
                 return true;
@@ -704,7 +746,7 @@ mod tests {
         }
     }
 
-    fn brain(yaml: &str, calls: Arc<Mutex<Vec<(String, Value)>>>) -> Arc<Brain> {
+    pub(super) fn brain(yaml: &str, calls: Arc<Mutex<Vec<(String, Value)>>>) -> Arc<Brain> {
         brain_at(yaml, calls, None)
     }
 
@@ -728,7 +770,7 @@ mod tests {
         brain
     }
 
-    fn mode(brain: &Brain, mode: Mode) {
+    pub(super) fn mode(brain: &Brain, mode: Mode) {
         assert!(brain.autonomy.change(
             Change {
                 did: brain.did.clone(),
@@ -747,7 +789,7 @@ mod tests {
         }));
     }
 
-    fn join(brain: &Brain) {
+    pub(super) fn join(brain: &Brain) {
         use crate::grid::{GridLink, TokenManager};
         let tokens = Arc::new(TokenManager::test_identity(
             &brain.did,
@@ -768,7 +810,7 @@ mod tests {
             let mut terminal = false;
             let mut job = Job::default();
             for (tick, action) in sequence {
-                let due = resource_due(tick, last, &job);
+                let due = reading_due(tick, last, &job) == Some(Reading::Seed);
                 prop_assert_eq!(due, !terminal && tick >= last + 5);
                 if due {
                     last = tick;
@@ -851,7 +893,7 @@ mod tests {
             assert_eq!(job["phase"], "complete");
             assert_eq!(job["retrieved_sources"], 1);
             assert_eq!(job["findings"][0]["url"], standard::URL);
-            assert!(!brain.genesis_research_step(500, 0).await);
+            assert_eq!(brain.genesis_research_at(500, 0, 100, async |_| None).await, pass == 0);
         }
     }
 
@@ -886,11 +928,12 @@ mod tests {
         for tick in [20, 25, 30] {
             assert!(brain.genesis_research_step(tick, 4).await);
         }
-        assert!(!brain.genesis_research_step(35, 4).await);
+        // P-NEWREAD-01, seed 1, first eligible turn after empty findings.
+        assert!(brain.genesis_research_at(35, 4, 100, async |_| None).await);
         drop(brain);
         let brain = brain_at(yaml, calls.clone(), Some(dir.path()));
         join(&brain);
-        assert!(!brain.genesis_research_step(100, 4).await);
+        assert!(!brain.genesis_research_at(100, 4, 999, async |_| None).await);
         let calls = calls.lock().unwrap();
         assert_eq!(calls.len(), 3);
         assert_eq!(calls[0].0, "web_search");

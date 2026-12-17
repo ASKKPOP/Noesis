@@ -4,6 +4,29 @@ use sha2::{Digest, Sha256};
 const ENTRY: &str = "genesis-battery-sources-2026-12-13";
 const RETRY: Duration = Duration::from_secs(60);
 
+pub(super) fn reference_enabled(allowed: bool, setting: Option<&std::ffi::OsStr>) -> bool {
+    allowed && setting.is_none_or(|s| s == "on")
+}
+
+fn can_exchange(
+    config: &Config,
+    enabled: bool,
+    current: bool,
+    visit: Option<&Visit>,
+    now: u64,
+) -> bool {
+    enabled
+        && config.enabled
+        && !config.paused
+        && config.share_avatar
+        && can_dispatch_friendship(current, visit, now)
+}
+
+fn exchange_note(friend: &str) -> String {
+    let hash = format!("{:x}", Sha256::digest(friend.as_bytes()));
+    format!("Genesis friends exchanged the published Library reference /api/v1/library/entries/{ENTRY} (receipt {:.16}).",hash)
+}
+
 fn confirmed(reply: &Value, greeting_id: &str) -> bool {
     reply["state"] == "exchanged"
         && reply["entry_id"] == ENTRY
@@ -36,12 +59,10 @@ impl Brain {
             return Ok(());
         };
         let current = || {
-            enabled
-                && self.grid_name == CONTACT_GRID
-                && pilot.config.enabled
-                && !pilot.config.paused
-                && pilot.config.share_avatar
-                && can_dispatch_friendship(
+            self.grid_name == CONTACT_GRID
+                && can_exchange(
+                    &pilot.config,
+                    enabled,
                     self.autonomy.current(revision),
                     runtime.visit.as_ref(),
                     now_ms(),
@@ -66,11 +87,7 @@ impl Brain {
         let (friend, id) = eligible[runtime.exchange_cursor % eligible.len()];
         runtime.exchange_cursor = runtime.exchange_cursor.wrapping_add(1);
         let path = format!("/api/v1/library/entries/{ENTRY}");
-        let hash = format!("{:x}", Sha256::digest(id.as_bytes()));
-        let note = format!(
-            "Genesis friends exchanged the published Library reference {path} (receipt {:.16}).",
-            hash
-        );
+        let note = exchange_note(&friend.id);
         let saved = self.with_memory(|db| {
             db.query_row(
                 "SELECT EXISTS(SELECT 1 FROM memories WHERE source_did=?1 AND memory_type='event' AND content=?2)",
@@ -118,6 +135,43 @@ mod tests {
 
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(1000))]
+        // P-HABITAT-02. Advance through changed policy, missing evidence and new visits.
+        #[test]
+        fn habitat_shared_reference(sequence in prop::collection::vec((0..4u8,0..13u8,any::<bool>()),1..13)) {
+            let db=crate::store::memory_only().unwrap();
+            let peer = "did:civic:noesis:other";
+            let visible = [Visitor { civic_did:peer.into(), avatar:1 }];
+            let mut saved=false;
+            for (setting, fault, changed) in sequence {
+                let value=[None,Some("on"),Some("off"),Some("invalid")][setting as usize];
+                let visit=Visit {
+                    room:if fault==1 {"Other"} else {ROOM}.into(),receipt_id:"arrival".into(),
+                    lease_epoch:1,expires_at_ms:if fault==2 {1} else {2},sharing_active:fault!=3,
+                };
+                let mut config=super::super::tests::config();
+                config.enabled=fault!=4;
+                config.paused=fault==5;
+                config.share_avatar=fault!=6;
+                let friend=Friendship {
+                    id:"friend".into(),version:1,peer:peer.into(),
+                    state:match fault {7=>FriendshipState::Expired,8=>FriendshipState::Removed,_=>FriendshipState::Friends},
+                    direction:Direction::Received,
+                    contact:Some(ContactCard { civic_did:peer.into(),grid:CONTACT_GRID.into() }),
+                    greeting:Some(Greeting {id:if changed {"new"} else {"first"}.into(),direction:Direction::Sent,
+                        state:if fault==9 {GreetingState::Offered} else {GreetingState::Acknowledged} }),
+                };
+                let enabled=reference_enabled(fault!=10,value.map(std::ffi::OsStr::new));
+                let active=can_exchange(&config,enabled,fault!=11,Some(&visit),1);
+                let offered=active && exchange_key(&friend,if fault==12 {&[]} else {&visible}).is_some();
+                prop_assert_eq!(offered,setting<2 && fault==0);
+                if offered {
+                    let written=save_social_event(&db,"local",1,&exchange_note(&friend.id)).unwrap();
+                    prop_assert_eq!(written,usize::from(!saved));
+                    saved=true;
+                }
+            }
+        }
+
         // P-REFSHARE-01
         #[test]
         fn only_matching_exchanges_count(sequence in prop::collection::vec(0..9u8, 1..12)) {
@@ -165,6 +219,15 @@ mod tests {
             .route(FRIENDS_PATH, post(move |headers: axum::http::HeaderMap, body: String| async move {
                 let body: Value = serde_json::from_str(&body).unwrap();
                 assert!(headers.contains_key("authorization"));
+                if body == json!({"action":"list"}) {
+                    let rotated = log.lock().unwrap().len() >= 3;
+                    return json!({"friendships":[{
+                        "id":"friend","version":3,"peer":super::super::tests::PEER,
+                        "state":"friends","direction":"sent",
+                        "contact":{"civic_did":super::super::tests::PEER,"grid":"genesis"},
+                        "greeting":{"id":if rotated {"next"} else {"greet"},"direction":"sent","state":"acknowledged"}
+                    }]}).to_string();
+                }
                 assert_eq!(body, json!({"action":"exchange_reference","id":"friend","version":3,"greeting_id":"greet","entry_id":"genesis-battery-sources-2026-12-13"}));
                 let mut history = log.lock().unwrap();
                 history.push(body);
@@ -227,7 +290,7 @@ mod tests {
                 .unwrap();
             for _ in 0..2 {
                 brain
-                    .exchange_reference(&mut runtime, &pilot, rev, true)
+                    .room_friendship_step(&mut runtime, &pilot, Some(rev), true)
                     .await
                     .unwrap();
             }

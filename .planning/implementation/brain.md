@@ -2,7 +2,7 @@
 canonical: true
 topic: brain-component
 status: live
-last_verified: 2026-06-15
+last_verified: 2026-12-17
 owners: [henry, claude]
 last_updated: 2026-07-10
 ---
@@ -104,9 +104,10 @@ The Genesis Library battery source packet uses the existing catalogued list and 
 
 The Rust Mac Brain keeps chat and active work priority. During a free Automatic turn in Genesis it checks the property stage before peer and research polling. The private survey reads the visible parcel list and Library, saves one civic-scoped wiki page with source `genesis-survey`, and skips an occupied title. A missed turn can run later. Attempts are spaced by 20 ticks. Reject identical first 100 Unicode characters among recent notebook entries for the same goal.
 
-- `BRAIN_PROPERTY_CYCLE=on` permits property setup every 100 ticks. A durable identity and stage claim precedes each submission. Reconcile a refusal or lost response manually before retrying. Check the Grid receipt and fresh parcel or interior state.
-- The room pilot requires current sharing and automatic friendship. Both sides must explicitly enable `NOUS_SHARE_GENESIS_REFERENCE=on` for the single published reference. Grid keeps up to 1,024 offers in memory for five minutes, keyed by greeting. Restart clears offers. The Brain checks the published entry, waits at least a minute between attempts and records a matching exchange once.
-- General search requires enabled public research, a compatible provider and search and evidence tools. The OpenAI route excludes external extensions. The automatic query uses fixed public research terms. A blocked job stays blocked. Check stored sources and findings before reporting results.
+- Genesis Automatic checks every 100 ticks for a free private structure or desk on owned property. An explicit off disables it. A purchase still requires `BRAIN_PROPERTY_CYCLE=on`. A durable identity and stage claim precedes each submission. Reconcile a refusal or lost response manually before retrying. Check the Grid receipt and fresh parcel or interior state.
+- The room pilot requires current sharing and automatic friendship. Both participants offer the single public reference by default after acknowledging a greeting. Set `NOUS_SHARE_GENESIS_REFERENCE=off` to suppress offers. A matching confirmation is recorded once per friendship. Grid keeps up to 1,024 offers in memory for five minutes, keyed by greeting. Restart clears offers. The Brain checks the published entry, waits at least a minute between attempts and records a matching exchange once.
+- General search requires enabled public research, a compatible provider and search and evidence tools. The OpenAI route excludes external extensions. The automatic query uses fixed public research terms. After a completed or blocked seed, a separate fixed Crossref topic rotates every 15 minutes. A durable reservation limits retries. Compare DOI records, learned_sources and the private research index. Check stored sources and findings before reporting results.
+- Two entries per goal per rolling hour cap notebook fallback. Builder receipts fence versioned plan revisions. The independent verifier checks the Grid role, current packet digest and quotations before submitting a positive review.
 - Capture the original Work IDs and state before startup. Compare receipts and state changes independently of private output. A saved record of an existing friend is a new memory only.
 
 An OpenAI profile can use the separate Genesis reader under the same public research switch. It fetches only the fixed RFC Editor HTTPS text of RFC 9309. The reader rejects redirects and changed content, caps the body at 32 KiB, checks the published file digest and rechecks authority before storage. It has no model input, connector subprocess, search query or bearer. A blocked read is recorded separately from a retrieved source.

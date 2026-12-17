@@ -11,6 +11,11 @@ fn retry_local(status: u16, error: &str, eligible: bool, current: bool, free: bo
     status == 404 && error.starts_with("model ") && error.contains("not found") && eligible && current && free
 }
 
+fn room_for_note(db:&rusqlite::Connection, did:&str, prefix:&str, now:i64) -> rusqlite::Result<bool> {
+    db.query_row("SELECT count(*) < 2 FROM (SELECT 1 FROM memories WHERE source_did=?1 AND memory_type='event' AND substr(content,1,length(?2))=?2 AND unixepoch(created_at)>?3-3600 LIMIT 2)",
+        rusqlite::params![did,prefix,now],|r|r.get(0))
+}
+
 impl Brain {
     pub(super) fn other_work_active(&self) -> bool {
         self.foreground.try_write().is_err()
@@ -47,6 +52,8 @@ impl Brain {
             .map(|g| g.description.clone());
         let Some(goal) = goal else { return Ok(()) };
         let prefix = format!("Goal notebook draft · {goal}\n");
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs();
+        if !self.with_memory(|db| room_for_note(db,&self.did,&prefix,now as i64))? {return Ok(())}
         let previous = self.with_memory(|db| {
             let mut query = db.prepare(
                 "SELECT substr(content, length(?1)+1) FROM memories WHERE source_did=?2
@@ -209,6 +216,24 @@ mod tests {
 
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(1000))]
+        // P-ACTNOTE-01
+        #[test]
+        fn rolling_budget(events in prop::collection::vec((0i64..4000,any::<bool>()),1..15)) {
+            let db=rusqlite::Connection::open_in_memory().unwrap();
+            db.execute_batch("create table memories(source_did,memory_type,content,created_at)").unwrap();
+            let mut recent=Vec::new();
+            let mut now=100000i64;
+            for (elapsed,same) in events {
+                now+=elapsed;
+                recent.retain(|t|now-*t<3600);
+                let ok=room_for_note(&db,"self","goal",now).unwrap();
+                prop_assert_eq!(ok,recent.len()<2);
+                if ok {
+                    db.execute("insert into memories values ('self','event',?1,datetime(?2,'unixepoch'))",rusqlite::params![if same {"goal one"}else{"other"},now]).unwrap();
+                    if same {recent.push(now)}
+                }
+            }
+        }
         // P-NOTELOCAL-01
         #[test]
         fn retry_sequence(status in prop_oneof![Just(404u16), 100u16..600], missing in any::<bool>(),
@@ -244,7 +269,9 @@ mod tests {
         let router = Router::new().route(
             "/api/chat",
             post(|body: String| async move {
-                let content = if body.contains("First example") {
+                let content = if body.contains("Second example") {
+                    "Unbounded third draft"
+                } else if body.contains("First example") {
                     "Second example"
                 } else {
                     "First example"
