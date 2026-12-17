@@ -206,9 +206,12 @@ impl Autonomy {
     }
 
     fn research_enabled(policy: &Policy) -> bool {
-        policy
-            .public_research
-            .unwrap_or_else(|| std::env::var("NOUS_AUTONOMOUS_RESEARCH").as_deref() == Ok("on"))
+        let setting = std::env::var_os("NOUS_AUTONOMOUS_RESEARCH");
+        Self::resolve_research(policy.public_research, setting.as_deref())
+    }
+
+    fn resolve_research(saved: Option<bool>, setting: Option<&std::ffi::OsStr>) -> bool {
+        saved.unwrap_or_else(|| setting.is_none_or(|value| value == "on"))
     }
 
     pub(crate) fn change_research_access(&self, command: ResearchAccess) -> bool {
@@ -508,7 +511,7 @@ mod tests {
     }
 
     #[test]
-    fn fresh_automatic_policy_is_persisted_without_a_research_grant() {
+    fn fresh_automatic_policy_defaults_to_public_research() {
         let dir = tempfile::tempdir().unwrap();
         let policy = Autonomy::open(Some(dir.path()), "new").unwrap();
         let state = policy.policy().unwrap();
@@ -517,6 +520,10 @@ mod tests {
         assert_eq!(state.revision, 0);
         assert_eq!(policy.planning(), Some(0));
         assert_eq!(state.public_research, None);
+        if std::env::var_os("NOUS_AUTONOMOUS_RESEARCH").is_none() {
+            assert!(policy.public_research_enabled());
+            assert_eq!(policy.scheduled_research_revision(), Some(0));
+        }
         assert!(policy.change(Change { paused: Some(true), ..change(0) }, 0));
         drop(policy);
         let reopened = Autonomy::open(Some(dir.path()), "new").unwrap();
@@ -623,6 +630,25 @@ mod tests {
             assert!(!policy.authorize(1, tick, "wrong action", "Send scoped request"));
             assert_eq!(policy.authorize(1, tick + elapsed, &target, "Send scoped request"), !change_mode && elapsed < 60);
             assert!(!policy.authorize(1, tick + elapsed, &target, "Send scoped request"));
+        }
+        // P-PUBDEFAULT-01. Saved switches override the launch setting, even after restart.
+        #[test]
+        fn public_default(saved in proptest::option::of(any::<bool>()),
+            setting in proptest::option::of(proptest::prop_oneof![
+                proptest::strategy::Just("on".to_owned()), proptest::strategy::Just("off".to_owned()), ".{0,12}"]),
+            reopen in any::<bool>(), paused in any::<bool>()) {
+            let dir = tempfile::tempdir().unwrap();
+            let mut policy = Autonomy::open(Some(dir.path()), "reader").unwrap();
+            if let Some(enabled) = saved {
+                assert!(policy.change_research_access(ResearchAccess { did:"reader".into(), revision:0, enabled }));
+            }
+            let rev = u64::from(saved.is_some());
+            if paused { assert!(policy.change(Change { paused: Some(true), ..change(rev) }, 0)); }
+            if reopen { policy = Autonomy::open(Some(dir.path()), "reader").unwrap(); }
+            let stored = policy.policy().unwrap().public_research;
+            let expected = match saved { Some(b) => b, None => matches!(setting.as_deref(), None | Some("on")) };
+            prop_assert_eq!(Autonomy::resolve_research(stored, setting.as_deref().map(std::ffi::OsStr::new)), expected);
+            prop_assert_eq!(policy.scheduled_research_revision().is_some(), !paused && policy.public_research_enabled());
         }
         // P-NAUTO-07: a durable connector switch invalidates reservations and stale UI commands.
         #[test]

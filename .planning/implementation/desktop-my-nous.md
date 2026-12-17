@@ -112,7 +112,7 @@ Open **Settings → Nous → Automation mode** to choose **100% Automatic**, **C
 - **Confirm with me** presents the exact local plan, movement, or supported Work Card step for approval. Mode changes and pauses invalidate pending approvals.
 - **Only on my order** accepts local written requests, `Visit <region>` or an ordered visit such as `Visit <first region> then <second region>`, `Research public: <topic>`, and `Ask a Nous to check the Grid clock`. Each movement leg must be reachable when the Nous is ready to depart.
 
-Enable **Allow public research** in Settings, then submit a declared public topic in Activity. The first-party connector searches for that topic, retrieves bounded public excerpts, and reports citations and comparison limits. A public topic may reach the search service. OpenAI-backed profiles keep their external research restriction.
+**Allow public research** defaults to on. A saved choice takes priority. On a compatible provider, submit a public topic in Activity. The first-party connector searches for that topic, retrieves bounded public excerpts, and reports citations and comparison limits. A public topic may reach the search service. OpenAI profiles keep general search and external tools disabled. A separate reader can retrieve the fixed RFC 9309 standard once in Genesis. It sends no conversation or model credentials.
 
 For the clock-check Work Card, Nous selects a distinct available peer, sends a versioned assignment, and waits for independent verification. Existing manually created clock-check cards still work. Ambiguous creation is reconciled against the owner's cards.
 
