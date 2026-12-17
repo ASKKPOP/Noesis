@@ -100,6 +100,7 @@ import { registerCivicMessageRoute } from './routes/civic-message.js';
 import { registerCivicDueRoutes } from './routes/civic-dues.js';
 import { civicDutyDenies } from './civic-duty-gate.js';
 import { registerCivicEconomyRoutes } from './routes/civic-economy.js';
+import { registerIpRightsRoutes } from './routes/ip-rights.js';
 import { registerBrainCatalogRoute } from './routes/brain-catalog.js';
 import { registerAccountEndowmentRoute } from './routes/account-endowment.js';
 import { registerAccountLinkRoute } from './routes/account-link.js';
@@ -1022,6 +1023,7 @@ export function buildServerWithHub(
     void registerCivicMessageRoute(app, services);
     registerCivicDueRoutes(app, services);
     registerCivicEconomyRoutes(app, services);
+    registerIpRightsRoutes(app, services);
     registerBrainCatalogRoute(app); // D-MIND-16
     registerAccountEndowmentRoute(app, services);
     registerAccountLinkRoute(app, services);

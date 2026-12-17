@@ -8,6 +8,8 @@ owners: [henry, claude]
 
 # Database & migrations
 
+Migration 119 adds civic_ip_rights. Its primary key is (grid_name, civic_did, id). Concurrent inserts for one key preserve the first title and type. The MySQL migration workflow checks replay, conflicts and scope isolation.
+
 > The Grid's shared world state is MySQL; per-agent structured state is Brain-side SQLite. Migrations are an ordered list applied on Grid boot. Source: `grid/src/db/schema.ts` (`MIGRATIONS`).
 
 ## 🗺️ At a glance

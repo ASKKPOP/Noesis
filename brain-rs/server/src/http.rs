@@ -412,7 +412,7 @@ async fn handle(State(app): State<Arc<App>>, request: Request) -> Response {
         }
         return json(&app.brain.local_tools().await);
     }
-    if path == "/local/room-pilot" {
+    if path == "/local/room-pilot" || path == "/local/ip-rights" {
         if method != Method::GET && method != Method::POST {
             return method_not_allowed("GET,POST");
         }
@@ -427,8 +427,16 @@ async fn handle(State(app): State<Arc<App>>, request: Request) -> Response {
         } else {
             None
         };
-        let value = app.brain.local_room_pilot(body.as_deref()).await;
+        let (code, value) = if path == "/local/ip-rights" {
+            match app.brain.local_ip_rights(body.as_deref()).await {
+                Ok(value) => (StatusCode::OK, value),
+                Err(code) => (code, serde_json::json!({"error": "ip_rights_failed"})),
+            }
+        } else {
+            (StatusCode::OK, app.brain.local_room_pilot(body.as_deref()).await)
+        };
         let mut response = Response::new(Body::from(value.to_string()));
+        *response.status_mut() = code;
         response.headers_mut().insert(header::CONTENT_TYPE, HeaderValue::from_static("application/json; charset=utf-8"));
         response.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
         return response;

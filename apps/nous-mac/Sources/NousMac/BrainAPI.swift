@@ -133,6 +133,12 @@ struct BrainAPI {
         try JSONDecoder().decode(JSON.self, from: try await request(path, timeout: timeout))
     }
 
+    func registerRight(_ fields: [String: String]) async throws -> JSON {
+        let body = try JSONSerialization.data(withJSONObject: fields)
+        let data = try await request("/local/ip-rights", body: body, timeout: 20)
+        return try JSONDecoder().decode(JSON.self, from: data)
+    }
+
     func roomAvatars(grid: String, civic: String, room: String, avatar: Int) async throws -> JSON {
         let body = try JSONSerialization.data(withJSONObject: [
             "grid": grid, "civic_did": civic, "room": room, "avatar": avatar, "confirmed": true

@@ -2588,4 +2588,19 @@ export const MIGRATIONS: Migration[] = [
                 DROP COLUMN greeting_ack
         `,
     },
+    {
+        version: 119,
+        name: 'private_ip_rights',
+        up: `
+            CREATE TABLE IF NOT EXISTS civic_ip_rights (
+                grid_name VARCHAR(63) NOT NULL,
+                civic_did VARCHAR(255) NOT NULL,
+                id CHAR(36) NOT NULL,
+                kind VARCHAR(32) NOT NULL,
+                title VARCHAR(200) NOT NULL,
+                PRIMARY KEY (grid_name, civic_did, id)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+        `,
+        down: 'DROP TABLE IF EXISTS civic_ip_rights',
+    },
 ];
