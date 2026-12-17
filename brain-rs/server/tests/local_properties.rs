@@ -277,9 +277,9 @@ fn step() -> impl Strategy<Value = Step> {
             .prop_map(|limit| Step::Read { limit }),
         2 => prop_oneof![
             Just(String::new()), Just("concept".to_string()), Just("place".to_string()),
-            Just("Concept".to_string()), "[a-z_]{1,10}",
+            Just("research".to_string()), Just("Concept".to_string()), "[a-z_]{1,10}",
         ].prop_map(|category| Step::Wiki { category }),
-        2 => (0usize..7, "[a-zA-Z0-9 가-힣]{1,8}", at()).prop_map(|(category, title, at)| Step::AddPage { category, title, at }),
+        2 => (0usize..CATEGORIES.len(), "[a-zA-Z0-9 가-힣]{1,8}", at()).prop_map(|(category, title, at)| Step::AddPage { category, title, at }),
         1 => Just(Step::Restart),
     ]
 }
@@ -314,7 +314,7 @@ fn table_dump(dir: &Path) -> Vec<String> {
 }
 
 const KINDS: [&str; 4] = ["observation", "conversation", "reflection", "event"];
-const CATEGORIES: [&str; 7] = ["nous", "concept", "place", "skill", "belief", "self_model", "learned"];
+const CATEGORIES: [&str; 8] = ["nous", "concept", "place", "skill", "belief", "self_model", "learned", "research"];
 
 /// P-LOCALRS-02, P-LOCALRS-03, P-LOCALRS-05, stateful: memories and pages written by another program at any
 /// time, reads of every kind, restarts. After every read: the page is the newest min(L, n)

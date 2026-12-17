@@ -28,6 +28,7 @@ class WikiCategory(str, Enum):
     # Phase 15 additions — self-modification + world learning
     SELF_MODEL = "self_model"  # Nous's evolved behavioral rules (SCOPE pattern, cap 10)
     LEARNED = "learned"  # Knowledge fetched from the online world (AAU web learning)
+    RESEARCH = "research"  # Research evidence saved by the Rust Brain
 
 
 @dataclass
