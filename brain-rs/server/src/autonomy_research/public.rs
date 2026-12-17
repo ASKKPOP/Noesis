@@ -31,6 +31,9 @@ const SCHEMA: &str = "
     CREATE TABLE IF NOT EXISTS genesis_reading_schedule (
         did TEXT PRIMARY KEY, turn INTEGER NOT NULL, next_due INTEGER NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS genesis_followup_cadence (
+        did TEXT PRIMARY KEY, turn INTEGER NOT NULL, next_due INTEGER NOT NULL
+    );
     CREATE INDEX IF NOT EXISTS autonomous_public_research_owner
         ON autonomous_public_research (did);
 ";
@@ -298,22 +301,31 @@ enum Reading {
 }
 
 fn reading_due(tick: i64, last: i64, job: &Job) -> Option<Reading> {
-    if tick.saturating_sub(last) < STEP_INTERVAL {
-        None
-    } else if job.blocked.is_some() || job.findings.is_some() {
-        Some(Reading::Followup)
+    if job.blocked.is_some() || job.findings.is_some() {
+        (tick > last).then_some(Reading::Followup)
     } else {
-        Some(Reading::Seed)
+        (tick.saturating_sub(last) >= STEP_INTERVAL).then_some(Reading::Seed)
     }
+}
+
+fn wall_seconds() -> i64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |now| now.as_secs() as i64)
 }
 
 impl Brain {
     /// Called inside the reserved automatic turn. This declaration never uses personal goal text.
     pub(crate) async fn genesis_research_step(&self, tick: i64, revision: u64) -> bool {
-        let Ok(now) = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) else {
-            return false;
-        };
-        self.genesis_research_at(tick, revision, now.as_secs() as i64, followup::read).await
+        self.genesis_reading(tick, revision, Reading::Seed).await
+    }
+
+    pub(crate) async fn genesis_followup(&self, tick: i64, revision: u64) -> bool {
+        self.genesis_reading(tick, revision, Reading::Followup).await
+    }
+
+    async fn genesis_reading(&self, tick: i64, revision: u64, kind: Reading) -> bool {
+        let now = wall_seconds();
+        self.genesis_research_at(tick, revision, now, kind, followup::read).await
     }
 
     async fn genesis_research_at(
@@ -321,7 +333,8 @@ impl Brain {
         tick: i64,
         revision: u64,
         now: i64,
-        read: impl AsyncFnOnce(followup::Query) -> Option<Vec<u8>>,
+        kind: Reading,
+        read: impl AsyncFnOnce(followup::Query) -> Result<Vec<u8>, followup::Unavailable>,
     ) -> bool {
         let current = || self.autonomy.scheduled_research_revision() == Some(revision)
             && self.foreground.try_write().is_ok();
@@ -358,19 +371,41 @@ impl Brain {
         let Some(step) = reading_due(tick, self.lock_mind().last_tool_tick, &job) else {
             return false;
         };
+        if step != kind {
+            return false;
+        }
         if step == Reading::Followup {
             let Ok(Some(query)) = self.with_memory(|db| followup::reserve(db, &self.did, now)) else {
                 return false;
             };
             self.lock_mind().last_tool_tick = tick;
             if current() {
-                if let Some(bytes) = read(query).await {
-                    if current() {
-                        if let Err(error) = self.with_memory(|db| followup::save(db, &self.did, query, &bytes)) {
-                            eprintln!("[Brain] saving public reading: {error}");
-                        } else { self.index_readings(revision,tick); }
+                let started = std::time::Instant::now();
+                eprintln!("[Brain] public follow-up {} tick={tick} start", crate::brain::now_isoformat());
+                let outcome = match read(query).await {
+                    Ok(bytes) if current() => {
+                        match self.with_memory(|db| followup::save(db, &self.did, query, &bytes)) {
+                            Ok(()) => {
+                                self.index_readings(revision, tick);
+                                "read"
+                            }
+                            Err(error) => {
+                                eprintln!("[Brain] saving public reading: {error}");
+                                "save_error"
+                            }
+
+                        }
                     }
-                }
+                    Err(followup::Unavailable::RateLimited(seconds)) => {
+                        if let Err(error) = self.with_memory(|db| followup::backoff(db, &self.did, now.saturating_add(started.elapsed().as_secs() as i64), seconds)) {
+                            eprintln!("[Brain] saving public reading retry time: {error}");
+                        }
+                        "backoff"
+                    }
+                    Err(followup::Unavailable::Other) => "unavailable",
+                    Ok(_) => "policy_changed",
+                };
+                eprintln!("[Brain] public follow-up {} tick={tick} end={outcome}", crate::brain::now_isoformat());
             }
             return true;
         }
@@ -893,7 +928,7 @@ mod tests {
             assert_eq!(job["phase"], "complete");
             assert_eq!(job["retrieved_sources"], 1);
             assert_eq!(job["findings"][0]["url"], standard::URL);
-            assert_eq!(brain.genesis_research_at(500, 0, 100, async |_| None).await, pass == 0);
+            assert_eq!(brain.genesis_research_at(500, 0, 100, Reading::Followup, async |_| Err(followup::Unavailable::Other)).await, pass == 0);
         }
     }
 
@@ -929,11 +964,11 @@ mod tests {
             assert!(brain.genesis_research_step(tick, 4).await);
         }
         // P-NEWREAD-01, seed 1, first eligible turn after empty findings.
-        assert!(brain.genesis_research_at(35, 4, 100, async |_| None).await);
+        assert!(brain.genesis_research_at(35, 4, 100, Reading::Followup, async |_| Err(followup::Unavailable::Other)).await);
         drop(brain);
         let brain = brain_at(yaml, calls.clone(), Some(dir.path()));
         join(&brain);
-        assert!(!brain.genesis_research_at(100, 4, 999, async |_| None).await);
+        assert!(!brain.genesis_research_at(100, 4, 124, Reading::Followup, async |_| Err(followup::Unavailable::Other)).await);
         let calls = calls.lock().unwrap();
         assert_eq!(calls.len(), 3);
         assert_eq!(calls[0].0, "web_search");

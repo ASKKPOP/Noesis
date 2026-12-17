@@ -37,6 +37,9 @@ impl Brain {
         if self.other_work_active() {
             return Ok(());
         }
+        if self.genesis_followup(tick, revision).await || !self.idle_turn_available(revision, false) {
+            return Ok(());
+        }
         let goal = self
             .lock_telos()
             .goals
