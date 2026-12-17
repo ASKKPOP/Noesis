@@ -92,6 +92,7 @@ pub struct Mind {
     pub sight: Option<(Vec<Value>, Vec<Value>)>,
     /// `_world_sight_counter`.
     pub sight_counter: i64,
+    pub last_survey_tick: Option<i64>,
     /// The place's name as the Grid last gave it (`self.location` after `_see_places`).
     pub place: Option<String>,
 }
@@ -127,6 +128,7 @@ impl Default for Mind {
             aisthesis: Aisthesis::default(),
             sight: None,
             sight_counter: 0,
+            last_survey_tick: None,
             place: None,
         }
     }

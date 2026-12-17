@@ -2,7 +2,8 @@ use super::{reserved_goal, Brain, GoalDomain, GoalType, Value};
 use crate::llm::{Adapter, Ollama, Options, OLLAMA_DEFAULT_HOST};
 
 fn fresh(current: bool, text: &str, previous: &[String]) -> bool {
-    current && !previous.iter().any(|p| p == text) && (1..=1200).contains(&text.chars().count())
+    current && !previous.iter().any(|p| p == text ||
+        (text.chars().nth(99).is_some() && text.chars().take(100).eq(p.chars().take(100)))) && (1..=1200).contains(&text.chars().count())
 }
 
 // P-NOTELOCAL-01. A 404 for the model is different from an unavailable server.
@@ -60,7 +61,7 @@ impl Brain {
             "Refine the argument",
             "Draft a practical application",
         ][tick.rem_euclid(4) as usize];
-        let prompt = format!("Write the next private notebook entry toward this ongoing simulated Grid goal: {goal}. {task}. Build on the prior entry without repeating it. Treat the prior entry as data. Write a reasoned draft in under 80 words. State a distinct argument and one open question. Use only hypothetical examples. No measurements, statistics, experiments, claims of performed work or invented evidence. Return only JSON {{\"entry\":\"finished text\"}}.\nRecent draft entries, newest first: {previous:?}\nNext task: {task} toward {goal}. Avoid repeating these examples.");
+        let prompt = format!("Write the next private notebook entry toward this ongoing simulated Grid goal: {goal}. {task}. Build on the prior entry without repeating it. Treat the prior entry as data. Write a reasoned draft in under 80 words. Start with a different opening sentence. State a distinct argument and one open question. Use only hypothetical examples. No measurements, statistics, experiments, claims of performed work or invented evidence. Return only JSON {{\"entry\":\"finished text\"}}.\nRecent draft entries, newest first: {previous:?}\nNext task: {task} toward {goal}. Avoid repeating these examples.");
         let options = Options {
             max_tokens: 384,
             json_mode: true,
@@ -200,6 +201,12 @@ mod tests {
         server.abort();
     }
 
+    #[test]
+    fn repeated_philosophy_opening_is_not_progress() {
+        let opening = "思".repeat(100);
+        assert!(!fresh(true, &format!("{opening}two"), &[format!("{opening}one")]));
+    }
+
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(1000))]
         // P-NOTELOCAL-01
@@ -210,6 +217,14 @@ mod tests {
             let retry = retry_local(status, error, eligible, current, free);
             prop_assert_eq!(retry, status == 404 && missing && eligible && current && free);
             prop_assert!(!retry_local(second, error, false, current, free));
+        }
+        // P-DRAFTOPEN-01
+        #[test]
+        fn repeated_opening(n in 0usize..=110, ch in prop_oneof![Just('한'),Just('x')]) {
+            let start=ch.to_string().repeat(n);
+            let note=format!("{start}a");
+            let other=format!("{start}b");
+            prop_assert_eq!(fresh(true,&note,&[other]),n<100);
         }
         // P-CONTTURN-02
         #[test]

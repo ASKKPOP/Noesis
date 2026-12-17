@@ -2,11 +2,12 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import type { Pool, PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 
+import { referenceEntry } from '../../library/genesis-reference.js';
 import type { GridServices } from '../server.js';
 import { CREW_BUILT_GRID } from '../../civic/founding-law.js';
 import { getSharedPilotRoom, lockActiveNous } from '../../civic-presence/room-visit.js';
 import {
-    friendRole, FRIEND_OFFER_MS, nextFriendState, parseFriendCommand, projectFriend, roomGreetingDecision,
+    referenceOffers, friendRole, FRIEND_OFFER_MS, nextFriendState, parseFriendCommand, projectFriend, roomGreetingDecision,
     type Friendship, type GreetingCommand, type RoomGreeting,
 } from '../../civic-presence/room-friends.js';
 import { CIVIC_DID_RE, NOUS_ACTOR_DID_RE } from '../../util/id-patterns.js';
@@ -101,12 +102,10 @@ async function offer(conn: PoolConnection, services: GridServices, caller: strin
     return true;
 }
 
-async function exchangeGreeting(
-    conn: PoolConnection, services: GridServices, row: FriendRow, caller: string, cmd: GreetingCommand,
-): Promise<boolean> {
+async function sharedFriend(conn: PoolConnection, services: GridServices, row: FriendRow) {
     const grid = services.gridName;
     const overlap = await getSharedPilotRoom(conn, services, row.lower_did, row.upper_did);
-    if (!overlap) return false;
+    if (!overlap) return null;
     const visitHash = receiptHash(overlap);
     const [rows] = await conn.execute<FriendRow[]>(
         `SELECT id, version, lower_did, upper_did, offered_by_lower, state, expires_at_ms,
@@ -114,7 +113,17 @@ async function exchangeGreeting(
            FROM room_pilot_friends WHERE grid_name = ? AND id = ? FOR UPDATE`, [grid, row.id],
     );
     const current = rows[0];
-    if (!current) return false;
+    if (!current || current.lower_did !== row.lower_did || current.upper_did !== row.upper_did) return null;
+    return { current, visitHash };
+}
+
+async function exchangeGreeting(
+    conn: PoolConnection, services: GridServices, row: FriendRow, caller: string, cmd: GreetingCommand,
+): Promise<boolean> {
+    const grid = services.gridName;
+    const shared = await sharedFriend(conn, services, row);
+    if (!shared) return false;
+    const { current, visitHash } = shared;
     const decision = roomGreetingDecision(friendship(current), roomGreeting(current), caller, cmd, visitHash);
     if (decision === 'reject') return false;
     if (decision === 'keep') return true;
@@ -133,6 +142,7 @@ async function exchangeGreeting(
 }
 
 export function registerRoomFriendsRoute(app: FastifyInstance, services: GridServices): void {
+    const offerReference = referenceOffers();
     app.post('/api/v1/civic/room-friends', async (req, reply) => {
         reply.header('Cache-Control', 'no-store');
         const caller = req.didContext?.did;
@@ -163,6 +173,16 @@ export function registerRoomFriendsRoute(app: FastifyInstance, services: GridSer
         );
         const row = rows[0];
         if (!row) return reply.code(404).send({ error: 'unknown_friendship' });
+        if (cmd.action === 'exchange_reference') {
+            if (!referenceEntry(grid, cmd.entry_id)) return reply.code(404).send({ error: 'unknown_entry' });
+            const state = await transaction(pool, async conn => {
+                const shared = await sharedFriend(conn, services, row);
+                if (!shared) return null;
+                return offerReference(friendship(shared.current), roomGreeting(shared.current), caller, cmd, shared.visitHash, Date.now());
+            });
+            if (!state) return reply.code(409).send({ error: 'reference_conflict' });
+            return state === 'waiting' ? { state } : { state, entry_id: cmd.entry_id, greeting_id: cmd.greeting_id };
+        }
         if (cmd.action === 'greet' || cmd.action === 'ack_greeting') {
             const changed = await transaction(pool, conn => exchangeGreeting(conn, services, row, caller, cmd));
             if (!changed) return reply.code(409).send({ error: 'greeting_conflict' });
