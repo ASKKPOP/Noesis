@@ -484,7 +484,7 @@ fn p_chatfirst_01_a_grid_that_cannot_be_reached_never_stops_chat() {
 }
 
 #[tokio::test]
-async fn joined_automatic_work_can_use_the_installed_model_without_rerouting_owner_chat() {
+async fn joined_desktop_uses_the_owner_model_for_chat_and_automatic_work() {
     let dir = tempfile::tempdir().unwrap();
     let model = Stub::start(&model_script()).await;
     let script = Script {
@@ -508,6 +508,9 @@ async fn joined_automatic_work_can_use_the_installed_model_without_rerouting_own
         let noesis_brain_server::llm::Adapter::Ollama(a) = &router.primary else { panic!() };
         a.model.clone()
     };
-    assert_eq!(name(brain.router()), noesis_brain::json::Value::Str(GRID_MODELS[1].into()));
+    let (reply, sent_model) = chat(&brain,&model,0).await;
+    assert_eq!(reply,ChatAnswer::Reply(REPLY.into()));
+    assert_eq!(sent_model.as_str(),LAUNCH_MODEL);
+    assert_eq!(name(brain.router()), noesis_brain::json::Value::Str(LAUNCH_MODEL.into()));
     assert_eq!(name(brain.automatic_router()), noesis_brain::json::Value::Str(LAUNCH_MODEL.into()));
 }

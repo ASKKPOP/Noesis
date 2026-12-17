@@ -51,6 +51,10 @@
 </head>
 <body>
 <div class="wrap">
+<section><h2>17 December 2026 · Desktop inference selection</h2>
+<p>Class A. The joined chat fixture reproduced a Grid setting overriding the Desktop model. The Desktop policy now retains the launch model across Grid attachment, and a missing Ollama model names that selection in the error.</p>
+<table><tr><th>Property</th><th>TLC</th><th>Lean</th><th>Generated cases</th><th>Mutation checks</th></tr>
+<tr><td>P-DESKMODEL-01</td><td>Three models, one attachment, 42 distinct states × 2</td><td>DesktopModel.desktopChoice, two clean builds</td><td>1,000 × seeds 1541 and 1542</td><td>The old Grid override fails the real chat test and both formal checks.</td></tr></table></section>
 <section><h2>17 December 2026 · Local clock for Genesis reading</h2>
 <p>Class A. A live 83-second interval between reads reproduced the missed Grid tick. A local check now reserves the same idle turn and uses the same deadline.</p>
 <table><tr><th>Property</th><th>TLC</th><th>Lean</th><th>Generated cases</th><th>Mutation checks</th></tr>

@@ -274,3 +274,4 @@ import Verification.GenesisFirst
 import Verification.PublicDefault
 import Verification.Progress
 import Verification.ReadPace
+import Verification.DesktopModel

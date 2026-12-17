@@ -111,3 +111,7 @@ The Rust Mac Brain keeps chat and active work priority. During a free Automatic 
 - Capture the original Work IDs and state before startup. Compare receipts and state changes independently of private output. A saved record of an existing friend is a new memory only.
 
 An OpenAI profile can use the separate Genesis reader under the same public research switch. It fetches only the fixed RFC Editor HTTPS text of RFC 9309. The reader rejects redirects and changed content, caps the body at 32 KiB, checks the published file digest and rechecks authority before storage. It has no model input, connector subprocess, search query or bearer. A blocked read is recorded separately from a retrieved source.
+
+### Desktop inference
+
+The installed Rust Brain keeps the provider and model from its launch when joining a Grid. Its chat and Automatic paths use that router. Legacy replay fixtures still exercise historical Grid tiers. A missing Ollama model names the Desktop selection in the error.

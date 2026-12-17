@@ -622,16 +622,22 @@ pub fn spawn_join(brain: Arc<Brain>, launch: crate::env::Launch, env_model: Opti
             }
             Err(Ended::Said) => return false,
         };
-        let router = match crate::brain::grid_router(&launch.settings, &tiers, launch.context_tokens) {
-            Ok(router) => router,
-            Err(why) => {
-                say(format!("[Brain] cannot think with the Grid's models, so it stays off the Grid: {why}"));
+        if brain.desktop_model {
+            if brain.grid.set(link).is_err() {
                 return false;
             }
-        };
-        brain.check_automatic_model(&router, env_model.as_deref()).await;
-        if !brain.attach_grid(link, router) {
-            return false;
+        } else {
+            let router = match crate::brain::grid_router(&launch.settings, &tiers, launch.context_tokens) {
+                Ok(router) => router,
+                Err(why) => {
+                    say(format!("[Brain] cannot think with the Grid's models, so it stays off the Grid: {why}"));
+                    return false;
+                }
+            };
+            brain.check_automatic_model(&router, env_model.as_deref()).await;
+            if !brain.attach_grid(link, router) {
+                return false;
+            }
         }
         let name = brain.nous.psyche.name.clone();
         spawn_loops(brain, launch.follow_clock, say.clone());
