@@ -11,6 +11,7 @@ use sha2::{Digest, Sha256};
 use tokio::task::JoinHandle;
 use url::Url;
 
+mod standard;
 use super::{Inflight, PublicEvidence};
 use crate::brain::Brain;
 use crate::tool_loop::ToolSet;
@@ -300,16 +301,20 @@ impl Brain {
             || self.lock_telos().goals.iter().any(|goal| {
                 goal.is_active() && super::PublicReference::from_goal(&goal.description).is_some()
             })
-            || !self.autonomous_research_enabled()
-            || !self
-                .tools
-                .get()
-                .is_some_and(|tools| has_schema(tools.as_ref(), "web_search"))
         {
             return false;
         }
+        let topic = if self.uses_openai() {
+            standard::TOPIC
+        } else if self.autonomous_research_enabled()
+            && self.tools.get().is_some_and(|tools| has_schema(tools.as_ref(), "web_search"))
+        {
+            RESOURCE_TOPIC
+        } else {
+            return false;
+        };
         let declaration = Declaration::new(
-            format!("{PREFIX} {RESOURCE_TOPIC}"),
+            format!("{PREFIX} {topic}"),
             Origin::Genesis,
             revision,
         );
@@ -326,7 +331,25 @@ impl Brain {
             }
             mind.last_tool_tick = tick;
         }
-        job.topic = RESOURCE_TOPIC.into();
+        job.topic = topic.into();
+        if topic == standard::TOPIC {
+            let current = || self.autonomy.scheduled_research_revision() == Some(revision)
+                && self.foreground.try_write().is_ok();
+            let evidence = standard::read(current).await;
+            if !current() {
+                return true;
+            }
+            job.candidates = Some(vec![standard::URL.to_owned()]);
+            job.next = 1;
+            if let Some(source) = evidence {
+                job.sources.push(source);
+                job.findings = Some(findings(topic, &job.sources));
+            } else {
+                job.blocked = Some("Could not verify the RFC Editor copy of RFC 9309.".into());
+            }
+            self.store_job(&declaration, &job, revision, tick);
+            return true;
+        }
         self.run_declared_research(&declaration, job, tick, revision)
             .await;
         true
@@ -801,6 +824,35 @@ mod tests {
             prop_assert_eq!(calls.lock().unwrap().len(), usize::from(expected));
             Ok(())
         }).unwrap();
+    }
+
+    #[tokio::test]
+    #[ignore = "live RFC Editor"]
+    async fn live_standard_without_model_or_order() {
+        use crate::brain::{LlmSettings, Provider};
+        let dir = tempfile::tempdir().unwrap();
+        for pass in 0..2 {
+            let brain = Brain::open_automatic(&Settings {
+                yaml: "identity: {name: Reader}".into(),
+                did: "did:noesis:nous:reader".into(),
+                grid_name: "genesis".into(),
+                location: "Entrance".into(),
+                data_dir: Some(dir.path().into()),
+                llm: LlmSettings {
+                    provider: Provider::OpenAi { key: "unused-test-value".into() },
+                    model: "gpt-5.4".into(),
+                },
+            }).unwrap();
+            assert!(!brain.genesis_research_step(10, 0).await);
+            join(&brain);
+            assert!(!brain.genesis_research_step(11, 1).await);
+            assert_eq!(brain.genesis_research_step(12, 0).await, pass == 0);
+            let job = brain.public_research_activity().unwrap();
+            assert_eq!(job["phase"], "complete");
+            assert_eq!(job["retrieved_sources"], 1);
+            assert_eq!(job["findings"][0]["url"], standard::URL);
+            assert!(!brain.genesis_research_step(500, 0).await);
+        }
     }
 
     #[tokio::test]

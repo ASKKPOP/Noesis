@@ -33,6 +33,10 @@ progress:
 
 # Project State
 
+## Public research default · 2026-12-16
+
+Default public research to on for unset profiles. Keep subsequent owner choices durable. Check actual source receipts independently of permission. The isolated Genesis reader on an OpenAI profile is limited to RFC 9309. General search still requires a compatible connector.
+
 ## Genesis first goals · 2026-12-16
 
 Evaluate a joined Automatic Nous from a baseline without giving it another order. Track the private survey, accepted property changes, new reciprocal contacts, acknowledged resource exchanges, retrieved sources and changes to each original Work separately. Exclude prior ownership, existing friends, process uptime, repeated drafts and unconfirmed attempts. A continuous minute with no activity is a separate availability failure. See the [Brain implementation notes](implementation/brain.md#genesis-first-goals).
