@@ -9,7 +9,7 @@ const TOPICS: [(&str, bool); 4] = [
     ("silicon anode battery capacity retention", true),
     ("lithium ion battery recycling", true),
 ];
-const INTERVAL: i64 = 15 * 60;
+const INTERVAL: i64 = 25;
 const ROWS: usize = 4;
 const LIMIT: usize = 128 * 1024;
 
@@ -30,7 +30,8 @@ impl Query {
 // Claim the interval before leaving SQLite. A crash or a failed request costs one slot.
 pub(super) fn reserve(db: &Connection, did: &str, now: i64) -> rusqlite::Result<Option<Query>> {
     db.query_row(
-        "INSERT INTO genesis_reading_schedule (did, turn, next_due) VALUES (?1, 0, ?2)
+        "INSERT INTO genesis_followup_cadence (did, turn, next_due)
+         VALUES (?1, COALESCE((SELECT turn + 1 FROM genesis_reading_schedule WHERE did = ?1), 0), ?2)
          ON CONFLICT(did) DO UPDATE SET turn = turn + 1, next_due = excluded.next_due
          WHERE next_due <= ?3 RETURNING turn",
         params![did, now.saturating_add(INTERVAL), now],
@@ -49,25 +50,54 @@ pub(super) fn reserve(db: &Connection, did: &str, now: i64) -> rusqlite::Result<
     .optional()
 }
 
-pub(super) async fn read(query: Query) -> Option<Vec<u8>> {
+#[derive(Debug)]
+pub(super) enum Unavailable {
+    RateLimited(i64),
+    Other,
+}
+
+pub(super) fn backoff(db: &Connection, did: &str, now: i64, seconds: i64) -> rusqlite::Result<()> {
+    db.execute(
+        "UPDATE genesis_followup_cadence SET next_due = max(next_due, ?2) WHERE did = ?1",
+        params![did, now.saturating_add(seconds.max(120))],
+    )?;
+    Ok(())
+}
+
+pub(super) async fn read(query: Query) -> Result<Vec<u8>, Unavailable> {
     let client = crate::tls::client_builder()
         .redirect(reqwest::redirect::Policy::none())
         .no_proxy()
         .timeout(std::time::Duration::from_secs(12))
         .build()
-        .ok()?;
-    let mut response = client.get(query.url()).send().await.ok()?;
+        .map_err(|_| Unavailable::Other)?;
+    let mut response = client
+        .get(query.url())
+        .send()
+        .await
+        .map_err(|_| Unavailable::Other)?;
+    if response.status() == reqwest::StatusCode::TOO_MANY_REQUESTS
+        || response.status() == reqwest::StatusCode::SERVICE_UNAVAILABLE
+    {
+        let seconds = response
+            .headers()
+            .get(reqwest::header::RETRY_AFTER)
+            .and_then(|value| value.to_str().ok())
+            .and_then(|value| value.parse().ok())
+            .unwrap_or(120);
+        return Err(Unavailable::RateLimited(seconds));
+    }
     if response.status() != reqwest::StatusCode::OK {
-        return None;
+        return Err(Unavailable::Other);
     }
     let mut bytes = Vec::new();
-    while let Some(chunk) = response.chunk().await.ok()? {
+    while let Some(chunk) = response.chunk().await.map_err(|_| Unavailable::Other)? {
         if chunk.len() > LIMIT - bytes.len() {
-            return None;
+            return Err(Unavailable::Other);
         }
         bytes.extend_from_slice(&chunk);
     }
-    Some(bytes)
+    Ok(bytes)
 }
 
 #[derive(Deserialize)]
@@ -296,7 +326,26 @@ mod tests {
         });
     }
 
-    // P-NEWREAD-01
+    // P-READPACE-01. Legacy turn 1 was still waiting on the 15-minute interval.
+    #[test]
+    fn upgrade_preserves_topic_position_and_removes_old_wait() {
+        let db = Connection::open_in_memory().unwrap();
+        db.execute_batch(SCHEMA).unwrap();
+        db.execute(
+            "INSERT INTO genesis_reading_schedule VALUES ('test', 1, 900)",
+            [],
+        )
+        .unwrap();
+        let query = reserve(&db, "test", 25).unwrap().unwrap();
+        assert_eq!(query.topic, TOPICS[2].0);
+        assert!(reserve(&db, "test", 49).unwrap().is_none());
+        assert_eq!(
+            reserve(&db, "test", 50).unwrap().unwrap().topic,
+            TOPICS[3].0
+        );
+    }
+
+    // P-NEWREAD-01, P-READPACE-01
     #[test]
     fn terminal_seed_reserves_one_due_read_even_when_the_network_fails() {
         let seed = std::env::var("PBT_SEED")
@@ -314,7 +363,7 @@ mod tests {
             .enable_all()
             .build()
             .unwrap();
-        let clock = prop_oneof![Just(0i64), Just(899), Just(900), -120..1801i64];
+        let clock = prop_oneof![Just(0i64), Just(24), Just(25), Just(30), -1..61i64];
         let events = prop::collection::vec((clock, -1i64..10, 0u8..6), 1..17);
         runner
             .run(&(any::<bool>(), events), |(blocked, events)| {
@@ -354,23 +403,27 @@ mod tests {
                     }
                     let stale = action == 1;
                     let busy = (action == 2).then(|| brain.foreground.try_read().unwrap());
-                    let expected =
-                        enabled && !stale && busy.is_none() && tick >= last + 5 && now >= due;
+                    let expected = enabled && !stale && busy.is_none() && tick > last && now >= due;
                     let mut reads = 0;
                     let actual = runtime.block_on(brain.genesis_research_at(
                         tick,
                         revision + u64::from(stale),
                         now,
+                        Reading::Followup,
                         async |_| {
                             reads += 1;
-                            None
+                            if action == 3 {
+                                Err(Unavailable::RateLimited(180))
+                            } else {
+                                Err(Unavailable::Other)
+                            }
                         },
                     ));
                     prop_assert_eq!(actual, expected);
                     prop_assert_eq!(reads, i32::from(expected));
                     prop_assert!(calls.lock().unwrap().is_empty());
                     if expected {
-                        due = now + 900;
+                        due = now + if action == 3 { 180 } else { 25 };
                         last = tick;
                     }
                 }
