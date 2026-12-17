@@ -3,7 +3,8 @@
 //! on the one it owns, place an object in what it built), ask the model once and send at most one
 //! write (P-PROPERTY-04). The rules of what may be offered and sent are in `noesis_brain::property`.
 //!
-//! Off unless `BRAIN_PROPERTY_CYCLE=on`. One cycle at a time. A write the Grid refuses is a lesson;
+//! The general cycle requires `BRAIN_PROPERTY_CYCLE=on`. Genesis Automatic can also fit out an owned
+//! space without purchasing land (see `genesis`). A write the Grid refuses is a lesson;
 //! one it does not answer is remembered as unknown, not refused. Civic-land writes go straight to
 //! their parcel route: the Grid's batch intake has no case for them.
 //! `brain/parity/fixtures/ticks_grid_property.json`.
@@ -113,6 +114,10 @@ impl Brain {
         if !self.property_enabled.load(Ordering::SeqCst) {
             return None;
         }
+        self.property_slot(tick)
+    }
+
+    fn property_slot(&self, tick: i64) -> Option<Arc<GridLink>> {
         let link = self.grid.get()?.clone();
         if self.property_inflight.load(Ordering::SeqCst) {
             return None;

@@ -1106,8 +1106,7 @@ impl Brain {
                 .map_err(|_| "Cannot save the friendship milestone")?;
         }
         if let Some(rev) = revision {
-            let enabled = friendship_automatic
-                && std::env::var("NOUS_SHARE_GENESIS_REFERENCE").as_deref() == Ok("on");
+            let enabled = reference::reference_enabled(friendship_automatic,std::env::var_os("NOUS_SHARE_GENESIS_REFERENCE").as_deref());
             self.exchange_reference(runtime, pilot, rev, enabled)
                 .await?;
         }

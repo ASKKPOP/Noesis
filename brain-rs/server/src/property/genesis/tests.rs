@@ -9,6 +9,54 @@ use serde_json::json;
 use std::sync::atomic::AtomicUsize;
 const ME: &str = "did:civic:genesis:0001";
 
+// P-HABITAT-01. A venue with a NULL interior is projected as an empty areas list.
+#[tokio::test]
+async fn automatic_furnishes_an_owned_venue_without_a_model_or_purchase() {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let host = format!("http://{}", listener.local_addr().unwrap());
+    let calls = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let writes = calls.clone();
+    let router = Router::new()
+        .route("/api/v1/civic/parcels", get(|| async {
+            json!({"parcels":[
+                {"id":"genesis:residential:0001","zone_kind":"home","status":"available","owner_civic_did_hash":null,"price_wei":1},
+                {"id":"genesis:business:0001","zone_kind":"business","status":"owned","condition":"maintained","owner_civic_did_hash":civic_did_hash(ME),"structure":{"type":"venue","visibility":"open"}}
+            ]}).to_string()
+        }))
+        .route("/api/v1/civic/parcels/genesis:business:0001/interior",get(|| async {
+            r#"{"parcel_id":"genesis:business:0001","condition":"maintained","interior":{"areas":[]}}"#
+        }))
+        .route("/api/v1/civic/parcels/genesis:business:0001/interior/extend",post(move |body:String|{
+            let writes=writes.clone();
+            async move {
+                writes.lock().unwrap().push(serde_json::from_str::<serde_json::Value>(&body).unwrap());
+                r#"{"extended":true,"parcel_id":"genesis:business:0001"}"#
+            }
+        }));
+    let server = tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+    let dir = tempfile::tempdir().unwrap();
+    for pass in 0..2 {
+        let brain = Brain::open_automatic(&Settings {
+            yaml: "identity: {name: Writer}".into(),
+            did: "did:noesis:nous:writer".into(),
+            grid_name: "genesis".into(),
+            location: "Here".into(),
+            data_dir: Some(dir.path().to_owned()),
+            llm: LlmSettings {
+                provider: Provider::Ollama { host: host.clone() },
+                model: "qwen3:4b".into(),
+            },
+        }).unwrap();
+        let tokens = Arc::new(TokenManager::test_identity(&brain.did, ME));
+        assert!(brain.grid.set(Arc::new(GridLink::new(&host, tokens))).is_ok());
+        let revision = brain.autonomy.started().unwrap();
+        assert!(!brain.genesis_space_step(1, revision + 1).await);
+        assert_eq!(brain.genesis_space_step(2, revision).await, pass == 0);
+        assert_eq!(calls.lock().unwrap().as_slice(), &[json!({"kind":"work_desk","area":"study"})]);
+    }
+    server.abort();
+}
+
 #[tokio::test]
 async fn first_space_posts_once_even_after_reopening() {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -52,7 +100,7 @@ async fn first_space_posts_once_even_after_reopening() {
             .is_ok());
         let rev = brain.autonomy.started().unwrap();
         brain.property_enabled.store(false, Ordering::SeqCst);
-        assert!(!brain.genesis_space_step(1, rev).await);
+        assert!(brain.property_due(1).is_none());
         brain.property_enabled.store(true, Ordering::SeqCst);
         assert!(!brain.genesis_space_step(2, rev + 1).await);
         assert_eq!(brain.genesis_space_step(3, rev).await, pass == 0);
@@ -64,6 +112,47 @@ async fn first_space_posts_once_even_after_reopening() {
 use proptest::prelude::*;
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(10_000))]
+    // P-HABITAT-01. Revisit the same property after permission, ownership or readiness changes.
+    #[test]
+    fn habitat_automatic_space(steps in prop::collection::vec((0..3u8, any::<bool>(), 0..5u8),1..9)) {
+        let db=Connection::open_in_memory().unwrap();
+        db.execute_batch(SETUP).unwrap();
+        let mut sent=[false;3];
+        for (setting, current, state) in steps {
+            let owned=state!=0;
+            let parcel=json!({
+                "id":"genesis:site:0001", "status":if owned {"owned"} else {"available"},
+                "owner_civic_did_hash":owned.then(||civic_did_hash(ME)),
+                "condition":if state==4 {"derelict"} else {"maintained"},
+                "structure":(state==3).then(||json!({"type":"venue"})),
+                "zone_kind":if state==2 {"business"} else {"home"}, "price_wei":10,
+            });
+            let balance=Big::parse("100").unwrap();
+            let selected=stage_for(&[json::parse(&parcel.to_string()).unwrap()],ME,&balance);
+            let index=match state { 0=>0, 3=>2, _=>1 };
+            let actual=selected.and_then(|stage|{
+                let permitted=setup_allowed(current,setting==1,setting==0,stage.name=="land");
+                if stage.name!="land" {
+                    let choice=owned_setup(&stage)?;
+                    let chosen=validate(&stage,&choice,&balance,None)?;
+                    match chosen.verb {
+                        "build" => {
+                            let kind=if state==2 {"workshop"} else {"home"};
+                            assert_eq!(noesis_brain::json::get(&chosen.metadata,"type"),Some(&Value::Str(kind.into())));
+                            assert_eq!(noesis_brain::json::get(&chosen.metadata,"visibility"),Some(&Value::Str("private".into())));
+                        }
+                        "extend_interior"=>assert_eq!(noesis_brain::json::get(&chosen.metadata,"kind"),Some(&Value::Str("work_desk".into()))),
+                        _ => panic!("free setup must not buy land"),
+                    }
+                }
+                claim(&db,ME,&stage.name,"genesis:site:0001",permitted).then_some(stage.name)
+            });
+            let expected=current && setting!=2 && (owned || setting==1) && state!=4 && !sent[index];
+            prop_assert_eq!(actual.as_deref(),expected.then_some(["land","build","furnish"][index]));
+            sent[index]|=expected;
+        }
+    }
+
     // P-FIRSTSPACE-01. Replay the same claim after failed and ambiguous dispatches.
     #[test]
     fn space_claim_sequences(steps in prop::collection::vec((0..3usize,any::<bool>(),any::<bool>()),1..9)) {

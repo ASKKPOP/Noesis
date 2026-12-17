@@ -9,6 +9,8 @@
 //! `brain/parity/fixtures/ticks_grid_work.json`.
 
 mod setup;
+mod verify;
+mod progress;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::Ordering;
@@ -344,6 +346,7 @@ impl Brain {
                 if matches!(get(fields, "goal"), Some(Value::Str(goal)) if crate::autonomy_peer::is_clock_work_goal(goal)) {
                     continue;
                 }
+                if progress::prepare(self,link,card,tick,revision).await {return true}
                 if let Some(confirmed) = setup::prepare(self, link, card, tick, revision).await {
                     let mut mind = self.lock_mind();
                     if mind.work_waits.epoch == epoch {
@@ -358,6 +361,10 @@ impl Brain {
                 }
             }
             let Some(step) = work::my_step(card, &me) else { continue };
+            if let (WorkMode::ConfiguredAutomatic(revision), Step::Verify) = (mode,step) {
+                if verify::review(self,link,card,tick,revision).await.is_some() {return true}
+                continue;
+            }
             let grid_work = matches!(step, Step::Build | Step::Test);
             if matches!(mode, WorkMode::ConfiguredAutomatic(_)) && !grid_work {
                 continue;
