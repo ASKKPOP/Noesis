@@ -176,6 +176,7 @@ pub struct Ollama {
     pub model: Value,
     pub base: url::Url,
     http: reqwest::Client,
+    pub(crate) report_missing_model: bool,
     /// D-MIND-15: the context window sent as `options.num_ctx` on every chat request; none (off) sends nothing.
     pub num_ctx: Option<usize>,
 }
@@ -186,7 +187,7 @@ impl Ollama {
     /// `OllamaAdapter(model, base_url)`: the base loses trailing slashes, as Python strips them.
     pub fn new(model: Value, base_url: &str) -> Result<Ollama, String> {
         let base = url::Url::parse(base_url.trim_end_matches('/')).map_err(|e| format!("OLLAMA_HOST {base_url:?}: {e}"))?;
-        Ok(Ollama { model, base, http: client(Duration::from_secs(120), Duration::from_secs(120)), num_ctx: None })
+        Ok(Ollama { model, base, http: client(Duration::from_secs(120), Duration::from_secs(120)), num_ctx: None, report_missing_model: false })
     }
 
     pub fn url(&self, path: &str) -> url::Url {
@@ -195,6 +196,9 @@ impl Ollama {
 
     pub async fn generate(&self, prompt: &str, options: &Options) -> Outcome<Reply> {
         let answer = self.chat_answer(prompt, options).await?;
+        if let Some(error) = self.missing_model(&answer) {
+            return Err(error);
+        }
         read_ollama_chat(&answer, self.url("api/chat").as_str(), &self.model)
     }
 
@@ -326,20 +330,19 @@ fn ollama_status_error(answer: &Answer, url: &str) -> Option<String> {
     Some(httpx_status_message(answer.status, &answer.reason, url, location.as_deref()))
 }
 
-fn missing_ollama_model(answer: &Answer, model: &Value) -> Option<Failure> {
-    let Value::Str(name) = model else { return None };
-    if answer.status != 404 { return None; }
-    let body: serde_json::Value = serde_json::from_slice(&answer.body).ok()?;
-    let error = body["error"].as_str()?;
-    (error.starts_with("model ") && error.contains("not found"))
-        .then(|| Failure::Llm(format!("Ollama model {name} is not installed. Choose an installed model in Nous Settings.")))
+impl Ollama {
+    fn missing_model(&self, answer: &Answer) -> Option<Failure> {
+        let Value::Str(name) = &self.model else { return None };
+        if !self.report_missing_model || answer.status != 404 { return None; }
+        let body: serde_json::Value = serde_json::from_slice(&answer.body).ok()?;
+        let error = body["error"].as_str()?;
+        (error.starts_with("model ") && error.contains("not found"))
+            .then(|| Failure::Llm(format!("Ollama model {name} is not installed. Choose an installed model in Nous Settings.")))
+    }
 }
 
 /// How `OllamaAdapter.generate` reads what `/api/chat` answered.
 pub fn read_ollama_chat(answer: &Answer, url: &str, model: &Value) -> Outcome<Reply> {
-    if let Some(error) = missing_ollama_model(answer,model) {
-        return Err(error);
-    }
     if let Some(message) = ollama_status_error(answer, url) {
         return Err(Failure::Llm(format!("[ollama] HTTP error: {message}")));
     }
@@ -928,9 +931,6 @@ pub fn read_ollama_tools(answer: &Answer, url: &str, model: &Value) -> Outcome<T
     if answer.status == 400 && String::from_utf8_lossy(&answer.body).contains("does not support tools") {
         return Err(Failure::Llm(format!("[ollama] {NO_TOOLS}")));
     }
-    if let Some(error) = missing_ollama_model(answer,model) {
-        return Err(error);
-    }
     if let Some(message) = ollama_status_error(answer, url) {
         return Err(Failure::Llm(format!("[ollama] HTTP error: {message}")));
     }
@@ -1036,7 +1036,10 @@ impl Ollama {
             Err(e) => Err(e),
         };
         match answer {
-            Ok(answer) => read_ollama_tools(&answer, url.as_str(), &self.model),
+            Ok(answer) => match self.missing_model(&answer) {
+                Some(error) => Err(error),
+                None => read_ollama_tools(&answer, url.as_str(), &self.model),
+            },
             Err(e) => Err(Failure::Llm(format!("[ollama] HTTP error: {}", httpx_transport_message(transport(&e), &e.to_string())))),
         }
     }
@@ -1119,10 +1122,13 @@ mod structured_output_tests {
             headers: HeaderMap::new(),
             body: br#"{"error":"model 'unknown' not found"}"#.to_vec(),
         };
-        let model = s("gpt-oss:120b");
-        let err = "Ollama model gpt-oss:120b is not installed. Choose an installed model in Nous Settings.";
-        assert!(matches!(read_ollama_chat(&answer,"http://localhost/api/chat",&model),Err(Failure::Llm(text)) if text==err));
-        assert!(matches!(read_ollama_tools(&answer,"http://localhost/api/chat",&model),Err(Failure::Llm(text)) if text==err));
+        let mut adapter = Ollama::new(s("gpt-oss:120b"), "http://localhost:11434").unwrap();
+        assert!(adapter.missing_model(&answer).is_none());
+        adapter.report_missing_model = true;
+        let error = "Ollama model gpt-oss:120b is not installed. Choose an installed model in Nous Settings.";
+        assert!(matches!(adapter.missing_model(&answer), Some(Failure::Llm(text)) if text == error));
+        let unrelated = Answer { body: br#"{"error":"route not found"}"#.to_vec(), ..answer };
+        assert!(adapter.missing_model(&unrelated).is_none());
     }
 
     proptest! {

@@ -127,10 +127,10 @@ async fn joined_founders_report_once_and_keep_the_grid_token_out_of_the_model() 
         let settings = Settings {
             yaml: "identity: {name: Founder}\ntelos: {earn_money: false}\n".into(),
             did, grid_name: "Genesis".into(), location: "Agora".into(), data_dir: None,
-            llm: LlmSettings { provider: Provider::Ollama { host: url.clone() }, model: "qwen3:4b".into() },
+            llm: LlmSettings { provider: Provider::Ollama { host: url.clone() }, model: "joined-model".into() },
         };
         let brain = Arc::new(Brain::open_automatic(&settings).unwrap());
-        let tiers = std::array::from_fn(|_| noesis_brain::json::Value::Str("joined-model".into()));
+        let tiers = std::array::from_fn(|_| noesis_brain::json::Value::Str("grid-override".into()));
         let router = noesis_brain_server::brain::grid_router(&settings, &tiers, None).unwrap();
         assert!(brain.attach_grid(Arc::new(GridLink::new(&url, tokens)), router));
         spawn_loops(brain, true, Arc::new(|_| {}));

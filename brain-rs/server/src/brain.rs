@@ -411,7 +411,14 @@ impl Brain {
         let config = parse_yaml(&settings.yaml)?;
         let bridge = BridgeGate::from_config(json::get(&config, "bridge"))?;
         let aisthesis = Aisthesis::from_config(json::get(&config, "aisthesis"))?;
-        let llm = build_router_with(&settings.llm, &config, grid_tiers)?;
+        let mut llm = build_router_with(&settings.llm, &config, grid_tiers)?;
+        if desktop_model {
+            for adapter in [&mut llm.small, &mut llm.primary, &mut llm.large] {
+                if let Adapter::Ollama(ollama) = adapter {
+                    ollama.report_missing_model = true;
+                }
+            }
+        }
         let (db, scratch) = match &settings.data_dir {
             Some(dir) => (Some(Mutex::new(Databases::open(dir, &settings.did).map_err(|Fault(e)| e)?)), None),
             None => (None, Some(Mutex::new(store::memory_only().map_err(|Fault(e)| e)?))),
