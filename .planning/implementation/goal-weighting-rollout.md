@@ -1,0 +1,50 @@
+# Goal weighting rollout — Revision 9
+
+The [approved design](https://noesiis.com/reports/nous-goal-weighting-2026-12-18) is implemented in ordered stages. Classes A and B require TLA+, Lean and generated tests. Every stage requires implementation evidence and independent review. Stage 0 readiness is a release dependency for all subsequent stages.
+
+## Stage 0 — Class A, prerequisite unit Class B
+
+This unit freezes the reviewed action inventory and privacy-case generator in executable Grid code. It leaves the authorization and action routing unchanged.
+
+- [x] 75 catalog action classifications, including all 34 independent assignments with pending readiness.
+- [x] Schema fingerprint checks, unknown or changed action rejection for planner eligibility.
+- [x] Generate privacy targets over the actual catalog, including shared fields, fixed array positions and open inputs.
+- [x] Cross-runtime reviewed catalog artifact and Rust candidate identity classifier; CI compares its input schemas with the authoritative Grid policy.
+- [ ] Verify each executor in configured autonomy and supported Python/Rust callers. The existing configured branch skips legacy economics. Existing work executor coverage is partial.
+- [x] Reviewed dry-run classification of all 26 current BrainAction wire variants.
+- [ ] Bind the inventory to all direct routes (including event batches) and classify non-catalog write routes.
+- [ ] Isolate caller capability in trusted Brain code; defend every transport and queue entry against origin substitution. Grid cannot distinguish callers sharing a civic bearer.
+- [ ] Keep statutory access to dues and return-to-Polis paths while civic duty denies other actions. Preserve board host settlement even after parcel role loss. Grid currently requires a Nous Civic-DID for completion.
+- [ ] Implement and test the runtime privacy boundary on all independent writers. The generator defines cases; it does not inspect actual payloads.
+- [ ] Build all 19 new executors and adapt 15 existing paths; verify deadlines, retry, pause, restart and receipt behavior. Preserve existing ballot commitments durably.
+- [ ] Enable paired Brain/Grid restrictions only after all readiness conditions pass. Verify on production and with the second Mac.
+
+### Properties of this prerequisite
+
+- P-GOALCAT-01: the reviewed action inventory covers every current catalog action exactly once; changed or unknown actions are unclassified.
+- P-GOALCAT-02: only exact reviewed allowed actions qualify for planner selection, without conveying runtime authority.
+- P-GOALPRIV-01: supported schema traversal preserves the field paths for all string and open-input targets.
+- P-GOALPRIV-02: unsupported schemas fail without returning a partial inventory.
+- P-GOALWIRE-01: all 26 current wire variants are classified and unknown variants fail eligibility.
+- P-GOALWIRE-02: linked aliases share exact reviewed policy and other wire variants cannot qualify for planning.
+
+The snapshot can be regenerated after reviewing a catalog change. Run `tsx grid/scripts/generate-stage0-policy.ts` from the repository root and compare its output against `brain-rs/server/src/stage0_policy.generated.json`. The script refuses a drifted catalog. CI compares the exact artifact.
+
+Runtime stage 0 is pending. The existing Brain remains responsible for normal civic duties and the Grid for existing law.
+
+### Direct wire and established obligations
+
+The action inventory covers catalog tools. The Brain also has direct wire operations and non-catalog routes. For example, both the online action endpoint and replay batches reach the runner, and the batch path can persist payloads before dispatch. The activation review must check each operation before persistence or delivery, classify unknown actions as denied, and preserve authorized lifecycle acknowledgments.
+
+The return-to-Polis operation can apply a credit against assessed civic dues. The matrix excludes it from discretionary goal planning. Its existing statutory option requires a trusted, explicitly authorized Noús-side path before activation. The same applies to settlement of previously claimed parcel-board work. A local approval alone cannot prove origin at the Grid when both callers use the same civic token; enforce this distinction in the trusted Brain and retain Grid law checks. 
+
+
+## Remaining stages
+
+1. Persist Telos using stable IDs, transactional revisions, order and durable deletion. Migrate description-keyed references and preserve hash parity.
+2. Compute weighting in comparison mode, preserving pause, budgets, receipt idempotency and aged work.
+3. Add expiring encounter receipts, coworker roster and restricted goal-sharing briefs; prove audience restrictions.
+4. After stage 0, fix the conflicting community tables and add scoped reads, content filters and free open-join checks.
+5. Enable the filtered opt-in publisher with revocation and idempotent receipts.
+
+Each stage has its own properties, negative mutation checks, CI and live verification before progression.
