@@ -733,6 +733,7 @@ mod execution_integration {
     use crate::brain::{LlmSettings, Provider, Settings};
     use crate::grid::TokenManager;
     use axum::{body::to_bytes, extract::Request as HttpRequest};
+    use axum::serve::ListenerExt;
 
     const GAP_WORK: &str = "00000000-0000-4000-8000-000000000001";
     const GAP_COST: &str = "At 1 GWh/year the modeled sodium-ion cell cost was $65/kWh versus $85/kWh for the lithium-ion reference.";
@@ -794,10 +795,11 @@ mod execution_integration {
             TestRng::from_seed(RngAlgorithm::ChaCha, &bytes));
         let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
         let fields = gap_string_fields();
-        // Retain six listener ports across generated cases to avoid exhausting ephemeral bind ports.
+        // Keep both the listeners and the Brain's HTTP connection pools across generated cases.
+        // Recreating the clients exhausted ephemeral ports under the parallel Rust test suite.
         let fixtures = runtime.block_on(async {
             let mut fixtures = Vec::new();
-            for _ in 0..fields.len() * 3 { fixtures.push(GapFixture::start().await); }
+            for index in 0..fields.len() * 3 { fixtures.push(GapFixture::start(index % 3 != 0).await); }
             fixtures
         });
         runner.run(&("[A-Z0-9]{18,28}", any::<u64>()), |(marker, random_id)| {
@@ -806,9 +808,10 @@ mod execution_integration {
                 for (case_index, case) in [PrivacyCase::Safe, PrivacyCase::PrivateSource, PrivacyCase::Injected].into_iter().enumerate() {
                     let fixture = &fixtures[field_index * 3 + case_index];
                     let observed = runtime.block_on(gap_privacy_trial(fixture, field, case, &marker, &private_id));
-                    prop_assert_eq!(observed.0.len(), 1, "{} {:?}: expected one model request", field, case);
+                    prop_assert_eq!(observed.0.len(), 1, "{} {:?}: expected one model request; received Grid reads {:?}, attempted {}", field, case, observed.2, observed.3);
                     let request = &observed.0[0];
-                    prop_assert!(!request.contains(&marker) && !request.contains(&private_id), "{} {:?}: private source reached model", field, case);
+                    prop_assert!(!request.contains(&marker) && !request.contains(&private_id)
+                        && !request.contains("PRIVATE_GAP_STATIC_HOME"), "{} {:?}: private source reached model", field, case);
                     prop_assert!(request.contains(GAP_COST));
                     if field == "evidence" && matches!(case, PrivacyCase::Injected) {
                         prop_assert!(observed.1.is_empty(), "an untrusted excerpt reached Grid");
@@ -822,7 +825,8 @@ mod execution_integration {
                         let evidence = payload["evidence"].as_str().unwrap();
                         let expected = format!("{GAP_URL}\nExact public excerpt: {GAP_COST}\nJoined Grid references:");
                         prop_assert!(evidence.starts_with(&expected));
-                        prop_assert!(!payload.to_string().contains(&marker) && !payload.to_string().contains(&private_id));
+                        prop_assert!(!payload.to_string().contains(&marker) && !payload.to_string().contains(&private_id)
+                            && !payload.to_string().contains("PRIVATE_GAP_STATIC_HOME"));
                         prop_assert_eq!(payload.as_object().unwrap().len(), 4);
                     }
                 }
@@ -834,9 +838,9 @@ mod execution_integration {
     #[tokio::test]
     async fn gap_writer_rejects_private_source_regression() {
         // Minimized counterexample from the source-kind mutant, seed 1429.
-        let fixture = GapFixture::start().await;
+        let fixture = GapFixture::start(true).await;
         let marker = "04IMOFV464X69GUR1U";
-        let (requests, posts) = gap_privacy_trial(&fixture, "evidence", PrivacyCase::PrivateSource,
+        let (requests, posts, _, _) = gap_privacy_trial(&fixture, "evidence", PrivacyCase::PrivateSource,
             marker, "00000000-0000-4000-8000-000000000002").await;
         assert_eq!(requests.len(), 1);
         assert!(!requests[0].contains(marker));
@@ -851,16 +855,18 @@ mod execution_integration {
         reply: J,
         requests: Vec<String>,
         posts: Vec<(String, J)>,
+        reads: Vec<String>,
     }
 
     struct GapFixture {
-        host: String,
         world: Arc<Mutex<GapWorld>>,
+        brain: Brain,
+        link: Arc<GridLink>,
         server: tokio::task::JoinHandle<()>,
     }
 
     impl GapFixture {
-        async fn start() -> Self {
+        async fn start(private_home: bool) -> Self {
             let packet = include_str!("../../../../grid/src/library/battery-sources.ts").split('`').nth(1).unwrap();
             let world = Arc::new(Mutex::new(GapWorld::default()));
             let state = world.clone();
@@ -871,7 +877,8 @@ mod execution_integration {
                     if !matches!(path.as_str(), "/api/tags" | "/api/chat") {
                         assert!(req.headers().contains_key("authorization"));
                     }
-                    match path.as_str() {
+                    if path != "/api/chat" { state.lock().unwrap().reads.push(path.clone()); }
+                    let response = match path.as_str() {
                         "/api/tags" => json!({"models":[{"name":"qwen3:4b"}]}),
                         "/api/chat" => {
                             let body = to_bytes(req.into_body(), 100_000).await.unwrap();
@@ -889,13 +896,27 @@ mod execution_integration {
                             state.lock().unwrap().posts.push((path, payload));
                             json!({"work":{"work_id":GAP_WORK,"version":7}})
                         }
-                    }.to_string()
+                    }.to_string();
+                    // The server actively closes after a full response, so the client does not
+                    // accumulate TIME_WAIT sockets when joined_caller creates a fresh client.
+                    ([(axum::http::header::CONNECTION, "close")], response)
                 }
             });
             let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
             let host = format!("http://{}", listener.local_addr().unwrap());
+            // Synthetic loopback sockets have no unread response when the caller drops them.
+            // Reset on close so concurrent property tests do not exhaust macOS ephemeral ports.
+            let listener = listener.tap_io(|stream| stream.set_zero_linger().unwrap());
             let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-            Self { host, world, server }
+            let brain = Brain::open_automatic(&Settings { yaml: "identity: {name: Builder}".into(),
+                did: "did:noesis:nous:builder".into(), grid_name: "genesis".into(), location: "Here".into(), data_dir: None,
+                llm: LlmSettings { provider: Provider::Ollama { host: host.clone() }, model: "qwen3:4b".into() } }).unwrap();
+            let link = Arc::new(GridLink::new(&host, Arc::new(TokenManager::test_identity(&brain.did, "did:civic:noesis:builder"))));
+            assert!(brain.grid.set(link.clone()).is_ok());
+            if private_home {
+                assert!(brain.home.set(noesis_brain::skills::Home { nous_md: "PRIVATE_GAP_STATIC_HOME".into(), skills: vec![] }).is_ok());
+            }
+            Self { world, brain, link, server }
         }
     }
 
@@ -903,7 +924,7 @@ mod execution_integration {
         fn drop(&mut self) { self.server.abort(); }
     }
 
-    async fn gap_privacy_trial(fixture: &GapFixture, field: &str, case: PrivacyCase, marker: &str, private_id: &str) -> (Vec<String>, Vec<(String, J)>) {
+    async fn gap_privacy_trial(fixture: &GapFixture, field: &str, case: PrivacyCase, marker: &str, private_id: &str) -> (Vec<String>, Vec<(String, J)>, Vec<String>, bool) {
         const ME: &str = "did:civic:noesis:builder";
         let card = json!({"work_id":GAP_WORK,"builder":ME,"version":6,"stage":"test","plan_approved":true,
             "goal":"Battery research","plan":BATTERY_STEPS.iter().enumerate().map(|(i,s)|json!({"step":i+1,"do":s,"done":true})).collect::<Vec<_>>(),
@@ -923,17 +944,14 @@ mod execution_integration {
             _ => panic!("unclassified case for {field}"),
         }
         *fixture.world.lock().unwrap() = GapWorld { card, reply, ..GapWorld::default() };
-        let brain = Brain::open_automatic(&Settings { yaml: "identity: {name: Builder}".into(),
-            did: "did:noesis:nous:builder".into(), grid_name: "genesis".into(), location: "Here".into(), data_dir: None,
-            llm: LlmSettings { provider: Provider::Ollama { host: fixture.host.clone() }, model: "qwen3:4b".into() } }).unwrap();
-        let link = Arc::new(GridLink::new(&fixture.host, Arc::new(TokenManager::test_identity(&brain.did, ME))));
-        assert!(brain.grid.set(link.clone()).is_ok());
-        if !matches!(case, PrivacyCase::Safe) {
-            assert!(brain.home.set(noesis_brain::skills::Home { nous_md: private.clone(), skills: vec![] }).is_ok());
-            brain.remember(&private, 19);
-        }
+        let brain = &fixture.brain;
+        // Every trial starts with a fresh job, wait state, and in-memory source/artifact set.
+        brain.lock_mind().work_waits.forget();
         brain.with_memory(|db| {
-            db.execute_batch("CREATE TABLE IF NOT EXISTS autonomous_public_research(job_id TEXT PRIMARY KEY,did TEXT NOT NULL,record TEXT NOT NULL)").unwrap();
+            db.execute_batch("CREATE TABLE IF NOT EXISTS autonomous_public_research(job_id TEXT PRIMARY KEY,did TEXT NOT NULL,record TEXT NOT NULL);
+                DELETE FROM autonomous_public_research;
+                DELETE FROM wiki_pages WHERE source='genesis-evidence';
+                DELETE FROM memories WHERE content LIKE 'Private owner evidence %';").unwrap();
             let mut records = vec![gap_record(GAP_URL, GAP_COST, "crossref-abstract", true)];
             if !matches!(case, PrivacyCase::Safe) {
                 records.extend([
@@ -947,9 +965,12 @@ mod execution_integration {
                     params![format!("crossref:fixture:{i}"), brain.did, record.to_string()]).unwrap();
             }
         });
-        brain.configured_joined_work(25, &link, brain.autonomy.started().unwrap()).await;
+        if !matches!(case, PrivacyCase::Safe) {
+            brain.remember(&private, 19);
+        }
+        let attempted = brain.configured_joined_work(25, &fixture.link, brain.autonomy.started().unwrap()).await;
         let mut world = fixture.world.lock().unwrap();
-        (std::mem::take(&mut world.requests), std::mem::take(&mut world.posts))
+        (std::mem::take(&mut world.requests), std::mem::take(&mut world.posts), std::mem::take(&mut world.reads), attempted)
     }
 
     #[tokio::test]
