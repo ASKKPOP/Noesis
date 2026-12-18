@@ -28,3 +28,14 @@ it('P-GOALGAPPRIV-01 P-GOALGAPPRIV-02: matches the gap writer string target cont
         ['work_test.workId', 'string', 'safe', 'private source', 'injected value'],
     ]);
 });
+
+// The configured Space Work writer enumerates these live catalog string targets in Rust.
+it('P-GOALSPACEPRIV-01 P-GOALSPACEPRIV-02: matches Space Work string target coverage', () => {
+    const targets = privacyCases(CATALOG.filter((entry) => entry.name === 'work_build' || entry.name === 'work_test'));
+    expect(targets.map((target) => [target.path, target.kind, ...target.tests]).sort()).toEqual([
+        ['work_build.note', 'string', 'safe', 'private source', 'injected value'],
+        ['work_build.workId', 'string', 'safe', 'private source', 'injected value'],
+        ['work_test.evidence', 'string', 'safe', 'private source', 'injected value'],
+        ['work_test.workId', 'string', 'safe', 'private source', 'injected value'],
+    ]);
+});

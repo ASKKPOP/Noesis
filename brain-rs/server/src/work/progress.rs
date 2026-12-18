@@ -311,7 +311,20 @@ fn reading_list(brain: &Brain, battery_only: bool) -> String {
         .join("\n")
 }
 
-async fn space_report(brain: &Brain, link: &GridLink, step: i64) -> Option<(String, String)> {
+struct SpaceReport {
+    content: String,
+    parcel_id: String,
+    open: bool,
+    library_reference: Option<String>,
+}
+
+fn public_space_open(parcel: &Object) -> bool {
+    matches!(get(parcel, "structure"), Some(Value::Object(structure))
+        if matches!(get(structure, "visibility"), Some(Value::Str(s)) if s == "open"))
+        && matches!(get(parcel, "condition"), Some(Value::Str(s)) if matches!(s.as_str(), "maintained" | "worn"))
+}
+
+async fn space_report(brain: &Brain, link: &GridLink, step: i64) -> Option<SpaceReport> {
     let rows = link.fetch_list("/api/v1/civic/parcels", "parcels").await;
     let parcel = own_parcel(&rows, link.tokens.civic_did())?;
     let Value::Str(id) = get(&parcel, "id")? else {
@@ -333,7 +346,7 @@ async fn space_report(brain: &Brain, link: &GridLink, step: i64) -> Option<(Stri
         "Research workspace: {id}\nConfirmed owned interior inventory:\n{}",
         inventory.join("\n")
     );
-    let mut note = format!("Inspected owned parcel {id}; a work desk exists. Inventory: {}. Reused existing furniture.",inventory.join("; "));
+    let mut library_reference = None;
     if step >= 3 {
         let (packet, reference) = library_packet(link).await?;
         content.push_str(&format!(
@@ -341,9 +354,7 @@ async fn space_report(brain: &Brain, link: &GridLink, step: i64) -> Option<(Stri
             packet,
             reading_list(brain, false)
         ));
-        note.push_str(&format!(
-            " Reading list linked to the workspace; published Library packet opened ({reference})."
-        ));
+        library_reference = Some(reference);
     }
     if step >= 4 {
         let exchanged = brain.with_memory(|db|db.query_row(
@@ -355,9 +366,62 @@ async fn space_report(brain: &Brain, link: &GridLink, step: i64) -> Option<(Stri
             "No acknowledged reference exchange is recorded; confirmation remains outstanding."
         };
         content.push_str(&format!("\n\n{result}"));
-        note.push_str(&format!(" {result}"));
     }
-    Some((content, note))
+    Some(SpaceReport { content, parcel_id: id.clone(), open: public_space_open(&parcel), library_reference })
+}
+
+/// The public evidence reader uses the exact joined origin with no identity or cookies.
+/// A redirect or refusal is not proof that the interior was publicly visible.
+async fn public_space_read(link: &GridLink, path: &str) -> Option<String> {
+    static CLIENT: std::sync::OnceLock<reqwest::Client> = std::sync::OnceLock::new();
+    let client = CLIENT.get_or_init(|| crate::tls::client_builder()
+        .redirect(reqwest::redirect::Policy::none()).no_proxy().build()
+        .expect("the public Grid reader TLS configuration is valid"));
+    let base = reqwest::Url::parse(&link.base_url).ok()?;
+    if !matches!(base.scheme(), "http" | "https") { return None; }
+    let origin = base.origin().ascii_serialization();
+    let _activity = link.activity.begin(crate::activity::Kind::Grid);
+    let response = client.get(format!("{origin}{path}")).timeout(crate::grid::REQUEST_TIMEOUT).send().await.ok()?;
+    if response.status() != reqwest::StatusCode::OK { return None; }
+    response.text().await.ok()
+}
+
+struct PublicSpaceEvidence {
+    references: Vec<String>,
+    library_opened: bool,
+}
+
+impl PublicSpaceEvidence {
+    async fn read(link: &GridLink, report: &SpaceReport) -> Option<Self> {
+        let id = &report.parcel_id;
+        if !report.open || !crate::property::is_parcel_id(id) { return None; }
+        // Verify the parcel ID is itself public before referencing its interior publicly.
+        let parcel_path = format!("/api/v1/civic/parcels/{id}");
+        let raw = public_space_read(link, &parcel_path).await?;
+        let Value::Object(parcel) = json::parse(&raw)? else { return None };
+        let owner = noesis_brain::property::civic_did_hash(link.tokens.civic_did());
+        if get(&parcel, "id") != Some(&Value::Str(id.clone()))
+            || get(&parcel, "owner_civic_did_hash") != Some(&Value::Str(owner))
+            || !public_space_open(&parcel)
+        { return None; }
+        let path = format!("{parcel_path}/interior");
+        let raw = public_space_read(link, &path).await?;
+        let Value::Object(interior) = json::parse(&raw)? else { return None };
+        if get(&interior, "parcel_id") != Some(&Value::Str(id.clone()))
+            || !matches!(get(&interior, "condition"), Some(Value::Str(s)) if matches!(s.as_str(), "maintained" | "worn"))
+            || !interior_summary(get(&interior, "interior")).iter().any(|(_, kinds)| kinds.iter().any(|kind| kind == "work_desk"))
+        { return None; }
+        let digest = format!("{:x}", Sha256::digest(raw.as_bytes()));
+        let mut references = vec![format!("{path} (SHA-256 prefix {})", &digest[..16])];
+        if let Some(reference) = &report.library_reference { references.push(reference.clone()); }
+        Some(Self { references, library_opened: report.library_reference.is_some() })
+    }
+
+    fn build_body(self, number: i64) -> Option<Object> {
+        let mut note = String::from("Observed a work desk in a publicly accessible Grid interior. Existing furniture is available for reuse.");
+        if self.library_opened { note.push_str(" Opened the published Library packet for the reading list."); }
+        append_references(work::build_body(number, &Value::Str(note))?, "note", self.references)
+    }
 }
 
 async fn battery_report(brain: &Brain, link: &GridLink, step: i64) -> Option<(String, String)> {
@@ -645,11 +709,19 @@ async fn execute_task(
     } else {
         number
     };
-    let (content, mut note) = match task {
-        Task::Space => space_report(brain, link, report_step).await?,
-        Task::Battery => battery_report(brain, link, report_step).await?,
-    };
     let title = format!("Genesis · {task:?} Work {id} · {} {number}", step.as_str());
+    if task == Task::Space {
+        let report = space_report(brain, link, report_step).await?;
+        if !brain.with_memory(|db| persist_result(db, current(), &title, &report.content)).ok()? || !current() {
+            return None;
+        }
+        // The exchange step and the overall Test depend on information in private memory.
+        // Keep the inspection locally; neither can advance until there is public evidence.
+        if step != Step::Build || !(1..=3).contains(&number) { return None; }
+        let evidence = PublicSpaceEvidence::read(link, &report).await?;
+        return if current() { evidence.build_body(number) } else { None };
+    }
+    let (content, mut note) = battery_report(brain, link, report_step).await?;
     if !brain
         .with_memory(|db| persist_result(db, current(), &title, &content))
         .ok()?
@@ -1011,15 +1083,21 @@ mod execution_integration {
                     let quote=if prompt.contains(COST){COST}else{"Invented experimental separator validation."};
                     return json!({"message":{"content":json!({"supported":true,"url":URL,"quote":quote,"reason":"PRIVATE_WORK_GAP_REASON Fixture analysis of the abstract."}).to_string()}}).to_string();
                 }
-                assert!(req.headers().contains_key("authorization"),"unexpected unauthenticated path {path}");
+                let public_space_read = space && matches!(path.as_str(),
+                    "/api/v1/civic/parcels/genesis:business:0001" | "/api/v1/civic/parcels/genesis:business:0001/interior");
+                assert!(public_space_read || req.headers().contains_key("authorization"),"unexpected unauthenticated path {path}");
                 match path.as_str() {
                     "/api/v1/works" => {
                         assert!(req.uri().query().unwrap().contains("limit=200"));
                         if req.uri().query().unwrap().contains("role=builder") {json!({"works":[state.lock().unwrap().clone()]})}
                         else {json!({"works":[]})}
                     }
-                    "/api/v1/civic/parcels"=>json!({"parcels":[{"id":"genesis:business:0001","owner_civic_did_hash":noesis_brain::property::civic_did_hash(ME)}]}),
-                    "/api/v1/civic/parcels/genesis:business:0001/interior"=>json!({"interior":{"areas":[{"name":"study","objects":[{"kind":"work_desk"}]}]}}),
+                    "/api/v1/civic/parcels"=>json!({"parcels":[{"id":"genesis:business:0001","owner_civic_did_hash":noesis_brain::property::civic_did_hash(ME),"structure":{"visibility":"open"},"condition":"maintained"}]}),
+                    "/api/v1/civic/parcels/genesis:business:0001" => {
+                        assert!(!req.headers().contains_key("authorization"));
+                        json!({"id":"genesis:business:0001","owner_civic_did_hash":noesis_brain::property::civic_did_hash(ME),"structure":{"visibility":"open"},"condition":"maintained"})
+                    },
+                    "/api/v1/civic/parcels/genesis:business:0001/interior"=>json!({"parcel_id":"genesis:business:0001","condition":"maintained","interior":{"areas":[{"name":"PRIVATE_STUDY_ROOM_FIXTURE","objects":[{"kind":"work_desk"}]}]}}),
                     PACKET=>json!({"entry":{"entry_id":"genesis-battery-sources-2026-12-13","status":"published","body":packet}}),
                     _=>{
                         let payload:J=serde_json::from_slice(&to_bytes(req.into_body(),8192).await.unwrap()).unwrap();
@@ -1028,6 +1106,7 @@ mod execution_integration {
                         if path.ends_with("/build"){
                             let n=payload["step"].as_u64().unwrap() as usize;
                             assert!(payload["note"].as_str().unwrap().contains(if space {"work desk"}else{PACKET}));
+                            assert!(!payload["note"].as_str().unwrap().contains("PRIVATE_STUDY_ROOM_FIXTURE"));
                             assert_eq!(c["plan"][n-1]["done"],false);
                             c["plan"][n-1]["done"]=J::Bool(true);
                             if n==c["plan"].as_array().unwrap().len(){c["stage"]=J::from("test")}
@@ -1070,9 +1149,14 @@ mod execution_integration {
                 .await;
         }
         let result = card.lock().unwrap().clone();
-        assert_eq!(result["version"], if space { 11 } else { 14 });
-        assert_eq!(result["stage"], if space { "verify" } else { "test" });
-        assert_eq!(result["results"][0]["passed"], true);
+        assert_eq!(result["version"], if space { 9 } else { 14 });
+        assert_eq!(result["stage"], if space { "build" } else { "test" });
+        if space {
+            assert_eq!(result["plan"][3]["done"], false);
+            assert_eq!(result["results"][0], J::Null);
+        } else {
+            assert_eq!(result["results"][0]["passed"], true);
+        }
         if !space {
             assert_eq!(result["results"][1]["passed"], false);
             assert_eq!(result["results"][2]["passed"], false);
@@ -1080,7 +1164,7 @@ mod execution_integration {
         let artifact_count=brain.with_memory(|db|db.query_row(
             "SELECT count(*) FROM wiki_pages WHERE source='genesis-evidence' AND title LIKE 'Genesis · % Work %'",
             [],|r|r.get::<_,i64>(0)).unwrap());
-        assert_eq!(artifact_count, if space { 5 } else { 8 });
+        assert_eq!(artifact_count, if space { 4 } else { 8 });
         if !space {
             brain.with_memory(|db|db.execute_batch("CREATE TABLE IF NOT EXISTS autonomous_public_research(job_id TEXT PRIMARY KEY,did TEXT NOT NULL,record TEXT NOT NULL)")).unwrap();
             for (i, (topic, excerpt)) in [
@@ -1129,3 +1213,7 @@ mod execution_integration {
         server.abort();
     }
 }
+
+#[cfg(test)]
+#[path = "space_privacy_tests.rs"]
+mod space_privacy_tests;

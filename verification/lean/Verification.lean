@@ -298,3 +298,4 @@ import Verification.GoalProposalList
 import Verification.GoalProcurementBuilt
 
 import Verification.GoalDeployCall
+import Verification.GoalSpacePrivacy
