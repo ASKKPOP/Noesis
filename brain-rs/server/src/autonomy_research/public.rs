@@ -34,6 +34,10 @@ const SCHEMA: &str = "
     CREATE TABLE IF NOT EXISTS genesis_followup_cadence (
         did TEXT PRIMARY KEY, turn INTEGER NOT NULL, next_due INTEGER NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS genesis_screening_schedule (
+        did TEXT PRIMARY KEY, waiting INTEGER NOT NULL, next_due INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS genesis_screened_sources (job_id TEXT PRIMARY KEY);
     CREATE INDEX IF NOT EXISTS autonomous_public_research_owner
         ON autonomous_public_research (did);
 ";
@@ -346,6 +350,28 @@ impl Brain {
         self.genesis_reading(tick, revision, Reading::Followup).await
     }
 
+    pub(crate) fn genesis_followup_waiting(&self, revision: u64) -> bool {
+        self.grid_name == "genesis" && self.grid.get().is_some()
+            && self.autonomy.scheduled_research_revision() == Some(revision)
+            && self.with_memory(|db| followup::screen::waiting(db, &self.did))
+    }
+
+    fn screen_cached_research(&self, tick: i64, now: i64, current: bool) -> bool {
+        let result = self.with_memory(|db| followup::screen::run(db, &self.did, now, current));
+        match result {
+            Ok(true) => {
+                eprintln!("[Brain] cached research {} tick={tick} screened", crate::brain::now_isoformat());
+                self.remember("Screened a saved research abstract and added its evidence to Personal Wiki.", tick);
+                true
+            }
+            Ok(false) => false,
+            Err(error) => {
+                eprintln!("[Brain] screening public research: {error}");
+                false
+            }
+        }
+    }
+
     async fn genesis_reading(&self, tick: i64, revision: u64, kind: Reading) -> bool {
         let now = wall_seconds();
         self.genesis_research_at(tick, revision, now, kind, followup::read).await
@@ -399,36 +425,43 @@ impl Brain {
         }
         if step == Reading::Followup {
             let Ok(Some(query)) = self.with_memory(|db| followup::reserve(db, &self.did, now)) else {
-                return false;
+                return self.screen_cached_research(tick, now, current());
             };
             if current() {
                 let _activity = self.router().usage.activity.begin(crate::activity::Kind::Tools);
                 let started = std::time::Instant::now();
                 eprintln!("[Brain] public follow-up {} tick={tick} start", crate::brain::now_isoformat());
-                let outcome = match read(query).await {
+                let (outcome, wait_for_source) = match read(query).await {
                     Ok(bytes) if current() => {
                         match self.with_memory(|db| followup::save(db, &self.did, query, &bytes)) {
-                            Ok(()) => {
+                            Ok(0) => ("empty", true),
+                            Ok(_) => {
                                 self.index_readings(revision, tick);
-                                "read"
+                                ("read", false)
                             }
                             Err(error) => {
                                 eprintln!("[Brain] saving public reading: {error}");
-                                "save_error"
+                                ("save_error", true)
                             }
-
                         }
                     }
                     Err(followup::Unavailable::RateLimited(seconds)) => {
                         if let Err(error) = self.with_memory(|db| followup::backoff(db, &self.did, now.saturating_add(started.elapsed().as_secs() as i64), seconds)) {
                             eprintln!("[Brain] saving public reading retry time: {error}");
                         }
-                        "backoff"
+                        ("backoff", true)
                     }
-                    Err(followup::Unavailable::Other) => "unavailable",
-                    Ok(_) => "policy_changed",
+                    Err(followup::Unavailable::Other) => ("unavailable", true),
+                    Ok(_) => ("policy_changed", false),
                 };
                 eprintln!("[Brain] public follow-up {} tick={tick} end={outcome}", crate::brain::now_isoformat());
+                if current() {
+                    if let Err(error) = self.with_memory(|db| followup::screen::set_waiting(db, &self.did, wait_for_source)) {
+                        eprintln!("[Brain] saving local research state: {error}");
+                    } else if wait_for_source {
+                        self.screen_cached_research(tick, now.saturating_add(started.elapsed().as_secs() as i64), current());
+                    }
+                }
             }
             return true;
         }
