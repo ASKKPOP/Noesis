@@ -3,12 +3,13 @@
 //! generated home (read from real folders by `load_home`) and once from the same Brain with none, on the same
 //! script.
 //!
-//! - P-NOUSMD-03 every system prompt that leaves for the model is the no-home prompt followed by the home layer
+//! - P-NOUSMD-03 every private system prompt that leaves for the model is the no-home prompt followed by the home layer
 //!   (`skills::compose`), so the layer is there once and last; a request with no system prompt stays without
 //!   one; an empty home changes no byte.
-//! - P-NOUSMD-04 a conversation-cycle request (a reply to another person on the Grid) is exactly the no-home one.
-//! - P-SKILLFILE-04 every tool loop offers `Skill` first, once, in place of a Grid tool of that name, when the
-//!   home has a skill, and the loop's tools as they were otherwise; a Grid tool named `Skill` is then never
+//! - P-NOUSMD-04 conversation-cycle and configured public Work requests use the no-home prompt. Public Work
+//!   is exercised separately on the real model and Grid requests in `grid_work_parity.rs`.
+//! - P-SKILLFILE-04 every private loop eligible for home skills offers `Skill` first, once, in place of a Grid
+//!   tool of that name, when the home has a skill, and the loop's tools as they were otherwise; a Grid tool named `Skill` is then never
 //!   called; `GET /local/tools` lists what the stream turn offered, `Skill` as kind `own`.
 //! - P-SKILLFILE-05 `use_grid` remembers "Used my Grid" only when a call that was not a skill read ran.
 //! - P-SKILLFILE-02 (stateful, on the real loop): a request holds a skill's body exactly when an earlier turn of
@@ -584,12 +585,13 @@ fn p_skillfile_02_04_nousmd_03_a_run_of_chats() {
     assert!(n.loops_with_skill > 0 && n.bodies_read > 0 && n.no_tools_fallback > 0 && n.listed > 0, "{n:?}");
 }
 
-/// The rule in the source (P-NOUSMD-03/04): every model call that carries a system prompt composes it through
-/// `with_home`, every tool loop does it once in `run_tools_with`, and the conversation cycle never does.
+/// The rule in the source (P-NOUSMD-03/04): private model calls compose through `with_home`. The single
+/// scoped loop composes once for private callers; the conversation cycle and configured public Work omit home.
 #[test]
 fn p_nousmd_03_04_every_call_site_composes_once() {
     let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let mut sites = 0;
+    let mut scoped_sites = 0;
     for entry in std::fs::read_dir(&src).unwrap() {
         let path = entry.unwrap().path();
         if !path.is_file() {
@@ -605,8 +607,18 @@ fn p_nousmd_03_04_every_call_site_composes_once() {
             let composes = line.contains("with_home(");
             match name.as_str() {
                 "conversation.rs" => assert!(!composes, "{name}:{}: a reply to another person must not carry the home", i + 1),
+                "tool_loop.rs" if line.trim_start().starts_with("let options = Options { system_prompt: Some(system),") => {
+                    scoped_sites += 1;
+                    assert!(!composes, "the scoped loop already selected its system prompt");
+                    assert_eq!(text.lines().nth(i - 1).unwrap().trim(),
+                        "let system = if public_evidence { system.to_string() } else { brain.with_home(system) };");
+                }
                 _ => assert!(composes, "{name}:{}: a system prompt leaves without `with_home`", i + 1),
             }
+        }
+        if name != "tool_loop.rs" {
+            assert_eq!(text.matches("run_public_tools_with(").count(), usize::from(name == "work.rs"),
+                "{name}: only configured public Work may use the public loop");
         }
         if name != "brain.rs" && name != "conversation.rs" {
             assert!(!text.contains("skills::compose("), "{name}: compose only through Brain::with_home");
@@ -614,5 +626,16 @@ fn p_nousmd_03_04_every_call_site_composes_once() {
     }
     assert!(sites >= 9, "{sites} call sites");
     let tool_loop = std::fs::read_to_string(src.join("tool_loop.rs")).unwrap();
-    assert!(tool_loop.contains("system_prompt: Some(brain.with_home(system))") && tool_loop.contains("let tools = WithSkill::new(brain, tools);"));
+    assert_eq!(scoped_sites, 1, "the single shared loop must select the prompt exactly once");
+    assert_eq!(tool_loop.matches("run_tools_scoped(").count(), 3); // definition and the two scoped entry points
+    assert_eq!(tool_loop.matches("run_public_tools_with(").count(), 1); // definition only; caller is Work
+    for (wrapper, public) in [("fn run_tools_with(", false), ("fn run_public_tools_with(", true)] {
+        let body = tool_loop.split_once(wrapper).unwrap().1.lines().nth(1).unwrap().trim();
+        assert_eq!(body, format!("run_tools_scoped(brain, router, tools, system, user, max_iterations, tick, hooks, {public}).await"));
+    }
+    assert!(tool_loop.contains("let tools = if public_evidence { WithSkill { home: None, tools } } else { WithSkill::new(brain, tools) };"));
+    let work = std::fs::read_to_string(src.join("work.rs")).unwrap();
+    assert!(work.contains("if matches!(mode, WorkMode::ConfiguredAutomatic(_)) {\n            run_public_tools_with("));
+    let joined_reads = work.split_once("impl ToolSet for JoinedWorkReads {").unwrap().1;
+    assert!(joined_reads.split_once("\n}").unwrap().0.contains("fn skill(&self) -> bool { false }"));
 }
