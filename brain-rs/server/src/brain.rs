@@ -105,6 +105,7 @@ pub enum Provider {
     /// `ANTHROPIC_API_KEY`, and `ANTHROPIC_BASE_URL` when set.
     Claude { key: String, base_url: Option<String> },
     OpenAi { key: String },
+    Omlx { host: String, key: String },
 }
 
 impl std::fmt::Debug for Provider {
@@ -113,6 +114,7 @@ impl std::fmt::Debug for Provider {
             Self::Ollama { host } => f.debug_struct("Ollama").field("host", host).finish(),
             Self::Claude { .. } => f.debug_struct("Claude").finish_non_exhaustive(),
             Self::OpenAi { .. } => f.debug_struct("OpenAi").finish_non_exhaustive(),
+            Self::Omlx { host, .. } => f.debug_struct("Omlx").field("host", host).finish_non_exhaustive(),
         }
     }
 }
@@ -120,7 +122,7 @@ impl std::fmt::Debug for Provider {
 impl Provider {
     /// Only the existing providers start extensions that can reach outside the simulation.
     pub fn allows_external_extensions(&self) -> bool {
-        !matches!(self, Self::OpenAi { .. })
+        !matches!(self, Self::OpenAi { .. } | Self::Omlx { .. })
     }
 }
 
@@ -172,6 +174,7 @@ pub fn grid_tier_models(llm: &LlmSettings, section: &Object, overrides: &[Value;
         Provider::Ollama { .. } => (false, [DEFAULT_MODEL; 3]),
         Provider::Claude { .. } => (true, ["claude-haiku-4-5-20251001", "claude-sonnet-4-6", "claude-opus-4-8"]),
         Provider::OpenAi { .. } => return llm.openai_tier_models(),
+        Provider::Omlx { .. } => return Ok(std::array::from_fn(|_| Value::Str(llm.model.clone()))),
     };
     let models = match json::get(section, "models") {
         None => None,
@@ -204,6 +207,7 @@ pub fn tier_models(llm: &LlmSettings, section: &Object) -> Result<[Value; 3], St
             ["claude-haiku-4-5-20251001", "claude-sonnet-4-6", "claude-opus-4-8"],
         ),
         Provider::OpenAi { .. } => return llm.openai_tier_models(),
+        Provider::Omlx { .. } => return Ok(std::array::from_fn(|_| Value::Str(llm.model.clone()))),
     };
     let mut out = [Value::Null, Value::Null, Value::Null];
     for (i, tier) in ["small", "primary", "large"].into_iter().enumerate() {
@@ -261,6 +265,7 @@ pub fn build_router_with(llm: &LlmSettings, config: &Object, grid_tiers: Option<
         match &llm.provider {
             Provider::Ollama { host } => Ollama::new(model, host).map(Adapter::Ollama),
             Provider::Claude { key, base_url } => Claude::new(model, key, base_url.as_deref()).map(Adapter::Claude),
+            Provider::Omlx { host, key } => Claude::new_omlx(model, key, host).map(Adapter::Omlx),
             Provider::OpenAi { key } => match model {
                 Value::Str(model) => OpenAi::new(&model, key).map(Adapter::OpenAi),
                 _ => Err("the OpenAI model must be a string".into()),
@@ -478,7 +483,7 @@ impl Brain {
     }
 
     pub fn allows_external_extensions(&self) -> bool {
-        !self.uses_openai()
+        !matches!(&self.llm.primary, Adapter::OpenAi(_) | Adapter::Omlx(_))
     }
 
     /// Probe the local inventory once before attaching the Grid. Do not run inference here.

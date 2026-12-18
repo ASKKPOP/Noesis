@@ -62,15 +62,22 @@ final class LocalAIMonitor: ObservableObject {
 
     private var watching = false
 
-    func watch(host: @escaping () -> String) async {
+    func watch(host: @escaping () -> String?) async {
         guard !watching else { return }
         watching = true
         while !Task.isCancelled {
+            guard let address = host() else {
+                serverRunning = false
+                loaded = []
+                samples = []
+                try? await Task.sleep(for: Self.every)
+                continue
+            }
             let usage = await Task.detached { ProcessUsage.ofModelServer() }.value
             serverRunning = usage != nil
             samples.append(UsageSample(date: Date(), cpuPercent: usage?.cpuPercent ?? 0, memoryBytes: usage?.memoryBytes ?? 0))
             if samples.count > Self.keep { samples.removeFirst(samples.count - Self.keep) }
-            loaded = await Self.loadedModels(host: host())
+            loaded = await Self.loadedModels(host: address)
             try? await Task.sleep(for: Self.every)
         }
     }

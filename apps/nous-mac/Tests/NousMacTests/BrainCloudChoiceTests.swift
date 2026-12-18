@@ -150,8 +150,8 @@ final class BrainCloudChoiceTests: XCTestCase {
     func testDistinctProviderKeychainEntriesAndRecordedLegacySettings() throws {
         XCTAssertEqual(BrainAPIKey.anthropic.service, "com.noesiis.nous.anthropic")
         XCTAssertEqual(BrainAPIKey.anthropic.account, "anthropic-api-key")
-        XCTAssertEqual(Set(BrainProvider.allCases.compactMap { $0.apiKey?.service }).count, 2)
-        XCTAssertEqual(Set(BrainProvider.allCases.compactMap { $0.apiKey?.account }).count, 2)
+        XCTAssertEqual(Set(BrainProvider.allCases.compactMap { $0.apiKey?.service }).count, 3)
+        XCTAssertEqual(Set(BrainProvider.allCases.compactMap { $0.apiKey?.account }).count, 3)
 
         let bytes = Data(#"{"brainProvider":"openai","extraEnv":"OPENAI_API_KEY=stale-secret\nGRID_URL=https://grid.example"}"#.utf8)
         let settings = try JSONDecoder().decode(AppSettings.self, from: bytes)

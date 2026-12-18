@@ -132,10 +132,20 @@ pub fn llm_settings(get: &impl Fn(&str) -> Option<String>) -> Result<LlmSettings
             Provider::Claude { key, base_url: get("ANTHROPIC_BASE_URL") }
         }
         "openai" => return openai_settings(get),
+        "omlx" => return omlx_settings(get),
         "hermes" => return Err("The Hermes provider is not in the Rust Brain: start this Nous on the Python Brain.".into()),
-        other => return Err(format!("Unknown LLM provider: '{other}'. Use 'ollama', 'claude' or 'openai'.")),
+        other => return Err(format!("Unknown LLM provider: '{other}'. Use 'ollama', 'claude', 'openai' or 'omlx'.")),
     };
     Ok(LlmSettings { provider, model: get("LLM_MODEL").unwrap_or_else(|| DEFAULT_MODEL.to_string()) })
+}
+
+fn omlx_settings(get: &impl Fn(&str) -> Option<String>) -> Result<LlmSettings, String> {
+    let host = get("OMLX_HOST").unwrap_or_else(|| "http://127.0.0.1:8000".into());
+    let host = crate::llm::omlx_origin(&host)?.to_string();
+    let model = get("LLM_MODEL").filter(|model| !model.trim().is_empty())
+        .ok_or("[omlx] Choose an installed oMLX model.")?;
+    let key = get("OMLX_API_KEY").unwrap_or_default();
+    Ok(LlmSettings { provider: Provider::Omlx { host, key }, model })
 }
 
 fn openai_settings(get: &impl Fn(&str) -> Option<String>) -> Result<LlmSettings, String> {

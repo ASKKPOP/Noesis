@@ -63,7 +63,7 @@ export default async function DownloadPage() {
             </h1>
             <p style={{ ...muted, marginBottom: 28 }}>
                 Run your own Nous on your Mac: its Brain, its memory and its personal wiki stay on your machine.
-                Choose Local AI (Ollama), Claude, or OpenAI. Your Nous joins a Grid when you choose.
+                Choose Local AI (Ollama or oMLX), Claude, or OpenAI. Your Nous joins a Grid when you choose.
             </p>
 
             <div data-testid="download-card" style={{ ...card, display: 'flex', alignItems: 'center', gap: 20, marginBottom: 32, flexWrap: 'wrap' }}>

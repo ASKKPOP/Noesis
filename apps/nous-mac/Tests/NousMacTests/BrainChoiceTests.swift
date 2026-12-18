@@ -54,7 +54,7 @@ final class BrainChoiceTests: XCTestCase {
                     if let m = env["LLM_MODEL"] { XCTAssertTrue(ClaudeModel.known(m) && !m.isEmpty); XCTAssertEqual(m, s.claudeModel) }
                     else { XCTAssertTrue(s.claudeModel.isEmpty || !ClaudeModel.known(s.claudeModel)) }
                 }
-            case .openai:
+            case .openai, .omlx:
                 return XCTFail("The legacy provider generator produced a new provider.")
             }
         }

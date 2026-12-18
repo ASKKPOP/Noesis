@@ -51,6 +51,12 @@
 </head>
 <body>
 <div class="wrap">
+<section><h2>17 December 2026 · Desktop oMLX model selection</h2>
+<p>Class A. The Mac app discovers chat models from the selected local server and stores the Ollama and oMLX model choices independently. The Rust Brain uses the selected oMLX model on its loopback endpoint for chat and Grid tasks. The checks include the real discovery and inference clients against independent loopback HTTP fixtures. A live model on the Mac Studio requires a separate hardware check.</p>
+<table><tr><th>Property</th><th>TLC</th><th>Lean</th><th>Generated cases</th><th>Mutation checks</th></tr>
+<tr><td>P-OMLX-01</td><td rowspan="3">2 providers, 2 models, 3 discovery requests; 18,013 generated, 3,324 distinct states per run, twice</td><td>OMLX.omlx_exact_model, two clean builds</td><td>Rust 1,000 cases × seeds 1721 and 1741; Swift 1,200 cases × seeds 70018 and 70019</td><td rowspan="3">TLC caught a stale response replacing the catalog, Lean rejected the stale-response theorem without its hypothesis, Rust rejected use of the cloud credential on the loopback route, and Swift rejected the stale discovery response.</td></tr>
+<tr><td>P-OMLX-02</td><td>OMLX.ollama_ignores_omlx_key, OMLX.preserves_other_model</td><td>Rust 1,000 and Swift 1,200 cases per seed for the same two seeds per suite</td></tr>
+<tr><td>P-OMLX-03</td><td>OMLX.stale_response_keeps_catalog, OMLX.chosen_is_listed</td><td>Swift 1,200 generated sequences × seeds 70018 and 70019</td></tr></table></section>
 <section><h2>17 December 2026 · Personal Wiki research pages</h2>
 <p>Class B. Both Brain engines recognize the Research category already used to store Genesis evidence. Saved research pages appear in both the full list and the Research filter.</p>
 <table><tr><th>Property</th><th>TLC</th><th>Lean</th><th>Generated cases</th><th>Mutation checks</th></tr>

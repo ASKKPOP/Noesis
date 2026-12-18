@@ -115,3 +115,5 @@ An OpenAI profile can use the separate Genesis reader under the same public rese
 ### Desktop inference
 
 The installed Rust Brain keeps the provider and model from its launch when joining a Grid. Its chat and Automatic paths use that router. Legacy replay fixtures still exercise historical Grid tiers. A missing Ollama model names the Desktop selection in the error.
+
+The Desktop oMLX provider lists models with `GET /v1/models` on the configured loopback server and sends inference over its Anthropic Messages-compatible API. It launches the Rust Brain with `LLM_PROVIDER=omlx`, `OMLX_HOST`, the exact `LLM_MODEL`, and optional `OMLX_API_KEY` from its separate Keychain entry. The Brain preserves the selected model for all tiers on and off the Grid. Redirects, proxy routing, and external extensions are disabled for oMLX.

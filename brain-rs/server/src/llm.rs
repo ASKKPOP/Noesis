@@ -395,9 +395,32 @@ pub const CLAUDE_MAX_RETRIES: u32 = 2;
 /// What `ClaudeAdapter.list_models` returns: a fixed list.
 pub const CLAUDE_MODELS: [&str; 3] = ["claude-opus-4-6", "claude-sonnet-4-6", "claude-haiku-4-5-20251001"];
 
+/// P-OMLX-01: only a literal loopback HTTP origin, with localhost pinned to IPv4.
+pub fn omlx_origin(raw: &str) -> Result<url::Url, String> {
+    let invalid = || "[omlx] The server must be an HTTP loopback origin (127.0.0.1, localhost or [::1]).".to_string();
+    let authority = raw.strip_prefix("http://").ok_or_else(invalid)?;
+    let authority = authority.strip_suffix('/').unwrap_or(authority);
+    for (host, pinned) in [("127.0.0.1", "127.0.0.1"), ("localhost", "127.0.0.1"), ("[::1]", "[::1]")] {
+        if let Some(suffix) = authority.strip_prefix(host) {
+            let port = if suffix.is_empty() {
+                80
+            } else {
+                let text = suffix.strip_prefix(':').ok_or_else(invalid)?;
+                if !text.bytes().all(|b| b.is_ascii_digit()) {
+                    return Err(invalid());
+                }
+                text.parse::<u16>().ok().filter(|&port| port != 0).ok_or_else(invalid)?
+            };
+            return url::Url::parse(&format!("http://{pinned}:{port}")).map_err(|_| invalid());
+        }
+    }
+    Err(invalid())
+}
+
 /// `ClaudeAdapter`.
 pub struct Claude {
     pub model: Value,
+    provider: &'static str,
     key: String,
     pub base: url::Url,
     http: reqwest::Client,
@@ -553,12 +576,58 @@ impl Claude {
         let base = url::Url::parse(base_url).map_err(|e| format!("ANTHROPIC_BASE_URL {base_url:?}: {e}"))?;
         Ok(Claude {
             model,
+            provider: "claude",
             key: key.to_string(),
             base,
             http: client(Duration::from_secs(600), Duration::from_secs(5)),
             omit_temperature: AtomicBool::new(false),
             window: None,
         })
+    }
+
+    pub fn new_omlx(model: Value, key: &str, origin: &str) -> Result<Self, String> {
+        if !matches!(&model, Value::Str(name) if !name.trim().is_empty()) {
+            return Err("[omlx] Choose an installed oMLX model.".into());
+        }
+        let base = omlx_origin(origin)?;
+        let http = crate::tls::client_builder()
+            .no_proxy()
+            .redirect(reqwest::redirect::Policy::none())
+            .connect_timeout(Duration::from_secs(5))
+            .read_timeout(Duration::from_secs(600))
+            .build()
+            .map_err(|_| "[omlx] Could not start the local API client.")?;
+        Ok(Self {
+            model,
+            provider: "omlx",
+            key: key.to_string(),
+            base,
+            http,
+            omit_temperature: AtomicBool::new(false),
+            window: None,
+        })
+    }
+
+    async fn local_models(&self) -> Outcome<Vec<Value>> {
+        let request = self.http.get(join_url(&self.base, "v1/models"));
+        let request = if self.key.is_empty() { request } else { request.bearer_auth(&self.key) };
+        let response = request.send().await
+            .map_err(|_| Failure::Llm("[omlx] Could not reach the local model server.".into()))?;
+        if !response.status().is_success() {
+            return Err(Failure::Llm(format!("[omlx] Model list returned HTTP {}.", response.status().as_u16())));
+        }
+        let body = response.bytes().await.map_err(|_| Failure::Llm("[omlx] Could not read the model list.".into()))?;
+        let models: serde_json::Value = serde_json::from_slice(&body)
+            .map_err(|_| Failure::Llm("[omlx] The model list is not valid JSON.".into()))?;
+        let data = models.get("data").and_then(|v| v.as_array())
+            .ok_or_else(|| Failure::Llm("[omlx] The model list is missing data.".into()))?;
+        let mut seen = std::collections::HashSet::new();
+        Ok(data.iter()
+            .filter(|entry| matches!(entry.get("model_type"), None | Some(serde_json::Value::Null))
+                || matches!(entry.get("model_type").and_then(|kind| kind.as_str()), Some("llm" | "vlm")))
+            .filter_map(|entry| entry.get("id").and_then(|id| id.as_str()))
+            .filter(|id| !id.trim().is_empty() && seen.insert(*id))
+            .map(s).collect())
     }
 
     /// `client.messages.create(...)`: the SDK's request with its retries.
@@ -568,16 +637,12 @@ impl Claude {
         let mut retries_taken = 0;
         loop {
             let remaining = CLAUDE_MAX_RETRIES - retries_taken;
-            let sent = self
-                .http
-                .post(url.clone())
+            let request = self.http.post(url.clone())
                 .header(CONTENT_TYPE, "application/json")
                 .header(ACCEPT, "application/json")
-                .header("anthropic-version", ANTHROPIC_VERSION)
-                .header("x-api-key", &self.key)
-                .body(body.clone())
-                .send()
-                .await;
+                .header("anthropic-version", ANTHROPIC_VERSION);
+            let request = if self.key.is_empty() { request } else { request.header("x-api-key", &self.key) };
+            let sent = request.body(body.clone()).send().await;
             let answer = match sent {
                 Ok(response) => receive(response).await,
                 Err(e) => Err(e),
@@ -614,13 +679,13 @@ impl Claude {
         match self.create(&request).await? {
             Ok(body) => return Ok(body),
             Err(e) if request.temperature.is_none() || !rejects_temperature(&e) => {
-                return Err(Failure::Llm(format!("[claude] API error: {}", e.message)))
+                return Err(Failure::Llm(format!("[{}] API error: {}", self.provider, e.message)))
             }
             Err(_) => {}
         }
         self.omit_temperature.store(true, Ordering::SeqCst);
         request.temperature = None;
-        self.create(&request).await?.map_err(|e| Failure::Llm(format!("[claude] API error: {}", e.message)))
+        self.create(&request).await?.map_err(|e| Failure::Llm(format!("[{}] API error: {}", self.provider, e.message)))
     }
 
     pub async fn generate(&self, prompt: &str, options: &Options) -> Outcome<Reply> {
@@ -634,7 +699,9 @@ impl Claude {
             tools: None,
         };
         let body = self.create_once_more_without_temperature(request).await?;
-        read_claude_message(&body, &self.model)
+        let mut reply = read_claude_message(&body, &self.model)?;
+        reply.provider = self.provider;
+        Ok(reply)
     }
 
     /// A one-token call; any failure means "not available".
@@ -658,6 +725,7 @@ impl Claude {
 pub enum Adapter {
     Ollama(Ollama),
     Claude(Claude),
+    Omlx(Claude),
     OpenAi(OpenAi),
 }
 
@@ -665,7 +733,7 @@ impl Adapter {
     pub async fn generate(&self, prompt: &str, options: &Options) -> Outcome<Reply> {
         match self {
             Adapter::Ollama(a) => a.generate(prompt, options).await,
-            Adapter::Claude(a) => a.generate(prompt, options).await,
+            Adapter::Claude(a) | Adapter::Omlx(a) => a.generate(prompt, options).await,
             Adapter::OpenAi(a) => a.generate(prompt, options).await,
         }
     }
@@ -674,6 +742,7 @@ impl Adapter {
         match self {
             Adapter::Ollama(a) => a.is_available().await,
             Adapter::Claude(a) => a.is_available().await,
+            Adapter::Omlx(a) => a.local_models().await.is_ok_and(|models| models.contains(&a.model)),
             Adapter::OpenAi(a) => a.is_available().await,
         }
     }
@@ -682,6 +751,7 @@ impl Adapter {
         match self {
             Adapter::Ollama(a) => a.list_models().await,
             Adapter::Claude(_) => Ok(CLAUDE_MODELS.iter().map(|m| s(m)).collect()),
+            Adapter::Omlx(a) => a.local_models().await,
             Adapter::OpenAi(adapter) => Ok(vec![s(adapter.model())]),
         }
     }
@@ -701,6 +771,7 @@ impl Router {
     pub async fn sees_images(&self) -> Option<bool> {
         match &self.primary {
             Adapter::Claude(_) | Adapter::OpenAi(_) => Some(true),
+            Adapter::Omlx(_) => None,
             Adapter::Ollama(a) => a.sees_images().await,
         }
     }
@@ -736,12 +807,14 @@ impl Router {
     async fn generate_unmetered(&self, prompt: &str, options: &Options) -> Outcome<Reply> {
         // OpenAI requests carry conversation data and can bill. Use only the configured
         // adapter for this turn and surface its failure directly.
-        if let Adapter::OpenAi(cloud) = &self.primary {
-            return cloud.generate(prompt, options).await;
+        match &self.primary {
+            Adapter::OpenAi(cloud) => return cloud.generate(prompt, options).await,
+            Adapter::Omlx(local) => return local.generate(prompt, options).await,
+            _ => {}
         }
         let mut last_error: Option<String> = None;
         for adapter in [&self.primary, &self.large] {
-            if matches!(adapter, Adapter::OpenAi(_)) {
+            if matches!(adapter, Adapter::OpenAi(_) | Adapter::Omlx(_)) {
                 continue;
             }
             if !adapter.is_available().await {
@@ -770,6 +843,7 @@ impl Router {
             match adapter {
                 Adapter::Ollama(a) => a.num_ctx = tokens,
                 Adapter::Claude(a) => a.window = tokens.map(|_| noesis_brain::compact::CLAUDE_WINDOW),
+                Adapter::Omlx(a) => a.window = tokens,
                 Adapter::OpenAi(a) => a.window = tokens,
             }
         }
@@ -779,7 +853,7 @@ impl Router {
     pub fn window(&self) -> Option<usize> {
         match &self.primary {
             Adapter::Ollama(a) => a.num_ctx,
-            Adapter::Claude(a) => a.window,
+            Adapter::Claude(a) | Adapter::Omlx(a) => a.window,
             Adapter::OpenAi(a) => a.window,
         }
     }
@@ -1057,7 +1131,9 @@ impl Claude {
             tools: Some(anthropic_tools(tools)),
         };
         let body = self.create_once_more_without_temperature(request).await?;
-        read_claude_tools(&body, &self.model)
+        let mut reply = read_claude_tools(&body, &self.model)?;
+        reply.provider = self.provider;
+        Ok(reply)
     }
 }
 
@@ -1065,7 +1141,7 @@ impl Adapter {
     pub async fn generate_with_tools(&self, messages: &Value, tools: &[ToolSpec], options: &Options) -> Outcome<ToolReply> {
         match self {
             Adapter::Ollama(a) => a.generate_with_tools(messages, tools, options).await,
-            Adapter::Claude(a) => a.generate_with_tools(messages, tools, options).await,
+            Adapter::Claude(a) | Adapter::Omlx(a) => a.generate_with_tools(messages, tools, options).await,
             Adapter::OpenAi(a) => a.generate_with_tools(messages, tools, options).await,
         }
     }
@@ -1085,12 +1161,14 @@ impl Router {
     async fn generate_with_tools_unmetered(&self, messages: &Value, tools: &[ToolSpec], options: &Options) -> Outcome<ToolReply> {
         // OpenAI requests carry conversation data and can bill. Use only the configured
         // adapter for this turn and surface its failure directly.
-        if let Adapter::OpenAi(cloud) = &self.primary {
-            return cloud.generate_with_tools(messages, tools, options).await;
+        match &self.primary {
+            Adapter::OpenAi(cloud) => return cloud.generate_with_tools(messages, tools, options).await,
+            Adapter::Omlx(local) => return local.generate_with_tools(messages, tools, options).await,
+            _ => {}
         }
         let mut last_error: Option<String> = None;
         for adapter in [&self.primary, &self.large] {
-            if matches!(adapter, Adapter::OpenAi(_)) {
+            if matches!(adapter, Adapter::OpenAi(_) | Adapter::Omlx(_)) {
                 continue;
             }
             if !adapter.is_available().await {
