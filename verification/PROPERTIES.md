@@ -7,6 +7,9 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
 
 | ID | Property | TLA+ | Lean | Property test |
 |----|----------|------|------|---------------|
+| P-GOALACK-03 | The independent Rust ballot reveal executor validates every proposal identifier as one safe path segment before reservation or authenticated transport. | verification/tla/WaveH1BrainLoreStoreBounds.tla | verification/lean/Verification/WaveH1BrainSecurity.lean | brain-rs/server/src/reveal/tests.rs |
+| P-GOALACK-01 | A ballot reveal is acknowledged only by an HTTP 2xx success or a 409 with the exact single-field already_revealed object. | verification/tla/GoalBallotAck.tla | verification/lean/Verification/GoalBallotAck.lean | brain-rs/server/src/reveal/tests.rs |
+| P-GOALACK-02 | A refused response cannot remove the held ballot or disclose a raw response body in a refusal log; an accepted response still requires the exact reservation. | verification/tla/GoalBallotAck.tla | verification/lean/Verification/GoalBallotAck.lean | brain-rs/server/src/reveal/tests.rs |
 | P-GOALREVEAL-01 | The independent ballot reveal scheduler reserves only a freshly observed reveal-phase proposal with the exact current saved ballot, once per in-flight proposal. | verification/tla/GoalBallotReveal.tla | verification/lean/Verification/GoalBallotReveal.lean | brain-rs/server/src/reveal/tests.rs |
 | P-GOALREVEAL-02 | Late acknowledgment or absence cannot erase a replacement ballot, and an old cleanup cannot release another reservation. | verification/tla/GoalBallotReveal.tla | verification/lean/Verification/GoalBallotReveal.lean | brain-rs/server/src/reveal/tests.rs |
 | P-GOALWORKPRIV-01 | Configured joined Work evidence requests retain the public instructions and card/evidence context while excluding private Telos, intent and home context. | verification/tla/GoalWorkPrivacy.tla | verification/lean/Verification/GoalWorkPrivacy.lean | brain-rs/server/tests/grid_work_parity.rs |

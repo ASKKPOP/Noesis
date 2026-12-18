@@ -78,6 +78,7 @@ impl Ballots {
     // The reservation is the local authorization point. Network I/O follows without holding
     // the Ballots lock. The Grid still verifies the actual proposal phase and commitment.
     fn reserve_reveal(&mut self, proposal_id: &str, ballot: &Ballot, phase: Option<&Value>) -> Option<RevealReservation> {
+        let encoded_proposal = encode_reveal_proposal(proposal_id)?;
         if !matches!(phase, Some(Value::Str(s)) if s == "reveal")
             || self.in_flight.contains_key(proposal_id)
             || !self.matches_held(proposal_id, ballot)
@@ -92,7 +93,7 @@ impl Ballots {
 
         let token = Arc::new(());
         self.in_flight.insert(proposal_id.to_string(), token.clone());
-        Some(RevealReservation { proposal_id: proposal_id.to_string(), ballot: ballot.clone(), token })
+        Some(RevealReservation { proposal_id: proposal_id.to_string(), encoded_proposal, ballot: ballot.clone(), token })
     }
 
     fn owns_reservation(&self, reservation: &RevealReservation) -> bool {
@@ -106,7 +107,7 @@ impl Ballots {
     }
 
     // P-GOALREVEAL-02: older acknowledgements must not remove a replacement ballot.
-    fn acknowledge_reveal(&mut self, reservation: &RevealReservation) -> bool {
+    fn acknowledge_reveal(&mut self, reservation: &RevealReservation, _ack: RevealAck) -> bool {
         if !self.owns_reservation(reservation) || !self.matches_held(&reservation.proposal_id, &reservation.ballot) {
             return false;
         }
@@ -141,6 +142,7 @@ impl Ballots {
 /// Constructed only by Ballots::reserve_reveal after the current-state and disk checks.
 struct RevealReservation {
     proposal_id: String,
+    encoded_proposal: String,
     ballot: Ballot,
     token: Arc<()>,
 }
@@ -156,8 +158,8 @@ impl<'a> RevealJob<'a> {
         Some(Self { brain, reservation })
     }
 
-    fn acknowledge(&self) -> bool {
-        self.brain.lock_ballots().acknowledge_reveal(&self.reservation)
+    fn acknowledge(&self, ack: RevealAck) -> bool {
+        self.brain.lock_ballots().acknowledge_reveal(&self.reservation, ack)
     }
 }
 
@@ -211,6 +213,43 @@ fn load(path: &Path) -> Vec<(String, Ballot)> {
     held
 }
 
+/// Match the Python Brain's _encode_path_segment for proposal ids. Percent encoding
+/// is not sufficient for unsafe delimiters because a server or proxy can normalize them.
+fn encode_reveal_proposal(proposal_id: &str) -> Option<String> {
+    if proposal_id.is_empty()
+        || matches!(proposal_id, "." | "..")
+        || proposal_id.chars().any(|c| c <= '\u{1f}' || c == '\u{7f}' || c.is_whitespace())
+        || proposal_id.contains(['/', '\\', '?', '#', '%'])
+    {
+        return None;
+    }
+    // Python quote(..., safe=":") leaves a colon unescaped.
+    Some(quote(proposal_id).replace("%3A", ":"))
+}
+
+/// P-GOALACK-01. Only a decoded acknowledgment can authorize forgetting this reveal.
+struct RevealAck;
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RevealError {
+    error: String,
+}
+
+fn decode_reveal_ack(status: i64, body: &str) -> Option<RevealAck> {
+    if (200..300).contains(&status) {
+        return Some(RevealAck);
+    }
+    // serde derives a struct visitor for both maps and sequences. Require a JSON object
+    // explicitly, with JSON whitespace only, before decoding the exact one-field envelope.
+    if status != 409 || !body.trim_start_matches([' ', '\n', '\r', '\t']).starts_with('{') {
+        return None;
+    }
+    serde_json::from_str::<RevealError>(body).ok()
+        .filter(|error| error.error == "already_revealed")
+        .map(|_| RevealAck)
+}
+
 impl GridLink {
     /// `fetch_proposal_list`: nothing when it could not be read, so that "no such proposal" and
     /// "no answer" do not look alike.
@@ -222,22 +261,23 @@ impl GridLink {
         }
     }
 
-    /// Preserve the legacy acknowledgement rule (2xx or 409). Distinguishing a
-    /// duplicate reveal from other 409 reasons is a separate protocol prerequisite.
-    async fn reveal_ballot(&self, job: &RevealJob<'_>) -> bool {
-        let RevealReservation { proposal_id, ballot, .. } = &job.reservation;
+    /// Only accepted reveals and exact duplicate-reveal responses acknowledge the ballot.
+    async fn reveal_ballot(&self, job: &RevealJob<'_>) -> Option<RevealAck> {
+        let RevealReservation { encoded_proposal, ballot, .. } = &job.reservation;
         let body = vec![("choice".to_string(), Value::Str(ballot.choice.clone())), ("nonce".to_string(), Value::Str(ballot.nonce.clone()))];
-        let path = format!("{PROPOSALS}/{}/ballots/reveal", quote(proposal_id));
+        let path = format!("{PROPOSALS}/{encoded_proposal}/ballots/reveal");
         let request = Request { method: "POST".into(), path, query: Vec::new(), body: Some(Value::Object(body)) };
         match GridCaller::call(&self.caller(), request).await {
-            Ok((status, _)) if (200..300).contains(&status) || status == 409 => true,
-            Ok((status, _)) => {
-                eprintln!("[Brain] reveal on {proposal_id} non-2xx: status={status}");
-                false
+            Ok((status, body)) => {
+                let ack = decode_reveal_ack(status, &body);
+                if ack.is_none() {
+                    eprintln!("[Brain] reveal not acknowledged: status={status}");
+                }
+                ack
             }
-            Err(e) => {
-                eprintln!("[Brain] reveal on {proposal_id} error: {e}");
-                false
+            Err(_) => {
+                eprintln!("[Brain] reveal request failed");
+                None
             }
         }
     }
@@ -270,8 +310,12 @@ impl Brain {
                     // P-GOALREVEAL-01: only the exact, still-held, persisted ballot for this
                     // freshly observed reveal phase can produce a request.
                     let Some(job) = RevealJob::reserve(self, &proposal_id, &ballot, phase.as_ref()) else { continue };
-                    if link.reveal_ballot(&job).await && job.acknowledge() {
-                        self.remember(&format!("Revealed my ballot on proposal {proposal_id}"), tick);
+                    // P-GOALACK-02: a response cannot remove the reserved ballot without
+                    // a decoded acknowledgment of acceptance or an already-revealed result.
+                    if let Some(ack) = link.reveal_ballot(&job).await {
+                        if job.acknowledge(ack) {
+                            self.remember(&format!("Revealed my ballot on proposal {proposal_id}"), tick);
+                        }
                     }
                 }
             }

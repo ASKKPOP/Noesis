@@ -51,6 +51,12 @@
 </head>
 <body>
 <div class="wrap">
+<section><h2>18 December 2026 · Stage 0 ballot protocol guard</h2>
+<p>Class A. Python and Rust acknowledge a reveal only after HTTP 2xx or the exact already_revealed 409 object. Frozen and malformed responses preserve the ballot. Rust rejects unsafe proposal path segments before reservation and transport.</p>
+<table><tr><th>Property</th><th>TLA+</th><th>Lean</th><th>Generated tests</th><th>Mutation</th></tr>
+<tr><td>P-GOALACK-01/02</td><td>7,956 distinct states × 2. 13 representative/boundary statuses, four response shapes, five field labels, three ballot identities, stale owner bit.</td><td>exact_ack, refusal_preserves, stale_response_preserves, exact_response_removes, twice</td><td>Python 100,000 responses across ten seeds. Rust 10,000 per property × 10 seeds. Existing HTTP integration and parity twice.</td><td>Broad 409, extra fields, arrays, stale cleanup and raw log mutants caught.</td></tr>
+<tr><td>P-GOALACK-03</td><td>67,424 distinct states × 2 in existing WaveH1 model.</td><td>wire_seg_safe_iff, twice</td><td>10,000 × 10 plus direct Python segment comparison and two parity passes.</td><td>Missing delimiter guard caught in code, TLA+ dispatch and Lean predicate.</td></tr></table>
+<p>The Grid duplicate code relates to proposal and voter finality. The local exact reservation prevents deleting a distinct replacement. The independent commitment executor remains pending.</p></section>
 <section><h2>18 December 2026 · Stage 0 executor preflight fixes</h2>
 <p>Class A. Configured Work evidence inference excludes private Telos, intent and home context. An exact saved ballot reservation protects independent reveals against stale responses and concurrent replacement. No Stage 0 activation.</p>
 <table><tr><th>Properties</th><th>TLA+</th><th>Lean</th><th>Generated tests</th><th>Mutation</th></tr>

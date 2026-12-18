@@ -271,7 +271,7 @@ structure SegFlags where
 def validPathSegment (f : SegFlags) : Bool :=
   f.nonEmpty && !f.hasCtrlOrSpace && !f.hasDelimiter && !f.hasDotTraversal
 
--- P-WIREURL-01
+-- P-WIREURL-01, P-GOALACK-03
 theorem wire_seg_safe_iff (f : SegFlags) :
     validPathSegment f = true ↔
       f.nonEmpty = true ∧ f.hasCtrlOrSpace = false ∧

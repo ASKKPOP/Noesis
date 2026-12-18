@@ -403,7 +403,7 @@ InvLoreRoundTrip ==
 InvAauFetcherRequired ==
     aauDispatched => (aauInputValid /\ aauFetcherAllowed)
 
-\* P-WIREURL-01
+\* P-WIREURL-01, P-GOALACK-03 (same safe-segment dispatch condition)
 InvWireUrlAndSegSafe ==
     wireDispatched => (wireUrlClean /\ wireSegSafe /\ wireBaseScheme = "https")
 

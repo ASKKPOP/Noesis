@@ -28,9 +28,10 @@ use serde_json::{json, Value as J};
 
 const DID: &str = "did:noesis:nous:kai";
 const PROPOSALS: &str = "/api/v1/governance/proposals";
-/// Proposal ids: plain, and ones a path or a JSON file could get wrong. Not `.` or `..`: the URL
-/// libraries of both Brains collapse such a segment, and the Grid's ids are UUIDs.
-const IDS: [&str; 4] = ["p1", "a b/c?d=1&e#%2F", "별 \"q\" \\ \n", "...%2E"];
+/// Two valid route segments, including Unicode and a colon, and two unsafe ids that must stay
+/// in the local ballot store while listed as reveal without reaching the authenticated endpoint.
+const IDS: [&str; 4] = ["p1", "별:proposal", "a b/c?d=1&e#%2F", "...%2E"];
+const SAFE_IDS: usize = 2;
 
 fn runner(name: &str) -> TestRunner {
     let seed: u64 = std::env::var("PBT_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or_else(|| {
@@ -49,7 +50,7 @@ struct World {
     /// What the proposals read answers.
     listed: (u16, String),
     /// What a reveal of each proposal answers.
-    answer: [u16; 4],
+    answer: [(u16, String, bool); 4],
     reads: u32,
     /// The reveals received: the raw path and the body.
     posts: Vec<(String, J)>,
@@ -69,9 +70,10 @@ async fn serve(State(world): State<Arc<Mutex<World>>>, request: Request) -> Resp
         }
         ("POST", p) if p.starts_with(PROPOSALS) => {
             w.unsigned += u32::from(!signed);
-            let status = (0..IDS.len()).find(|i| p == raw_path(IDS[*i])).map_or(599, |i| w.answer[i]);
+            let (status, reply, _) = (0..IDS.len()).find(|i| p == raw_path(IDS[*i]))
+                .map_or((599, "{}".to_string(), false), |i| w.answer[i].clone());
             w.posts.push((p.to_string(), serde_json::from_slice(&body).unwrap_or(J::Null)));
-            (status, "{}".into())
+            (status, reply)
         }
         _ => (404, "{}".into()),
     };
@@ -80,11 +82,11 @@ async fn serve(State(world): State<Arc<Mutex<World>>>, request: Request) -> Resp
     response
 }
 
-/// Every byte outside `A-Za-z0-9_.-~` as `%XX`, as `urllib.parse.quote(id, safe="")`.
+/// Python validates the segment first, then percent-encodes with colon allowed.
 fn raw_path(id: &str) -> String {
     let quoted: String = id
         .bytes()
-        .map(|b| if b.is_ascii_alphanumeric() || b"_.-~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") })
+        .map(|b| if b.is_ascii_alphanumeric() || b"_.-~:".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") })
         .collect();
     format!("{PROPOSALS}/{quoted}/ballots/reveal")
 }
@@ -101,14 +103,21 @@ enum Listed {
 enum Op {
     /// The clock moves on this many ticks; the Grid lists these and answers reveals so. `broken`
     /// is a list that cannot be read.
-    Tick { by: i64, listed: [Listed; 4], answer: [u16; 4], broken: Option<u8> },
+    Tick { by: i64, listed: [Listed; 4], answer: [(u16, String, bool); 4], broken: Option<u8> },
     GridRestart,
     BrainRestart,
 }
 
 fn ops() -> impl Strategy<Value = Vec<Op>> {
     let listed = prop::sample::select(vec![Listed::Absent, Listed::Open, Listed::Reveal, Listed::Reveal, Listed::Tallied]);
-    let answer = prop::sample::select(vec![200u16, 201, 204, 409, 302, 400, 404, 500]);
+    let answer = prop::sample::select(vec![
+        (200u16, "{}", true), (201, "{}", true), (204, "", true),
+        (409, r#"{"error":"already_revealed"}"#, true),
+        (409, r#"{"error":"civic_did_frozen"}"#, false), (409, "{}", false),
+        (409, "not JSON", false),
+        (409, r#"{"error":"already_revealed","error":"already_revealed"}"#, false),
+        (302, "{}", false), (400, "{}", false), (404, "{}", false), (500, "{}", false),
+    ]).prop_map(|(status, body, accepted)| (status, body.to_string(), accepted));
     let tick = (
         prop::sample::select(vec![1i64, 9, 10, 10, 25]),
         prop::array::uniform4(listed),
@@ -160,6 +169,9 @@ fn saved(dir: &Path) -> BTreeMap<String, (String, String)> {
 struct Seen {
     revealed: u32,
     refused: u32,
+    duplicate_ack: u32,
+    other_conflict: u32,
+    unsafe_ids: u32,
     gone: u32,
     unreadable: u32,
     not_due: u32,
@@ -229,7 +241,7 @@ fn p_vote_05_a_ballot_is_revealed_as_saved_and_kept_until_the_grid_has_it() {
                                     Some(2) => (200, "{\"proposals\": null}".into()),
                                     Some(_) => (200, "[]".into()),
                                 };
-                                w.answer = answer;
+                                w.answer = answer.clone();
                                 w.posts.clear();
                                 w.reads
                             };
@@ -244,15 +256,22 @@ fn p_vote_05_a_ballot_is_revealed_as_saved_and_kept_until_the_grid_has_it() {
                                 } else {
                                     for i in 0..IDS.len() {
                                         let Some((choice, nonce)) = expect.get(IDS[i]).cloned() else { continue };
-                                        let taken = (200..300).contains(&answer[i]) || answer[i] == 409;
+                                        let taken = answer[i].2;
                                         match listed[i] {
                                             Listed::Absent => {
                                                 seen.gone += 1;
                                                 expect.remove(IDS[i]);
                                                 written = true;
                                             }
+                                            Listed::Reveal if i >= SAFE_IDS => {
+                                                seen.unsafe_ids += 1;
+                                            }
                                             Listed::Reveal => {
                                                 want_posts.push((raw_path(IDS[i]), json!({"choice": choice, "nonce": nonce})));
+                                                if answer[i].0 == 409 {
+                                                    if taken { seen.duplicate_ack += 1; }
+                                                    else { seen.other_conflict += 1; }
+                                                }
                                                 if taken {
                                                     seen.revealed += 1;
                                                     expect.remove(IDS[i]);
@@ -302,6 +321,9 @@ fn p_vote_05_a_ballot_is_revealed_as_saved_and_kept_until_the_grid_has_it() {
             let mut n = total.lock().unwrap();
             n.revealed += seen.revealed;
             n.refused += seen.refused;
+            n.duplicate_ack += seen.duplicate_ack;
+            n.other_conflict += seen.other_conflict;
+            n.unsafe_ids += seen.unsafe_ids;
             n.gone += seen.gone;
             n.unreadable += seen.unreadable;
             n.not_due += seen.not_due;
@@ -312,5 +334,6 @@ fn p_vote_05_a_ballot_is_revealed_as_saved_and_kept_until_the_grid_has_it() {
         .unwrap();
     let n = total.lock().unwrap();
     eprintln!("{n:?}");
+    assert!(n.duplicate_ack > 0 && n.other_conflict > 0 && n.unsafe_ids > 0);
     assert!(n.revealed > 0 && n.refused > 0 && n.gone > 0 && n.unreadable > 0 && n.not_due > 0 && n.grid_restarts > 0 && n.brain_restarts > 0);
 }
