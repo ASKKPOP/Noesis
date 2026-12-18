@@ -258,9 +258,19 @@ final class AppModel: ObservableObject {
     }
 
     var localModelServer: LocalModels.Server? { settings.localModelServer(keyRevision: omlxKeyRevision) }
-    var localModelSettingsPending: Bool {
-        brain.isRunning && (brain.runningRecord?.inference != settings.configuredInference ||
-                            runningLocalModelServer != localModelServer)
+    var chatInferenceReady: Bool {
+        brain.isRunning && BrainInference.matches(running: brain.runningRecord?.inference,
+                                                 selected: settings.configuredInference,
+                                                 runningServer: runningLocalModelServer,
+                                                 selectedServer: localModelServer)
+    }
+
+    var localModelSettingsPending: Bool { brain.isRunning && !chatInferenceReady }
+
+    var chatInferenceProblem: String {
+        localModelSettingsPending
+            ? "Restart the Brain to use your selected model: \(settings.configuredInference.label)."
+            : "Start or restart the Brain to confirm its model before sending."
     }
 
     var api: BrainAPI { BrainAPI(port: settings.httpPort, secret: secret) }
@@ -591,7 +601,7 @@ final class AppModel: ObservableObject {
     }
 
     func chooseAnswer(_ choice: String, from message: UUID) {
-        guard let latest = messages.last, latest.role == .nous else { return }
+        guard chatInferenceReady, let latest = messages.last, latest.role == .nous else { return }
         let offered = latest.legacyChoices ?? ChatVisual.parse(latest.text).visual?.discussionChoices ?? []
         if let answer = ChatVisual.selectedAnswer(choice, from: message, latest: latest.id, waiting: waitingForReply, offered: offered) {
             send(answer)
@@ -604,8 +614,8 @@ final class AppModel: ObservableObject {
         if text.isEmpty, !attached.isEmpty { text = ChatImages.wordless(attached.count) }
         let images = attached.map(\.jpeg)
         guard !text.isEmpty, !waitingForReply else { return }
-        guard let record = brain.runningRecord, record.inference != nil else {
-            messages.append(ChatMessage(role: .problem, text: "Start or restart the Brain to confirm its model before sending."))
+        guard chatInferenceReady, let record = brain.runningRecord else {
+            messages.append(ChatMessage(role: .problem, text: chatInferenceProblem))
             return
         }
         // What the Nous is shown of the conversation so far (the Brain keeps the most recent part).
@@ -624,6 +634,9 @@ final class AppModel: ObservableObject {
         Task {
             let turn = TurnState()
             do {
+                guard chatInferenceReady, brain.runningRecord == record else {
+                    throw BrainAPIError(message: chatInferenceProblem)
+                }
                 let streamed = try await api.chatStream(text, history: history, images: images) { [weak self] event in
                     guard let self else { return }
                     self.liveSteps = LiveTurn.apply(self.liveSteps, event)
@@ -647,6 +660,9 @@ final class AppModel: ObservableObject {
                     }
                 }
                 if !streamed {  // an older Brain: no stream, ask the plain way
+                    guard chatInferenceReady, brain.runningRecord == record else {
+                        throw BrainAPIError(message: chatInferenceProblem)
+                    }
                     let reply = try await api.chat(text, history: history, images: images)
                     turn.answered = true
                     messages.append(ChatMessage(role: .nous, text: reply.text.isEmpty ? "(no reply)" : reply.text,

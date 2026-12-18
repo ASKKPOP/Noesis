@@ -100,7 +100,7 @@ struct AppSettings: Codable, Equatable {
         switch brainProvider {
         case .ollama: modelID = model.isEmpty ? nil : model
         case .omlx: modelID = omlxModel.isEmpty ? nil : omlxModel
-        case .claude: modelID = claudeModel.isEmpty ? nil : claudeModel
+        case .claude: modelID = !claudeModel.isEmpty && ClaudeModel.known(claudeModel) ? claudeModel : nil
         case .openai: modelID = openAIModel.rawValue
         }
         return BrainInference(provider: brainProvider, model: modelID)

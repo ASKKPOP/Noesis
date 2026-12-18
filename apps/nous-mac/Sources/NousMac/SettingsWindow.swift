@@ -117,7 +117,8 @@ private struct SettingsRowView: View {
             }
         case .account:
             if case .signedIn = account.state {
-                line(detail: "Signed in as \(app.settings.accountEmail).") {
+                let detail = app.settings.accountEmail.isEmpty ? "Signed in." : "Signed in as \(app.settings.accountEmail)."
+                line(detail: detail) {
                     Button("Sign Out") {
                         Task {
                             if let grid = app.settings.grid { await account.signOut(email: app.settings.accountEmail, grid: grid) }
@@ -134,6 +135,8 @@ private struct SettingsRowView: View {
                     }
                 }
             }
+        case .wallet:
+            line(below: true) { WalletConnection() }
         case .joinGrid:
             line(detail: app.settings.joinGrid ? row.detail : "Off: this Nous runs on its own and reaches no Grid. Your account works either way.") {
                 Toggle("", isOn: $app.settings.joinGrid).labelsHidden().toggleStyle(.switch)
@@ -178,6 +181,21 @@ private struct SettingsRowView: View {
                     ForEach(BrainProvider.allCases) { Text($0.label).tag($0) }
                 }
                 .labelsHidden().fixedSize()
+            } extra: {
+                if app.localModelSettingsPending {
+                    HStack {
+                        Text(app.chatInferenceProblem).font(.caption).foregroundStyle(coral)
+                        Spacer()
+                        Button("Restart Brain…") {
+                            app.pane = .chat
+                            app.detail = nil
+                            app.requestProcess(.restart)
+                            openWindow(id: "main")
+                            NSApp.activate(ignoringOtherApps: true)
+                        }
+                        .disabled(app.waitingForReply || app.executingProcess != nil || app.consent.pending != nil)
+                    }
+                }
             }
         case .claudeModel:
             line {

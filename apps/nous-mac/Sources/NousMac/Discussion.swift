@@ -100,7 +100,9 @@ struct DiscussionView: View {
                 Spacer()
                 Button("Done") { dismiss() }.disabled(applying).keyboardShortcut(.cancelAction)
             }
-            if let inference = brain.runningRecord?.inference {
+            if app.localModelSettingsPending {
+                Label(app.chatInferenceProblem, systemImage: "cpu").foregroundStyle(coral)
+            } else if let inference = brain.runningRecord?.inference {
                 Text("\(inference.provider.label) receives this conversation and screen guidance. Don’t share secrets. Closing clears this chat from the app.")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             } else {
@@ -136,7 +138,7 @@ struct DiscussionView: View {
                     question = "Prepare the change we discussed for me to review and apply. If it is unclear, ask what to change."
                     send()
                 }
-                .disabled(!question.isEmpty || brain.runningRecord?.inference == nil)
+                .disabled(!question.isEmpty || !app.chatInferenceReady)
             }
             if applying { ProgressView("Creating pages…") }
             if let result { Text(result).foregroundStyle(.secondary).lineLimit(3).textSelection(.enabled) }
@@ -191,7 +193,7 @@ struct DiscussionView: View {
     private var composer: some View {
         let text = question.trimmingCharacters(in: .whitespacesAndNewlines)
         let tooLong = ChatContext.length(text) > ChatContext.textMax
-        let disabled = applying || brain.runningRecord?.inference == nil || chat.waiting || text.isEmpty || tooLong
+        let disabled = applying || !app.chatInferenceReady || chat.waiting || text.isEmpty || tooLong
         return VStack(alignment: .leading) {
             if tooLong { Text("Limit your message to 4,000 characters.").foregroundStyle(coral) }
             HStack(alignment: .bottom) {
@@ -205,6 +207,7 @@ struct DiscussionView: View {
     }
 
     private func send() {
+        guard app.chatInferenceReady else { return }
         if chat.begin(question) != nil { question = ""; result = nil }
     }
 
@@ -248,7 +251,12 @@ struct DiscussionView: View {
     }
 
     private func answer() async {
-        guard !Task.isCancelled, let turn = chat.pending, let record = brain.runningRecord, record.inference != nil else { return }
+        guard !Task.isCancelled, let turn = chat.pending else { return }
+        guard app.chatInferenceReady, let record = brain.runningRecord else {
+            chat.finish(turn.id, .failure(BrainAPIError(message: app.chatInferenceProblem)))
+            question = turn.text
+            return
+        }
         let api = BrainAPI(port: record.port, secret: app.secret)
         let history = chat.history(context: context, drafting: onProposal != nil, summary: workSummary, includeWork: includeWork, topic: topic)
         do {

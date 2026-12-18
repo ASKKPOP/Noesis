@@ -411,10 +411,10 @@ struct DashboardPane: View {
         Card(title: "Thinks with") {
             Text(modelLabel).font(.title3.weight(.medium))
             if let inference {
-                if let notice = inference.dataNotice {
+                if app.localModelSettingsPending {
+                    Text(app.chatInferenceProblem).font(.callout).foregroundStyle(coral)
+                } else if let notice = inference.dataNotice {
                     Text(notice).font(.callout).foregroundStyle(.secondary)
-                } else if app.localModelSettingsPending {
-                    Text("Restart the Brain to use the configured local model server.").font(.callout).foregroundStyle(coral)
                 } else if let models {
                     if models.contains(where: { $0.name == inference.label }) {
                         Text("Installed on this Mac. Runs locally.").font(.callout).foregroundStyle(.secondary)
