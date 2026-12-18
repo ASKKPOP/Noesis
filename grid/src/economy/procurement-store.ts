@@ -486,6 +486,20 @@ export class ProcurementStore {
         if (res.affectedRows !== 1) throw new Error('contract_not_active');
     }
 
+    /** P-GOALBUILD-01/02: only the first accepted design, held by the same winner, may
+     *  advance. A replacement, return or concurrent build invalidates this conditional update. */
+    async markFirstDesignBuilt(p: { gridName: string; contractId: string; builderDid: string; expectedDesignSha256: string; currentTick: number; nowS: number }): Promise<boolean> {
+        if (!/^[0-9a-f]{64}$/.test(p.expectedDesignSha256)) return false;
+        const [res] = await this.pool.query<ResultSetHeader>(
+            `UPDATE procurement_contracts c JOIN procurement_notices n ON n.notice_id = c.notice_id AND n.grid_name = BINARY c.grid_name
+             SET c.status = 'built', c.built_at_s = ?, c.updated_at = ?
+             WHERE c.contract_id = BINARY ? AND c.grid_name = BINARY ? AND c.winner_did = BINARY ? AND c.status = 'active'
+               AND n.parcel_id IS NOT NULL AND c.design_sha256 = BINARY ? AND c.returned_count = 0`,
+            [p.nowS, p.currentTick, p.contractId, p.gridName, p.builderDid, p.expectedDesignSha256],
+        );
+        return res.affectedRows === 1;
+    }
+
     /**
      * The Grid Builder Crew's verdict on a built job — every built job is inspected (operator
      * 2026-12-01: "working time must be pay, but always inspection, when doesn't pass inspection

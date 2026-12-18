@@ -148,6 +148,12 @@ export function makeProcurementDb(): ProcurementDb {
             if (!c || c.grid_name !== p[5] || c.winner_did !== p[6] || c.status !== 'active') return done(0);
             c.design_json = p[0]; c.design_sha256 = p[1]; c.design_at_s = p[2]; c.updated_at = p[3]; return done(1);
         }
+        if (q === "UPDATE procurement_contracts c JOIN procurement_notices n ON n.notice_id = c.notice_id AND n.grid_name = BINARY c.grid_name SET c.status = 'built', c.built_at_s = ?, c.updated_at = ? WHERE c.contract_id = BINARY ? AND c.grid_name = BINARY ? AND c.winner_did = BINARY ? AND c.status = 'active' AND n.parcel_id IS NOT NULL AND c.design_sha256 = BINARY ? AND c.returned_count = 0") {
+            const c = contracts.get(String(p[2]));
+            const n = c && notices.get(String(c.notice_id));
+            if (!c || !n || n.grid_name !== c.grid_name || n.parcel_id == null || c.grid_name !== p[3] || c.winner_did !== p[4] || c.status !== 'active' || c.design_sha256 !== p[5] || c.returned_count !== 0) return done(0);
+            c.status = 'built'; c.built_at_s = p[0]; c.updated_at = p[1]; return done(1);
+        }
         if (q.startsWith("UPDATE procurement_contracts SET status = 'built', built_at_s = ?")) {
             const c = contracts.get(String(p[2]));
             if (!c || c.grid_name !== p[3] || c.winner_did !== p[4] || c.status !== 'active') return done(0);
