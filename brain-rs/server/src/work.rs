@@ -366,6 +366,36 @@ impl Brain {
                 if verify::review(self,link,card,tick,revision).await.is_some() {return true}
                 continue;
             }
+            if let (WorkMode::ConfiguredAutomatic(revision), Step::Deploy) = (mode, step) {
+                // The dedicated receipt rereads this exact card version and verifies the
+                // assigned builder, recorded evidence and current owner authorization.
+                let Some(Value::Int(version)) = work::card_version(card) else { continue };
+                let outcome = deploy_receipt::record_card_receipt(self, link, work_id, version, revision).await;
+                use deploy_receipt::ReceiptOutcome;
+                let dispatched = outcome != ReceiptOutcome::Refused;
+                if dispatched {
+                    // Unacknowledged writes may have committed on the Grid, so count
+                    // them toward this cycle's write budget as well.
+                    applied += 1;
+                    attempted = true;
+                }
+                let mut mind = self.lock_mind();
+                if mind.work_waits.epoch == epoch {
+                    if outcome == ReceiptOutcome::Recorded {
+                        mind.work_waits.until.remove(work_id);
+                        mind.work_waits.follow_up = true;
+                    } else {
+                        // The next attempt must read a new list and signed card detail;
+                        // never retry a possibly committed write from this snapshot.
+                        mind.work_waits.until.insert(work_id.clone(), tick.saturating_add(RETRY_AFTER));
+                    }
+                }
+                drop(mind);
+                if outcome == ReceiptOutcome::Recorded {
+                    self.remember(&format!("Grid confirmed Work Card receipt {work_id} at version {}.", version + 1), tick);
+                }
+                continue;
+            }
             let grid_work = matches!(step, Step::Build | Step::Test);
             if matches!(mode, WorkMode::ConfiguredAutomatic(_)) && !grid_work {
                 continue;

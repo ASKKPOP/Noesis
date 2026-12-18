@@ -296,3 +296,5 @@ import Verification.GoalDeployReceipt
 import Verification.GoalGapPrivacy
 import Verification.GoalProposalList
 import Verification.GoalProcurementBuilt
+
+import Verification.GoalDeployCall

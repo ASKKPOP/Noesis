@@ -1,5 +1,5 @@
 //! The verified Work's card-resident deployment receipt. This is an independent,
-//! callable executor; the scheduler does not invoke it. There is no model, private
+//! callable executor used by configured automatic Work. There is no model, private
 //! memory access, external deployment, or notice publication in this path.
 
 use super::{is_work_id, joined_caller, WorkMode};
