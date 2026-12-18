@@ -51,6 +51,10 @@
 </head>
 <body>
 <div class="wrap">
+<section><h2>18 December 2026 · Stage 0 direct wire ingress</h2>
+<p>Class A. Direct and replay action batches reject unknown or malformed action discriminants before runner lookup, ingress and dispatch. Replay types must match their payload. Valid known actions retain previous order and audit producers. Policy classification filtering remains inactive.</p>
+<table><tr><th>Properties</th><th>TLA+</th><th>Lean</th><th>Generated tests</th><th>Mutation</th></tr>
+<tr><td>P-GOALINGRESS-01/02</td><td>22,516 distinct states × 2, batches 0–3, two known verbs and unknown/malformed, both routes. Depth 9.</td><td>invalid_rejects, valid_batch_unchanged × 2</td><td>10,000 pure inputs × 10 seeds per property; 1,200 generated actual-route cases; 28 focused tests; independent parent pass.</td><td>Pre-fix malformed inputs reached dispatch; deliberate mismatch omission failed TLA+ and Lean.</td></tr></table></section>
 <section><h2>18 December 2026 · Stage 0 ballot protocol guard</h2>
 <p>Class A. Python and Rust acknowledge a reveal only after HTTP 2xx or the exact already_revealed 409 object. Frozen and malformed responses preserve the ballot. Rust rejects unsafe proposal path segments before reservation and transport.</p>
 <table><tr><th>Property</th><th>TLA+</th><th>Lean</th><th>Generated tests</th><th>Mutation</th></tr>

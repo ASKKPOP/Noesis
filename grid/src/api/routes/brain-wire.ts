@@ -56,6 +56,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { GridServices } from '../server.js';
 import type { BrainAction } from '../../integration/types.js';
+import { STAGE0_WIRE_POLICY } from '../brain-catalog/stage0-wire-policy.js';
 import type { BrainEventIngestStore } from '../../db/stores/brain-event-ingest-store.js';
 
 const MAX_BATCH_SIZE = 500; // Pitfall 3 (RESEARCH.md): DoS protection
@@ -84,6 +85,28 @@ export interface WireCoordinator {
 }
 
 const toBrainAction = (payload: Record<string, unknown>): BrainAction => JSON.parse(JSON.stringify(payload));
+
+function record(value: unknown): value is Record<string, unknown> {
+    return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+/** Recognize reviewed wire discriminants without granting Stage 0 execution authority. */
+export function knownWireActionType(value: unknown): BrainAction['action_type'] | undefined {
+    if (!record(value) || !Object.hasOwn(value, 'action_type')) return undefined;
+    const type = value['action_type'];
+    if (typeof type !== 'string' || !Object.hasOwn(STAGE0_WIRE_POLICY, type)) return undefined;
+    return type as BrainAction['action_type'];
+}
+
+/** P-GOALINGRESS-01/02: validate the entire batch before any lookup or dispatch. */
+export function findInvalidWireAction(actions: readonly unknown[]): number {
+    return actions.findIndex(action => knownWireActionType(action) === undefined);
+}
+
+export function matchingWireEvent(eventType: unknown, payload: unknown): boolean {
+    const type = knownWireActionType(payload);
+    return type !== undefined && eventType === type;
+}
 
 /**
  * Validate that every event in a batch belongs to the authenticated caller's
@@ -137,7 +160,8 @@ export function registerBrainWireRoutes(
         const civicDid = ctx.did;
 
         // Body validation
-        const body = req.body as Record<string, unknown>;
+        if (!record(req.body)) return reply.code(400).send({ error: 'invalid_request' });
+        const body = req.body;
         const tick = body['tick'];
         const actions = body['actions'];
 
@@ -153,6 +177,11 @@ export function registerBrainWireRoutes(
         // Batch size cap (Pitfall 3 — DoS protection)
         if (actions.length > MAX_BATCH_SIZE) {
             return reply.code(413).send({ error: 'batch_too_large', max: MAX_BATCH_SIZE });
+        }
+
+        const invalidIndex = findInvalidWireAction(actions);
+        if (invalidIndex !== -1) {
+            return reply.code(400).send({ error: 'invalid_request', index: invalidIndex });
         }
 
         // Runner lookup by Civic-DID
@@ -199,8 +228,7 @@ export function registerBrainWireRoutes(
 
         // ── Body validation ────────────────────────────────────────────────
 
-        const rawBody = req.body as Record<string, unknown>;
-        const rawEvents = rawBody['events'];
+        const rawEvents = record(req.body) ? req.body['events'] : undefined;
 
         if (!Array.isArray(rawEvents)) {
             return reply.code(400).send({
@@ -218,8 +246,8 @@ export function registerBrainWireRoutes(
         // Validate ALL events before any processing (do NOT partially ingest)
         const events: BrainWireEventBody[] = [];
         for (let i = 0; i < rawEvents.length; i++) {
-            const ev = rawEvents[i] as Record<string, unknown> | null | undefined;
-            if (!ev || typeof ev !== 'object') {
+            const ev: unknown = rawEvents[i];
+            if (!record(ev)) {
                 return reply.code(400).send({ error: 'invalid_event', index: i, reason: 'event must be an object' });
             }
             if (typeof ev['idempotency_key'] !== 'string' || !IDEMPOTENCY_KEY_RE.test(ev['idempotency_key'])) {
@@ -240,6 +268,11 @@ export function registerBrainWireRoutes(
             }
             if (!ev['payload'] || typeof ev['payload'] !== 'object' || Array.isArray(ev['payload'])) {
                 return reply.code(400).send({ error: 'invalid_event', index: i, reason: 'payload must be a non-null object' });
+            }
+            if (!matchingWireEvent(ev['event_type'], ev['payload'])) {
+                return reply.code(400).send({
+                    error: 'invalid_event', index: i, reason: 'event_type must match a known payload action_type',
+                });
             }
             events.push({
                 idempotency_key: ev['idempotency_key'] as string,
