@@ -293,3 +293,4 @@ import Verification.GoalObligationSelect
 import Verification.GoalDirectRoutes
 
 import Verification.GoalDeployReceipt
+import Verification.GoalGapPrivacy
