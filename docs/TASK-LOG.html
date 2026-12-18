@@ -51,6 +51,9 @@
 </head>
 <body>
 <div class="wrap">
+<section><h2>18 December 2026 · Stage 0 civic obligation selection</h2>
+<p>Class B. The candidate selector checks authenticated identity, strict snapshot shape and unique IDs, assessed dues and debtor-owned IOUs, exact amounts, available balances and supplied caps. It prioritizes eligible assessed dues. Selection alone cannot authorize spending or dispatch.</p>
+<p>Properties P-GOALDUE-01 and P-GOALDUE-02. Generated tests exercise the actual selector (five properties × 10,000 cases × 10 seeds, plus independent repeats), including an order and budget oracle, malformed snapshots, and full decimal precision. TLC checked 20,808 distinct states twice; Lean checked four theorems twice. Intentional malformed-snapshot and cap-bypass mutations failed the corresponding checks. The formal models cover bounded eligibility and priority. Runtime integration and the owner monetary policy remain pending.</p></section>
 <section><h2>18 December 2026 · Stage 0 direct wire ingress</h2>
 <p>Class A. Direct and replay action batches reject unknown or malformed action discriminants before runner lookup, ingress and dispatch. Replay types must match their payload. Valid known actions retain previous order and audit producers. Policy classification filtering remains inactive.</p>
 <table><tr><th>Properties</th><th>TLA+</th><th>Lean</th><th>Generated tests</th><th>Mutation</th></tr>

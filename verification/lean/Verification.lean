@@ -289,3 +289,4 @@ import Verification.GoalBallotReveal
 import Verification.GoalWorkPrivacy
 import Verification.GoalBallotAck
 import Verification.GoalWireIngress
+import Verification.GoalObligationSelect
