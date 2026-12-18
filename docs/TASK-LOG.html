@@ -51,6 +51,10 @@
 </head>
 <body>
 <div class="wrap">
+<section><h2>17 December 2026 · Desktop resize containment</h2>
+<p>Class C — no logic changed. In a native SwiftUI WindowGroup, the initial large window was sound, but shrinking it retained an oversized column height; the chat composer escaped the viewport by 96.5 points. The split view now sizes each column to the proposal it receives.</p>
+<table><tr><th>Check</th><th>TLA+</th><th>Lean</th><th>Generated tests</th><th>Layout verification</th></tr>
+<tr><td>Native resize, zoom and full-screen restore</td><td>N/A · C</td><td>N/A · C</td><td>N/A · C</td><td>The same live window changes between five dimensions, updates its transcript, zooms and restores, then enters and leaves native full screen. All five control frames remain within the content rectangle. Replacing the viewport with a Group makes the resize regression fail.</td></tr></table></section>
 <section><h2>17 December 2026 · Desktop three-column layout</h2>
 <p>Class C — no logic changed. A long wallet sign-in error expanded a 712-point SwiftUI layout to 88,568 points, clipping the sidebar, chat composer and inspector. The wallet error now uses a line-limited notice, concurrent header notices scroll in a bounded area, and the composer has layout priority.</p>
 <table><tr><th>Check</th><th>TLA+</th><th>Lean</th><th>Generated tests</th><th>Layout verification</th></tr>
