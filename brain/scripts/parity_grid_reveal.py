@@ -63,7 +63,7 @@ HELD = {
 EVERY = _listed(_p("p-open", "open"), _p("p-ok", "reveal"), _p("p-409", "reveal"), _p("p-500", "reveal"),
                 _p(ODD_ID, "reveal"), {"status": "reveal"}, _p(7, "tallied"), "not a row", None,
                 _p("p-ok-other", "reveal"))
-ANSWERS = {"p-409": [409, '{"error": "already"}'], "p-500": [500, "boom"]}
+ANSWERS = {"p-409": [409, '{"error": "already_revealed"}'], "p-500": [500, "boom"]}
 OK = [200, "{}"]
 
 #: (tick, the proposals answer, the answers to a reveal by proposal id).
@@ -88,6 +88,16 @@ SCENARIOS: list[dict[str, Any]] = [
     {"name": "reveals", "file": json.dumps(HELD, ensure_ascii=False), "ticks": REVEAL_TICKS},
     {"name": "refused_stays", "file": json.dumps({"p-500": _ballot()}),
      "ticks": [(t, _listed(_p("p-500", "reveal")), {"p-500": [s, ""]}) for t, s in ((1, 404), (11, 400), (21, 302), (31, 204), (41, 200))]},
+    {"name": "conflict_acknowledgments", "file": json.dumps({"p-409": _ballot()}),
+     "ticks": [(t, _listed(_p("p-409", "reveal")), {"p-409": [409, body]}) for t, body in (
+         (1, '{"error":"civic_did_frozen"}'),
+         (11, '{"error":"already_revealed","error":"already_revealed"}'),
+         (21, '{"error":"already_revealed","unexpected":true}'),
+         (31, '[{"error":"already_revealed"}]'),
+         (41, '{"error":"already_revealed"} trailing'),
+         (51, '{ "error": "already_revealed" }'),
+         (61, '{"error":"already_revealed"}'),
+     )]},
     {"name": "name_twice", "file": TWICE, "ticks": [(1, _listed(_p("a", "reveal"), _p("b", "open")), {}), (11, _listed(_p("b", "reveal")), {})]},
     {"name": "no_file", "file": None, "ticks": NOTHING_TICKS},
     {"name": "damaged_file", "file": "{not json", "ticks": NOTHING_TICKS},

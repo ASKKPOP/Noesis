@@ -80,7 +80,7 @@ fn p_goalreveal_01_02_reservation_and_cleanup_sequences() {
                     let i = i % history.len();
                     let (b, receipt) = &history[i];
                     let expected = owner == Some(i) && expected_held == Some(*b);
-                    prop_assert_eq!(ballots.acknowledge_reveal(receipt), expected);
+                    prop_assert_eq!(ballots.acknowledge_reveal(receipt, decode_reveal_ack(201, "").unwrap()), expected);
                     if expected { expected_held = None; }
                 }
                 Op::Release(i) if !history.is_empty() => {
@@ -113,14 +113,14 @@ fn p_goalreveal_02_stale_receipts_cannot_remove_replacement_or_successor() {
         ballots.remember(PROPOSAL, ballot(old));
         let prior = ballots.reserve_reveal(PROPOSAL, &ballot(old), phase(0).as_ref()).unwrap();
         ballots.remember(PROPOSAL, ballot(new));
-        prop_assert!(!ballots.acknowledge_reveal(&prior));
+        prop_assert!(!ballots.acknowledge_reveal(&prior, decode_reveal_ack(201, "").unwrap()));
         prop_assert_eq!(ballots.all(), vec![(PROPOSAL.to_string(), ballot(new))]);
         ballots.release_reveal(&prior);
         let successor = ballots.reserve_reveal(PROPOSAL, &ballot(new), phase(0).as_ref()).unwrap();
         ballots.release_reveal(&prior);
         prop_assert!(ballots.owns_reservation(&successor));
-        prop_assert!(!ballots.acknowledge_reveal(&prior));
-        prop_assert!(ballots.acknowledge_reveal(&successor));
+        prop_assert!(!ballots.acknowledge_reveal(&prior, decode_reveal_ack(201, "").unwrap()));
+        prop_assert!(ballots.acknowledge_reveal(&successor, decode_reveal_ack(201, "").unwrap()));
         prop_assert!(ballots.all().is_empty());
         Ok(())
     }).unwrap();
@@ -247,4 +247,110 @@ async fn scheduler_uses_current_receipt_and_cancellation_releases_it() {
     assert!(brain.lock_ballots().in_flight.is_empty());
     assert_eq!(brain.ballots(), vec![(PROPOSAL.to_string(), ballot(3))]);
     server.abort();
+}
+
+fn ack_replies() -> impl Strategy<Value = (i64, String, bool)> {
+    let exact = r#"{"error":"already_revealed"}"#;
+    let good = prop::sample::select(vec![
+        exact.to_string(),
+        " \t{ \"error\" : \"already_revealed\" }\r\n".to_string(),
+        r#"{"\u0065rror":"already_\u0072evealed"}"#.to_string(),
+    ]);
+    let bad = prop_oneof![
+        prop::sample::select(vec![
+            "{}".to_string(),
+            String::new(),
+            r#"{"error":"civic_did_frozen"}"#.to_string(),
+            r#"{"error":"duplicate_ballot"}"#.to_string(),
+            r#"{"error":"already"}"#.to_string(),
+            r#"{"error":null}"#.to_string(),
+            r#"{"error":["already_revealed"]}"#.to_string(),
+            r#"["already_revealed"]"#.to_string(),
+            r#"[["error","already_revealed"]]"#.to_string(),
+            r#"{"details":{"error":"already_revealed"}}"#.to_string(),
+            r#"{"error":"already_revealed","error":"already_revealed"}"#.to_string(),
+            r#"{"error":"different","error":"already_revealed"}"#.to_string(),
+            r#"{"error":"already_revealed","\u0065rror":"different"}"#.to_string(),
+            r#"{"error":"already_revealed","details":"extra"}"#.to_string(),
+            r#"{"error":"already_revealed"}{}"#.to_string(),
+            r#"{"error":"already_revealed""#.to_string(),
+            format!("\u{a0}{exact}"),
+        ]),
+        "[a-z0-9]{1,32}".prop_map(|suffix| format!(r#"{{"error":"other_{suffix}"}}"#)),
+        "[a-z0-9]{1,32}".prop_map(|suffix| format!(r#"{{"error":"already_revealed","{suffix}":null}}"#)),
+    ];
+    prop_oneof![
+        3 => (200i64..300, "[a-z0-9{}]{0,40}").prop_map(|(s,b)| (s,b,true)),
+        3 => good.clone().prop_map(|b| (409,b,true)),
+        5 => bad.prop_map(|b| (409,b,false)),
+        3 => ((100i64..600).prop_filter("not success or duplicate", |s| !(200..300).contains(s) && *s != 409), good)
+            .prop_map(|(s,b)| (s,b,false)),
+    ]
+}
+
+#[test]
+fn p_goalack_01_only_success_or_exact_duplicate_acknowledges() {
+    runner("P-GOALACK-01").run(&ack_replies(), |(status, body, expected)| {
+        prop_assert_eq!(decode_reveal_ack(status, &body).is_some(), expected);
+        Ok(())
+    }).unwrap();
+}
+
+#[test]
+fn p_goalack_02_non_ack_preserves_the_durable_ballot() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("ballots.json");
+    runner("P-GOALACK-02").run(&(0u8..4, ack_replies()), |(held, (status, body, expected))| {
+        let mut ballots = Ballots::open(Some(dir.path()));
+        ballots.remember(PROPOSAL, ballot(held));
+        let receipt = ballots.reserve_reveal(PROPOSAL, &ballot(held), phase(0).as_ref()).unwrap();
+        if let Some(ack) = decode_reveal_ack(status, &body) {
+            prop_assert!(ballots.acknowledge_reveal(&receipt, ack));
+        }
+        ballots.release_reveal(&receipt);
+        let expect = if expected { Vec::new() } else { vec![(PROPOSAL.to_string(), ballot(held))] };
+        prop_assert_eq!(ballots.all(), expect.clone());
+        prop_assert_eq!(load(&path), expect);
+        Ok(())
+    }).unwrap();
+}
+
+#[test]
+fn p_goalack_03_reveal_segment_matches_safe_python_route_contract() {
+    // Exact UTF-8 outputs, including the colon permitted by quote(..., safe=":").
+    let tokens = prop::sample::select(vec![
+        ("x", "x"), ("-", "-"), (".", "."), ("_", "_"), ("~", "~"), (":", ":"),
+        ("별", "%EB%B3%84"), ("é", "%C3%A9"), ("😀", "%F0%9F%98%80"), ("+", "%2B"),
+        ("@", "%40"), ("\u{80}", "%C2%80"),
+    ]);
+    let invalid = prop::sample::select(vec![
+        "/", "\\", "?", "#", "%", " ", "\t", "\n", "\r", "\u{0}", "\u{1c}", "\u{1f}",
+        "\u{7f}", "\u{85}", "\u{a0}", "\u{1680}", "\u{2003}", "\u{2028}", "\u{2029}",
+        "\u{202f}", "\u{205f}", "\u{3000}",
+    ]);
+    runner("P-GOALACK-03").run(&(prop::collection::vec(tokens, 0..24), invalid, 0usize..24), |(parts, bad, index)| {
+        let mut input = String::from("p");
+        let mut expected = String::from("p");
+        for (raw, encoded) in &parts {
+            input.push_str(raw);
+            expected.push_str(encoded);
+        }
+        prop_assert_eq!(encode_reveal_proposal(&input), Some(expected));
+        let mut adversarial = input.clone();
+        let boundaries: Vec<usize> = input.char_indices().map(|(i, _)| i).chain(std::iter::once(input.len())).collect();
+        adversarial.insert_str(boundaries[index % boundaries.len()], bad);
+        prop_assert!(encode_reveal_proposal(&adversarial).is_none());
+
+        // Exercise the real reservation boundary, not just the encoder.
+        let mut ballots = Ballots::open(None);
+        for proposal in [&adversarial[..], "", ".", ".."] {
+            ballots.remember(proposal, ballot(1));
+            prop_assert!(ballots.reserve_reveal(proposal, &ballot(1), phase(0).as_ref()).is_none());
+            prop_assert!(ballots.matches_held(proposal, &ballot(1)));
+        }
+        ballots.remember(&input, ballot(2));
+        let reservation = ballots.reserve_reveal(&input, &ballot(2), phase(0).as_ref()).unwrap();
+        prop_assert_eq!(reservation.encoded_proposal, encode_reveal_proposal(&input).unwrap());
+        Ok(())
+    }).unwrap();
 }

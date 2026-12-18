@@ -156,15 +156,27 @@ def _client(handle) -> GridWireClient:
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("status,taken", [
-    (201, True), (409, True), (400, False), (401, False), (404, False), (422, False), (500, False),
+@pytest.mark.parametrize("status,body,taken", [
+    (201, b"{}", True), (204, b"", True),
+    (409, b'{"error":"already_revealed"}', True),
+    (409, b"{}", False),
+    (409, b'{"error":"civic_did_frozen"}', False),
+    (409, b'{"error":"already_revealed","other":0}', False),
+    (409, b'{"error":"already_revealed","error":"already_revealed"}', False),
+    (409, b'{"error":{"error":"already_revealed"}}', False),
+    (409, b'[{"error":"already_revealed"}]', False),
+    (409, b'{not json', False),
+    (409, b'{"error":"already_revealed"} trailing', False),
+    (409, b'\xef\xbb\xbf{"error":"already_revealed"}', False),
+    (400, b'{"error":"already_revealed"}', False),
+    (401, b"", False), (404, b"", False), (422, b"", False), (500, b"", False),
 ])
-async def test_reveal_ballot_reads_the_grids_answer(status, taken):
+async def test_reveal_ballot_reads_the_grids_answer(status, body, taken):
     seen = []
 
     def handle(request):
         seen.append((request.method, request.url.path, request.read()))
-        return httpx.Response(status, json={})
+        return httpx.Response(status, content=body)
 
     assert await _client(handle).reveal_ballot("prop-1", "yes", NONCE) is taken
     method, path, body = seen[0]
@@ -178,6 +190,46 @@ async def test_reveal_ballot_never_raises():
         raise httpx.ConnectError("down")
 
     assert await _client(handle).reveal_ballot("prop-1", "yes", NONCE) is False
+
+
+# P-GOALACK-01/02: a denial leaves the real ballot file and its choice/nonce alone,
+# and a later exact receipt can finish the reveal after a restart.
+@pytest.mark.asyncio
+async def test_denied_reveal_keeps_ballot_on_disk_then_exact_receipt_completes(tmp_path, caplog):
+    status = 409
+    body = b'{"error":"civic_did_frozen","private":"BALLOT_PRIVATE_FIXTURE"}'
+
+    def handle(request):
+        if request.method == "GET":
+            return httpx.Response(200, json={"proposals": [REVEAL]})
+        return httpx.Response(status, content=body)
+
+    client = _client(handle)
+    first = _handler(data_dir=tmp_path, wire=client)
+    first._governance_state.remember("prop-1", "yes", NONCE)
+    before = (tmp_path / "ballots.json").read_bytes()
+    await first._run_reveal_cycle(101)
+    assert (tmp_path / "ballots.json").read_bytes() == before
+    assert "BALLOT_PRIVATE_FIXTURE" not in caplog.text
+    assert "status=409" in caplog.text
+    restarted = _handler(data_dir=tmp_path, wire=client)
+    assert restarted._governance_state.recall("prop-1") == CommittedBallot("yes", NONCE)
+    body = b'{"error":"already_revealed"}'
+    await restarted._run_reveal_cycle(111)
+    assert _handler(data_dir=tmp_path)._governance_state.all_committed() == {}
+    await client.aclose()
+
+
+@pytest.mark.asyncio
+async def test_reveal_transport_error_keeps_private_exception_out_of_log(caplog):
+    def handle(request):
+        raise httpx.ConnectError("BALLOT_PRIVATE_EXCEPTION")
+
+    client = _client(handle)
+    assert await client.reveal_ballot("prop-1", "yes", NONCE) is False
+    assert "BALLOT_PRIVATE_EXCEPTION" not in caplog.text
+    assert "reveal request failed" in caplog.text
+    await client.aclose()
 
 
 @pytest.mark.asyncio

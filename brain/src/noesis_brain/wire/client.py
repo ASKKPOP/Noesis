@@ -24,6 +24,7 @@ Offline resilience (WIRE-03):
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import re
 from typing import Any, Optional
@@ -262,6 +263,22 @@ def validate_grid_url(url: str) -> None:
 _WORK_ID_RE = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
 _WORK_ROUTES = frozenset({"answer", "build", "test", "verify", "deploy", "notice"})
 
+
+def _reveal_acknowledged(status: int, body: bytes) -> bool:
+    """P-GOALACK-01: only success or an exact historical-reveal receipt acknowledges."""
+    if 200 <= status < 300:
+        return True
+    if status != 409:
+        return False
+    try:
+        # Preserve object pairs, including duplicates, and distinguish objects from arrays.
+        # Decode UTF-8 explicitly rather than accepting JSON's automatic BOM/UTF-16 detection.
+        pairs: object = json.loads(body.decode("utf-8"), object_pairs_hook=tuple)
+        return pairs == (("error", "already_revealed"),)
+    except (ValueError, RecursionError):
+        return False
+
+
 class GridWireClient:
     """Brain → Grid HTTPS REST client. Used when GRID_URL is set.
 
@@ -426,8 +443,8 @@ class GridWireClient:
         return proposals if isinstance(proposals, list) else None
 
     async def reveal_ballot(self, proposal_id: str, choice: str, nonce: str) -> bool:
-        """Reveal our committed ballot (D-VOTE-01). True when the Grid has it (taken
-        now, or 409: taken before). False otherwise — keep it. Never raises."""
+        """Reveal our committed ballot (D-VOTE-01). True on success or an exact
+        already_revealed receipt. False otherwise — keep it. Never raises."""
         try:
             encoded_pid = _encode_path_segment(proposal_id, "proposal_id")
             token = self._token_manager.get_valid_token()
@@ -437,14 +454,12 @@ class GridWireClient:
                 json={"choice": choice, "nonce": nonce},
                 headers={"Authorization": f"Bearer {token}"},
             )
-            if 200 <= resp.status_code < 300 or resp.status_code == 409:
+            if _reveal_acknowledged(resp.status_code, resp.content):
                 return True
-            log.warning(
-                "[Brain] reveal on %s non-2xx: status=%s body=%s",
-                proposal_id, resp.status_code, resp.text[:200],
-            )
-        except Exception as exc:
-            log.warning("[Brain] reveal on %s error: %s", proposal_id, exc)
+            # P-GOALACK-02: refusal bodies and transport detail may contain ballot data.
+            log.warning("[Brain] reveal refused: status=%s", resp.status_code)
+        except Exception:
+            log.warning("[Brain] reveal request failed")
         return False
 
     async def fetch_groups_list(self) -> list[dict[str, Any]]:

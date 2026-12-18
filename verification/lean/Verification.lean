@@ -287,3 +287,4 @@ import Verification.DirectRead
 import Verification.GoalStage0Prerequisites
 import Verification.GoalBallotReveal
 import Verification.GoalWorkPrivacy
+import Verification.GoalBallotAck
