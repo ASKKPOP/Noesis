@@ -273,7 +273,7 @@ def _reveal_acknowledged(status: int, body: bytes) -> bool:
     try:
         # Preserve object pairs, including duplicates, and distinguish objects from arrays.
         # Decode UTF-8 explicitly rather than accepting JSON's automatic BOM/UTF-16 detection.
-        pairs = json.loads(body.decode("utf-8"), object_pairs_hook=tuple)
+        pairs: object = json.loads(body.decode("utf-8"), object_pairs_hook=tuple)
         return pairs == (("error", "already_revealed"),)
     except (ValueError, RecursionError):
         return False
