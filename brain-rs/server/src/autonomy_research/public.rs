@@ -339,8 +339,14 @@ impl Brain {
                     continue;
                 }
                 let _turn = Inflight(&brain.mind_step_inflight);
-                if brain.idle_turn_available(revision, false) {
-                    brain.genesis_followup(tick, revision).await;
+                if brain.idle_turn_available(revision, false)
+                    && !brain.genesis_followup(tick, revision).await
+                    && !brain.allows_external_extensions()
+                    && brain.idle_turn_available(revision, false)
+                {
+                    // A provider switch can require a fresh fixed seed even
+                    // while the last observed Grid tick is unchanged.
+                    brain.genesis_research_step(tick, revision).await;
                 }
             }
         });
@@ -397,7 +403,9 @@ impl Brain {
         {
             return false;
         }
-        let topic = if self.uses_openai() {
+        // The fixed reader is independent of inference and external extensions.
+        // OpenAI and oMLX intentionally have no general web connector.
+        let topic = if !self.allows_external_extensions() {
             standard::TOPIC
         } else if self.autonomous_research_enabled()
             && self.tools.get().is_some_and(|tools| has_schema(tools.as_ref(), "web_search"))
@@ -957,6 +965,124 @@ mod tests {
             prop_assert_eq!(calls.lock().unwrap().len(), usize::from(expected));
             Ok(())
         }).unwrap();
+    }
+
+    fn direct_brain(omlx: bool) -> Brain {
+        use crate::brain::{LlmSettings, Provider};
+        Brain::open(&Settings {
+            yaml: "identity: {name: Reader}".into(),
+            did: "did:noesis:nous:direct-reader".into(),
+            grid_name: "genesis".into(),
+            location: "Entrance".into(),
+            data_dir: None,
+            llm: LlmSettings {
+                provider: if omlx {
+                    Provider::Omlx {
+                        host: "http://127.0.0.1:8000".into(),
+                        key: String::new(),
+                    }
+                } else {
+                    Provider::OpenAi {
+                        key: "unused-fixture".into(),
+                    }
+                },
+                model: if omlx { "local-test" } else { "gpt-5.4" }.into(),
+            },
+        })
+        .unwrap()
+    }
+
+    fn direct_terminal_seed(b: &Brain, revision: u64) {
+        b.with_memory(|db| db.execute_batch(SCHEMA)).unwrap();
+        let declaration = Declaration::new(
+            format!("{PREFIX} {}", standard::TOPIC),
+            Origin::Genesis,
+            revision,
+        );
+        b.store_job(
+            &declaration,
+            &Job {
+                topic: standard::TOPIC.into(),
+                findings: Some(vec![]),
+                ..Job::default()
+            },
+            revision,
+            10,
+        );
+    }
+
+    #[tokio::test]
+    async fn omlx_direct_followup_without_connector() {
+        let b = direct_brain(true);
+        mode(&b, Mode::Automatic);
+        join(&b);
+        assert!(!b.allows_external_extensions());
+        assert!(b.tools.get().is_none());
+        direct_terminal_seed(&b, 2);
+        let payload = serde_json::json!({"status":"ok","message":{"items":[{
+            "DOI":"10.9999/fixture-direct",
+            "title":["Solid state battery cycle life measurements"],
+            "abstract":"The battery cell retained 90% capacity after 100 cycles."
+        }]}});
+        assert!(
+            b.genesis_research_at(11, 2, 100, Reading::Followup, async |_| Ok(payload
+                .to_string()
+                .into_bytes()))
+                .await
+        );
+        assert_eq!(b.genesis_readings().len(), 1);
+        assert!(
+            !b.genesis_research_at(11, 2, 124, Reading::Followup, async |_| panic!(
+                "premature repeat"
+            ))
+            .await
+        );
+    }
+
+    // P-DIRECTREAD-01: provider choice, join, authority, restart-style repeated
+    // wall-clock turns and idle policy use the real public reading reservation.
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(1000))]
+        #[test]
+        fn direct_reader_authority_sequence(
+            omlx in any::<bool>(),
+            joined in any::<bool>(),
+            steps in prop::collection::vec((0i64..100, any::<bool>(), any::<bool>(), any::<bool>(), any::<bool>()),1..14)
+        ) {
+            let b = direct_brain(omlx);
+            mode(&b, Mode::Automatic);
+            if joined {
+                join(&b);
+            }
+            direct_terminal_seed(&b, 2);
+            let runtime = tokio::runtime::Builder::new_current_thread()
+                .enable_all().build().unwrap();
+            let mut now = 100i64;
+            let mut due = 0i64;
+            let mut revision = 2u64;
+            let mut previous_enabled = true;
+            for (delta, enabled, paused, stale, busy) in steps {
+                now += delta;
+                assert!(b.autonomy.change_research_access(ResearchAccess{did:b.did.clone(),revision,enabled}));
+                revision += u64::from(enabled != previous_enabled);
+                previous_enabled = enabled;
+                assert!(b.autonomy.change(Change{did:b.did.clone(),revision,mode:None,paused:Some(paused),approve:None,decline:None},0));
+                revision += 1;
+                let called = std::cell::Cell::new(false);
+                let _busy_guard = busy.then(|| b.foreground.try_write().unwrap());
+                let expected = joined && enabled && !paused && !stale && !busy && now >= due;
+                let result=runtime.block_on(b.genesis_research_at(11,revision+u64::from(stale),now,Reading::Followup,async |_|{
+                    called.set(true);
+                    Ok(br#"{"status":"ok","message":{"items":[]}}"#.to_vec())
+                }));
+                prop_assert_eq!(called.get(), expected);
+                // Empty turn may screen a cached source, but this fixture has none.
+                prop_assert_eq!(result, expected);
+                if expected {
+                    due = now + 25;
+                }
+            }
+        }
     }
 
     #[tokio::test]
