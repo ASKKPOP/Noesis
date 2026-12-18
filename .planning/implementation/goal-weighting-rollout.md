@@ -12,7 +12,8 @@ This unit freezes the reviewed action inventory and privacy-case generator in ex
 - [x] Cross-runtime reviewed catalog artifact and Rust candidate identity classifier; CI compares its input schemas with the authoritative Grid policy.
 - [ ] Verify each executor in configured autonomy and supported Python/Rust callers. The existing configured branch skips legacy economics. Existing work executor coverage is partial.
 - [x] Reviewed dry-run classification of all 26 current BrainAction wire variants.
-- [ ] Bind the inventory to all direct routes (including event batches) and classify non-catalog write routes.
+- [x] Reject unknown and malformed action discriminants at the direct action and replay ingress. Validate event_type against payload.action_type before persistence.
+- [ ] Bind actual permission decisions to all direct routes (including event batches) and classify non-catalog write routes.
 - [ ] Isolate caller capability in trusted Brain code; defend every transport and queue entry against origin substitution. Grid cannot distinguish callers sharing a civic bearer.
 - [ ] Keep statutory access to dues and return-to-Polis paths while civic duty denies other actions. Preserve board host settlement even after parcel role loss. Grid currently requires a Nous Civic-DID for completion.
 - [ ] Implement and test the runtime privacy boundary on all independent writers. The generator defines cases; it does not inspect actual payloads.
