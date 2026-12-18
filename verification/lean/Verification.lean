@@ -281,3 +281,5 @@ import Verification.CachedRead
 import Verification.DesktopChat
 
 import Verification.RealWork
+
+import Verification.DirectRead

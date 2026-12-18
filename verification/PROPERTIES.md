@@ -1595,3 +1595,5 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
 | P-DESKCHAT-02 | At launch, the selected provider, model and model endpoint come from the Desktop settings even when an inherited or Advanced environment entry contains a conflicting value. | verification/tla/DesktopChat.tla | verification/lean/Verification/DesktopChat.lean | apps/nous-mac/Tests/NousMacTests/DesktopChatTests.swift |
 
 | P-WORKREAL-01 | An approved matching Work step is recorded only by its current builder after a durable evidence artifact exists, and retries cannot substitute another plan or skip an unfinished step. | verification/tla/RealWork.tla | verification/lean/Verification/RealWork.lean | brain-rs/server/src/work/progress.rs |
+
+| P-DIRECTREAD-01 | A joined Automatic Brain using OpenAI or oMLX with current public research permission can reserve its fixed direct public reading on a due free turn without external extensions; stale, paused, disabled, unjoined and premature turns cannot dispatch. | verification/tla/DirectRead.tla | verification/lean/Verification/DirectRead.lean | brain-rs/server/src/autonomy_research/public.rs |
