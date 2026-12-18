@@ -616,7 +616,9 @@ fn both_chat_prompts_offer_the_desktop_visual_formats() {
         assert!(prompt.contains("one decision at a time"));
         assert!(prompt.contains("chosen label as their next message"));
         assert!(prompt.contains("Keep using ask_owner for settings and other tool confirmations"));
-        assert!(prompt.contains("For ordinary replies, use prose only."));
+        assert!(prompt.contains("Always use an interactive discussion card whenever you ask the human to choose between answers, options, topics, or next steps"));
+        assert!(prompt.contains("For an ordinary reply without a choice or a requested visual, use prose only."));
+        assert!(!prompt.contains("Use lists for options or steps"));
     }
 }
 

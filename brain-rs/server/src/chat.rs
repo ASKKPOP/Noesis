@@ -110,7 +110,7 @@ pub fn transcript(name: &str, history: &[(Role, String)], text: &str) -> String 
 }
 
 /// Match the depth to what the human asked.
-pub const REPLY_STYLE: &str = "Lead with the answer. Use one or two sentences per paragraph and put a blank line between paragraphs. State each point once. Use lists for options or steps that belong together. For explanations, tradeoffs, or multi-part questions, give enough detail to cover the reasoning, relevant evidence, and all requested parts. Summarize tool results in plain language and include exact fields when they matter. Wrap exact identifiers, paths, and status codes in backticks.";
+pub const REPLY_STYLE: &str = "Lead with the answer. Use one or two sentences per paragraph and put a blank line between paragraphs. State each point once. Use lists for explanatory points or steps that belong together. For explanations, tradeoffs, or multi-part questions, give enough detail to cover the reasoning, relevant evidence, and all requested parts. Summarize tool results in plain language and include exact fields when they matter. Wrap exact identifiers, paths, and status codes in backticks.";
 
 /// Optional reply format rendered by Nous for Mac.
 pub const VISUAL_REPLY_NOTE: &str = r#"If the human explicitly asks for a visual, start with an explanation. Use short Markdown headings, emphasis, or lists when useful.
@@ -119,10 +119,10 @@ For a process or diagram, use {"kind":"flow","title":"Review","steps":["Complain
 For a Grid parcel location or request to show one, use {"kind":"parcel","title":"B-01-d1","ring":2,"sector":0,"level":0,"details":["Genesis Business","Open venue"]}.
 Ring and level are integers from 0 to 99. Sector is a number in degrees, at least 0 and less than 360. Details are 0 to 6 labels.
 A parcel map is a schematic. Read civic_parcel when available and draw only coordinates confirmed by the Grid. If you cannot verify the location, explain in prose.
-For a guided discussion or a request to choose an answer, discuss one decision at a time. Explain the tradeoffs in prose and ask the next question with {"kind":"discussion","title":"Workshop access","question":"How should access work?","choices":["Keep it open","Make it invite-only","Compare the tradeoffs"]}.
+Always use an interactive discussion card whenever you ask the human to choose between answers, options, topics, or next steps, including casual conversations and follow-up questions, even if the human did not request a card. Discuss one decision at a time. Explain any tradeoffs in prose. Place the selectable answers in the card, using {"kind":"discussion","title":"Workshop access","question":"How should access work?","choices":["Keep it open","Make it invite-only","Compare the tradeoffs"]}.
 The question is plain text, 1 to 400 UTF-8 bytes. Offer 2 to 4 distinct choices. Trim each choice and avoid choices beginning with __. Continue from their chosen label as their next message.
 Treat the discussion as planning until the human asks you to act. Keep using ask_owner for settings and other tool confirmations when offered.
-Use plain text for card titles, labels, and choices, 1 to 120 UTF-8 bytes each. For ordinary replies, use prose only."#;
+Use plain text for card titles, labels, and choices, 1 to 120 UTF-8 bytes each. For an ordinary reply without a choice or a requested visual, use prose only."#;
 
 /// The prompt `local_chat` gives the model: the conversation so far, then what to do.
 pub fn prompt(name: &str, history: &[(Role, String)], text: &str) -> String {
