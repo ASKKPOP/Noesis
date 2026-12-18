@@ -6,63 +6,67 @@ struct RootView: View {
 
     var body: some View {
         NavigationSplitView {
-            VStack(spacing: 0) {
-                NousHeader()
-                List(selection: Binding(get: { app.pane }, set: { if let pane = $0 { app.pane = pane } })) {
-                    Section {
-                        row(.myNous)
-                        row(.dashboard)
-                        row(.chat)
+            PaneViewport {
+                VStack(spacing: 0) {
+                    NousHeader()
+                    List(selection: Binding(get: { app.pane }, set: { if let pane = $0 { app.pane = pane } })) {
+                        Section {
+                            row(.myNous)
+                            row(.dashboard)
+                            row(.chat)
+                        }
+                        Section("Grid") {
+                            row(.map)
+                            row(.grid)
+                            row(.works)
+                        }
+                        Section("This Nous") {
+                            row(.profile)
+                            row(.memory)
+                            row(.wiki)
+                            row(.skills)
+                            row(.connectors)
+                        }
+                        Section("Machine") {
+                            row(.localAI)
+                            row(.logs)
+                            row(.config)
+                        }
+                        Section("Help") {
+                            ForEach(Pane.help) { row($0) }
+                        }
                     }
-                    Section("Grid") {
-                        row(.map)
-                        row(.grid)
-                        row(.works)
+                    .listStyle(.sidebar)
+                    Divider()
+                    WalletFooter().padding(.top, 10)
+                    SettingsLink {
+                        Label("Settings", systemImage: "gearshape")
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(Rectangle())
                     }
-                    Section("This Nous") {
-                        row(.profile)
-                        row(.memory)
-                        row(.wiki)
-                        row(.skills)
-                        row(.connectors)
-                    }
-                    Section("Machine") {
-                        row(.localAI)
-                        row(.logs)
-                        row(.config)
-                    }
-                    Section("Help") {
-                        ForEach(Pane.help) { row($0) }
-                    }
+                    .buttonStyle(.plain)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
                 }
-                .listStyle(.sidebar)
-                Divider()
-                WalletFooter().padding(.top, 10)
-                SettingsLink {
-                    Label("Settings", systemImage: "gearshape")
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 10)
             }
             .navigationSplitViewColumnWidth(min: 210, ideal: 230, max: 280)
         } detail: {
             let navigation = MyNousNavigation(pane: $app.pane, detail: $app.detail)
-            VStack(spacing: 0) {
-                if navigation.canGoBack {
-                    Button(action: navigation.goBack) {
-                        Label("Back to My Nous", systemImage: "chevron.left")
+            PaneViewport {
+                VStack(spacing: 0) {
+                    if navigation.canGoBack {
+                        Button(action: navigation.goBack) {
+                            Label("Back to My Nous", systemImage: "chevron.left")
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 8)
+                        Divider()
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 8)
-                    Divider()
+                    detail
                 }
-                detail
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .navigationTitle(app.pane.title)
             .navigationSubtitle(app.nousName)
             .toolbar {
