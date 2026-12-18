@@ -437,7 +437,11 @@ async fn review_gap(brain: &Brain, c: &J, revision: u64) -> Option<(i64, String,
     let id = c["work_id"].as_str()?;
     let checks = c["checks"].as_array()?;
     let results = c["results"].as_array()?;
+    let current = || WorkMode::ConfiguredAutomatic(revision).active(brain);
     for (i, (check, result)) in checks.iter().zip(results).enumerate() {
+        if !current() {
+            return None;
+        }
         if result["passed"] != false {
             continue;
         }
@@ -483,16 +487,18 @@ async fn review_gap(brain: &Brain, c: &J, revision: u64) -> Option<(i64, String,
             max_tokens: 700,
             ..Options::default()
         };
-        let Ok(Some(response)) = tokio::time::timeout(
+        let Ok(Ok(response)) = tokio::time::timeout(
             std::time::Duration::from_secs(20),
-            brain.notebook_reply(&prompt, &options, revision),
+            brain.automatic_router().generate(&prompt, &options),
         )
         .await
         else {
             continue;
         };
+        let Value::Str(response) = response.text else {
+            continue;
+        };
         let review: J = serde_json::from_str(&response).ok()?;
-        let current = || WorkMode::ConfiguredAutomatic(revision).active(brain);
         let reason = review["reason"].as_str()?.trim();
         if reason.is_empty() || !current() {
             return None;
@@ -523,9 +529,10 @@ Public sources screened:
         return Some((
             i as i64 + 1,
             format!(
-                "{reason}
-{url}
-Exact public excerpt: {quote}"
+                "{url}
+Exact public excerpt: {quote}
+{}",
+                first_chars(reason, 150)
             ),
             evidence,
         ));
@@ -718,6 +725,8 @@ mod execution_integration {
     async fn trial(space: bool) {
         const ME: &str = "did:civic:noesis:builder";
         const ID: &str = "00000000-0000-4000-8000-000000000001";
+        const COST: &str = "At 1 GWh/year the modeled sodium-ion cell cost was $65/kWh versus $85/kWh for the lithium-ion reference.";
+        const URL: &str = "https://doi.org/10.1234/example";
         let packet = include_str!("../../../../grid/src/library/battery-sources.ts")
             .split('`')
             .nth(1)
@@ -735,7 +744,13 @@ mod execution_integration {
             let state=state.clone();
             async move {
                 let path=req.uri().path().to_owned();
-                assert!(req.headers().contains_key("authorization"));
+                if path=="/api/tags" { return json!({"models":[{"name":"qwen3:4b"}]}).to_string(); }
+                if path=="/api/chat" {
+                    let prompt=String::from_utf8(to_bytes(req.into_body(),100_000).await.unwrap().to_vec()).unwrap();
+                    let quote=if prompt.contains(COST){COST}else{"Invented experimental separator validation."};
+                    return json!({"message":{"content":json!({"supported":true,"url":URL,"quote":quote,"reason":"Fixture analysis of the abstract."}).to_string()}}).to_string();
+                }
+                assert!(req.headers().contains_key("authorization"),"unexpected unauthenticated path {path}");
                 match path.as_str() {
                     "/api/v1/works" => {
                         assert!(req.uri().query().unwrap().contains("limit=200"));
@@ -758,7 +773,7 @@ mod execution_integration {
                         } else {
                             assert!(path.ends_with("/test"));
                             let n=payload["check"].as_u64().unwrap() as usize;
-                            assert_eq!(c["results"][n-1],J::Null);
+                            assert_ne!(c["results"][n-1]["passed"],true);
                             c["results"][n-1]=json!({"passed":payload["passed"],"evidence":payload["evidence"]});
                             if c["results"].as_array().unwrap().iter().all(|r|r["passed"]==true){c["stage"]=J::from("verify");}
                         }
@@ -805,6 +820,50 @@ mod execution_integration {
             "SELECT count(*) FROM wiki_pages WHERE source='genesis-evidence' AND title LIKE 'Genesis · % Work %'",
             [],|r|r.get::<_,i64>(0)).unwrap());
         assert_eq!(artifact_count, if space { 5 } else { 8 });
+        if !space {
+            brain.with_memory(|db|db.execute_batch("CREATE TABLE IF NOT EXISTS autonomous_public_research(job_id TEXT PRIMARY KEY,did TEXT NOT NULL,record TEXT NOT NULL)")).unwrap();
+            for (i, (topic, excerpt)) in [
+                ("battery chemistry cost lithium ion comparison", COST),
+                (
+                    "battery separator machine learning materials",
+                    "Separator material study without measured validation.",
+                ),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                let record = json!({"title":"Public fixture","battery":true,"topic":topic,"candidates":null,"next":1,
+                    "sources":[{"status":"retrieved","requested_url":URL,"fetched_at":"2026-12-17","content_type":"application/json",
+                    "source_kind":"crossref-abstract","body_sha256":"0".repeat(64),"locator":{"basis":"extracted_text","start":0,"end":excerpt.len()},
+                    "excerpt_truncated":false,"excerpt":excerpt}],"findings":[{"quote":excerpt,"url":URL,
+                    "body_sha256":"0".repeat(64),"fetched_at":"2026-12-17","start":0,"end":excerpt.len()}],"blocked":null});
+                brain
+                    .with_memory(|db| {
+                        db.execute(
+                            "INSERT INTO autonomous_public_research VALUES (?1,?2,?3)",
+                            params![
+                                format!("crossref:fixture:{i}"),
+                                brain.did,
+                                record.to_string()
+                            ],
+                        )
+                    })
+                    .unwrap();
+            }
+            for tick in [20, 21, 30] {
+                brain
+                    .configured_joined_work(tick, &link, brain.autonomy.started().unwrap())
+                    .await;
+            }
+            let result = card.lock().unwrap().clone();
+            assert_eq!(result["version"], 15);
+            assert_eq!(result["results"][1]["passed"], true);
+            assert!(result["results"][1]["evidence"]
+                .as_str()
+                .unwrap()
+                .contains(COST));
+            assert_eq!(result["results"][2]["passed"], false);
+        }
         server.abort();
     }
 }
