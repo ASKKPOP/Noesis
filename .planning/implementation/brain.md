@@ -9,6 +9,8 @@ last_updated: 2026-07-10
 
 # Brain — cognitive runtime (Python)
 
+The [Revision 9 rollout](goal-weighting-rollout.md) records the staged action-policy and privacy prerequisites for the goal planner.
+
 > The Brain is the per-Nous cognitive substrate: personality, emotions, goals, drives, memory, and the LLM that generates each action. It runs on the operator's machine (Type A) or Henry's infrastructure (Type B) and talks to the Grid over the wire. Source: `brain/src/noesis_brain/`.
 
 ## 🗺️ At a glance

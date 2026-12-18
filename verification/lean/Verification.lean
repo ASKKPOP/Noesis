@@ -283,3 +283,5 @@ import Verification.DesktopChat
 import Verification.RealWork
 
 import Verification.DirectRead
+
+import Verification.GoalStage0Prerequisites
