@@ -34,6 +34,7 @@ pub struct Ballot {
 pub struct Ballots {
     path: Option<PathBuf>,
     held: Vec<(String, Ballot)>,
+    in_flight: HashMap<String, Arc<()>>,
 }
 
 impl Ballots {
@@ -41,7 +42,7 @@ impl Ballots {
     pub fn open(data_dir: Option<&Path>) -> Ballots {
         let path = data_dir.map(|d| d.join("ballots.json"));
         let held = path.as_deref().map(load).unwrap_or_default();
-        Ballots { path, held }
+        Ballots { path, held, in_flight: HashMap::new() }
     }
 
     pub fn is_empty(&self) -> bool {
@@ -62,11 +63,60 @@ impl Ballots {
     }
 
     /// Remove the ballot on a proposal; an unknown one is nothing to do.
-    pub fn forget(&mut self, proposal_id: &str) {
+    fn forget(&mut self, proposal_id: &str) {
         let before = self.held.len();
         self.held.retain(|(id, _)| id != proposal_id);
         if self.held.len() != before {
             self.save();
+        }
+    }
+
+    fn matches_held(&self, proposal_id: &str, ballot: &Ballot) -> bool {
+        self.held.iter().any(|(id, current)| id == proposal_id && current == ballot)
+    }
+
+    // The reservation is the local authorization point. Network I/O follows without holding
+    // the Ballots lock. The Grid still verifies the actual proposal phase and commitment.
+    fn reserve_reveal(&mut self, proposal_id: &str, ballot: &Ballot, phase: Option<&Value>) -> Option<RevealReservation> {
+        if !matches!(phase, Some(Value::Str(s)) if s == "reveal")
+            || self.in_flight.contains_key(proposal_id)
+            || !self.matches_held(proposal_id, ballot)
+        {
+            return None;
+        }
+        if let Some(path) = &self.path {
+            if !load(path).iter().any(|(id, saved)| id == proposal_id && saved == ballot) {
+                return None;
+            }
+        }
+
+        let token = Arc::new(());
+        self.in_flight.insert(proposal_id.to_string(), token.clone());
+        Some(RevealReservation { proposal_id: proposal_id.to_string(), ballot: ballot.clone(), token })
+    }
+
+    fn owns_reservation(&self, reservation: &RevealReservation) -> bool {
+        self.in_flight.get(&reservation.proposal_id).is_some_and(|token| Arc::ptr_eq(token, &reservation.token))
+    }
+
+    fn release_reveal(&mut self, reservation: &RevealReservation) {
+        if self.owns_reservation(reservation) {
+            self.in_flight.remove(&reservation.proposal_id);
+        }
+    }
+
+    // P-GOALREVEAL-02: older acknowledgements must not remove a replacement ballot.
+    fn acknowledge_reveal(&mut self, reservation: &RevealReservation) -> bool {
+        if !self.owns_reservation(reservation) || !self.matches_held(&reservation.proposal_id, &reservation.ballot) {
+            return false;
+        }
+        self.forget(&reservation.proposal_id);
+        true
+    }
+
+    fn forget_absent(&mut self, proposal_id: &str, observed: &Ballot) {
+        if !self.in_flight.contains_key(proposal_id) && self.matches_held(proposal_id, observed) {
+            self.forget(proposal_id);
         }
     }
 
@@ -84,6 +134,36 @@ impl Ballots {
         if let Err(e) = replace(path, &json::dumps_python(&Value::Object(entries))) {
             eprintln!("[Brain] ballots not saved (kept until restart): {e}");
         }
+    }
+}
+
+/// The private receipt for the one ballot authorized by the trusted reveal cycle.
+/// Constructed only by Ballots::reserve_reveal after the current-state and disk checks.
+struct RevealReservation {
+    proposal_id: String,
+    ballot: Ballot,
+    token: Arc<()>,
+}
+
+struct RevealJob<'a> {
+    brain: &'a Brain,
+    reservation: RevealReservation,
+}
+
+impl<'a> RevealJob<'a> {
+    fn reserve(brain: &'a Brain, proposal_id: &str, ballot: &Ballot, phase: Option<&Value>) -> Option<Self> {
+        let reservation = brain.lock_ballots().reserve_reveal(proposal_id, ballot, phase)?;
+        Some(Self { brain, reservation })
+    }
+
+    fn acknowledge(&self) -> bool {
+        self.brain.lock_ballots().acknowledge_reveal(&self.reservation)
+    }
+}
+
+impl Drop for RevealJob<'_> {
+    fn drop(&mut self) {
+        self.brain.lock_ballots().release_reveal(&self.reservation);
     }
 }
 
@@ -142,8 +222,10 @@ impl GridLink {
         }
     }
 
-    /// `reveal_ballot`: true when the Grid has it (taken now, or 409: taken before).
-    pub async fn reveal_ballot(&self, proposal_id: &str, ballot: &Ballot) -> bool {
+    /// Preserve the legacy acknowledgement rule (2xx or 409). Distinguishing a
+    /// duplicate reveal from other 409 reasons is a separate protocol prerequisite.
+    async fn reveal_ballot(&self, job: &RevealJob<'_>) -> bool {
+        let RevealReservation { proposal_id, ballot, .. } = &job.reservation;
         let body = vec![("choice".to_string(), Value::Str(ballot.choice.clone())), ("nonce".to_string(), Value::Str(ballot.nonce.clone()))];
         let path = format!("{PROPOSALS}/{}/ballots/reveal", quote(proposal_id));
         let request = Request { method: "POST".into(), path, query: Vec::new(), body: Some(Value::Object(body)) };
@@ -183,15 +265,20 @@ impl Brain {
             .collect();
         for (proposal_id, ballot) in held {
             match status.get(&proposal_id) {
-                None => self.lock_ballots().forget(&proposal_id), // tallied or gone
-                Some(Some(Value::Str(s))) if s == "reveal" => {
-                    if link.reveal_ballot(&proposal_id, &ballot).await {
-                        self.lock_ballots().forget(&proposal_id);
+                None => self.lock_ballots().forget_absent(&proposal_id, &ballot),
+                Some(phase) => {
+                    // P-GOALREVEAL-01: only the exact, still-held, persisted ballot for this
+                    // freshly observed reveal phase can produce a request.
+                    let Some(job) = RevealJob::reserve(self, &proposal_id, &ballot, phase.as_ref()) else { continue };
+                    if link.reveal_ballot(&job).await && job.acknowledge() {
                         self.remember(&format!("Revealed my ballot on proposal {proposal_id}"), tick);
                     }
                 }
-                Some(_) => {}
             }
         }
     }
 }
+
+
+#[cfg(test)]
+mod tests;

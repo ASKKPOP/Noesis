@@ -27,7 +27,7 @@ use crate::grid::{GridLink, HttpGrid};
 use crate::grid_tools::{GridCaller, GridTools, Request, CATALOG_PATH};
 use crate::hooks::BoxFuture;
 use crate::llm::{Options, ToolSpec};
-use crate::tool_loop::{run_tools, run_tools_with, RunHooks, ToolSet};
+use crate::tool_loop::{run_public_tools_with, run_tools, run_tools_with, RunHooks, ToolSet};
 
 /// `_WORK_COOLDOWN_TICKS`.
 pub const WORK_EVERY: i64 = 5;
@@ -474,11 +474,16 @@ impl Brain {
         let references = Arc::new(Mutex::new(Vec::new()));
         let evidence = Arc::new(EvidenceCaller { grid: caller, references: references.clone() });
         let reads = JoinedWorkReads(GridTools::from_catalog(&Value::Object(catalog), evidence, Arc::new(move || tick)));
-        let system = format!("{}\nUse only public evidence from the joined Grid for this step. The runner appends references for actual Grid reads. You cannot make changes through these tools. If the requested step requires changes or cannot be completed from that evidence, answer CANNOT and state what is missing. Never report an action or result that did not happen on this Grid.", self.work_system());
+        let guide = "Use only public evidence from the joined Grid for this step. The runner appends references for actual Grid reads. You cannot make changes through these tools. If the requested step requires changes or cannot be completed from that evidence, answer CANNOT and state what is missing. Never report an action or result that did not happen on this Grid.";
         let stop = || !mode.active(self);
         let hooks = RunHooks { should_stop: Some(&stop), ..RunHooks::default() };
         let prompt = prompt.replace(work::ABILITIES, "");
-        let result = run_tools_with(self, self.automatic_router(), &reads, &system, &prompt, ACT_TURNS, tick, &hooks).await.ok()?;
+        let result = if matches!(mode, WorkMode::ConfiguredAutomatic(_)) {
+            run_public_tools_with(self, self.automatic_router(), &reads, guide, &prompt, ACT_TURNS, tick, &hooks).await
+        } else {
+            let system = format!("{}\n{}", self.work_system(), guide);
+            run_tools_with(self, self.automatic_router(), &reads, &system, &prompt, ACT_TURNS, tick, &hooks).await
+        }.ok()?;
         let refs = std::mem::take(&mut *references.lock().unwrap_or_else(|e| e.into_inner()));
         (!result.stopped && !result.truncated && !refs.is_empty()).then_some((result.final_text, refs))
     }

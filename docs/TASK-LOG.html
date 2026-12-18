@@ -51,6 +51,12 @@
 </head>
 <body>
 <div class="wrap">
+<section><h2>18 December 2026 · Stage 0 executor preflight fixes</h2>
+<p>Class A. Configured Work evidence inference excludes private Telos, intent and home context. An exact saved ballot reservation protects independent reveals against stale responses and concurrent replacement. No Stage 0 activation.</p>
+<table><tr><th>Properties</th><th>TLA+</th><th>Lean</th><th>Generated tests</th><th>Mutation</th></tr>
+<tr><td>P-GOALWORKPRIV-01/02</td><td>1,024 distinct states × 2, three rounds, two modes, five private input categories.</td><td>public_scope, configured_hook_skill_absent, legacy_hook, legacy_skill × 2</td><td>1,000 generated marker cases × 2; full Work parity 9 tests × 2; third parent pass</td><td>Original context leak and private hook reason detected</td></tr>
+<tr><td>P-GOALREVEAL-01/02</td><td>917,406 distinct states × 2, two cycles and ballots, three phases, save failure, late response. Depth 19.</td><td>Six reservation and cleanup theorems × 2</td><td>10,000 × 10 seeds for three generated properties. Async race, parity and integration passed.</td><td>Held, disk, acknowledgment and token-release omissions detected; model selection and cleanup mutants caught.</td></tr></table>
+<p>Both changes await review and deployment. The existing 409-as-acknowledgment behavior still needs protocol-specific handling. The other independent workflows and full runtime privacy tests remain pending.</p></section>
 <section><h2>18 December 2026 · Goal weighting Stage 0 prerequisite</h2>
 <p>Class A/B — reviewed policy and schema-discovery foundations. The 75 catalog actions, 26 direct wire variants, 195 privacy targets and Rust identity snapshot are implemented. All 34 independent assignments remain pending. Runtime dispatch is unchanged.</p>
 <table><tr><th>Properties</th><th>TLA+</th><th>Lean</th><th>Generated tests</th><th>Mutation</th></tr>

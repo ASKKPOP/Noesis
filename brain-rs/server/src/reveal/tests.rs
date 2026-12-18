@@ -1,0 +1,250 @@
+use super::*;
+use proptest::prelude::*;
+use proptest::test_runner::{Config, RngAlgorithm, TestRng, TestRunner};
+
+const PROPOSAL: &str = "proposal";
+
+fn ballot(i: u8) -> Ballot {
+    Ballot {
+        choice: if i % 2 == 0 { "yes" } else { "no" }.to_string(),
+        nonce: format!("nonce-{i}"),
+    }
+}
+
+fn phase(i: u8) -> Option<Value> {
+    match i {
+        0 => Some(Value::Str("reveal".to_string())),
+        1 => Some(Value::Str("open".to_string())),
+        2 => Some(Value::Int(0)),
+        _ => None,
+    }
+}
+
+fn runner(name: &str) -> TestRunner {
+    let seed = std::env::var("PBT_SEED").ok().and_then(|s| s.parse::<u64>().ok()).unwrap_or(1429);
+    let cases = std::env::var("PBT_CASES").ok().and_then(|s| s.parse::<u32>().ok()).unwrap_or(10_000);
+    eprintln!("[{name}] PBT_SEED={seed} PBT_CASES={cases}");
+    let mut bytes = [0; 32];
+    bytes[..8].copy_from_slice(&seed.to_le_bytes());
+    TestRunner::new_with_rng(Config { cases, failure_persistence: None, ..Config::default() },
+        TestRng::from_seed(RngAlgorithm::ChaCha, &bytes))
+}
+
+#[derive(Debug, Clone)]
+enum Op {
+    Save(u8),
+    Reserve(u8, u8),
+    Acknowledge(usize),
+    Release(usize),
+    Absent(u8),
+}
+
+fn operations() -> impl Strategy<Value = Vec<Op>> {
+    prop::collection::vec(prop_oneof![
+        (0u8..4).prop_map(Op::Save),
+        (0u8..4, 0u8..4).prop_map(|(b, p)| Op::Reserve(b, p)),
+        (0usize..100).prop_map(Op::Acknowledge),
+        (0usize..100).prop_map(Op::Release),
+        (0u8..4).prop_map(Op::Absent),
+    ], 1..30)
+}
+
+#[test]
+fn p_goalreveal_01_02_reservation_and_cleanup_sequences() {
+    // Model one proposal as a held commitment identity, at most one active reservation,
+    // and saved handles including stale handles. Exercise actual Ballots operations.
+    runner("P-GOALREVEAL-01 P-GOALREVEAL-02").run(&operations(), |ops| {
+        let mut ballots = Ballots::open(None);
+        let mut expected_held: Option<u8> = None;
+        let mut owner: Option<usize> = None;
+        let mut history: Vec<(u8, RevealReservation)> = Vec::new();
+
+        for op in ops {
+            match op {
+                Op::Save(b) => {
+                    ballots.remember(PROPOSAL, ballot(b));
+                    expected_held = Some(b);
+                }
+                Op::Reserve(b, p) => {
+                    let expected = p == 0 && expected_held == Some(b) && owner.is_none();
+                    let actual = ballots.reserve_reveal(PROPOSAL, &ballot(b), phase(p).as_ref());
+                    prop_assert_eq!(actual.is_some(), expected);
+                    if let Some(receipt) = actual {
+                        prop_assert_eq!(&receipt.proposal_id, PROPOSAL);
+                        prop_assert_eq!(&receipt.ballot, &ballot(b));
+                        owner = Some(history.len());
+                        history.push((b, receipt));
+                    }
+                }
+                Op::Acknowledge(i) if !history.is_empty() => {
+                    let i = i % history.len();
+                    let (b, receipt) = &history[i];
+                    let expected = owner == Some(i) && expected_held == Some(*b);
+                    prop_assert_eq!(ballots.acknowledge_reveal(receipt), expected);
+                    if expected { expected_held = None; }
+                }
+                Op::Release(i) if !history.is_empty() => {
+                    let i = i % history.len();
+                    ballots.release_reveal(&history[i].1);
+                    if owner == Some(i) { owner = None; }
+                }
+                Op::Absent(b) => {
+                    ballots.forget_absent(PROPOSAL, &ballot(b));
+                    if expected_held == Some(b) && owner.is_none() { expected_held = None; }
+                }
+                _ => {}
+            }
+            let expected = expected_held.map(|b| (PROPOSAL.to_string(), ballot(b))).into_iter().collect::<Vec<_>>();
+            prop_assert_eq!(ballots.all(), expected);
+            prop_assert_eq!(ballots.in_flight.len(), usize::from(owner.is_some()));
+            for (i, (_, receipt)) in history.iter().enumerate() {
+                prop_assert_eq!(ballots.owns_reservation(receipt), owner == Some(i));
+            }
+        }
+        Ok(())
+    }).unwrap();
+}
+
+#[test]
+fn p_goalreveal_02_stale_receipts_cannot_remove_replacement_or_successor() {
+    runner("P-GOALREVEAL-02-stale-receipts").run(&(0u8..4, 1u8..4), |(old, offset)| {
+        let new = (old + offset) % 4;
+        let mut ballots = Ballots::open(None);
+        ballots.remember(PROPOSAL, ballot(old));
+        let prior = ballots.reserve_reveal(PROPOSAL, &ballot(old), phase(0).as_ref()).unwrap();
+        ballots.remember(PROPOSAL, ballot(new));
+        prop_assert!(!ballots.acknowledge_reveal(&prior));
+        prop_assert_eq!(ballots.all(), vec![(PROPOSAL.to_string(), ballot(new))]);
+        ballots.release_reveal(&prior);
+        let successor = ballots.reserve_reveal(PROPOSAL, &ballot(new), phase(0).as_ref()).unwrap();
+        ballots.release_reveal(&prior);
+        prop_assert!(ballots.owns_reservation(&successor));
+        prop_assert!(!ballots.acknowledge_reveal(&prior));
+        prop_assert!(ballots.acknowledge_reveal(&successor));
+        prop_assert!(ballots.all().is_empty());
+        Ok(())
+    }).unwrap();
+}
+
+#[test]
+fn p_goalreveal_01_disk_must_match_at_reservation() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("ballots.json");
+    runner("P-GOALREVEAL-01-disk").run(&(0u8..4, 0u8..4, 0u8..4), |(held, candidate, disk)| {
+        let mut ballots = Ballots::open(None);
+        // Independently control the persisted store and the in-memory copy.
+        let (persisted, in_memory) = (ballot(disk), ballot(held));
+        ballots.remember(PROPOSAL, persisted);
+        ballots.path = Some(path.clone());
+        ballots.save();
+        ballots.held = vec![(PROPOSAL.to_string(), in_memory)];
+        let actual = ballots.reserve_reveal(PROPOSAL, &ballot(candidate), phase(0).as_ref());
+        prop_assert_eq!(actual.is_some(), held == candidate && disk == candidate);
+        Ok(())
+    }).unwrap();
+}
+
+#[test]
+fn p_goalreveal_01_missing_disk_and_distinct_proposals() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut ballots = Ballots::open(Some(dir.path()));
+    ballots.remember(PROPOSAL, ballot(1));
+    std::fs::remove_file(dir.path().join("ballots.json")).unwrap();
+    assert!(ballots.reserve_reveal(PROPOSAL, &ballot(1), phase(0).as_ref()).is_none());
+    ballots.remember("other", ballot(2));
+    let first = ballots.reserve_reveal(PROPOSAL, &ballot(1), phase(0).as_ref()).unwrap();
+    let second = ballots.reserve_reveal("other", &ballot(2), phase(0).as_ref()).unwrap();
+    ballots.release_reveal(&first);
+    assert!(ballots.owns_reservation(&second));
+}
+
+#[tokio::test]
+async fn scheduler_uses_current_receipt_and_cancellation_releases_it() {
+    use crate::brain::{LlmSettings, Provider, Settings};
+    use crate::grid::TokenManager;
+    use axum::{routing::{get, post}, Router};
+    use noesis_brain::enroll;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use tokio::sync::Notify;
+
+    let dir = tempfile::tempdir().unwrap();
+    let brain = Arc::new(Brain::open(&Settings {
+        yaml: "identity: {name: Kai}\ntelos:\n  earn_money: false\n".into(),
+        did: "did:noesis:nous:kai".into(), grid_name: "genesis".into(), location: "Agora Central".into(),
+        data_dir: Some(dir.path().to_path_buf()),
+        llm: LlmSettings { provider: Provider::Ollama { host: "http://127.0.0.1:9".into() }, model: "qwen3:4b".into() },
+    }).unwrap());
+
+    let get_seen = Arc::new(Notify::new());
+    let get_release = Arc::new(Notify::new());
+    let post_seen = Arc::new(Notify::new());
+    let post_release = Arc::new(Notify::new());
+    let posts = Arc::new(AtomicUsize::new(0));
+    let app = Router::new().route(PROPOSALS, get({
+        let (seen, release) = (get_seen.clone(), get_release.clone());
+        move || {
+            let (seen, release) = (seen.clone(), release.clone());
+            async move {
+                seen.notify_one();
+                release.notified().await;
+                r#"{"proposals":[{"proposal_id":"proposal","status":"reveal"}]}"#
+            }
+        }
+    })).route("/api/v1/governance/proposals/proposal/ballots/reveal", post({
+        let (seen, release, posts) = (post_seen.clone(), post_release.clone(), posts.clone());
+        move || {
+            let (seen, release, posts) = (seen.clone(), release.clone(), posts.clone());
+            async move {
+                posts.fetch_add(1, Ordering::SeqCst);
+                seen.notify_one();
+                release.notified().await;
+                "{}"
+            }
+        }
+    }));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let tokens = Arc::new(TokenManager::new(&brain.did, "did:civic:genesis:0001", enroll::key_from_seed(&[7; 32])));
+    let link = Arc::new(GridLink::new(&url, tokens));
+    assert!(brain.grid.set(link.clone()).is_ok());
+
+    let cycle = || {
+        let (brain, link) = (brain.clone(), link.clone());
+        tokio::spawn(async move { brain.reveal_cycle(0, link).await })
+    };
+    let wait = |notice: Arc<Notify>| async move {
+        tokio::time::timeout(std::time::Duration::from_secs(3), notice.notified()).await.unwrap();
+    };
+
+    // A replacement after the scheduler's snapshot but before the Grid reply must not be posted.
+    brain.lock_ballots().remember(PROPOSAL, ballot(1));
+    let first = cycle();
+    wait(get_seen.clone()).await;
+    brain.lock_ballots().remember(PROPOSAL, ballot(2));
+    get_release.notify_one();
+    first.await.unwrap();
+    assert_eq!(posts.load(Ordering::SeqCst), 0);
+
+    // A replacement while the original reveal is in flight must survive its acknowledgement.
+    let second = cycle();
+    wait(get_seen.clone()).await;
+    get_release.notify_one();
+    wait(post_seen.clone()).await;
+    brain.lock_ballots().remember(PROPOSAL, ballot(3));
+    post_release.notify_one();
+    second.await.unwrap();
+    assert_eq!(brain.ballots(), vec![(PROPOSAL.to_string(), ballot(3))]);
+    assert_eq!(load(&dir.path().join("ballots.json")), brain.ballots());
+
+    // A cancelled send releases its private reservation, retaining the durable ballot.
+    let third = cycle();
+    wait(get_seen).await;
+    get_release.notify_one();
+    wait(post_seen).await;
+    third.abort();
+    assert!(third.await.unwrap_err().is_cancelled());
+    assert!(brain.lock_ballots().in_flight.is_empty());
+    assert_eq!(brain.ballots(), vec![(PROPOSAL.to_string(), ballot(3))]);
+    server.abort();
+}
