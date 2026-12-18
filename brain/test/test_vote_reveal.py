@@ -244,3 +244,106 @@ async def test_fetch_proposal_list_tells_empty_from_unread(response, listed):
     client = _client(lambda request: response)
     assert await client.fetch_proposal_list() == listed
     assert await client.fetch_open_proposals() == (listed or [])
+
+
+@pytest.mark.asyncio
+async def test_goal_reveal_replacement_during_list_never_sends_old_ballot(tmp_path):
+    h = _handler(data_dir=tmp_path, wire=_wire([REVEAL]))
+    state = h._governance_state
+    state.remember("prop-1", "yes", NONCE)
+
+    async def list_after_replacement():
+        state.remember("prop-1", "no", "bc" * 16)
+        return [REVEAL]
+
+    h._grid_wire_client.fetch_proposal_list.side_effect = list_after_replacement
+    await h._run_reveal_cycle(100)
+    h._grid_wire_client.reveal_ballot.assert_not_awaited()
+    assert state.recall("prop-1") == CommittedBallot("no", "bc" * 16)
+
+
+@pytest.mark.asyncio
+async def test_goal_reveal_late_ack_keeps_replacement(tmp_path):
+    h = _handler(data_dir=tmp_path, wire=_wire([REVEAL]))
+    state = h._governance_state
+    state.remember("prop-1", "yes", NONCE)
+
+    async def post_after_replacement(*args):
+        state.remember("prop-1", "no", "bc" * 16)
+        return True
+
+    h._grid_wire_client.reveal_ballot.side_effect = post_after_replacement
+    await h._run_reveal_cycle(100)
+    assert state.recall("prop-1") == CommittedBallot("no", "bc" * 16)
+    assert GovernanceState(tmp_path / "ballots.json").recall("prop-1") == state.recall("prop-1")
+
+
+@pytest.mark.asyncio
+async def test_goal_reveal_concurrent_cycles_and_cancellation(tmp_path):
+    h = _handler(data_dir=tmp_path, wire=_wire([REVEAL]))
+    state = h._governance_state
+    state.remember("prop-1", "yes", NONCE)
+    sent = asyncio.Event()
+    wait = asyncio.Event()
+
+    async def blocked_post(*args):
+        sent.set()
+        await wait.wait()
+        return True
+
+    h._grid_wire_client.reveal_ballot.side_effect = blocked_post
+    first = asyncio.create_task(h._run_reveal_cycle(100))
+    await asyncio.wait_for(sent.wait(), timeout=2)
+    await h._run_reveal_cycle(110)
+    h._grid_wire_client.reveal_ballot.assert_awaited_once()
+    first.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await first
+    assert state.recall("prop-1") == CommittedBallot("yes", NONCE)
+    h._grid_wire_client.reveal_ballot.side_effect = None
+    await h._run_reveal_cycle(120)
+    assert h._grid_wire_client.reveal_ballot.await_count == 2
+    assert state.recall("prop-1") is None
+
+
+@pytest.mark.asyncio
+async def test_goal_reveal_absence_after_replacement_keeps_ballot(tmp_path):
+    h = _handler(data_dir=tmp_path, wire=_wire([]))
+    state = h._governance_state
+    state.remember("prop-1", "yes", NONCE)
+
+    async def absent_after_replacement():
+        state.remember("prop-1", "no", "bc" * 16)
+        return []
+
+    h._grid_wire_client.fetch_proposal_list.side_effect = absent_after_replacement
+    await h._run_reveal_cycle(100)
+    assert state.recall("prop-1") == CommittedBallot("no", "bc" * 16)
+
+
+@pytest.mark.asyncio
+async def test_goal_reveal_disk_mismatch_refuses_network(tmp_path):
+    h = _handler(data_dir=tmp_path, wire=_wire([REVEAL]))
+    state = h._governance_state
+    state.remember("prop-1", "yes", NONCE)
+    GovernanceState(tmp_path / "ballots.json").remember("prop-1", "no", "bc" * 16)
+    await h._run_reveal_cycle(100)
+    h._grid_wire_client.reveal_ballot.assert_not_awaited()
+    assert state.recall("prop-1") == CommittedBallot("yes", NONCE)
+
+
+@pytest.mark.asyncio
+async def test_goal_reveal_replaced_wire_cannot_send_or_discard(tmp_path):
+    first = _wire([])
+    h = _handler(data_dir=tmp_path, wire=first)
+    state = h._governance_state
+    state.remember("prop-1", "yes", NONCE)
+
+    async def switched_grid():
+        h._grid_wire_client = _wire([REVEAL])
+        return []
+
+    first.fetch_proposal_list.side_effect = switched_grid
+    await h._run_reveal_cycle(100)
+    first.reveal_ballot.assert_not_awaited()
+    assert state.recall("prop-1") == CommittedBallot("yes", NONCE)

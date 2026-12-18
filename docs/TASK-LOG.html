@@ -51,6 +51,9 @@
 </head>
 <body>
 <div class="wrap">
+<section><h2>18 December 2026 · Stage 0 Python reveal reservation</h2>
+<p>Class A. Python now shares the existing Rust reservation invariant: the exact observed saved vote must remain held at send, one reservation may be in flight, and a late acknowledgment or absence cannot remove a replacement ballot. Cancellation releases the reservation. Two initial integration tests reproduced both failures before correction.</p>
+<p>P-GOALREVEAL-01/02 conformance: model checked 917,406 distinct states twice, six Lean theorems checked twice and 100,000 generated Python sequences across ten seeds. Deliberate removal of the replacement guard reproduces the original failure. Runtime Stage 0 and independent second-Mac verification remain pending.</p></section>
 <section><h2>18 December 2026 · Stage 0 civic obligation selection</h2>
 <p>Class B. The candidate selector checks authenticated identity, strict snapshot shape and unique IDs, assessed dues and debtor-owned IOUs, exact amounts, available balances and supplied caps. It prioritizes eligible assessed dues. Selection alone cannot authorize spending or dispatch.</p>
 <p>Properties P-GOALDUE-01 and P-GOALDUE-02. Generated tests exercise the actual selector (five properties × 10,000 cases × 10 seeds, plus independent repeats), including an order and budget oracle, malformed snapshots, and full decimal precision. TLC checked 20,808 distinct states twice; Lean checked four theorems twice. Intentional malformed-snapshot and cap-bypass mutations failed the corresponding checks. The formal models cover bounded eligibility and priority. Runtime integration and the owner monetary policy remain pending.</p></section>
