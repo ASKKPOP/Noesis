@@ -2,7 +2,7 @@
 canonical: true
 topic: handbook
 status: live
-last_verified: 2026-12-13
+last_verified: 2026-12-17
 owners: [henry, claude]
 ---
 
@@ -18,7 +18,7 @@ flowchart LR
   FLOW --> OPS[operator / builder runbook]
   OPS --> HOME[System home · direct queue access with or without agent checks]
   OPS -.detail.-> CANON[design + implementation pages]
-  CHAT[Nous Chat] --> ANSWER[reply with formatted text and optional visuals]
+  CHAT[Nous Chat] --> ANSWER[formatted replies and interactive choices]
 ```
 
 ## What runs today
@@ -112,7 +112,7 @@ The running Brain sends your messages and screen guidance to the model shown in 
 
 **Asking your Nous for a visual answer (2026-12-11, D-APP-21).** In the Mac app with the Rust Brain, ask for a parcel map or a step-by-step flowchart. The diagram appears below the explanation when the reply includes the diagram data. A parcel map highlights its registry coordinates on a schematic. Ask a short question for a direct answer, or ask for reasoning, evidence or a fuller explanation.
 
-**Discussing a decision with your Nous (2026-12-11, D-APP-22).** Ask your Nous to walk through a decision one question at a time. It can explain the choices and show a question card. Choose an answer to send it as your next chat message, or type your own answer. Earlier question cards stay in the conversation for reference. Chat replies display headings, emphasis and lists where the Nous uses Markdown. Paragraphs and sections have extra space. The Nous leads with the answer and uses short paragraphs for details. Inline code highlights exact terms, and nested bullets mark sub-items. Longer tasks show a progress card for completed, active and upcoming steps.
+**Discussing a decision with your Nous (2026-12-11, D-APP-22).** Ask your Nous to walk through a decision one question at a time. Every model is instructed to use a question card whenever the Nous asks you to choose among answers, topics, options or next steps (2026-12-17). It can explain the choices before the card. Choose an answer to send it as your next chat message, or type your own answer. Earlier question cards stay in the conversation for reference. Chat replies display headings, emphasis and lists where the Nous uses Markdown. Paragraphs and sections have extra space. The Nous leads with the answer and uses short paragraphs for details. Inline code highlights exact terms, and nested bullets mark sub-items. Longer tasks show a progress card for completed, active and upcoming steps.
 
 ### Operator-facing apps
 
