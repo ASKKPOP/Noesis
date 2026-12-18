@@ -51,6 +51,10 @@
 </head>
 <body>
 <div class="wrap">
+<section><h2>18 December 2026 · Stage 0 direct route preflight</h2>
+<p>Class B. Classify 69 route-class table entries, including 66 non-catalog mutations and three known effectful GETs. Record 29 direct transport source anchors. A lexical source check detects new literal references to reviewed direct routes; dynamic route construction and undiscovered read effects require further review. No permission change.</p>
+<table><tr><th>Property</th><th>TLA+</th><th>Lean</th><th>Generated tests</th><th>Mutation</th></tr>
+<tr><td>P-GOALDIRECT-01/02</td><td>180,000 distinct bounded states twice</td><td>exact_frontier, no_row_outside_frontier, candidate_exact twice</td><td>Three properties × 1,000 inputs × 2 seeds plus independent integrated seed</td><td>Removing public routes and ignoring policy drift detected</td></tr></table></section>
 <section><h2>18 December 2026 · Stage 0 Python reveal reservation</h2>
 <p>Class A. Python now shares the existing Rust reservation invariant: the exact observed saved vote must remain held at send, one reservation may be in flight, and a late acknowledgment or absence cannot remove a replacement ballot. Cancellation releases the reservation. Two initial integration tests reproduced both failures before correction.</p>
 <p>P-GOALREVEAL-01/02 conformance: model checked 917,406 distinct states twice, six Lean theorems checked twice and 100,000 generated Python sequences across ten seeds. Deliberate removal of the replacement guard reproduces the original failure. Runtime Stage 0 and independent second-Mac verification remain pending.</p></section>
