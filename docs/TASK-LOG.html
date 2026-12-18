@@ -51,6 +51,12 @@
 </head>
 <body>
 <div class="wrap">
+<section><h2>17 December 2026 · Pending model changes and chat</h2>
+<p>Class A. The Studio selected oMLX while its running Brain still reported Claude and a placeholder model. New chat and discussion turns require the live provider, model and local server to match the selected configuration. Advanced model and endpoint variables cannot override the Desktop selection.</p>
+<table><tr><th>Property</th><th>TLC</th><th>Lean</th><th>Generated cases</th><th>Mutation checks</th></tr>
+<tr><td>P-DESKCHAT-01</td><td>Four providers, two models, two local endpoint/credential combinations. 3,756 distinct states per run, twice.</td><td>DesktopChat.send_matches_choice, mismatch_blocks</td><td>1,000 generated action sequences per seed.</td><td>TLC rejects send after a mismatched selection; Lean rejects a guard that only checks a running process; Swift checks the real match and launch functions.</td></tr>
+<tr><td>P-DESKCHAT-02</td><td>Same bounds and state count.</td><td>DesktopChat.managed_value_wins, provider_and_model_ignore_environment</td><td>1,000 generated action sequences per seed.</td><td>TLC rejects a launch using the supplied override; Lean rejects the override; Swift checks the real launch environment.</td></tr></table>
+<p>Hosted macOS CI could not enter a native full-screen Space. The independent resize and zoom test now always runs and passes; only the full-screen capability is skipped on hosts where the Space transition is unavailable. Native full-screen entry and exit ran on the development Mac.</p></section>
 <section><h2>17 December 2026 · Wallet controls in Account settings</h2>
 <p>Class C — no logic changed. Wallet connection, connected address, browser and QR hand-off, cancel and disconnect moved from the main sidebar to Settings → Account. Searching Settings for Connect Wallet discovers the single Account row.</p>
 <table><tr><th>Check</th><th>TLA+</th><th>Lean</th><th>Generated tests</th><th>Verification</th></tr>

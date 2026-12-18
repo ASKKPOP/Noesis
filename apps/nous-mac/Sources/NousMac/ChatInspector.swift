@@ -191,13 +191,14 @@ private struct InspectorContent: View {
     private var modelSection: some View {
         InspectorSection("Model") {
             if let inference {
-                if let key = inference.provider.apiKey, let notice = inference.dataNotice {
+                if app.localModelSettingsPending {
+                    Row(symbol: "cpu", title: inference.label, detail: "Restart required", dot: coral)
+                    Text(app.chatInferenceProblem).font(.caption).foregroundStyle(coral)
+                } else if let key = inference.provider.apiKey, let notice = inference.dataNotice {
                     let saved = savedBrainKeys.contains(key)
                     Row(symbol: "sparkles", title: inference.label, detail: brain.isRunning ? "running" : saved ? "key saved" : "no key",
                         dot: brain.isRunning || saved ? .green : coral)
                     Text(notice).font(.caption).foregroundStyle(.secondary)
-                } else if app.localModelSettingsPending {
-                    Row(symbol: "cpu", title: inference.label, detail: "Restart to apply local model settings", dot: coral)
                 } else {
                     let installed = models?.contains { $0.name == inference.label } ?? false
                     Row(symbol: "cpu", title: inference.label, detail: installed ? inference.provider.label : "model unavailable", dot: installed ? .green : coral)

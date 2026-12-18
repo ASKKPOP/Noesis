@@ -181,6 +181,21 @@ private struct SettingsRowView: View {
                     ForEach(BrainProvider.allCases) { Text($0.label).tag($0) }
                 }
                 .labelsHidden().fixedSize()
+            } extra: {
+                if app.localModelSettingsPending {
+                    HStack {
+                        Text(app.chatInferenceProblem).font(.caption).foregroundStyle(coral)
+                        Spacer()
+                        Button("Restart Brain…") {
+                            app.pane = .chat
+                            app.detail = nil
+                            app.requestProcess(.restart)
+                            openWindow(id: "main")
+                            NSApp.activate(ignoringOtherApps: true)
+                        }
+                        .disabled(app.waitingForReply || app.executingProcess != nil || app.consent.pending != nil)
+                    }
+                }
             }
         case .claudeModel:
             line {
