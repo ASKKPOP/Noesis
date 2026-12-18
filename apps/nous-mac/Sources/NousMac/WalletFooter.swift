@@ -84,7 +84,7 @@ struct WalletFooter: View {
                   ? "Sign in with a wallet on the Portal, in your browser; the sign-in comes back to this app."
                   : "Scan a QR code with your phone's wallet and approve the sign-in there.")
             if case .failed(let why) = account.handoff {
-                Text(why).font(.caption).foregroundStyle(coral).fixedSize(horizontal: false, vertical: true)
+                SidebarNotice(text: why)
             } else if account.signedInWithoutWallet {
                 Text("Signed in from the browser, no wallet linked. Sign in there with a wallet to link one.")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
