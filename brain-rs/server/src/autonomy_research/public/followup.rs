@@ -9,6 +9,8 @@ const TOPICS: [(&str, bool); 4] = [
     ("silicon anode battery capacity retention", true),
     ("lithium ion battery recycling", true),
 ];
+pub(super) mod screen;
+
 const INTERVAL: i64 = 25;
 const ROWS: usize = 4;
 const LIMIT: usize = 128 * 1024;
@@ -198,18 +200,24 @@ impl Query {
     }
 }
 
-pub(super) fn save(db: &Connection, did: &str, query: Query, bytes: &[u8]) -> rusqlite::Result<()> {
+pub(super) fn save(
+    db: &Connection,
+    did: &str,
+    query: Query,
+    bytes: &[u8],
+) -> rusqlite::Result<usize> {
     let Ok(reply) = serde_json::from_slice::<serde_json::Value>(bytes) else {
-        return Ok(());
+        return Ok(0);
     };
     let Some(items) = reply["message"]["items"]
         .as_array()
         .filter(|_| reply["status"] == "ok")
     else {
-        return Ok(());
+        return Ok(0);
     };
     let digest = format!("{:x}", Sha256::digest(bytes));
     let tx = db.unchecked_transaction()?;
+    let mut added_sources = 0;
     for item in items.iter().take(ROWS) {
         let Some(record) = serde_json::from_value(item.clone())
             .ok()
@@ -229,6 +237,7 @@ pub(super) fn save(db: &Connection, did: &str, query: Query, bytes: &[u8]) -> ru
             params![id, did, json],
         )?;
         if added == 1 {
+            added_sources += 1;
             tx.execute(
                 "INSERT INTO learned_sources (url_hash, url, content_hash, source_kind, fetched_at)
                  VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT(url_hash) DO NOTHING",
@@ -242,7 +251,8 @@ pub(super) fn save(db: &Connection, did: &str, query: Query, bytes: &[u8]) -> ru
             )?;
         }
     }
-    tx.commit()
+    tx.commit()?;
+    Ok(added_sources)
 }
 
 pub(crate) struct ResearchNote {
@@ -324,6 +334,98 @@ mod tests {
                 1
             );
         });
+    }
+
+    #[tokio::test]
+    async fn provider_wait_turns_into_cached_evidence_work() {
+        let b = brain(
+            "identity: {name: Researcher}",
+            Arc::new(Mutex::new(Vec::new())),
+        );
+        mode(&b, Mode::Automatic);
+        join(&b);
+        let revision = b.autonomy.started().unwrap();
+        b.with_memory(|db| {
+            db.execute_batch(SCHEMA).unwrap();
+            let first = reserve(db, &b.did, 10).unwrap().unwrap();
+            let items: Vec<_> = (10..14).map(|i| serde_json::json!({
+                "DOI": format!("10.9999/{i}"),
+                "title":["Solid state battery cycle life measurements"],
+                "abstract":format!("The battery cell retained {i}% capacity after 10 cycles. We used a laboratory cell.")
+            })).collect();
+            let payload=serde_json::json!({"status":"ok","message":{"items":items}});
+            save(db, &b.did, first, &serde_json::to_vec(&payload).unwrap()).unwrap();
+            // Seed 3171 found that the waiting guard is required even with saved sources.
+            screen::set_waiting(db, &b.did, false).unwrap();
+            assert!(!screen::run(db, &b.did, 10, true).unwrap());
+        });
+        let seed = Declaration::new(
+            format!("{PREFIX} {RESOURCE_TOPIC}"),
+            Origin::Genesis,
+            revision,
+        );
+        b.store_job(
+            &seed,
+            &Job {
+                findings: Some(vec![]),
+                ..Job::default()
+            },
+            revision,
+            0,
+        );
+        assert!(
+            b.genesis_research_at(10, revision, 35, Reading::Followup, async |_| Err(
+                Unavailable::RateLimited(120)
+            ))
+            .await
+        );
+        let count = || {
+            b.with_memory(|db| {
+                db.query_row(
+                    "SELECT count(*) FROM wiki_pages WHERE source='genesis-source-screening'",
+                    [],
+                    |r| r.get::<_, i64>(0),
+                )
+                .unwrap()
+            })
+        };
+        assert_eq!(count(), 1);
+        assert!(
+            b.genesis_research_at(10, revision, 55, Reading::Followup, async |_| panic!(
+                "provider was contacted during backoff"
+            ))
+            .await
+        );
+        assert_eq!(count(), 2);
+        assert!(
+            !b.genesis_research_at(10, revision + 1, 75, Reading::Followup, async |_| panic!(
+                "stale revision made a request"
+            ))
+            .await
+        );
+        assert_eq!(count(), 2);
+        assert!(b.genesis_followup_waiting(revision));
+        assert!(
+            b.genesis_research_at(10, revision, 155, Reading::Followup, async |_| Ok(
+                br#"{"status":"ok","message":{"items":[]}}"#.to_vec()
+            ))
+            .await
+        );
+        assert_eq!(count(), 3);
+        assert!(
+            b.genesis_research_at(10, revision, 175, Reading::Followup, async |_| panic!(
+                "empty result caused a premature provider call"
+            ))
+            .await
+        );
+        assert_eq!(count(), 4);
+        assert!(
+            !b.genesis_research_at(10, revision, 176, Reading::Followup, async |_| panic!(
+                "exhausted cache must not force an early request"
+            ))
+            .await
+        );
+        assert_eq!(count(), 4);
     }
 
     // P-READPACE-01. Legacy turn 1 was still waiting on the 15-minute interval.
