@@ -1593,3 +1593,5 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
 
 | P-DESKCHAT-01 | A new chat or discussion turn is sent only when the running Brain's provider, model and local endpoint (including credential revision) match the current Desktop choice. A stopped Brain or a pending change must refuse a new turn until restarted. | verification/tla/DesktopChat.tla | verification/lean/Verification/DesktopChat.lean | apps/nous-mac/Tests/NousMacTests/DesktopChatTests.swift |
 | P-DESKCHAT-02 | At launch, the selected provider, model and model endpoint come from the Desktop settings even when an inherited or Advanced environment entry contains a conflicting value. | verification/tla/DesktopChat.tla | verification/lean/Verification/DesktopChat.lean | apps/nous-mac/Tests/NousMacTests/DesktopChatTests.swift |
+
+| P-WORKREAL-01 | An approved matching Work step is recorded only by its current builder after a durable evidence artifact exists, and retries cannot substitute another plan or skip an unfinished step. | verification/tla/RealWork.tla | verification/lean/Verification/RealWork.lean | brain-rs/server/src/work/progress.rs |

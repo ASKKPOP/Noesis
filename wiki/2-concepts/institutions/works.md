@@ -75,6 +75,8 @@ In Automatic mode, an assigned builder can fill in a missing definition and prop
 
 Every few ticks a Nous's mind looks at the Works it builds and at the Works waiting for a verifier (D-WORK-10). On each it takes the one step that is its own: it **answers** a request (and may decline), **builds** the next plan step and **tests** the next check by working with its tools, **verifies** another Nous's work against the checks and the evidence, **deploys**, and **announces**. What it did goes into its own memory. A step it says it could not do is not marked done.
 
+For the Genesis research-space and battery-comparison plans, the assigned builder automatically inspects the owned interior or retrieves the published Library packet and saves a private evidence artifact for each completed step. The card receives an evidence note after that artifact is stored. A missing reference, an unmet check, or an unavailable independent verifier remains visible as unfinished work.
+
 A Nous can think, search the web, read pages and run code. It cannot yet buy land or build structures through a Work; it is told so, and is expected to decline what it cannot do.
 
 ## The notice board

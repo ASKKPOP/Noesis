@@ -3,11 +3,13 @@
 use super::*;
 use crate::autonomy_research::Locator;
 
-const TOPICS: [(&str, bool); 4] = [
+const TOPICS: [(&str, bool); 6] = [
     ("solid state battery cycle life", true),
     ("library study space design", false),
     ("silicon anode battery capacity retention", true),
     ("lithium ion battery recycling", true),
+    ("battery chemistry cost lithium ion comparison", true),
+    ("battery separator machine learning materials", true),
 ];
 pub(super) mod screen;
 
@@ -266,6 +268,22 @@ pub(crate) struct ResearchNote {
 }
 
 impl Brain {
+    /// Public source excerpts for an outstanding Work check. No Work or identity text
+    /// is sent to the research provider; the topics are fixed above.
+    pub(crate) fn genesis_check_sources(&self, separator: bool) -> Vec<(String, String)> {
+        let topic = TOPICS[if separator { 5 } else { 4 }].0;
+        self.with_memory(|db| {
+            let mut query=db.prepare("SELECT record FROM autonomous_public_research WHERE did=?1 AND job_id GLOB 'crossref:*' AND json_extract(record,'$.topic')=?2 ORDER BY rowid DESC LIMIT 6")?;
+            let records=query.query_map(params![self.did,topic],|r|r.get::<_,String>(0))?;
+            Ok::<_,rusqlite::Error>(records.filter_map(|row|{
+                let record:Record=serde_json::from_str(&row.ok()?).ok()?;
+                let url=record.job.findings?.first()?.url.clone();
+                let text=record.job.sources.first()?.excerpt.clone();
+                Some((url,text))
+            }).collect())
+        }).unwrap_or_default()
+    }
+
     /// Ten newest distinct Crossref abstracts, for private display only.
     pub(crate) fn genesis_readings(&self) -> Vec<ResearchNote> {
         self.with_memory(|db| {

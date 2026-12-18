@@ -330,7 +330,7 @@ impl Brain {
         } else {
             None
         };
-        let cards = work_cards(link, caller.as_deref()).await;
+        let cards = work_cards(link, caller.as_deref(), matches!(mode, WorkMode::ConfiguredAutomatic(_))).await;
         let mut applied = 0;
         let mut attempted = false;
         for card in &cards {
@@ -370,8 +370,16 @@ impl Brain {
                 continue;
             }
             let step_caller = caller.as_ref().filter(|_| grid_work);
-            attempted = true;
-            let body = self.body_for(step, card, fields, step_caller.cloned(), tick, mode).await;
+            let specialized = match mode {
+                WorkMode::ConfiguredAutomatic(revision) => progress::execute(self,link,card,step,revision).await,
+                WorkMode::Legacy => None,
+            };
+            let real_work = specialized.is_some();
+            let body = match specialized {
+                Some(result) => result,
+                None => self.body_for(step, card, fields, step_caller.cloned(), tick, mode).await,
+            };
+            attempted |= !real_work || body.is_some();
             if !mode.active(self) { return true };
             let mut done = false;
             if let (Some(body), Some(version)) = (&body, work::card_version(card)) {
@@ -386,12 +394,13 @@ impl Brain {
             let same_count = mind.work_waits.epoch == epoch;
             if !done {
                 if same_count {
-                    mind.work_waits.until.insert(work_id.clone(), tick + RETRY_AFTER);
+                    mind.work_waits.until.insert(work_id.clone(), tick.saturating_add(if real_work { 6 } else { RETRY_AFTER }));
                 }
                 continue;
             }
             applied += 1;
             mind.work_waits.until.remove(work_id);
+            if matches!(mode, WorkMode::ConfiguredAutomatic(_)) && same_count { mind.work_waits.follow_up = true; }
             drop(mind);
             if let Some(body) = &body {
                 self.remember(&memory_of(step, fields, body), tick);
@@ -477,14 +486,15 @@ impl Brain {
 
 /// `WorkCycle._cards`: the Works this Nous builds, then the ones waiting for a verifier; each once.
 pub(crate) async fn works(link: &GridLink) -> Vec<Value> {
-    work_cards(link, None).await
+    work_cards(link, None, false).await
 }
 
-async fn work_cards(link: &GridLink, caller: Option<&HttpGrid>) -> Vec<Value> {
+async fn work_cards(link: &GridLink, caller: Option<&HttpGrid>, automatic: bool) -> Vec<Value> {
     let mut seen = HashSet::new();
     let mut cards = Vec::new();
     for role in ["builder", "verify"] {
-        let path = format!("/api/v1/works?role={role}&limit={READ_LIMIT}");
+        let limit = if automatic { 200 } else { READ_LIMIT };
+        let path = format!("/api/v1/works?role={role}&limit={limit}");
         let rows = if let Some(caller) = caller {
             let request = Request { method: "GET".into(), path, query: Vec::new(), body: None };
             let Ok((200..=299, response)) = caller.call(request).await else { continue };
@@ -506,6 +516,13 @@ async fn work_cards(link: &GridLink, caller: Option<&HttpGrid>) -> Vec<Value> {
                 cards.push(row);
             }
         }
+    }
+    if automatic {
+        // Give approved executable work a turn ahead of new invitations and proposals.
+        cards.sort_by_key(|card| match card {
+            Value::Object(fields) if matches!(get(fields,"stage"),Some(Value::Str(stage)) if stage=="build" || stage=="test") => 0,
+            _ => 1,
+        });
     }
     cards
 }
