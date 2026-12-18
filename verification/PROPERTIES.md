@@ -7,6 +7,8 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
 
 | ID | Property | TLA+ | Lean | Property test |
 |----|----------|------|------|---------------|
+| P-GOALDUE-01 | A malformed, foreign or duplicate authenticated obligation snapshot refuses selection, including otherwise valid entries. | verification/tla/GoalObligationSelect.tla | verification/lean/Verification/GoalObligationSelect.lean | brain-rs/server/tests/obligations_properties.rs |
+| P-GOALDUE-02 | Selection is positive and covered by supplied balance and explicit cap; earliest eligible assessed due precedes IOUs and IOUs require met standing. | verification/tla/GoalObligationSelect.tla | verification/lean/Verification/GoalObligationSelect.lean | brain-rs/server/tests/obligations_properties.rs |
 | P-GOALINGRESS-01 | A malformed, unknown or mismatched wire action discriminant rejects the entire direct or replay batch before runner lookup, ingest or dispatch. | verification/tla/GoalWireIngress.tla | verification/lean/Verification/GoalWireIngress.lean | grid/test/api/brain-wire-ingress.property.test.ts |
 | P-GOALINGRESS-02 | Known consistent wire actions reach the existing direct or replay path in caller-provided order, with no Stage 0 classification filtering yet. | verification/tla/GoalWireIngress.tla | verification/lean/Verification/GoalWireIngress.lean | grid/test/api/brain-wire-ingress.property.test.ts |
 | P-GOALACK-03 | The independent Rust ballot reveal executor validates every proposal identifier as one safe path segment before reservation or authenticated transport. | verification/tla/WaveH1BrainLoreStoreBounds.tla | verification/lean/Verification/WaveH1BrainSecurity.lean | brain-rs/server/src/reveal/tests.rs |

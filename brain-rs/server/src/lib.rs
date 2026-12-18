@@ -40,6 +40,7 @@ pub mod llm;
 pub mod mcp;
 pub mod mind;
 pub mod own_tools;
+pub mod obligations;
 pub mod property;
 pub mod queue;
 pub mod reveal;
