@@ -347,3 +347,31 @@ async def test_goal_reveal_replaced_wire_cannot_send_or_discard(tmp_path):
     await h._run_reveal_cycle(100)
     first.reveal_ballot.assert_not_awaited()
     assert state.recall("prop-1") == CommittedBallot("yes", NONCE)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("bad", [
+    [None], [{"proposal_id": 7, "status": "reveal"}],
+    [{"proposal_id": "other"}], [{"proposal_id": "other", "status": "tallied"}],
+    [REVEAL, OPEN], [OPEN, OPEN], [{"proposal_id": "", "status": "open"}],
+])
+async def test_goal_reveal_malformed_list_keeps_all_ballots(bad, tmp_path):
+    h = _handler(data_dir=tmp_path, wire=_wire(bad))
+    h._governance_state.remember("prop-1", "yes", NONCE)
+    await h._run_reveal_cycle(100)
+    h._grid_wire_client.reveal_ballot.assert_not_awaited()
+    assert h._governance_state.recall("prop-1") == CommittedBallot("yes", NONCE)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("body", [
+    '{"proposals":[],"proposals":[]}',
+    '{"proposals":[{"proposal_id":"p","status":"open","status":"reveal"}]}',
+    '{"proposals":[{"proposal_id":"p","proposal_id":"q","status":"reveal"}]}',
+    '[[{"proposal_id":"p","status":"reveal"}]]',
+    '{"proposals":[["p","reveal"]]}',
+])
+async def test_goal_reveal_fetch_rejects_ambiguous_raw_fields(body):
+    client = _client(lambda request: httpx.Response(200, text=body))
+    assert await client.fetch_proposal_list() is None
+    await client.aclose()

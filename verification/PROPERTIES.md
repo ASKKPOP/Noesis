@@ -7,6 +7,7 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
 
 | ID | Property | TLA+ | Lean | Property test |
 |----|----------|------|------|---------------|
+| P-GOALLIST-01 | Unreadable, malformed or ambiguous proposal list observations authorize neither ballot transmission nor absence cleanup; valid lists report exact known phase or absence. Python conformance: brain/test/test_goal_reveal_reservation_properties.py. | verification/tla/GoalProposalList.tla | verification/lean/Verification/GoalProposalList.lean | brain-rs/server/src/reveal/tests.rs |
 | P-GOALDUE-01 | A malformed, foreign or duplicate authenticated obligation snapshot refuses selection, including otherwise valid entries. | verification/tla/GoalObligationSelect.tla | verification/lean/Verification/GoalObligationSelect.lean | brain-rs/server/tests/obligations_properties.rs |
 | P-GOALDUE-02 | Selection is positive and covered by supplied balance and explicit cap; earliest eligible assessed due precedes IOUs and IOUs require met standing. | verification/tla/GoalObligationSelect.tla | verification/lean/Verification/GoalObligationSelect.lean | brain-rs/server/tests/obligations_properties.rs |
 | P-GOALDEPLOY-01 | A card-resident Work receipt is dispatched only for the exact joined identity, current owner revision and fresh independently verified authorized Work version with recorded evidence. | verification/tla/GoalDeployReceipt.tla | verification/lean/Verification/GoalDeployReceipt.lean | brain-rs/server/src/work/deploy_receipt/tests.rs |

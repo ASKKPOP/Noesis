@@ -33,6 +33,7 @@ from urllib.parse import urlparse, quote
 import httpx
 
 from noesis_brain.rpc.types import ActionType
+from noesis_brain.governance.state import proposal_statuses
 
 from .token_manager import TokenManager
 from .queue import WireQueue, QueuedEvent
@@ -389,7 +390,7 @@ class GridWireClient:
 
     # ── W3b economic sight + dispatch ──────────────────────────────────────────
 
-    async def _econ_get(self, path: str) -> Any:
+    async def _econ_get(self, path: str, *, unique_keys: bool = False) -> Any:
         """GET a Grid economy endpoint with the Bearer token. Returns the parsed
         JSON on 2xx, else None. NEVER raises — economic sight must not crash a tick."""
         try:
@@ -400,6 +401,13 @@ class GridWireClient:
                 headers={"Authorization": f"Bearer {token}"},
             )
             if 200 <= resp.status_code < 300:
+                if unique_keys:
+                    def parse_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+                        value = dict(pairs)
+                        if len(value) != len(pairs):
+                            raise ValueError("duplicate JSON field")
+                        return value
+                    return json.loads(resp.content.decode("utf-8"), object_pairs_hook=parse_object)
                 return resp.json()
             log.warning("[Brain] econ GET %s non-2xx: status=%s", path, resp.status_code)
         except Exception as exc:
@@ -438,9 +446,9 @@ class GridWireClient:
     async def fetch_proposal_list(self) -> list[dict[str, Any]] | None:
         """The same list, but None when it could not be read — for the reveal cycle,
         where "no such proposal" and "no answer" must not look alike."""
-        data = await self._econ_get("/api/v1/governance/proposals")
+        data = await self._econ_get("/api/v1/governance/proposals", unique_keys=True)
         proposals = data.get("proposals") if isinstance(data, dict) else None
-        return proposals if isinstance(proposals, list) else None
+        return proposals if isinstance(proposals, list) and proposal_statuses(proposals) is not None else None
 
     async def reveal_ballot(self, proposal_id: str, choice: str, nonce: str) -> bool:
         """Reveal our committed ballot (D-VOTE-01). True on success or an exact

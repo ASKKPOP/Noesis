@@ -42,6 +42,25 @@ class RevealReservation:
     ballot: CommittedBallot
 
 
+def proposal_statuses(rows: object) -> dict[str, str] | None:
+    """P-GOALLIST-01: malformed or ambiguous observations authorize no cleanup or reveal."""
+    if not isinstance(rows, list):
+        return None
+    statuses: dict[str, str] = {}
+    for row in rows:
+        if not isinstance(row, dict):
+            return None
+        proposal_id, phase = row.get("proposal_id"), row.get("status")
+        if (
+            not isinstance(proposal_id, str) or not proposal_id
+            or proposal_id in statuses or phase not in ("open", "reveal")
+        ):
+            return None
+        assert isinstance(phase, str)
+        statuses[proposal_id] = phase
+    return statuses
+
+
 class GovernanceState:
     """Per-Nous map: proposal_id → CommittedBallot.
 

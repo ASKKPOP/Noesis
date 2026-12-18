@@ -12,7 +12,6 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use noesis_brain::json::{self, get, Object, Value};
-use noesis_brain::pytext::py_str;
 
 use crate::brain::Brain;
 use crate::grid::GridLink;
@@ -250,15 +249,45 @@ fn decode_reveal_ack(status: i64, body: &str) -> Option<RevealAck> {
         .map(|_| RevealAck)
 }
 
-impl GridLink {
-    /// `fetch_proposal_list`: nothing when it could not be read, so that "no such proposal" and
-    /// "no answer" do not look alike.
-    pub async fn proposal_list(&self) -> Option<Vec<Value>> {
-        let (200..=299, Value::Object(body)) = self.get_json(PROPOSALS).await? else { return None };
-        match get(&body, "proposals") {
-            Some(Value::List(items)) => Some(items.clone()),
-            _ => None,
+#[derive(serde::Deserialize)]
+struct ProposalSight {
+    proposal_id: String,
+    status: String,
+    // Flatten forces object form while permitting unrelated future response fields.
+    #[serde(flatten)]
+    _extra: HashMap<String, serde_json::Value>,
+}
+
+#[derive(serde::Deserialize)]
+struct ProposalList {
+    proposals: Vec<ProposalSight>,
+    #[serde(flatten)]
+    _extra: HashMap<String, serde_json::Value>,
+}
+
+/// P-GOALLIST-01. Invalid or ambiguous complete-list observations authorize
+/// neither absence cleanup nor a reveal. Extra response metadata has no authority.
+fn proposal_statuses(raw: &str) -> Option<HashMap<String, Value>> {
+    let parsed: ProposalList = serde_json::from_str(raw).ok()?;
+    let mut statuses = HashMap::new();
+    for row in parsed.proposals {
+        if row.proposal_id.is_empty() || !matches!(row.status.as_str(), "open" | "reveal") {
+            return None;
         }
+        if statuses.insert(row.proposal_id, Value::Str(row.status)).is_some() {
+            return None;
+        }
+    }
+    Some(statuses)
+}
+
+impl GridLink {
+    /// Nothing on an unreadable or ambiguous list, so "no such proposal" and
+    /// "no answer" cannot look alike.
+    async fn proposal_list(&self) -> Option<HashMap<String, Value>> {
+        let request = Request { method: "GET".into(), path: PROPOSALS.into(), query: Vec::new(), body: None };
+        let (200..=299, raw) = GridCaller::call(&self.caller(), request).await.ok()? else { return None };
+        proposal_statuses(&raw)
     }
 
     /// Only accepted reveals and exact duplicate-reveal responses acknowledge the ballot.
@@ -295,21 +324,14 @@ impl Brain {
     pub(crate) async fn reveal_cycle(&self, tick: i64, link: Arc<GridLink>) {
         // Taken before the read, so a ballot committed meanwhile is not judged by an older list.
         let held = self.lock_ballots().all();
-        let Some(proposals) = link.proposal_list().await else { return };
-        let status: HashMap<String, Option<Value>> = proposals
-            .iter()
-            .filter_map(|p| match p {
-                Value::Object(fields) => Some((py_str(get(fields, "proposal_id")), get(fields, "status").cloned())),
-                _ => None,
-            })
-            .collect();
+        let Some(status) = link.proposal_list().await else { return };
         for (proposal_id, ballot) in held {
             match status.get(&proposal_id) {
                 None => self.lock_ballots().forget_absent(&proposal_id, &ballot),
                 Some(phase) => {
                     // P-GOALREVEAL-01: only the exact, still-held, persisted ballot for this
                     // freshly observed reveal phase can produce a request.
-                    let Some(job) = RevealJob::reserve(self, &proposal_id, &ballot, phase.as_ref()) else { continue };
+                    let Some(job) = RevealJob::reserve(self, &proposal_id, &ballot, Some(phase)) else { continue };
                     // P-GOALACK-02: a response cannot remove the reserved ballot without
                     // a decoded acknowledgment of acceptance or an already-revealed result.
                     if let Some(ack) = link.reveal_ballot(&job).await {

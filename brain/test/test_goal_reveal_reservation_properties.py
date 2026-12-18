@@ -63,3 +63,29 @@ def test_p_goalreveal_01_02_reservation_model(initial, observed, phase, replacem
             if owner == len(receipts) - 1:
                 owner = None
         assert state.recall(PID) == current
+
+
+@seed(SEED)
+@settings(max_examples=CASES, deadline=None, database=None)
+@given(rows=st.lists(st.tuples(st.integers(0, 6), st.integers(0, 4), st.integers(0, 4)), max_size=11))
+def test_p_goallist_01_malformed_or_ambiguous_snapshot(rows):
+    from noesis_brain.governance.state import proposal_statuses
+
+    wire = []
+    expected = {}
+    valid = True
+    for identifier, phase, shape in rows:
+        name, status = f"p-{identifier}", "open" if phase == 0 else "reveal"
+        if shape < 2:
+            wire.append({"proposal_id": name, "status": status if phase < 2 else "unknown"})
+        elif shape == 2:
+            wire.append({"proposal_id": identifier, "status": status})
+        elif shape == 3:
+            wire.append({"status": status})
+        else:
+            wire.append([name, status])
+        if shape < 2 and phase < 2 and name not in expected:
+            expected[name] = status
+        else:
+            valid = False
+    assert proposal_statuses(wire) == (expected if valid else None)

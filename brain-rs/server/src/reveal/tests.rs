@@ -354,3 +354,48 @@ fn p_goalack_03_reveal_segment_matches_safe_python_route_contract() {
         Ok(())
     }).unwrap();
 }
+
+#[test]
+fn p_goallist_01_malformed_or_ambiguous_proposal_list_never_qualifies() {
+    use serde_json::json;
+    runner("P-GOALLIST-01 list validation").run(
+        &prop::collection::vec((0u8..7, 0u8..5, 0u8..5), 0..12),
+        |rows| {
+            let mut expected = HashMap::new();
+            let mut valid = true;
+            let mut wire = Vec::new();
+            for (id, phase, shape) in rows {
+                let name = format!("p-{id}");
+                let status = if phase == 0 { "open" } else { "reveal" };
+                let row = match shape {
+                    0 | 1 => json!({"proposal_id": name, "status": if phase < 2 { status } else { "unknown" }}),
+                    2 => json!({"proposal_id": id, "status": status}),
+                    3 => json!({"status": status}),
+                    _ => json!([name, status]),
+                };
+                if shape < 2 && phase < 2 {
+                    if expected.insert(name, Value::Str(status.into())).is_some() { valid = false; }
+                } else { valid = false; }
+                wire.push(row);
+            }
+            let raw = json!({"proposals":wire}).to_string();
+            prop_assert_eq!(proposal_statuses(&raw), valid.then_some(expected));
+            Ok(())
+        },
+    ).unwrap();
+}
+
+#[test]
+fn p_goallist_01_rejects_duplicate_authority_fields_and_nonobjects() {
+    for raw in [
+        r#"{"proposals":[],"proposals":[]}"#,
+        r#"{"proposals":[{"proposal_id":"p-5","status":"open"},{"proposal_id":"p-5","status":"open"}]}"#,
+        r#"{"proposals":[{"proposal_id":"p","status":"open","status":"reveal"}]}"#,
+        r#"{"proposals":[{"proposal_id":"p","proposal_id":"q","status":"reveal"}]}"#,
+        r#"[[{"proposal_id":"p","status":"reveal"}]]"#,
+        r#"{"proposals":[["p","reveal"]]}"#,
+        r#"{"proposals":[{"proposal_id":"","status":"open"}]}"#,
+    ] {
+        assert!(proposal_statuses(raw).is_none(), "{raw}");
+    }
+}

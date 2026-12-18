@@ -61,7 +61,7 @@ HELD = {
     "bad-choice": _ballot("maybe"), "bad-nonce": _ballot("yes", 5), "not-a-ballot": ["yes"], "empty": {},
 }
 EVERY = _listed(_p("p-open", "open"), _p("p-ok", "reveal"), _p("p-409", "reveal"), _p("p-500", "reveal"),
-                _p(ODD_ID, "reveal"), {"status": "reveal"}, _p(7, "tallied"), "not a row", None,
+                _p(ODD_ID, "reveal"), _p("None", "open"), _p("7", "open"),
                 _p("p-ok-other", "reveal"))
 ANSWERS = {"p-409": [409, '{"error": "already_revealed"}'], "p-500": [500, "boom"]}
 OK = [200, "{}"]
@@ -76,7 +76,7 @@ REVEAL_TICKS: list[Tick] = [
     (21, [200, "not json"], {}),
     (31, [200, '{"proposals": {}}'], {}),
     (41, [200, "[1]"], {}),
-    (3, _listed(_p("p-500", "reveal"), _p("p-open", "open"), _p("7", "reveal"), _p("7", "open")), {}),  # restart
+    (3, _listed(_p("p-500", "reveal"), _p("p-open", "open"), _p("7", "reveal"), _p("7", "open")), {}),  # ambiguous restart list: hold
     (13, _listed(_p("p-open", "reveal")), {"p-open": [201, ""]}),
     (23, _listed(), {}),                                            # nothing listed: forgotten
     (33, _listed(), {}),                                            # nothing held: no read
@@ -97,6 +97,18 @@ SCENARIOS: list[dict[str, Any]] = [
          (41, '{"error":"already_revealed"} trailing'),
          (51, '{ "error": "already_revealed" }'),
          (61, '{"error":"already_revealed"}'),
+     )]},
+    {"name": "malformed_list_retains", "file": json.dumps({"keep": _ballot(), "ready": _ballot()}),
+     "ticks": [(t, listed, {}) for t, listed in (
+         (1, _listed(_p("ready", "reveal"), None)),
+         (11, _listed(_p("ready", "reveal"), {"status": "reveal"})),
+         (21, _listed(_p("ready", "reveal"), _p(7, "open"))),
+         (31, _listed(_p("ready", "reveal"), _p("ready", "open"))),
+         (41, _listed(_p("ready", "tallied"))),
+         (51, [200, '{"proposals":[],"proposals":[{"proposal_id":"ready","status":"reveal"}]}']),
+         (61, [200, '{"proposals":[{"proposal_id":"ready","status":"open","status":"reveal"}]}']),
+         (71, _listed(_p("ready", "reveal"), _p("keep", "open"))),
+         (81, _listed(_p("keep", "reveal"))),
      )]},
     {"name": "name_twice", "file": TWICE, "ticks": [(1, _listed(_p("a", "reveal"), _p("b", "open")), {}), (11, _listed(_p("b", "reveal")), {})]},
     {"name": "no_file", "file": None, "ticks": NOTHING_TICKS},

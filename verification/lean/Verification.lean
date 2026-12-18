@@ -294,3 +294,4 @@ import Verification.GoalDirectRoutes
 
 import Verification.GoalDeployReceipt
 import Verification.GoalGapPrivacy
+import Verification.GoalProposalList
