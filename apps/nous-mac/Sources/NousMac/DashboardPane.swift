@@ -146,7 +146,13 @@ struct DashboardPane: View {
                 try? await Task.sleep(nanoseconds: 4_000_000_000)
             }
         }
-        .task(id: app.settings.ollamaHost) { models = try? await LocalModels.installed(host: app.settings.ollamaHost) }
+        .task(id: app.localModelServer) {
+            models = nil
+            guard let server = app.localModelServer else { return }
+            let installed = try? await LocalModels.installed(server)
+            guard !Task.isCancelled, app.localModelServer == server else { return }
+            models = installed
+        }
     }
 
     private func readFiles() {
@@ -407,18 +413,20 @@ struct DashboardPane: View {
             if let inference {
                 if let notice = inference.dataNotice {
                     Text(notice).font(.callout).foregroundStyle(.secondary)
+                } else if app.localModelSettingsPending {
+                    Text("Restart the Brain to use the configured local model server.").font(.callout).foregroundStyle(coral)
                 } else if let models {
                     if models.contains(where: { $0.name == inference.label }) {
                         Text("Installed on this Mac. Runs locally.").font(.callout).foregroundStyle(.secondary)
                     } else {
-                        Label("Choose an installed Ollama model in Local AI.",
+                        Label("Choose an installed model in Local AI.",
                               systemImage: "exclamationmark.triangle")
                             .font(.callout).foregroundStyle(coral).fixedSize(horizontal: false, vertical: true)
                     }
                 } else {
                     Text("The local model server is not answering.").font(.callout).foregroundStyle(coral)
                 }
-                if inference.provider == .ollama {
+                if inference.provider.isLocal {
                     Button("Local AI") { app.pane = .localAI }.buttonStyle(.link)
                 }
             } else {

@@ -17,6 +17,8 @@ struct AppSettings: Codable, Equatable {
     var model = ""
     /// Where the local model server (Ollama) listens.
     var ollamaHost = "http://localhost:11434"
+    var omlxHost = "http://127.0.0.1:8000"
+    var omlxModel = ""
     /// What the Nous thinks with. API credentials are stored in the Keychain.
     var brainProvider: BrainProvider = .ollama
     /// The Claude model, when Claude is chosen. Empty = the Brain picks by task.
@@ -69,6 +71,8 @@ struct AppSettings: Codable, Equatable {
         extraEnv = Self.withoutCloudKeys(try c.decodeIfPresent(String.self, forKey: .extraEnv) ?? d.extraEnv)
         model = try c.decodeIfPresent(String.self, forKey: .model) ?? d.model
         ollamaHost = try c.decodeIfPresent(String.self, forKey: .ollamaHost) ?? d.ollamaHost
+        omlxHost = try c.decodeIfPresent(String.self, forKey: .omlxHost) ?? d.omlxHost
+        omlxModel = try c.decodeIfPresent(String.self, forKey: .omlxModel) ?? d.omlxModel
         brainProvider = try c.decodeIfPresent(BrainProvider.self, forKey: .brainProvider) ?? d.brainProvider
         claudeModel = try c.decodeIfPresent(String.self, forKey: .claudeModel) ?? d.claudeModel
         openAIModel = try c.decodeIfPresent(String.self, forKey: .openAIModel)
@@ -95,10 +99,19 @@ struct AppSettings: Codable, Equatable {
         let modelID: String?
         switch brainProvider {
         case .ollama: modelID = model.isEmpty ? nil : model
+        case .omlx: modelID = omlxModel.isEmpty ? nil : omlxModel
         case .claude: modelID = claudeModel.isEmpty ? nil : claudeModel
         case .openai: modelID = openAIModel.rawValue
         }
         return BrainInference(provider: brainProvider, model: modelID)
+    }
+
+    func localModelServer(keyRevision: Int) -> LocalModels.Server? {
+        switch brainProvider {
+        case .ollama: return .ollama(ollamaHost)
+        case .omlx: return .omlx(omlxHost, keyRevision: keyRevision)
+        case .claude, .openai: return nil
+        }
     }
 
     var brainModelLabel: String { configuredInference.label }

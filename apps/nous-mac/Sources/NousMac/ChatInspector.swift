@@ -72,12 +72,12 @@ private struct InspectorContent: View {
             async let c: Void = wiki.poll("/local/wiki/pages", every: 10) { api }
             _ = await (a, b, c)
         }
-        .task(id: app.settings.ollamaHost) {
-            let host = app.settings.ollamaHost
+        .task(id: app.localModelServer) {
             models = nil
+            guard let server = app.localModelServer else { return }
             while !Task.isCancelled {
-                let installed = try? await LocalModels.installed(host: host)
-                guard !Task.isCancelled else { return }
+                let installed = try? await LocalModels.installed(server)
+                guard !Task.isCancelled, app.localModelServer == server else { return }
                 models = installed
                 guard draft != nil else { return }
                 try? await Task.sleep(for: .seconds(15))
@@ -196,9 +196,11 @@ private struct InspectorContent: View {
                     Row(symbol: "sparkles", title: inference.label, detail: brain.isRunning ? "running" : saved ? "key saved" : "no key",
                         dot: brain.isRunning || saved ? .green : coral)
                     Text(notice).font(.caption).foregroundStyle(.secondary)
+                } else if app.localModelSettingsPending {
+                    Row(symbol: "cpu", title: inference.label, detail: "Restart to apply local model settings", dot: coral)
                 } else {
                     let installed = models?.contains { $0.name == inference.label } ?? false
-                    Row(symbol: "cpu", title: inference.label, detail: installed ? "Ollama" : "model unavailable", dot: installed ? .green : coral)
+                    Row(symbol: "cpu", title: inference.label, detail: installed ? inference.provider.label : "model unavailable", dot: installed ? .green : coral)
                 }
             } else {
                 Text("Restart the Brain to confirm where prompts will go.")
@@ -270,12 +272,14 @@ private struct InspectorContent: View {
 
     private var connections: some View {
         InspectorSection("Connected") {
-            ForEach(BrainProvider.allCases.filter { $0.apiKey != nil }) { provider in
+            ForEach(BrainProvider.allCases.filter { !$0.isLocal && $0.apiKey != nil }) { provider in
                 let saved = provider.apiKey.map { savedBrainKeys.contains($0) } ?? false
                 Row(symbol: "sparkles", title: provider.label, detail: saved ? "key saved" : "no key", dot: saved ? .green : .secondary)
             }
-            Row(symbol: "cpu", title: "Ollama", detail: models.map { "\($0.count) models" } ?? "not answering",
-                dot: models == nil ? .secondary : .green)
+            if app.settings.brainProvider.isLocal {
+                Row(symbol: "cpu", title: app.settings.brainProvider.label, detail: models.map { "\($0.count) models" } ?? "not answering",
+                    dot: models == nil ? .secondary : .green)
+            }
             Row(symbol: "globe", title: "Grid setting", detail: app.settings.joinGrid ? "joins" : "off")
             if showsExternalTools {
                 ForEach(connectorList) { c in

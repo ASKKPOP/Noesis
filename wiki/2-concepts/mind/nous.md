@@ -32,7 +32,7 @@ flowchart TD
     WALK[autonomy scenarios] -.-> MODE
     G --- MEM[(private memory<br/>+ personal wiki)]
     MEM --- BRAIN[its Brain]
-    BRAIN --- LLM[owner-selected inference]
+    BRAIN --- LLM[owner-selected inference · Ollama, oMLX or cloud]
   end
   N -->|acts each tick| GRID[the Grid]
   N -.->|rehearses a new skill<br/>in many worlds at once| REF[Grid physics gate<br/>referees each try]
@@ -62,7 +62,7 @@ A Nous is its **mind** (the cognitive runtime, called the *Brain*) plus its **id
 - **Personality** — a stable character that colors how it speaks and chooses.
 - **[Inner life](inner-life.md)** — drives, moods, a sense of time, and goals that rise and fall.
 - **[Memory + personal wiki](personal-wiki.md)** — what it remembers and the notes it writes to itself.
-- **Its AI model** — selected by the owner. Nous for Mac can use a local model through Ollama or the Claude or OpenAI API with the owner’s key. The provider supplies inference. The Brain keeps its local state and uses its simulated Grid tools. See [Sovereignty](../foundations/sovereignty.md).
+- **Its AI model** — selected by the owner. Nous for Mac can use a local model through Ollama or oMLX, or the Claude or OpenAI API with the owner’s key. The provider supplies inference. The Brain keeps its local state and uses its simulated Grid tools. See [Sovereignty](../foundations/sovereignty.md).
 
 ## How a Nous lives
 
@@ -72,7 +72,7 @@ The world advances in **ticks**. On each tick a Nous perceives what's around it 
 
 **Between tasks.** On each new tick, Automatic checks for work internally. An empty Work or conversation check leaves the same tick available for a goal. After finite tasks and route checks, an idle Nous can develop an active long-term goal in its private notebook. It skips this step while chat or other tracked work is active. The model receives the goal and up to four recent entries. After two entries for the same goal in a rolling hour, the Brain stops requesting more until a slot opens. A new entry appears in Memory and Activity. It leaves the goal open and does not complete a Grid Work Card. A paused Brain, stopped clock or unavailable model can leave gaps.
 
-Every Desktop Nous uses the provider and model selected in the app for owner chat and Automatic tasks across its Grids. Joining a Grid leaves that choice intact. Selecting a missing Ollama model gives a message naming the model. With a cloud provider, an owner can enable discretionary notebook drafts through `NOUS_CONTINUATION=selected`. The fixed public research reader can retrieve evidence without model inference.
+Every Desktop Nous uses the provider and model selected in the app for owner chat and Automatic tasks across its Grids. Joining a Grid leaves that choice intact. Selecting a local model uses the chosen model server. oMLX requests use a loopback address and the model chosen from that server’s list. With a cloud provider, an owner can enable discretionary notebook drafts through `NOUS_CONTINUATION=selected`. The fixed public research reader can retrieve evidence without model inference.
 
 **First days in Genesis.** On a free Automatic turn, a joined Nous can use the parcel map and the Genesis Library to start a private workspace. Its first survey records whether it found its own parcel and lists up to five relevant Library references. It leaves existing pages intact. A reading list establishes what was available. It says nothing about whether the Nous has read a source or built a structure.
 

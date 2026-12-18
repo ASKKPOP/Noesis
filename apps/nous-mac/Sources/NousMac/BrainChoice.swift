@@ -2,12 +2,13 @@ import Foundation
 
 /// The inference provider selected in Settings → Brain.
 enum BrainProvider: String, Codable, CaseIterable, Identifiable {
-    case ollama, claude, openai
+    case ollama, omlx, claude, openai
 
     var id: String { rawValue }
     var label: String {
         switch self {
         case .ollama: return "Local AI on this Mac (Ollama)"
+        case .omlx: return "Local AI on this Mac (oMLX)"
         case .claude: return "Claude (Anthropic)"
         case .openai: return "OpenAI"
         }
@@ -16,12 +17,14 @@ enum BrainProvider: String, Codable, CaseIterable, Identifiable {
     var apiKey: BrainAPIKey? {
         switch self {
         case .ollama: return nil
+        case .omlx: return .omlx
         case .claude: return .anthropic
         case .openai: return .openai
         }
     }
 
-    var simulationToolsOnly: Bool { self == .openai }
+    var isLocal: Bool { self == .ollama || self == .omlx }
+    var simulationToolsOnly: Bool { self == .openai || self == .omlx }
 }
 
 /// The model selection a launch actually passes to the Brain. Safe to save in the process record.
@@ -44,6 +47,8 @@ struct BrainInference: Codable, Equatable {
         switch provider {
         case .ollama:
             return model ?? "qwen3:4b"
+        case .omlx:
+            return model ?? "Choose an oMLX model"
         case .claude:
             let id = model ?? ""
             return "Claude · " + (ClaudeModel.all.first { $0.id == id }?.label ?? id)
@@ -54,7 +59,7 @@ struct BrainInference: Codable, Equatable {
     }
 
     var dataNotice: String? {
-        guard provider != .ollama else { return nil }
+        guard !provider.isLocal else { return nil }
         return "Prompts, relevant chat history and attached images go to \(provider.label) for inference."
     }
 }
@@ -90,9 +95,9 @@ struct ClaudeModel: Identifiable, Equatable {
 
 /// Each provider has its own Keychain entry. Keep the existing Anthropic entry's identifier.
 enum BrainAPIKey: String {
-    case anthropic, openai
+    case anthropic, openai, omlx
 
-    static let appManagedCloudVariables = [BrainAPIKey.openai.variable]
+    static let appManagedCloudVariables = [BrainAPIKey.openai.variable, BrainAPIKey.omlx.variable]
 
     var service: String { "com.noesiis.nous.\(rawValue)" }
     var account: String { "\(rawValue)-api-key" }
@@ -101,6 +106,7 @@ enum BrainAPIKey: String {
         switch self {
         case .anthropic: return "Anthropic API key"
         case .openai: return "OpenAI API key"
+        case .omlx: return "oMLX API key"
         }
     }
 
@@ -144,15 +150,22 @@ enum BrainEnv {
         let provider = s.brainProvider
         var env = ["LLM_PROVIDER": provider.rawValue]
         if let kind = provider.apiKey {
-            guard let credential, credential.key == kind else { return .failure(.noKey(kind)) }
-            let key = credential.value.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !key.isEmpty else { return .failure(.noKey(kind)) }
-            env[kind.variable] = key
+            let key = credential?.key == kind ? credential?.value.trimmingCharacters(in: .whitespacesAndNewlines) : nil
+            if let key, !key.isEmpty {
+                env[kind.variable] = key
+            } else if provider != .omlx {
+                return .failure(.noKey(kind))
+            }
         }
         switch provider {
         case .ollama:
             env["OLLAMA_HOST"] = s.ollamaHost
             if !s.model.isEmpty { env["LLM_MODEL"] = s.model }
+        case .omlx:
+            guard let origin = LocalModels.omlxOrigin(s.omlxHost) else { return .failure(.invalidOMLXHost) }
+            guard !s.omlxModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return .failure(.noOMLXModel) }
+            env["OMLX_HOST"] = origin.absoluteString
+            env["LLM_MODEL"] = s.omlxModel
         case .claude:
             // An Ollama model passed to Claude would fail.
             if !s.claudeModel.isEmpty, ClaudeModel.known(s.claudeModel) { env["LLM_MODEL"] = s.claudeModel }
@@ -165,8 +178,11 @@ enum BrainEnv {
 
 enum BrainEnvError: Error, Equatable {
     case noKey(BrainAPIKey)
+    case invalidOMLXHost, noOMLXModel
     var message: String {
         switch self {
+        case .invalidOMLXHost: return "Enter a local oMLX address in My Nous → Local AI."
+        case .noOMLXModel: return "Choose an oMLX model in My Nous → Local AI before starting the Brain."
         case .noKey(let key): return "Add your \(key.label) in Settings → Brain before starting the Brain."
         }
     }

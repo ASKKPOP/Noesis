@@ -157,6 +157,10 @@ final class AppModel: ObservableObject {
         }
     }
     @Published var settings: AppSettings { didSet { if settings != oldValue { settingsChanged(from: oldValue) } } }
+    @Published var omlxKeyRevision = 0 {
+        didSet { resetLocalAIWatch() }
+    }
+    @Published private var runningLocalModelServer: LocalModels.Server?
     @Published private(set) var secret: String
     @Published private(set) var messages: [ChatMessage] = []
     @Published private(set) var waitingForReply = false
@@ -250,7 +254,13 @@ final class AppModel: ObservableObject {
         }
         Task { await restoreAccount() }
         Task { await keepAlive() }
-        Task { await localAI.watch { self.settings.ollamaHost } }
+        Task { await localAI.watch { self.settings.brainProvider == .ollama ? self.settings.ollamaHost : nil } }
+    }
+
+    var localModelServer: LocalModels.Server? { settings.localModelServer(keyRevision: omlxKeyRevision) }
+    var localModelSettingsPending: Bool {
+        brain.isRunning && (brain.runningRecord?.inference != settings.configuredInference ||
+                            runningLocalModelServer != localModelServer)
     }
 
     var api: BrainAPI { BrainAPI(port: settings.httpPort, secret: secret) }
@@ -306,6 +316,9 @@ final class AppModel: ObservableObject {
 
     private func settingsChanged(from old: AppSettings) {
         AppFiles.save(settings)
+        if settings.localModelServer(keyRevision: omlxKeyRevision) != old.localModelServer(keyRevision: omlxKeyRevision) {
+            resetLocalAIWatch()
+        }
         if settings.appearance != old.appearance { applyAppearance() }
         if settings.configPath != old.configPath {
             loadProfile()
@@ -427,7 +440,10 @@ final class AppModel: ObservableObject {
                                        program: BrainLaunch.programFile)
         switch BrainRecord.decide(record: record, seen: seen, port: settings.httpPort, portAnswers: portBusy, launch: launch) {
         case .adopt:
-            if let record { brain.adopt(record, dataDir: dir) }
+            if let record {
+                brain.adopt(record, dataDir: dir)
+                runningLocalModelServer = launch != nil && record.launch == launch ? localModelServer : nil
+            }
             brainStartedAt = Date()
             return nil
         case .replace(let pid):
@@ -465,7 +481,10 @@ final class AppModel: ObservableObject {
 
     private func launchBrain() -> String? {
         let problem = brain.start(settings: settings, secret: secret, nousName: nousName, credential: launchCredential())
-        if problem == nil { brainStartedAt = Date() }
+        if problem == nil {
+            brainStartedAt = Date()
+            runningLocalModelServer = localModelServer
+        }
         return problem
     }
 
@@ -521,19 +540,29 @@ final class AppModel: ObservableObject {
 
     /// The Brain asks the model server afresh for every thought, so it reconnects by
     /// itself the moment the server answers again; this keeps checking and reports.
+    private func resetLocalAIWatch() {
+        localAINotice = nil
+        localAIWatch = FailureWatch()
+    }
+
     private func checkLocalAI() async {
         // Hosted providers use their own model servers.
-        guard settings.brainProvider == .ollama else { localAINotice = nil; return }
+        guard !localModelSettingsPending, let server = localModelServer else {
+            resetLocalAIWatch()
+            return
+        }
         do {
-            _ = try await LocalModels.installed(host: settings.ollamaHost)
+            _ = try await LocalModels.installed(server)
+            guard !localModelSettingsPending, localModelServer == server else { return }
             if localAIWatch.recovered() {
                 alert("Local AI is connected again", "\(nousName) can think again.")
             }
             localAINotice = nil
         } catch {
+            guard !localModelSettingsPending, localModelServer == server else { return }
             if localAIWatch.failed() {
                 alert("\(nousName) cannot reach its local AI",
-                      "The model server at \(settings.ollamaHost) has not answered \(FailureWatch.alertAfter) times in a row. The app keeps trying. Check that Ollama is running.",
+                      "The local model server has not answered \(FailureWatch.alertAfter) times in a row. The app keeps trying. Check that your selected server is running.",
                       email: .localAIDown)
             }
             localAINotice = "Local AI is not answering. Trying again every 15 seconds (try \(localAIWatch.failures))."

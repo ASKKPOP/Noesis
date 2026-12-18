@@ -283,7 +283,7 @@ struct BrainAPI {
     }
 }
 
-/// The local model server (Ollama) on this machine. Asked directly, so the list works
+/// The local model server on this machine. Asked directly, so the list works
 /// whether or not the Brain is running.
 enum LocalModels {
     struct Model: Identifiable, Equatable {
@@ -291,6 +291,111 @@ enum LocalModels {
         let sizeBytes: Double
         let parameters: String
         var id: String { name }
+    }
+
+    enum Server: Hashable {
+        case ollama(String), omlx(String, keyRevision: Int)
+    }
+
+    struct Catalog {
+        struct Request: Equatable {
+            let server: Server
+            let id: UUID
+        }
+        private(set) var request: Request?
+        private(set) var models: [Model] = []
+        private(set) var loaded = false
+        private(set) var problem: String?
+
+        mutating func begin(_ server: Server) -> Request {
+            let next = Request(server: server, id: UUID())
+            request = next
+            models = []
+            loaded = false
+            problem = nil
+            return next
+        }
+
+        mutating func finish(_ completed: Request, active: Server?, result: Result<[Model], Error>) {
+            guard request == completed, completed.server == active else { return }
+            loaded = true
+            switch result {
+            case .success(let list): models = list
+            case .failure(let error): problem = error.localizedDescription
+            }
+        }
+
+        func accepts(_ name: String, active: Server?) -> Bool {
+            request?.server == active && loaded && problem == nil && models.contains { $0.name == name }
+        }
+    }
+
+    static func omlxOrigin(_ address: String) -> URL? {
+        let text = address.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text.range(of: #"^http://(?:127[.]0[.]0[.]1|localhost|\[::1\])(?::[0-9]{1,5})?/?$"#,
+                         options: [.regularExpression]) != nil,
+              var url = URLComponents(string: text) else { return nil }
+        if let port = url.port, !(1...65535).contains(port) { return nil }
+        if url.host?.lowercased() == "localhost" { url.host = "127.0.0.1" }
+        url.path = ""
+        return url.url
+    }
+
+    static func installed(_ server: Server) async throws -> [Model] {
+        switch server {
+        case .ollama(let host): return try await installed(host: host)
+        case .omlx(let host, _): return try await omlxModels(host: host, key: BrainAPIKey.omlx.read())
+        }
+    }
+
+    static func omlxModels(host: String, key: String?) async throws -> [Model] {
+        guard let origin = omlxOrigin(host) else {
+            throw BrainAPIError(message: "Enter a local oMLX address such as http://127.0.0.1:8000.")
+        }
+        var request = URLRequest(url: origin.appendingPathComponent("v1/models"), timeoutInterval: 5)
+        if let key, !key.isEmpty { request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization") }
+        let config = URLSessionConfiguration.ephemeral
+        config.connectionProxyDictionary = ["HTTPEnable": 0, "HTTPSEnable": 0, "SOCKSEnable": 0, "ProxyAutoConfigEnable": 0, "ProxyAutoDiscoveryEnable": 0]
+        let session = URLSession(configuration: config, delegate: NoRedirect(), delegateQueue: nil)
+        defer { session.finishTasksAndInvalidate() }
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await session.data(for: request)
+        } catch {
+            throw BrainAPIError(message: "oMLX is not answering. Start oMLX and check its server address.")
+        }
+        let status = (response as? HTTPURLResponse)?.statusCode
+        if status == 401 || status == 403 {
+            throw BrainAPIError(message: "oMLX rejected the request. Check the oMLX API key in Settings → Brain.")
+        }
+        guard status == 200 else { throw BrainAPIError(message: "oMLX did not return its model list.") }
+        return try parseOMLXModels(data)
+    }
+
+    static func parseOMLXModels(_ data: Data) throws -> [Model] {
+        struct Response: Decodable {
+            struct Entry: Decodable {
+                let id: String
+                let model_type: String?
+            }
+            let data: [Entry]
+        }
+        let response = try JSONDecoder().decode(Response.self, from: data)
+        var seen = Set<String>()
+        return response.data.compactMap {
+            guard $0.model_type == nil || $0.model_type == "llm" || $0.model_type == "vlm",
+                  !$0.id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  seen.insert($0.id).inserted else { return nil }
+            return Model(name: $0.id, sizeBytes: 0, parameters: "")
+        }
+    }
+
+    private final class NoRedirect: NSObject, URLSessionTaskDelegate {
+        func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                        newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
+            completionHandler(nil)
+        }
     }
 
     static func installed(host: String) async throws -> [Model] {

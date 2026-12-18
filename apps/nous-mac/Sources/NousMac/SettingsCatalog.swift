@@ -11,7 +11,7 @@ enum SettingsRowID: String, CaseIterable {
     case configFile, nousName, automationMode, roomSocial
     case gridAddress, account, joinGrid
     case appearance, font, textSize
-    case brainEngine, brainStatus, thinksWith, claudeModel, anthropicKey, cloudModel, openAIKey
+    case brainEngine, brainStatus, thinksWith, claudeModel, anthropicKey, omlxKey, cloudModel, openAIKey
     case voiceInput, cohereKey
     case mapAddress
     case alerts
@@ -57,9 +57,10 @@ enum SettingsCatalog {
         SettingsSection(id: .brain, title: "Brain", symbol: "cpu", rows: [
             SettingsRow(id: .brainEngine, title: "Brain engine", detail: "The Rust Brain is built into the app and is the only engine; the Python Brain is switched off."),
             SettingsRow(id: .brainStatus, title: "Brain", detail: "The app downloads the latest Brain by itself, checks that Noēsis signed it, and sets up its Python. Your Nous's memory is kept apart and stays when the Brain is updated."),
-            SettingsRow(id: .thinksWith, title: "What your Nous thinks with", detail: "Choose Local AI (Ollama), Claude, or OpenAI. Applies the next time the Brain starts."),
+            SettingsRow(id: .thinksWith, title: "What your Nous thinks with", detail: "Choose Local AI (Ollama or oMLX), Claude, or OpenAI. Applies the next time the Brain starts."),
             SettingsRow(id: .claudeModel, title: "Claude model", detail: "By task lets the Brain pick a model for each task."),
             SettingsRow(id: .anthropicKey, title: "Anthropic API key", detail: "Kept in this Mac's Keychain and given only to the Brain this app starts, never to the Grid. Anthropic bills your account."),
+            SettingsRow(id: .omlxKey, title: "oMLX API key", detail: "Optional for a server without authentication. Kept in this Mac’s Keychain."),
             SettingsRow(id: .cloudModel, title: "OpenAI model", detail: "Applies after restarting the Brain. Tools stay within the simulation. External connectors, hooks and research are paused."),
             SettingsRow(id: .openAIKey, title: "OpenAI API key", detail: "Use a key from your own OpenAI account for inference and billing. The key is saved in the Mac Keychain."),
         ]),

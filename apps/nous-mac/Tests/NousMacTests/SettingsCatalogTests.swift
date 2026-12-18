@@ -180,7 +180,8 @@ final class SettingsCatalogTests: XCTestCase {
         let all = SettingsCatalog.sections
         XCTAssertEqual(SettingsCatalog.search("", in: all), all)
         XCTAssertEqual(SettingsCatalog.search(" \n ", in: all), all)
-        XCTAssertEqual(SettingsCatalog.search("  KEYCHAIN ", in: all).flatMap(\.rows).map(\.id), [.anthropicKey, .openAIKey, .cohereKey, .staysHere])
+        XCTAssertEqual(SettingsCatalog.search("  KEYCHAIN ", in: all).flatMap(\.rows).map(\.id), [.anthropicKey, .omlxKey, .openAIKey, .cohereKey, .staysHere])
+        XCTAssertEqual(SettingsCatalog.search("oMLX", in: all).flatMap(\.rows).map(\.id), [.thinksWith, .omlxKey])
         XCTAssertEqual(SettingsCatalog.search("privacy", in: all).map(\.id), [.privacy])
         XCTAssertEqual(SettingsCatalog.search("privacy", in: all).first?.rows.count, 3)
         XCTAssertEqual(SettingsCatalog.search("zzzz", in: all), [])

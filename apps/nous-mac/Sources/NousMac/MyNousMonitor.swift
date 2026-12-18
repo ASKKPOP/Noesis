@@ -44,7 +44,7 @@ struct MyNousMonitor: View {
             }
             link(.memory, memoryStatus)
             link(.localAI, inference?.label ?? "Unknown model")
-            if inference?.provider == .ollama, let notice = app.localAINotice {
+            if inference?.provider.isLocal == true, !app.localModelSettingsPending, let notice = app.localAINotice {
                 Text(notice).font(.caption).foregroundStyle(coral)
             }
             link(.skills, "\(skillCount) enabled")

@@ -59,7 +59,8 @@ private struct SettingsGroup: View {
         let shown = rows.filter { row in
             switch row.id {
             case .claudeModel, .anthropicKey: return provider == .claude
-            case .cloudModel: return provider.simulationToolsOnly
+            case .omlxKey: return provider == .omlx
+            case .cloudModel: return provider == .openai
             case .openAIKey: return provider == .openai
             default: return true
             }
@@ -170,7 +171,7 @@ private struct SettingsRowView: View {
         case .brainStatus:
             line(detail: app.settings.brainEngine == .rust ? "" : row.detail, below: true) { BrainStatusControl() }
         case .thinksWith:
-            line(detail: app.settings.brainProvider == .ollama
+            line(detail: app.settings.brainProvider.isLocal
                  ? "Choose the local model under Local AI. Applies the next time the Brain starts."
                  : "The selected provider receives prompts, relevant chat history and attached images for inference. Applies the next time the Brain starts.") {
                 Picker("", selection: $app.settings.brainProvider) {
@@ -196,6 +197,8 @@ private struct SettingsRowView: View {
             brainKey(.anthropic)
         case .openAIKey:
             brainKey(.openai)
+        case .omlxKey:
+            brainKey(.omlx)
         case .voiceInput:
             line { Toggle("", isOn: $app.settings.voiceInput).labelsHidden().toggleStyle(.switch) }
         case .cohereKey:
@@ -266,7 +269,14 @@ private struct SettingsRowView: View {
 
     private func brainKey(_ key: BrainAPIKey) -> some View {
         line(below: true) {
-            KeychainKeyControl(placeholder: key.label, read: key.read, save: key.save, forget: key.forget)
+            KeychainKeyControl(placeholder: key.label, read: key.read, save: { value in
+                guard key.save(value) else { return false }
+                if key == .omlx { app.omlxKeyRevision += 1 }
+                return true
+            }, forget: {
+                key.forget()
+                if key == .omlx { app.omlxKeyRevision += 1 }
+            })
                 .id(key)
         }
     }

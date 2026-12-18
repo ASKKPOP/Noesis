@@ -327,9 +327,10 @@ async fn transcribe(app: &App, request: Request) -> Response {
 async fn local_ai(app: &App, path: &str) -> Response {
     let llm = app.brain.router();
     let openai = app.brain.uses_openai();
+    let omlx = matches!(&llm.primary, Adapter::Omlx(_));
     if path == "/local-ai/models" {
         return match llm.list_models().await {
-            Ok(models) => json(&obj(vec![("models", Value::List(models)), ("ollama_available", Value::Bool(!openai))])),
+            Ok(models) => json(&obj(vec![("models", Value::List(models)), ("ollama_available", Value::Bool(!openai && !omlx))])),
             Err(Failure::Llm(_)) => json(&obj(vec![("models", Value::List(Vec::new())), ("ollama_available", Value::Bool(false))])),
             Err(Failure::Crash(_)) => internal_error(),
         };
@@ -337,11 +338,13 @@ async fn local_ai(app: &App, path: &str) -> Response {
     let available = llm.is_available().await;
     let mut fields = vec![
         ("status", Value::Str(if available { "ok" } else { "degraded" }.into())),
-        ("provider", Value::Str(if openai { "openai" } else { "ollama" }.into())),
+        ("provider", Value::Str(if omlx { "omlx" } else if openai { "openai" } else { "ollama" }.into())),
         ("fallback_provider", Value::Null),
     ];
     if let Adapter::OpenAi(adapter) = &llm.primary {
         fields.push(("model", Value::Str(adapter.model().into())));
+    } else if let Adapter::Omlx(adapter) = &llm.primary {
+        fields.push(("model", adapter.model.clone()));
     }
     json(&obj(fields))
 }
