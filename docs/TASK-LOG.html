@@ -51,6 +51,10 @@
 </head>
 <body>
 <div class="wrap">
+<section><h2>17 December 2026 · Desktop three-column layout</h2>
+<p>Class C — no logic changed. A long wallet sign-in error expanded a 712-point SwiftUI layout to 88,568 points, clipping the sidebar, chat composer and inspector. The wallet error now uses a line-limited notice, concurrent header notices scroll in a bounded area, and the composer has layout priority.</p>
+<table><tr><th>Check</th><th>TLA+</th><th>Lean</th><th>Generated tests</th><th>Layout verification</th></tr>
+<tr><td>Sidebar and chat panes</td><td>N/A · C</td><td>N/A · C</td><td>N/A · C</td><td>Real SwiftUI and AppKit frames checked in three window heights and two text sizes. The former unbounded wallet error moved the first and last controls outside the content rectangle.</td></tr></table></section>
 <section><h2>17 December 2026 · Desktop oMLX model selection</h2>
 <p>Class A. The Mac app discovers chat models from the selected local server and stores the Ollama and oMLX model choices independently. The Rust Brain uses the selected oMLX model on its loopback endpoint for chat and Grid tasks. The checks include the real discovery and inference clients against independent loopback HTTP fixtures. A live model on the Mac Studio requires a separate hardware check.</p>
 <table><tr><th>Property</th><th>TLC</th><th>Lean</th><th>Generated cases</th><th>Mutation checks</th></tr>

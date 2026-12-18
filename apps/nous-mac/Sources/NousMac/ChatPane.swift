@@ -116,7 +116,7 @@ struct ChatPane: View {
                 }
                 .padding(.horizontal, 40)
                 .padding(.bottom, 18)
-                composer
+                composer.layoutPriority(1)
                 Spacer(minLength: 20)
             } else {
                 ScrollViewReader { proxy in
@@ -155,7 +155,7 @@ struct ChatPane: View {
                     }
                     .onAppear { if let last = app.messages.last { proxy.scrollTo(last.id, anchor: .bottom) } }
                 }
-                composer
+                composer.layoutPriority(1)
             }
         }
     }

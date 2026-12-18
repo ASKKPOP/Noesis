@@ -130,14 +130,33 @@ private struct NousHeader: View {
                     }
                 }
             }
-            if let problem = app.startProblem {
-                SidebarNotice(text: problem)
-            }
-            ForEach([app.brainNotice, BrainWait.notice(running: brain.isRunning, logs: brain.logs), app.localAINotice, app.emailNotice].compactMap { $0 }, id: \.self) { notice in
+            let notices = [app.startProblem, app.brainNotice, BrainWait.notice(running: brain.isRunning, logs: brain.logs),
+                           app.localAINotice, app.emailNotice].compactMap { $0 }
+            if !notices.isEmpty { SidebarNotices(notices: notices) }
+        }
+        .padding(16)
+    }
+}
+
+/// Keep multiple alerts within the sidebar; scroll to read the rest.
+struct SidebarNotices: View {
+    let notices: [String]
+
+    var body: some View {
+        ViewThatFits(in: .vertical) {
+            rows
+            ScrollView { rows }
+        }
+        .frame(maxHeight: 144, alignment: .topLeading)
+    }
+
+    private var rows: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(Array(notices.enumerated()), id: \.offset) { _, notice in
                 SidebarNotice(text: notice)
             }
         }
-        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
