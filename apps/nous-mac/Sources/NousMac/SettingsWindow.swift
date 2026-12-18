@@ -117,7 +117,8 @@ private struct SettingsRowView: View {
             }
         case .account:
             if case .signedIn = account.state {
-                line(detail: "Signed in as \(app.settings.accountEmail).") {
+                let detail = app.settings.accountEmail.isEmpty ? "Signed in." : "Signed in as \(app.settings.accountEmail)."
+                line(detail: detail) {
                     Button("Sign Out") {
                         Task {
                             if let grid = app.settings.grid { await account.signOut(email: app.settings.accountEmail, grid: grid) }
@@ -134,6 +135,8 @@ private struct SettingsRowView: View {
                     }
                 }
             }
+        case .wallet:
+            line(below: true) { WalletConnection() }
         case .joinGrid:
             line(detail: app.settings.joinGrid ? row.detail : "Off: this Nous runs on its own and reaches no Grid. Your account works either way.") {
                 Toggle("", isOn: $app.settings.joinGrid).labelsHidden().toggleStyle(.switch)

@@ -174,8 +174,8 @@ final class WalletHandoffTests: XCTestCase {
     }
 
     func testTheFooterShortensAnAddress() {
-        XCTAssertEqual(WalletFooter.short("0x1234567890abcdef1234567890abcdef12345678"), "0x1234…5678")
-        XCTAssertEqual(WalletFooter.short("0x12"), "0x12")
+        XCTAssertEqual(WalletConnection.short("0x1234567890abcdef1234567890abcdef12345678"), "0x1234…5678")
+        XCTAssertEqual(WalletConnection.short("0x12"), "0x12")
     }
 
     /// For generated Portal addresses (HelpMenuTests' seeded generator; NOUS_TEST_SEED fixes it):

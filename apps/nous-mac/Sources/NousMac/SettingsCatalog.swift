@@ -9,7 +9,7 @@ enum SettingsSectionID: String, CaseIterable {
 /// in the catalog is always drawn and nothing is drawn without a row (P-SETTINGS-02).
 enum SettingsRowID: String, CaseIterable {
     case configFile, nousName, automationMode, roomSocial
-    case gridAddress, account, joinGrid
+    case gridAddress, account, wallet, joinGrid
     case appearance, font, textSize
     case brainEngine, brainStatus, thinksWith, claudeModel, anthropicKey, omlxKey, cloudModel, openAIKey
     case voiceInput, cohereKey
@@ -47,6 +47,7 @@ enum SettingsCatalog {
         SettingsSection(id: .account, title: "Account", symbol: "person.crop.circle", rows: [
             SettingsRow(id: .gridAddress, title: "Grid address", detail: "Your account and the Grid the Nous may join. It must start with https://."),
             SettingsRow(id: .account, title: "Your account", detail: "Sign in under Grid Access in the main window."),
+            SettingsRow(id: .wallet, title: "Wallet", detail: "Connect Wallet or disconnect your wallet for this Grid account."),
             SettingsRow(id: .joinGrid, title: "This Nous joins the Grid", detail: "Used the next time the Brain starts. Until its registration is approved the Nous chats with you on this Mac only and does nothing on the Grid."),
         ]),
         SettingsSection(id: .appearance, title: "Appearance", symbol: "circle.lefthalf.filled", rows: [

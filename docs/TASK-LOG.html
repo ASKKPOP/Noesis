@@ -51,6 +51,10 @@
 </head>
 <body>
 <div class="wrap">
+<section><h2>17 December 2026 · Wallet controls in Account settings</h2>
+<p>Class C — no logic changed. Wallet connection, connected address, browser and QR hand-off, cancel and disconnect moved from the main sidebar to Settings → Account. Searching Settings for Connect Wallet discovers the single Account row.</p>
+<table><tr><th>Check</th><th>TLA+</th><th>Lean</th><th>Generated tests</th><th>Verification</th></tr>
+<tr><td>Placement and discoverability</td><td>N/A · C</td><td>N/A · C</td><td>N/A · C</td><td>Settings catalog, wallet hand-off and QR tests, native window resize regression and source placement check.</td></tr></table></section>
 <section><h2>17 December 2026 · Desktop resize containment</h2>
 <p>Class C — no logic changed. In a native SwiftUI WindowGroup, the initial large window was sound, but shrinking it retained an oversized column height; the chat composer escaped the viewport by 96.5 points. The split view now sizes each column to the proposal it receives.</p>
 <table><tr><th>Check</th><th>TLA+</th><th>Lean</th><th>Generated tests</th><th>Layout verification</th></tr>

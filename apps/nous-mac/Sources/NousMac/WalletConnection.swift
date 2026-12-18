@@ -1,10 +1,10 @@
 import SwiftUI
 
-/// The sidebar's foot: connect a wallet, or show the connected one. With a WalletConnect project set
+/// The wallet control in Settings → Account: connect a wallet or show the connected one. With a WalletConnect project set
 /// (D-APP-18) the app shows a QR code for a phone wallet and signs in itself; without one, or when the
 /// person asks, it goes through the Portal in the browser and waits for the sign-in to come back.
 /// The work is GridAccount's; this only shows it.
-struct WalletFooter: View {
+struct WalletConnection: View {
     @EnvironmentObject private var app: AppModel
     @EnvironmentObject private var account: GridAccount
 
@@ -18,7 +18,6 @@ struct WalletFooter: View {
                 connect
             }
         }
-        .padding(.horizontal, 16)
         .popover(isPresented: Binding(get: { account.qr != .idle }, set: { if !$0 { account.cancelWalletQR() } }), arrowEdge: .trailing) {
             WalletQRPanel(browser: browser)
         }
@@ -74,11 +73,11 @@ struct WalletFooter: View {
                 guard let project = WalletQR.projectID else { return browser() }
                 Task { await account.connectWalletByQR(grid: grid, portal: portal, link: WalletConnectLink(projectID: project)) }
             } label: {
-                Text("Connect Wallet").fontWeight(.semibold).frame(maxWidth: .infinity)
+                Text("Connect Wallet").fontWeight(.semibold)
             }
             .buttonStyle(.borderedProminent)
             .tint(coral)
-            .controlSize(.large)
+            .controlSize(.regular)
             .disabled(app.settings.grid == nil || app.portal == nil || account.handoff == .starting || account.qr.busy)
             .help(WalletQR.projectID == nil
                   ? "Sign in with a wallet on the Portal, in your browser; the sign-in comes back to this app."
@@ -119,7 +118,7 @@ private struct WalletQRPanel: View {
                 }.buttonStyle(.link)
             case .approve(let address):
                 ProgressView().controlSize(.large).padding(.vertical, 20)
-                Text(WalletFooter.short(address)).font(.system(.body, design: .monospaced))
+                Text(WalletConnection.short(address)).font(.system(.body, design: .monospaced))
                 Text("Approve the sign-in message in your wallet. It costs nothing and moves nothing.")
                     .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             case .checking:
