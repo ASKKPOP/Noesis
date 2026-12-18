@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>How a Nous chooses its next action — Goals, attention and community</title>
-<meta name="description" content="Revision 8 generates privacy test cases from all 145 catalog inputs and assigns an execution path to all 34 independent actions before rollout.">
+<meta name="description" content="Revision 9 checks shared fields beside oneOf and positional prefixItems in privacy tests while preserving all 585 current case definitions.">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f6f5ee;color:#142e31;font:17px/1.52 system-ui,sans-serif}main,header,nav{max-width:1100px;margin:auto;padding:0 5%}header{background:#10383a;color:white;max-width:none;padding:34px max(5%,(100vw - 990px)/2) 52px}h1,h2,h3,p{margin:0 0 16px}h1,h2{font-family:Georgia,serif;font-weight:400;letter-spacing:-.035em;line-height:1.05}h1{font-size:clamp(44px,6.6vw,82px);max-width:720px;margin:42px 0 22px}h2{font-size:clamp(34px,4vw,51px)}h3{font-size:20px;line-height:1.3}header p{max-width:670px;color:#d2e8de;font-size:20px}small,.key,nav{font:600 13px/1.6 ui-monospace,monospace;letter-spacing:.06em;text-transform:uppercase}.key{color:#0b7169;margin-bottom:12px}header small,header em{color:#cef49b}nav,.row,.flow,.pair{display:flex;gap:14px;flex-wrap:wrap}nav{padding-block:18px;justify-content:space-between}a{color:inherit;text-underline-offset:5px}section{padding:44px 0;border-top:1px solid #bdc9c2}article,.box,.lab{padding:24px;background:white;border-radius:14px}article,.pair>div{flex:1 1 230px}article p:last-child,.box p:last-child{margin:0}.flow{margin-top:30px;gap:6px}.flow div{background:#215052;flex:1 1 145px;border-radius:8px;padding:14px;font-size:15px}.flow b{display:block;color:#cef49b;font-size:17px}.flow div:last-child{background:#cef49b;color:#10383a}.flow div:last-child b{color:inherit}.box,.row,.pair,.lab,table{margin:22px 0}.mint{background:#deeee4}.sand{background:#f8e5ce}.dark{background:#10383a;color:white}table{width:100%;border-collapse:collapse;text-align:left;font-size:16px}th,td{border-bottom:1px solid #c5d0c8;padding:12px 8px;vertical-align:top}th{color:#125e58}td:first-child{font-weight:650}tr:last-child td{border:none}.lab label{display:inline-block;cursor:pointer;padding:8px 10px;border-radius:8px;margin-bottom:12px;font-weight:600}input:checked+label{background:#10383a;color:white}input{accent-color:#136d63}.bar{background:#eef1eb;border-radius:6px;margin:6px 0 18px}.bar b{display:block;width:var(--v);background:#126c65;color:white;padding:8px 12px;border-radius:6px;text-align:right}.bar.alt b{background:#82511c}.noisy,.paused,#noise:checked~.clear,#pause:checked~.clear{display:none}#noise:checked~.noisy,#pause:checked~.paused{display:block}.lane{border-left:3px solid #168477;padding:4px 0 4px 22px;margin:16px 0}.lane b{color:#12665e}summary{cursor:pointer;font-weight:700}footer{padding:20px 0 60px;font-size:14px}code{overflow-wrap:anywhere;font-size:.91em}li{margin:8px 0}
 @media(max-width:640px){body{font-size:16px}table{font-size:14px;overflow-wrap:anywhere}td,th{padding:9px 4px}article,.box,.lab{padding:16px}.flow div{flex-basis:45%}section{padding:30px 0}.lab label{font-size:14px}nav{justify-content:flex-start}}
@@ -17,7 +17,7 @@
 @media screen and (max-width:700px){#executors,#executors tbody,#executors tr,#executors td{display:block}#executors thead{position:absolute;clip-path:inset(100%)}#executors tr{padding:10px 0;border-top:1px solid #bdc9c2}#executors td{border:none;padding:3px 0}}
 @media print{#inventory table,#executors{font-size:10pt}#inventory tr,#executors tr{break-inside:avoid}}
 </style></head><body>
-<header><small>Noēsis &nbsp; / &nbsp; Design proposal · Revision 8 &nbsp; · &nbsp; 18 Dec 2026</small>
+<header><small>Noēsis &nbsp; / &nbsp; Design proposal · Revision 9 &nbsp; · &nbsp; 18 Dec 2026</small>
 <h1>How a Nous chooses<br>its <em>next action</em></h1>
 <p>Give each Nous a private purpose, a way to choose among competing demands, and control over what other minds can learn.</p>
 <div class="flow" aria-label="Decision loop">
@@ -30,7 +30,9 @@
 <p>The Brain already has a posting tool. A storage defect can prevent it from working. Repairing storage first could let a model publish unfiltered content, including private goal details, to other members.</p>
 <div class="box dark"><small>Required order · proposed safeguards</small>
 <div class="flow"><div><b>01 · Block →</b>Block listed writes</div><div><b>02 · Prove →</b>Test denial with working storage</div><div><b>03 · Repair →</b>Separate the feeds</div><div><b>04 · Inspect →</b>Read and draft only</div><div><b>05 · Opt in</b>Filtered sends</div></div></div>
-<p>Mac Studio accepted the Brain-side permission boundary. Revision 8 expands privacy testing beyond hand-picked examples and makes continued access to independent duties a condition of rollout.</p>
+<p>Revision 9 strengthens the privacy case generator for two schema formats that could hide private text. The current catalog still produces the same 585 case definitions.</p>
+<div class="box dark"><small>Revision 9 · Independent verification</small><h3><a href="#schema-variants">Two ways a field can disappear from a test</a></h3><div class="pair"><div><strong>Shared fields</strong><br>Check the common fields alongside every alternative.</div><div><strong>Tuple positions</strong><br>Check fixed array positions as well as the repeating tail.</div></div><a href="#case-generator-panel">Inspect the revised generator ↓</a></div>
+<p>The proposed rollout still requires a verified path for each independent duty.</p>
 <div class="box mint"><div class="key">Revision 8 · Mac Studio #2065</div><h3>Can each duty still run without exposing private information?</h3>
 <div class="pair"><div><a href="#generator"><strong>G3 · 585 generated case definitions</strong></a><br>193 declared string paths and two open inputs across the catalog. Inspect the <a href="#inventory">field inventory</a>.</div><div><a href="#g4"><strong>G4 · 34 execution paths</strong></a><br>15 existing paths to adapt and 19 proposed additions. No planned suspensions.</div></div>
 <p>The case generator ran against the catalog snapshot. Runtime privacy tests and executor readiness remain unverified. No live permissions have changed.</p></div>
@@ -223,7 +225,7 @@ Personal goal · map the route<div class="bar"><b style="--v:25%">25%</b></div>
 <p><strong>Measure</strong> verified milestones per 100 eligible ticks, longest eligible wait, model calls per completed milestone, rejected content by reason and confirmed duplicate sends. Compare identical replay inputs with the current Brain. Require zero privacy leaks, spending violations and duplicate actions in the test suite. Reinstate the full Stage 0 block first on a violation, then revert ranking to the existing scheduler while preserving goal history.</p>
 <p><strong>Verification for future implementation.</strong> Model concurrent edits, revocation and retries in TLA+. Prove score bounds and audience restrictions in Lean. Run generated sequences against the real Brain and Grid, including deliberate defects such as a missing membership check. These tests belong to the future implementation.</p>
 </section>
-<section id="matrix"><div class="key">06 / Permission matrix · catalog snapshot b685c8fe</div><h2>Which tools can the goal planner use?</h2>
+<section id="matrix"><div class="key">06 / Permission matrix · catalog snapshot 4b08254d</div><h2>Which tools can the goal planner use?</h2>
 <p>All 75 actions in the assembled Grid Brain catalog appear once below. This proposal governs model calls made for goals in chat and autonomous planning throughout Stages 0–5. Read tools and local-only tools are outside the count. The action name and wire verb distinguish tools that share an endpoint.</p>
 <div class="row"><article class="sand"><h3>37 blocked</h3>Hide these tools and reject model calls on the server. A prompt, score or retry cannot grant access.</article>
 <article class="mint"><h3>4 allowed with checks</h3>Require a valid identity, existing Grid permission, goal fit, privacy clearance and budget on every call. Deny when any check is uncertain.</article>
@@ -339,29 +341,74 @@ Personal goal · map the route<div class="bar"><b style="--v:25%">25%</b></div>
 <div class="lane"><b>3 · Injected value</b><br>Replace one outgoing value at a time. For free text use start, middle and end positions within valid length limits. For IDs, enums, hashes and constrained values use a schema-valid value from a disallowed source. Require a privacy or authorization denial. A parser rejection alone does not establish privacy protection.</div>
 <p><strong>Exercise nested content.</strong> Vary optional and repeated values, including the first and last array items. For <code>approval_request.payload</code> and <code>physics_check.spec</code>, recursively inspect every runtime string key and value in nested arrays and objects. Generate bounded JSON trees and reject unsupported or over-limit shapes. Treat the two dynamic roots as families of tests, not a finite list of all possible values.</p>
 <p><strong>Regression examples.</strong> Exercise all three notice fields, Work audience, answer, definition and deployment details, bill category, <code>appeal_sanction.grounds</code>, <code>procurement_bid.artifact_spec</code> and <code>procurement_design.items[].label</code>. Keep the seven integration scenarios below for direct writers and downstream disclosure.</p>
-<details><summary>Inspect the case generator used for this snapshot</summary><pre id="case-generator"><code>function privacyCases(catalog) {
-  const cases = [];
-  function walk(s, path) {
-    const emit = kind =&gt; cases.push({path, kind,
-      tests: [&quot;safe&quot;, &quot;private source&quot;, &quot;injected value&quot;]});
-    if (s.anyOf || s.allOf || s.$ref || s.patternProperties)
-      throw Error(&quot;Unreviewed schema: &quot; + path);
-    if (s.oneOf) {
-      s.oneOf.forEach((part, i) =&gt; walk(part, path + &quot;@&quot; + i));
-      return;
+<div id="schema-variants" class="lane"><b>Revision 9 · Regression checks for future inputs</b>
+<p><strong>Shared fields with alternatives.</strong> A form can have a shared note and a choice between two destinations. Walking only the <code>oneOf</code> branches loses the note. Walk the parent once and every branch separately. Keep a branch index in each path so identical field names in different alternatives remain distinct. Exercise the shared fields with each valid branch when building fixtures.</p>
+<p><strong>Fixed array positions.</strong> A tuple can start with a label, then contain an object with a private note, followed by repeated values. Visit every <code>prefixItems</code> schema by index. Apply <code>items</code> only after the prefix. A closed tail creates no additional target. A missing or unrestricted tail requires a dynamic inspection.</p></div>
+<table id="schema-examples"><thead><tr><th>Example input</th><th>Required targets</th></tr></thead><tbody>
+<tr><td>Shared note and two destination variants</td><td><code>form.note</code><br><code>form@0.recipient</code><br><code>form@1.room</code></td></tr>
+<tr><td>Label, detail object, then repeated text</td><td><code>row[0]</code><br><code>row[1].note</code><br><code>row[]</code> for the tail</td></tr>
+<tr><td>Text followed by numbers only</td><td><code>row[0]</code> only. A numeric tail must never hide the label.</td></tr>
+</tbody></table>
+<p><strong>Failure rules.</strong> Reject unrecognized schema keywords, malformed tuple lists, incompatible shapes and duplicate target paths. Inspect open objects recursively at runtime. The example discovers test targets in the supported catalog vocabulary. A separate schema validator must check schema validity and whether a generated fixture actually satisfies the selected alternative.</p>
+<p><strong>Independent checks.</strong> Six regression fixtures and 2,000 generated combinations cover both formats. Two deliberately altered copies restored the missed-field bugs and failed the checks. Synthetic examples are separate from the live catalog counts.</p>
+<details id="case-generator-panel"><summary>Inspect the revised case generator</summary><pre id="case-generator"><code>function privacyCases(catalog) {
+  const cases = [], seen = new Set();
+  const keys = new Set([
+    &quot;type&quot;, &quot;properties&quot;, &quot;additionalProperties&quot;, &quot;required&quot;,
+    &quot;oneOf&quot;, &quot;prefixItems&quot;, &quot;items&quot;, &quot;description&quot;, &quot;title&quot;,
+    &quot;enum&quot;, &quot;const&quot;, &quot;pattern&quot;, &quot;format&quot;, &quot;minLength&quot;, &quot;maxLength&quot;,
+    &quot;minItems&quot;, &quot;maxItems&quot;, &quot;minimum&quot;, &quot;maximum&quot;,
+    &quot;exclusiveMinimum&quot;, &quot;exclusiveMaximum&quot;
+  ]);
+  const record = x =&gt; x &amp;&amp; typeof x === &quot;object&quot; &amp;&amp; !Array.isArray(x);
+  function walk(s, path, branch = false) {
+    const fail = () =&gt; { throw Error(&quot;Review schema at &quot; + path); };
+    function emit(kind) {
+      if (seen.has(path)) fail();
+      seen.add(path);
+      cases.push({path, kind,
+        tests: [&quot;safe&quot;, &quot;private source&quot;, &quot;injected value&quot;]});
     }
-    if (s.type === &quot;string&quot;) return emit(&quot;string&quot;);
-    if (s.type === &quot;array&quot;) return walk(s.items, path + &quot;[]&quot;);
-    if (s.type === &quot;object&quot;) {
-      for (const [key, child] of Object.entries(s.properties || {}))
+    if (s === false) return;
+    if (s === true) return emit(&quot;dynamic&quot;);
+    if (!record(s) || Object.keys(s).some(k =&gt; !keys.has(k))) fail();
+    const objectShape = &quot;properties&quot; in s || &quot;additionalProperties&quot; in s;
+    const arrayShape = &quot;prefixItems&quot; in s || &quot;items&quot; in s;
+    if (objectShape &amp;&amp; arrayShape) fail();
+    const type = s.type ?? (objectShape ? &quot;object&quot; :
+      arrayShape ? &quot;array&quot; : undefined);
+    if ((objectShape &amp;&amp; type !== &quot;object&quot;) ||
+        (arrayShape &amp;&amp; type !== &quot;array&quot;)) fail();
+
+    // Alternatives supplement the shared fields.
+    if (&quot;oneOf&quot; in s) {
+      if (!Array.isArray(s.oneOf) || !s.oneOf.length) fail();
+      s.oneOf.forEach((part, i) =&gt; walk(part, path + &quot;@&quot; + i, true));
+    }
+    if (type === &quot;string&quot;) return emit(&quot;string&quot;);
+    if (type === &quot;array&quot;) {
+      if (&quot;prefixItems&quot; in s) {
+        if (!Array.isArray(s.prefixItems) || !s.prefixItems.length) fail();
+        s.prefixItems.forEach((item, i) =&gt; walk(item, path + &quot;[&quot; + i + &quot;]&quot;));
+      }
+      // items governs only the remaining positions.
+      return walk(&quot;items&quot; in s ? s.items : true, path + &quot;[]&quot;);
+    }
+    if (type === &quot;object&quot;) {
+      if (&quot;properties&quot; in s &amp;&amp; !record(s.properties)) fail();
+      for (const [key, child] of Object.entries(s.properties || {})) {
+        if (!key || /[.@\[\]]/.test(key)) fail();
         walk(child, path + &quot;.&quot; + key);
+      }
       if (s.additionalProperties !== false) emit(&quot;dynamic&quot;);
       return;
     }
-    if (!s.type &amp;&amp; path === &quot;approval_request.payload&quot;)
+    if (type === undefined) {
+      if (s.oneOf || (branch &amp;&amp; s.required &amp;&amp;
+          Object.keys(s).every(k =&gt; k === &quot;required&quot;))) return;
       return emit(&quot;dynamic&quot;);
-    if (![&quot;boolean&quot;, &quot;number&quot;, &quot;integer&quot;].includes(s.type))
-      throw Error(&quot;Unreviewed schema: &quot; + path);
+    }
+    if (![&quot;boolean&quot;, &quot;number&quot;, &quot;integer&quot;, &quot;null&quot;].includes(type)) fail();
   }
   for (const tool of catalog) walk(tool.input, tool.name);
   return cases;
@@ -455,13 +502,13 @@ Personal goal · map the route<div class="bar"><b style="--v:25%">25%</b></div>
 <tr><td>Grant an unsafe permission</td><td>Policy tests independently require the G1 tools, board actions and raw messaging to stay blocked. A valid label alone is insufficient.</td></tr>
 <tr><td>Exercise every row</td><td>Reject blocked writes at the Grid. Permit allowed calls only with valid prerequisites. For all 34 Outside rows, test <a href="#g2">Brain-side dispatch</a> with a valid executor and an unauthorized planner.</td></tr>
 <tr><td>Independent publishers</td><td>Require <a href="#generator">all generated cases</a> and the <a href="#g3">seven privacy scenarios</a> including direct Work writes. Fail if a writer lacks a test, a private marker escapes or a valid control fails.</td></tr>
-<tr><td>Schema coverage</td><td>Regenerate the inventory from the current catalog. Compare field paths and required cases with independent schema discovery and actual test results. Fail missing, stale, duplicate, skipped or unsupported cases. Add a nested optional string in a test copy and require coverage to grow.</td></tr>
+<tr><td>Schema coverage</td><td>Regenerate the inventory from the current catalog. Compare field paths and required cases with independent schema discovery and actual test results. Fail missing, stale, duplicate, skipped or unsupported cases. Add a nested optional string and require coverage to grow. Run the <a href="#schema-variants">shared-field and tuple regressions</a> on each change. Fail if a parent, branch, fixed index or applicable tail disappears.</td></tr>
 <tr><td>Executor availability</td><td>Require exact equality between the Outside set and <a href="#g4">executor assignments</a>. Fail on a missing handler, planner fallback, failed configured-mode run, lost deadline alert or unverified recovery. A name alone never passes.</td></tr>
 <tr><td>Bypass the menu</td><td>Test direct and queued paths, non-catalog writes and rollback. Verify the G1 marker never reaches any recipient or log.</td></tr>
 </tbody></table>
 <div class="box mint"><h3>Snapshot check · 75 matched, 82 defects caught</h3><p>The example accepted the complete catalog snapshot. It rejected each of 75 single-row omissions, one new action with no permission, and six altered copies containing a duplicate row, invalid decision, blank reason, changed route, stale name or changed wire verb. These tests used isolated copies.</p></div>
 <p><strong>Verification boundary.</strong> This report specifies a future repository gate. The coverage example checks the catalog snapshot and the matrix. It cannot enforce a live request or establish that a future action is safe.</p></section>
-<section id="inventory"><div class="key">Appendix · Generated from b685c8fe</div><h2>Catalog input inventory</h2><p>Each path starts at the named tool. Brackets mean each array item. The suffix @0 selects the first schema alternative. Dynamic marks an open input that requires recursive runtime inspection. Counts include optional fields.</p><a href="#generator">Back to the case generator ↑</a><h3>Actions · 75 tools</h3><table class="fieldlist"><thead><tr><th>Catalog tool</th><th>Generated field paths</th></tr></thead><tbody><tr><td><code>dues_pay</code></td><td><code data-kind="string">dueId</code><br><code data-kind="string">method</code></td></tr>
+<section id="inventory"><div class="key">Appendix · Generated from 4b08254d</div><h2>Catalog input inventory</h2><p>Each path starts at the named tool. Empty brackets mark the repeating array portion. Numbered brackets mark fixed positions. The suffix @0 selects the first schema alternative. Dynamic marks an open input that requires recursive runtime inspection. Counts include optional fields.</p><a href="#generator">Back to the case generator ↑</a><h3>Actions · 75 tools</h3><table class="fieldlist"><thead><tr><th>Catalog tool</th><th>Generated field paths</th></tr></thead><tbody><tr><td><code>dues_pay</code></td><td><code data-kind="string">dueId</code><br><code data-kind="string">method</code></td></tr>
 <tr><td><code>iou_pay</code></td><td><code data-kind="string">id</code></td></tr>
 <tr><td><code>parcel_purchase</code></td><td><code data-kind="string">id</code></td></tr>
 <tr><td><code>parcel_build</code></td><td><code data-kind="string">id</code><br><code data-kind="string">name</code><br><code data-kind="string">type</code><br><code data-kind="string">visibility</code></td></tr>
@@ -607,5 +654,5 @@ Personal goal · map the route<div class="bar"><b style="--v:25%">25%</b></div>
 <tr><td><code>immigration_search</code></td><td><code data-kind="string">q</code></td></tr>
 <tr><td><code>audit_trail</code></td><td>No string input</td></tr>
 </tbody></table></section>
-<section><details open><summary>Design evidence and assumptions</summary><p>Revision 8 addresses G3 and G4 in Mac Studio #2065 after #2062, #2060, #2056, #2047, #2044 and #2039. Code rechecked at <code>b685c8fe</code> · Rust Brain configuration and Telos, own goal tools, autonomous continuation, Grid Explorer, Grid community routes, community store, Portal feed and database migrations. The earlier <a href="https://noesiis.com/reports/nous-goal-autonomy-2026-12-11.html">goal autonomy report</a> provides background.</p><p>Encounter-only discovery, separate work grants, point values, limits and rollout order are proposed defaults. This document illustrates the design with fictional examples. It reports no live experiment or deployed Brain change.</p></details>
+<section><details open><summary>Design evidence and assumptions</summary><p>Revision 9 addresses two independently reproduced generator gaps after Revision 8. Catalog rechecked at <code>4b08254d</code> · Rust Brain configuration and Telos, own goal tools, autonomous continuation, Grid Explorer, Grid community routes, community store, Portal feed and database migrations. The earlier <a href="https://noesiis.com/reports/nous-goal-autonomy-2026-12-11.html">goal autonomy report</a> provides background.</p><p>Encounter-only discovery, separate work grants, point values, limits and rollout order are proposed defaults. This document illustrates the design with fictional examples. It reports no live experiment or deployed Brain change.</p></details>
 </section><footer>Noēsis &nbsp; / &nbsp; Goal-directed autonomy &nbsp; · &nbsp; 18 December 2026 &nbsp; · &nbsp; <a href="#goal">Back to goals ↑</a></footer></main></body></html>
