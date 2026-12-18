@@ -19,7 +19,7 @@ const DID: &str = "did:noesis:nous:builder";
 // These tests share the machine's finite outbound TCP port pool. Keep this set
 // of network-heavy generated tests sequential even when the Rust harness runs
 // test functions concurrently.
-static LOOPBACK_CASES: Mutex<()> = Mutex::new(());
+static LOOPBACK_CASES: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 // Generated HTTP cases open thousands of short-lived test-only connections. Release
 // accepted loopback sockets when their stub connection closes so a run does not consume
@@ -266,9 +266,7 @@ async fn trial(version: i64, salt: u64, bad_input: u8, bad_ack: u8) -> (ReceiptO
 
 #[test]
 fn p_goaldeploy_01_authority_and_freshness_before_dispatch() {
-    let _serial = LOOPBACK_CASES
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _serial = LOOPBACK_CASES.blocking_lock();
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -299,9 +297,7 @@ fn p_goaldeploy_01_authority_and_freshness_before_dispatch() {
 
 #[test]
 fn p_goaldeploy_02_only_fixed_payload_and_exact_acknowledgment() {
-    let _serial = LOOPBACK_CASES
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _serial = LOOPBACK_CASES.blocking_lock();
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -338,9 +334,7 @@ fn p_goaldeploy_02_only_fixed_payload_and_exact_acknowledgment() {
 
 #[tokio::test]
 async fn every_named_fault_and_valid_route_are_exercised() {
-    let _serial = LOOPBACK_CASES
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _serial = LOOPBACK_CASES.lock().await;
     for fault in 0..31 {
         let (outcome, calls) = trial(90, 17, fault, 0).await;
         assert_eq!(
@@ -372,9 +366,7 @@ async fn every_named_fault_and_valid_route_are_exercised() {
 
 #[tokio::test]
 async fn mutation_counterexamples_stay_rejected() {
-    let _serial = LOOPBACK_CASES
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _serial = LOOPBACK_CASES.lock().await;
     // Seed 5210 shrank the removed-revision-check mutant to a pause during the GET.
     let (outcome, calls) = trial(1, 0, 22, 0).await;
     assert_eq!(outcome, ReceiptOutcome::Refused);
@@ -622,9 +614,7 @@ async fn schedule_trial(
 /// assigned exact Deploy snapshot; it records success only for the confirmed receipt.
 #[test]
 fn p_goaldeploycall_01_real_scheduler_exact_caller() {
-    let _serial = LOOPBACK_CASES
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _serial = LOOPBACK_CASES.blocking_lock();
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -685,9 +675,7 @@ fn p_goaldeploycall_01_real_scheduler_exact_caller() {
 /// old-epoch outcomes cannot write a new wait or claim success.
 #[test]
 fn p_goaldeploycall_02_ambiguous_delivery_rechecks_and_epoch() {
-    let _serial = LOOPBACK_CASES
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _serial = LOOPBACK_CASES.blocking_lock();
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -743,9 +731,7 @@ fn p_goaldeploycall_02_ambiguous_delivery_rechecks_and_epoch() {
 
 #[tokio::test]
 async fn possible_commits_count_toward_each_work_cycle_budget() {
-    let _serial = LOOPBACK_CASES
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _serial = LOOPBACK_CASES.lock().await;
     let cards: Vec<J> = (1..=5)
         .map(|n| {
             card(
@@ -822,11 +808,13 @@ async fn possible_commits_count_toward_each_work_cycle_budget() {
         assert!(brain.configured_joined_work(tick, &link, revision).await);
         assert_eq!(posts.lock().unwrap().len(), count);
     }
-    let posts = posts.lock().unwrap();
-    assert_eq!(
-        posts.iter().collect::<std::collections::HashSet<_>>().len(),
-        5
-    );
+    {
+        let posts = posts.lock().unwrap();
+        assert_eq!(
+            posts.iter().collect::<std::collections::HashSet<_>>().len(),
+            5
+        );
+    }
     assert_eq!(brain.lock_mind().work_waits.list().len(), 5);
     server.abort();
     let _ = server.await;
@@ -834,9 +822,7 @@ async fn possible_commits_count_toward_each_work_cycle_budget() {
 
 #[tokio::test]
 async fn scheduler_mutation_counterexamples_stay_rejected() {
-    let _serial = LOOPBACK_CASES
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _serial = LOOPBACK_CASES.lock().await;
     // Seed 5310 shrank a false success claim on a lost committed reply to this case.
     let (first, _, late, _) = schedule_trial(1, 0, 25, ScheduleFault::LostCommitted).await;
     assert_eq!(
