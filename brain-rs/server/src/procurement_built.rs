@@ -30,7 +30,7 @@ impl AcceptedFirstDesign {
         }
         let response: Json = serde_json::from_str(body).ok()?;
         let hash = response.get("design_sha256")?.as_str()?;
-        if response.get("ok")?.as_bool()? != true || !lower_hex(hash, 64) {
+        if !response.get("ok")?.as_bool()? || !lower_hex(hash, 64) {
             return None;
         }
         Some(Self { contract_id: contract_id.into(), design_sha256: hash.into() })
