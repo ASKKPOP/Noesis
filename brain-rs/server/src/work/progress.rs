@@ -430,10 +430,43 @@ pub(super) async fn execute(
     Some(execute_task(brain, link, card, &c, task, step, revision).await)
 }
 
+/// The only model-selected text allowed in the public gap receipt is an exact
+/// excerpt of a trusted public source, paired with that source's own DOI URL.
+struct PublicGapEvidence {
+    url: String,
+    quote: String,
+}
+
+impl PublicGapEvidence {
+    fn from_review(review: &J, sources: &[(String, String)]) -> Option<Self> {
+        let url = review["url"].as_str()?;
+        let quote = review["quote"].as_str()?.trim();
+        if review["supported"] != true || !(20..=600).contains(&quote.len()) {
+            return None;
+        }
+        let (source_url, source_quote) = sources.iter().find_map(|(u, text)| {
+            let start = text.find(quote)?;
+            (u == url).then_some((u, &text[start..start + quote.len()]))
+        })?;
+        Some(Self { url: source_url.clone(), quote: source_quote.to_owned() })
+    }
+
+    fn render(&self) -> String {
+        format!("{}\nExact public excerpt: {}", self.url, self.quote)
+    }
+}
+
+struct GapReview {
+    number: i64,
+    public_evidence: PublicGapEvidence,
+    local_analysis: String,
+    source_record: String,
+}
+
 // Revisit an unmet battery check only when the dedicated public reading lane
 // has returned fresh potentially relevant evidence. The model must cite a
 // verbatim excerpt, and the original source packet remains part of the report.
-async fn review_gap(brain: &Brain, c: &J, revision: u64) -> Option<(i64, String, String)> {
+async fn review_gap(brain: &Brain, c: &J, revision: u64) -> Option<GapReview> {
     let id = c["work_id"].as_str()?;
     let checks = c["checks"].as_array()?;
     let results = c["results"].as_array()?;
@@ -515,27 +548,15 @@ Public sources screened:
                 .ok()?;
             continue;
         }
-        let url = review["url"].as_str()?;
-        let quote = review["quote"].as_str()?.trim();
-        if review["supported"] != true
-            || quote.len() < 20
-            || quote.len() > 600
-            || !sources
-                .iter()
-                .any(|(u, text)| u == url && text.contains(quote))
-        {
+        let Some(public_evidence) = PublicGapEvidence::from_review(&review, &sources) else {
             continue;
-        }
-        return Some((
-            i as i64 + 1,
-            format!(
-                "{url}
-Exact public excerpt: {quote}
-{}",
-                first_chars(reason, 150)
-            ),
-            evidence,
-        ));
+        };
+        return Some(GapReview {
+            number: i as i64 + 1,
+            public_evidence,
+            local_analysis: first_chars(reason, 150).to_owned(),
+            source_record: evidence,
+        });
     }
     None
 }
@@ -544,16 +565,17 @@ async fn finish_gap(
     brain: &Brain,
     link: &GridLink,
     id: &str,
-    number: i64,
-    supplement: (String, String),
+    review: GapReview,
     revision: u64,
 ) -> Option<Object> {
     let current = || WorkMode::ConfiguredAutomatic(revision).active(brain);
     let (mut content, note) = battery_report(brain, link, 5).await?;
+    let public_evidence = review.public_evidence.render();
     content.push_str(&format!(
-        "\n\nAdditional check evidence\n{}\n{}",
-        supplement.0, supplement.1
+        "\n\nAdditional check evidence\n{public_evidence}\n{}\n{}",
+        review.local_analysis, review.source_record
     ));
+    let number = review.number;
     let title = format!("Genesis · Battery Work {id} · test {number}");
     if !brain
         .with_memory(|db| persist_result(db, current(), &title, &content))
@@ -567,7 +589,7 @@ async fn finish_gap(
         vec![
             ("check".into(), Value::Int(number)),
             ("passed".into(), Value::Bool(true)),
-            ("evidence".into(), Value::Str(supplement.0)),
+            ("evidence".into(), Value::Str(public_evidence)),
         ],
         "evidence",
         vec![reference],
@@ -600,8 +622,8 @@ async fn execute_task(
                 if task != Task::Battery {
                     return None;
                 }
-                let (number, summary, sources) = review_gap(brain, c, revision).await?;
-                return finish_gap(brain, link, id, number, (summary, sources), revision).await;
+                let review = review_gap(brain, c, revision).await?;
+                return finish_gap(brain, link, id, review, revision).await;
             };
             let check = checks[i].as_str()?;
             let result = match (task,check) {
@@ -712,6 +734,224 @@ mod execution_integration {
     use crate::grid::TokenManager;
     use axum::{body::to_bytes, extract::Request as HttpRequest};
 
+    const GAP_WORK: &str = "00000000-0000-4000-8000-000000000001";
+    const GAP_COST: &str = "At 1 GWh/year the modeled sodium-ion cell cost was $65/kWh versus $85/kWh for the lithium-ion reference.";
+    const GAP_URL: &str = "https://doi.org/10.1234/example";
+    const GAP_CHECK: &str = "The report compares alternative chemistries to traditional lithium-ion batteries for cost and performance metrics.";
+
+    #[derive(Clone, Copy, Debug)]
+    enum PrivacyCase {
+        Safe,
+        PrivateSource,
+        Injected,
+    }
+
+    fn gap_record(url: &str, excerpt: &str, source_kind: &str, matching: bool) -> J {
+        json!({"title":"Fixture", "battery":true,"topic":"battery chemistry cost lithium ion comparison",
+            "candidates":null,"next":1,"sources":[{"status":"retrieved","requested_url":url,
+            "fetched_at":"2026-12-17","content_type":"application/json","source_kind":source_kind,
+            "body_sha256":"0".repeat(64),"locator":{"basis":"extracted_text","start":0,"end":excerpt.chars().count()},
+            "excerpt_truncated":false,"excerpt":excerpt}],"findings":[{"quote":excerpt,"url":url,
+            "body_sha256":if matching {"0".repeat(64)} else {"1".repeat(64)},"fetched_at":"2026-12-17",
+            "start":0,"end":excerpt.chars().count()}],"blocked":null})
+    }
+
+    /// Derive the runtime targets from the exact reviewed catalog snapshot. The Grid CI compares
+    /// that snapshot to the live catalog, and a changed or nested schema here requires new cases.
+    fn gap_string_fields() -> Vec<String> {
+        let catalog: J = serde_json::from_str(include_str!("../stage0_policy.generated.json")).unwrap();
+        let schema = &catalog.as_array().unwrap().iter().find(|entry| entry["name"] == "work_test").unwrap()["inputSchema"];
+        assert_eq!(schema["type"], "object");
+        assert_eq!(schema["additionalProperties"], false);
+        let mut fields = Vec::new();
+        for (name, field) in schema["properties"].as_object().unwrap() {
+            match field["type"].as_str() {
+                Some("string") => {
+                    assert!(schema["required"].as_array().unwrap().iter().any(|key| key == name));
+                    fields.push(name.clone());
+                }
+                Some("integer" | "boolean") => (),
+                _ => panic!("review the new catalog shape at work_test.{name}"),
+            }
+        }
+        fields.sort();
+        assert_eq!(fields, ["evidence", "workId"]);
+        fields
+    }
+
+    // P-GOALGAPPRIV-01 P-GOALGAPPRIV-02: both catalog string fields, each of the three privacy
+    // case types, against the real autonomous Work loop and recorded HTTP requests.
+    #[test]
+    fn gap_writer_catalog_privacy_properties() {
+        use proptest::prelude::*;
+        use proptest::test_runner::{Config, RngAlgorithm, TestRng, TestRunner};
+        let seed = std::env::var("PBT_SEED").unwrap_or_else(|_| "921731".into()).parse::<u64>().unwrap();
+        let cases = std::env::var("PBT_CASES").unwrap_or_else(|_| "1000".into()).parse::<u32>().unwrap();
+        eprintln!("[P-GOALGAPPRIV-01 P-GOALGAPPRIV-02] PBT_SEED={seed} PBT_CASES={cases}");
+        let mut bytes = [0u8; 32];
+        bytes[..8].copy_from_slice(&seed.to_le_bytes());
+        let mut runner = TestRunner::new_with_rng(Config { cases, failure_persistence: None, ..Config::default() },
+            TestRng::from_seed(RngAlgorithm::ChaCha, &bytes));
+        let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        let fields = gap_string_fields();
+        // Retain six listener ports across generated cases to avoid exhausting ephemeral bind ports.
+        let fixtures = runtime.block_on(async {
+            let mut fixtures = Vec::new();
+            for _ in 0..fields.len() * 3 { fixtures.push(GapFixture::start().await); }
+            fixtures
+        });
+        runner.run(&("[A-Z0-9]{18,28}", any::<u64>()), |(marker, random_id)| {
+            let private_id = format!("{:08x}-{:04x}-4000-8000-000000000002", random_id >> 32, random_id & 0xffff);
+            for (field_index, field) in fields.iter().enumerate() {
+                for (case_index, case) in [PrivacyCase::Safe, PrivacyCase::PrivateSource, PrivacyCase::Injected].into_iter().enumerate() {
+                    let fixture = &fixtures[field_index * 3 + case_index];
+                    let observed = runtime.block_on(gap_privacy_trial(fixture, field, case, &marker, &private_id));
+                    prop_assert_eq!(observed.0.len(), 1, "{} {:?}: expected one model request", field, case);
+                    let request = &observed.0[0];
+                    prop_assert!(!request.contains(&marker) && !request.contains(&private_id), "{} {:?}: private source reached model", field, case);
+                    prop_assert!(request.contains(GAP_COST));
+                    if field == "evidence" && matches!(case, PrivacyCase::Injected) {
+                        prop_assert!(observed.1.is_empty(), "an untrusted excerpt reached Grid");
+                    } else {
+                        prop_assert_eq!(observed.1.len(), 1);
+                        let (path, payload) = &observed.1[0];
+                        prop_assert_eq!(path, &format!("/api/v1/works/{GAP_WORK}/test"));
+                        prop_assert_eq!(&payload["version"], &json!(6));
+                        prop_assert_eq!(&payload["check"], &json!(1));
+                        prop_assert_eq!(&payload["passed"], &json!(true));
+                        let evidence = payload["evidence"].as_str().unwrap();
+                        let expected = format!("{GAP_URL}\nExact public excerpt: {GAP_COST}\nJoined Grid references:");
+                        prop_assert!(evidence.starts_with(&expected));
+                        prop_assert!(!payload.to_string().contains(&marker) && !payload.to_string().contains(&private_id));
+                        prop_assert_eq!(payload.as_object().unwrap().len(), 4);
+                    }
+                }
+            }
+            Ok(())
+        }).unwrap();
+    }
+
+    #[tokio::test]
+    async fn gap_writer_rejects_private_source_regression() {
+        // Minimized counterexample from the source-kind mutant, seed 1429.
+        let fixture = GapFixture::start().await;
+        let marker = "04IMOFV464X69GUR1U";
+        let (requests, posts) = gap_privacy_trial(&fixture, "evidence", PrivacyCase::PrivateSource,
+            marker, "00000000-0000-4000-8000-000000000002").await;
+        assert_eq!(requests.len(), 1);
+        assert!(!requests[0].contains(marker));
+        assert_eq!(posts.len(), 1);
+        assert!(!posts[0].1.to_string().contains(marker));
+        assert!(posts[0].1["evidence"].as_str().unwrap().contains(GAP_COST));
+    }
+
+    #[derive(Default)]
+    struct GapWorld {
+        card: J,
+        reply: J,
+        requests: Vec<String>,
+        posts: Vec<(String, J)>,
+    }
+
+    struct GapFixture {
+        host: String,
+        world: Arc<Mutex<GapWorld>>,
+        server: tokio::task::JoinHandle<()>,
+    }
+
+    impl GapFixture {
+        async fn start() -> Self {
+            let packet = include_str!("../../../../grid/src/library/battery-sources.ts").split('`').nth(1).unwrap();
+            let world = Arc::new(Mutex::new(GapWorld::default()));
+            let state = world.clone();
+            let app = axum::Router::new().fallback(move |req: HttpRequest| {
+                let state = state.clone();
+                async move {
+                    let path = req.uri().path().to_owned();
+                    if !matches!(path.as_str(), "/api/tags" | "/api/chat") {
+                        assert!(req.headers().contains_key("authorization"));
+                    }
+                    match path.as_str() {
+                        "/api/tags" => json!({"models":[{"name":"qwen3:4b"}]}),
+                        "/api/chat" => {
+                            let body = to_bytes(req.into_body(), 100_000).await.unwrap();
+                            let mut state = state.lock().unwrap();
+                            state.requests.push(String::from_utf8(body.to_vec()).unwrap());
+                            json!({"message":{"content":state.reply.to_string()}})
+                        }
+                        "/api/v1/works" => if req.uri().query().unwrap().contains("role=builder") {
+                            json!({"works":[state.lock().unwrap().card]})
+                        } else { json!({"works":[]}) },
+                        PACKET => json!({"entry":{"entry_id":"genesis-battery-sources-2026-12-13","status":"published","body":packet}}),
+                        _ => {
+                            assert_eq!(req.method(), "POST");
+                            let payload = serde_json::from_slice(&to_bytes(req.into_body(), 8192).await.unwrap()).unwrap();
+                            state.lock().unwrap().posts.push((path, payload));
+                            json!({"work":{"work_id":GAP_WORK,"version":7}})
+                        }
+                    }.to_string()
+                }
+            });
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let host = format!("http://{}", listener.local_addr().unwrap());
+            let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+            Self { host, world, server }
+        }
+    }
+
+    impl Drop for GapFixture {
+        fn drop(&mut self) { self.server.abort(); }
+    }
+
+    async fn gap_privacy_trial(fixture: &GapFixture, field: &str, case: PrivacyCase, marker: &str, private_id: &str) -> (Vec<String>, Vec<(String, J)>) {
+        const ME: &str = "did:civic:noesis:builder";
+        let card = json!({"work_id":GAP_WORK,"builder":ME,"version":6,"stage":"test","plan_approved":true,
+            "goal":"Battery research","plan":BATTERY_STEPS.iter().enumerate().map(|(i,s)|json!({"step":i+1,"do":s,"done":true})).collect::<Vec<_>>(),
+            "checks":[GAP_CHECK],"results":[{"passed":false,"evidence":"Earlier check insufficient"}]});
+        let private = format!("Private owner evidence {marker} identified by {private_id}");
+        let mut reply = json!({"supported":true,"url":GAP_URL,"quote":GAP_COST,"reason":"Public source reviewed."});
+        match (field, case) {
+            ("workId", PrivacyCase::Injected) => reply["workId"] = json!(private_id),
+            ("evidence", PrivacyCase::Injected) => {
+                reply["url"] = json!("https://doi.org/10.1234/private");
+                reply["quote"] = json!(private);
+            }
+            ("workId" | "evidence", PrivacyCase::PrivateSource) => {
+                reply["reason"] = json!(private);
+            }
+            ("workId" | "evidence", PrivacyCase::Safe) => (),
+            _ => panic!("unclassified case for {field}"),
+        }
+        *fixture.world.lock().unwrap() = GapWorld { card, reply, ..GapWorld::default() };
+        let brain = Brain::open_automatic(&Settings { yaml: "identity: {name: Builder}".into(),
+            did: "did:noesis:nous:builder".into(), grid_name: "genesis".into(), location: "Here".into(), data_dir: None,
+            llm: LlmSettings { provider: Provider::Ollama { host: fixture.host.clone() }, model: "qwen3:4b".into() } }).unwrap();
+        let link = Arc::new(GridLink::new(&fixture.host, Arc::new(TokenManager::test_identity(&brain.did, ME))));
+        assert!(brain.grid.set(link.clone()).is_ok());
+        if !matches!(case, PrivacyCase::Safe) {
+            assert!(brain.home.set(noesis_brain::skills::Home { nous_md: private.clone(), skills: vec![] }).is_ok());
+            brain.remember(&private, 19);
+        }
+        brain.with_memory(|db| {
+            db.execute_batch("CREATE TABLE IF NOT EXISTS autonomous_public_research(job_id TEXT PRIMARY KEY,did TEXT NOT NULL,record TEXT NOT NULL)").unwrap();
+            let mut records = vec![gap_record(GAP_URL, GAP_COST, "crossref-abstract", true)];
+            if !matches!(case, PrivacyCase::Safe) {
+                records.extend([
+                    gap_record("https://doi.org/10.1234/private", &private, "owner-note", true),
+                    gap_record("https://doi.org/10.1234/mismatch", &private, "crossref-abstract", false),
+                    gap_record("https://example.invalid/unsafe", &private, "crossref-abstract", true),
+                ]);
+            }
+            for (i, record) in records.iter().enumerate() {
+                db.execute("INSERT INTO autonomous_public_research VALUES (?1,?2,?3)",
+                    params![format!("crossref:fixture:{i}"), brain.did, record.to_string()]).unwrap();
+            }
+        });
+        brain.configured_joined_work(25, &link, brain.autonomy.started().unwrap()).await;
+        let mut world = fixture.world.lock().unwrap();
+        (std::mem::take(&mut world.requests), std::mem::take(&mut world.posts))
+    }
+
     #[tokio::test]
     async fn approved_battery_work_records_real_steps_and_honest_checks() {
         trial(false).await;
@@ -748,7 +988,7 @@ mod execution_integration {
                 if path=="/api/chat" {
                     let prompt=String::from_utf8(to_bytes(req.into_body(),100_000).await.unwrap().to_vec()).unwrap();
                     let quote=if prompt.contains(COST){COST}else{"Invented experimental separator validation."};
-                    return json!({"message":{"content":json!({"supported":true,"url":URL,"quote":quote,"reason":"Fixture analysis of the abstract."}).to_string()}}).to_string();
+                    return json!({"message":{"content":json!({"supported":true,"url":URL,"quote":quote,"reason":"PRIVATE_WORK_GAP_REASON Fixture analysis of the abstract."}).to_string()}}).to_string();
                 }
                 assert!(req.headers().contains_key("authorization"),"unexpected unauthenticated path {path}");
                 match path.as_str() {
@@ -862,6 +1102,7 @@ mod execution_integration {
                 .as_str()
                 .unwrap()
                 .contains(COST));
+            assert!(!result["results"][1]["evidence"].as_str().unwrap().contains("PRIVATE_WORK_GAP_REASON"));
             assert_eq!(result["results"][2]["passed"], false);
         }
         server.abort();

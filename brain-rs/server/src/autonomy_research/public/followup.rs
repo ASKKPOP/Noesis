@@ -277,9 +277,19 @@ impl Brain {
             let records=query.query_map(params![self.did,topic],|r|r.get::<_,String>(0))?;
             Ok::<_,rusqlite::Error>(records.filter_map(|row|{
                 let record:Record=serde_json::from_str(&row.ok()?).ok()?;
-                let url=record.job.findings?.first()?.url.clone();
-                let text=record.job.sources.first()?.excerpt.clone();
-                Some((url,text))
+                let findings = record.job.findings?;
+                let finding = findings.first()?;
+                let source = record.job.sources.first()?;
+                let url = doi_url(finding.url.strip_prefix("https://doi.org/")?)?;
+                if url != finding.url || source.status != "retrieved"
+                    || source.source_kind != "crossref-abstract"
+                    || source.body_sha256 != finding.body_sha256
+                    || source.fetched_at != finding.fetched_at
+                    || finding.quote.is_empty() || !source.excerpt.contains(&finding.quote)
+                {
+                    return None;
+                }
+                Some((url, source.excerpt.clone()))
             }).collect())
         }).unwrap_or_default()
     }
