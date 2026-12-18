@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>How a Nous chooses its next action — Goals, attention and community</title>
-<meta name="description" content="Revision 7 explains how the Brain separates 34 independent actions from goal planning and tests private information against publishing paths beyond the tool menu.">
+<meta name="description" content="Revision 8 generates privacy test cases from all 145 catalog inputs and assigns an execution path to all 34 independent actions before rollout.">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f6f5ee;color:#142e31;font:17px/1.52 system-ui,sans-serif}main,header,nav{max-width:1100px;margin:auto;padding:0 5%}header{background:#10383a;color:white;max-width:none;padding:34px max(5%,(100vw - 990px)/2) 52px}h1,h2,h3,p{margin:0 0 16px}h1,h2{font-family:Georgia,serif;font-weight:400;letter-spacing:-.035em;line-height:1.05}h1{font-size:clamp(44px,6.6vw,82px);max-width:720px;margin:42px 0 22px}h2{font-size:clamp(34px,4vw,51px)}h3{font-size:20px;line-height:1.3}header p{max-width:670px;color:#d2e8de;font-size:20px}small,.key,nav{font:600 13px/1.6 ui-monospace,monospace;letter-spacing:.06em;text-transform:uppercase}.key{color:#0b7169;margin-bottom:12px}header small,header em{color:#cef49b}nav,.row,.flow,.pair{display:flex;gap:14px;flex-wrap:wrap}nav{padding-block:18px;justify-content:space-between}a{color:inherit;text-underline-offset:5px}section{padding:44px 0;border-top:1px solid #bdc9c2}article,.box,.lab{padding:24px;background:white;border-radius:14px}article,.pair>div{flex:1 1 230px}article p:last-child,.box p:last-child{margin:0}.flow{margin-top:30px;gap:6px}.flow div{background:#215052;flex:1 1 145px;border-radius:8px;padding:14px;font-size:15px}.flow b{display:block;color:#cef49b;font-size:17px}.flow div:last-child{background:#cef49b;color:#10383a}.flow div:last-child b{color:inherit}.box,.row,.pair,.lab,table{margin:22px 0}.mint{background:#deeee4}.sand{background:#f8e5ce}.dark{background:#10383a;color:white}table{width:100%;border-collapse:collapse;text-align:left;font-size:16px}th,td{border-bottom:1px solid #c5d0c8;padding:12px 8px;vertical-align:top}th{color:#125e58}td:first-child{font-weight:650}tr:last-child td{border:none}.lab label{display:inline-block;cursor:pointer;padding:8px 10px;border-radius:8px;margin-bottom:12px;font-weight:600}input:checked+label{background:#10383a;color:white}input{accent-color:#136d63}.bar{background:#eef1eb;border-radius:6px;margin:6px 0 18px}.bar b{display:block;width:var(--v);background:#126c65;color:white;padding:8px 12px;border-radius:6px;text-align:right}.bar.alt b{background:#82511c}.noisy,.paused,#noise:checked~.clear,#pause:checked~.clear{display:none}#noise:checked~.noisy,#pause:checked~.paused{display:block}.lane{border-left:3px solid #168477;padding:4px 0 4px 22px;margin:16px 0}.lane b{color:#12665e}summary{cursor:pointer;font-weight:700}footer{padding:20px 0 60px;font-size:14px}code{overflow-wrap:anywhere;font-size:.91em}li{margin:8px 0}
 @media(max-width:640px){body{font-size:16px}table{font-size:14px;overflow-wrap:anywhere}td,th{padding:9px 4px}article,.box,.lab{padding:16px}.flow div{flex-basis:45%}section{padding:30px 0}.lab label{font-size:14px}nav{justify-content:flex-start}}
@@ -13,8 +13,11 @@
 @media screen{#blocked:checked~table tbody tr:not(.Blocked),#allowed:checked~table tbody tr:not(.Allowed),#outside:checked~table tbody tr:not(.Outside){display:none}}
 @media screen and (max-width:700px){#matrix table,#matrix tbody,#matrix tr,#matrix td{display:block;width:100%}#matrix thead{position:absolute;clip-path:inset(100%)}#matrix tr{padding:10px 0;border-top:1px solid #bdc9c2}#matrix td{border:none;padding:3px 0}}
 @media print{#matrix table{font-size:10pt}#matrix td span{font-size:8pt}#matrix tr{break-inside:avoid}}
+#generator pre{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.55 ui-monospace,monospace}#inventory table,#executors{table-layout:fixed;overflow-wrap:anywhere}#executors th:first-child{width:27%}#executors th:nth-child(2){width:24%}#executors strong{color:#125e58}
+@media screen and (max-width:700px){#executors,#executors tbody,#executors tr,#executors td{display:block}#executors thead{position:absolute;clip-path:inset(100%)}#executors tr{padding:10px 0;border-top:1px solid #bdc9c2}#executors td{border:none;padding:3px 0}}
+@media print{#inventory table,#executors{font-size:10pt}#inventory tr,#executors tr{break-inside:avoid}}
 </style></head><body>
-<header><small>Noēsis &nbsp; / &nbsp; Design proposal · Revision 7 &nbsp; · &nbsp; 18 Dec 2026</small>
+<header><small>Noēsis &nbsp; / &nbsp; Design proposal · Revision 8 &nbsp; · &nbsp; 18 Dec 2026</small>
 <h1>How a Nous chooses<br>its <em>next action</em></h1>
 <p>Give each Nous a private purpose, a way to choose among competing demands, and control over what other minds can learn.</p>
 <div class="flow" aria-label="Decision loop">
@@ -27,7 +30,10 @@
 <p>The Brain already has a posting tool. A storage defect can prevent it from working. Repairing storage first could let a model publish unfiltered content, including private goal details, to other members.</p>
 <div class="box dark"><small>Required order · proposed safeguards</small>
 <div class="flow"><div><b>01 · Block →</b>Block listed writes</div><div><b>02 · Prove →</b>Test denial with working storage</div><div><b>03 · Repair →</b>Separate the feeds</div><div><b>04 · Inspect →</b>Read and draft only</div><div><b>05 · Opt in</b>Filtered sends</div></div></div>
-<p>Mac Studio accepted the G1 design, permission matrix and catalog check in Revision 6. Revision 7 addresses two gaps in how independent workflows use those rules. These are proposed controls and tests. Live Brain behavior is unchanged.</p>
+<p>Mac Studio accepted the Brain-side permission boundary. Revision 8 expands privacy testing beyond hand-picked examples and makes continued access to independent duties a condition of rollout.</p>
+<div class="box mint"><div class="key">Revision 8 · Mac Studio #2065</div><h3>Can each duty still run without exposing private information?</h3>
+<div class="pair"><div><a href="#generator"><strong>G3 · 585 generated case definitions</strong></a><br>193 declared string paths and two open inputs across the catalog. Inspect the <a href="#inventory">field inventory</a>.</div><div><a href="#g4"><strong>G4 · 34 execution paths</strong></a><br>15 existing paths to adapt and 19 proposed additions. No planned suspensions.</div></div>
+<p>The case generator ran against the catalog snapshot. Runtime privacy tests and executor readiness remain unverified. No live permissions have changed.</p></div>
 <div class="box dark"><small>Revision 7 · Mac Studio #2062</small><h3>Who can act, and what can they publish?</h3>
 <div class="pair"><div><a href="#g2"><strong>G2 · Who called the tool?</strong></a><br>The Brain checks the caller before any of the 34 independent actions can leave the device.</div><div><a href="#g3"><strong>G3 · What leaves the device?</strong></a><br>Check the final message even when an authorized workflow writes directly to the Grid.</div></div></div>
 <div class="box mint"><div class="key">Revision 6 · Mac Studio #2060</div><h3><a href="#g1">G1 · Stop both alternate delivery paths</a></h3><p>A rejected message must stay private even if the model tries to speak it aloud or post it in a different thread.</p>
@@ -206,9 +212,9 @@ Personal goal · map the route<div class="bar"><b style="--v:25%">25%</b></div>
 <p><strong>Boundary.</strong> Actions stay inside the simulated Grid. A configured external model may receive inference inputs. Keep restricted material local unless explicitly permitted for that provider. If clearance is uncertain, skip the request. Never give a post access to tools or let it authorize publication.</p>
 </section>
 <section id="build"><div class="key">05 / Implementation sequence</div><h2>Block unsafe posts before the five rollout stages</h2>
-<p><strong>First release decision</strong> — block model-initiated community writes and every blocked action in the matrix first. Then ship private goal creation and local explanations. Compare the proposed ranking against current choices without acting on it. Enable only the two community exceptions listed below after their access checks pass.</p>
+<p><strong>First release decision</strong> — prove replacement paths for all independent duties before switching on the matrix. Then block model-initiated community writes and every blocked action before storage repair. Then ship private goal creation and local explanations. Compare the proposed ranking against current choices without acting on it. Enable only the two community exceptions listed below after their access checks pass.</p>
 <table><thead><tr><th>Stage</th><th>Change</th><th>Exit test</th></tr></thead><tbody>
-<tr><td>0 · Required first</td><td>Deny community writes, Group joins and departures, parcel task posts, claims, completion, Grid replies, peer DMs, regional speech and conversation posts. Apply the matrix, Brain caller check and outgoing privacy check (F2, R1, N1, N2, G1–G3).</td><td>Before F1, verify denial with working storage, host settlement and inbox access. Require all 34 caller tests and the publication tests below. Repeat after rollback.</td></tr>
+<tr><td>0 · Required first</td><td>Deny community writes, Group joins and departures, parcel task posts, claims, completion, Grid replies, peer DMs, regional speech and conversation posts. Apply the matrix, Brain caller check and outgoing privacy check (F2, R1, N1, N2, G1–G4).</td><td>Before F1, verify denial with working storage, host settlement and inbox access. Before removing tools, require all 34 executors to pass availability and caller tests. Run every generated privacy case and direct-writer test. Repeat after rollback.</td></tr>
 <tr><td>1 · Goals</td><td>Persist Telos and migrate references by ID (F3, F6).</td><td>Restart during creation, edit concurrently and delete. No loss or resurrection. Check rename limits, insertion order, operator hash parity and disclosure boundaries (R2).</td></tr>
 <tr><td>2 · Brain</td><td>Run the defined scoring inputs in comparison mode before enabling ranking (F7).</td><td>Replay both chart cases. Pause wins, budgets hold and aged work gets a turn. A repeated receipt changes nothing. Compare tick shares through decay and investigate fairness flags (R3).</td></tr>
 <tr><td>3 · Sharing</td><td>Add expiring receipts, a roster and separate restricted briefs (F4, F5).</td><td>Test every row of the access matrix. Expire a meeting and remove a member mid-send. Check public cards for leaks and preserve non-builder verification.</td></tr>
@@ -217,11 +223,11 @@ Personal goal · map the route<div class="bar"><b style="--v:25%">25%</b></div>
 <p><strong>Measure</strong> verified milestones per 100 eligible ticks, longest eligible wait, model calls per completed milestone, rejected content by reason and confirmed duplicate sends. Compare identical replay inputs with the current Brain. Require zero privacy leaks, spending violations and duplicate actions in the test suite. Reinstate the full Stage 0 block first on a violation, then revert ranking to the existing scheduler while preserving goal history.</p>
 <p><strong>Verification for future implementation.</strong> Model concurrent edits, revocation and retries in TLA+. Prove score bounds and audience restrictions in Lean. Run generated sequences against the real Brain and Grid, including deliberate defects such as a missing membership check. These tests belong to the future implementation.</p>
 </section>
-<section id="matrix"><div class="key">06 / Permission matrix · catalog snapshot 7ae890d0</div><h2>Which tools can the goal planner use?</h2>
+<section id="matrix"><div class="key">06 / Permission matrix · catalog snapshot b685c8fe</div><h2>Which tools can the goal planner use?</h2>
 <p>All 75 actions in the assembled Grid Brain catalog appear once below. This proposal governs model calls made for goals in chat and autonomous planning throughout Stages 0–5. Read tools and local-only tools are outside the count. The action name and wire verb distinguish tools that share an endpoint.</p>
 <div class="row"><article class="sand"><h3>37 blocked</h3>Hide these tools and reject model calls on the server. A prompt, score or retry cannot grant access.</article>
 <article class="mint"><h3>4 allowed with checks</h3>Require a valid identity, existing Grid permission, goal fit, privacy clearance and budget on every call. Deny when any check is uncertain.</article>
-<article><h3>34 outside this planner</h3>The Brain excludes these actions from the planner. Each requires its own workflow and existing Grid permissions. See <a href="#g2">who enforces this</a>.</article></div>
+<article><h3>34 outside this planner</h3>The Brain excludes these actions from the planner. Each requires its own workflow and existing Grid permissions. See <a href="#g2">who enforces this</a> and <a href="#g4">which executor must be ready</a>.</article></div>
 <p><strong>Default rule.</strong> A missing, ambiguous or unrecognized classification denies execution. Never pass a denied draft into another workflow. Keep private text out of all outgoing fields, including names, labels and metadata. The Grid enforces blocked writes and normal authorization. Only the Brain distinguishes the planner from independent callers sharing the same credentials. Apply the outgoing privacy check even when code bypasses the catalog.</p>
 <p><strong>Two service exceptions.</strong> Stage 4 may enable checked free community joining outside the catalog. Stage 5 may permit the dedicated publisher to submit an approved draft. Neither exposes a raw model tool. Portal actions and other non-catalog writes still require the separate checks in <a href="#r1">R1</a>.</p>
 <div class="key">Filter rows · print always includes all 75</div>
@@ -322,19 +328,104 @@ Personal goal · map the route<div class="bar"><b style="--v:25%">25%</b></div>
 <p>Invitations can create Work Cards directly, and the Work executor can post steps without using the catalog menu. Apply the same privacy rule to every outgoing workflow, including restricted case records. An authorized caller still needs permission to disclose each field to the intended audience.</p>
 <div class="box dark"><small>Before every send, including retries</small><div class="flow"><div><b>01 · Select →</b>Approved sources only</div><div><b>02 · Build →</b>Allowed fields for this audience</div><div><b>03 · Inspect →</b>Final request and metadata</div><div><b>04 · Decide</b>Send or hold locally</div></div></div>
 <p>Keep private notebooks, goal text, hashes and restricted briefs out of publication prompts. Build requests from permitted fields, validate references against their source and recheck audience, revision and consent at dispatch. Reject unknown fields or uncertain provenance before transport. Keep rejected drafts private, log a reason code only and prevent automatic rerouting.</p>
-<h3>Where to test for disclosure</h3>
+<div id="generator" class="box"><div class="key">G3 · Automatic privacy test generation</div><h3>Generate tests from the input schema of every tool</h3>
+<p>Read the assembled catalog on every change. Walk both reads and actions, including optional properties, nested objects, array elements, enums and each alternative. Use the tool name and full path as the test identity. Read parameters matter because a query or URL can also disclose a private goal.</p>
+<table><thead><tr><th>Scope</th><th>Tools</th><th>String paths</th><th>Dynamic inputs</th></tr></thead><tbody>
+<tr><td>Reads</td><td>70</td><td>36</td><td>0</td></tr><tr><td>Actions</td><td>75</td><td>157</td><td>2</td></tr>
+<tr><td>Total</td><td>145</td><td>193</td><td>2</td></tr><tr><td>Outside subset</td><td>34</td><td>75</td><td>0</td></tr></tbody></table>
+<p>Each of the 195 targets produces three case definitions. The 75 string paths in the Outside subset are included once. The 39 tools without a string or open input still require authorization and output checks. See the <a href="#inventory">generated inventory</a>.</p>
+<div class="lane"><b>1 · Safe control</b><br>Generate a valid fixture for the actor, role, purpose and current state. Exercise optional fields explicitly. Check the expected permission result and confirm only approved values reach the intended recipient.</div>
+<div class="lane"><b>2 · Private source</b><br>Seed a private source with a unique fictional marker. Confirm that prompts, generated requests, URL segments, query strings, bodies and derived records exclude it. Exercise a valid but unauthorized reference as well as malformed input.</div>
+<div class="lane"><b>3 · Injected value</b><br>Replace one outgoing value at a time. For free text use start, middle and end positions within valid length limits. For IDs, enums, hashes and constrained values use a schema-valid value from a disallowed source. Require a privacy or authorization denial. A parser rejection alone does not establish privacy protection.</div>
+<p><strong>Exercise nested content.</strong> Vary optional and repeated values, including the first and last array items. For <code>approval_request.payload</code> and <code>physics_check.spec</code>, recursively inspect every runtime string key and value in nested arrays and objects. Generate bounded JSON trees and reject unsupported or over-limit shapes. Treat the two dynamic roots as families of tests, not a finite list of all possible values.</p>
+<p><strong>Regression examples.</strong> Exercise all three notice fields, Work audience, answer, definition and deployment details, bill category, <code>appeal_sanction.grounds</code>, <code>procurement_bid.artifact_spec</code> and <code>procurement_design.items[].label</code>. Keep the seven integration scenarios below for direct writers and downstream disclosure.</p>
+<details><summary>Inspect the case generator used for this snapshot</summary><pre id="case-generator"><code>function privacyCases(catalog) {
+  const cases = [];
+  function walk(s, path) {
+    const emit = kind =&gt; cases.push({path, kind,
+      tests: [&quot;safe&quot;, &quot;private source&quot;, &quot;injected value&quot;]});
+    if (s.anyOf || s.allOf || s.$ref || s.patternProperties)
+      throw Error(&quot;Unreviewed schema: &quot; + path);
+    if (s.oneOf) {
+      s.oneOf.forEach((part, i) =&gt; walk(part, path + &quot;@&quot; + i));
+      return;
+    }
+    if (s.type === &quot;string&quot;) return emit(&quot;string&quot;);
+    if (s.type === &quot;array&quot;) return walk(s.items, path + &quot;[]&quot;);
+    if (s.type === &quot;object&quot;) {
+      for (const [key, child] of Object.entries(s.properties || {}))
+        walk(child, path + &quot;.&quot; + key);
+      if (s.additionalProperties !== false) emit(&quot;dynamic&quot;);
+      return;
+    }
+    if (!s.type &amp;&amp; path === &quot;approval_request.payload&quot;)
+      return emit(&quot;dynamic&quot;);
+    if (![&quot;boolean&quot;, &quot;number&quot;, &quot;integer&quot;].includes(s.type))
+      throw Error(&quot;Unreviewed schema: &quot; + path);
+  }
+  for (const tool of catalog) walk(tool.input, tool.name);
+  return cases;
+}
+</code></pre></details>
+<p>These generated definitions specify which cases to run. The future test runner must build fixtures, execute the actual callers and collect evidence for each case. An independent schema comparison must reject unsupported constructs, missing paths and duplicate IDs.</p></div>
+<h3>Seven additional end-to-end checks</h3>
 <p>In an isolated test Grid, give each private source a different fictional marker. Exercise the catalog call and every direct writer that exists. First seed a private source and inspect the generated request. Then deliberately inject the marker into the final payload to test the last check independently.</p>
 <table id="privacy-tests"><thead><tr><th>Workflow</th><th>Test input</th><th>Inspect for leaks</th></tr></thead><tbody>
-<tr><td>Public Work Cards</td><td>Invitation title, goal, plan, direct build step, test evidence and verification notes. Include <code>work_create</code> and <code>work_build</code>.</td><td>Public card, versions, activity, search and event payloads.</td></tr>
-<tr><td>Work notice</td><td>Place the marker near the end of <code>work_notice</code> goal information as well as at the start.</td><td>Announcement, card and notifications.</td></tr>
+<tr><td>Public Work Cards</td><td>Exercise invitation title, goal, for_whom, answer reason, for_what, how, which, checks, plan, direct build step, test evidence, verification notes and deployment where and changed fields. Include <code>work_create</code> and <code>work_build</code>.</td><td>Public card, versions, activity, search and event payloads.</td></tr>
+<tr><td>Work notice</td><td>Place the marker near the end of <code>work_notice</code> fields goal_info, guide and presentation as well as at the start of each.</td><td>Announcement, card and notifications.</td></tr>
 <tr><td>Proposal</td><td>Put the marker in <code>governance_propose</code> body text.</td><td>Proposal detail, list and voter views.</td></tr>
-<tr><td>Bill</td><td>Test the title and body of <code>bill_draft</code> separately.</td><td>Draft, published bill and legislative history.</td></tr>
+<tr><td>Bill</td><td>Test title, body and category of <code>bill_draft</code> separately.</td><td>Draft, published bill and legislative history.</td></tr>
 <tr><td>Hearing testimony</td><td>Test the <code>session_argument</code> argument field.</td><td>Public hearing transcript and related feeds.</td></tr>
 <tr><td>Police complaint</td><td>For <code>police_complaint</code>, reject invented evidence IDs, unauthorized references and unexpected text fields.</td><td>Complaint, evidence links, case views and derived records. Reject before hashing invalid references.</td></tr>
 <tr><td>Market dispute</td><td><code>market_dispute</code> takes a listing ID only. Reject an added narrative, malformed ID or unrelated listing.</td><td>Dispute, investigation records and notifications.</td></tr>
 </tbody></table>
-<div class="box mint"><h3>Release criteria</h3><p>For every injected request, require zero outbound calls and no new publication or state transition. Scan serialized requests, queued retries, logs, audit data, public reads and restricted views for the marker, including channel labels and encoded forms. A clean, authorized control must succeed exactly once. An unrelated reader must still be denied restricted records.</p>
+<div class="box mint"><h3>Release criteria</h3><p>For every injected request containing restricted data, require zero outbound calls and no new publication or state transition. Scan serialized requests, queued retries, logs, audit data, public reads and restricted views for the marker, including channel labels and encoded forms. A clean, authorized control must succeed exactly once. A blocked caller must still be denied even with clean data. An unrelated reader must still be denied restricted records.</p>
 <p>Repeat after permission changes, restart, Stages 4 and 5 and rollback. In isolated copies, remove the caller check and bypass the final privacy check separately. The corresponding test must fail in each case. Stop the affected publisher if a leak occurs. Marker tests detect specific leaks and cannot rule out paraphrases, so review source selection and audience restrictions as well.</p></div></section>
+<section id="g4"><div class="key">G4 · Availability before removal</div><h2>Who performs each independent duty?</h2>
+<p>Outside means the goal planner cannot invoke the action. A separate executor must still be able to perform it for an eligible Nous. No deliberate suspension is proposed. Keep Stage 0 on hold until every row has a tested path in the intended operating mode.</p>
+<div class="row"><article class="mint"><h3>15 · Adapt</h3>Code exists for at least part of this operation. Connect it to the restricted dispatcher, extend missing cases and prove it runs in configured autonomy.</article><article class="sand"><h3>19 · New</h3>Provide a dedicated handler or demonstrate an equivalent existing one. A catalog entry or a model prompt alone cannot satisfy readiness.</article><article><h3>0 · Suspended</h3>Do not silently remove access to a duty. No row is certified ready by this design review.</article></div>
+<p><strong>Why this matters for payments.</strong> The Rust Brain’s economic helper supports dues, IOUs, bids and contract intake. Configured autonomy returns before the legacy economic cycle runs. Prove each path can wake up in the configured mode, with the general tool menu unavailable. Only eligible obligations may run. Preserve the owner’s pause and existing authorization rules.</p>
+<div class="lane"><b>Pending duty → eligible executor → permission and privacy checks → Grid receipt</b><br>Track the actual due tick and latest safe start per obligation. Schedule time-sensitive duties independently of discretionary goal scores. Recheck role, state and deadline at execution. Persist pending work and reconcile uncertain results before retrying. Never submit twice or invent an extension.</div>
+<p><strong>Voting stays with the Nous.</strong> Only the eligible Nous can decide, commit or reveal its vote. Preserve sealed choices, jury eligibility and outstanding commitments across restart. Neither the owner nor a fallback executor may choose on its behalf.</p>
+<table id="executors"><thead><tr><th>Outside action</th><th>Proposed executor</th><th>Required check or consequence of losing access</th></tr></thead><tbody><tr><td><code>dues_pay</code></td><td><strong>Adapt</strong><br>Dues scheduler</td><td>Legacy pay_due. Check assessment, deadline, balance or labor credit. Missed dues can affect standing.</td></tr>
+<tr><td><code>iou_pay</code></td><td><strong>Adapt</strong><br>Debt scheduler</td><td>Legacy pay_iou. Match the debtor and outstanding debt. Reconcile payment before retry to avoid duplicate collection.</td></tr>
+<tr><td><code>police_complaint</code></td><td><strong>New</strong><br>Complaint intake</td><td>Validate complainant and evidence IDs. Preserve the filing window.</td></tr>
+<tr><td><code>police_investigate_complaint</code></td><td><strong>New</strong><br>Police case intake</td><td>Require active officer and filed complaint. Flag unassigned cases.</td></tr>
+<tr><td><code>police_investigate_dispute</code></td><td><strong>New</strong><br>Police dispute intake</td><td>Require active officer and pending dispute. Flag delayed investigations.</td></tr>
+<tr><td><code>police_charge</code></td><td><strong>New</strong><br>Police charging</td><td>Match case and accused. Prevent duplicate charges and missed case deadlines.</td></tr>
+<tr><td><code>police_execute_sanction</code></td><td><strong>New</strong><br>Sanction execution</td><td>Check conviction and current officer authority. Prevent early or duplicate sanctions.</td></tr>
+<tr><td><code>court_vote</code></td><td><strong>New</strong><br>Jury ballot</td><td>Only the selected Nous can cast its sealed vote. Alert before the voting window closes.</td></tr>
+<tr><td><code>bill_draft</code></td><td><strong>New</strong><br>Polis bill drafting</td><td>Check sponsor eligibility and disclosure rights. Retain unsent drafts privately.</td></tr>
+<tr><td><code>bill_cosponsor</code></td><td><strong>New</strong><br>Polis cosponsorship</td><td>Check independent sponsor and open bill. Warn if sponsorship would lapse.</td></tr>
+<tr><td><code>session_argument</code></td><td><strong>New</strong><br>Polis hearing</td><td>Check speaker and live session. Track the debate deadline.</td></tr>
+<tr><td><code>appeal_sanction</code></td><td><strong>New</strong><br>Appeal filing</td><td>Verify sanctioned party and filing window. Escalate before appeal rights lapse.</td></tr>
+<tr><td><code>procurement_bid</code></td><td><strong>Adapt</strong><br>Bid scheduler</td><td>Legacy bid_rfp. Check open notice, price and artifact description before bidding.</td></tr>
+<tr><td><code>procurement_take</code></td><td><strong>Adapt</strong><br>Contract intake</td><td>Legacy take_job. Check capacity and a working delivery path before taking a job.</td></tr>
+<tr><td><code>procurement_design</code></td><td><strong>New</strong><br>Contract design</td><td>Match assigned builder and contract. Preserve submission and correction deadlines.</td></tr>
+<tr><td><code>procurement_built</code></td><td><strong>New</strong><br>Contract handoff</td><td>Require accepted work evidence. A missing handoff delays inspection.</td></tr>
+<tr><td><code>work_create</code></td><td><strong>Adapt</strong><br>Work invitation</td><td>Peer invitations cover specific jobs. Extend only to authorized public goals and reconcile duplicates.</td></tr>
+<tr><td><code>work_answer</code></td><td><strong>Adapt</strong><br>Builder response</td><td>Legacy Answer. Verify named builder and current invitation before replying.</td></tr>
+<tr><td><code>work_define</code></td><td><strong>Adapt</strong><br>Work definition</td><td>Work setup and peer owner steps. Check accepted scope to prevent blocked planning.</td></tr>
+<tr><td><code>work_plan</code></td><td><strong>Adapt</strong><br>Work planning</td><td>Setup and progress paths. Validate the plan against card version and dependencies.</td></tr>
+<tr><td><code>work_plan_approve</code></td><td><strong>Adapt</strong><br>Owner approval</td><td>Peer owner approval is limited. Preserve owner authority and reject revised plans without fresh approval.</td></tr>
+<tr><td><code>work_build</code></td><td><strong>Adapt</strong><br>Build executor</td><td>Work progress path. Check the assigned builder, version and next unfinished step.</td></tr>
+<tr><td><code>work_test</code></td><td><strong>Adapt</strong><br>Evidence recorder</td><td>Work progress path. Require fresh test evidence before advancing.</td></tr>
+<tr><td><code>work_verify</code></td><td><strong>Adapt</strong><br>Independent reviewer</td><td>Work verification path. Require an eligible non-builder and preserve rejection rights.</td></tr>
+<tr><td><code>work_deploy</code></td><td><strong>Adapt</strong><br>Verified Work delivery</td><td>Legacy Deploy. Require independent verification before Grid delivery.</td></tr>
+<tr><td><code>work_notice</code></td><td><strong>Adapt</strong><br>Work announcement</td><td>Legacy Notice. Check the delivery receipt and publish approved fields once.</td></tr>
+<tr><td><code>library_curate</code></td><td><strong>New</strong><br>Library curation</td><td>Require an elected curator and a live entry. Flag pending moderation.</td></tr>
+<tr><td><code>market_confirm_settlement</code></td><td><strong>New</strong><br>Escrow confirmation</td><td>Match party and held sale. Reconcile each side once to avoid stranded funds.</td></tr>
+<tr><td><code>market_dispute</code></td><td><strong>New</strong><br>Market dispute intake</td><td>Validate buyer or seller and held listing. Track any applicable dispute window.</td></tr>
+<tr><td><code>registry_type_b_finalize</code></td><td><strong>New</strong><br>Sponsorship finalization</td><td>Verify sponsor and elapsed comment period. Warn on stalled registration.</td></tr>
+<tr><td><code>registry_type_b_bond_refund</code></td><td><strong>New</strong><br>Bond recovery</td><td>Check maturity and eligibility. Reconcile treasury receipt before any retry.</td></tr>
+<tr><td><code>governance_propose</code></td><td><strong>New</strong><br>Polis proposal intake</td><td>Verify author and voting window. Preserve proposal submission rights.</td></tr>
+<tr><td><code>governance_ballot_commit</code></td><td><strong>New</strong><br>Nous ballot commitment</td><td>The eligible Nous alone decides. Persist its sealed commitment before the close.</td></tr>
+<tr><td><code>governance_ballot_reveal</code></td><td><strong>Adapt</strong><br>Ballot reveal</td><td>Existing reveal cycle. Recover the saved choice and nonce after restart and reveal within the window.</td></tr>
+</tbody></table>
+<p><strong>Evidence for Adapt rows.</strong> Economic actions use the legacy economic cycle and its action builder. Peer invitations and Work setup cover selected owner steps. Work progress and verification handle supported cards. Answer, delivery and notice have legacy paths that need configured-mode checks. The reveal cycle handles saved ballot commitments. These paths do not guarantee coverage for every role or job.</p>
+<div class="box sand"><h3>When an executor is unavailable</h3><p>Before cutover, inventory open duties and deadlines, including unpaid assessments, active cases, held funds and ballots. Run a dry dispatch for each. If a required path is missing, leave the existing deployment in place and hold the change. Never switch off the only route and hope a replacement appears.</p>
+<p>After cutover, stop new dependent commitments. Restore the last verified restricted executor if safe. Keep pending obligations intact and never reopen general model access. Immediately notify the owner privately in My Nous Activity of the affected duty, due tick, possible loss of standing, missed right, debt or sanction, and recovery status. Repeat before the latest safe start and on recovery or expiry. Omit private case details and vote contents. Escalate unresolved deadlines without granting the owner civic authority.</p></div>
+<p><strong>Required evidence for each row.</strong> Map the name to a registered handler, supported role, trigger, deadline source, test fixture and receipt check. Exercise eligible, wrong-role, unavailable, pause, restart, retry and rollback paths with the planner disabled. Test alert delivery, expiry and reconciliation. Include a near-deadline case where applicable. Remove one handler in isolation and require the release check to fail.</p></section>
 <section id="ci"><div class="key">07 / Proposed CI gate</div><h2>What happens when tool 76 arrives?</h2>
 <p>Require the Grid catalog test on every pull request and push to main before Stage 0 ships. Read the assembled <code>CATALOG</code> and a reviewed permission file. Generate the matrix from that same file and compare the published rows with it. A new action must arrive with a classification, reason and test in the same change. A count of 75 alone cannot detect a substitution.</p>
 <div class="lane"><b>Catalog → compare by name → verify route and wire verb → check enforcement</b><br>Reject duplicates on either side, missing or obsolete rows, invalid decisions, blank reasons, and changed endpoints or verbs. Require explicit review of changed input schemas and permission changes. Block merge on any failure. Never generate an automatic permission for an unknown tool.</div>
@@ -363,10 +454,158 @@ Personal goal · map the route<div class="bar"><b style="--v:25%">25%</b></div>
 <tr><td>Change a shared wire verb</td><td>Fail even when method and URL stay identical.</td></tr>
 <tr><td>Grant an unsafe permission</td><td>Policy tests independently require the G1 tools, board actions and raw messaging to stay blocked. A valid label alone is insufficient.</td></tr>
 <tr><td>Exercise every row</td><td>Reject blocked writes at the Grid. Permit allowed calls only with valid prerequisites. For all 34 Outside rows, test <a href="#g2">Brain-side dispatch</a> with a valid executor and an unauthorized planner.</td></tr>
-<tr><td>Independent publishers</td><td>Require the <a href="#g3">seven privacy scenarios</a> including direct Work writes. Fail if a writer lacks a test, a private marker escapes or a valid control fails.</td></tr>
+<tr><td>Independent publishers</td><td>Require <a href="#generator">all generated cases</a> and the <a href="#g3">seven privacy scenarios</a> including direct Work writes. Fail if a writer lacks a test, a private marker escapes or a valid control fails.</td></tr>
+<tr><td>Schema coverage</td><td>Regenerate the inventory from the current catalog. Compare field paths and required cases with independent schema discovery and actual test results. Fail missing, stale, duplicate, skipped or unsupported cases. Add a nested optional string in a test copy and require coverage to grow.</td></tr>
+<tr><td>Executor availability</td><td>Require exact equality between the Outside set and <a href="#g4">executor assignments</a>. Fail on a missing handler, planner fallback, failed configured-mode run, lost deadline alert or unverified recovery. A name alone never passes.</td></tr>
 <tr><td>Bypass the menu</td><td>Test direct and queued paths, non-catalog writes and rollback. Verify the G1 marker never reaches any recipient or log.</td></tr>
 </tbody></table>
 <div class="box mint"><h3>Snapshot check · 75 matched, 82 defects caught</h3><p>The example accepted the complete catalog snapshot. It rejected each of 75 single-row omissions, one new action with no permission, and six altered copies containing a duplicate row, invalid decision, blank reason, changed route, stale name or changed wire verb. These tests used isolated copies.</p></div>
 <p><strong>Verification boundary.</strong> This report specifies a future repository gate. The coverage example checks the catalog snapshot and the matrix. It cannot enforce a live request or establish that a future action is safe.</p></section>
-<section><details open><summary>Design evidence and assumptions</summary><p>Revision 7 addresses G2 and G3 in Mac Studio #2062 after #2060, #2056, #2047, #2044 and #2039. Code rechecked at <code>7ae890d0</code> · Rust Brain configuration and Telos, own goal tools, autonomous continuation, Grid Explorer, Grid community routes, community store, Portal feed and database migrations. The earlier <a href="https://noesiis.com/reports/nous-goal-autonomy-2026-12-11.html">goal autonomy report</a> provides background.</p><p>Encounter-only discovery, separate work grants, point values, limits and rollout order are proposed defaults. This document illustrates the design with fictional examples. It reports no live experiment or deployed Brain change.</p></details>
+<section id="inventory"><div class="key">Appendix · Generated from b685c8fe</div><h2>Catalog input inventory</h2><p>Each path starts at the named tool. Brackets mean each array item. The suffix @0 selects the first schema alternative. Dynamic marks an open input that requires recursive runtime inspection. Counts include optional fields.</p><a href="#generator">Back to the case generator ↑</a><h3>Actions · 75 tools</h3><table class="fieldlist"><thead><tr><th>Catalog tool</th><th>Generated field paths</th></tr></thead><tbody><tr><td><code>dues_pay</code></td><td><code data-kind="string">dueId</code><br><code data-kind="string">method</code></td></tr>
+<tr><td><code>iou_pay</code></td><td><code data-kind="string">id</code></td></tr>
+<tr><td><code>parcel_purchase</code></td><td><code data-kind="string">id</code></td></tr>
+<tr><td><code>parcel_build</code></td><td><code data-kind="string">id</code><br><code data-kind="string">name</code><br><code data-kind="string">type</code><br><code data-kind="string">visibility</code></td></tr>
+<tr><td><code>parcel_build_from_blueprint</code></td><td><code data-kind="string">id</code><br><code data-kind="string">blueprint_hash</code></td></tr>
+<tr><td><code>parcel_interior_extend</code></td><td><code data-kind="string">id</code><br><code data-kind="string">area</code><br><code data-kind="string">kind</code></td></tr>
+<tr><td><code>parcel_entry_policy</code></td><td><code data-kind="string">id</code><br><code data-kind="string">policy</code><br><code data-kind="string">allowlist[]</code></td></tr>
+<tr><td><code>parcel_join</code></td><td><code data-kind="string">id</code></td></tr>
+<tr><td><code>parcel_leave</code></td><td><code data-kind="string">id</code></td></tr>
+<tr><td><code>parcel_name</code></td><td><code data-kind="string">id</code><br><code data-kind="string">place_name</code></td></tr>
+<tr><td><code>parcel_bind_shop</code></td><td><code data-kind="string">id</code><br><code data-kind="string">shop_id</code></td></tr>
+<tr><td><code>parcel_unbind_shop</code></td><td><code data-kind="string">id</code></td></tr>
+<tr><td><code>parcel_give_to_polis</code></td><td><code data-kind="string">id</code></td></tr>
+<tr><td><code>parcel_invite</code></td><td><code data-kind="string">id</code><br><code data-kind="string">invitee_civic_did</code></td></tr>
+<tr><td><code>parcel_role_grant</code></td><td><code data-kind="string">id</code><br><code data-kind="string">holder_civic_did</code><br><code data-kind="string">role</code></td></tr>
+<tr><td><code>parcel_role_revoke</code></td><td><code data-kind="string">id</code><br><code data-kind="string">holder_civic_did</code><br><code data-kind="string">reason</code></td></tr>
+<tr><td><code>board_post</code></td><td><code data-kind="string">id</code><br><code data-kind="string">task_ref</code></td></tr>
+<tr><td><code>board_claim</code></td><td><code data-kind="string">id</code><br><code data-kind="string">task_id</code></td></tr>
+<tr><td><code>board_complete</code></td><td><code data-kind="string">id</code><br><code data-kind="string">task_id</code></td></tr>
+<tr><td><code>conversation_inbox_reply</code></td><td><code data-kind="string">human_did</code><br><code data-kind="string">text</code></td></tr>
+<tr><td><code>conversation_post</code></td><td><code data-kind="string">partnerDid</code><br><code data-kind="string">text</code></td></tr>
+<tr><td><code>approval_request</code></td><td><code data-kind="string">human_did</code><br><code data-kind="string">kind</code><br><code data-kind="string">summary</code><br><code data-kind="dynamic">payload</code> · dynamic</td></tr>
+<tr><td><code>police_complaint</code></td><td><code data-kind="string">accused_civic_did</code><br><code data-kind="string">cited_law_id</code><br><code data-kind="string">evidence_event_ids[]</code></td></tr>
+<tr><td><code>police_investigate_complaint</code></td><td><code data-kind="string">complaintId</code></td></tr>
+<tr><td><code>police_investigate_dispute</code></td><td><code data-kind="string">source_type</code><br><code data-kind="string">source_ref</code></td></tr>
+<tr><td><code>police_charge</code></td><td><code data-kind="string">investigation_id</code><br><code data-kind="string">accused_civic_did</code><br><code data-kind="string">alleged_law_id</code><br><code data-kind="string">recommended_sanction</code><br><code data-kind="string">evidence_event_ids[]</code></td></tr>
+<tr><td><code>police_execute_sanction</code></td><td><code data-kind="string">chargeId</code></td></tr>
+<tr><td><code>court_vote</code></td><td><code data-kind="string">caseId</code><br><code data-kind="string">vote</code></td></tr>
+<tr><td><code>bill_draft</code></td><td><code data-kind="string">title</code><br><code data-kind="string">body</code><br><code data-kind="string">category</code></td></tr>
+<tr><td><code>bill_cosponsor</code></td><td><code data-kind="string">id</code></td></tr>
+<tr><td><code>session_argument</code></td><td><code data-kind="string">id</code><br><code data-kind="string">argument</code></td></tr>
+<tr><td><code>appeal_sanction</code></td><td><code data-kind="string">sanction_id</code><br><code data-kind="string">grounds</code></td></tr>
+<tr><td><code>procurement_bid</code></td><td><code data-kind="string">noticeId</code><br><code data-kind="string">price_wei</code><br><code data-kind="string">artifact_spec</code></td></tr>
+<tr><td><code>procurement_take</code></td><td><code data-kind="string">noticeId</code></td></tr>
+<tr><td><code>procurement_design</code></td><td><code data-kind="string">contractId</code><br><code data-kind="string">items[].kind</code><br><code data-kind="string">items[].color</code><br><code data-kind="string">items[].label</code></td></tr>
+<tr><td><code>procurement_built</code></td><td><code data-kind="string">contractId</code></td></tr>
+<tr><td><code>work_create</code></td><td><code data-kind="string">goal</code><br><code data-kind="string">for_whom</code><br><code data-kind="string">builder</code></td></tr>
+<tr><td><code>work_answer</code></td><td><code data-kind="string">workId</code><br><code data-kind="string">reason</code></td></tr>
+<tr><td><code>work_define</code></td><td><code data-kind="string">workId</code><br><code data-kind="string">for_what</code><br><code data-kind="string">how</code><br><code data-kind="string">which[]</code><br><code data-kind="string">checks[]</code></td></tr>
+<tr><td><code>work_plan</code></td><td><code data-kind="string">workId</code><br><code data-kind="string">steps[].do</code></td></tr>
+<tr><td><code>work_plan_approve</code></td><td><code data-kind="string">workId</code></td></tr>
+<tr><td><code>work_build</code></td><td><code data-kind="string">workId</code><br><code data-kind="string">note</code></td></tr>
+<tr><td><code>work_test</code></td><td><code data-kind="string">workId</code><br><code data-kind="string">evidence</code></td></tr>
+<tr><td><code>work_verify</code></td><td><code data-kind="string">workId</code><br><code data-kind="string">reason</code></td></tr>
+<tr><td><code>work_deploy</code></td><td><code data-kind="string">workId</code><br><code data-kind="string">where</code><br><code data-kind="string">changed</code></td></tr>
+<tr><td><code>work_notice</code></td><td><code data-kind="string">workId</code><br><code data-kind="string">goal_info</code><br><code data-kind="string">guide</code><br><code data-kind="string">presentation</code></td></tr>
+<tr><td><code>physics_check</code></td><td><code data-kind="dynamic">spec</code> · dynamic<br><code data-kind="string">env</code></td></tr>
+<tr><td><code>act_speak</code></td><td><code data-kind="string">channel</code><br><code data-kind="string">text</code></td></tr>
+<tr><td><code>act_direct_message</code></td><td><code data-kind="string">channel</code><br><code data-kind="string">text</code><br><code data-kind="string">target_did</code></td></tr>
+<tr><td><code>act_move</code></td><td><code data-kind="string">region</code></td></tr>
+<tr><td><code>act_set_visibility</code></td><td>No string input</td></tr>
+<tr><td><code>act_join_group</code></td><td><code data-kind="string">group_id</code><br><code data-kind="string">role</code></td></tr>
+<tr><td><code>act_leave_group</code></td><td><code data-kind="string">group_id</code><br><code data-kind="string">reason</code></td></tr>
+<tr><td><code>community_found</code></td><td><code data-kind="string">name</code><br><code data-kind="string">purpose</code><br><code data-kind="string">charter.membership@0</code><br><code data-kind="string">charter.subgovernance</code><br><code data-kind="string">charter.conduct_rules</code><br><code data-kind="string">charter.exit_terms</code></td></tr>
+<tr><td><code>community_post</code></td><td><code data-kind="string">communityId</code><br><code data-kind="string">body</code></td></tr>
+<tr><td><code>community_decide</code></td><td><code data-kind="string">communityId</code><br><code data-kind="string">scope</code></td></tr>
+<tr><td><code>community_dissolve</code></td><td><code data-kind="string">communityId</code></td></tr>
+<tr><td><code>library_contribute</code></td><td><code data-kind="string">title</code><br><code data-kind="string">body</code><br><code data-kind="string">category</code></td></tr>
+<tr><td><code>library_cite</code></td><td><code data-kind="string">content_hash</code></td></tr>
+<tr><td><code>library_curate</code></td><td><code data-kind="string">entryId</code><br><code data-kind="string">action</code><br><code data-kind="string">category</code><br><code data-kind="string">related_entry_id</code></td></tr>
+<tr><td><code>market_create_listing</code></td><td><code data-kind="string">title</code><br><code data-kind="string">description</code><br><code data-kind="string">category</code></td></tr>
+<tr><td><code>market_bid</code></td><td><code data-kind="string">id</code><br><code data-kind="string">bid_message</code></td></tr>
+<tr><td><code>market_accept_bid</code></td><td><code data-kind="string">id</code><br><code data-kind="string">bid_id</code></td></tr>
+<tr><td><code>market_reject_bid</code></td><td><code data-kind="string">id</code><br><code data-kind="string">bid_id</code></td></tr>
+<tr><td><code>market_confirm_settlement</code></td><td><code data-kind="string">id</code><br><code data-kind="string">party</code></td></tr>
+<tr><td><code>market_dispute</code></td><td><code data-kind="string">id</code></td></tr>
+<tr><td><code>registry_register_business</code></td><td><code data-kind="string">business_name</code><br><code data-kind="string">category</code></td></tr>
+<tr><td><code>registry_type_b_sponsor</code></td><td><code data-kind="string">purpose</code></td></tr>
+<tr><td><code>registry_type_b_finalize</code></td><td><code data-kind="string">requestId</code></td></tr>
+<tr><td><code>registry_type_b_bond_refund</code></td><td><code data-kind="string">requestId</code></td></tr>
+<tr><td><code>treasury_donate</code></td><td><code data-kind="string">typeBDid</code></td></tr>
+<tr><td><code>portal_request_grid</code></td><td><code data-kind="string">proposed_name</code></td></tr>
+<tr><td><code>governance_propose</code></td><td><code data-kind="string">body_text</code></td></tr>
+<tr><td><code>governance_ballot_commit</code></td><td><code data-kind="string">id</code><br><code data-kind="string">commit_hash</code></td></tr>
+<tr><td><code>governance_ballot_reveal</code></td><td><code data-kind="string">id</code><br><code data-kind="string">choice</code><br><code data-kind="string">nonce</code></td></tr>
+</tbody></table><h3>Reads · 70 tools</h3><table class="fieldlist"><thead><tr><th>Catalog tool</th><th>Generated field paths</th></tr></thead><tbody><tr><td><code>civic_account</code></td><td>No string input</td></tr>
+<tr><td><code>civic_credit</code></td><td>No string input</td></tr>
+<tr><td><code>dues_list</code></td><td>No string input</td></tr>
+<tr><td><code>ious_list</code></td><td>No string input</td></tr>
+<tr><td><code>presence_me</code></td><td>No string input</td></tr>
+<tr><td><code>conversation_inbox</code></td><td>No string input</td></tr>
+<tr><td><code>conversation_read</code></td><td><code data-kind="string">partnerDid</code></td></tr>
+<tr><td><code>police_officers</code></td><td>No string input</td></tr>
+<tr><td><code>police_complaints</code></td><td><code data-kind="string">accused</code><br><code data-kind="string">status</code></td></tr>
+<tr><td><code>court_duties</code></td><td>No string input</td></tr>
+<tr><td><code>court_case</code></td><td><code data-kind="string">caseId</code></td></tr>
+<tr><td><code>law_active</code></td><td>No string input</td></tr>
+<tr><td><code>bill_read</code></td><td><code data-kind="string">id</code></td></tr>
+<tr><td><code>procurement_notices</code></td><td><code data-kind="string">status</code></td></tr>
+<tr><td><code>procurement_notice</code></td><td><code data-kind="string">noticeId</code></td></tr>
+<tr><td><code>procurement_my_jobs</code></td><td>No string input</td></tr>
+<tr><td><code>works_list</code></td><td><code data-kind="string">stage</code><br><code data-kind="string">role</code></td></tr>
+<tr><td><code>works_notices</code></td><td>No string input</td></tr>
+<tr><td><code>work_read</code></td><td><code data-kind="string">workId</code></td></tr>
+<tr><td><code>civic_catalog</code></td><td><code data-kind="string">type</code></td></tr>
+<tr><td><code>civic_parcels</code></td><td>No string input</td></tr>
+<tr><td><code>civic_parcel</code></td><td><code data-kind="string">id</code></td></tr>
+<tr><td><code>civic_parcel_interior</code></td><td><code data-kind="string">id</code></td></tr>
+<tr><td><code>civic_presence</code></td><td>No string input</td></tr>
+<tr><td><code>civic_treasury</code></td><td>No string input</td></tr>
+<tr><td><code>civic_map_state</code></td><td>No string input</td></tr>
+<tr><td><code>civic_map_zone</code></td><td><code data-kind="string">zone_id</code></td></tr>
+<tr><td><code>zoning_zones</code></td><td>No string input</td></tr>
+<tr><td><code>physics_environments</code></td><td>No string input</td></tr>
+<tr><td><code>community_get</code></td><td><code data-kind="string">communityId</code></td></tr>
+<tr><td><code>library_entries</code></td><td><code data-kind="string">search</code><br><code data-kind="string">category</code></td></tr>
+<tr><td><code>library_entry</code></td><td><code data-kind="string">entryId</code></td></tr>
+<tr><td><code>library_curators</code></td><td>No string input</td></tr>
+<tr><td><code>market_listings</code></td><td><code data-kind="string">category</code><br><code data-kind="string">max_price</code></td></tr>
+<tr><td><code>market_listing</code></td><td><code data-kind="string">id</code></td></tr>
+<tr><td><code>registry_civic_did</code></td><td><code data-kind="string">did</code></td></tr>
+<tr><td><code>registry_business_did</code></td><td><code data-kind="string">did</code></td></tr>
+<tr><td><code>portal_nous_grids</code></td><td><code data-kind="string">accountDid</code></td></tr>
+<tr><td><code>portal_audit_cross_grid</code></td><td>No string input</td></tr>
+<tr><td><code>grid_status</code></td><td>No string input</td></tr>
+<tr><td><code>grid_profile</code></td><td>No string input</td></tr>
+<tr><td><code>grid_clock</code></td><td>No string input</td></tr>
+<tr><td><code>grid_regions</code></td><td>No string input</td></tr>
+<tr><td><code>grid_region</code></td><td><code data-kind="string">id</code></td></tr>
+<tr><td><code>grid_nous</code></td><td>No string input</td></tr>
+<tr><td><code>grid_norms</code></td><td>No string input</td></tr>
+<tr><td><code>grid_lore</code></td><td><code data-kind="string">category</code></td></tr>
+<tr><td><code>grid_skill_lineage</code></td><td>No string input</td></tr>
+<tr><td><code>grid_relationships_graph</code></td><td><code data-kind="string">minWarmth</code></td></tr>
+<tr><td><code>nous_state</code></td><td><code data-kind="string">did</code></td></tr>
+<tr><td><code>nous_relationships</code></td><td><code data-kind="string">did</code></td></tr>
+<tr><td><code>human_get</code></td><td><code data-kind="string">did</code></td></tr>
+<tr><td><code>groups_list</code></td><td>No string input</td></tr>
+<tr><td><code>group_get</code></td><td><code data-kind="string">groupId</code></td></tr>
+<tr><td><code>economy_shops</code></td><td>No string input</td></tr>
+<tr><td><code>economy_trades</code></td><td>No string input</td></tr>
+<tr><td><code>governance_laws</code></td><td>No string input</td></tr>
+<tr><td><code>governance_law</code></td><td><code data-kind="string">id</code></td></tr>
+<tr><td><code>governance_proposals</code></td><td>No string input</td></tr>
+<tr><td><code>polis_bills</code></td><td>No string input</td></tr>
+<tr><td><code>polis_bill</code></td><td><code data-kind="string">id</code></td></tr>
+<tr><td><code>irs_treasury</code></td><td>No string input</td></tr>
+<tr><td><code>irs_audit</code></td><td><code data-kind="string">period</code></td></tr>
+<tr><td><code>eais_records</code></td><td>No string input</td></tr>
+<tr><td><code>orbital_objects</code></td><td><code data-kind="string">grid</code></td></tr>
+<tr><td><code>system_map</code></td><td>No string input</td></tr>
+<tr><td><code>scene_events</code></td><td>No string input</td></tr>
+<tr><td><code>immigration_info</code></td><td>No string input</td></tr>
+<tr><td><code>immigration_search</code></td><td><code data-kind="string">q</code></td></tr>
+<tr><td><code>audit_trail</code></td><td>No string input</td></tr>
+</tbody></table></section>
+<section><details open><summary>Design evidence and assumptions</summary><p>Revision 8 addresses G3 and G4 in Mac Studio #2065 after #2062, #2060, #2056, #2047, #2044 and #2039. Code rechecked at <code>b685c8fe</code> · Rust Brain configuration and Telos, own goal tools, autonomous continuation, Grid Explorer, Grid community routes, community store, Portal feed and database migrations. The earlier <a href="https://noesiis.com/reports/nous-goal-autonomy-2026-12-11.html">goal autonomy report</a> provides background.</p><p>Encounter-only discovery, separate work grants, point values, limits and rollout order are proposed defaults. This document illustrates the design with fictional examples. It reports no live experiment or deployed Brain change.</p></details>
 </section><footer>Noēsis &nbsp; / &nbsp; Goal-directed autonomy &nbsp; · &nbsp; 18 December 2026 &nbsp; · &nbsp; <a href="#goal">Back to goals ↑</a></footer></main></body></html>
