@@ -124,7 +124,7 @@ struct ChatPane: View {
                         LazyVStack(alignment: .leading, spacing: 18) {
                             ForEach(app.messages) { m in
                                 MessageRow(message: m, nousName: app.nousName,
-                                           answer: m.id == app.messages.last?.id && !app.waitingForReply ? { app.chooseAnswer($0, from: m.id) } : nil)
+                                           answer: m.id == app.messages.last?.id && !app.waitingForReply && app.chatInferenceReady ? { app.chooseAnswer($0, from: m.id) } : nil)
                                     .id(m.id)
                             }
                             if app.waitingForReply {
@@ -253,7 +253,17 @@ struct ChatPane: View {
             .lineLimit(1)
             .padding(.horizontal, 10)
             .accessibilityElement(children: .combine)
-            if let notice = inference?.dataNotice {
+            if app.localModelSettingsPending {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Label(app.chatInferenceProblem, systemImage: "exclamationmark.triangle")
+                        .font(.caption).foregroundStyle(coral).lineLimit(2).help(app.chatInferenceProblem)
+                    Spacer(minLength: 4)
+                    Button("Restart Brain") { app.requestProcess(.restart) }
+                        .controlSize(.small)
+                        .disabled(app.waitingForReply || app.executingProcess != nil || app.consent.pending != nil)
+                }
+                .padding(.horizontal, 10)
+            } else if let notice = inference?.dataNotice {
                 Text(notice).font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 10)
             } else if inference == nil {
@@ -276,7 +286,7 @@ struct ChatPane: View {
     }
 
     private var canSend: Bool {
-        (brain.runningRecord?.inference != nil || localCommand != nil)
+        (app.chatInferenceReady || localCommand != nil)
             && app.consent.pending == nil && app.executingProcess == nil
             && (!draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !attached.isEmpty)
             && !app.waitingForReply

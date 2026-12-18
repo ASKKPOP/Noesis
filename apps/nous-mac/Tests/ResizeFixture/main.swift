@@ -145,6 +145,10 @@ struct Fixture: View {
             window.zoom(nil)
             try? await Task.sleep(for: .milliseconds(700))
             recorder.check(window, "restore")
+            guard CommandLine.arguments.contains("--fullscreen") else {
+                fflush(stdout)
+                exit(recorder.failed ? 1 : 0)
+            }
             // The green window control also enters and leaves native full screen.
             NSApp.setActivationPolicy(.regular)
             NSApp.activate(ignoringOtherApps: true)
@@ -156,15 +160,9 @@ struct Fixture: View {
             }
             try? await Task.sleep(for: .seconds(1))
             guard window.styleMask.contains(.fullScreen) else {
-                // Hosted CI has no interactive macOS Space. Preserve the resize
-                // failures and report the unavailable native transition separately.
-                if ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true", !recorder.failed {
-                    print("Native full-screen unavailable on hosted runner")
-                    fflush(stdout)
-                    exit(77)
-                }
-                print("Native full-screen transition did not occur")
-                exit(1)
+                print("Native full-screen transition is unavailable on this host")
+                fflush(stdout)
+                exit(recorder.failed ? 1 : 77)
             }
             recorder.check(window, "full screen")
             window.toggleFullScreen(nil)

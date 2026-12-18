@@ -38,7 +38,6 @@ struct RootView: View {
                     }
                     .listStyle(.sidebar)
                     Divider()
-                    WalletFooter().padding(.top, 10)
                     SettingsLink {
                         Label("Settings", systemImage: "gearshape")
                             .frame(maxWidth: .infinity, alignment: .leading)

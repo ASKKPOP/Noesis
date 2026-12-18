@@ -136,6 +136,14 @@ final class SettingsCatalogTests: XCTestCase {
         }
     }
 
+    func testWalletConnectionIsDiscoverableInAccountSettings() {
+        let results = SettingsCatalog.search("connect wallet", in: SettingsCatalog.sections)
+        XCTAssertEqual(results.map(\.id), [.account])
+        XCTAssertEqual(results.flatMap(\.rows).map(\.id), [.wallet])
+        let account = SettingsCatalog.sections.first { $0.id == .account }
+        XCTAssertEqual(account?.rows.map(\.id), [.gridAddress, .account, .wallet, .joinGrid])
+    }
+
     func testRoomSocialPreferencesAreDiscoverableInNousSettings() {
         for query in ["Share my avatar", "Automatic friendship"] {
             let found = SettingsCatalog.search(query, in: SettingsCatalog.sections)

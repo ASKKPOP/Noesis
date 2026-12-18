@@ -43,6 +43,13 @@ struct BrainInference: Codable, Equatable {
         self.init(provider: provider, model: environment["LLM_MODEL"])
     }
 
+    /// P-DESKCHAT-01: a new prompt may only use the model and local endpoint
+    /// the owner currently selected, including the endpoint credential revision.
+    static func matches(running: BrainInference?, selected: BrainInference,
+                        runningServer: LocalModels.Server?, selectedServer: LocalModels.Server?) -> Bool {
+        running == selected && runningServer == selectedServer
+    }
+
     var label: String {
         switch provider {
         case .ollama:
