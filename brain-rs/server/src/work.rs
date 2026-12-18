@@ -11,6 +11,7 @@
 mod setup;
 mod verify;
 mod progress;
+pub mod deploy_receipt;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::Ordering;

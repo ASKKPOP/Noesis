@@ -291,3 +291,5 @@ import Verification.GoalBallotAck
 import Verification.GoalWireIngress
 import Verification.GoalObligationSelect
 import Verification.GoalDirectRoutes
+
+import Verification.GoalDeployReceipt
