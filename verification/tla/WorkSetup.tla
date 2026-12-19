@@ -21,20 +21,13 @@ Poll ==
     /\ phase' = IF action' = "skip" THEN "free" ELSE "model"
     /\ UNCHANGED <<card, draft, sent, evidence, outcome, idle>>
 
-\* One selected card at version 1. Recheck permission after inference.
-Post ==
+\* A validated model reply is retained privately at its card version. It is never posted.
+Retain ==
     /\ phase = "model"
     /\ draft' \in [structured : BOOLEAN, bounded : BOOLEAN, current : BOOLEAN]
-    /\ sent' = IF draft'.structured /\ draft'.bounded /\ draft'.current THEN 1 ELSE 0
-    /\ phase' = IF sent' = 1 THEN "receipt" ELSE "done"
-    /\ UNCHANGED <<card, action, evidence, outcome, idle>>
-
-Receipt ==
-    /\ phase = "receipt"
-    /\ outcome' \in [ok : BOOLEAN, sameCard : BOOLEAN, version : 1..3]
-    /\ evidence' = (outcome'.ok /\ outcome'.sameCard /\ outcome'.version = sent + 1)
+    /\ evidence' = (draft'.structured /\ draft'.bounded /\ draft'.current)
     /\ phase' = "done"
-    /\ UNCHANGED <<card, action, draft, sent, idle>>
+    /\ UNCHANGED <<card, action, sent, outcome, idle>>
 
 Fallback ==
     /\ phase = "free"
@@ -44,7 +37,7 @@ Fallback ==
     /\ phase' = "done"
     /\ UNCHANGED <<card, action, draft, sent, evidence>>
 
-Next == Poll \/ Post \/ Receipt \/ Fallback \/ (phase = "done" /\ UNCHANGED vars)
+Next == Poll \/ Retain \/ Fallback \/ (phase = "done" /\ UNCHANGED vars)
 
 \* P-WORKSETUP-01
 BuilderOnly == action = "skip" \/
@@ -54,8 +47,8 @@ BuilderOnly == action = "skip" \/
 
 \* P-WORKSETUP-02
 GuardedDraft ==
-    /\ (sent # 0 => sent = 1 /\ draft.current /\ draft.structured /\ draft.bounded)
-    /\ (evidence => sent = 1 /\ outcome.ok /\ outcome.sameCard /\ outcome.version = 2)
+    /\ sent = 0
+    /\ (evidence => draft.current /\ draft.structured /\ draft.bounded)
 
 \* P-IDLETURN-01
 IdleOnce ==

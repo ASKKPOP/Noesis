@@ -330,6 +330,7 @@ enum Evidence {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Model {
     Read,
+    ReadWithQuery,
     TryWriting,
     Invent,
 }
@@ -366,6 +367,7 @@ struct JoinedWorkObservation {
     waits: Vec<(String, i64)>,
     offered_a_write: bool,
     model_requests: Vec<String>,
+    drafts: Vec<String>,
 }
 
 fn evidence_reply(evidence: Evidence, testing: bool) -> (u16, String) {
@@ -406,12 +408,12 @@ async fn observe_joined_work_with_private(trial: &Trial, marker: Option<&str>, h
     };
     let mut turns = Vec::new();
     let tool = match trial.model {
-        Model::Read => Some("grid_evidence"),
+        Model::Read | Model::ReadWithQuery => Some("grid_evidence"),
         Model::TryWriting => Some("grid_write"),
         Model::Invent => None,
     };
     if let Some(name) = tool {
-        let args = if trial.testing { json!({}) } else { json!({"search":"fixture words not for the citation"}) };
+        let args = if trial.model == Model::ReadWithQuery || (!trial.testing && trial.mode == Automation::Legacy) { json!({"search":"fixture words not for the citation"}) } else { json!({}) };
         turns.push(ollama(json!({"role":"assistant","tool_calls":[{"function":{"name":name,"arguments":args}}]})));
     }
     turns.push(ollama(json!({"role":"assistant","content":content})));
@@ -518,6 +520,11 @@ async fn observe_joined_work_with_private(trial: &Trial, marker: Option<&str>, h
     let world = world.lock().unwrap();
     let observed = JoinedWorkObservation {
         reads: world.evidence_reads,
+        drafts: brain.with_memory(|db| {
+            let mut query = db.prepare("SELECT content FROM wiki_pages WHERE source='work-draft'").unwrap();
+            let rows = query.query_map([], |row| row.get(0)).unwrap();
+            rows.collect::<rusqlite::Result<Vec<String>>>().unwrap()
+        }),
         model_requests: world.model.get("act").cloned().unwrap_or_default(),
         posts: world.posts.clone(),
         waits: brain.lock_mind().work_waits.list(),
@@ -557,8 +564,14 @@ async fn joined_grid_work_builds_without_a_local_connector() {
             evidence: Evidence::Readable, receipt: Receipt::Matching, pause_during_draft: false,
         }).await;
         assert_eq!(observed.reads, 1);
-        assert_eq!(observed.posts, vec![expected_joined_post(false, Evidence::Readable)]);
-        assert!(observed.waits.is_empty());
+        if mode == Automation::Legacy {
+            assert_eq!(observed.posts, vec![expected_joined_post(false, Evidence::Readable)]);
+            assert!(observed.waits.is_empty());
+        } else {
+            assert!(observed.posts.is_empty());
+            assert_eq!(observed.drafts.len(), 1);
+            assert!(observed.drafts[0].contains("I recorded the joined Grid source."));
+        }
         assert!(!observed.offered_a_write);
     }
 }
@@ -605,7 +618,8 @@ async fn configured_public_work_excludes_private_context() {
     assert!(!prompts.contains("PRIVATE_"), "configured Work exposed a private source");
     assert!(prompts.contains("joined Grid"));
     assert_eq!(observation.reads, 1);
-    assert_eq!(observation.posts, vec![expected_joined_post(false, Evidence::Readable)]);
+    assert!(observation.posts.is_empty());
+    assert_eq!(observation.drafts.len(), 1);
 }
 
 #[tokio::test]
@@ -658,7 +672,8 @@ fn configured_public_work_privacy_properties() {
         } else {
             prop_assert!(prompts.contains("joined Grid"));
             prop_assert_eq!(observation.reads, 1);
-            prop_assert_eq!(observation.posts, vec![expected_joined_post(testing, Evidence::Readable)]);
+            prop_assert!(observation.posts.is_empty());
+            prop_assert_eq!(observation.drafts.len(), 1);
         }
         Ok(())
     }).unwrap();
@@ -682,16 +697,18 @@ fn joined_grid_work_evidence_and_receipt_properties() {
         any::<bool>(), any::<bool>(),
         prop::sample::select(vec![Automation::Legacy, Automation::Automatic, Automation::Paused]),
         prop::sample::select(vec![Evidence::Readable, Evidence::Long, Evidence::EmptyObject, Evidence::EmptyList, Evidence::EmptyLibrary, Evidence::Unavailable, Evidence::Denied, Evidence::Error, Evidence::NotOk, Evidence::Malformed, Evidence::Redirect]),
-        prop::sample::select(vec![Model::Read, Model::TryWriting, Model::Invent]),
+        prop::sample::select(vec![Model::Read, Model::ReadWithQuery, Model::TryWriting, Model::Invent]),
         prop::sample::select(vec![Receipt::Matching, Receipt::WrongCard, Receipt::OldVersion, Receipt::Conflict]),
     ), |(joined, testing, mode, evidence, model, receipt)| {
         let trial = Trial { joined, testing, mode, evidence, model, receipt, pause_during_draft: false };
         let observed = runtime.block_on(observe_joined_work(&trial));
         let runs = joined && matches!(mode, Automation::Legacy | Automation::Automatic);
-        let reads = runs && model == Model::Read;
-        let posts = reads && matches!(evidence, Evidence::Readable | Evidence::Long);
+        let reads = runs && (model == Model::Read || (mode == Automation::Legacy && model == Model::ReadWithQuery));
+        let draft = reads && matches!(evidence, Evidence::Readable | Evidence::Long);
+        let posts = draft && mode == Automation::Legacy;
         let accepted = posts && receipt == Receipt::Matching;
         prop_assert_eq!(observed.reads, usize::from(reads));
+        prop_assert_eq!(observed.drafts.len(), usize::from(draft && mode == Automation::Automatic));
         prop_assert_eq!(observed.posts, posts.then(|| expected_joined_post(testing, evidence)).into_iter().collect::<Vec<_>>());
         prop_assert_eq!(observed.waits, (runs && !accepted).then(|| (JOINED_WORK_ID.to_string(), 145)).into_iter().collect::<Vec<_>>());
         prop_assert!(!observed.offered_a_write);
@@ -770,24 +787,12 @@ async fn automatic_builder_prepares_work_and_waits_for_owner_and_verifier() {
             if expected.is_some() {
                 w.built = (200, r#"{"works":[]}"#.into());
             }
-            assert_eq!(
-                w.posts.len(),
-                usize::from(expected.is_some()),
-                "{stage} plan={has_plan}"
-            );
-            if let Some(route) = expected {
-                let (path, data) = w.posts[0].split_once(' ').unwrap();
-                assert_eq!(path, format!("{WORKS}/{JOINED_WORK_ID}/{route}"));
-                let sent: J = serde_json::from_str(data).unwrap();
-                assert_eq!(sent["version"], 3);
-                if route == "plan" {
-                    assert_eq!(sent["steps"][0]["do"], draft["steps"][0]);
-                    assert!(sent["steps"][0]["by_tick"].as_i64().unwrap() > 25);
-                } else {
-                    assert_eq!(sent["checks"], draft["checks"]);
-                }
-            }
+            assert!(w.posts.is_empty(), "{stage} plan={has_plan}");
+            let drafts = brain.with_memory(|db| db.query_row(
+                "SELECT count(*) FROM wiki_pages WHERE source='work-draft'", [], |r| r.get::<_,i64>(0)).unwrap());
+            assert_eq!(drafts, i64::from(expected.is_some()));
         }
+
         if expected.is_some() {
             brain.tick(26).await;
             brain.settle().await;
@@ -795,7 +800,7 @@ async fn automatic_builder_prepares_work_and_waits_for_owner_and_verifier() {
             brain.tick(27).await;
             brain.settle().await;
             assert_eq!(brain.lock_mind().last_work_tick, 26);
-            assert_eq!(world.lock().unwrap().posts.len(), 1);
+            assert!(world.lock().unwrap().posts.is_empty());
         }
         grid_task.abort();
         model_task.abort();

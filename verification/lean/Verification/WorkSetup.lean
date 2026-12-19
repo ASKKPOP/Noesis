@@ -23,28 +23,20 @@ theorem builder_only (auto assigned person accepted empty approved : Bool) (stag
       empty = true ∧ approved = false ∧ (stage = .define ∨ stage = .plan) := by
   cases stage <;> simp [choose, and_assoc] at attempt ⊢ <;> exact attempt
 
-def post (structured current : Bool) (size limit version : Nat) :=
-  if structured && current && decide (0 < size ∧ size ≤ limit ∧ 0 < version ∧ version < 2^53 - 1)
-    then some version else none
+def retained (structured current : Bool) (size limit version : Nat) :=
+  structured && current && decide (0 < size ∧ size ≤ limit ∧ 0 < version ∧ version < 2^53 - 1)
 
-def record (sent : Option Nat) (ok sameCard : Bool) (receipt : Nat) :=
-  match sent with
-  | none => false
-  | some v => ok && sameCard && decide (receipt = v + 1)
+-- The validated setup draft is private even when the shape and version are valid.
+def submitted (_draft : Bool) : Bool := false
 
 -- P-WORKSETUP-02
-theorem guarded_draft (structured current ok sameCard : Bool) (size limit version receipt : Nat) :
-    record (post structured current size limit version) ok sameCard receipt = true ↔
+theorem guarded_draft (structured current : Bool) (size limit version : Nat) :
+    retained structured current size limit version = true ↔
       structured = true ∧ current = true ∧ 0 < size ∧ size ≤ limit ∧
-      0 < version ∧ version < 2^53 - 1 ∧ ok = true ∧ sameCard = true ∧ receipt = version + 1 := by
-  unfold post
-  split
-  · rename_i h
-    simp only [Bool.and_eq_true, decide_eq_true_eq] at h
-    rcases h with ⟨⟨a,b⟩,c,d,e,f⟩
-    simp [record, a,b,c,d,e,f, and_assoc]
-  · rename_i h
-    exact iff_of_false (by simp [record]) (fun ⟨a,b,c,d,e,f,_⟩ => h (by simp [a,b,c,d,e,f]))
+      0 < version ∧ version < 2^53 - 1 := by
+  simp [retained, and_assoc]
+
+theorem setup_no_public_submission (draft : Bool) : submitted draft = false := by rfl
 
 def idle (auto current active attempted : Bool) : Nat :=
   if auto && current && !active && !attempted then 1 else 0

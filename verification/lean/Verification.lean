@@ -304,3 +304,5 @@ import Verification.GoalSpacePrivacy
 import Verification.GoalDispatchBoundary
 import Verification.GoalTypeBBondEligibility
 import Verification.GoalRouteRegistration
+
+import Verification.GoalWorkDraftBoundary
