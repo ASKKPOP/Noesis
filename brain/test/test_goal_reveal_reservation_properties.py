@@ -99,6 +99,7 @@ def test_p_goallist_01_malformed_or_ambiguous_snapshot(rows):
 # Removing the reservation guard shrank to nonce="" at seed 1729.
 @example(nonce="")
 def test_p_goalbound_02_malformed_saved_nonce_cannot_reserve_or_send(nonce):
+    """P-GOALNONCE-01: malformed persisted nonce strings cannot leave the Brain."""
     # A damaged saved ballot might contain private text rather than a generated nonce.
     # It must remain held while the proposal is live and never become outbound data.
     import asyncio

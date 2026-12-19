@@ -310,3 +310,5 @@ import Verification.GoalWorkDraftBoundary
 import Verification.GoalDutyConcurrency
 import Verification.GoalBondEvidence
 import Verification.GoalExecutorReadiness
+
+import Verification.GoalRevealNonce
