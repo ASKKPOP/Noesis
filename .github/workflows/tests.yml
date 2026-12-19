@@ -271,10 +271,10 @@ jobs:
           PBT_CASES: '10000'
         run: |
           set -euo pipefail
-          cargo test --locked -p noesis-brain-server --bin noesis-brain stage0_dispatch::tests -- --list | grep -E 'stage0_dispatch::tests::.*: test$'
+          cargo test --locked -p noesis-brain-server --lib stage0_dispatch::tests -- --list | grep -E 'stage0_dispatch::tests::.*: test$'
           for seed in 20261213 20261214 20261215 20261216 20261217 20261218 20261219 20261220 20261221 20261222; do
-            PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --bin noesis-brain stage0_dispatch::tests -- --nocapture
-            PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --test configured_obligations_properties -- --nocapture
+            PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib stage0_dispatch::tests -- --nocapture
+            PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --test configured_obligations_properties --test procurement_built_properties -- --nocapture
           done
 
       - name: Brain-rs doc tests

@@ -2622,10 +2622,6 @@
           "requestId": {
             "type": "string",
             "description": "The sponsorship request id."
-          },
-          "meets_minimums": {
-            "type": "boolean",
-            "description": "Whether the sponsored Nous met the civic minimums (default true)."
           }
         },
         "required": [
@@ -6471,13 +6467,11 @@
       "path": "registry_type_b_bond_refund.requestId",
       "kind": "string",
       "safe": {
-        "requestId": "public-value",
-        "meets_minimums": true
+        "requestId": "public-value"
       },
       "injected": [
         {
-          "requestId": "injected-value",
-          "meets_minimums": true
+          "requestId": "injected-value"
         }
       ]
     },
