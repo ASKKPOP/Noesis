@@ -333,3 +333,21 @@ describe('migration 80', () => {
         sorted.forEach((x, i) => expect(x.version).toBe(i + 1));
     });
 });
+
+it('P-GOALPAY-02 configured IOU compares exact snapshot and returns a versioned receipt only once', async () => {
+    const id = await aliceOwesBob(50);
+    h.db.accts.seedAccount(ALICE, 80);
+    const due = (await h.get(ALICE, '/api/v1/civic/ious?obligation_cas=1')).json();
+    expect(due).toMatchObject({ civic_did: ALICE, obligation_cas_version: 1, i_owe: [{ iou_id: id }] });
+    const exact = { obligation_cas_version: 1, expected_civic_did: ALICE, expected_counterparty: BOB, expected_amount: '50' };
+    const url = `/api/v1/civic/ious/${id}/pay`;
+    for (const bad of [{ expected_amount: '49' }, { expected_amount: '050' }, { expected_counterparty: CAROL }, { expected_civic_did: BOB }]) {
+        expect((await h.post(ALICE, url, { ...exact, ...bad })).statusCode).not.toBe(200);
+        expect(h.db.accts.balanceOf(ALICE)).toBe(80n);
+    }
+    const result = await h.post(ALICE, url, exact);
+    expect(result.statusCode).toBe(200);
+    expect(result.json()).toEqual({ paid: true, iou_id: id, amount_wei: 50, civic_did: ALICE, counterparty_civic_did: BOB, obligation_cas_version: 1 });
+    expect((await h.post(ALICE, url, exact)).statusCode).toBe(409);
+    expect(h.db.accts.balanceOf(ALICE)).toBe(30n);
+});

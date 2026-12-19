@@ -22,6 +22,17 @@ import { appendDueDelinquent } from '../audit/append-due-delinquent.js';
 
 const sha256Hex = (s: string): string => createHash('sha256').update(s).digest('hex');
 
+/** P-GOALPAY-02 — exact automatic payment preconditions checked under the due row lock. */
+export type ExpectedDue = { civicDid: string; amount: string; lifetimeTick: () => number };
+
+function matchesExpectedDue(row: RowDataPacket, amount: unknown, expected?: ExpectedDue): boolean {
+    if (!expected) return true; // legacy/manual payment retains its existing contract
+    const tick = expected.lifetimeTick();
+    const deadline = Number(row.due_tick);
+    return String(row.civic_did) === expected.civicDid && String(amount) === expected.amount
+        && Number.isSafeInteger(tick) && tick >= 0 && Number.isSafeInteger(deadline) && tick <= deadline;
+}
+
 export class CivicDueStore {
     constructor(
         private readonly pool: Pool,
@@ -48,17 +59,17 @@ export class CivicDueStore {
         }
     }
 
-    async payWithWei(p: { gridName: string; dueId: string; currentTick: number }): Promise<void> {
+    async payWithWei(p: { gridName: string; dueId: string; currentTick: number; expected?: ExpectedDue }): Promise<void> {
         const conn = await this.pool.getConnection();
         let civicDid: string | undefined;
         try {
             await conn.beginTransaction();
             const [rows] = await conn.query<RowDataPacket[]>(
-                `SELECT status, amount_wei, civic_did FROM civic_dues WHERE due_id = ? AND grid_name = ? FOR UPDATE`,
+                `SELECT status, amount_wei, civic_did, due_tick FROM civic_dues WHERE due_id = ? AND grid_name = ? FOR UPDATE`,
                 [p.dueId, p.gridName],
             );
             const row = rows[0];
-            if (!row || row.status !== 'assessed') {
+            if (!row || row.status !== 'assessed' || !matchesExpectedDue(row, row.amount_wei, p.expected)) {
                 await conn.rollback();
                 throw new Error('due_not_payable');
             }
@@ -86,17 +97,17 @@ export class CivicDueStore {
         }
     }
 
-    async payWithCredit(p: { gridName: string; dueId: string; currentTick: number }): Promise<void> {
+    async payWithCredit(p: { gridName: string; dueId: string; currentTick: number; expected?: ExpectedDue }): Promise<void> {
         const conn = await this.pool.getConnection();
         let civicDid: string | undefined;
         try {
             await conn.beginTransaction();
             const [rows] = await conn.query<RowDataPacket[]>(
-                `SELECT status, amount_credit, civic_did FROM civic_dues WHERE due_id = ? AND grid_name = ? FOR UPDATE`,
+                `SELECT status, amount_credit, civic_did, due_tick FROM civic_dues WHERE due_id = ? AND grid_name = ? FOR UPDATE`,
                 [p.dueId, p.gridName],
             );
             const row = rows[0];
-            if (!row || row.status !== 'assessed') {
+            if (!row || row.status !== 'assessed' || !matchesExpectedDue(row, row.amount_credit, p.expected)) {
                 await conn.rollback();
                 throw new Error('due_not_payable');
             }

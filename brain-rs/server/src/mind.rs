@@ -149,6 +149,7 @@ impl Brain {
                 }))
             });
             let peer = self.start_configured_peer_work(tick);
+            let obligations = self.start_configured_obligations(tick);
             let inbox = self.autonomy.started().and_then(|revision| {
                 let link = self.inbox_due(tick)?;
                 let brain = self.clone();
@@ -161,7 +162,7 @@ impl Brain {
             });
             let mut background = self.background.lock().unwrap_or_else(|p| p.into_inner());
             background.retain(|handle| !handle.is_finished());
-            background.extend(work.into_iter().chain(conversation).chain(peer).chain(reveal).chain(inbox));
+            background.extend(work.into_iter().chain(conversation).chain(peer).chain(reveal).chain(inbox).chain(obligations));
             return;
         }
         let Some(revision) = self.autonomy.started() else { return };

@@ -36,7 +36,7 @@ function poolReturning(rows: unknown[]): Pool {
     } as unknown as Pool;
 }
 
-function makeApp(pool?: Pool): FastifyInstance {
+function makeApp(pool?: Pool, lifetimeTick?: () => number): FastifyInstance {
     return buildServer({
         clock: new WorldClock({ tickRateMs: 100_000 }),
         space: new SpatialMap(),
@@ -44,6 +44,7 @@ function makeApp(pool?: Pool): FastifyInstance {
         audit: new AuditChain(),
         gridName: 'genesis',
         pool: pool as never,
+        lifetimeTick,
     });
 }
 
@@ -158,5 +159,59 @@ describe('POST /api/v1/civic/dues/:dueId/pay', () => {
         });
         expect(res.statusCode).toBe(503);
         await app.close();
+    });
+});
+
+// P-GOALPAY-01/02 — the conditional route is versioned, and its store tests under-lock state.
+describe('configured exact obligation payment', () => {
+    it('advertises the version and authoritative lifetime tick only on opt-in reads', async () => {
+        const app = makeApp(poolReturning([]), () => 42);
+        const token = await makeCivicBearer();
+        const headers = { authorization: `Bearer ${token}` };
+        expect((await app.inject({ method: 'GET', url: '/api/v1/civic/dues', headers })).json()).toEqual({ dues: [], count: 0, standing: 'met' });
+        const res = await app.inject({ method: 'GET', url: '/api/v1/civic/dues?obligation_cas=1', headers });
+        expect(res.statusCode).toBe(200);
+        expect(res.json()).toEqual({ dues: [], count: 0, standing: 'met', obligation_cas_version: 1, lifetime_tick: 42, civic_did: DID });
+        await app.close();
+        const noClock = makeApp(poolReturning([]));
+        expect((await noClock.inject({ method: 'GET', url: '/api/v1/civic/dues?obligation_cas=1', headers })).statusCode).toBe(503);
+        await noClock.close();
+    });
+    it('returns an exact receipt for each rail at the deadline and never repeats the debit', async () => {
+        const token = await makeCivicBearer();
+        const id = '12345678-1234-1234-1234-123456789012';
+        for (const method of ['wei', 'labor']) {
+            const row = { status: 'assessed', civic_did: DID, amount_wei: '100', amount_credit: '100', due_tick: 5 };
+            const query = vi.fn().mockImplementation(async (sql: string) => {
+                if (sql.includes('FROM civic_dues')) return [[row], {}];
+                if (sql.includes('SELECT') && sql.includes('FOR UPDATE')) return [[{ balance_wei: '100', credit_balance: '100' }], {}];
+                if (sql.includes('UPDATE civic_dues')) row.status = 'paid';
+                return [[], {}];
+            });
+            const conn = { query, beginTransaction: vi.fn(), rollback: vi.fn(), release: vi.fn(), commit: vi.fn() };
+            const pool = { query: vi.fn().mockResolvedValue([[row], {}]), getConnection: vi.fn().mockResolvedValue(conn) };
+            const app = makeApp(pool as unknown as Pool, () => 5);
+            const pay = () => app.inject({ method: 'POST', url: `/api/v1/civic/dues/${id}/pay`, headers: { authorization: `Bearer ${token}` }, payload: { method, expected_amount: '100', expected_civic_did: DID, obligation_cas_version: 1 } });
+            const receipt = await pay();
+            expect(receipt.statusCode).toBe(200);
+            expect(receipt.json()).toEqual({ ok: true, paid_in: method, due_id: id, amount: '100', civic_did: DID, obligation_cas_version: 1 });
+            expect((await pay()).statusCode).toBe(409);
+            expect(conn.commit).toHaveBeenCalledTimes(1);
+            await app.close();
+        }
+    });
+    it('rejects a changed amount, owner, elapsed deadline, or already-paid row under lock', async () => {
+        const token = await makeCivicBearer();
+        for (const patch of [{ amount_wei: '101' }, { civic_did: 'did:civic:noesis:other' }, { due_tick: 4 }, { status: 'paid' }]) {
+            const query = vi.fn().mockResolvedValue([[{ status: 'assessed', civic_did: DID, amount_wei: '100', due_tick: 5, ...patch }], {}]);
+            const conn = { query, beginTransaction: vi.fn(), rollback: vi.fn(), release: vi.fn(), commit: vi.fn() };
+            const pool = { query: vi.fn().mockResolvedValue([[{ civic_did: DID, status: 'assessed' }], {}]), getConnection: vi.fn().mockResolvedValue(conn) };
+            const app = buildServer({ clock: new WorldClock({ tickRateMs: 100_000 }), space: new SpatialMap(), logos: new LogosEngine(), audit: new AuditChain(), gridName: 'genesis', pool: pool as never, lifetimeTick: () => 5 });
+            const result = await app.inject({ method: 'POST', url: '/api/v1/civic/dues/d1/pay', headers: { authorization: `Bearer ${token}` }, payload: { method: 'wei', expected_amount: '100', expected_civic_did: DID, obligation_cas_version: 1 } });
+            expect(result.statusCode).toBe(409);
+            expect(query).toHaveBeenCalledTimes(1);
+            expect(conn.commit).not.toHaveBeenCalled();
+            await app.close();
+        }
     });
 });

@@ -42,6 +42,7 @@ pub mod mcp;
 pub mod mind;
 pub mod own_tools;
 pub mod obligations;
+mod configured_obligations;
 pub mod property;
 pub mod queue;
 pub mod reveal;
