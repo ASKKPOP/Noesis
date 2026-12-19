@@ -19,7 +19,7 @@ interface TestApp {
     audit: AuditChain;
 }
 
-function makeApp(seedRows: TypeBRow[], ctx: DIDContext | null, transferOk = true, tickVal = 999999): TestApp {
+function makeApp(seedRows: TypeBRow[], ctx: DIDContext | null, transferOk = true, tickVal = 999999, verified = true): TestApp {
     const db = makeTypeBRegistryPool();
     for (const row of seedRows) db.seedRow(row);
     if (transferOk) {
@@ -30,7 +30,7 @@ function makeApp(seedRows: TypeBRow[], ctx: DIDContext | null, transferOk = true
     const services = { gridName: 'genesis', currentTick: () => tickVal, pool: db.pool, audit } as unknown as GridServices;
     const app = Fastify({ logger: false });
     app.addHook('onRequest', async (req) => { req.didContext = ctx ?? undefined; });
-    registerRegistryTypeBRoutes(app, services);
+    registerRegistryTypeBRoutes(app, services, verified ? async () => 'met' : undefined);
     return { app, db, audit };
 }
 
@@ -130,6 +130,21 @@ describe('Polis-β /sponsor', () => {
 });
 
 describe('Plan 2 — bond refund / slash / γ-spawn routes', () => {
+    it('P-GOALBOND-01: no trusted evidence means held bond, irrespective of legacy request body', async () => {
+        for (const ctx of [CIVIC, GOV]) {
+            const { app, db, audit } = makeApp([issuedBetaRow()], ctx, true, 99_999_999, false);
+            for (const payload of [{}, { meets_minimums: true }, { meets_minimums: false }]) {
+                const res = await app.inject({ method: 'POST', url: '/api/v1/registry/type-b/req1/bond-refund', payload });
+                expect(res.statusCode).toBe(409);
+                expect(res.json()).toEqual({ error: 'eligibility_unverified' });
+            }
+            expect(db.getRow('genesis', 'req1')?.bond_amount).toBe(1000);
+            expect(db.treasuryOf()).toBe(1_000_000n);
+            expect(db.balanceOf(SPONSOR)).toBe(1_000_000n);
+            expect(audit.query({ eventType: 'registry.sponsorship_bond_refunded' })).toHaveLength(0);
+            await app.close();
+        }
+    });
     it('201 refunds a bond after 12mo (and settles treasury→sponsor atomically)', async () => {
         const { app, db } = makeApp([issuedBetaRow()], CIVIC, true, 99_999_999);
         const res = await app.inject({ method: 'POST', url: '/api/v1/registry/type-b/req1/bond-refund', payload: {} });

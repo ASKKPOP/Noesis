@@ -2284,7 +2284,7 @@
     "name": "registry_type_b_bond_refund",
     "route": "POST /api/v1/registry/type-b/:requestId/bond-refund",
     "wireAction": null,
-    "schemaHash": "07ddb38b3a4f895abc67727ab79a4116f03811753134acae85358d449f585a86",
+    "schemaHash": "53e1384c89a6c9e4dd3c65c4137344a219c0a9ccbca0c943e7a26a5a393a5de1",
     "reason": "Refunds require a mature bond and an eligible sponsor.",
     "classification": "outside",
     "executor": {
@@ -2298,10 +2298,6 @@
         "requestId": {
           "type": "string",
           "description": "The sponsorship request id."
-        },
-        "meets_minimums": {
-          "type": "boolean",
-          "description": "Whether the sponsored Nous met the civic minimums (default true)."
         }
       },
       "required": [

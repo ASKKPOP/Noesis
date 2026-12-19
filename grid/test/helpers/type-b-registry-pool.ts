@@ -29,6 +29,7 @@ export interface TypeBRegistryPool {
     seedTreasury(wei: bigint | number, gridName?: string): void;
     balanceOf(civicDid: string, gridName?: string): bigint;
     treasuryOf(gridName?: string): bigint;
+    snapshot(): string;
     txStats(): { begins: number; commits: number; rollbacks: number; forUpdateLocks: number };
 }
 
@@ -330,6 +331,9 @@ export function makeTypeBRegistryPool(opts: { yieldBetweenOps?: boolean } = {}):
         },
         treasuryOf(gridName = 'genesis'): bigint {
             return treasury.get(gridName) ?? 0n;
+        },
+        snapshot() {
+            return JSON.stringify([...rows.entries()].sort(([a], [b]) => a.localeCompare(b)));
         },
         txStats() {
             return { begins, commits, rollbacks, forUpdateLocks };

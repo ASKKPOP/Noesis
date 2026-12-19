@@ -27,8 +27,14 @@ const requestId = (sponsorDid: string, purpose: string, tick: number): string =>
 
 export interface RegistryRequestRow { request_id: string; ceremony: string; status: string; type_b_did: string; sponsor_did: string; eligible_tick: number; bond_amount: number; filed_tick: number; }
 
+/** Server-side evidence reader. No authoritative 12-month civic-history source is wired yet. */
+export type CivicMinimumsVerifier = (subject: {
+    gridName: string; requestId: string; typeBDid: string; filedTick: number; tick: number;
+}, conn: PoolConnection) => Promise<'met' | 'unmet' | 'unverified'>;
+
 export class TypeBRegistryStore {
-    constructor(private readonly pool: Pool, private readonly audit: AuditChain) {}
+    constructor(private readonly pool: Pool, private readonly audit: AuditChain,
+        private readonly verifyMinimums?: CivicMinimumsVerifier) {}
 
     private async withTx<T>(fn: (conn: PoolConnection) => Promise<{ commit: boolean; result: T }>): Promise<T> {
         const conn = await this.pool.getConnection();
@@ -155,29 +161,26 @@ export class TypeBRegistryStore {
     }
 
     /** Refund a Polis-β bond after 12mo, if civic minimums are met. Runs inside a single
-     *  FOR UPDATE transaction; when `settleTreasury` is true, settles civic_treasury → sponsor
+     *  FOR UPDATE transaction; settles civic_treasury → sponsor
      *  atomically in the same transaction so double-refund and partial-state drain are impossible. */
     async refundBond(p: {
         gridName: string;
         requestId: string;
-        meetsMinimums: boolean;
         tick: number;
-        callerDid?: string;
-        callerTier?: string;
-        settleTreasury?: boolean;
+        callerDid: string;
+        callerTier: string;
     }): Promise<
         | { ok: true; amount: number; sponsorDid: string }
-        | { ok: false; reason: 'not_found' | 'too_early' | 'minimums_unmet' | 'bad_state' | 'not_sponsor' | 'insufficient_treasury_wei' }
+        | { ok: false; reason: 'not_found' | 'too_early' | 'minimums_unmet' | 'eligibility_unverified' | 'bad_state' | 'not_sponsor' | 'insufficient_treasury_wei' }
     > {
         type RefundRes =
             | { ok: true; amount: number; sponsorDid: string; typeBDid: string }
-            | { ok: false; reason: 'not_found' | 'too_early' | 'minimums_unmet' | 'bad_state' | 'not_sponsor' | 'insufficient_treasury_wei' };
+            | { ok: false; reason: 'not_found' | 'too_early' | 'minimums_unmet' | 'eligibility_unverified' | 'bad_state' | 'not_sponsor' | 'insufficient_treasury_wei' };
         const res = await this.withTx<RefundRes>(async (conn) => {
             const r = await this.selectForUpdate(conn, p.gridName, p.requestId);
             if (!r || r.ceremony !== 'beta') return { commit: false, result: { ok: false, reason: 'not_found' } };
-            if ((p.callerDid !== undefined || p.callerTier !== undefined)
-                && p.callerTier !== 'government'
-                && r.sponsor_did !== p.callerDid) {
+            if (!p.callerDid || (p.callerTier !== 'government'
+                && (p.callerTier !== 'civic_member' || r.sponsor_did !== p.callerDid))) {
                 return { commit: false, result: { ok: false, reason: 'not_sponsor' } };
             }
             const bondAmount = Number(r.bond_amount);
@@ -187,8 +190,12 @@ export class TypeBRegistryStore {
             if (p.tick < Number(r.filed_tick) + REFUND_ELIGIBLE_TICKS) {
                 return { commit: false, result: { ok: false, reason: 'too_early' } };
             }
-            if (!p.meetsMinimums) {
-                return { commit: false, result: { ok: false, reason: 'minimums_unmet' } };
+            const evidence = await this.verifyMinimums?.({
+                gridName: p.gridName, requestId: p.requestId, typeBDid: r.type_b_did,
+                filedTick: Number(r.filed_tick), tick: p.tick,
+            }, conn);
+            if (evidence !== 'met') {
+                return { commit: false, result: { ok: false, reason: evidence === 'unmet' ? 'minimums_unmet' : 'eligibility_unverified' } };
             }
             const [upd] = await conn.query<ResultSetHeader>(
                 `UPDATE type_b_registry
@@ -197,16 +204,14 @@ export class TypeBRegistryStore {
                 [p.gridName, p.requestId],
             );
             if (upd.affectedRows !== 1) return { commit: false, result: { ok: false, reason: 'bad_state' } };
-            if (p.settleTreasury) {
-                try {
-                    await debitTreasuryWeiOnConn(conn, { gridName: p.gridName, amountWei: BigInt(bondAmount), currentTick: p.tick });
-                    await creditAccountOnConn(conn, { gridName: p.gridName, civicDid: r.sponsor_did, amountWei: BigInt(bondAmount), currentTick: p.tick });
-                } catch (err) {
-                    if (err instanceof Error && err.message === 'insufficient_treasury_wei') {
-                        return { commit: false, result: { ok: false, reason: 'insufficient_treasury_wei' } };
-                    }
-                    throw err;
+            try {
+                await debitTreasuryWeiOnConn(conn, { gridName: p.gridName, amountWei: BigInt(bondAmount), currentTick: p.tick });
+                await creditAccountOnConn(conn, { gridName: p.gridName, civicDid: r.sponsor_did, amountWei: BigInt(bondAmount), currentTick: p.tick });
+            } catch (err) {
+                if (err instanceof Error && err.message === 'insufficient_treasury_wei') {
+                    return { commit: false, result: { ok: false, reason: 'insufficient_treasury_wei' } };
                 }
+                throw err;
             }
             return { commit: true, result: { ok: true, amount: bondAmount, sponsorDid: r.sponsor_did, typeBDid: r.type_b_did } };
         });

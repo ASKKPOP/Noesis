@@ -10,12 +10,12 @@
  */
 import type { FastifyInstance } from 'fastify';
 import type { GridServices } from '../server.js';
-import { TypeBRegistryStore } from '../../typeb/type-b-registry-store.js';
+import { TypeBRegistryStore, type CivicMinimumsVerifier } from '../../typeb/type-b-registry-store.js';
 import { requiredBond } from '../../typeb/registry-types.js';
 import { NousAccountStore } from '../../economy/nous-account-store.js';
 import { NOESIS_OR_CIVIC_DID_RE as DID_RE } from '../../util/id-patterns.js';
 
-export function registerRegistryTypeBRoutes(app: FastifyInstance, services: GridServices): void {
+export function registerRegistryTypeBRoutes(app: FastifyInstance, services: GridServices, verifyMinimums?: CivicMinimumsVerifier): void {
     const grid = services.gridName ?? 'genesis';
     const tick = (): number => (services.currentTick ? services.currentTick() : 0);
 
@@ -97,7 +97,7 @@ export function registerRegistryTypeBRoutes(app: FastifyInstance, services: Grid
 
     // Bond refund — sponsor (or government) reclaims the bond after 12mo of civic minimums
     // (treasury → sponsor, settled atomically inside the bond_amount=0 transaction).
-    app.post<{ Params: { requestId: string }; Body: { meets_minimums?: unknown } }>(
+    app.post<{ Params: { requestId: string } }>(
         '/api/v1/registry/type-b/:requestId/bond-refund',
         async (req, reply) => {
             const callerDid = req.didContext?.did;
@@ -108,15 +108,12 @@ export function registerRegistryTypeBRoutes(app: FastifyInstance, services: Grid
             }
             const pool = services.pool; const audit = services.audit;
             if (!pool || !audit) return reply.code(503).send({ error: 'registry_unavailable' });
-            const meets = req.body?.meets_minimums !== false; // default: minimums met unless explicitly false
-            const r = await new TypeBRegistryStore(pool, audit).refundBond({
+            const r = await new TypeBRegistryStore(pool, audit, verifyMinimums).refundBond({
                 gridName: grid,
                 requestId: req.params.requestId,
-                meetsMinimums: meets,
                 tick: tick(),
                 callerDid,
                 callerTier,
-                settleTreasury: true,
             });
             if (!r.ok) {
                 const code = r.reason === 'too_early'
