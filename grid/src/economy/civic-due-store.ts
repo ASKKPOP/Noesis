@@ -80,6 +80,9 @@ export class CivicDueStore {
                 `UPDATE civic_dues SET status = 'paid', paid_in = 'wei', updated_at = ? WHERE due_id = ?`,
                 [p.currentTick, p.dueId],
             );
+            // An account-lock wait may cross the lifetime deadline. Roll back the
+            // complete transfer if the payment window closed while we held the due row.
+            if (!matchesExpectedDue(row, row.amount_wei, p.expected)) throw new Error('due_not_payable');
             await conn.commit();
         } catch (err) {
             try { await conn.rollback(); } catch { /* ignore rollback error */ }
@@ -117,6 +120,7 @@ export class CivicDueStore {
                 `UPDATE civic_dues SET status = 'paid', paid_in = 'labor', updated_at = ? WHERE due_id = ?`,
                 [p.currentTick, p.dueId],
             );
+            if (!matchesExpectedDue(row, row.amount_credit, p.expected)) throw new Error('due_not_payable');
             await conn.commit();
         } catch (err) {
             try { await conn.rollback(); } catch { /* ignore rollback error */ }

@@ -186,3 +186,10 @@ fn p_goalpay_02_exact_receipt_and_stateful_reread() {
         Ok(())
     }).unwrap();
 }
+
+/// Seed 173 counterexample when the deadline comparison was deliberately removed.
+#[test]
+fn expired_assessed_due_is_not_authorized_even_when_funded() {
+    let snapshot = Snapshot::new(246, 0, 1, 1, 84, 0, 0, false, false);
+    assert!(snapshot.select().unwrap().is_none());
+}
