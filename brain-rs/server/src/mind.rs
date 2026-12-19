@@ -614,6 +614,14 @@ mod idle_turn_tests {
             },
         }).unwrap());
         let revision = brain.autonomy.started().unwrap();
+        // Minimized P-GOALPAY-03 counterexample, seed 173: a typed payment
+        // reservation by itself must leave the current Work turn available.
+        brain.economic_inflight.store(true, Ordering::SeqCst);
+        brain.configured_obligations_inflight.store(true, Ordering::SeqCst);
+        assert!(brain.idle_turn_available(revision, false));
+        brain.configured_obligations_inflight.store(false, Ordering::SeqCst);
+        assert!(!brain.idle_turn_available(revision, false));
+        brain.economic_inflight.store(false, Ordering::SeqCst);
         let event = (0i64..20, any::<bool>(), any::<bool>(), 0u8..6);
         runner.run(&prop::collection::vec(event, 1..24), |events| {
             let mut last = -1;

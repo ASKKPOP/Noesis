@@ -132,6 +132,7 @@ fn approved(row: &Value, target: &str, text: &str) -> (Option<String>, Request) 
 fn every_independent_operation_has_exact_owner_and_route() {
     let rows = outside();
     assert_eq!(rows.len(), 34);
+    let runtime = runtime();
     for row in &rows {
         let operation = row["name"].as_str().unwrap();
         let want = owner(operation).unwrap();
@@ -142,7 +143,15 @@ fn every_independent_operation_has_exact_owner_and_route() {
         let mut changed = request.clone();
         changed.path.push_str("/extra");
         assert!(IndependentPermit::issue(want, operation, id.as_deref(), changed).is_none());
-        assert!(IndependentPermit::issue(want, "unknown", id.as_deref(), request).is_none());
+        assert!(IndependentPermit::issue(want, "unknown", id.as_deref(), request.clone()).is_none());
+        // Minimized seed 173 regression: an approved request changed to GET
+        // must not leave the independent sender, even with current authority.
+        let permit = IndependentPermit::issue(want, operation, id.as_deref(), request.clone()).unwrap();
+        let mut wrong_method = request;
+        wrong_method.method = "GET".into();
+        let transport = Transport::default();
+        assert!(runtime.block_on(permit.send(&transport, wrong_method, || true)).is_err());
+        assert!(transport.0.lock().unwrap().is_empty());
     }
 }
 
