@@ -73,6 +73,57 @@ fn exact_route(operation: &str, target: Option<&str>, request: &Request) -> bool
         && matches!(request.body, Some(noesis_brain::json::Value::Object(_)))
 }
 
+/// An exact approval cannot authorize a different URL after normalization or
+/// ambiguous JSON object keys. Direct writers also use this structural fence.
+pub(crate) fn valid_projection(request: &Request) -> bool {
+    let path = &request.path;
+    if !matches!(request.method.as_str(), "GET" | "POST") || !path.is_ascii()
+        || !path.starts_with('/') || path.starts_with("//") || path.contains(['?', '#', '\\'])
+        || path.chars().any(|c| c.is_whitespace() || c.is_control())
+    {
+        return false;
+    }
+    let bytes = path.as_bytes();
+    let mut index = 0;
+    let mut decoded_path = Vec::with_capacity(bytes.len());
+    while index < bytes.len() {
+        if bytes[index] == b'%' {
+            let Some(hex) = path.get(index + 1..index + 3) else { return false; };
+            if !hex.bytes().all(|byte| byte.is_ascii_hexdigit()) { return false; }
+            let Ok(decoded) = u8::from_str_radix(hex, 16) else { return false; };
+            if matches!(decoded, 0..=31 | 127 | b'/' | b'\\' | b'%') { return false; }
+            decoded_path.push(decoded);
+            index += 3;
+        } else {
+            decoded_path.push(bytes[index]);
+            index += 1;
+        }
+    }
+    if std::str::from_utf8(&decoded_path).is_err() { return false; }
+    let Ok(parsed) = url::Url::parse(&format!("https://projection.invalid{path}")) else { return false; };
+    if parsed.path() != path || parsed.host_str() != Some("projection.invalid")
+        || parsed.query().is_some() || parsed.fragment().is_some()
+    {
+        return false;
+    }
+    let mut query_names = std::collections::HashSet::new();
+    if !request.query.iter().all(|(name, _)| query_names.insert(name)) { return false; }
+    request.body.as_ref().is_none_or(|body| unambiguous_json(body)
+        && noesis_brain::json::dumps_compact(body).is_some())
+}
+
+fn unambiguous_json(value: &noesis_brain::json::Value) -> bool {
+    use noesis_brain::json::Value;
+    match value {
+        Value::Object(fields) => {
+            let mut keys = std::collections::HashSet::new();
+            fields.iter().all(|(key, value)| keys.insert(key) && unambiguous_json(value))
+        }
+        Value::List(items) => items.iter().all(unambiguous_json),
+        _ => true,
+    }
+}
+
 /// P-GOALBOUND-01. Only the named workflow and exact catalog route can issue a capability.
 /// The approved body and route must be derived by the caller from authoritative job state.
 pub(crate) struct IndependentPermit {
@@ -81,7 +132,8 @@ pub(crate) struct IndependentPermit {
 
 impl IndependentPermit {
     pub(crate) fn issue(workflow: Workflow, operation: &str, target: Option<&str>, approved: Request) -> Option<Self> {
-        if owner(operation) != Some(workflow) || !exact_route(operation, target, &approved) {
+        if owner(operation) != Some(workflow) || !exact_route(operation, target, &approved)
+            || !valid_projection(&approved) {
             return None;
         }
         Some(Self { approved })
@@ -102,7 +154,7 @@ impl IndependentPermit {
 /// P-GOALBOUND-02. Compare the entire projection, including method, encoded path,
 /// query pairs, nested values, dynamic keys and all protocol metadata.
 pub(crate) fn same_projection(approved: &Request, candidate: &Request) -> bool {
-    approved == candidate
+    approved == candidate && valid_projection(candidate)
         && match (&approved.body, &candidate.body) {
             (None, None) => true,
             (Some(left), Some(right)) => noesis_brain::json::dumps_compact(left)

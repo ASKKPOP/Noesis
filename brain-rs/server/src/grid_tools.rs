@@ -268,7 +268,8 @@ impl PlannerGrant {
             && approved.method == "GET" && approved.body.is_none();
         let action = crate::stage0_policy::classify_catalog_action(&identity)
             == crate::stage0_policy::CatalogDisposition::AllowedCandidate;
-        (read || action).then_some(Self { tool, approved })
+        ((read || action) && crate::stage0_dispatch::valid_projection(&approved))
+            .then_some(Self { tool, approved })
     }
 }
 

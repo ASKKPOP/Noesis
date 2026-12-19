@@ -250,3 +250,45 @@ async fn approved_request_cannot_follow_a_redirect_to_another_destination() {
     assert_eq!(hits.load(Ordering::SeqCst), 0);
     server.abort();
 }
+
+#[test]
+fn approved_projections_cannot_normalize_to_another_route_or_ambiguous_body() {
+    let fixture = fixture();
+    let tool = fixture["tools"].as_array().unwrap().iter()
+        .find(|tool| tool["name"] == "grid_region").unwrap();
+    for segment in [".", "..", "%2e%2e", "%2Fother", "%5Cother", "%252e", "%00", "%FF", "%+1"] {
+        let request = Request {
+            method: "GET".into(), path: format!("/api/v1/grid/regions/{segment}"),
+            query: vec![], body: None,
+        };
+        assert!(!valid_projection(&request), "{segment}");
+        assert!(PlannerGrant::from_approved(fields(tool), request).is_none());
+    }
+    let seed = std::env::var("PBT_SEED").ok().and_then(|s| s.parse::<u64>().ok()).unwrap_or(173);
+    let cases = std::env::var("PBT_RUNS").ok().and_then(|s| s.parse::<u32>().ok()).unwrap_or(1000);
+    println!("P-GOALBOUND-03 seed={seed} cases={cases}");
+    let mut seed_bytes = [0_u8; 32];
+    seed_bytes[..8].copy_from_slice(&seed.to_le_bytes());
+    let mut runner = TestRunner::new_with_rng(Config { cases, failure_persistence: None, ..Config::default() },
+        TestRng::from_seed(RngAlgorithm::ChaCha, &seed_bytes));
+    runner.run(&("[a-zA-Z0-9]{1,20}", ".{0,40}", 0..3_u8),
+        |(field, text, mutation)| {
+            let mut request = Request {
+                method: "POST".into(), path: "/api/v1/works/card-1/build".into(), query: vec![],
+                body: Some(BrainValue::Object(vec![("payload".into(), BrainValue::Object(vec![
+                    (field.clone(), BrainValue::Str(text.clone())),
+                ]))])),
+            };
+            match mutation {
+                0 => {}
+                1 => request.body = Some(BrainValue::Object(vec![("payload".into(),
+                    BrainValue::Object(vec![(field.clone(), BrainValue::Str(text.clone())),
+                        (field, BrainValue::Str("different".into()))]))])),
+                2 => request.query = vec![("key".into(), text), ("key".into(), "different".into())],
+                _ => unreachable!(),
+            }
+            prop_assert_eq!(valid_projection(&request), mutation == 0);
+            prop_assert_eq!(same_projection(&request, &request), mutation == 0);
+            Ok(())
+        }).unwrap();
+}

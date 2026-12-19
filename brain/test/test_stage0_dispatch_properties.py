@@ -274,3 +274,25 @@ def test_reveal_reloads_durable_reservation_after_transport_acquisition(tmp_path
     assert not run(wire.reveal_ballot(state, reservation, lambda: True))
     assert calls == []
     assert GovernanceState(path).recall("p").choice == "no"
+
+
+@seed(SEED)
+@CONFIG
+@given(st.text(alphabet="abcABC012", min_size=1, max_size=20), st.text(max_size=40), st.integers(0, 2))
+def test_approved_projection_cannot_contain_ambiguous_keys_or_query(field, text, mutation):
+    """P-GOALBOUND-03: a trusted approval still requires an unambiguous HTTP projection."""
+    approved = Request.from_relay(("POST", "/api/v1/works/card-1/build", [], {"payload": {field: text}}))
+    if mutation == 1:
+        duplicate = '{"payload":{' + json.dumps(field) + ':' + json.dumps(text) + ',' + json.dumps(field) + ':"different"}}'
+        approved = replace(approved, body_json=duplicate)
+    elif mutation == 2:
+        approved = replace(approved, query=(("key", text), ("key", "different")))
+    assert approved.valid() == (mutation == 0)
+
+
+def test_approved_projection_cannot_normalize_to_another_route():
+    tool = TOOL["grid_region"]
+    for segment in (".", "..", "%2e%2e", "%2Fother", "%5Cother", "%252e", "%00", "%FF", "%+1"):
+        request = Request.from_relay(("GET", f"/api/v1/grid/regions/{segment}", [], None))
+        assert not request.valid()
+        assert PlannerGrant.from_approved(tool, request) is None

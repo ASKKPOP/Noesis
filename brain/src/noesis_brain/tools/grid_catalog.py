@@ -211,7 +211,7 @@ class PlannerGrant:
     """A trusted planner's approved complete request; never constructed from model text."""
 
     def __init__(self, tool: dict[str, Any], approved: Request) -> None:
-        if not reviewed_tool(tool) or (tool.get("kind") == "read" and (approved.method != "GET" or approved.body() is not None)):
+        if not approved.valid() or not reviewed_tool(tool) or (tool.get("kind") == "read" and (approved.method != "GET" or approved.body() is not None)):
             raise ValueError("Goal planner request refused")
         self._tool_json = _canonical(tool)
         self._approved = approved

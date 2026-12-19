@@ -6,12 +6,13 @@ relay. Independent workflows must establish provenance before issuing a one-use 
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from functools import lru_cache
 from importlib.resources import files
 from typing import Any, TypeVar
-from urllib.parse import quote
+from urllib.parse import quote, unquote
 
 
 @lru_cache(maxsize=2)
@@ -38,6 +39,25 @@ class Request:
 
     def body(self) -> Any:
         return json.loads(self.body_json)
+
+    def valid(self) -> bool:
+        path = self.path
+        if (self.method not in ("GET", "POST") or not path.isascii()
+            or not path.startswith("/") or path.startswith("//") or any(c in path for c in "?#\\")
+            or any(c.isspace() or ord(c) < 32 or ord(c) == 127 for c in path)
+            or re.search(r"%(?![0-9a-fA-F]{2})", path)
+            or len({key for key, _ in self.query}) != len(self.query)):
+            return False
+        try:
+            for segment in path.split("/"):
+                decoded = unquote(segment, errors="strict")
+                if (decoded in (".", "..") or any(c in decoded for c in "/\\%")
+                    or any(ord(c) < 32 or ord(c) == 127 for c in decoded)):
+                    return False
+            # The canonical body representation rejects duplicate or ambiguous keys.
+            return _canonical(self.body()) == self.body_json
+        except (TypeError, ValueError, UnicodeError):
+            return False
 
 
 def reviewed_tool(tool: dict[str, Any]) -> bool:
@@ -107,7 +127,7 @@ def _exact_route(operation: str, target: str | None, request: Request) -> bool:
             return False
         segments[parameters[0]] = encoded
     return (request.method == method and request.path == "/".join(segments) and not request.query
-            and isinstance(request.body(), dict))
+            and request.valid() and isinstance(request.body(), dict))
 
 
 T = TypeVar("T")
