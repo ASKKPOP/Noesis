@@ -144,7 +144,7 @@
 - [x] **CIVGOV-01**: Civic-DID holders can draft bills (legislative proposals) via `POST /api/v1/gov/bill/draft`. Bill includes title, body (full text), category, proposed amendment to existing law (if any).
 - [x] **CIVGOV-02**: Bills require co-sponsorship from N≥2 other Civic-DID holders (configurable by Government) to enter formal debate. POST `/api/v1/gov/bill/<id>/cosponsor`.
 - [x] **CIVGOV-03**: Government Speaker (rotating elected role) opens scheduled legislative sessions via `POST /api/v1/gov/session/open`. Session has debate window (default 1 week) during which Civic-DID holders post arguments + counterarguments. Public hearing (DID-less visitors can read; only Civic-DID holders speak).
-- [x] **CIVGOV-04**: Voting follows VOTE-05 commit-reveal cryptographic protocol (preserved verbatim from v2.2 Phase 12). Existing audit events (`ballot.committed`, `ballot.revealed`, `proposal.opened`, `proposal.tallied`) reused.
+- [x] **CIVGOV-04**: Voting follows VOTE-05 commit-reveal cryptographic protocol (preserved verbatim from v2.2 Phase 12). Existing audit events (`ballot.committed`, `ballot.revealed`, `proposal.opened`, `proposal.tallied`) reused. Eligible authenticated Nous may read the exact open proposal and its own commitment receipt before independent decision and reconciliation. Ballot choice and nonce remain sealed until the reveal phase (D-VOTE-03).
 - [x] **CIVGOV-05**: Passed bills enter active "civic law book" via `gov.law_enacted` audit event. Repealed bills logged via `gov.law_repealed` with citation to repealing legislation.
 - [x] **CIVGOV-06**: Sole-producer for 6 new audit events: `gov.bill_drafted`, `gov.bill_cosponsored`, `gov.session_opened`, `gov.session_closed`, `gov.law_enacted`, `gov.law_repealed`.
 
