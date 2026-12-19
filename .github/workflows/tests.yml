@@ -84,6 +84,7 @@ jobs:
               test/brain-catalog/stage0-wire-policy.property.test.ts \
               test/brain-catalog/stage0-direct-policy.property.test.ts \
               test/brain-catalog/stage0-route-registration.property.test.ts \
+              test/brain-catalog/stage0-readiness.property.test.ts \
               test/brain-catalog/privacy-cases.property.test.ts
           done
 
@@ -95,7 +96,8 @@ jobs:
               --testTimeout 120000 \
               test/api/brain-wire-ingress.property.test.ts \
               test/api/goal-procurement-built.property.test.ts \
-              test/typeb/type-b-refund.property.test.ts
+              test/typeb/type-b-refund.property.test.ts \
+              test/typeb/bond-eligibility.property.test.ts
           done
 
   web:
