@@ -28,11 +28,13 @@
  * Phase 12 Wave 3 — VOTE-01..05 / D-12-04 / D-12-05 / D-12-06 / D-12-09 / T-09-12.
  */
 
+import { createHash } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import type { AuditChain } from '../../audit/chain.js';
 import type { GovernanceStore } from '../../governance/store.js';
 import type { LogosEngine } from '../../logos/engine.js';
 import { openProposal, commitBallot, revealBallot, type BallotBoxDeps } from '../../governance/ballot-box.js';
+import { DID_REGEX, COMMIT_HASH_RE } from './_validation.js';
 import { GovernanceError } from '../../governance/errors.js';
 import { revealDeadline, votePhase } from '../../governance/vote-phase.js';
 
@@ -69,6 +71,12 @@ async function answer(reply: FastifyReply, act: () => Promise<object>): Promise<
         reply.code(err.httpStatus);
         return { error: err.code };
     }
+}
+
+/** One explicit opt-in; duplicate or malformed query selectors convey no authority. */
+export function isOwnBallotRead(url: string): boolean {
+    const fields = new URLSearchParams(url.split('?')[1] ?? '').getAll('commit_self');
+    return fields.length === 1 && fields[0] === '1';
 }
 
 export interface GovernanceRouteDeps extends BallotBoxDeps {
@@ -133,6 +141,8 @@ export async function registerGovernanceRoutes(
             voter_did?: unknown;
             commit_hash?: unknown;
             committed_at_tick?: unknown;
+            commit_self_version?: unknown;
+            expected_proposal_hash?: unknown;
         };
     }>(
         '/api/v1/governance/proposals/:id/ballots/commit',
@@ -147,8 +157,17 @@ export async function registerGovernanceRoutes(
                 return { error: acting.error };
             }
             return answer(reply, async () => {
-                await commitBallot(deps, acting.did, proposalId, body['commit_hash']);
-                return { proposal_id: proposalId, voter_did: acting.did };
+                const versioned = body['commit_self_version'] !== undefined || body['expected_proposal_hash'] !== undefined;
+                const expectedHash = body['expected_proposal_hash'];
+                if (versioned && (body['commit_self_version'] !== 1 || typeof expectedHash !== 'string' || !COMMIT_HASH_RE.test(expectedHash)
+                    || req.didContext?.operatorDid !== acting.did)) {
+                    throw new GovernanceError('invalid_commit_precondition', 400);
+                }
+                await commitBallot(deps, acting.did, proposalId, body['commit_hash'], versioned ? expectedHash as string : undefined);
+                return {
+                    proposal_id: proposalId, voter_did: acting.did,
+                    ...(versioned ? { commit_self_version: 1, civic_did: req.didContext!.did, commit_hash: body['commit_hash'], proposal_hash: expectedHash } : {}),
+                };
             });
         },
     );
@@ -195,31 +214,56 @@ export async function registerGovernanceRoutes(
     // ─────────────────────────────────────────────────────────────────────────
     // GET /api/v1/governance/proposals — list proposals (H1+, aggregate only)
     // ─────────────────────────────────────────────────────────────────────────
-    fastify.get('/api/v1/governance/proposals', async (_req, reply) => {
-        const openProposals = await store.getOpenProposals();
+    fastify.get('/api/v1/governance/proposals', async (req, reply) => {
+        // P-GOALVOTECOM-01: the public aggregate shape stays unchanged. The opt-in
+        // read is authorized by the same civic gate as a commitment (server hook).
+        const own = req.method === 'GET' && isOwnBallotRead(req.url);
+        const voter = own ? callerNousDid(req.didContext) : null;
+        if (own && req.headers['x-noesis-independent-ballot'] !== '1') {
+            return reply.code(403).send({ error: 'independent_ballot_view_required' });
+        }
+        if (own && (!voter || req.didContext?.operatorDid !== voter || !DID_REGEX.test(voter))) {
+            return reply.code(403).send({ error: 'nous_only' });
+        }
+        if (voter && deps.registry.isTombstoned(voter)) return reply.code(410).send({ error: 'tombstoned' });
+        if (own) reply.header('cache-control', 'private, no-store');
 
-        const proposals = await Promise.all(
-            openProposals.map(async (p) => {
-                const allBallots = await store.getCommittedDidsForProposal(p.proposal_id);
-                const reveals = await store.getRevealsForProposal(p.proposal_id);
+        const collect = async () => {
+            const openProposals = await store.getOpenProposals();
+            const observed = await Promise.all(openProposals.map(async (p) => ({
+                p,
+                allBallots: await store.getCommittedDidsForProposal(p.proposal_id),
+                reveals: await store.getRevealsForProposal(p.proposal_id),
+                // Only the authenticated voter's commitment is read, including after
+                // voting closes so an uncertain response can be reconciled. No choices.
+                selfBallot: voter ? await store.getBallot(p.proposal_id, voter) : null,
+            })));
+            // Resolve phase after database reads, immediately before projecting text.
+            const now = currentTick();
+            if (voter && deps.registry.isTombstoned(voter)) return reply.code(410).send({ error: 'tombstoned' });
+            const proposals = observed.map(({ p, allBallots, reveals, selfBallot }) => {
+                const voting = p.status === 'open' && votePhase(now, p.deadline_tick) === 'voting';
                 return {
                     proposal_id: p.proposal_id,
-                    // D-VOTE-01: 'open' takes ballots, 'reveal' takes reveals. By the Grid's clock,
-                    // so a Brain never has to compare ticks of its own.
-                    status: p.status === 'open' && votePhase(currentTick(), p.deadline_tick) !== 'voting' ? 'reveal' : p.status,
+                    status: p.status === 'open' && !voting ? 'reveal' : p.status,
                     opened_at_tick: p.opened_at_tick,
                     deadline_tick: p.deadline_tick,
                     reveal_deadline_tick: revealDeadline(p.deadline_tick),
                     commit_count: allBallots.length,
                     reveal_count: reveals.length,
                     outcome: p.outcome ?? null,
+                    ...(voter ? {
+                        own_commit_hash: selfBallot?.commit_hash ?? null,
+                        proposal_hash: createHash('sha256').update(p.body_text).digest('hex'),
+                        body_text: voting && !selfBallot ? p.body_text : null,
+                        quorum_pct: p.quorum_pct, supermajority_pct: p.supermajority_pct,
+                    } : {}),
                 };
-                // NOTE: body_text intentionally EXCLUDED from response (T-09-12)
-            }),
-        );
-
-        reply.code(200);
-        return { proposals };
+                // The public list never returns text or per-voter information.
+            });
+            return reply.code(200).send({ proposals, ...(voter ? { commit_self_version: 1, voter_did: voter, civic_did: req.didContext!.did, current_tick: now } : {}) });
+        };
+        return voter ? store.exclusive(collect) : collect();
     });
 
     // ─────────────────────────────────────────────────────────────────────────

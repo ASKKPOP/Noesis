@@ -290,6 +290,7 @@ import Verification.GoalWorkPrivacy
 import Verification.GoalBallotAck
 import Verification.GoalWireIngress
 import Verification.GoalObligationSelect
+import Verification.GoalBallotCommit
 import Verification.GoalObligationPay
 import Verification.GoalDirectRoutes
 

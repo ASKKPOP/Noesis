@@ -10,6 +10,7 @@
  * Each operation runs inside the store's `exclusive`, so no other commit, reveal or tally runs
  * between its reads and its write, and the clock is read after the wait (P-VOTEKEEP-03).
  */
+import { createHash } from 'node:crypto';
 import type { AuditChain } from '../audit/chain.js';
 import {
     COMMIT_HASH_RE, DID_REGEX, NONCE_RE, validatePctRange, validateProposerDid,
@@ -93,14 +94,20 @@ export async function commitBallot(
     nousDid: string,
     proposalId: string,
     commitHash: unknown,
+    expectedProposalHash?: string,
 ): Promise<void> {
     checkVoter(deps, nousDid);
     if (typeof commitHash !== 'string' || !COMMIT_HASH_RE.test(commitHash)) refuse('invalid_commit_hash');
     await deps.store.exclusive(async () => {
-        const now = deps.currentTick();
+        const started = deps.currentTick();
         const proposal = await deps.store.getProposal(proposalId);
+        if (expectedProposalHash !== undefined) checkVoter(deps, nousDid);
+        const now = expectedProposalHash === undefined ? started : deps.currentTick();
         if (!proposal) refuse('proposal_not_found', 404);
         if (proposal.status !== 'open') refuse('proposal_tallied', 422);
+        if (expectedProposalHash !== undefined && createHash('sha256').update(proposal.body_text).digest('hex') !== expectedProposalHash) {
+            refuse('proposal_changed', 409);
+        }
         if (votePhase(now, proposal.deadline_tick) !== 'voting') refuse('deadline_passed', 422);
         await appendBallotCommitted(deps.audit, {
             proposal_id: proposalId,

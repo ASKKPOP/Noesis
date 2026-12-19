@@ -121,6 +121,9 @@ pub fn relay_request(tool: &Object, input: &Value, tick: i64) -> Result<Request,
         return Ok(Request { method, path, query: Vec::new(), body: Some(body) });
     }
     if method == "GET" {
+        if path == "/api/v1/governance/proposals" && rest.iter().any(|(key, _)| key == "commit_self") {
+            return Err("independent ballot view is not a catalog tool input".into());
+        }
         let mut pairs: Vec<(String, String)> =
             rest.iter().filter(|(_, v)| !matches!(v, Value::Null)).map(|(k, v)| (k.clone(), query_value(v))).collect();
         pairs.sort_by(|a, b| a.0.cmp(&b.0));

@@ -103,6 +103,8 @@ def relay_request(tool: dict[str, Any], tool_input: Any, tick: int) -> tuple[str
         }
         return method, path, [], {"tick": max(int(tick), 0), "actions": [action]}
     if method == "GET":
+        if path == "/api/v1/governance/proposals" and "commit_self" in rest:
+            raise ValueError("independent ballot view is not a catalog tool input")
         query = [(k, _query_value(v)) for k, v in sorted(rest.items()) if v is not None]
         return method, path, query, None
     return method, path, [], rest

@@ -99,6 +99,7 @@ import { registerCivicInboxRoutes } from './routes/civic-inbox.js';
 import { registerCivicMessageRoute } from './routes/civic-message.js';
 import { registerCivicDueRoutes } from './routes/civic-dues.js';
 import { civicDutyDenies } from './civic-duty-gate.js';
+import { isOwnBallotRead } from './governance/routes.js';
 import { registerCivicEconomyRoutes } from './routes/civic-economy.js';
 import { registerIpRightsRoutes } from './routes/ip-rights.js';
 import { registerBrainCatalogRoute } from './routes/brain-catalog.js';
@@ -627,7 +628,13 @@ export function buildServerWithHub(
         if (req.method === 'OPTIONS') return;
 
         const routePath = (req as { routeOptions?: { url?: string } }).routeOptions?.url ?? req.url.split('?')[0];
-        const policy = lookupPolicy(req.method, routePath);
+        // The opt-in self proposal/commit view is a civic eligibility read. Reuse
+        // the commit's authentication, frozen-DID and civic duty gates.
+        const ownBallotRead = req.method === 'GET' && routePath === '/api/v1/governance/proposals' && isOwnBallotRead(req.url);
+        if (ownBallotRead && (!services.brainTokenStore || !services.civicDidStore)) {
+            return reply.code(503).send({ error: 'civic_identity_unavailable' });
+        }
+        const policy = ownBallotRead ? 'civic_did_required' : lookupPolicy(req.method, routePath);
         if (policy === 'public') {
             // Public routes: still resolve context for downstream handlers that conditionally redact.
             const ctx = await tryDid(req, {
@@ -755,7 +762,8 @@ export function buildServerWithHub(
         if (!ctx) return;
         req.didContext = ctx;
         // D-MONEY-10: a Nous that has not met its civic duty is denied every activity.
-        if (await civicDutyDenies(services.pool, services.gridName, req.method, routePath, ctx)) {
+        if (await civicDutyDenies(services.pool, services.gridName, ownBallotRead ? 'POST' : req.method,
+            ownBallotRead ? '/api/v1/governance/proposals/:id/ballots/commit' : routePath, ctx)) {
             return reply.code(403).send({ error: 'civic_duty_unmet' });
         }
     });

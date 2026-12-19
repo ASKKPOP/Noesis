@@ -11,6 +11,7 @@
 
 pub mod activity;
 mod assets;
+mod ballot_commit;
 mod ip_rights;
 pub mod autonomy;
 mod autonomy_peer;

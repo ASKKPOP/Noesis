@@ -28,6 +28,12 @@ pub struct Ballot {
     pub nonce: String,
 }
 
+/// The Grid accepts exactly these choices and 16-byte lowercase hexadecimal nonces.
+fn valid_ballot(ballot: &Ballot) -> bool {
+    matches!(ballot.choice.as_str(), "yes" | "no" | "abstain") && ballot.nonce.len() == 32
+        && ballot.nonce.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+}
+
 /// `GovernanceState`: proposal id to ballot, in the order they were first saved.
 #[derive(Debug, Default)]
 pub struct Ballots {
@@ -61,6 +67,52 @@ impl Ballots {
         self.save();
     }
 
+    /// Legacy autonomous social work must never replace a saved commitment. Its
+    /// in-memory-only mode retains the existing behavior for legacy test fixtures.
+    pub(crate) fn remember_new_legacy(&mut self, proposal_id: &str, ballot: Ballot) -> bool {
+        if !valid_ballot(&ballot) || self.in_flight.contains_key(proposal_id) || self.held.iter().any(|(id, _)| id == proposal_id)
+            || self.path.as_ref().is_some_and(|path| strict_ballots(path).ok().as_ref() != Some(&self.held)) {
+            return false;
+        }
+        self.remember(proposal_id, ballot);
+        true
+    }
+
+    /// P-GOALVOTECOM-02: reserve only a new durable, exact ballot. Fail closed on
+    /// a corrupted/changed file, no local data directory, or an overlapping operation.
+    pub(crate) fn reserve_commit(&mut self, proposal_id: &str, ballot: Ballot) -> Option<CommitReservation> {
+        let path = self.path.as_ref()?;
+        if !valid_ballot(&ballot) || encode_reveal_proposal(proposal_id).is_none() || self.in_flight.contains_key(proposal_id) || self.held.iter().any(|(id, _)| id == proposal_id)
+            || strict_ballots(path).ok()? != self.held {
+            return None;
+        }
+        let mut updated = self.held.clone();
+        updated.push((proposal_id.to_owned(), ballot.clone()));
+        let text = ballots_text(&updated);
+        if replace_durable(path, &text, &ballot.nonce).is_err() {
+            // A rename may have landed before directory sync failed. Hold the exact
+            // disk record without sending, so another writer cannot replace it.
+            if strict_ballots(path).ok().as_ref() == Some(&updated) { self.held = updated; }
+            return None;
+        }
+        self.held = updated;
+        let token = Arc::new(());
+        self.in_flight.insert(proposal_id.to_owned(), token.clone());
+        Some(CommitReservation { proposal_id: proposal_id.to_owned(), ballot, token })
+    }
+
+    pub(crate) fn current_commit(&self, reservation: &CommitReservation) -> bool {
+        self.in_flight.get(&reservation.proposal_id).is_some_and(|token| Arc::ptr_eq(token, &reservation.token))
+            && self.matches_held(&reservation.proposal_id, &reservation.ballot)
+            && self.path.as_ref().and_then(|path| strict_ballots(path).ok()).as_ref() == Some(&self.held)
+    }
+
+    pub(crate) fn release_commit(&mut self, reservation: &CommitReservation) {
+        if self.in_flight.get(&reservation.proposal_id).is_some_and(|token| Arc::ptr_eq(token, &reservation.token)) {
+            self.in_flight.remove(&reservation.proposal_id);
+        }
+    }
+
     /// Remove the ballot on a proposal; an unknown one is nothing to do.
     fn forget(&mut self, proposal_id: &str) {
         let before = self.held.len();
@@ -78,7 +130,7 @@ impl Ballots {
     // the Ballots lock. The Grid still verifies the actual proposal phase and commitment.
     fn reserve_reveal(&mut self, proposal_id: &str, ballot: &Ballot, phase: Option<&Value>) -> Option<RevealReservation> {
         let encoded_proposal = encode_reveal_proposal(proposal_id)?;
-        if !matches!(phase, Some(Value::Str(s)) if s == "reveal")
+        if !valid_ballot(ballot) || !matches!(phase, Some(Value::Str(s)) if s == "reveal")
             || self.in_flight.contains_key(proposal_id)
             || !self.matches_held(proposal_id, ballot)
         {
@@ -123,18 +175,64 @@ impl Ballots {
     /// Replace the file in one step. A failed write keeps the ballots in memory.
     fn save(&self) {
         let Some(path) = &self.path else { return };
-        let entries: Object = self
-            .held
-            .iter()
-            .map(|(id, b)| {
-                let fields = vec![("choice".to_string(), Value::Str(b.choice.clone())), ("nonce".to_string(), Value::Str(b.nonce.clone()))];
-                (id.clone(), Value::Object(fields))
-            })
-            .collect();
-        if let Err(e) = replace(path, &json::dumps_python(&Value::Object(entries))) {
+        if let Err(e) = replace(path, &ballots_text(&self.held)) {
             eprintln!("[Brain] ballots not saved (kept until restart): {e}");
         }
     }
+}
+
+/// Local commitment reservation, shared with reveal's in-flight guard.
+pub(crate) struct CommitReservation {
+    proposal_id: String,
+    ballot: Ballot,
+    token: Arc<()>,
+}
+
+fn ballots_text(held: &[(String, Ballot)]) -> String {
+    let entries: Object = held.iter().map(|(id, b)| {
+        let fields = vec![("choice".to_string(), Value::Str(b.choice.clone())), ("nonce".to_string(), Value::Str(b.nonce.clone()))];
+        (id.clone(), Value::Object(fields))
+    }).collect();
+    json::dumps_python(&Value::Object(entries))
+}
+
+/// Distinguish a missing file from corrupt, duplicate or unreadable ballot data.
+fn strict_ballots(path: &Path) -> std::io::Result<Vec<(String, Ballot)>> {
+    use std::io::{Error, ErrorKind};
+    let invalid = || Error::new(ErrorKind::InvalidData, "malformed ballots file");
+    let text = match std::fs::read_to_string(path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(e) => return Err(e),
+    };
+    let Some(Value::Object(entries)) = json::parse(&text) else { return Err(invalid()); };
+    let mut held = Vec::new();
+    for (id, row) in entries {
+        let Value::Object(fields) = row else { return Err(invalid()); };
+        let (Some(Value::Str(choice)), Some(Value::Str(nonce))) = (get(&fields, "choice"), get(&fields, "nonce")) else { return Err(invalid()); };
+        if fields.len() != 2 || !matches!(choice.as_str(), "yes" | "no" | "abstain")
+            || held.iter().any(|(known, _)| known == &id) {
+            return Err(invalid());
+        }
+        held.push((id, Ballot { choice: choice.clone(), nonce: nonce.clone() }));
+    }
+    Ok(held)
+}
+
+fn replace_durable(path: &Path, text: &str, nonce: &str) -> std::io::Result<()> {
+    let parent = path.parent().ok_or_else(|| std::io::Error::other("ballots path has no parent"))?;
+    std::fs::create_dir_all(parent)?;
+    let scratch = parent.join(format!(".ballots-commit-{nonce}.tmp"));
+    let mut out = std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&scratch)?;
+    let result = (|| {
+        out.write_all(text.as_bytes())?;
+        out.sync_all()?;
+        drop(out);
+        std::fs::rename(&scratch, path)?;
+        std::fs::File::open(parent)?.sync_all()
+    })();
+    if result.is_err() { let _ = std::fs::remove_file(scratch); }
+    result
 }
 
 /// The private receipt for the one ballot authorized by the trusted reveal cycle.
@@ -304,7 +402,7 @@ impl GridLink {
         )?;
         let current = || {
             let ballots = job.brain.lock_ballots();
-            ballots.owns_reservation(&job.reservation)
+            valid_ballot(ballot) && ballots.owns_reservation(&job.reservation)
                 && ballots.matches_held(&job.reservation.proposal_id, ballot)
         };
         let caller = self.restricted_caller()?;
