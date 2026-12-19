@@ -321,15 +321,18 @@ pub async fn record_card_receipt(
         ("where".into(), Value::Str(WHERE.into())),
         ("changed".into(), Value::Str(CHANGED.into())),
     ]);
-    let Ok((200, raw)) = caller
-        .call(Request {
-            method: "POST".into(),
-            path: format!("{path}/deploy"),
-            query: vec![],
-            body: Some(payload),
-        })
-        .await
-    else {
+    let request = Request {
+        method: "POST".into(),
+        path: format!("{path}/deploy"),
+        query: vec![],
+        body: Some(payload),
+    };
+    let Some(permit) = crate::stage0_dispatch::IndependentPermit::issue(
+        crate::stage0_dispatch::Workflow::Work, "work_deploy", Some(id), request.clone(),
+    ) else {
+        return Refused;
+    };
+    let Ok((200, raw)) = permit.send(&caller, request, current).await else {
         return Unacknowledged;
     };
     let Ok(receipt) = serde_json::from_str::<Receipt>(&raw) else {

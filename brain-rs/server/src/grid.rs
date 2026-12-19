@@ -420,6 +420,16 @@ impl GridLink {
         HttpGrid { activity: self.activity.clone(), base_url: self.base_url.clone(), tokens: self.tokens.clone(), client: self.client.clone() }
     }
 
+    /// Authorized projections must reach the joined Grid at the exact approved destination.
+    pub(crate) fn restricted_caller(&self) -> Option<HttpGrid> {
+        Some(HttpGrid {
+            activity: self.activity.clone(),
+            base_url: self.base_url.clone(),
+            tokens: self.tokens.clone(),
+            client: crate::tls::client_builder().redirect(reqwest::redirect::Policy::none()).build().ok()?,
+        })
+    }
+
     /// `GridTools.refresh`: the catalog, read again when never read or older than the TTL; a read
     /// that fails keeps the old one (none before the first success).
     pub async fn catalog(&self) -> Option<noesis_brain::json::Value> {

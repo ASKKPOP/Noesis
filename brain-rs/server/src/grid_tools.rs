@@ -253,3 +253,77 @@ impl ToolSet for GridTools {
         })
     }
 }
+
+/// A host-approved, exact goal-planner projection. Only the trusted planner constructs
+/// these from authorized Grid records. The model receives only the ToolSet interface.
+pub struct PlannerGrant {
+    tool: Object,
+    approved: Request,
+}
+
+impl PlannerGrant {
+    pub fn from_approved(tool: Object, approved: Request) -> Option<Self> {
+        let identity = serde_json::from_str(&canonical(&Value::Object(tool.clone()))).ok()?;
+        let read = crate::stage0_policy::reviewed_read(&identity)
+            && approved.method == "GET" && approved.body.is_none();
+        let action = crate::stage0_policy::classify_catalog_action(&identity)
+            == crate::stage0_policy::CatalogDisposition::AllowedCandidate;
+        (read || action).then_some(Self { tool, approved })
+    }
+}
+
+/// The restricted goal-planner relay. No generic HTTP tool, independent workflow token,
+/// origin label or implicit permission is accepted. Each approved projection can be used
+/// once. Existing interactive/legacy callers use GridTools until the paired Stage 0 activation.
+pub struct GoalGridTools {
+    caller: Arc<dyn GridCaller>,
+    grants: Arc<std::sync::Mutex<Vec<PlannerGrant>>>,
+    current: Arc<dyn Fn() -> bool + Send + Sync>,
+    tick: Arc<dyn Fn() -> i64 + Send + Sync>,
+}
+
+impl GoalGridTools {
+    pub fn new(caller: Arc<dyn GridCaller>, grants: Vec<PlannerGrant>,
+        current: Arc<dyn Fn() -> bool + Send + Sync>, tick: Arc<dyn Fn() -> i64 + Send + Sync>) -> Self {
+        Self { caller, grants: Arc::new(std::sync::Mutex::new(grants)), current, tick }
+    }
+}
+
+impl ToolSet for GoalGridTools {
+    fn specs(&self) -> Vec<ToolSpec> {
+        if !(self.current)() { return Vec::new(); }
+        let Ok(grants) = self.grants.lock() else { return Vec::new(); };
+        grants.iter().map(|grant| ToolSpec {
+            name: str_field(&grant.tool, "name").unwrap_or("").to_owned(),
+            description: str_field(&grant.tool, "description").unwrap_or("").to_owned(),
+            input_schema: json::get(&grant.tool, "input_schema").cloned().unwrap_or(Value::Null),
+        }).collect()
+    }
+
+    fn execute(&self, name: String, input: Value) -> BoxFuture<Result<String, String>> {
+        let caller = self.caller.clone();
+        let grants = self.grants.clone();
+        let current = self.current.clone();
+        let tick = self.tick.clone();
+        Box::pin(async move {
+            let request = {
+                let mut list = grants.lock().map_err(|_| "Goal planner request refused")?;
+                let mut matches = list.iter().enumerate()
+                    .filter(|(_, grant)| str_field(&grant.tool, "name") == Some(name.as_str()));
+                let (index, grant) = matches.next().ok_or("Goal planner request refused")?;
+                if matches.next().is_some() || !current() { return Err("Goal planner request refused".into()); }
+                let request = relay_request(&grant.tool, &input, tick())
+                    .map_err(|_| "Goal planner request refused")?;
+                if !crate::stage0_dispatch::same_projection(&grant.approved, &request) {
+                    return Err("Goal planner request refused".into());
+                }
+                list.remove(index);
+                request
+            };
+            if !current() { return Err("Goal planner request refused".into()); }
+            let (status, text) = caller.call(request).await?;
+            let (answer, denied) = read_answer(status, &text, &Value::Object(Vec::new()));
+            if denied { Err(answer) } else { Ok(answer) }
+        })
+    }
+}

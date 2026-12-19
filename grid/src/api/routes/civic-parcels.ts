@@ -33,6 +33,7 @@
  */
 import type { FastifyInstance } from 'fastify';
 import { createHash } from 'node:crypto';
+import { exactPaymentAmount } from './obligation-payment.js';
 import type { GridServices } from '../server.js';
 import type { Parcel, Structure, StructureType, Visibility } from '../../civic/types.js';
 import { isValidFurniture, FURNITURE_CATALOG } from '../../civic/furniture.js';
@@ -1125,7 +1126,7 @@ export function registerCivicParcelRoutes(app: FastifyInstance, services: GridSe
     );
 
     // --- GET /api/v1/civic/ious (the caller's own outstanding debts and credits) ---
-    app.get('/api/v1/civic/ious', async (req, reply) => {
+    app.get<{ Querystring: { obligation_cas?: string } }>('/api/v1/civic/ious', async (req, reply) => {
         const guarded = requireCivicWriter(req, reply, services);
         if (!guarded) return reply;
         const me = guarded.buyerDid;
@@ -1137,17 +1138,25 @@ export function registerCivicParcelRoutes(app: FastifyInstance, services: GridSe
         return reply.code(200).send({
             i_owe: open.filter((e) => e.debtor_civic_did === me).map((e) => row(e, e.creditor_civic_did)),
             owed_to_me: open.filter((e) => e.creditor_civic_did === me).map((e) => row(e, e.debtor_civic_did)),
+            ...(req.query.obligation_cas === '1' ? { obligation_cas_version: 1, civic_did: me } : {}),
         });
     });
 
     // --- POST /api/v1/civic/ious/:id/pay (the debtor pays one debt, in full) ---
-    app.post<{ Params: { id: string } }>(
+    app.post<{ Params: { id: string }; Body: { obligation_cas_version?: unknown; expected_amount?: unknown; expected_civic_did?: unknown; expected_counterparty?: unknown } }>(
         '/api/v1/civic/ious/:id/pay',
         async (req, reply) => {
             const guarded = requireCivicWriter(req, reply, services);
             if (!guarded) return reply;
             const me = guarded.buyerDid;
             const iouId = req.params.id;
+            const body = req.body;
+            const conditional = body?.obligation_cas_version !== undefined || body?.expected_amount !== undefined
+                || body?.expected_civic_did !== undefined || body?.expected_counterparty !== undefined;
+            if (conditional && (body?.obligation_cas_version !== 1 || !exactPaymentAmount(body?.expected_amount)
+                || body?.expected_civic_did !== me || typeof body?.expected_counterparty !== 'string')) {
+                return reply.code(400).send({ error: 'invalid_payment_precondition' });
+            }
             if (!/^iou:\d{1,12}$/.test(iouId)) return reply.code(400).send({ error: 'invalid_iou_id' });
             return withLedger(async () => {
                 const entry = allIous().find((e) => e.iou_id === iouId);
@@ -1157,6 +1166,11 @@ export function registerCivicParcelRoutes(app: FastifyInstance, services: GridSe
                 }
                 if (entry.debtor_civic_did !== me) return reply.code(403).send({ error: 'not_debtor' });
                 if (entry.settled_tick !== null) return reply.code(409).send({ error: 'iou_already_settled' });
+                // P-GOALPAY-02: the DB transaction independently compares the same outstanding row.
+                if (conditional && (!Number.isSafeInteger(entry.amount_wei) || String(entry.amount_wei) !== body?.expected_amount
+                    || entry.creditor_civic_did !== body?.expected_counterparty)) {
+                    return reply.code(409).send({ error: 'iou_not_payable' });
+                }
                 const tick = currentTick(services);
                 try {
                     // Database first, in one transaction: the row is marked settled and the money
@@ -1174,7 +1188,7 @@ export function registerCivicParcelRoutes(app: FastifyInstance, services: GridSe
                     const paidTick = await guarded.store.iouPaidTick(iouId).catch(() => null);
                     if (paidTick !== null) {
                         settleIou(iouId, paidTick);
-                        if (msg.startsWith('iou_not_payable')) {
+                        if (conditional || msg.startsWith('iou_not_payable')) {
                             return reply.code(409).send({ error: 'iou_already_settled' });   // paid by an earlier request
                         }
                         req.log.warn({ iou_id: iouId, err: msg }, 'iou_payment_answer_lost');
@@ -1184,7 +1198,7 @@ export function registerCivicParcelRoutes(app: FastifyInstance, services: GridSe
                     throw err;
                 }
                 settleIou(iouId, tick);
-                return reply.code(200).send({ paid: true, iou_id: iouId, amount_wei: entry.amount_wei });
+                return reply.code(200).send({ paid: true, iou_id: iouId, amount_wei: entry.amount_wei, ...(conditional ? { obligation_cas_version: 1, civic_did: me, counterparty_civic_did: entry.creditor_civic_did } : {}) });
             });
         },
     );

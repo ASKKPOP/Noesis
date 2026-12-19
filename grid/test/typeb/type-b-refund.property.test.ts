@@ -82,22 +82,23 @@ function issuedBeta(bondAmount: number, filedTick: number): TypeBRow {
 }
 
 describe('Type-B Bond Refund & State Transition Properties', () => {
-    it('P-TYPEB-REFUND-01 & P-TYPEB-REFUND-02: concurrent refund/slash bursts conserve wei, enforce at-most-once & mutex, and reject non-sponsors', async () => {
+    it('P-GOALBOND-01 & P-GOALBOND-02: concurrent refund/slash bursts conserve wei, enforce at-most-once & mutex, and reject non-sponsors', async () => {
         await fc.assert(
             fc.asyncProperty(
                 fc.integer({ min: 1, max: 50_000 }),
                 fc.integer({ min: 0, max: 100_000 }),
                 fc.integer({ min: 0, max: 50_000 }),
                 fc.integer({ min: 0, max: 1000 }),
+                fc.constantFrom('met' as const, 'unmet' as const, 'unverified' as const),
                 fc.array(burstOpArb, { minLength: 1, maxLength: 10 }),
-                async (bond, initTreasury, initSponsorBal, filedTick, ops) => {
+                async (bond, initTreasury, initSponsorBal, filedTick, evidence, ops) => {
                     const db = makeTypeBRegistryPool({ yieldBetweenOps: true });
                     db.seedRow(issuedBeta(bond, filedTick));
                     db.seedTreasury(initTreasury, GRID);
                     db.seedAccount(SPONSOR, initSponsorBal, GRID);
                     db.seedAccount(OTHER_CIVIC, 0, GRID);
                     const audit = new AuditChain();
-                    const store = new TypeBRegistryStore(db.pool, audit);
+                    const store = new TypeBRegistryStore(db.pool, audit, async () => evidence);
 
                     const eligibleAt = filedTick + REFUND_ELIGIBLE_TICKS;
                     const outcomes = await Promise.all(ops.map(async (op) => {
@@ -113,14 +114,14 @@ describe('Type-B Bond Refund & State Transition Properties', () => {
                                 : op.kind === 'refund_other'
                                     ? { did: OTHER_CIVIC, tier: 'civic_member' }
                                     : { did: VISITOR_DID, tier: 'visitor' };
+                        const legacyCallerArgs = { meetsMinimums: op.meetsMinimums, settleTreasury: false };
                         const r = await store.refundBond({
+                            ...legacyCallerArgs,
                             gridName: GRID,
                             requestId: REQ_ID,
-                            meetsMinimums: op.meetsMinimums,
                             tick,
                             callerDid: caller.did,
                             callerTier: caller.tier,
-                            settleTreasury: true,
                         });
                         return { op, r };
                     }));
@@ -131,6 +132,8 @@ describe('Type-B Bond Refund & State Transition Properties', () => {
                         (o) => (o.op.kind === 'refund_other' || o.op.kind === 'refund_visitor') && o.r.ok,
                     );
 
+                    // P-GOALBOND-01: caller-provided legacy flags cannot establish civic eligibility.
+                    if (evidence !== 'met') expect(refundWins).toHaveLength(0);
                     // P-TYPEB-REFUND-02: non-sponsors never win
                     expect(nonSponsorWins).toHaveLength(0);
                     expect(db.balanceOf(OTHER_CIVIC, GRID)).toBe(0n);
@@ -155,6 +158,10 @@ describe('Type-B Bond Refund & State Transition Properties', () => {
                     }
 
                     if (refundWins.length === 1) {
+                        expect(evidence).toBe('met');
+                        expect(refundWins[0]!.op).toMatchObject({ tickDelta: expect.any(Number) });
+                        const winningOp = refundWins[0]!.op;
+                        expect(winningOp.tickDelta).toBeGreaterThanOrEqual(0);
                         expect(db.treasuryOf(GRID)).toBe(BigInt(initTreasury) - BigInt(bond));
                         expect(db.balanceOf(SPONSOR, GRID)).toBe(BigInt(initSponsorBal) + BigInt(bond));
                         expect(db.getRow(GRID, REQ_ID)?.bond_amount).toBe(0);
@@ -172,7 +179,7 @@ describe('Type-B Bond Refund & State Transition Properties', () => {
         );
     }, 30_000);
 
-    it('P-TYPEB-REFUND-01 & P-TYPEB-REFUND-02: HTTP route concurrent burst enforces sponsor AuthZ and prevents double refund', async () => {
+    it('P-GOALBOND-01: HTTP route concurrent burst rejects all legacy flags without verified evidence', async () => {
         type CallerKind = 'sponsor' | 'gov' | 'other' | 'visitor' | 'anon';
         const callerArb = fc.constantFrom<CallerKind>('sponsor', 'gov', 'other', 'visitor', 'anon');
 
@@ -180,7 +187,7 @@ describe('Type-B Bond Refund & State Transition Properties', () => {
             fc.asyncProperty(
                 fc.integer({ min: 1, max: 20_000 }),
                 fc.integer({ min: 0, max: 40_000 }),
-                fc.array(callerArb, { minLength: 1, maxLength: 6 }),
+                fc.array(fc.tuple(callerArb, fc.boolean()), { minLength: 1, maxLength: 6 }),
                 async (bond, initTreasury, callers) => {
                     const db = makeTypeBRegistryPool({ yieldBetweenOps: true });
                     db.seedRow(issuedBeta(bond, 0));
@@ -210,20 +217,22 @@ describe('Type-B Bond Refund & State Transition Properties', () => {
 
                     try {
                         const responses = await Promise.all(
-                            callers.map(async (caller) => {
+                            callers.map(async ([caller, meetsMinimums]) => {
                                 const res = await app.inject({
                                     method: 'POST',
                                     url: `/api/v1/registry/type-b/${REQ_ID}/bond-refund`,
                                     headers: { 'x-test-caller': caller },
-                                    payload: {},
+                                    payload: { meets_minimums: meetsMinimums },
                                 });
                                 return { caller, statusCode: res.statusCode };
                             }),
                         );
 
                         const okResponses = responses.filter((r) => r.statusCode === 201);
-                        expect(okResponses.length).toBeLessThanOrEqual(1);
+                        expect(okResponses).toHaveLength(0);
+                        expect(db.getRow(GRID, REQ_ID)?.bond_amount).toBe(bond);
                         for (const r of responses) {
+                            if (r.caller === 'sponsor' || r.caller === 'gov') expect(r.statusCode).toBe(409);
                             if (r.caller === 'anon') expect(r.statusCode).toBe(401);
                             if (r.caller === 'other' || r.caller === 'visitor') expect(r.statusCode).toBe(403);
                         }

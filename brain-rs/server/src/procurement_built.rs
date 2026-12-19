@@ -69,7 +69,10 @@ fn mine_status(body: &str, design: &AcceptedFirstDesign) -> Option<bool> {
 /// P-GOALBUILD-01/02. The existing authorized GridCaller performs both requests with the same
 /// Nous identity. An uncertain reply stays pending; a later exact read can establish it is built.
 /// This function neither obtains authorization nor exposes the operation as a model tool.
-pub async fn complete_first_design(caller: &dyn GridCaller, design: &AcceptedFirstDesign) -> BuildResult {
+pub async fn complete_first_design(
+    caller: &dyn GridCaller, design: &AcceptedFirstDesign, current: impl Fn() -> bool,
+) -> BuildResult {
+    if !current() { return BuildResult::Pending; }
     let read = Request { method: "GET".into(), path: MINE.into(), query: vec![("first_design_cas".into(), "1".into())], body: None };
     let Ok((200, body)) = caller.call(read).await else { return BuildResult::Pending };
     match mine_status(&body, design) {
@@ -86,7 +89,11 @@ pub async fn complete_first_design(caller: &dyn GridCaller, design: &AcceptedFir
             ("expected_returned_count".into(), Value::Int(0)),
         ])),
     };
-    let Ok((200, body)) = caller.call(write).await else { return BuildResult::Pending };
+    let Some(permit) = crate::stage0_dispatch::IndependentPermit::issue(
+        crate::stage0_dispatch::Workflow::Procurement, "procurement_built",
+        Some(&design.contract_id), write.clone(),
+    ) else { return BuildResult::Pending };
+    let Ok((200, body)) = permit.send(caller, write, current).await else { return BuildResult::Pending };
     let Ok(value) = serde_json::from_str::<Json>(&body) else { return BuildResult::Pending };
     if value.get("ok").and_then(Json::as_bool) == Some(true)
         && value.get("status").and_then(Json::as_str) == Some("built")

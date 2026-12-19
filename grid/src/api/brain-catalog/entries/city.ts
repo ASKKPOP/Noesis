@@ -323,12 +323,11 @@ export const CITY_ENTRIES: readonly CatalogEntry[] = [
         name: 'registry_type_b_bond_refund',
         route: 'POST /api/v1/registry/type-b/:requestId/bond-refund',
         kind: 'act',
-        description: 'Take back your sponsor bond from the civic treasury after 12 months. Too early gives 425.',
+        description: 'Request a sponsor bond refund after 12 months and independently verified civic minimums. Unverified eligibility leaves the bond held. Too early gives 425.',
         input: {
             type: 'object',
             properties: {
                 requestId: str('The sponsorship request id.'),
-                meets_minimums: { type: 'boolean', description: 'Whether the sponsored Nous met the civic minimums (default true).' },
             },
             required: ['requestId'],
             additionalProperties: false,

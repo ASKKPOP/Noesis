@@ -32,7 +32,7 @@ pub(super) async fn review(
     brain: &Brain,
     link: &GridLink,
     card: &Value,
-    tick: i64,
+    _tick: i64,
     revision: u64,
 ) -> Option<()> {
     let c: J = serde_json::from_str(&json::dumps_python(card)).ok()?;
@@ -79,6 +79,13 @@ pub(super) async fn review(
     {
         return None;
     }
+    // The path came from card prose. Read the parameterless public list first and
+    // only use an ID the Grid itself returned in that published-entry collection.
+    let (200, listed) = link.get_explorer_text("/api/v1/library/entries").await? else { return None; };
+    let listed: J = serde_json::from_str(&listed).ok()?;
+    if !listed["entries"].as_array()?.iter().any(|e| e["entry_id"].as_str() == Some(entry)) || !current() {
+        return None;
+    }
     let (200, source) = link.get_explorer_text(path).await? else {
         return None;
     };
@@ -109,8 +116,7 @@ pub(super) async fn review(
     if reviews.len() != checks.len() {
         return None;
     }
-    let mut reason = format!("Independently checked {path} against current requirements.");
-    for (i, (r, check)) in reviews.iter().zip(checks).enumerate() {
+    for (r, check) in reviews.iter().zip(checks) {
         let q = r["quote"].as_str()?.trim();
         if r["check"] != *check
             || r["supported"] != true
@@ -120,20 +126,11 @@ pub(super) async fn review(
         {
             return None;
         }
-        reason.push_str(&format!(" {}. {}", i + 1, first_chars(q, 145)));
     }
-    let payload = vec![
-        ("version".into(), Value::Int(version)),
-        ("confirm".into(), Value::Bool(true)),
-        ("reason".into(), Value::Str(reason)),
-    ];
-    let caller = joined_caller(link)?;
-    if !current() || !post_step(&caller, id, Step::Verify, payload.clone(), true).await {
-        return None;
-    }
-    if let Value::Object(fields) = card {
-        brain.remember(&memory_of(Step::Verify, fields, &payload), tick);
-    }
+    // A verbatim excerpt establishes provenance of the excerpt, not semantic satisfaction
+    // of the requirement. Keep the model's review private; await independent authority.
+    if !current() { return None; }
+    retain_work_draft(brain, revision, id, version, "verify", &response);
     Some(())
 }
 
@@ -167,7 +164,7 @@ mod tests {
     const CHECK: &str = "Name the instrument used in the study.";
     const QUOTE: &str = "Readings were collected by spectrometer.";
 
-    async fn trial(fault: &str) -> (Vec<Json>, usize) {
+    async fn trial(fault: &str) -> (Vec<Json>, usize, usize) {
         let fault = fault.to_owned();
         let source = json!({"entry":{"status":"published","publisher":"Genesis Library","entry_id":"field-study","body":QUOTE}}).to_string();
         let hash = format!("{:x}", Sha256::digest(&source));
@@ -199,7 +196,8 @@ mod tests {
                         let builder = req.uri().query().unwrap().contains("role=builder");
                         if builder == (fault=="own") { json!({"works":[card]}) } else {json!({"works":[]})}
                     }
-                    ENTRY => return source,
+                    "/api/v1/library/entries" => json!({"entries":if fault=="unlisted" {json!([])} else {json!([{"entry_id":"field-study"}])}}),
+                    ENTRY => { assert_ne!(fault, "unlisted"); return source; },
                     "/api/chat" => {
                         let request = String::from_utf8(to_bytes(req.into_body(),65536).await.unwrap().to_vec()).unwrap();
                         assert!(request.contains(CHECK) && request.contains(QUOTE));
@@ -254,23 +252,24 @@ mod tests {
             )
             .unwrap()
         });
+        let drafts = brain.with_memory(|db| db.query_row(
+            "SELECT count(*) FROM wiki_pages WHERE source='work-draft' AND content LIKE '%The instrument is named.%'",
+            [], |row| row.get(0)).unwrap());
         server.abort();
         let posts = posts.lock().unwrap().clone();
-        (posts, accepted)
+        (posts, accepted, drafts)
     }
 
     #[tokio::test]
-    async fn automatic_verification_reads_published_evidence_before_confirming() {
-        let (posts, accepted) = trial("valid").await;
-        assert_eq!(posts.len(), 1);
-        assert_eq!(posts[0]["version"], 252);
-        assert_eq!(posts[0]["confirm"], true);
-        let reason = posts[0]["reason"].as_str().unwrap();
-        assert!(reason.contains(ENTRY) && reason.contains(QUOTE));
-        assert_eq!(accepted, 1);
-        let (posts, accepted) = trial("old_receipt").await;
-        assert_eq!(posts.len(), 1);
+    async fn automatic_verification_retains_review_without_claiming_independent_confirmation() {
+        let (posts, accepted, drafts) = trial("valid").await;
+        assert!(posts.is_empty());
         assert_eq!(accepted, 0);
+        assert_eq!(drafts, 1);
+        let (posts, accepted, drafts) = trial("old_receipt").await;
+        assert!(posts.is_empty());
+        assert_eq!(accepted, 0);
+        assert_eq!(drafts, 1);
     }
 
     #[tokio::test]
@@ -284,10 +283,11 @@ mod tests {
             "failed",
             "forbidden",
             "stale_source",
+            "unlisted",
             "inconclusive",
             "invented",
         ] {
-            assert_eq!(trial(fault).await, (Vec::new(), 0), "{fault}");
+            assert_eq!(trial(fault).await, (Vec::new(), 0, 0), "{fault}");
         }
     }
 }

@@ -125,11 +125,33 @@ describe('Polis-β sponsor', () => {
 });
 
 describe('Polis-β bond refund / slash (Plan 2 + atomic TOCTOU & AuthZ guards)', () => {
+    it('P-GOALBOND-01: regressed seed cannot release an unverified bond, even via a direct store call', async () => {
+        const db = makeTypeBRegistryPool();
+        db.seedRow(betaRow({ bond_amount: 1, filed_tick: 0 }));
+        db.seedTreasury(1);
+        db.seedAccount(SPONSOR, 0);
+        const audit = new AuditChain();
+        const args = { gridName: 'genesis', requestId: 'req1', tick: 99_999_999,
+            callerDid: GOV_DID, callerTier: 'government', meetsMinimums: false, settleTreasury: false };
+        for (const store of [new TypeBRegistryStore(db.pool, audit),
+            new TypeBRegistryStore(db.pool, audit, async () => 'unverified')]) {
+            expect(await store.refundBond(args)).toEqual({ ok: false, reason: 'eligibility_unverified' });
+        }
+        expect(db.getRow('genesis', 'req1')?.bond_amount).toBe(1);
+        expect(db.treasuryOf()).toBe(1n);
+        expect(db.balanceOf(SPONSOR)).toBe(0n);
+        expect(audit.query({ eventType: 'registry.sponsorship_bond_refunded' })).toHaveLength(0);
+        // The old caller and settlement switches cannot bypass the trusted positive fixture either.
+        const verified = new TypeBRegistryStore(db.pool, audit, async () => 'met');
+        expect(await verified.refundBond({ ...args, callerDid: '', callerTier: 'government' })).toEqual({ ok: false, reason: 'not_sponsor' });
+    });
     it('refunds after 12mo when minimums are met → registry.sponsorship_bond_refunded', async () => {
         const db = makeTypeBRegistryPool();
         db.seedRow(betaRow());
+        db.seedTreasury(5000);
+        db.seedAccount(SPONSOR, 0);
         const audit = new AuditChain();
-        const r = await new TypeBRegistryStore(db.pool, audit).refundBond({ gridName: 'genesis', requestId: 'req1', meetsMinimums: true, tick: 99_999_999 });
+        const r = await new TypeBRegistryStore(db.pool, audit, async () => 'met').refundBond({ gridName: 'genesis', requestId: 'req1', callerDid: SPONSOR, callerTier: 'civic_member', tick: 99_999_999 });
         expect(r).toEqual({ ok: true, amount: 1000, sponsorDid: SPONSOR });
         expect(db.getRow('genesis', 'req1')?.bond_amount).toBe(0);
         expect(audit.query({ eventType: 'registry.sponsorship_bond_refunded' })).toHaveLength(1);
@@ -137,7 +159,7 @@ describe('Polis-β bond refund / slash (Plan 2 + atomic TOCTOU & AuthZ guards)',
     it('rejects a refund before the 12mo window (too_early)', async () => {
         const db = makeTypeBRegistryPool();
         db.seedRow(betaRow({ filed_tick: 99_999_999 }));
-        const r = await new TypeBRegistryStore(db.pool, new AuditChain()).refundBond({ gridName: 'genesis', requestId: 'req1', meetsMinimums: true, tick: 100 });
+        const r = await new TypeBRegistryStore(db.pool, new AuditChain()).refundBond({ gridName: 'genesis', requestId: 'req1', callerDid: SPONSOR, callerTier: 'civic_member', tick: 100 });
         expect(r).toEqual({ ok: false, reason: 'too_early' });
         expect(db.getRow('genesis', 'req1')?.bond_amount).toBe(1000);
     });
@@ -147,16 +169,14 @@ describe('Polis-β bond refund / slash (Plan 2 + atomic TOCTOU & AuthZ guards)',
         db.seedTreasury(5000);
         db.seedAccount(SPONSOR, 100);
         const audit = new AuditChain();
-        const store = new TypeBRegistryStore(db.pool, audit);
+        const store = new TypeBRegistryStore(db.pool, audit, async () => 'met');
 
         const denied = await store.refundBond({
             gridName: 'genesis',
             requestId: 'req1',
-            meetsMinimums: true,
             tick: 99_999_999,
             callerDid: OTHER_CIVIC,
             callerTier: 'civic_member',
-            settleTreasury: true,
         });
         expect(denied).toEqual({ ok: false, reason: 'not_sponsor' });
         expect(db.getRow('genesis', 'req1')?.bond_amount).toBe(1000);
@@ -166,11 +186,9 @@ describe('Polis-β bond refund / slash (Plan 2 + atomic TOCTOU & AuthZ guards)',
         const allowedGov = await store.refundBond({
             gridName: 'genesis',
             requestId: 'req1',
-            meetsMinimums: true,
             tick: 99_999_999,
             callerDid: GOV_DID,
             callerTier: 'government',
-            settleTreasury: true,
         });
         expect(allowedGov).toEqual({ ok: true, amount: 1000, sponsorDid: SPONSOR });
         expect(db.getRow('genesis', 'req1')?.bond_amount).toBe(0);
@@ -183,14 +201,12 @@ describe('Polis-β bond refund / slash (Plan 2 + atomic TOCTOU & AuthZ guards)',
         db.seedTreasury(500);
         db.seedAccount(SPONSOR, 0);
         const audit = new AuditChain();
-        const r = await new TypeBRegistryStore(db.pool, audit).refundBond({
+        const r = await new TypeBRegistryStore(db.pool, audit, async () => 'met').refundBond({
             gridName: 'genesis',
             requestId: 'req1',
-            meetsMinimums: true,
             tick: 99_999_999,
             callerDid: SPONSOR,
             callerTier: 'civic_member',
-            settleTreasury: true,
         });
         expect(r).toEqual({ ok: false, reason: 'insufficient_treasury_wei' });
         expect(db.getRow('genesis', 'req1')?.bond_amount).toBe(1000);
@@ -204,17 +220,15 @@ describe('Polis-β bond refund / slash (Plan 2 + atomic TOCTOU & AuthZ guards)',
         db.seedTreasury(10_000);
         db.seedAccount(SPONSOR, 200);
         const audit = new AuditChain();
-        const store = new TypeBRegistryStore(db.pool, audit);
+        const store = new TypeBRegistryStore(db.pool, audit, async () => 'met');
 
         const results = await Promise.all(
             Array.from({ length: 12 }, () => store.refundBond({
                 gridName: 'genesis',
                 requestId: 'req1',
-                meetsMinimums: true,
                 tick: 99_999_999,
                 callerDid: SPONSOR,
                 callerTier: 'civic_member',
-                settleTreasury: true,
             })),
         );
         expect(results.filter((x) => x.ok)).toHaveLength(1);
@@ -230,17 +244,15 @@ describe('Polis-β bond refund / slash (Plan 2 + atomic TOCTOU & AuthZ guards)',
         db.seedTreasury(5_000);
         db.seedAccount(SPONSOR, 0);
         const audit = new AuditChain();
-        const store = new TypeBRegistryStore(db.pool, audit);
+        const store = new TypeBRegistryStore(db.pool, audit, async () => 'met');
 
         const [refundRes, slashRes] = await Promise.all([
             store.refundBond({
                 gridName: 'genesis',
                 requestId: 'req1',
-                meetsMinimums: true,
                 tick: 99_999_999,
                 callerDid: SPONSOR,
                 callerTier: 'civic_member',
-                settleTreasury: true,
             }),
             store.slashBond({ gridName: 'genesis', requestId: 'req1', tick: 99_999_999 }),
         ]);
@@ -265,7 +277,7 @@ describe('Polis-β bond refund / slash (Plan 2 + atomic TOCTOU & AuthZ guards)',
         const db = makeTypeBRegistryPool();
         db.seedRow(betaRow());
         const audit = new AuditChain();
-        const r = await new TypeBRegistryStore(db.pool, audit).slashBond({ gridName: 'genesis', requestId: 'req1', tick: 500 });
+        const r = await new TypeBRegistryStore(db.pool, audit, async () => 'met').slashBond({ gridName: 'genesis', requestId: 'req1', tick: 500 });
         expect(r).toEqual({ ok: true, amount: 1000 });
         expect(db.getRow('genesis', 'req1')?.bond_amount).toBe(0);
         expect(audit.query({ eventType: 'registry.sponsorship_bond_slashed' })).toHaveLength(1);
@@ -276,7 +288,7 @@ describe('Polis-γ spawnByParent (Plan 2 — store, gated route)', () => {
     it('emits registry.type_b_spawned_by_parent (hashed DIDs)', async () => {
         const db = makeTypeBRegistryPool();
         const audit = new AuditChain();
-        const r = await new TypeBRegistryStore(db.pool, audit).spawnByParent({ gridName: 'genesis', parentDid: 'did:noesis:nous:elder', purpose: 'a child', tick: 7 });
+        const r = await new TypeBRegistryStore(db.pool, audit, async () => 'met').spawnByParent({ gridName: 'genesis', parentDid: 'did:noesis:nous:elder', purpose: 'a child', tick: 7 });
         expect(r.typeBDid).toMatch(/^did:noesis:nous:typeb:/);
         const ev = audit.query({ eventType: 'registry.type_b_spawned_by_parent' });
         expect(ev).toHaveLength(1);

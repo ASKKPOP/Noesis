@@ -296,7 +296,19 @@ impl GridLink {
         let body = vec![("choice".to_string(), Value::Str(ballot.choice.clone())), ("nonce".to_string(), Value::Str(ballot.nonce.clone()))];
         let path = format!("{PROPOSALS}/{encoded_proposal}/ballots/reveal");
         let request = Request { method: "POST".into(), path, query: Vec::new(), body: Some(Value::Object(body)) };
-        match GridCaller::call(&self.caller(), request).await {
+        let permit = crate::stage0_dispatch::IndependentPermit::issue(
+            crate::stage0_dispatch::Workflow::Governance,
+            "governance_ballot_reveal",
+            Some(&job.reservation.proposal_id),
+            request.clone(),
+        )?;
+        let current = || {
+            let ballots = job.brain.lock_ballots();
+            ballots.owns_reservation(&job.reservation)
+                && ballots.matches_held(&job.reservation.proposal_id, ballot)
+        };
+        let caller = self.restricted_caller()?;
+        match permit.send(&caller, request, current).await {
             Ok((status, body)) => {
                 let ack = decode_reveal_ack(status, &body);
                 if ack.is_none() {

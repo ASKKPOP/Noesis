@@ -86,6 +86,16 @@ jobs:
           MYSQL_DATABASE: noesis_grid
         run: npx tsx scripts/check-civic-duty-real-mysql.ts
 
+      - name: Configured obligation settlement on real MySQL 8.0 (exact CAS, concurrent debits, deadlines)
+        working-directory: grid
+        env:
+          MYSQL_HOST: 127.0.0.1
+          MYSQL_PORT: '3306'
+          MYSQL_USER: root
+          MYSQL_PASSWORD: root
+          MYSQL_DATABASE: noesis_grid
+        run: npx tsx scripts/check-configured-obligations-real-mysql.ts
+
       - name: Genesis catalog seed on real MySQL 8.0 (written once, bodies round-trip, Grids separate, drift refused)
         working-directory: grid
         env:
@@ -240,3 +250,12 @@ jobs:
         run: |
           npm run build -w protocol
           bash grid/scripts/test-project-boards-mysql.sh
+
+      - name: Type B refunds on real MySQL (trusted eligibility, one settlement, rollback)
+        working-directory: grid
+        env:
+          MYSQL_HOST: 127.0.0.1
+          MYSQL_PORT: '3306'
+          MYSQL_USER: root
+          MYSQL_PASSWORD: root
+        run: npx tsx scripts/check-type-b-refund-real-mysql.ts

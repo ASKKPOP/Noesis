@@ -80,3 +80,28 @@ pub fn classify_catalog_action(tool: &Value) -> CatalogDisposition {
         ReviewedClassification::Outside => OutsidePending,
     }
 }
+
+/// The exact reviewed route for an independently assigned operation.
+pub(crate) fn outside_route(name: &str) -> Option<&'static str> {
+    let mut rows = reviewed_actions()?.iter().filter(|row| row.name == name);
+    let row = rows.next()?;
+    if rows.next().is_some() || row.classification != ReviewedClassification::Outside || row.wire_action.is_some() {
+        return None;
+    }
+    Some(&row.route)
+}
+
+/// Pinned read identity, regenerated and checked against the current Grid catalog in CI.
+/// A host must still authorize the requested query/path projection.
+pub(crate) fn reviewed_read(tool: &Value) -> bool {
+    static TOOLS: OnceLock<Option<Vec<Value>>> = OnceLock::new();
+    let Some(tools) = TOOLS.get_or_init(|| {
+        let snapshot: Value = serde_json::from_str(include_str!("stage0_privacy.generated.json")).ok()?;
+        snapshot.get("tools")?.as_array().cloned()
+    }) else { return false; };
+    let keys = ["name", "kind", "method", "path", "input_schema", "wire_action"];
+    if tool["kind"] != "read" || tool["method"] != "GET" || tool.get("wire_action").is_some() {
+        return false;
+    }
+    tools.iter().filter(|row| keys.iter().all(|key| row.get(key) == tool.get(key))).count() == 1
+}

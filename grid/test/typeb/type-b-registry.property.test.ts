@@ -28,11 +28,10 @@ import { createHash } from 'node:crypto';
 import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
 import Fastify from 'fastify';
-import type { Pool, RowDataPacket } from 'mysql2/promise';
+import type { RowDataPacket } from 'mysql2/promise';
 import { AuditChain } from '../../src/audit/chain.js';
 import {
     TypeBRegistryStore,
-    type RegistryRequestRow,
 } from '../../src/typeb/type-b-registry-store.js';
 import {
     CHARTER_QUARTER_LIMIT,
@@ -47,6 +46,7 @@ import {
 import { registerRegistryTypeBRoutes } from '../../src/api/routes/registry-type-b.js';
 import type { GridServices } from '../../src/api/server.js';
 import type { DIDContext } from '../../src/api/preHandlers/types.js';
+import { makeTypeBRegistryPool } from '../helpers/type-b-registry-pool.js';
 import { makeAccountsPool } from '../helpers/accounts-pool.js';
 
 const SEED = Number(process.env.FC_SEED ?? 20261213);
@@ -61,172 +61,6 @@ console.log(
 const GRID = 'genesis';
 const HEX64_RE = /^[0-9a-f]{64}$/;
 const sha256Hex = (s: string): string => createHash('sha256').update(s).digest('hex');
-
-interface StoredRegistryRow extends RegistryRequestRow {
-    grid_name: string;
-    purpose: string;
-}
-
-/** Faithful in-memory SQL interpreter for the type_b_registry table (with FOR UPDATE tx support). */
-function makeInMemoryRegistryPool() {
-    let rows = new Map<string, StoredRegistryRow>();
-    const keyOf = (gridName: string, reqId: string): string => `${gridName}:${reqId}`;
-    const cloneRows = (src: Map<string, StoredRegistryRow>): Map<string, StoredRegistryRow> => {
-        const copy = new Map<string, StoredRegistryRow>();
-        for (const [k, v] of src.entries()) copy.set(k, { ...v });
-        return copy;
-    };
-
-    const query = async (sql: string, params: unknown[] = []): Promise<[unknown, unknown]> => {
-        const norm = sql.replace(/\s+/g, ' ').trim();
-
-        if (norm.startsWith('SELECT request_id, ceremony, status, type_b_did, sponsor_did, eligible_tick, bond_amount, filed_tick FROM type_b_registry WHERE grid_name = ? AND request_id = ? LIMIT 1')) {
-            const [gridName, reqId] = params as [string, string];
-            const found = rows.get(keyOf(gridName, reqId));
-            return [found ? [{ ...found }] : [], {}];
-        }
-
-        if (norm.startsWith("SELECT COUNT(*) AS n FROM type_b_registry WHERE grid_name = ? AND ceremony = 'alpha' AND filed_tick >= ?")) {
-            const [gridName, minTick] = params as [string, number];
-            let n = 0;
-            for (const r of rows.values()) {
-                if (r.grid_name === gridName && r.ceremony === 'alpha' && r.filed_tick >= minTick) n++;
-            }
-            return [[{ n }], {}];
-        }
-
-        if (norm.startsWith("SELECT COUNT(*) AS n FROM type_b_registry WHERE grid_name = ? AND status = 'issued'")) {
-            const [gridName] = params as [string];
-            let n = 0;
-            for (const r of rows.values()) {
-                if (r.grid_name === gridName && r.status === 'issued') n++;
-            }
-            return [[{ n }], {}];
-        }
-
-        if (norm.startsWith('INSERT INTO type_b_registry (grid_name, request_id, ceremony, status, type_b_did, sponsor_did, purpose, filed_tick, eligible_tick)')) {
-            const [gridName, reqId, typeBDid, sponsorDid, purpose, filedTick, eligibleTick] = params as [
-                string, string, string, string, string, number, number,
-            ];
-            const isGamma = norm.includes("'gamma'");
-            const k = keyOf(gridName, reqId);
-            if (rows.has(k)) throw new Error('ER_DUP_ENTRY');
-            rows.set(k, {
-                grid_name: gridName,
-                request_id: reqId,
-                ceremony: isGamma ? 'gamma' : 'alpha',
-                status: isGamma ? 'issued' : 'pending_review',
-                type_b_did: typeBDid,
-                sponsor_did: sponsorDid,
-                purpose,
-                bond_amount: 0,
-                filed_tick: filedTick,
-                eligible_tick: eligibleTick,
-            });
-            return [{ affectedRows: 1 }, {}];
-        }
-
-        if (norm.startsWith('INSERT INTO type_b_registry (grid_name, request_id, ceremony, status, type_b_did, sponsor_did, purpose, bond_amount, filed_tick, eligible_tick)')) {
-            const [gridName, reqId, typeBDid, sponsorDid, purpose, bondAmount, filedTick, eligibleTick] = params as [
-                string, string, string, string, string, number, number, number,
-            ];
-            const k = keyOf(gridName, reqId);
-            if (rows.has(k)) throw new Error('ER_DUP_ENTRY');
-            rows.set(k, {
-                grid_name: gridName,
-                request_id: reqId,
-                ceremony: 'beta',
-                status: 'comment_window',
-                type_b_did: typeBDid,
-                sponsor_did: sponsorDid,
-                purpose,
-                bond_amount: bondAmount,
-                filed_tick: filedTick,
-                eligible_tick: eligibleTick,
-            });
-            return [{ affectedRows: 1 }, {}];
-        }
-
-        if (norm.startsWith("UPDATE type_b_registry SET status = 'issued' WHERE grid_name = ? AND request_id = ?")) {
-            const [gridName, reqId] = params as [string, string];
-            const existing = rows.get(keyOf(gridName, reqId));
-            const wantCeremony = norm.includes("ceremony = 'alpha'")
-                ? 'alpha'
-                : norm.includes("ceremony = 'beta'")
-                    ? 'beta'
-                    : null;
-            const wantStatus = norm.includes("status = 'pending_review'")
-                ? 'pending_review'
-                : norm.includes("status = 'comment_window'")
-                    ? 'comment_window'
-                    : null;
-            if (
-                existing
-                && (wantCeremony === null || existing.ceremony === wantCeremony)
-                && (wantStatus === null || existing.status === wantStatus)
-            ) {
-                existing.status = 'issued';
-                return [{ affectedRows: 1 }, {}];
-            }
-            return [{ affectedRows: 0 }, {}];
-        }
-
-        if (norm.startsWith('UPDATE type_b_registry SET bond_amount = 0 WHERE grid_name = ? AND request_id = ?')) {
-            const [gridName, reqId] = params as [string, string];
-            const existing = rows.get(keyOf(gridName, reqId));
-            const wantBeta = norm.includes("ceremony = 'beta'");
-            const wantIssued = norm.includes("status = 'issued'");
-            const wantPosBond = norm.includes('bond_amount > 0');
-            if (
-                existing
-                && (!wantBeta || existing.ceremony === 'beta')
-                && (!wantIssued || existing.status === 'issued')
-                && (!wantPosBond || existing.bond_amount > 0)
-            ) {
-                existing.bond_amount = 0;
-                return [{ affectedRows: 1 }, {}];
-            }
-            return [{ affectedRows: 0 }, {}];
-        }
-
-        throw new Error(`Unexpected SQL in TypeBRegistry in-memory pool: ${norm}`);
-    };
-
-    const getConnection = async () => {
-        let txSnapshot: Map<string, StoredRegistryRow> | null = null;
-        return {
-            query,
-            beginTransaction: async () => {
-                txSnapshot = cloneRows(rows);
-            },
-            commit: async () => {
-                txSnapshot = null;
-            },
-            rollback: async () => {
-                if (txSnapshot !== null) {
-                    rows = txSnapshot;
-                    txSnapshot = null;
-                }
-            },
-            release: () => {
-                txSnapshot = null;
-            },
-        };
-    };
-
-    const snapshot = (): string =>
-        JSON.stringify([...rows.entries()].sort(([a], [b]) => a.localeCompare(b)));
-
-    return {
-        pool: { query, getConnection } as unknown as Pool,
-        rows,
-        getRow: (reqId: string): StoredRegistryRow | undefined => {
-            const found = rows.get(keyOf(GRID, reqId));
-            return found ? { ...found } : undefined;
-        },
-        snapshot,
-    };
-}
 
 function assertHashedAuditPayload(
     payload: Record<string, unknown>,
@@ -385,9 +219,11 @@ describe('P-TYPEBREG-01..06: TypeBRegistryStore stateful lifecycle + AuditChain'
             fc.asyncProperty(
                 fc.array(actionArb, { minLength: 10, maxLength: 28 }),
                 async (actions) => {
-                    const db = makeInMemoryRegistryPool();
+                    const db = makeTypeBRegistryPool();
+                    db.seedTreasury(10_000_000_000, GRID);
                     const audit = new AuditChain();
-                    const store = new TypeBRegistryStore(db.pool, audit);
+                    let meetsMinimums = false;
+                    const store = new TypeBRegistryStore(db.pool, audit, async () => meetsMinimums ? 'met' : 'unmet');
 
                     let tick = 10;
                     let purposeSeq = 0;
@@ -427,7 +263,7 @@ describe('P-TYPEBREG-01..06: TypeBRegistryStore stateful lifecycle + AuditChain'
                                 expect(res!.eligibleTick).toBe(tick + CHARTER_REVIEW_TICKS);
                                 createdIds.push(res!.requestId);
                                 disposition.set(res!.requestId, 'none');
-                                const row = db.getRow(res!.requestId);
+                                const row = db.getRow(GRID, res!.requestId);
                                 expect(row?.ceremony).toBe('alpha');
                                 expect(row?.status).toBe('pending_review');
                                 expect(await store.alphaThisQuarter(GRID, tick)).toBeLessThanOrEqual(
@@ -464,7 +300,7 @@ describe('P-TYPEBREG-01..06: TypeBRegistryStore stateful lifecycle + AuditChain'
                                 createdIds.push(res!.requestId);
                                 disposition.set(res!.requestId, 'none');
                                 postedBond.set(res!.requestId, bondAmount);
-                                const row = db.getRow(res!.requestId);
+                                const row = db.getRow(GRID, res!.requestId);
                                 expect(row?.ceremony).toBe('beta');
                                 expect(row?.status).toBe('comment_window');
                                 expect(row?.bond_amount).toBe(bondAmount);
@@ -486,7 +322,7 @@ describe('P-TYPEBREG-01..06: TypeBRegistryStore stateful lifecycle + AuditChain'
                             createdIds.length > 0
                                 ? createdIds[act.targetIdx % createdIds.length]!
                                 : 'nonexistent-req';
-                        const before = db.getRow(reqId);
+                        const before = db.getRow(GRID, reqId);
 
                         if (act.kind === 'approve_charter') {
                             const res = await store.approveCharter({ gridName: GRID, requestId: reqId, tick });
@@ -508,7 +344,7 @@ describe('P-TYPEBREG-01..06: TypeBRegistryStore stateful lifecycle + AuditChain'
                             } else {
                                 cov.approveOk++;
                                 expect(res).toEqual({ ok: true, typeBDid: before.type_b_did });
-                                expect(db.getRow(reqId)?.status).toBe('issued');
+                                expect(db.getRow(GRID, reqId)?.status).toBe('issued');
                                 expect(audit.length).toBe(auditBefore + 1);
                                 const ev = audit.query({ eventType: 'registry.type_b_chartered' }).at(-1)!;
                                 assertHashedAuditPayload(
@@ -541,7 +377,7 @@ describe('P-TYPEBREG-01..06: TypeBRegistryStore stateful lifecycle + AuditChain'
                             } else {
                                 cov.finalizeOk++;
                                 expect(res).toEqual({ ok: true, typeBDid: before.type_b_did });
-                                expect(db.getRow(reqId)?.status).toBe('issued');
+                                expect(db.getRow(GRID, reqId)?.status).toBe('issued');
                                 expect(audit.length).toBe(auditBefore + 1);
                                 const ev = audit.query({ eventType: 'registry.type_b_sponsored' }).at(-1)!;
                                 assertHashedAuditPayload(
@@ -555,10 +391,12 @@ describe('P-TYPEBREG-01..06: TypeBRegistryStore stateful lifecycle + AuditChain'
                         }
 
                         if (act.kind === 'refund_bond') {
+                            meetsMinimums = act.meetsMinimums;
                             const res = await store.refundBond({
                                 gridName: GRID,
                                 requestId: reqId,
-                                meetsMinimums: act.meetsMinimums,
+                                callerDid: before?.sponsor_did ?? SPONSORS[0]!,
+                                callerTier: 'civic_member',
                                 tick,
                             });
                             if (!before || before.ceremony !== 'beta') {
@@ -591,7 +429,7 @@ describe('P-TYPEBREG-01..06: TypeBRegistryStore stateful lifecycle + AuditChain'
                                     amount: postedBond.get(reqId),
                                     sponsorDid: before.sponsor_did,
                                 });
-                                expect(db.getRow(reqId)?.bond_amount).toBe(0);
+                                expect(db.getRow(GRID, reqId)?.bond_amount).toBe(0);
                                 disposition.set(reqId, 'refunded');
                                 expect(audit.length).toBe(auditBefore + 1);
                                 const ev = audit.query({ eventType: 'registry.sponsorship_bond_refunded' }).at(-1)!;
@@ -624,7 +462,7 @@ describe('P-TYPEBREG-01..06: TypeBRegistryStore stateful lifecycle + AuditChain'
                                 cov.slashOk++;
                                 expect(disposition.get(reqId)).toBe('none');
                                 expect(res).toEqual({ ok: true, amount: postedBond.get(reqId) });
-                                expect(db.getRow(reqId)?.bond_amount).toBe(0);
+                                expect(db.getRow(GRID, reqId)?.bond_amount).toBe(0);
                                 disposition.set(reqId, 'slashed');
                                 expect(audit.length).toBe(auditBefore + 1);
                                 const ev = audit.query({ eventType: 'registry.sponsorship_bond_slashed' }).at(-1)!;
