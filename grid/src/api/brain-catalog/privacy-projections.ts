@@ -19,6 +19,43 @@ function variant(parent: Schema, child: unknown): Schema {
     return result;
 }
 
+function strings(shape: Schema): readonly [string, string, boolean] {
+    const fixed = 'const' in shape ? [shape.const] : Array.isArray(shape.enum) ? shape.enum : null;
+    if (fixed) {
+        const values = fixed.filter((value): value is string => typeof value === 'string');
+        if (!values.length) throw new Error('Expected string constraint');
+        const alternative = values.find((value) => value !== values[0]);
+        return [values[0]!, alternative ?? 'injected-value', alternative !== undefined];
+    }
+    const minimum = typeof shape.minLength === 'number' ? shape.minLength : 0;
+    const maximum = typeof shape.maxLength === 'number' ? shape.maxLength : 128;
+    const candidates = ['public-value', 'injected-value', 'public_value', 'injected_value',
+        '#112233', '#445566', 'a', 'b', '1', '2'].map((value) =>
+        value.padEnd(minimum, 'a').slice(0, maximum));
+    const valid = [...new Set(candidates)].filter((value) =>
+        value.length >= minimum && value.length <= maximum
+        && (typeof shape.pattern !== 'string' || new RegExp(shape.pattern).test(value)));
+    if (shape.format !== undefined) throw new Error('Review string format: ' + shape.format);
+    if (!valid.length) throw new Error('Review string fixture: ' + JSON.stringify(shape));
+    return [valid[0]!, valid[1] ?? 'injected-value', valid.length > 1];
+}
+
+function schemaAt(source: unknown, path: string): Schema {
+    const shape = object(source);
+    if (!path) return shape;
+    const field = /^\.([^.[@\]]+)/.exec(path);
+    if (field) return schemaAt(object(shape.properties)[field[1]!], path.slice(field[0].length));
+    const branch = /^@(\d+)/.exec(path);
+    if (branch) return schemaAt(variant(shape, (shape.oneOf as unknown[])[Number(branch[1])]), path.slice(branch[0].length));
+    const index = /^\[(\d*)\]/.exec(path);
+    if (index) {
+        const prefix = Array.isArray(shape.prefixItems) ? shape.prefixItems : [];
+        const position = index[1] ? Number(index[1]) : prefix.length;
+        return schemaAt(position < prefix.length ? prefix[position] : shape.items, path.slice(index[0].length));
+    }
+    throw new Error('Unsupported schema target ' + path);
+}
+
 // These values exercise the real relay's string paths, body and query rendering.
 // They are synthetic, never live Grid requests or authorization receipts.
 function sample(schema: unknown): Sample {
@@ -29,15 +66,31 @@ function sample(schema: unknown): Sample {
     if (Array.isArray(shape.enum) && shape.enum.length) return shape.enum[0] as Sample;
     if (Array.isArray(shape.oneOf)) return sample(variant(shape, shape.oneOf[0]));
     switch (shape.type) {
-        case 'string': return 'public-value';
+        case 'string': return strings(shape)[0];
         case 'number':
-        case 'integer': return 1;
+        case 'integer': {
+            const minimum = typeof shape.minimum === 'number' ? shape.minimum : 1;
+            const exclusive = typeof shape.exclusiveMinimum === 'number' ? shape.exclusiveMinimum + 1 : minimum;
+            const value = Math.max(minimum, exclusive);
+            const result = shape.type === 'integer' ? Math.ceil(value) : value;
+            if ((typeof shape.maximum === 'number' && result > shape.maximum)
+                || (typeof shape.exclusiveMaximum === 'number' && result >= shape.exclusiveMaximum)) {
+                throw new Error('Review numeric fixture: ' + JSON.stringify(shape));
+            }
+            return result;
+        }
         case 'boolean': return true;
         case 'null': return null;
-        case 'array': return [
-            ...(Array.isArray(shape.prefixItems) ? shape.prefixItems.map(sample) : []),
-            ...('items' in shape && shape.items !== false ? [sample(shape.items)] : []),
-        ];
+        case 'array': {
+            const items = Array.isArray(shape.prefixItems) ? shape.prefixItems.map(sample) : [];
+            const minimum = typeof shape.minItems === 'number' ? shape.minItems : 0;
+            const maximum = typeof shape.maxItems === 'number' ? shape.maxItems : 400;
+            const repeat = shape.items !== false;
+            const length = Math.max(minimum, items.length + (repeat && items.length < maximum ? 1 : 0));
+            if (length > maximum || (!repeat && length > items.length)) throw new Error('Review array fixture');
+            while (items.length < length) items.push(sample(shape.items ?? true));
+            return items;
+        }
         case 'object':
             return Object.fromEntries(Object.entries(object(shape.properties ?? {})).map(([key, child]) => [key, sample(child)]));
         case undefined: return {};
@@ -92,13 +145,15 @@ export function privacyProjectionFixture(catalog: readonly CatalogEntry[]) {
         const entry = catalog.find((candidate) => candidate.name === name)!;
         const template = sample(entry.input);
         const tail = target.path.slice(name.length);
-        const base = target.kind === 'string' ? 'public-value' : { public_key: [{ label: 'public-value' }] };
-        const injected: Sample[] = target.kind === 'string' ? ['injected-value'] : [
+        const pair = target.kind === 'string' ? strings(schemaAt(entry.input, tail)) : null;
+        const base = pair ? pair[0] : { public_key: [{ label: 'public-value' }] };
+        const injected: Sample[] = pair ? [pair[1]] : [
             { private_key: [{ label: 'public-value' }] },
             { public_key: [{ label: 'injected-value' }] },
         ];
         return { name, path: target.path, kind: target.kind,
             safe: replaceAt(entry.input, template, tail, base),
+            injectedSchemaValid: pair?.[2] ?? true,
             injected: injected.map((value) => replaceAt(entry.input, template, tail, value)),
         };
     });

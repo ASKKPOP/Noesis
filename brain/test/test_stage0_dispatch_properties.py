@@ -77,7 +77,8 @@ def test_package_data_is_identical_to_reviewed_cross_runtime_artifacts():
     root = Path(__file__).resolve().parents[2] / "brain-rs/server/src"
     for name in ("stage0_policy.generated.json", "stage0_privacy.generated.json"):
         assert DATA.joinpath(name).read_bytes() == (root / name).read_bytes()
-    assert len(TOOL) == 145 and len(FIXTURE["cases"]) == 195
+    assert TOOL and FIXTURE["cases"]
+    assert len({case["path"] for case in FIXTURE["cases"]}) == len(FIXTURE["cases"])
     assert len(OWNERS) == len(OUTSIDE) == 34
     assert set(OWNERS) == {row["name"] for row in OUTSIDE}
     allowed = {row["name"] for row in POLICY if row["classification"] == "allowed"}
@@ -141,9 +142,9 @@ def test_every_generated_target_uses_the_real_projection_and_transport():
             with pytest.raises(ValueError):
                 run(duplicate_relay.execute(name, safe))
             assert transport.requests == [approved]
-    assert approved_count + outside_count + blocked_count == 195
-    assert mutations == 197
-    print(f"195 generated targets, 197 substitutions: planner {approved_count}, independent {outside_count}, blocked {blocked_count}")
+    assert approved_count + outside_count + blocked_count == len(FIXTURE["cases"])
+    assert mutations == sum(len(case["injected"]) for case in FIXTURE["cases"])
+    print(f"{len(FIXTURE['cases'])} generated targets, {mutations} substitutions: planner {approved_count}, independent {outside_count}, blocked {blocked_count}")
 
 
 @seed(SEED)

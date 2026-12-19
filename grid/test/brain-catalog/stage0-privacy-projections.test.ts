@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import Ajv2020 from 'ajv/dist/2020.js';
 import { CATALOG } from '../../src/api/brain-catalog/index.js';
 import { privacyCases } from '../../src/api/brain-catalog/privacy-cases.js';
 import { privacyProjectionFixture } from '../../src/api/brain-catalog/privacy-projections.js';
@@ -14,9 +15,16 @@ describe('P-GOALBOUND-02 catalog-to-runtime projection cases', () => {
         expect(generated.cases.map(({ path, kind }) => ({ path, kind }))).toEqual(
             privacyCases(CATALOG).map(({ path, kind }) => ({ path, kind })),
         );
+        const ajv = new Ajv2020({ strict: false, validateFormats: false });
+        const validators = new Map(generated.tools.map((tool) => [tool.name, ajv.compile(tool.input_schema)]));
         for (const target of generated.cases) {
+            const validate = validators.get(target.name)!;
+            expect(validate(target.safe), target.path + ' safe ' + JSON.stringify(validate.errors)).toBe(true);
             expect(target.injected).toHaveLength(target.kind === 'dynamic' ? 2 : 1);
-            for (const changed of target.injected) expect(changed).not.toEqual(target.safe);
+            for (const changed of target.injected) {
+                expect(changed).not.toEqual(target.safe);
+                expect(validate(changed), target.path + ' injected ' + JSON.stringify(validate.errors)).toBe(target.injectedSchemaValid);
+            }
         }
     });
 });
