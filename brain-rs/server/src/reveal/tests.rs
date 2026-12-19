@@ -395,6 +395,7 @@ fn p_goallist_01_rejects_duplicate_authority_fields_and_nonobjects() {
         r#"[[{"proposal_id":"p","status":"reveal"}]]"#,
         r#"{"proposals":[["p","reveal"]]}"#,
         r#"{"proposals":[{"proposal_id":"","status":"open"}]}"#,
+        r#"{"proposals":[{"proposal_id":"별:proposal","status":"reveal"},{"proposal_id":"...%2E","status":"tallied"}]}"#,
     ] {
         assert!(proposal_statuses(raw).is_none(), "{raw}");
     }

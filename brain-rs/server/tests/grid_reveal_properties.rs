@@ -251,7 +251,9 @@ fn p_vote_05_a_ballot_is_revealed_as_saved_and_kept_until_the_grid_has_it() {
                             let mut want_posts = Vec::new();
                             if due {
                                 marker = tick;
-                                if broken.is_some() {
+                                // The complete Grid feed only contains open/reveal proposals.
+                                // A tallied row is a malformed observation, even if another row is due.
+                                if broken.is_some() || listed.contains(&Listed::Tallied) {
                                     seen.unreadable += 1;
                                 } else {
                                     for i in 0..IDS.len() {
