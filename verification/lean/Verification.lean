@@ -299,3 +299,5 @@ import Verification.GoalProcurementBuilt
 
 import Verification.GoalDeployCall
 import Verification.GoalSpacePrivacy
+
+import Verification.GoalDispatchBoundary

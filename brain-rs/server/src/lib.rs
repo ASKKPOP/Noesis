@@ -48,6 +48,7 @@ pub mod reveal;
 pub mod economic;
 pub mod schema;
 pub mod social;
+mod stage0_dispatch;
 pub mod stage0_policy;
 pub mod store;
 pub mod tick;

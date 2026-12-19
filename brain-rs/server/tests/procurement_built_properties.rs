@@ -33,7 +33,7 @@ fn first_design_sender_properties() {
     rng_seed[..8].copy_from_slice(&seed.to_le_bytes());
     let mut runner = TestRunner::new_with_rng(Config { cases, ..Config::default() }, TestRng::from_seed(RngAlgorithm::ChaCha, &rng_seed));
     let runtime = tokio::runtime::Runtime::new().unwrap();
-    let strategy = (0u8..=255, 0u8..10);
+    let strategy = (0u8..=255, 0u8..11);
     runner.run(&strategy, |(value, scenario)| {
         let expected = hash(value);
         let other = hash(value.wrapping_add(1));
@@ -53,11 +53,12 @@ fn first_design_sender_properties() {
         let status = if scenario == 8 { 409 } else { 200 };
         let response = json!({"ok":receipt,"status":"built","design_sha256":reply_hash,"returned_count":0});
         let mock = Mock { reads: Mutex::new(vec![]), mine:mine.to_string(), result:response.to_string(), status };
-        let result = runtime.block_on(complete_first_design(&mock, &design));
+        let reads = &mock.reads;
+        let result = runtime.block_on(complete_first_design(&mock, &design, || scenario != 10 || reads.lock().unwrap().is_empty()));
         let requests = mock.reads.lock().unwrap();
         prop_assert_eq!(requests[0].path.as_str(), "/api/v1/procurement/contracts/mine");
         prop_assert_eq!(&requests[0].query, &vec![("first_design_cas".into(), "1".into())]);
-        let sent = exact && active;
+        let sent = exact && active && scenario != 10;
         prop_assert_eq!(requests.len(), if sent {2}else{1});
         if sent {
             prop_assert_eq!(requests[1].path.as_str(), format!("/api/v1/procurement/contracts/{ID}/built"));
@@ -116,8 +117,8 @@ async fn lost_reply_reconciles_via_real_grid_transport() {
     let tokens = Arc::new(TokenManager::new("did:noesis:nous:builder", "did:civic:noesis:builder", key_from_seed(&[7;32])));
     let grid = GridLink::new(&format!("http://{address}"), tokens);
     let design = AcceptedFirstDesign::from_design_response(ID, 200, &json!({"ok":true,"design_sha256":hash(8)}).to_string()).unwrap();
-    assert_eq!(complete_first_design(&grid.caller(), &design).await, BuildResult::Pending);
-    assert_eq!(complete_first_design(&grid.caller(), &design).await, BuildResult::AlreadyBuilt);
+    assert_eq!(complete_first_design(&grid.caller(), &design, || true).await, BuildResult::Pending);
+    assert_eq!(complete_first_design(&grid.caller(), &design, || true).await, BuildResult::AlreadyBuilt);
     assert_eq!(state.lock().unwrap().posts, 1);
     task.abort();
 }

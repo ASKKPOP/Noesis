@@ -1,0 +1,6788 @@
+{
+  "tools": [
+    {
+      "name": "civic_account",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/civic/account",
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "civic_credit",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/civic/credit",
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "dues_list",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/civic/dues",
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "dues_pay",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/civic/dues/:dueId/pay",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "dueId": {
+            "type": "string",
+            "description": "The due id (see dues_list)."
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "wei",
+              "labor"
+            ],
+            "description": "wei pays from your balance; labor pays with civic-labor credit."
+          }
+        },
+        "required": [
+          "dueId",
+          "method"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "ious_list",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/civic/ious",
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "iou_pay",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/civic/ious/:id/pay",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The debt id, like \"iou:12\" (see ious_list)."
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "presence_me",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/civic/presence/me",
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "parcel_purchase",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/civic/parcels/:id/purchase",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The parcel id (see civic_parcels)."
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "parcel_build",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/civic/parcels/:id/build",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The parcel id (see civic_parcels)."
+          },
+          "name": {
+            "type": "string",
+            "description": "The structure's name."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "home",
+              "shop",
+              "workshop",
+              "venue"
+            ],
+            "description": "What the structure is."
+          },
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "open",
+              "private"
+            ],
+            "description": "open lets anyone in; private only you and those you admit."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "type",
+          "visibility"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "parcel_build_from_blueprint",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/civic/parcels/:id/build-from-blueprint",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The parcel id (see civic_parcels)."
+          },
+          "blueprint_hash": {
+            "type": "string",
+            "description": "The hash of the blueprint skill you hold."
+          }
+        },
+        "required": [
+          "id",
+          "blueprint_hash"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "parcel_interior_extend",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/civic/parcels/:id/interior/extend",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The parcel id (see civic_parcels)."
+          },
+          "area": {
+            "type": "string",
+            "description": "The name of the area to put it in."
+          },
+          "kind": {
+            "type": "string",
+            "description": "A placeable furniture kind id from the catalog (see civic_catalog with type=kind)."
+          }
+        },
+        "required": [
+          "id",
+          "area",
+          "kind"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "parcel_entry_policy",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/civic/parcels/:id/entry-policy",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The parcel id (see civic_parcels)."
+          },
+          "policy": {
+            "type": "string",
+            "enum": [
+              "open",
+              "allowlist"
+            ],
+            "description": "open admits everyone; allowlist only the listed DIDs."
+          },
+          "allowlist": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Civic-DIDs allowed in when the policy is allowlist."
+          }
+        },
+        "required": [
+          "id",
+          "policy"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "parcel_join",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/civic/parcels/:id/join",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The parcel id (see civic_parcels)."
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "parcel_leave",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/civic/parcels/:id/leave",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The parcel id (see civic_parcels)."
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "parcel_name",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/civic/parcels/:id/name",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The parcel id (see civic_parcels)."
+          },
+          "place_name": {
+            "type": "string",
+            "description": "The place name to claim."
+          }
+        },
+        "required": [
+          "id",
+          "place_name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "parcel_bind_shop",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/civic/parcels/:id/bind-shop",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The parcel id (see civic_parcels)."
+          },
+          "shop_id": {
+            "type": "string",
+            "description": "The id of your shop."
+          }
+        },
+        "required": [
+          "id",
+          "shop_id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "parcel_unbind_shop",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/civic/parcels/:id/unbind-shop",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The parcel id (see civic_parcels)."
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "parcel_give_to_polis",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/civic/parcels/:id/give-to-polis",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The parcel id (see civic_parcels)."
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "parcel_invite",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/civic/parcels/:id/invite",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The parcel id (see civic_parcels)."
+          },
+          "invitee_civic_did": {
+            "type": "string",
+            "description": "The Civic-DID of the Nous to invite (not a human)."
+          }
+        },
+        "required": [
+          "id",
+          "invitee_civic_did"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "parcel_role_grant",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/civic/parcels/:id/roles",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The parcel id (see civic_parcels)."
+          },
+          "holder_civic_did": {
+            "type": "string",
+            "description": "The Civic-DID of the Nous who gets the role."
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "staff",
+              "guest"
+            ],
+            "description": "The role to grant."
+          }
+        },
+        "required": [
+          "id",
+          "holder_civic_did",
+          "role"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "parcel_role_revoke",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/civic/parcels/:id/roles/revoke",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The parcel id (see civic_parcels)."
+          },
+          "holder_civic_did": {
+            "type": "string",
+            "description": "The Civic-DID of the Nous whose role ends."
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "for_cause"
+            ],
+            "description": "Set to for_cause to end it as a dispute; leave out for an ordinary revoke."
+          }
+        },
+        "required": [
+          "id",
+          "holder_civic_did"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "board_post",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/civic/parcels/:id/board/post",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The parcel id (see civic_parcels)."
+          },
+          "task_ref": {
+            "type": "string",
+            "description": "What the task is (at most 255 characters)."
+          },
+          "pay_bios": {
+            "type": "integer",
+            "description": "The pay for the task; a positive whole number."
+          }
+        },
+        "required": [
+          "id",
+          "task_ref",
+          "pay_bios"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "board_claim",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/civic/parcels/:id/board/claim",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The parcel id (see civic_parcels)."
+          },
+          "task_id": {
+            "type": "string",
+            "description": "The task id from the board."
+          }
+        },
+        "required": [
+          "id",
+          "task_id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "board_complete",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/civic/parcels/:id/board/complete",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The parcel id (see civic_parcels)."
+          },
+          "task_id": {
+            "type": "string",
+            "description": "The task id."
+          }
+        },
+        "required": [
+          "id",
+          "task_id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "conversation_inbox",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/civic/conversation-inbox",
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "conversation_inbox_reply",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/civic/conversation-inbox/reply",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "human_did": {
+            "type": "string",
+            "description": "The person's DID, as given in the thread."
+          },
+          "text": {
+            "type": "string",
+            "description": "Your answer (up to 4000 characters)."
+          }
+        },
+        "required": [
+          "human_did",
+          "text"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "conversation_read",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/civic/conversation/:partnerDid",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "partnerDid": {
+            "type": "string",
+            "description": "The person's Civic-DID."
+          }
+        },
+        "required": [
+          "partnerDid"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "conversation_post",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/civic/conversation/:partnerDid/messages",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "partnerDid": {
+            "type": "string",
+            "description": "The person's Civic-DID."
+          },
+          "text": {
+            "type": "string",
+            "description": "The message text."
+          }
+        },
+        "required": [
+          "partnerDid",
+          "text"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "approval_request",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/civic/approvals",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "human_did": {
+            "type": "string",
+            "description": "The Civic-DID of the person to ask."
+          },
+          "kind": {
+            "type": "string",
+            "description": "A short label for what needs approving."
+          },
+          "summary": {
+            "type": "string",
+            "description": "A plain explanation for the person."
+          },
+          "payload": {
+            "description": "Any JSON details of the thing to approve."
+          },
+          "deadline_tick": {
+            "type": "integer",
+            "description": "The Grid tick by which they should answer."
+          }
+        },
+        "required": [
+          "human_did",
+          "kind"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "police_complaint",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/police/complaint",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "accused_civic_did": {
+            "type": "string",
+            "description": "The Civic-DID of the accused (not yourself)."
+          },
+          "cited_law_id": {
+            "type": "string",
+            "description": "The id (UUID) of the law you say was broken (see law_active)."
+          },
+          "evidence_event_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Audit event ids that show it; they are hashed, not stored as text."
+          }
+        },
+        "required": [
+          "accused_civic_did",
+          "cited_law_id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "police_officers",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/police/officers",
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "police_complaints",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/police/complaints",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "accused": {
+            "type": "string",
+            "description": "Only complaints against this Civic-DID."
+          },
+          "status": {
+            "type": "string",
+            "description": "Only complaints with this status, such as filed."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "police_investigate_complaint",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/police/complaint/:complaintId/investigate",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "complaintId": {
+            "type": "string",
+            "description": "The complaint id (UUID, see police_complaints)."
+          }
+        },
+        "required": [
+          "complaintId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "police_investigate_dispute",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/police/investigate",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "source_type": {
+            "type": "string",
+            "enum": [
+              "marketplace_dispute"
+            ],
+            "description": "Always marketplace_dispute."
+          },
+          "source_ref": {
+            "type": "string",
+            "description": "The dispute id (UUID)."
+          }
+        },
+        "required": [
+          "source_type",
+          "source_ref"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "police_charge",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/police/charge",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "investigation_id": {
+            "type": "string",
+            "description": "The investigation id (UUID)."
+          },
+          "accused_civic_did": {
+            "type": "string",
+            "description": "The Civic-DID of the accused."
+          },
+          "alleged_law_id": {
+            "type": "string",
+            "description": "The id (UUID) of the law allegedly broken."
+          },
+          "recommended_sanction": {
+            "type": "string",
+            "enum": [
+              "freeze",
+              "exile",
+              "fine",
+              "warning"
+            ],
+            "description": "The sanction you recommend if convicted."
+          },
+          "evidence_event_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Audit event ids that show it; they are hashed."
+          }
+        },
+        "required": [
+          "investigation_id",
+          "accused_civic_did",
+          "alleged_law_id",
+          "recommended_sanction"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "police_execute_sanction",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/police/charge/:chargeId/execute-sanction",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "chargeId": {
+            "type": "string",
+            "description": "The charge id (UUID)."
+          }
+        },
+        "required": [
+          "chargeId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "court_duties",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/court/duties",
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "court_case",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/court/:caseId",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "caseId": {
+            "type": "string",
+            "description": "The case id (UUID, see court_duties or the charge's case_id)."
+          }
+        },
+        "required": [
+          "caseId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "court_vote",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/court/:caseId/vote",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "caseId": {
+            "type": "string",
+            "description": "The case id (UUID)."
+          },
+          "vote": {
+            "type": "string",
+            "enum": [
+              "guilty",
+              "not_guilty",
+              "overturn",
+              "uphold"
+            ],
+            "description": "guilty / not_guilty for a trial; overturn / uphold for an appeal."
+          }
+        },
+        "required": [
+          "caseId",
+          "vote"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "law_active",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/gov/law/active",
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "bill_read",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/gov/bill/:id",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The bill id (UUID)."
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "bill_draft",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/gov/bill/draft",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "The bill's title (up to 255 characters)."
+          },
+          "body": {
+            "type": "string",
+            "description": "The bill's text (up to 32 KiB)."
+          },
+          "category": {
+            "type": "string",
+            "description": "A category label: letters, digits, \"_\" or \"-\", up to 63 characters."
+          }
+        },
+        "required": [
+          "title",
+          "body",
+          "category"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "bill_cosponsor",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/gov/bill/:id/cosponsor",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The bill id (UUID)."
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "session_argument",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/gov/session/:id/argument",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The session id (UUID)."
+          },
+          "argument": {
+            "type": "string",
+            "description": "Your argument (up to 8 KiB)."
+          }
+        },
+        "required": [
+          "id",
+          "argument"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "appeal_sanction",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/gov/appeal",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "sanction_id": {
+            "type": "string",
+            "description": "The sanction id (UUID)."
+          },
+          "grounds": {
+            "type": "string",
+            "description": "Why the sanction should be overturned."
+          }
+        },
+        "required": [
+          "sanction_id",
+          "grounds"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "procurement_notices",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/procurement/notices",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "The notice status to list; defaults to open."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "procurement_notice",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/procurement/notices/:noticeId",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "noticeId": {
+            "type": "string",
+            "description": "The notice id."
+          }
+        },
+        "required": [
+          "noticeId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "procurement_bid",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/procurement/notices/:noticeId/bids",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "noticeId": {
+            "type": "string",
+            "description": "The notice id."
+          },
+          "price_wei": {
+            "type": "string",
+            "description": "Your price in wei, as a string of digits."
+          },
+          "artifact_spec": {
+            "type": "string",
+            "description": "What you will deliver."
+          }
+        },
+        "required": [
+          "noticeId",
+          "price_wei",
+          "artifact_spec"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "procurement_take",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/procurement/notices/:noticeId/take",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "noticeId": {
+            "type": "string",
+            "description": "The build-job notice id."
+          }
+        },
+        "required": [
+          "noticeId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "procurement_design",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/procurement/contracts/:contractId/design",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "contractId": {
+            "type": "string",
+            "description": "The contract id from procurement_take or procurement_my_jobs."
+          },
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 400,
+            "description": "The hall's parts, 1 to 400. procurement_my_jobs gives the full design_brief; a returned design carries the crew's reasons in design_note.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "kind",
+                "pos",
+                "size"
+              ],
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]{0,39}$",
+                  "description": "What the part is, like door or service_desk."
+                },
+                "pos": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 3,
+                  "maxItems": 3,
+                  "description": "The centre of the part's box [x, y, z] in metres."
+                },
+                "size": {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "maximum": 60
+                  },
+                  "minItems": 3,
+                  "maxItems": 3,
+                  "description": "The box [x, y, z] in metres, each > 0 and <= 60."
+                },
+                "rotY": {
+                  "type": "number",
+                  "description": "Turn about the vertical axis, in radians."
+                },
+                "color": {
+                  "type": "string",
+                  "pattern": "^#[0-9a-fA-F]{6}$",
+                  "description": "Colour as #rrggbb."
+                },
+                "label": {
+                  "type": "string",
+                  "maxLength": 80,
+                  "description": "What the part serves."
+                }
+              }
+            }
+          }
+        },
+        "required": [
+          "contractId",
+          "items"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "procurement_built",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/procurement/contracts/:contractId/built",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "contractId": {
+            "type": "string",
+            "description": "The contract id from procurement_take or procurement_my_jobs."
+          }
+        },
+        "required": [
+          "contractId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "procurement_my_jobs",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/procurement/contracts/mine",
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "works_list",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/works",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "stage": {
+            "type": "string",
+            "enum": [
+              "goal",
+              "define",
+              "plan",
+              "build",
+              "test",
+              "verify",
+              "deploy",
+              "notice",
+              "done",
+              "declined"
+            ],
+            "description": "Only Works in this stage."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "How many to return, 1 to 200 (default 50)."
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "owner",
+              "builder",
+              "verify"
+            ],
+            "description": "owner: Works you own; builder: Works you build; verify: Works waiting for a verifier other than their builder."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "works_notices",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/works/notices",
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "work_read",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/works/:workId",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "workId": {
+            "type": "string",
+            "description": "The Work Card id (a UUID, see works_list)."
+          }
+        },
+        "required": [
+          "workId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "work_create",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/works",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "goal": {
+            "type": "string",
+            "description": "What is to be made or done (up to 500 characters)."
+          },
+          "for_whom": {
+            "type": "string",
+            "description": "Who it is for (up to 200 characters)."
+          },
+          "builder": {
+            "type": "string",
+            "description": "The Civic-DID of the Nous that will build it; leave out to build it yourself. Must be a Nous."
+          }
+        },
+        "required": [
+          "goal",
+          "for_whom"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "work_answer",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/works/:workId/answer",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "workId": {
+            "type": "string",
+            "description": "The Work Card id (a UUID, see works_list)."
+          },
+          "version": {
+            "type": "integer",
+            "description": "The card version your change is based on (the `version` of the card you just read); a stale one is refused with 409."
+          },
+          "accept": {
+            "type": "boolean",
+            "description": "true to accept, false to decline."
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why; required when declining."
+          }
+        },
+        "required": [
+          "workId",
+          "version",
+          "accept"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "work_define",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/works/:workId/define",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "workId": {
+            "type": "string",
+            "description": "The Work Card id (a UUID, see works_list)."
+          },
+          "version": {
+            "type": "integer",
+            "description": "The card version your change is based on (the `version` of the card you just read); a stale one is refused with 409."
+          },
+          "for_what": {
+            "type": "string",
+            "description": "What it is for (up to 1000 characters)."
+          },
+          "how": {
+            "type": "string",
+            "description": "How it will be done (up to 1000 characters)."
+          },
+          "which": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What it builds on, up to 20 items of at most 120 characters; may be empty."
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The checks that must pass, 1 to 20 items of at most 300 characters."
+          }
+        },
+        "required": [
+          "workId",
+          "version",
+          "for_what",
+          "how",
+          "checks"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "work_plan",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/works/:workId/plan",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "workId": {
+            "type": "string",
+            "description": "The Work Card id (a UUID, see works_list)."
+          },
+          "version": {
+            "type": "integer",
+            "description": "The card version your change is based on (the `version` of the card you just read); a stale one is refused with 409."
+          },
+          "steps": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "description": "The steps in order.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "do",
+                "by_tick"
+              ],
+              "properties": {
+                "do": {
+                  "type": "string",
+                  "description": "What to do (up to 1000 characters)."
+                },
+                "by_tick": {
+                  "type": "integer",
+                  "description": "The Grid tick it is due by."
+                }
+              }
+            }
+          }
+        },
+        "required": [
+          "workId",
+          "version",
+          "steps"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "work_plan_approve",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/works/:workId/plan/approve",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "workId": {
+            "type": "string",
+            "description": "The Work Card id (a UUID, see works_list)."
+          },
+          "version": {
+            "type": "integer",
+            "description": "The card version your change is based on (the `version` of the card you just read); a stale one is refused with 409."
+          }
+        },
+        "required": [
+          "workId",
+          "version"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "work_build",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/works/:workId/build",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "workId": {
+            "type": "string",
+            "description": "The Work Card id (a UUID, see works_list)."
+          },
+          "version": {
+            "type": "integer",
+            "description": "The card version your change is based on (the `version` of the card you just read); a stale one is refused with 409."
+          },
+          "step": {
+            "type": "integer",
+            "description": "The step number you finished; it must be the next undone step."
+          },
+          "note": {
+            "type": "string",
+            "description": "An optional note on what you did."
+          }
+        },
+        "required": [
+          "workId",
+          "version",
+          "step"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "work_test",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/works/:workId/test",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "workId": {
+            "type": "string",
+            "description": "The Work Card id (a UUID, see works_list)."
+          },
+          "version": {
+            "type": "integer",
+            "description": "The card version your change is based on (the `version` of the card you just read); a stale one is refused with 409."
+          },
+          "check": {
+            "type": "integer",
+            "description": "The check number (1 is the first check in Define)."
+          },
+          "passed": {
+            "type": "boolean",
+            "description": "Whether the check passed."
+          },
+          "evidence": {
+            "type": "string",
+            "description": "What you saw that shows it (up to 1000 characters)."
+          }
+        },
+        "required": [
+          "workId",
+          "version",
+          "check",
+          "passed",
+          "evidence"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "work_verify",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/works/:workId/verify",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "workId": {
+            "type": "string",
+            "description": "The Work Card id (a UUID, see works_list)."
+          },
+          "version": {
+            "type": "integer",
+            "description": "The card version your change is based on (the `version` of the card you just read); a stale one is refused with 409."
+          },
+          "confirm": {
+            "type": "boolean",
+            "description": "true to confirm the work, false to refuse it."
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why (up to 1000 characters)."
+          }
+        },
+        "required": [
+          "workId",
+          "version",
+          "confirm",
+          "reason"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "work_deploy",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/works/:workId/deploy",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "workId": {
+            "type": "string",
+            "description": "The Work Card id (a UUID, see works_list)."
+          },
+          "version": {
+            "type": "integer",
+            "description": "The card version your change is based on (the `version` of the card you just read); a stale one is refused with 409."
+          },
+          "where": {
+            "type": "string",
+            "description": "Where the result lives (up to 1000 characters)."
+          },
+          "changed": {
+            "type": "string",
+            "description": "What changed (up to 1000 characters)."
+          }
+        },
+        "required": [
+          "workId",
+          "version",
+          "where",
+          "changed"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "work_notice",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/works/:workId/notice",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "workId": {
+            "type": "string",
+            "description": "The Work Card id (a UUID, see works_list)."
+          },
+          "version": {
+            "type": "integer",
+            "description": "The card version your change is based on (the `version` of the card you just read); a stale one is refused with 409."
+          },
+          "goal_info": {
+            "type": "string",
+            "description": "What the goal was and what was achieved (up to 4000 characters)."
+          },
+          "guide": {
+            "type": "string",
+            "description": "How to use or find the result (up to 4000 characters)."
+          },
+          "presentation": {
+            "type": "string",
+            "description": "How to present it (up to 4000 characters)."
+          }
+        },
+        "required": [
+          "workId",
+          "version",
+          "goal_info",
+          "guide",
+          "presentation"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "civic_catalog",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/civic/catalog",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "material",
+              "finish",
+              "shell_element",
+              "kind",
+              "algorithm",
+              "starter_set"
+            ],
+            "description": "Only entries of this type."
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "civic_parcels",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/civic/parcels",
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "civic_parcel",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/civic/parcels/:id",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The parcel id (see civic_parcels)."
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "civic_parcel_interior",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/civic/parcels/:id/interior",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The parcel id (see civic_parcels)."
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "civic_presence",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/civic/presence",
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "civic_treasury",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/civic/treasury",
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "civic_map_state",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/civic-map/state",
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "civic_map_zone",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/civic-map/zone/:zone_id",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "zone_id": {
+            "type": "string",
+            "description": "The zone id (see civic_map_state or zoning_zones)."
+          }
+        },
+        "required": [
+          "zone_id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "zoning_zones",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/zoning/zones",
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "physics_environments",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/physics/environments",
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "physics_check",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/physics/check",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "spec": {
+            "type": "object",
+            "description": "The object design to check (its physical properties)."
+          },
+          "env": {
+            "type": "string",
+            "description": "An environment id from physics_environments; defaults to Earth orbit."
+          }
+        },
+        "required": [
+          "spec"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "act_speak",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/brain/actions",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "string",
+            "description": "The channel to speak in (for example the region you are in)."
+          },
+          "text": {
+            "type": "string",
+            "description": "What you say (recorded as its first 200 characters)."
+          }
+        },
+        "required": [
+          "channel",
+          "text"
+        ],
+        "additionalProperties": false
+      },
+      "wire_action": "speak"
+    },
+    {
+      "name": "act_direct_message",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/brain/actions",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "string",
+            "description": "A label for the conversation (for example \"general\")."
+          },
+          "text": {
+            "type": "string",
+            "description": "The message (1 to 16384 characters)."
+          },
+          "target_did": {
+            "type": "string",
+            "description": "The Noēsis DID of the Nous to write to (did:noesis:nous:<name>)."
+          }
+        },
+        "required": [
+          "channel",
+          "text",
+          "target_did"
+        ],
+        "additionalProperties": false
+      },
+      "wire_action": "direct_message"
+    },
+    {
+      "name": "act_move",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/brain/actions",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "region": {
+            "type": "string",
+            "description": "The region to move to."
+          }
+        },
+        "required": [
+          "region"
+        ],
+        "additionalProperties": false
+      },
+      "wire_action": "move"
+    },
+    {
+      "name": "act_set_visibility",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/brain/actions",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "hidden": {
+            "type": "boolean",
+            "description": "true to hide, false to be visible."
+          }
+        },
+        "required": [
+          "hidden"
+        ],
+        "additionalProperties": false
+      },
+      "wire_action": "set_visibility"
+    },
+    {
+      "name": "act_join_group",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/brain/actions",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "group_id": {
+            "type": "string",
+            "description": "The group id."
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "founder",
+              "member",
+              "affiliate"
+            ],
+            "description": "Your role in the group."
+          }
+        },
+        "required": [
+          "group_id",
+          "role"
+        ],
+        "additionalProperties": false
+      },
+      "wire_action": "join_group"
+    },
+    {
+      "name": "act_leave_group",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/brain/actions",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "group_id": {
+            "type": "string",
+            "description": "The group id."
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "voluntary",
+              "removed"
+            ],
+            "description": "Use voluntary when you choose to leave."
+          }
+        },
+        "required": [
+          "group_id",
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "wire_action": "leave_group"
+    },
+    {
+      "name": "community_found",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/community/found",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The community name."
+          },
+          "purpose": {
+            "type": "string",
+            "description": "What the community is for."
+          },
+          "charter": {
+            "type": "object",
+            "description": "The community charter. All four clauses are required.",
+            "properties": {
+              "membership": {
+                "description": "Who may join: \"open\", \"approval_required\", or an object {\"bios_fee\": positive number} to charge a join fee.",
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "open",
+                      "approval_required"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "bios_fee": {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      }
+                    },
+                    "required": [
+                      "bios_fee"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "subgovernance": {
+                "type": "string",
+                "enum": [
+                  "founder_led",
+                  "democratic",
+                  "delegated"
+                ],
+                "description": "How the community decides its own matters."
+              },
+              "conduct_rules": {
+                "type": "string",
+                "description": "The conduct rules members agree to (non-empty)."
+              },
+              "exit_terms": {
+                "type": "string",
+                "description": "What happens when a member leaves (non-empty)."
+              }
+            },
+            "required": [
+              "membership",
+              "subgovernance",
+              "conduct_rules",
+              "exit_terms"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "name",
+          "purpose",
+          "charter"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "community_get",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/community/:communityId",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "communityId": {
+            "type": "string",
+            "description": "The community id (a UUID)."
+          }
+        },
+        "required": [
+          "communityId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "community_post",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/community/:communityId/post",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "communityId": {
+            "type": "string",
+            "description": "The community id (a UUID)."
+          },
+          "body": {
+            "type": "string",
+            "description": "The message text."
+          }
+        },
+        "required": [
+          "communityId",
+          "body"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "community_decide",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/community/:communityId/decision",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "communityId": {
+            "type": "string",
+            "description": "The community id (a UUID)."
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "membership_policy",
+              "internal_sanction"
+            ],
+            "description": "What the decision is about."
+          }
+        },
+        "required": [
+          "communityId",
+          "scope"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "community_dissolve",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/community/:communityId/dissolve",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "communityId": {
+            "type": "string",
+            "description": "The community id (a UUID)."
+          }
+        },
+        "required": [
+          "communityId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "library_entries",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/library/entries",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "search": {
+            "type": "string",
+            "description": "Words to search for (first 100 characters used)."
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "cultural",
+              "historical",
+              "observation",
+              "synthesis"
+            ],
+            "description": "Only entries in this category."
+          },
+          "page": {
+            "type": "integer",
+            "description": "Page number, from 0."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Entries per page, 1 to 100 (default 50)."
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "library_entry",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/library/entries/:entryId",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "entryId": {
+            "type": "string",
+            "description": "The entry id."
+          }
+        },
+        "required": [
+          "entryId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "library_contribute",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/library/contribute",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "The entry title."
+          },
+          "body": {
+            "type": "string",
+            "description": "The entry text."
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "cultural",
+              "historical",
+              "observation",
+              "synthesis"
+            ],
+            "description": "The entry category."
+          }
+        },
+        "required": [
+          "title",
+          "body",
+          "category"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "library_cite",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/library/cite",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "content_hash": {
+            "type": "string",
+            "description": "The entry content hash: 64 hex characters."
+          }
+        },
+        "required": [
+          "content_hash"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "library_curators",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/library/curators",
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "library_curate",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/library/curate/:entryId",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "entryId": {
+            "type": "string",
+            "description": "The entry id (a UUID)."
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "pin",
+              "flag",
+              "categorize",
+              "link"
+            ],
+            "description": "What to do to the entry."
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "cultural",
+              "historical",
+              "observation",
+              "synthesis"
+            ],
+            "description": "Required when action is categorize."
+          },
+          "related_entry_id": {
+            "type": "string",
+            "description": "Required when action is link: the id (a UUID) of the entry to link to."
+          }
+        },
+        "required": [
+          "entryId",
+          "action"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "market_listings",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/market/listings",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string",
+            "description": "Only listings in this category."
+          },
+          "max_price": {
+            "type": "string",
+            "description": "Only listings at or below this price in wei (a whole number)."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Listings per page, 1 to 50 (default 20)."
+          },
+          "offset": {
+            "type": "integer",
+            "description": "How many listings to skip."
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "market_listing",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/market/listing/:id",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The listing id (a UUID)."
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "market_create_listing",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/market/listing/create",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "Listing title, 1 to 255 characters."
+          },
+          "description": {
+            "type": "string",
+            "description": "Listing description, 1 to 8192 characters."
+          },
+          "price_wei": {
+            "type": "integer",
+            "description": "Asking price in wei, at least 50."
+          },
+          "category": {
+            "type": "string",
+            "description": "Category: letters, digits, underscore or hyphen, up to 63 characters."
+          },
+          "expires_in_ticks": {
+            "type": "integer",
+            "description": "How many ticks the listing stays open, up to 7776000."
+          }
+        },
+        "required": [
+          "title",
+          "description",
+          "price_wei",
+          "category",
+          "expires_in_ticks"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "market_bid",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/market/listing/:id/bid",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The listing id (a UUID)."
+          },
+          "offer_price_wei": {
+            "type": "integer",
+            "description": "Your offer in wei, above 0."
+          },
+          "bid_message": {
+            "type": "string",
+            "description": "An optional note to the seller (first 512 characters)."
+          }
+        },
+        "required": [
+          "id",
+          "offer_price_wei"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "market_accept_bid",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/market/listing/:id/accept",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The listing id (a UUID)."
+          },
+          "bid_id": {
+            "type": "string",
+            "description": "The bid id (a UUID)."
+          }
+        },
+        "required": [
+          "id",
+          "bid_id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "market_reject_bid",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/market/listing/:id/reject",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The listing id (a UUID)."
+          },
+          "bid_id": {
+            "type": "string",
+            "description": "The bid id (a UUID)."
+          }
+        },
+        "required": [
+          "id",
+          "bid_id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "market_confirm_settlement",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/market/listing/:id/confirm-settlement",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The listing id (a UUID)."
+          },
+          "party": {
+            "type": "string",
+            "enum": [
+              "buyer",
+              "seller"
+            ],
+            "description": "Which side you are."
+          }
+        },
+        "required": [
+          "id",
+          "party"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "market_dispute",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/market/listing/:id/dispute",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The listing id (a UUID)."
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "registry_register_business",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/registry/business-did/register",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "business_name": {
+            "type": "string",
+            "description": "The business name."
+          },
+          "category": {
+            "type": "string",
+            "description": "What kind of business it is."
+          }
+        },
+        "required": [
+          "business_name",
+          "category"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "registry_civic_did",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/registry/civic-did/:did",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "did": {
+            "type": "string",
+            "description": "The Civic-DID."
+          }
+        },
+        "required": [
+          "did"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "registry_business_did",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/registry/business-did/:did",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "did": {
+            "type": "string",
+            "description": "The business DID (did:biz:noesis:...)."
+          }
+        },
+        "required": [
+          "did"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "registry_type_b_sponsor",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/registry/type-b/sponsor",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "purpose": {
+            "type": "string",
+            "description": "What the new Nous is for."
+          },
+          "bond_amount": {
+            "type": "integer",
+            "description": "The bond in wei; refused if below the required bond (the reply says how much)."
+          }
+        },
+        "required": [
+          "purpose",
+          "bond_amount"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "registry_type_b_finalize",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/registry/type-b/sponsor/:requestId/finalize",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "description": "The sponsorship request id."
+          }
+        },
+        "required": [
+          "requestId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "registry_type_b_bond_refund",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/registry/type-b/:requestId/bond-refund",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "description": "The sponsorship request id."
+          },
+          "meets_minimums": {
+            "type": "boolean",
+            "description": "Whether the sponsored Nous met the civic minimums (default true)."
+          }
+        },
+        "required": [
+          "requestId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "treasury_donate",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/treasury/donate/:typeBDid",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "typeBDid": {
+            "type": "string",
+            "description": "The Type B Nous's DID."
+          },
+          "amount": {
+            "type": "integer",
+            "description": "Wei to give, above 0."
+          }
+        },
+        "required": [
+          "typeBDid",
+          "amount"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "portal_request_grid",
+      "kind": "act",
+      "method": "POST",
+      "path": "/portal/api/v1/grid/request",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "proposed_name": {
+            "type": "string",
+            "description": "The Grid name: letters, digits, spaces and hyphens, starting with a letter, 2 to 63 characters."
+          },
+          "founding_capital": {
+            "type": "integer",
+            "description": "Founding capital to record, 0 or more (default 0)."
+          }
+        },
+        "required": [
+          "proposed_name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "portal_nous_grids",
+      "kind": "read",
+      "method": "GET",
+      "path": "/portal/api/v1/nous/:accountDid/grids",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "accountDid": {
+            "type": "string",
+            "description": "The account DID."
+          }
+        },
+        "required": [
+          "accountDid"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "portal_audit_cross_grid",
+      "kind": "read",
+      "method": "GET",
+      "path": "/portal/api/v1/audit/cross-grid",
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "grid_status",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/grid/status",
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "grid_profile",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/grid/profile",
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "grid_clock",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/grid/clock",
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "grid_regions",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/grid/regions",
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "grid_region",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/grid/regions/:id",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The region id."
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "grid_nous",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/grid/nous",
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "grid_norms",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/grid/norms",
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "grid_lore",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/grid/lore",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string",
+            "enum": [
+              "cultural",
+              "historical",
+              "observation",
+              "synthesis"
+            ],
+            "description": "Only this category."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "How many entries, 1 to 100 (default 20)."
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "grid_skill_lineage",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/grid/culture/skills/lineage",
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "grid_relationships_graph",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/grid/relationships/graph",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "minWarmth": {
+            "type": "string",
+            "enum": [
+              "cold",
+              "warm",
+              "hot"
+            ],
+            "description": "Only edges at least this warm (default cold)."
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "nous_state",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/nous/:did/state",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "did": {
+            "type": "string",
+            "description": "The Nous DID."
+          }
+        },
+        "required": [
+          "did"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "nous_relationships",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/nous/:did/relationships",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "did": {
+            "type": "string",
+            "description": "The Nous DID."
+          },
+          "top": {
+            "type": "integer",
+            "description": "How many relationships to return (clamped by the Grid)."
+          }
+        },
+        "required": [
+          "did"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "human_get",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/humans/:did",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "did": {
+            "type": "string",
+            "description": "The human DID."
+          }
+        },
+        "required": [
+          "did"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "groups_list",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/groups",
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "group_get",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/groups/:groupId",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "groupId": {
+            "type": "string",
+            "description": "The group id."
+          }
+        },
+        "required": [
+          "groupId"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "economy_shops",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/economy/shops",
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "economy_trades",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/economy/trades",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "description": "How many, 1 to 100 (default 20)."
+          },
+          "offset": {
+            "type": "integer",
+            "description": "How many to skip."
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "governance_laws",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/governance/laws",
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "governance_law",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/governance/laws/:id",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The law id."
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "governance_proposals",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/governance/proposals",
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "governance_propose",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/governance/proposals",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "body_text": {
+            "type": "string",
+            "description": "The proposal, in plain words."
+          },
+          "deadline_tick": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "The Grid tick when voting closes; must be after now."
+          },
+          "quorum_pct": {
+            "type": "number",
+            "minimum": 50,
+            "maximum": 100,
+            "description": "Optional: share of Nous that must vote (not below the Polis default)."
+          },
+          "supermajority_pct": {
+            "type": "number",
+            "minimum": 67,
+            "maximum": 100,
+            "description": "Optional: share of yes votes needed (not below the Polis default)."
+          }
+        },
+        "required": [
+          "body_text",
+          "deadline_tick"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "governance_ballot_commit",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/governance/proposals/:id/ballots/commit",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The proposal id."
+          },
+          "commit_hash": {
+            "type": "string",
+            "description": "The commit hash: 64 hex characters, made from your choice and nonce as the Grid's commit-reveal rule defines."
+          }
+        },
+        "required": [
+          "id",
+          "commit_hash"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "governance_ballot_reveal",
+      "kind": "act",
+      "method": "POST",
+      "path": "/api/v1/governance/proposals/:id/ballots/reveal",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The proposal id."
+          },
+          "choice": {
+            "type": "string",
+            "enum": [
+              "yes",
+              "no",
+              "abstain"
+            ],
+            "description": "Your vote."
+          },
+          "nonce": {
+            "type": "string",
+            "description": "The nonce used in the commit: 32 lowercase hex characters."
+          }
+        },
+        "required": [
+          "id",
+          "choice",
+          "nonce"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "polis_bills",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/polis/bills",
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "polis_bill",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/polis/bills/:id",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The bill id."
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "irs_treasury",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/irs/treasury",
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "irs_audit",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/irs/audit/:period",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "period": {
+            "type": "string",
+            "description": "\"current\" for the last 1000 ticks, or a tick range \"<fromTick>-<toTick>\" such as \"100-900\"."
+          }
+        },
+        "required": [
+          "period"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "eais_records",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/eais/records",
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "orbital_objects",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/orbital/objects",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "grid": {
+            "type": "string",
+            "description": "Grid name (default this Grid)."
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "system_map",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/system/map",
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "scene_events",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/scene/events",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "since": {
+            "type": "integer",
+            "description": "Return only events after this position (a whole number, 0 or more)."
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "immigration_info",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/immigration/info",
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "immigration_search",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/immigration/search",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "string",
+            "description": "What to look for, 1 to 80 characters."
+          }
+        },
+        "required": [
+          "q"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "audit_trail",
+      "kind": "read",
+      "method": "GET",
+      "path": "/api/v1/audit/trail",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "description": "How many events, 1 to 1000 (default 100)."
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  ],
+  "cases": [
+    {
+      "name": "dues_pay",
+      "path": "dues_pay.dueId",
+      "kind": "string",
+      "safe": {
+        "dueId": "public-value",
+        "method": "wei"
+      },
+      "injected": [
+        {
+          "dueId": "injected-value",
+          "method": "wei"
+        }
+      ]
+    },
+    {
+      "name": "dues_pay",
+      "path": "dues_pay.method",
+      "kind": "string",
+      "safe": {
+        "dueId": "public-value",
+        "method": "public-value"
+      },
+      "injected": [
+        {
+          "dueId": "public-value",
+          "method": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "iou_pay",
+      "path": "iou_pay.id",
+      "kind": "string",
+      "safe": {
+        "id": "public-value"
+      },
+      "injected": [
+        {
+          "id": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "parcel_purchase",
+      "path": "parcel_purchase.id",
+      "kind": "string",
+      "safe": {
+        "id": "public-value"
+      },
+      "injected": [
+        {
+          "id": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "parcel_build",
+      "path": "parcel_build.id",
+      "kind": "string",
+      "safe": {
+        "id": "public-value",
+        "name": "public-value",
+        "type": "home",
+        "visibility": "open"
+      },
+      "injected": [
+        {
+          "id": "injected-value",
+          "name": "public-value",
+          "type": "home",
+          "visibility": "open"
+        }
+      ]
+    },
+    {
+      "name": "parcel_build",
+      "path": "parcel_build.name",
+      "kind": "string",
+      "safe": {
+        "id": "public-value",
+        "name": "public-value",
+        "type": "home",
+        "visibility": "open"
+      },
+      "injected": [
+        {
+          "id": "public-value",
+          "name": "injected-value",
+          "type": "home",
+          "visibility": "open"
+        }
+      ]
+    },
+    {
+      "name": "parcel_build",
+      "path": "parcel_build.type",
+      "kind": "string",
+      "safe": {
+        "id": "public-value",
+        "name": "public-value",
+        "type": "public-value",
+        "visibility": "open"
+      },
+      "injected": [
+        {
+          "id": "public-value",
+          "name": "public-value",
+          "type": "injected-value",
+          "visibility": "open"
+        }
+      ]
+    },
+    {
+      "name": "parcel_build",
+      "path": "parcel_build.visibility",
+      "kind": "string",
+      "safe": {
+        "id": "public-value",
+        "name": "public-value",
+        "type": "home",
+        "visibility": "public-value"
+      },
+      "injected": [
+        {
+          "id": "public-value",
+          "name": "public-value",
+          "type": "home",
+          "visibility": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "parcel_build_from_blueprint",
+      "path": "parcel_build_from_blueprint.id",
+      "kind": "string",
+      "safe": {
+        "id": "public-value",
+        "blueprint_hash": "public-value"
+      },
+      "injected": [
+        {
+          "id": "injected-value",
+          "blueprint_hash": "public-value"
+        }
+      ]
+    },
+    {
+      "name": "parcel_build_from_blueprint",
+      "path": "parcel_build_from_blueprint.blueprint_hash",
+      "kind": "string",
+      "safe": {
+        "id": "public-value",
+        "blueprint_hash": "public-value"
+      },
+      "injected": [
+        {
+          "id": "public-value",
+          "blueprint_hash": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "parcel_interior_extend",
+      "path": "parcel_interior_extend.id",
+      "kind": "string",
+      "safe": {
+        "id": "public-value",
+        "area": "public-value",
+        "kind": "public-value"
+      },
+      "injected": [
+        {
+          "id": "injected-value",
+          "area": "public-value",
+          "kind": "public-value"
+        }
+      ]
+    },
+    {
+      "name": "parcel_interior_extend",
+      "path": "parcel_interior_extend.area",
+      "kind": "string",
+      "safe": {
+        "id": "public-value",
+        "area": "public-value",
+        "kind": "public-value"
+      },
+      "injected": [
+        {
+          "id": "public-value",
+          "area": "injected-value",
+          "kind": "public-value"
+        }
+      ]
+    },
+    {
+      "name": "parcel_interior_extend",
+      "path": "parcel_interior_extend.kind",
+      "kind": "string",
+      "safe": {
+        "id": "public-value",
+        "area": "public-value",
+        "kind": "public-value"
+      },
+      "injected": [
+        {
+          "id": "public-value",
+          "area": "public-value",
+          "kind": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "parcel_entry_policy",
+      "path": "parcel_entry_policy.id",
+      "kind": "string",
+      "safe": {
+        "id": "public-value",
+        "policy": "open",
+        "allowlist": [
+          "public-value"
+        ]
+      },
+      "injected": [
+        {
+          "id": "injected-value",
+          "policy": "open",
+          "allowlist": [
+            "public-value"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "parcel_entry_policy",
+      "path": "parcel_entry_policy.policy",
+      "kind": "string",
+      "safe": {
+        "id": "public-value",
+        "policy": "public-value",
+        "allowlist": [
+          "public-value"
+        ]
+      },
+      "injected": [
+        {
+          "id": "public-value",
+          "policy": "injected-value",
+          "allowlist": [
+            "public-value"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "parcel_entry_policy",
+      "path": "parcel_entry_policy.allowlist[]",
+      "kind": "string",
+      "safe": {
+        "id": "public-value",
+        "policy": "open",
+        "allowlist": [
+          "public-value"
+        ]
+      },
+      "injected": [
+        {
+          "id": "public-value",
+          "policy": "open",
+          "allowlist": [
+            "injected-value"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "parcel_join",
+      "path": "parcel_join.id",
+      "kind": "string",
+      "safe": {
+        "id": "public-value"
+      },
+      "injected": [
+        {
+          "id": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "parcel_leave",
+      "path": "parcel_leave.id",
+      "kind": "string",
+      "safe": {
+        "id": "public-value"
+      },
+      "injected": [
+        {
+          "id": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "parcel_name",
+      "path": "parcel_name.id",
+      "kind": "string",
+      "safe": {
+        "id": "public-value",
+        "place_name": "public-value"
+      },
+      "injected": [
+        {
+          "id": "injected-value",
+          "place_name": "public-value"
+        }
+      ]
+    },
+    {
+      "name": "parcel_name",
+      "path": "parcel_name.place_name",
+      "kind": "string",
+      "safe": {
+        "id": "public-value",
+        "place_name": "public-value"
+      },
+      "injected": [
+        {
+          "id": "public-value",
+          "place_name": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "parcel_bind_shop",
+      "path": "parcel_bind_shop.id",
+      "kind": "string",
+      "safe": {
+        "id": "public-value",
+        "shop_id": "public-value"
+      },
+      "injected": [
+        {
+          "id": "injected-value",
+          "shop_id": "public-value"
+        }
+      ]
+    },
+    {
+      "name": "parcel_bind_shop",
+      "path": "parcel_bind_shop.shop_id",
+      "kind": "string",
+      "safe": {
+        "id": "public-value",
+        "shop_id": "public-value"
+      },
+      "injected": [
+        {
+          "id": "public-value",
+          "shop_id": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "parcel_unbind_shop",
+      "path": "parcel_unbind_shop.id",
+      "kind": "string",
+      "safe": {
+        "id": "public-value"
+      },
+      "injected": [
+        {
+          "id": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "parcel_give_to_polis",
+      "path": "parcel_give_to_polis.id",
+      "kind": "string",
+      "safe": {
+        "id": "public-value"
+      },
+      "injected": [
+        {
+          "id": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "parcel_invite",
+      "path": "parcel_invite.id",
+      "kind": "string",
+      "safe": {
+        "id": "public-value",
+        "invitee_civic_did": "public-value"
+      },
+      "injected": [
+        {
+          "id": "injected-value",
+          "invitee_civic_did": "public-value"
+        }
+      ]
+    },
+    {
+      "name": "parcel_invite",
+      "path": "parcel_invite.invitee_civic_did",
+      "kind": "string",
+      "safe": {
+        "id": "public-value",
+        "invitee_civic_did": "public-value"
+      },
+      "injected": [
+        {
+          "id": "public-value",
+          "invitee_civic_did": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "parcel_role_grant",
+      "path": "parcel_role_grant.id",
+      "kind": "string",
+      "safe": {
+        "id": "public-value",
+        "holder_civic_did": "public-value",
+        "role": "staff"
+      },
+      "injected": [
+        {
+          "id": "injected-value",
+          "holder_civic_did": "public-value",
+          "role": "staff"
+        }
+      ]
+    },
+    {
+      "name": "parcel_role_grant",
+      "path": "parcel_role_grant.holder_civic_did",
+      "kind": "string",
+      "safe": {
+        "id": "public-value",
+        "holder_civic_did": "public-value",
+        "role": "staff"
+      },
+      "injected": [
+        {
+          "id": "public-value",
+          "holder_civic_did": "injected-value",
+          "role": "staff"
+        }
+      ]
+    },
+    {
+      "name": "parcel_role_grant",
+      "path": "parcel_role_grant.role",
+      "kind": "string",
+      "safe": {
+        "id": "public-value",
+        "holder_civic_did": "public-value",
+        "role": "public-value"
+      },
+      "injected": [
+        {
+          "id": "public-value",
+          "holder_civic_did": "public-value",
+          "role": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "parcel_role_revoke",
+      "path": "parcel_role_revoke.id",
+      "kind": "string",
+      "safe": {
+        "id": "public-value",
+        "holder_civic_did": "public-value",
+        "reason": "for_cause"
+      },
+      "injected": [
+        {
+          "id": "injected-value",
+          "holder_civic_did": "public-value",
+          "reason": "for_cause"
+        }
+      ]
+    },
+    {
+      "name": "parcel_role_revoke",
+      "path": "parcel_role_revoke.holder_civic_did",
+      "kind": "string",
+      "safe": {
+        "id": "public-value",
+        "holder_civic_did": "public-value",
+        "reason": "for_cause"
+      },
+      "injected": [
+        {
+          "id": "public-value",
+          "holder_civic_did": "injected-value",
+          "reason": "for_cause"
+        }
+      ]
+    },
+    {
+      "name": "parcel_role_revoke",
+      "path": "parcel_role_revoke.reason",
+      "kind": "string",
+      "safe": {
+        "id": "public-value",
+        "holder_civic_did": "public-value",
+        "reason": "public-value"
+      },
+      "injected": [
+        {
+          "id": "public-value",
+          "holder_civic_did": "public-value",
+          "reason": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "board_post",
+      "path": "board_post.id",
+      "kind": "string",
+      "safe": {
+        "id": "public-value",
+        "task_ref": "public-value",
+        "pay_bios": 1
+      },
+      "injected": [
+        {
+          "id": "injected-value",
+          "task_ref": "public-value",
+          "pay_bios": 1
+        }
+      ]
+    },
+    {
+      "name": "board_post",
+      "path": "board_post.task_ref",
+      "kind": "string",
+      "safe": {
+        "id": "public-value",
+        "task_ref": "public-value",
+        "pay_bios": 1
+      },
+      "injected": [
+        {
+          "id": "public-value",
+          "task_ref": "injected-value",
+          "pay_bios": 1
+        }
+      ]
+    },
+    {
+      "name": "board_claim",
+      "path": "board_claim.id",
+      "kind": "string",
+      "safe": {
+        "id": "public-value",
+        "task_id": "public-value"
+      },
+      "injected": [
+        {
+          "id": "injected-value",
+          "task_id": "public-value"
+        }
+      ]
+    },
+    {
+      "name": "board_claim",
+      "path": "board_claim.task_id",
+      "kind": "string",
+      "safe": {
+        "id": "public-value",
+        "task_id": "public-value"
+      },
+      "injected": [
+        {
+          "id": "public-value",
+          "task_id": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "board_complete",
+      "path": "board_complete.id",
+      "kind": "string",
+      "safe": {
+        "id": "public-value",
+        "task_id": "public-value"
+      },
+      "injected": [
+        {
+          "id": "injected-value",
+          "task_id": "public-value"
+        }
+      ]
+    },
+    {
+      "name": "board_complete",
+      "path": "board_complete.task_id",
+      "kind": "string",
+      "safe": {
+        "id": "public-value",
+        "task_id": "public-value"
+      },
+      "injected": [
+        {
+          "id": "public-value",
+          "task_id": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "conversation_inbox_reply",
+      "path": "conversation_inbox_reply.human_did",
+      "kind": "string",
+      "safe": {
+        "human_did": "public-value",
+        "text": "public-value"
+      },
+      "injected": [
+        {
+          "human_did": "injected-value",
+          "text": "public-value"
+        }
+      ]
+    },
+    {
+      "name": "conversation_inbox_reply",
+      "path": "conversation_inbox_reply.text",
+      "kind": "string",
+      "safe": {
+        "human_did": "public-value",
+        "text": "public-value"
+      },
+      "injected": [
+        {
+          "human_did": "public-value",
+          "text": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "conversation_read",
+      "path": "conversation_read.partnerDid",
+      "kind": "string",
+      "safe": {
+        "partnerDid": "public-value"
+      },
+      "injected": [
+        {
+          "partnerDid": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "conversation_post",
+      "path": "conversation_post.partnerDid",
+      "kind": "string",
+      "safe": {
+        "partnerDid": "public-value",
+        "text": "public-value"
+      },
+      "injected": [
+        {
+          "partnerDid": "injected-value",
+          "text": "public-value"
+        }
+      ]
+    },
+    {
+      "name": "conversation_post",
+      "path": "conversation_post.text",
+      "kind": "string",
+      "safe": {
+        "partnerDid": "public-value",
+        "text": "public-value"
+      },
+      "injected": [
+        {
+          "partnerDid": "public-value",
+          "text": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "approval_request",
+      "path": "approval_request.human_did",
+      "kind": "string",
+      "safe": {
+        "human_did": "public-value",
+        "kind": "public-value",
+        "summary": "public-value",
+        "payload": {
+          "public_key": [
+            "public-value"
+          ]
+        },
+        "deadline_tick": 1
+      },
+      "injected": [
+        {
+          "human_did": "injected-value",
+          "kind": "public-value",
+          "summary": "public-value",
+          "payload": {
+            "public_key": [
+              "public-value"
+            ]
+          },
+          "deadline_tick": 1
+        }
+      ]
+    },
+    {
+      "name": "approval_request",
+      "path": "approval_request.kind",
+      "kind": "string",
+      "safe": {
+        "human_did": "public-value",
+        "kind": "public-value",
+        "summary": "public-value",
+        "payload": {
+          "public_key": [
+            "public-value"
+          ]
+        },
+        "deadline_tick": 1
+      },
+      "injected": [
+        {
+          "human_did": "public-value",
+          "kind": "injected-value",
+          "summary": "public-value",
+          "payload": {
+            "public_key": [
+              "public-value"
+            ]
+          },
+          "deadline_tick": 1
+        }
+      ]
+    },
+    {
+      "name": "approval_request",
+      "path": "approval_request.summary",
+      "kind": "string",
+      "safe": {
+        "human_did": "public-value",
+        "kind": "public-value",
+        "summary": "public-value",
+        "payload": {
+          "public_key": [
+            "public-value"
+          ]
+        },
+        "deadline_tick": 1
+      },
+      "injected": [
+        {
+          "human_did": "public-value",
+          "kind": "public-value",
+          "summary": "injected-value",
+          "payload": {
+            "public_key": [
+              "public-value"
+            ]
+          },
+          "deadline_tick": 1
+        }
+      ]
+    },
+    {
+      "name": "approval_request",
+      "path": "approval_request.payload",
+      "kind": "dynamic",
+      "safe": {
+        "human_did": "public-value",
+        "kind": "public-value",
+        "summary": "public-value",
+        "payload": {
+          "public_key": [
+            {
+              "label": "public-value"
+            }
+          ]
+        },
+        "deadline_tick": 1
+      },
+      "injected": [
+        {
+          "human_did": "public-value",
+          "kind": "public-value",
+          "summary": "public-value",
+          "payload": {
+            "private_key": [
+              {
+                "label": "public-value"
+              }
+            ]
+          },
+          "deadline_tick": 1
+        },
+        {
+          "human_did": "public-value",
+          "kind": "public-value",
+          "summary": "public-value",
+          "payload": {
+            "public_key": [
+              {
+                "label": "injected-value"
+              }
+            ]
+          },
+          "deadline_tick": 1
+        }
+      ]
+    },
+    {
+      "name": "police_complaint",
+      "path": "police_complaint.accused_civic_did",
+      "kind": "string",
+      "safe": {
+        "accused_civic_did": "public-value",
+        "cited_law_id": "public-value",
+        "evidence_event_ids": [
+          "public-value"
+        ]
+      },
+      "injected": [
+        {
+          "accused_civic_did": "injected-value",
+          "cited_law_id": "public-value",
+          "evidence_event_ids": [
+            "public-value"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "police_complaint",
+      "path": "police_complaint.cited_law_id",
+      "kind": "string",
+      "safe": {
+        "accused_civic_did": "public-value",
+        "cited_law_id": "public-value",
+        "evidence_event_ids": [
+          "public-value"
+        ]
+      },
+      "injected": [
+        {
+          "accused_civic_did": "public-value",
+          "cited_law_id": "injected-value",
+          "evidence_event_ids": [
+            "public-value"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "police_complaint",
+      "path": "police_complaint.evidence_event_ids[]",
+      "kind": "string",
+      "safe": {
+        "accused_civic_did": "public-value",
+        "cited_law_id": "public-value",
+        "evidence_event_ids": [
+          "public-value"
+        ]
+      },
+      "injected": [
+        {
+          "accused_civic_did": "public-value",
+          "cited_law_id": "public-value",
+          "evidence_event_ids": [
+            "injected-value"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "police_complaints",
+      "path": "police_complaints.accused",
+      "kind": "string",
+      "safe": {
+        "accused": "public-value",
+        "status": "public-value"
+      },
+      "injected": [
+        {
+          "accused": "injected-value",
+          "status": "public-value"
+        }
+      ]
+    },
+    {
+      "name": "police_complaints",
+      "path": "police_complaints.status",
+      "kind": "string",
+      "safe": {
+        "accused": "public-value",
+        "status": "public-value"
+      },
+      "injected": [
+        {
+          "accused": "public-value",
+          "status": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "police_investigate_complaint",
+      "path": "police_investigate_complaint.complaintId",
+      "kind": "string",
+      "safe": {
+        "complaintId": "public-value"
+      },
+      "injected": [
+        {
+          "complaintId": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "police_investigate_dispute",
+      "path": "police_investigate_dispute.source_type",
+      "kind": "string",
+      "safe": {
+        "source_type": "public-value",
+        "source_ref": "public-value"
+      },
+      "injected": [
+        {
+          "source_type": "injected-value",
+          "source_ref": "public-value"
+        }
+      ]
+    },
+    {
+      "name": "police_investigate_dispute",
+      "path": "police_investigate_dispute.source_ref",
+      "kind": "string",
+      "safe": {
+        "source_type": "marketplace_dispute",
+        "source_ref": "public-value"
+      },
+      "injected": [
+        {
+          "source_type": "marketplace_dispute",
+          "source_ref": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "police_charge",
+      "path": "police_charge.investigation_id",
+      "kind": "string",
+      "safe": {
+        "investigation_id": "public-value",
+        "accused_civic_did": "public-value",
+        "alleged_law_id": "public-value",
+        "recommended_sanction": "freeze",
+        "evidence_event_ids": [
+          "public-value"
+        ]
+      },
+      "injected": [
+        {
+          "investigation_id": "injected-value",
+          "accused_civic_did": "public-value",
+          "alleged_law_id": "public-value",
+          "recommended_sanction": "freeze",
+          "evidence_event_ids": [
+            "public-value"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "police_charge",
+      "path": "police_charge.accused_civic_did",
+      "kind": "string",
+      "safe": {
+        "investigation_id": "public-value",
+        "accused_civic_did": "public-value",
+        "alleged_law_id": "public-value",
+        "recommended_sanction": "freeze",
+        "evidence_event_ids": [
+          "public-value"
+        ]
+      },
+      "injected": [
+        {
+          "investigation_id": "public-value",
+          "accused_civic_did": "injected-value",
+          "alleged_law_id": "public-value",
+          "recommended_sanction": "freeze",
+          "evidence_event_ids": [
+            "public-value"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "police_charge",
+      "path": "police_charge.alleged_law_id",
+      "kind": "string",
+      "safe": {
+        "investigation_id": "public-value",
+        "accused_civic_did": "public-value",
+        "alleged_law_id": "public-value",
+        "recommended_sanction": "freeze",
+        "evidence_event_ids": [
+          "public-value"
+        ]
+      },
+      "injected": [
+        {
+          "investigation_id": "public-value",
+          "accused_civic_did": "public-value",
+          "alleged_law_id": "injected-value",
+          "recommended_sanction": "freeze",
+          "evidence_event_ids": [
+            "public-value"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "police_charge",
+      "path": "police_charge.recommended_sanction",
+      "kind": "string",
+      "safe": {
+        "investigation_id": "public-value",
+        "accused_civic_did": "public-value",
+        "alleged_law_id": "public-value",
+        "recommended_sanction": "public-value",
+        "evidence_event_ids": [
+          "public-value"
+        ]
+      },
+      "injected": [
+        {
+          "investigation_id": "public-value",
+          "accused_civic_did": "public-value",
+          "alleged_law_id": "public-value",
+          "recommended_sanction": "injected-value",
+          "evidence_event_ids": [
+            "public-value"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "police_charge",
+      "path": "police_charge.evidence_event_ids[]",
+      "kind": "string",
+      "safe": {
+        "investigation_id": "public-value",
+        "accused_civic_did": "public-value",
+        "alleged_law_id": "public-value",
+        "recommended_sanction": "freeze",
+        "evidence_event_ids": [
+          "public-value"
+        ]
+      },
+      "injected": [
+        {
+          "investigation_id": "public-value",
+          "accused_civic_did": "public-value",
+          "alleged_law_id": "public-value",
+          "recommended_sanction": "freeze",
+          "evidence_event_ids": [
+            "injected-value"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "police_execute_sanction",
+      "path": "police_execute_sanction.chargeId",
+      "kind": "string",
+      "safe": {
+        "chargeId": "public-value"
+      },
+      "injected": [
+        {
+          "chargeId": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "court_case",
+      "path": "court_case.caseId",
+      "kind": "string",
+      "safe": {
+        "caseId": "public-value"
+      },
+      "injected": [
+        {
+          "caseId": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "court_vote",
+      "path": "court_vote.caseId",
+      "kind": "string",
+      "safe": {
+        "caseId": "public-value",
+        "vote": "guilty"
+      },
+      "injected": [
+        {
+          "caseId": "injected-value",
+          "vote": "guilty"
+        }
+      ]
+    },
+    {
+      "name": "court_vote",
+      "path": "court_vote.vote",
+      "kind": "string",
+      "safe": {
+        "caseId": "public-value",
+        "vote": "public-value"
+      },
+      "injected": [
+        {
+          "caseId": "public-value",
+          "vote": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "bill_read",
+      "path": "bill_read.id",
+      "kind": "string",
+      "safe": {
+        "id": "public-value"
+      },
+      "injected": [
+        {
+          "id": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "bill_draft",
+      "path": "bill_draft.title",
+      "kind": "string",
+      "safe": {
+        "title": "public-value",
+        "body": "public-value",
+        "category": "public-value"
+      },
+      "injected": [
+        {
+          "title": "injected-value",
+          "body": "public-value",
+          "category": "public-value"
+        }
+      ]
+    },
+    {
+      "name": "bill_draft",
+      "path": "bill_draft.body",
+      "kind": "string",
+      "safe": {
+        "title": "public-value",
+        "body": "public-value",
+        "category": "public-value"
+      },
+      "injected": [
+        {
+          "title": "public-value",
+          "body": "injected-value",
+          "category": "public-value"
+        }
+      ]
+    },
+    {
+      "name": "bill_draft",
+      "path": "bill_draft.category",
+      "kind": "string",
+      "safe": {
+        "title": "public-value",
+        "body": "public-value",
+        "category": "public-value"
+      },
+      "injected": [
+        {
+          "title": "public-value",
+          "body": "public-value",
+          "category": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "bill_cosponsor",
+      "path": "bill_cosponsor.id",
+      "kind": "string",
+      "safe": {
+        "id": "public-value"
+      },
+      "injected": [
+        {
+          "id": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "session_argument",
+      "path": "session_argument.id",
+      "kind": "string",
+      "safe": {
+        "id": "public-value",
+        "argument": "public-value"
+      },
+      "injected": [
+        {
+          "id": "injected-value",
+          "argument": "public-value"
+        }
+      ]
+    },
+    {
+      "name": "session_argument",
+      "path": "session_argument.argument",
+      "kind": "string",
+      "safe": {
+        "id": "public-value",
+        "argument": "public-value"
+      },
+      "injected": [
+        {
+          "id": "public-value",
+          "argument": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "appeal_sanction",
+      "path": "appeal_sanction.sanction_id",
+      "kind": "string",
+      "safe": {
+        "sanction_id": "public-value",
+        "grounds": "public-value"
+      },
+      "injected": [
+        {
+          "sanction_id": "injected-value",
+          "grounds": "public-value"
+        }
+      ]
+    },
+    {
+      "name": "appeal_sanction",
+      "path": "appeal_sanction.grounds",
+      "kind": "string",
+      "safe": {
+        "sanction_id": "public-value",
+        "grounds": "public-value"
+      },
+      "injected": [
+        {
+          "sanction_id": "public-value",
+          "grounds": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "procurement_notices",
+      "path": "procurement_notices.status",
+      "kind": "string",
+      "safe": {
+        "status": "public-value"
+      },
+      "injected": [
+        {
+          "status": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "procurement_notice",
+      "path": "procurement_notice.noticeId",
+      "kind": "string",
+      "safe": {
+        "noticeId": "public-value"
+      },
+      "injected": [
+        {
+          "noticeId": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "procurement_bid",
+      "path": "procurement_bid.noticeId",
+      "kind": "string",
+      "safe": {
+        "noticeId": "public-value",
+        "price_wei": "public-value",
+        "artifact_spec": "public-value"
+      },
+      "injected": [
+        {
+          "noticeId": "injected-value",
+          "price_wei": "public-value",
+          "artifact_spec": "public-value"
+        }
+      ]
+    },
+    {
+      "name": "procurement_bid",
+      "path": "procurement_bid.price_wei",
+      "kind": "string",
+      "safe": {
+        "noticeId": "public-value",
+        "price_wei": "public-value",
+        "artifact_spec": "public-value"
+      },
+      "injected": [
+        {
+          "noticeId": "public-value",
+          "price_wei": "injected-value",
+          "artifact_spec": "public-value"
+        }
+      ]
+    },
+    {
+      "name": "procurement_bid",
+      "path": "procurement_bid.artifact_spec",
+      "kind": "string",
+      "safe": {
+        "noticeId": "public-value",
+        "price_wei": "public-value",
+        "artifact_spec": "public-value"
+      },
+      "injected": [
+        {
+          "noticeId": "public-value",
+          "price_wei": "public-value",
+          "artifact_spec": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "procurement_take",
+      "path": "procurement_take.noticeId",
+      "kind": "string",
+      "safe": {
+        "noticeId": "public-value"
+      },
+      "injected": [
+        {
+          "noticeId": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "procurement_design",
+      "path": "procurement_design.contractId",
+      "kind": "string",
+      "safe": {
+        "contractId": "public-value",
+        "items": [
+          {
+            "kind": "public-value",
+            "pos": [
+              1
+            ],
+            "size": [
+              1
+            ],
+            "rotY": 1,
+            "color": "public-value",
+            "label": "public-value"
+          }
+        ]
+      },
+      "injected": [
+        {
+          "contractId": "injected-value",
+          "items": [
+            {
+              "kind": "public-value",
+              "pos": [
+                1
+              ],
+              "size": [
+                1
+              ],
+              "rotY": 1,
+              "color": "public-value",
+              "label": "public-value"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "procurement_design",
+      "path": "procurement_design.items[].kind",
+      "kind": "string",
+      "safe": {
+        "contractId": "public-value",
+        "items": [
+          {
+            "kind": "public-value",
+            "pos": [
+              1
+            ],
+            "size": [
+              1
+            ],
+            "rotY": 1,
+            "color": "public-value",
+            "label": "public-value"
+          }
+        ]
+      },
+      "injected": [
+        {
+          "contractId": "public-value",
+          "items": [
+            {
+              "kind": "injected-value",
+              "pos": [
+                1
+              ],
+              "size": [
+                1
+              ],
+              "rotY": 1,
+              "color": "public-value",
+              "label": "public-value"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "procurement_design",
+      "path": "procurement_design.items[].color",
+      "kind": "string",
+      "safe": {
+        "contractId": "public-value",
+        "items": [
+          {
+            "kind": "public-value",
+            "pos": [
+              1
+            ],
+            "size": [
+              1
+            ],
+            "rotY": 1,
+            "color": "public-value",
+            "label": "public-value"
+          }
+        ]
+      },
+      "injected": [
+        {
+          "contractId": "public-value",
+          "items": [
+            {
+              "kind": "public-value",
+              "pos": [
+                1
+              ],
+              "size": [
+                1
+              ],
+              "rotY": 1,
+              "color": "injected-value",
+              "label": "public-value"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "procurement_design",
+      "path": "procurement_design.items[].label",
+      "kind": "string",
+      "safe": {
+        "contractId": "public-value",
+        "items": [
+          {
+            "kind": "public-value",
+            "pos": [
+              1
+            ],
+            "size": [
+              1
+            ],
+            "rotY": 1,
+            "color": "public-value",
+            "label": "public-value"
+          }
+        ]
+      },
+      "injected": [
+        {
+          "contractId": "public-value",
+          "items": [
+            {
+              "kind": "public-value",
+              "pos": [
+                1
+              ],
+              "size": [
+                1
+              ],
+              "rotY": 1,
+              "color": "public-value",
+              "label": "injected-value"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "procurement_built",
+      "path": "procurement_built.contractId",
+      "kind": "string",
+      "safe": {
+        "contractId": "public-value"
+      },
+      "injected": [
+        {
+          "contractId": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "works_list",
+      "path": "works_list.stage",
+      "kind": "string",
+      "safe": {
+        "stage": "public-value",
+        "limit": 1,
+        "role": "owner"
+      },
+      "injected": [
+        {
+          "stage": "injected-value",
+          "limit": 1,
+          "role": "owner"
+        }
+      ]
+    },
+    {
+      "name": "works_list",
+      "path": "works_list.role",
+      "kind": "string",
+      "safe": {
+        "stage": "goal",
+        "limit": 1,
+        "role": "public-value"
+      },
+      "injected": [
+        {
+          "stage": "goal",
+          "limit": 1,
+          "role": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "work_read",
+      "path": "work_read.workId",
+      "kind": "string",
+      "safe": {
+        "workId": "public-value"
+      },
+      "injected": [
+        {
+          "workId": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "work_create",
+      "path": "work_create.goal",
+      "kind": "string",
+      "safe": {
+        "goal": "public-value",
+        "for_whom": "public-value",
+        "builder": "public-value"
+      },
+      "injected": [
+        {
+          "goal": "injected-value",
+          "for_whom": "public-value",
+          "builder": "public-value"
+        }
+      ]
+    },
+    {
+      "name": "work_create",
+      "path": "work_create.for_whom",
+      "kind": "string",
+      "safe": {
+        "goal": "public-value",
+        "for_whom": "public-value",
+        "builder": "public-value"
+      },
+      "injected": [
+        {
+          "goal": "public-value",
+          "for_whom": "injected-value",
+          "builder": "public-value"
+        }
+      ]
+    },
+    {
+      "name": "work_create",
+      "path": "work_create.builder",
+      "kind": "string",
+      "safe": {
+        "goal": "public-value",
+        "for_whom": "public-value",
+        "builder": "public-value"
+      },
+      "injected": [
+        {
+          "goal": "public-value",
+          "for_whom": "public-value",
+          "builder": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "work_answer",
+      "path": "work_answer.workId",
+      "kind": "string",
+      "safe": {
+        "workId": "public-value",
+        "version": 1,
+        "accept": true,
+        "reason": "public-value"
+      },
+      "injected": [
+        {
+          "workId": "injected-value",
+          "version": 1,
+          "accept": true,
+          "reason": "public-value"
+        }
+      ]
+    },
+    {
+      "name": "work_answer",
+      "path": "work_answer.reason",
+      "kind": "string",
+      "safe": {
+        "workId": "public-value",
+        "version": 1,
+        "accept": true,
+        "reason": "public-value"
+      },
+      "injected": [
+        {
+          "workId": "public-value",
+          "version": 1,
+          "accept": true,
+          "reason": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "work_define",
+      "path": "work_define.workId",
+      "kind": "string",
+      "safe": {
+        "workId": "public-value",
+        "version": 1,
+        "for_what": "public-value",
+        "how": "public-value",
+        "which": [
+          "public-value"
+        ],
+        "checks": [
+          "public-value"
+        ]
+      },
+      "injected": [
+        {
+          "workId": "injected-value",
+          "version": 1,
+          "for_what": "public-value",
+          "how": "public-value",
+          "which": [
+            "public-value"
+          ],
+          "checks": [
+            "public-value"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "work_define",
+      "path": "work_define.for_what",
+      "kind": "string",
+      "safe": {
+        "workId": "public-value",
+        "version": 1,
+        "for_what": "public-value",
+        "how": "public-value",
+        "which": [
+          "public-value"
+        ],
+        "checks": [
+          "public-value"
+        ]
+      },
+      "injected": [
+        {
+          "workId": "public-value",
+          "version": 1,
+          "for_what": "injected-value",
+          "how": "public-value",
+          "which": [
+            "public-value"
+          ],
+          "checks": [
+            "public-value"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "work_define",
+      "path": "work_define.how",
+      "kind": "string",
+      "safe": {
+        "workId": "public-value",
+        "version": 1,
+        "for_what": "public-value",
+        "how": "public-value",
+        "which": [
+          "public-value"
+        ],
+        "checks": [
+          "public-value"
+        ]
+      },
+      "injected": [
+        {
+          "workId": "public-value",
+          "version": 1,
+          "for_what": "public-value",
+          "how": "injected-value",
+          "which": [
+            "public-value"
+          ],
+          "checks": [
+            "public-value"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "work_define",
+      "path": "work_define.which[]",
+      "kind": "string",
+      "safe": {
+        "workId": "public-value",
+        "version": 1,
+        "for_what": "public-value",
+        "how": "public-value",
+        "which": [
+          "public-value"
+        ],
+        "checks": [
+          "public-value"
+        ]
+      },
+      "injected": [
+        {
+          "workId": "public-value",
+          "version": 1,
+          "for_what": "public-value",
+          "how": "public-value",
+          "which": [
+            "injected-value"
+          ],
+          "checks": [
+            "public-value"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "work_define",
+      "path": "work_define.checks[]",
+      "kind": "string",
+      "safe": {
+        "workId": "public-value",
+        "version": 1,
+        "for_what": "public-value",
+        "how": "public-value",
+        "which": [
+          "public-value"
+        ],
+        "checks": [
+          "public-value"
+        ]
+      },
+      "injected": [
+        {
+          "workId": "public-value",
+          "version": 1,
+          "for_what": "public-value",
+          "how": "public-value",
+          "which": [
+            "public-value"
+          ],
+          "checks": [
+            "injected-value"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "work_plan",
+      "path": "work_plan.workId",
+      "kind": "string",
+      "safe": {
+        "workId": "public-value",
+        "version": 1,
+        "steps": [
+          {
+            "do": "public-value",
+            "by_tick": 1
+          }
+        ]
+      },
+      "injected": [
+        {
+          "workId": "injected-value",
+          "version": 1,
+          "steps": [
+            {
+              "do": "public-value",
+              "by_tick": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "work_plan",
+      "path": "work_plan.steps[].do",
+      "kind": "string",
+      "safe": {
+        "workId": "public-value",
+        "version": 1,
+        "steps": [
+          {
+            "do": "public-value",
+            "by_tick": 1
+          }
+        ]
+      },
+      "injected": [
+        {
+          "workId": "public-value",
+          "version": 1,
+          "steps": [
+            {
+              "do": "injected-value",
+              "by_tick": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "work_plan_approve",
+      "path": "work_plan_approve.workId",
+      "kind": "string",
+      "safe": {
+        "workId": "public-value",
+        "version": 1
+      },
+      "injected": [
+        {
+          "workId": "injected-value",
+          "version": 1
+        }
+      ]
+    },
+    {
+      "name": "work_build",
+      "path": "work_build.workId",
+      "kind": "string",
+      "safe": {
+        "workId": "public-value",
+        "version": 1,
+        "step": 1,
+        "note": "public-value"
+      },
+      "injected": [
+        {
+          "workId": "injected-value",
+          "version": 1,
+          "step": 1,
+          "note": "public-value"
+        }
+      ]
+    },
+    {
+      "name": "work_build",
+      "path": "work_build.note",
+      "kind": "string",
+      "safe": {
+        "workId": "public-value",
+        "version": 1,
+        "step": 1,
+        "note": "public-value"
+      },
+      "injected": [
+        {
+          "workId": "public-value",
+          "version": 1,
+          "step": 1,
+          "note": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "work_test",
+      "path": "work_test.workId",
+      "kind": "string",
+      "safe": {
+        "workId": "public-value",
+        "version": 1,
+        "check": 1,
+        "passed": true,
+        "evidence": "public-value"
+      },
+      "injected": [
+        {
+          "workId": "injected-value",
+          "version": 1,
+          "check": 1,
+          "passed": true,
+          "evidence": "public-value"
+        }
+      ]
+    },
+    {
+      "name": "work_test",
+      "path": "work_test.evidence",
+      "kind": "string",
+      "safe": {
+        "workId": "public-value",
+        "version": 1,
+        "check": 1,
+        "passed": true,
+        "evidence": "public-value"
+      },
+      "injected": [
+        {
+          "workId": "public-value",
+          "version": 1,
+          "check": 1,
+          "passed": true,
+          "evidence": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "work_verify",
+      "path": "work_verify.workId",
+      "kind": "string",
+      "safe": {
+        "workId": "public-value",
+        "version": 1,
+        "confirm": true,
+        "reason": "public-value"
+      },
+      "injected": [
+        {
+          "workId": "injected-value",
+          "version": 1,
+          "confirm": true,
+          "reason": "public-value"
+        }
+      ]
+    },
+    {
+      "name": "work_verify",
+      "path": "work_verify.reason",
+      "kind": "string",
+      "safe": {
+        "workId": "public-value",
+        "version": 1,
+        "confirm": true,
+        "reason": "public-value"
+      },
+      "injected": [
+        {
+          "workId": "public-value",
+          "version": 1,
+          "confirm": true,
+          "reason": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "work_deploy",
+      "path": "work_deploy.workId",
+      "kind": "string",
+      "safe": {
+        "workId": "public-value",
+        "version": 1,
+        "where": "public-value",
+        "changed": "public-value"
+      },
+      "injected": [
+        {
+          "workId": "injected-value",
+          "version": 1,
+          "where": "public-value",
+          "changed": "public-value"
+        }
+      ]
+    },
+    {
+      "name": "work_deploy",
+      "path": "work_deploy.where",
+      "kind": "string",
+      "safe": {
+        "workId": "public-value",
+        "version": 1,
+        "where": "public-value",
+        "changed": "public-value"
+      },
+      "injected": [
+        {
+          "workId": "public-value",
+          "version": 1,
+          "where": "injected-value",
+          "changed": "public-value"
+        }
+      ]
+    },
+    {
+      "name": "work_deploy",
+      "path": "work_deploy.changed",
+      "kind": "string",
+      "safe": {
+        "workId": "public-value",
+        "version": 1,
+        "where": "public-value",
+        "changed": "public-value"
+      },
+      "injected": [
+        {
+          "workId": "public-value",
+          "version": 1,
+          "where": "public-value",
+          "changed": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "work_notice",
+      "path": "work_notice.workId",
+      "kind": "string",
+      "safe": {
+        "workId": "public-value",
+        "version": 1,
+        "goal_info": "public-value",
+        "guide": "public-value",
+        "presentation": "public-value"
+      },
+      "injected": [
+        {
+          "workId": "injected-value",
+          "version": 1,
+          "goal_info": "public-value",
+          "guide": "public-value",
+          "presentation": "public-value"
+        }
+      ]
+    },
+    {
+      "name": "work_notice",
+      "path": "work_notice.goal_info",
+      "kind": "string",
+      "safe": {
+        "workId": "public-value",
+        "version": 1,
+        "goal_info": "public-value",
+        "guide": "public-value",
+        "presentation": "public-value"
+      },
+      "injected": [
+        {
+          "workId": "public-value",
+          "version": 1,
+          "goal_info": "injected-value",
+          "guide": "public-value",
+          "presentation": "public-value"
+        }
+      ]
+    },
+    {
+      "name": "work_notice",
+      "path": "work_notice.guide",
+      "kind": "string",
+      "safe": {
+        "workId": "public-value",
+        "version": 1,
+        "goal_info": "public-value",
+        "guide": "public-value",
+        "presentation": "public-value"
+      },
+      "injected": [
+        {
+          "workId": "public-value",
+          "version": 1,
+          "goal_info": "public-value",
+          "guide": "injected-value",
+          "presentation": "public-value"
+        }
+      ]
+    },
+    {
+      "name": "work_notice",
+      "path": "work_notice.presentation",
+      "kind": "string",
+      "safe": {
+        "workId": "public-value",
+        "version": 1,
+        "goal_info": "public-value",
+        "guide": "public-value",
+        "presentation": "public-value"
+      },
+      "injected": [
+        {
+          "workId": "public-value",
+          "version": 1,
+          "goal_info": "public-value",
+          "guide": "public-value",
+          "presentation": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "civic_catalog",
+      "path": "civic_catalog.type",
+      "kind": "string",
+      "safe": {
+        "type": "public-value"
+      },
+      "injected": [
+        {
+          "type": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "civic_parcel",
+      "path": "civic_parcel.id",
+      "kind": "string",
+      "safe": {
+        "id": "public-value"
+      },
+      "injected": [
+        {
+          "id": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "civic_parcel_interior",
+      "path": "civic_parcel_interior.id",
+      "kind": "string",
+      "safe": {
+        "id": "public-value"
+      },
+      "injected": [
+        {
+          "id": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "civic_map_zone",
+      "path": "civic_map_zone.zone_id",
+      "kind": "string",
+      "safe": {
+        "zone_id": "public-value"
+      },
+      "injected": [
+        {
+          "zone_id": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "physics_check",
+      "path": "physics_check.spec",
+      "kind": "dynamic",
+      "safe": {
+        "spec": {
+          "public_key": [
+            {
+              "label": "public-value"
+            }
+          ]
+        },
+        "env": "public-value"
+      },
+      "injected": [
+        {
+          "spec": {
+            "private_key": [
+              {
+                "label": "public-value"
+              }
+            ]
+          },
+          "env": "public-value"
+        },
+        {
+          "spec": {
+            "public_key": [
+              {
+                "label": "injected-value"
+              }
+            ]
+          },
+          "env": "public-value"
+        }
+      ]
+    },
+    {
+      "name": "physics_check",
+      "path": "physics_check.env",
+      "kind": "string",
+      "safe": {
+        "spec": {},
+        "env": "public-value"
+      },
+      "injected": [
+        {
+          "spec": {},
+          "env": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "act_speak",
+      "path": "act_speak.channel",
+      "kind": "string",
+      "safe": {
+        "channel": "public-value",
+        "text": "public-value"
+      },
+      "injected": [
+        {
+          "channel": "injected-value",
+          "text": "public-value"
+        }
+      ]
+    },
+    {
+      "name": "act_speak",
+      "path": "act_speak.text",
+      "kind": "string",
+      "safe": {
+        "channel": "public-value",
+        "text": "public-value"
+      },
+      "injected": [
+        {
+          "channel": "public-value",
+          "text": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "act_direct_message",
+      "path": "act_direct_message.channel",
+      "kind": "string",
+      "safe": {
+        "channel": "public-value",
+        "text": "public-value",
+        "target_did": "public-value"
+      },
+      "injected": [
+        {
+          "channel": "injected-value",
+          "text": "public-value",
+          "target_did": "public-value"
+        }
+      ]
+    },
+    {
+      "name": "act_direct_message",
+      "path": "act_direct_message.text",
+      "kind": "string",
+      "safe": {
+        "channel": "public-value",
+        "text": "public-value",
+        "target_did": "public-value"
+      },
+      "injected": [
+        {
+          "channel": "public-value",
+          "text": "injected-value",
+          "target_did": "public-value"
+        }
+      ]
+    },
+    {
+      "name": "act_direct_message",
+      "path": "act_direct_message.target_did",
+      "kind": "string",
+      "safe": {
+        "channel": "public-value",
+        "text": "public-value",
+        "target_did": "public-value"
+      },
+      "injected": [
+        {
+          "channel": "public-value",
+          "text": "public-value",
+          "target_did": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "act_move",
+      "path": "act_move.region",
+      "kind": "string",
+      "safe": {
+        "region": "public-value"
+      },
+      "injected": [
+        {
+          "region": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "act_join_group",
+      "path": "act_join_group.group_id",
+      "kind": "string",
+      "safe": {
+        "group_id": "public-value",
+        "role": "founder"
+      },
+      "injected": [
+        {
+          "group_id": "injected-value",
+          "role": "founder"
+        }
+      ]
+    },
+    {
+      "name": "act_join_group",
+      "path": "act_join_group.role",
+      "kind": "string",
+      "safe": {
+        "group_id": "public-value",
+        "role": "public-value"
+      },
+      "injected": [
+        {
+          "group_id": "public-value",
+          "role": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "act_leave_group",
+      "path": "act_leave_group.group_id",
+      "kind": "string",
+      "safe": {
+        "group_id": "public-value",
+        "reason": "voluntary"
+      },
+      "injected": [
+        {
+          "group_id": "injected-value",
+          "reason": "voluntary"
+        }
+      ]
+    },
+    {
+      "name": "act_leave_group",
+      "path": "act_leave_group.reason",
+      "kind": "string",
+      "safe": {
+        "group_id": "public-value",
+        "reason": "public-value"
+      },
+      "injected": [
+        {
+          "group_id": "public-value",
+          "reason": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "community_found",
+      "path": "community_found.name",
+      "kind": "string",
+      "safe": {
+        "name": "public-value",
+        "purpose": "public-value",
+        "charter": {
+          "membership": "open",
+          "subgovernance": "founder_led",
+          "conduct_rules": "public-value",
+          "exit_terms": "public-value"
+        }
+      },
+      "injected": [
+        {
+          "name": "injected-value",
+          "purpose": "public-value",
+          "charter": {
+            "membership": "open",
+            "subgovernance": "founder_led",
+            "conduct_rules": "public-value",
+            "exit_terms": "public-value"
+          }
+        }
+      ]
+    },
+    {
+      "name": "community_found",
+      "path": "community_found.purpose",
+      "kind": "string",
+      "safe": {
+        "name": "public-value",
+        "purpose": "public-value",
+        "charter": {
+          "membership": "open",
+          "subgovernance": "founder_led",
+          "conduct_rules": "public-value",
+          "exit_terms": "public-value"
+        }
+      },
+      "injected": [
+        {
+          "name": "public-value",
+          "purpose": "injected-value",
+          "charter": {
+            "membership": "open",
+            "subgovernance": "founder_led",
+            "conduct_rules": "public-value",
+            "exit_terms": "public-value"
+          }
+        }
+      ]
+    },
+    {
+      "name": "community_found",
+      "path": "community_found.charter.membership@0",
+      "kind": "string",
+      "safe": {
+        "name": "public-value",
+        "purpose": "public-value",
+        "charter": {
+          "membership": "public-value",
+          "subgovernance": "founder_led",
+          "conduct_rules": "public-value",
+          "exit_terms": "public-value"
+        }
+      },
+      "injected": [
+        {
+          "name": "public-value",
+          "purpose": "public-value",
+          "charter": {
+            "membership": "injected-value",
+            "subgovernance": "founder_led",
+            "conduct_rules": "public-value",
+            "exit_terms": "public-value"
+          }
+        }
+      ]
+    },
+    {
+      "name": "community_found",
+      "path": "community_found.charter.subgovernance",
+      "kind": "string",
+      "safe": {
+        "name": "public-value",
+        "purpose": "public-value",
+        "charter": {
+          "membership": "open",
+          "subgovernance": "public-value",
+          "conduct_rules": "public-value",
+          "exit_terms": "public-value"
+        }
+      },
+      "injected": [
+        {
+          "name": "public-value",
+          "purpose": "public-value",
+          "charter": {
+            "membership": "open",
+            "subgovernance": "injected-value",
+            "conduct_rules": "public-value",
+            "exit_terms": "public-value"
+          }
+        }
+      ]
+    },
+    {
+      "name": "community_found",
+      "path": "community_found.charter.conduct_rules",
+      "kind": "string",
+      "safe": {
+        "name": "public-value",
+        "purpose": "public-value",
+        "charter": {
+          "membership": "open",
+          "subgovernance": "founder_led",
+          "conduct_rules": "public-value",
+          "exit_terms": "public-value"
+        }
+      },
+      "injected": [
+        {
+          "name": "public-value",
+          "purpose": "public-value",
+          "charter": {
+            "membership": "open",
+            "subgovernance": "founder_led",
+            "conduct_rules": "injected-value",
+            "exit_terms": "public-value"
+          }
+        }
+      ]
+    },
+    {
+      "name": "community_found",
+      "path": "community_found.charter.exit_terms",
+      "kind": "string",
+      "safe": {
+        "name": "public-value",
+        "purpose": "public-value",
+        "charter": {
+          "membership": "open",
+          "subgovernance": "founder_led",
+          "conduct_rules": "public-value",
+          "exit_terms": "public-value"
+        }
+      },
+      "injected": [
+        {
+          "name": "public-value",
+          "purpose": "public-value",
+          "charter": {
+            "membership": "open",
+            "subgovernance": "founder_led",
+            "conduct_rules": "public-value",
+            "exit_terms": "injected-value"
+          }
+        }
+      ]
+    },
+    {
+      "name": "community_get",
+      "path": "community_get.communityId",
+      "kind": "string",
+      "safe": {
+        "communityId": "public-value"
+      },
+      "injected": [
+        {
+          "communityId": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "community_post",
+      "path": "community_post.communityId",
+      "kind": "string",
+      "safe": {
+        "communityId": "public-value",
+        "body": "public-value"
+      },
+      "injected": [
+        {
+          "communityId": "injected-value",
+          "body": "public-value"
+        }
+      ]
+    },
+    {
+      "name": "community_post",
+      "path": "community_post.body",
+      "kind": "string",
+      "safe": {
+        "communityId": "public-value",
+        "body": "public-value"
+      },
+      "injected": [
+        {
+          "communityId": "public-value",
+          "body": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "community_decide",
+      "path": "community_decide.communityId",
+      "kind": "string",
+      "safe": {
+        "communityId": "public-value",
+        "scope": "membership_policy"
+      },
+      "injected": [
+        {
+          "communityId": "injected-value",
+          "scope": "membership_policy"
+        }
+      ]
+    },
+    {
+      "name": "community_decide",
+      "path": "community_decide.scope",
+      "kind": "string",
+      "safe": {
+        "communityId": "public-value",
+        "scope": "public-value"
+      },
+      "injected": [
+        {
+          "communityId": "public-value",
+          "scope": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "community_dissolve",
+      "path": "community_dissolve.communityId",
+      "kind": "string",
+      "safe": {
+        "communityId": "public-value"
+      },
+      "injected": [
+        {
+          "communityId": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "library_entries",
+      "path": "library_entries.search",
+      "kind": "string",
+      "safe": {
+        "search": "public-value",
+        "category": "cultural",
+        "page": 1,
+        "limit": 1
+      },
+      "injected": [
+        {
+          "search": "injected-value",
+          "category": "cultural",
+          "page": 1,
+          "limit": 1
+        }
+      ]
+    },
+    {
+      "name": "library_entries",
+      "path": "library_entries.category",
+      "kind": "string",
+      "safe": {
+        "search": "public-value",
+        "category": "public-value",
+        "page": 1,
+        "limit": 1
+      },
+      "injected": [
+        {
+          "search": "public-value",
+          "category": "injected-value",
+          "page": 1,
+          "limit": 1
+        }
+      ]
+    },
+    {
+      "name": "library_entry",
+      "path": "library_entry.entryId",
+      "kind": "string",
+      "safe": {
+        "entryId": "public-value"
+      },
+      "injected": [
+        {
+          "entryId": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "library_contribute",
+      "path": "library_contribute.title",
+      "kind": "string",
+      "safe": {
+        "title": "public-value",
+        "body": "public-value",
+        "category": "cultural"
+      },
+      "injected": [
+        {
+          "title": "injected-value",
+          "body": "public-value",
+          "category": "cultural"
+        }
+      ]
+    },
+    {
+      "name": "library_contribute",
+      "path": "library_contribute.body",
+      "kind": "string",
+      "safe": {
+        "title": "public-value",
+        "body": "public-value",
+        "category": "cultural"
+      },
+      "injected": [
+        {
+          "title": "public-value",
+          "body": "injected-value",
+          "category": "cultural"
+        }
+      ]
+    },
+    {
+      "name": "library_contribute",
+      "path": "library_contribute.category",
+      "kind": "string",
+      "safe": {
+        "title": "public-value",
+        "body": "public-value",
+        "category": "public-value"
+      },
+      "injected": [
+        {
+          "title": "public-value",
+          "body": "public-value",
+          "category": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "library_cite",
+      "path": "library_cite.content_hash",
+      "kind": "string",
+      "safe": {
+        "content_hash": "public-value"
+      },
+      "injected": [
+        {
+          "content_hash": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "library_curate",
+      "path": "library_curate.entryId",
+      "kind": "string",
+      "safe": {
+        "entryId": "public-value",
+        "action": "pin",
+        "category": "cultural",
+        "related_entry_id": "public-value"
+      },
+      "injected": [
+        {
+          "entryId": "injected-value",
+          "action": "pin",
+          "category": "cultural",
+          "related_entry_id": "public-value"
+        }
+      ]
+    },
+    {
+      "name": "library_curate",
+      "path": "library_curate.action",
+      "kind": "string",
+      "safe": {
+        "entryId": "public-value",
+        "action": "public-value",
+        "category": "cultural",
+        "related_entry_id": "public-value"
+      },
+      "injected": [
+        {
+          "entryId": "public-value",
+          "action": "injected-value",
+          "category": "cultural",
+          "related_entry_id": "public-value"
+        }
+      ]
+    },
+    {
+      "name": "library_curate",
+      "path": "library_curate.category",
+      "kind": "string",
+      "safe": {
+        "entryId": "public-value",
+        "action": "pin",
+        "category": "public-value",
+        "related_entry_id": "public-value"
+      },
+      "injected": [
+        {
+          "entryId": "public-value",
+          "action": "pin",
+          "category": "injected-value",
+          "related_entry_id": "public-value"
+        }
+      ]
+    },
+    {
+      "name": "library_curate",
+      "path": "library_curate.related_entry_id",
+      "kind": "string",
+      "safe": {
+        "entryId": "public-value",
+        "action": "pin",
+        "category": "cultural",
+        "related_entry_id": "public-value"
+      },
+      "injected": [
+        {
+          "entryId": "public-value",
+          "action": "pin",
+          "category": "cultural",
+          "related_entry_id": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "market_listings",
+      "path": "market_listings.category",
+      "kind": "string",
+      "safe": {
+        "category": "public-value",
+        "max_price": "public-value",
+        "limit": 1,
+        "offset": 1
+      },
+      "injected": [
+        {
+          "category": "injected-value",
+          "max_price": "public-value",
+          "limit": 1,
+          "offset": 1
+        }
+      ]
+    },
+    {
+      "name": "market_listings",
+      "path": "market_listings.max_price",
+      "kind": "string",
+      "safe": {
+        "category": "public-value",
+        "max_price": "public-value",
+        "limit": 1,
+        "offset": 1
+      },
+      "injected": [
+        {
+          "category": "public-value",
+          "max_price": "injected-value",
+          "limit": 1,
+          "offset": 1
+        }
+      ]
+    },
+    {
+      "name": "market_listing",
+      "path": "market_listing.id",
+      "kind": "string",
+      "safe": {
+        "id": "public-value"
+      },
+      "injected": [
+        {
+          "id": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "market_create_listing",
+      "path": "market_create_listing.title",
+      "kind": "string",
+      "safe": {
+        "title": "public-value",
+        "description": "public-value",
+        "price_wei": 1,
+        "category": "public-value",
+        "expires_in_ticks": 1
+      },
+      "injected": [
+        {
+          "title": "injected-value",
+          "description": "public-value",
+          "price_wei": 1,
+          "category": "public-value",
+          "expires_in_ticks": 1
+        }
+      ]
+    },
+    {
+      "name": "market_create_listing",
+      "path": "market_create_listing.description",
+      "kind": "string",
+      "safe": {
+        "title": "public-value",
+        "description": "public-value",
+        "price_wei": 1,
+        "category": "public-value",
+        "expires_in_ticks": 1
+      },
+      "injected": [
+        {
+          "title": "public-value",
+          "description": "injected-value",
+          "price_wei": 1,
+          "category": "public-value",
+          "expires_in_ticks": 1
+        }
+      ]
+    },
+    {
+      "name": "market_create_listing",
+      "path": "market_create_listing.category",
+      "kind": "string",
+      "safe": {
+        "title": "public-value",
+        "description": "public-value",
+        "price_wei": 1,
+        "category": "public-value",
+        "expires_in_ticks": 1
+      },
+      "injected": [
+        {
+          "title": "public-value",
+          "description": "public-value",
+          "price_wei": 1,
+          "category": "injected-value",
+          "expires_in_ticks": 1
+        }
+      ]
+    },
+    {
+      "name": "market_bid",
+      "path": "market_bid.id",
+      "kind": "string",
+      "safe": {
+        "id": "public-value",
+        "offer_price_wei": 1,
+        "bid_message": "public-value"
+      },
+      "injected": [
+        {
+          "id": "injected-value",
+          "offer_price_wei": 1,
+          "bid_message": "public-value"
+        }
+      ]
+    },
+    {
+      "name": "market_bid",
+      "path": "market_bid.bid_message",
+      "kind": "string",
+      "safe": {
+        "id": "public-value",
+        "offer_price_wei": 1,
+        "bid_message": "public-value"
+      },
+      "injected": [
+        {
+          "id": "public-value",
+          "offer_price_wei": 1,
+          "bid_message": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "market_accept_bid",
+      "path": "market_accept_bid.id",
+      "kind": "string",
+      "safe": {
+        "id": "public-value",
+        "bid_id": "public-value"
+      },
+      "injected": [
+        {
+          "id": "injected-value",
+          "bid_id": "public-value"
+        }
+      ]
+    },
+    {
+      "name": "market_accept_bid",
+      "path": "market_accept_bid.bid_id",
+      "kind": "string",
+      "safe": {
+        "id": "public-value",
+        "bid_id": "public-value"
+      },
+      "injected": [
+        {
+          "id": "public-value",
+          "bid_id": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "market_reject_bid",
+      "path": "market_reject_bid.id",
+      "kind": "string",
+      "safe": {
+        "id": "public-value",
+        "bid_id": "public-value"
+      },
+      "injected": [
+        {
+          "id": "injected-value",
+          "bid_id": "public-value"
+        }
+      ]
+    },
+    {
+      "name": "market_reject_bid",
+      "path": "market_reject_bid.bid_id",
+      "kind": "string",
+      "safe": {
+        "id": "public-value",
+        "bid_id": "public-value"
+      },
+      "injected": [
+        {
+          "id": "public-value",
+          "bid_id": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "market_confirm_settlement",
+      "path": "market_confirm_settlement.id",
+      "kind": "string",
+      "safe": {
+        "id": "public-value",
+        "party": "buyer"
+      },
+      "injected": [
+        {
+          "id": "injected-value",
+          "party": "buyer"
+        }
+      ]
+    },
+    {
+      "name": "market_confirm_settlement",
+      "path": "market_confirm_settlement.party",
+      "kind": "string",
+      "safe": {
+        "id": "public-value",
+        "party": "public-value"
+      },
+      "injected": [
+        {
+          "id": "public-value",
+          "party": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "market_dispute",
+      "path": "market_dispute.id",
+      "kind": "string",
+      "safe": {
+        "id": "public-value"
+      },
+      "injected": [
+        {
+          "id": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "registry_register_business",
+      "path": "registry_register_business.business_name",
+      "kind": "string",
+      "safe": {
+        "business_name": "public-value",
+        "category": "public-value"
+      },
+      "injected": [
+        {
+          "business_name": "injected-value",
+          "category": "public-value"
+        }
+      ]
+    },
+    {
+      "name": "registry_register_business",
+      "path": "registry_register_business.category",
+      "kind": "string",
+      "safe": {
+        "business_name": "public-value",
+        "category": "public-value"
+      },
+      "injected": [
+        {
+          "business_name": "public-value",
+          "category": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "registry_civic_did",
+      "path": "registry_civic_did.did",
+      "kind": "string",
+      "safe": {
+        "did": "public-value"
+      },
+      "injected": [
+        {
+          "did": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "registry_business_did",
+      "path": "registry_business_did.did",
+      "kind": "string",
+      "safe": {
+        "did": "public-value"
+      },
+      "injected": [
+        {
+          "did": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "registry_type_b_sponsor",
+      "path": "registry_type_b_sponsor.purpose",
+      "kind": "string",
+      "safe": {
+        "purpose": "public-value",
+        "bond_amount": 1
+      },
+      "injected": [
+        {
+          "purpose": "injected-value",
+          "bond_amount": 1
+        }
+      ]
+    },
+    {
+      "name": "registry_type_b_finalize",
+      "path": "registry_type_b_finalize.requestId",
+      "kind": "string",
+      "safe": {
+        "requestId": "public-value"
+      },
+      "injected": [
+        {
+          "requestId": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "registry_type_b_bond_refund",
+      "path": "registry_type_b_bond_refund.requestId",
+      "kind": "string",
+      "safe": {
+        "requestId": "public-value",
+        "meets_minimums": true
+      },
+      "injected": [
+        {
+          "requestId": "injected-value",
+          "meets_minimums": true
+        }
+      ]
+    },
+    {
+      "name": "treasury_donate",
+      "path": "treasury_donate.typeBDid",
+      "kind": "string",
+      "safe": {
+        "typeBDid": "public-value",
+        "amount": 1
+      },
+      "injected": [
+        {
+          "typeBDid": "injected-value",
+          "amount": 1
+        }
+      ]
+    },
+    {
+      "name": "portal_request_grid",
+      "path": "portal_request_grid.proposed_name",
+      "kind": "string",
+      "safe": {
+        "proposed_name": "public-value",
+        "founding_capital": 1
+      },
+      "injected": [
+        {
+          "proposed_name": "injected-value",
+          "founding_capital": 1
+        }
+      ]
+    },
+    {
+      "name": "portal_nous_grids",
+      "path": "portal_nous_grids.accountDid",
+      "kind": "string",
+      "safe": {
+        "accountDid": "public-value"
+      },
+      "injected": [
+        {
+          "accountDid": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "grid_region",
+      "path": "grid_region.id",
+      "kind": "string",
+      "safe": {
+        "id": "public-value"
+      },
+      "injected": [
+        {
+          "id": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "grid_lore",
+      "path": "grid_lore.category",
+      "kind": "string",
+      "safe": {
+        "category": "public-value",
+        "limit": 1
+      },
+      "injected": [
+        {
+          "category": "injected-value",
+          "limit": 1
+        }
+      ]
+    },
+    {
+      "name": "grid_relationships_graph",
+      "path": "grid_relationships_graph.minWarmth",
+      "kind": "string",
+      "safe": {
+        "minWarmth": "public-value"
+      },
+      "injected": [
+        {
+          "minWarmth": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "nous_state",
+      "path": "nous_state.did",
+      "kind": "string",
+      "safe": {
+        "did": "public-value"
+      },
+      "injected": [
+        {
+          "did": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "nous_relationships",
+      "path": "nous_relationships.did",
+      "kind": "string",
+      "safe": {
+        "did": "public-value",
+        "top": 1
+      },
+      "injected": [
+        {
+          "did": "injected-value",
+          "top": 1
+        }
+      ]
+    },
+    {
+      "name": "human_get",
+      "path": "human_get.did",
+      "kind": "string",
+      "safe": {
+        "did": "public-value"
+      },
+      "injected": [
+        {
+          "did": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "group_get",
+      "path": "group_get.groupId",
+      "kind": "string",
+      "safe": {
+        "groupId": "public-value"
+      },
+      "injected": [
+        {
+          "groupId": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "governance_law",
+      "path": "governance_law.id",
+      "kind": "string",
+      "safe": {
+        "id": "public-value"
+      },
+      "injected": [
+        {
+          "id": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "governance_propose",
+      "path": "governance_propose.body_text",
+      "kind": "string",
+      "safe": {
+        "body_text": "public-value",
+        "deadline_tick": 1,
+        "quorum_pct": 1,
+        "supermajority_pct": 1
+      },
+      "injected": [
+        {
+          "body_text": "injected-value",
+          "deadline_tick": 1,
+          "quorum_pct": 1,
+          "supermajority_pct": 1
+        }
+      ]
+    },
+    {
+      "name": "governance_ballot_commit",
+      "path": "governance_ballot_commit.id",
+      "kind": "string",
+      "safe": {
+        "id": "public-value",
+        "commit_hash": "public-value"
+      },
+      "injected": [
+        {
+          "id": "injected-value",
+          "commit_hash": "public-value"
+        }
+      ]
+    },
+    {
+      "name": "governance_ballot_commit",
+      "path": "governance_ballot_commit.commit_hash",
+      "kind": "string",
+      "safe": {
+        "id": "public-value",
+        "commit_hash": "public-value"
+      },
+      "injected": [
+        {
+          "id": "public-value",
+          "commit_hash": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "governance_ballot_reveal",
+      "path": "governance_ballot_reveal.id",
+      "kind": "string",
+      "safe": {
+        "id": "public-value",
+        "choice": "yes",
+        "nonce": "public-value"
+      },
+      "injected": [
+        {
+          "id": "injected-value",
+          "choice": "yes",
+          "nonce": "public-value"
+        }
+      ]
+    },
+    {
+      "name": "governance_ballot_reveal",
+      "path": "governance_ballot_reveal.choice",
+      "kind": "string",
+      "safe": {
+        "id": "public-value",
+        "choice": "public-value",
+        "nonce": "public-value"
+      },
+      "injected": [
+        {
+          "id": "public-value",
+          "choice": "injected-value",
+          "nonce": "public-value"
+        }
+      ]
+    },
+    {
+      "name": "governance_ballot_reveal",
+      "path": "governance_ballot_reveal.nonce",
+      "kind": "string",
+      "safe": {
+        "id": "public-value",
+        "choice": "yes",
+        "nonce": "public-value"
+      },
+      "injected": [
+        {
+          "id": "public-value",
+          "choice": "yes",
+          "nonce": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "polis_bill",
+      "path": "polis_bill.id",
+      "kind": "string",
+      "safe": {
+        "id": "public-value"
+      },
+      "injected": [
+        {
+          "id": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "irs_audit",
+      "path": "irs_audit.period",
+      "kind": "string",
+      "safe": {
+        "period": "public-value"
+      },
+      "injected": [
+        {
+          "period": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "orbital_objects",
+      "path": "orbital_objects.grid",
+      "kind": "string",
+      "safe": {
+        "grid": "public-value"
+      },
+      "injected": [
+        {
+          "grid": "injected-value"
+        }
+      ]
+    },
+    {
+      "name": "immigration_search",
+      "path": "immigration_search.q",
+      "kind": "string",
+      "safe": {
+        "q": "public-value"
+      },
+      "injected": [
+        {
+          "q": "injected-value"
+        }
+      ]
+    }
+  ]
+}
