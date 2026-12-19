@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { CATALOG } from '../../src/api/brain-catalog/index.js';
+import { privacyCases } from '../../src/api/brain-catalog/privacy-cases.js';
 import { STAGE0_ACTION_POLICY, stage0PolicyViolations } from '../../src/api/brain-catalog/stage0-policy.js';
 
 describe('P-GOALRUST-01 exact reviewed catalog identity across runtimes', () => {
@@ -15,4 +16,26 @@ describe('P-GOALRUST-01 exact reviewed catalog identity across runtimes', () => 
         expect(stage0PolicyViolations(CATALOG)).toEqual([]);
         expect(snapshot).toEqual(review);
     });
+});
+
+// The Rust configured Battery Work gap writer derives cases from the reviewed schema snapshot.
+// Assert those fields are exactly the generator's current target set; a new nested or dynamic
+// field must add runtime coverage before this bounded writer can pass CI.
+it('P-GOALGAPPRIV-01 P-GOALGAPPRIV-02: matches the gap writer string target contract', () => {
+    const targets = privacyCases(CATALOG.filter((entry) => entry.name === 'work_test'));
+    expect(targets.map((target) => [target.path, target.kind, ...target.tests]).sort()).toEqual([
+        ['work_test.evidence', 'string', 'safe', 'private source', 'injected value'],
+        ['work_test.workId', 'string', 'safe', 'private source', 'injected value'],
+    ]);
+});
+
+// The configured Space Work writer enumerates these live catalog string targets in Rust.
+it('P-GOALSPACEPRIV-01 P-GOALSPACEPRIV-02: matches Space Work string target coverage', () => {
+    const targets = privacyCases(CATALOG.filter((entry) => entry.name === 'work_build' || entry.name === 'work_test'));
+    expect(targets.map((target) => [target.path, target.kind, ...target.tests]).sort()).toEqual([
+        ['work_build.note', 'string', 'safe', 'private source', 'injected value'],
+        ['work_build.workId', 'string', 'safe', 'private source', 'injected value'],
+        ['work_test.evidence', 'string', 'safe', 'private source', 'injected value'],
+        ['work_test.workId', 'string', 'safe', 'private source', 'injected value'],
+    ]);
 });

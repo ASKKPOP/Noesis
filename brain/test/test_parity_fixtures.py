@@ -20,7 +20,6 @@ from scripts.record_parity_fixtures import FIXTURE_DIR, FIXTURES, build, seriali
 # for exact equality, alongside explicit assertions on the Wave-H1 narrowed scenarios.
 WAVE_H1_NARROWED_SCENARIOS: dict[str, set[str]] = {
     "ticks_grid_inbox": {"lore", "full"},
-    "ticks_grid_reveal": {"reveals"},
     "ticks_grid_social": {"every_act"},
 }
 

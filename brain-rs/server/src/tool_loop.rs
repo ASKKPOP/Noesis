@@ -14,9 +14,10 @@
 //! The tools are a [`ToolSet`]: the Nous's built-in tools served by a connector (step 5c), or a
 //! stand-in in tests. A Brain with no tools has no tool cycle. Fixed by `ticks_tools.json`.
 //!
-//! Every loop goes through [`run_tools_with`], which adds the owner's home (D-MIND-12): the home layer
+//! A private loop goes through [`run_tools_with`], which adds the owner's home (D-MIND-12): the home layer
 //! after the loop's system prompt, once, last (P-NOUSMD-03), and, when the home has a skill, the
 //! `Skill` tool first among the tools ([`WithSkill`], P-SKILLFILE-04). Without a home both are as before.
+//! Configured public Work uses `run_public_tools_with`, with neither the home layer nor the home Skill.
 //! With a context window (D-MIND-15, `NOUS_CONTEXT_TOKENS`), the messages are compacted before each model turn
 //! against what the window leaves (P-COMPACT-07/08); without one they are as before.
 
@@ -117,9 +118,22 @@ pub async fn run_tools(brain: &Brain, router: &Router, tools: &dyn ToolSet, syst
 /// call, `tool_end`, and a stop check after it.
 #[allow(clippy::too_many_arguments)]
 pub async fn run_tools_with(brain: &Brain, router: &Router, tools: &dyn ToolSet, system: &str, user: &str, max_iterations: usize, tick: i64, hooks: &RunHooks<'_>) -> Result<RunResult, Failure> {
+    run_tools_scoped(brain, router, tools, system, user, max_iterations, tick, hooks, false).await
+}
+
+/// A public-evidence loop uses its supplied prompt and tools without private home context.
+/// The owner's pre-tool denial still applies, but its free-text reason stays local.
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn run_public_tools_with(brain: &Brain, router: &Router, tools: &dyn ToolSet, system: &str, user: &str, max_iterations: usize, tick: i64, hooks: &RunHooks<'_>) -> Result<RunResult, Failure> {
+    run_tools_scoped(brain, router, tools, system, user, max_iterations, tick, hooks, true).await
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn run_tools_scoped(brain: &Brain, router: &Router, tools: &dyn ToolSet, system: &str, user: &str, max_iterations: usize, tick: i64, hooks: &RunHooks<'_>, public_evidence: bool) -> Result<RunResult, Failure> {
     let mut messages = vec![o(vec![("role", Value::Str("user".into())), ("content", Value::Str(user.into()))])];
-    let options = Options { system_prompt: Some(brain.with_home(system)), images: hooks.images.to_vec(), ..Options::default() };
-    let tools = WithSkill::new(brain, tools);
+    let system = if public_evidence { system.to_string() } else { brain.with_home(system) };
+    let options = Options { system_prompt: Some(system), images: hooks.images.to_vec(), ..Options::default() };
+    let tools = if public_evidence { WithSkill { home: None, tools } } else { WithSkill::new(brain, tools) };
     let mut calls = Vec::new();
     let window = router.window();
     for _ in 0..max_iterations {
@@ -171,6 +185,7 @@ pub async fn run_tools_with(brain: &Brain, router: &Router, tools: &dyn ToolSet,
                 None => None,
             };
             let (output, is_error) = match blocked {
+                Some(_) if public_evidence => ("blocked by owner policy".into(), true),
                 Some(reason) => (format!("blocked: {reason}"), true),
                 None => {
                     let ran = match &call.name {

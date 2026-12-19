@@ -12,7 +12,6 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use noesis_brain::json::{self, get, Object, Value};
-use noesis_brain::pytext::py_str;
 
 use crate::brain::Brain;
 use crate::grid::GridLink;
@@ -34,6 +33,7 @@ pub struct Ballot {
 pub struct Ballots {
     path: Option<PathBuf>,
     held: Vec<(String, Ballot)>,
+    in_flight: HashMap<String, Arc<()>>,
 }
 
 impl Ballots {
@@ -41,7 +41,7 @@ impl Ballots {
     pub fn open(data_dir: Option<&Path>) -> Ballots {
         let path = data_dir.map(|d| d.join("ballots.json"));
         let held = path.as_deref().map(load).unwrap_or_default();
-        Ballots { path, held }
+        Ballots { path, held, in_flight: HashMap::new() }
     }
 
     pub fn is_empty(&self) -> bool {
@@ -62,11 +62,61 @@ impl Ballots {
     }
 
     /// Remove the ballot on a proposal; an unknown one is nothing to do.
-    pub fn forget(&mut self, proposal_id: &str) {
+    fn forget(&mut self, proposal_id: &str) {
         let before = self.held.len();
         self.held.retain(|(id, _)| id != proposal_id);
         if self.held.len() != before {
             self.save();
+        }
+    }
+
+    fn matches_held(&self, proposal_id: &str, ballot: &Ballot) -> bool {
+        self.held.iter().any(|(id, current)| id == proposal_id && current == ballot)
+    }
+
+    // The reservation is the local authorization point. Network I/O follows without holding
+    // the Ballots lock. The Grid still verifies the actual proposal phase and commitment.
+    fn reserve_reveal(&mut self, proposal_id: &str, ballot: &Ballot, phase: Option<&Value>) -> Option<RevealReservation> {
+        let encoded_proposal = encode_reveal_proposal(proposal_id)?;
+        if !matches!(phase, Some(Value::Str(s)) if s == "reveal")
+            || self.in_flight.contains_key(proposal_id)
+            || !self.matches_held(proposal_id, ballot)
+        {
+            return None;
+        }
+        if let Some(path) = &self.path {
+            if !load(path).iter().any(|(id, saved)| id == proposal_id && saved == ballot) {
+                return None;
+            }
+        }
+
+        let token = Arc::new(());
+        self.in_flight.insert(proposal_id.to_string(), token.clone());
+        Some(RevealReservation { proposal_id: proposal_id.to_string(), encoded_proposal, ballot: ballot.clone(), token })
+    }
+
+    fn owns_reservation(&self, reservation: &RevealReservation) -> bool {
+        self.in_flight.get(&reservation.proposal_id).is_some_and(|token| Arc::ptr_eq(token, &reservation.token))
+    }
+
+    fn release_reveal(&mut self, reservation: &RevealReservation) {
+        if self.owns_reservation(reservation) {
+            self.in_flight.remove(&reservation.proposal_id);
+        }
+    }
+
+    // P-GOALREVEAL-02: older acknowledgements must not remove a replacement ballot.
+    fn acknowledge_reveal(&mut self, reservation: &RevealReservation, _ack: RevealAck) -> bool {
+        if !self.owns_reservation(reservation) || !self.matches_held(&reservation.proposal_id, &reservation.ballot) {
+            return false;
+        }
+        self.forget(&reservation.proposal_id);
+        true
+    }
+
+    fn forget_absent(&mut self, proposal_id: &str, observed: &Ballot) {
+        if !self.in_flight.contains_key(proposal_id) && self.matches_held(proposal_id, observed) {
+            self.forget(proposal_id);
         }
     }
 
@@ -84,6 +134,37 @@ impl Ballots {
         if let Err(e) = replace(path, &json::dumps_python(&Value::Object(entries))) {
             eprintln!("[Brain] ballots not saved (kept until restart): {e}");
         }
+    }
+}
+
+/// The private receipt for the one ballot authorized by the trusted reveal cycle.
+/// Constructed only by Ballots::reserve_reveal after the current-state and disk checks.
+struct RevealReservation {
+    proposal_id: String,
+    encoded_proposal: String,
+    ballot: Ballot,
+    token: Arc<()>,
+}
+
+struct RevealJob<'a> {
+    brain: &'a Brain,
+    reservation: RevealReservation,
+}
+
+impl<'a> RevealJob<'a> {
+    fn reserve(brain: &'a Brain, proposal_id: &str, ballot: &Ballot, phase: Option<&Value>) -> Option<Self> {
+        let reservation = brain.lock_ballots().reserve_reveal(proposal_id, ballot, phase)?;
+        Some(Self { brain, reservation })
+    }
+
+    fn acknowledge(&self, ack: RevealAck) -> bool {
+        self.brain.lock_ballots().acknowledge_reveal(&self.reservation, ack)
+    }
+}
+
+impl Drop for RevealJob<'_> {
+    fn drop(&mut self) {
+        self.brain.lock_ballots().release_reveal(&self.reservation);
     }
 }
 
@@ -131,31 +212,101 @@ fn load(path: &Path) -> Vec<(String, Ballot)> {
     held
 }
 
-impl GridLink {
-    /// `fetch_proposal_list`: nothing when it could not be read, so that "no such proposal" and
-    /// "no answer" do not look alike.
-    pub async fn proposal_list(&self) -> Option<Vec<Value>> {
-        let (200..=299, Value::Object(body)) = self.get_json(PROPOSALS).await? else { return None };
-        match get(&body, "proposals") {
-            Some(Value::List(items)) => Some(items.clone()),
-            _ => None,
+/// Match the Python Brain's _encode_path_segment for proposal ids. Percent encoding
+/// is not sufficient for unsafe delimiters because a server or proxy can normalize them.
+fn encode_reveal_proposal(proposal_id: &str) -> Option<String> {
+    if proposal_id.is_empty()
+        || matches!(proposal_id, "." | "..")
+        || proposal_id.chars().any(|c| c <= '\u{1f}' || c == '\u{7f}' || c.is_whitespace())
+        || proposal_id.contains(['/', '\\', '?', '#', '%'])
+    {
+        return None;
+    }
+    // Python quote(..., safe=":") leaves a colon unescaped.
+    Some(quote(proposal_id).replace("%3A", ":"))
+}
+
+/// P-GOALACK-01. Only a decoded acknowledgment can authorize forgetting this reveal.
+struct RevealAck;
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RevealError {
+    error: String,
+}
+
+fn decode_reveal_ack(status: i64, body: &str) -> Option<RevealAck> {
+    if (200..300).contains(&status) {
+        return Some(RevealAck);
+    }
+    // serde derives a struct visitor for both maps and sequences. Require a JSON object
+    // explicitly, with JSON whitespace only, before decoding the exact one-field envelope.
+    if status != 409 || !body.trim_start_matches([' ', '\n', '\r', '\t']).starts_with('{') {
+        return None;
+    }
+    serde_json::from_str::<RevealError>(body).ok()
+        .filter(|error| error.error == "already_revealed")
+        .map(|_| RevealAck)
+}
+
+#[derive(serde::Deserialize)]
+struct ProposalSight {
+    proposal_id: String,
+    status: String,
+    // Flatten forces object form while permitting unrelated future response fields.
+    #[serde(flatten)]
+    _extra: HashMap<String, serde_json::Value>,
+}
+
+#[derive(serde::Deserialize)]
+struct ProposalList {
+    proposals: Vec<ProposalSight>,
+    #[serde(flatten)]
+    _extra: HashMap<String, serde_json::Value>,
+}
+
+/// P-GOALLIST-01. Invalid or ambiguous complete-list observations authorize
+/// neither absence cleanup nor a reveal. Extra response metadata has no authority.
+fn proposal_statuses(raw: &str) -> Option<HashMap<String, Value>> {
+    let parsed: ProposalList = serde_json::from_str(raw).ok()?;
+    let mut statuses = HashMap::new();
+    for row in parsed.proposals {
+        if row.proposal_id.is_empty() || !matches!(row.status.as_str(), "open" | "reveal") {
+            return None;
+        }
+        if statuses.insert(row.proposal_id, Value::Str(row.status)).is_some() {
+            return None;
         }
     }
+    Some(statuses)
+}
 
-    /// `reveal_ballot`: true when the Grid has it (taken now, or 409: taken before).
-    pub async fn reveal_ballot(&self, proposal_id: &str, ballot: &Ballot) -> bool {
+impl GridLink {
+    /// Nothing on an unreadable or ambiguous list, so "no such proposal" and
+    /// "no answer" cannot look alike.
+    async fn proposal_list(&self) -> Option<HashMap<String, Value>> {
+        let request = Request { method: "GET".into(), path: PROPOSALS.into(), query: Vec::new(), body: None };
+        let (200..=299, raw) = GridCaller::call(&self.caller(), request).await.ok()? else { return None };
+        proposal_statuses(&raw)
+    }
+
+    /// Only accepted reveals and exact duplicate-reveal responses acknowledge the ballot.
+    async fn reveal_ballot(&self, job: &RevealJob<'_>) -> Option<RevealAck> {
+        let RevealReservation { encoded_proposal, ballot, .. } = &job.reservation;
         let body = vec![("choice".to_string(), Value::Str(ballot.choice.clone())), ("nonce".to_string(), Value::Str(ballot.nonce.clone()))];
-        let path = format!("{PROPOSALS}/{}/ballots/reveal", quote(proposal_id));
+        let path = format!("{PROPOSALS}/{encoded_proposal}/ballots/reveal");
         let request = Request { method: "POST".into(), path, query: Vec::new(), body: Some(Value::Object(body)) };
         match GridCaller::call(&self.caller(), request).await {
-            Ok((status, _)) if (200..300).contains(&status) || status == 409 => true,
-            Ok((status, _)) => {
-                eprintln!("[Brain] reveal on {proposal_id} non-2xx: status={status}");
-                false
+            Ok((status, body)) => {
+                let ack = decode_reveal_ack(status, &body);
+                if ack.is_none() {
+                    eprintln!("[Brain] reveal not acknowledged: status={status}");
+                }
+                ack
             }
-            Err(e) => {
-                eprintln!("[Brain] reveal on {proposal_id} error: {e}");
-                false
+            Err(_) => {
+                eprintln!("[Brain] reveal request failed");
+                None
             }
         }
     }
@@ -173,25 +324,27 @@ impl Brain {
     pub(crate) async fn reveal_cycle(&self, tick: i64, link: Arc<GridLink>) {
         // Taken before the read, so a ballot committed meanwhile is not judged by an older list.
         let held = self.lock_ballots().all();
-        let Some(proposals) = link.proposal_list().await else { return };
-        let status: HashMap<String, Option<Value>> = proposals
-            .iter()
-            .filter_map(|p| match p {
-                Value::Object(fields) => Some((py_str(get(fields, "proposal_id")), get(fields, "status").cloned())),
-                _ => None,
-            })
-            .collect();
+        let Some(status) = link.proposal_list().await else { return };
         for (proposal_id, ballot) in held {
             match status.get(&proposal_id) {
-                None => self.lock_ballots().forget(&proposal_id), // tallied or gone
-                Some(Some(Value::Str(s))) if s == "reveal" => {
-                    if link.reveal_ballot(&proposal_id, &ballot).await {
-                        self.lock_ballots().forget(&proposal_id);
-                        self.remember(&format!("Revealed my ballot on proposal {proposal_id}"), tick);
+                None => self.lock_ballots().forget_absent(&proposal_id, &ballot),
+                Some(phase) => {
+                    // P-GOALREVEAL-01: only the exact, still-held, persisted ballot for this
+                    // freshly observed reveal phase can produce a request.
+                    let Some(job) = RevealJob::reserve(self, &proposal_id, &ballot, Some(phase)) else { continue };
+                    // P-GOALACK-02: a response cannot remove the reserved ballot without
+                    // a decoded acknowledgment of acceptance or an already-revealed result.
+                    if let Some(ack) = link.reveal_ballot(&job).await {
+                        if job.acknowledge(ack) {
+                            self.remember(&format!("Revealed my ballot on proposal {proposal_id}"), tick);
+                        }
                     }
                 }
-                Some(_) => {}
             }
         }
     }
 }
+
+
+#[cfg(test)]
+mod tests;

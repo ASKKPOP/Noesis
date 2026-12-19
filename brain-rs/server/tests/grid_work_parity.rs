@@ -365,6 +365,7 @@ struct JoinedWorkObservation {
     posts: Vec<String>,
     waits: Vec<(String, i64)>,
     offered_a_write: bool,
+    model_requests: Vec<String>,
 }
 
 fn evidence_reply(evidence: Evidence, testing: bool) -> (u16, String) {
@@ -391,6 +392,10 @@ fn evidence_reply(evidence: Evidence, testing: bool) -> (u16, String) {
 }
 
 async fn observe_joined_work(trial: &Trial) -> JoinedWorkObservation {
+    observe_joined_work_with_private(trial, None, false).await
+}
+
+async fn observe_joined_work_with_private(trial: &Trial, marker: Option<&str>, hook_denies: bool) -> JoinedWorkObservation {
     let civic_did = "did:civic:genesis:0007";
     let ollama = |message: J| json!({"status":200,"body":json!({"done":true,"message":message}).to_string()});
     let stage = if trial.testing { "test" } else { "build" };
@@ -444,11 +449,47 @@ async fn observe_joined_work(trial: &Trial) -> JoinedWorkObservation {
     let (grid_url, grid_task) = listen(axum::Router::new().fallback(grid).with_state(world.clone())).await;
     let (model_url, model_task) = listen(axum::Router::new().fallback(model).with_state(world.clone())).await;
     let did = nous_did("kai", None).unwrap();
+    let yaml = marker.map_or_else(|| "identity: {name: Kai}".into(), |m| {
+        format!("identity: {{name: Kai}}\ntelos:\n  earn_money: false\n  long_term: ['PRIVATE_TELOS_{m}']")
+    });
     let brain = Arc::new(Brain::open(&Settings {
-        yaml: "identity: {name: Kai}".into(), did: did.clone(), grid_name: "genesis".into(),
+        yaml, did: did.clone(), grid_name: "genesis".into(),
         location: "Agora Central".into(), data_dir: None,
         llm: LlmSettings { provider: Provider::Ollama { host: model_url }, model: "qwen3:4b".into() },
     }).unwrap());
+    if let Some(m) = marker {
+        let mut mind = brain.lock_mind();
+        mind.intent = format!("PRIVATE_INTENT_{m}");
+        if trial.mode == Automation::Automatic {
+            // This fixture represents a tick immediately after the inbox polls; leave only
+            // Work due so a scheduling race cannot hide a missing privacy assertion.
+            mind.last_conversation_tick = 25;
+            mind.last_inbox_tick = 25;
+        }
+        drop(mind);
+        assert!(brain.home.set(noesis_brain::skills::Home {
+            nous_md: format!("PRIVATE_HOME_{m}"),
+            skills: vec![noesis_brain::skills::Skill {
+                name: "private-fixture".into(),
+                description: format!("PRIVATE_SKILL_{m}"),
+                body: format!("PRIVATE_SKILL_BODY_{m}"),
+                files: Vec::new(),
+            }],
+        }).is_ok());
+        if hook_denies {
+            use noesis_brain_server::hooks::{CommandResult, HookEngine, Runner};
+            let reason = format!("PRIVATE_HOOK_{m}");
+            let run: Runner = Arc::new(move |_, _, _, _| {
+                let reason = reason.clone();
+                Box::pin(async move {
+                    CommandResult { code: Some(2), stdout: String::new(), stderr: reason, timed_out: false }
+                })
+            });
+            let config = noesis_brain::hooks::load(r#"{"hooks":{"PreToolUse":[{"matcher":"grid_evidence","hooks":[{"type":"command","command":"fixture"}]}]}}"#);
+            assert!(!config.is_empty());
+            assert!(brain.hooks.set(HookEngine::new(config, std::path::PathBuf::from("."), did.clone(), None, Arc::new(|_, _| {}), Some(run))).is_ok());
+        }
+    }
     let app = brain_router(Arc::new(App {
         brain: brain.clone(), secret: "joined-work-fixture".into(), streaming: Default::default(),
         cohere: Cohere::from_env(&|_| None),
@@ -477,6 +518,7 @@ async fn observe_joined_work(trial: &Trial) -> JoinedWorkObservation {
     let world = world.lock().unwrap();
     let observed = JoinedWorkObservation {
         reads: world.evidence_reads,
+        model_requests: world.model.get("act").cloned().unwrap_or_default(),
         posts: world.posts.clone(),
         waits: brain.lock_mind().work_waits.list(),
         offered_a_write: world.model.get("act").into_iter().flatten().any(|prompt| {
@@ -549,6 +591,77 @@ async fn joined_grid_work_rejects_model_mutations_and_mismatched_receipts() {
     let rejected_receipt = observe_joined_work(&trial).await;
     assert_eq!(rejected_receipt.posts, vec![expected_joined_post(false, Evidence::Readable)]);
     assert_eq!(rejected_receipt.waits, vec![(JOINED_WORK_ID.into(), 145)]);
+}
+
+// P-GOALWORKPRIV-01 P-GOALWORKPRIV-02: capture the actual inference HTTP requests and the actual joined
+// Grid evidence read / public card post. Private sources are distinct so one gate cannot mask another.
+#[tokio::test]
+async fn configured_public_work_excludes_private_context() {
+    let trial = Trial { joined: true, testing: false, mode: Automation::Automatic,
+        evidence: Evidence::Readable, model: Model::Read, receipt: Receipt::Matching,
+        pause_during_draft: false };
+    let observation = observe_joined_work_with_private(&trial, Some("REGRESSION"), false).await;
+    let prompts = observation.model_requests.join("\n");
+    assert!(!prompts.contains("PRIVATE_"), "configured Work exposed a private source");
+    assert!(prompts.contains("joined Grid"));
+    assert_eq!(observation.reads, 1);
+    assert_eq!(observation.posts, vec![expected_joined_post(false, Evidence::Readable)]);
+}
+
+#[tokio::test]
+async fn legacy_work_keeps_home_context_and_owner_hook_denial() {
+    let trial = Trial { joined: true, testing: true, mode: Automation::Legacy,
+        evidence: Evidence::Readable, model: Model::Read, receipt: Receipt::Matching,
+        pause_during_draft: false };
+    let observation = observe_joined_work_with_private(&trial, Some("LEGACY"), true).await;
+    let prompts = observation.model_requests.join("\n");
+    assert!(prompts.contains("PRIVATE_TELOS_LEGACY"));
+    assert!(prompts.contains("PRIVATE_HOME_LEGACY"));
+    assert!(prompts.contains("PRIVATE_INTENT_LEGACY"));
+    assert!(prompts.contains("PRIVATE_SKILL_LEGACY"));
+    assert!(prompts.contains("PRIVATE_HOOK_LEGACY"));
+    assert_eq!(observation.reads, 0);
+    assert!(observation.posts.is_empty());
+}
+
+#[test]
+fn configured_public_work_privacy_properties() {
+    let seed = std::env::var("PBT_SEED").ok().and_then(|s| s.parse::<u64>().ok()).unwrap_or(921_731);
+    let cases = std::env::var("PBT_CASES").ok().and_then(|s| s.parse().ok()).unwrap_or(1000);
+    eprintln!("[P-GOALWORKPRIV-01 P-GOALWORKPRIV-02] PBT_SEED={seed} PBT_CASES={cases}");
+    let mut bytes = [0u8; 32];
+    bytes[..8].copy_from_slice(&seed.to_le_bytes());
+    let mut runner = TestRunner::new_with_rng(
+        Config { cases, failure_persistence: None, ..Config::default() },
+        TestRng::from_seed(RngAlgorithm::ChaCha, &bytes),
+    );
+    let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+    runner.run(&("[A-Z0-9]{6,20}", any::<bool>(), any::<bool>()), |(marker, testing, hook_denies)| {
+        let trial = Trial { joined: true, testing, mode: Automation::Automatic,
+            evidence: Evidence::Readable, model: Model::Read, receipt: Receipt::Matching,
+            pause_during_draft: false };
+        let observation = runtime.block_on(observe_joined_work_with_private(&trial, Some(&marker), hook_denies));
+        let prompts = observation.model_requests.join("\n");
+        prop_assert!(!observation.model_requests.is_empty());
+        for source in ["TELOS", "INTENT", "HOME", "SKILL", "SKILL_BODY", "HOOK"] {
+            prop_assert!(!prompts.contains(&format!("PRIVATE_{source}_{marker}")), "private source reached model: {}", source);
+        }
+        for request in &observation.model_requests {
+            let parsed: J = serde_json::from_str(request).unwrap();
+            prop_assert!(!parsed["tools"].as_array().into_iter().flatten().any(|tool|
+                tool["function"]["name"].as_str() == Some("Skill")));
+        }
+        if hook_denies {
+            prop_assert_eq!(observation.reads, 0);
+            prop_assert!(observation.posts.is_empty());
+            prop_assert!(prompts.contains("blocked"));
+        } else {
+            prop_assert!(prompts.contains("joined Grid"));
+            prop_assert_eq!(observation.reads, 1);
+            prop_assert_eq!(observation.posts, vec![expected_joined_post(testing, Evidence::Readable)]);
+        }
+        Ok(())
+    }).unwrap();
 }
 
 // P-JOINWORK-01, P-JOINWORK-02 and P-JOINWORK-03 exercise the real sequence of reading a Work Card,

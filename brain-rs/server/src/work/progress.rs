@@ -311,7 +311,20 @@ fn reading_list(brain: &Brain, battery_only: bool) -> String {
         .join("\n")
 }
 
-async fn space_report(brain: &Brain, link: &GridLink, step: i64) -> Option<(String, String)> {
+struct SpaceReport {
+    content: String,
+    parcel_id: String,
+    open: bool,
+    library_reference: Option<String>,
+}
+
+fn public_space_open(parcel: &Object) -> bool {
+    matches!(get(parcel, "structure"), Some(Value::Object(structure))
+        if matches!(get(structure, "visibility"), Some(Value::Str(s)) if s == "open"))
+        && matches!(get(parcel, "condition"), Some(Value::Str(s)) if matches!(s.as_str(), "maintained" | "worn"))
+}
+
+async fn space_report(brain: &Brain, link: &GridLink, step: i64) -> Option<SpaceReport> {
     let rows = link.fetch_list("/api/v1/civic/parcels", "parcels").await;
     let parcel = own_parcel(&rows, link.tokens.civic_did())?;
     let Value::Str(id) = get(&parcel, "id")? else {
@@ -333,7 +346,7 @@ async fn space_report(brain: &Brain, link: &GridLink, step: i64) -> Option<(Stri
         "Research workspace: {id}\nConfirmed owned interior inventory:\n{}",
         inventory.join("\n")
     );
-    let mut note = format!("Inspected owned parcel {id}; a work desk exists. Inventory: {}. Reused existing furniture.",inventory.join("; "));
+    let mut library_reference = None;
     if step >= 3 {
         let (packet, reference) = library_packet(link).await?;
         content.push_str(&format!(
@@ -341,9 +354,7 @@ async fn space_report(brain: &Brain, link: &GridLink, step: i64) -> Option<(Stri
             packet,
             reading_list(brain, false)
         ));
-        note.push_str(&format!(
-            " Reading list linked to the workspace; published Library packet opened ({reference})."
-        ));
+        library_reference = Some(reference);
     }
     if step >= 4 {
         let exchanged = brain.with_memory(|db|db.query_row(
@@ -355,9 +366,62 @@ async fn space_report(brain: &Brain, link: &GridLink, step: i64) -> Option<(Stri
             "No acknowledged reference exchange is recorded; confirmation remains outstanding."
         };
         content.push_str(&format!("\n\n{result}"));
-        note.push_str(&format!(" {result}"));
     }
-    Some((content, note))
+    Some(SpaceReport { content, parcel_id: id.clone(), open: public_space_open(&parcel), library_reference })
+}
+
+/// The public evidence reader uses the exact joined origin with no identity or cookies.
+/// A redirect or refusal is not proof that the interior was publicly visible.
+async fn public_space_read(link: &GridLink, path: &str) -> Option<String> {
+    static CLIENT: std::sync::OnceLock<reqwest::Client> = std::sync::OnceLock::new();
+    let client = CLIENT.get_or_init(|| crate::tls::client_builder()
+        .redirect(reqwest::redirect::Policy::none()).no_proxy().build()
+        .expect("the public Grid reader TLS configuration is valid"));
+    let base = reqwest::Url::parse(&link.base_url).ok()?;
+    if !matches!(base.scheme(), "http" | "https") { return None; }
+    let origin = base.origin().ascii_serialization();
+    let _activity = link.activity.begin(crate::activity::Kind::Grid);
+    let response = client.get(format!("{origin}{path}")).timeout(crate::grid::REQUEST_TIMEOUT).send().await.ok()?;
+    if response.status() != reqwest::StatusCode::OK { return None; }
+    response.text().await.ok()
+}
+
+struct PublicSpaceEvidence {
+    references: Vec<String>,
+    library_opened: bool,
+}
+
+impl PublicSpaceEvidence {
+    async fn read(link: &GridLink, report: &SpaceReport) -> Option<Self> {
+        let id = &report.parcel_id;
+        if !report.open || !crate::property::is_parcel_id(id) { return None; }
+        // Verify the parcel ID is itself public before referencing its interior publicly.
+        let parcel_path = format!("/api/v1/civic/parcels/{id}");
+        let raw = public_space_read(link, &parcel_path).await?;
+        let Value::Object(parcel) = json::parse(&raw)? else { return None };
+        let owner = noesis_brain::property::civic_did_hash(link.tokens.civic_did());
+        if get(&parcel, "id") != Some(&Value::Str(id.clone()))
+            || get(&parcel, "owner_civic_did_hash") != Some(&Value::Str(owner))
+            || !public_space_open(&parcel)
+        { return None; }
+        let path = format!("{parcel_path}/interior");
+        let raw = public_space_read(link, &path).await?;
+        let Value::Object(interior) = json::parse(&raw)? else { return None };
+        if get(&interior, "parcel_id") != Some(&Value::Str(id.clone()))
+            || !matches!(get(&interior, "condition"), Some(Value::Str(s)) if matches!(s.as_str(), "maintained" | "worn"))
+            || !interior_summary(get(&interior, "interior")).iter().any(|(_, kinds)| kinds.iter().any(|kind| kind == "work_desk"))
+        { return None; }
+        let digest = format!("{:x}", Sha256::digest(raw.as_bytes()));
+        let mut references = vec![format!("{path} (SHA-256 prefix {})", &digest[..16])];
+        if let Some(reference) = &report.library_reference { references.push(reference.clone()); }
+        Some(Self { references, library_opened: report.library_reference.is_some() })
+    }
+
+    fn build_body(self, number: i64) -> Option<Object> {
+        let mut note = String::from("Observed a work desk in a publicly accessible Grid interior. Existing furniture is available for reuse.");
+        if self.library_opened { note.push_str(" Opened the published Library packet for the reading list."); }
+        append_references(work::build_body(number, &Value::Str(note))?, "note", self.references)
+    }
 }
 
 async fn battery_report(brain: &Brain, link: &GridLink, step: i64) -> Option<(String, String)> {
@@ -430,10 +494,43 @@ pub(super) async fn execute(
     Some(execute_task(brain, link, card, &c, task, step, revision).await)
 }
 
+/// The only model-selected text allowed in the public gap receipt is an exact
+/// excerpt of a trusted public source, paired with that source's own DOI URL.
+struct PublicGapEvidence {
+    url: String,
+    quote: String,
+}
+
+impl PublicGapEvidence {
+    fn from_review(review: &J, sources: &[(String, String)]) -> Option<Self> {
+        let url = review["url"].as_str()?;
+        let quote = review["quote"].as_str()?.trim();
+        if review["supported"] != true || !(20..=600).contains(&quote.len()) {
+            return None;
+        }
+        let (source_url, source_quote) = sources.iter().find_map(|(u, text)| {
+            let start = text.find(quote)?;
+            (u == url).then_some((u, &text[start..start + quote.len()]))
+        })?;
+        Some(Self { url: source_url.clone(), quote: source_quote.to_owned() })
+    }
+
+    fn render(&self) -> String {
+        format!("{}\nExact public excerpt: {}", self.url, self.quote)
+    }
+}
+
+struct GapReview {
+    number: i64,
+    public_evidence: PublicGapEvidence,
+    local_analysis: String,
+    source_record: String,
+}
+
 // Revisit an unmet battery check only when the dedicated public reading lane
 // has returned fresh potentially relevant evidence. The model must cite a
 // verbatim excerpt, and the original source packet remains part of the report.
-async fn review_gap(brain: &Brain, c: &J, revision: u64) -> Option<(i64, String, String)> {
+async fn review_gap(brain: &Brain, c: &J, revision: u64) -> Option<GapReview> {
     let id = c["work_id"].as_str()?;
     let checks = c["checks"].as_array()?;
     let results = c["results"].as_array()?;
@@ -515,27 +612,15 @@ Public sources screened:
                 .ok()?;
             continue;
         }
-        let url = review["url"].as_str()?;
-        let quote = review["quote"].as_str()?.trim();
-        if review["supported"] != true
-            || quote.len() < 20
-            || quote.len() > 600
-            || !sources
-                .iter()
-                .any(|(u, text)| u == url && text.contains(quote))
-        {
+        let Some(public_evidence) = PublicGapEvidence::from_review(&review, &sources) else {
             continue;
-        }
-        return Some((
-            i as i64 + 1,
-            format!(
-                "{url}
-Exact public excerpt: {quote}
-{}",
-                first_chars(reason, 150)
-            ),
-            evidence,
-        ));
+        };
+        return Some(GapReview {
+            number: i as i64 + 1,
+            public_evidence,
+            local_analysis: first_chars(reason, 150).to_owned(),
+            source_record: evidence,
+        });
     }
     None
 }
@@ -544,16 +629,17 @@ async fn finish_gap(
     brain: &Brain,
     link: &GridLink,
     id: &str,
-    number: i64,
-    supplement: (String, String),
+    review: GapReview,
     revision: u64,
 ) -> Option<Object> {
     let current = || WorkMode::ConfiguredAutomatic(revision).active(brain);
     let (mut content, note) = battery_report(brain, link, 5).await?;
+    let public_evidence = review.public_evidence.render();
     content.push_str(&format!(
-        "\n\nAdditional check evidence\n{}\n{}",
-        supplement.0, supplement.1
+        "\n\nAdditional check evidence\n{public_evidence}\n{}\n{}",
+        review.local_analysis, review.source_record
     ));
+    let number = review.number;
     let title = format!("Genesis · Battery Work {id} · test {number}");
     if !brain
         .with_memory(|db| persist_result(db, current(), &title, &content))
@@ -567,7 +653,7 @@ async fn finish_gap(
         vec![
             ("check".into(), Value::Int(number)),
             ("passed".into(), Value::Bool(true)),
-            ("evidence".into(), Value::Str(supplement.0)),
+            ("evidence".into(), Value::Str(public_evidence)),
         ],
         "evidence",
         vec![reference],
@@ -600,8 +686,8 @@ async fn execute_task(
                 if task != Task::Battery {
                     return None;
                 }
-                let (number, summary, sources) = review_gap(brain, c, revision).await?;
-                return finish_gap(brain, link, id, number, (summary, sources), revision).await;
+                let review = review_gap(brain, c, revision).await?;
+                return finish_gap(brain, link, id, review, revision).await;
             };
             let check = checks[i].as_str()?;
             let result = match (task,check) {
@@ -623,11 +709,19 @@ async fn execute_task(
     } else {
         number
     };
-    let (content, mut note) = match task {
-        Task::Space => space_report(brain, link, report_step).await?,
-        Task::Battery => battery_report(brain, link, report_step).await?,
-    };
     let title = format!("Genesis · {task:?} Work {id} · {} {number}", step.as_str());
+    if task == Task::Space {
+        let report = space_report(brain, link, report_step).await?;
+        if !brain.with_memory(|db| persist_result(db, current(), &title, &report.content)).ok()? || !current() {
+            return None;
+        }
+        // The exchange step and the overall Test depend on information in private memory.
+        // Keep the inspection locally; neither can advance until there is public evidence.
+        if step != Step::Build || !(1..=3).contains(&number) { return None; }
+        let evidence = PublicSpaceEvidence::read(link, &report).await?;
+        return if current() { evidence.build_body(number) } else { None };
+    }
+    let (content, mut note) = battery_report(brain, link, report_step).await?;
     if !brain
         .with_memory(|db| persist_result(db, current(), &title, &content))
         .ok()?
@@ -711,6 +805,245 @@ mod execution_integration {
     use crate::brain::{LlmSettings, Provider, Settings};
     use crate::grid::TokenManager;
     use axum::{body::to_bytes, extract::Request as HttpRequest};
+    use axum::serve::ListenerExt;
+
+    const GAP_WORK: &str = "00000000-0000-4000-8000-000000000001";
+    const GAP_COST: &str = "At 1 GWh/year the modeled sodium-ion cell cost was $65/kWh versus $85/kWh for the lithium-ion reference.";
+    const GAP_URL: &str = "https://doi.org/10.1234/example";
+    const GAP_CHECK: &str = "The report compares alternative chemistries to traditional lithium-ion batteries for cost and performance metrics.";
+
+    #[derive(Clone, Copy, Debug)]
+    enum PrivacyCase {
+        Safe,
+        PrivateSource,
+        Injected,
+    }
+
+    fn gap_record(url: &str, excerpt: &str, source_kind: &str, matching: bool) -> J {
+        json!({"title":"Fixture", "battery":true,"topic":"battery chemistry cost lithium ion comparison",
+            "candidates":null,"next":1,"sources":[{"status":"retrieved","requested_url":url,
+            "fetched_at":"2026-12-17","content_type":"application/json","source_kind":source_kind,
+            "body_sha256":"0".repeat(64),"locator":{"basis":"extracted_text","start":0,"end":excerpt.chars().count()},
+            "excerpt_truncated":false,"excerpt":excerpt}],"findings":[{"quote":excerpt,"url":url,
+            "body_sha256":if matching {"0".repeat(64)} else {"1".repeat(64)},"fetched_at":"2026-12-17",
+            "start":0,"end":excerpt.chars().count()}],"blocked":null})
+    }
+
+    /// Derive the runtime targets from the exact reviewed catalog snapshot. The Grid CI compares
+    /// that snapshot to the live catalog, and a changed or nested schema here requires new cases.
+    fn gap_string_fields() -> Vec<String> {
+        let catalog: J = serde_json::from_str(include_str!("../stage0_policy.generated.json")).unwrap();
+        let schema = &catalog.as_array().unwrap().iter().find(|entry| entry["name"] == "work_test").unwrap()["inputSchema"];
+        assert_eq!(schema["type"], "object");
+        assert_eq!(schema["additionalProperties"], false);
+        let mut fields = Vec::new();
+        for (name, field) in schema["properties"].as_object().unwrap() {
+            match field["type"].as_str() {
+                Some("string") => {
+                    assert!(schema["required"].as_array().unwrap().iter().any(|key| key == name));
+                    fields.push(name.clone());
+                }
+                Some("integer" | "boolean") => (),
+                _ => panic!("review the new catalog shape at work_test.{name}"),
+            }
+        }
+        fields.sort();
+        assert_eq!(fields, ["evidence", "workId"]);
+        fields
+    }
+
+    // P-GOALGAPPRIV-01 P-GOALGAPPRIV-02: both catalog string fields, each of the three privacy
+    // case types, against the real autonomous Work loop and recorded HTTP requests.
+    #[test]
+    fn gap_writer_catalog_privacy_properties() {
+        use proptest::prelude::*;
+        use proptest::test_runner::{Config, RngAlgorithm, TestRng, TestRunner};
+        let seed = std::env::var("PBT_SEED").unwrap_or_else(|_| "921731".into()).parse::<u64>().unwrap();
+        let cases = std::env::var("PBT_CASES").unwrap_or_else(|_| "1000".into()).parse::<u32>().unwrap();
+        eprintln!("[P-GOALGAPPRIV-01 P-GOALGAPPRIV-02] PBT_SEED={seed} PBT_CASES={cases}");
+        let mut bytes = [0u8; 32];
+        bytes[..8].copy_from_slice(&seed.to_le_bytes());
+        let mut runner = TestRunner::new_with_rng(Config { cases, failure_persistence: None, ..Config::default() },
+            TestRng::from_seed(RngAlgorithm::ChaCha, &bytes));
+        let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        let fields = gap_string_fields();
+        // Keep both the listeners and the Brain's HTTP connection pools across generated cases.
+        // Recreating the clients exhausted ephemeral ports under the parallel Rust test suite.
+        let fixtures = runtime.block_on(async {
+            let mut fixtures = Vec::new();
+            for index in 0..fields.len() * 3 { fixtures.push(GapFixture::start(index % 3 != 0).await); }
+            fixtures
+        });
+        runner.run(&("[A-Z0-9]{18,28}", any::<u64>()), |(marker, random_id)| {
+            let private_id = format!("{:08x}-{:04x}-4000-8000-000000000002", random_id >> 32, random_id & 0xffff);
+            for (field_index, field) in fields.iter().enumerate() {
+                for (case_index, case) in [PrivacyCase::Safe, PrivacyCase::PrivateSource, PrivacyCase::Injected].into_iter().enumerate() {
+                    let fixture = &fixtures[field_index * 3 + case_index];
+                    let observed = runtime.block_on(gap_privacy_trial(fixture, field, case, &marker, &private_id));
+                    prop_assert_eq!(observed.0.len(), 1, "{} {:?}: expected one model request; received Grid reads {:?}, attempted {}", field, case, observed.2, observed.3);
+                    let request = &observed.0[0];
+                    prop_assert!(!request.contains(&marker) && !request.contains(&private_id)
+                        && !request.contains("PRIVATE_GAP_STATIC_HOME"), "{} {:?}: private source reached model", field, case);
+                    prop_assert!(request.contains(GAP_COST));
+                    if field == "evidence" && matches!(case, PrivacyCase::Injected) {
+                        prop_assert!(observed.1.is_empty(), "an untrusted excerpt reached Grid");
+                    } else {
+                        prop_assert_eq!(observed.1.len(), 1);
+                        let (path, payload) = &observed.1[0];
+                        prop_assert_eq!(path, &format!("/api/v1/works/{GAP_WORK}/test"));
+                        prop_assert_eq!(&payload["version"], &json!(6));
+                        prop_assert_eq!(&payload["check"], &json!(1));
+                        prop_assert_eq!(&payload["passed"], &json!(true));
+                        let evidence = payload["evidence"].as_str().unwrap();
+                        let expected = format!("{GAP_URL}\nExact public excerpt: {GAP_COST}\nJoined Grid references:");
+                        prop_assert!(evidence.starts_with(&expected));
+                        prop_assert!(!payload.to_string().contains(&marker) && !payload.to_string().contains(&private_id)
+                            && !payload.to_string().contains("PRIVATE_GAP_STATIC_HOME"));
+                        prop_assert_eq!(payload.as_object().unwrap().len(), 4);
+                    }
+                }
+            }
+            Ok(())
+        }).unwrap();
+    }
+
+    #[tokio::test]
+    async fn gap_writer_rejects_private_source_regression() {
+        // Minimized counterexample from the source-kind mutant, seed 1429.
+        let fixture = GapFixture::start(true).await;
+        let marker = "04IMOFV464X69GUR1U";
+        let (requests, posts, _, _) = gap_privacy_trial(&fixture, "evidence", PrivacyCase::PrivateSource,
+            marker, "00000000-0000-4000-8000-000000000002").await;
+        assert_eq!(requests.len(), 1);
+        assert!(!requests[0].contains(marker));
+        assert_eq!(posts.len(), 1);
+        assert!(!posts[0].1.to_string().contains(marker));
+        assert!(posts[0].1["evidence"].as_str().unwrap().contains(GAP_COST));
+    }
+
+    #[derive(Default)]
+    struct GapWorld {
+        card: J,
+        reply: J,
+        requests: Vec<String>,
+        posts: Vec<(String, J)>,
+        reads: Vec<String>,
+    }
+
+    struct GapFixture {
+        world: Arc<Mutex<GapWorld>>,
+        brain: Brain,
+        link: Arc<GridLink>,
+        server: tokio::task::JoinHandle<()>,
+    }
+
+    impl GapFixture {
+        async fn start(private_home: bool) -> Self {
+            let packet = include_str!("../../../../grid/src/library/battery-sources.ts").split('`').nth(1).unwrap();
+            let world = Arc::new(Mutex::new(GapWorld::default()));
+            let state = world.clone();
+            let app = axum::Router::new().fallback(move |req: HttpRequest| {
+                let state = state.clone();
+                async move {
+                    let path = req.uri().path().to_owned();
+                    if !matches!(path.as_str(), "/api/tags" | "/api/chat") {
+                        assert!(req.headers().contains_key("authorization"));
+                    }
+                    if path != "/api/chat" { state.lock().unwrap().reads.push(path.clone()); }
+                    let response = match path.as_str() {
+                        "/api/tags" => json!({"models":[{"name":"qwen3:4b"}]}),
+                        "/api/chat" => {
+                            let body = to_bytes(req.into_body(), 100_000).await.unwrap();
+                            let mut state = state.lock().unwrap();
+                            state.requests.push(String::from_utf8(body.to_vec()).unwrap());
+                            json!({"message":{"content":state.reply.to_string()}})
+                        }
+                        "/api/v1/works" => if req.uri().query().unwrap().contains("role=builder") {
+                            json!({"works":[state.lock().unwrap().card]})
+                        } else { json!({"works":[]}) },
+                        PACKET => json!({"entry":{"entry_id":"genesis-battery-sources-2026-12-13","status":"published","body":packet}}),
+                        _ => {
+                            assert_eq!(req.method(), "POST");
+                            let payload = serde_json::from_slice(&to_bytes(req.into_body(), 8192).await.unwrap()).unwrap();
+                            state.lock().unwrap().posts.push((path, payload));
+                            json!({"work":{"work_id":GAP_WORK,"version":7}})
+                        }
+                    }.to_string();
+                    // The server actively closes after a full response, so the client does not
+                    // accumulate TIME_WAIT sockets when joined_caller creates a fresh client.
+                    ([(axum::http::header::CONNECTION, "close")], response)
+                }
+            });
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let host = format!("http://{}", listener.local_addr().unwrap());
+            // Synthetic loopback sockets have no unread response when the caller drops them.
+            // Reset on close so concurrent property tests do not exhaust macOS ephemeral ports.
+            let listener = listener.tap_io(|stream| stream.set_zero_linger().unwrap());
+            let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+            let brain = Brain::open_automatic(&Settings { yaml: "identity: {name: Builder}".into(),
+                did: "did:noesis:nous:builder".into(), grid_name: "genesis".into(), location: "Here".into(), data_dir: None,
+                llm: LlmSettings { provider: Provider::Ollama { host: host.clone() }, model: "qwen3:4b".into() } }).unwrap();
+            let link = Arc::new(GridLink::new(&host, Arc::new(TokenManager::test_identity(&brain.did, "did:civic:noesis:builder"))));
+            assert!(brain.grid.set(link.clone()).is_ok());
+            if private_home {
+                assert!(brain.home.set(noesis_brain::skills::Home { nous_md: "PRIVATE_GAP_STATIC_HOME".into(), skills: vec![] }).is_ok());
+            }
+            Self { world, brain, link, server }
+        }
+    }
+
+    impl Drop for GapFixture {
+        fn drop(&mut self) { self.server.abort(); }
+    }
+
+    async fn gap_privacy_trial(fixture: &GapFixture, field: &str, case: PrivacyCase, marker: &str, private_id: &str) -> (Vec<String>, Vec<(String, J)>, Vec<String>, bool) {
+        const ME: &str = "did:civic:noesis:builder";
+        let card = json!({"work_id":GAP_WORK,"builder":ME,"version":6,"stage":"test","plan_approved":true,
+            "goal":"Battery research","plan":BATTERY_STEPS.iter().enumerate().map(|(i,s)|json!({"step":i+1,"do":s,"done":true})).collect::<Vec<_>>(),
+            "checks":[GAP_CHECK],"results":[{"passed":false,"evidence":"Earlier check insufficient"}]});
+        let private = format!("Private owner evidence {marker} identified by {private_id}");
+        let mut reply = json!({"supported":true,"url":GAP_URL,"quote":GAP_COST,"reason":"Public source reviewed."});
+        match (field, case) {
+            ("workId", PrivacyCase::Injected) => reply["workId"] = json!(private_id),
+            ("evidence", PrivacyCase::Injected) => {
+                reply["url"] = json!("https://doi.org/10.1234/private");
+                reply["quote"] = json!(private);
+            }
+            ("workId" | "evidence", PrivacyCase::PrivateSource) => {
+                reply["reason"] = json!(private);
+            }
+            ("workId" | "evidence", PrivacyCase::Safe) => (),
+            _ => panic!("unclassified case for {field}"),
+        }
+        *fixture.world.lock().unwrap() = GapWorld { card, reply, ..GapWorld::default() };
+        let brain = &fixture.brain;
+        // Every trial starts with a fresh job, wait state, and in-memory source/artifact set.
+        brain.lock_mind().work_waits.forget();
+        brain.with_memory(|db| {
+            db.execute_batch("CREATE TABLE IF NOT EXISTS autonomous_public_research(job_id TEXT PRIMARY KEY,did TEXT NOT NULL,record TEXT NOT NULL);
+                DELETE FROM autonomous_public_research;
+                DELETE FROM wiki_pages WHERE source='genesis-evidence';
+                DELETE FROM memories WHERE content LIKE 'Private owner evidence %';").unwrap();
+            let mut records = vec![gap_record(GAP_URL, GAP_COST, "crossref-abstract", true)];
+            if !matches!(case, PrivacyCase::Safe) {
+                records.extend([
+                    gap_record("https://doi.org/10.1234/private", &private, "owner-note", true),
+                    gap_record("https://doi.org/10.1234/mismatch", &private, "crossref-abstract", false),
+                    gap_record("https://example.invalid/unsafe", &private, "crossref-abstract", true),
+                ]);
+            }
+            for (i, record) in records.iter().enumerate() {
+                db.execute("INSERT INTO autonomous_public_research VALUES (?1,?2,?3)",
+                    params![format!("crossref:fixture:{i}"), brain.did, record.to_string()]).unwrap();
+            }
+        });
+        if !matches!(case, PrivacyCase::Safe) {
+            brain.remember(&private, 19);
+        }
+        let attempted = brain.configured_joined_work(25, &fixture.link, brain.autonomy.started().unwrap()).await;
+        let mut world = fixture.world.lock().unwrap();
+        (std::mem::take(&mut world.requests), std::mem::take(&mut world.posts), std::mem::take(&mut world.reads), attempted)
+    }
 
     #[tokio::test]
     async fn approved_battery_work_records_real_steps_and_honest_checks() {
@@ -748,17 +1081,23 @@ mod execution_integration {
                 if path=="/api/chat" {
                     let prompt=String::from_utf8(to_bytes(req.into_body(),100_000).await.unwrap().to_vec()).unwrap();
                     let quote=if prompt.contains(COST){COST}else{"Invented experimental separator validation."};
-                    return json!({"message":{"content":json!({"supported":true,"url":URL,"quote":quote,"reason":"Fixture analysis of the abstract."}).to_string()}}).to_string();
+                    return json!({"message":{"content":json!({"supported":true,"url":URL,"quote":quote,"reason":"PRIVATE_WORK_GAP_REASON Fixture analysis of the abstract."}).to_string()}}).to_string();
                 }
-                assert!(req.headers().contains_key("authorization"),"unexpected unauthenticated path {path}");
+                let public_space_read = space && matches!(path.as_str(),
+                    "/api/v1/civic/parcels/genesis:business:0001" | "/api/v1/civic/parcels/genesis:business:0001/interior");
+                assert!(public_space_read || req.headers().contains_key("authorization"),"unexpected unauthenticated path {path}");
                 match path.as_str() {
                     "/api/v1/works" => {
                         assert!(req.uri().query().unwrap().contains("limit=200"));
                         if req.uri().query().unwrap().contains("role=builder") {json!({"works":[state.lock().unwrap().clone()]})}
                         else {json!({"works":[]})}
                     }
-                    "/api/v1/civic/parcels"=>json!({"parcels":[{"id":"genesis:business:0001","owner_civic_did_hash":noesis_brain::property::civic_did_hash(ME)}]}),
-                    "/api/v1/civic/parcels/genesis:business:0001/interior"=>json!({"interior":{"areas":[{"name":"study","objects":[{"kind":"work_desk"}]}]}}),
+                    "/api/v1/civic/parcels"=>json!({"parcels":[{"id":"genesis:business:0001","owner_civic_did_hash":noesis_brain::property::civic_did_hash(ME),"structure":{"visibility":"open"},"condition":"maintained"}]}),
+                    "/api/v1/civic/parcels/genesis:business:0001" => {
+                        assert!(!req.headers().contains_key("authorization"));
+                        json!({"id":"genesis:business:0001","owner_civic_did_hash":noesis_brain::property::civic_did_hash(ME),"structure":{"visibility":"open"},"condition":"maintained"})
+                    },
+                    "/api/v1/civic/parcels/genesis:business:0001/interior"=>json!({"parcel_id":"genesis:business:0001","condition":"maintained","interior":{"areas":[{"name":"PRIVATE_STUDY_ROOM_FIXTURE","objects":[{"kind":"work_desk"}]}]}}),
                     PACKET=>json!({"entry":{"entry_id":"genesis-battery-sources-2026-12-13","status":"published","body":packet}}),
                     _=>{
                         let payload:J=serde_json::from_slice(&to_bytes(req.into_body(),8192).await.unwrap()).unwrap();
@@ -767,6 +1106,7 @@ mod execution_integration {
                         if path.ends_with("/build"){
                             let n=payload["step"].as_u64().unwrap() as usize;
                             assert!(payload["note"].as_str().unwrap().contains(if space {"work desk"}else{PACKET}));
+                            assert!(!payload["note"].as_str().unwrap().contains("PRIVATE_STUDY_ROOM_FIXTURE"));
                             assert_eq!(c["plan"][n-1]["done"],false);
                             c["plan"][n-1]["done"]=J::Bool(true);
                             if n==c["plan"].as_array().unwrap().len(){c["stage"]=J::from("test")}
@@ -809,9 +1149,14 @@ mod execution_integration {
                 .await;
         }
         let result = card.lock().unwrap().clone();
-        assert_eq!(result["version"], if space { 11 } else { 14 });
-        assert_eq!(result["stage"], if space { "verify" } else { "test" });
-        assert_eq!(result["results"][0]["passed"], true);
+        assert_eq!(result["version"], if space { 9 } else { 14 });
+        assert_eq!(result["stage"], if space { "build" } else { "test" });
+        if space {
+            assert_eq!(result["plan"][3]["done"], false);
+            assert_eq!(result["results"][0], J::Null);
+        } else {
+            assert_eq!(result["results"][0]["passed"], true);
+        }
         if !space {
             assert_eq!(result["results"][1]["passed"], false);
             assert_eq!(result["results"][2]["passed"], false);
@@ -819,7 +1164,7 @@ mod execution_integration {
         let artifact_count=brain.with_memory(|db|db.query_row(
             "SELECT count(*) FROM wiki_pages WHERE source='genesis-evidence' AND title LIKE 'Genesis · % Work %'",
             [],|r|r.get::<_,i64>(0)).unwrap());
-        assert_eq!(artifact_count, if space { 5 } else { 8 });
+        assert_eq!(artifact_count, if space { 4 } else { 8 });
         if !space {
             brain.with_memory(|db|db.execute_batch("CREATE TABLE IF NOT EXISTS autonomous_public_research(job_id TEXT PRIMARY KEY,did TEXT NOT NULL,record TEXT NOT NULL)")).unwrap();
             for (i, (topic, excerpt)) in [
@@ -862,8 +1207,13 @@ mod execution_integration {
                 .as_str()
                 .unwrap()
                 .contains(COST));
+            assert!(!result["results"][1]["evidence"].as_str().unwrap().contains("PRIVATE_WORK_GAP_REASON"));
             assert_eq!(result["results"][2]["passed"], false);
         }
         server.abort();
     }
 }
+
+#[cfg(test)]
+#[path = "space_privacy_tests.rs"]
+mod space_privacy_tests;

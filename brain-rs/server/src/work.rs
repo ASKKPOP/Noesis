@@ -11,6 +11,7 @@
 mod setup;
 mod verify;
 mod progress;
+pub mod deploy_receipt;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::Ordering;
@@ -27,7 +28,7 @@ use crate::grid::{GridLink, HttpGrid};
 use crate::grid_tools::{GridCaller, GridTools, Request, CATALOG_PATH};
 use crate::hooks::BoxFuture;
 use crate::llm::{Options, ToolSpec};
-use crate::tool_loop::{run_tools, run_tools_with, RunHooks, ToolSet};
+use crate::tool_loop::{run_public_tools_with, run_tools, run_tools_with, RunHooks, ToolSet};
 
 /// `_WORK_COOLDOWN_TICKS`.
 pub const WORK_EVERY: i64 = 5;
@@ -365,6 +366,36 @@ impl Brain {
                 if verify::review(self,link,card,tick,revision).await.is_some() {return true}
                 continue;
             }
+            if let (WorkMode::ConfiguredAutomatic(revision), Step::Deploy) = (mode, step) {
+                // The dedicated receipt rereads this exact card version and verifies the
+                // assigned builder, recorded evidence and current owner authorization.
+                let Some(Value::Int(version)) = work::card_version(card) else { continue };
+                let outcome = deploy_receipt::record_card_receipt(self, link, work_id, version, revision).await;
+                use deploy_receipt::ReceiptOutcome;
+                let dispatched = outcome != ReceiptOutcome::Refused;
+                if dispatched {
+                    // Unacknowledged writes may have committed on the Grid, so count
+                    // them toward this cycle's write budget as well.
+                    applied += 1;
+                    attempted = true;
+                }
+                let mut mind = self.lock_mind();
+                if mind.work_waits.epoch == epoch {
+                    if outcome == ReceiptOutcome::Recorded {
+                        mind.work_waits.until.remove(work_id);
+                        mind.work_waits.follow_up = true;
+                    } else {
+                        // The next attempt must read a new list and signed card detail;
+                        // never retry a possibly committed write from this snapshot.
+                        mind.work_waits.until.insert(work_id.clone(), tick.saturating_add(RETRY_AFTER));
+                    }
+                }
+                drop(mind);
+                if outcome == ReceiptOutcome::Recorded {
+                    self.remember(&format!("Grid confirmed Work Card receipt {work_id} at version {}.", version + 1), tick);
+                }
+                continue;
+            }
             let grid_work = matches!(step, Step::Build | Step::Test);
             if matches!(mode, WorkMode::ConfiguredAutomatic(_)) && !grid_work {
                 continue;
@@ -474,11 +505,16 @@ impl Brain {
         let references = Arc::new(Mutex::new(Vec::new()));
         let evidence = Arc::new(EvidenceCaller { grid: caller, references: references.clone() });
         let reads = JoinedWorkReads(GridTools::from_catalog(&Value::Object(catalog), evidence, Arc::new(move || tick)));
-        let system = format!("{}\nUse only public evidence from the joined Grid for this step. The runner appends references for actual Grid reads. You cannot make changes through these tools. If the requested step requires changes or cannot be completed from that evidence, answer CANNOT and state what is missing. Never report an action or result that did not happen on this Grid.", self.work_system());
+        let guide = "Use only public evidence from the joined Grid for this step. The runner appends references for actual Grid reads. You cannot make changes through these tools. If the requested step requires changes or cannot be completed from that evidence, answer CANNOT and state what is missing. Never report an action or result that did not happen on this Grid.";
         let stop = || !mode.active(self);
         let hooks = RunHooks { should_stop: Some(&stop), ..RunHooks::default() };
         let prompt = prompt.replace(work::ABILITIES, "");
-        let result = run_tools_with(self, self.automatic_router(), &reads, &system, &prompt, ACT_TURNS, tick, &hooks).await.ok()?;
+        let result = if matches!(mode, WorkMode::ConfiguredAutomatic(_)) {
+            run_public_tools_with(self, self.automatic_router(), &reads, guide, &prompt, ACT_TURNS, tick, &hooks).await
+        } else {
+            let system = format!("{}\n{}", self.work_system(), guide);
+            run_tools_with(self, self.automatic_router(), &reads, &system, &prompt, ACT_TURNS, tick, &hooks).await
+        }.ok()?;
         let refs = std::mem::take(&mut *references.lock().unwrap_or_else(|e| e.into_inner()));
         (!result.stopped && !result.truncated && !refs.is_empty()).then_some((result.final_text, refs))
     }

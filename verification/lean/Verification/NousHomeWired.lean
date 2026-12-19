@@ -4,7 +4,8 @@ docs/superpowers/specs/2026-12-02-nous-md-and-skills-design.md
 
   brain-rs/server/src/brain.rs      `Brain::with_home`, `is_home_skill`
   brain-rs/server/src/tool_loop.rs  `WithSkill::specs`, `use_grid` (the memory rule)
-  every model call site             composes through `with_home`; conversation.rs does not
+  owner/private and legacy sites    compose through `with_home`; conversation and configured
+                                    public Work do not
 
 A system prompt is modelled as its parts: the builder's prompt (`frozen`), the call's notes, then the home
 layer. A builder never makes a home part; the theorems take that as a hypothesis. Tool names are strings.
@@ -23,24 +24,29 @@ inductive Part where
 def withHome (hasLayer : Bool) (s : List Part) : List Part :=
   if hasLayer then s ++ [Part.home] else s
 
-/-- Where a prompt leaves for the model; only the conversation cycle sends it as built. -/
+/-- Where a prompt leaves for the model. Conversation and configured public Work send it as built. -/
 inductive Site where
   | chat | chatNoTools | decision | economic | property | social | workThink | loop
-  | conversation
+  | conversation | workPublicThink | workPublicLoop | workJoinedLegacy
   deriving DecidableEq
 
-def toModel (hasLayer : Bool) (site : Site) (s : List Part) : List Part :=
-  if site = Site.conversation then s else withHome hasLayer s
+def permitsHome (site : Site) : Bool :=
+  match site with
+  | .conversation | .workPublicThink | .workPublicLoop => false
+  | _ => true
 
-/-- P-NOUSMD-03: outside the conversation cycle the layer is there exactly once with a home, never without. -/
+def toModel (hasLayer : Bool) (site : Site) (s : List Part) : List Part :=
+  if permitsHome site then withHome hasLayer s else s
+
+/-- P-NOUSMD-03: eligible owner/private and legacy sites have the layer once with a home, never without. -/
 theorem nousmd_03_once (hasLayer : Bool) (site : Site) (s : List Part)
-    (built : Part.home ∉ s) (h : site ≠ Site.conversation) :
+    (built : Part.home ∉ s) (h : permitsHome site = true) :
     (toModel hasLayer site s).count Part.home = if hasLayer then 1 else 0 := by
   unfold toModel withHome
   cases hasLayer <;> simp [h, List.count_eq_zero_of_not_mem built]
 
 /-- P-NOUSMD-03: with a home the layer is the last part, after every note. -/
-theorem nousmd_03_last (site : Site) (s : List Part) (h : site ≠ Site.conversation) :
+theorem nousmd_03_last (site : Site) (s : List Part) (h : permitsHome site = true) :
     (toModel true site s).getLast? = some Part.home := by
   simp [toModel, withHome, h]
 
@@ -52,7 +58,17 @@ theorem nousmd_03_no_home (site : Site) (s : List Part) : toModel false site s =
 /-- P-NOUSMD-04: a reply to another person on the Grid carries no home layer, whatever the home. -/
 theorem nousmd_04_conversation (hasLayer : Bool) (s : List Part) (built : Part.home ∉ s) :
     Part.home ∉ toModel hasLayer Site.conversation s := by
-  simpa [toModel] using built
+  simpa [toModel, permitsHome] using built
+
+/-- P-NOUSMD-04: configured public Work plain requests and loops omit the home. -/
+theorem nousmd_04_public_work (hasLayer : Bool) (s : List Part) (built : Part.home ∉ s) :
+    Part.home ∉ toModel hasLayer .workPublicThink s ∧
+    Part.home ∉ toModel hasLayer .workPublicLoop s := by
+  simp [toModel, permitsHome, built]
+
+/-- A legacy joined Work request retains the ordinary home layer. -/
+theorem legacy_joined_keeps_home (s : List Part) :
+    toModel true .workJoinedLegacy s = withHome true s := rfl
 
 /-- Composing twice would put the layer in twice: why a builder never composes (P-NOUSMD-03). -/
 theorem nousmd_03_twice_is_wrong (s : List Part) (built : Part.home ∉ s) :
@@ -75,6 +91,31 @@ theorem skillfile_04_first (tools : List String) :
 /-- P-SKILLFILE-04: without a skill the loop's tools are exactly as they were. -/
 theorem skillfile_04_no_skill (tools : List String) : offer false tools = tools := by
   simp [offer]
+
+/-- P-SKILLFILE-04: a toolset must explicitly support the home Skill wrapper. -/
+def offerScoped (supportsHome hasSkills : Bool) (tools : List String) : List String :=
+  offer (supportsHome && hasSkills) tools
+
+theorem skillfile_04_scope (hasSkills : Bool) (tools : List String) :
+    offerScoped false hasSkills tools = tools := by
+  simp [offerScoped, offer]
+
+theorem skillfile_04_eligible (hasSkills : Bool) (tools : List String) :
+    offerScoped true hasSkills tools = offer hasSkills tools := by
+  simp [offerScoped]
+
+def permitsSkill (site : Site) : Bool :=
+  match site with
+  | .conversation | .workPublicThink | .workPublicLoop | .workJoinedLegacy => false
+  | _ => true
+
+def offerAt (site : Site) (hasSkills : Bool) (tools : List String) : List String :=
+  offerScoped (permitsSkill site) hasSkills tools
+
+theorem joined_work_no_home_skill (hasSkills : Bool) (tools : List String) :
+    offerAt .workJoinedLegacy hasSkills tools = tools ∧
+    offerAt .workPublicLoop hasSkills tools = tools := by
+  simp [offerAt, permitsSkill, offerScoped, offer]
 
 /-- `use_grid`'s memory rule: a call other than the home's `Skill` ran, and the model said something. -/
 def remembers (hasSkills : Bool) (calls : List String) (said : Bool) : Bool :=
@@ -111,10 +152,15 @@ end NousHomeWired
 #print axioms NousHomeWired.nousmd_03_last
 #print axioms NousHomeWired.nousmd_03_no_home
 #print axioms NousHomeWired.nousmd_04_conversation
+#print axioms NousHomeWired.nousmd_04_public_work
+#print axioms NousHomeWired.legacy_joined_keeps_home
 #print axioms NousHomeWired.nousmd_03_twice_is_wrong
 #print axioms NousHomeWired.skillfile_04_once
 #print axioms NousHomeWired.skillfile_04_first
 #print axioms NousHomeWired.skillfile_04_no_skill
+#print axioms NousHomeWired.skillfile_04_scope
+#print axioms NousHomeWired.skillfile_04_eligible
+#print axioms NousHomeWired.joined_work_no_home_skill
 #print axioms NousHomeWired.skillfile_05_skill_alone
 #print axioms NousHomeWired.skillfile_05_grid_call
 #print axioms NousHomeWired.skillfile_05_no_home

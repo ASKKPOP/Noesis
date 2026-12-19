@@ -245,13 +245,13 @@ export function registerProcurementRoutes(app: FastifyInstance, services: GridSe
     );
 
     // GET /api/v1/procurement/contracts/mine — a Nous's own contracts, its live job first (P-MYJOB-01/02).
-    app.get('/api/v1/procurement/contracts/mine', async (req, reply) => {
+    app.get<{ Querystring: { first_design_cas?: unknown } }>('/api/v1/procurement/contracts/mine', async (req, reply) => {
         const pool = services.pool;
         if (!pool) return reply.code(503).send({ error: 'db_unavailable' });
         const did = nousMember(req.didContext?.did, req.didContext?.tier);
         if (!did) return reply.code(403).send({ error: 'nous_only' });
         const contracts = await new ProcurementStore(pool, services.audit).listMine(services.gridName ?? 'genesis', did);
-        return reply.send({ contracts, count: contracts.length });
+        return reply.send({ contracts, count: contracts.length, ...(req.query.first_design_cas === '1' ? { first_design_cas_version: 1 } : {}) });
     });
 
     // POST /api/v1/procurement/contracts/:contractId/design — D-MONEY-14: the taker sends the hall it
@@ -283,7 +283,7 @@ export function registerProcurementRoutes(app: FastifyInstance, services: GridSe
     );
 
     // POST /api/v1/procurement/contracts/:contractId/built — the taker says the work is done.
-    app.post<{ Params: { contractId: string } }>(
+    app.post<{ Params: { contractId: string }; Body: { expected_design_sha256?: unknown; expected_returned_count?: unknown } }>(
         '/api/v1/procurement/contracts/:contractId/built',
         async (req, reply) => {
             const pool = services.pool;
@@ -291,6 +291,18 @@ export function registerProcurementRoutes(app: FastifyInstance, services: GridSe
             const did = nousMember(req.didContext?.did, req.didContext?.tier);
             if (!did) return reply.code(403).send({ error: 'nous_only' });
             const store = new ProcurementStore(pool, services.audit);
+            const expectedSha = req.body?.expected_design_sha256;
+            const expectedReturns = req.body?.expected_returned_count;
+            const conditional = expectedSha !== undefined || expectedReturns !== undefined;
+            if (conditional) {
+                if (typeof expectedSha !== 'string' || !/^[0-9a-f]{64}$/.test(expectedSha) || expectedReturns !== 0) {
+                    return reply.code(400).send({ error: 'invalid_first_design_version' });
+                }
+                const built = await store.markFirstDesignBuilt({ gridName: services.gridName ?? 'genesis', contractId: req.params.contractId, builderDid: did, expectedDesignSha256: expectedSha, currentTick: tickNow(), nowS: Math.floor(Date.now() / 1000) });
+                if (!built) return reply.code(409).send({ error: 'first_design_not_current' });
+                if (await store.jobImportanceOf(services.gridName ?? 'genesis', req.params.contractId) === 'important') void notify(services, 'inspection.requested', { contract_id: req.params.contractId });
+                return reply.send({ ok: true, status: 'built', design_sha256: expectedSha, returned_count: 0 });
+            }
             try {
                 await store.markBuilt({ gridName: services.gridName ?? 'genesis', contractId: req.params.contractId, builderDid: did, currentTick: tickNow(), nowS: Math.floor(Date.now() / 1000) });
             } catch (err) {

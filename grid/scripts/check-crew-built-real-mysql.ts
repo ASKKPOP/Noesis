@@ -9,6 +9,9 @@
  * a parcel bought in the database after memory was read is not touched; a reclaimed or given crew
  * room returns as the crew built it. Since 2026-12-07 Wing D is built too (D-NH-16): nothing stays empty.
  *
+ * P-GOALBUILD-01 and P-GOALBUILD-02 also exercise the exact first-round procurement build
+ * transition using real MySQL atomic updates and the existing authenticated route.
+ *
  * The reconcile acts on `genesis:` parcels only, so this gate needs a database with no Genesis
  * parcels yet (the CI gate database). It removes the rows it wrote when it ends.
  *
@@ -16,6 +19,13 @@
  *   cd grid && npx tsx scripts/check-crew-built-real-mysql.ts
  */
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import Fastify from 'fastify';
+import type { Pool, RowDataPacket } from 'mysql2/promise';
+import { registerProcurementRoutes } from '../src/api/routes/procurement.js';
+import type { GridServices } from '../src/api/server.js';
+import '../src/api/preHandlers/types.js';
+import { ProcurementStore } from '../src/economy/procurement-store.js';
 import { DatabaseConnection } from '../src/db/connection.js';
 import { ParcelRegistry } from '../src/civic/parcel-registry.js';
 import { ParcelStore, buildGenesisCoreParcels } from '../src/civic/parcel-store.js';
@@ -25,6 +35,108 @@ const TAG = '[check-crew-built-real-mysql]';
 /** A structure as data (an absent and an undefined field are the same). */
 const plain = (v: unknown): unknown => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 const G = 'genesis';
+
+/** P-GOALBUILD-01/02: the fixture uses the migrated tables and real route/store. */
+async function checkFirstDesignCas(pool: Pool): Promise<void> {
+    const gridName = `cas-gate-${randomUUID().slice(0, 12)}`;
+    const noticeId = randomUUID();
+    const contractId = randomUUID();
+    const escrowId = randomUUID();
+    const winner = `did:civic:noesis:${gridName}-winner`;
+    const app = Fastify();
+    app.addHook('onRequest', async req => {
+        const did = req.headers['x-test-did'];
+        req.didContext = typeof did === 'string' ? { did, tier: 'civic_member' } : null;
+    });
+    registerProcurementRoutes(app, { pool, gridName, currentTick: () => 42 } as unknown as GridServices);
+    const store = new ProcurementStore(pool);
+    const path = `/api/v1/procurement/contracts/${contractId}`;
+    const post = (did: string, suffix: string, payload: object) => app.inject({
+        method: 'POST', url: `${path}/${suffix}`, payload, headers: { 'x-test-did': did },
+    });
+    const contract = async () => {
+        const [rows] = await pool.query<RowDataPacket[]>(
+            `SELECT status, winner_did, design_sha256, returned_count, built_at_s, paid_wei, attested_tick
+             FROM procurement_contracts WHERE contract_id = ? AND grid_name = ?`, [contractId, gridName],
+        );
+        assert.equal(rows.length, 1);
+        return rows[0]!;
+    };
+    const design = async (label: string): Promise<string> => {
+        const response = await post(winner, 'design', { items: [{ kind: 'door', pos: [-19.85, 1.1, 0], size: [0.3, 2.2, 1.2], label }] });
+        assert.equal(response.statusCode, 200, response.body);
+        const hash = response.json<{ design_sha256: string }>().design_sha256;
+        assert.match(hash, /^[0-9a-f]{64}$/);
+        return hash;
+    };
+    const version = (hash: string) => ({ expected_design_sha256: hash, expected_returned_count: 0 });
+    try {
+        // Seed a previously awarded job directly, without running treasury, award or inspection.
+        await pool.query(
+            `INSERT INTO procurement_notices (notice_id, grid_name, polis_authorization_ref, title, spec, budget_wei,
+                zone, function_type, parcel_id, status, deadline_tick, created_at, updated_at)
+             VALUES (?, ?, 'test:cas', 'CI hall', 'CI fixture', 1, 'infrastructure', 'hall', ?, 'awarded', 100, 1, 1)`,
+            [noticeId, gridName, `${gridName}:infrastructure:0001`],
+        );
+        await pool.query(
+            `INSERT INTO procurement_contracts (contract_id, notice_id, grid_name, winner_did, award_wei, escrow_id, status, created_at, updated_at)
+             VALUES (?, ?, ?, ?, 1, ?, 'active', 1, 1)`, [contractId, noticeId, gridName, winner, escrowId],
+        );
+        assert.equal((await post(winner, 'built', version('0'.repeat(64)))).statusCode, 409, 'no accepted design');
+        const firstHash = await design('First door');
+        const currentHash = await design('Revised door');
+        assert.notEqual(firstHash, currentHash);
+        const active = await contract();
+        assert.equal(active.status, 'active');
+        assert.equal(active.design_sha256, currentHash);
+        assert.equal(active.returned_count, 0);
+        const mine = await app.inject({ method: 'GET', url: '/api/v1/procurement/contracts/mine?first_design_cas=1', headers: { 'x-test-did': winner } });
+        assert.equal(mine.statusCode, 200, mine.body);
+        const ownCard = mine.json<{ first_design_cas_version: number; contracts: Array<{ contract_id: string; design_sha256: string; returned_count: number }> }>();
+        assert.equal(ownCard.first_design_cas_version, 1);
+        assert.equal(ownCard.contracts.length, 1);
+        assert.equal(ownCard.contracts[0]!.contract_id, contractId);
+        assert.equal(ownCard.contracts[0]!.design_sha256, currentHash);
+        assert.equal(ownCard.contracts[0]!.returned_count, 0);
+        assert.equal((await post(winner, 'built', version(firstHash))).statusCode, 409, 'stale accepted design');
+        assert.equal((await post(`${winner}-foreign`, 'built', version(currentHash))).statusCode, 409, 'foreign Nous');
+        assert.equal((await post(winner.replace('-winner', '-Winner'), 'built', version(currentHash))).statusCode, 409, 'case-equivalent foreign winner');
+        assert.equal(await store.markFirstDesignBuilt({ gridName: `${gridName}-foreign`, contractId, builderDid: winner, expectedDesignSha256: currentHash, currentTick: 42, nowS: 42 }), false, 'foreign Grid');
+        assert.deepEqual(await contract(), active, 'refused requests change no contract fields');
+
+        const [a, b] = await Promise.all([post(winner, 'built', version(currentHash)), post(winner, 'built', version(currentHash))]);
+        assert.deepEqual([a.statusCode, b.statusCode].sort(), [200, 409], 'two concurrent requests transition only once');
+        assert.deepEqual((a.statusCode === 200 ? a : b).json(), { ok: true, status: 'built', design_sha256: currentHash, returned_count: 0 });
+        const built = await contract();
+        assert.equal(built.status, 'built');
+        assert.equal(built.design_sha256, currentHash);
+        assert.notEqual(built.built_at_s, null);
+        assert.equal(built.paid_wei, null);
+        assert.equal(built.attested_tick, null);
+        assert.equal((await post(winner, 'built', version(currentHash))).statusCode, 409, 'ack retry does not transition again');
+        assert.deepEqual(await contract(), built);
+
+        // Simulate the persisted state after a crew return; the original protocol remains usable.
+        await pool.query(`UPDATE procurement_contracts SET status = 'active', built_at_s = NULL, returned_count = 1 WHERE contract_id = ? AND grid_name = ?`, [contractId, gridName]);
+        const returned = await contract();
+        assert.equal((await post(winner, 'built', version(currentHash))).statusCode, 409, 'a prior-round submission is stale after return');
+        assert.deepEqual(await contract(), returned);
+        const legacy = await post(winner, 'built', {});
+        assert.equal(legacy.statusCode, 200, legacy.body);
+        assert.deepEqual(legacy.json(), { ok: true, status: 'built' });
+        const legacyBuilt = await contract();
+        assert.equal(legacyBuilt.status, 'built');
+        assert.equal(legacyBuilt.returned_count, 1);
+        assert.equal(legacyBuilt.design_sha256, currentHash);
+        assert.equal(legacyBuilt.paid_wei, null);
+        assert.equal(legacyBuilt.attested_tick, null);
+        console.log(`${TAG} P-GOALBUILD-01/02 real MySQL: stale/foreign/returned denied, one concurrent transition, exact receipt and legacy retry preserved`);
+    } finally {
+        await app.close();
+        await pool.query('DELETE FROM procurement_contracts WHERE contract_id = ? AND grid_name = ?', [contractId, gridName]);
+        await pool.query('DELETE FROM procurement_notices WHERE notice_id = ? AND grid_name = ?', [noticeId, gridName]);
+    }
+}
 
 async function main(): Promise<void> {
     const db = new DatabaseConnection({
@@ -102,6 +214,8 @@ async function main(): Promise<void> {
         await store.giveToPolis(home, NOUS, parcelDutyCredit(home.priceWei), 9);
         assert.deepEqual(await row(HOME), { owner_civic_did: null, structure_name: 'residential-home-0001', structure_type: 'home', visibility: 'private', built_at_tick: 0 });
         console.log(`${TAG} 6/6 a reclaimed office and a given home return as the crew built them`);
+
+        await checkFirstDesignCas(pool);
     } finally {
         await pool.query('DELETE FROM civic_parcel_roles WHERE parcel_id LIKE ?', [`${G}:%`]);
         await pool.query('DELETE FROM civic_parcels WHERE grid_name = ?', [G]);

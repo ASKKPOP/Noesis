@@ -42,7 +42,7 @@ from noesis_brain.prompts.decision import (
     parse_social_decision,
     parse_task_list,
 )
-from noesis_brain.governance.state import GovernanceState
+from noesis_brain.governance.state import GovernanceState, proposal_statuses
 from noesis_brain.governance.voter import build_commit_action
 from noesis_brain.lore.types import LORE_CATEGORIES, LoreEntry
 from noesis_brain.telos.ledger import GoalLedger, LedgerTask
@@ -2380,19 +2380,28 @@ class BrainHandler:
             # Taken before the read, so a ballot committed meanwhile is not judged by an older list.
             held = self._governance_state.all_committed()
             proposals = await wire.fetch_proposal_list()
-            if proposals is None:
+            status = proposal_statuses(proposals)
+            if status is None:
                 return
-            status = {str(p.get("proposal_id")): p.get("status") for p in proposals if isinstance(p, dict)}
             for pid, ballot in held.items():
+                if wire is None or self._grid_wire_client is not wire:
+                    return
                 if pid not in status:
-                    self._governance_state.forget(pid)  # tallied or gone
-                elif status[pid] == "reveal" and await wire.reveal_ballot(pid, ballot.choice, ballot.nonce):
-                    self._governance_state.forget(pid)
-                    if self.memory is not None and hasattr(self.memory, "record_event"):
-                        self.memory.record_event(
-                            content=f"Revealed my ballot on proposal {pid}",
-                            source_did=self.did, tick=tick,
-                        )
+                    self._governance_state.forget_absent(pid, ballot)
+                    continue
+                reservation = self._governance_state.reserve_reveal(pid, ballot, status[pid])
+                if reservation is None:
+                    continue
+                try:
+                    accepted = await wire.reveal_ballot(pid, ballot.choice, ballot.nonce)
+                    if accepted and self._governance_state.acknowledge_reveal(reservation):
+                        if self.memory is not None and hasattr(self.memory, "record_event"):
+                            self.memory.record_event(
+                                content=f"Revealed my ballot on proposal {pid}",
+                                source_did=self.did, tick=tick,
+                            )
+                finally:
+                    self._governance_state.release_reveal(reservation)
         except Exception as exc:
             log.warning("[Brain] reveal cycle error: %s", exc)
 

@@ -34,6 +34,33 @@ class CommittedBallot:
     nonce: str
 
 
+@dataclass(frozen=True, eq=False)
+class RevealReservation:
+    """Identity of the exact ballot awaiting an independent Grid receipt."""
+
+    proposal_id: str
+    ballot: CommittedBallot
+
+
+def proposal_statuses(rows: object) -> dict[str, str] | None:
+    """P-GOALLIST-01: malformed or ambiguous observations authorize no cleanup or reveal."""
+    if not isinstance(rows, list):
+        return None
+    statuses: dict[str, str] = {}
+    for row in rows:
+        if not isinstance(row, dict):
+            return None
+        proposal_id, phase = row.get("proposal_id"), row.get("status")
+        if (
+            not isinstance(proposal_id, str) or not proposal_id
+            or proposal_id in statuses or phase not in ("open", "reveal")
+        ):
+            return None
+        assert isinstance(phase, str)
+        statuses[proposal_id] = phase
+    return statuses
+
+
 class GovernanceState:
     """Per-Nous map: proposal_id → CommittedBallot.
 
@@ -46,6 +73,7 @@ class GovernanceState:
     def __init__(self, path: str | Path | None = None) -> None:
         self._path = Path(path) if path is not None else None
         self._ballots: dict[str, CommittedBallot] = self._load()
+        self._in_flight: dict[str, RevealReservation] = {}
 
     def remember(self, proposal_id: str, choice: str, nonce: str) -> None:
         """Store (choice, nonce) for proposal_id.
@@ -74,6 +102,40 @@ class GovernanceState:
         Callers must NOT mutate the returned dict.
         """
         return dict(self._ballots)
+
+    def reserve_reveal(
+        self, proposal_id: str, ballot: CommittedBallot, phase: str | None
+    ) -> RevealReservation | None:
+        """P-GOALREVEAL-01: reserve the exact observed, still-held saved ballot."""
+        if (
+            phase != "reveal"
+            or proposal_id in self._in_flight
+            or self.recall(proposal_id) != ballot
+            or (self._path is not None and self._load().get(proposal_id) != ballot)
+        ):
+            return None
+        reservation = RevealReservation(proposal_id, ballot)
+        self._in_flight[proposal_id] = reservation
+        return reservation
+
+    def release_reveal(self, reservation: RevealReservation) -> None:
+        if self._in_flight.get(reservation.proposal_id) is reservation:
+            del self._in_flight[reservation.proposal_id]
+
+    def acknowledge_reveal(self, reservation: RevealReservation) -> bool:
+        """P-GOALREVEAL-02: only this reservation can remove its unchanged ballot."""
+        proposal_id = reservation.proposal_id
+        if (
+            self._in_flight.get(proposal_id) is not reservation
+            or self.recall(proposal_id) != reservation.ballot
+        ):
+            return False
+        self.forget(proposal_id)
+        return True
+
+    def forget_absent(self, proposal_id: str, observed: CommittedBallot) -> None:
+        if proposal_id not in self._in_flight and self.recall(proposal_id) == observed:
+            self.forget(proposal_id)
 
     def _load(self) -> dict[str, CommittedBallot]:
         """The saved ballots. A missing or damaged file, or entry, is skipped; symlinks are refused."""
