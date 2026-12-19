@@ -7,7 +7,7 @@ const PROPOSAL: &str = "proposal";
 fn ballot(i: u8) -> Ballot {
     Ballot {
         choice: if i.is_multiple_of(2) { "yes" } else { "no" }.to_string(),
-        nonce: format!("nonce-{i}"),
+        nonce: format!("{i:032x}"),
     }
 }
 

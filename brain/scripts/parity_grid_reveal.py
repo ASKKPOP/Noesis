@@ -39,7 +39,7 @@ from scripts.parity_mind import KAI, NOW, NOW_FORM, _mask
 PROPOSALS = "/api/v1/governance/proposals"
 NOT_PORTED = ("tool", "economic", "property", "conversation", "peer_inbox", "work")
 ODD_ID = "pid with space/?x=1&y=#%2F 별"
-NONCE = "0123456789abcdef0123456789ABCDEF"
+NONCE = "0123456789abcdef0123456789abcdef"
 
 
 def _ballot(choice: Any = "yes", nonce: Any = NONCE) -> dict[str, Any]:
@@ -82,7 +82,13 @@ REVEAL_TICKS: list[Tick] = [
     (33, _listed(), {}),                                            # nothing held: no read
 ]
 NOTHING_TICKS: list[Tick] = [(t, EVERY, {}) for t in (1, 11, 21)]
-TWICE = '{"a": {"choice": "yes", "nonce": "1"}, "b": {"choice": "no", "nonce": "2"}, "a": {"choice": "abstain", "nonce": "3"}}'
+TWICE = ('{"a": {"choice": "yes", "nonce": "00000000000000000000000000000001"}, '
+         '"b": {"choice": "no", "nonce": "00000000000000000000000000000002"}, '
+         '"a": {"choice": "abstain", "nonce": "00000000000000000000000000000003"}}')
+MALFORMED_NONCES = {"short": _ballot("yes", "private-short"),
+                    "uppercase": _ballot("abstain", "AB" * 16),
+                    "nonhex": _ballot("no", "z" * 32)}
+
 
 SCENARIOS: list[dict[str, Any]] = [
     {"name": "reveals", "file": json.dumps(HELD, ensure_ascii=False), "ticks": REVEAL_TICKS},
@@ -111,6 +117,9 @@ SCENARIOS: list[dict[str, Any]] = [
          (81, _listed(_p("keep", "reveal"))),
      )]},
     {"name": "name_twice", "file": TWICE, "ticks": [(1, _listed(_p("a", "reveal"), _p("b", "open")), {}), (11, _listed(_p("b", "reveal")), {})]},
+    {"name": "malformed_held_nonces", "file": json.dumps({**MALFORMED_NONCES, "valid": _ballot()}),
+     "ticks": [(1, _listed(*(_p(pid, "reveal") for pid in [*MALFORMED_NONCES, "valid"])), {}),
+               (11, _listed(*(_p(pid, "reveal") for pid in MALFORMED_NONCES)), {})]},
     {"name": "no_file", "file": None, "ticks": NOTHING_TICKS},
     {"name": "damaged_file", "file": "{not json", "ticks": NOTHING_TICKS},
     {"name": "not_an_object", "file": "[1, 2]", "ticks": NOTHING_TICKS},

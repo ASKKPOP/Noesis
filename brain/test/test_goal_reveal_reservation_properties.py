@@ -3,7 +3,7 @@ import os
 import random
 
 import pytest
-from hypothesis import given, seed, settings
+from hypothesis import example, given, seed, settings
 from hypothesis import strategies as st
 
 from noesis_brain.governance.state import CommittedBallot, GovernanceState
@@ -29,7 +29,7 @@ def print_seed(pytestconfig):
 )
 def test_p_goalreveal_01_02_reservation_model(initial, observed, phase, replacement, operations):
     def ballot(n):
-        return CommittedBallot(["yes", "no", "abstain"][n % 3], str(n))
+        return CommittedBallot(["yes", "no", "abstain"][n % 3], f"{n:032x}")
 
     state = GovernanceState()
     current = ballot(initial)
@@ -89,3 +89,40 @@ def test_p_goallist_01_malformed_or_ambiguous_snapshot(rows):
         else:
             valid = False
     assert proposal_statuses(wire) == (expected if valid else None)
+
+
+@seed(SEED)
+@settings(max_examples=CASES, deadline=None, database=None)
+@given(nonce=st.one_of(st.text(max_size=31), st.text(min_size=33, max_size=48),
+                      st.text(alphabet="0123456789abcdef", min_size=31, max_size=31).map(lambda s: s + "A"),
+                      st.text(alphabet="0123456789abcdef", min_size=31, max_size=31).map(lambda s: s + "z")))
+# Removing the reservation guard shrank to nonce="" at seed 1729.
+@example(nonce="")
+def test_p_goalbound_02_malformed_saved_nonce_cannot_reserve_or_send(nonce):
+    # A damaged saved ballot might contain private text rather than a generated nonce.
+    # It must remain held while the proposal is live and never become outbound data.
+    import asyncio
+    from types import SimpleNamespace
+
+    from noesis_brain.governance.state import RevealReservation
+    from noesis_brain.wire.client import GridWireClient
+
+    state = GovernanceState()
+    state.remember(PID, "yes", nonce)
+    ballot = state.recall(PID)
+    assert ballot is not None
+    assert state.reserve_reveal(PID, ballot, "reveal") is None
+    wire = GridWireClient(grid_url="https://grid.test",
+                          token_manager=SimpleNamespace(get_valid_token=lambda: "token"),
+                          brain_did="fixture")
+    calls = []
+
+    async def get_client():
+        calls.append("transport-requested")
+        raise AssertionError("malformed ballot reached transport")
+
+    wire._get_client = get_client
+    forged = RevealReservation(PID, ballot)
+    assert not asyncio.run(wire.reveal_ballot(state, forged, lambda: True))
+    assert calls == []
+    assert state.recall(PID) == ballot

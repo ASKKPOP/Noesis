@@ -34,8 +34,7 @@ from urllib.parse import urlparse, quote
 import httpx
 
 from noesis_brain.rpc.types import ActionType
-from noesis_brain.governance.state import GovernanceState, RevealReservation, proposal_statuses
-from noesis_brain.governance.commit_reveal import CHOICE_VALUES
+from noesis_brain.governance.state import GovernanceState, RevealReservation, proposal_statuses, valid_reveal_ballot
 from noesis_brain.tools.stage0_dispatch import IndependentPermit, Request
 
 from .token_manager import TokenManager
@@ -464,7 +463,7 @@ class GridWireClient:
             if not current() or not state.current_reveal(reservation):
                 return False
             ballot = reservation.ballot
-            if ballot.choice not in CHOICE_VALUES or not re.fullmatch(r"[0-9a-fA-F]{32}", ballot.nonce):
+            if not valid_reveal_ballot(ballot):
                 return False
             pid = reservation.proposal_id
             path = f"/api/v1/governance/proposals/{_encode_path_segment(pid, 'proposal_id')}/ballots/reveal"
