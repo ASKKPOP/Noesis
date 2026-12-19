@@ -159,7 +159,8 @@ pub(super) async fn prepare(
     tick: i64,
     revision: u64,
 ) -> bool {
-    let current = || WorkMode::ConfiguredAutomatic(revision).active(brain);
+    let current = || WorkMode::ConfiguredAutomatic(revision).active(brain)
+        && brain.grid.get().is_some_and(|joined| std::ptr::eq(joined.as_ref(), link));
     if brain.grid_name != "genesis" || !current() {
         return false;
     }
@@ -205,7 +206,7 @@ pub(super) async fn prepare(
     if !current() {
         return false;
     }
-    if post_route(&caller, id, "plan", data, true).await {
+    if post_independent_work(&caller, id, "plan", data, current).await {
         brain.remember(&format!("Grid confirmed revised Work {id} plan at version {}. Evidence saved for owner review.",v+1),tick);
         brain.lock_mind().work_waits.follow_up = true;
         return true;

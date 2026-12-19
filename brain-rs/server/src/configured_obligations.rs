@@ -3,7 +3,7 @@
 use std::sync::{atomic::Ordering, Arc};
 
 use crate::brain::Brain;
-use crate::grid::{GridLink, HttpGrid};
+use crate::grid::GridLink;
 use crate::grid_tools::{GridCaller, Request};
 use crate::obligations::{
     select_configured_obligation, AuthenticatedResponse, Candidate, Responses,
@@ -52,15 +52,7 @@ impl Brain {
     }
 
     async fn configured_obligations(&self, link: &Arc<GridLink>, revision: u64) -> Option<()> {
-        let caller = HttpGrid {
-            activity: link.activity.clone(),
-            base_url: link.base_url.clone(),
-            tokens: link.tokens.clone(),
-            client: crate::tls::client_builder()
-                .redirect(reqwest::redirect::Policy::none())
-                .build()
-                .ok()?,
-        };
+        let caller = link.restricted_caller()?;
         let identity = caller.tokens.civic_did();
         let read = |path: &str, versioned: bool| {
             let request = Request {

@@ -10,7 +10,7 @@ use sha2::{Digest, Sha256};
 use super::{text, CHECK, CLOCK, GOAL};
 use crate::brain::Brain;
 use crate::grid::GridLink;
-use crate::grid_tools::{GridCaller, Request};
+use crate::grid_tools::Request;
 
 const INVITE_GOAL: &str = "Ask a Nous to check the Grid clock";
 const PRESENCE: &str = "/api/v1/civic/presence";
@@ -306,15 +306,18 @@ fn owner_action(card: &Object, observed_tick: i64) -> Option<(&'static str, Obje
     Some((route, body))
 }
 
-async fn post(link: &GridLink, path: String, body: Object) -> Result<(i64, String), String> {
-    link.caller()
-        .call(Request {
-            method: "POST".into(),
-            path,
-            query: Vec::new(),
-            body: Some(Value::Object(body)),
-        })
-        .await
+async fn post(
+    link: &GridLink, operation: &str, target: Option<&str>, path: String, body: Object,
+    current: impl FnOnce() -> bool,
+) -> Result<(i64, String), String> {
+    let request = Request {
+        method: "POST".into(), path, query: Vec::new(), body: Some(Value::Object(body)),
+    };
+    let permit = crate::stage0_dispatch::IndependentPermit::issue(
+        crate::stage0_dispatch::Workflow::Work, operation, target, request.clone(),
+    ).ok_or("Independent Work request refused")?;
+    let caller = crate::work::joined_caller(link).ok_or("Independent Work transport unavailable")?;
+    permit.send(&caller, request, current).await
 }
 
 impl Brain {
@@ -475,7 +478,13 @@ impl Brain {
                 change("dispatched", "superseded", None);
                 return true;
             }
-            match post(link, WORKS.into(), body).await {
+            match post(link, "work_create", None, WORKS.into(), body, || {
+                self.autonomy.planning_current(revision)
+                    && self.grid.get().is_some_and(|joined| std::ptr::eq(joined.as_ref(), link))
+                    && read().is_some_and(|job| job.state == "dispatched"
+                        && job.epoch == invitation.epoch && job.builder == invitation.builder
+                        && job.title == invitation.title)
+            }).await {
                 Ok((201, raw)) => {
                     if let Some(Value::Object(response)) = json::parse(&raw) {
                         if let Some(card) = object_field(&response, "work")
@@ -578,7 +587,18 @@ impl Brain {
         if self.peer_authorize(order, revision, tick, &fingerprint, &summary)
             && self.autonomy.planning_current(revision)
         {
-            if let Ok((200, _)) = post(link, path, body).await {
+            let operation = match step {
+                "define" => "work_define",
+                "plan" => "work_plan",
+                "plan/approve" => "work_plan_approve",
+                _ => return false,
+            };
+            if let Ok((200, _)) = post(link, operation, Some(id), path, body, || {
+                self.autonomy.planning_current(revision)
+                    && self.grid.get().is_some_and(|joined| std::ptr::eq(joined.as_ref(), link))
+                    && read().is_some_and(|job| job.state == "linked"
+                        && job.epoch == invitation.epoch && job.card_id.as_deref() == Some(id))
+            }).await {
                 self.remember(
                     &format!("Grid acknowledged {step} on clock-check Work Card {id}."),
                     tick,

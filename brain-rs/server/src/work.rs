@@ -56,13 +56,8 @@ impl WorkMode {
     }
 }
 
-fn joined_caller(link: &GridLink) -> Option<HttpGrid> {
-    Some(HttpGrid {
-        activity: link.activity.clone(),
-        base_url: link.base_url.clone(),
-        tokens: link.tokens.clone(),
-        client: crate::tls::client_builder().redirect(reqwest::redirect::Policy::none()).build().ok()?,
-    })
+pub(crate) fn joined_caller(link: &GridLink) -> Option<HttpGrid> {
+    link.restricted_caller()
 }
 
 fn evidence_route(tool: &Value) -> bool {
@@ -303,6 +298,29 @@ async fn post_route(caller: &dyn GridCaller, work_id: &str, route: &str, body: O
     }
 }
 
+/// Only a trusted Work projection may use this path. The card version is checked
+/// by the Grid, and the current workflow is checked again immediately before sending.
+pub(crate) async fn post_independent_work(
+    caller: &dyn GridCaller, work_id: &str, route: &str, body: Object,
+    current: impl FnOnce() -> bool,
+) -> bool {
+    if !is_work_id(work_id) { return false; }
+    let Some(expected) = next_version(&body) else { return false };
+    let operation = match route {
+        "plan/approve" => "work_plan_approve".to_owned(),
+        _ => format!("work_{route}"),
+    };
+    let request = Request {
+        method: "POST".into(), path: format!("/api/v1/works/{work_id}/{route}"),
+        query: Vec::new(), body: Some(Value::Object(body)),
+    };
+    let Some(permit) = crate::stage0_dispatch::IndependentPermit::issue(
+        crate::stage0_dispatch::Workflow::Work, &operation, Some(work_id), request.clone(),
+    ) else { return false; };
+    matches!(permit.send(caller, request, current).await,
+        Ok((200..=299, text)) if acknowledges(&text, work_id, Some(expected)))
+}
+
 /// `WorkCycle._memory_of`.
 fn memory_of(step: Step, card: &Object, body: &Object) -> String {
     let goal = get(card, "goal").map_or_else(String::new, |v| py_str(Some(v)));
@@ -458,9 +476,14 @@ impl Brain {
             if let (true, Some(body), Some(version)) = (publication_allowed(mode, real_work), &body, work::card_version(card)) {
                 let mut sent = vec![("version".to_string(), version)];
                 sent.extend(body.iter().cloned());
-                done = match step_caller {
-                    Some(caller) => post_step(caller.as_ref(), work_id, step, sent, true).await,
-                    None => link.post_work_step(work_id, step, sent).await,
+                done = match (mode, step_caller) {
+                    (WorkMode::ConfiguredAutomatic(_), Some(caller)) => post_independent_work(
+                        caller.as_ref(), work_id, step.as_str(), sent, || {
+                            mode.active(self) && self.grid.get().is_some_and(|joined| std::ptr::eq(joined.as_ref(), link))
+                        },
+                    ).await,
+                    (_, Some(caller)) => post_step(caller.as_ref(), work_id, step, sent, true).await,
+                    (_, None) => link.post_work_step(work_id, step, sent).await,
                 };
             }
             let mut mind = self.lock_mind();

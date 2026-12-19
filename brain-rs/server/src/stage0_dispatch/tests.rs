@@ -208,3 +208,36 @@ fn forged_read_and_outside_tool_identifiers_never_become_planner_grants() {
         assert!(PlannerGrant::from_approved(fields(&forged), approved).is_none());
     }
 }
+
+#[tokio::test]
+async fn approved_request_cannot_follow_a_redirect_to_another_destination() {
+    use axum::{Router, routing::post, response::Redirect};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use crate::grid::{GridLink, TokenManager};
+    use noesis_brain::enroll::key_from_seed;
+
+    let hits = Arc::new(AtomicUsize::new(0));
+    let spy = hits.clone();
+    let app = Router::new()
+        .route("/api/v1/works/card-1/build", post(|| async {
+            Redirect::temporary("/unapproved")
+        }))
+        .route("/unapproved", post(move || async move {
+            spy.fetch_add(1, Ordering::SeqCst);
+            "{}"
+        }));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let tokens = Arc::new(TokenManager::new("did:noesis:nous:builder", "did:civic:noesis:builder", key_from_seed(&[7;32])));
+    let link = GridLink::new(&format!("http://{address}"), tokens);
+    let caller = link.restricted_caller().unwrap();
+    let request = Request {
+        method: "POST".into(), path: "/api/v1/works/card-1/build".into(), query: vec![],
+        body: Some(BrainValue::Object(vec![("note".into(), BrainValue::Str("public".into()))])),
+    };
+    let permit = IndependentPermit::issue(Workflow::Work, "work_build", Some("card-1"), request.clone()).unwrap();
+    assert_eq!(permit.send(&caller, request, || true).await.unwrap().0, 307);
+    assert_eq!(hits.load(Ordering::SeqCst), 0);
+    server.abort();
+}

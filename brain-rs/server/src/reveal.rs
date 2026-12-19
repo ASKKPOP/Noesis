@@ -307,7 +307,8 @@ impl GridLink {
             ballots.owns_reservation(&job.reservation)
                 && ballots.matches_held(&job.reservation.proposal_id, ballot)
         };
-        match permit.send(&self.caller(), request, current).await {
+        let caller = self.restricted_caller()?;
+        match permit.send(&caller, request, current).await {
             Ok((status, body)) => {
                 let ack = decode_reveal_ack(status, &body);
                 if ack.is_none() {

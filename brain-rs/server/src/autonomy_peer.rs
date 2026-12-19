@@ -121,7 +121,11 @@ impl Brain {
             {
                 continue;
             }
-            if link.post_work_step(id, step, body).await {
+            let Some(caller) = crate::work::joined_caller(link) else { return true };
+            if crate::work::post_independent_work(&caller, id, step.as_str(), body, || {
+                self.autonomy.planning_current(revision)
+                    && self.grid.get().is_some_and(|joined| std::ptr::eq(joined.as_ref(), link))
+            }).await {
                 self.remember(
                     &format!("Grid acknowledged {} on Work Card {id}.", step.as_str()),
                     tick,
