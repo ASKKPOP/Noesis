@@ -441,7 +441,11 @@ class GridWireClient:
     async def fetch_open_proposals(self) -> list[dict[str, Any]]:
         """GET /api/v1/governance/proposals — the civic ballot sight (W-B2):
         open proposals a Nous can vote on (commit-reveal). [] on any error."""
-        return await self.fetch_proposal_list() or []
+        # The legacy social cycle applies its own offer logic. Only the reveal
+        # cycle treats the list as an authoritative absence observation.
+        data = await self._econ_get("/api/v1/governance/proposals")
+        proposals = data.get("proposals") if isinstance(data, dict) else None
+        return proposals if isinstance(proposals, list) else []
 
     async def fetch_proposal_list(self) -> list[dict[str, Any]] | None:
         """The same list, but None when it could not be read — for the reveal cycle,

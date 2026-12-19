@@ -375,3 +375,12 @@ async def test_goal_reveal_fetch_rejects_ambiguous_raw_fields(body):
     client = _client(lambda request: httpx.Response(200, text=body))
     assert await client.fetch_proposal_list() is None
     await client.aclose()
+
+
+@pytest.mark.asyncio
+async def test_goal_reveal_strict_list_does_not_change_legacy_social_sight():
+    rows = [{"proposal_id": 7, "status": "open"}, REVEAL]
+    client = _client(lambda request: httpx.Response(200, json={"proposals": rows}))
+    assert await client.fetch_proposal_list() is None
+    assert await client.fetch_open_proposals() == rows
+    await client.aclose()
