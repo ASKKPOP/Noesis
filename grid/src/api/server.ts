@@ -5,7 +5,7 @@
  * region queries, law inspection, and audit trail access.
  */
 
-import Fastify, { type FastifyInstance } from 'fastify';
+import Fastify, { type FastifyInstance, type onRouteHookHandler } from 'fastify';
 import cors from '@fastify/cors';
 import fastifyWebsocket from '@fastify/websocket';
 import type { WorldClock } from '../clock/ticker.js';
@@ -515,8 +515,10 @@ export function buildServer(services: GridServices): FastifyInstance {
 export function buildServerWithHub(
     services: GridServices,
     wsHubOptions?: WsHubOverrides,
+    observeRoute?: onRouteHookHandler,
 ): { app: FastifyInstance; wsHub: WsHub; firehoseHub: WsFirehoseHub; driftDetector: DriftDetector } {
     const app = Fastify({ logger: false });
+    if (observeRoute) app.addHook('onRoute', observeRoute);
     const startedAt = Date.now();
 
     // Server-trusted operator allowlist — parsed once at boot (or injected by tests).
