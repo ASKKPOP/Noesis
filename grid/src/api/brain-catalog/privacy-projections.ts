@@ -9,15 +9,25 @@ function object(value: unknown): Schema {
     return value as Schema;
 }
 
+function variant(parent: Schema, child: unknown): Schema {
+    const { oneOf: _variants, ...shared } = parent;
+    const selected = child === true || child === false ? {} : object(child);
+    const result = { ...shared, ...selected };
+    if ('properties' in shared || 'properties' in selected) {
+        result.properties = { ...object(shared.properties ?? {}), ...object(selected.properties ?? {}) };
+    }
+    return result;
+}
+
 // These values exercise the real relay's string paths, body and query rendering.
 // They are synthetic, never live Grid requests or authorization receipts.
 function sample(schema: unknown): Sample {
-    if (schema === true) return { public_key: ['public-value'] };
+    if (schema === true) return {};
     if (schema === false) return null;
     const shape = object(schema);
     if ('const' in shape) return shape.const as Sample;
     if (Array.isArray(shape.enum) && shape.enum.length) return shape.enum[0] as Sample;
-    if (Array.isArray(shape.oneOf)) return sample(shape.oneOf[0]);
+    if (Array.isArray(shape.oneOf)) return sample(variant(shape, shape.oneOf[0]));
     switch (shape.type) {
         case 'string': return 'public-value';
         case 'number':
@@ -30,18 +40,24 @@ function sample(schema: unknown): Sample {
         ];
         case 'object':
             return Object.fromEntries(Object.entries(object(shape.properties ?? {})).map(([key, child]) => [key, sample(child)]));
-        case undefined: return { public_key: ['public-value'] };
+        case undefined: return {};
         default: throw new Error('Unsupported privacy projection schema');
     }
 }
 
 function replaceAt(schema: unknown, value: Sample, path: string, replacement: Sample): Sample {
-    if (!path) return replacement;
+    if (!path) {
+        if (replacement !== null && typeof replacement === 'object' && !Array.isArray(replacement)
+            && value !== null && typeof value === 'object' && !Array.isArray(value)) {
+            return { ...value, ...replacement };
+        }
+        return replacement;
+    }
     const shape = object(schema);
     const branch = /^@(\d+)/.exec(path);
     if (branch) {
         const choices = shape.oneOf as unknown[];
-        const selected = choices[Number(branch[1])];
+        const selected = variant(shape, choices[Number(branch[1])]);
         return replaceAt(selected, sample(selected), path.slice(branch[0].length), replacement);
     }
     const field = /^\.([^.[@\]]+)/.exec(path);

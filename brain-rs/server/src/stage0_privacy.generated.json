@@ -3965,11 +3965,7 @@
         "human_did": "public-value",
         "kind": "public-value",
         "summary": "public-value",
-        "payload": {
-          "public_key": [
-            "public-value"
-          ]
-        },
+        "payload": {},
         "deadline_tick": 1
       },
       "injected": [
@@ -3977,11 +3973,7 @@
           "human_did": "injected-value",
           "kind": "public-value",
           "summary": "public-value",
-          "payload": {
-            "public_key": [
-              "public-value"
-            ]
-          },
+          "payload": {},
           "deadline_tick": 1
         }
       ]
@@ -3994,11 +3986,7 @@
         "human_did": "public-value",
         "kind": "public-value",
         "summary": "public-value",
-        "payload": {
-          "public_key": [
-            "public-value"
-          ]
-        },
+        "payload": {},
         "deadline_tick": 1
       },
       "injected": [
@@ -4006,11 +3994,7 @@
           "human_did": "public-value",
           "kind": "injected-value",
           "summary": "public-value",
-          "payload": {
-            "public_key": [
-              "public-value"
-            ]
-          },
+          "payload": {},
           "deadline_tick": 1
         }
       ]
@@ -4023,11 +4007,7 @@
         "human_did": "public-value",
         "kind": "public-value",
         "summary": "public-value",
-        "payload": {
-          "public_key": [
-            "public-value"
-          ]
-        },
+        "payload": {},
         "deadline_tick": 1
       },
       "injected": [
@@ -4035,11 +4015,7 @@
           "human_did": "public-value",
           "kind": "public-value",
           "summary": "injected-value",
-          "payload": {
-            "public_key": [
-              "public-value"
-            ]
-          },
+          "payload": {},
           "deadline_tick": 1
         }
       ]

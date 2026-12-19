@@ -20,3 +20,45 @@ describe('P-GOALBOUND-02 catalog-to-runtime projection cases', () => {
         }
     });
 });
+
+it('generates projections for shared oneOf properties, fixed positions and the repeating tail', () => {
+    const generated = privacyProjectionFixture([{
+        name: 'future_shape', route: 'POST /api/v1/shape/:id', kind: 'act', description: '',
+        input: {
+            type: 'object', additionalProperties: false,
+            properties: {
+                id: { type: 'string' },
+                variant: {
+                    type: 'object', additionalProperties: false,
+                    properties: { shared: { type: 'string' } },
+                    oneOf: [
+                        { properties: { branch: { type: 'string' } }, additionalProperties: false },
+                    ],
+                },
+                tuple: {
+                    type: 'array', prefixItems: [{ type: 'string' }, { type: 'integer' }],
+                    items: { type: 'string' },
+                },
+                open: { type: 'object', properties: { known: { type: 'string' } } },
+            },
+            required: ['id'],
+        },
+    }]);
+    expect(generated.cases.map(({ path }) => path)).toEqual([
+        'future_shape.id', 'future_shape.variant@0.branch', 'future_shape.variant.shared',
+        'future_shape.tuple[0]', 'future_shape.tuple[]', 'future_shape.open.known', 'future_shape.open',
+    ]);
+    for (const target of generated.cases) {
+        expect(target.safe).toMatchObject({ id: 'public-value' });
+        for (const changed of target.injected) expect(changed).not.toEqual(target.safe);
+    }
+    expect(generated.cases.find(({ path }) => path === 'future_shape.variant@0.branch')?.safe).toMatchObject({
+        variant: { shared: 'public-value', branch: 'public-value' },
+    });
+    expect(generated.cases.find(({ path }) => path === 'future_shape.tuple[]')?.safe).toMatchObject({
+        tuple: ['public-value', 1, 'public-value'],
+    });
+    expect(generated.cases.find(({ path }) => path === 'future_shape.open')?.safe).toMatchObject({
+        open: { known: 'public-value', public_key: [{ label: 'public-value' }] },
+    });
+});

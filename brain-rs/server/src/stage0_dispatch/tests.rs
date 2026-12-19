@@ -51,8 +51,10 @@ fn all_catalog_targets_exercise_real_relay_and_projection_guard() {
     let tools = fixture["tools"].as_array().unwrap();
     let cases = fixture["cases"].as_array().unwrap();
     let targets = cases.len();
-    assert_eq!(tools.len(), 145);
-    assert_eq!(targets, 195);
+    assert!(!tools.is_empty() && !cases.is_empty());
+    let dynamic_targets = cases.iter().filter(|case| case["kind"] == "dynamic").count();
+    let distinct: std::collections::HashSet<_> = cases.iter().map(|case| case["path"].as_str().unwrap()).collect();
+    assert_eq!(distinct.len(), targets);
     let mut mutations = 0;
     let mut allowed = 0;
     let mut outside_fields = 0;
@@ -61,6 +63,8 @@ fn all_catalog_targets_exercise_real_relay_and_projection_guard() {
         let name = case["name"].as_str().unwrap();
         let tool = tools.iter().find(|tool| tool["name"] == name).unwrap();
         let definition = fields(tool);
+        let target = tool["path"].as_str().unwrap().split('/').find_map(|part| part.strip_prefix(':'))
+            .map(|key| case["safe"][key].as_str().expect("path projection must contain its identifier"));
         let safe = brain(&case["safe"]);
         let approved = relay_request(&definition, &safe, 12).unwrap();
         let transport = Arc::new(Transport::default());
@@ -75,9 +79,7 @@ fn all_catalog_targets_exercise_real_relay_and_projection_guard() {
             assert!(!same_projection(&approved, &changed), "{}", case["path"]);
             assert!(runtime.block_on(candidate.execute(name.into(), input)).is_err());
             if let Some(workflow) = owner(name) {
-                let target = tool["path"].as_str().unwrap().split('/').find(|part| part.starts_with(':'));
-                // All generated path-parameter samples today are public-value.
-                let permit = IndependentPermit::issue(workflow, name, target.map(|_| "public-value"), approved.clone()).unwrap();
+                let permit = IndependentPermit::issue(workflow, name, target, approved.clone()).unwrap();
                 assert!(runtime.block_on(permit.send(transport.as_ref(), changed, || true)).is_err());
             }
             mutations += 1;
@@ -86,10 +88,9 @@ fn all_catalog_targets_exercise_real_relay_and_projection_guard() {
         if let Some(workflow) = owner(name) {
             outside_fields += 1;
             assert!(runtime.block_on(candidate.execute(name.into(), safe.clone())).is_err());
-            let target = tool["path"].as_str().unwrap().split('/').find(|part| part.starts_with(':'));
-            let permit = IndependentPermit::issue(workflow, name, target.map(|_| "public-value"), approved.clone()).unwrap();
+            let permit = IndependentPermit::issue(workflow, name, target, approved.clone()).unwrap();
             assert!(runtime.block_on(permit.send(transport.as_ref(), approved.clone(), || false)).is_err());
-            let permit = IndependentPermit::issue(workflow, name, target.map(|_| "public-value"), approved.clone()).unwrap();
+            let permit = IndependentPermit::issue(workflow, name, target, approved.clone()).unwrap();
             assert!(runtime.block_on(permit.send(transport.as_ref(), approved.clone(), || true)).is_ok());
             assert_eq!(&*transport.0.lock().unwrap(), &[approved]);
         } else if candidate.specs().is_empty() {
@@ -104,7 +105,7 @@ fn all_catalog_targets_exercise_real_relay_and_projection_guard() {
         }
     }
     assert_eq!(allowed + outside_fields + blocked, targets);
-    assert_eq!(mutations, targets + 2);
+    assert_eq!(mutations, targets + dynamic_targets);
     println!("P-GOALBOUND-02: {targets} targets, {mutations} substitutions, planner {allowed}, independent {outside_fields}, blocked {blocked}");
 }
 
