@@ -306,3 +306,5 @@ import Verification.GoalTypeBBondEligibility
 import Verification.GoalRouteRegistration
 
 import Verification.GoalWorkDraftBoundary
+
+import Verification.GoalDutyConcurrency

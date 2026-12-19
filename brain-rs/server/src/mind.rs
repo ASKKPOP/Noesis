@@ -135,6 +135,8 @@ impl Brain {
     /// waits before it needs the model. The peer inbox cycle starts last and needs no model.
     pub(crate) async fn start_mind(self: &Arc<Self>, tick: i64, due: MindDue) {
         if self.autonomy.configured() {
+            // Reserve the model-free statutory cycle before starting discretionary work.
+            let obligations = self.start_configured_obligations(tick);
             let work = self.start_autonomous_research(tick).or_else(|| self.start_configured_work(tick));
             // A previous turn may still be running. Keep checking the Portal inbox
             // once per tick, but leave any waiting reply for a free turn.
@@ -149,7 +151,6 @@ impl Brain {
                 }))
             });
             let peer = self.start_configured_peer_work(tick);
-            let obligations = self.start_configured_obligations(tick);
             let inbox = self.autonomy.started().and_then(|revision| {
                 let link = self.inbox_due(tick)?;
                 let brain = self.clone();
@@ -595,11 +596,12 @@ mod idle_turn_tests {
         let seed: u64 = std::env::var("PBT_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(1);
         let mut bytes = [0; 32];
         bytes[..8].copy_from_slice(&seed.to_le_bytes());
+        let cases = std::env::var("PBT_CASES").ok().and_then(|s| s.parse().ok()).unwrap_or(1000);
         let mut runner = TestRunner::new_with_rng(
-            Config { cases: 1_000, failure_persistence: None, ..Config::default() },
+            Config { cases, failure_persistence: None, ..Config::default() },
             TestRng::from_seed(RngAlgorithm::ChaCha, &bytes),
         );
-        eprintln!("[P-IDLETURN-01] PBT_SEED={seed} PBT_CASES=1000");
+        eprintln!("[P-IDLETURN-01 P-GOALPAY-03] PBT_SEED={seed} PBT_CASES={cases}");
         let brain = Arc::new(Brain::open_automatic(&Settings {
             yaml: "identity: {name: Writer}".into(),
             did: "did:noesis:nous:writer".into(),
@@ -612,7 +614,7 @@ mod idle_turn_tests {
             },
         }).unwrap());
         let revision = brain.autonomy.started().unwrap();
-        let event = (0i64..20, any::<bool>(), any::<bool>(), 0u8..4);
+        let event = (0i64..20, any::<bool>(), any::<bool>(), 0u8..6);
         runner.run(&prop::collection::vec(event, 1..24), |events| {
             let mut last = -1;
             brain.lock_mind().last_decision_tick = last;
@@ -620,9 +622,13 @@ mod idle_turn_tests {
                 let _chat = (activity == 1).then(|| brain.foreground.try_read().unwrap());
                 brain.work_inflight.store(activity == 2, Ordering::SeqCst);
                 brain.conversation_inflight.store(activity == 3, Ordering::SeqCst);
+                // P-GOALPAY-03: a configured payment poll permits Work; a legacy
+                // economic turn still occupies the model-driven work reservation.
+                brain.economic_inflight.store(activity >= 4, Ordering::SeqCst);
+                brain.configured_obligations_inflight.store(activity == 5, Ordering::SeqCst);
                 let turn = brain.start_configured_work(tick);
                 let idle = turn.is_some() && brain.idle_turn_available(revision + u64::from(stale), attempted);
-                prop_assert_eq!(idle, tick > last && !attempted && !stale && activity == 0);
+                prop_assert_eq!(idle, tick > last && !attempted && !stale && matches!(activity, 0 | 5));
                 if let Some(turn) = turn {
                     prop_assert!(brain.start_configured_work(tick + 1).is_none());
                     turn.abort();

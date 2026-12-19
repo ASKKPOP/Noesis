@@ -13,6 +13,7 @@ use crate::stage0_dispatch::{IndependentPermit, Workflow};
 struct Release(Arc<Brain>);
 impl Drop for Release {
     fn drop(&mut self) {
+        self.0.configured_obligations_inflight.store(false, Ordering::SeqCst);
         self.0.economic_inflight.store(false, Ordering::SeqCst);
     }
 }
@@ -35,6 +36,7 @@ impl Brain {
         {
             return None;
         }
+        self.configured_obligations_inflight.store(true, Ordering::SeqCst);
         self.lock_mind().last_economic_tick = tick;
         let release = Release(self.clone());
         Some(tokio::spawn(async move {
