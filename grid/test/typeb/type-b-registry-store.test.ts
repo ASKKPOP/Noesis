@@ -145,6 +145,23 @@ describe('Polis-β bond refund / slash (Plan 2 + atomic TOCTOU & AuthZ guards)',
         const verified = new TypeBRegistryStore(db.pool, audit, async () => 'met');
         expect(await verified.refundBond({ ...args, callerDid: '', callerTier: 'government' })).toEqual({ ok: false, reason: 'not_sponsor' });
     });
+    it('P-GOALBONDCLK-03: clock advancement before commit rolls back registry and ledger settlement', async () => {
+        const db = makeTypeBRegistryPool();
+        db.seedRow(betaRow({ bond_amount: 1 }));
+        db.seedTreasury(1);
+        db.seedAccount(SPONSOR, 0);
+        const audit = new AuditChain();
+        const tick = 99_999_999;
+        let reads = 0;
+        const verify = Object.assign(async () => 'met' as const, { lifetimeTick: () => ++reads >= 3 ? tick+1 : tick });
+        const result = await new TypeBRegistryStore(db.pool, audit, verify).refundBond({ gridName: 'genesis', requestId: 'req1', tick, callerDid: SPONSOR, callerTier: 'civic_member' });
+        expect(result).toEqual({ ok: false, reason: 'eligibility_unverified' });
+        expect(db.getRow('genesis', 'req1')?.bond_amount).toBe(1);
+        expect(db.treasuryOf()).toBe(1n);
+        expect(db.balanceOf(SPONSOR)).toBe(0n);
+        expect(db.txStats().rollbacks).toBe(1);
+        expect(audit.query({ eventType: 'registry.sponsorship_bond_refunded' })).toHaveLength(0);
+    });
     it('refunds after 12mo when minimums are met → registry.sponsorship_bond_refunded', async () => {
         const db = makeTypeBRegistryPool();
         db.seedRow(betaRow());

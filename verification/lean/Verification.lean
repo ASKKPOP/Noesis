@@ -312,3 +312,5 @@ import Verification.GoalBondEvidence
 import Verification.GoalExecutorReadiness
 
 import Verification.GoalRevealNonce
+
+import Verification.GoalBondLifetime

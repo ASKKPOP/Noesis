@@ -28,21 +28,27 @@ const requestId = (sponsorDid: string, purpose: string, tick: number): string =>
 export interface RegistryRequestRow { request_id: string; ceremony: string; status: string; type_b_did: string; sponsor_did: string; eligible_tick: number; bond_amount: number; filed_tick: number; }
 
 /** Server-side evidence reader. Production uses durable civic records and prospective history markers. */
-export type CivicMinimumsVerifier = (subject: {
+export type CivicMinimumsVerifier = ((subject: {
     gridName: string; requestId: string; typeBDid: string; sponsorDid: string; filedTick: number; tick: number;
-}, conn: PoolConnection) => Promise<'met' | 'unmet' | 'unverified' | 'too_early'>;
+}, conn: PoolConnection) => Promise<'met' | 'unmet' | 'unverified' | 'too_early'>) & { readonly lifetimeTick?: () => number };
 
 export class TypeBRegistryStore {
     constructor(private readonly pool: Pool, private readonly audit: AuditChain,
         private readonly verifyMinimums?: CivicMinimumsVerifier) {}
 
-    private async withTx<T>(fn: (conn: PoolConnection) => Promise<{ commit: boolean; result: T }>): Promise<T> {
+    private async withTx<T>(fn: (conn: PoolConnection) => Promise<{ commit: boolean; result: T }>, beforeCommit?: () => T | undefined): Promise<T> {
         const conn = await this.pool.getConnection();
         try {
             await conn.beginTransaction();
             const { commit, result } = await fn(conn);
-            if (commit) await conn.commit();
-            else await conn.rollback();
+            if (commit) {
+                const refusal = beforeCommit?.();
+                if (refusal !== undefined) {
+                    await conn.rollback();
+                    return refusal;
+                }
+                await conn.commit();
+            } else await conn.rollback();
             return result;
         } catch (err) {
             try { await conn.rollback(); } catch { /* ignore rollback error */ }
@@ -176,6 +182,8 @@ export class TypeBRegistryStore {
         type RefundRes =
             | { ok: true; amount: number; sponsorDid: string; typeBDid: string }
             | { ok: false; reason: 'not_found' | 'too_early' | 'minimums_unmet' | 'eligibility_unverified' | 'bad_state' | 'not_sponsor' | 'insufficient_treasury_wei' };
+        const fresh = (): boolean => this.verifyMinimums?.lifetimeTick === undefined || this.verifyMinimums.lifetimeTick() === p.tick;
+        const stale: RefundRes = { ok: false, reason: 'eligibility_unverified' };
         const res = await this.withTx<RefundRes>(async (conn) => {
             const r = await this.selectForUpdate(conn, p.gridName, p.requestId);
             if (!r || r.ceremony !== 'beta') return { commit: false, result: { ok: false, reason: 'not_found' } };
@@ -190,10 +198,12 @@ export class TypeBRegistryStore {
             if (p.tick < Number(r.filed_tick) + REFUND_ELIGIBLE_TICKS) {
                 return { commit: false, result: { ok: false, reason: 'too_early' } };
             }
+            if (!fresh()) return { commit: false, result: stale };
             const evidence = await this.verifyMinimums?.({
                 gridName: p.gridName, requestId: p.requestId, typeBDid: r.type_b_did,
                 sponsorDid: r.sponsor_did, filedTick: Number(r.filed_tick), tick: p.tick,
             }, conn);
+            if (!fresh()) return { commit: false, result: stale };
             if (evidence !== 'met') {
                 return { commit: false, result: { ok: false, reason: evidence === 'too_early' ? 'too_early' : evidence === 'unmet' ? 'minimums_unmet' : 'eligibility_unverified' } };
             }
@@ -214,7 +224,7 @@ export class TypeBRegistryStore {
                 throw err;
             }
             return { commit: true, result: { ok: true, amount: bondAmount, sponsorDid: r.sponsor_did, typeBDid: r.type_b_did } };
-        });
+        }, () => fresh() ? undefined : stale);
         if (!res.ok) return res;
         appendRegistrySponsorshipBondRefunded(this.audit, { bond_amount: res.amount, sponsor_did_hash: sha256Hex(res.sponsorDid), tick: p.tick, type_b_did_hash: sha256Hex(res.typeBDid) });
         return { ok: true, amount: res.amount, sponsorDid: res.sponsorDid };

@@ -35,7 +35,7 @@ import { checkSettlementTimeouts } from '../marketplace/settlement-timeout.js';
 import { lifetimeTick } from '../util/lifetime-tick.js';
 import { onUpkeepTick, type UpkeepScannerDeps } from '../civic/upkeep-scanner.js';
 import { logger } from '../util/logger.js';
-import { runDutyCycle } from '../economy/civic-due-driver.js';
+import { DUE_ROUND_TICKS, runDutyCycle } from '../economy/civic-due-driver.js';
 
 /**
  * Phase 31 OBS-01 (D-31-A1): optional dependencies that can be supplied at
@@ -583,7 +583,7 @@ export class GenesisLauncher {
             // D-MONEY-10: every 60 ticks one round of the civic duty — assess each Nous's
             // civic identity for the current LIFETIME period if it has no due yet, then mark
             // overdue ones missed (the clock restarts from 0; see civic-due-driver.ts).
-            if (this._pool && event.tick > 0 && event.tick % 60 === 0) {
+            if (this._pool && event.tick > 0 && event.tick % DUE_ROUND_TICKS === 0) {
                 void runDutyCycle(this._pool, this.audit, event.tick, {
                     gridName: this.gridName, ticksBeforeStart: this.civicDutyLifetimeStart,
                 });

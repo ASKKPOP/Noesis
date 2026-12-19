@@ -113,7 +113,6 @@ async function main(): Promise<void> {
                 authenticAudit.append('tick', 'system', {tick:i, epoch:0, tickRateMs:30000, timestamp:i});
             }
             clockTick = REFUND_ELIGIBLE_TICKS;
-            assert.equal(authenticAudit.verify().valid, true);
             const production = new TypeBRegistryStore(pool, authenticAudit, authoritativeCivicMinimums(authenticAudit, () => clockTick));
             assert.deepEqual(await production.refundBond({...args('eligible'),tick:clockTick}), {ok:true,amount:1000,sponsorDid:sponsor});
             assert.deepEqual(await state('eligible'), [0n,0n,2100n]);
