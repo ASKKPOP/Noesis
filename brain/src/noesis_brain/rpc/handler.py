@@ -2393,7 +2393,9 @@ class BrainHandler:
                 if reservation is None:
                     continue
                 try:
-                    accepted = await wire.reveal_ballot(pid, ballot.choice, ballot.nonce)
+                    accepted = await wire.reveal_ballot(
+                        self._governance_state, reservation, lambda: self._grid_wire_client is wire,
+                    )
                     if accepted and self._governance_state.acknowledge_reveal(reservation):
                         if self.memory is not None and hasattr(self.memory, "record_event"):
                             self.memory.record_event(

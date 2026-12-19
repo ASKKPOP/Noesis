@@ -155,7 +155,8 @@ jobs:
   brain:
     name: brain (pytest, parity fixtures)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # The independent Stage 0 seed gate adds ten targeted critical-property runs.
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
 
@@ -185,6 +186,17 @@ jobs:
         env:
           PYTEST_WATCHDOG: '120'
         run: uv run --frozen pytest -q -p no:faulthandler --capture=sys
+
+      - name: Stage 0 Python dispatch and ballot properties (10 seeds, 10000 cases each)
+        working-directory: brain
+        run: |
+          set -euo pipefail
+          for seed in 20261213 20261214 20261215 20261216 20261217 20261218 20261219 20261220 20261221 20261222; do
+            PBT_SEED="$seed" PBT_CASES=10000 uv run --frozen pytest -q \
+              test/test_stage0_dispatch_properties.py \
+              test/test_vote_reveal_ack_properties.py \
+              test/test_goal_reveal_reservation_properties.py
+          done
 
   # The live differential tests run the Python Brain and the Rust programs side by side on generated
   # inputs (1,000 cases each). Together they no longer fit in the brain job's 15 minutes, and the 3

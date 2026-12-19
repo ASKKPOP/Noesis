@@ -74,6 +74,7 @@ class GovernanceState:
         self._path = Path(path) if path is not None else None
         self._ballots: dict[str, CommittedBallot] = self._load()
         self._in_flight: dict[str, RevealReservation] = {}
+        self._sent: set[RevealReservation] = set()
 
     def remember(self, proposal_id: str, choice: str, nonce: str) -> None:
         """Store (choice, nonce) for proposal_id.
@@ -118,7 +119,23 @@ class GovernanceState:
         self._in_flight[proposal_id] = reservation
         return reservation
 
+    def current_reveal(self, reservation: RevealReservation) -> bool:
+        """P-GOALBOUND-02: the exact current reservation can send only once."""
+        return (
+            self._in_flight.get(reservation.proposal_id) is reservation
+            and reservation not in self._sent
+            and self.recall(reservation.proposal_id) == reservation.ballot
+            and (self._path is None or self._load().get(reservation.proposal_id) == reservation.ballot)
+        )
+
+    def consume_reveal(self, reservation: RevealReservation) -> bool:
+        if not self.current_reveal(reservation):
+            return False
+        self._sent.add(reservation)
+        return True
+
     def release_reveal(self, reservation: RevealReservation) -> None:
+        self._sent.discard(reservation)
         if self._in_flight.get(reservation.proposal_id) is reservation:
             del self._in_flight[reservation.proposal_id]
 

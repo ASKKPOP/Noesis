@@ -46,6 +46,22 @@ def _wire(listed, taken=True):
     return w
 
 
+def reserved_ballot(pid, choice, nonce):
+    state = GovernanceState()
+    state.remember(pid, choice, nonce)
+    reservation = state.reserve_reveal(pid, state.recall(pid), "reveal")
+    assert reservation is not None
+    return state, reservation, lambda: True
+
+
+def _assert_reveal(mock, state, pid, choice, nonce):
+    mock.assert_awaited_once()
+    observed_state, reservation, current = mock.await_args.args
+    assert observed_state is state
+    assert (reservation.proposal_id, reservation.ballot) == (pid, CommittedBallot(choice, nonce))
+    assert current()
+
+
 # ── when ─────────────────────────────────────────────────────────────────────
 @pytest.mark.asyncio
 async def test_reveals_when_the_grid_says_so_whatever_the_brain_tick():
@@ -54,7 +70,7 @@ async def test_reveals_when_the_grid_says_so_whatever_the_brain_tick():
 
     await h._run_reveal_cycle(5)  # the Brain's own tick is far before the deadline
 
-    h._grid_wire_client.reveal_ballot.assert_awaited_once_with("prop-1", "yes", NONCE)
+    _assert_reveal(h._grid_wire_client.reveal_ballot, h._governance_state, "prop-1", "yes", NONCE)
     assert h._governance_state.recall("prop-1") is None
 
 
@@ -112,7 +128,7 @@ async def test_a_restart_keeps_the_ballot(tmp_path):
     restarted = _handler(data_dir=tmp_path, wire=_wire([REVEAL]))
     await restarted._run_reveal_cycle(101)
 
-    restarted._grid_wire_client.reveal_ballot.assert_awaited_once_with("prop-1", "abstain", NONCE)
+    _assert_reveal(restarted._grid_wire_client.reveal_ballot, restarted._governance_state, "prop-1", "abstain", NONCE)
     assert _handler(data_dir=tmp_path)._governance_state.all_committed() == {}
 
 
@@ -178,7 +194,7 @@ async def test_reveal_ballot_reads_the_grids_answer(status, body, taken):
         seen.append((request.method, request.url.path, request.read()))
         return httpx.Response(status, content=body)
 
-    assert await _client(handle).reveal_ballot("prop-1", "yes", NONCE) is taken
+    assert await _client(handle).reveal_ballot(*reserved_ballot("prop-1", "yes", NONCE)) is taken
     method, path, body = seen[0]
     assert (method, path) == ("POST", "/api/v1/governance/proposals/prop-1/ballots/reveal")
     assert body.replace(b" ", b"") == b'{"choice":"yes","nonce":"' + NONCE.encode() + b'"}'
@@ -189,7 +205,7 @@ async def test_reveal_ballot_never_raises():
     def handle(request):
         raise httpx.ConnectError("down")
 
-    assert await _client(handle).reveal_ballot("prop-1", "yes", NONCE) is False
+    assert await _client(handle).reveal_ballot(*reserved_ballot("prop-1", "yes", NONCE)) is False
 
 
 # P-GOALACK-01/02: a denial leaves the real ballot file and its choice/nonce alone,
@@ -226,7 +242,7 @@ async def test_reveal_transport_error_keeps_private_exception_out_of_log(caplog)
         raise httpx.ConnectError("BALLOT_PRIVATE_EXCEPTION")
 
     client = _client(handle)
-    assert await client.reveal_ballot("prop-1", "yes", NONCE) is False
+    assert await client.reveal_ballot(*reserved_ballot("prop-1", "yes", NONCE)) is False
     assert "BALLOT_PRIVATE_EXCEPTION" not in caplog.text
     assert "reveal request failed" in caplog.text
     await client.aclose()
