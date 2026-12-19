@@ -27,10 +27,10 @@ const requestId = (sponsorDid: string, purpose: string, tick: number): string =>
 
 export interface RegistryRequestRow { request_id: string; ceremony: string; status: string; type_b_did: string; sponsor_did: string; eligible_tick: number; bond_amount: number; filed_tick: number; }
 
-/** Server-side evidence reader. No authoritative 12-month civic-history source is wired yet. */
+/** Server-side evidence reader. Production uses durable civic records and prospective history markers. */
 export type CivicMinimumsVerifier = (subject: {
-    gridName: string; requestId: string; typeBDid: string; filedTick: number; tick: number;
-}, conn: PoolConnection) => Promise<'met' | 'unmet' | 'unverified'>;
+    gridName: string; requestId: string; typeBDid: string; sponsorDid: string; filedTick: number; tick: number;
+}, conn: PoolConnection) => Promise<'met' | 'unmet' | 'unverified' | 'too_early'>;
 
 export class TypeBRegistryStore {
     constructor(private readonly pool: Pool, private readonly audit: AuditChain,
@@ -192,10 +192,10 @@ export class TypeBRegistryStore {
             }
             const evidence = await this.verifyMinimums?.({
                 gridName: p.gridName, requestId: p.requestId, typeBDid: r.type_b_did,
-                filedTick: Number(r.filed_tick), tick: p.tick,
+                sponsorDid: r.sponsor_did, filedTick: Number(r.filed_tick), tick: p.tick,
             }, conn);
             if (evidence !== 'met') {
-                return { commit: false, result: { ok: false, reason: evidence === 'unmet' ? 'minimums_unmet' : 'eligibility_unverified' } };
+                return { commit: false, result: { ok: false, reason: evidence === 'too_early' ? 'too_early' : evidence === 'unmet' ? 'minimums_unmet' : 'eligibility_unverified' } };
             }
             const [upd] = await conn.query<ResultSetHeader>(
                 `UPDATE type_b_registry

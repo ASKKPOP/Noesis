@@ -55,6 +55,13 @@ describe('CivicDidStore.insert', () => {
         expect(q.params[6]).toBe(null);
     });
 
+    it('records the prospective issuance lifetime only when supplied by the issuance pipeline', async () => {
+        const { pool, queries } = makeMockPool();
+        await new CivicDidStore(pool).insert({ ...baseRecord, issuedLifetimeTick: 123456 });
+        expect(queries[0].sql).toContain('issued_lifetime_tick');
+        expect(queries[0].params.at(-1)).toBe(123456);
+    });
+
     it('stringifies credentialJson before passing to query', async () => {
         const { pool, queries } = makeMockPool();
         const store = new CivicDidStore(pool);

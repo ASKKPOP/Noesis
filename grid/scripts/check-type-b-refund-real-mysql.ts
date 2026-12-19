@@ -1,9 +1,13 @@
 /** P-GOALBOND-01/02 — verify Type B eligibility and atomic settlement on real InnoDB. */
 import assert from 'node:assert/strict';
+import { createHash, randomUUID } from 'node:crypto';
 import mysql from 'mysql2/promise';
 import { AuditChain } from '../src/audit/chain.js';
 import { MIGRATIONS } from '../src/db/schema.js';
 import { REFUND_ELIGIBLE_TICKS } from '../src/typeb/registry-types.js';
+import { DUE_PERIOD_TICKS } from '../src/economy/civic-due-driver.js';
+import { authoritativeCivicMinimums } from '../src/typeb/bond-eligibility.js';
+import { MessageQueueStore } from '../src/civic-presence/message-queue-store.js';
 import { TypeBRegistryStore } from '../src/typeb/type-b-registry-store.js';
 
 const cfg = {
@@ -26,8 +30,8 @@ async function main(): Promise<void> {
             // Use the actual production table definitions; v35's grid_config seed is unrelated.
             const ddl35 = MIGRATIONS.find((m) => m.version === 35)!.up.split(';')[0]!;
             await pool.query(ddl35);
-            for (const version of [45, 46, 66]) {
-                await pool.query(MIGRATIONS.find((m) => m.version === version)!.up);
+            for (const version of [23, 30, 31, 45, 46, 49, 58, 59, 66, 70, 82, 90, 120]) {
+                for (const statement of MIGRATIONS.find((m) => m.version === version)!.up.split(';').map((s) => s.trim()).filter(Boolean)) await pool.query(statement);
             }
             await pool.query(`INSERT INTO civic_treasury (grid_name, balance_wei) VALUES (?, 2000)`, [grid]);
             await pool.query(`INSERT INTO nous_accounts (grid_name, civic_did, balance_wei, created_at, updated_at) VALUES (?, ?, 100, 0, 0)`, [grid, sponsor]);
@@ -59,6 +63,61 @@ async function main(): Promise<void> {
             assert.deepEqual(await trustedFixture.refundBond(args('shortfall')), { ok: false, reason: 'insufficient_treasury_wei' });
             assert.deepEqual(await state('shortfall'), [2000n, 1000n, 1100n]);
             assert.equal(audit.query({ eventType: 'registry.sponsorship_bond_refunded' }).length, 1);
+            // Actual authoritative eligibility path (real InnoDB and a real hash chain).
+            const subject = 'did:civic:noesis:eligible';
+            const existence = 'did:noesis:nous:typeb:eligible';
+            const peerDids = [0, 1, 2].map((i) => `did:civic:noesis:peer-${i}`);
+            await seed('eligible', 1000);
+            await pool.query(`INSERT INTO nous_registrations (request_id,nous_type,registrant_did,nous_did,target_grid,status,filed_tick)
+                VALUES (?, 'B', 'eligible', ?, ?, 'approved', 0)`, [randomUUID(), existence, grid]);
+            const register = (did: string, existenceDid: string) => pool.query(`INSERT INTO civic_did_registry
+                (grid_name,civic_did,existence_did,credential_json,status,issued_at_tick,issued_lifetime_tick)
+                VALUES (?,?,?,'{}','active',0,0)`, [grid, did, existenceDid]);
+            await register(subject, existence);
+            for (const peer of peerDids) await register(peer, `did:noesis:nous:${peer.split(':').at(-1)}`);
+            const authenticAudit = new AuditChain();
+            authenticAudit.append('registry.civic_did_issued', subject, { grid_name:grid, civic_did:subject, existence_did:existence, issued_at_tick:0 });
+            const h = (s: string) => createHash('sha256').update(s).digest('hex');
+            let clockTick = 1;
+            const queue = new MessageQueueStore(pool, undefined, () => clockTick);
+            for (let i=0; i<12; i++) {
+                const peer = peerDids[i % 3]!;
+                const id = randomUUID();
+                const card = JSON.stringify({ work_id:id, grid, builder:subject, stage:'deploy', verified:{by:peer},
+                    plan_approved:true, plan:[{done:true}], checks:['criterion'], results:[{passed:true}] });
+                const cardHash = h(card);
+                await pool.query(`INSERT INTO works (grid_name,work_id,stage,owner_civic_did,builder_civic_did,version,card_json,card_hash,created_tick,updated_tick)
+                    VALUES (?,?,'deploy',?,?,7,?,?,0,1)`, [grid,id,sponsor,subject,card,cardHash]);
+                authenticAudit.append('work.stage_changed', h(subject), { work_id:id, from_stage:'test', to_stage:'verify', actor_did_hash:h(subject), card_hash:h(id) });
+                authenticAudit.append('work.stage_changed', h(peer), { work_id:id, from_stage:'verify', to_stage:'deploy', actor_did_hash:h(peer), card_hash:cardHash });
+                const out = await queue.enqueue(grid, peer, subject, { kind:'direct_message', text:'fixture' }, clockTick, true);
+                assert.ok(out);
+                clockTick++;
+                assert.equal(await queue.markDelivered(grid, peer, [out]), 1);
+                assert.equal(await queue.markDelivered(grid, peer, [out]), 0);
+                const incoming = await queue.enqueue(grid, subject, peer, { kind:'direct_message', text:'fixture response' }, clockTick, true);
+                assert.ok(incoming);
+                clockTick++;
+                assert.equal(await queue.markDelivered(grid, subject, [incoming]), 1);
+            }
+            const [retained] = await pool.query<mysql.RowDataPacket[]>(
+                `SELECT COUNT(*) AS n FROM civic_message_queue WHERE grid_name=? AND status='delivered'
+                 AND JSON_LENGTH(message_json)=0 AND peer_sent_lifetime_tick IS NOT NULL AND peer_ack_lifetime_tick IS NOT NULL`, [grid]);
+            assert.equal(Number(retained[0]!.n), 24);
+            // Assess all periods, including the open one. These are exact durable fixture rows.
+            for (let period=0; period<=Math.floor(REFUND_ELIGIBLE_TICKS/DUE_PERIOD_TICKS); period++) {
+                await pool.query(`INSERT INTO civic_dues (due_id,grid_name,civic_did,period,amount_wei,amount_credit,status,paid_in,due_tick,created_at,updated_at)
+                    VALUES (?,?,?, ?,1,1,'paid','wei',?,0,0)`, [randomUUID(),grid,subject,`p${period}`,(period+1)*DUE_PERIOD_TICKS]);
+            }
+            for (let i=1; i<=REFUND_ELIGIBLE_TICKS; i++) {
+                authenticAudit.append('tick', 'system', {tick:i, epoch:0, tickRateMs:30000, timestamp:i});
+            }
+            clockTick = REFUND_ELIGIBLE_TICKS;
+            assert.equal(authenticAudit.verify().valid, true);
+            const production = new TypeBRegistryStore(pool, authenticAudit, authoritativeCivicMinimums(authenticAudit, () => clockTick));
+            assert.deepEqual(await production.refundBond({...args('eligible'),tick:clockTick}), {ok:true,amount:1000,sponsorDid:sponsor});
+            assert.deepEqual(await state('eligible'), [0n,0n,2100n]);
+            assert.deepEqual(await production.refundBond({...args('eligible'),tick:clockTick}), {ok:false,reason:'bad_state'});
             console.log('Type-B refund real MySQL: unverified hold, one concurrent settlement, rollback and slash exclusion passed');
         } finally {
             await pool.end();

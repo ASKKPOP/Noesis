@@ -323,7 +323,7 @@ export const CITY_ENTRIES: readonly CatalogEntry[] = [
         name: 'registry_type_b_bond_refund',
         route: 'POST /api/v1/registry/type-b/:requestId/bond-refund',
         kind: 'act',
-        description: 'Request a sponsor bond refund after 12 months and independently verified civic minimums. Unverified eligibility leaves the bond held. Too early gives 425.',
+        description: 'Request a sponsor bond refund after 365 Grid days from Civic-DID issuance, 12 verified civic outcomes and 12 reciprocal acknowledged interactions with at least 3 eligible peers, with complete history and clear standing. Unverified eligibility leaves the bond held. Too early gives 425.',
         input: {
             type: 'object',
             properties: {

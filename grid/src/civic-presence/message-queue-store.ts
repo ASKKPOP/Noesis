@@ -66,6 +66,7 @@ export class MessageQueueStore {
     constructor(
         private readonly pool: Pool,
         private readonly maxDepth: number = QUEUE_DEPTH_MAX,
+        private readonly lifetimeTick?: () => number,
     ) {}
 
     /**
@@ -80,7 +81,14 @@ export class MessageQueueStore {
         senderCivicDid: string,
         messageJson: unknown,
         sentAtTick: number,
+        verifiedPeer = false,
     ): Promise<number | null> {
+        const peerTick = verifiedPeer ? this.lifetimeTick?.() : undefined;
+        const tracked = peerTick !== undefined;
+        const sql = `INSERT INTO civic_message_queue
+            (grid_name, recipient_civic_did, sender_civic_did, message_json, sent_at_tick${tracked ? ", peer_sent_lifetime_tick" : ""})
+            VALUES (?, ?, ?, ?, ?${tracked ? ", ?" : ""})`;
+        const values = [gridName, recipientCivicDid, senderCivicDid, JSON.stringify(messageJson), sentAtTick, ...(tracked ? [peerTick] : [])];
         return withRecipientEnqueueLock(this.pool, gridName, recipientCivicDid, async () => {
             const hasGetConn = typeof (this.pool as { getConnection?: unknown }).getConnection === 'function';
             if (hasGetConn) {
@@ -102,10 +110,7 @@ export class MessageQueueStore {
                         return null;
                     }
                     const [result] = await conn.query<ResultSetHeader>(
-                        `INSERT INTO civic_message_queue
-                            (grid_name, recipient_civic_did, sender_civic_did, message_json, sent_at_tick)
-                         VALUES (?, ?, ?, ?, ?)`,
-                        [gridName, recipientCivicDid, senderCivicDid, JSON.stringify(messageJson), sentAtTick],
+                        sql, values,
                     );
                     await conn.commit();
                     return result.insertId;
@@ -121,10 +126,7 @@ export class MessageQueueStore {
             const depth = await this.depth(gridName, recipientCivicDid);
             if (depth >= this.maxDepth) return null;
             const [result] = await this.pool.query<ResultSetHeader>(
-                `INSERT INTO civic_message_queue
-                    (grid_name, recipient_civic_did, sender_civic_did, message_json, sent_at_tick)
-                 VALUES (?, ?, ?, ?, ?)`,
-                [gridName, recipientCivicDid, senderCivicDid, JSON.stringify(messageJson), sentAtTick],
+                sql, values,
             );
             return result.insertId;
         });
@@ -181,12 +183,13 @@ export class MessageQueueStore {
     ): Promise<number> {
         if (messageIds.length === 0) return 0;
         const placeholders = messageIds.map(() => '?').join(',');
+        const ackTick = this.lifetimeTick?.();
         const [result] = await this.pool.query<ResultSetHeader>(
             `UPDATE civic_message_queue
-             SET status='delivered', message_json='{}'
+             SET status='delivered', message_json='{}'${ackTick === undefined ? '' : ', peer_ack_lifetime_tick = CASE WHEN peer_sent_lifetime_tick IS NOT NULL THEN ? ELSE NULL END'}
              WHERE grid_name = ? AND recipient_civic_did = ?
                AND status='pending' AND id IN (${placeholders})`,
-            [gridName, recipientCivicDid, ...messageIds],
+            [...(ackTick === undefined ? [] : [ackTick]), gridName, recipientCivicDid, ...messageIds],
         );
         return result.affectedRows;
     }

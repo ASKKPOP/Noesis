@@ -11,6 +11,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { GridServices } from '../server.js';
 import { TypeBRegistryStore, type CivicMinimumsVerifier } from '../../typeb/type-b-registry-store.js';
+import { authoritativeCivicMinimums } from '../../typeb/bond-eligibility.js';
 import { requiredBond } from '../../typeb/registry-types.js';
 import { NousAccountStore } from '../../economy/nous-account-store.js';
 import { NOESIS_OR_CIVIC_DID_RE as DID_RE } from '../../util/id-patterns.js';
@@ -108,10 +109,11 @@ export function registerRegistryTypeBRoutes(app: FastifyInstance, services: Grid
             }
             const pool = services.pool; const audit = services.audit;
             if (!pool || !audit) return reply.code(503).send({ error: 'registry_unavailable' });
-            const r = await new TypeBRegistryStore(pool, audit, verifyMinimums).refundBond({
+            const verifier = verifyMinimums ?? (services.lifetimeTick ? authoritativeCivicMinimums(audit, services.lifetimeTick) : undefined);
+            const r = await new TypeBRegistryStore(pool, audit, verifier).refundBond({
                 gridName: grid,
                 requestId: req.params.requestId,
-                tick: tick(),
+                tick: services.lifetimeTick?.() ?? tick(),
                 callerDid,
                 callerTier,
             });
