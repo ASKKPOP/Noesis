@@ -41,16 +41,16 @@ struct Snapshot {
 }
 impl Snapshot {
     fn new(
-        wei: u64,
-        labor: u64,
-        amount: u64,
-        credit: u64,
-        time: u64,
-        deadline: u64,
+        balances: (u64, u64),
+        assessed: (u64, u64),
+        window: (u64, u64),
         status: u8,
         iou: bool,
         standing: bool,
     ) -> Self {
+        let (wei, labor) = balances;
+        let (amount, credit) = assessed;
+        let (time, deadline) = window;
         let due = json!({"due_id": DUE, "period":"first", "amount_wei": amount.to_string(), "amount_credit": credit.to_string(),
             "status": (["assessed", "paid", "delinquent"][status as usize]), "paid_in": if status == 1 { Some("wei") } else { None }, "due_tick": deadline});
         let debts = if iou {
@@ -105,7 +105,7 @@ fn p_goalpay_01_fresh_funded_eligible_own_obligations_only() {
             ),
             |(wei, labor, amount, credit, time, deadline, status, iou, standing, fault)| {
                 let mut s = Snapshot::new(
-                    wei, labor, amount, credit, time, deadline, status, iou, standing,
+                    (wei, labor), (amount, credit), (time, deadline), status, iou, standing,
                 );
                 match fault {
                     1 => s.dues["obligation_cas_version"] = json!(2),
@@ -164,7 +164,7 @@ fn p_goalpay_01_fresh_funded_eligible_own_obligations_only() {
 #[test]
 fn p_goalpay_02_exact_receipt_and_stateful_reread() {
     runner("P-GOALPAY-02").run(&(1u64..1000,any::<bool>(),proptest::collection::vec((0u8..8,any::<bool>()),1..10)), |(amount,iou,steps)| {
-        let mut snapshot=Snapshot::new(amount,0,amount,1,0,1,if iou {1} else {0},iou,true);
+        let mut snapshot=Snapshot::new((amount,0),(amount,1),(0,1),if iou {1} else {0},iou,true);
         let mut debits=0;
         for (fault, settled) in steps {
             let Some(payment)=snapshot.select().unwrap() else { prop_assert_eq!(debits,1); continue; };
@@ -190,6 +190,6 @@ fn p_goalpay_02_exact_receipt_and_stateful_reread() {
 /// Seed 173 counterexample when the deadline comparison was deliberately removed.
 #[test]
 fn expired_assessed_due_is_not_authorized_even_when_funded() {
-    let snapshot = Snapshot::new(246, 0, 1, 1, 84, 0, 0, false, false);
+    let snapshot = Snapshot::new((246, 0), (1, 1), (84, 0), 0, false, false);
     assert!(snapshot.select().unwrap().is_none());
 }
