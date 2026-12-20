@@ -370,3 +370,5 @@ import Verification.MovementComparisonCandidate
 import Verification.PublicationClosure
 
 import Verification.Stage0ReleaseAttestation
+
+import Verification.CommunityTransport
