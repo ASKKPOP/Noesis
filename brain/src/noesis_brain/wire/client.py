@@ -330,6 +330,35 @@ class GridWireClient:
             )
         return self._independent_client
 
+    async def reconcile_publication_closure(
+        self, profile: Any, grid_name: str, key: str, *, activated: bool = False
+    ) -> str:
+        """Dedicated authenticated status/withdrawal caller; never publishes."""
+        from noesis_brain.publication_drafts import reconcile_closure
+        from noesis_brain.governance.configured_duties import strict_json
+
+        if not activated:
+            return "inactive"
+        scope = (grid_name, self._base_url, self.civic_did)
+
+        async def call(body: dict[str, Any]) -> tuple[int, Any] | None:
+            if body.get("action") not in {"status", "withdraw"} or body.get("sender") != self.civic_did:
+                return None
+            try:
+                client = await self._get_independent_client()
+                response = await client.post(
+                    f"{self._base_url}/api/v1/civic/community-publisher",
+                    json=body,
+                    headers={"Authorization": f"Bearer {self._token_manager.get_valid_token()}"},
+                )
+                if len(response.content) > 64_000:
+                    return None
+                return response.status_code, strict_json(response.content)
+            except Exception:
+                return None
+
+        return await reconcile_closure(profile, scope, key, call, activated=True)
+
     async def configured_civic_read(self, kind: str, target: str | None = None) -> Any:
         """Caller-scoped, strict versioned snapshots; no queue or model-supplied route."""
         from noesis_brain.governance.configured_duties import strict_json

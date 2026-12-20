@@ -34,6 +34,12 @@ export function approvedNow(consent: Consent | null, binding: Binding, revision:
         && body !== null && hash(body) === binding.content_hash && charterHash === binding.charter_hash
         && now >= consent.approved_tick && now < binding.expiry_tick;
 }
+/** P-GOALPUBCLOSE-01: a sender may only withdraw its own exact prior approval. */
+export function withdrawal(consent:Consent,binding:Binding,revision:number):'revoke'|'reconciled'|'reject'{
+    if(!sameBinding(consent,binding))return 'reject';
+    if(consent.state==='revoked'&&consent.revision===revision+1)return 'reconciled';
+    return consent.state==='approved'&&consent.revision===revision?'revoke':'reject';
+}
 export function receiptMatches(receipt: Receipt, binding: Binding, revision: number): boolean {
     return receipt.approved_revision === revision && sameBinding(receipt,binding);
 }
@@ -42,8 +48,9 @@ type Status = {action:'status'; sender:string; send_key:string};
 type Revoke = {action:'revoke'; sender:string; send_key:string; revision:number};
 type Approve = Binding & {action:'approve'; revision:0};
 type Publish = Binding & {action:'publish'; revision:number};
+type Withdraw = Binding & {action:'withdraw'; revision:number};
 export type OwnerCommand = Preview | Status | Revoke | Approve;
-export type BrainCommand = Publish | Status;
+export type BrainCommand = Publish | Withdraw | Status;
 function object(v: unknown): Record<string,unknown> | null {
     return v !== null && typeof v === 'object' && !Array.isArray(v) ? v as Record<string,unknown> : null;
 }
@@ -79,6 +86,6 @@ export function parsePublication(input: unknown, owner: boolean):OwnerCommand | 
     const bound=binding(b);
     if (!bound) return null;
     if (owner && action==='approve' && revision===0) return {...bound,action,revision};
-    if (!owner && action==='publish' && validVersion(revision) && revision>0) return {...bound,action,revision};
+    if (!owner && (action==='publish'||action==='withdraw') && validVersion(revision) && revision>0) return {...bound,action,revision};
     return null;
 }

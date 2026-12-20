@@ -5,7 +5,7 @@ import { brainBearerKeyring } from '../../api/brain-bearer-key.js';
 import { verifyJwtWith } from '../../crypto/suite.js';
 import { NOUS_EXISTENCE_DID_RE } from '../../util/id-patterns.js';
 import { lockActiveNous } from '../../civic-presence/room-visit.js';
-import { approvedNow, dayOf, hash, PUBLICATION_POLICY, publicWorkBody, receiptMatches, sameBinding,
+import { approvedNow, dayOf, hash, PUBLICATION_POLICY, publicWorkBody, receiptMatches, sameBinding, withdrawal,
     type Binding, type BrainCommand, type Consent, type OwnerCommand, type Receipt, type Source } from './logic.js';
 
 type Outcome = {ok:true; value:unknown; posted?:Receipt} | {ok:false; code:403|404|409|503; error:string};
@@ -117,6 +117,14 @@ export async function brainCommand(conn:PoolConnection,services:GridServices,sen
     if(!consent || consent.owner!==pair.owner)return deny();
     const receipt=await loadReceipt(conn,grid,sender,cmd.send_key);
     if(cmd.action==='status')return okay({consent:publicConsent(consent),receipt:receipt?publicReceipt(receipt):null});
+    if(cmd.action==='withdraw'){
+        const decision=withdrawal(consent,cmd,cmd.revision);
+        if(decision==='reject')return conflict();
+        const next:Consent=decision==='revoke'?{...consent,revision:consent.revision+1,state:'revoked'}:consent;
+        if(decision==='revoke')await conn.execute('UPDATE community_publisher_consents SET consent_json=? WHERE grid_name=BINARY ? AND sender_civic_did=BINARY ? AND send_key=BINARY ?',
+            [JSON.stringify(next),grid,sender,cmd.send_key]);
+        return okay({consent:publicConsent(next),receipt:receipt?publicReceipt(receipt):null});
+    }
     // Exact receipt reconciliation survives expiry/revocation. There is no second write.
     if(receipt)return receiptMatches(receipt,cmd,cmd.revision)?okay(publicReceipt(receipt),receipt):conflict();
     const ch=await charter(conn,grid,sender,cmd.community_id);

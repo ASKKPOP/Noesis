@@ -331,3 +331,5 @@ import Verification.ActivityComparison
 import Verification.GoalSharing
 
 import Verification.GoalPublication
+
+import Verification.PublicationClosure

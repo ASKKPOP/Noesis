@@ -7,7 +7,7 @@ import {registerCommunityPublisherRoutes} from '../../src/api/routes/community-p
 import {startSession,COOKIE_NAME} from '../../src/api/portal/auth.js';
 import type {GridServices} from '../../src/api/server.js';
 import {AuditChain} from '../../src/audit/chain.js';
-import {approvedNow,hash,parsePublication,PUBLICATION_POLICY,publicWorkBody,receiptMatches,
+import {approvedNow,hash,parsePublication,PUBLICATION_POLICY,publicWorkBody,receiptMatches,withdrawal,
     type Consent,type Binding,type Receipt} from '../../src/community/publisher/logic.js';
 import type {WorkCard} from '../../src/work/work-logic.js';
 
@@ -101,6 +101,35 @@ async function fixture(){
 }
 
 describe('Stage 5 publication candidate',()=>{
+    it('P-GOALPUBCLOSE-01 exact sender withdrawal cannot grant or revoke another binding',()=>{
+        console.log('P-GOALPUBCLOSE-01 seed=%d cases=%d',seed,options.numRuns);
+        fc.assert(fc.property(fc.record({same:fc.boolean(),revision:fc.boolean(),revoked:fc.boolean()}),x=>{
+            const c:Consent={...binding,owner,approved_tick:1,revision:x.revoked?2:1,state:x.revoked?'revoked':'approved'};
+            const candidate=x.same?binding:{...binding,community_id:key2};
+            expect(withdrawal(c,candidate,x.revision?1:3)).toBe(x.same&&x.revision?(x.revoked?'reconciled':'revoke'):'reject');
+        }),options);
+    });
+    it('P-GOALPUBCLOSE-01 actual sender-only withdrawal reconciles the exact approval and preserves any prior post',async()=>{
+        const f=await fixture();
+        const approval={...binding,action:'approve',revision:0};
+        const publish={...binding,action:'publish',revision:1};
+        const withdraw={...binding,action:'withdraw',revision:1};
+        try{
+            expect((await f.byBrain(withdraw)).statusCode).toBe(403);
+            expect((await f.byOwner(approval)).statusCode).toBe(200);
+            expect((await f.byBrain({...withdraw,content_hash:hash('changed')})).statusCode).toBe(409);
+            const [closed,sent]=await Promise.all([f.byBrain(withdraw),f.byBrain(publish)]);
+            expect(closed.statusCode,closed.body).toBe(200);
+            const status=await f.byBrain({action:'status',sender,send_key:key});
+            expect(status.json().consent.state).toBe('revoked');
+            expect(status.json().consent.revision).toBe(2);
+            expect((await f.byBrain(withdraw)).json()).toEqual(status.json());
+            if(f.posts.size===0){expect(sent.statusCode).toBe(403);expect(status.json().receipt).toBeNull();}
+            else{expect(f.posts.size).toBe(1);expect(status.json().receipt).toEqual(sent.json());}
+            expect(f.consents.get(key)?.state).toBe('revoked');
+        }finally{await f.app.close();}
+    });
+
     it('P-GOALPUBLISH-01 generated source and exact current approval guards',()=>{
         console.log('P-GOALPUBLISH-01 seed=%d cases=%d',seed,options.numRuns);
         // Negative-mutation counterexample: every other guard is valid, but consent was revoked.

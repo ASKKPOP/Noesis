@@ -74,6 +74,10 @@ struct PublicationConsentPanel: View {
                 ForEach(Array((journal?["drafts"].items ?? []).enumerated()),id:\.offset) { _, row in
                     VStack(alignment:.leading) {
                         Text("Work \(row["work_id"].text) · \(row["state"].text)").font(.caption).textSelection(.enabled)
+                        if row["closure_state"].text=="pending" { Text("Grid withdrawal awaiting reconciliation").font(.caption).foregroundStyle(.secondary) }
+                        if row["closure_state"].text=="confirmed" {
+                            Text(row["closure_receipt"].isNull ? "Withdrawal confirmed" : "Withdrawal confirmed · previously published").font(.caption).foregroundStyle(.secondary)
+                        }
                         HStack {
                             if row["state"].text=="draft" {Button("Reconcile approval"){Task{await approve(object(row),s)}}.disabled(busy)}
                             Button("Revoke consent",role:.destructive){Task{await revoke(row,s)}}.disabled(busy)

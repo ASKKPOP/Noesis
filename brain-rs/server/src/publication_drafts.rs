@@ -1,4 +1,4 @@
-//! Owner-local draft-only publication storage. No wire dispatch caller.
+//! Owner-local publication drafts and prepared exact withdrawal reconciliation.
 use crate::durable_telos;
 use noesis_brain::telos::{GoalStatus, TelosManager};
 use rusqlite::{params, Connection, OptionalExtension};
@@ -8,6 +8,9 @@ use sha2::{Digest, Sha256};
 
 const SCHEMA: &str = "CREATE TABLE IF NOT EXISTS publication_drafts(
  send_key TEXT PRIMARY KEY, did TEXT NOT NULL, draft_json TEXT NOT NULL, revoked INTEGER NOT NULL
+);";
+const CLOSURE_SCHEMA: &str = "CREATE TABLE IF NOT EXISTS publication_closures(
+ send_key TEXT PRIMARY KEY, did TEXT NOT NULL, confirmed INTEGER NOT NULL, receipt_json TEXT
 );";
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -68,13 +71,23 @@ impl Draft {
             && self.policy == "work-completion-v1"
             && self.content_hash == format!("{:x}", Sha256::digest(body.as_bytes()))
     }
+    fn goal_current(&self, telos: &TelosManager) -> bool {
+        telos.goals.iter().any(|g| {
+            g.id == self.goal_id
+                && g.revision == self.goal_revision
+                && g.status == GoalStatus::Active
+        })
+    }
     fn current(&self, telos: &TelosManager, scope: Option<(&str, &str, &str)>) -> bool {
         scope == Some((&self.grid_name, &self.grid_origin, &self.sender))
-            && telos.goals.iter().any(|g| {
-                g.id == self.goal_id
-                    && g.revision == self.goal_revision
-                    && g.status == GoalStatus::Active
-            })
+            && self.goal_current(telos)
+    }
+    fn scope(&self) -> (&str, &str, &str) {
+        (&self.grid_name, &self.grid_origin, &self.sender)
+    }
+    fn binding(&self) -> Value {
+        json!({"sender":self.sender,"community_id":self.community_id,"work_id":self.work_id,"work_revision":self.work_revision,
+        "send_key":self.send_key,"content_hash":self.content_hash,"charter_hash":self.charter_hash,"policy":self.policy,"expiry_tick":self.expiry_tick})
     }
 }
 fn err(_: impl std::fmt::Display) -> String {
@@ -89,6 +102,7 @@ pub(crate) fn drafts(
     body: Option<&[u8]>,
 ) -> Result<Value, String> {
     conn.execute_batch(SCHEMA).map_err(err)?;
+    conn.execute_batch(CLOSURE_SCHEMA).map_err(err)?;
     let tx = conn
         .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
         .map_err(err)?;
@@ -163,8 +177,26 @@ pub(crate) fn drafts(
             } else {
                 "held"
             };
+            if revoked || !draft.goal_current(telos) {
+                tx.execute(
+                    "INSERT OR IGNORE INTO publication_closures VALUES (?,?,0,NULL)",
+                    params![draft.send_key, did],
+                )
+                .map_err(err)?;
+            }
+            let closure:Option<(bool,Option<String>)>=tx.query_row("SELECT confirmed,receipt_json FROM publication_closures WHERE send_key=? AND did=?",params![draft.send_key,did],
+                |r|Ok((r.get(0)?,r.get(1)?))).optional().map_err(err)?;
             let mut value = serde_json::to_value(&draft).map_err(err)?;
             value["state"] = json!(state);
+            value["closure_state"] = json!(match &closure {
+                Some((true, _)) => "confirmed",
+                Some(_) => "pending",
+                None => "none",
+            });
+            value["closure_receipt"] = match closure.and_then(|(_, r)| r) {
+                Some(raw) => serde_json::from_str(&raw).map_err(err)?,
+                None => Value::Null,
+            };
             rows.push(value);
         }
         rows
@@ -173,6 +205,242 @@ pub(crate) fn drafts(
     Ok(
         json!({"did":did,"publication_active":false,"drafts":rows,"scope":scope.map(|(name,origin,sender)|json!({"grid_name":name,"grid_origin":origin,"sender":sender}))}),
     )
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RemoteConsent {
+    sender: String,
+    community_id: String,
+    work_id: String,
+    work_revision: u64,
+    send_key: String,
+    content_hash: String,
+    charter_hash: String,
+    policy: String,
+    expiry_tick: u64,
+    approved_tick: u64,
+    revision: u64,
+    state: String,
+}
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RemoteReceipt {
+    send_key: String,
+    post_id: String,
+    posted_tick: u64,
+    content_hash: String,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RemoteStatus {
+    consent: RemoteConsent,
+    receipt: Option<RemoteReceipt>,
+}
+fn remote_closure(d: &Draft, response: &RemoteStatus) -> bool {
+    let c = &response.consent;
+    c.sender == d.sender
+        && c.community_id == d.community_id
+        && c.work_id == d.work_id
+        && c.work_revision == d.work_revision
+        && c.send_key == d.send_key
+        && c.content_hash == d.content_hash
+        && c.charter_hash == d.charter_hash
+        && c.policy == d.policy
+        && c.expiry_tick == d.expiry_tick
+        && c.approved_tick < c.expiry_tick
+        && matches!(
+            (c.state.as_str(), c.revision),
+            ("approved", 1) | ("revoked", 2)
+        )
+        && response.receipt.as_ref().is_none_or(|r| {
+            r.send_key == d.send_key
+                && valid_uuid(&r.post_id)
+                && r.content_hash == d.content_hash
+                && r.posted_tick >= c.approved_tick
+                && r.posted_tick < c.expiry_tick
+        })
+}
+fn closure_draft(
+    conn: &mut Connection,
+    did: &str,
+    telos: &mut TelosManager,
+    scope: (&str, &str, &str),
+    key: &str,
+) -> Result<Option<(Draft, bool)>, String> {
+    let snapshot = drafts(conn, did, telos, Some(scope), None)?;
+    let Some(row) = snapshot["drafts"].as_array().and_then(|rows| {
+        rows.iter().find(|r| {
+            r["send_key"] == key
+                && matches!(r["closure_state"].as_str(), Some("pending" | "confirmed"))
+        })
+    }) else {
+        return Ok(None);
+    };
+    let confirmed = row["closure_state"] == "confirmed";
+    let mut value = row.clone();
+    let obj = value.as_object_mut().ok_or("invalid stored draft")?;
+    for field in ["state", "closure_state", "closure_receipt"] {
+        obj.remove(field);
+    }
+    let draft: Draft = serde_json::from_value(value).map_err(err)?;
+    Ok((draft.scope() == scope).then_some((draft, confirmed)))
+}
+fn confirm_closure(
+    conn: &mut Connection,
+    did: &str,
+    telos: &mut TelosManager,
+    scope: (&str, &str, &str),
+    draft: &Draft,
+    response: RemoteStatus,
+) -> bool {
+    if !remote_closure(draft, &response) || response.consent.state != "revoked" {
+        return false;
+    }
+    let outcome = (|| -> Result<bool, String> {
+        let tx = conn
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+            .map_err(err)?;
+        durable_telos::snapshot(&tx, did, telos)?;
+        let row: Option<(String, bool)> = tx
+            .query_row(
+                "SELECT draft_json,revoked FROM publication_drafts WHERE send_key=? AND did=?",
+                params![draft.send_key, did],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()
+            .map_err(err)?;
+        let Some((raw, revoked)) = row else {
+            return Ok(false);
+        };
+        let held: Draft = serde_json::from_str(&raw).map_err(err)?;
+        if held != *draft || held.scope() != scope || (!revoked && held.goal_current(telos)) {
+            return Ok(false);
+        }
+        let closure:Option<(bool,Option<String>)>=tx.query_row("SELECT confirmed,receipt_json FROM publication_closures WHERE send_key=? AND did=?",params![draft.send_key,did],
+    |r|Ok((r.get(0)?,r.get(1)?))).optional().map_err(err)?;
+        let Some((confirmed, prior)) = closure else {
+            return Ok(false);
+        };
+        if confirmed {
+            let prior: Option<RemoteReceipt> = prior
+                .as_deref()
+                .map(serde_json::from_str)
+                .transpose()
+                .map_err(err)?;
+            tx.commit().map_err(err)?;
+            return Ok(prior == response.receipt);
+        }
+        let receipt = response
+            .receipt
+            .as_ref()
+            .map(serde_json::to_string)
+            .transpose()
+            .map_err(err)?;
+        tx.execute(
+            "UPDATE publication_closures SET confirmed=1,receipt_json=? WHERE send_key=? AND did=?",
+            params![receipt, draft.send_key, did],
+        )
+        .map_err(err)?;
+        tx.commit().map_err(err)?;
+        Ok(true)
+    })();
+    outcome.unwrap_or(false)
+}
+async fn closure_call(
+    link: &crate::grid::GridLink,
+    client: &reqwest::Client,
+    body: Value,
+) -> Option<RemoteStatus> {
+    if !matches!(body["action"].as_str(), Some("status" | "withdraw"))
+        || body["sender"] != link.tokens.civic_did()
+    {
+        return None;
+    }
+    let response = client
+        .post(format!(
+            "{}/api/v1/civic/community-publisher",
+            link.base_url
+        ))
+        .bearer_auth(link.tokens.token())
+        .header("content-type", "application/json")
+        .body(body.to_string())
+        .send()
+        .await
+        .ok()?;
+    if response.status().as_u16() != 200 {
+        return None;
+    }
+    let bytes = response.bytes().await.ok()?;
+    if bytes.len() > 64_000 {
+        return None;
+    }
+    serde_json::from_slice(&bytes).ok()
+}
+/// Actual authenticated withdrawal/status transport. No scheduler can activate it yet.
+pub async fn reconcile_closure_connected(
+    conn: &mut Connection,
+    did: &str,
+    telos: &mut TelosManager,
+    grid_name: &str,
+    key: &str,
+    link: &crate::grid::GridLink,
+    activated: bool,
+) -> &'static str {
+    if !activated {
+        return "inactive";
+    }
+    let scope = (grid_name, link.base_url.as_str(), link.tokens.civic_did());
+    let Ok(Some((draft, confirmed))) = closure_draft(conn, did, telos, scope, key) else {
+        return "held";
+    };
+    if confirmed {
+        return "revoked";
+    }
+    let Ok(client) = crate::tls::client_builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .retry(reqwest::retry::never())
+        .timeout(std::time::Duration::from_secs(10))
+        .build()
+    else {
+        return "pending";
+    };
+    let Some(remote) = closure_call(
+        link,
+        &client,
+        json!({"action":"status","sender":draft.sender,"send_key":key}),
+    )
+    .await
+    else {
+        return "pending";
+    };
+    if !remote_closure(&draft, &remote) {
+        return "pending";
+    }
+    if remote.consent.state == "revoked" {
+        return if confirm_closure(conn, did, telos, scope, &draft, remote) {
+            "revoked"
+        } else {
+            "pending"
+        };
+    }
+    let Ok(Some((now, false))) = closure_draft(conn, did, telos, scope, key) else {
+        return "held";
+    };
+    if now != draft {
+        return "held";
+    }
+    let mut body = draft.binding();
+    body["action"] = json!("withdraw");
+    body["revision"] = json!(1);
+    let Some(response) = closure_call(link, &client, body).await else {
+        return "pending";
+    };
+    if confirm_closure(conn, did, telos, scope, &draft, response) {
+        "revoked"
+    } else {
+        "pending"
+    }
 }
 
 #[cfg(test)]
@@ -232,9 +500,204 @@ mod tests {
                 let result=drafts(&mut conn,"fixture",&mut telos,scope,None).unwrap();
                 prop_assert_eq!(result["publication_active"].as_bool(),Some(false));
                 prop_assert_eq!(result["drafts"].as_array().unwrap().len(),usize::from(saved));
-                if saved{prop_assert_eq!(result["drafts"][0]["state"].as_str(),Some(if revoked{"revoked"}else if current{"draft"}else{"held"}));}
+                if saved{
+                    prop_assert_eq!(result["drafts"][0]["state"].as_str(),Some(if revoked{"revoked"}else if current{"draft"}else{"held"}));
+                    prop_assert_eq!(result["drafts"][0]["closure_state"].as_str(),Some(if revoked || !current {"pending"}else{"none"}));
+                    prop_assert_eq!(closure_draft(&mut conn,"fixture",&mut telos,scope.unwrap(),key).unwrap().is_some(),revoked || !current);
+                    prop_assert!(closure_draft(&mut conn,"fixture",&mut telos,("other","https://example.invalid","did:civic:noesis:fixture"),key).unwrap().is_none());
+                }
             }
             Ok(())
         }).unwrap();
+    }
+    #[test]
+    fn p_goalpubclose_02_exact_response() {
+        use proptest::test_runner::{Config, RngAlgorithm, TestRng, TestRunner};
+        let seed = std::env::var("PBT_SEED")
+            .ok()
+            .and_then(|v| v.parse::<u64>().ok())
+            .unwrap_or(1729);
+        let mut seed_bytes = [0; 32];
+        seed_bytes[..8].copy_from_slice(&seed.to_le_bytes());
+        eprintln!("P-GOALPUBCLOSE-02 seed={seed} cases=10000");
+        let mut runner = TestRunner::new_with_rng(
+            Config {
+                cases: 10000,
+                failure_persistence: None,
+                ..Config::default()
+            },
+            TestRng::from_seed(RngAlgorithm::ChaCha, &seed_bytes),
+        );
+        let d = Draft {
+            did: "fixture".into(),
+            goal_id: "g-1".into(),
+            goal_revision: 1,
+            grid_name: "genesis".into(),
+            grid_origin: "https://example.invalid".into(),
+            sender: "did:civic:noesis:fixture".into(),
+            community_id: "a0000000-0000-0000-0000-000000000003".into(),
+            work_id: "a0000000-0000-0000-0000-000000000001".into(),
+            work_revision: 2,
+            send_key: "a0000000-0000-0000-0000-000000000002".into(),
+            content_hash: "a".repeat(64),
+            charter_hash: "0".repeat(64),
+            policy: "work-completion-v1".into(),
+            expiry_tick: 500,
+        };
+        runner.run(&(any::<bool>(),any::<bool>(),any::<bool>(),any::<bool>(),any::<bool>()),|(sender,key,revision,content,time)|{
+            let mut consent = d.binding();
+            consent["sender"]=json!(if sender { d.sender.as_str() } else {"foreign"});
+            consent["send_key"]=json!(if key {d.send_key.as_str()} else {"changed"});
+            consent["revision"]=json!(if revision {2} else {3});
+            consent["approved_tick"]=json!(10);
+            consent["state"]=json!("revoked");
+            let value=json!({"consent":consent,"receipt":{"send_key":d.send_key,"post_id":"a0000000-0000-0000-0000-000000000004",
+             "posted_tick":if time {20}else{500},"content_hash":if content {d.content_hash.as_str()}else{"changed"}}});
+            let remote:RemoteStatus=serde_json::from_value(value).unwrap();
+            prop_assert_eq!(remote_closure(&d,&remote),sender&&key&&revision&&content&&time);
+            Ok(())
+        }).unwrap();
+    }
+
+    #[tokio::test]
+    async fn p_goalpubclose_02_authenticated_lost_reply() {
+        use axum::{
+            extract::State,
+            http::{HeaderMap, StatusCode},
+            routing::post,
+            Router,
+        };
+        use std::sync::{Arc, Mutex};
+        struct Fixture {
+            binding: Value,
+            receipt: Value,
+            calls: Vec<String>,
+            revoked: bool,
+        }
+        async fn endpoint(
+            State(state): State<Arc<Mutex<Fixture>>>,
+            headers: HeaderMap,
+            body: String,
+        ) -> (StatusCode, String) {
+            let body: Value = serde_json::from_str(&body).unwrap();
+            assert!(headers["authorization"]
+                .to_str()
+                .unwrap()
+                .starts_with("Bearer "));
+            let mut s = state.lock().unwrap();
+            assert_eq!(body["sender"], s.binding["sender"]);
+            let action = body["action"].as_str().unwrap().to_string();
+            s.calls.push(action.clone());
+            if action == "withdraw" {
+                let mut expected = s.binding.clone();
+                expected["action"] = json!("withdraw");
+                expected["revision"] = json!(1);
+                assert_eq!(body, expected);
+                s.revoked = true;
+                return (StatusCode::SERVICE_UNAVAILABLE, Value::Null.to_string());
+            }
+            assert_eq!(action, "status");
+            let mut consent = s.binding.clone();
+            consent["approved_tick"] = json!(10);
+            consent["state"] = json!(if s.revoked { "revoked" } else { "approved" });
+            consent["revision"] = json!(if s.revoked { 2 } else { 1 });
+            (
+                StatusCode::OK,
+                json!({"consent":consent,"receipt":s.receipt}).to_string(),
+            )
+        }
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let origin = format!("http://{}", listener.local_addr().unwrap());
+        let sender = "did:civic:noesis:fixture";
+        let scope = ("genesis", origin.as_str(), sender);
+        let work = "a0000000-0000-0000-0000-000000000001";
+        let key = "a0000000-0000-0000-0000-000000000002";
+        let content_hash = format!(
+            "{:x}",
+            Sha256::digest(format!(
+                "Work Card {work} was independently verified and completed (revision 2)."
+            ))
+        );
+        let d:Draft=serde_json::from_value(json!({"did":"fixture","goal_id":"g-1","goal_revision":1,"grid_name":"genesis",
+          "grid_origin":origin,"sender":sender,"community_id":"a0000000-0000-0000-0000-000000000003","work_id":work,
+          "work_revision":2,"send_key":key,"content_hash":content_hash,"charter_hash":"0".repeat(64),"policy":"work-completion-v1","expiry_tick":500})).unwrap();
+        let receipt = json!({"send_key":key,"post_id":"a0000000-0000-0000-0000-000000000004","posted_tick":20,"content_hash":content_hash});
+        let state = Arc::new(Mutex::new(Fixture {
+            binding: d.binding(),
+            receipt: receipt.clone(),
+            calls: vec![],
+            revoked: false,
+        }));
+        let router = Router::new()
+            .route("/api/v1/civic/community-publisher", post(endpoint))
+            .with_state(state.clone());
+        let server = tokio::spawn(async move {
+            axum::serve(listener, router).await.unwrap();
+        });
+        let tokens = Arc::new(crate::grid::TokenManager::test_identity(
+            "did:noesis:nous:fixture",
+            sender,
+        ));
+        let link = crate::grid::GridLink::new(&origin, tokens);
+        let mut conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(crate::schema::LEDGER_SCHEMA).unwrap();
+        let config = TelosManager::from_config(&["private goal"], &[], &[]);
+        let mut telos = durable_telos::open(&mut conn, "fixture", &config, false).unwrap();
+        let mut save = serde_json::to_value(&d).unwrap();
+        save["action"] = json!("save");
+        drafts(
+            &mut conn,
+            "fixture",
+            &mut telos,
+            Some(scope),
+            Some(&serde_json::to_vec(&save).unwrap()),
+        )
+        .unwrap();
+        assert_eq!(
+            reconcile_closure_connected(
+                &mut conn, "fixture", &mut telos, "genesis", key, &link, true
+            )
+            .await,
+            "held"
+        );
+        let rev = telos.revision;
+        durable_telos::change(&conn, "fixture", &mut telos, rev, |m| m.goals[0].abandon()).unwrap();
+        assert_eq!(
+            reconcile_closure_connected(
+                &mut conn, "fixture", &mut telos, "genesis", key, &link, false
+            )
+            .await,
+            "inactive"
+        );
+        assert!(state.lock().unwrap().calls.is_empty());
+        assert_eq!(
+            reconcile_closure_connected(
+                &mut conn, "fixture", &mut telos, "genesis", key, &link, true
+            )
+            .await,
+            "pending"
+        );
+        assert_eq!(
+            reconcile_closure_connected(
+                &mut conn, "fixture", &mut telos, "genesis", key, &link, true
+            )
+            .await,
+            "revoked"
+        );
+        assert_eq!(
+            reconcile_closure_connected(
+                &mut conn, "fixture", &mut telos, "genesis", key, &link, true
+            )
+            .await,
+            "revoked"
+        );
+        let result = drafts(&mut conn, "fixture", &mut telos, Some(scope), None).unwrap();
+        assert_eq!(result["drafts"][0]["closure_state"], "confirmed");
+        assert_eq!(result["drafts"][0]["closure_receipt"], receipt);
+        assert_eq!(
+            state.lock().unwrap().calls,
+            ["status", "withdraw", "status"]
+        );
+        server.abort();
     }
 }

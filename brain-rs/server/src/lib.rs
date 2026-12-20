@@ -62,4 +62,4 @@ pub mod work;
 mod durable_telos;
 
 mod activity_comparison;
-mod publication_drafts;
+pub mod publication_drafts;
