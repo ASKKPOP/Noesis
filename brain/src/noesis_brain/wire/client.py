@@ -350,6 +350,46 @@ class GridWireClient:
         except Exception:
             return None
 
+    async def _goal_sharing_call(self, method: str, path: str, body: dict[str, Any] | None) -> tuple[int, Any] | None:
+        """Trusted scoped Stage 3 transport; only the dedicated service or a public Work Card."""
+        from noesis_brain.governance.configured_duties import strict_json
+        from noesis_brain.goal_sharing import wire_request
+        if not ((method == "POST" and path == "/api/v1/civic/goal-sharing" and wire_request(body,self.civic_did))
+                or (method == "GET" and re.fullmatch(r"/api/v1/works/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}",path) and body is None)):
+            return None
+        try:
+            client = await self._get_independent_client()
+            headers = {"Authorization": f"Bearer {self._token_manager.get_valid_token()}"}
+            if method == "POST":
+                response = await client.post(f"{self._base_url}{path}",json=body,headers=headers)
+            else:
+                response = await client.get(f"{self._base_url}{path}",headers=headers)
+            if len(response.content)>256_000:
+                return None
+            return response.status_code, strict_json(response.content)
+        except Exception:
+            return None
+
+    async def goal_sharing_inspect(self, grid_name: str, query: dict[str, Any]) -> Any:
+        from noesis_brain.goal_sharing import inspect_query, inspect_projection
+        if grid_name!="genesis" or not inspect_query(query,self.civic_did):
+            return None
+        result=await self._goal_sharing_call("POST","/api/v1/civic/goal-sharing",query)
+        return result[1] if result and result[0]==200 and inspect_projection(query,result[1]) else None
+
+    async def execute_goal_sharing(self, journal: Any, key: str, *, activated: bool = False) -> str:
+        """No configured production caller supplies activation. No generic/raw model sender."""
+        from noesis_brain.goal_sharing import execute
+        if not activated or journal.scope != ("genesis",self._base_url,self.civic_did):
+            return "inactive"
+        return await execute(journal,key,self._goal_sharing_call,activated=True)
+
+    async def revoke_stale_goal_sharing(self, journal: Any, key: str, *, activated: bool = False) -> str:
+        from noesis_brain.goal_sharing import revoke_stale
+        if not activated or journal.scope != ("genesis",self._base_url,self.civic_did):
+            return "inactive"
+        return await revoke_stale(journal,key,self._goal_sharing_call,activated=True)
+
     async def configured_civic_read(self, kind: str, target: str | None = None) -> Any:
         """Caller-scoped, strict versioned snapshots; no queue or model-supplied route."""
         from noesis_brain.governance.configured_duties import strict_json

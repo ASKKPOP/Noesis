@@ -359,3 +359,5 @@ import Verification.ActivityComparison
 
 import Verification.PhysicsComparisonCandidate
 import Verification.GoalSharing
+
+import Verification.GoalSharingConsent

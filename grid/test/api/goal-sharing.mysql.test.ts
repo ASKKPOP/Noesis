@@ -1,3 +1,4 @@
+import {randomUUID} from 'node:crypto';
 import { expect, it } from 'vitest';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { DatabaseConnection } from '../../src/db/connection.js';
@@ -52,15 +53,21 @@ it.runIf(process.env.GOAL_SHARING_MYSQL_TEST === '1')('P-GOALSHARE-01/02/03 tran
         expect(await migrations.run()).toBe(0);
         const iris=await bearer('iris'), peer=await bearer('peer'), stranger=await bearer('stranger');
         const post=(who: typeof iris,path:string,payload:object)=> app.inject({method:'POST',url:path,headers:who.headers,payload});
-        const cmd=(who: typeof iris,payload:object)=>post(who,'/api/v1/civic/goal-sharing',payload);
+        const cmd=(who: typeof iris,payload:{action:string;[key:string]:unknown})=>post(who,'/api/v1/civic/goal-sharing',['meeting_status','work_status','work_read','operation_status'].includes(payload.action)?payload:{sharing_version:1,operation_key:randomUUID(),command:payload});
         const enter=(who:typeof iris)=>post(who,'/api/v1/civic/room-visit',{action:'enter',room:'B-01-d1',action_key:'sharing-visit',share_avatar:true,avatar:2});
         expect((await enter(iris)).statusCode).toBe(200);
         expect((await enter(peer)).statusCode).toBe(200);
         const offered=await cmd(iris,{action:'meeting_offer',peer:peer.civic,version:0});
         expect(offered.statusCode,offered.body).toBe(200);
-        const confirmation={action:'meeting_confirm',peer:iris.civic,version:1,id:offered.json().id};
+        const confirmation={action:'meeting_confirm',peer:iris.civic,version:1,id:offered.json().receipt.result.id};
         const confirmed=await Promise.all([cmd(peer,confirmation),cmd(peer,confirmation)]);
         expect(confirmed.map(r=>r.statusCode).sort()).toEqual([200,409]);
+        const key=randomUUID();
+        const withdrawal={sharing_version:1,operation_key:key,command:{action:'meeting_withdraw',peer:peer.civic,version:2}};
+        const withdrew=await post(iris,'/api/v1/civic/goal-sharing',withdrawal);
+        expect(withdrew.statusCode,withdrew.body).toBe(200);
+        expect((await post(iris,'/api/v1/civic/goal-sharing',withdrawal)).json()).toEqual(withdrew.json());
+        expect((await cmd(iris,{action:'operation_status',operation_key:key})).json()).toEqual(withdrew.json());
         const created=await post(iris,'/api/v1/works',{goal:'Review an observed route',for_whom:'The coworker',builder:peer.civic});
         expect(created.statusCode,created.body).toBe(201);
         const card=created.json().work;

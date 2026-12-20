@@ -339,6 +339,34 @@ class BrainHttpServer:
         self._app.router.add_post("/local/activity-comparison/physics", _physics_comparison_route)
 
         self._app.router.add_get("/local/activity-comparison", _activity_comparison_route)
+        async def _goal_sharing_route(req: web.Request) -> web.Response:
+            verify_brain_secret(req, _s)
+            from noesis_brain.goal_sharing import Journal
+            from noesis_brain.governance.configured_duties import strict_json
+            profile = _h._goal_profile
+            if profile is None:
+                raise web.HTTPServiceUnavailable()
+            wire = _h._grid_wire_client
+            scope = (_h.grid_name, wire._base_url, wire.civic_did) if wire is not None else None
+            try:
+                command = strict_json(await req.read()) if req.method == "POST" else None
+                if req.method == "POST" and not isinstance(command, dict):
+                    raise ValueError("invalid sharing consent")
+                if command is not None and command.get("action")=="inspect":
+                    if set(command)!={"action","did","scope","query"} or command["did"]!=_h.did or scope is None or command["scope"]!=list(scope) or wire is None or not isinstance(command["query"],dict):
+                        raise ValueError("invalid sharing inspection")
+                    projected=await wire.goal_sharing_inspect(_h.grid_name,command["query"])
+                    if projected is None:
+                        raise web.HTTPConflict()
+                    return web.json_response({"did":_h.did,"projection":projected})
+                result = Journal(profile, scope).command(command)
+                _h.telos = profile.manager
+                return web.json_response(result)
+            except (ValueError, TypeError, UnicodeError):
+                raise web.HTTPConflict() from None
+
+        self._app.router.add_get("/local/goal-sharing", _goal_sharing_route)
+        self._app.router.add_post("/local/goal-sharing", _goal_sharing_route)
         async def _telos_route(req: web.Request) -> web.Response:
             verify_brain_secret(req, _s)
             if req.query.get("did", _h.did) != _h.did:
