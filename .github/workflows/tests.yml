@@ -297,7 +297,7 @@ jobs:
         run: cargo clippy --locked --workspace --all-targets -- -D warnings
 
   stage0-brain-rs:
-    name: Stage 0 Rust properties (seed shard ${{ matrix.shard }} of 2)
+    name: Stage 0 Rust properties (seed shard ${{ matrix.shard }} of 5)
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -305,13 +305,19 @@ jobs:
       matrix:
         include:
           - shard: 1
-            seeds: '20261213 20261214 20261215 20261216 20261217'
+            seeds: '20261213 20261214'
           - shard: 2
-            seeds: '20261218 20261219 20261220 20261221 20261222'
+            seeds: '20261215 20261216'
+          - shard: 3
+            seeds: '20261217 20261218'
+          - shard: 4
+            seeds: '20261219 20261220'
+          - shard: 5
+            seeds: '20261221 20261222'
     steps:
       - uses: actions/checkout@v4
 
-      - name: Stage 0 correctness-critical properties (5 seeds per shard)
+      - name: Stage 0 correctness-critical properties (2 seeds per shard)
         working-directory: brain-rs
         env:
           CARGO_PROFILE_DEV_OPT_LEVEL: '2'
