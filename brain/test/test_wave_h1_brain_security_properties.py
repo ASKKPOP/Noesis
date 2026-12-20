@@ -915,8 +915,14 @@ def test_p_wireurl_01_path_segment_hardening_across_reveal_civic_and_whisper(
         grid_url="https://grid.noesis", token_manager=tm, brain_did="did:noesis:nous:test"
     )
     gwc._client = httpx.AsyncClient(transport=httpx.MockTransport(_mock_transport))
-    reveal_res = asyncio.run(gwc.reveal_ballot(seg, "yes", "ab" * 16))
-    if not seg_ok:
+    state = GovernanceState()
+    state.remember(seg, "yes", "ab" * 16)
+    reservation = state.reserve_reveal(seg, state.recall(seg), "reveal")
+    assert reservation is not None
+    reveal_res = asyncio.run(gwc.reveal_ballot(state, reservation, lambda: True))
+    # The trusted boundary also refuses C1 control characters (Rust/Python parity).
+    reveal_ok = seg_ok and not any(127 <= ord(c) <= 159 for c in seg)
+    if not reveal_ok:
         assert reveal_res is False
         assert seen_urls == []
     else:

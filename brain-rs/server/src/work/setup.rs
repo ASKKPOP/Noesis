@@ -170,21 +170,10 @@ pub(super) async fn prepare(
         Stage::Define => "define",
         Stage::Plan => "plan",
     };
-    let Some(caller) = joined_caller(link) else {
-        return Some(false);
-    };
-    let confirmed =
-        brain.autonomy.current(revision) && post_route(&caller, id, route, payload, true).await;
-    if confirmed {
-        brain.remember(
-            &format!(
-                "Grid confirmed Work {id} {route} at version {}.",
-                version + 1
-            ),
-            tick,
-        );
-    }
-    Some(confirmed)
+    // The model's schema-valid prose is a private proposal. It has no public provenance.
+    retain_work_draft(brain, revision, id, *version, route,
+        &json::dumps_python(&Value::Object(payload)));
+    Some(false)
 }
 #[cfg(test)]
 mod tests {
@@ -245,12 +234,15 @@ mod tests {
         #![proptest_config(ProptestConfig::with_cases(1000))]
         // P-WORKSETUP-01, P-WORKSETUP-02
         #[test]
-        fn setup_sequence(events in prop::collection::vec((0u8..10,any::<bool>(),0u8..4),1..25)) {
-            let mut fields=card();
-            let mut expected=Some(Stage::Define);
-            let mut version=2;
-            for (action,valid_reply,ack) in events {
-                let mut snapshot=fields.clone();
+        fn setup_sequence(events in prop::collection::vec((0u8..10,any::<bool>(),any::<bool>()),1..25)) {
+            for (action, valid_reply, plan_stage) in events {
+                let mut snapshot = card();
+                let version = 2;
+                if plan_stage {
+                    set(&mut snapshot,"stage",Value::Str("plan".into()));
+                    set(&mut snapshot,"checks",Value::List(vec![Value::Str("check".into())]));
+                }
+                let expected = if plan_stage { Stage::Plan } else { Stage::Define };
                 match action {
                     0=>set(&mut snapshot,"answer",Value::Null),
                     1=>set(&mut snapshot,"owner_kind",Value::Str("nous".into())),
@@ -260,39 +252,18 @@ mod tests {
                     _=>()
                 }
                 let actual=stage(&snapshot, if action==5{"other"}else{"me"});
-                prop_assert_eq!(actual,if action<6{None}else{expected});
+                prop_assert_eq!(actual,if action<6{None}else{Some(expected)});
                 let Some(st)=actual else{continue};
                 let draft=match (st,valid_reply){
                     (_,false)=>"{}",
                     (Stage::Define,true)=>DEFINITION,
                     (Stage::Plan,true)=>PLAN
                 };
-                let sent=body(st,draft,100,version);
-                prop_assert_eq!(sent.is_some(),valid_reply);
-                if let Some(sent)=sent {
-                    prop_assert_eq!(get(&sent,"version"),Some(&Value::Int(version)));
-                    let id = "01234567-1234-1234-1234-123456789abc";
-                    let receipt = serde_json::json!({"work":{
-                        "work_id": if ack == 0 { "other" } else { id },
-                        "version": if ack == 1 { version } else { version+1 }
-                    }});
-                    let confirmed = acknowledges(&receipt.to_string(), id, next_version(&sent));
-                    prop_assert_eq!(confirmed,ack>=2);
-                    if !confirmed { continue }
-                    version+=1;
-                    set(&mut fields,"version",Value::Int(version));
-                    match st {
-                        Stage::Define=>{
-                            set(&mut fields,"stage",Value::Str("plan".into()));
-                            set(&mut fields,"checks",get(&sent,"checks").unwrap().clone());
-                            expected=Some(Stage::Plan);
-                        }
-                        Stage::Plan=>{
-                            set(&mut fields,"plan",get(&sent,"steps").unwrap().clone());
-                            expected=None;
-                        }
-                    }
-                    prop_assert_eq!(stage(&fields,"me"),expected);
+                let prepared=body(st,draft,100,version);
+                prop_assert_eq!(prepared.is_some(),valid_reply);
+                if let Some(prepared)=prepared {
+                    prop_assert_eq!(get(&prepared,"version"),Some(&Value::Int(version)));
+                    prop_assert_eq!(stage(&snapshot,"me"),Some(expected));
                 }
             }
         }

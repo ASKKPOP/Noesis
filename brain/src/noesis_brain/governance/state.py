@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -32,6 +33,12 @@ class CommittedBallot:
 
     choice: str
     nonce: str
+
+
+def valid_reveal_ballot(ballot: CommittedBallot) -> bool:
+    """P-GOALBOUND-02: a reveal must match the Grid's exact lowercase nonce format."""
+    return (ballot.choice in CHOICE_VALUES and isinstance(ballot.nonce, str)
+            and re.fullmatch(r"[0-9a-f]{32}", ballot.nonce) is not None)
 
 
 @dataclass(frozen=True, eq=False)
@@ -74,6 +81,7 @@ class GovernanceState:
         self._path = Path(path) if path is not None else None
         self._ballots: dict[str, CommittedBallot] = self._load()
         self._in_flight: dict[str, RevealReservation] = {}
+        self._sent: set[RevealReservation] = set()
 
     def remember(self, proposal_id: str, choice: str, nonce: str) -> None:
         """Store (choice, nonce) for proposal_id.
@@ -109,6 +117,7 @@ class GovernanceState:
         """P-GOALREVEAL-01: reserve the exact observed, still-held saved ballot."""
         if (
             phase != "reveal"
+            or not valid_reveal_ballot(ballot)
             or proposal_id in self._in_flight
             or self.recall(proposal_id) != ballot
             or (self._path is not None and self._load().get(proposal_id) != ballot)
@@ -118,7 +127,24 @@ class GovernanceState:
         self._in_flight[proposal_id] = reservation
         return reservation
 
+    def current_reveal(self, reservation: RevealReservation) -> bool:
+        """P-GOALBOUND-02: the exact current reservation can send only once."""
+        return (
+            self._in_flight.get(reservation.proposal_id) is reservation
+            and valid_reveal_ballot(reservation.ballot)
+            and reservation not in self._sent
+            and self.recall(reservation.proposal_id) == reservation.ballot
+            and (self._path is None or self._load().get(reservation.proposal_id) == reservation.ballot)
+        )
+
+    def consume_reveal(self, reservation: RevealReservation) -> bool:
+        if not self.current_reveal(reservation):
+            return False
+        self._sent.add(reservation)
+        return True
+
     def release_reveal(self, reservation: RevealReservation) -> None:
+        self._sent.discard(reservation)
         if self._in_flight.get(reservation.proposal_id) is reservation:
             del self._in_flight[reservation.proposal_id]
 

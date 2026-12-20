@@ -8,6 +8,7 @@ import pytest
 from hypothesis import given, seed, settings, strategies as st
 
 from noesis_brain.wire import client as wire
+from test.test_vote_reveal import reserved_ballot
 
 SEED = int(os.environ.get("PBT_SEED") or "1729")
 CASES = int(os.environ.get("PBT_CASES") or "10000")
@@ -88,7 +89,7 @@ def test_p_goalack_01_02_wire_response_and_log_privacy(case):
     )
     client._client = SimpleNamespace(post=post)
     with patch.object(wire.log, "warning") as warning:
-        assert run(client.reveal_ballot("fixture", "yes", "ab" * 16)) is acknowledged
+        assert run(client.reveal_ballot(*reserved_ballot("fixture", "yes", "ab" * 16))) is acknowledged
         if acknowledged:
             warning.assert_not_called()
         else:

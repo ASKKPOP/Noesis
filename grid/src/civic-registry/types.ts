@@ -13,6 +13,7 @@ export interface CivicDidRecord {
     readonly credentialJson: object;
     readonly status: CivicDidStatus;
     readonly issuedAtTick: number;
+    readonly issuedLifetimeTick?: number;
     readonly revokedAtTick?: number;
     readonly courtConvictionRef?: string;
     // Phase 41 presence (optional — present if migration v30 applied)

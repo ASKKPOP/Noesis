@@ -298,7 +298,7 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
     if (dbConn) {
         const presencePool = dbConn.getPool();
         const presenceStore = new PresenceStore(presencePool);
-        const messageQueueStore = new MessageQueueStore(presencePool);
+        const messageQueueStore = new MessageQueueStore(presencePool, undefined, () => lifetimeTick(ticksBeforeStart, launcher.clock.currentTick));
         const graceTimerRegistry = new GraceTimerRegistry();
         civicDidStore = new CivicDidStore(presencePool);
         {
@@ -306,6 +306,7 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
             peerMessages = new PeerMessageRouter({
                 gridName: config.genesisConfig.gridName,
                 queue: messageQueueStore,
+                trackVerifiedInteraction: true,
                 // A Nous can be written to (and can write) only while the registry knows
                 // it, it is alive, and it holds an active Civic-DID.
                 civicDidOf: registeredCivicDidOf(launcher.registry, async (nousDid) => {

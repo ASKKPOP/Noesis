@@ -147,6 +147,12 @@ struct Dues {
     dues: Vec<Due>,
     count: usize,
     standing: Standing,
+    #[serde(default)]
+    obligation_cas_version: Option<u8>,
+    #[serde(default)]
+    lifetime_tick: Option<Amount>,
+    #[serde(default)]
+    civic_did: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -163,6 +169,10 @@ struct Iou {
 struct Ious {
     i_owe: Vec<Iou>,
     owed_to_me: Vec<Iou>,
+    #[serde(default)]
+    obligation_cas_version: Option<u8>,
+    #[serde(default)]
+    civic_did: Option<String>,
 }
 
 fn civic_did(did: &str) -> bool {
@@ -222,6 +232,30 @@ pub fn select_obligation(
     responses: Responses<'_>,
     limits: &SpendLimits,
 ) -> Result<Option<Candidate>, InvalidSnapshot> {
+    select(expected_did, responses, Some(limits))
+        .map(|result| result.map(|payment| payment.candidate))
+}
+
+/// P-GOALPAY-01: configured authority covers existing obligations up to the current
+/// balance of their own rail, within the Grid's live assessed period. No discretionary spend.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Payment {
+    candidate: Candidate,
+    counterparty: Option<String>,
+}
+
+pub fn select_configured_obligation(
+    expected_did: &str,
+    responses: Responses<'_>,
+) -> Result<Option<Payment>, InvalidSnapshot> {
+    select(expected_did, responses, None)
+}
+
+fn select(
+    expected_did: &str,
+    responses: Responses<'_>,
+    limits: Option<&SpendLimits>,
+) -> Result<Option<Payment>, InvalidSnapshot> {
     if !civic_did(expected_did) {
         return Err(InvalidSnapshot::Identity);
     }
@@ -232,6 +266,37 @@ pub fn select_obligation(
     }
     let mut dues: Dues = read(responses.dues, expected_did)?;
     let mut ious: Ious = read(responses.ious, expected_did)?;
+    let lifetime = if limits.is_none() {
+        if dues.obligation_cas_version != Some(1) || ious.obligation_cas_version != Some(1) {
+            return Err(InvalidSnapshot::InvalidResponse);
+        }
+        if dues.civic_did.as_deref() != Some(expected_did)
+            || ious.civic_did.as_deref() != Some(expected_did)
+        {
+            return Err(InvalidSnapshot::Identity);
+        }
+        Some(
+            dues.lifetime_tick
+                .take()
+                .ok_or(InvalidSnapshot::InvalidResponse)?,
+        )
+    } else {
+        None
+    };
+    let limits = limits.map_or_else(
+        || SpendLimits {
+            due_wei: Some(account.balance_wei.clone()),
+            due_labor: Some(credit.credit_balance.clone()),
+            iou_wei: Some(account.balance_wei.clone()),
+            preferred_due_method: DueMethod::Labor,
+        },
+        |limits| SpendLimits {
+            due_wei: limits.due_wei.clone(),
+            due_labor: limits.due_labor.clone(),
+            iou_wei: limits.iou_wei.clone(),
+            preferred_due_method: limits.preferred_due_method,
+        },
+    );
     if dues.count != dues.dues.len() {
         return Err(InvalidSnapshot::InvalidResponse);
     }
@@ -266,11 +331,10 @@ pub fn select_obligation(
 
     dues.dues
         .sort_by(|a, b| (&a.due_tick, &a.due_id).cmp(&(&b.due_tick, &b.due_id)));
-    for due in dues
-        .dues
-        .into_iter()
-        .filter(|due| due.status == DueStatus::Assessed)
-    {
+    for due in dues.dues.into_iter().filter(|due| {
+        due.status == DueStatus::Assessed
+            && lifetime.as_ref().is_none_or(|tick| tick <= &due.due_tick)
+    }) {
         let wei = covered(
             &due.amount_wei,
             &account.balance_wei,
@@ -291,10 +355,13 @@ pub fn select_obligation(
             DueMethod::Wei => due.amount_wei,
             DueMethod::Labor => due.amount_credit,
         };
-        return Ok(Some(Candidate::Due {
-            id: due.due_id,
-            method,
-            amount,
+        return Ok(Some(Payment {
+            candidate: Candidate::Due {
+                id: due.due_id,
+                method,
+                amount,
+            },
+            counterparty: None,
         }));
     }
     if dues.standing == Standing::Denied {
@@ -312,8 +379,92 @@ pub fn select_obligation(
                 limits.iou_wei.as_ref(),
             )
         })
-        .map(|iou| Candidate::Iou {
-            id: iou.iou_id,
-            amount: iou.amount_wei,
+        .map(|iou| Payment {
+            candidate: Candidate::Iou {
+                id: iou.iou_id,
+                amount: iou.amount_wei,
+            },
+            counterparty: Some(iou.counterparty_civic_did),
         }))
+}
+
+impl Payment {
+    pub fn candidate(&self) -> &Candidate {
+        &self.candidate
+    }
+
+    /// Only the type produced by configured selection constructs these fixed requests.
+    pub fn request(&self, civic_did: &str) -> crate::grid_tools::Request {
+        let (path, body) = match &self.candidate {
+            Candidate::Due { id, method, amount } => (
+                format!("/api/v1/civic/dues/{id}/pay"),
+                serde_json::json!({
+                    "method": match method { DueMethod::Wei => "wei", DueMethod::Labor => "labor" },
+                    "expected_amount": amount.decimal(), "expected_civic_did": civic_did,
+                    "obligation_cas_version": 1,
+                }),
+            ),
+            Candidate::Iou { id, amount } => (
+                format!("/api/v1/civic/ious/{}/pay", crate::grid_tools::quote(id)),
+                serde_json::json!({
+                    "expected_amount": amount.decimal(), "expected_civic_did": civic_did,
+                    "expected_counterparty": self.counterparty, "obligation_cas_version": 1,
+                }),
+            ),
+        };
+        crate::grid_tools::Request {
+            method: "POST".into(),
+            path,
+            query: Vec::new(),
+            body: noesis_brain::json::parse(&body.to_string()),
+        }
+    }
+
+    /// P-GOALPAY-02: a 2xx alone is not an acknowledgement. An uncertain response
+    /// stays unacknowledged; the next scheduled cycle must read all four endpoints afresh.
+    pub fn acknowledged(&self, civic_did: &str, status: i64, text: &str) -> bool {
+        if status != 200 {
+            return false;
+        }
+        #[derive(Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct DueReceipt {
+            ok: bool,
+            paid_in: DueMethod,
+            obligation_cas_version: u8,
+            due_id: String,
+            amount: Amount,
+            civic_did: String,
+        }
+        #[derive(Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct IouReceipt {
+            paid: bool,
+            iou_id: String,
+            amount_wei: Amount,
+            obligation_cas_version: u8,
+            civic_did: String,
+            counterparty_civic_did: String,
+        }
+        match &self.candidate {
+            Candidate::Due { id, method, amount } => serde_json::from_str::<DueReceipt>(text)
+                .is_ok_and(|r| {
+                    r.ok && r.obligation_cas_version == 1
+                        && r.civic_did == civic_did
+                        && r.due_id == *id
+                        && r.paid_in == *method
+                        && r.amount == *amount
+                }),
+            Candidate::Iou { id, amount } => {
+                serde_json::from_str::<IouReceipt>(text).is_ok_and(|r| {
+                    r.paid
+                        && r.obligation_cas_version == 1
+                        && r.civic_did == civic_did
+                        && r.iou_id == *id
+                        && r.amount_wei == *amount
+                        && self.counterparty.as_deref() == Some(r.counterparty_civic_did.as_str())
+                })
+            }
+        }
+    }
 }

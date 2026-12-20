@@ -37,6 +37,23 @@ describe('MessageQueueStore', () => {
         expect(query.mock.calls[0]![1]).toEqual(['genesis', 'did:civic:noesis:a', 4, 9]);
     });
 
+    it('stamps prospective lifetime metadata only on server-verified peer deliveries, and atomically acknowledges it', async () => {
+        const query = vi.fn().mockResolvedValue([{ affectedRows: 1, insertId: 7 }, {}]);
+        query.mockResolvedValueOnce([[{ n: 0 }], {}]);
+        let lifetime = 1000;
+        const tracked = new MessageQueueStore({ query } as unknown as Pool, undefined, () => lifetime);
+        expect(await tracked.enqueue('genesis', 'did:civic:noesis:a', 'did:civic:noesis:b', { text: 'test' }, 10, true)).toBe(7);
+        expect(sql(query, 1)).toContain('sent_at_tick, peer_sent_lifetime_tick');
+        expect(query.mock.calls[1]![1]).toEqual(['genesis', 'did:civic:noesis:a', 'did:civic:noesis:b', '{"text":"test"}', 10, 1000]);
+        lifetime = 1001;
+        expect(await tracked.markDelivered('genesis', 'did:civic:noesis:a', [7])).toBe(1);
+        expect(sql(query, 2)).toContain("message_json='{}', peer_ack_lifetime_tick = CASE WHEN peer_sent_lifetime_tick IS NOT NULL THEN ? ELSE NULL END");
+        expect(query.mock.calls[2]![1]).toEqual([1001, 'genesis', 'did:civic:noesis:a', 7]);
+        query.mockResolvedValueOnce([[{ n: 0 }], {}]);
+        await tracked.enqueue('genesis', 'did:civic:noesis:a', 'did:civic:noesis:b', { text: 'raw' }, 12);
+        expect(sql(query, 4)).not.toContain('peer_sent_lifetime_tick');
+    });
+
     it('markDelivered with no ids touches nothing', async () => {
         const { store: s, query } = store();
         expect(await s.markDelivered('genesis', 'did:civic:noesis:a', [])).toBe(0);

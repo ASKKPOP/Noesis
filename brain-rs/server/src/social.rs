@@ -42,7 +42,7 @@ fn queued(verb: &str, channel: &str, text: &str, metadata: Object) -> Value {
 }
 
 /// `generate_nonce`: 16 bytes of the system's randomness in hex.
-fn nonce() -> std::io::Result<String> {
+pub(crate) fn nonce() -> std::io::Result<String> {
     let mut bytes = [0u8; 16];
     std::io::Read::read_exact(&mut std::fs::File::open("/dev/urandom")?, &mut bytes)?;
     Ok(bytes.iter().map(|b| format!("{b:02x}")).collect())
@@ -141,7 +141,7 @@ impl Brain {
                 let nonce = nonce().map_err(|e| eprintln!("[Brain] social cycle failed: {e}")).ok()?;
                 let hash = commit_hash(choice, &nonce, &self.did)?;
                 // Saved before the commit is queued: a ballot sent must be one that can be revealed.
-                self.lock_ballots().remember(id, Ballot { choice: choice.to_string(), nonce });
+                if !self.lock_ballots().remember_new_legacy(id, Ballot { choice: choice.to_string(), nonce }) { return None; }
                 let metadata = vec![("proposal_id".to_string(), wanted), ("commit_hash".to_string(), Value::Str(hash))];
                 self.queue(queued("vote_commit", "", "", metadata));
                 self.social_memory(&format!("Committed my ballot on proposal {id}"), tick);

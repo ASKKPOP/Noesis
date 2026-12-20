@@ -27,10 +27,13 @@ impl Brain {
                 &self.social_inflight,
                 &self.reflection_inflight,
                 &self.property_inflight,
-                &self.economic_inflight,
             ]
             .iter()
             .any(|flag| flag.load(std::sync::atomic::Ordering::SeqCst))
+            // P-GOALPAY-03: a typed obligation poll shares the economic reservation,
+            // but does not compete for inference. A legacy economic turn still blocks.
+            || (self.economic_inflight.load(std::sync::atomic::Ordering::SeqCst)
+                && !self.configured_obligations_inflight.load(std::sync::atomic::Ordering::SeqCst))
     }
 
     pub(super) async fn continue_goal(&self, tick: i64, revision: u64) -> rusqlite::Result<()> {

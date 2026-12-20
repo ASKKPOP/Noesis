@@ -73,6 +73,33 @@ jobs:
       - name: Grid tests
         run: npm test -w grid
 
+      # Stage 0 follows the verification seed gate instead of relying on Vitest's
+      # default replay seed or the short HTTP smoke case count.
+      - name: Stage 0 policy property tests (2 seeds)
+        run: |
+          set -euo pipefail
+          for seed in 1729 2718; do
+            PBT_SEED="$seed" PBT_RUNS=1000 npm test -w grid -- \
+              test/brain-catalog/stage0-policy.property.test.ts \
+              test/brain-catalog/stage0-wire-policy.property.test.ts \
+              test/brain-catalog/stage0-direct-policy.property.test.ts \
+              test/brain-catalog/stage0-route-registration.property.test.ts \
+              test/brain-catalog/stage0-readiness.property.test.ts \
+              test/brain-catalog/privacy-cases.property.test.ts
+          done
+
+      - name: Stage 0 correctness-critical HTTP properties (10 seeds, 10000 cases each)
+        run: |
+          set -euo pipefail
+          for seed in 20261213 20261214 20261215 20261216 20261217 20261218 20261219 20261220 20261221 20261222; do
+            PBT_SEED="$seed" PBT_RUNS=10000 PBT_ROUTE_RUNS=10000 FC_SEED="$seed" FC_RUNS=10000 npm test -w grid -- \
+              --testTimeout 120000 \
+              test/api/brain-wire-ingress.property.test.ts \
+              test/api/goal-procurement-built.property.test.ts \
+              test/typeb/type-b-refund.property.test.ts \
+              test/typeb/bond-eligibility.property.test.ts
+          done
+
   web:
     name: dashboard (vitest)
     runs-on: ubuntu-latest
@@ -130,7 +157,8 @@ jobs:
   brain:
     name: brain (pytest, parity fixtures)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # The independent Stage 0 seed gate adds ten targeted critical-property runs.
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
 
@@ -160,6 +188,17 @@ jobs:
         env:
           PYTEST_WATCHDOG: '120'
         run: uv run --frozen pytest -q -p no:faulthandler --capture=sys
+
+      - name: Stage 0 Python dispatch and ballot properties (10 seeds, 10000 cases each)
+        working-directory: brain
+        run: |
+          set -euo pipefail
+          for seed in 20261213 20261214 20261215 20261216 20261217 20261218 20261219 20261220 20261221 20261222; do
+            PBT_SEED="$seed" PBT_CASES=10000 uv run --frozen pytest -q \
+              test/test_stage0_dispatch_properties.py \
+              test/test_vote_reveal_ack_properties.py \
+              test/test_goal_reveal_reservation_properties.py
+          done
 
   # The live differential tests run the Python Brain and the Rust programs side by side on generated
   # inputs (1,000 cases each). Together they no longer fit in the brain job's 15 minutes, and the 3
@@ -246,6 +285,45 @@ jobs:
         if: matrix.part == 1
         working-directory: brain-rs
         run: cargo clippy --locked --workspace --all-targets -- -D warnings
+
+  stage0-brain-rs:
+    name: Stage 0 Rust properties (seed shard ${{ matrix.shard }} of 2)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: 1
+            seeds: '20261213 20261214 20261215 20261216 20261217'
+          - shard: 2
+            seeds: '20261218 20261219 20261220 20261221 20261222'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Stage 0 correctness-critical properties (5 seeds per shard)
+        working-directory: brain-rs
+        env:
+          CARGO_PROFILE_DEV_OPT_LEVEL: '2'
+          PBT_RUNS: '10000'
+          PBT_CASES: '10000'
+        run: |
+          set -euo pipefail
+          cargo test --locked -p noesis-brain-server --lib stage0_dispatch::tests -- --list | grep -E 'stage0_dispatch::tests::.*: test$'
+          cargo test --locked -p noesis-brain-server --lib ballot_commit::tests -- --list | grep -E 'ballot_commit::tests::.*: test$'
+          cargo test --locked -p noesis-brain-server --lib reveal::tests -- --list | grep -E 'reveal::tests::.*: test$'
+          for seed in ${{ matrix.seeds }}; do
+            PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib stage0_dispatch::tests -- --nocapture
+            PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib ballot_commit::tests -- --nocapture
+            PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib reveal::tests -- --nocapture
+            echo "[P-VOTE-05/P-GOALNONCE-01] seed=$seed cases=$PBT_CASES"
+            PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --test grid_reveal_properties
+            PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib draft_boundary_properties -- --nocapture
+            PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib idle_turn_sequences -- --nocapture
+            PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --test grid_work_parity configured_public_work_privacy_properties -- --nocapture
+            PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --test grid_work_parity joined_grid_work_evidence_and_receipt_properties -- --nocapture
+            PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --test configured_obligations_properties --test procurement_built_properties -- --nocapture
+          done
 
   viz-rs:
     name: viz-rs (Bevy world map — cargo test + WASM build)

@@ -27,12 +27,12 @@ def withHome (hasLayer : Bool) (s : List Part) : List Part :=
 /-- Where a prompt leaves for the model. Conversation and configured public Work send it as built. -/
 inductive Site where
   | chat | chatNoTools | decision | economic | property | social | workThink | loop
-  | conversation | workPublicThink | workPublicLoop | workJoinedLegacy
+  | conversation | workPublicThink | workPublicLoop | workJoinedLegacy | independentBallot
   deriving DecidableEq
 
 def permitsHome (site : Site) : Bool :=
   match site with
-  | .conversation | .workPublicThink | .workPublicLoop => false
+  | .conversation | .workPublicThink | .workPublicLoop | .independentBallot => false
   | _ => true
 
 def toModel (hasLayer : Bool) (site : Site) (s : List Part) : List Part :=
@@ -65,6 +65,11 @@ theorem nousmd_04_public_work (hasLayer : Bool) (s : List Part) (built : Part.ho
     Part.home ∉ toModel hasLayer .workPublicThink s ∧
     Part.home ∉ toModel hasLayer .workPublicLoop s := by
   simp [toModel, permitsHome, built]
+
+/-- P-NOUSMD-04: a fixed independent civic ballot prompt omits the owner's home. -/
+theorem nousmd_04_independent_ballot (hasLayer : Bool) (s : List Part) (built : Part.home ∉ s) :
+    Part.home ∉ toModel hasLayer .independentBallot s := by
+  simpa [toModel, permitsHome] using built
 
 /-- A legacy joined Work request retains the ordinary home layer. -/
 theorem legacy_joined_keeps_home (s : List Part) :
@@ -106,7 +111,7 @@ theorem skillfile_04_eligible (hasSkills : Bool) (tools : List String) :
 
 def permitsSkill (site : Site) : Bool :=
   match site with
-  | .conversation | .workPublicThink | .workPublicLoop | .workJoinedLegacy => false
+  | .conversation | .workPublicThink | .workPublicLoop | .workJoinedLegacy | .independentBallot => false
   | _ => true
 
 def offerAt (site : Site) (hasSkills : Bool) (tools : List String) : List String :=
@@ -115,6 +120,10 @@ def offerAt (site : Site) (hasSkills : Bool) (tools : List String) : List String
 theorem joined_work_no_home_skill (hasSkills : Bool) (tools : List String) :
     offerAt .workJoinedLegacy hasSkills tools = tools ∧
     offerAt .workPublicLoop hasSkills tools = tools := by
+  simp [offerAt, permitsSkill, offerScoped, offer]
+
+theorem independent_ballot_no_home_skill (hasSkills : Bool) :
+    offerAt .independentBallot hasSkills [] = [] := by
   simp [offerAt, permitsSkill, offerScoped, offer]
 
 /-- `use_grid`'s memory rule: a call other than the home's `Skill` ran, and the model said something. -/
@@ -153,6 +162,8 @@ end NousHomeWired
 #print axioms NousHomeWired.nousmd_03_no_home
 #print axioms NousHomeWired.nousmd_04_conversation
 #print axioms NousHomeWired.nousmd_04_public_work
+#print axioms NousHomeWired.nousmd_04_independent_ballot
+#print axioms NousHomeWired.independent_ballot_no_home_skill
 #print axioms NousHomeWired.legacy_joined_keeps_home
 #print axioms NousHomeWired.nousmd_03_twice_is_wrong
 #print axioms NousHomeWired.skillfile_04_once

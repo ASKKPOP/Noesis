@@ -290,6 +290,8 @@ import Verification.GoalWorkPrivacy
 import Verification.GoalBallotAck
 import Verification.GoalWireIngress
 import Verification.GoalObligationSelect
+import Verification.GoalBallotCommit
+import Verification.GoalObligationPay
 import Verification.GoalDirectRoutes
 
 import Verification.GoalDeployReceipt
@@ -299,3 +301,17 @@ import Verification.GoalProcurementBuilt
 
 import Verification.GoalDeployCall
 import Verification.GoalSpacePrivacy
+
+import Verification.GoalDispatchBoundary
+import Verification.GoalTypeBBondEligibility
+import Verification.GoalRouteRegistration
+
+import Verification.GoalWorkDraftBoundary
+
+import Verification.GoalDutyConcurrency
+import Verification.GoalBondEvidence
+import Verification.GoalExecutorReadiness
+
+import Verification.GoalRevealNonce
+
+import Verification.GoalBondLifetime

@@ -23,6 +23,7 @@ import { CIVIC_DUTY_PERIOD_TICKS, CIVIC_DUTY_WEI, CIVIC_DUTY_CREDIT } from '../c
 
 /** The founding law's values (a Polis can legislate these per-Grid later). */
 export const DUE_PERIOD_TICKS = CIVIC_DUTY_PERIOD_TICKS;
+export const DUE_ROUND_TICKS = 60;
 export const DUE_AMOUNT_WEI = CIVIC_DUTY_WEI;
 export const DUE_AMOUNT_CREDIT = CIVIC_DUTY_CREDIT;
 export const DUE_DEADLINE_TICKS = CIVIC_DUTY_PERIOD_TICKS; // due within one period

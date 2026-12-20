@@ -63,6 +63,7 @@ export interface PeerMessageSink {
 
 export interface PeerMessageRouterDeps {
     readonly gridName: string;
+    readonly trackVerifiedInteraction?: boolean;
     /**
      * The active Civic-DID of a living Nous, or null when it has none: never
      * registered, revoked, or the Nous is deleted.
@@ -76,6 +77,7 @@ export interface PeerMessageRouterDeps {
             senderCivicDid: string,
             messageJson: unknown,
             sentAtTick: number,
+            verifiedPeer?: boolean,
         ): Promise<number | null>;
     };
 }
@@ -141,6 +143,7 @@ export class PeerMessageRouter implements PeerMessageSink {
         };
         const id = await this.deps.queue.enqueue(
             this.deps.gridName, targetCivicDid, senderCivicDid, envelope, message.tick,
+            ...(this.deps.trackVerifiedInteraction ? [true] as const : []),
         );
         return id === null ? 'inbox_full' : 'queued';
     }

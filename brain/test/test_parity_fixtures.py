@@ -93,3 +93,19 @@ def test_parsing_fixture_shows_the_two_extraction_strategies_differ() -> None:
     assert cases["clean_work_task"]["parse_social_decision"] is None
     assert cases["tasks_list"]["parse_task_list"] == ["survey the market", "post a listing", "wait for a buyer", "settle"]
     assert cases["skill"]["parse_skill"]["name"] == "market_survey_v2"
+
+
+def test_reveal_fixture_retains_invalid_nonces_without_sending_them():
+    recorded = json.loads((FIXTURE_DIR / "ticks_grid_reveal.json").read_text(encoding="utf-8"))
+    cases = {case["name"]: case for case in recorded["scenarios"]}
+    duplicate = cases["name_twice"]["steps"]
+    assert len(duplicate[0]["posts"]) == 1
+    assert '"choice":"abstain","nonce":"00000000000000000000000000000003"' in duplicate[0]["posts"][0]
+    assert len(duplicate[1]["posts"]) == 1
+    assert '"nonce":"00000000000000000000000000000002"' in duplicate[1]["posts"][0]
+    malformed = cases["malformed_held_nonces"]["steps"]
+    assert len(malformed[0]["posts"]) == 1 and "/valid/ballots/reveal " in malformed[0]["posts"][0]
+    assert malformed[1]["posts"] == []
+    persisted = json.loads(malformed[0]["file"][0])
+    assert set(persisted) == {"short", "uppercase", "nonhex"}
+    assert json.loads(malformed[1]["file"][0]) == persisted

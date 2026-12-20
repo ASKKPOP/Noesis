@@ -19,10 +19,12 @@ import json
 import logging
 import re
 import time
+from collections.abc import Callable
 from typing import Any
 from urllib.parse import quote, urlsplit
 
 from noesis_brain.llm.types import ToolSpec
+from noesis_brain.tools.stage0_dispatch import Request, reviewed_tool
 
 log = logging.getLogger(__name__)
 
@@ -101,6 +103,8 @@ def relay_request(tool: dict[str, Any], tool_input: Any, tick: int) -> tuple[str
         }
         return method, path, [], {"tick": max(int(tick), 0), "actions": [action]}
     if method == "GET":
+        if path == "/api/v1/governance/proposals" and "commit_self" in rest:
+            raise ValueError("independent ballot view is not a catalog tool input")
         query = [(k, _query_value(v)) for k, v in sorted(rest.items()) if v is not None]
         return method, path, query, None
     return method, path, [], rest
@@ -143,7 +147,8 @@ class GridTools:
         self._refusals: dict[str, Any] = {}
         self._read_at: float | None = None
 
-    async def _get(self, method: str, path: str, query: list[tuple[str, str]], body: Any) -> tuple[int, str]:
+    async def _get(self, method: str, path: str, query: list[tuple[str, str]], body: Any,
+                   current: Callable[[], bool] | None = None) -> tuple[int, str]:
         _validate_catalog_path(path)
         base_url = str(self._wire._base_url).rstrip("/")
         url = f"{base_url}{path}"
@@ -153,6 +158,8 @@ class GridTools:
             raise ValueError(f"request path escapes base netloc: {path!r}")
         client = await self._wire._get_client()
         token = self._wire._token_manager.get_valid_token()
+        if current is not None and not current():
+            raise ValueError("Goal planner request refused")
         resp = await client.request(
             method,
             url,
@@ -200,6 +207,71 @@ class GridTools:
             on_send()
         status, text = await self._get(method, path, query, body)
         return read_answer(status, text, self._refusals)
+
+
+class PlannerGrant:
+    """A trusted planner's approved complete request; never constructed from model text."""
+
+    def __init__(self, tool: dict[str, Any], approved: Request) -> None:
+        if not approved.valid() or not reviewed_tool(tool) or (tool.get("kind") == "read" and (approved.method != "GET" or approved.body() is not None)):
+            raise ValueError("Goal planner request refused")
+        self._tool_json = _canonical(tool)
+        self._approved = approved
+        self._used = False
+
+    @classmethod
+    def from_approved(cls, tool: dict[str, Any], approved: Request) -> PlannerGrant | None:
+        try:
+            return cls(tool, approved)
+        except (TypeError, ValueError):
+            return None
+
+    def tool(self) -> dict[str, Any]:
+        result: dict[str, Any] = json.loads(self._tool_json)
+        return result
+
+
+class GoalGridTools:
+    """P-GOALBOUND-01/02: exact one-use goal projections, reserved for future activation.
+
+    No generic HTTP, workflow origin or permission parameter is offered to the model.
+    """
+
+    def __init__(self, wire_client: Any, grants: list[PlannerGrant],
+                 current: Callable[[], bool], tick: Callable[[], int]) -> None:
+        self._relay = GridTools(wire_client)
+        self._grants = list(grants)
+        self._current = current
+        self._tick = tick
+
+    def specs(self) -> list[ToolSpec]:
+        if not self._current():
+            return []
+        return [ToolSpec(name=t["name"], description=str(t.get("description", "")), input_schema=t["input_schema"])
+                for grant in self._grants if not grant._used and (t := grant.tool())]
+
+    def has(self, name: str) -> bool:
+        return self._current() and any(not grant._used and grant.tool()["name"] == name for grant in self._grants)
+
+    async def execute(self, name: str, tool_input: Any) -> str:
+        matches = [(index, grant) for index, grant in enumerate(self._grants) if not grant._used and grant.tool()["name"] == name]
+        if len(matches) != 1 or not self._current():
+            raise ValueError("Goal planner request refused")
+        index, grant = matches[0]
+        try:
+            request = Request.from_relay(relay_request(grant.tool(), tool_input, self._tick()))
+        except (TypeError, ValueError):
+            raise ValueError("Goal planner request refused") from None
+        if request != grant._approved:
+            raise ValueError("Goal planner request refused")
+        # The reservation is consumed before the first await, even on failure.
+        grant._used = True
+        del self._grants[index]
+        status, text = await self._relay._get(request.method, request.path, list(request.query), request.body(), self._current)
+        output, denied = read_answer(status, text, {})
+        if denied:
+            raise GridRefused(output)
+        return output
 
 
 class Stacked:

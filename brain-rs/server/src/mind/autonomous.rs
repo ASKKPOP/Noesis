@@ -326,6 +326,9 @@ impl Brain {
         if !self.idle_turn_available(revision, false) {
             return false;
         }
+        if self.poll_informed_ballot(tick, revision).await || !self.idle_turn_available(revision, false) {
+            return false;
+        }
         if self.genesis_space_step(tick, revision).await || !self.idle_turn_available(revision,false) {
             return false;
         }

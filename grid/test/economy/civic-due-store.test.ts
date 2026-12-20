@@ -158,3 +158,19 @@ describe('CivicDueStore — audit emit (L1b)', () => {
         expect(entries[0].payload).toMatchObject({ civic_did_hash: sha256Hex('member-did'), due_id: DUE_ID, tick: 200 });
     });
 });
+
+it('P-GOALPAY-02 rolls back a conditional payment whose account-lock wait crosses the deadline', async () => {
+    for (const method of ['wei', 'labor']) {
+        const m = makeMockPool([
+            rows([{ status: 'assessed', civic_did: 'm', amount_wei: '5', amount_credit: '5', due_tick: 5 }]),
+            rows([{ balance_wei: '5', credit_balance: '5' }]), [{}, {}], [{}, {}], [{}, {}],
+        ]);
+        let tick = 5;
+        const expected = { civicDid: 'm', amount: '5', lifetimeTick: () => tick++ };
+        const store = new CivicDueStore(m.pool);
+        const request = { gridName: 'g', dueId: 'd1', currentTick: 1, expected };
+        await expect(method === 'wei' ? store.payWithWei(request) : store.payWithCredit(request)).rejects.toThrow('due_not_payable');
+        expect(m.conn.rollback).toHaveBeenCalled();
+        expect(m.conn.commit).not.toHaveBeenCalled();
+    }
+});

@@ -171,6 +171,7 @@ export async function registerRegistryRoutes(
                     credentialJson: credential,
                     status: 'active',
                     issuedAtTick,
+                    issuedLifetimeTick: services.lifetimeTick?.(),
                     existencePublicKeyJwk,
                     existencePqPublicKeyJwk: verdict.pq ? pqJwk as Record<string, unknown> : null,
                 });

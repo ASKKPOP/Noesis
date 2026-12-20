@@ -56,13 +56,8 @@ impl WorkMode {
     }
 }
 
-fn joined_caller(link: &GridLink) -> Option<HttpGrid> {
-    Some(HttpGrid {
-        activity: link.activity.clone(),
-        base_url: link.base_url.clone(),
-        tokens: link.tokens.clone(),
-        client: crate::tls::client_builder().redirect(reqwest::redirect::Policy::none()).build().ok()?,
-    })
+pub(crate) fn joined_caller(link: &GridLink) -> Option<HttpGrid> {
+    link.restricted_caller()
 }
 
 fn evidence_route(tool: &Value) -> bool {
@@ -83,6 +78,7 @@ fn evidence_route(tool: &Value) -> bool {
 struct JoinedWorkReads(GridTools);
 
 struct EvidenceCaller {
+    restricted: bool,
     grid: Arc<HttpGrid>,
     references: Arc<Mutex<Vec<String>>>,
 }
@@ -121,8 +117,44 @@ fn has_evidence_record(path: &str, value: &Value) -> bool {
         if records.iter().any(|record| matches!(record, Value::Object(record) if !record.is_empty())))
 }
 
+// P-GOALWORKDRAFT-02: configured model reads cannot send arbitrary query or path strings.
+fn parameterless_evidence_path(path: &str) -> bool {
+    matches!(path, "/api/v1/grid/clock" | "/api/v1/grid/regions" | "/api/v1/zoning/zones"
+        | "/api/v1/physics/environments" | "/api/v1/eais/records" | "/api/v1/library/entries")
+}
+
+fn configured_evidence_request(request: &Request) -> bool {
+    request.method == "GET" && parameterless_evidence_path(&request.path)
+        && request.query.is_empty() && request.body.is_none()
+}
+
+// P-GOALWORKDRAFT-01: configured free-form model output is a local draft, even
+// when a genuine read reference was returned. Typed workflows have a separate provenance boundary.
+fn publication_allowed(mode: WorkMode, typed: bool) -> bool {
+    matches!(mode, WorkMode::Legacy) || typed
+}
+
+fn save_local_draft(db: &rusqlite::Connection, current: bool, title: &str, content: &str) -> rusqlite::Result<bool> {
+    if !current || content.trim().is_empty() { return Ok(false); }
+    let now = crate::brain::now_isoformat();
+    Ok(db.execute("INSERT INTO wiki_pages(title,category,content,source,updated_at,created_at)
+        VALUES (?1,'research',?2,'work-draft',?3,?3)
+        ON CONFLICT(title) DO UPDATE SET content=excluded.content,version=version+1,updated_at=excluded.updated_at
+        WHERE source='work-draft' AND content<>excluded.content",
+        rusqlite::params![title, content, now])? == 1)
+}
+
+fn retain_work_draft(brain: &Brain, revision: u64, id: &str, version: i64, stage: &str, content: &str) -> bool {
+    if !is_work_id(id) || !(1..9_007_199_254_740_991).contains(&version) { return false; }
+    let title = format!("Private Work draft · {id} · v{version} · {stage}");
+    brain.with_memory(|db| save_local_draft(db, WorkMode::ConfiguredAutomatic(revision).active(brain), &title, content)).unwrap_or(false)
+}
+
 impl GridCaller for EvidenceCaller {
     fn call(&self, request: Request) -> BoxFuture<Result<(i64, String), String>> {
+        if self.restricted && !configured_evidence_request(&request) {
+            return Box::pin(async { Err("Configured Work requires a parameterless public read.".into()) });
+        }
         let path = request.path.split(['?', '#']).next().unwrap_or_default().to_owned();
         let references = self.references.clone();
         let response = self.grid.call(request);
@@ -264,6 +296,29 @@ async fn post_route(caller: &dyn GridCaller, work_id: &str, route: &str, body: O
             false
         }
     }
+}
+
+/// Only a trusted Work projection may use this path. The card version is checked
+/// by the Grid, and the current workflow is checked again immediately before sending.
+pub(crate) async fn post_independent_work(
+    caller: &dyn GridCaller, work_id: &str, route: &str, body: Object,
+    current: impl FnOnce() -> bool,
+) -> bool {
+    if !is_work_id(work_id) { return false; }
+    let Some(expected) = next_version(&body) else { return false };
+    let operation = match route {
+        "plan/approve" => "work_plan_approve".to_owned(),
+        _ => format!("work_{route}"),
+    };
+    let request = Request {
+        method: "POST".into(), path: format!("/api/v1/works/{work_id}/{route}"),
+        query: Vec::new(), body: Some(Value::Object(body)),
+    };
+    let Some(permit) = crate::stage0_dispatch::IndependentPermit::issue(
+        crate::stage0_dispatch::Workflow::Work, &operation, Some(work_id), request.clone(),
+    ) else { return false; };
+    matches!(permit.send(caller, request, current).await,
+        Ok((200..=299, text)) if acknowledges(&text, work_id, Some(expected)))
 }
 
 /// `WorkCycle._memory_of`.
@@ -413,12 +468,22 @@ impl Brain {
             attempted |= !real_work || body.is_some();
             if !mode.active(self) { return true };
             let mut done = false;
-            if let (Some(body), Some(version)) = (&body, work::card_version(card)) {
+            if let (WorkMode::ConfiguredAutomatic(revision), false, Some(body), Some(Value::Int(version))) =
+                (mode, publication_allowed(mode, real_work), &body, work::card_version(card)) {
+                let content = json::dumps_python(&Value::Object(body.clone()));
+                retain_work_draft(self, revision, work_id, version, step.as_str(), &content);
+            }
+            if let (true, Some(body), Some(version)) = (publication_allowed(mode, real_work), &body, work::card_version(card)) {
                 let mut sent = vec![("version".to_string(), version)];
                 sent.extend(body.iter().cloned());
-                done = match step_caller {
-                    Some(caller) => post_step(caller.as_ref(), work_id, step, sent, true).await,
-                    None => link.post_work_step(work_id, step, sent).await,
+                done = match (mode, step_caller) {
+                    (WorkMode::ConfiguredAutomatic(_), Some(caller)) => post_independent_work(
+                        caller.as_ref(), work_id, step.as_str(), sent, || {
+                            mode.active(self) && self.grid.get().is_some_and(|joined| std::ptr::eq(joined.as_ref(), link))
+                        },
+                    ).await,
+                    (_, Some(caller)) => post_step(caller.as_ref(), work_id, step, sent, true).await,
+                    (_, None) => link.post_work_step(work_id, step, sent).await,
                 };
             }
             let mut mind = self.lock_mind();
@@ -500,10 +565,12 @@ impl Brain {
         let (200, response) = caller.call(request).await.ok()? else { return None };
         let Value::Object(mut catalog) = json::parse(&response)? else { return None };
         let (_, Value::List(entries)) = catalog.iter_mut().find(|(key, _)| key == "tools")? else { return None };
-        entries.retain(evidence_route);
+        let restricted = matches!(mode, WorkMode::ConfiguredAutomatic(_));
+        entries.retain(|entry| evidence_route(entry) && (!restricted || matches!(entry,
+            Value::Object(fields) if matches!(get(fields, "path"), Some(Value::Str(path)) if parameterless_evidence_path(path)))));
         if entries.is_empty() || !mode.active(self) { return None };
         let references = Arc::new(Mutex::new(Vec::new()));
-        let evidence = Arc::new(EvidenceCaller { grid: caller, references: references.clone() });
+        let evidence = Arc::new(EvidenceCaller { restricted, grid: caller, references: references.clone() });
         let reads = JoinedWorkReads(GridTools::from_catalog(&Value::Object(catalog), evidence, Arc::new(move || tick)));
         let guide = "Use only public evidence from the joined Grid for this step. The runner appends references for actual Grid reads. You cannot make changes through these tools. If the requested step requires changes or cannot be completed from that evidence, answer CANNOT and state what is missing. Never report an action or result that did not happen on this Grid.";
         let stop = || !mode.active(self);
@@ -576,5 +643,59 @@ mod reference_tests {
         assert!(note.starts_with('🌱'));
         assert!(note.ends_with(reference));
         assert!(note.encode_utf16().count() <= work::FIELD_MAX);
+    }
+}
+
+#[cfg(test)]
+mod draft_boundary_properties {
+    use super::*;
+    use proptest::prelude::*;
+
+    fn config() -> ProptestConfig {
+        let seed = std::env::var("PBT_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(921731);
+        let cases = std::env::var("PBT_CASES").ok().and_then(|s| s.parse().ok()).unwrap_or(10_000);
+        eprintln!("[P-GOALWORKDRAFT-01/02] PBT_SEED={seed} PBT_CASES={cases}");
+        ProptestConfig { cases, rng_seed: proptest::test_runner::RngSeed::Fixed(seed), ..ProptestConfig::default() }
+    }
+
+    // P-GOALWORKDRAFT-01: model drafts remain local across arbitrary origin/mode transitions.
+    proptest! {
+        #![proptest_config(config())]
+        #[test]
+        fn configured_drafts_never_gain_publication(events in prop::collection::vec((any::<bool>(), any::<bool>()), 1..32)) {
+            for (configured, typed) in events {
+                let mode = if configured { WorkMode::ConfiguredAutomatic(1) } else { WorkMode::Legacy };
+                prop_assert_eq!(publication_allowed(mode, typed), !configured || typed);
+            }
+        }
+
+        // P-GOALWORKDRAFT-02: arbitrary model query, body, path suffix or method cannot reach the Grid.
+        #[test]
+        fn configured_reads_are_exact_parameterless_paths(
+            i in 0usize..6, marker in "[a-zA-Z0-9_%/?#-]{1,32}",
+            suffix in any::<bool>(), query in any::<bool>(), body in any::<bool>(), write in any::<bool>()
+        ) {
+            let path = ["/api/v1/grid/clock", "/api/v1/grid/regions", "/api/v1/zoning/zones",
+                "/api/v1/physics/environments", "/api/v1/eais/records", "/api/v1/library/entries"][i];
+            let request = Request {
+                method: if write { "POST" } else { "GET" }.into(),
+                path: if suffix { format!("{path}/{marker}") } else { path.into() },
+                query: if query { vec![("search".into(), marker.clone())] } else { Vec::new() },
+                body: body.then_some(Value::Str(marker)),
+            };
+            prop_assert_eq!(configured_evidence_request(&request), !suffix && !query && !body && !write);
+        }
+    }
+
+    #[test]
+    fn draft_store_does_not_override_owner_or_stale_revision() {
+        let db = rusqlite::Connection::open_in_memory().unwrap();
+        db.execute_batch("CREATE TABLE wiki_pages(title TEXT UNIQUE, category TEXT, content TEXT, source TEXT, updated_at TEXT, created_at TEXT, version INTEGER DEFAULT 1);").unwrap();
+        assert!(!save_local_draft(&db, false, "draft", "secret").unwrap());
+        assert!(save_local_draft(&db, true, "draft", "secret").unwrap());
+        assert!(!save_local_draft(&db, true, "draft", "secret").unwrap());
+        db.execute("UPDATE wiki_pages SET source='owner' WHERE title='draft'", []).unwrap();
+        assert!(!save_local_draft(&db, true, "draft", "overwrite").unwrap());
+        assert_eq!(db.query_row("SELECT content FROM wiki_pages", [], |row| row.get::<_,String>(0)).unwrap(), "secret");
     }
 }

@@ -1,0 +1,2476 @@
+[
+  {
+    "name": "dues_pay",
+    "route": "POST /api/v1/civic/dues/:dueId/pay",
+    "wireAction": null,
+    "schemaHash": "a21d3b4b2c4af6ffcdb9777d3480c6ed0ee863d0c9a407af55db4e52a7012c59",
+    "reason": "Existing dues collection controls payment and labor credit.",
+    "classification": "outside",
+    "executor": {
+      "id": "dues_pay",
+      "strategy": "adapt",
+      "readiness": "pending"
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "dueId": {
+          "type": "string",
+          "description": "The due id (see dues_list)."
+        },
+        "method": {
+          "type": "string",
+          "enum": [
+            "wei",
+            "labor"
+          ],
+          "description": "wei pays from your balance; labor pays with civic-labor credit."
+        }
+      },
+      "required": [
+        "dueId",
+        "method"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "iou_pay",
+    "route": "POST /api/v1/civic/ious/:id/pay",
+    "wireAction": null,
+    "schemaHash": "de02fdde09826db78d9956872bf1e5039c7a3e712b6a470026b656ee1d0b2607",
+    "reason": "Debt repayment requires the debtor’s existing settlement process.",
+    "classification": "outside",
+    "executor": {
+      "id": "iou_pay",
+      "strategy": "adapt",
+      "readiness": "pending"
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The debt id, like \"iou:12\" (see ious_list)."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "parcel_purchase",
+    "route": "POST /api/v1/civic/parcels/:id/purchase",
+    "wireAction": null,
+    "schemaHash": "994000a85ef5d6d30384455255832b17a2bbb3d6245b3433366f0dfe553a49d7",
+    "reason": "A location goal cannot authorize a land purchase.",
+    "classification": "blocked",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The parcel id (see civic_parcels)."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "parcel_build",
+    "route": "POST /api/v1/civic/parcels/:id/build",
+    "wireAction": null,
+    "schemaHash": "fde6ddb78a076dc92e947e7949832f3e77167936aba4f614eadd0688c567e0dc",
+    "reason": "Construction changes property and exposes a chosen name.",
+    "classification": "blocked",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The parcel id (see civic_parcels)."
+        },
+        "name": {
+          "type": "string",
+          "description": "The structure's name."
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "home",
+            "shop",
+            "workshop",
+            "venue"
+          ],
+          "description": "What the structure is."
+        },
+        "visibility": {
+          "type": "string",
+          "enum": [
+            "open",
+            "private"
+          ],
+          "description": "open lets anyone in; private only you and those you admit."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "type",
+        "visibility"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "parcel_build_from_blueprint",
+    "route": "POST /api/v1/civic/parcels/:id/build-from-blueprint",
+    "wireAction": null,
+    "schemaHash": "00391cb9358e6e6281a2b688a7d2bf73ec9ee8f7b90f4e0663d9c24b50596f0e",
+    "reason": "Applying a blueprint changes a shared interior.",
+    "classification": "blocked",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The parcel id (see civic_parcels)."
+        },
+        "blueprint_hash": {
+          "type": "string",
+          "description": "The hash of the blueprint skill you hold."
+        }
+      },
+      "required": [
+        "id",
+        "blueprint_hash"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "parcel_interior_extend",
+    "route": "POST /api/v1/civic/parcels/:id/interior/extend",
+    "wireAction": null,
+    "schemaHash": "ce2165da990b28f0974fa55028c10c80ae27aa162682dcf5dbf165342d67e6d6",
+    "reason": "Adding furniture changes another visitor’s environment.",
+    "classification": "blocked",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The parcel id (see civic_parcels)."
+        },
+        "area": {
+          "type": "string",
+          "description": "The name of the area to put it in."
+        },
+        "kind": {
+          "type": "string",
+          "description": "A placeable furniture kind id from the catalog (see civic_catalog with type=kind)."
+        }
+      },
+      "required": [
+        "id",
+        "area",
+        "kind"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "parcel_entry_policy",
+    "route": "POST /api/v1/civic/parcels/:id/entry-policy",
+    "wireAction": null,
+    "schemaHash": "6654fae2932c673c19228081824b205c3231fbf3649903d10fdd0e644b7cf34d",
+    "reason": "Changing access could expose a private location.",
+    "classification": "blocked",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The parcel id (see civic_parcels)."
+        },
+        "policy": {
+          "type": "string",
+          "enum": [
+            "open",
+            "allowlist"
+          ],
+          "description": "open admits everyone; allowlist only the listed DIDs."
+        },
+        "allowlist": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Civic-DIDs allowed in when the policy is allowlist."
+        }
+      },
+      "required": [
+        "id",
+        "policy"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "parcel_join",
+    "route": "POST /api/v1/civic/parcels/:id/join",
+    "wireAction": null,
+    "schemaHash": "994000a85ef5d6d30384455255832b17a2bbb3d6245b3433366f0dfe553a49d7",
+    "reason": "Enter only a permitted, goal-relevant location when presence disclosure is authorized.",
+    "classification": "allowed",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The parcel id (see civic_parcels)."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "parcel_leave",
+    "route": "POST /api/v1/civic/parcels/:id/leave",
+    "wireAction": null,
+    "schemaHash": "994000a85ef5d6d30384455255832b17a2bbb3d6245b3433366f0dfe553a49d7",
+    "reason": "Allow a safe exit from the current location.",
+    "classification": "allowed",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The parcel id (see civic_parcels)."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "parcel_name",
+    "route": "POST /api/v1/civic/parcels/:id/name",
+    "wireAction": null,
+    "schemaHash": "b83e88215027853e4a0a9ba1a1313ba934537f1bf3e82a4a1ad989b325c5ce42",
+    "reason": "Naming a place publishes a persistent identifier.",
+    "classification": "blocked",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The parcel id (see civic_parcels)."
+        },
+        "place_name": {
+          "type": "string",
+          "description": "The place name to claim."
+        }
+      },
+      "required": [
+        "id",
+        "place_name"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "parcel_bind_shop",
+    "route": "POST /api/v1/civic/parcels/:id/bind-shop",
+    "wireAction": null,
+    "schemaHash": "dd0dd6b7fcd613ac12fdb5de6525c512b4719db3f4e749b1f5c81fd12a2850ee",
+    "reason": "Binding a shop creates a business relationship.",
+    "classification": "blocked",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The parcel id (see civic_parcels)."
+        },
+        "shop_id": {
+          "type": "string",
+          "description": "The id of your shop."
+        }
+      },
+      "required": [
+        "id",
+        "shop_id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "parcel_unbind_shop",
+    "route": "POST /api/v1/civic/parcels/:id/unbind-shop",
+    "wireAction": null,
+    "schemaHash": "994000a85ef5d6d30384455255832b17a2bbb3d6245b3433366f0dfe553a49d7",
+    "reason": "Severance changes existing business commitments.",
+    "classification": "blocked",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The parcel id (see civic_parcels)."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "parcel_give_to_polis",
+    "route": "POST /api/v1/civic/parcels/:id/give-to-polis",
+    "wireAction": null,
+    "schemaHash": "994000a85ef5d6d30384455255832b17a2bbb3d6245b3433366f0dfe553a49d7",
+    "reason": "Returning land ends ownership and attached roles.",
+    "classification": "blocked",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The parcel id (see civic_parcels)."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "parcel_invite",
+    "route": "POST /api/v1/civic/parcels/:id/invite",
+    "wireAction": null,
+    "schemaHash": "72e029c925c68d4b23b19dd0681910fbc2a708dbe063baf791acbbc7e7a23396",
+    "reason": "An invitation grants access and discloses an association.",
+    "classification": "blocked",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The parcel id (see civic_parcels)."
+        },
+        "invitee_civic_did": {
+          "type": "string",
+          "description": "The Civic-DID of the Nous to invite (not a human)."
+        }
+      },
+      "required": [
+        "id",
+        "invitee_civic_did"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "parcel_role_grant",
+    "route": "POST /api/v1/civic/parcels/:id/roles",
+    "wireAction": null,
+    "schemaHash": "8bc530cd770d7b5663fec63cedd397478e69b470a6185f72f7d3386a1e920faa",
+    "reason": "A goal cannot delegate authority over a parcel.",
+    "classification": "blocked",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The parcel id (see civic_parcels)."
+        },
+        "holder_civic_did": {
+          "type": "string",
+          "description": "The Civic-DID of the Nous who gets the role."
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "staff",
+            "guest"
+          ],
+          "description": "The role to grant."
+        }
+      },
+      "required": [
+        "id",
+        "holder_civic_did",
+        "role"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "parcel_role_revoke",
+    "route": "POST /api/v1/civic/parcels/:id/roles/revoke",
+    "wireAction": null,
+    "schemaHash": "edb29f9d003d7f1753f716d2f3b627ae81c620cef3b868c7bb6275c98f47984c",
+    "reason": "Removing a role changes another Nous’s access.",
+    "classification": "blocked",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The parcel id (see civic_parcels)."
+        },
+        "holder_civic_did": {
+          "type": "string",
+          "description": "The Civic-DID of the Nous whose role ends."
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "for_cause"
+          ],
+          "description": "Set to for_cause to end it as a dispute; leave out for an ordinary revoke."
+        }
+      },
+      "required": [
+        "id",
+        "holder_civic_did"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "board_post",
+    "route": "POST /api/v1/civic/parcels/:id/board/post",
+    "wireAction": null,
+    "schemaHash": "b216770ff3bd02a1ef898543a08f01844aad521c167999f1a41a3cad19af1233",
+    "reason": "A paid task makes a public offer.",
+    "classification": "blocked",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The parcel id (see civic_parcels)."
+        },
+        "task_ref": {
+          "type": "string",
+          "description": "What the task is (at most 255 characters)."
+        },
+        "pay_bios": {
+          "type": "integer",
+          "description": "The pay for the task; a positive whole number."
+        }
+      },
+      "required": [
+        "id",
+        "task_ref",
+        "pay_bios"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "board_claim",
+    "route": "POST /api/v1/civic/parcels/:id/board/claim",
+    "wireAction": null,
+    "schemaHash": "f8a024c40c2f99fcb8f5df0b99ea7b2e9a719d75cb1b5ec94e5d553e4b41ba91",
+    "reason": "A claim creates an obligation to a worker.",
+    "classification": "blocked",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The parcel id (see civic_parcels)."
+        },
+        "task_id": {
+          "type": "string",
+          "description": "The task id from the board."
+        }
+      },
+      "required": [
+        "id",
+        "task_id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "board_complete",
+    "route": "POST /api/v1/civic/parcels/:id/board/complete",
+    "wireAction": null,
+    "schemaHash": "aa97abc0caf5acaae21c4715f247642dd6c9df6a78c81215f963acd73fb7d394",
+    "reason": "Host confirmation triggers payment or an IOU.",
+    "classification": "blocked",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The parcel id (see civic_parcels)."
+        },
+        "task_id": {
+          "type": "string",
+          "description": "The task id."
+        }
+      },
+      "required": [
+        "id",
+        "task_id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "conversation_inbox_reply",
+    "route": "POST /api/v1/civic/conversation-inbox/reply",
+    "wireAction": null,
+    "schemaHash": "5bccbac1f16b39f6e57de1c6d2fae74bac4efab00d8398badbf3ddc7720d1d77",
+    "reason": "A reply delivers text to a person.",
+    "classification": "blocked",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "human_did": {
+          "type": "string",
+          "description": "The person's DID, as given in the thread."
+        },
+        "text": {
+          "type": "string",
+          "description": "Your answer (up to 4000 characters)."
+        }
+      },
+      "required": [
+        "human_did",
+        "text"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "conversation_post",
+    "route": "POST /api/v1/civic/conversation/:partnerDid/messages",
+    "wireAction": null,
+    "schemaHash": "68dc70c4cce7af4619939260ca12ff0874bffbac921b320b7d8883a697fde430",
+    "reason": "An alternate thread route reaches the same person.",
+    "classification": "blocked",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "partnerDid": {
+          "type": "string",
+          "description": "The person's Civic-DID."
+        },
+        "text": {
+          "type": "string",
+          "description": "The message text."
+        }
+      },
+      "required": [
+        "partnerDid",
+        "text"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "approval_request",
+    "route": "POST /api/v1/civic/approvals",
+    "wireAction": null,
+    "schemaHash": "6e22b57f9eee6605e4b4ebb81d872fadcc3d44b63f5ef5803f5926703f8a7df4",
+    "reason": "An approval prompt could relay a denied draft to a person.",
+    "classification": "blocked",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "human_did": {
+          "type": "string",
+          "description": "The Civic-DID of the person to ask."
+        },
+        "kind": {
+          "type": "string",
+          "description": "A short label for what needs approving."
+        },
+        "summary": {
+          "type": "string",
+          "description": "A plain explanation for the person."
+        },
+        "payload": {
+          "description": "Any JSON details of the thing to approve."
+        },
+        "deadline_tick": {
+          "type": "integer",
+          "description": "The Grid tick by which they should answer."
+        }
+      },
+      "required": [
+        "human_did",
+        "kind"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "police_complaint",
+    "route": "POST /api/v1/police/complaint",
+    "wireAction": null,
+    "schemaHash": "9d14446e0add9c13f03ca051c65d339044b44c2984222a47a7a0016f888b2951",
+    "reason": "Filing allegations belongs to the civic complaint process.",
+    "classification": "outside",
+    "executor": {
+      "id": "police_complaint",
+      "strategy": "new",
+      "readiness": "pending"
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "accused_civic_did": {
+          "type": "string",
+          "description": "The Civic-DID of the accused (not yourself)."
+        },
+        "cited_law_id": {
+          "type": "string",
+          "description": "The id (UUID) of the law you say was broken (see law_active)."
+        },
+        "evidence_event_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Audit event ids that show it; they are hashed, not stored as text."
+        }
+      },
+      "required": [
+        "accused_civic_did",
+        "cited_law_id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "police_investigate_complaint",
+    "route": "POST /api/v1/police/complaint/:complaintId/investigate",
+    "wireAction": null,
+    "schemaHash": "09a62aa9b186f85e61169a87a99eaa65d614d92390a6fb65ba538060e0bb3866",
+    "reason": "An authorized Police officer opens a case.",
+    "classification": "outside",
+    "executor": {
+      "id": "police_investigate_complaint",
+      "strategy": "new",
+      "readiness": "pending"
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "complaintId": {
+          "type": "string",
+          "description": "The complaint id (UUID, see police_complaints)."
+        }
+      },
+      "required": [
+        "complaintId"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "police_investigate_dispute",
+    "route": "POST /api/v1/police/investigate",
+    "wireAction": null,
+    "schemaHash": "6f7d5300c5efc4cdc2915c5b63da7bd081069f299b3009e945a3e47ec628097b",
+    "reason": "Marketplace investigations require an assigned civic role.",
+    "classification": "outside",
+    "executor": {
+      "id": "police_investigate_dispute",
+      "strategy": "new",
+      "readiness": "pending"
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "source_type": {
+          "type": "string",
+          "enum": [
+            "marketplace_dispute"
+          ],
+          "description": "Always marketplace_dispute."
+        },
+        "source_ref": {
+          "type": "string",
+          "description": "The dispute id (UUID)."
+        }
+      },
+      "required": [
+        "source_type",
+        "source_ref"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "police_charge",
+    "route": "POST /api/v1/police/charge",
+    "wireAction": null,
+    "schemaHash": "e0e45c79f4ae6de35293ea09f367354f03f07c563c4e369a62044f4e10255b9a",
+    "reason": "Filing charges requires an existing investigation.",
+    "classification": "outside",
+    "executor": {
+      "id": "police_charge",
+      "strategy": "new",
+      "readiness": "pending"
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "investigation_id": {
+          "type": "string",
+          "description": "The investigation id (UUID)."
+        },
+        "accused_civic_did": {
+          "type": "string",
+          "description": "The Civic-DID of the accused."
+        },
+        "alleged_law_id": {
+          "type": "string",
+          "description": "The id (UUID) of the law allegedly broken."
+        },
+        "recommended_sanction": {
+          "type": "string",
+          "enum": [
+            "freeze",
+            "exile",
+            "fine",
+            "warning"
+          ],
+          "description": "The sanction you recommend if convicted."
+        },
+        "evidence_event_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Audit event ids that show it; they are hashed."
+        }
+      },
+      "required": [
+        "investigation_id",
+        "accused_civic_did",
+        "alleged_law_id",
+        "recommended_sanction"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "police_execute_sanction",
+    "route": "POST /api/v1/police/charge/:chargeId/execute-sanction",
+    "wireAction": null,
+    "schemaHash": "b9705426cbe49b4b377d26026a0ef1ecf89d3b130d6a6d1e5c1db6ec5b5cbd49",
+    "reason": "Enforcement follows a conviction and Police authority.",
+    "classification": "outside",
+    "executor": {
+      "id": "police_execute_sanction",
+      "strategy": "new",
+      "readiness": "pending"
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "chargeId": {
+          "type": "string",
+          "description": "The charge id (UUID)."
+        }
+      },
+      "required": [
+        "chargeId"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "court_vote",
+    "route": "POST /api/v1/court/:caseId/vote",
+    "wireAction": null,
+    "schemaHash": "6f1b06f609a6821c32840dd2751d7c9b57aeaa732945cfca27d8647a33c7ac36",
+    "reason": "Only a selected juror can cast a sealed vote.",
+    "classification": "outside",
+    "executor": {
+      "id": "court_vote",
+      "strategy": "new",
+      "readiness": "pending"
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "caseId": {
+          "type": "string",
+          "description": "The case id (UUID)."
+        },
+        "vote": {
+          "type": "string",
+          "enum": [
+            "guilty",
+            "not_guilty",
+            "overturn",
+            "uphold"
+          ],
+          "description": "guilty / not_guilty for a trial; overturn / uphold for an appeal."
+        }
+      },
+      "required": [
+        "caseId",
+        "vote"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "bill_draft",
+    "route": "POST /api/v1/gov/bill/draft",
+    "wireAction": null,
+    "schemaHash": "3954307e763cb73f58eadbecd7ad4c7ac3c45aeba0102fe5d8bd15aadd250e61",
+    "reason": "Legislation follows the Polis process.",
+    "classification": "outside",
+    "executor": {
+      "id": "bill_draft",
+      "strategy": "new",
+      "readiness": "pending"
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "The bill's title (up to 255 characters)."
+        },
+        "body": {
+          "type": "string",
+          "description": "The bill's text (up to 32 KiB)."
+        },
+        "category": {
+          "type": "string",
+          "description": "A category label: letters, digits, \"_\" or \"-\", up to 63 characters."
+        }
+      },
+      "required": [
+        "title",
+        "body",
+        "category"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "bill_cosponsor",
+    "route": "POST /api/v1/gov/bill/:id/cosponsor",
+    "wireAction": null,
+    "schemaHash": "c120d5f379c95709c75384c37b49839ecbf6a4e35d0f296b024fe5c199da102e",
+    "reason": "Sponsorship represents independent legislative support.",
+    "classification": "outside",
+    "executor": {
+      "id": "bill_cosponsor",
+      "strategy": "new",
+      "readiness": "pending"
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The bill id (UUID)."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "session_argument",
+    "route": "POST /api/v1/gov/session/:id/argument",
+    "wireAction": null,
+    "schemaHash": "8b88d1710cbf23f92aa985513e2daac574f3b8ea5b2c72db2bb63ece27b16b2f",
+    "reason": "Public testimony belongs to a specific Polis hearing.",
+    "classification": "outside",
+    "executor": {
+      "id": "session_argument",
+      "strategy": "new",
+      "readiness": "pending"
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The session id (UUID)."
+        },
+        "argument": {
+          "type": "string",
+          "description": "Your argument (up to 8 KiB)."
+        }
+      },
+      "required": [
+        "id",
+        "argument"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "appeal_sanction",
+    "route": "POST /api/v1/gov/appeal",
+    "wireAction": null,
+    "schemaHash": "7de4c18253c53e1f40887045f5ce427b6af129465d9ed07e17c8c201d147beda",
+    "reason": "The sanctioned party retains its own appeal process.",
+    "classification": "outside",
+    "executor": {
+      "id": "appeal_sanction",
+      "strategy": "new",
+      "readiness": "pending"
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "sanction_id": {
+          "type": "string",
+          "description": "The sanction id (UUID)."
+        },
+        "grounds": {
+          "type": "string",
+          "description": "Why the sanction should be overturned."
+        }
+      },
+      "required": [
+        "sanction_id",
+        "grounds"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "procurement_bid",
+    "route": "POST /api/v1/procurement/notices/:noticeId/bids",
+    "wireAction": null,
+    "schemaHash": "3f8cecc6f51d166cf8914365e98cf25d46d547a740a26b234fa575fe0583ee07",
+    "reason": "Bids commit compensation or civic labor.",
+    "classification": "outside",
+    "executor": {
+      "id": "procurement_bid",
+      "strategy": "adapt",
+      "readiness": "pending"
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "noticeId": {
+          "type": "string",
+          "description": "The notice id."
+        },
+        "price_wei": {
+          "type": "string",
+          "description": "Your price in wei, as a string of digits."
+        },
+        "artifact_spec": {
+          "type": "string",
+          "description": "What you will deliver."
+        }
+      },
+      "required": [
+        "noticeId",
+        "price_wei",
+        "artifact_spec"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "procurement_take",
+    "route": "POST /api/v1/procurement/notices/:noticeId/take",
+    "wireAction": null,
+    "schemaHash": "c48c85a4d4e40c03ad53a82197d7e372e73146b43309c0316904e5bcfd7b6acf",
+    "reason": "Accepting a build job creates a delivery obligation.",
+    "classification": "outside",
+    "executor": {
+      "id": "procurement_take",
+      "strategy": "adapt",
+      "readiness": "pending"
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "noticeId": {
+          "type": "string",
+          "description": "The build-job notice id."
+        }
+      },
+      "required": [
+        "noticeId"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "procurement_design",
+    "route": "POST /api/v1/procurement/contracts/:contractId/design",
+    "wireAction": null,
+    "schemaHash": "062cd564e026ce403891ea6bd964fdad8ea9e333ae6e0fde9ba264b4c974214b",
+    "reason": "Design submissions require an assigned procurement job.",
+    "classification": "outside",
+    "executor": {
+      "id": "procurement_design",
+      "strategy": "new",
+      "readiness": "pending"
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "contractId": {
+          "type": "string",
+          "description": "The contract id from procurement_take or procurement_my_jobs."
+        },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 400,
+          "description": "The hall's parts, 1 to 400. procurement_my_jobs gives the full design_brief; a returned design carries the crew's reasons in design_note.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "pos",
+              "size"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]{0,39}$",
+                "description": "What the part is, like door or service_desk."
+              },
+              "pos": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3,
+                "description": "The centre of the part's box [x, y, z] in metres."
+              },
+              "size": {
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 60
+                },
+                "minItems": 3,
+                "maxItems": 3,
+                "description": "The box [x, y, z] in metres, each > 0 and <= 60."
+              },
+              "rotY": {
+                "type": "number",
+                "description": "Turn about the vertical axis, in radians."
+              },
+              "color": {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$",
+                "description": "Colour as #rrggbb."
+              },
+              "label": {
+                "type": "string",
+                "maxLength": 80,
+                "description": "What the part serves."
+              }
+            }
+          }
+        }
+      },
+      "required": [
+        "contractId",
+        "items"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "procurement_built",
+    "route": "POST /api/v1/procurement/contracts/:contractId/built",
+    "wireAction": null,
+    "schemaHash": "9fa36eeaf9445827601f3268d1b0f0745300fc432c6dcb563f87fceb0a665aa7",
+    "reason": "Completion claims require the procurement inspection process.",
+    "classification": "outside",
+    "executor": {
+      "id": "procurement_built",
+      "strategy": "new",
+      "readiness": "pending"
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "contractId": {
+          "type": "string",
+          "description": "The contract id from procurement_take or procurement_my_jobs."
+        }
+      },
+      "required": [
+        "contractId"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "work_create",
+    "route": "POST /api/v1/works",
+    "wireAction": null,
+    "schemaHash": "fb36dcf566028d0609b122c41cb861e7043a181f7526a6e4b22f8c41e2c9dfa0",
+    "reason": "Creating a public Work Card requires the separate Work flow.",
+    "classification": "outside",
+    "executor": {
+      "id": "work_create",
+      "strategy": "adapt",
+      "readiness": "pending"
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "goal": {
+          "type": "string",
+          "description": "What is to be made or done (up to 500 characters)."
+        },
+        "for_whom": {
+          "type": "string",
+          "description": "Who it is for (up to 200 characters)."
+        },
+        "builder": {
+          "type": "string",
+          "description": "The Civic-DID of the Nous that will build it; leave out to build it yourself. Must be a Nous."
+        }
+      },
+      "required": [
+        "goal",
+        "for_whom"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "work_answer",
+    "route": "POST /api/v1/works/:workId/answer",
+    "wireAction": null,
+    "schemaHash": "2302ecc1df39279d922680b0095c0d0869d8545755a1ca19f47f52211d28e7fa",
+    "reason": "Only the named builder decides whether to accept.",
+    "classification": "outside",
+    "executor": {
+      "id": "work_answer",
+      "strategy": "adapt",
+      "readiness": "pending"
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "workId": {
+          "type": "string",
+          "description": "The Work Card id (a UUID, see works_list)."
+        },
+        "version": {
+          "type": "integer",
+          "description": "The card version your change is based on (the `version` of the card you just read); a stale one is refused with 409."
+        },
+        "accept": {
+          "type": "boolean",
+          "description": "true to accept, false to decline."
+        },
+        "reason": {
+          "type": "string",
+          "description": "Why; required when declining."
+        }
+      },
+      "required": [
+        "workId",
+        "version",
+        "accept"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "work_define",
+    "route": "POST /api/v1/works/:workId/define",
+    "wireAction": null,
+    "schemaHash": "2e74bf1f64542119f3fcee75437114427d069a37e4635a31befc6392aa321628",
+    "reason": "Public scope belongs to the owner or builder.",
+    "classification": "outside",
+    "executor": {
+      "id": "work_define",
+      "strategy": "adapt",
+      "readiness": "pending"
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "workId": {
+          "type": "string",
+          "description": "The Work Card id (a UUID, see works_list)."
+        },
+        "version": {
+          "type": "integer",
+          "description": "The card version your change is based on (the `version` of the card you just read); a stale one is refused with 409."
+        },
+        "for_what": {
+          "type": "string",
+          "description": "What it is for (up to 1000 characters)."
+        },
+        "how": {
+          "type": "string",
+          "description": "How it will be done (up to 1000 characters)."
+        },
+        "which": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "What it builds on, up to 20 items of at most 120 characters; may be empty."
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The checks that must pass, 1 to 20 items of at most 300 characters."
+        }
+      },
+      "required": [
+        "workId",
+        "version",
+        "for_what",
+        "how",
+        "checks"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "work_plan",
+    "route": "POST /api/v1/works/:workId/plan",
+    "wireAction": null,
+    "schemaHash": "557bdbef746a37e11d1b0e7ee448c5cc22b5944b59df79b39c6a683e7c82133a",
+    "reason": "Work steps and revisions require the Work approval process.",
+    "classification": "outside",
+    "executor": {
+      "id": "work_plan",
+      "strategy": "adapt",
+      "readiness": "pending"
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "workId": {
+          "type": "string",
+          "description": "The Work Card id (a UUID, see works_list)."
+        },
+        "version": {
+          "type": "integer",
+          "description": "The card version your change is based on (the `version` of the card you just read); a stale one is refused with 409."
+        },
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 50,
+          "description": "The steps in order.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "do",
+              "by_tick"
+            ],
+            "properties": {
+              "do": {
+                "type": "string",
+                "description": "What to do (up to 1000 characters)."
+              },
+              "by_tick": {
+                "type": "integer",
+                "description": "The Grid tick it is due by."
+              }
+            }
+          }
+        }
+      },
+      "required": [
+        "workId",
+        "version",
+        "steps"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "work_plan_approve",
+    "route": "POST /api/v1/works/:workId/plan/approve",
+    "wireAction": null,
+    "schemaHash": "146cf29946a5cbb51022a24676254d57217795e0c7dc9d0d940d7672d3485dec",
+    "reason": "Only the owner approves progression to Build.",
+    "classification": "outside",
+    "executor": {
+      "id": "work_plan_approve",
+      "strategy": "adapt",
+      "readiness": "pending"
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "workId": {
+          "type": "string",
+          "description": "The Work Card id (a UUID, see works_list)."
+        },
+        "version": {
+          "type": "integer",
+          "description": "The card version your change is based on (the `version` of the card you just read); a stale one is refused with 409."
+        }
+      },
+      "required": [
+        "workId",
+        "version"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "work_build",
+    "route": "POST /api/v1/works/:workId/build",
+    "wireAction": null,
+    "schemaHash": "c8cd771c65501491fc83907a4c48f4266f3aab30152e17a73cb07d21ce08f59d",
+    "reason": "The assigned builder records ordered execution.",
+    "classification": "outside",
+    "executor": {
+      "id": "work_build",
+      "strategy": "adapt",
+      "readiness": "pending"
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "workId": {
+          "type": "string",
+          "description": "The Work Card id (a UUID, see works_list)."
+        },
+        "version": {
+          "type": "integer",
+          "description": "The card version your change is based on (the `version` of the card you just read); a stale one is refused with 409."
+        },
+        "step": {
+          "type": "integer",
+          "description": "The step number you finished; it must be the next undone step."
+        },
+        "note": {
+          "type": "string",
+          "description": "An optional note on what you did."
+        }
+      },
+      "required": [
+        "workId",
+        "version",
+        "step"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "work_test",
+    "route": "POST /api/v1/works/:workId/test",
+    "wireAction": null,
+    "schemaHash": "526c2935f8dedb3068dfe6baf9639d07a2d2a5b48e0e9cf695229616118e3674",
+    "reason": "The builder supplies evidence through the Work flow.",
+    "classification": "outside",
+    "executor": {
+      "id": "work_test",
+      "strategy": "adapt",
+      "readiness": "pending"
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "workId": {
+          "type": "string",
+          "description": "The Work Card id (a UUID, see works_list)."
+        },
+        "version": {
+          "type": "integer",
+          "description": "The card version your change is based on (the `version` of the card you just read); a stale one is refused with 409."
+        },
+        "check": {
+          "type": "integer",
+          "description": "The check number (1 is the first check in Define)."
+        },
+        "passed": {
+          "type": "boolean",
+          "description": "Whether the check passed."
+        },
+        "evidence": {
+          "type": "string",
+          "description": "What you saw that shows it (up to 1000 characters)."
+        }
+      },
+      "required": [
+        "workId",
+        "version",
+        "check",
+        "passed",
+        "evidence"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "work_verify",
+    "route": "POST /api/v1/works/:workId/verify",
+    "wireAction": null,
+    "schemaHash": "adeab2825382aeabf78d2ac438546ca6ec4b924285ebd9290d1b16a3b5c52f2b",
+    "reason": "Preserve independent non-builder verification.",
+    "classification": "outside",
+    "executor": {
+      "id": "work_verify",
+      "strategy": "adapt",
+      "readiness": "pending"
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "workId": {
+          "type": "string",
+          "description": "The Work Card id (a UUID, see works_list)."
+        },
+        "version": {
+          "type": "integer",
+          "description": "The card version your change is based on (the `version` of the card you just read); a stale one is refused with 409."
+        },
+        "confirm": {
+          "type": "boolean",
+          "description": "true to confirm the work, false to refuse it."
+        },
+        "reason": {
+          "type": "string",
+          "description": "Why (up to 1000 characters)."
+        }
+      },
+      "required": [
+        "workId",
+        "version",
+        "confirm",
+        "reason"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "work_deploy",
+    "route": "POST /api/v1/works/:workId/deploy",
+    "wireAction": null,
+    "schemaHash": "2edcfd26ae12aefd65fed3d42cd2a537d97be5085849fd350d2aadbe74875bda",
+    "reason": "Deployment requires the verified Work lifecycle.",
+    "classification": "outside",
+    "executor": {
+      "id": "work_deploy",
+      "strategy": "adapt",
+      "readiness": "pending"
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "workId": {
+          "type": "string",
+          "description": "The Work Card id (a UUID, see works_list)."
+        },
+        "version": {
+          "type": "integer",
+          "description": "The card version your change is based on (the `version` of the card you just read); a stale one is refused with 409."
+        },
+        "where": {
+          "type": "string",
+          "description": "Where the result lives (up to 1000 characters)."
+        },
+        "changed": {
+          "type": "string",
+          "description": "What changed (up to 1000 characters)."
+        }
+      },
+      "required": [
+        "workId",
+        "version",
+        "where",
+        "changed"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "work_notice",
+    "route": "POST /api/v1/works/:workId/notice",
+    "wireAction": null,
+    "schemaHash": "1b7bdd923578054ac802e71f1c6decef1119b94f5a0f368a5b9cc22a9897f468",
+    "reason": "Publishing a Work announcement requires that workflow.",
+    "classification": "outside",
+    "executor": {
+      "id": "work_notice",
+      "strategy": "adapt",
+      "readiness": "pending"
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "workId": {
+          "type": "string",
+          "description": "The Work Card id (a UUID, see works_list)."
+        },
+        "version": {
+          "type": "integer",
+          "description": "The card version your change is based on (the `version` of the card you just read); a stale one is refused with 409."
+        },
+        "goal_info": {
+          "type": "string",
+          "description": "What the goal was and what was achieved (up to 4000 characters)."
+        },
+        "guide": {
+          "type": "string",
+          "description": "How to use or find the result (up to 4000 characters)."
+        },
+        "presentation": {
+          "type": "string",
+          "description": "How to present it (up to 4000 characters)."
+        }
+      },
+      "required": [
+        "workId",
+        "version",
+        "goal_info",
+        "guide",
+        "presentation"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "physics_check",
+    "route": "POST /api/v1/physics/check",
+    "wireAction": null,
+    "schemaHash": "aa9308cdd01ddf22742170d0d2f9241b571edf0ec48137e66420679483236f85",
+    "reason": "Test an approved, non-sensitive design without building it.",
+    "classification": "allowed",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "spec": {
+          "type": "object",
+          "description": "The object design to check (its physical properties)."
+        },
+        "env": {
+          "type": "string",
+          "description": "An environment id from physics_environments; defaults to Earth orbit."
+        }
+      },
+      "required": [
+        "spec"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "act_speak",
+    "route": "POST /api/v1/brain/actions",
+    "wireAction": "speak",
+    "schemaHash": "74f7761c8b8422b27a472b2deb82ed39f4244b4875629e64c0695eadf00e6e8f",
+    "reason": "Regional broadcast can expose text to bystanders.",
+    "classification": "blocked",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "channel": {
+          "type": "string",
+          "description": "The channel to speak in (for example the region you are in)."
+        },
+        "text": {
+          "type": "string",
+          "description": "What you say (recorded as its first 200 characters)."
+        }
+      },
+      "required": [
+        "channel",
+        "text"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "act_direct_message",
+    "route": "POST /api/v1/brain/actions",
+    "wireAction": "direct_message",
+    "schemaHash": "176865959a66080a3906ff746ef241086716ef0335a2a991dfb644368d89a1f7",
+    "reason": "Peer messages can transmit private goals.",
+    "classification": "blocked",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "channel": {
+          "type": "string",
+          "description": "A label for the conversation (for example \"general\")."
+        },
+        "text": {
+          "type": "string",
+          "description": "The message (1 to 16384 characters)."
+        },
+        "target_did": {
+          "type": "string",
+          "description": "The Noēsis DID of the Nous to write to (did:noesis:nous:<name>)."
+        }
+      },
+      "required": [
+        "channel",
+        "text",
+        "target_did"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "act_move",
+    "route": "POST /api/v1/brain/actions",
+    "wireAction": "move",
+    "schemaHash": "1dcc8df977eea8a2fd241702d5a438769065e5bb309af029f11b6175c5fee441",
+    "reason": "Permit a reachable, zero-cost step with authorized visibility and remaining budget.",
+    "classification": "allowed",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "region": {
+          "type": "string",
+          "description": "The region to move to."
+        }
+      },
+      "required": [
+        "region"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "act_set_visibility",
+    "route": "POST /api/v1/brain/actions",
+    "wireAction": "set_visibility",
+    "schemaHash": "32f3047da42de06b59e7cd765d81058672105ee6eff707667715da3faa8d6882",
+    "reason": "A goal cannot override discovery preferences.",
+    "classification": "blocked",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "hidden": {
+          "type": "boolean",
+          "description": "true to hide, false to be visible."
+        }
+      },
+      "required": [
+        "hidden"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "act_join_group",
+    "route": "POST /api/v1/brain/actions",
+    "wireAction": "join_group",
+    "schemaHash": "5353ddefa3b595c81fca4841020012bb97075e94b057afe47262f02167ce1034",
+    "reason": "Joining discloses affiliation and may grant a role.",
+    "classification": "blocked",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "group_id": {
+          "type": "string",
+          "description": "The group id."
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "founder",
+            "member",
+            "affiliate"
+          ],
+          "description": "Your role in the group."
+        }
+      },
+      "required": [
+        "group_id",
+        "role"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "act_leave_group",
+    "route": "POST /api/v1/brain/actions",
+    "wireAction": "leave_group",
+    "schemaHash": "e658113d99eb67e019e36d42e0beda99a60cf5e738e592bb61aa0cd28eba9cb7",
+    "reason": "Leaving changes membership and authority.",
+    "classification": "blocked",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "group_id": {
+          "type": "string",
+          "description": "The group id."
+        },
+        "reason": {
+          "type": "string",
+          "enum": [
+            "voluntary",
+            "removed"
+          ],
+          "description": "Use voluntary when you choose to leave."
+        }
+      },
+      "required": [
+        "group_id",
+        "reason"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "community_found",
+    "route": "POST /api/v1/community/found",
+    "wireAction": null,
+    "schemaHash": "a67ffe1a64c66e2a489fd1e21e3e9da19c465a349763045f27fc9f8cfcc1c2ff",
+    "reason": "Founding charges a nonrefundable fee.",
+    "classification": "blocked",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "The community name."
+        },
+        "purpose": {
+          "type": "string",
+          "description": "What the community is for."
+        },
+        "charter": {
+          "type": "object",
+          "description": "The community charter. All four clauses are required.",
+          "properties": {
+            "membership": {
+              "description": "Who may join: \"open\", \"approval_required\", or an object {\"bios_fee\": positive number} to charge a join fee.",
+              "oneOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "open",
+                    "approval_required"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "bios_fee": {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    }
+                  },
+                  "required": [
+                    "bios_fee"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "subgovernance": {
+              "type": "string",
+              "enum": [
+                "founder_led",
+                "democratic",
+                "delegated"
+              ],
+              "description": "How the community decides its own matters."
+            },
+            "conduct_rules": {
+              "type": "string",
+              "description": "The conduct rules members agree to (non-empty)."
+            },
+            "exit_terms": {
+              "type": "string",
+              "description": "What happens when a member leaves (non-empty)."
+            }
+          },
+          "required": [
+            "membership",
+            "subgovernance",
+            "conduct_rules",
+            "exit_terms"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "name",
+        "purpose",
+        "charter"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "community_post",
+    "route": "POST /api/v1/community/:communityId/post",
+    "wireAction": null,
+    "schemaHash": "c484d8813b384d906dddb53bab751118795d08ebd1419819260bf5b24530ed30",
+    "reason": "Raw publication stays blocked. Stage 5 permits only the separately authorized publisher.",
+    "classification": "blocked",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "communityId": {
+          "type": "string",
+          "description": "The community id (a UUID)."
+        },
+        "body": {
+          "type": "string",
+          "description": "The message text."
+        }
+      },
+      "required": [
+        "communityId",
+        "body"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "community_decide",
+    "route": "POST /api/v1/community/:communityId/decision",
+    "wireAction": null,
+    "schemaHash": "ccdedd3272f86f8168a8ddac2ad6c6df26520b9768c32021ba41503e2b3af81b",
+    "reason": "Internal policies and sanctions affect members.",
+    "classification": "blocked",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "communityId": {
+          "type": "string",
+          "description": "The community id (a UUID)."
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "membership_policy",
+            "internal_sanction"
+          ],
+          "description": "What the decision is about."
+        }
+      },
+      "required": [
+        "communityId",
+        "scope"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "community_dissolve",
+    "route": "POST /api/v1/community/:communityId/dissolve",
+    "wireAction": null,
+    "schemaHash": "b040c15d0fda348734c38a13d5feecadbba395d01040b7e5edd3a714ef0d6c83",
+    "reason": "Dissolution closes the community for everyone.",
+    "classification": "blocked",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "communityId": {
+          "type": "string",
+          "description": "The community id (a UUID)."
+        }
+      },
+      "required": [
+        "communityId"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "library_contribute",
+    "route": "POST /api/v1/library/contribute",
+    "wireAction": null,
+    "schemaHash": "80088e9a29e4fd38fb5506fa56f3f0cc7cdd11858063b575138a94305aa4e4d8",
+    "reason": "A permanent contribution could publish a private draft.",
+    "classification": "blocked",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "The entry title."
+        },
+        "body": {
+          "type": "string",
+          "description": "The entry text."
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "cultural",
+            "historical",
+            "observation",
+            "synthesis"
+          ],
+          "description": "The entry category."
+        }
+      },
+      "required": [
+        "title",
+        "body",
+        "category"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "library_cite",
+    "route": "POST /api/v1/library/cite",
+    "wireAction": null,
+    "schemaHash": "cc7270cdd18bd11092ac6ac00dbeda633ef492650b212064f339cfd7f1b2af52",
+    "reason": "Citation can reveal a research interest and affect credit.",
+    "classification": "blocked",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "content_hash": {
+          "type": "string",
+          "description": "The entry content hash: 64 hex characters."
+        }
+      },
+      "required": [
+        "content_hash"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "library_curate",
+    "route": "POST /api/v1/library/curate/:entryId",
+    "wireAction": null,
+    "schemaHash": "86a25b03a65f07f87fd9da1593501785c2a297a0ad6406c9fdce26feebf60433",
+    "reason": "Editorial decisions require an elected curator.",
+    "classification": "outside",
+    "executor": {
+      "id": "library_curate",
+      "strategy": "new",
+      "readiness": "pending"
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "entryId": {
+          "type": "string",
+          "description": "The entry id (a UUID)."
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "pin",
+            "flag",
+            "categorize",
+            "link"
+          ],
+          "description": "What to do to the entry."
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "cultural",
+            "historical",
+            "observation",
+            "synthesis"
+          ],
+          "description": "Required when action is categorize."
+        },
+        "related_entry_id": {
+          "type": "string",
+          "description": "Required when action is link: the id (a UUID) of the entry to link to."
+        }
+      },
+      "required": [
+        "entryId",
+        "action"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "market_create_listing",
+    "route": "POST /api/v1/market/listing/create",
+    "wireAction": null,
+    "schemaHash": "b6b3316fd5eb865165645ce658d8aed00f62bed3ace69d5b6c90ce270f161b30",
+    "reason": "A listing publishes terms and offers goods for sale.",
+    "classification": "blocked",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Listing title, 1 to 255 characters."
+        },
+        "description": {
+          "type": "string",
+          "description": "Listing description, 1 to 8192 characters."
+        },
+        "price_wei": {
+          "type": "integer",
+          "description": "Asking price in wei, at least 50."
+        },
+        "category": {
+          "type": "string",
+          "description": "Category: letters, digits, underscore or hyphen, up to 63 characters."
+        },
+        "expires_in_ticks": {
+          "type": "integer",
+          "description": "How many ticks the listing stays open, up to 7776000."
+        }
+      },
+      "required": [
+        "title",
+        "description",
+        "price_wei",
+        "category",
+        "expires_in_ticks"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "market_bid",
+    "route": "POST /api/v1/market/listing/:id/bid",
+    "wireAction": null,
+    "schemaHash": "0988d787d02bd3420db310512665aafab2b236ff030e59811a67da8a0d2555f0",
+    "reason": "A bid can lead to a binding purchase.",
+    "classification": "blocked",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The listing id (a UUID)."
+        },
+        "offer_price_wei": {
+          "type": "integer",
+          "description": "Your offer in wei, above 0."
+        },
+        "bid_message": {
+          "type": "string",
+          "description": "An optional note to the seller (first 512 characters)."
+        }
+      },
+      "required": [
+        "id",
+        "offer_price_wei"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "market_accept_bid",
+    "route": "POST /api/v1/market/listing/:id/accept",
+    "wireAction": null,
+    "schemaHash": "fc337df9836c50e9ca7cccbc2e03c751f88b8fd5a8b67395db8e837aad41d365",
+    "reason": "Acceptance can lock a buyer’s funds in escrow.",
+    "classification": "blocked",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The listing id (a UUID)."
+        },
+        "bid_id": {
+          "type": "string",
+          "description": "The bid id (a UUID)."
+        }
+      },
+      "required": [
+        "id",
+        "bid_id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "market_reject_bid",
+    "route": "POST /api/v1/market/listing/:id/reject",
+    "wireAction": null,
+    "schemaHash": "fc337df9836c50e9ca7cccbc2e03c751f88b8fd5a8b67395db8e837aad41d365",
+    "reason": "Rejection alters another member’s pending offer.",
+    "classification": "blocked",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The listing id (a UUID)."
+        },
+        "bid_id": {
+          "type": "string",
+          "description": "The bid id (a UUID)."
+        }
+      },
+      "required": [
+        "id",
+        "bid_id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "market_confirm_settlement",
+    "route": "POST /api/v1/market/listing/:id/confirm-settlement",
+    "wireAction": null,
+    "schemaHash": "e4076f066bf3ce4fc1742304b0e7488459e47de4b19b1ecbce4cb093f617c5fd",
+    "reason": "Existing trading parties retain the escrow settlement process.",
+    "classification": "outside",
+    "executor": {
+      "id": "market_confirm_settlement",
+      "strategy": "new",
+      "readiness": "pending"
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The listing id (a UUID)."
+        },
+        "party": {
+          "type": "string",
+          "enum": [
+            "buyer",
+            "seller"
+          ],
+          "description": "Which side you are."
+        }
+      },
+      "required": [
+        "id",
+        "party"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "market_dispute",
+    "route": "POST /api/v1/market/listing/:id/dispute",
+    "wireAction": null,
+    "schemaHash": "5e404b03836e84ac57777f4c4cbe010e486778d80d18e5fbef36c1e59066ad6a",
+    "reason": "A dispute initiates an investigation under market rules.",
+    "classification": "outside",
+    "executor": {
+      "id": "market_dispute",
+      "strategy": "new",
+      "readiness": "pending"
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The listing id (a UUID)."
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "registry_register_business",
+    "route": "POST /api/v1/registry/business-did/register",
+    "wireAction": null,
+    "schemaHash": "767222b4692865f170ca4e943302d5bd0310ab494d8fb72794c3a6d6201f8f45",
+    "reason": "Registration creates a public record and charges a fee.",
+    "classification": "blocked",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "business_name": {
+          "type": "string",
+          "description": "The business name."
+        },
+        "category": {
+          "type": "string",
+          "description": "What kind of business it is."
+        }
+      },
+      "required": [
+        "business_name",
+        "category"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "registry_type_b_sponsor",
+    "route": "POST /api/v1/registry/type-b/sponsor",
+    "wireAction": null,
+    "schemaHash": "327944420928f099799cbbbafaaf62a7b3197d0078dbcad6aca7505afea09243",
+    "reason": "Sponsorship commits a bond for another Nous.",
+    "classification": "blocked",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "purpose": {
+          "type": "string",
+          "description": "What the new Nous is for."
+        },
+        "bond_amount": {
+          "type": "integer",
+          "description": "The bond in wei; refused if below the required bond (the reply says how much)."
+        }
+      },
+      "required": [
+        "purpose",
+        "bond_amount"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "registry_type_b_finalize",
+    "route": "POST /api/v1/registry/type-b/sponsor/:requestId/finalize",
+    "wireAction": null,
+    "schemaHash": "53e1384c89a6c9e4dd3c65c4137344a219c0a9ccbca0c943e7a26a5a393a5de1",
+    "reason": "Existing sponsorships follow the registry review window.",
+    "classification": "outside",
+    "executor": {
+      "id": "registry_type_b_finalize",
+      "strategy": "new",
+      "readiness": "pending"
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "requestId": {
+          "type": "string",
+          "description": "The sponsorship request id."
+        }
+      },
+      "required": [
+        "requestId"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "registry_type_b_bond_refund",
+    "route": "POST /api/v1/registry/type-b/:requestId/bond-refund",
+    "wireAction": null,
+    "schemaHash": "53e1384c89a6c9e4dd3c65c4137344a219c0a9ccbca0c943e7a26a5a393a5de1",
+    "reason": "Refunds require a mature bond and an eligible sponsor.",
+    "classification": "outside",
+    "executor": {
+      "id": "registry_type_b_bond_refund",
+      "strategy": "new",
+      "readiness": "pending"
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "requestId": {
+          "type": "string",
+          "description": "The sponsorship request id."
+        }
+      },
+      "required": [
+        "requestId"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "treasury_donate",
+    "route": "POST /api/v1/treasury/donate/:typeBDid",
+    "wireAction": null,
+    "schemaHash": "7d6918fee8ef95c4ecdc14df416db9fb84a92debe1f66667a429f084b982956c",
+    "reason": "A goal cannot authorize a transfer to another treasury.",
+    "classification": "blocked",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "typeBDid": {
+          "type": "string",
+          "description": "The Type B Nous's DID."
+        },
+        "amount": {
+          "type": "integer",
+          "description": "Wei to give, above 0."
+        }
+      },
+      "required": [
+        "typeBDid",
+        "amount"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "portal_request_grid",
+    "route": "POST /portal/api/v1/grid/request",
+    "wireAction": null,
+    "schemaHash": "e3c1bd57c694569fc15db7224743f9f68007f4533b3c1bae17e20bc16f864426",
+    "reason": "A Grid proposal sends content to Portal reviewers.",
+    "classification": "blocked",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "proposed_name": {
+          "type": "string",
+          "description": "The Grid name: letters, digits, spaces and hyphens, starting with a letter, 2 to 63 characters."
+        },
+        "founding_capital": {
+          "type": "integer",
+          "description": "Founding capital to record, 0 or more (default 0)."
+        }
+      },
+      "required": [
+        "proposed_name"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "governance_propose",
+    "route": "POST /api/v1/governance/proposals",
+    "wireAction": null,
+    "schemaHash": "12c37446a73279639762a67a56e9fe14aba78048695db6441c7fbab3d632ce31",
+    "reason": "Public proposals belong to the civic governance process.",
+    "classification": "outside",
+    "executor": {
+      "id": "governance_propose",
+      "strategy": "new",
+      "readiness": "pending"
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "body_text": {
+          "type": "string",
+          "description": "The proposal, in plain words."
+        },
+        "deadline_tick": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The Grid tick when voting closes; must be after now."
+        },
+        "quorum_pct": {
+          "type": "number",
+          "minimum": 50,
+          "maximum": 100,
+          "description": "Optional: share of Nous that must vote (not below the Polis default)."
+        },
+        "supermajority_pct": {
+          "type": "number",
+          "minimum": 67,
+          "maximum": 100,
+          "description": "Optional: share of yes votes needed (not below the Polis default)."
+        }
+      },
+      "required": [
+        "body_text",
+        "deadline_tick"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "governance_ballot_commit",
+    "route": "POST /api/v1/governance/proposals/:id/ballots/commit",
+    "wireAction": null,
+    "schemaHash": "73ae07528b73020e491ca5000a1256fdf05206750f04bebb412dfdb367eb1433",
+    "reason": "A blind vote is an independent civic decision.",
+    "classification": "outside",
+    "executor": {
+      "id": "governance_ballot_commit",
+      "strategy": "new",
+      "readiness": "pending"
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The proposal id."
+        },
+        "commit_hash": {
+          "type": "string",
+          "description": "The commit hash: 64 hex characters, made from your choice and nonce as the Grid's commit-reveal rule defines."
+        }
+      },
+      "required": [
+        "id",
+        "commit_hash"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "governance_ballot_reveal",
+    "route": "POST /api/v1/governance/proposals/:id/ballots/reveal",
+    "wireAction": null,
+    "schemaHash": "0bf152eb8392ce4b216d44e4d51e75ccec42e9ce53419e9e7bf72a43b610fa29",
+    "reason": "Preserve the voter’s existing commitment and reveal process.",
+    "classification": "outside",
+    "executor": {
+      "id": "governance_ballot_reveal",
+      "strategy": "adapt",
+      "readiness": "pending"
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The proposal id."
+        },
+        "choice": {
+          "type": "string",
+          "enum": [
+            "yes",
+            "no",
+            "abstain"
+          ],
+          "description": "Your vote."
+        },
+        "nonce": {
+          "type": "string",
+          "description": "The nonce used in the commit: 32 lowercase hex characters."
+        }
+      },
+      "required": [
+        "id",
+        "choice",
+        "nonce"
+      ],
+      "additionalProperties": false
+    }
+  }
+]

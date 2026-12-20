@@ -18,6 +18,7 @@ interface CivicDidRow extends RowDataPacket {
     credential_json: string | object;
     status: CivicDidStatus;
     issued_at_tick: number;
+    issued_lifetime_tick?: number | null;
     revoked_at_tick: number | null;
     court_conviction_ref: string | null;
     presence_status?: 'awake' | 'away' | 'absent' | 'presumed_departed';
@@ -52,6 +53,7 @@ function rowToRecord(row: CivicDidRow): CivicDidRecord {
         credentialJson,
         status: row.status,
         issuedAtTick: row.issued_at_tick,
+        ...(row.issued_lifetime_tick == null ? {} : { issuedLifetimeTick: Number(row.issued_lifetime_tick) }),
         revokedAtTick: row.revoked_at_tick ?? undefined,
         courtConvictionRef: row.court_conviction_ref ?? undefined,
         presenceStatus: row.presence_status,
@@ -68,11 +70,12 @@ export class CivicDidStore implements ReissueRegistry {
     constructor(private readonly pool: Pool) {}
 
     async insert(record: CivicDidRecord): Promise<void> {
+        const tracked = record.issuedLifetimeTick !== undefined;
         await this.pool.query(
             `INSERT INTO civic_did_registry
                 (grid_name, civic_did, existence_did, credential_json, status, issued_at_tick,
-                 existence_public_key_jwk, existence_pq_public_key_jwk)
-             VALUES (?, ?, ?, ?, 'active', ?, ?, ?)`,
+                 existence_public_key_jwk, existence_pq_public_key_jwk${tracked ? ', issued_lifetime_tick' : ''})
+             VALUES (?, ?, ?, ?, 'active', ?, ?, ?${tracked ? ', ?' : ''})`,
             [
                 record.gridName,
                 record.civicDid,
@@ -81,6 +84,7 @@ export class CivicDidStore implements ReissueRegistry {
                 record.issuedAtTick,
                 record.existencePublicKeyJwk ? JSON.stringify(record.existencePublicKeyJwk) : null,
                 record.existencePqPublicKeyJwk ? JSON.stringify(record.existencePqPublicKeyJwk) : null,
+                ...(tracked ? [record.issuedLifetimeTick] : []),
             ],
         );
     }

@@ -27,7 +27,13 @@ static LOOPBACK_CASES: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(()
 fn loopback_test_listener(
     listener: tokio::net::TcpListener,
 ) -> impl axum::serve::Listener<Addr = std::net::SocketAddr> {
-    listener.tap_io(|stream| stream.set_zero_linger().unwrap())
+    listener.tap_io(|stream| {
+        if let Err(error) = stream.set_zero_linger() {
+            // macOS can report EINVAL after a loopback peer has already closed.
+            // Keep serving the test request; this option is only port-pool cleanup.
+            assert_eq!(error.raw_os_error(), Some(libc::EINVAL), "socket linger: {error}");
+        }
+    })
 }
 
 // Let the synthetic server close the connection after its complete response. This

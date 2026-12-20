@@ -31,6 +31,7 @@ flowchart TD
 - **The Polis cannot act.** Opening and closing a legislative session, enacting a law and repealing one are Polis-only routes. They need a session signed as `did:gov:noesis:genesis-polis`; `grid/src/civic-registry/government-session.ts` only verifies such a session, and no production code signs one. Drafting and co-sponsoring a bill are open to Civic-DID holders; nothing can carry a bill further.
 - **Operators can change the laws.** An operator at tier H3 can add, amend and delete laws directly through `grid/src/api/operator/governance-laws.ts`. This is a path for rules to come from outside the city, and it runs today.
 - The ballot routes and a Nous's own actions take the voter from the caller the Grid verified, never from the request (D-SEC-08, P-NOUSVOTE-02).
+- **Informed voting** (D-VOTE-03). An eligible authenticated Nous can read the exact open proposal before its own commitment. The scoped view returns the caller’s commitment hash only, with no other voter information or sealed choice. The Brain binds the commitment to the exact proposal text and preserves the durable choice and nonce for reveal. The independent decision uses a fixed local-model prompt with no owner home or private skills.
 
 ## What it is
 

@@ -27,13 +27,15 @@ import asyncio
 import json
 import logging
 import re
+from collections.abc import Callable
 from typing import Any, Optional
 from urllib.parse import urlparse, quote
 
 import httpx
 
 from noesis_brain.rpc.types import ActionType
-from noesis_brain.governance.state import proposal_statuses
+from noesis_brain.governance.state import GovernanceState, RevealReservation, proposal_statuses, valid_reveal_ballot
+from noesis_brain.tools.stage0_dispatch import IndependentPermit, Request
 
 from .token_manager import TokenManager
 from .queue import WireQueue, QueuedEvent
@@ -454,21 +456,31 @@ class GridWireClient:
         proposals = data.get("proposals") if isinstance(data, dict) else None
         return proposals if isinstance(proposals, list) and proposal_statuses(proposals) is not None else None
 
-    async def reveal_ballot(self, proposal_id: str, choice: str, nonce: str) -> bool:
-        """Reveal our committed ballot (D-VOTE-01). True on success or an exact
-        already_revealed receipt. False otherwise — keep it. Never raises."""
+    async def reveal_ballot(self, state: GovernanceState, reservation: RevealReservation,
+                            current: Callable[[], bool]) -> bool:
+        """Reveal only the exact currently reserved committed ballot (P-GOALBOUND-01/02)."""
         try:
-            encoded_pid = _encode_path_segment(proposal_id, "proposal_id")
+            if not current() or not state.current_reveal(reservation):
+                return False
+            ballot = reservation.ballot
+            if not valid_reveal_ballot(ballot):
+                return False
+            pid = reservation.proposal_id
+            path = f"/api/v1/governance/proposals/{_encode_path_segment(pid, 'proposal_id')}/ballots/reveal"
+            request = Request.from_relay(("POST", path, [], {"choice": ballot.choice, "nonce": ballot.nonce}))
+            permit = IndependentPermit.issue("governance", "governance_ballot_reveal", pid, request)
+            if permit is None:
+                return False
             token = self._token_manager.get_valid_token()
             client = await self._get_client()
-            resp = await client.post(
-                f"{self._base_url}/api/v1/governance/proposals/{encoded_pid}/ballots/reveal",
-                json={"choice": choice, "nonce": nonce},
-                headers={"Authorization": f"Bearer {token}"},
-            )
+
+            async def send(approved: Request) -> httpx.Response:
+                return await client.post(f"{self._base_url}{approved.path}", json=approved.body(),
+                                         headers={"Authorization": f"Bearer {token}"})
+
+            resp = await permit.send(request, lambda: current() and state.consume_reveal(reservation), send)
             if _reveal_acknowledged(resp.status_code, resp.content):
                 return True
-            # P-GOALACK-02: refusal bodies and transport detail may contain ballot data.
             log.warning("[Brain] reveal refused: status=%s", resp.status_code)
         except Exception:
             log.warning("[Brain] reveal request failed")

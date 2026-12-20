@@ -2,7 +2,7 @@
 //! Grid (`verification/PROPERTIES.md`; parity with Python is `grid_reveal_parity.rs`).
 //!
 //! - P-VOTE-05 only a held ballot is revealed, as it was saved, and only while its proposal is
-//!   listed `reveal`; it is kept until the Grid has it or a list that was read no longer holds its
+//!   listed `reveal`, with a valid nonce (P-GOALNONCE-01); it is kept until the Grid has it or a list that was read no longer holds its
 //!   proposal; it survives a Brain restart and a Grid restart; the file is its owner's alone.
 //!
 //! Same rules as verification/tla/Vote.tla and verification/lean/Verification/Vote.lean.
@@ -130,7 +130,12 @@ fn ops() -> impl Strategy<Value = Vec<Op>> {
 }
 
 fn held() -> impl Strategy<Value = BTreeMap<usize, (String, String)>> {
-    let ballot = (prop::sample::select(vec!["yes", "no", "abstain"]).prop_map(String::from), "[0-9a-fA-F\"\\\\ 별]{0,40}");
+    let nonce = prop_oneof![
+        3 => "[0-9a-f]{32}",
+        1 => Just(String::new()),
+        2 => "[0-9a-fA-F\"\\\\ 별]{0,40}",
+    ];
+    let ballot = (prop::sample::select(vec!["yes", "no", "abstain"]).prop_map(String::from), nonce);
     prop::collection::btree_map(0..IDS.len(), ballot, 0..=IDS.len())
 }
 
@@ -172,6 +177,7 @@ struct Seen {
     duplicate_ack: u32,
     other_conflict: u32,
     unsafe_ids: u32,
+    invalid_nonces: u32,
     gone: u32,
     unreadable: u32,
     not_due: u32,
@@ -192,8 +198,8 @@ fn p_vote_05_a_ballot_is_revealed_as_saved_and_kept_until_the_grid_has_it() {
     });
     let link = link(&url);
     let total = Mutex::new(Seen::default());
-    runner("P-VOTE-05")
-        .run(&(held(), ops()), |(start, ops)| {
+    let exercise =
+        |(start, ops): (BTreeMap<usize, (String, String)>, Vec<Op>)| {
             let tmp = tempfile::tempdir().unwrap();
             let dir = tmp.path();
             // the ballots the Nous committed, as the Python Brain wrote them
@@ -268,6 +274,9 @@ fn p_vote_05_a_ballot_is_revealed_as_saved_and_kept_until_the_grid_has_it() {
                                             Listed::Reveal if i >= SAFE_IDS => {
                                                 seen.unsafe_ids += 1;
                                             }
+                                            Listed::Reveal if nonce.len() != 32 || !nonce.bytes().all(|b| b"0123456789abcdef".contains(&b)) => {
+                                                seen.invalid_nonces += 1;
+                                            }
                                             Listed::Reveal => {
                                                 want_posts.push((raw_path(IDS[i]), json!({"choice": choice, "nonce": nonce})));
                                                 if answer[i].0 == 409 {
@@ -326,16 +335,25 @@ fn p_vote_05_a_ballot_is_revealed_as_saved_and_kept_until_the_grid_has_it() {
             n.duplicate_ack += seen.duplicate_ack;
             n.other_conflict += seen.other_conflict;
             n.unsafe_ids += seen.unsafe_ids;
+            n.invalid_nonces += seen.invalid_nonces;
             n.gone += seen.gone;
             n.unreadable += seen.unreadable;
             n.not_due += seen.not_due;
             n.grid_restarts += seen.grid_restarts;
             n.brain_restarts += seen.brain_restarts;
             Ok(())
-        })
-        .unwrap();
+        };
+    // CI seed 1797756948084673019 shrank to an empty saved nonce in a live reveal window.
+    // It must stay held without posting, even when the endpoint would acknowledge it.
+    exercise((BTreeMap::from([(0, ("yes".into(), String::new()))]), vec![Op::Tick {
+        by: 1,
+        listed: [Listed::Reveal, Listed::Absent, Listed::Absent, Listed::Absent],
+        answer: std::array::from_fn(|_| (200, "{}".into(), true)),
+        broken: None,
+    }])).unwrap();
+    runner("P-VOTE-05 / P-GOALNONCE-01").run(&(held(), ops()), exercise).unwrap();
     let n = total.lock().unwrap();
     eprintln!("{n:?}");
-    assert!(n.duplicate_ack > 0 && n.other_conflict > 0 && n.unsafe_ids > 0);
+    assert!(n.duplicate_ack > 0 && n.other_conflict > 0 && n.unsafe_ids > 0 && n.invalid_nonces > 0);
     assert!(n.revealed > 0 && n.refused > 0 && n.gone > 0 && n.unreadable > 0 && n.not_due > 0 && n.grid_restarts > 0 && n.brain_restarts > 0);
 }

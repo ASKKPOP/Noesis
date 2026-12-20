@@ -586,12 +586,13 @@ fn p_skillfile_02_04_nousmd_03_a_run_of_chats() {
 }
 
 /// The rule in the source (P-NOUSMD-03/04): private model calls compose through `with_home`. The single
-/// scoped loop composes once for private callers; the conversation cycle and configured public Work omit home.
+/// scoped loop composes once for private callers; conversation, configured public Work, and independent civic votes omit home.
 #[test]
 fn p_nousmd_03_04_every_call_site_composes_once() {
     let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let mut sites = 0;
     let mut scoped_sites = 0;
+    let mut ballot_sites = 0;
     for entry in std::fs::read_dir(&src).unwrap() {
         let path = entry.unwrap().path();
         if !path.is_file() {
@@ -607,6 +608,10 @@ fn p_nousmd_03_04_every_call_site_composes_once() {
             let composes = line.contains("with_home(");
             match name.as_str() {
                 "conversation.rs" => assert!(!composes, "{name}:{}: a reply to another person must not carry the home", i + 1),
+                "ballot_commit.rs" => {
+                    ballot_sites += 1;
+                    assert_eq!(line.trim(), "system_prompt: Some(BALLOT_SYSTEM.into()),");
+                }
                 "tool_loop.rs" if line.trim_start().starts_with("let options = Options { system_prompt: Some(system),") => {
                     scoped_sites += 1;
                     assert!(!composes, "the scoped loop already selected its system prompt");
@@ -625,6 +630,7 @@ fn p_nousmd_03_04_every_call_site_composes_once() {
         }
     }
     assert!(sites >= 9, "{sites} call sites");
+    assert_eq!(ballot_sites, 1, "only the fixed independent ballot prompt omits home");
     let tool_loop = std::fs::read_to_string(src.join("tool_loop.rs")).unwrap();
     assert_eq!(scoped_sites, 1, "the single shared loop must select the prompt exactly once");
     assert_eq!(tool_loop.matches("run_tools_scoped(").count(), 3); // definition and the two scoped entry points

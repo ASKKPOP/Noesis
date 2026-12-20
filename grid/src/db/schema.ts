@@ -2603,4 +2603,18 @@ export const MIGRATIONS: Migration[] = [
         `,
         down: 'DROP TABLE IF EXISTS civic_ip_rights',
     },
+    {
+        // Prospective refund history: null legacy markers deliberately do not establish coverage.
+        version: 120,
+        name: 'type_b_refund_history',
+        up: `
+            ALTER TABLE civic_did_registry ADD COLUMN issued_lifetime_tick BIGINT UNSIGNED NULL;
+            ALTER TABLE civic_message_queue ADD COLUMN peer_sent_lifetime_tick BIGINT UNSIGNED NULL,
+                ADD COLUMN peer_ack_lifetime_tick BIGINT UNSIGNED NULL,
+                ADD INDEX idx_peer_history (grid_name, sender_civic_did, peer_sent_lifetime_tick)
+        `,
+        down: `ALTER TABLE civic_message_queue DROP INDEX idx_peer_history,
+                  DROP COLUMN peer_ack_lifetime_tick, DROP COLUMN peer_sent_lifetime_tick;
+               ALTER TABLE civic_did_registry DROP COLUMN issued_lifetime_tick`,
+    },
 ];

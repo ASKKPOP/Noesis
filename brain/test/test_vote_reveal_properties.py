@@ -82,7 +82,9 @@ class Grid:
             act()
         return listed
 
-    async def reveal_ballot(self, pid, choice, nonce):
+    async def reveal_ballot(self, state, reservation, current):
+        assert current() and state.consume_reveal(reservation)
+        pid, choice, nonce = reservation.proposal_id, reservation.ballot.choice, reservation.ballot.nonce
         # P-VOTE-05: revealed only when the Grid said "reveal", and only the ballot it holds.
         assert self.listed.get(pid) == "reveal", f"posted {pid} listed as {self.listed.get(pid)}"
         if pid in self.hash:

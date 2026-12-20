@@ -190,6 +190,19 @@ impl Ollama {
         Ok(Ollama { model, base, http: client(Duration::from_secs(120), Duration::from_secs(120)), num_ctx: None, report_missing_model: false })
     }
 
+    /// Restricted civic proposal text may only reach the selected local model.
+    /// Pin the usual loopback name and disable ambient HTTP proxy/redirects.
+    pub(crate) fn private_loopback(&self) -> Option<Self> {
+        if !local_schema_supported(&self.base, &self.model) { return None; }
+        let mut base = self.base.clone();
+        if base.host_str().is_some_and(|host| host.eq_ignore_ascii_case("localhost")) {
+            base.set_host(Some("127.0.0.1")).ok()?;
+        }
+        let http = crate::tls::client_builder().no_proxy().redirect(reqwest::redirect::Policy::none())
+            .connect_timeout(Duration::from_secs(5)).read_timeout(Duration::from_secs(120)).build().ok()?;
+        Some(Self { model: self.model.clone(), base, http, num_ctx: self.num_ctx, report_missing_model: self.report_missing_model })
+    }
+
     pub fn url(&self, path: &str) -> url::Url {
         join_url(&self.base, path)
     }
