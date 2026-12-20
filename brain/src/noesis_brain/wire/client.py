@@ -360,6 +360,26 @@ class GridWireClient:
         except Exception:
             return None
 
+    async def configured_polis_read(self, kind: str, target: str | None = None) -> tuple[int, Any] | None:
+        from noesis_brain.configured_procurement import operation_key
+        from noesis_brain.governance.configured_duties import strict_json
+        path = "/api/v1/polis/bills"
+        params = {"polis_cas": "1"}
+        if kind == "bill" and operation_key(target):
+            path += "/" + quote(target, safe="")
+        elif kind == "receipt" and operation_key(target):
+            params["receipt_operation_key"] = target
+        elif kind != "bills" or target is not None:
+            return None
+        try:
+            client = await self._get_independent_client()
+            token = self._token_manager.get_valid_token()
+            response = await client.get(f"{self._base_url}{path}", params=params,
+                                        headers={"Authorization": f"Bearer {token}"})
+            return response.status_code, strict_json(response.content)
+        except Exception:
+            return None
+
     async def configured_procurement_read(self, kind: str, target: str | None = None) -> tuple[int, Any] | None:
         """Authenticated versioned procurement projections and immutable receipts."""
         from noesis_brain.configured_procurement import operation_key
@@ -518,6 +538,7 @@ class GridWireClient:
             "dues_pay": ("obligations", "/api/v1/civic/dues/{}/pay"),
             "iou_pay": ("obligations", "/api/v1/civic/ious/{}/pay"),
             "governance_ballot_commit": ("governance", "/api/v1/governance/proposals/{}/ballots/commit"),
+            "bill_cosponsor": ("polis", "/api/v1/gov/bill/{}/cosponsor"),
             "procurement_bid": ("procurement", "/api/v1/procurement/notices/{}/bids"),
             "procurement_take": ("procurement", "/api/v1/procurement/notices/{}/take"),
             "procurement_design": ("procurement", "/api/v1/procurement/contracts/{}/design"),
@@ -544,7 +565,7 @@ class GridWireClient:
             except (ValueError, UnicodeError, RecursionError):
                 # Preserve an actual malformed response as a refusal to retry
                 # automatically; only a transport ambiguity may use the same key.
-                return (response.status_code, None) if workflow == "procurement" else None
+                return (response.status_code, None) if workflow in ("procurement", "polis") else None
         except Exception:
             return None
 

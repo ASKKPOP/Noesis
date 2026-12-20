@@ -36,6 +36,7 @@ import { MySqlGovBillStore, type GovBillStore } from '../../gov/gov-bill-store.j
 import type { SessionOutcome } from '../../gov/types.js';
 import { CIVIC_DID_RE } from '../../util/id-patterns.js';
 import { normalizeGridConfigNumber } from '../../util/grid-config-value.js';
+import { polisNous, POLIS_KEY, POLIS_HASH } from '../../gov/polis-cosponsor.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CATEGORY_RE = /^[a-z0-9_-]{1,63}$/i;
@@ -130,7 +131,7 @@ export async function registerGovRoutes(
     });
 
     // ── POST /api/v1/gov/bill/:id/cosponsor (civic_did_required) ────────────────
-    app.post<{ Params: { id: string } }>(
+    app.post<{ Params: { id: string }; Body: Record<string,unknown> }>(
         '/api/v1/gov/bill/:id/cosponsor', async (req, reply) => {
         const store = resolveStore(services);
         const tickFn = services.currentTick;
@@ -139,6 +140,27 @@ export async function registerGovRoutes(
 
         const civicDid = extractCivicDid(req);
         if (!civicDid) return reply.code(401).send({ error: 'unauthorized' });
+
+        const request=req.body??{};
+        const versioned=['polis_cas_version','operation_key','expected_bill_sha256'].some(k=>Object.hasOwn(request,k));
+        if(versioned){
+            const did=await polisNous(services,req.didContext);
+            if(!did)return reply.code(403).send({error:'nous_only'});
+            if(!store.exactCosponsor)return reply.code(503).send({error:'polis_cas_unavailable'});
+            if(!POLIS_KEY.test(req.params.id)||Object.keys(request).length!==3||request.polis_cas_version!==1||typeof request.operation_key!=='string'||!POLIS_KEY.test(request.operation_key)||typeof request.expected_bill_sha256!=='string'||!POLIS_HASH.test(request.expected_bill_sha256))return reply.code(400).send({error:'invalid_polis_cas'});
+            const threshold=await readConfigInt(services,'gov_cosponsor_threshold',DEFAULT_COSPONSOR_THRESHOLD);
+            try{
+                const receipt=await store.exactCosponsor({bill_id:req.params.id,civic_did:did,operation_key:request.operation_key,expected_bill_sha256:request.expected_bill_sha256,tick:tickFn(),threshold});
+                appendGovBillCosponsored(audit,{bill_id:req.params.id,cosponsor_civic_did_hash:sha256Hex(did),cosponsor_count:receipt.cosponsor_count,tick:receipt.cosponsored_at_tick});
+                return reply.code(201).send({ok:true,polis_cas_version:1,civic_did:did,receipt});
+            }catch(error){
+                const reason=error instanceof Error?error.message:'';
+                if(reason==='bill_not_found')return reply.code(404).send({error:reason});
+                if(reason==='polis_role_changed')return reply.code(403).send({error:reason});
+                if(['duplicate_cosponsor','polis_operation_conflict','bill_not_open_for_cosponsor','self_cosponsor','bill_projection_mismatch'].includes(reason))return reply.code(409).send({error:reason});
+                throw error;
+            }
+        }
 
         const bill = await store.getBill(req.params.id);
         if (!bill) return reply.code(404).send({ error: 'bill_not_found' });

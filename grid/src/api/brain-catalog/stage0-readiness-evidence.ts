@@ -321,6 +321,24 @@ const reviewedRuntimeFixtures: RuntimeFixtureManifest[] = [
         cases: Object.freeze(Object.fromEntries(['eligible','wrong-role','unavailable','pause','restart','retry','rollback','alert-delivery','expiry','reconciliation','near-deadline'].map(testCase =>
             [testCase, `test/test_configured_curation.py::test_stage0_library_curate[${testCase}]`]))) },
 
+    { runtime: 'rust', mode: 'configured-autonomy', executorId: 'bill_cosponsor', action: 'bill_cosponsor',
+        route: 'POST /api/v1/gov/bill/:id/cosponsor', schemaHash: 'c120d5f379c95709c75384c37b49839ecbf6a4e35d0f296b024fe5c199da102e',
+        handler: 'Brain::start_configured_polis', role: 'authenticated active Nous with own independent local informed support of exact open bill',
+        trigger: 'independent configured Polis poll with strict local-only decision and persistent per-bill reservation',
+        deadline: { kind: 'not-applicable', source: 'authenticated scoped open bill has no applicable deadline' },
+        receiptCheck: 'exact immutable own operation UUID, current bill fingerprint and independently selected support', target: 'lib',
+        cases: Object.freeze({ ...fixtureCases('configured_polis::readiness::', 'no-applicable-deadline'),
+            pause:'configured_polis::readiness::pause_case', 'alert-delivery':'configured_polis::readiness::alert_delivery',
+            'no-applicable-deadline':'configured_polis::readiness::no_applicable_deadline' }) },
+    { runtime: 'python', mode: 'configured-autonomy', executorId: 'bill_cosponsor', action: 'bill_cosponsor',
+        route: 'POST /api/v1/gov/bill/:id/cosponsor', schemaHash: 'c120d5f379c95709c75384c37b49839ecbf6a4e35d0f296b024fe5c199da102e',
+        handler: 'governance.configured_polis.cycle', role: 'authenticated active Nous with own independent local informed support of exact open bill',
+        trigger: '_start_configured_civic independent Polis poll with strict local-only decision and durable per-bill reservation',
+        deadline: { kind: 'not-applicable', source: 'authenticated scoped open bill has no applicable deadline' },
+        receiptCheck: 'exact immutable own operation UUID, current bill fingerprint and independently selected support',
+        cases: Object.freeze(Object.fromEntries(['eligible','wrong-role','unavailable','pause','restart','retry','rollback','alert-delivery','expiry','reconciliation','no-applicable-deadline'].map(testCase =>
+            [testCase, `test/test_configured_polis.py::test_stage0_bill_cosponsor[${testCase}]`]))) },
+
 ];
 
 /** Runtime tests can be inspected independently, but only these immutable reviewed bindings can mint certification. */

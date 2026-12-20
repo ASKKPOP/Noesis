@@ -342,3 +342,5 @@ import Verification.ConfiguredBondRefund
 import Verification.ConfiguredLibraryCuration
 
 import Verification.MacCurationApproval
+
+import Verification.PolisCosponsor

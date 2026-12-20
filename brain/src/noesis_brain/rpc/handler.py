@@ -312,6 +312,9 @@ class BrainHandler:
         from noesis_brain.configured_curation import Journal as CuratorJournal
         self._curation_journal = CuratorJournal(Path(governance_db_dir) / "configured-curation.json" if governance_db_dir is not None else None)
         self._curation_task: asyncio.Task[None] | None = None
+        from noesis_brain.governance.configured_polis import PolisJournal
+        self._polis_journal = PolisJournal(Path(governance_db_dir) / "polis-cosponsors.json" if governance_db_dir is not None else None)
+        self._polis_task: asyncio.Task[None] | None = None
         self._civic_payment_task: asyncio.Task[None] | None = None
         self._civic_vote_task: asyncio.Task[None] | None = None
         self._civic_reveal_task: asyncio.Task[None] | None = None
@@ -1996,6 +1999,9 @@ class BrainHandler:
             self._bond_task = asyncio.create_task(self._configured_bond_refund(wire, revision))
         if tick % 10 == 0 and (self._curation_task is None or self._curation_task.done()):
             self._curation_task = asyncio.create_task(self._configured_curation(wire, revision))
+        if tick % 50 == 1 and (self._polis_task is None or self._polis_task.done()):
+            from noesis_brain.governance.configured_polis import cycle
+            self._polis_task = asyncio.create_task(cycle(self, wire, revision))
         if self._procurement_task is None or self._procurement_task.done():
             self._procurement_task = asyncio.create_task(self._configured_procurement(wire, revision))
         if self._configured_work_task is None or self._configured_work_task.done():

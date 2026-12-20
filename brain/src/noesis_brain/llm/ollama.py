@@ -39,8 +39,15 @@ class OllamaAdapter(LLMAdapter):
 
     async def generate_private_ballot(self, prompt: str) -> str | None:
         """Send eligible civic text only to an explicitly loopback model, once."""
-        from urllib.parse import urlsplit
         from noesis_brain.governance.configured_duties import BALLOT_SYSTEM
+        return await self._generate_private_civic(prompt, BALLOT_SYSTEM)
+
+    async def generate_private_cosponsor(self, prompt: str) -> str | None:
+        from noesis_brain.governance.configured_polis import SYSTEM
+        return await self._generate_private_civic(prompt, SYSTEM)
+
+    async def _generate_private_civic(self, prompt: str, system: str) -> str | None:
+        from urllib.parse import urlsplit
         url = urlsplit(self._base_url)
         if (self._model.lower().removesuffix(":latest").endswith(("-cloud", ":cloud"))
                 or url.scheme != "http" or url.hostname not in ("localhost", "127.0.0.1", "::1")
@@ -66,7 +73,7 @@ class OllamaAdapter(LLMAdapter):
                     return None
                 response = await client.post("/api/chat", json={
                     "model": self._model,
-                    "messages": [{"role": "system", "content": BALLOT_SYSTEM},
+                    "messages": [{"role": "system", "content": system},
                                  {"role": "user", "content": prompt}],
                     "stream": False, "think": False, "format": "json",
                     "options": {"temperature": 0.2, "num_predict": 64},

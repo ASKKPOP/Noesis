@@ -48,6 +48,7 @@ mod configured_bond_refund;
 mod configured_curation;
 mod configured_procurement;
 mod configured_work;
+mod configured_polis;
 pub mod property;
 pub mod queue;
 pub mod reveal;

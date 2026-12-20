@@ -136,6 +136,13 @@ jobs:
           MYSQL_DATABASE: noesis_grid
         run: npx tsx scripts/check-governance-real-mysql.ts
 
+      - name: Independent exact Polis cosponsorship on real MySQL
+        working-directory: grid
+        env:
+          MYSQL_HOST: 127.0.0.1
+          MYSQL_PASSWORD: root
+        run: npx tsx scripts/check-polis-cosponsor-real-mysql.ts
+
       - name: Portal sessions on real MySQL 8.0 (hash only, claims exact, kept across restarts, sign-out and expiry end them)
         working-directory: grid
         env:

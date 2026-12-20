@@ -47,6 +47,13 @@ class ModelRouter(LLMAdapter):
             return await primary.generate_private_ballot(prompt)
         return None
 
+    async def generate_private_cosponsor(self, prompt: str) -> str | None:
+        from noesis_brain.llm.ollama import OllamaAdapter
+        primary = self._adapters.get(ModelTier.PRIMARY)
+        if type(primary) is OllamaAdapter:
+            return await primary.generate_private_cosponsor(prompt)
+        return None
+
     @overload
     async def generate(
         self,
