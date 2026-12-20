@@ -373,6 +373,18 @@ pub(crate) fn request_as(
     command: &serde_json::Value,
     author: &str,
 ) -> Result<serde_json::Value, String> {
+    request_bound(conn, did, profile, command, author, None)
+}
+
+// H4 scope is supplied only after an authenticated delivery boundary accepts the issuer.
+pub(crate) fn request_bound(
+    conn: &Connection,
+    did: &str,
+    profile: &mut TelosManager,
+    command: &serde_json::Value,
+    author: &str,
+    h4_issuer_scope: Option<&str>,
+) -> Result<serde_json::Value, String> {
     let object = command.as_object().ok_or("invalid Telos command")?;
     let action = command["action"].as_str().ok_or("invalid Telos command")?;
     let extra: &[&str] = match action {
@@ -419,7 +431,13 @@ pub(crate) fn request_as(
     {
         return Err("invalid goal description or priority".into());
     }
-    let binding = serde_json::json!({"author":author,"command":command});
+    let mut binding = serde_json::json!({"author":author,"command":command});
+    if let Some(scope) = h4_issuer_scope {
+        if action != "replace" {
+            return Err("invalid H4 action".into());
+        }
+        binding["h4_issuer_scope"] = serde_json::json!(scope);
+    }
     let raw = binding.to_string();
     let tx = conn.unchecked_transaction().map_err(sql_error)?;
     refresh(&tx, did, profile)?;

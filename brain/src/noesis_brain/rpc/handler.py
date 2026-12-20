@@ -27,6 +27,7 @@ from noesis_brain.reminders import Reminder, ReminderCondition, ReminderStore
 from noesis_brain.scheduler import ScheduledTask, TaskQueue
 from noesis_brain.state_hash import compute_pre_deletion_state_hash
 from noesis_brain.telos.hashing import compute_active_telos_hash
+from noesis_brain.telos.h4_force import VerifiedH4Scope
 from noesis_brain.telos.manager import TelosManager
 from noesis_brain.telos.types import Goal
 from noesis_brain.thymos.tracker import ThymosTracker
@@ -4810,6 +4811,16 @@ class BrainHandler:
                 break
 
         return {"entries": entries}
+
+    def _apply_verified_h4(self, issuer: "VerifiedH4Scope", command: dict[str, Any]) -> dict[str, Any]:
+        """Internal application boundary. No local HTTP or RPC route accepts this authority."""
+        from noesis_brain.telos.h4_force import apply_verified_h4
+
+        if self._goal_profile is None:
+            raise ValueError("durable Telos profile unavailable")
+        receipt = apply_verified_h4(self._goal_profile, self.grid_name, issuer, command)
+        self.telos = self._goal_profile.manager
+        return receipt
 
     async def force_telos(self, params: dict[str, Any]) -> dict[str, Any]:
         """H4 Driver force-Telos — rebuild active Telos, return hash diff only.
