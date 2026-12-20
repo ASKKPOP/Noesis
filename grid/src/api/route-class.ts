@@ -138,6 +138,7 @@ export const ROUTE_CLASS: Readonly<Record<string, RouteClass>> = Object.freeze({
     'POST /api/v1/civic/room-avatars': 'inside',
     'POST /api/v1/civic/room-visit': 'inside',
     'POST /api/v1/civic/room-work': 'inside',
+    'POST /api/v1/civic/goal-sharing': 'inside',
     'POST /api/v1/civic/room-friends': 'inside',
     'POST /api/v1/civic/presence': 'inside', // civic_did_required
     'GET /api/v1/civic/presence/me': 'inside', // civic_did_required

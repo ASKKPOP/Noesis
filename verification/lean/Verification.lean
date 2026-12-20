@@ -358,3 +358,4 @@ import Verification.DurableTelos
 import Verification.ActivityComparison
 
 import Verification.PhysicsComparisonCandidate
+import Verification.GoalSharing
