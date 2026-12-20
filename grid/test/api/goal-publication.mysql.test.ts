@@ -12,7 +12,7 @@ import {AuditChain} from '../../src/audit/chain.js';
 import {COOKIE_NAME,startSession} from '../../src/api/portal/auth.js';
 import {hash,PUBLICATION_POLICY} from '../../src/community/publisher/logic.js';
 
-it.runIf(process.env.GOAL_PUBLICATION_MYSQL_TEST==='1')('P-GOALPUBLISH-01/02 real MySQL signed owner and Brain exact receipt, quota and revocation',async()=>{
+it.runIf(process.env.GOAL_PUBLICATION_MYSQL_TEST==='1')('P-GOALPUBLISH-01/02 and P-GOALPUBCLOSE-01 real MySQL signed owner and Brain exact receipt, quota and revocation',async()=>{
     const db=DatabaseConnection.fromEnv(),pool=db.getPool(),gridName='genesis',audit=new AuditChain();
     const app=buildServer({clock:new WorldClock({tickRateMs:100_000}),space:new SpatialMap(),logos:new LogosEngine(),audit,
         gridName,pool,civicDidStore:new CivicDidStore(pool),brainTokenStore:new BrainTokenStore({gridName,pool}),
@@ -61,8 +61,17 @@ it.runIf(process.env.GOAL_PUBLICATION_MYSQL_TEST==='1')('P-GOALPUBLISH-01/02 rea
         expect(audit.query({eventType:'community.posted'})).toHaveLength(1);
         expect((await asOwner({...binding,send_key:key2,action:'approve',revision:0})).statusCode).toBe(200);
         expect((await asBrain({...binding,send_key:key2,action:'publish',revision:1})).statusCode).toBe(409);
-        expect((await asOwner({action:'revoke',sender,send_key:key2,revision:1})).statusCode).toBe(200);
+        expect((await asBrain({...binding,send_key:key2,action:'withdraw',revision:1,expiry_tick:501})).statusCode).toBe(409);
+        const withdraw=await asBrain({...binding,send_key:key2,action:'withdraw',revision:1});
+        expect(withdraw.statusCode,withdraw.body).toBe(200);
+        expect(withdraw.json().consent).toMatchObject({state:'revoked',revision:2,send_key:key2});
+        expect((await asBrain({...binding,send_key:key2,action:'withdraw',revision:1})).json()).toEqual(withdraw.json());
         expect((await asBrain({...binding,send_key:key2,action:'publish',revision:1})).statusCode).toBe(403);
+        const published=await asBrain({...binding,action:'withdraw',revision:1});
+        expect(published.statusCode,published.body).toBe(200);
+        expect(published.json().receipt).toEqual(race[0]!.json());
+        expect((await asBrain({action:'status',sender,send_key:key})).json()).toEqual(published.json());
         expect((await asBrain({...binding,action:'publish',revision:1})).json()).toEqual(race[0]!.json());
+        expect(audit.query({eventType:'community.posted'})).toHaveLength(1);
     }finally{await app.close();await db.close();}
 },120000);

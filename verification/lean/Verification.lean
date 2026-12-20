@@ -367,3 +367,4 @@ import Verification.CommunityParticipation
 import Verification.GoalPublication
 
 import Verification.MovementComparisonCandidate
+import Verification.PublicationClosure

@@ -72,5 +72,5 @@ mod durable_telos;
 
 mod activity_comparison;
 mod activity_grid_candidates;
-mod publication_drafts;
+pub mod publication_drafts;
 mod activity_movement_candidates;
