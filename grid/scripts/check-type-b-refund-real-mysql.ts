@@ -30,15 +30,15 @@ async function main(): Promise<void> {
             // Use the actual production table definitions; v35's grid_config seed is unrelated.
             const ddl35 = MIGRATIONS.find((m) => m.version === 35)!.up.split(';')[0]!;
             await pool.query(ddl35);
-            for (const version of [23, 30, 31, 45, 46, 49, 58, 59, 66, 70, 82, 90, 120]) {
+            for (const version of [23, 30, 31, 45, 46, 49, 58, 59, 66, 70, 82, 90, 120, 124]) {
                 for (const statement of MIGRATIONS.find((m) => m.version === version)!.up.split(';').map((s) => s.trim()).filter(Boolean)) await pool.query(statement);
             }
             await pool.query(`INSERT INTO civic_treasury (grid_name, balance_wei) VALUES (?, 2000)`, [grid]);
             await pool.query(`INSERT INTO nous_accounts (grid_name, civic_did, balance_wei, created_at, updated_at) VALUES (?, ?, 100, 0, 0)`, [grid, sponsor]);
-            const seed = (id: string, bond: number) => pool.query(
+            const seed = (id: string, bond: number, existence = `did:noesis:nous:typeb:${id}`) => pool.query(
                 `INSERT INTO type_b_registry (grid_name, request_id, ceremony, status, type_b_did, sponsor_did, purpose, bond_amount, filed_tick, eligible_tick)
                  VALUES (?, ?, 'beta', 'issued', ?, ?, 'test', ?, 0, 1)`,
-                [grid, id, `did:noesis:nous:typeb:${id}`, sponsor, bond]);
+                [grid, id, existence, sponsor, bond]);
             const state = async (id: string) => {
                 const [rows] = await pool.query<mysql.RowDataPacket[]>(
                     `SELECT r.bond_amount, t.balance_wei AS treasury, a.balance_wei AS sponsor
@@ -65,11 +65,12 @@ async function main(): Promise<void> {
             assert.equal(audit.query({ eventType: 'registry.sponsorship_bond_refunded' }).length, 1);
             // Actual authoritative eligibility path (real InnoDB and a real hash chain).
             const subject = 'did:civic:noesis:eligible';
-            const existence = 'did:noesis:nous:typeb:eligible';
+            const existence = 'did:noesis:nous:typeb:0123456789abcdef';
+            const eligibleId = '0123456789abcdef0123456789abcdef';
             const peerDids = [0, 1, 2].map((i) => `did:civic:noesis:peer-${i}`);
-            await seed('eligible', 1000);
+            await seed(eligibleId, 1000, existence);
             await pool.query(`INSERT INTO nous_registrations (request_id,nous_type,registrant_did,nous_did,target_grid,status,filed_tick)
-                VALUES (?, 'B', 'eligible', ?, ?, 'approved', 0)`, [randomUUID(), existence, grid]);
+                VALUES (?, 'B', ?, ?, ?, 'approved', 0)`, [randomUUID(), eligibleId, existence, grid]);
             const register = (did: string, existenceDid: string) => pool.query(`INSERT INTO civic_did_registry
                 (grid_name,civic_did,existence_did,credential_json,status,issued_at_tick,issued_lifetime_tick)
                 VALUES (?,?,?,'{}','active',0,0)`, [grid, did, existenceDid]);
@@ -114,9 +115,19 @@ async function main(): Promise<void> {
             }
             clockTick = REFUND_ELIGIBLE_TICKS;
             const production = new TypeBRegistryStore(pool, authenticAudit, authoritativeCivicMinimums(authenticAudit, () => clockTick));
-            assert.deepEqual(await production.refundBond({...args('eligible'),tick:clockTick}), {ok:true,amount:1000,sponsorDid:sponsor});
-            assert.deepEqual(await state('eligible'), [0n,0n,2100n]);
-            assert.deepEqual(await production.refundBond({...args('eligible'),tick:clockTick}), {ok:false,reason:'bad_state'});
+            assert.deepEqual(await production.ownRefundCandidates(grid,sponsor,clockTick),[{request_id:eligibleId,type_b_did:existence,amount_wei:'1000',issued_lifetime_tick:0}]);
+            assert.deepEqual(await production.ownRefundCandidates(grid,subject,clockTick),[]);
+            const cas={amountWei:'1000',typeBDid:existence};
+            assert.deepEqual(await production.refundBond({...args(eligibleId),tick:clockTick,cas:{...cas,amountWei:'1001'}}),{ok:false,reason:'bond_binding_changed'});
+            const result=await production.refundBond({...args(eligibleId),tick:clockTick,cas});
+            const receipt={bond_receipt_version:1,request_id:eligibleId,sponsor_civic_did:sponsor,type_b_did:existence,amount_wei:'1000',refund_lifetime_tick:clockTick,status:'bond_refunded'};
+            assert.deepEqual(result,{ok:true,amount:1000,sponsorDid:sponsor,receipt});
+            assert.deepEqual(await state(eligibleId), [0n,0n,2100n]);
+            assert.deepEqual(await production.ownRefundReceipt(grid,sponsor,eligibleId),receipt);
+            assert.equal(await production.ownRefundReceipt(grid,subject,eligibleId),null);
+            assert.deepEqual(await production.ownRefundCandidates(grid,sponsor,clockTick),[]);
+            assert.deepEqual(await production.refundBond({...args(eligibleId),tick:clockTick,cas}), {ok:false,reason:'bond_binding_changed'});
+            console.log('P-BONDRECEIPT-01/02: actual mature civic issuance, exact CAS, atomic credit, immutable scoped refund receipt');
             console.log('Type-B refund real MySQL: unverified hold, one concurrent settlement, rollback and slash exclusion passed');
         } finally {
             await pool.end();

@@ -306,6 +306,9 @@ class BrainHandler:
         from noesis_brain.configured_work import WorkJournal
         self._configured_work_journal = WorkJournal(Path(governance_db_dir) / "configured-work.json" if governance_db_dir is not None else None)
         self._configured_work_task: asyncio.Task[None] | None = None
+        from noesis_brain.configured_bond_refund import Journal as BondJournal
+        self._bond_journal = BondJournal(Path(governance_db_dir) / "bond-refunds.sqlite" if governance_db_dir is not None else None)
+        self._bond_task: asyncio.Task[None] | None = None
         self._civic_payment_task: asyncio.Task[None] | None = None
         self._civic_vote_task: asyncio.Task[None] | None = None
         self._civic_reveal_task: asyncio.Task[None] | None = None
@@ -1863,11 +1866,54 @@ class BrainHandler:
         except Exception:
             self._civic_alert("Independent vote unavailable", "blocked")
 
+    async def _configured_bond_refund(self, wire: Any, revision: int) -> None:
+        from noesis_brain.configured_bond_refund import body, receipt, snapshot
+        try:
+            sponsor, grid = wire.civic_did, self.grid_name
+            def current() -> bool:
+                return self._civic_current(wire, revision) and wire.civic_did == sponsor and self.grid_name == grid
+            result = await wire.configured_bond_read()
+            view = snapshot(result[1], sponsor) if result is not None and result[0] == 200 else None
+            if view is None or not current():
+                if current():
+                    self._civic_alert("Sponsor bond observation unavailable", "blocked")
+                return
+            now, bonds = view
+            selected = self._bond_journal.select(grid, sponsor, now, bonds)
+            if selected is None:
+                return
+            bond, floor = selected
+            found = await wire.configured_bond_read(bond["request_id"])
+            if not current():
+                return
+            if found is not None and found[0] == 200 and receipt(found[1], sponsor, bond, floor):
+                self._bond_journal.complete(grid, sponsor, bond)
+                self._civic_alert("Sponsor bond refund acknowledged", "done")
+                return
+            if found != (404, {"error": "bond_receipt_not_found"}):
+                self._civic_alert("Sponsor bond receipt uncertain", "blocked")
+                return
+            result = await wire.configured_bond_read()
+            fresh = snapshot(result[1], sponsor) if result is not None and result[0] == 200 else None
+            if fresh is None or fresh[0] < now or bond not in fresh[1] or not current():
+                self._civic_alert("Sponsor bond authority unavailable", "blocked")
+                return
+            result = await wire.configured_civic_send("registry_type_b_bond_refund", bond["request_id"], body(bond), current)
+            if result is not None and result[0] == 201 and receipt(result[1], sponsor, bond, floor):
+                self._bond_journal.complete(grid, sponsor, bond)
+                self._civic_alert("Sponsor bond refund acknowledged", "done")
+            else:
+                self._civic_alert("Sponsor bond refund uncertain; request retained", "dispatch_recorded")
+        except Exception:
+            self._civic_alert("Sponsor bond observation unavailable", "blocked")
+
     def _start_configured_civic(self, tick: int) -> None:
         wire = self._grid_wire_client
         revision = self._civic_revision
         if wire is None or not self._civic_current(wire, revision):
             return
+        if tick % 10 == 0 and (self._bond_task is None or self._bond_task.done()):
+            self._bond_task = asyncio.create_task(self._configured_bond_refund(wire, revision))
         if self._procurement_task is None or self._procurement_task.done():
             self._procurement_task = asyncio.create_task(self._configured_procurement(wire, revision))
         if self._configured_work_task is None or self._configured_work_task.done():

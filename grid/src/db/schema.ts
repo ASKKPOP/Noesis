@@ -2649,4 +2649,11 @@ export const MIGRATIONS: Migration[] = [
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin`,
         down: 'DROP TABLE IF EXISTS work_action_receipts; ALTER TABLE works DROP COLUMN clock_lifetime_origin, DROP COLUMN clock_started_at, DROP COLUMN clock_epoch',
     },
+    {
+        // Prospective exact refund receipts: slash or old zero balance cannot prove payment.
+        version: 124,
+        name: 'type_b_bond_refund_receipts',
+        up: `ALTER TABLE type_b_registry ADD COLUMN refund_amount_wei BIGINT UNSIGNED NULL, ADD COLUMN refund_lifetime_tick BIGINT UNSIGNED NULL`,
+        down: 'ALTER TABLE type_b_registry DROP COLUMN refund_lifetime_tick, DROP COLUMN refund_amount_wei',
+    },
 ];

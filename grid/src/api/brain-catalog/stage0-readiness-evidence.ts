@@ -289,6 +289,22 @@ const reviewedRuntimeFixtures: RuntimeFixtureManifest[] = [
         trigger: 'configured Work scheduler, durable current grant or assigned public evidence',
         deadline: { kind: 'not-applicable', source: 'scoped fixture has no applicable enforced action deadline' },
         receiptCheck: 'exact immutable own operation UUID, action, card version/target, public payload fingerprint and verified resulting transition', cases: workPythonCases('notice', 'no-applicable-deadline') },
+    { runtime: 'rust', mode: 'configured-autonomy', executorId: 'registry_type_b_bond_refund', action: 'registry_type_b_bond_refund',
+        route: 'POST /api/v1/registry/type-b/:requestId/bond-refund', schemaHash: '53e1384c89a6c9e4dd3c65c4137344a219c0a9ccbca0c943e7a26a5a393a5de1',
+        handler: 'Brain::start_configured_bond_refund', role: 'authenticated current eligible Type B sponsor with exact own mature bond',
+        trigger: 'independent ten-tick poll and per-request durable cooldown',
+        deadline: { kind: 'not-applicable', source: 'authoritative lifetime maturity is a lower bound with no expiration deadline' },
+        receiptCheck: 'exact authenticated own request and Type B DID, prospective refund amount and lifetime tick', target: 'lib',
+        cases: Object.freeze({ ...fixtureCases('configured_bond_refund::readiness::', 'no-applicable-deadline'), pause:'configured_bond_refund::readiness::pause_case' }) },
+    { runtime: 'python', mode: 'configured-autonomy', executorId: 'registry_type_b_bond_refund', action: 'registry_type_b_bond_refund',
+        route: 'POST /api/v1/registry/type-b/:requestId/bond-refund', schemaHash: '53e1384c89a6c9e4dd3c65c4137344a219c0a9ccbca0c943e7a26a5a393a5de1',
+        handler: 'BrainHandler._configured_bond_refund', role: 'authenticated current eligible Type B sponsor with exact own mature bond',
+        trigger: '_start_configured_civic independent ten-tick poll and per-request durable cooldown',
+        deadline: { kind: 'not-applicable', source: 'authoritative lifetime maturity is a lower bound with no expiration deadline' },
+        receiptCheck: 'exact authenticated own request and Type B DID, prospective refund amount and lifetime tick',
+        cases: Object.freeze(Object.fromEntries(['eligible','wrong-role','unavailable','pause','restart','retry','rollback','alert-delivery','expiry','reconciliation','no-applicable-deadline'].map(testCase =>
+            [testCase, `test/test_configured_bond_refund.py::test_stage0_bond_refund[${testCase}]`]))) },
+
 ];
 
 /** Runtime tests can be inspected independently, but only these immutable reviewed bindings can mint certification. */

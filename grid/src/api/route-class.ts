@@ -373,6 +373,7 @@ export const ROUTE_CLASS: Readonly<Record<string, RouteClass>> = Object.freeze({
     'GET /api/v1/registry/civic-did/:did': 'inside', // public
     'GET /api/v1/brain/keys/:did': 'inside', // D-PQC-09: the key directory (public policy)
     'POST /api/v1/registry/civic-did/:did/revoke': 'inside', // government_only
+    'GET /api/v1/registry/type-b/sponsor/mine': 'inside', // civic_did_required
     'POST /api/v1/registry/type-b/:requestId/bond-refund': 'inside', // civic_did_required
     'POST /api/v1/registry/type-b/:requestId/bond-slash': 'inside', // government_only
     'POST /api/v1/registry/type-b/charter': 'inside', // government_only

@@ -10,11 +10,11 @@
  */
 import type { FastifyInstance } from 'fastify';
 import type { GridServices } from '../server.js';
-import { TypeBRegistryStore, type CivicMinimumsVerifier } from '../../typeb/type-b-registry-store.js';
+import { TypeBRegistryStore, type CivicMinimumsVerifier, type RefundCas } from '../../typeb/type-b-registry-store.js';
 import { authoritativeCivicMinimums } from '../../typeb/bond-eligibility.js';
 import { requiredBond } from '../../typeb/registry-types.js';
 import { NousAccountStore } from '../../economy/nous-account-store.js';
-import { NOESIS_OR_CIVIC_DID_RE as DID_RE } from '../../util/id-patterns.js';
+import { NOESIS_OR_CIVIC_DID_RE as DID_RE, CIVIC_DID_RE, CIVIC_HUMAN_DID_PREFIX_RE } from '../../util/id-patterns.js';
 
 export function registerRegistryTypeBRoutes(app: FastifyInstance, services: GridServices, verifyMinimums?: CivicMinimumsVerifier): void {
     const grid = services.gridName ?? 'genesis';
@@ -96,9 +96,30 @@ export function registerRegistryTypeBRoutes(app: FastifyInstance, services: Grid
         },
     );
 
+    // The authenticated sponsor's own mature prospective bonds and immutable direct-refund receipt.
+    app.get<{Querystring:{bond_cas?:unknown;receipt_request_id?:unknown}}>('/api/v1/registry/type-b/sponsor/mine', async (req,reply) => {
+        const did=req.didContext?.did;
+        if (req.didContext?.tier!=='civic_member' || !did || !CIVIC_DID_RE.test(did) || CIVIC_HUMAN_DID_PREFIX_RE.test(did)) return reply.code(403).send({error:'nous_only'});
+        if (req.query.bond_cas!=='1') return reply.code(400).send({error:'invalid_bond_version'});
+        const pool=services.pool; const audit=services.audit;
+        if(!pool||!audit||!services.lifetimeTick) return reply.code(503).send({error:'registry_unavailable'});
+        reply.header('cache-control','private, no-store');
+        const store=new TypeBRegistryStore(pool,audit);
+        const id=req.query.receipt_request_id;
+        if(id!==undefined){
+            if(typeof id!=='string'||!/^[0-9a-f]{32}$/.test(id)) return reply.code(400).send({error:'invalid_bond_request'});
+            const receipt=await store.ownRefundReceipt(grid,did,id);
+            return receipt ? reply.send(receipt) : reply.code(404).send({error:'bond_receipt_not_found'});
+        }
+        const now=services.lifetimeTick();
+        if(!Number.isSafeInteger(now)||now<0) return reply.code(503).send({error:'registry_unavailable'});
+        const bonds=await store.ownRefundCandidates(grid,did,now);
+        return reply.send({bond_receipt_version:1,sponsor_civic_did:did,lifetime_tick:now,bonds,count:bonds.length});
+    });
+
     // Bond refund — sponsor (or government) reclaims the bond after 12mo of civic minimums
     // (treasury → sponsor, settled atomically inside the bond_amount=0 transaction).
-    app.post<{ Params: { requestId: string } }>(
+    app.post<{ Params: { requestId: string }; Body: { bond_cas_version?: unknown; expected_amount_wei?: unknown; expected_type_b_did?: unknown } }>(
         '/api/v1/registry/type-b/:requestId/bond-refund',
         async (req, reply) => {
             const callerDid = req.didContext?.did;
@@ -109,6 +130,16 @@ export function registerRegistryTypeBRoutes(app: FastifyInstance, services: Grid
             }
             const pool = services.pool; const audit = services.audit;
             if (!pool || !audit) return reply.code(503).send({ error: 'registry_unavailable' });
+            const body=req.body;
+            const versioned=body && (body.bond_cas_version!==undefined || body.expected_amount_wei!==undefined || body.expected_type_b_did!==undefined);
+            let cas:RefundCas|undefined;
+            if(versioned){
+                if(callerTier!=='civic_member'||CIVIC_HUMAN_DID_PREFIX_RE.test(callerDid)||!CIVIC_DID_RE.test(callerDid)) return reply.code(403).send({error:'nous_only'});
+                if(!services.lifetimeTick) return reply.code(503).send({error:'registry_unavailable'});
+                if(Object.keys(body).length!==3||body.bond_cas_version!==1||typeof body.expected_amount_wei!=='string'||!/^[1-9][0-9]{0,15}$/.test(body.expected_amount_wei)||!Number.isSafeInteger(Number(body.expected_amount_wei))||
+                    typeof body.expected_type_b_did!=='string'||!/^did:noesis:nous:typeb:[0-9a-f]{16}$/.test(body.expected_type_b_did)||!/^[0-9a-f]{32}$/.test(req.params.requestId)) return reply.code(400).send({error:'invalid_bond_version'});
+                cas={amountWei:body.expected_amount_wei,typeBDid:body.expected_type_b_did};
+            }
             const verifier = verifyMinimums ?? (services.lifetimeTick ? authoritativeCivicMinimums(audit, services.lifetimeTick) : undefined);
             const r = await new TypeBRegistryStore(pool, audit, verifier).refundBond({
                 gridName: grid,
@@ -116,6 +147,7 @@ export function registerRegistryTypeBRoutes(app: FastifyInstance, services: Grid
                 tick: services.lifetimeTick?.() ?? tick(),
                 callerDid,
                 callerTier,
+                ...(cas?{cas}:{}),
             });
             if (!r.ok) {
                 const code = r.reason === 'too_early'
@@ -127,7 +159,7 @@ export function registerRegistryTypeBRoutes(app: FastifyInstance, services: Grid
                             : 409;
                 return reply.code(code).send({ error: r.reason });
             }
-            return reply.code(201).send({ status: 'bond_refunded', amount: r.amount });
+            return reply.code(201).send(r.receipt ?? { status: 'bond_refunded', amount: r.amount });
         },
     );
 

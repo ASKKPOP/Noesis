@@ -470,6 +470,23 @@ class GridWireClient:
         except Exception:
             return None
 
+    async def configured_bond_read(self, target: str | None = None) -> tuple[int, Any] | None:
+        from noesis_brain.configured_bond_refund import request_id
+        from noesis_brain.governance.configured_duties import strict_json
+        params = {"bond_cas": "1"}
+        if target is not None:
+            if not request_id(target):
+                return None
+            params["receipt_request_id"] = target
+        try:
+            client = await self._get_independent_client()
+            token = self._token_manager.get_valid_token()
+            response = await client.get(f"{self._base_url}/api/v1/registry/type-b/sponsor/mine",
+                                        params=params, headers={"Authorization": f"Bearer {token}"})
+            return response.status_code, strict_json(response.content)
+        except Exception:
+            return None
+
     async def configured_civic_send(
         self, operation: str, target: str, body: dict[str, Any],
         current: Callable[[], bool],
@@ -477,6 +494,7 @@ class GridWireClient:
         """One exact reviewed independent request. Refusals and uncertain responses never queue."""
         from noesis_brain.governance.configured_duties import strict_json
         templates = {
+            "registry_type_b_bond_refund": ("registry", "/api/v1/registry/type-b/{}/bond-refund"),
             "dues_pay": ("obligations", "/api/v1/civic/dues/{}/pay"),
             "iou_pay": ("obligations", "/api/v1/civic/ious/{}/pay"),
             "governance_ballot_commit": ("governance", "/api/v1/governance/proposals/{}/ballots/commit"),

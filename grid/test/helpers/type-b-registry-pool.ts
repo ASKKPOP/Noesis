@@ -19,6 +19,9 @@ export interface TypeBRow {
     bond_amount: number;
     filed_tick: number;
     eligible_tick: number;
+    issued_lifetime_tick?: number;
+    refund_amount_wei?: string;
+    refund_lifetime_tick?: number;
 }
 
 export interface TypeBRegistryPool {
@@ -202,6 +205,15 @@ export function makeTypeBRegistryPool(opts: { yieldBetweenOps?: boolean } = {}):
                 return [{ affectedRows: 1 } as ResultSetHeader, {}];
             }
         }
+        if (s.startsWith('SELECT r.request_id,r.type_b_did,r.bond_amount,c.issued_lifetime_tick FROM type_b_registry r')) {
+            const [g,did,cutoff] = params as [string,string,number];
+            return [[...rows.values()].filter(r=>r.grid_name===g&&r.sponsor_did===did&&r.ceremony==='beta'&&r.status==='issued'&&r.bond_amount>0&&r.issued_lifetime_tick!==undefined&&r.issued_lifetime_tick<=cutoff)
+                .map(r=>({...r})),{}];
+        }
+        if(s.startsWith('SELECT request_id,type_b_did,sponsor_did,refund_amount_wei,refund_lifetime_tick FROM type_b_registry')){
+            const [g,id,did]=params as [string,string,string];const r=rows.get(rowKey(g,id));
+            return [r&&r.sponsor_did===did&&r.ceremony==='beta'&&r.bond_amount===0&&r.refund_amount_wei!=null&&r.refund_lifetime_tick!=null?[{...r}]:[],{}];
+        }
         if (/^UPDATE type_b_registry SET status = 'issued'/i.test(s)) {
             const [g, id] = params as [string, string];
             const k = rowKey(g, id);
@@ -216,15 +228,18 @@ export function makeTypeBRegistryPool(opts: { yieldBetweenOps?: boolean } = {}):
             return [{ affectedRows: 1 } as ResultSetHeader, {}];
         }
         if (/^UPDATE type_b_registry SET bond_amount = 0/i.test(s)) {
-            const [g, id] = params as [string, string];
+            const refunded = s.includes('refund_amount_wei = ?');
+            const [g, id] = (refunded ? params.slice(2) : params) as [string, string];
             const k = rowKey(g, id);
             const r = rows.get(k);
             if (!r) return [{ affectedRows: 0 } as ResultSetHeader, {}];
             if (/ceremony = 'beta'/i.test(s) && r.ceremony !== 'beta') return [{ affectedRows: 0 } as ResultSetHeader, {}];
             if (/status = 'issued'/i.test(s) && r.status !== 'issued') return [{ affectedRows: 0 } as ResultSetHeader, {}];
             if (/bond_amount > 0/i.test(s) && r.bond_amount <= 0) return [{ affectedRows: 0 } as ResultSetHeader, {}];
+            if (refunded && (r.refund_amount_wei != null || r.refund_lifetime_tick != null)) return [{ affectedRows: 0 } as ResultSetHeader, {}];
             recordRowUndo(k);
             r.bond_amount = 0;
+            if (refunded) { r.refund_amount_wei = String(params[0]); r.refund_lifetime_tick = Number(params[1]); }
             return [{ affectedRows: 1 } as ResultSetHeader, {}];
         }
 
