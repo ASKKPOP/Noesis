@@ -390,6 +390,86 @@ class GridWireClient:
             return None
         return await self.configured_civic_send("procurement_" + grant["action"], grant["target_id"], body(grant), current)
 
+    async def configured_work_read(self, kind: str, target: str | None = None) -> tuple[int, Any] | None:
+        from noesis_brain.configured_work import key
+        from noesis_brain.governance.configured_duties import strict_json
+        params: dict[str, str] = {"work_cas": "1"}
+        if kind == "detail" and target is not None and key(target):
+            path = f"/api/v1/works/{target}"
+        elif kind == "list" and target in ("owner", "builder", "verify") and target is not None:
+            path = "/api/v1/works"
+            params.update(role=target, limit="200")
+        elif kind == "receipt" and target is not None and key(target):
+            path = "/api/v1/works"
+            params["receipt_operation_key"] = target
+        elif kind == "clock" and target is None:
+            path, params = "/api/v1/grid/clock", {}
+        else:
+            return None
+        try:
+            client = await self._get_independent_client()
+            token = self._token_manager.get_valid_token()
+            response = await client.get(f"{self._base_url}{path}", params=params,
+                                        headers={"Authorization": f"Bearer {token}"})
+            return response.status_code, strict_json(response.content)
+        except Exception:
+            return None
+
+    async def configured_work_public_read(self, kind: str, parcel_id: str | None = None) -> tuple[Any, str] | None:
+        """Exact public Grid evidence, with no credentials, cookies, proxy or redirect."""
+        import hashlib
+        from noesis_brain.configured_work_evidence import PACKET
+        from noesis_brain.governance.configured_duties import strict_json
+        if kind == "packet" and parcel_id is None:
+            path = PACKET
+        elif kind == "parcels" and parcel_id is None:
+            path = "/api/v1/civic/parcels"
+        elif kind in ("parcel", "interior") and parcel_id and _PARCEL_ID_RE.fullmatch(parcel_id):
+            path = f"/api/v1/civic/parcels/{parcel_id}" + ("/interior" if kind == "interior" else "")
+        else:
+            return None
+        try:
+            base = urlparse(self._base_url)
+            # Use the exact joined origin, without its URL path or user input.
+            url = f"{base.scheme}://{base.netloc}{path}"
+            client = await self._get_independent_client()
+            # Sending an explicit request avoids merging the client's cookie jar.
+            response = await client.send(httpx.Request("GET", url), auth=None, follow_redirects=False)
+            if response.status_code != 200:
+                return None
+            return strict_json(response.content), hashlib.sha256(response.content).hexdigest()
+        except Exception:
+            return None
+
+    async def configured_work_send(self, grant: dict[str, Any], automatic: bool,
+                                   current: Callable[[], bool]) -> tuple[int, Any] | None:
+        """Only a typed, already authorized Work projection can enter this path."""
+        from noesis_brain.configured_work import ROUTES, request, valid_grant
+        from noesis_brain.governance.configured_duties import strict_json
+        if not valid_grant(grant, automatic=automatic):
+            return None
+        action = grant["action"]
+        target = grant["work_id"]
+        path = "/api/v1/works" if action == "create" else f"/api/v1/works/{target}/{ROUTES[action]}"
+        try:
+            exact = Request.from_relay(("POST", path, [], request(grant)))
+            permit = IndependentPermit.issue("work", "work_" + action, target, exact)
+            if permit is None or not current():
+                return None
+            client = await self._get_independent_client()
+            token = self._token_manager.get_valid_token()
+
+            async def send(approved: Request) -> httpx.Response:
+                return await client.post(f"{self._base_url}{approved.path}", json=approved.body(),
+                                         headers={"Authorization": f"Bearer {token}"})
+            response = await permit.send(exact, current, send)
+            try:
+                return response.status_code, strict_json(response.content)
+            except (ValueError, UnicodeError, RecursionError):
+                return response.status_code, None
+        except Exception:
+            return None
+
     async def configured_civic_send(
         self, operation: str, target: str, body: dict[str, Any],
         current: Callable[[], bool],

@@ -17,6 +17,7 @@ import { AuditChain } from '../src/audit/chain.js';
 import { MysqlWorkStore } from '../src/work/mysql-work-store.js';
 import { WorkService } from '../src/work/work-service.js';
 import type { MemberKind } from '../src/work/work-logic.js';
+import type { WorkCas } from '../src/work/work-cas.js';
 
 const TAG = '[check-works-real-mysql]';
 const sha = (s: string): string => createHash('sha256').update(s).digest('hex');
@@ -125,8 +126,58 @@ async function main(): Promise<void> {
         assert.deepEqual(await other.list({ limit: 10 }), []);
         assert.deepEqual(await other.write(HERMES, second.work_id, 1, define, 41), { ok: false, error: 'unknown_work' });
         console.log(`${TAG} 6/6 a Work belongs to its Grid`);
+        // P-GRIDWORKCAS-01/02/03: actual versioned transitions, concurrent duplicate keys, old receipts, and clock boot fencing.
+        const live = { epoch: 0, started_at: 12345, lifetime_origin: 200, tick: 5 };
+        const casService = new WorkService({ gridName: G, store, audit, memberKind: async d => kinds.get(d) ?? null, newId: randomUUID, currentClock: () => ({ ...live }) });
+        const clockToken = sha(`${G}\0${SOPHIA}\0${live.epoch}`).slice(0,24);
+        const create: WorkCas = { action:'work_create', operationKey:randomUUID(),baseHash:null,
+            request:{goal:`Check the Grid clock (epoch 0, invitation ${clockToken})`,for_whom:'members',builder:HERMES} };
+        const creates = await Promise.all([casService.create(SOPHIA,create.request,5,create),casService.create(SOPHIA,create.request,5,create)]);
+        assert.equal(creates.filter(r=>r.ok).length,1,'one create and receipt per operation key');
+        const created = creates.find(r=>r.ok)!;
+        if (!created.ok || !created.receipt) throw new Error('missing create receipt');
+        const clockId=created.card.work_id;
+        assert.deepEqual((await store.get(G,clockId))!.clockBinding,{epoch:0,started_at:12345,lifetime_origin:200});
+        assert.deepEqual(await store.readReceipt(G,SOPHIA,create.operationKey),created.receipt);
+        assert.equal(await store.readReceipt(G,HERMES,create.operationKey),null);
+        const transition = async (did:string, action:string, request:Record<string,unknown>, opKey=randomUUID()) => {
+            const base = (await store.get(G,clockId))!;
+            const cas: WorkCas={action,operationKey:opKey,baseHash:base.hash,request};
+            const races=await Promise.all([casService.write(did,clockId,base.card.version,{},live.tick,cas),casService.write(did,clockId,base.card.version,{},live.tick,cas)]);
+            const accepted=races.filter(r=>r.ok);
+            assert.equal(accepted.length,1,`${action} applies exactly once`);
+            const winner=accepted[0]!;
+            if(!winner.ok||!winner.receipt) throw new Error('missing action receipt');
+            assert.deepEqual(await store.readReceipt(G,did,opKey),winner.receipt);
+            return winner;
+        };
+        await transition(HERMES,'work_answer',{accept:true,reason:'yes'});
+        await transition(SOPHIA,'work_define',{for_what:'Check that the simulated Grid clock is running.',how:'Read the Grid clock endpoint and record its observed tick.',which:['/api/v1/grid/clock'],checks:['Record the observed Grid tick']});
+        const plan=await transition(HERMES,'work_plan',{steps:[{do:'Record the observed Grid tick',by_tick:10}]});
+        const before = (await store.get(G,clockId))!;
+        const reused:WorkCas={ action:'work_plan_approve',operationKey:create.operationKey,baseHash:before.hash,request:{} };
+        assert.equal((await casService.write(SOPHIA,clockId,before.card.version,{},live.tick,reused)).ok,false,'reused owner key must roll back approval');
+        assert.deepEqual(await store.get(G,clockId),before);
+        await transition(SOPHIA,'work_plan_approve',{});
+        const buildBase=(await store.get(G,clockId))!;
+        const build:WorkCas={action:'work_build',operationKey:randomUUID(),baseHash:buildBase.hash,request:{step:1,note:'Read the Grid clock at its authenticated endpoint.'}};
+        live.tick=11;
+        assert.equal((await casService.write(HERMES,clockId,buildBase.card.version,{},live.tick,build)).ok,false,'deadline closed');
+        live.tick=9; live.started_at=99999; live.lifetime_origin=300;
+        assert.equal((await casService.write(HERMES,clockId,buildBase.card.version,{},live.tick,build)).ok,false,'same epoch on another boot denied');
+        assert.deepEqual(await store.get(G,clockId),buildBase);
+        live.tick=10;live.started_at=12345;live.lifetime_origin=200;
+        await transition(HERMES,'work_build',build.request);
+        await transition(HERMES,'work_test',{check:1,passed:true,evidence:'/api/v1/grid/clock reached at least tick 10.'});
+        await transition(SOPHIA,'work_verify',{confirm:true,reason:'Independently read the Grid clock at or beyond the recorded tick.'});
+        await transition(HERMES,'work_deploy',{where:'This Work Card, in its recorded build notes and test evidence.',changed:'The completed plan and passing checks are recorded here, with independent verification.'});
+        await transition(HERMES,'work_notice',{goal_info:'Clock checked',guide:'Card',presentation:'Evidence'});
+        assert.deepEqual(await store.readReceipt(G,HERMES,plan.receipt!.operation_key),plan.receipt,'historical receipt immutable after completion');
+        assert.deepEqual(await store.readReceipt(G,SOPHIA,create.operationKey),created.receipt);
+        console.log(`${TAG} P-GRIDWORKCAS-01/02/03 actual MySQL concurrent all ten actions, rollback on reused key, boot/deadline guards and immutable receipts`);
         console.log(`${TAG} OK`);
     } finally {
+        await pool.query('DELETE FROM work_action_receipts WHERE grid_name = ?', [G]);
         await pool.query('DELETE FROM works WHERE grid_name LIKE ?', [`${G}%`]);
         await pool.end();
     }

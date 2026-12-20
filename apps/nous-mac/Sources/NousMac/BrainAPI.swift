@@ -193,6 +193,29 @@ struct BrainAPI {
         }
     }
 
+    func workApprovalReview(workID: String?, for snapshot: AutonomySnapshot) async throws -> WorkApprovalReview {
+        let query: String
+        if let workID {
+            guard UUID(uuidString: workID)?.uuidString.lowercased() == workID else { throw BrainAPIError(message: "Invalid Work Card ID.") }
+            query = "work_id=\(workID)"
+        } else { query = "role=owner" }
+        let data = try await request("/local/autonomy/work?\(query)", timeout: 15)
+        let review = try JSONDecoder().decode(WorkApprovalReview.self, from: data)
+        guard review.current(for: snapshot), workID == nil ? review.observation.works != nil : review.observation.work?.id == workID else {
+            throw BrainAPIError(message: "Review the current Work and identity again.")
+        }
+        return review
+    }
+
+    func submitWorkApproval(_ approval: WorkApproval, for snapshot: AutonomySnapshot) async throws {
+        guard approval.current(for: snapshot) else { throw BrainAPIError(message: "Work authority changed.") }
+        let data = try await request("/local/autonomy/work", body: approval.body, timeout: 15)
+        let response = try JSONDecoder().decode(JSON.self, from: data)
+        guard response["did"].text == snapshot.did, response["revision"] == .number(Double(snapshot.revision)) else {
+            throw BrainAPIError(message: "The Work approval response is uncertain.")
+        }
+    }
+
     private func readAutonomy(_ path: String, did: String, body: Data? = nil) async throws -> AutonomySnapshot {
         let data = try await request(path, body: body, timeout: 5)
         let snapshot = try JSONDecoder().decode(AutonomySnapshot.self, from: data)

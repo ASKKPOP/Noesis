@@ -427,6 +427,7 @@ impl PublicSpaceEvidence {
 
 async fn battery_report(brain: &Brain, link: &GridLink, step: i64) -> Option<(String, String)> {
     let (packet, reference) = library_packet(link).await?;
+    if format!("{:x}",Sha256::digest(packet.as_bytes()))!="7b26f7f22a573bdfa873548eed9223634fbb588226dbdf1bc0837203facf34dd" {return None;}
     // Require the actual four sections before building the comparison.
     let sections: Vec<_> = packet
         .split("\n\n")
@@ -479,8 +480,17 @@ async fn battery_report(brain: &Brain, link: &GridLink, step: i64) -> Option<(St
     Some((content,format!("{} Saved the source comparison with units, conditions, scale, limitations and DOI references.\n{reference}",analysis[n-1])))
 }
 
+/// Versioned configured dispatcher uses only the previously established fixed public
+/// Battery/Space paths. Any semantic repair requiring model judgement remains local.
+pub(crate) async fn configured_projection(brain:&Brain,link:&GridLink,card:&Value,step:Step,revision:u64)->Option<Object>{
+    let c:J=serde_json::from_str(&json::dumps_python(card)).ok()?;
+    approved_task(&c,link.tokens.civic_did())?;
+    if step==Step::Test && !c["results"].as_array()?.iter().any(J::is_null){return None;}
+    execute(brain,link,card,step,revision).await.flatten()
+}
+
 /// For recognized approved plans, a failed execution must not fall back to a model's claimed action.
-pub(super) async fn execute(
+pub(crate) async fn execute(
     brain: &Brain,
     link: &GridLink,
     card: &Value,
@@ -1041,7 +1051,7 @@ mod execution_integration {
         if !matches!(case, PrivacyCase::Safe) {
             brain.remember(&private, 19);
         }
-        let attempted = brain.configured_joined_work(25, &fixture.link, brain.autonomy.started().unwrap()).await;
+        let attempted = brain.configured_joined_work_preflight(25, &fixture.link, brain.autonomy.started().unwrap()).await;
         let mut world = fixture.world.lock().unwrap();
         (std::mem::take(&mut world.requests), std::mem::take(&mut world.posts), std::mem::take(&mut world.reads), attempted)
     }
@@ -1146,7 +1156,7 @@ mod execution_integration {
         assert!(brain.grid.set(link.clone()).is_ok());
         for tick in 1..=9 {
             brain
-                .configured_joined_work(tick, &link, brain.autonomy.started().unwrap())
+                .configured_joined_work_preflight(tick, &link, brain.autonomy.started().unwrap())
                 .await;
         }
         let result = card.lock().unwrap().clone();
@@ -1198,7 +1208,7 @@ mod execution_integration {
             }
             for tick in [20, 21, 30] {
                 brain
-                    .configured_joined_work(tick, &link, brain.autonomy.started().unwrap())
+                    .configured_joined_work_preflight(tick, &link, brain.autonomy.started().unwrap())
                     .await;
             }
             let result = card.lock().unwrap().clone();

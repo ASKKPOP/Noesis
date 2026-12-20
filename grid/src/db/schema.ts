@@ -2636,4 +2636,17 @@ export const MIGRATIONS: Migration[] = [
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin`,
         down: 'DROP TABLE IF EXISTS procurement_action_receipts',
     },
+    {
+        version: 123,
+        name: 'work_action_receipts',
+        up: `ALTER TABLE works ADD COLUMN clock_epoch BIGINT UNSIGNED NULL, ADD COLUMN clock_started_at BIGINT UNSIGNED NULL, ADD COLUMN clock_lifetime_origin BIGINT UNSIGNED NULL;
+        CREATE TABLE IF NOT EXISTS work_action_receipts (
+            grid_name VARCHAR(63) NOT NULL,
+            civic_did VARCHAR(255) NOT NULL,
+            operation_key CHAR(36) NOT NULL,
+            receipt_json LONGTEXT NOT NULL,
+            PRIMARY KEY (grid_name, civic_did, operation_key)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin`,
+        down: 'DROP TABLE IF EXISTS work_action_receipts; ALTER TABLE works DROP COLUMN clock_lifetime_origin, DROP COLUMN clock_started_at, DROP COLUMN clock_epoch',
+    },
 ];

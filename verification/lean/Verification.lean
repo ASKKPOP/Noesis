@@ -328,3 +328,9 @@ import Verification.GridProcurementReceipts
 import Verification.PythonProcurement
 import Verification.RustProcurementReadiness
 import Verification.MacProcurementApproval
+import Verification.GridWorkCas
+import Verification.PythonConfiguredWork
+
+import Verification.MacWorkApproval
+
+import Verification.RustConfiguredWork

@@ -211,6 +211,32 @@ class BrainHttpServer:
 
         self._app.router.add_get("/local/autonomy/procurement", _procurement_route)
         self._app.router.add_post("/local/autonomy/procurement", _procurement_route)
+        async def _work_autonomy_route(req: web.Request) -> web.Response:
+            verify_brain_secret(req, _s)
+            if req.query.get("did", _h.did) != _h.did:
+                raise web.HTTPForbidden()
+            if req.method == "GET" and ("work_id" in req.query or "role" in req.query):
+                if "work_id" in req.query and "role" not in req.query:
+                    result = await _h.work_projection("detail", req.query["work_id"])
+                elif "role" in req.query and "work_id" not in req.query:
+                    result = await _h.work_projection("list", req.query["role"])
+                else:
+                    raise web.HTTPBadRequest()
+                if result is None:
+                    raise web.HTTPServiceUnavailable()
+                return web.json_response(result)
+            if req.method == "POST":
+                from noesis_brain.governance.configured_duties import strict_json
+                try:
+                    data = strict_json(await req.read())
+                except (ValueError, UnicodeError):
+                    raise web.HTTPBadRequest() from None
+                if not _h.authorize_work(data):
+                    raise web.HTTPConflict()
+            return web.json_response(_h.work_autonomy())
+
+        self._app.router.add_get("/local/autonomy/work", _work_autonomy_route)
+        self._app.router.add_post("/local/autonomy/work", _work_autonomy_route)
         self._app.router.add_get("/local/autonomy", _autonomy_route)
         self._app.router.add_post("/local/autonomy", _autonomy_route)
         self._app.router.add_get("/local/state", _local_state_route)

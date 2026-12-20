@@ -31,7 +31,11 @@ fn loopback_test_listener(
         if let Err(error) = stream.set_zero_linger() {
             // macOS can report EINVAL after a loopback peer has already closed.
             // Keep serving the test request; this option is only port-pool cleanup.
-            assert_eq!(error.raw_os_error(), Some(libc::EINVAL), "socket linger: {error}");
+            assert_eq!(
+                error.raw_os_error(),
+                Some(libc::EINVAL),
+                "socket linger: {error}"
+            );
         }
     })
 }
@@ -416,6 +420,8 @@ struct ScheduleWorld {
     list: J,
     current: J,
     calls: ScheduleCalls,
+    receipt: Option<J>,
+    operation_key: Option<String>,
 }
 
 #[derive(Debug)]
@@ -428,6 +434,44 @@ struct ScheduleObservation {
     follow_up: bool,
 }
 
+// Match the Grid WorkCard canonical field order used for receipt hashing.
+fn canonical_scheduler_card(c: &J) -> J {
+    let mut fields = serde_json::Map::new();
+    for k in [
+        "work_id",
+        "grid",
+        "stage",
+        "version",
+        "goal",
+        "for_whom",
+        "owner",
+        "owner_kind",
+        "builder",
+        "answer",
+        "for_what",
+        "how",
+        "which",
+        "checks",
+        "plan",
+        "plan_approved",
+        "results",
+        "refusals",
+        "last_refusal",
+        "verified",
+        "result",
+        "notice",
+        "created_tick",
+        "updated_tick",
+    ] {
+        fields.insert(k.into(), c[k].clone());
+    }
+    fields.insert("plan".into(),json!(c["plan"].as_array().unwrap().iter().map(|p|json!({"step":p["step"],"do":p["do"],"by_tick":p["by_tick"],"done":p["done"],"done_tick":p["done_tick"],"note":p["note"]})).collect::<Vec<_>>()));
+    J::Object(fields)
+}
+fn scheduler_hash(c: &J) -> String {
+    use sha2::{Digest, Sha256};
+    format!("{:x}", Sha256::digest(c.to_string().as_bytes()))
+}
 fn observe(brain: &Brain, world: &Mutex<ScheduleWorld>, attempted: bool) -> ScheduleObservation {
     let calls = world.lock().unwrap();
     let mind = brain.lock_mind();
@@ -441,11 +485,11 @@ fn observe(brain: &Brain, world: &Mutex<ScheduleWorld>, attempted: bool) -> Sche
     drop(mind);
     let memories = brain.with_memory(|db| {
         db.query_row(
-            "SELECT count(*) FROM memories WHERE content LIKE 'Grid confirmed Work Card receipt%'",
+            "SELECT count(*) FROM local_duty_alerts WHERE operation='work_deploy' AND state='recovered'",
             [],
             |row| row.get(0),
         )
-        .unwrap()
+        .unwrap_or(0)
     });
     ScheduleObservation {
         attempted,
@@ -469,7 +513,7 @@ async fn schedule_trial(
     ScheduleCalls,
 ) {
     let id = format!("12345678-1234-4abc-8def-{:012x}", salt % (1u64 << 48));
-    let initial = card(&id, version, "Existing recorded observation");
+    let initial = canonical_scheduler_card(&card(&id, version, "Existing recorded observation"));
     let mut listed = initial.clone();
     let mut current = initial.clone();
     match fault {
@@ -483,6 +527,8 @@ async fn schedule_trial(
         list: listed,
         current,
         calls: ScheduleCalls::default(),
+        receipt: None,
+        operation_key: None,
     }));
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let host = format!("http://{}", listener.local_addr().unwrap());
@@ -526,10 +572,15 @@ async fn schedule_trial(
                 }
                 if request.method()==Method::GET && path=="/api/v1/works" {
                     let mut w=world.lock().unwrap();
-                    w.calls.lists+=1;
-                    w.calls.events.push("list");
-                    let is_builder=request.uri().query().is_some_and(|q|q.contains("role=builder"));
-                    return (StatusCode::OK,json!({"works":if is_builder {vec![w.list.clone()]} else {vec![]}}).to_string()).into_response();
+                    let query=request.uri().query().unwrap_or("");assert!(query.contains("work_cas=1"));
+                    if let Some((_,key))=query.split_once("receipt_operation_key="){
+                        w.calls.events.push("receipt");
+                        if let Some(receipt)=&w.receipt{assert_eq!(receipt["operation_key"],key);return (StatusCode::OK,json!({"work_cas_version":1,"civic_did":ME,"receipt":receipt}).to_string()).into_response();}
+                        return(StatusCode::NOT_FOUND,json!({"error":"work_receipt_not_found"}).to_string()).into_response();
+                    }
+                    w.calls.lists+=1;w.calls.events.push("list");
+                    let works=if query.contains("role=builder"){vec![w.list.clone()]}else{vec![]};
+                    return (StatusCode::OK,json!({"work_cas_version":1,"civic_did":ME,"kind":"nous","lifetime_tick":10,"count":works.len(),"works":works}).to_string()).into_response();
                 }
                 if request.method()==Method::GET && path==format!("/api/v1/works/{id}") {
                     let mut w=world.lock().unwrap();
@@ -542,32 +593,23 @@ async fn schedule_trial(
                             _=>{}
                         }
                     }
-                    return (StatusCode::OK,json!({"work":w.current,"you":{"civic_did":ME,"kind":"nous","may":["deploy"]}}).to_string()).into_response();
+                    return (StatusCode::OK,json!({"work_cas_version":1,"civic_did":ME,"kind":"nous","lifetime_tick":10,"work":w.current,"work_sha256":scheduler_hash(&w.current),"may":[if w.current["stage"]=="notice"{"announce"}else{"deploy"}]}).to_string()).into_response();
                 }
                 if request.method()==Method::POST && path==format!("/api/v1/works/{id}/deploy") {
                     let data=to_bytes(request.into_body(),8192).await.unwrap();
                     let body=serde_json::from_slice::<J>(&data).unwrap();
-                    assert_eq!(body,json!({"version":version,"where":WHERE,"changed":CHANGED}));
-                    let mut w=world.lock().unwrap();
-                    w.calls.posts+=1;
-                    w.calls.events.push("post");
-                    // Grid CAS: a repeat of a committed version would be a stale write.
-                    assert_eq!(w.current["version"],version);
-                    let response=receipt(&w.current,version,0);
-                    if w.calls.posts==1 && matches!(fault,ScheduleFault::EpochOnPost|ScheduleFault::EpochOnRecorded) {
-                        brain.lock_mind().work_waits.forget();
-                    }
-                    if w.calls.posts==1 && fault==ScheduleFault::LostUncommitted {
-                        return (StatusCode::SERVICE_UNAVAILABLE,String::new()).into_response();
-                    }
-                    w.current=response["work"].clone();
-                    if w.calls.posts==1 && matches!(fault,ScheduleFault::LostCommitted|ScheduleFault::EpochOnPost) {
-                        // A list can still show the old card after the write; a fresh detail
-                        // read exposes the new version. Simulate a lost/corrupt response.
-                        return (StatusCode::OK,"{}".to_string()).into_response();
-                    }
-                    w.list=w.current.clone();
-                    return (StatusCode::OK,response.to_string()).into_response();
+                    assert_eq!(body["version"],version);assert_eq!(body["where"],WHERE);assert_eq!(body["changed"],CHANGED);assert_eq!(body["work_cas_version"],1);
+                    let mut w=world.lock().unwrap();let key=body["operation_key"].as_str().unwrap().to_owned();
+                    assert_eq!(body["expected_work_sha256"],scheduler_hash(&w.current));
+                    if let Some(old)=&w.operation_key{assert_eq!(old,&key);}else{w.operation_key=Some(key.clone());}
+                    w.calls.posts+=1;w.calls.events.push("post");assert_eq!(w.current["version"],version);
+                    if w.calls.posts==1 && matches!(fault,ScheduleFault::EpochOnPost|ScheduleFault::EpochOnRecorded){brain.lock_mind().work_waits.forget();}
+                    if w.calls.posts==1 && fault==ScheduleFault::LostUncommitted {drop(w);panic!("fixture transport closed before status");}
+                    let base_hash=scheduler_hash(&w.current);let after=receipt(&w.current,version,0)["work"].clone();
+                    let receipt=json!({"operation_key":key,"action":"work_deploy","work_id":id,"civic_did":ME,"base_version":version,"base_work_sha256":base_hash,"request":{"where":WHERE,"changed":CHANGED},"result_version":version+1,"result_work_sha256":scheduler_hash(&after),"work":after});
+                    w.receipt=Some(receipt.clone());w.current=after;
+                    if w.calls.posts==1 && matches!(fault,ScheduleFault::LostCommitted|ScheduleFault::EpochOnPost){return(StatusCode::OK,"{}".to_string()).into_response();}
+                    w.list=w.current.clone();return(StatusCode::OK,json!({"ok":true,"work_cas_version":1,"civic_did":ME,"receipt":receipt}).to_string()).into_response();
                 }
                 world.lock().unwrap().calls.other+=1;
                 (StatusCode::NOT_FOUND,String::new()).into_response()
@@ -602,13 +644,25 @@ async fn schedule_trial(
         brain.configured_joined_work(tick, &link, revision).await
     };
     let first = observe(&brain, &world, first_attempted);
-    let early_attempted = brain
-        .configured_joined_work(tick + 1, &link, revision)
-        .await;
+    let later = |brain: &Arc<Brain>, at: i64| {
+        brain
+            .autonomy
+            .current(revision)
+            .then(|| brain.configured_peer_due(at))
+            .flatten()
+    };
+    let early_attempted = if let Some(held) = later(&brain, tick + 1) {
+        brain.poll_configured_peer(&held, tick + 1, revision).await
+    } else {
+        false
+    };
     let early = observe(&brain, &world, early_attempted);
-    let late_attempted = brain
-        .configured_joined_work(tick + super::super::RETRY_AFTER, &link, revision)
-        .await;
+    let late_tick = tick + super::super::RETRY_AFTER;
+    let late_attempted = if let Some(held) = later(&brain, late_tick) {
+        brain.poll_configured_peer(&held, late_tick, revision).await
+    } else {
+        false
+    };
     let late = observe(&brain, &world, late_attempted);
     server.abort();
     let _ = server.await;
@@ -650,7 +704,10 @@ fn p_goaldeploycall_01_real_scheduler_exact_caller() {
                         (1, 1, None, true)
                     );
                     prop_assert_eq!((early.posts, late.posts, late.memories), (1, 1, 1));
-                    prop_assert_eq!(&calls.events[..4], &["list", "list", "detail", "post"]);
+                    prop_assert_eq!(
+                        &calls.events[..5],
+                        &["list", "detail", "receipt", "detail", "post"]
+                    );
                 } else {
                     prop_assert!(!first.attempted, "{fault:?}");
                     prop_assert_eq!(
@@ -666,7 +723,7 @@ fn p_goaldeploycall_01_real_scheduler_exact_caller() {
                             | ScheduleFault::RevisionOnDetail
                     ) {
                         prop_assert_eq!(first.details, 1);
-                        prop_assert_eq!(first.wait, Some(tick + super::super::RETRY_AFTER));
+                        prop_assert_eq!(first.wait, None);
                     } else {
                         prop_assert_eq!(first.details, 0);
                     }
@@ -703,31 +760,25 @@ fn p_goaldeploycall_02_ambiguous_delivery_rechecks_and_epoch() {
                     (first.posts, first.memories, first.follow_up),
                     (1, 0, false)
                 );
-                if fault == ScheduleFault::EpochOnPost {
-                    prop_assert_eq!(first.wait, None);
-                    prop_assert_eq!(early.details, 2); // new clock count must reread, never reuse old snapshot
-                } else {
-                    prop_assert_eq!(first.wait, Some(tick + super::super::RETRY_AFTER));
-                    prop_assert_eq!(early.details, 1);
-                }
+                prop_assert_eq!(first.wait, None);
                 prop_assert_eq!(early.posts, 1);
                 prop_assert_eq!(early.memories, 0);
                 if fault == ScheduleFault::LostUncommitted {
                     prop_assert!(late.attempted);
                     prop_assert_eq!((late.posts, late.memories, late.wait), (2, 1, None));
-                    let posts: Vec<usize> = calls
+                    let posts: Vec<_> = calls
                         .events
                         .iter()
                         .enumerate()
                         .filter_map(|(i, event)| (*event == "post").then_some(i))
                         .collect();
                     prop_assert_eq!(
-                        &calls.events[posts[1] - 3..posts[1] + 1],
-                        &["list", "list", "detail", "post"]
+                        &calls.events[posts[1] - 2..posts[1] + 1],
+                        &["receipt", "detail", "post"]
                     );
                 } else {
-                    prop_assert_eq!((late.posts, late.memories), (1, 0));
-                    prop_assert!(late.details >= 2);
+                    prop_assert_eq!((late.posts, late.memories), (1, 1));
+                    prop_assert!(calls.events.iter().filter(|e| **e == "receipt").count() >= 2);
                 }
                 Ok(())
             },
@@ -811,7 +862,11 @@ async fn possible_commits_count_toward_each_work_cycle_budget() {
     assert!(brain.grid.set(link.clone()).is_ok());
     let revision = brain.autonomy.started().unwrap();
     for (tick, count) in [(40, 2), (41, 4), (42, 5)] {
-        assert!(brain.configured_joined_work(tick, &link, revision).await);
+        assert!(
+            brain
+                .configured_joined_work_preflight(tick, &link, revision)
+                .await
+        );
         assert_eq!(posts.lock().unwrap().len(), count);
     }
     {
@@ -829,16 +884,15 @@ async fn possible_commits_count_toward_each_work_cycle_budget() {
 #[tokio::test]
 async fn scheduler_mutation_counterexamples_stay_rejected() {
     let _serial = LOOPBACK_CASES.lock().await;
-    // Seed 5310 shrank a false success claim on a lost committed reply to this case.
+    // Lost committed response must not claim success until immutable receipt read.
     let (first, _, late, _) = schedule_trial(1, 0, 25, ScheduleFault::LostCommitted).await;
     assert_eq!(
         (first.posts, first.memories, late.posts, late.memories),
-        (1, 0, 1, 0)
+        (1, 0, 1, 1)
     );
-    // The old-epoch mutant wrote a wait at tick 145 into the reset clock count.
-    let (first, early, _, _) = schedule_trial(1, 0, 25, ScheduleFault::EpochOnPost).await;
+    let (first, early, late, _) = schedule_trial(1, 0, 25, ScheduleFault::EpochOnPost).await;
     assert_eq!(first.wait, None);
-    assert_eq!((early.details, early.posts), (2, 1));
+    assert_eq!((early.posts, late.posts, late.memories), (1, 1, 1));
     let (first, _, late, _) = schedule_trial(1, 0, 25, ScheduleFault::EpochOnRecorded).await;
     assert_eq!(
         (first.posts, first.memories, first.wait, first.follow_up),

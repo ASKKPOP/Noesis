@@ -303,6 +303,9 @@ class BrainHandler:
         from noesis_brain.configured_procurement import ProcurementJournal
         self._procurement = ProcurementJournal(Path(governance_db_dir) / "procurement-authority.json" if governance_db_dir is not None else None)
         self._procurement_task: asyncio.Task[None] | None = None
+        from noesis_brain.configured_work import WorkJournal
+        self._configured_work_journal = WorkJournal(Path(governance_db_dir) / "configured-work.json" if governance_db_dir is not None else None)
+        self._configured_work_task: asyncio.Task[None] | None = None
         self._civic_payment_task: asyncio.Task[None] | None = None
         self._civic_vote_task: asyncio.Task[None] | None = None
         self._civic_reveal_task: asyncio.Task[None] | None = None
@@ -1532,6 +1535,193 @@ class BrainHandler:
         except Exception:
             self._civic_alert("Procurement unavailable", "blocked")
 
+    def authorize_work(self, grant: dict[str, Any]) -> bool:
+        from noesis_brain.configured_work import valid_grant
+        wire = self._grid_wire_client
+        if (wire is None or not valid_grant(grant) or grant["did"] != self.did
+                or not self._civic_current(wire, grant["revision"])
+                or (self._configured_work_task is not None and not self._configured_work_task.done())):
+            return False
+        try:
+            return self._configured_work_journal.authorize(grant, wire.civic_did, self.grid_name)
+        except (ValueError, OSError):
+            return False
+
+    def work_autonomy(self) -> dict[str, Any]:
+        try:
+            row = self._configured_work_journal.load()
+            return {"did": self.did, "revision": self._civic_revision, "action": row["grant"]["action"] if row else None,
+                    "status": row["phase"] if row else "unassigned"}
+        except (ValueError, OSError):
+            return {"did": self.did, "revision": self._civic_revision, "status": "blocked"}
+
+    async def work_projection(self, kind: str, target: str) -> dict[str, Any] | None:
+        from noesis_brain.configured_work import detail, list_cards
+        wire = self._grid_wire_client
+        revision = self._civic_revision
+        if wire is None or not self._configured_civic:
+            return None
+        civic = wire.civic_did
+        result = await wire.configured_work_read(kind, target)
+        if (result is None or result[0] != 200 or wire is not self._grid_wire_client
+                or wire is None or civic != wire.civic_did or revision != self._civic_revision):
+            return None
+        value = result[1]
+        if kind == "detail":
+            if detail(value, civic, self.grid_name, target) is None:
+                return None
+        elif kind != "list" or list_cards(value, civic, self.grid_name, target) is None:
+            return None
+        return {"did": self.did, "revision": revision, "observation": value}
+
+    async def _configured_work(self, wire: Any, revision: int) -> None:
+        import uuid
+        from noesis_brain.configured_work import (AUTO, bound_clock, clock_body, detail, eligible, exact_receipt,
+                                                 fixed_deploy, is_clock_card, list_cards, same)
+        civic = getattr(wire, "civic_did", None)
+        if not isinstance(civic, str):
+            return
+        grid = self.grid_name
+
+        def current() -> bool:
+            return self._civic_current(wire, revision) and wire.civic_did == civic and self.grid_name == grid
+
+        async def observe(work_id: str) -> dict[str, Any] | None:
+            response = await wire.configured_work_read("detail", work_id)
+            return detail(response[1], civic, grid, work_id) if response is not None and response[0] == 200 and current() else None
+
+        async def evidence(action: str, scoped: dict[str, Any]) -> dict[str, Any] | None:
+            from noesis_brain.configured_work_evidence import battery_evidence, open_owned, public_packet, space_evidence, task_of
+            from noesis_brain.property_logic import own_parcel
+            card = scoped["work"]
+            task = task_of(card)
+            if task is not None and action in ("build", "test"):
+                report = None
+                if task == "Battery":
+                    packet_read = await wire.configured_work_public_read("packet")
+                    packet = public_packet(*packet_read) if packet_read else None
+                    if packet is not None and current():
+                        report = battery_evidence(action, card, packet)
+                elif action == "build":
+                    number = next((s["step"] for s in card["plan"] if not s["done"]), 0)
+                    if not 1 <= number <= 3:
+                        return None
+                    listing = await wire.configured_work_public_read("parcels")
+                    rows = listing[0].get("parcels") if listing and isinstance(listing[0], dict) else None
+                    parcel = own_parcel(rows, civic) if isinstance(rows, list) else None
+                    if parcel is None or not open_owned(parcel, parcel["id"], civic) or not current():
+                        return None
+                    public = await wire.configured_work_public_read("parcel", parcel["id"])
+                    if public is None or not open_owned(public[0], parcel["id"], civic) or not current():
+                        return None
+                    interior = await wire.configured_work_public_read("interior", parcel["id"])
+                    if interior is None or not current():
+                        return None
+                    packet_read = await wire.configured_work_public_read("packet") if number == 3 else None
+                    packet = public_packet(*packet_read) if packet_read else None
+                    report = space_evidence(card, civic, parcel["id"], public[0], interior[0], interior[1], packet)
+                if report is None or not current() or self.memory is None or not hasattr(self.memory, "persist_work_evidence"):
+                    return None
+                if not self.memory.persist_work_evidence(report.title, report.report) or not current():
+                    return None
+                return report.body
+            if action == "deploy":
+                result = fixed_deploy(scoped["work"])
+                if result is not None:
+                    return result
+            response = await wire.configured_work_read("clock")
+            return clock_body(action, scoped, response[1]) if response is not None and response[0] == 200 and current() else None
+
+        try:
+            row = self._configured_work_journal.load()
+            if not current():
+                return
+            if row is None or row["phase"] == "done":
+                listing = await wire.configured_work_read("list", "builder")
+                cards = list_cards(listing[1], civic, grid, "builder") if listing and listing[0] == 200 else None
+                if cards is None or not current():
+                    return
+                for card in cards:
+                    action = card["stage"]
+                    if action not in AUTO:
+                        continue
+                    scoped = await observe(card["work_id"])
+                    if scoped is None or scoped["work"]["version"] != card["version"]:
+                        self._civic_alert("Work assignment unavailable or changed", "blocked")
+                        continue
+                    body = await evidence(action, scoped)
+                    if body is None:
+                        self._civic_alert("Work evidence unavailable or expired", "blocked")
+                        continue
+                    grant = {"did": self.did, "revision": revision, "operation_key": str(uuid.uuid4()), "action": action,
+                             "work_id": card["work_id"], "version": card["version"], "expected_work_sha256": scoped["work_sha256"],
+                             "public_fields": body}
+                    if not current() or not eligible(grant, scoped, civic):
+                        continue
+                    if not self._configured_work_journal.authorize(grant, civic, grid, automatic=True):
+                        return
+                    row = self._configured_work_journal.load()
+                    break
+                else:
+                    return
+            if row is None or row["civic"] != civic or row["grid"] != grid or row["grant"]["did"] != self.did or not current():
+                return
+            grant = row["grant"]
+            action = grant["action"]
+            # Immutable authenticated receipt reconciles even after a policy pause.
+            history = await wire.configured_work_read("receipt", grant["operation_key"])
+            if not current():
+                return
+            if history is not None and history[0] == 200:
+                if exact_receipt(grant, row["before"], civic, grid, history[1]):
+                    self._configured_work_journal.write({**row, "phase": "done"})
+                    self._civic_alert(f"Work {action} acknowledged", "done")
+                else:
+                    self._civic_alert("Work receipt mismatch", "blocked")
+                return
+            if row["phase"] == "sent_hold":
+                self._civic_alert("Work receipt uncertain; request retained", "dispatch_recorded")
+                return
+            if history != (404, {"error": "work_receipt_not_found"}):
+                self._civic_alert("Work receipt unavailable", "blocked")
+                return
+            if not row["automatic"] and grant["revision"] != revision:
+                self._civic_alert("Work owner authorization requires current revision", "blocked")
+                return
+            if action == "create":
+                listing = await wire.configured_work_read("list", "owner")
+                before = None
+                allowed = listing is not None and listing[0] == 200 and list_cards(listing[1], civic, grid, "owner") is not None
+            else:
+                scoped = await observe(grant["work_id"])
+                before = scoped["work"] if scoped is not None else None
+                allowed = scoped is not None and eligible(grant, scoped, civic)
+                if allowed and row["before"] is not None:
+                    allowed = same(row["before"], before)
+                if allowed and scoped is not None and (action in AUTO or action == "verify"):
+                    observed = await evidence(action, scoped)
+                    allowed = observed is not None and same(observed, grant["public_fields"])
+                elif (allowed and scoped is not None and before is not None and is_clock_card(before)
+                      and action in ("answer", "define", "plan", "plan_approve")
+                      and not (action == "answer" and grant["public_fields"]["accept"] is False)):
+                    observed = await wire.configured_work_read("clock")
+                    allowed = observed is not None and observed[0] == 200 and bound_clock(scoped, observed[1])
+            if not allowed or not current():
+                self._civic_alert("Work authority, assignment or evidence changed", "blocked")
+                return
+            row = {**row, "phase": "sent", "before": before}
+            self._configured_work_journal.write(row)
+            response = await wire.configured_work_send(grant, row["automatic"], current)
+            recorded = response is not None and exact_receipt(grant, before, civic, grid, response[1], response[0])
+            if recorded:
+                self._configured_work_journal.write({**row, "phase": "done"})
+            elif response is not None:
+                self._configured_work_journal.write({**row, "phase": "sent_hold"})
+            self._civic_alert(f"Work {action} acknowledged" if recorded else "Work receipt uncertain; request retained",
+                              "done" if recorded else "dispatch_recorded")
+        except Exception:
+            self._civic_alert("Work unavailable", "blocked")
+
     async def _configured_payment(self, wire: Any, revision: int) -> None:
         from noesis_brain.governance.configured_duties import observed_due_paid, select_payment
         if not self._civic_current(wire, revision):
@@ -1680,6 +1870,8 @@ class BrainHandler:
             return
         if self._procurement_task is None or self._procurement_task.done():
             self._procurement_task = asyncio.create_task(self._configured_procurement(wire, revision))
+        if self._configured_work_task is None or self._configured_work_task.done():
+            self._configured_work_task = asyncio.create_task(self._configured_work(wire, revision))
         if (self._civic_payment_task is None or self._civic_payment_task.done()) and tick - self._last_econ_tick >= self._ECON_COOLDOWN_TICKS:
             self._last_econ_tick = tick
             self._civic_payment_task = asyncio.create_task(self._configured_payment(wire, revision))

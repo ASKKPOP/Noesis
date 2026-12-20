@@ -296,3 +296,10 @@ def test_approved_projection_cannot_normalize_to_another_route():
         request = Request.from_relay(("GET", f"/api/v1/grid/regions/{segment}", [], None))
         assert not request.valid()
         assert PlannerGrant.from_approved(tool, request) is None
+
+
+@pytest.mark.parametrize("key", ["work_cas", "receipt_operation_key", "work_cas_version", "operation_key", "expected_work_sha256"])
+def test_work_cas_catalog_authority_is_reserved(key):
+    for method, path in [("GET", "/api/v1/works"), ("POST", "/api/v1/works/:workId/build")]:
+        with pytest.raises(ValueError, match="independent Work projection"):
+            relay_request({"method": method, "path": path}, {"workId": "fixture", key: "fixture"}, 1)

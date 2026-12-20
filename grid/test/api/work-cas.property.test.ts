@@ -1,0 +1,132 @@
+import Fastify from 'fastify';
+import fc from 'fast-check';
+import { randomUUID } from 'node:crypto';
+import { expect,it } from 'vitest';
+import { AuditChain } from '../../src/audit/chain.js';
+import { registerWorkRoutes } from '../../src/api/routes/works.js';
+import type { GridServices } from '../../src/api/server.js';
+import '../../src/api/preHandlers/types.js';
+import { InMemoryWorkStore } from '../helpers/in-memory-work-store.js';
+import { workRow } from '../../src/work/work-service.js';
+const OWNER = 'did:civic:noesis:owner'; const BUILDER = 'did:civic:noesis:builder'; const VERIFIER = 'did:civic:noesis:verifier';
+const HUMAN = 'did:civic:noesis:human:person';
+const seed = Number(process.env.PBT_SEED ?? '1729'); const numRuns = Number(process.env.PBT_RUNS ?? '1000');
+console.log(`[P-GRIDWORKCAS-01/P-GRIDWORKCAS-02] seed=${seed} cases=${numRuns}`);
+
+it('P-GRIDWORKCAS-01 and P-GRIDWORKCAS-02: all ten action receipts bind the exact actor, card state and public projection, once', async () => {
+    const app = Fastify({ logger: false });
+    const store = new InMemoryWorkStore();
+    const audit = new AuditChain();
+    app.addHook('onRequest', async req => {
+        const did = req.headers['x-test-did'];
+        req.didContext = typeof did === 'string' ? { did, tier: 'civic_member' } : null;
+    });
+    registerWorkRoutes(app, { gridName: 'genesis', currentTick: () => 100, lifetimeTick: () => 1000, audit, workStore: store,
+        civicDidStore: { get: async (_grid: string, did: string) => ({ status: 'active', frozen: false, existenceDid: did === HUMAN ? 'did:noesis:human:person' : 'did:noesis:nous:fixture' }) } } as unknown as GridServices);
+    const call = (did: string, method: 'GET'|'POST', url: string, payload?: object) => app.inject({ method,url, headers:{'x-test-did':did}, ...(payload ? {payload}: {}) });
+    const getReceipt = (did: string, key: string) => call(did,'GET',`/api/v1/works?work_cas=1&receipt_operation_key=${key}`);
+    try {
+        await fc.assert(fc.asyncProperty(fc.record({ text: fc.string({minLength:1,maxLength:12}).filter(x=>x.trim().length>0),
+            refuse: fc.boolean(), stale: fc.boolean(), privateKey: fc.boolean() }), async s => {
+            const key = randomUUID();
+            const publicRequest = { goal: `Goal ${s.text}`, for_whom:'members',builder:BUILDER };
+            const payload = { work_cas_version:1, operation_key:key,...publicRequest };
+            if (s.privateKey) expect((await call(OWNER,'POST','/api/v1/works',{ ...payload, private_goal:'private' })).statusCode).toBe(400);
+            expect((await call(HUMAN,'POST','/api/v1/works',payload)).statusCode).toBe(403);
+            const both = await Promise.all([call(OWNER,'POST','/api/v1/works',payload),call(OWNER,'POST','/api/v1/works',payload)]);
+            expect(both.map(r=>r.statusCode).sort()).toEqual([201,409]);
+            const created = both.find(r=>r.statusCode===201)!.json().receipt;
+            expect(created).toMatchObject({ operation_key:key,action:'work_create',civic_did:OWNER,base_version:null,base_work_sha256:null,request:publicRequest,result_version:1 });
+            const id = created.work_id as string;
+            const path = `/api/v1/works/${id}`;
+            expect((await getReceipt(BUILDER,key)).json()).toEqual({error:'work_receipt_not_found'});
+            const saved: Array<{did:string; key:string; receipt:unknown}> = [{did:OWNER,key,receipt:created}];
+            const step = async (did:string, action:string, suffix:string, request:object, wrong:string) => {
+                const view = (await call(did,'GET',`${path}?work_cas=1`)).json();
+                expect(view).toMatchObject({ work_cas_version:1,civic_did:did,kind:'nous',lifetime_tick:1000 });
+                const operation_key = randomUUID();
+                const fields = { work_cas_version:1,operation_key,version:view.work.version,expected_work_sha256:view.work_sha256,...request };
+                if (s.stale) expect((await call(did,'POST',`${path}/${suffix}`,{...fields,expected_work_sha256:'a'.repeat(64)})).statusCode).toBe(409);
+                expect((await call(wrong,'POST',`${path}/${suffix}`,fields)).statusCode).toBe(403);
+                const tries = await Promise.all([call(did,'POST',`${path}/${suffix}`,fields),call(did,'POST',`${path}/${suffix}`,fields)]);
+                expect(tries.map(r=>r.statusCode).sort()).toEqual([200,409]);
+                const receipt = tries.find(r=>r.statusCode===200)!.json().receipt;
+                expect(receipt).toMatchObject({ operation_key,action,work_id:id,civic_did:did,base_version:view.work.version,base_work_sha256:view.work_sha256,request,result_version:view.work.version+1 });
+                expect(receipt.result_work_sha256).toBe(workRow(receipt.work).hash);
+                expect((await call(did,'GET',`${path}?work_cas=1`)).json().work_sha256).toBe(receipt.result_work_sha256);
+                saved.push({did,key:operation_key,receipt});
+            };
+            await step(BUILDER,'work_answer','answer',{accept:true,reason:'agreed'},OWNER);
+            await step(OWNER,'work_define','define',{for_what:'good',how:'public',which:[],checks:['check']},VERIFIER);
+            await step(BUILDER,'work_plan','plan',{steps:[{do:'do',by_tick:101}]},VERIFIER);
+            await step(OWNER,'work_plan_approve','plan/approve',{},BUILDER);
+            await step(BUILDER,'work_build','build',{step:1,note:'public result'},OWNER);
+            await step(BUILDER,'work_test','test',{check:1,passed:true,evidence:'public evidence'},OWNER);
+            if (s.refuse) {
+                await step(VERIFIER,'work_verify','verify',{confirm:false,reason:'repeat check'},BUILDER);
+                await step(BUILDER,'work_test','test',{check:1,passed:true,evidence:'rechecked'},OWNER);
+            }
+            await step(VERIFIER,'work_verify','verify',{confirm:true,reason:'checked'},BUILDER);
+            await step(BUILDER,'work_deploy','deploy',{where:'Grid card',changed:'verified result'},OWNER);
+            await step(BUILDER,'work_notice','notice',{goal_info:'goal',guide:'guide',presentation:'presentation'},OWNER);
+            for (const item of saved) expect((await getReceipt(item.did,item.key)).json().receipt).toEqual(item.receipt);
+            const view = await call(OWNER,'GET',`${path}?work_cas=1`);
+            expect(view.json().work.stage).toBe('done');
+            store.rows.clear();
+            expect((await getReceipt(OWNER,key)).json().receipt).toEqual(created);
+        }),{seed,numRuns});
+    } finally { await app.close(); }
+});
+
+it('P-GRIDWORKCAS-03: bound clock work cannot reopen on a repeated epoch after restart or a passed deadline', async () => {
+    const { createHash } = await import('node:crypto');
+    const app = Fastify({ logger: false });
+    const store = new InMemoryWorkStore();
+    const clock = { tick: 5, epoch: 0, startedAt: 12345 };
+    let origin = 200;
+    app.addHook('onRequest', async req => {
+        const did = req.headers['x-test-did']; req.didContext = typeof did === 'string' ? { did, tier: 'civic_member' } : null;
+    });
+    registerWorkRoutes(app, { gridName:'genesis', clock:{get state(){return {...clock};}},currentTick:()=>clock.tick,lifetimeTick:()=>origin+clock.tick,
+        audit:new AuditChain(),workStore:store,civicDidStore:{get: async()=>({status:'active',frozen:false,existenceDid:'did:noesis:nous:fixture'})} } as unknown as GridServices);
+    const call = (method:'GET'|'POST',url:string,payload?:object) => app.inject({method,url,headers:{'x-test-did':OWNER},...(payload?{payload}:{})});
+    const hash = createHash('sha256').update(`genesis\0${OWNER}\0${clock.epoch}`).digest('hex').slice(0,24);
+    try {
+        const make = await call('POST','/api/v1/works',{work_cas_version:1,operation_key:randomUUID(),goal:`Check the Grid clock (epoch 0, invitation ${hash})`,for_whom:'members',builder:OWNER});
+        expect(make.statusCode).toBe(201);
+        const path = `/api/v1/works/${make.json().receipt.work_id}`;
+        const scoped = async () => (await call('GET',`${path}?work_cas=1`)).json();
+        const write = async (suffix:string, fields:object) => {
+            const view=await scoped();
+            return call('POST',`${path}/${suffix}`,{work_cas_version:1,operation_key:randomUUID(),version:view.work.version,expected_work_sha256:view.work_sha256,...fields});
+        };
+        expect(await scoped()).toMatchObject({clock_binding:{epoch:0,started_at:12345,lifetime_origin:200},clock_tick:5,lifetime_tick:205});
+        expect((await write('define',{for_what:'Check that the simulated Grid clock is running.',how:'Read the Grid clock endpoint and record its observed tick.',which:['/api/v1/grid/clock'],checks:['Record the observed Grid tick']})).statusCode).toBe(200);
+        expect((await write('plan',{steps:[{do:'Record the observed Grid tick',by_tick:10}]})).statusCode).toBe(200);
+        expect((await write('plan/approve',{})).statusCode).toBe(200);
+        clock.tick=11;
+        expect((await write('build',{step:1,note:'Read the Grid clock at its authenticated endpoint.'})).statusCode).toBe(409);
+        clock.tick=9; clock.startedAt=99999; origin=220;
+        expect((await write('build',{step:1,note:'Read the Grid clock at its authenticated endpoint.'})).statusCode).toBe(409);
+        expect((await scoped()).work.stage).toBe('build');
+        clock.startedAt=12345; origin=200; clock.tick=10;
+        const built=await write('build',{step:1,note:'Read the Grid clock at its authenticated endpoint.'});
+        expect(built.statusCode).toBe(200);
+        expect(built.json().receipt.work.plan[0].done_tick).toBe(10);
+        clock.startedAt=22222; origin=250; clock.tick=10;
+        expect((await write('test',{check:1,passed:true,evidence:'/api/v1/grid/clock reached at least tick 10.'})).statusCode).toBe(409);
+    } finally { await app.close(); }
+});
+
+it('P-GRIDWORKCAS-03: generated boot identity comparisons reject every changed component', async () => {
+    const { validClockBinding } = await import('../../src/work/work-cas.js');
+    fc.assert(fc.property(fc.nat(1000),fc.integer({min:1,max:1_000_000}),fc.nat(100_000),fc.nat(1000),fc.nat(3),
+        (epoch,started_at,lifetime_origin,tick,mutation)=>{
+            const binding={epoch,started_at,lifetime_origin};
+            const live={...binding,tick};
+            if (mutation===1) live.epoch++;
+            if (mutation===2) live.started_at++;
+            if (mutation===3) live.lifetime_origin++;
+            expect(validClockBinding(binding,live)).toBe(mutation===0);
+        }),{seed,numRuns,examples:[[0,1,0,0,2]]});
+});

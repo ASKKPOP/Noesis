@@ -353,6 +353,10 @@ async fn handle(State(app): State<Arc<App>>, request: Request) -> Response {
     let path = unquote(request.uri().path(), false);
     let method = request.method().clone();
     let secret_ok = secret_matches(request.headers().get("X-Brain-Secret"), &app.secret);
+    if path == "/local/autonomy/work" {
+        if !secret_ok { return unauthorized(); }
+        return work_autonomy(&app.brain,method,request).await;
+    }
     if matches!(path.as_str(), "/local/autonomy" | "/local/autonomy/order" | "/local/autonomy/research" | "/local/autonomy/research-topic" | "/local/autonomy/procurement") {
         if !secret_ok {
             return unauthorized();
@@ -538,6 +542,21 @@ async fn handle(State(app): State<Arc<App>>, request: Request) -> Response {
         Ok(value) => json(&value),
         Err(_) => internal_error(),
     }
+}
+
+async fn work_autonomy(brain:&Brain,method:Method,request:Request)->Response {
+    let value=if method==Method::GET {
+        let query:Vec<(String,String)>=url::form_urlencoded::parse(request.uri().query().unwrap_or("").as_bytes()).into_owned().collect();
+        if query.is_empty(){brain.work_autonomy()}else{let Some(v)=brain.work_projection(&query).await else{return text(StatusCode::SERVICE_UNAVAILABLE,"Work review unavailable".into());};v}
+    } else if method==Method::POST {
+        let body=match read_body_up_to(request,64*1024).await{Ok(b)=>b,Err(r)=>return r};
+        let Ok(grant)=serde_json::from_slice::<crate::configured_work::Grant>(&body)else{return text(StatusCode::BAD_REQUEST,"Invalid Work authorization".into());};
+        if !brain.authorize_work(grant){return text(StatusCode::CONFLICT,"Work authorization unavailable".into());}
+        brain.work_autonomy()
+    }else{return method_not_allowed("GET,POST");};
+    let mut response=Response::new(Body::from(value.to_string()));
+    response.headers_mut().insert(header::CONTENT_TYPE,HeaderValue::from_static("application/json; charset=utf-8"));
+    response.headers_mut().insert(header::CACHE_CONTROL,HeaderValue::from_static("no-store"));response
 }
 
 async fn autonomy(brain: &Brain, path: &str, method: Method, request: Request) -> Response {

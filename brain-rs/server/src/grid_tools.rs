@@ -124,6 +124,10 @@ pub fn relay_request(tool: &Object, input: &Value, tick: i64) -> Result<Request,
         "procurement_cas" | "receipt_operation_key" | "procurement_cas_version" | "operation_key" | "expected_notice_sha256" | "expected_design_sha256" | "expected_returned_count")) {
         return Err("independent procurement projection is not a catalog tool input".into());
     }
+    if (path == "/api/v1/works" || path.starts_with("/api/v1/works/")) && rest.iter().any(|(key, _)| matches!(key.as_str(),
+        "work_cas" | "receipt_operation_key" | "work_cas_version" | "operation_key" | "expected_work_sha256")) {
+        return Err("independent Work projection is not a catalog tool input".into());
+    }
     if method == "GET" {
         if path == "/api/v1/governance/proposals" && rest.iter().any(|(key, _)| key == "commit_self") {
             return Err("independent ballot view is not a catalog tool input".into());

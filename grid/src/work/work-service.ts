@@ -16,6 +16,7 @@
 import { createHash } from 'node:crypto';
 import type { AuditChain } from '../audit/chain.js';
 import { appendWorkStageChanged } from '../audit/append-work-stage-changed.js';
+import { clockInvitationEpoch, validClockBinding, clockProjectionAllowed, workOp, type WorkActionReceipt, type WorkCas, type WorkClockBinding, type WorkClockState } from './work-cas.js';
 import {
     applyWorkOp, builderOf, createWork,
     type MemberKind, type WorkCard, type WorkError, type WorkStage,
@@ -28,6 +29,7 @@ export interface WorkRow {
     readonly card: WorkCard;
     readonly json: string;
     readonly hash: string;
+    readonly clockBinding?: WorkClockBinding;
 }
 
 export function workRow(card: WorkCard): WorkRow {
@@ -49,6 +51,10 @@ export interface WorkStore {
     get(gridName: string, workId: string): Promise<WorkRow | null>;
     /** Stores `row` only if the stored card still has `expectedVersion`. True if it did. */
     replace(expectedVersion: number, row: WorkRow): Promise<boolean>;
+    /** Versioned action and immutable receipt must commit together. Optional for legacy-only stores. */
+    insertWithReceipt?(row: WorkRow, receipt: WorkActionReceipt, guard?: () => boolean): Promise<boolean>;
+    replaceWithReceipt?(expectedVersion: number, expectedHash: string, row: WorkRow, receipt: WorkActionReceipt, guard?: () => boolean): Promise<boolean>;
+    readReceipt?(gridName: string, civicDid: string, key: string): Promise<WorkActionReceipt | null>;
     /** Latest change first. */
     list(gridName: string, opts: WorkListOptions): Promise<WorkRow[]>;
 }
@@ -60,53 +66,119 @@ export interface WorkServiceDeps {
     /** What this Grid knows of a Civic-DID: a person, a Nous, or null when it holds no active one. */
     memberKind(civicDid: string): Promise<MemberKind | null>;
     newId(): string;
+    currentClock?(): WorkClockState | null;
 }
 
-export type WorkServiceError = WorkError | 'not_member' | 'unknown_work' | 'stale_version';
+export type WorkServiceError = WorkError | 'not_member' | 'unknown_work' | 'stale_version' | 'work_receipt_conflict' | 'work_receipts_unavailable' | 'work_clock_changed';
 export type WorkServiceResult =
-    | { ok: true; card: WorkCard }
+    | { ok: true; card: WorkCard; receipt?: WorkActionReceipt }
     | { ok: false; error: WorkServiceError; version?: number };
 
 export class WorkService {
     constructor(private readonly deps: WorkServiceDeps) {}
 
     /** Stage 2 — a member states a goal. */
-    async create(actorDid: string, input: unknown, tick: number): Promise<WorkServiceResult> {
+    async create(actorDid: string, input: unknown, tick: number, cas?: WorkCas): Promise<WorkServiceResult> {
+        if (cas) {
+            if (cas.action !== 'work_create' || cas.baseHash !== null) return { ok:false,error:'invalid_operation' };
+            input = cas.request;
+        }
         const kind = await this.deps.memberKind(actorDid);
-        if (kind === null) return { ok: false, error: 'not_member' };
+        if (kind === null || (cas && kind !== 'nous')) return { ok: false, error: 'not_member' };
         const builder = builderOf(input, actorDid);
         const builderKind = builder === actorDid ? kind
             : typeof builder === 'string' ? await this.deps.memberKind(builder) : null;
-        const made = createWork(this.deps.newId(), this.deps.gridName, { did: actorDid, kind }, input, builderKind, tick);
+        const sampled = cas ? (this.deps.currentClock?.() ?? null) : null;
+        const actionTick = sampled?.tick ?? tick;
+        const made = createWork(this.deps.newId(), this.deps.gridName, { did: actorDid, kind }, input, builderKind, actionTick);
         if (!made.ok) return made;
-        const row = workRow(made.card);
-        await this.deps.store.insert(row);
+        let row = workRow(made.card);
+        let guard: (() => boolean) | undefined;
+        const epoch = cas ? clockInvitationEpoch(row.card) : null;
+        if (epoch !== null) {
+            const clock = sampled;
+            if (!clock || clock.started_at <= 0 || clock.epoch !== epoch || clock.tick !== actionTick) return { ok: false, error: 'work_clock_changed' };
+            const { started_at, lifetime_origin } = clock;
+            const clockBinding = { epoch, started_at, lifetime_origin };
+            row = { ...row, clockBinding };
+            guard = () => {
+                const current = this.deps.currentClock?.() ?? null;
+                return validClockBinding(clockBinding, current) && current!.tick >= actionTick;
+            };
+        }
+        const receipt = cas ? this.receipt(actorDid, cas, null, row) : undefined;
+        if (receipt) {
+            if (!this.deps.store.insertWithReceipt) return { ok: false, error: 'work_receipts_unavailable' };
+            if (!await this.deps.store.insertWithReceipt(row, receipt, guard)) return { ok: false, error: 'work_receipt_conflict' };
+        } else await this.deps.store.insert(row);
         appendWorkStageChanged(this.deps.audit, {
             actor_did_hash: sha256Hex(actorDid), card_hash: row.hash, from_stage: 'enter',
-            tick, to_stage: made.card.stage, work_id: made.card.work_id,
+            tick: actionTick, to_stage: made.card.stage, work_id: made.card.work_id,
         });
-        return made;
+        return { ...made, ...(receipt ? { receipt } : {}) };
+    }
+
+    private receipt(actorDid: string, cas: WorkCas, base: WorkRow | null, result: WorkRow): WorkActionReceipt {
+        return { operation_key: cas.operationKey, action: cas.action, work_id: result.card.work_id,
+            civic_did: actorDid, base_version: base?.card.version ?? null, base_work_sha256: base?.hash ?? null,
+            request: cas.request, result_version: result.card.version, result_work_sha256: result.hash, work: result.card };
     }
 
     /** Stages 2 to 9 — one write on a Work, based on `baseVersion`. */
-    async write(actorDid: string, workId: string, baseVersion: unknown, op: unknown, tick: number): Promise<WorkServiceResult> {
+    async write(actorDid: string, workId: string, baseVersion: unknown, op: unknown, tick: number, cas?: WorkCas): Promise<WorkServiceResult> {
         const kind = await this.deps.memberKind(actorDid);
-        if (kind === null) return { ok: false, error: 'not_member' };
+        if (kind === null || (cas && kind !== 'nous')) return { ok: false, error: 'not_member' };
         const stored = await this.deps.store.get(this.deps.gridName, workId);
         if (stored === null) return { ok: false, error: 'unknown_work' };
-        if (baseVersion !== stored.card.version) return { ok: false, error: 'stale_version', version: stored.card.version };
-        const applied = applyWorkOp(stored.card, { did: actorDid, kind }, op, tick);
+        if (baseVersion !== stored.card.version || (cas && (cas.baseHash !== stored.hash || workRow(stored.card).hash !== stored.hash || stored.card.work_id !== workId || stored.card.grid !== this.deps.gridName))) return { ok: false, error: 'stale_version', version: stored.card.version };
+        let guard: (() => boolean) | undefined;
+        let actionTick = tick;
+        if (cas && ['work_build','work_test','work_verify','work_deploy'].includes(cas.action) &&
+            (stored.card.goal === 'Check the Grid clock' || stored.card.goal.startsWith('Check the Grid clock (epoch '))) {
+            const binding = stored.clockBinding;
+            const clock = this.deps.currentClock?.() ?? null;
+            if (!validClockBinding(binding, clock) || !clock || clockInvitationEpoch(stored.card) !== binding?.epoch || clock.tick < stored.card.updated_tick) return { ok: false, error: 'work_clock_changed' };
+            actionTick = clock.tick;
+            const card = stored.card;
+            if (!clockProjectionAllowed(cas.action, card, cas.request, actionTick)) return { ok: false, error: 'work_clock_changed' };
+            let deadline: number | undefined;
+            if (cas.action === 'work_build') {
+                const step = card.plan.find(item => !item.done);
+                if (!step || actionTick > step.by_tick) return { ok: false, error: 'work_clock_changed' };
+                deadline = step.by_tick;
+            } else {
+                if (card.plan.some(item => item.done_tick === null || actionTick < item.done_tick || item.done_tick > item.by_tick) ||
+                    (['work_verify','work_deploy'].includes(cas.action) && card.results.some(item => item === null || actionTick < item.tick))) return { ok: false, error: 'work_clock_changed' };
+            }
+            guard = () => {
+                const current = this.deps.currentClock?.() ?? null;
+                return validClockBinding(binding, current) && current!.tick >= actionTick && (deadline === undefined || current!.tick <= deadline);
+            };
+        }
+        const applied = applyWorkOp(stored.card, { did: actorDid, kind }, cas ? workOp(cas) : op, actionTick);
         if (!applied.ok) return applied;
-        const row = workRow(applied.card);
+        const row = { ...workRow(applied.card), ...(stored.clockBinding ? {clockBinding:stored.clockBinding} : {}) };
         // Someone else may have written since the read above: the store decides.
-        if (!(await this.deps.store.replace(stored.card.version, row))) return { ok: false, error: 'stale_version' };
+        const receipt = cas ? this.receipt(actorDid, cas, stored, row) : undefined;
+        if (receipt) {
+            if (!this.deps.store.replaceWithReceipt) return { ok: false, error: 'work_receipts_unavailable' };
+            if (!await this.deps.store.replaceWithReceipt(stored.card.version, stored.hash, row, receipt, guard)) return { ok: false, error: 'work_receipt_conflict' };
+        } else if (!(await this.deps.store.replace(stored.card.version, row))) return { ok: false, error: 'stale_version' };
         if (applied.card.stage !== stored.card.stage) {
             appendWorkStageChanged(this.deps.audit, {
                 actor_did_hash: sha256Hex(actorDid), card_hash: row.hash, from_stage: stored.card.stage,
-                tick, to_stage: applied.card.stage, work_id: workId,
+                tick: actionTick, to_stage: applied.card.stage, work_id: workId,
             });
         }
-        return applied;
+        return { ...applied, ...(receipt ? { receipt } : {}) };
+    }
+
+    async exactRow(workId: string): Promise<WorkRow | null> {
+        return this.deps.store.get(this.deps.gridName, workId);
+    }
+
+    async exactReceipt(actorDid: string, key: string): Promise<WorkActionReceipt | null | undefined> {
+        return this.deps.store.readReceipt?.(this.deps.gridName, actorDid, key);
     }
 
     async get(workId: string): Promise<WorkCard | null> {
