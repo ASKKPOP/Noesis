@@ -92,7 +92,7 @@ jobs:
         run: |
           set -euo pipefail
           for seed in 20261213 20261214 20261215 20261216 20261217 20261218 20261219 20261220 20261221 20261222; do
-            PBT_SEED="$seed" PBT_RUNS=10000 PBT_ROUTE_RUNS=10000 FC_SEED="$seed" FC_RUNS=10000 npm test -w grid -- \
+            PBT_SEED="$seed" PBT_RUNS=10000 PBT_ROUTE_RUNS=10000 PBT_CASES=10000 FC_SEED="$seed" FC_RUNS=10000 npm test -w grid -- \
               --testTimeout 120000 \
               test/api/brain-wire-ingress.property.test.ts \
               test/api/goal-procurement-built.property.test.ts \
@@ -104,7 +104,8 @@ jobs:
               test/typeb/bond-receipt.property.test.ts \
               test/library/configured-curation.test.ts \
               test/polis-cosponsor-cas.test.ts \
-              test/api/configured-police.test.ts
+              test/api/configured-police.test.ts \
+              test/polis-deck-draft.test.ts
           done
 
   web:
@@ -450,7 +451,7 @@ jobs:
         run: |
           set -euo pipefail
           for seed in ${{ matrix.seeds }}; do
-            PBT_SEED="$seed" PBT_CASES=10000 uv run --frozen pytest -q test/test_configured_civic_duties.py test/test_configured_procurement.py test/test_configured_work.py test/test_configured_bond_refund.py test/test_configured_curation.py test/test_configured_polis.py test/test_configured_police.py
+            PBT_SEED="$seed" PBT_CASES=10000 uv run --frozen pytest -q test/test_configured_civic_duties.py test/test_configured_procurement.py test/test_configured_work.py test/test_configured_bond_refund.py test/test_configured_curation.py test/test_configured_polis.py test/test_configured_police.py test/test_configured_deck_draft.py
           done
 
   activity-weighting-properties:

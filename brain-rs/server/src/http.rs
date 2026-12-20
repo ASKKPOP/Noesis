@@ -357,7 +357,7 @@ async fn handle(State(app): State<Arc<App>>, request: Request) -> Response {
         if !secret_ok { return unauthorized(); }
         return work_autonomy(&app.brain,method,request).await;
     }
-    if matches!(path.as_str(), "/local/autonomy" | "/local/autonomy/order" | "/local/autonomy/research" | "/local/autonomy/research-topic" | "/local/autonomy/procurement" | "/local/autonomy/curation") {
+    if matches!(path.as_str(), "/local/autonomy" | "/local/autonomy/order" | "/local/autonomy/research" | "/local/autonomy/research-topic" | "/local/autonomy/procurement" | "/local/autonomy/curation" | "/local/autonomy/deck-draft") {
         if !secret_ok {
             return unauthorized();
         }
@@ -560,6 +560,18 @@ async fn work_autonomy(brain:&Brain,method:Method,request:Request)->Response {
 }
 
 async fn autonomy(brain: &Brain, path: &str, method: Method, request: Request) -> Response {
+    if path.ends_with("/deck-draft") {
+        if method == Method::POST {
+            let body=match read_body_up_to(request,4096).await {Ok(body)=>body,Err(response)=>return response};
+            let Ok(approval)=serde_json::from_slice::<crate::configured_polis::draft::Disclosure>(&body)else{return text(StatusCode::BAD_REQUEST,"Invalid disclosure approval".into())};
+            if !brain.approve_deck_draft(approval){return text(StatusCode::CONFLICT,"Disclosure approval unavailable".into())}
+        } else if method != Method::GET {return method_not_allowed("GET,POST")}
+        let Some(snapshot)=brain.deck_draft_review()else{return text(StatusCode::CONFLICT,"Disclosure review unavailable".into())};
+        let mut response=Response::new(Body::from(snapshot.to_string()));
+        response.headers_mut().insert(header::CONTENT_TYPE,HeaderValue::from_static("application/json; charset=utf-8"));
+        response.headers_mut().insert(header::CACHE_CONTROL,HeaderValue::from_static("no-store"));
+        return response
+    }
     let order = path.ends_with("/order");
     let research = path.ends_with("/research");
     let topic = path.ends_with("/research-topic");

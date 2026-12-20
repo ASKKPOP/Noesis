@@ -360,6 +360,23 @@ class GridWireClient:
         except Exception:
             return None
 
+    async def configured_deck_read(self, key: str | None = None) -> tuple[int, Any] | None:
+        from noesis_brain.configured_procurement import operation_key
+        from noesis_brain.governance.configured_duties import strict_json
+        params = {"draft_cas": "1"}
+        if key is not None:
+            if not operation_key(key):
+                return None
+            params["receipt_operation_key"] = key
+        try:
+            client = await self._get_independent_client()
+            token = self._token_manager.get_valid_token()
+            response = await client.get(f"{self._base_url}/api/v1/polis/bills", params=params,
+                                        headers={"Authorization": f"Bearer {token}"})
+            return response.status_code, strict_json(response.content)
+        except Exception:
+            return None
+
     async def configured_polis_read(self, kind: str, target: str | None = None) -> tuple[int, Any] | None:
         from noesis_brain.configured_procurement import operation_key
         from noesis_brain.governance.configured_duties import strict_json
@@ -576,7 +593,7 @@ class GridWireClient:
             return None
 
     async def configured_civic_send(
-        self, operation: str, target: str, body: dict[str, Any],
+        self, operation: str, target: str | None, body: dict[str, Any],
         current: Callable[[], bool],
     ) -> tuple[int, Any] | None:
         """One exact reviewed independent request. Refusals and uncertain responses never queue."""
@@ -587,6 +604,7 @@ class GridWireClient:
             "dues_pay": ("obligations", "/api/v1/civic/dues/{}/pay"),
             "iou_pay": ("obligations", "/api/v1/civic/ious/{}/pay"),
             "governance_ballot_commit": ("governance", "/api/v1/governance/proposals/{}/ballots/commit"),
+            "bill_draft": ("polis", "/api/v1/gov/bill/draft"),
             "bill_cosponsor": ("polis", "/api/v1/gov/bill/{}/cosponsor"),
             "procurement_bid": ("procurement", "/api/v1/procurement/notices/{}/bids"),
             "procurement_take": ("procurement", "/api/v1/procurement/notices/{}/take"),
@@ -597,7 +615,7 @@ class GridWireClient:
             return None
         try:
             workflow, template = templates[operation]
-            request = Request.from_relay(("POST", template.format(quote(target, safe="")), [], body))
+            request = Request.from_relay(("POST", template.format(quote(target, safe="")) if target is not None else template, [], body))
             permit = IndependentPermit.issue(workflow, operation, target, request)
             if permit is None or not current():
                 return None

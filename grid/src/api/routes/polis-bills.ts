@@ -23,6 +23,7 @@ import { createHash } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import type { GridServices } from '../server.js';
 import { MySqlGovBillStore, type GovBillStore, type BillRow, type BillStatus } from '../../gov/gov-bill-store.js';
+import { deckCandidates, deckHash } from '../../gov/polis-deck-draft.js';
 import { polisNous, openForCosponsor, validBill, cosponsorProjection, cosponsorHash, POLIS_KEY } from '../../gov/polis-cosponsor.js';
 
 function sha256Hex(input: string): string {
@@ -114,9 +115,25 @@ export function registerPolisBillsRoute(
     services: GridServices,
 ): void {
     // GET /api/v1/polis/bills — list all bills (visitor view, VOTE-05 filtered)
-    app.get<{Querystring:{polis_cas?:unknown;receipt_operation_key?:unknown}}>('/api/v1/polis/bills', async (req, reply) => {
+    app.get<{Querystring:{polis_cas?:unknown;draft_cas?:unknown;receipt_operation_key?:unknown}}>('/api/v1/polis/bills', async (req, reply) => {
         const store = resolveStore(services);
         if (!store) return reply.code(503).send({ error: 'polis_unavailable' });
+        if(req.query.draft_cas!==undefined){
+            if(req.query.draft_cas!=='1'||Object.keys(req.query).some(k=>!['draft_cas','receipt_operation_key'].includes(k)))return reply.code(400).send({error:'invalid_draft_cas'});
+            const did=await polisNous(services,req.didContext);
+            if(!did)return reply.code(403).send({error:'nous_only'});
+            reply.header('cache-control','private, no-store');
+            if(req.query.receipt_operation_key!==undefined){
+                const key=req.query.receipt_operation_key;
+                if(typeof key!=='string'||!POLIS_KEY.test(key))return reply.code(400).send({error:'invalid_draft_operation_key'});
+                if(!store.ownDraftReceipt)return reply.code(503).send({error:'draft_cas_unavailable'});
+                const receipt=await store.ownDraftReceipt(did,key);
+                return receipt?{draft_cas_version:1,civic_did:did,receipt}:reply.code(404).send({error:'draft_receipt_not_found'});
+            }
+            const candidates=await deckCandidates(services,store);
+            if(!candidates)return reply.code(503).send({error:'draft_cas_unavailable'});
+            return {draft_cas_version:1,civic_did:did,kind:'nous',candidates:candidates.map(candidate=>({candidate,candidate_sha256:deckHash(candidate)}))};
+        }
         const requested=req.query.polis_cas!==undefined||req.query.receipt_operation_key!==undefined;
         if (requested) {
             if (req.query.polis_cas!=='1'||Object.keys(req.query).some(k=>!['polis_cas','receipt_operation_key'].includes(k))) return reply.code(400).send({error:'invalid_polis_cas'});

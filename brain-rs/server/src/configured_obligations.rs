@@ -12,13 +12,14 @@ use crate::stage0_dispatch::{IndependentPermit, Workflow};
 
 // P-RUSTDUTY-02: owner-local status, separate from the model's memory stream.
 #[derive(Clone, Copy)]
-pub(crate) enum DutyOperation { Dues, Iou, BallotCommit, BallotReveal, ProcurementBid, ProcurementTake, ProcurementDesign, ProcurementBuilt, WorkCreate, WorkAnswer, WorkDefine, WorkPlan, WorkPlanApprove, WorkBuild, WorkTest, WorkVerify, WorkDeploy, WorkNotice, BondRefund, Curation, BillCosponsor, PoliceExecuteSanction, PoliceInvestigateComplaint, PoliceInvestigateDispute }
+pub(crate) enum DutyOperation { Dues, Iou, BallotCommit, BallotReveal, ProcurementBid, ProcurementTake, ProcurementDesign, ProcurementBuilt, WorkCreate, WorkAnswer, WorkDefine, WorkPlan, WorkPlanApprove, WorkBuild, WorkTest, WorkVerify, WorkDeploy, WorkNotice, BondRefund, Curation, BillCosponsor, PoliceExecuteSanction, PoliceInvestigateComplaint, PoliceInvestigateDispute, BillDraft }
 impl DutyOperation {
     pub(crate) fn name(self) -> &'static str {
         match self {
             Self::Dues => "dues_pay", Self::Iou => "iou_pay",
             Self::BallotCommit => "governance_ballot_commit", Self::BallotReveal => "governance_ballot_reveal",
             Self::BillCosponsor => "bill_cosponsor",
+            Self::BillDraft => "bill_draft",
             Self::ProcurementBid => "procurement_bid", Self::ProcurementTake => "procurement_take",
             Self::ProcurementDesign => "procurement_design", Self::ProcurementBuilt => "procurement_built",
             Self::WorkCreate=>"work_create",Self::WorkAnswer=>"work_answer",Self::WorkDefine=>"work_define",Self::WorkPlan=>"work_plan",Self::WorkPlanApprove=>"work_plan_approve",

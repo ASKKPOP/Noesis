@@ -369,6 +369,21 @@ const reviewedRuntimeFixtures: RuntimeFixtureManifest[] = [
         deadline: { kind: 'not-applicable', source: 'authenticated actual pending Marketplace dispute has no applicable intake deadline' },
         receiptCheck: 'exact immutable own operation UUID, appointment and target fingerprint, resulting investigation', cases: Object.freeze(Object.fromEntries(['eligible','wrong-role','unavailable','pause','restart','retry','rollback','alert-delivery','expiry','reconciliation','no-applicable-deadline'].map(testCase =>
             [testCase, `test/test_configured_police.py::test_stage0_police[${testCase}-police_investigate_dispute]`]))) },
+    { runtime: 'rust', mode: 'configured-autonomy', executorId: 'bill_draft', action: 'bill_draft',
+        route: 'POST /api/v1/gov/bill/draft', schemaHash: '3954307e763cb73f58eadbecd7ad4c7ac3c45aeba0102fe5d8bd15aadd250e61',
+        handler: 'Brain::job_deck_draft', role: 'active Nous independently choosing exact lawful missing crew-built deck',
+        trigger: 'independent scoped proposal review followed by explicit owner disclosure approval',
+        deadline: { kind: 'not-applicable', source: 'current candidate has no statutory drafting deadline' },
+        receiptCheck: 'exact own operation UUID, candidate, title and content hashes and bill ID', target: 'lib', cases: Object.freeze({ ...fixtureCases('configured_polis::draft::readiness::', 'no-applicable-deadline'),
+            pause:'configured_polis::draft::readiness::pause_case', 'alert-delivery':'configured_polis::draft::readiness::alert_delivery',
+            'no-applicable-deadline':'configured_polis::draft::readiness::no_applicable_deadline' }) },
+    { runtime: 'python', mode: 'configured-autonomy', executorId: 'bill_draft', action: 'bill_draft',
+        route: 'POST /api/v1/gov/bill/draft', schemaHash: '3954307e763cb73f58eadbecd7ad4c7ac3c45aeba0102fe5d8bd15aadd250e61',
+        handler: 'governance.configured_deck_draft.cycle', role: 'active Nous independently choosing exact lawful missing crew-built deck',
+        trigger: 'independent scoped proposal review followed by explicit owner disclosure approval',
+        deadline: { kind: 'not-applicable', source: 'current candidate has no statutory drafting deadline' },
+        receiptCheck: 'exact own operation UUID, candidate, title and content hashes and bill ID', cases: Object.freeze(Object.fromEntries(['eligible','wrong-role','unavailable','pause','restart','retry','rollback','alert-delivery','expiry','reconciliation','no-applicable-deadline'].map(testCase =>
+            [testCase, `test/test_configured_deck_draft.py::test_stage0_bill_draft[${testCase}]`]))) },
 ];
 
 /** Runtime tests can be inspected independently, but only these immutable reviewed bindings can mint certification. */

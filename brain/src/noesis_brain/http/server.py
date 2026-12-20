@@ -209,6 +209,24 @@ class BrainHttpServer:
                     raise web.HTTPConflict()
             return web.json_response(_h.procurement_autonomy())
 
+        async def _deck_draft_route(req: web.Request) -> web.Response:
+            verify_brain_secret(req, _s)
+            from noesis_brain.governance.configured_deck_draft import review, approve
+            from noesis_brain.governance.configured_duties import strict_json
+            if req.method == "POST":
+                try:
+                    data = strict_json(await req.read())
+                except (ValueError, UnicodeError):
+                    raise web.HTTPBadRequest() from None
+                if not approve(_h, data):
+                    raise web.HTTPConflict()
+            snapshot = review(_h)
+            if snapshot is None:
+                raise web.HTTPConflict()
+            return web.json_response(snapshot, headers={"Cache-Control": "no-store"})
+
+        self._app.router.add_get("/local/autonomy/deck-draft", _deck_draft_route)
+        self._app.router.add_post("/local/autonomy/deck-draft", _deck_draft_route)
         self._app.router.add_get("/local/autonomy/procurement", _procurement_route)
         self._app.router.add_post("/local/autonomy/procurement", _procurement_route)
         async def _work_autonomy_route(req: web.Request) -> web.Response:

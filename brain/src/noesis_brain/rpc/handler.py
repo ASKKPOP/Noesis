@@ -318,6 +318,9 @@ class BrainHandler:
         from noesis_brain.configured_police import Journal as PoliceJournal
         self._police = PoliceJournal(Path(governance_db_dir) / "police-pending.sqlite" if governance_db_dir is not None else None)
         self._police_task: asyncio.Task[None] | None = None
+        from noesis_brain.governance.configured_deck_draft import DraftJournal
+        self._deck_drafts = DraftJournal(Path(governance_db_dir) / "deck-drafts.json" if governance_db_dir is not None else None)
+        self._deck_draft_task: asyncio.Task[None] | None = None
         self._civic_payment_task: asyncio.Task[None] | None = None
         self._civic_vote_task: asyncio.Task[None] | None = None
         self._civic_reveal_task: asyncio.Task[None] | None = None
@@ -2043,6 +2046,9 @@ class BrainHandler:
             self._bond_task = asyncio.create_task(self._configured_bond_refund(wire, revision))
         if tick % 10 == 0 and (self._curation_task is None or self._curation_task.done()):
             self._curation_task = asyncio.create_task(self._configured_curation(wire, revision))
+        if tick % 50 == 26 and (self._deck_draft_task is None or self._deck_draft_task.done()):
+            from noesis_brain.governance.configured_deck_draft import cycle
+            self._deck_draft_task = asyncio.create_task(cycle(self, wire, revision))
         if tick % 50 == 1 and (self._polis_task is None or self._polis_task.done()):
             from noesis_brain.governance.configured_polis import cycle
             self._polis_task = asyncio.create_task(cycle(self, wire, revision))

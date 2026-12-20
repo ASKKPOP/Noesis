@@ -191,6 +191,9 @@ struct AutonomyPanel: View {
                 CurationApprovalPanel(api: BrainAPI(port: scope.port, secret: scope.secret), snapshot: snapshot,
                                       available: readProblem == nil && activeCommand == nil)
                     .id(scope)
+                DeckDraftPanel(api: BrainAPI(port: scope.port, secret: scope.secret), snapshot: snapshot,
+                               available: readProblem == nil && activeCommand == nil)
+                    .id(scope)
             }
             if let duties = snapshot.dutyAlerts, !duties.isEmpty {
                 let unresolved = duties.filter { $0.state != "recovered" }.count

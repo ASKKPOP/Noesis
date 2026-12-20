@@ -232,6 +232,27 @@ struct BrainAPI {
         guard ack.did == approval.did, ack.revision == approval.revision else { throw BrainAPIError(message: "Curation approval acknowledgment is uncertain.") }
     }
 
+    func deckDraftReview(for snapshot: AutonomySnapshot) async throws -> DeckDraftReview {
+        let data = try await request("/local/autonomy/deck-draft", timeout: 10)
+        let review = try JSONDecoder().decode(DeckDraftReview.self, from: data)
+        guard review.did == snapshot.did, review.revision == snapshot.revision else {
+            throw BrainAPIError(message: "Bill disclosure review changed.")
+        }
+        return review
+    }
+
+    func approveDeckDraft(_ approval: DeckDraftReview.Approval, for snapshot: AutonomySnapshot) async throws -> DeckDraftReview {
+        guard approval.did == snapshot.did, approval.revision == snapshot.revision, !snapshot.paused else {
+            throw BrainAPIError(message: "Automation changed. Review the bill again.")
+        }
+        let data = try await request("/local/autonomy/deck-draft", body: JSONEncoder().encode(approval), timeout: 10)
+        let review = try JSONDecoder().decode(DeckDraftReview.self, from: data)
+        guard review.did == snapshot.did, review.revision == snapshot.revision else {
+            throw BrainAPIError(message: "Bill disclosure approval could not be confirmed.")
+        }
+        return review
+    }
+
     private func readAutonomy(_ path: String, did: String, body: Data? = nil) async throws -> AutonomySnapshot {
         let data = try await request(path, body: body, timeout: 5)
         let snapshot = try JSONDecoder().decode(AutonomySnapshot.self, from: data)
