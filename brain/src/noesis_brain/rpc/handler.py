@@ -1770,6 +1770,28 @@ class BrainHandler:
             response = await wire.configured_work_read("detail", work_id)
             return detail(response[1], civic, grid, work_id) if response is not None and response[0] == 200 and current() else None
 
+        async def read_allowed(name: str, tool_input: dict[str, Any]) -> bool:
+            # P-GOALWORKPRIV-02: trusted Work reads honor the same owner policy;
+            # denial text remains private and cannot become public evidence.
+            if not current():
+                return False
+            if self._hooks is not None and await self._hooks.pre_tool(name, tool_input, max(self._last_tick_seen, 0)) is not None:
+                return False
+            return current()
+
+        async def public_read(kind: str, parcel_id: str | None = None) -> Any:
+            from noesis_brain.configured_work_evidence import PACKET_ID
+            name, inputs = {
+                "packet": ("library_entry", {"entryId": PACKET_ID}),
+                "parcels": ("civic_parcels", {}),
+                "parcel": ("civic_parcel", {"id": parcel_id}),
+                "interior": ("civic_parcel_interior", {"id": parcel_id}),
+            }[kind]
+            return await wire.configured_work_public_read(kind, parcel_id) if await read_allowed(name, inputs) else None
+
+        async def clock_read() -> Any:
+            return await wire.configured_work_read("clock") if await read_allowed("grid_clock", {}) else None
+
         async def evidence(action: str, scoped: dict[str, Any]) -> dict[str, Any] | None:
             from noesis_brain.configured_work_evidence import battery_evidence, open_owned, public_packet, space_evidence, task_of
             from noesis_brain.property_logic import own_parcel
@@ -1778,7 +1800,7 @@ class BrainHandler:
             if task is not None and action in ("build", "test"):
                 report = None
                 if task == "Battery":
-                    packet_read = await wire.configured_work_public_read("packet")
+                    packet_read = await public_read("packet")
                     packet = public_packet(*packet_read) if packet_read else None
                     if packet is not None and current():
                         report = battery_evidence(action, card, packet)
@@ -1786,18 +1808,18 @@ class BrainHandler:
                     number = next((s["step"] for s in card["plan"] if not s["done"]), 0)
                     if not 1 <= number <= 3:
                         return None
-                    listing = await wire.configured_work_public_read("parcels")
+                    listing = await public_read("parcels")
                     rows = listing[0].get("parcels") if listing and isinstance(listing[0], dict) else None
                     parcel = own_parcel(rows, civic) if isinstance(rows, list) else None
                     if parcel is None or not open_owned(parcel, parcel["id"], civic) or not current():
                         return None
-                    public = await wire.configured_work_public_read("parcel", parcel["id"])
+                    public = await public_read("parcel", parcel["id"])
                     if public is None or not open_owned(public[0], parcel["id"], civic) or not current():
                         return None
-                    interior = await wire.configured_work_public_read("interior", parcel["id"])
+                    interior = await public_read("interior", parcel["id"])
                     if interior is None or not current():
                         return None
-                    packet_read = await wire.configured_work_public_read("packet") if number == 3 else None
+                    packet_read = await public_read("packet") if number == 3 else None
                     packet = public_packet(*packet_read) if packet_read else None
                     report = space_evidence(card, civic, parcel["id"], public[0], interior[0], interior[1], packet)
                 if report is None or not current() or self.memory is None or not hasattr(self.memory, "persist_work_evidence"):
@@ -1809,7 +1831,7 @@ class BrainHandler:
                 result = fixed_deploy(scoped["work"])
                 if result is not None:
                     return result
-            response = await wire.configured_work_read("clock")
+            response = await clock_read()
             return clock_body(action, scoped, response[1]) if response is not None and response[0] == 200 and current() else None
 
         try:
@@ -1884,7 +1906,7 @@ class BrainHandler:
                 elif (allowed and scoped is not None and before is not None and is_clock_card(before)
                       and action in ("answer", "define", "plan", "plan_approve")
                       and not (action == "answer" and grant["public_fields"]["accept"] is False)):
-                    observed = await wire.configured_work_read("clock")
+                    observed = await clock_read()
                     allowed = observed is not None and observed[0] == 200 and bound_clock(scoped, observed[1])
             if not allowed or not current():
                 self._civic_alert("Work authority, assignment or evidence changed", "blocked")

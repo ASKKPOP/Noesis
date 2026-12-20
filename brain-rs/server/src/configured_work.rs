@@ -248,6 +248,22 @@ impl Brain {
                 .get()
                 .is_some_and(|l| std::ptr::eq(l.as_ref(), link))
     }
+    // P-GOALWORKPRIV-02: trusted public evidence reads still honor the owner's
+    // pre-tool policy, but the private denial reason never reaches Grid or inference.
+    pub(crate) async fn work_read_allowed(&self, name: &str, input: wire_json::Value) -> bool {
+        match self.hooks.get() {
+            Some(hooks) => hooks.pre_tool(name, input, self.seen_tick()).await.is_none(),
+            None => true,
+        }
+    }
+
+    async fn work_clock(&self, caller: &dyn GridCaller) -> Option<J> {
+        if !self.work_read_allowed("grid_clock", wire_json::Value::Object(vec![])).await {
+            return None;
+        }
+        clock(caller).await
+    }
+
     async fn work_evidence(
         &self,
         link: &GridLink,
@@ -257,7 +273,7 @@ impl Brain {
         revision: u64,
     ) -> Option<(J, Option<u64>)> {
         if scoped.work.clock_card() {
-            let observed = clock(caller).await?;
+            let observed = self.work_clock(caller).await?;
             let floor = observed["tick"].as_u64()?;
             return scoped
                 .clock_body(action, &observed)
@@ -333,7 +349,7 @@ impl Brain {
                     .await
                 else {
                     let expired = if card.clock_card() {
-                        clock(&caller)
+                        self.work_clock(&caller)
                             .await
                             .filter(|v| scoped.bound_clock(v))
                             .and_then(|v| v["tick"].as_u64())
@@ -484,7 +500,7 @@ impl Brain {
                 )
                 && !(g.action == Action::Answer && g.public_fields["accept"] == false)
             {
-                let Some(observed) = clock(&caller).await else {
+                let Some(observed) = self.work_clock(&caller).await else {
                     alert(DutyState::Unavailable, None);
                     return true;
                 };

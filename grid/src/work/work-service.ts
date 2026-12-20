@@ -16,11 +16,21 @@
 import { createHash } from 'node:crypto';
 import type { AuditChain } from '../audit/chain.js';
 import { appendWorkStageChanged } from '../audit/append-work-stage-changed.js';
+import { GOVERNANCE_DID_RE, HUMAN_DID_RE } from '../util/id-patterns.js';
 import { clockInvitationEpoch, validClockBinding, clockProjectionAllowed, workOp, type WorkActionReceipt, type WorkCas, type WorkClockBinding, type WorkClockState } from './work-cas.js';
 import {
     applyWorkOp, builderOf, createWork,
     type MemberKind, type WorkCard, type WorkError, type WorkStage,
 } from './work-logic.js';
+
+/** P-GRIDWORKCAS-01: registry membership is an exact active, unfrozen typed identity. */
+export function workMemberKind(record: { existenceDid: unknown; status: unknown; frozen?: unknown } | null | undefined): MemberKind | null {
+    if (!record || record.status !== 'active' ||
+        ![false, 0, '0'].some(value => value === record.frozen) ||
+        typeof record.existenceDid !== 'string') return null;
+    if (HUMAN_DID_RE.test(record.existenceDid)) return 'person';
+    return GOVERNANCE_DID_RE.test(record.existenceDid) ? 'nous' : null;
+}
 
 const sha256Hex = (s: string): string => createHash('sha256').update(s).digest('hex');
 

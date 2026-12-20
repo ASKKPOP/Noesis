@@ -6,7 +6,7 @@
  */
 import type { Pool, PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import type { WorkCard } from './work-logic.js';
-import { workRow, type WorkListOptions, type WorkRow, type WorkStore } from './work-service.js';
+import { workMemberKind, workRow, type WorkListOptions, type WorkRow, type WorkStore } from './work-service.js';
 import type { WorkActionReceipt } from './work-cas.js';
 
 interface StoredRow extends RowDataPacket { card_json: string; card_hash: string; clock_epoch?: number | string | null; clock_started_at?: number | string | null; clock_lifetime_origin?: number | string | null }
@@ -48,10 +48,26 @@ export class MysqlWorkStore implements WorkStore {
     }
 
     private async withReceipt(row: WorkRow, receipt: WorkActionReceipt,
-        change: (conn: PoolConnection) => Promise<boolean>, guard?: () => boolean): Promise<boolean> {
+        change: (conn: PoolConnection) => Promise<boolean>, guard?: () => boolean,
+        additionalNous: readonly string[] = []): Promise<boolean> {
         const conn = await this.pool.getConnection();
         try {
             await conn.beginTransaction();
+            // P-GRIDWORKCAS-01: lock the exact acting Nous (and assigned builder on
+            // creation) before changing the card. A concurrent freeze/revocation
+            // either wins before this check or waits until the atomic write commits.
+            const members = [...new Set([receipt.civic_did, ...additionalNous])].sort();
+            for (const did of members) {
+                const [rows] = await conn.query<RowDataPacket[]>(
+                    'SELECT existence_did, status, frozen FROM civic_did_registry WHERE grid_name = BINARY ? AND civic_did = BINARY ? FOR UPDATE',
+                    [row.card.grid, did],
+                );
+                const member = rows[0];
+                if (workMemberKind(member && { existenceDid: member.existence_did, status: member.status, frozen: member.frozen }) !== 'nous') {
+                    await conn.rollback();
+                    return false;
+                }
+            }
             if (!await change(conn) || (guard && !guard())) { await conn.rollback(); return false; }
             await conn.execute('INSERT INTO work_action_receipts (grid_name,civic_did,operation_key,receipt_json) VALUES (?,?,?,?)',
                 [row.card.grid, receipt.civic_did, receipt.operation_key, JSON.stringify(receipt)]);
@@ -73,7 +89,7 @@ export class MysqlWorkStore implements WorkStore {
                 [c.grid, c.work_id, c.stage, c.owner, c.builder, c.version, row.json, row.hash, c.created_tick, c.updated_tick,
                     row.clockBinding?.epoch ?? null,row.clockBinding?.started_at ?? null,row.clockBinding?.lifetime_origin ?? null]);
             return true;
-        }, guard);
+        }, guard, [c.builder]);
     }
 
     async replaceWithReceipt(expectedVersion: number, expectedHash: string, row: WorkRow, receipt: WorkActionReceipt, guard?: () => boolean): Promise<boolean> {

@@ -729,3 +729,40 @@ def test_space_public_projection(marker, owned, open_, maintained, desk, number,
     assert (result is not None) == (owned and open_ and maintained and desk and number <= 3 and (number != 3 or has_packet))
     if result is not None:
         assert "PRIVATE_ROOM_" not in json.dumps(result.body)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("space", [False, True])
+async def test_trusted_work_public_reads_honor_owner_hook_without_disclosing_denial(tmp_path, space):
+    grid = PublicEvidenceGrid(space)
+    h = handler(tmp_path, grid.wire)
+    h.memory = MemoryStore(tmp_path / "memory.db")
+    expected_tool = "civic_parcels" if space else "library_entry"
+    calls = []
+
+    class Hook:
+        async def pre_tool(self, name, inputs, _tick):
+            calls.append((name, inputs))
+            return PRIVATE if name == expected_tool else None
+
+        def on_tick(self, _tick):
+            pass
+
+        def fire(self, *_args):
+            pass
+
+    h.attach_hooks(Hook())
+    try:
+        await step(h, 1)
+        assert calls == [(expected_tool, {} if space else {"entryId": PACKET_ID})]
+        assert not grid.public_reads and not grid.work_posts
+        history = await local_history(h)
+        assert PRIVATE not in json.dumps(history)
+        assert any(r["task"].startswith("Work") and r["state"] == "blocked" for r in history)
+        # Restoring authorized access lets the normal versioned evidence path run.
+        h.attach_hooks(None)
+        await step(h, 2)
+        assert len(grid.work_posts) == 1
+        assert PRIVATE not in json.dumps(grid.work_posts)
+    finally:
+        await grid.client.aclose()

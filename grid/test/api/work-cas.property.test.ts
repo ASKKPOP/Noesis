@@ -130,3 +130,94 @@ it('P-GRIDWORKCAS-03: generated boot identity comparisons reject every changed c
             expect(validClockBinding(binding,live)).toBe(mutation===0);
         }),{seed,numRuns,examples:[[0,1,0,0,2]]});
 });
+
+import type { Pool } from 'mysql2/promise';
+import { MysqlWorkStore } from '../../src/work/mysql-work-store.js';
+import { WorkService, workMemberKind } from '../../src/work/work-service.js';
+import type { WorkCas } from '../../src/work/work-cas.js';
+
+type LockMember = { existence_did: string; status: string; frozen: number } | null;
+const lockMembers = [
+    { existence_did:'did:noesis:nous:fixture', status:'active', frozen:0 },
+    { existence_did:'did:noesis:legacy', status:'active', frozen:0 },
+    { existence_did:'did:noesis:human:fixture', status:'active', frozen:0 },
+    { existence_did:'did:noesis:robot:fixture', status:'active', frozen:0 },
+    { existence_did:'did:noesis:nous:fixture', status:'active', frozen:1 },
+    { existence_did:'did:noesis:nous:fixture', status:'revoked', frozen:0 },
+    null,
+] satisfies LockMember[];
+
+/** Dial the race between the initial service lookup and the authoritative
+ * transaction read. The real MySQL script independently checks the SQL locks. */
+function rolePool(actor: LockMember, builder: LockMember, stored?: { json:string; hash:string }) {
+    const queries:string[]=[];
+    let staged=0, committed=0, rolledBack=false;
+    const conn={
+        beginTransaction:async()=>{queries.push('begin');},
+        query:async(sql:string,params:string[])=>{
+            queries.push(sql);
+            expect(sql).toContain('civic_did_registry');
+            expect(sql).toContain('FOR UPDATE');
+            expect(params[0]).toBe('genesis');
+            const member=params[1]===OWNER?actor:builder;
+            return [member?[member]:[],[]];
+        },
+        execute:async(sql:string)=>{
+            queries.push(sql);staged++;
+            return [{affectedRows:1},[]];
+        },
+        commit:async()=>{queries.push('commit');committed+=staged;staged=0;},
+        rollback:async()=>{queries.push('rollback');staged=0;rolledBack=true;},
+        release:()=>undefined,
+    };
+    const pool={getConnection:async()=>conn,query:async()=>[stored?[{card_json:stored.json,card_hash:stored.hash}]:[]]};
+    return {pool:pool as unknown as Pool,queries,counts:()=>({committed,rolledBack})};
+}
+
+it('P-GRIDWORKCAS-04 locked current registry role supersedes stale member reads for insert and replace', async()=>{
+    await fc.assert(fc.asyncProperty(fc.integer({min:0,max:lockMembers.length-1}),fc.integer({min:0,max:lockMembers.length-1}),fc.boolean(),
+        async (actorIndex,builderIndex,replace)=>{
+            // Positive role fixtures include modern and legacy Nous; all other
+            // members are either legally ineligible for CAS or not known.
+            const actor=lockMembers[actorIndex],builder=lockMembers[builderIndex];
+            const allowed=actorIndex<2 && (replace||builderIndex<2);
+            const expected=(member:LockMember)=>member&&workMemberKind({existenceDid:member.existence_did,status:member.status,frozen:member.frozen});
+            expect(expected(actor)==='nous').toBe(actorIndex<2);
+            expect(expected(builder)==='nous').toBe(builderIndex<2);
+            const initial = new WorkService({gridName:'genesis',store:new InMemoryWorkStore(),audit:new AuditChain(),newId:randomUUID,memberKind:async()=> 'nous'});
+            // OWNER acts on a card created by BUILDER to test a legitimate
+            // answer by the owner/assigned builder, including stale role reads.
+            const created=await initial.create(BUILDER,{goal:'A public work',for_whom:'members',builder:OWNER},1);
+            if(!created.ok)throw new Error('fixture create failed');
+            const base=workRow(created.card);
+            const fixture=rolePool(actor,builder,base);
+            const svc=new WorkService({gridName:'genesis',store:new MysqlWorkStore(fixture.pool),audit:new AuditChain(),newId:randomUUID,memberKind:async()=> 'nous'});
+            const key=randomUUID();
+            let result;
+            if(replace){
+                const cas:WorkCas={action:'work_answer',operationKey:key,baseHash:base.hash,request:{accept:true,reason:'Accepted'}};
+                result=await svc.write(OWNER,base.card.work_id,base.card.version,{},2,cas);
+            }else{
+                const cas:WorkCas={action:'work_create',operationKey:key,baseHash:null,request:{goal:'New public work',for_whom:'members',builder:BUILDER}};
+                result=await svc.create(OWNER,cas.request,2,cas);
+            }
+            expect(result.ok).toBe(allowed);
+            expect(fixture.counts()).toEqual({committed:allowed?2:0,rolledBack:!allowed});
+            if(allowed){
+                const firstWrite=fixture.queries.findIndex(q=>q.startsWith('INSERT INTO works')||q.startsWith('UPDATE works'));
+                const locks=fixture.queries.filter(q=>q.includes('FOR UPDATE'));
+                expect(locks).toHaveLength(replace?1:2);
+                expect(firstWrite).toBeGreaterThan(fixture.queries.lastIndexOf(locks.at(-1)!));
+                expect(result.ok&&result.receipt?.operation_key).toBe(key);
+            }else{
+                expect(fixture.queries.some(q=>q.startsWith('INSERT INTO works')||q.startsWith('UPDATE works')||q.startsWith('INSERT INTO work_action_receipts'))).toBe(false);
+            }
+        }),{seed,numRuns});
+});
+
+it('P-GRIDWORKCAS-01 rejects malformed non-human identities while retaining valid person and legacy Nous distinctions',()=>{
+    expect(workMemberKind({existenceDid:'did:noesis:human:ada',status:'active',frozen:false})).toBe('person');
+    expect(workMemberKind({existenceDid:'did:noesis:sophia',status:'active',frozen:false})).toBe('nous');
+    expect(workMemberKind({existenceDid:'did:noesis:robot:unknown',status:'active',frozen:false})).toBeNull();
+    expect(workMemberKind({existenceDid:'did:noesis:nous:known',status:'active',frozen:undefined})).toBeNull();
+});

@@ -127,11 +127,31 @@ async function main(): Promise<void> {
         assert.deepEqual(await other.write(HERMES, second.work_id, 1, define, 41), { ok: false, error: 'unknown_work' });
         console.log(`${TAG} 6/6 a Work belongs to its Grid`);
         // P-GRIDWORKCAS-01/02/03: actual versioned transitions, concurrent duplicate keys, old receipts, and clock boot fencing.
+        // Configured Work CAS resolves and locks actual registry authority. Legacy
+        // Work membership simulation above remains independent of this SQL gate.
+        for (const [cid, existence] of [[SOPHIA,'did:noesis:nous:sophia'],[HERMES,'did:noesis:nous:hermes'],[ADA,'did:noesis:human:ada'],[BO,'did:noesis:human:bo']]) {
+            await pool.execute(`INSERT INTO civic_did_registry (grid_name,civic_did,existence_did,credential_json,status,issued_at_tick)
+                VALUES (?,?,?,?,'active',1)`,[G,cid,existence,'{}']);
+        }
         const live = { epoch: 0, started_at: 12345, lifetime_origin: 200, tick: 5 };
         const casService = new WorkService({ gridName: G, store, audit, memberKind: async d => kinds.get(d) ?? null, newId: randomUUID, currentClock: () => ({ ...live }) });
         const clockToken = sha(`${G}\0${SOPHIA}\0${live.epoch}`).slice(0,24);
         const create: WorkCas = { action:'work_create', operationKey:randomUUID(),baseHash:null,
             request:{goal:`Check the Grid clock (epoch 0, invitation ${clockToken})`,for_whom:'members',builder:HERMES} };
+        // The injected initial membership reader remains deliberately stale; the
+        // SQL transaction must deny a frozen/foreign/non-Nous actor or builder.
+        for (const [did, field, invalid, restored] of [
+            [SOPHIA,'frozen',1,0], [SOPHIA,'status','revoked','active'],
+            [SOPHIA,'existence_did','did:noesis:human:stale-actor','did:noesis:nous:sophia'],
+            [HERMES,'existence_did','did:noesis:robot:invalid','did:noesis:nous:hermes'],
+        ] as const) {
+            const denied: WorkCas = {...create,operationKey:randomUUID()};
+            // Field is from a closed, fixed literal fixture above.
+            await pool.execute(`UPDATE civic_did_registry SET ${field}=? WHERE grid_name=? AND civic_did=?`,[invalid,G,did]);
+            assert.equal((await casService.create(SOPHIA,denied.request,5,denied)).ok,false,'locked membership must deny stale authority');
+            assert.equal(await store.readReceipt(G,SOPHIA,denied.operationKey),null);
+            await pool.execute(`UPDATE civic_did_registry SET ${field}=? WHERE grid_name=? AND civic_did=?`,[restored,G,did]);
+        }
         const creates = await Promise.all([casService.create(SOPHIA,create.request,5,create),casService.create(SOPHIA,create.request,5,create)]);
         assert.equal(creates.filter(r=>r.ok).length,1,'one create and receipt per operation key');
         const created = creates.find(r=>r.ok)!;
@@ -151,6 +171,21 @@ async function main(): Promise<void> {
             assert.deepEqual(await store.readReceipt(G,did,opKey),winner.receipt);
             return winner;
         };
+        const answerBase=(await store.get(G,clockId))!;
+        const deniedAnswer:WorkCas={action:'work_answer',operationKey:randomUUID(),baseHash:answerBase.hash,request:{accept:true,reason:'yes'}};
+        // Force a concurrent freeze to take the registry lock first. The store's
+        // locking read waits, sees the committed freeze, and effects/receipt stay absent.
+        const freeze=await pool.getConnection();
+        try{
+            await freeze.beginTransaction();
+            await freeze.execute('UPDATE civic_did_registry SET frozen=1 WHERE grid_name=? AND civic_did=?',[G,HERMES]);
+            const pending=casService.write(HERMES,clockId,answerBase.card.version,{},live.tick,deniedAnswer);
+            await freeze.commit();
+            assert.equal((await pending).ok,false);
+            assert.deepEqual(await store.get(G,clockId),answerBase);
+            assert.equal(await store.readReceipt(G,HERMES,deniedAnswer.operationKey),null);
+        }finally{freeze.release();}
+        await pool.execute('UPDATE civic_did_registry SET frozen=0 WHERE grid_name=? AND civic_did=?',[G,HERMES]);
         await transition(HERMES,'work_answer',{accept:true,reason:'yes'});
         await transition(SOPHIA,'work_define',{for_what:'Check that the simulated Grid clock is running.',how:'Read the Grid clock endpoint and record its observed tick.',which:['/api/v1/grid/clock'],checks:['Record the observed Grid tick']});
         const plan=await transition(HERMES,'work_plan',{steps:[{do:'Record the observed Grid tick',by_tick:10}]});
@@ -179,6 +214,7 @@ async function main(): Promise<void> {
     } finally {
         await pool.query('DELETE FROM work_action_receipts WHERE grid_name = ?', [G]);
         await pool.query('DELETE FROM works WHERE grid_name LIKE ?', [`${G}%`]);
+        await pool.query('DELETE FROM civic_did_registry WHERE grid_name = ?', [G]);
         await pool.end();
     }
 }
