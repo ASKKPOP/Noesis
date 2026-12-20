@@ -356,3 +356,5 @@ import Verification.ConfiguredStanding
 import Verification.DurableTelos
 
 import Verification.ActivityComparison
+
+import Verification.PhysicsComparisonCandidate

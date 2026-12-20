@@ -12,7 +12,7 @@
  * audit.append directly — producer-boundary tests stay green).
  */
 import { createHash } from 'node:crypto';
-import type { Pool, RowDataPacket } from 'mysql2/promise';
+import type { Pool, PoolConnection, RowDataPacket } from 'mysql2/promise';
 import type { AuditChain } from '../audit/chain.js';
 import { debitAccountOnConn, creditTreasuryWeiOnConn } from './wei-ops.js';
 import { redeemCreditOnConn } from './credit-ops.js';
@@ -185,17 +185,18 @@ export class CivicDueStore {
      * A member is denied only while there is an open period it can meet. If none has
      * been assessed yet, it is not denied: nobody is shut out with nothing to pay.
      */
-    async standing(gridName: string, civicDid: string): Promise<'met' | 'denied'> {
-        const [rows] = await this.pool.query<RowDataPacket[]>(
+    async standing(gridName: string, civicDid: string, conn?: PoolConnection): Promise<'met' | 'denied'> {
+        const db = conn ?? this.pool;
+        const [rows] = await db.query<RowDataPacket[]>(
             `SELECT status FROM civic_dues
              WHERE grid_name = ? AND civic_did = ? AND status IN ('paid', 'delinquent')
-             ORDER BY due_tick DESC LIMIT 1`,
+             ORDER BY due_tick DESC LIMIT 1${conn ? ' FOR UPDATE' : ''}`,
             [gridName, civicDid],
         );
         if (rows[0]?.status !== 'delinquent') return 'met';
-        const [open] = await this.pool.query<RowDataPacket[]>(
+        const [open] = await db.query<RowDataPacket[]>(
             `SELECT 1 AS open_due FROM civic_dues
-             WHERE grid_name = ? AND civic_did = ? AND status = 'assessed' LIMIT 1`,
+             WHERE grid_name = ? AND civic_did = ? AND status = 'assessed' LIMIT 1${conn ? ' FOR UPDATE' : ''}`,
             [gridName, civicDid],
         );
         return open.length > 0 ? 'denied' : 'met';

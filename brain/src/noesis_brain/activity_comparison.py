@@ -214,6 +214,9 @@ class ComparisonJournal:
         turn: Turn,
         goals: TelosManager,
         receipts: tuple[VerifiedReceipt, ...] = (),
+        physics_view: dict[str, Any] | None = None,
+        physics_revision: int | None = None,
+        physics_endpoint: str | None = None,
     ) -> dict[str, Any]:
         """Only a trusted tick path calls this. A GET merely reads the last committed result."""
         if not scope:
@@ -229,6 +232,12 @@ class ComparisonJournal:
 
                 turn = replace(turn, completed_discretionary_slots=state["slots"])
                 candidates = collect(self.conn, goals, history)
+                if physics_revision is not None:
+                    from noesis_brain.activity_grid_candidates import plans,collect_candidate
+                    for plan in plans(self.conn,self.did):
+                        candidate=collect_candidate(self.conn,self.did,goals,plan,physics_view,history,physics_revision,physics_endpoint)
+                        if candidate is not None:
+                            candidates += (candidate,)
                 pre = compare(turn, candidates)
                 old = state["waiting"] if state["clock_scope"] == scope else {}
                 waiting = {}
@@ -273,7 +282,7 @@ class ComparisonJournal:
                         {
                             "id": a.id,
                             "goal_id": a.goal_id,
-                            "method": METHOD_REVIEW,
+                            "method": "physics_check" if a.id.startswith("physics:") else METHOD_REVIEW,
                             "eligible_wait": a.eligible_wait,
                             **row,
                         }
@@ -315,8 +324,9 @@ class ComparisonJournal:
             "methods": {
                 METHOD_REVIEW: history.estimate(METHOD_REVIEW),
                 METHOD_NOTE: history.estimate(METHOD_NOTE),
+                "physics_check": history.estimate("physics_check"),
             },
             "confirmed_completions": [{"goal_id": g, "count": n} for g, n in receipts],
             "latest": state["latest"],
-            "grid_candidates_available": False,
+            "grid_candidates_available": any(a.get("method")=="physics_check" and a.get("blocked") is None for a in (state["latest"] or {}).get("assessments",[])),
         }

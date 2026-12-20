@@ -9,13 +9,13 @@
  */
 import { type GridEnvironment, EARTH_ORBIT } from '../registry/grid-environments.js';
 
-const REQUIRED = [
+export const PHYSICS_SPEC_KEYS = [
     'mass_kg', 'massIn_kg', 'massOut_kg', 'energyIn_J', 'energyOut_J',
     'load_N', 'yield_N', 'dissipated_W', 'radiated_W',
     'generation_W', 'consumption_W', 'altitude_km',
 ] as const;
 
-export type ObjectPhysicsSpec = Partial<Record<(typeof REQUIRED)[number], number>>;
+export type ObjectPhysicsSpec = Partial<Record<(typeof PHYSICS_SPEC_KEYS)[number], number>>;
 
 function finiteNonNeg(v: unknown): v is number { return typeof v === 'number' && Number.isFinite(v) && v >= 0; }
 
@@ -23,7 +23,7 @@ export function checkObjectPhysics(spec: ObjectPhysicsSpec, env: GridEnvironment
     const v: string[] = [];
 
     // 6. Dimensional sanity — every required field present, finite, non-negative (altitude may be negative → checked in law 5).
-    for (const k of REQUIRED) {
+    for (const k of PHYSICS_SPEC_KEYS) {
         const val = spec[k];
         if (val === undefined) { v.push('dimensional'); continue; }
         if (k === 'altitude_km') { if (typeof val !== 'number' || !Number.isFinite(val)) v.push('dimensional'); }

@@ -316,6 +316,28 @@ class BrainHttpServer:
                 raise web.HTTPServiceUnavailable()
             return web.json_response(_h._activity_comparison.snapshot())
 
+        async def _physics_comparison_route(req: web.Request) -> web.Response:
+            verify_brain_secret(req, _s)
+            if req.query.get("did", _h.did) != _h.did:
+                raise web.HTTPForbidden()
+            if req.method == "GET":
+                value = await _h.physics_comparison_review()
+                if value is None:
+                    raise web.HTTPConflict()
+                return web.json_response(value, headers={"Cache-Control": "no-store"})
+            from noesis_brain.governance.configured_duties import strict_json
+
+            try:
+                data = strict_json(await req.read())
+                if not isinstance(data, dict) or not await _h.approve_physics_comparison(data):
+                    raise web.HTTPConflict()
+            except (ValueError, UnicodeError):
+                raise web.HTTPBadRequest() from None
+            return web.json_response({"comparison_only": True, "plan_id": data["plan_id"]})
+
+        self._app.router.add_get("/local/activity-comparison/physics", _physics_comparison_route)
+        self._app.router.add_post("/local/activity-comparison/physics", _physics_comparison_route)
+
         self._app.router.add_get("/local/activity-comparison", _activity_comparison_route)
         async def _telos_route(req: web.Request) -> web.Response:
             verify_brain_secret(req, _s)
