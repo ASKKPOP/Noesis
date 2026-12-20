@@ -1,5 +1,9 @@
 import fc from 'fast-check';
 import { expect, it } from 'vitest';
+import Fastify from 'fastify';
+import { registerCommunityRoutes } from '../../src/api/routes/community.js';
+import type { GridServices } from '../../src/api/server.js';
+import '../../src/api/preHandlers/types.js';
 import type { Pool } from 'mysql2/promise';
 import { AuditChain } from '../../src/audit/chain.js';
 import { CommunityStore } from '../../src/community/community-store.js';
@@ -71,7 +75,7 @@ function rig(groups:Record<string,Community>, initial:Record<string,string>, eli
     };
     const audit=new AuditChain();
     const pool={getConnection:async()=>conn,query:conn.query.bind(conn)} as unknown as Pool;
-    return {store:new CommunityStore(pool,audit),posts,receipts,memberships,audit};
+    return {pool,store:new CommunityStore(pool,audit),posts,receipts,memberships,audit};
 }
 it('P-COMMFEED-01 only active same-community members can send and read its separated rows',async()=>{
     await fc.assert(fc.asyncProperty(fc.boolean(),fc.boolean(),fc.boolean(),fc.string({minLength:1,maxLength:80}),async(active,joined,foreign,body)=>{
@@ -86,18 +90,40 @@ it('P-COMMFEED-01 only active same-community members can send and read its separ
     }),{seed,numRuns});
 });
 it('P-COMMJOIN-01 exact active free charter, one new group per lifetime day, atomic same-key receipt',async()=>{
-    await fc.assert(fc.asyncProperty(fc.boolean(),fc.boolean(),fc.boolean(),fc.boolean(),fc.boolean(),fc.boolean(),async(active,open,exact,existing,nextDay,eligible)=>{
+    await fc.assert(fc.asyncProperty(fc.boolean(),fc.boolean(),fc.boolean(),fc.boolean(),fc.boolean(),fc.boolean(),fc.boolean(),async(active,open,exact,existing,nextDay,eligible,staleDay)=>{
         const r=rig({[A]:{status:active?'active':'dissolved',membership:open?'open':{bios_fee:1}},[B]:{status:'active',membership:'open'}},
             existing?{[`${grid}:${A}:${member}`]:'active'}:{},eligible);
-        const joining={gridName:grid,communityId:A,memberDid:member,operationKey:KEY1,charterHash:exact?hash:'b'.repeat(64),lifetimeTick:()=>2879};
+        const joining={gridName:grid,communityId:A,memberDid:member,operationKey:KEY1,charterHash:exact?hash:'b'.repeat(64),gridDay:staleDay?1:0,lifetimeTick:()=>2879};
         const first=await r.store.joinOpenWithReceipt(joining);
-        const allowed=eligible&&active&&open&&exact&&!existing;
+        const allowed=eligible&&active&&open&&exact&&!existing&&!staleDay;
         expect(!!first).toBe(allowed);
         expect(await r.store.openJoinReceipt(grid,other,A,KEY1)).toBeNull();
         expect(await r.store.openJoinReceipt(grid,member,A,KEY1)).toEqual(first);
-        const second=await r.store.joinOpenWithReceipt({...joining,communityId:B,operationKey:KEY2,charterHash:hash,lifetimeTick:()=>nextDay?2880:2879});
+        const second=await r.store.joinOpenWithReceipt({...joining,communityId:B,operationKey:KEY2,charterHash:hash,gridDay:nextDay?1:0,lifetimeTick:()=>nextDay?2880:2879});
         expect(!!second).toBe(eligible&&(!allowed||nextDay));
         expect(r.receipts.length).toBe(Number(allowed)+Number(eligible&&(!allowed||nextDay)));
         expect(r.audit.query({eventType:'community.joined'})).toHaveLength(r.receipts.length);
     }),{seed,numRuns});
+});
+
+
+it('versioned join quote and POST require exact current day, and expose only the own receipt',async()=>{
+    const r=rig({[A]:{status:'active',membership:'open'}},{});
+    const app=Fastify({logger:false});let tick=2879;
+    app.addHook('onRequest',async req=>{const did=req.headers['x-test-did'];if(typeof did==='string')req.didContext={did,tier:'civic_member'};});
+    registerCommunityRoutes(app,{gridName:grid,pool:r.pool,audit:r.audit,lifetimeTick:()=>tick} as unknown as GridServices);
+    const path=`/api/v1/community/${A}/join-open`;
+    const call=(method:'GET'|'POST',url:string,did:string,payload?:object)=>app.inject({method,url,headers:{'x-test-did':did},...(payload?{payload}:{})});
+    try{
+        const quote=await call('GET',path,member);
+        expect(quote.json()).toMatchObject({join_version:1,grid_day:0,fee_wei:'0',charter_hash:hash});
+        const command={join_version:1,operation_key:KEY1,charter_hash:hash,grid_day:0};
+        tick=2880;
+        expect((await call('POST',path,member,command)).statusCode).toBe(409);
+        expect(r.receipts).toEqual([]);
+        const admitted=await call('POST',path,member,{...command,grid_day:1});
+        expect(admitted.statusCode).toBe(201);
+        expect((await call('GET',path+'?operation_key='+KEY1,member)).json()).toEqual(admitted.json());
+        expect((await call('GET',path+'?operation_key='+KEY1,other)).statusCode).toBe(404);
+    }finally{await app.close();}
 });

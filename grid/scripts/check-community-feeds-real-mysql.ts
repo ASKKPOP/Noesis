@@ -49,7 +49,7 @@ async function main() {
         const b=await store.found({gridName:grid,founderDid:foreign,name:'B',purpose:'fixture',charter,weiPaid:0,tick:1});
         const aHash=(await store.getCommunity(grid,a))!.charter_hash;
         const bHash=(await store.getCommunity(grid,b))!.charter_hash;
-        const requests=[a,b].map((communityId,i)=>({gridName:grid,communityId,memberDid:member,operationKey:randomUUID(),charterHash:i===0?aHash:bHash,lifetimeTick:()=>2879}));
+        const requests=[a,b].map((communityId,i)=>({gridName:grid,communityId,memberDid:member,operationKey:randomUUID(),charterHash:i===0?aHash:bHash,gridDay:0,lifetimeTick:()=>2879}));
         // Test the true uniqueness constraint with two simultaneous connections and two different groups.
         const results=await Promise.all(requests.map(r=>store.joinOpenWithReceipt(r)));
         assert.equal(results.filter(Boolean).length,1);
@@ -61,7 +61,7 @@ async function main() {
         const loser=requests.find(r=>r.communityId!==winner.community_id)!;
         assert.equal(await store.readPosts({gridName:grid,communityId:loser.communityId,memberDid:member,limit:10}),null);
         assert.deepEqual((await store.readPosts({gridName:grid,communityId:winner.community_id,memberDid:member,limit:10}))?.map(p=>p.body),['Civic fixture']);
-        assert.equal((await store.joinOpenWithReceipt({...loser,lifetimeTick:()=>2880}))?.grid_day,1);
+        assert.equal((await store.joinOpenWithReceipt({...loser,gridDay:1,lifetimeTick:()=>2880}))?.grid_day,1);
         assert.equal(audit.query({eventType:'community.posted'}).length,1);
         assert.deepEqual(await db.query('SELECT id,content FROM community_posts'),posts);
         assert.deepEqual(await db.query('SELECT content FROM community_replies'),[{content:'Portal reply fixture'}]);
