@@ -194,6 +194,35 @@ class BrainHttpServer:
             return web.json_response(_h._activity_comparison.snapshot())
 
         self._app.router.add_get("/local/activity-comparison", _activity_comparison_route)
+        async def _community_participation_route(req: web.Request) -> web.Response:
+            verify_brain_secret(req, _s)
+            from noesis_brain.community_participation import Journal, review_topic
+            from noesis_brain.governance.configured_duties import strict_json
+            profile = _h._goal_profile
+            if profile is None:
+                raise web.HTTPServiceUnavailable()
+            wire = _h._grid_wire_client
+            scope = (_h.grid_name, wire._base_url, wire.civic_did) if wire is not None else None
+            try:
+                command = strict_json(await req.read()) if req.method == "POST" else None
+                if req.method == "POST" and not isinstance(command, dict):
+                    raise ValueError("invalid community rule")
+                if command is not None and command.get("action") == "review":
+                    if set(command) != {"action","did","community_id"} or command["did"] != _h.did or not isinstance(command["community_id"],str) or wire is None or scope is None:
+                        raise ValueError("invalid community preview")
+                    reply = await wire.community_owner_review(command["community_id"])
+                    review = review_topic(scope, command["community_id"], *reply) if reply else None
+                    if review is None:
+                        raise web.HTTPConflict()
+                    return web.json_response({"did":_h.did,"review":review})
+                outcome = Journal(profile, scope).command(command)
+                _h.telos = profile.manager
+                return web.json_response(outcome)
+            except (ValueError, TypeError, UnicodeError):
+                raise web.HTTPConflict() from None
+
+        self._app.router.add_get("/local/community-participation", _community_participation_route)
+        self._app.router.add_post("/local/community-participation", _community_participation_route)
         async def _telos_route(req: web.Request) -> web.Response:
             verify_brain_secret(req, _s)
             if req.query.get("did", _h.did) != _h.did:
