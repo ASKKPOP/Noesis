@@ -607,6 +607,9 @@ pub async fn follow_once(brain: &Arc<Brain>, last: &mut Option<i64>, say: &(dyn 
         brain.reset_tick_markers();
     }
     if let Some(tick) = step.deliver {
+        if brain.data_dir.is_some() && (before.is_none() || step.restarted) {
+            let _=crate::activity_comparison::reset_clock_if_regressed(&brain.lock_ledger(),&brain.did,&format!("grid:{}",brain.grid_name),tick);
+        }
         brain.tick(tick).await;
     }
     step.wait

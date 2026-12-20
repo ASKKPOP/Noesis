@@ -444,7 +444,7 @@ impl Brain {
                 if order.is_some() {
                     self.autonomy.complete_order(revision);
                 } else {
-                    self.project_telos(&work.goal, &status, tick);
+                    self.project_telos(if self.data_dir.is_some() { work.origin.strip_prefix("goal:").unwrap_or("") } else { &work.goal }, &status, tick);
                 }
             }
         }
@@ -460,11 +460,11 @@ impl Brain {
     }
 
     fn project_telos(&self, goal: &str, status: &str, tick: i64) {
-        let mut telos = self.lock_telos();
+        let _ = self.change_telos(|telos| {
         if let Some(active) = telos
             .goals
             .iter_mut()
-            .find(|entry| entry.is_active() && entry.description == goal)
+            .find(|entry| entry.is_active() && (if self.data_dir.is_some() { &entry.id } else { &entry.description }) == goal)
         {
             if status == "done" {
                 active.advance(1.0, Some(tick));
@@ -472,6 +472,7 @@ impl Brain {
                 active.block();
             }
         }
+        });
     }
 
     fn next_telos_work(&self, tick: i64) -> rusqlite::Result<Option<Work>> {
@@ -486,17 +487,17 @@ impl Brain {
                     && !g.description.starts_with("Visit ")
                     && !reserved_goal(&g.description)
             })
-            .map(|g| (g.priority, g.description.clone()))
+            .map(|g| (g.priority, g.description.clone(), g.id.clone()))
             .collect();
         candidates.sort_by(|a, b| b.0.total_cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
-        for (_, goal) in candidates {
-            let origin = format!("goal:{:x}", Sha256::digest(goal.as_bytes()));
+        for (_, goal, id) in candidates {
+            let origin = if self.data_dir.is_some() { format!("goal:{id}") } else { format!("goal:{:x}", Sha256::digest(goal.as_bytes())) };
             if let Some(status) = self
                 .writing_status(&origin)?
                 .filter(|status| terminal(status))
             {
                 // Restore the durable terminal observation after a process restart.
-                self.project_telos(&goal, &status, tick);
+                self.project_telos(if self.data_dir.is_some() { &id } else { &goal }, &status, tick);
                 continue;
             }
             let ledger = self.lock_ledger();

@@ -194,20 +194,15 @@ fn hashing_matches_python() {
     assert_eq!(names(&doc["telos_goal_statuses"]), hashing::GoalStatus::ALL.map(hashing::GoalStatus::as_str));
 
     for case in doc["active_telos_hash"].as_array().unwrap() {
-        let goals: Vec<hashing::Goal> = case["goals"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|g| hashing::Goal {
-                description: s(&g["description"]).to_string(),
-                goal_type: hashing::GoalType::parse(s(&g["goal_type"])).unwrap(),
-                status: hashing::GoalStatus::parse(s(&g["status"])).unwrap(),
-                priority: f(&g["priority"]),
-                progress: f(&g["progress"]),
-                domain: telos::GoalDomain::General,
-                last_advanced_tick: g["last_advanced_tick"].as_i64().unwrap(),
-            })
-            .collect();
+        let mut manager = telos::TelosManager::default();
+        for g in case["goals"].as_array().unwrap() {
+            let goal = manager.add_goal(s(&g["description"]), hashing::GoalType::parse(s(&g["goal_type"])).unwrap(),
+                f(&g["priority"]), telos::GoalDomain::General, g["last_advanced_tick"].as_i64().unwrap());
+            goal.status = hashing::GoalStatus::parse(s(&g["status"])).unwrap();
+            goal.progress = f(&g["progress"]);
+            goal.revision = 7;
+        }
+        let goals = manager.goals;
         assert_eq!(hashing::active_telos_hash(&goals), s(&case["hash"]), "telos hash {}", case["name"]);
     }
 

@@ -7,6 +7,7 @@ import hashlib
 import json
 import logging
 import os
+import sqlite3
 from datetime import datetime
 from typing import Any
 
@@ -262,7 +263,17 @@ class BrainHandler:
         # (PIANO bottleneck). Reflection (previously orphaned) + Reflexion
         # lessons close learn-from-acting. All cycles run as background tasks —
         # the on_tick returned-action contract is untouched.
+        from noesis_brain.identity import did_safe_stem
+        legacy_profile = (ledger_db_dir is not None and
+                          (Path(ledger_db_dir) / f"ledger_{did_safe_stem(did, empty='')}.db").exists())
         self._goal_ledger = GoalLedger(db_dir=ledger_db_dir, did=did)
+        from noesis_brain.telos.profile import GoalProfile
+        self._goal_profile = (GoalProfile(self._goal_ledger._conn, did, telos, legacy_profile=legacy_profile)
+                              if ledger_db_dir is not None else None)
+        if self._goal_profile is not None:
+            self.telos = self._goal_profile.manager
+        from noesis_brain.activity_comparison import ComparisonJournal
+        self._activity_comparison = (ComparisonJournal(self._goal_ledger._conn,did) if self._goal_profile is not None else None)
         self._last_plan_tick = -10_000
         self._last_decision_tick = -10_000
         self._current_intent: str | None = None
@@ -2674,7 +2685,7 @@ class BrainHandler:
         goal = self._top_goal()
         if goal is None:
             return False
-        return self._goal_ledger.pending_count(goal.description) == 0
+        return self._goal_ledger.pending_count(goal.id if self._goal_profile is not None else goal.description) == 0
 
     def _mind_can_step(self) -> bool:
         """Planner and decision steps: a model, a clock that drives them (the Grid's, or
@@ -2710,7 +2721,9 @@ class BrainHandler:
             tasks = parse_task_list(response.text)
             if not tasks:
                 return
-            n = self._goal_ledger.add_tasks(goal.description, tasks, tick)
+            if self._goal_profile is not None and not any(g.id == goal.id and g.revision == goal.revision for g in self.telos.active_goals()):
+                return
+            n = self._goal_ledger.add_tasks(goal.id if self._goal_profile is not None else goal.description, tasks, tick)
             if n and self.memory is not None and hasattr(self.memory, "record_event"):
                 self.memory.record_event(
                     content=f"Planned '{goal.description}': {n} tasks"[:300],
@@ -2753,7 +2766,7 @@ class BrainHandler:
             goal = self._top_goal()
             if goal is None:
                 return
-            task = self._goal_ledger.next_task(goal.description)
+            task = self._goal_ledger.next_task(goal.id if self._goal_profile is not None else goal.description)
             # W-A5: lessons ranked by Stanford score against the work at hand.
             lessons = self._ranked_memories(
                 task.description if task else goal.description, tick, k=3, prefix="Lesson:",
@@ -2790,6 +2803,8 @@ class BrainHandler:
                     max_tokens=256, purpose="decision", json_mode=True,
                 ),
             )
+            if self._goal_profile is not None and not any(g.id == goal.id and g.revision == goal.revision for g in self.telos.active_goals()):
+                return
             decision = parse_decision(response.text)
             if decision is None:
                 return
@@ -2885,14 +2900,15 @@ class BrainHandler:
         if success:
             self._goal_ledger.mark_done(task.task_id, tick)
             total = self._goal_ledger.total_count(task.goal_key) or 1
-            for g in self.telos.active_goals():
-                if g.description == task.goal_key:
-                    g.advance(1.0 / total, tick)
-                    # W-A6 (Voyager verify-then-add): a COMPLETED goal is the
-                    # verification — queue it for sleep-time skill distillation.
-                    if not g.is_active():
-                        self._pending_distill.append(g.description)
-                    break
+            def advance(goals: TelosManager) -> str | None:
+                for g in goals.active_goals():
+                    if (g.id if self._goal_profile is not None else g.description) == task.goal_key:
+                        g.advance(1.0 / total, tick)
+                        return task.goal_key if not g.is_active() else None
+                return None
+            completed = self.change_telos(advance)
+            if completed:
+                self._pending_distill.append(completed)
             if self.memory is not None and hasattr(self.memory, "record_event"):
                 self.memory.record_event(
                     content=f"Completed task '{task.description}' toward '{task.goal_key}'"[:400],
@@ -3634,7 +3650,20 @@ class BrainHandler:
         self._fire_due_reminders(tick)
         # Goal evolution (spec §3): demote long-stale, unprogressed goals so attention
         # shifts over time. Deterministic; telos hash only compared at telos events.
-        self.telos.evolve(tick)
+        self.change_telos(lambda goals: goals.evolve(tick))
+        if self._activity_comparison is not None and self._configured_civic and tick >= 0:
+            try:
+                from noesis_brain.activity_weighting import Turn
+                from noesis_brain.activity_comparison import note_receipts
+                receipts = note_receipts(getattr(self.memory,"_conn",None),self.did)
+                turn = Turn(paused=self._civic_paused or self._civic_mode != "automatic",tick=tick,
+                            foreground_busy=self._chat_lock.locked() or self._mind_step_inflight or self._conversation_inflight or self._property_inflight or self._reflection_inflight or self._social_inflight,
+                            mandatory_busy=self._work_inflight or self._econ_inflight or any(task is not None and not task.done() for task in (self._civic_payment_task,self._civic_vote_task,self._civic_reveal_task)))
+                scope = f"grid:{self.grid_name}" if self._grid_wire_client is not None else "own"
+                self._activity_comparison.observe(scope,turn,self.telos,receipts)
+            except (ValueError, sqlite3.Error, AttributeError, TypeError):
+                log.debug("Private activity comparison unavailable")
+
         runtime = self._get_or_create_ananke(self.did)
         # v3.3 Mind — aisthesis (input edge): perceive the in-world surroundings and
         # remember salient change. Body-level (runs before the rest-gate, like emotion
@@ -4298,6 +4327,20 @@ class BrainHandler:
             "emotions": emotions,
         }
 
+    def change_telos(self, edit: Any) -> Any:
+        if self._goal_profile is None:
+            return edit(self.telos)
+        result = self._goal_profile.change(self.telos.revision, edit)
+        self.telos = self._goal_profile.manager
+        return result
+
+    def _replace_telos(self, rebuilt: TelosManager) -> None:
+        if self._goal_profile is None:
+            self.telos = rebuilt
+            return
+        self._goal_profile.replace(self.telos.revision, rebuilt)
+        self.telos = self._goal_profile.manager
+
     def _telos_snapshot(self) -> list[dict[str, Any]]:
         """Structured Telos snapshot — list of goal records with stable ids.
 
@@ -4500,7 +4543,16 @@ class BrainHandler:
         # instance under ``self.telos`` only AFTER the rebuild succeeds so a
         # malformed payload cannot partially corrupt the goal set.
         rebuilt = TelosManager.from_yaml(new_telos_raw)
-        self.telos = rebuilt
+        if self._goal_profile is not None and ("request_id" in params or "expected_revision" in params):
+            if "request_id" not in params or "expected_revision" not in params or params.get("target_did", self.did) != self.did:
+                raise ValueError("incomplete operator Telos request")
+            command = {"did": self.did, "request_id": params["request_id"], "expected_revision": params["expected_revision"],
+                       "action": "replace", "goals": [{"description": g.description, "goal_type": g.goal_type.value,
+                                                        "priority": g.priority} for g in rebuilt.all_goals()]}
+            receipt = self._goal_profile.request(command, author="operator")
+            self.telos = self._goal_profile.manager
+            return {"telos_hash_before": receipt["telos_hash_before"], "telos_hash_after": receipt["telos_hash_after"]}
+        self._replace_telos(rebuilt)
 
         telos_hash_after = compute_active_telos_hash(self.telos.all_goals())
 
@@ -4558,7 +4610,7 @@ class BrainHandler:
 
         # Atomic swap — build first, swap only on success (clone force_telos).
         rebuilt = TelosManager.from_yaml(proposed)
-        self.telos = rebuilt
+        self._replace_telos(rebuilt)
 
         # SOLE hash authority, called AFTER mutation (D-14).
         telos_hash_after = compute_active_telos_hash(self.telos.all_goals())

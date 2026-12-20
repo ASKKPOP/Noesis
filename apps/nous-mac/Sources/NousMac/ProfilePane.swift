@@ -6,6 +6,7 @@ let coral = Color(red: 0xC9 / 255, green: 0x64 / 255, blue: 0x42 / 255)
 /// running Brain.
 struct ProfilePane: View {
     @EnvironmentObject private var viewer: ViewerModel
+    @State private var managingGoals = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -13,6 +14,7 @@ struct ProfilePane: View {
                 HStack {
                     TickControl()
                     Spacer()
+                    Button("Manage private goals…") { managingGoals = true }
                 }
                 .padding(.horizontal, 20)
                 .padding(.vertical, 10)
@@ -22,6 +24,7 @@ struct ProfilePane: View {
                 EmptyState(problem: viewer.problem)
             }
         }
+        .sheet(isPresented: $managingGoals) { DurableTelosPanel() }
     }
 }
 

@@ -13,7 +13,7 @@ from typing import Any
 from noesis_brain.llm.types import ToolSpec
 from noesis_brain.skills.store import SkillStore
 from noesis_brain.skills.types import Skill
-from noesis_brain.telos.types import GoalStatus, GoalType
+from noesis_brain.telos.types import GoalType
 from noesis_brain.tools.registry import ToolRegistry
 
 #: Longest goal or reminder text a chat may set, in characters.
@@ -186,11 +186,12 @@ def build_own_tools(handler: Any, ask: Any = None, plan: Any = None, propose: An
         return _out([{"tick": m.tick, "content": m.content} for m in handler.memory.recent(limit=limit)])
 
     def goals_list(_: dict[str, Any]) -> str:
-        return _out([
-            {"index": i, "description": g.description, "horizon": g.goal_type.value, "status": g.status.value,
+        rows = [
+            {"index": i, "id": g.id, "revision": g.revision, "description": g.description, "horizon": g.goal_type.value, "status": g.status.value,
              "priority": round(g.priority, 3), "progress": round(g.progress, 3)}
             for i, g in enumerate(handler.telos.all_goals())
-        ])
+        ]
+        return _out({"profile_revision": handler.telos.revision, "goals": rows} if handler._goal_profile is not None else rows)
 
     def goal_add(inp: dict[str, Any]) -> str:
         description = _text(inp.get("description"))
@@ -200,15 +201,27 @@ def build_own_tools(handler: Any, ask: Any = None, plan: Any = None, propose: An
         priority = inp.get("priority", 0.5)
         if not isinstance(priority, (int, float)) or isinstance(priority, bool) or not 0 <= priority <= 1:
             raise ValueError("priority must be a number from 0 to 1")
-        goal = handler.telos.add_goal(description, GoalType(horizon), priority=float(priority), tick=max(handler._last_tick_seen, 0))
+        if handler._goal_profile is not None:
+            command = {"did": handler.did, "request_id": inp.get("request_id"), "expected_revision": inp.get("expected_revision"),
+                       "action": "add", "description": description, "goal_type": horizon, "priority": float(priority)}
+            receipt = handler._goal_profile.request(command, author="nous")
+            handler.telos = handler._goal_profile.manager
+            return _out(receipt)
+        goal = handler.change_telos(lambda manager: manager.add_goal(description, GoalType(horizon), priority=float(priority), tick=max(handler._last_tick_seen, 0)))
         return _out({"added": goal.description, "horizon": goal.goal_type.value})
 
     def goal_drop(inp: dict[str, Any]) -> str:
+        if handler._goal_profile is not None:
+            command = {"did": handler.did, "request_id": inp.get("request_id"), "expected_revision": inp.get("expected_revision"),
+                       "action": "dismiss", "goal_id": inp.get("goal_id"), "expected_goal_revision": inp.get("expected_goal_revision")}
+            receipt = handler._goal_profile.request(command, author="nous")
+            handler.telos = handler._goal_profile.manager
+            return _out(receipt)
         index = inp.get("index")
         goals = handler.telos.all_goals()
         if not isinstance(index, int) or isinstance(index, bool) or not 0 <= index < len(goals):
             raise ValueError("index must be one shown by goals_list")
-        goals[index].status = GoalStatus.ABANDONED
+        handler.change_telos(lambda manager: manager.all_goals()[index].abandon())
         return _out({"dropped": goals[index].description})
 
     def reminder_set(inp: dict[str, Any]) -> str:
@@ -336,13 +349,16 @@ def build_own_tools(handler: Any, ask: Any = None, plan: Any = None, propose: An
     reg.register(ToolSpec("my_state", "Your own state: name, mood, emotions, active goals, where you are and which Grid you live in.", none), my_state)
     reg.register(ToolSpec("memory_recent", "Your most recent memories, newest first.",
                           _schema({"limit": {"type": "integer", "minimum": 1, "maximum": MEMORY_MAX}}, [])), memory_recent)
-    reg.register(ToolSpec("goals_list", "All your goals with their index, horizon, status, priority and progress.", none), goals_list)
-    reg.register(ToolSpec("goal_add", "Add a goal of your own, when your human and you agree on one.",
+    reg.register(ToolSpec("goals_list", "Your goals with stable IDs, revisions, horizon, status, priority and progress.", none), goals_list)
+    reg.register(ToolSpec("goal_add", "Add a goal agreed with your human. For durable goals use a unique request_id and expected_revision from goals_list.",
                           _schema({"description": {"type": "string", "maxLength": TEXT_MAX},
                                    "horizon": {"type": "string", "enum": [t.value for t in GoalType]},
-                                   "priority": {"type": "number", "minimum": 0, "maximum": 1}}, ["description"])), goal_add)
-    reg.register(ToolSpec("goal_drop", "Give up one of your goals (by its index from goals_list).",
-                          _schema({"index": {"type": "integer", "minimum": 0}}, ["index"])), goal_drop)
+                                   "priority": {"type": "number", "minimum": 0, "maximum": 1}, "request_id": {"type": "string"},
+                                   "expected_revision": {"type": "integer", "minimum": 0}}, ["description"])), goal_add)
+    reg.register(ToolSpec("goal_drop", "Dismiss your goal using goal_id, expected_goal_revision and expected_revision from goals_list, plus a unique request_id. Index is for ephemeral profiles.",
+                          _schema({"index": {"type": "integer", "minimum": 0}, "goal_id": {"type":"string"},
+                                   "expected_goal_revision": {"type":"integer","minimum":1}, "expected_revision": {"type":"integer","minimum":0},
+                                   "request_id": {"type":"string"}}, [])), goal_drop)
     reg.register(ToolSpec("reminder_set", "Set yourself a reminder; it fires at due_tick (a Grid tick) if given.",
                           _schema({"note": {"type": "string", "maxLength": TEXT_MAX}, "due_tick": {"type": "integer", "minimum": 0}}, ["note"])), reminder_set)
     reg.register(ToolSpec("reminders_list", "Your reminders that have not fired yet.", none), reminders_list)

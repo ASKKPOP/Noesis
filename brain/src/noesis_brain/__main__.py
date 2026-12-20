@@ -376,11 +376,11 @@ def create_brain_app(
     telos_config = config_data.get("telos", {})
     telos = TelosManager()
     for desc in telos_config.get("short_term", []):
-        telos.add_goal(desc, GoalType.SHORT_TERM, priority=0.8)
+        telos.add_goal(desc, GoalType.SHORT_TERM, priority=0.8).author = "configuration"
     for desc in telos_config.get("medium_term", []):
-        telos.add_goal(desc, GoalType.MEDIUM_TERM, priority=0.5)
+        telos.add_goal(desc, GoalType.MEDIUM_TERM, priority=0.5).author = "configuration"
     for desc in telos_config.get("long_term", []):
-        telos.add_goal(desc, GoalType.LONG_TERM, priority=0.3)
+        telos.add_goal(desc, GoalType.LONG_TERM, priority=0.3).author = "configuration"
     # Auto-seed the economic target for all Nous (opt out with telos.earn_money: false).
     if telos_config.get("earn_money", True):
         telos.seed_economic_goal()

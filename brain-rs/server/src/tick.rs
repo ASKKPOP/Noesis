@@ -301,7 +301,20 @@ impl Brain {
         self.lock_thymos().decay();
         self.run_due_task(tick);
         self.fire_due_reminders(tick);
-        self.lock_telos().evolve(tick, GOAL_STALE_TICKS, GOAL_PRIORITY_FLOOR);
+        let _ = self.change_telos(|telos| telos.evolve(tick, GOAL_STALE_TICKS, GOAL_PRIORITY_FLOOR));
+        if self.data_dir.is_some() && self.autonomy.configured() && tick >= 0 {
+            let receipts=self.with_memory(|conn|crate::activity_comparison::note_receipts(conn,&self.did));
+            if let Ok(receipts)=receipts {
+                let goals=self.lock_telos().clone();
+                use std::sync::atomic::Ordering;
+                let mandatory=self.configured_obligations_inflight.load(Ordering::SeqCst)||self.work_inflight.load(Ordering::SeqCst)||self.economic_inflight.load(Ordering::SeqCst);
+                let busy=self.foreground.try_write().is_err()||self.mind_step_inflight.load(Ordering::SeqCst)||self.conversation_inflight.load(Ordering::SeqCst)||self.property_inflight.load(Ordering::SeqCst)||self.social_inflight.load(Ordering::SeqCst)||self.reflection_inflight.load(Ordering::SeqCst);
+                let turn=noesis_brain::activity_weighting::Turn{tick:tick as u64,paused:self.autonomy.started().is_none(),foreground_busy:busy,mandatory_busy:mandatory,..Default::default()};
+                let scope=if self.grid.get().is_some(){format!("grid:{}",self.grid_name)}else{"own".into()};
+                let _=crate::activity_comparison::observe(&self.lock_ledger(),&self.did,&scope,turn,&goals,&receipts);
+            }
+        }
+
         if self.grid.get().is_some() {
             self.perceive(tick);
         }

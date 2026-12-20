@@ -11,9 +11,15 @@ fn retry_local(status: u16, error: &str, eligible: bool, current: bool, free: bo
     status == 404 && error.starts_with("model ") && error.contains("not found") && eligible && current && free
 }
 
+#[cfg(test)]
 fn room_for_note(db:&rusqlite::Connection, did:&str, prefix:&str, now:i64) -> rusqlite::Result<bool> {
     db.query_row("SELECT count(*) < 2 FROM (SELECT 1 FROM memories WHERE source_did=?1 AND memory_type='event' AND substr(content,1,length(?2))=?2 AND unixepoch(created_at)>?3-3600 LIMIT 2)",
         rusqlite::params![did,prefix,now],|r|r.get(0))
+}
+
+fn room_for_goal_note(db:&rusqlite::Connection,did:&str,prefix:&str,legacy:&str,now:i64)->rusqlite::Result<bool> {
+    db.query_row("SELECT count(*) < 2 FROM (SELECT 1 FROM memories WHERE source_did=?1 AND memory_type='event' AND (substr(content,1,length(?2))=?2 OR (substr(content,1,length(?3))=?3 AND substr(content,length(?3)+1,6)!='[goal:')) AND unixepoch(created_at)>?4-3600 LIMIT 2)",
+        rusqlite::params![did,prefix,legacy,now],|r|r.get(0))
 }
 
 impl Brain {
@@ -46,7 +52,7 @@ impl Brain {
         {
             return Ok(());
         }
-        let goal = self
+        let selected = self
             .lock_telos()
             .goals
             .iter()
@@ -58,17 +64,22 @@ impl Brain {
                     && !g.description.starts_with("Visit ")
             })
             .min_by(|a, b| b.priority.total_cmp(&a.priority))
-            .map(|g| g.description.clone());
-        let Some(goal) = goal else { return Ok(()) };
-        let prefix = format!("Goal notebook draft · {goal}\n");
+            .cloned();
+        let Some(selected) = selected else { return Ok(()) };
+        let goal = selected.description.clone();
+        let legacy = format!("Goal notebook draft · {}\n", selected.purpose);
+        let prefix = if self.data_dir.is_some() { format!("{legacy}[goal:{}]\n", selected.id) }
+            else { format!("Goal notebook draft · {goal}\n") };
+        let unique_legacy = self.lock_telos().goals.iter().filter(|g|g.purpose==selected.purpose).count()==1;
+        let history = if unique_legacy { legacy.as_str() } else { prefix.as_str() };
         let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs();
-        if !self.with_memory(|db| room_for_note(db,&self.did,&prefix,now as i64))? {return Ok(())}
+        if !self.with_memory(|db| room_for_goal_note(db,&self.did,&prefix,&legacy,now as i64))? {return Ok(())}
         let previous = self.with_memory(|db| {
             let mut query = db.prepare(
-                "SELECT substr(content, length(?1)+1) FROM memories WHERE source_did=?2
-                 AND memory_type='event' AND substr(content,1,length(?1))=?1 ORDER BY id DESC LIMIT 4",
+                "SELECT CASE WHEN substr(content,1,length(?1))=?1 THEN substr(content,length(?1)+1) ELSE substr(content,length(?3)+1) END FROM memories WHERE source_did=?2
+                 AND memory_type='event' AND (substr(content,1,length(?1))=?1 OR (substr(content,1,length(?3))=?3 AND substr(content,length(?3)+1,6)!='[goal:')) ORDER BY id DESC LIMIT 4",
             )?;
-            let rows = query.query_map([&prefix, &self.did], |row| row.get::<_, String>(0))?;
+            let rows = query.query_map([&prefix, &self.did, &history.to_string()], |row| row.get::<_, String>(0))?;
             rows.collect::<rusqlite::Result<Vec<_>>>()
         })?;
         let task = [
@@ -91,7 +102,15 @@ impl Brain {
             return Ok(());
         }
         if let Some(text) = self.notebook_reply(&prompt, &options, revision).await {
-            self.save_note(tick, revision, &prefix, &previous, &text);
+            let still_current = self.lock_telos().goals.iter().any(|g|g.id==selected.id&&g.revision==selected.revision&&g.is_active());
+            let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs();
+            if still_current && self.with_memory(|db|room_for_goal_note(db,&self.did,&prefix,&legacy,now as i64))? {
+                if self.data_dir.is_some() {
+                    self.save_bound_note(tick, revision, &selected, &prefix, &previous, &text);
+                } else {
+                    self.save_note(tick, revision, &prefix, &previous, &text);
+                }
+            }
         }
         Ok(())
     }
@@ -145,6 +164,17 @@ impl Brain {
             return None;
         };
         Some(text)
+    }
+
+    fn save_bound_note(&self,tick:i64,revision:u64,goal:&noesis_brain::telos::Goal,prefix:&str,previous:&[String],reply:&str) {
+        #[derive(serde::Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Note {entry:String}
+        let Ok(note)=serde_json::from_str::<Note>(reply) else {return;};
+        let text=note.entry.trim();
+        let telos=self.lock_telos();
+        if !fresh(self.autonomy.current(revision),text,previous)||!telos.goals.iter().any(|g|g.id==goal.id&&g.revision==goal.revision&&g.is_active()){return;}
+        let _=self.with_memory(|conn|crate::activity_comparison::save_note(conn,&self.did,goal,tick,&format!("{prefix}{text}"),&crate::brain::now_isoformat()));
     }
 
     fn save_note(&self, tick: i64, revision: u64, prefix: &str, previous: &[String], text: &str) {
@@ -346,6 +376,9 @@ mod tests {
                     .unwrap()
                     .is_empty());
             }
+            if tick == 11 {
+                brain.change_telos(|telos| telos.goals[0].description = "Explore moral reasoning".into()).unwrap();
+            }
             brain.start_configured_work(tick).unwrap().await.unwrap();
             let notes = brain
                 .with_memory(|db| store::recent_memories(db, 10))
@@ -363,7 +396,7 @@ mod tests {
                 .lock_telos()
                 .goals
                 .iter()
-                .any(|g| g.description == "Explore ethics" && g.is_active()));
+                .any(|g| g.id == "g-1" && g.description == if tick == 10 { "Explore ethics" } else { "Explore moral reasoning" } && g.is_active()));
         }
         server.abort();
     }

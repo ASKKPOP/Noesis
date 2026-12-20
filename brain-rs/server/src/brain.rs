@@ -17,7 +17,6 @@ use noesis_brain::system_prompt::{build_system_prompt, SystemPromptInput};
 use noesis_brain::telos::TelosManager;
 use noesis_brain::thymos::{Emotion, ThymosTracker};
 use rusqlite::Connection;
-use sha2::{Digest, Sha256};
 
 use crate::chat::{self, ChatRequest, CHAT_MAX_TOKENS, CHAT_TEMPERATURE, TRIGGER_INTENSITY};
 use crate::llm::{Adapter, Claude, Failure, Ollama, OpenAi, Options, Router, OLLAMA_DEFAULT_HOST, OPENAI_MODELS};
@@ -434,14 +433,17 @@ impl Brain {
             Some(dir) => (Some(Mutex::new(Databases::open(dir, &settings.did).map_err(|Fault(e)| e)?)), None),
             None => (None, Some(Mutex::new(store::memory_only().map_err(|Fault(e)| e)?))),
         };
-        let ledger = store::open_ledger(settings.data_dir.as_deref(), &settings.did).map_err(|Fault(e)| e)?;
+        let legacy_profile = settings.data_dir.as_ref().is_some_and(|dir| dir.join(format!("ledger_{}.db",settings.did.replace(':', "_"))).exists());
+        let mut ledger = store::open_ledger(settings.data_dir.as_deref(), &settings.did).map_err(|Fault(e)| e)?;
+        let profile = crate::durable_telos::open(&mut ledger, &settings.did, &nous.telos, legacy_profile)?;
         Brain::init_autonomous_tasks(&ledger).map_err(|e| e.to_string())?;
+        crate::durable_telos::migrate_autonomous(&mut ledger, &profile)?;
         Brain::init_room_pilot(&ledger).map_err(|e| e.to_string())?;
         Ok(Brain {
             autonomy: open_policy(settings.data_dir.as_deref(), &settings.did)?,
             room_pilot: Default::default(),
             thymos: Mutex::new(nous.thymos.clone()),
-            telos: Mutex::new(nous.telos.clone()),
+            telos: Mutex::new(profile),
             mind: Mutex::new(Mind { aisthesis, ..Mind::default() }),
             tick_guard: TickGuard::default(),
             ledger: Mutex::new(ledger),
@@ -553,6 +555,12 @@ impl Brain {
 
     pub fn lock_thymos(&self) -> MutexGuard<'_, ThymosTracker> {
         lock(&self.thymos)
+    }
+
+    pub(crate) fn change_telos<T>(&self, edit: impl FnOnce(&mut TelosManager) -> T) -> Result<T, String> {
+        let mut telos = self.lock_telos();
+        let revision = telos.revision;
+        crate::durable_telos::change(&self.lock_ledger(), &self.did, &mut telos, revision, edit)
     }
 
     pub fn lock_telos(&self) -> MutexGuard<'_, TelosManager> {
@@ -1084,9 +1092,7 @@ impl Brain {
             .active_goals()
             .into_iter()
             .map(|g| {
-                let digest = Sha256::digest(g.description.as_bytes());
-                let id: String = digest.iter().map(|b| format!("{b:02x}")).collect::<String>()[..12].to_string();
-                obj(vec![("id", Value::Str(id)), ("description", s(&g.description)), ("priority", Value::Float(g.priority))])
+                obj(vec![("id", Value::Str(g.id.clone())), ("description", s(&g.description)), ("priority", Value::Float(g.priority))])
             })
             .collect();
         let resilience = psyche.numeric(Dimension::Resilience);

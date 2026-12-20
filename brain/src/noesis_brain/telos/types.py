@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 
 
@@ -37,6 +37,19 @@ class Goal:
     progress: float = 0.0  # 0.0 to 1.0
     domain: GoalDomain = GoalDomain.GENERAL
     last_advanced_tick: int = 0  # for time-driven evolution (NOT hashed)
+    id: str = ""
+    sequence: int = 0
+    revision: int = 1
+    purpose: str = ""
+    author: str = "nous"
+    parent_id: str | None = None
+    deadline_tick: int | None = None
+    success_test: str | None = None
+    dependencies: list[str] = field(default_factory=list)
+    evidence_refs: list[str] = field(default_factory=list)
+    audience: str = "private"
+    blocked_reason: str | None = None
+    next_review_tick: int | None = None
 
     def is_active(self) -> bool:
         return self.status == GoalStatus.ACTIVE
