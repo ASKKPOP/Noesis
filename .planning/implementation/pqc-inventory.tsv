@@ -9,6 +9,7 @@ brain-rs/Cargo.toml	rustls / aws-lc-rs provider (ML-KEM TLS, ML-DSA)	hyb
 brain-rs/server/Cargo.toml	rustls / aws-lc-rs provider (ML-KEM TLS, ML-DSA)	hyb
 brain-rs/server/src/grid.rs	Ed25519	own
 brain-rs/server/src/grid.rs	ML-KEM (FIPS 203)	hyb
+brain-rs/server/src/h4_delivery/tests.rs	Ed25519	own
 brain-rs/server/src/main.rs	ML-KEM (FIPS 203)	hyb
 brain-rs/server/src/stage0_release.rs	Ed25519	own
 brain-rs/server/src/stage0_release/runtime_provenance.rs	Ed25519	own
