@@ -34,6 +34,7 @@
 import type { FastifyInstance } from 'fastify';
 import { createHash } from 'node:crypto';
 import { exactPaymentAmount } from './obligation-payment.js';
+import { movementWrite } from '../../economy/movement-comparison.js';
 import type { GridServices } from '../server.js';
 import type { Parcel, Structure, StructureType, Visibility } from '../../civic/types.js';
 import { isValidFurniture, FURNITURE_CATALOG } from '../../civic/furniture.js';
@@ -409,7 +410,8 @@ export function registerCivicParcelRoutes(app: FastifyInstance, services: GridSe
     );
 
     // --- POST /api/v1/civic/parcels/:id/join (civic_did_required) ---
-    app.post<{ Params: { id: string } }>('/api/v1/civic/parcels/:id/join', async (req, reply) => {
+    app.post<{ Params: { id: string }; Body: Record<string,unknown> }>('/api/v1/civic/parcels/:id/join', async (req, reply) => {
+        if(req.body&&typeof req.body==='object'&&Object.hasOwn(req.body,'movement_cas_version'))return movementWrite(req,reply,services,'parcel_join',req.params.id);
         const guarded = requireEntrant(req, reply, services);
         if (!guarded) return reply;
         const { parcelRegistry, buyerDid } = guarded;
@@ -436,7 +438,8 @@ export function registerCivicParcelRoutes(app: FastifyInstance, services: GridSe
     });
 
     // --- POST /api/v1/civic/parcels/:id/leave (visitor_pass_or_civic_did, D-V3-48 §5.5b) ---
-    app.post<{ Params: { id: string } }>('/api/v1/civic/parcels/:id/leave', async (req, reply) => {
+    app.post<{ Params: { id: string }; Body: Record<string,unknown> }>('/api/v1/civic/parcels/:id/leave', async (req, reply) => {
+        if(req.body&&typeof req.body==='object'&&Object.hasOwn(req.body,'movement_cas_version'))return movementWrite(req,reply,services,'parcel_leave',req.params.id);
         const guarded = requireEntrant(req, reply, services);
         if (!guarded) return reply;
         const { parcelRegistry, buyerDid } = guarded;

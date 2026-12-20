@@ -291,8 +291,9 @@ pub(crate) fn observe_with_physics(
     mut turn: Turn,
     profile: &TelosManager,
     receipts: &[VerifiedReceipt],
-    physics: Option<&crate::activity_grid_candidates::Observation>,
+    grid_observations: (Option<&crate::activity_grid_candidates::Observation>, Option<&crate::activity_movement_candidates::Observation>),
 ) -> Result<J, String> {
+    let (physics, movement) = grid_observations;
     if scope.is_empty() {
         return Err("missing clock scope".into());
     }
@@ -301,12 +302,15 @@ pub(crate) fn observe_with_physics(
     let mut state = load(&tx, did)?;
     accept_receipts(&tx, did, &mut state, receipts)?;
     if let Some(p)=physics { accept_receipts(&tx,did,&mut state,&p.receipts)?; }
+    if let Some(m)=movement { accept_receipts(&tx,did,&mut state,&m.receipts)?; }
     let tick = i64::try_from(turn.tick).map_err(|_| "invalid tick")?;
     if tick > *state.watermarks.get(scope).unwrap_or(&-1) {
         let history = history(&tx, did)?;
         turn.completed_discretionary_slots = state.slots;
         let mut candidates = collect(&tx, profile, &history)?;
         if let Some(p)=physics { candidates.extend(crate::activity_grid_candidates::collect(&tx,did,profile,&history,p.view.as_ref(),p.revision,&p.endpoint)?); }
+        let mut movement_methods=BTreeMap::new();
+        if let Some(m)=movement{for (candidate,method) in crate::activity_movement_candidates::collect(&tx,did,profile,&history,m,turn.tick)?{movement_methods.insert(candidate.id.clone(),method);candidates.push(candidate);}}
         let pre = compare(turn, &candidates);
         if state.clock_scope != scope {
             state.waiting.clear();
@@ -346,7 +350,7 @@ pub(crate) fn observe_with_physics(
         state.waiting = waiting;
         let assessed:Vec<_>=compared.assessments.into_iter().map(|a|{
             let (c,score,b)=match a.result {Ok(c)=>(Some(components(c)),Some(c.score()),None),Err(reason)=>(None,None,Some(blocked(reason)))};
-            json!({"id":a.id,"goal_id":a.goal_id,"method":if a.id.starts_with("physics:"){"physics_check"}else{REVIEW},"eligible_wait":a.eligible_wait,"components":c,"score":score,"blocked":b})}).collect();
+            json!({"id":a.id,"goal_id":a.goal_id,"method":if a.id.starts_with("physics:"){"physics_check"}else{movement_methods.get(&a.id).map(String::as_str).unwrap_or(REVIEW)},"eligible_wait":a.eligible_wait,"components":c,"score":score,"blocked":b})}).collect();
         state.latest = Some(
             json!({"chosen":compared.chosen,"strongest_alternative":compared.strongest_alternative,"reserved_turn":compared.reserved_turn,"assessments":assessed}),
         );
@@ -356,7 +360,7 @@ pub(crate) fn observe_with_physics(
     snapshot(conn, did)
 }
 #[cfg(test)]
-pub(crate) fn observe(conn:&Connection,did:&str,scope:&str,turn:Turn,profile:&TelosManager,receipts:&[VerifiedReceipt])->Result<J,String>{observe_with_physics(conn,did,scope,turn,profile,receipts,None)}
+pub(crate) fn observe(conn:&Connection,did:&str,scope:&str,turn:Turn,profile:&TelosManager,receipts:&[VerifiedReceipt])->Result<J,String>{observe_with_physics(conn,did,scope,turn,profile,receipts,(None,None))}
 pub(crate) fn snapshot(conn: &Connection, did: &str) -> Result<J, String> {
     conn.execute_batch(SCHEMA).map_err(sql)?;
     let tx = conn.unchecked_transaction().map_err(sql)?;
@@ -374,8 +378,8 @@ pub(crate) fn snapshot(conn: &Connection, did: &str) -> Result<J, String> {
     tx.commit().map_err(sql)?;
     Ok(
         json!({"did":did,"comparison_only":true,"ranking_active":false,"tick":state.tick,"observations":state.observations,
-        "completed_slots":state.slots,"counts":state.counts,"methods":{REVIEW:history.estimate(REVIEW).units(),NOTE:history.estimate(NOTE).units(),"physics_check":history.estimate("physics_check").units()},
-        "confirmed_completions":completions,"latest":state.latest,"grid_candidates_available":state.latest.as_ref().and_then(|v|v["assessments"].as_array()).is_some_and(|rows|rows.iter().any(|a|a["method"]=="physics_check"&&a["blocked"].is_null()))}),
+        "completed_slots":state.slots,"counts":state.counts,"methods":{REVIEW:history.estimate(REVIEW).units(),NOTE:history.estimate(NOTE).units(),"physics_check":history.estimate("physics_check").units(),"act_move":history.estimate("act_move").units(),"parcel_join":history.estimate("parcel_join").units(),"parcel_leave":history.estimate("parcel_leave").units()},
+        "confirmed_completions":completions,"latest":state.latest,"grid_candidates_available":state.latest.as_ref().and_then(|v|v["assessments"].as_array()).is_some_and(|rows|rows.iter().any(|a|matches!(a["method"].as_str(),Some("physics_check"|"act_move"|"parcel_join"|"parcel_leave"))&&a["blocked"].is_null()))}),
     )
 }
 #[cfg(test)]

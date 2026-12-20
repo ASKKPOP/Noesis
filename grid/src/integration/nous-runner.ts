@@ -1169,12 +1169,15 @@ export class NousRunner {
         }
     }
 
-    private handleMove(targetRegion: string, tick: number): void {
+    /** Trusted exact movement wrapper; legacy runner and comparison receipt share the same producer. */
+    executeComparisonMove(targetRegion:string,tick:number):import('../audit/types.js').AuditEntry|null { return this.handleMove(targetRegion,tick); }
+
+    private handleMove(targetRegion: string, tick: number): import('../audit/types.js').AuditEntry|null {
         const result = this.space.moveNous(this.nousDid, targetRegion);
         if (result.success) {
             // The roster follows the map, so the Nous is told where it now stands (P-MOVE-01).
             this.registry.setRegion(this.nousDid, result.toRegion);
-            this.audit.append('nous.moved', this.nousDid, {
+            return this.audit.append('nous.moved', this.nousDid, {
                 name: this.nousName,
                 fromRegion: result.fromRegion,
                 toRegion: result.toRegion,
@@ -1182,6 +1185,7 @@ export class NousRunner {
                 tick,
             });
         }
+        return null;
     }
 
     /** Get current brain state (for Human Channel or debugging). */

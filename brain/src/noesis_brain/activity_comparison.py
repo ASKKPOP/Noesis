@@ -217,6 +217,9 @@ class ComparisonJournal:
         physics_view: dict[str, Any] | None = None,
         physics_revision: int | None = None,
         physics_endpoint: str | None = None,
+        movement_views: dict[str,Any] | None = None,
+        movement_revision: int | None = None,
+        movement_endpoint: str | None = None,
     ) -> dict[str, Any]:
         """Only a trusted tick path calls this. A GET merely reads the last committed result."""
         if not scope:
@@ -238,6 +241,14 @@ class ComparisonJournal:
                         candidate=collect_candidate(self.conn,self.did,goals,plan,physics_view,history,physics_revision,physics_endpoint)
                         if candidate is not None:
                             candidates += (candidate,)
+                movement_methods={}
+                if movement_revision is not None:
+                    from noesis_brain.activity_movement_candidates import plans as movement_plans,collect_candidate as movement_candidate
+                    for movement_plan in movement_plans(self.conn,self.did):
+                        candidate=movement_candidate(self.conn,self.did,goals,movement_plan,(movement_views or {}).get(movement_plan.grant["plan_id"]),history,movement_revision,movement_endpoint,turn.tick)
+                        if candidate is not None:
+                            candidates += (candidate,)
+                            movement_methods[candidate.id]=movement_plan.grant["action"]
                 pre = compare(turn, candidates)
                 old = state["waiting"] if state["clock_scope"] == scope else {}
                 waiting = {}
@@ -282,7 +293,7 @@ class ComparisonJournal:
                         {
                             "id": a.id,
                             "goal_id": a.goal_id,
-                            "method": "physics_check" if a.id.startswith("physics:") else METHOD_REVIEW,
+                            "method": "physics_check" if a.id.startswith("physics:") else movement_methods.get(a.id,METHOD_REVIEW),
                             "eligible_wait": a.eligible_wait,
                             **row,
                         }
@@ -325,8 +336,9 @@ class ComparisonJournal:
                 METHOD_REVIEW: history.estimate(METHOD_REVIEW),
                 METHOD_NOTE: history.estimate(METHOD_NOTE),
                 "physics_check": history.estimate("physics_check"),
+                **{method:history.estimate(method) for method in ("act_move","parcel_join","parcel_leave")},
             },
             "confirmed_completions": [{"goal_id": g, "count": n} for g, n in receipts],
             "latest": state["latest"],
-            "grid_candidates_available": any(a.get("method")=="physics_check" and a.get("blocked") is None for a in (state["latest"] or {}).get("assessments",[])),
+            "grid_candidates_available": any(a.get("method") in ("physics_check","act_move","parcel_join","parcel_leave") and a.get("blocked") is None for a in (state["latest"] or {}).get("assessments",[])),
         }

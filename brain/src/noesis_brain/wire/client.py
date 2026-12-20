@@ -330,6 +330,36 @@ class GridWireClient:
             )
         return self._independent_client
 
+    async def movement_comparison_read(
+        self, action: str | None = None, target: str | None = None, key: str | None = None
+    ) -> tuple[int, Any] | None:
+        from noesis_brain.activity_movement_candidates import target_valid
+        from noesis_brain.activity_grid_candidates import uuid
+        from noesis_brain.governance.configured_duties import strict_json
+
+        params = {"movement_cas": "1"}
+        if key is not None and uuid(key) and action is None and target is None:
+            params["receipt_operation_key"] = key
+        elif (
+            key is None
+            and action is not None
+            and target is not None
+            and target_valid(action, target)
+        ):
+            params.update(action=action, target=target)
+        else:
+            return None
+        try:
+            client = await self._get_independent_client()
+            response = await client.get(
+                f"{self._base_url}/api/v1/grid/regions",
+                params=params,
+                headers={"Authorization": f"Bearer {self._token_manager.get_valid_token()}"},
+            )
+            return response.status_code, strict_json(response.content)
+        except Exception:
+            return None
+
     async def physics_comparison_read(self, key: str | None = None) -> tuple[int, Any] | None:
         from noesis_brain.activity_grid_candidates import uuid
         from noesis_brain.governance.configured_duties import strict_json

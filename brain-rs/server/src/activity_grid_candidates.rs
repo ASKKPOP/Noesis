@@ -39,7 +39,7 @@ const ENV_KEYS: [&str; 5] = [
     "min_stable_altitude_km",
 ];
 const SCHEMA:&str="CREATE TABLE IF NOT EXISTS activity_physics_plans (did TEXT,plan_id TEXT,goal_id TEXT,goal_revision INTEGER,task_id INTEGER,grid TEXT,civic TEXT,endpoint TEXT,grant_json TEXT,issued_tick INTEGER,active INTEGER NOT NULL,checked INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(did,plan_id));";
-fn uuid(s: &str) -> bool {
+pub(crate) fn uuid(s: &str) -> bool {
     s.len() == 36
         && s.bytes().enumerate().all(|(i, b)| {
             if [8, 13, 18, 23].contains(&i) {
@@ -51,7 +51,7 @@ fn uuid(s: &str) -> bool {
         && s.as_bytes()[14] == b'4'
         && b"89ab".contains(&s.as_bytes()[19])
 }
-fn sha(s: &str) -> bool {
+pub(crate) fn sha(s: &str) -> bool {
     s.len() == 64
         && s.bytes()
             .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
@@ -67,7 +67,7 @@ fn hash_numbers(v: &Value, keys: &[&str], prefix: &[u8]) -> Option<String> {
     }
     Some(format!("{:x}", h.finalize()))
 }
-fn fields(v: &Value, keys: &[&str]) -> bool {
+pub(crate) fn fields(v: &Value, keys: &[&str]) -> bool {
     v.as_object()
         .is_some_and(|m| m.len() == keys.len() && keys.iter().all(|k| m.contains_key(*k)))
 }
@@ -424,7 +424,7 @@ fn read(key: Option<&str>) -> Request {
         body: None,
     }
 }
-fn strict(text: &str) -> Option<Value> {
+pub(crate) fn strict(text: &str) -> Option<Value> {
     fn unique(v: &noesis_brain::json::Value) -> bool {
         use noesis_brain::json::Value::*;
         match v {
