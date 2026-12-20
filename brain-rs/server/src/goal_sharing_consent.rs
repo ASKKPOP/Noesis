@@ -1316,7 +1316,6 @@ mod tests {
             execute_connected(&mut j, KEY, &link_grid, true).await,
             "confirmed"
         );
-        drop(j);
         let rev = telos.revision;
         durable_telos::change(&conn, "fixture", &mut telos, rev, |m| {
             m.goals[0].priority = 0.99

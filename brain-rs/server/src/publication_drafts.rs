@@ -721,11 +721,11 @@ mod tests {
             },
             TestRng::from_seed(RngAlgorithm::ChaCha, &seed_bytes),
         );
-        let scope = Some((
+        let scope = (
             "genesis",
             "https://example.invalid",
             "did:civic:noesis:fixture",
-        ));
+        );
         runner.run(&prop::collection::vec(0u8..8,1..12),|ops|{
             let dir=tempfile::tempdir().unwrap();let path=dir.path().join("ledger.db");
             let mut conn=Connection::open(&path).unwrap();conn.execute_batch(crate::schema::LEDGER_SCHEMA).unwrap();
@@ -740,27 +740,27 @@ mod tests {
             let mut current=true;let mut saved=false;let mut revoked=false;let mut spent=false;
             for op in ops{
                 match op{
-                    0=>{let res=drafts(&mut conn,"fixture",&mut telos,scope,Some(&bytes));prop_assert_eq!(res.is_ok(),current);if current{saved=true;}},
+                    0=>{let res=drafts(&mut conn,"fixture",&mut telos,Some(scope),Some(&bytes));prop_assert_eq!(res.is_ok(),current);if current{saved=true;}},
                     1=>{prop_assert!(drafts(&mut conn,"fixture",&mut telos,Some(("other","https://example.invalid","did:civic:noesis:fixture")),Some(&bytes)).is_err());},
-                    2=>{let mut bad=cmd.clone();bad["content_hash"]=json!("1".repeat(64));prop_assert!(drafts(&mut conn,"fixture",&mut telos,scope,Some(&serde_json::to_vec(&bad).unwrap())).is_err());},
-                    3 if saved=>{drafts(&mut conn,"fixture",&mut telos,scope,Some(&serde_json::to_vec(&json!({"action":"revoke","did":"fixture","send_key":key})).unwrap())).unwrap();revoked=true;},
+                    2=>{let mut bad=cmd.clone();bad["content_hash"]=json!("1".repeat(64));prop_assert!(drafts(&mut conn,"fixture",&mut telos,Some(scope),Some(&serde_json::to_vec(&bad).unwrap())).is_err());},
+                    3 if saved=>{drafts(&mut conn,"fixture",&mut telos,Some(scope),Some(&serde_json::to_vec(&json!({"action":"revoke","did":"fixture","send_key":key})).unwrap())).unwrap();revoked=true;},
                     4|5=>{let rev=telos.revision;durable_telos::change(&conn,"fixture",&mut telos,rev,|m|{if op==4{m.goals[0].priority=0.99;}else{m.goals[0].abandon();}}).unwrap();current=false;},
                     6=>{drop(conn);conn=Connection::open(&path).unwrap();telos=durable_telos::open(&mut conn,"fixture",&config,false).unwrap();},
                     7 if saved=>{
-                        let (d,_,_)=publication_draft(&mut conn,"fixture",&mut telos,scope.unwrap(),key).unwrap();
-                        prop_assert_eq!(claim_publication(&mut conn,"fixture",&mut telos,scope.unwrap(),&d),current&&!revoked&&!spent);
+                        let (d,_,_)=publication_draft(&mut conn,"fixture",&mut telos,scope,key).unwrap();
+                        prop_assert_eq!(claim_publication(&mut conn,"fixture",&mut telos,scope,&d),current&&!revoked&&!spent);
                         spent=spent||(current&&!revoked);
                     }
                     _=>{}
                 }
-                let result=drafts(&mut conn,"fixture",&mut telos,scope,None).unwrap();
+                let result=drafts(&mut conn,"fixture",&mut telos,Some(scope),None).unwrap();
                 prop_assert_eq!(result["publication_active"].as_bool(),Some(false));
                 prop_assert_eq!(result["drafts"].as_array().unwrap().len(),usize::from(saved));
                 if saved{
                     prop_assert_eq!(result["drafts"][0]["state"].as_str(),Some(if revoked{"revoked"}else if current{"draft"}else{"held"}));
                     prop_assert_eq!(result["drafts"][0]["closure_state"].as_str(),Some(if revoked || !current {"pending"}else{"none"}));
                     prop_assert_eq!(result["drafts"][0]["send_state"].as_str(),Some(if spent {"pending"}else{"none"}));
-                    prop_assert_eq!(closure_draft(&mut conn,"fixture",&mut telos,scope.unwrap(),key).unwrap().is_some(),revoked || !current);
+                    prop_assert_eq!(closure_draft(&mut conn,"fixture",&mut telos,scope,key).unwrap().is_some(),revoked || !current);
                     prop_assert!(closure_draft(&mut conn,"fixture",&mut telos,("other","https://example.invalid","did:civic:noesis:fixture"),key).unwrap().is_none());
                 }
             }
