@@ -28,11 +28,11 @@ import { randomUUID } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { GridServices } from '../server.js';
 import { MysqlWorkStore } from '../../work/mysql-work-store.js';
-import { WorkService, workRow, type WorkServiceResult } from '../../work/work-service.js';
+import { workMemberKind, WorkService, workRow, type WorkServiceResult } from '../../work/work-service.js';
 import { isWorkCas, workCas, WORK_OPERATION_KEY } from '../../work/work-cas.js';
 import { lifetimeTickFn } from '../../util/lifetime-tick.js';
 import { WORK_STAGES, allowedOps, type MemberKind, type WorkStage } from '../../work/work-logic.js';
-import { CIVIC_DID_RE, HUMAN_DID_RE } from '../../util/id-patterns.js';
+import { CIVIC_DID_RE } from '../../util/id-patterns.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -65,8 +65,7 @@ export function registerWorkRoutes(app: FastifyInstance, services: GridServices)
     /** What this Grid's registry knows of a Civic-DID. Frozen and revoked ones are no members. */
     const memberKind = async (civicDid: string): Promise<MemberKind | null> => {
         const record = services.civicDidStore ? await services.civicDidStore.get(grid, civicDid) : null;
-        if (!record || record.status !== 'active' || record.frozen) return null;
-        return HUMAN_DID_RE.test(record.existenceDid) ? 'person' : 'nous';
+        return workMemberKind(record);
     };
 
     const service = (): WorkService | null => {

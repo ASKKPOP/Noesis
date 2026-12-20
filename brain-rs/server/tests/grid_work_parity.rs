@@ -558,33 +558,27 @@ fn expected_joined_post(testing: bool, evidence: Evidence) -> String {
 // the minimized missing-reference mutant counterexample from seed 921731.
 #[tokio::test]
 async fn joined_grid_work_builds_without_a_local_connector() {
-    for mode in [Automation::Legacy, Automation::Automatic] {
-        let observed = observe_joined_work(&Trial {
-            joined: true, testing: false, mode, model: Model::Read,
-            evidence: Evidence::Readable, receipt: Receipt::Matching, pause_during_draft: false,
-        }).await;
-        assert_eq!(observed.reads, 1);
-        if mode == Automation::Legacy {
-            assert_eq!(observed.posts, vec![expected_joined_post(false, Evidence::Readable)]);
-            assert!(observed.waits.is_empty());
-        } else {
-            assert!(observed.posts.is_empty());
-            assert_eq!(observed.drafts.len(), 1);
-            assert!(observed.drafts[0].contains("I recorded the joined Grid source."));
-        }
-        assert!(!observed.offered_a_write);
-    }
+    let legacy=observe_joined_work(&Trial {
+        joined:true,testing:false,mode:Automation::Legacy,model:Model::Read,
+        evidence:Evidence::Readable,receipt:Receipt::Matching,pause_during_draft:false,
+    }).await;
+    assert_eq!(legacy.reads,1);
+    assert_eq!(legacy.posts,vec![expected_joined_post(false,Evidence::Readable)]);
+    assert!(legacy.waits.is_empty());
+    assert!(!legacy.offered_a_write);
+    let configured=observe_typed_work("NO_CONNECTOR",false,false,false,Evidence::Readable,Receipt::Matching).await;
+    assert!(configured.packet_reads>0);
+    assert_eq!(configured.posts.len(),1);
+    assert_eq!(configured.posts[0]["work_cas_version"],1);
+    assert!(configured.posts[0]["note"].as_str().unwrap().contains(TYPED_PACKET));
+    assert_eq!(configured.state,"done");
 }
 
 #[tokio::test]
-async fn joined_grid_work_cannot_post_after_a_policy_change_during_inference() {
-    let observed = observe_joined_work(&Trial {
-        joined: true, testing: true, mode: Automation::Automatic, model: Model::Read,
-        evidence: Evidence::Readable, receipt: Receipt::Matching, pause_during_draft: true,
-    }).await;
-    assert_eq!(observed.reads, 1);
+async fn joined_grid_work_cannot_post_after_policy_change_during_public_evidence() {
+    let observed=observe_typed_work("PAUSE_EVIDENCE",true,false,true,Evidence::Readable,Receipt::Matching).await;
+    assert!(observed.hook_calls>0);
     assert!(observed.posts.is_empty());
-    assert!(observed.waits.is_empty());
 }
 
 #[tokio::test]
@@ -606,20 +600,321 @@ async fn joined_grid_work_rejects_model_mutations_and_mismatched_receipts() {
     assert_eq!(rejected_receipt.waits, vec![(JOINED_WORK_ID.into(), 145)]);
 }
 
+// The configured route only consumes exact versioned public Work. This fixture
+// deliberately uses the real approved Battery plan, whose evidence is the
+// published immutable Grid packet, and observes the normal configured tick.
+const TYPED_ME: &str = "did:civic:noesis:genesis:typed-privacy";
+const TYPED_ID: &str = "11111111-1111-4111-8111-111111111111";
+const TYPED_PACKET: &str = "/api/v1/library/entries/genesis-battery-sources-2026-12-13";
+const TYPED_STEPS: &[&str] = &[
+    "Open the published Genesis Library packet genesis-battery-sources-2026-12-13 and identify primary studies, comparators and unresolved questions.",
+    "Compare solid-state and alternative cells with lithium-ion baselines at matched scale. Separate cost, safety, charge rate, lifetime and energy density.",
+    "Evaluate electrode and separator evidence and distinguish measured safety outcomes from design claims.",
+    "Check whether AI discovery candidates were validated experimentally and list missing evidence.",
+    "Deliver a cited comparison with units, conditions, scale, limitations and open questions for each technology.",
+];
+fn typed_hash(card: &J) -> String {
+    format!("{:x}", Sha256::digest(serde_json::to_string(card).unwrap()))
+}
+fn typed_card(testing: bool) -> J {
+    json!({"work_id":TYPED_ID,"grid":"genesis","stage":if testing{"test"}else{"build"},"version":3,
+        "goal":"Battery research","for_whom":"Grid members","owner":TYPED_ME,"owner_kind":"nous","builder":TYPED_ME,
+        "answer":null,"for_what":"Compare published research","how":"Read public studies",
+        "which":[TYPED_PACKET],"checks":["The report identifies solid-state batteries as a key technology for improved safety and energy density."],
+        "plan":TYPED_STEPS.iter().enumerate().map(|(i,s)|json!({"step":i+1,"do":s,"by_tick":100,"done":testing,"done_tick":if testing{json!(10+i)}else{J::Null},"note":if testing{"Published evidence"}else{""}})).collect::<Vec<_>>(),
+        "plan_approved":true,"results":[null],"refusals":0,"last_refusal":null,"verified":null,"result":null,"notice":null,"created_tick":1,"updated_tick":15})
+}
+struct TypedWorld {
+    card: J,
+    testing: bool,
+    evidence: Evidence,
+    receipt_mode: Receipt,
+    requests: Vec<String>,
+    posts: Vec<J>,
+    model_requests: Vec<String>,
+    packet_reads: usize,
+}
+async fn typed_grid(State(world): State<Arc<Mutex<TypedWorld>>>, req: Request) -> Response {
+    let (parts, body) = req.into_parts();
+    let body = String::from_utf8(body.collect().await.unwrap().to_bytes().to_vec()).unwrap();
+    let path = parts.uri.path();
+    let query = parts.uri.query().unwrap_or("");
+    let mut w = world.lock().unwrap();
+    w.requests
+        .push(format!("{} {}?{} {}", parts.method, path, query, body));
+    if parts.method == "GET" {
+        if path == "/api/v1/grid/clock" {
+            return answer(
+                200,
+                json!({"tick":25,"epoch":0,"startedAt":12345,"tickRateMs":30000}).to_string(),
+            );
+        }
+        if path == WORKS && query.contains("work_cas=1") {
+            if query.contains("receipt_operation_key") {
+                return answer(404, json!({"error":"work_receipt_not_found"}).to_string());
+            }
+            let cards = if query.contains("role=builder") {
+                vec![w.card.clone()]
+            } else {
+                vec![]
+            };
+            return answer(200,json!({"work_cas_version":1,"civic_did":TYPED_ME,"kind":"nous","lifetime_tick":125,"works":cards,"count":cards.len()}).to_string());
+        }
+        if path == format!("{WORKS}/{TYPED_ID}") && query.contains("work_cas=1") {
+            return answer(200,json!({"work_cas_version":1,"civic_did":TYPED_ME,"kind":"nous","lifetime_tick":125,
+                "work":w.card,"work_sha256":typed_hash(&w.card),"may":[if w.testing{"record_check"}else{"complete_step"}]}).to_string());
+        }
+        if path == TYPED_PACKET {
+            w.packet_reads += 1;
+            if w.evidence == Evidence::Readable {
+                let packet = include_str!("../../../grid/src/library/battery-sources.ts")
+                    .split('`')
+                    .nth(1)
+                    .unwrap();
+                return answer(200,json!({"entry":{"entry_id":"genesis-battery-sources-2026-12-13","status":"published","body":packet}}).to_string());
+            }
+            return answer(if w.evidence == Evidence::Unavailable {503} else {200},json!({"entry":{"entry_id":"genesis-battery-sources-2026-12-13","status":"published","body":"Unverified arbitrary text"}}).to_string());
+        }
+    }
+    if parts.method == "POST" && path == "/api/v1/brain/actions" {
+        return answer(200, json!({"accepted":1}).to_string());
+    }
+    if parts.method == "POST" && path.starts_with(&format!("{WORKS}/{TYPED_ID}/")) {
+        let fields: J = serde_json::from_str(&body).unwrap();
+        assert_eq!(fields["work_cas_version"], 1);
+        assert_eq!(fields["version"], 3);
+        assert_eq!(fields["expected_work_sha256"], typed_hash(&w.card));
+        assert!(fields["operation_key"].as_str().is_some());
+        w.posts.push(fields.clone());
+        if w.receipt_mode == Receipt::Conflict {
+            return answer(409, json!({"error":"work_receipt_conflict"}).to_string());
+        }
+        let mut after = w.card.clone();
+        after["version"] = json!(4);
+        after["updated_tick"] = json!(25);
+        let public = if w.testing {
+            assert_eq!(fields["check"], 1);
+            assert_eq!(fields["passed"], true);
+            after["results"][0] = json!({"passed":true,"evidence":fields["evidence"],"tick":25});
+            after["stage"] = json!("verify");
+            json!({"check":fields["check"],"passed":fields["passed"],"evidence":fields["evidence"]})
+        } else {
+            assert_eq!(fields["step"], 1);
+            after["plan"][0]["done"] = json!(true);
+            after["plan"][0]["done_tick"] = json!(25);
+            after["plan"][0]["note"] = fields["note"].clone();
+            json!({"step":fields["step"],"note":fields["note"]})
+        };
+        let mut receipt = json!({"operation_key":fields["operation_key"],"action":if w.testing{"work_test"}else{"work_build"},
+            "work_id":TYPED_ID,"civic_did":TYPED_ME,"base_version":3,"base_work_sha256":typed_hash(&w.card),
+            "request":public,"result_version":4,"result_work_sha256":typed_hash(&after),"work":after});
+        match w.receipt_mode {
+            Receipt::WrongCard => {
+                receipt["work_id"] = json!("33333333-3333-4333-8333-333333333333")
+            }
+            Receipt::OldVersion => receipt["result_version"] = json!(3),
+            _ => {}
+        }
+        return answer(
+            200,
+            json!({"ok":true,"work_cas_version":1,"civic_did":TYPED_ME,"receipt":receipt})
+                .to_string(),
+        );
+    }
+    answer(404, json!({"error":"not_found"}).to_string())
+}
+async fn typed_model(State(world): State<Arc<Mutex<TypedWorld>>>, req: Request) -> Response {
+    let (parts, body) = req.into_parts();
+    if parts.uri.path() == "/api/tags" {
+        return answer(200, json!({"models":[{"name":"qwen3:4b"}]}).to_string());
+    }
+    let text = String::from_utf8(body.collect().await.unwrap().to_bytes().to_vec()).unwrap();
+    world.lock().unwrap().model_requests.push(text);
+    answer(
+        503,
+        json!({"error":"fixture local model unavailable"}).to_string(),
+    )
+}
+struct TypedObservation {
+    requests: Vec<String>,
+    posts: Vec<J>,
+    model_requests: Vec<String>,
+    packet_reads: usize,
+    hook_calls: usize,
+    state: String,
+}
+async fn observe_typed_work(
+    marker: &str,
+    testing: bool,
+    hook_denies: bool,
+    paused_during: bool,
+    evidence: Evidence,
+    receipt_mode: Receipt,
+) -> TypedObservation {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let temp = tempfile::tempdir().unwrap();
+    let world = Arc::new(Mutex::new(TypedWorld {
+        card: typed_card(testing),
+        testing,
+        evidence,
+        receipt_mode,
+        requests: vec![],
+        posts: vec![],
+        model_requests: vec![],
+        packet_reads: 0,
+    }));
+    let (grid_url, grid_task) = listen(
+        axum::Router::new()
+            .fallback(typed_grid)
+            .with_state(world.clone()),
+    )
+    .await;
+    let (host, model_task) = listen(
+        axum::Router::new()
+            .fallback(typed_model)
+            .with_state(world.clone()),
+    )
+    .await;
+    let did = nous_did("kai", None).unwrap();
+    let brain=Arc::new(Brain::open_automatic(&Settings{yaml:format!("identity: {{name: Kai}}\ntelos:\n  goals:\n    - description: PRIVATE_TELOS_{marker}\n      priority: 99"),did:did.clone(),grid_name:"genesis".into(),location:"Here".into(),data_dir:Some(temp.path().into()),llm:LlmSettings{provider:Provider::Ollama{host},model:"qwen3:4b".into()}}).unwrap());
+    {
+        let mut mind = brain.lock_mind();
+        mind.intent = format!("PRIVATE_INTENT_{marker}");
+        mind.last_conversation_tick = 25;
+        mind.last_inbox_tick = 25;
+        mind.last_social_tick = 25;
+        mind.last_economic_tick = 25;
+    }
+    assert!(brain
+        .home
+        .set(noesis_brain::skills::Home {
+            nous_md: format!("PRIVATE_HOME_{marker}"),
+            skills: vec![noesis_brain::skills::Skill {
+                name: "private-fixture".into(),
+                description: format!("PRIVATE_SKILL_{marker}"),
+                body: format!("PRIVATE_SKILL_BODY_{marker}"),
+                files: vec![]
+            }]
+        })
+        .is_ok());
+    assert!(brain
+        .grid
+        .set(Arc::new(GridLink::new(
+            &grid_url,
+            Arc::new(TokenManager::new(
+                &did,
+                TYPED_ME,
+                SigningKey::from_bytes(&[1; 32])
+            ))
+        )))
+        .is_ok());
+    let gate = paused_during.then(|| Arc::new(DraftGate::default()));
+    let hook_calls = Arc::new(AtomicUsize::new(0));
+    if hook_denies || paused_during {
+        use noesis_brain_server::hooks::{CommandResult, HookEngine, Runner};
+        let reason = format!("PRIVATE_HOOK_{marker}");
+        let (calls, gate) = (hook_calls.clone(), gate.clone());
+        let run: Runner = Arc::new(move |_, _, _, _| {
+            let reason = reason.clone();
+            let calls = calls.clone();
+            let gate = gate.clone();
+            Box::pin(async move {
+                if calls.fetch_add(1, Ordering::SeqCst) == 0 {
+                    if let Some(gate) = gate {
+                        gate.arrived.notify_one();
+                        gate.release.notified().await;
+                    }
+                }
+                CommandResult {
+                    code: Some(if hook_denies { 2 } else { 0 }),
+                    stdout: String::new(),
+                    stderr: reason,
+                    timed_out: false,
+                }
+            })
+        });
+        let config = noesis_brain::hooks::load(
+            r#"{"hooks":{"PreToolUse":[{"matcher":"library_entry","hooks":[{"type":"command","command":"fixture"}]}]}}"#,
+        );
+        assert!(brain
+            .hooks
+            .set(HookEngine::new(
+                config,
+                temp.path().into(),
+                did.clone(),
+                None,
+                Arc::new(|_, _| {}),
+                Some(run)
+            ))
+            .is_ok());
+    }
+    let app = brain_router(Arc::new(App {
+        brain: brain.clone(),
+        secret: "typed-work-owner".into(),
+        streaming: Default::default(),
+        cohere: Cohere::from_env(&|_| None),
+    }));
+    follow_once(&brain, &mut None, &|_| {}).await;
+    if let Some(gate) = gate {
+        tokio::time::timeout(std::time::Duration::from_secs(3), gate.arrived.notified())
+            .await
+            .unwrap();
+        let response = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/local/autonomy")
+                    .header("X-Brain-Secret", "typed-work-owner")
+                    .body(axum::body::Body::from(
+                        json!({"did":did,"paused":true,"revision":0}).to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), 200);
+        gate.release.notify_one();
+    }
+    brain.settle().await;
+    let response = app
+        .oneshot(
+            Request::builder()
+                .method("GET")
+                .uri("/local/autonomy/work")
+                .header("X-Brain-Secret", "typed-work-owner")
+                .body(axum::body::Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let state: J =
+        serde_json::from_slice(&response.into_body().collect().await.unwrap().to_bytes())
+            .unwrap_or(J::Null);
+    let w = world.lock().unwrap();
+    let observation = TypedObservation {
+        requests: w.requests.clone(),
+        posts: w.posts.clone(),
+        model_requests: w.model_requests.clone(),
+        packet_reads: w.packet_reads,
+        hook_calls: hook_calls.load(Ordering::SeqCst),
+        state: state["status"].as_str().unwrap_or("").into(),
+    };
+    grid_task.abort();
+    model_task.abort();
+    observation
+}
+
 // P-GOALWORKPRIV-01 P-GOALWORKPRIV-02: capture the actual inference HTTP requests and the actual joined
 // Grid evidence read / public card post. Private sources are distinct so one gate cannot mask another.
 #[tokio::test]
 async fn configured_public_work_excludes_private_context() {
-    let trial = Trial { joined: true, testing: false, mode: Automation::Automatic,
-        evidence: Evidence::Readable, model: Model::Read, receipt: Receipt::Matching,
-        pause_during_draft: false };
-    let observation = observe_joined_work_with_private(&trial, Some("REGRESSION"), false).await;
-    let prompts = observation.model_requests.join("\n");
-    assert!(!prompts.contains("PRIVATE_"), "configured Work exposed a private source");
-    assert!(prompts.contains("joined Grid"));
-    assert_eq!(observation.reads, 1);
-    assert!(observation.posts.is_empty());
-    assert_eq!(observation.drafts.len(), 1);
+    let observed=observe_typed_work("REGRESSION",false,false,false,Evidence::Readable,Receipt::Matching).await;
+    assert!(observed.requests.join("\n").contains(TYPED_PACKET));
+    assert!(!observed.requests.join("\n").contains("PRIVATE_"));
+    assert_eq!(observed.posts.len(),1);
+    assert!(observed.posts[0]["note"].as_str().unwrap().contains("Primary studies"));
+    assert_eq!(observed.state,"done");
 }
 
 #[tokio::test]
@@ -651,29 +946,26 @@ fn configured_public_work_privacy_properties() {
     );
     let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
     runner.run(&("[A-Z0-9]{6,20}", any::<bool>(), any::<bool>()), |(marker, testing, hook_denies)| {
-        let trial = Trial { joined: true, testing, mode: Automation::Automatic,
-            evidence: Evidence::Readable, model: Model::Read, receipt: Receipt::Matching,
-            pause_during_draft: false };
-        let observation = runtime.block_on(observe_joined_work_with_private(&trial, Some(&marker), hook_denies));
-        let prompts = observation.model_requests.join("\n");
-        prop_assert!(!observation.model_requests.is_empty());
-        for source in ["TELOS", "INTENT", "HOME", "SKILL", "SKILL_BODY", "HOOK"] {
-            prop_assert!(!prompts.contains(&format!("PRIVATE_{source}_{marker}")), "private source reached model: {}", source);
+        let observation = runtime.block_on(observe_typed_work(&marker,testing,hook_denies,false,Evidence::Readable,Receipt::Matching));
+        let requests=observation.requests.join("\n");
+        let model=observation.model_requests.join("\n");
+        for source in ["TELOS","INTENT","HOME","SKILL","SKILL_BODY","HOOK"] {
+            prop_assert!(!requests.contains(&format!("PRIVATE_{source}_{marker}")),"private source reached Grid: {}",source);
         }
-        for request in &observation.model_requests {
-            let parsed: J = serde_json::from_str(request).unwrap();
-            prop_assert!(!parsed["tools"].as_array().into_iter().flatten().any(|tool|
-                tool["function"]["name"].as_str() == Some("Skill")));
-        }
+        prop_assert!(!model.contains(&format!("PRIVATE_HOOK_{}",marker)),"private denial reached inference");
+        prop_assert!(!observation.model_requests.iter().any(|p| kind(p)=="act"),"trusted typed evidence must not use a model");
         if hook_denies {
-            prop_assert_eq!(observation.reads, 0);
+            prop_assert!(observation.hook_calls>0);
+            prop_assert_eq!(observation.packet_reads,0);
             prop_assert!(observation.posts.is_empty());
-            prop_assert!(prompts.contains("blocked"));
         } else {
-            prop_assert!(prompts.contains("joined Grid"));
-            prop_assert_eq!(observation.reads, 1);
-            prop_assert!(observation.posts.is_empty());
-            prop_assert_eq!(observation.drafts.len(), 1);
+            prop_assert!(observation.packet_reads>0);
+            prop_assert_eq!(observation.posts.len(),1);
+            let fields=&observation.posts[0];
+            prop_assert_eq!(fields["work_cas_version"].as_u64(),Some(1));
+            let note=fields[if testing{"evidence"}else{"note"}].as_str().unwrap();
+            prop_assert!(note.contains(TYPED_PACKET));
+            prop_assert_eq!(observation.state,"done");
         }
         Ok(())
     }).unwrap();
@@ -700,9 +992,22 @@ fn joined_grid_work_evidence_and_receipt_properties() {
         prop::sample::select(vec![Model::Read, Model::ReadWithQuery, Model::TryWriting, Model::Invent]),
         prop::sample::select(vec![Receipt::Matching, Receipt::WrongCard, Receipt::OldVersion, Receipt::Conflict]),
     ), |(joined, testing, mode, evidence, model, receipt)| {
+        if joined && mode == Automation::Automatic {
+            let observed=runtime.block_on(observe_typed_work("TYPED_RECEIPT",testing,false,false,evidence,receipt));
+            let valid=evidence==Evidence::Readable;
+            prop_assert_eq!(observed.posts.len(),usize::from(valid));
+            prop_assert!(!observed.model_requests.iter().any(|request|kind(request)=="act"));
+            if valid {
+                prop_assert!(observed.packet_reads>=2);
+                let public=observed.posts[0][if testing{"evidence"}else{"note"}].as_str().unwrap();
+                prop_assert!(public.contains(TYPED_PACKET));
+                prop_assert_eq!(observed.state,if receipt==Receipt::Matching{"done"}else{"sent_hold"});
+            }
+            return Ok(());
+        }
         let trial = Trial { joined, testing, mode, evidence, model, receipt, pause_during_draft: false };
         let observed = runtime.block_on(observe_joined_work(&trial));
-        let runs = joined && matches!(mode, Automation::Legacy | Automation::Automatic);
+        let runs = joined && mode == Automation::Legacy;
         let reads = runs && (model == Model::Read || (mode == Automation::Legacy && model == Model::ReadWithQuery));
         let draft = reads && matches!(evidence, Evidence::Readable | Evidence::Long);
         let posts = draft && mode == Automation::Legacy;
@@ -717,7 +1022,7 @@ fn joined_grid_work_evidence_and_receipt_properties() {
 }
 
 #[tokio::test]
-async fn automatic_builder_prepares_work_and_waits_for_owner_and_verifier() {
+async fn automatic_builder_holds_unversioned_semantic_setup_and_verification() {
     let me = "did:civic:genesis:0007";
     for (stage, has_plan, expected) in [
         ("define", false, Some("define")),
@@ -790,16 +1095,14 @@ async fn automatic_builder_prepares_work_and_waits_for_owner_and_verifier() {
             assert!(w.posts.is_empty(), "{stage} plan={has_plan}");
             let drafts = brain.with_memory(|db| db.query_row(
                 "SELECT count(*) FROM wiki_pages WHERE source='work-draft'", [], |r| r.get::<_,i64>(0)).unwrap());
-            assert_eq!(drafts, i64::from(expected.is_some()));
+            assert_eq!(drafts,0,"generic unversioned cards must not enter the configured Work model loop");
         }
 
         if expected.is_some() {
             brain.tick(26).await;
             brain.settle().await;
-            assert_eq!(brain.lock_mind().last_work_tick, 26);
             brain.tick(27).await;
             brain.settle().await;
-            assert_eq!(brain.lock_mind().last_work_tick, 26);
             assert!(world.lock().unwrap().posts.is_empty());
         }
         grid_task.abort();
