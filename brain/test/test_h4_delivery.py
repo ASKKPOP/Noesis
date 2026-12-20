@@ -17,7 +17,7 @@ from noesis_brain.telos.ledger import GoalLedger
 from noesis_brain.telos.manager import TelosManager
 from noesis_brain.telos.profile import GoalProfile
 
-VECTOR = json.loads((Path(__file__).parents[1] / "parity/fixtures/h4-delivery.json").read_bytes())
+VECTOR = json.loads((Path(__file__).parents[2] / "verification/fixtures/h4-delivery.json").read_bytes())
 ED = SigningKey(bytes([9]) * 32)
 KEM = suite.kem_key_from_seed(bytes([8]) * 64)
 GRID, DID, CIVIC = (VECTOR[k] for k in ("grid_name", "target_did", "civic_did"))

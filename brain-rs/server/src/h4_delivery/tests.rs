@@ -3,7 +3,7 @@ use noesis_brain::telos::TelosManager;
 use proptest::prelude::*;
 use proptest::test_runner::{Config, RngAlgorithm, TestRng, TestRunner};
 
-const RAW: &[u8] = include_bytes!("../../../../brain/parity/fixtures/h4-delivery.json");
+const RAW: &[u8] = include_bytes!("../../../../verification/fixtures/h4-delivery.json");
 const GRID: &str = "genesis";
 const DID: &str = "did:noesis:nous:h4-fixture";
 const CIVIC: &str = "did:civic:noesis:h4-fixture";
