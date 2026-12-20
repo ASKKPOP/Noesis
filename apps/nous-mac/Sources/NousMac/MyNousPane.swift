@@ -18,6 +18,9 @@ struct MyNousPane: View {
                 GoalSharingConsentPanel()
             } header: { Text("Goal sharing") }
             Section {
+                CommunityParticipationPanel()
+            } header: { Text("Community participation") }
+            Section {
                 PulseSocial(pilotOnly: true)
             } header: {
                 Text("Autonomous room pilot")

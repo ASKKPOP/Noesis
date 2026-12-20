@@ -390,6 +390,22 @@ class GridWireClient:
             return "inactive"
         return await revoke_stale(journal,key,self._goal_sharing_call,activated=True)
 
+    async def community_owner_review(self, community_id: str) -> tuple[Any, Any] | None:
+        """Explicit owner read-only preview; no private goal fields and no model caller."""
+        from noesis_brain.governance.configured_duties import strict_json
+        if re.fullmatch(r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}", community_id) is None:
+            return None
+        try:
+            client = await self._get_independent_client()
+            headers = {"Authorization": f"Bearer {self._token_manager.get_valid_token()}"}
+            directory = await client.get(f"{self._base_url}/api/v1/communities", headers=headers)
+            quote = await client.get(f"{self._base_url}/api/v1/community/{community_id}/join-open", headers=headers)
+            if directory.status_code != 200 or quote.status_code != 200 or len(directory.content) > 256_000 or len(quote.content) > 16_000:
+                return None
+            return strict_json(directory.content), strict_json(quote.content)
+        except Exception:
+            return None
+
     async def configured_civic_read(self, kind: str, target: str | None = None) -> Any:
         """Caller-scoped, strict versioned snapshots; no queue or model-supplied route."""
         from noesis_brain.governance.configured_duties import strict_json

@@ -385,6 +385,25 @@ async fn handle(State(app): State<Arc<App>>, request: Request) -> Response {
         let result=crate::goal_sharing_consent::Journal::new(&mut ledger,&app.brain.did,&mut telos,scope).command(body.as_deref());
         return match result{Ok(value)=>match noesis_brain::json::parse(&value.to_string()){Some(value)=>json(&value),None=>internal_error()},Err(_)=>text(StatusCode::CONFLICT,"Goal sharing consent unavailable or stale".into())};
     }
+    if path == "/local/community-participation" {
+        if !secret_ok { return unauthorized(); }
+        let body=if method==Method::GET {None} else if method==Method::POST {
+            match read_body_up_to(request,BODY_MAX).await {Ok(bytes)=>Some(bytes),Err(response)=>return response}
+        } else {return method_not_allowed("GET, POST");};
+        let scope=app.brain.grid.get().map(|link|(app.brain.grid_name.as_str(),link.base_url.as_str(),link.tokens.civic_did()));
+        if let Some(id)=body.as_deref().and_then(|raw|crate::community_participation::review_id(raw,&app.brain.did)) {
+            let Some(link)=app.brain.grid.get() else{return text(StatusCode::CONFLICT,"Community review unavailable".into());};
+            let Some(caller)=link.restricted_caller() else{return internal_error();};
+            let Some(value)=crate::community_participation::review(&caller,scope.unwrap(),&id).await else{return text(StatusCode::CONFLICT,"Community review unavailable".into());};
+            return match noesis_brain::json::parse(&serde_json::json!({"did":app.brain.did,"review":value}).to_string()){Some(value)=>json(&value),None=>internal_error()};
+        }
+        let mut telos=app.brain.lock_telos();let mut ledger=app.brain.lock_ledger();
+        let result=crate::community_participation::Journal::new(&mut ledger,&app.brain.did,&mut telos,scope).command(body.as_deref());
+        return match result {
+            Ok(value)=>match noesis_brain::json::parse(&value.to_string()){Some(value)=>json(&value),None=>internal_error()},
+            Err(_)=>text(StatusCode::CONFLICT,"Community setting unavailable or stale".into()),
+        };
+    }
     if path == "/local/telos" {
         if !secret_ok { return unauthorized(); }
         if query_get(request.uri().query(), "did").is_some_and(|did| did != app.brain.did) {
