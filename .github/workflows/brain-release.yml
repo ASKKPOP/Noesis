@@ -26,8 +26,7 @@ jobs:
           echo "tag=brain-v$(echo "$base" | cut -d. -f1).$(echo "$base" | cut -d. -f2).${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
       - name: Package (every entry under brain/)
         run: |
-          git archive --format=tar.gz -o noesis-brain.tar.gz HEAD brain
-          if tar -tzf noesis-brain.tar.gz | grep -v '^brain/' | grep -q .; then echo "entry outside brain/"; exit 1; fi
+          scripts/package-brain-release.sh noesis-brain.tar.gz
       - name: Sign
         env:
           KEY: ${{ secrets.BRAIN_RELEASE_SIGNING_KEY }}

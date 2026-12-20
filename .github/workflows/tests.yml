@@ -464,6 +464,22 @@ jobs:
             PBT_SEED="$seed" PBT_CASES=10000 uv run --frozen pytest -q test/test_configured_civic_duties.py test/test_configured_procurement.py test/test_configured_work.py test/test_configured_bond_refund.py test/test_configured_curation.py test/test_configured_polis.py test/test_configured_police.py test/test_configured_deck_draft.py test/test_configured_appeal.py
           done
 
+  stage0-paired-preparation-properties:
+    name: Stage 0 protected release preparation properties (10 seeds)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify exact scope, bytes, provenance and evidence
+        run: |
+          set -euo pipefail
+          for seed in 1729 2718 3141 5772 8119 9041 10007 12001 15401 19997; do
+            PBT_SEED="$seed" PBT_CASES=10000 python3 scripts/test-stage0-paired-release.py
+          done
+
   activity-weighting-properties:
     name: Activity weighting kernel (two seeds)
     runs-on: ubuntu-latest

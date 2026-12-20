@@ -6,7 +6,7 @@ set -eu
 cd "$(dirname "$0")"
 CARGO="${CARGO:-$HOME/.cargo/bin/cargo}"
 
-(cd ../../brain-rs && "$CARGO" build --release)
+(cd ../../brain-rs && "$CARGO" build --release --locked)
 ./patch-walletconnect.sh
 swift build -c release
 

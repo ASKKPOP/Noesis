@@ -1,0 +1,208 @@
+# Dedicated read-only preparation. No signing environment, secrets, release, or deploy job.
+# A new first-attempt protected-main run owns one preparation revision.
+name: stage0-paired-release-preparation
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: stage0-paired-release-preparation
+  cancel-in-progress: false
+jobs:
+  reject-unprotected:
+    if: ${{ !(github.ref == 'refs/heads/main' && github.ref_protected && github.event_name == 'workflow_dispatch' && github.run_attempt == '1' && github.workflow_sha == github.sha && github.workflow_ref == format('{0}/.github/workflows/stage0-paired-release-preparation.yml@refs/heads/main', github.repository)) }}
+    permissions: {}
+    runs-on: ubuntu-latest
+    steps:
+      - run: exit 1
+  guard:
+    if: >-
+      github.ref == 'refs/heads/main' && github.ref_protected && github.event_name == 'workflow_dispatch' &&
+      github.run_attempt == '1' && github.workflow_sha == github.sha &&
+      github.workflow_ref == format('{0}/.github/workflows/stage0-paired-release-preparation.yml@refs/heads/main', github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Check protected checkout and exact completed official CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/stage0-paired-release.py guard
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - name: Reviewed registry must already contain all 68 runtime/action rows
+        working-directory: grid
+        run: |
+          ../node_modules/.bin/tsx -e 'import {STAGE0_RUNTIME_FIXTURES} from "./src/api/brain-catalog/stage0-readiness-evidence.ts"; if (STAGE0_RUNTIME_FIXTURES.length !== 68) { console.error("stage0_hold:" + STAGE0_RUNTIME_FIXTURES.length + "/68 reviewed registrations"); process.exit(1); }'
+  python:
+    needs: guard
+    if: >-
+      github.ref == 'refs/heads/main' && github.ref_protected && github.event_name == 'workflow_dispatch' &&
+      github.run_attempt == '1' && github.workflow_sha == github.sha &&
+      github.workflow_ref == format('{0}/.github/workflows/stage0-paired-release-preparation.yml@refs/heads/main', github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      artifact_id: ${{ steps.artifact.outputs.artifact-id }}
+      artifact_digest: ${{ steps.artifact.outputs.artifact-digest }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - run: python3 scripts/stage0-paired-release.py checkout
+      - name: Build the exact official Python Brain archive
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/paired-python"
+          scripts/package-brain-release.sh "$RUNNER_TEMP/paired-python/noesis-brain.tar.gz"
+          python3 scripts/stage0-paired-release.py record python "$RUNNER_TEMP/paired-python"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        id: artifact
+        with:
+          name: stage0-pair-python-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/paired-python/*
+          if-no-files-found: error
+          compression-level: 0
+  rust:
+    needs: guard
+    if: >-
+      github.ref == 'refs/heads/main' && github.ref_protected && github.event_name == 'workflow_dispatch' &&
+      github.run_attempt == '1' && github.workflow_sha == github.sha &&
+      github.workflow_ref == format('{0}/.github/workflows/stage0-paired-release-preparation.yml@refs/heads/main', github.repository)
+    runs-on: macos-latest
+    timeout-minutes: 35
+    outputs:
+      artifact_id: ${{ steps.artifact.outputs.artifact-id }}
+      artifact_digest: ${{ steps.artifact.outputs.artifact-digest }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+      - run: python3 scripts/stage0-paired-release.py checkout
+      - name: Build the official Mac app and bundled Rust Brain
+        env:
+          CARGO: cargo
+          NOUS_WALLETCONNECT_PROJECT_ID: ${{ vars.NOUS_WALLETCONNECT_PROJECT_ID }}
+        run: apps/nous-mac/build.sh
+      - name: Package and reverify exact post-code-signing executable
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/paired-rust" "$RUNNER_TEMP/mac-extracted"
+          base=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" apps/nous-mac/Info.plist)
+          version="$(echo "$base" | cut -d. -f1).$(echo "$base" | cut -d. -f2).$GITHUB_RUN_NUMBER"
+          scripts/package-nous-app-release.sh "$version" "$GITHUB_RUN_NUMBER" "$RUNNER_TEMP/paired-rust/Nous-macOS.zip"
+          ditto -x -k "$RUNNER_TEMP/paired-rust/Nous-macOS.zip" "$RUNNER_TEMP/mac-extracted"
+          codesign --verify --strict --deep "$RUNNER_TEMP/mac-extracted/Nous.app"
+          codesign --verify --strict "$RUNNER_TEMP/mac-extracted/Nous.app/Contents/MacOS/noesis-brain"
+          cmp apps/nous-mac/build/Nous.app/Contents/MacOS/noesis-brain "$RUNNER_TEMP/mac-extracted/Nous.app/Contents/MacOS/noesis-brain"
+          cp "$RUNNER_TEMP/mac-extracted/Nous.app/Contents/MacOS/noesis-brain" "$RUNNER_TEMP/paired-rust/noesis-brain"
+          python3 scripts/stage0-paired-release.py record rust "$RUNNER_TEMP/paired-rust"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        id: artifact
+        with:
+          name: stage0-pair-rust-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/paired-rust/*
+          if-no-files-found: error
+          compression-level: 0
+  grid:
+    needs: guard
+    if: >-
+      github.ref == 'refs/heads/main' && github.ref_protected && github.event_name == 'workflow_dispatch' &&
+      github.run_attempt == '1' && github.workflow_sha == github.sha &&
+      github.workflow_ref == format('{0}/.github/workflows/stage0-paired-release-preparation.yml@refs/heads/main', github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      artifact_id: ${{ steps.artifact.outputs.artifact-id }}
+      artifact_digest: ${{ steps.artifact.outputs.artifact-digest }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - run: python3 scripts/stage0-paired-release.py checkout
+      - name: Build a real immutable Grid OCI candidate from the reviewed tree
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/paired-grid" "$RUNNER_TEMP/grid-context"
+          git archive HEAD | tar -xf - -C "$RUNNER_TEMP/grid-context"
+          tree=$(git rev-parse 'HEAD^{tree}')
+          builder="stage0-pair-$GITHUB_RUN_ID"
+          docker buildx create --name "$builder" --driver docker-container --use
+          trap 'docker buildx rm "$builder" >/dev/null 2>&1 || true' EXIT
+          docker buildx build --builder "$builder" --platform linux/amd64 \
+            --file "$RUNNER_TEMP/grid-context/docker/Dockerfile.grid" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --label "io.noesis.git-tree=$tree" --provenance=false --sbom=false \
+            --output "type=oci,dest=$RUNNER_TEMP/paired-grid/grid.oci.tar" "$RUNNER_TEMP/grid-context"
+          python3 scripts/stage0-paired-release.py record grid "$RUNNER_TEMP/paired-grid"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        id: artifact
+        with:
+          name: stage0-pair-grid-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/paired-grid/*
+          if-no-files-found: error
+          compression-level: 0
+  prepare:
+    needs: [guard, grid, rust, python]
+    if: >-
+      github.ref == 'refs/heads/main' && github.ref_protected && github.event_name == 'workflow_dispatch' &&
+      github.run_attempt == '1' && github.workflow_sha == github.sha &&
+      github.workflow_ref == format('{0}/.github/workflows/stage0-paired-release-preparation.yml@refs/heads/main', github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+      - run: python3 scripts/stage0-paired-release.py checkout
+      - name: Install exact fixture dependencies
+        run: |
+          npm ci
+          npm run build -w protocol
+          cargo fetch --manifest-path brain-rs/Cargo.toml --locked
+          pipx install uv
+          cd brain && uv sync --extra dev --frozen
+      - name: Fetch and independently verify all direct same-run build artifacts and CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GRID_ARTIFACT_ID: ${{ needs.grid.outputs.artifact_id }}
+          GRID_ARTIFACT_DIGEST: ${{ needs.grid.outputs.artifact_digest }}
+          RUST_ARTIFACT_ID: ${{ needs.rust.outputs.artifact_id }}
+          RUST_ARTIFACT_DIGEST: ${{ needs.rust.outputs.artifact_digest }}
+          PYTHON_ARTIFACT_ID: ${{ needs.python.outputs.artifact_id }}
+          PYTHON_ARTIFACT_DIGEST: ${{ needs.python.outputs.artifact_digest }}
+        run: python3 scripts/stage0-paired-release.py gather "$RUNNER_TEMP/paired-verified"
+      - name: Run the reviewed offline producer on actual verified bytes
+        run: python3 scripts/stage0-paired-release.py produce "$RUNNER_TEMP/paired-verified"
+      - name: Recheck identity and retain unsigned preparation evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/stage0-paired-release.py finish "$RUNNER_TEMP/paired-verified"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: stage0-preparation-only-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/paired-verified/stage0-release.unsigned
+            ${{ runner.temp }}/paired-verified/prepared-provenance.json
+            ${{ runner.temp }}/paired-verified/preparation-only.json
+          if-no-files-found: error
