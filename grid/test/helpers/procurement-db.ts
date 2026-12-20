@@ -38,6 +38,9 @@ export interface ProcurementDb {
     ious: Map<string, Row>;
     parcels: Map<string, Row>;
     receipts: Map<string, Row>;
+    /** Independent versioned route read and locking SQL role observations. */
+    members: Map<string, Row>;
+    lockedMembers: Map<string, Row | null>;
     seedParcel(id: string): void;
     seedIou(row: { iou_id: string; creditor: string; debtor: string; amount: bigint; created_tick: number }): void;
 }
@@ -54,11 +57,20 @@ export function makeProcurementDb(): ProcurementDb {
     let ious = new Map<string, Row>();
     let parcels = new Map<string, Row>();
     let receipts = new Map<string, Row>();
+    const members = new Map<string, Row>();
+    const lockedMembers = new Map<string, Row | null>();
     let snap: Map<string, Row>[] | null = null;
     const copy = (m: Map<string, Row>) => new Map([...m].map(([k, v]) => [k, { ...v }]));
 
     function other(sqlRaw: string, p: unknown[]): [unknown, unknown] {
         const q = norm(sqlRaw);
+        const roleSql = 'SELECT existence_did, status, frozen FROM civic_did_registry WHERE grid_name = BINARY ? AND civic_did = BINARY ?';
+        if (q === roleSql || q === roleSql + ' FOR UPDATE') {
+            const key = JSON.stringify(p);
+            if (q.endsWith('FOR UPDATE') && snap === null) throw new Error('procurement role lock outside transaction');
+            const member = q.endsWith('FOR UPDATE') && lockedMembers.has(key) ? lockedMembers.get(key) : members.get(key);
+            return rows(member ? [member] : []);
+        }
         if (q === 'INSERT INTO procurement_action_receipts (grid_name, civic_did, operation_key, receipt_json) VALUES (?, ?, ?, ?)') {
             const key = JSON.stringify(p.slice(0, 3));
             if (receipts.has(key)) throw Object.assign(new Error('duplicate receipt'), { code: 'ER_DUP_ENTRY' });
@@ -314,7 +326,7 @@ export function makeProcurementDb(): ProcurementDb {
     } as unknown as Pool;
 
     const db: ProcurementDb = {
-        pool, accts, notices, bids, contracts, escrow, ious, parcels, receipts,
+        pool, accts, notices, bids, contracts, escrow, ious, parcels, receipts, members, lockedMembers,
         seedParcel(id) { parcels.set(id, { parcel_id: id, owner_civic_did: null, structure_type: null, structure_name: null }); },
         seedIou(r) {
             ious.set(r.iou_id, { iou_id: r.iou_id, grid_name: 'genesis', creditor_civic_did: r.creditor, debtor_civic_did: r.debtor, amount_wei: r.amount, reason_ref: 'test', created_tick: r.created_tick, settled_tick: null, paid_tick: null });

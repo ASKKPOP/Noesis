@@ -1610,12 +1610,13 @@ class BrainHandler:
 
         async def public_read(kind: str, parcel_id: str | None = None) -> Any:
             from noesis_brain.configured_work_evidence import PACKET_ID
-            name, inputs = {
+            tools: dict[str, tuple[str, dict[str, Any]]] = {
                 "packet": ("library_entry", {"entryId": PACKET_ID}),
                 "parcels": ("civic_parcels", {}),
                 "parcel": ("civic_parcel", {"id": parcel_id}),
                 "interior": ("civic_parcel_interior", {"id": parcel_id}),
-            }[kind]
+            }
+            name, inputs = tools[kind]
             return await wire.configured_work_public_read(kind, parcel_id) if await read_allowed(name, inputs) else None
 
         async def clock_read() -> Any:

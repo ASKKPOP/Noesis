@@ -8,6 +8,14 @@ theorem exactCurrent (owner fresh live : Bool) (h : authorized owner fresh live 
   simp [authorized, Bool.and_eq_true] at h
   exact ⟨h.1.1, h.1.2, h.2⟩
 
+-- P-GRIDPROC-03: initial role observation never replaces the locked current role.
+def lockedActor (observed current : Bool) : Bool := observed && current
+
+theorem lockedActive (observed current : Bool) (h : lockedActor observed current = true) :
+    observed = true ∧ current = true := by
+  simp [lockedActor, Bool.and_eq_true] at h
+  exact h
+
 -- P-GRIDPROC-02: the effect and receipt transition commit and reject together.
 def commit (priorEffect priorReceipt used allowed : Bool) : Bool × Bool :=
   if !used && allowed then (true, true) else (priorEffect, priorReceipt)
@@ -22,6 +30,7 @@ theorem reusedKeyUnchanged (effect receipt allowed : Bool) :
   rfl
 
 #print axioms exactCurrent
+#print axioms lockedActive
 #print axioms matchingCommit
 #print axioms reusedKeyUnchanged
 end GridProcurementReceipts
