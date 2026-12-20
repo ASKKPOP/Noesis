@@ -63,3 +63,4 @@ mod durable_telos;
 
 mod activity_comparison;
 mod activity_grid_candidates;
+mod activity_movement_candidates;

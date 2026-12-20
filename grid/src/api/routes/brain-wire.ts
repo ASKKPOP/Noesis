@@ -55,6 +55,8 @@
 
 import type { FastifyInstance } from 'fastify';
 import type { GridServices } from '../server.js';
+import type { AuditEntry } from '../../audit/types.js';
+import { movementWrite } from '../../economy/movement-comparison.js';
 import type { BrainAction } from '../../integration/types.js';
 import { STAGE0_WIRE_POLICY } from '../brain-catalog/stage0-wire-policy.js';
 import type { BrainEventIngestStore } from '../../db/stores/brain-event-ingest-store.js';
@@ -66,6 +68,8 @@ const IDEMPOTENCY_KEY_RE = /^[0-9a-f]{64}$/;
 
 /** Minimal NousRunner surface consumed by the route (decoupled from full NousRunner). */
 export interface WireRunner {
+    readonly nousDid?: string;
+    executeComparisonMove?(target:string,tick:number):AuditEntry|null;
     executeActions(actions: BrainAction[], tick: number): Promise<void>;
 }
 
@@ -149,8 +153,9 @@ export function registerBrainWireRoutes(
     // POST /api/v1/brain/actions
     // ─────────────────────────────────────────────────────────────────────────
     app.post<{
-        Body: { tick: unknown; actions: unknown };
+        Body: { tick: unknown; actions: unknown; movement_cas_version?: unknown };
     }>('/api/v1/brain/actions', async (req, reply) => {
+        if(record(req.body)&&Object.hasOwn(req.body,'movement_cas_version'))return movementWrite(req,reply,services,'act_move');
         // Defensive: policy table enforces civic_did_required before this fires.
         const ctx = req.didContext;
         if (!ctx || ctx.tier !== 'civic_member') {

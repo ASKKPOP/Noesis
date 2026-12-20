@@ -353,6 +353,12 @@ async fn handle(State(app): State<Arc<App>>, request: Request) -> Response {
     let path = unquote(request.uri().path(), false);
     let method = request.method().clone();
     let secret_ok = secret_matches(request.headers().get("X-Brain-Secret"), &app.secret);
+    if path=="/local/activity-comparison/movement" {
+        if !secret_ok{return unauthorized();}
+        if query_get(request.uri().query(),"did").is_some_and(|did|did!=app.brain.did){return text(StatusCode::FORBIDDEN,"Forbidden".into());}
+        let value=if method==Method::GET{let Some(a)=query_get(request.uri().query(),"action")else{return text(StatusCode::BAD_REQUEST,"Missing action".into())};let Some(t)=query_get(request.uri().query(),"target")else{return text(StatusCode::BAD_REQUEST,"Missing target".into())};app.brain.movement_review(&a,&t).await}else if method==Method::POST{let bytes=match read_body_up_to(request,BODY_MAX).await{Ok(v)=>v,Err(response)=>return response};let Some(g)=crate::activity_movement_candidates::parse_grant(&bytes)else{return text(StatusCode::BAD_REQUEST,"Invalid movement approval".into());};app.brain.approve_movement(g).await}else{return method_not_allowed("GET,POST");};
+        return match value.and_then(|v|noesis_brain::json::parse(&v.to_string())){Some(v)=>json(&v),None=>text(StatusCode::CONFLICT,"Movement review unavailable".into())};
+    }
     if path=="/local/activity-comparison/physics" {
         if !secret_ok{return unauthorized();}
         if query_get(request.uri().query(),"did").is_some_and(|did|did!=app.brain.did){return text(StatusCode::FORBIDDEN,"Forbidden".into());}

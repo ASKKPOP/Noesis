@@ -98,6 +98,7 @@ import { registerRoomFriendsRoute } from './routes/room-friends.js';
 import { registerCivicInboxRoutes } from './routes/civic-inbox.js';
 import { registerCivicMessageRoute } from './routes/civic-message.js';
 import { registerCivicDueRoutes } from './routes/civic-dues.js';
+import { movementRead } from '../economy/movement-comparison.js';
 import { civicDutyDenies } from './civic-duty-gate.js';
 import { isOwnBallotRead } from './governance/routes.js';
 import { registerCivicEconomyRoutes } from './routes/civic-economy.js';
@@ -838,7 +839,8 @@ export function buildServerWithHub(
 
     // --- Regions ---
 
-    app.get('/api/v1/grid/regions', async () => {
+    app.get<{Querystring:{movement_cas?:unknown;action?:unknown;target?:unknown;receipt_operation_key?:unknown}}>('/api/v1/grid/regions', async (req,reply) => {
+        if(req.query.movement_cas!==undefined)return movementRead(req,reply,services,req.query);
         return {
             regions: services.space.allRegions(),
             connections: services.space.allConnections(),

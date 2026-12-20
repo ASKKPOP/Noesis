@@ -2633,4 +2633,13 @@ export const MIGRATIONS: Migration[] = [
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin`,
         down: 'DROP TABLE IF EXISTS physics_comparison_receipts',
     },
+    {
+        version: 146,
+        name: 'movement_comparison_operations',
+        up: `CREATE TABLE IF NOT EXISTS movement_comparison_operations (
+            grid_name VARCHAR(63) NOT NULL, civic_did VARCHAR(255) NOT NULL, operation_key CHAR(36) NOT NULL,
+            receipt_json TEXT NULL, PRIMARY KEY(grid_name,civic_did,operation_key)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin`,
+        down: 'DROP TABLE IF EXISTS movement_comparison_operations',
+    },
 ];
