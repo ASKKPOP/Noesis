@@ -237,6 +237,27 @@ class BrainHttpServer:
 
         self._app.router.add_get("/local/autonomy/work", _work_autonomy_route)
         self._app.router.add_post("/local/autonomy/work", _work_autonomy_route)
+        async def _curation_route(req: web.Request) -> web.Response:
+            verify_brain_secret(req, _s)
+            if req.query.get("did", _h.did) != _h.did:
+                raise web.HTTPForbidden()
+            if req.method == "GET" and ("entry_id" in req.query or req.query.get("term") == "1"):
+                result=await _h.curation_projection(req.query.get("entry_id"))
+                if result is None:
+                    raise web.HTTPServiceUnavailable()
+                return web.json_response(result)
+            if req.method=="POST":
+                from noesis_brain.governance.configured_duties import strict_json
+                try:
+                    data=strict_json(await req.read())
+                except (ValueError,UnicodeError):
+                    raise web.HTTPBadRequest() from None
+                if not _h.authorize_curation(data):
+                    raise web.HTTPConflict()
+            return web.json_response(_h.curation_autonomy())
+
+        self._app.router.add_get("/local/autonomy/curation", _curation_route)
+        self._app.router.add_post("/local/autonomy/curation", _curation_route)
         self._app.router.add_get("/local/autonomy", _autonomy_route)
         self._app.router.add_post("/local/autonomy", _autonomy_route)
         self._app.router.add_get("/local/state", _local_state_route)

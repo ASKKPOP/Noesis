@@ -216,6 +216,22 @@ struct BrainAPI {
         }
     }
 
+    func curationReview(entryID: String, for snapshot: AutonomySnapshot) async throws -> CurationReview {
+        guard CurationReview.uuid(entryID) else { throw BrainAPIError(message: "Invalid library entry ID.") }
+        let data = try await request("/local/autonomy/curation?entry_id=\(entryID)", timeout: 10)
+        let review = try JSONDecoder().decode(CurationReview.self, from: data)
+        guard review.current(for: snapshot, entryID: entryID) else { throw BrainAPIError(message: "Curator authority or entry changed.") }
+        return review
+    }
+
+    func submitCurationApproval(_ approval: CurationApproval, for snapshot: AutonomySnapshot) async throws {
+        guard approval.current(for: snapshot) else { throw BrainAPIError(message: "Curator authority changed.") }
+        let data = try await request("/local/autonomy/curation", body: approval.body, timeout: 10)
+        struct Acknowledgment: Decodable { let did: String; let revision: Int64 }
+        let ack = try JSONDecoder().decode(Acknowledgment.self, from: data)
+        guard ack.did == approval.did, ack.revision == approval.revision else { throw BrainAPIError(message: "Curation approval acknowledgment is uncertain.") }
+    }
+
     private func readAutonomy(_ path: String, did: String, body: Data? = nil) async throws -> AutonomySnapshot {
         let data = try await request(path, body: body, timeout: 5)
         let snapshot = try JSONDecoder().decode(AutonomySnapshot.self, from: data)

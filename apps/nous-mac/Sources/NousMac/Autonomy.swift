@@ -117,6 +117,18 @@ struct AutonomySnapshot: Decodable, Equatable {
             case "procurement_take": return "Approved build contract"
             case "procurement_design": return "Approved contract design"
             case "procurement_built": return "Build completion receipt"
+            case "work_create": return "Approved Work Card creation"
+            case "work_answer": return "Approved Work invitation response"
+            case "work_define": return "Approved Work definition"
+            case "work_plan": return "Approved Work plan"
+            case "work_plan_approve": return "Work plan approval"
+            case "work_build": return "Verified Work build step"
+            case "work_test": return "Verified Work test"
+            case "work_verify": return "Independent Work verification"
+            case "work_deploy": return "Verified Work deployment"
+            case "work_notice": return "Approved Work announcement"
+            case "registry_type_b_bond_refund": return "Mature sponsor bond refund"
+            case "library_curate": return "Approved Library editorial action"
             default: return "Civic duty"
             }
         }

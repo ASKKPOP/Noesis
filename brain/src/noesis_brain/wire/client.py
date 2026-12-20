@@ -487,6 +487,25 @@ class GridWireClient:
         except Exception:
             return None
 
+    async def configured_curation_read(self, kind: str, target: str | None = None) -> tuple[int, Any] | None:
+        from noesis_brain.configured_curation import key
+        from noesis_brain.governance.configured_duties import strict_json
+        params = {"curation_cas": "1"}
+        path = "/api/v1/library/curators"
+        if kind == "entry" and target is not None and key(target):
+            path = f"/api/v1/library/entries/{target}"
+        elif kind == "receipt" and target is not None and key(target):
+            params["receipt_operation_key"] = target
+        elif kind != "term" or target is not None:
+            return None
+        try:
+            client = await self._get_independent_client()
+            token = self._token_manager.get_valid_token()
+            response = await client.get(f"{self._base_url}{path}", params=params, headers={"Authorization": f"Bearer {token}"})
+            return response.status_code, strict_json(response.content)
+        except Exception:
+            return None
+
     async def configured_civic_send(
         self, operation: str, target: str, body: dict[str, Any],
         current: Callable[[], bool],
@@ -495,6 +514,7 @@ class GridWireClient:
         from noesis_brain.governance.configured_duties import strict_json
         templates = {
             "registry_type_b_bond_refund": ("registry", "/api/v1/registry/type-b/{}/bond-refund"),
+            "library_curate": ("library", "/api/v1/library/curate/{}"),
             "dues_pay": ("obligations", "/api/v1/civic/dues/{}/pay"),
             "iou_pay": ("obligations", "/api/v1/civic/ious/{}/pay"),
             "governance_ballot_commit": ("governance", "/api/v1/governance/proposals/{}/ballots/commit"),

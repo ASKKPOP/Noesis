@@ -259,3 +259,13 @@ jobs:
           MYSQL_USER: root
           MYSQL_PASSWORD: root
         run: npx tsx scripts/check-type-b-refund-real-mysql.ts
+
+      - name: Library configured curation on real MySQL (prospective term, exact CAS, receipt rollback)
+        working-directory: grid
+        env:
+          MYSQL_HOST: 127.0.0.1
+          MYSQL_PORT: '3306'
+          MYSQL_USER: root
+          MYSQL_PASSWORD: root
+          MYSQL_DATABASE: noesis_grid
+        run: npx tsx scripts/check-library-curation-real-mysql.ts

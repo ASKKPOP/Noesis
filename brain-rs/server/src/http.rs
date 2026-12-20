@@ -357,7 +357,7 @@ async fn handle(State(app): State<Arc<App>>, request: Request) -> Response {
         if !secret_ok { return unauthorized(); }
         return work_autonomy(&app.brain,method,request).await;
     }
-    if matches!(path.as_str(), "/local/autonomy" | "/local/autonomy/order" | "/local/autonomy/research" | "/local/autonomy/research-topic" | "/local/autonomy/procurement") {
+    if matches!(path.as_str(), "/local/autonomy" | "/local/autonomy/order" | "/local/autonomy/research" | "/local/autonomy/research-topic" | "/local/autonomy/procurement" | "/local/autonomy/curation") {
         if !secret_ok {
             return unauthorized();
         }
@@ -564,9 +564,11 @@ async fn autonomy(brain: &Brain, path: &str, method: Method, request: Request) -
     let research = path.ends_with("/research");
     let topic = path.ends_with("/research-topic");
     let procurement = path.ends_with("/procurement");
-    if procurement && method == Method::GET {
+    let curation = path.ends_with("/curation");
+    if (procurement || curation) && method == Method::GET {
         let query: Vec<(String,String)> = url::form_urlencoded::parse(request.uri().query().unwrap_or("").as_bytes()).into_owned().collect();
-        let Some(snapshot) = brain.procurement_review(&query).await else {
+        let result = if curation {brain.curation_review(&query).await} else {brain.procurement_review(&query).await};
+        let Some(snapshot) = result else {
             return text(StatusCode::CONFLICT,"Procurement review unavailable".into());
         };
         let mut response = Response::new(Body::from(snapshot.to_string()));
@@ -581,6 +583,11 @@ async fn autonomy(brain: &Brain, path: &str, method: Method, request: Request) -
         };
         let applied = if order {
             return text(StatusCode::GONE, "Order-only mode has been retired".into());
+        } else if curation {
+            match serde_json::from_slice::<crate::configured_curation::Grant>(&body) {
+                Ok(cmd)=>brain.approve_curation(cmd),
+                _=>return text(StatusCode::BAD_REQUEST,"Invalid curation approval".into()),
+            }
         } else if procurement {
             match serde_json::from_slice::<crate::configured_procurement::Approval>(&body) {
                 Ok(cmd) => brain.approve_procurement(cmd),
@@ -612,8 +619,8 @@ async fn autonomy(brain: &Brain, path: &str, method: Method, request: Request) -
         if !applied {
             return text(StatusCode::CONFLICT, "The autonomy state changed or does not permit that command".into());
         }
-    } else if order || research || topic || procurement || (method != Method::GET && method != Method::HEAD) {
-        return method_not_allowed(if procurement { "GET,POST" } else if order || research || topic { "POST" } else { "GET,HEAD,POST" });
+    } else if order || research || topic || procurement || curation || (method != Method::GET && method != Method::HEAD) {
+        return method_not_allowed(if procurement || curation { "GET,POST" } else if order || research || topic { "POST" } else { "GET,HEAD,POST" });
     }
 
     let (goal, task) = brain.autonomy_goal_task();

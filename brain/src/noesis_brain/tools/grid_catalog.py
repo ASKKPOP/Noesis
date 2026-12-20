@@ -111,6 +111,11 @@ def relay_request(tool: dict[str, Any], tool_input: Any, tick: int) -> tuple[str
         "work_cas", "receipt_operation_key", "work_cas_version", "operation_key", "expected_work_sha256",
     }:
         raise ValueError("independent Work projection is not a catalog tool input")
+    if path.startswith("/api/v1/library/") and rest.keys() & {
+        "curation_cas", "receipt_operation_key", "curation_cas_version", "operation_key", "term_key",
+        "expected_entry_sha256", "expected_related_sha256",
+    }:
+        raise ValueError("independent library projection is not a catalog tool input")
     if method == "GET":
         if path == "/api/v1/governance/proposals" and "commit_self" in rest:
             raise ValueError("independent ballot view is not a catalog tool input")

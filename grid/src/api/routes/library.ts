@@ -20,6 +20,7 @@ import { IrsStore, isPayeeInForce } from '../../irs/irs-store.js';
 import { appendIrsDisbursementAuthorized } from '../../audit/append-irs-disbursement-authorized.js';
 import { appendIrsDisbursementExecuted } from '../../audit/append-irs-disbursement-executed.js';
 import { GOV_SESSION_ISSUER_DID, verifyDisbursementAuth } from '../../civic-registry/government-session.js';
+import { applyCuration, curationEntry, curationGrant, curationReceipt, curationTerm, entryHash } from '../../library/configured-curation.js';
 import { createHash } from 'node:crypto';
 import { CIVIC_DID_RE, HEX64_RE } from '../../util/id-patterns.js';
 
@@ -53,9 +54,21 @@ export function registerLibraryRoutes(app: FastifyInstance, services: GridServic
     );
 
     // CIVLIB-01 — per-entry full content (public).
-    app.get<{ Params: { entryId: string } }>(
+    app.get<{ Params: { entryId: string }; Querystring:{curation_cas?:unknown} }>(
         '/api/v1/library/entries/:entryId',
         async (req, reply) => {
+            if(req.query.curation_cas!==undefined){
+                if(req.query.curation_cas!=='1')return reply.code(400).send({error:'invalid_curation_version'});
+                const me=req.didContext?.did; const pool=services.pool; const clock=services.lifetimeTick;
+                if(req.didContext?.tier!=='civic_member'||!me||!CIVIC_DID_RE.test(me))return reply.code(403).send({error:'not_a_curator'});
+                if(!pool||!clock)return reply.code(503).send({error:'library_unavailable'});
+                const now=clock();const term=await curationTerm(pool,grid,me,now);
+                if(!term)return reply.code(403).send({error:'not_a_curator'});
+                const entry=await curationEntry(pool,grid,req.params.entryId);
+                if(!entry)return reply.code(404).send({error:'unknown_entry'});
+                reply.header('cache-control','private, no-store');
+                return reply.send({curation_cas_version:1,civic_did:me,lifetime_tick:now,term,categories:[...VALID_LORE_CATEGORIES].sort(),entry,entry_sha256:entryHash(entry)});
+            }
             const reference = referenceEntry(grid, req.params.entryId);
             if (reference) return reply.send({ entry: reference });
             const pool = services.pool;
@@ -134,16 +147,32 @@ export function registerLibraryRoutes(app: FastifyInstance, services: GridServic
             }
             const termTicks = Number.isInteger(req.body?.term_ticks) && (req.body.term_ticks as number) > 0 ? (req.body.term_ticks as number) : 259200; // ~90 days at 30s/tick
             const start = tick(); const end = start + termTicks;
+            const lifetimeStart=services.lifetimeTick?.();
+            if(!Number.isSafeInteger(end)||(lifetimeStart!==undefined&&(!Number.isSafeInteger(lifetimeStart)||lifetimeStart<0||!Number.isSafeInteger(lifetimeStart+termTicks))))return reply.code(400).send({error:'invalid_term'});
+
             const store = new LibraryStore(pool, audit);
             for (const curatorDid of curators) {
-                await store.electCurator({ gridName: grid, curatorDid, termStartTick: start, termEndTick: end, tick: start });
+                await store.electCurator({ gridName: grid, curatorDid, termStartTick: start, termEndTick: end, tick: start, ...(lifetimeStart===undefined?{}:{lifetimeStart,lifetimeEnd:lifetimeStart+termTicks}) });
             }
             return reply.code(201).send({ elected: curators.length, term_start_tick: start, term_end_tick: end });
         },
     );
 
     // CIVLIB-03 — the active council (public).
-    app.get('/api/v1/library/curators', async (_req, reply) => {
+    app.get<{Querystring:{curation_cas?:unknown;receipt_operation_key?:unknown}}>('/api/v1/library/curators', async (req, reply) => {
+        if(req.query.curation_cas!==undefined||req.query.receipt_operation_key!==undefined){
+            if(req.query.curation_cas!=='1')return reply.code(400).send({error:'invalid_curation_version'});
+            const me=req.didContext?.did;const pool=services.pool;const clock=services.lifetimeTick;
+            if(req.didContext?.tier!=='civic_member'||!me||!CIVIC_DID_RE.test(me))return reply.code(403).send({error:'not_a_curator'});
+            if(!pool||!clock)return reply.code(503).send({error:'library_unavailable'});
+            reply.header('cache-control','private, no-store');
+            if(req.query.receipt_operation_key!==undefined){
+                const key=req.query.receipt_operation_key; if(typeof key!=='string'||!UUID_RE.test(key))return reply.code(400).send({error:'invalid_curation_version'});
+                const r=await curationReceipt(pool,grid,me,key);return r?reply.send(r):reply.code(404).send({error:'curation_receipt_not_found'});
+            }
+            const now=clock();const term=await curationTerm(pool,grid,me,now);if(!term)return reply.code(403).send({error:'not_a_curator'});
+            return reply.send({curation_cas_version:1,civic_did:me,lifetime_tick:now,term,categories:[...VALID_LORE_CATEGORIES].sort()});
+        }
         const pool = services.pool;
         if (!pool) return reply.send({ curators: [], count: 0 });
         const curators = await new LibraryStore(pool, services.audit!).listCurators(grid, tick());
@@ -151,7 +180,7 @@ export function registerLibraryRoutes(app: FastifyInstance, services: GridServic
     });
 
     // CIVLIB-03 — a curator pins / flags / re-categorises / links an entry.
-    app.post<{ Params: { entryId: string }; Body: { action?: unknown; category?: unknown; related_entry_id?: unknown } }>(
+    app.post<{ Params: { entryId: string }; Body: { action?: unknown; category?: unknown; related_entry_id?: unknown; curation_cas_version?:unknown; operation_key?:unknown; term_key?:unknown; expected_entry_sha256?:unknown; expected_related_sha256?:unknown } }>(
         '/api/v1/library/curate/:entryId',
         async (req, reply) => {
             const caller = req.didContext?.did;
@@ -165,6 +194,12 @@ export function registerLibraryRoutes(app: FastifyInstance, services: GridServic
             const action = typeof req.body?.action === 'string' ? req.body.action : '';
             if (!CURATE_ACTIONS.includes(action as CurateAction)) return reply.code(400).send({ error: 'invalid_action' });
 
+            if(req.body && ['curation_cas_version','operation_key','term_key','expected_entry_sha256','expected_related_sha256'].some(k=>Object.hasOwn(req.body,k))){
+                const g=curationGrant(req.body); if(!g)return reply.code(400).send({error:'invalid_curation_version'});
+                if(!services.lifetimeTick)return reply.code(503).send({error:'library_unavailable'});
+                try{return reply.code(201).send(await applyCuration(pool,audit,grid,caller,entryId,g,services.lifetimeTick));}
+                catch(error){if(['curation_term_changed','curation_projection_changed'].includes((error as Error).message))return reply.code(409).send({error:(error as Error).message});throw error;}
+            }
             const store = new LibraryStore(pool, audit);
             if (!(await store.isActiveCurator(grid, caller, tick()))) return reply.code(403).send({ error: 'not_a_curator' });
 

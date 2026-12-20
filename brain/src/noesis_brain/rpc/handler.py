@@ -309,6 +309,9 @@ class BrainHandler:
         from noesis_brain.configured_bond_refund import Journal as BondJournal
         self._bond_journal = BondJournal(Path(governance_db_dir) / "bond-refunds.sqlite" if governance_db_dir is not None else None)
         self._bond_task: asyncio.Task[None] | None = None
+        from noesis_brain.configured_curation import Journal as CuratorJournal
+        self._curation_journal = CuratorJournal(Path(governance_db_dir) / "configured-curation.json" if governance_db_dir is not None else None)
+        self._curation_task: asyncio.Task[None] | None = None
         self._civic_payment_task: asyncio.Task[None] | None = None
         self._civic_vote_task: asyncio.Task[None] | None = None
         self._civic_reveal_task: asyncio.Task[None] | None = None
@@ -1906,6 +1909,83 @@ class BrainHandler:
                 self._civic_alert("Sponsor bond refund uncertain; request retained", "dispatch_recorded")
         except Exception:
             self._civic_alert("Sponsor bond observation unavailable", "blocked")
+    def authorize_curation(self, grant: dict[str, Any]) -> bool:
+        from noesis_brain.configured_curation import grant_valid
+        wire = self._grid_wire_client
+        if (wire is None or not grant_valid(grant) or grant["did"] != self.did or not self._civic_current(wire, grant["revision"])
+                or (self._curation_task is not None and not self._curation_task.done())):
+            return False
+        try:
+            return self._curation_journal.authorize(grant, wire.civic_did, self.grid_name)
+        except (OSError, ValueError):
+            return False
+
+    def curation_autonomy(self) -> dict[str, Any]:
+        try:
+            row = self._curation_journal.load()
+            return {"did": self.did, "revision": self._civic_revision, "status": row["phase"] if row else "unassigned"}
+        except (OSError, ValueError):
+            return {"did": self.did, "revision": self._civic_revision, "status": "blocked"}
+
+    async def curation_projection(self, target: str | None) -> dict[str, Any] | None:
+        from noesis_brain.configured_curation import scoped
+        wire = self._grid_wire_client
+        revision = self._civic_revision
+        if wire is None or not self._configured_civic:
+            return None
+        civic = wire.civic_did
+        result = await wire.configured_curation_read("entry" if target else "term", target)
+        if (result is None or result[0] != 200 or wire is not self._grid_wire_client or wire is None
+                or revision != self._civic_revision or civic != wire.civic_did or not scoped(result[1], civic, target)):
+            return None
+        return {"did": self.did, "revision": revision, "observation": result[1]}
+
+    async def _configured_curation(self, wire: Any, revision: int) -> None:
+        from noesis_brain.configured_curation import body, eligible, exact_receipt
+        try:
+            row = self._curation_journal.load()
+            if row is None or row["phase"] == "done":
+                return
+            civic, grid = wire.civic_did, self.grid_name
+            def current() -> bool:
+                return self._civic_current(wire, revision) and wire.civic_did == civic and self.grid_name == grid
+            g = row["grant"]
+            if row["civic"] != civic or row["grid"] != grid or g["did"] != self.did or not current():
+                return
+            history = await wire.configured_curation_read("receipt", g["operation_key"])
+            if not current():
+                return
+            if history is not None and history[0] == 200:
+                if row["before"] is not None and exact_receipt(g, row["before"], row["term"], row["floor"], civic, history[1]):
+                    self._curation_journal.save({**row,"phase":"done"})
+                    self._civic_alert("Library curation acknowledged","done")
+                else:
+                    self._civic_alert("Library curation receipt mismatch","blocked")
+                return
+            if row["phase"] == "held" or history != (404, {"error":"curation_receipt_not_found"}) or g["revision"] != revision:
+                self._civic_alert("Library curation authority unavailable","blocked")
+                return
+            result = await wire.configured_curation_read("entry",g["entry_id"])
+            related_result = await wire.configured_curation_read("entry",g["related_entry_id"]) if g["action"]=="link" else None
+            view = result[1] if result is not None and result[0]==200 else None
+            related = related_result[1] if related_result is not None and related_result[0]==200 else None
+            if view is None or not eligible(g,view,civic,related) or not current():
+                self._civic_alert("Library curation term or entry changed","blocked")
+                return
+            if row["before"] is not None and (row["term"] != view["term"] or row["before"] != view["entry"] or view["lifetime_tick"] < row["floor"]):
+                self._civic_alert("Library curation projection changed","blocked")
+                return
+            row={**row,"phase":"sent","before":view["entry"],"term":view["term"],"floor":row["floor"] if row["floor"] is not None else view["lifetime_tick"]}
+            self._curation_journal.save(row)
+            response=await wire.configured_civic_send("library_curate",g["entry_id"],body(g),current)
+            accepted=response is not None and response[0]==201 and exact_receipt(g,row["before"],row["term"],row["floor"],civic,response[1])
+            if accepted:
+                self._curation_journal.save({**row,"phase":"done"})
+            elif response is not None:
+                self._curation_journal.save({**row,"phase":"held"})
+            self._civic_alert("Library curation acknowledged" if accepted else "Library curation uncertain; request retained","done" if accepted else "dispatch_recorded")
+        except Exception:
+            self._civic_alert("Library curation unavailable","blocked")
 
     def _start_configured_civic(self, tick: int) -> None:
         wire = self._grid_wire_client
@@ -1914,6 +1994,8 @@ class BrainHandler:
             return
         if tick % 10 == 0 and (self._bond_task is None or self._bond_task.done()):
             self._bond_task = asyncio.create_task(self._configured_bond_refund(wire, revision))
+        if tick % 10 == 0 and (self._curation_task is None or self._curation_task.done()):
+            self._curation_task = asyncio.create_task(self._configured_curation(wire, revision))
         if self._procurement_task is None or self._procurement_task.done():
             self._procurement_task = asyncio.create_task(self._configured_procurement(wire, revision))
         if self._configured_work_task is None or self._configured_work_task.done():

@@ -305,6 +305,22 @@ const reviewedRuntimeFixtures: RuntimeFixtureManifest[] = [
         cases: Object.freeze(Object.fromEntries(['eligible','wrong-role','unavailable','pause','restart','retry','rollback','alert-delivery','expiry','reconciliation','no-applicable-deadline'].map(testCase =>
             [testCase, `test/test_configured_bond_refund.py::test_stage0_bond_refund[${testCase}]`]))) },
 
+    { runtime: 'rust', mode: 'configured-autonomy', executorId: 'library_curate', action: 'library_curate',
+        route: 'POST /api/v1/library/curate/:entryId', schemaHash: '86a25b03a65f07f87fd9da1593501785c2a297a0ad6406c9fdce26feebf60433',
+        handler: 'Brain::start_configured_curation', role: 'authenticated active elected Nous curator with exact current reviewed public editorial action',
+        trigger: 'independent ten-tick configured curation scheduler and durable exact grant',
+        deadline: { kind: 'bounded', source: 'authoritative prospective lifetime term exclusive end tick' },
+        receiptCheck: 'exact immutable own operation UUID, elected term, current entry fingerprint, action, related projection and resulting entry', target: 'lib',
+        cases: Object.freeze({ ...fixtureCases('configured_curation::readiness::', 'near-deadline'), eligible:'configured_curation::readiness::eligible_case', pause:'configured_curation::readiness::pause_case' }) },
+    { runtime: 'python', mode: 'configured-autonomy', executorId: 'library_curate', action: 'library_curate',
+        route: 'POST /api/v1/library/curate/:entryId', schemaHash: '86a25b03a65f07f87fd9da1593501785c2a297a0ad6406c9fdce26feebf60433',
+        handler: 'BrainHandler._configured_curation', role: 'authenticated active elected Nous curator with exact current reviewed public editorial action',
+        trigger: '_start_configured_civic ten-tick independent curation scheduler and durable exact grant',
+        deadline: { kind: 'bounded', source: 'authoritative prospective lifetime term exclusive end tick' },
+        receiptCheck: 'exact immutable own operation UUID, elected term, current entry fingerprint, action, related projection and resulting entry',
+        cases: Object.freeze(Object.fromEntries(['eligible','wrong-role','unavailable','pause','restart','retry','rollback','alert-delivery','expiry','reconciliation','near-deadline'].map(testCase =>
+            [testCase, `test/test_configured_curation.py::test_stage0_library_curate[${testCase}]`]))) },
+
 ];
 
 /** Runtime tests can be inspected independently, but only these immutable reviewed bindings can mint certification. */

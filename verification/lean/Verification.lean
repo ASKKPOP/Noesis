@@ -338,3 +338,7 @@ import Verification.RustConfiguredWork
 import Verification.BondRefundReceipt
 
 import Verification.ConfiguredBondRefund
+
+import Verification.ConfiguredLibraryCuration
+
+import Verification.MacCurationApproval

@@ -2656,4 +2656,16 @@ export const MIGRATIONS: Migration[] = [
         up: `ALTER TABLE type_b_registry ADD COLUMN refund_amount_wei BIGINT UNSIGNED NULL, ADD COLUMN refund_lifetime_tick BIGINT UNSIGNED NULL`,
         down: 'ALTER TABLE type_b_registry DROP COLUMN refund_lifetime_tick, DROP COLUMN refund_amount_wei',
     },
+    {
+        version: 125,
+        name: 'library_curation_receipts',
+        up: `ALTER TABLE library_curators ADD COLUMN term_key CHAR(36) NULL,
+              ADD COLUMN term_start_lifetime_tick BIGINT UNSIGNED NULL,
+              ADD COLUMN term_end_lifetime_tick BIGINT UNSIGNED NULL;
+              CREATE TABLE IF NOT EXISTS library_curation_receipts (
+                grid_name VARCHAR(63) NOT NULL,civic_did VARCHAR(255) NOT NULL,operation_key CHAR(36) NOT NULL,
+                receipt_json TEXT NOT NULL, PRIMARY KEY(grid_name,civic_did,operation_key)
+              ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin`,
+        down: 'DROP TABLE IF EXISTS library_curation_receipts; ALTER TABLE library_curators DROP COLUMN term_end_lifetime_tick,DROP COLUMN term_start_lifetime_tick,DROP COLUMN term_key',
+    },
 ];
