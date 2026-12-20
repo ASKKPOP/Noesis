@@ -244,3 +244,119 @@ def test_generated_sqlite_sequences_never_rewind(steps):
             ).fetchone() == (revision, digest)
     finally:
         conn.close()
+
+
+PROOF_CIVIC = "did:civic:noesis:proof-fixture"
+
+
+def proof_body(challenge):
+    return {
+        "proof_version": 1,
+        "civic_did": PROOF_CIVIC,
+        "challenge": challenge,
+        "grid_name": "genesis",
+        "git_commit": PAIR.git_commit,
+        "git_tree": PAIR.git_tree,
+        "policy_digest": PAIR.policy_digest,
+        "privacy_digest": PAIR.privacy_digest,
+        "artifact": PAIR.grid.wire(),
+        "revision": 2,
+        "envelope_sha256": VECTOR["messageSha256"],
+    }
+
+
+# P-GRIDPROOF-02: exact caller, challenge, installed pair, no extra fields.
+@CONFIG
+@given(st.integers(0, 13), st.integers(0, 2**63 - 1))
+def test_generated_joined_proof_rejects_changed_identity(kind, nonce):
+    challenge = hashlib.sha256(str(nonce).encode()).hexdigest()
+    body = proof_body(challenge)
+    if kind == 1:
+        body["civic_did"] = "other"
+    elif kind == 2:
+        body["challenge"] = "0" * 64
+    elif kind == 3:
+        body["grid_name"] = "other"
+    elif kind == 4:
+        body["git_commit"] = "0" * 40
+    elif kind == 5:
+        body["git_tree"] = "1" * 39
+    elif kind == 6:
+        body["policy_digest"] = "0" * 64
+    elif kind == 7:
+        body["privacy_digest"] = "0" * 64
+    elif kind == 8:
+        body["artifact"]["sha256"] = "a" * 64
+    elif kind == 9:
+        body["artifact"]["bytes"] = True
+    elif kind == 10:
+        body["revision"] = 1
+    elif kind == 11:
+        body["envelope_sha256"] = "0" * 64
+    elif kind == 12:
+        body["unexpected"] = True
+    elif kind == 13:
+        body["proof_version"] = True
+    result = release.parse_joined_grid_proof(
+        json.dumps(body).encode(),
+        PROOF_CIVIC,
+        challenge,
+        "genesis",
+        PAIR,
+        2,
+        VECTOR["messageSha256"],
+    )
+    assert (result is not None) == (kind == 0)
+
+
+def test_joined_proof_rejects_duplicate_fields():
+    challenge = "c" * 64
+    duplicate = json.dumps(proof_body(challenge), separators=(",", ":")).replace(
+        '"proof_version":1', '"proof_version":1,"proof_version":1'
+    )
+    assert (
+        release.parse_joined_grid_proof(
+            duplicate.encode(), PROOF_CIVIC, challenge, "genesis", PAIR, 2, VECTOR["messageSha256"]
+        )
+        is None
+    )
+
+
+async def test_joined_proof_transport_refuses_redirects_and_binds_bearer_challenge():
+    import httpx
+    from noesis_brain.wire.client import GridWireClient
+
+    class Tokens:
+        _civic_did = PROOF_CIVIC
+
+        def get_valid_token(self):
+            return "synthetic-token"
+
+    for redirect in (False, True):
+        requests = []
+
+        def handle(req):
+            requests.append(req)
+            assert req.url.host == "joined.example"
+            assert req.url.path == release.GRID_PROOF_ROUTE
+            assert req.headers["authorization"] == "Bearer synthetic-token"
+            challenge = req.url.params["challenge"]
+            assert len(challenge) == 64
+            if redirect:
+                return httpx.Response(302, headers={"location": "https://foreign.example/"})
+            return httpx.Response(200, json=proof_body(challenge))
+
+        wire = GridWireClient(
+            grid_url="https://joined.example",
+            token_manager=Tokens(),
+            brain_did="did:noesis:nous:proof-fixture",
+        )
+        async with httpx.AsyncClient(
+            transport=httpx.MockTransport(handle), follow_redirects=True
+        ) as http:
+            wire._independent_client = http
+            result = await wire.fetch_joined_grid_release_proof(
+                "genesis", PAIR, 2, VECTOR["messageSha256"]
+            )
+            assert (result is not None) == (not redirect)
+        assert len(requests) == 1

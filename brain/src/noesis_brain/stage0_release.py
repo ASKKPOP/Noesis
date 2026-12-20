@@ -436,3 +436,80 @@ def verify_and_record_stage0_release(
             conn.close()
     except (OSError, ValueError, sqlite3.Error):
         return None
+
+
+GRID_PROOF_ROUTE = "/api/v1/brain/stage0-release-proof"
+GRID_PROOF_MAX = 4096
+
+
+def parse_joined_grid_proof(
+    body: bytes,
+    civic: str,
+    challenge: str,
+    joined_grid: str,
+    expected: ReleaseIdentity,
+    revision: int,
+    envelope_sha256: str,
+) -> GridReleaseProof | None:
+    """P-GRIDPROOF-02: only the exact current typed proof may enter the consumer."""
+    from noesis_brain.governance.configured_duties import strict_json
+
+    try:
+        if (
+            len(body) > GRID_PROOF_MAX
+            or not _generated(expected)
+            or not _positive(revision)
+            or not _hex(challenge, 64)
+            or not _hex(envelope_sha256, 64)
+            or not _nonempty(joined_grid)
+        ):
+            return None
+        w = strict_json(body)
+        if not _keys(
+            w,
+            {
+                "proof_version",
+                "civic_did",
+                "challenge",
+                "grid_name",
+                "git_commit",
+                "git_tree",
+                "policy_digest",
+                "privacy_digest",
+                "artifact",
+                "revision",
+                "envelope_sha256",
+            },
+        ):
+            return None
+        artifact = w["artifact"]
+        if (
+            type(w["proof_version"]) is not int
+            or w["proof_version"] != 1
+            or w["civic_did"] != civic
+            or w["challenge"] != challenge
+            or w["grid_name"] != joined_grid
+            or w["git_commit"] != expected.git_commit
+            or w["git_tree"] != expected.git_tree
+            or w["policy_digest"] != expected.policy_digest
+            or w["privacy_digest"] != expected.privacy_digest
+            or not _keys(artifact, {"sha256", "bytes"})
+            or not _positive(artifact["bytes"])
+            or artifact != expected.grid.wire()
+            or not _positive(w["revision"])
+            or w["revision"] != revision
+            or w["envelope_sha256"] != envelope_sha256
+        ):
+            return None
+        return GridReleaseProof(
+            w["grid_name"],
+            w["git_commit"],
+            w["git_tree"],
+            w["policy_digest"],
+            w["privacy_digest"],
+            expected.grid,
+            w["revision"],
+            w["envelope_sha256"],
+        )
+    except (TypeError, ValueError, AttributeError, RecursionError):
+        return None

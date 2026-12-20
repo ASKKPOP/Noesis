@@ -28,10 +28,13 @@ import json
 import logging
 import re
 from collections.abc import Callable
-from typing import Any, Optional
+from typing import Any, Optional, TYPE_CHECKING
 from urllib.parse import urlparse, quote
 
 import httpx
+
+if TYPE_CHECKING:
+    from noesis_brain.stage0_release import GridReleaseProof, ReleaseIdentity
 
 from noesis_brain.rpc.types import ActionType
 from noesis_brain.governance.state import GovernanceState, RevealReservation, proposal_statuses, valid_reveal_ballot
@@ -329,6 +332,43 @@ class GridWireClient:
                 timeout=self._timeout, trust_env=False, follow_redirects=False,
             )
         return self._independent_client
+
+    async def fetch_joined_grid_release_proof(
+        self, joined_grid: str, expected: ReleaseIdentity, revision: int, envelope_sha256: str
+    ) -> GridReleaseProof | None:
+        """P-GRIDPROOF-02: challenge-bound no-redirect read at the currently joined HTTPS origin."""
+        import secrets
+        from noesis_brain.stage0_release import (
+            GRID_PROOF_ROUTE, GRID_PROOF_MAX, parse_joined_grid_proof,
+        )
+
+        try:
+            origin = urlparse(self._base_url)
+            if (origin.scheme != "https" or not origin.hostname or origin.username is not None
+                    or origin.password is not None or origin.path not in ("", "/")
+                    or origin.query or origin.fragment):
+                return None
+            challenge = secrets.token_hex(32)
+            client = await self._get_independent_client()
+            async with client.stream(
+                "GET", f"{self._base_url.rstrip('/')}{GRID_PROOF_ROUTE}",
+                params={"challenge": challenge},
+                headers={"Authorization": f"Bearer {self._token_manager.get_valid_token()}"},
+                follow_redirects=False,
+            ) as response:
+                if response.status_code != 200:
+                    return None
+                body = bytearray()
+                async for chunk in response.aiter_bytes():
+                    if len(body) + len(chunk) > GRID_PROOF_MAX:
+                        return None
+                    body.extend(chunk)
+            return parse_joined_grid_proof(
+                bytes(body), self.civic_did, challenge, joined_grid, expected, revision,
+                envelope_sha256,
+            )
+        except Exception:
+            return None
 
     async def movement_comparison_read(
         self, action: str | None = None, target: str | None = None, key: str | None = None

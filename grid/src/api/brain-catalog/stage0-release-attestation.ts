@@ -117,14 +117,14 @@ export function encodeStage0ReleaseEnvelope(payload: Stage0ReleaseAttestation): 
     return Buffer.from(STAGE0_ATTESTATION_DOMAIN + canonicalStringify(payload));
 }
 
-function parseEnvelope(bytes: Buffer, expected: Stage0ReleaseIdentity): Stage0ReleaseAttestation | null {
+function parseEnvelope(bytes: Buffer, expected?: Stage0ReleaseIdentity): Stage0ReleaseAttestation | null {
     const prefix = Buffer.from(STAGE0_ATTESTATION_DOMAIN);
-    if (bytes.length > maxEnvelopeBytes || !bytes.subarray(0,prefix.length).equals(prefix) || !validIdentity(expected)) return null;
+    if (bytes.length > maxEnvelopeBytes || !bytes.subarray(0,prefix.length).equals(prefix) || (expected !== undefined && !validIdentity(expected))) return null;
     const value: unknown = JSON.parse(bytes.subarray(prefix.length).toString('utf8'));
     if (!keys(value,['format','designRevision','releaseRevision','gitCommit','gitTree','policyDigest','privacyDigest','artifacts','runtimeSources','executors']) ||
         value.format !== 1 || value.designRevision !== 9 || !positive(value.releaseRevision)) return null;
     const identity = { gitCommit:value.gitCommit, gitTree:value.gitTree, policyDigest:value.policyDigest, privacyDigest:value.privacyDigest, artifacts:value.artifacts };
-    if (!validIdentity(identity) || canonicalStringify(identity) !== canonicalStringify(expected) || !completeEvidence(value.executors,value.runtimeSources)) return null;
+    if (!validIdentity(identity) || (expected !== undefined && canonicalStringify(identity) !== canonicalStringify(expected)) || !completeEvidence(value.executors,value.runtimeSources)) return null;
     if (!keys(value.runtimeSources, STAGE0_RUNTIMES) || !isHash(value.runtimeSources.rust) || !isHash(value.runtimeSources.python)) return null;
     const payload: Stage0ReleaseAttestation = { ...identity, format: 1, designRevision: 9, releaseRevision: value.releaseRevision,
         runtimeSources: { rust: value.runtimeSources.rust, python: value.runtimeSources.python }, executors: value.executors };
@@ -138,7 +138,7 @@ function parseEnvelope(bytes: Buffer, expected: Stage0ReleaseIdentity): Stage0Re
 export function verifyStage0ReleaseWithTrustedKey(bytes: Buffer, signature: Buffer, expected: Stage0ReleaseIdentity,
     previous: Stage0ReleaseHighWaterMark, trustedKey: KeyObject): Stage0ReleaseHighWaterMark | null {
     try {
-        if (!keys(previous,['revision','envelopeSha256']) || !(previous.revision === 0 && previous.envelopeSha256 === null ||
+        if (!validIdentity(expected) || !keys(previous,['revision','envelopeSha256']) || !(previous.revision === 0 && previous.envelopeSha256 === null ||
             positive(previous.revision) && isHash(previous.envelopeSha256)) || bytes.length > maxEnvelopeBytes || !verifyReleaseSignature(trustedKey,bytes,signature)) return null;
         const payload = parseEnvelope(bytes,expected);
         if (!payload || payload.releaseRevision < previous.revision) return null;
@@ -156,5 +156,15 @@ export function verifyStage0Release(bytes: Buffer, signature: Buffer, expected: 
 
 /** Shape check for an unsigned producer's own result; this conveys no release authority. */
 export function validUnsignedStage0Release(bytes: Buffer, expected: Stage0ReleaseIdentity): boolean {
-    try { return parseEnvelope(bytes,expected) !== null; } catch { return false; }
+    try { return validIdentity(expected) && parseEnvelope(bytes,expected) !== null; } catch { return false; }
+}
+
+/** Inspect a completely verified signed document for deployment evidence. This does not
+ * establish any installed artifact's identity or grant activation. */
+export function inspectStage0ReleaseWithTrustedKey(bytes: Buffer, signature: Buffer, trustedKey: KeyObject): Stage0ReleaseAttestation | null {
+    try { return bytes.length <= maxEnvelopeBytes && verifyReleaseSignature(trustedKey,bytes,signature) ? parseEnvelope(bytes) : null; }
+    catch { return null; }
+}
+export function inspectStage0Release(bytes: Buffer, signature: Buffer): Stage0ReleaseAttestation | null {
+    return inspectStage0ReleaseWithTrustedKey(bytes,signature,releaseKey);
 }

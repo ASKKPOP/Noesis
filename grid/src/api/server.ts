@@ -106,6 +106,7 @@ import { isOwnBallotRead } from './governance/routes.js';
 import { registerCivicEconomyRoutes } from './routes/civic-economy.js';
 import { registerIpRightsRoutes } from './routes/ip-rights.js';
 import { registerBrainCatalogRoute } from './routes/brain-catalog.js';
+import { registerStage0GridProofRoute } from './routes/stage0-grid-proof.js';
 import { registerAccountEndowmentRoute } from './routes/account-endowment.js';
 import { registerAccountLinkRoute } from './routes/account-link.js';
 import { registerProcurementRoutes } from './routes/procurement.js';
@@ -1043,6 +1044,7 @@ export function buildServerWithHub(
     registerCivicEconomyRoutes(app, services);
     registerIpRightsRoutes(app, services);
     registerBrainCatalogRoute(app); // D-MIND-16
+    registerStage0GridProofRoute(app,services,ctx=>citizenStateOf(ctx,gateCitizenDeps));
     registerAccountEndowmentRoute(app, services);
     registerAccountLinkRoute(app, services);
     registerProcurementRoutes(app, services);

@@ -380,3 +380,4 @@ import Verification.H4TelosApplication
 
 import Verification.RuntimeProvenance
 import Verification.Stage0PairedPreparation
+import Verification.Stage0GridProof

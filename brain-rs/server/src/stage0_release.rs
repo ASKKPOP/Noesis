@@ -478,6 +478,158 @@ pub fn verify_and_record_stage0_release(
     record(&mut connect(path)?, accepted)
 }
 
+const GRID_PROOF_ROUTE: &str = "/api/v1/brain/stage0-release-proof";
+const GRID_PROOF_MAX: usize = 4096;
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WireGridProof {
+    proof_version: u8,
+    civic_did: String,
+    challenge: String,
+    grid_name: String,
+    git_commit: String,
+    git_tree: String,
+    policy_digest: String,
+    privacy_digest: String,
+    artifact: ArtifactIdentity,
+    revision: u64,
+    envelope_sha256: String,
+}
+
+/// Exact response from the single authenticated joined Grid challenge. This is only a
+/// proof input to `verify_and_record_stage0_release`, never a permission or activation.
+fn parse_joined_grid_proof(
+    body: &[u8],
+    civic: &str,
+    challenge: &str,
+    joined_grid: &str,
+    expected: &ReleaseIdentity,
+    revision: u64,
+    envelope_sha256: &str,
+) -> Option<GridReleaseProof> {
+    if body.len() > GRID_PROOF_MAX
+        || !exact_generated(expected)
+        || !positive(revision)
+        || !hash(challenge)
+        || !hash(envelope_sha256)
+        || !nonempty(joined_grid)
+    {
+        return None;
+    }
+    let wire: WireGridProof = serde_json::from_slice(body).ok()?;
+    if wire.proof_version != 1
+        || wire.civic_did != civic
+        || wire.challenge != challenge
+        || wire.grid_name != joined_grid
+        || wire.git_commit != expected.git_commit
+        || wire.git_tree != expected.git_tree
+        || wire.policy_digest != expected.policy_digest
+        || wire.privacy_digest != expected.privacy_digest
+        || wire.artifact != expected.artifacts.grid
+        || wire.revision != revision
+        || wire.envelope_sha256 != envelope_sha256
+    {
+        return None;
+    }
+    Some(GridReleaseProof {
+        grid_name: wire.grid_name,
+        git_commit: wire.git_commit,
+        git_tree: wire.git_tree,
+        policy_digest: wire.policy_digest,
+        privacy_digest: wire.privacy_digest,
+        artifact: wire.artifact,
+        revision: wire.revision,
+        envelope_sha256: wire.envelope_sha256,
+    })
+}
+
+fn joined_https_origin(base: &str) -> Option<String> {
+    let url = reqwest::Url::parse(base).ok()?;
+    if url.scheme() != "https"
+        || url.host_str().is_none()
+        || !url.username().is_empty()
+        || url.password().is_some()
+        || url.query().is_some()
+        || url.fragment().is_some()
+        || url.path() != "/"
+    {
+        return None;
+    }
+    Some(url.origin().ascii_serialization())
+}
+
+async fn read_proof_response(
+    client: &reqwest::Client,
+    origin: &str,
+    bearer: &str,
+    challenge: &str,
+) -> Option<Vec<u8>> {
+    let mut response = client
+        .get(format!("{origin}{GRID_PROOF_ROUTE}"))
+        .query(&[("challenge", challenge)])
+        .bearer_auth(bearer)
+        .timeout(Duration::from_secs(10))
+        .send()
+        .await
+        .ok()?;
+    if response.status().as_u16() != 200
+        || response
+            .content_length()
+            .is_some_and(|n| n > GRID_PROOF_MAX as u64)
+    {
+        return None;
+    }
+    let mut body = Vec::new();
+    while let Some(chunk) = response.chunk().await.ok()? {
+        if body.len().checked_add(chunk.len())? > GRID_PROOF_MAX {
+            return None;
+        }
+        body.extend_from_slice(&chunk);
+    }
+    Some(body)
+}
+
+/// P-GRIDPROOF-02. The trusted installer calls this with the currently joined link,
+/// its independently known paired identity and the exact signed envelope hash/revision.
+/// No model-supplied URL, redirect, cached claim, or raw response establishes proof.
+pub async fn fetch_joined_grid_release_proof(
+    link: &crate::grid::GridLink,
+    joined_grid: &str,
+    expected: &ReleaseIdentity,
+    revision: u64,
+    envelope_sha256: &str,
+) -> Option<GridReleaseProof> {
+    if !exact_generated(expected)
+        || !positive(revision)
+        || !hash(envelope_sha256)
+        || !nonempty(joined_grid)
+    {
+        return None;
+    }
+    let origin = joined_https_origin(&link.base_url)?;
+    let mut random = [0u8; 32];
+    std::io::Read::read_exact(&mut fs::File::open("/dev/urandom").ok()?, &mut random).ok()?;
+    let challenge = random
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect::<String>();
+    let client = crate::tls::client_builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .no_proxy()
+        .build()
+        .ok()?;
+    let body = read_proof_response(&client, &origin, &link.tokens.token(), &challenge).await?;
+    parse_joined_grid_proof(
+        &body,
+        link.tokens.civic_did(),
+        &challenge,
+        joined_grid,
+        expected,
+        revision,
+        envelope_sha256,
+    )
+}
+
 #[cfg(test)]
 mod tests;
 

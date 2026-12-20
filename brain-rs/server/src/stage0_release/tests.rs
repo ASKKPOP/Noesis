@@ -217,3 +217,105 @@ proptest! {
         }
     }
 }
+
+const PROOF_CIVIC: &str = "did:civic:noesis:proof-fixture";
+fn proof_body(challenge: &str) -> Value {
+    let v = vector();
+    let i = &v.identity;
+    serde_json::json!({"proof_version":1,"civic_did":PROOF_CIVIC,"challenge":challenge,"grid_name":"genesis","git_commit":i.git_commit,"git_tree":i.git_tree,"policy_digest":i.policy_digest,"privacy_digest":i.privacy_digest,"artifact":i.artifacts.grid,"revision":2,"envelope_sha256":v.message_sha256})
+}
+fn parse_proof(body: &[u8], challenge: &str) -> Option<GridReleaseProof> {
+    parse_joined_grid_proof(
+        body,
+        PROOF_CIVIC,
+        challenge,
+        "genesis",
+        &vector().identity,
+        2,
+        &vector().message_sha256,
+    )
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig {cases:cases(),..ProptestConfig::default()})]
+    // P-GRIDPROOF-02: exact fresh expected proof projection with no unknown fields.
+    #[test]
+    fn generated_joined_proof_rejects_changed_identity(kind in 0u8..14,nonce in any::<u64>()){
+        let challenge=sha(&nonce.to_le_bytes());let mut body=proof_body(&challenge);
+        match kind{
+            0=>{},1=>body["civic_did"]="other".into(),2=>body["challenge"]="0".repeat(64).into(),3=>body["grid_name"]="other".into(),
+            4=>body["git_commit"]="1".repeat(39).into(),5=>body["git_tree"]="0".repeat(40).into(),6=>body["policy_digest"]="0".repeat(64).into(),7=>body["privacy_digest"]="0".repeat(64).into(),
+            8=>body["artifact"]["sha256"]="a".repeat(64).into(),9=>body["artifact"]["bytes"]=0.into(),10=>body["revision"]=1.into(),11=>body["envelope_sha256"]="0".repeat(64).into(),12=>body["unexpected"]=true.into(),_=>body["proof_version"]=2.into(),
+        }
+        prop_assert_eq!(parse_proof(&serde_json::to_vec(&body).unwrap(),&challenge).is_some(),kind==0);
+    }
+}
+
+#[tokio::test]
+async fn joined_proof_transport_refuses_redirects_and_preserves_exact_bearer_challenge() {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let challenge = "c".repeat(64);
+    assert!(joined_https_origin("http://127.0.0.1").is_none());
+    assert!(joined_https_origin("https://example.com/foreign").is_none());
+    assert!(joined_https_origin("https://user@example.com").is_none());
+    assert_eq!(
+        joined_https_origin("https://example.com"),
+        Some("https://example.com".into())
+    );
+    let mut duplicate = serde_json::to_string(&proof_body(&challenge)).unwrap();
+    duplicate = duplicate.replace(
+        "\"proof_version\":1",
+        "\"proof_version\":1,\"proof_version\":1",
+    );
+    assert!(parse_proof(duplicate.as_bytes(), &challenge).is_none());
+    for redirect in [false, true] {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let origin = format!("http://{}", listener.local_addr().unwrap());
+        let origin2 = origin.clone();
+        let challenge2 = challenge.clone();
+        let body = serde_json::to_string(&proof_body(&challenge)).unwrap();
+        let server = tokio::spawn(async move {
+            let (mut stream, _) = listener.accept().await.unwrap();
+            let mut request = Vec::new();
+            let mut part = [0u8; 1024];
+            while !request.ends_with(b"\r\n\r\n") {
+                let count = stream.read(&mut part).await.unwrap();
+                assert!(count > 0);
+                request.extend_from_slice(&part[..count]);
+                assert!(request.len() < 8192);
+            }
+            let req = std::str::from_utf8(&request).unwrap();
+            assert!(req.starts_with(&format!(
+                "GET {GRID_PROOF_ROUTE}?challenge={challenge2} HTTP/1.1\r\n"
+            )));
+            assert!(req.contains("authorization: Bearer synthetic-token\r\n"));
+            let response = if redirect {
+                format!("HTTP/1.1 302 Found\r\nLocation: {origin2}/foreign\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+            } else {
+                format!(
+                    "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                )
+            };
+            stream.write_all(response.as_bytes()).await.unwrap();
+            drop(stream);
+            assert!(
+                tokio::time::timeout(Duration::from_millis(150), listener.accept())
+                    .await
+                    .is_err()
+            );
+        });
+        let client = reqwest::Client::builder()
+            .redirect(reqwest::redirect::Policy::none())
+            .no_proxy()
+            .build()
+            .unwrap();
+        let result = read_proof_response(&client, &origin, "synthetic-token", &challenge).await;
+        if redirect {
+            assert!(result.is_none());
+        } else {
+            assert!(parse_proof(&result.unwrap(), &challenge).is_some());
+        }
+        server.await.unwrap();
+    }
+}

@@ -417,6 +417,7 @@ export const ROUTE_DID_POLICY: Readonly<Record<string, RouteDIDPolicy>> = Object
     'GET /api/v1/brain/firehose': 'civic_did_required',
     // D-MIND-16: the Nous API catalog (read-only).
     'GET /api/v1/brain/catalog': 'civic_did_required',
+    'GET /api/v1/brain/stage0-release-proof': 'civic_did_required', // dedicated authenticated release proof
 
     // Phase 39 — operator/me/* fleet management (D-39-04 / D-39-05)
     // These routes accept Portal session token only. Brain JWTs are for action dispatch only.
