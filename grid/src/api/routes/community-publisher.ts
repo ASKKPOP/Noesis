@@ -46,7 +46,7 @@ export function registerCommunityPublisherRoutes(app:FastifyInstance,services:Gr
             if(result.posted)announceOnce(services,result.posted);
             return reply.send(result.value);
         }catch{
-            await conn.rollback().catch(()=>{});
+            await conn.rollback().catch(()=>{ req.log.warn({operation:'community_publisher',reason:'rollback_failed'},'configured civic transaction rollback failed'); conn.destroy(); });
             return reply.code(503).send({error:'publisher_unavailable'});
         }finally{conn.release();}
     };
