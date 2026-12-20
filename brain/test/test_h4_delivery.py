@@ -1,4 +1,4 @@
-"""P-H4DELIVERY-01/02: actual Grid-produced hybrid vector, local receipt transaction/recovery."""
+"""P-H4DELIVERY-01 and P-H4DELIVERY-02: actual Grid-produced hybrid vector, local receipt transaction/recovery."""
 import asyncio
 import json
 import os
