@@ -346,6 +346,11 @@ def test_p_pycd_03_informed_view_and_authority(text, revision, observed, paused,
         {"p1": "reveal"} if correct_hash else {"p1": "hold"}
     )
 
+    view["current_tick"] = 20 + revision
+    assert scoped_reveal_statuses(view, VOTER, ME, {"p1": CommittedBallot("yes", NONCE)}) == (
+        {"p1": "expired"} if revision > 0 else ({"p1": "reveal"} if correct_hash else {"p1": "hold"})
+    )
+
     # P-PYCD-03: actual revision and identity guard used after model work and at authenticated send.
     # Only this guard's inputs are populated; the method neither reads disk nor calls Grid.
     h = BrainHandler.__new__(BrainHandler)
@@ -515,12 +520,18 @@ async def test_stage0_governance_ballot_reveal(tmp_path, case):
             assert h.civic_autonomy()["paused"] and h._governance_state.recall("p1") == CommittedBallot("yes", NONCE)
             await local_pause(h, False)
         elif case == "expiry":
-            grid.proposals = []
+            grid.current_tick = 21
         await tick(h, 19 if case == "near-deadline" else 20)
         if case in ("wrong-role", "unavailable", "pause", "alert-delivery", "expiry"):
             assert not grid.posts
             assert any(row["state"] == "blocked" for row in await local_history(h))
-            assert (h._governance_state.recall("p1") is None) == (case == "expiry")
+            assert h._governance_state.recall("p1") == CommittedBallot("yes", NONCE)
+            if case == "expiry":
+                assert any("expired" in row["task"] for row in await local_history(h))
+                grid.proposals = []
+                await tick(h, 30)
+                assert h._governance_state.recall("p1") is None
+                assert not grid.posts
         else:
             assert grid.posts == [("/api/v1/governance/proposals/p1/ballots/reveal", {"choice": "yes", "nonce": NONCE})]
             if case in ("retry", "reconciliation"):

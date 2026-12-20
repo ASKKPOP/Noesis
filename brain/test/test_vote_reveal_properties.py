@@ -113,7 +113,7 @@ class VoteRevealMachine(RuleBasedStateMachine):
         """A Brain process: only the ballot file carries over."""
         self.brain = SimpleNamespace(
             _grid_wire_client=self.grid, _governance_state=GovernanceState(self.dir / "ballots.json"),
-            memory=None, did=ME,
+            memory=None, did=ME, _configured_civic=False,
         )
 
     def teardown(self):

@@ -258,7 +258,8 @@ def select_payment(civic: str, account: Any, credit: Any, dues: Any, ious: Any) 
 @dataclass(frozen=True)
 class InformedProposal:
     id: str
-    body: str
+    # Ephemeral, hash-verified motion from the authenticated eligible voter view.
+    motion: str
     hash: str
     deadline: int
     quorum_pct: int
@@ -318,7 +319,9 @@ def scoped_reveal_statuses(value: Any, voter: str, civic: str, held: Any) -> dic
     statuses = {}
     for row in value["proposals"]:
         pid, phase = row["proposal_id"], row["status"]
-        if phase == "reveal":
+        if phase == "reveal" and value["current_tick"] > row["reveal_deadline_tick"]:
+            phase = "expired"
+        elif phase == "reveal":
             ballot = held.get(pid)
             if (ballot is None or not valid_reveal_ballot(ballot) or not is_ballot_choice(ballot.choice)
                     or receipts.get(pid) != (row["proposal_hash"], compute_commit_hash(ballot.choice, ballot.nonce, voter))):

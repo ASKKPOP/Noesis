@@ -1498,7 +1498,7 @@ class BrainHandler:
             if not isinstance(self.llm, (ModelRouter, OllamaAdapter)) or type(self.llm) not in (ModelRouter, OllamaAdapter):
                 self._civic_alert("Independent vote requires a local primary model", "blocked")
                 return
-            prompt = json.dumps({"proposal_id": proposal.id, "body_text": proposal.body, "deadline_tick": proposal.deadline,
+            prompt = json.dumps({"proposal_id": proposal.id, "body_text": proposal.motion, "deadline_tick": proposal.deadline,
                                  "quorum_pct": proposal.quorum_pct, "supermajority_pct": proposal.supermajority_pct})
             decision = await self.llm.generate_private_ballot(prompt)
             if decision is None or not self._civic_current(wire, revision):
@@ -2646,6 +2646,9 @@ class BrainHandler:
                     self._governance_state.forget_absent(pid, ballot)
                     if civic_revision is not None:
                         self._civic_alert("Independent ballot proposal no longer live", "blocked")
+                    continue
+                if civic_revision is not None and status[pid] == "expired":
+                    self._civic_alert("Independent reveal window expired; ballot retained", "blocked")
                     continue
                 reservation = self._governance_state.reserve_reveal(pid, ballot, status[pid])
                 if reservation is None:
