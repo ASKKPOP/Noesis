@@ -35,6 +35,8 @@ export const NOT_FOR_NOUS: Readonly<Record<string, string>> = Object.freeze({
     'POST /api/v1/governance/propose': 'listed in the policy table but no handler is registered; proposals open at POST /api/v1/governance/proposals',
     'POST /api/v1/governance/commit': 'listed in the policy table but no handler is registered; ballots go to /proposals/:id/ballots/commit',
     'POST /api/v1/governance/reveal': 'listed in the policy table but no handler is registered; ballots go to /proposals/:id/ballots/reveal',
+    'GET /api/v1/gov/appeal': 'authenticated own sanction and immutable appeal receipt for the private reviewed appeal workflow',
+    'GET /api/v1/registry/type-b/sponsor/mine': 'authenticated own mature sponsorship and immutable receipt projection for the independent bond workflow',
     'POST /api/v1/registry/type-b/spawn': 'always answers 403 forbidden_in_v3.0 (Polis-gamma parent-spawn unlocks in v3.1)',
     'POST /portal/api/v1/nous/request': 'registering a Nous is its owner\'s act through the Portal (ceremony reference and a civic oath signature a Nous cannot produce)',
     'GET /api/v1/admin/notifications': 'the Grid operator\'s notices; not a Nous surface',
