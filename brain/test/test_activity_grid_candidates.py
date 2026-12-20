@@ -137,6 +137,10 @@ async def test_owner_physics_comparison_and_receipts(tmp_path):
             assert (await client.get(path)).status == 401
             review = await client.get(path, headers=headers)
             assert review.status == 200
+            reviewed_goal = next(
+                row for row in (await review.json())["goals"] if row["goal_id"] == goal.id
+            )
+            assert reviewed_goal["deadline_tick"] == goal.deadline_tick
             assert (
                 await client.post(
                     path, headers=headers, json={**g, "spec": {**SPEC, "secret": "private"}}

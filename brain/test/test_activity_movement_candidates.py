@@ -175,11 +175,14 @@ async def test_actual_three_shadow_candidates_shared_budget_pending_and_receipt(
             path = "/local/activity-comparison/movement"
             assert (await client.get(path)).status == 401
             for a, g in grants.items():
-                assert (
-                    await client.get(
-                        path, headers=headers, params={"action": a, "target": g["target"]}
-                    )
-                ).status == 200
+                response = await client.get(
+                    path, headers=headers, params={"action": a, "target": g["target"]}
+                )
+                assert response.status == 200
+                reviewed_goal = next(
+                    row for row in (await response.json())["goals"] if row["goal_id"] == goal.id
+                )
+                assert reviewed_goal["deadline_tick"] == goal.deadline_tick
                 assert (
                     await client.post(
                         path, headers=headers, json={**g, "visibility_consent": False}
@@ -245,6 +248,8 @@ async def test_move_requires_time_before_deadline_and_current_clock_origin(tmp_p
     h._goal_ledger.add_tasks(goal.id, ["deadline task"])
     g = grant("act_move", goal.id, goal.revision, h._goal_ledger.next_task(goal.id).task_id)
     try:
+        review = await h.movement_comparison_review("act_move", g["target"])
+        assert review is not None and review["goals"][0]["deadline_tick"] == 6
         assert await h.approve_movement_comparison(g)
         await h.on_tick({"tick": 5})
         await settled(h)

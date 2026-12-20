@@ -372,3 +372,4 @@ import Verification.PublicationClosure
 import Verification.Stage0ReleaseAttestation
 
 import Verification.CommunityTransport
+import Verification.MacActivityCandidateApproval

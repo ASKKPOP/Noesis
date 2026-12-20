@@ -3590,6 +3590,7 @@ class BrainHandler:
                 {
                     "goal_id": g.id,
                     "goal_revision": g.revision,
+                    "deadline_tick": g.deadline_tick,
                     "description": g.description,
                     "tasks": [
                         {"task_id": r[0], "description": r[1]}
@@ -3733,6 +3734,7 @@ class BrainHandler:
                 {
                     "goal_id": g.id,
                     "goal_revision": g.revision,
+                    "deadline_tick": g.deadline_tick,
                     "description": g.description,
                     "tasks": [
                         {"task_id": r[0], "description": r[1]}

@@ -471,7 +471,7 @@ impl Brain {
         }
         let goals = self.lock_telos();
         let c = self.lock_ledger();
-        let rows:Vec<_>=goals.goals.iter().filter(|g|g.is_active()).filter_map(|g|{let mut q=c.prepare("SELECT task_id,description FROM goal_tasks WHERE goal_key=? AND status='pending' ORDER BY task_id").ok()?;let tasks=q.query_map([&g.id],|r|Ok(json!({"task_id":r.get::<_,u64>(0)?,"description":r.get::<_,String>(1)?}))).ok()?.collect::<rusqlite::Result<Vec<_>>>().ok()?;Some(json!({"goal_id":g.id,"goal_revision":g.revision,"description":g.description,"tasks":tasks}))}).collect();
+        let rows:Vec<_>=goals.goals.iter().filter(|g|g.is_active()).filter_map(|g|{let mut q=c.prepare("SELECT task_id,description FROM goal_tasks WHERE goal_key=? AND status='pending' ORDER BY task_id").ok()?;let tasks=q.query_map([&g.id],|r|Ok(json!({"task_id":r.get::<_,u64>(0)?,"description":r.get::<_,String>(1)?}))).ok()?.collect::<rusqlite::Result<Vec<_>>>().ok()?;Some(json!({"goal_id":g.id,"goal_revision":g.revision,"description":g.description,"deadline_tick":g.deadline_tick,"tasks":tasks}))}).collect();
         Some(json!({"did":self.did,"policy_revision":revision,"observation":v,"goals":rows}))
     }
     pub(crate) async fn approve_physics(&self, g: Grant) -> Option<Value> {

@@ -197,10 +197,9 @@ async fn actual_three_configured_candidates_pending_and_real_receipt() {
             g.action,
             crate::grid_tools::quote(&g.target)
         );
-        assert_eq!(
-            local(brain.clone(), "fixture-secret", &uri, None).await.0,
-            200
-        );
+        let (status, review)=local(brain.clone(), "fixture-secret", &uri, None).await;
+        assert_eq!(status, 200);
+        assert_eq!(review["goals"][0].get("deadline_tick"),Some(&Value::Null));
         let mut bad = json!(g);
         bad["visibility_consent"] = json!(false);
         assert_eq!(

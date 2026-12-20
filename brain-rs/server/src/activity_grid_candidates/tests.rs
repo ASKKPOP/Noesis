@@ -151,7 +151,9 @@ async fn actual_configured_owner_review_no_dispatch_and_receipt() {
     let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
     let path = "/local/activity-comparison/physics";
     assert_eq!(local(b.clone(), "wrong", path, None).await.0, 401);
-    assert_eq!(local(b.clone(), "fixture-secret", path, None).await.0, 200);
+    let (status, review) = local(b.clone(), "fixture-secret", path, None).await;
+    assert_eq!(status, 200);
+    assert_eq!(review["goals"][0].get("deadline_tick"), Some(&Value::Null));
     let mut wrong = json!(g);
     wrong["spec"]["private"] = json!("secret");
     assert_eq!(
