@@ -323,3 +323,7 @@ import Verification.PythonConfiguredDuties
 import Verification.IouPaymentReceipt
 import Verification.RustDutyReadiness
 import Verification.RustDutyIouReceipt
+
+import Verification.DurableTelos
+
+import Verification.ActivityComparison

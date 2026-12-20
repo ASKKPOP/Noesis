@@ -1,0 +1,126 @@
+import SwiftUI
+
+/// Read-only shadow comparison. No controls in this panel can change ranking or dispatch.
+struct ActivityComparisonPanel: View {
+    @EnvironmentObject private var app: AppModel
+    @EnvironmentObject private var brain: BrainProcess
+    @State private var snapshot: JSON?
+    @State private var profile: TelosProfile?
+    @State private var problem: String?
+    @State private var loadedScope: Scope?
+
+    private struct Scope: Equatable {
+        let did: String
+        let port: Int
+        let secret: String
+        let pid: Int32
+        let startedAt: Double
+    }
+    private var scope: Scope? {
+        guard let record = brain.runningRecord, record.port == app.settings.httpPort,
+              let did = NousID.did(name: app.nousName, override: app.settings.environment["NOUS_DID"]) else {return nil}
+        return Scope(did: did, port: record.port, secret: app.secret, pid: record.pid, startedAt: record.startedAt)
+    }
+    private func goal(_ id: String) -> String {
+        profile?.goals.first(where: { $0.id == id })?.description ?? id
+    }
+    private func number(_ json: JSON) -> Double? {
+        if case .number(let value) = json { return value }
+        return nil
+    }
+    private func method(_ id: String) -> String {
+        switch id { case "review_plan": return "Review local plan"; case "local_note_save": return "Save private notebook entry"; default: return "Unknown method" }
+    }
+    private let weights: [(String, String, Int)] = [
+        ("goal_fit", "Goal fit", 35), ("evidence", "Evidence", 25), ("urgency", "Urgency", 20),
+        ("method_success", "Method history", 10), ("queue_age", "Waiting age", 10), ("resource_cost", "Resource cost", -10)
+    ]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label("Comparison only · ranking disabled", systemImage: "chart.bar.xaxis").foregroundStyle(.secondary)
+            Text("The current Brain still chooses its activities. This comparison reviews local goals and plans without dispatching them.")
+                .font(.caption).foregroundStyle(.secondary)
+            if let problem { Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(coral) }
+            if let snapshot, loadedScope == scope {
+                if snapshot["latest"].isNull {
+                    Text("Waiting for the next configured Brain tick.").foregroundStyle(.secondary)
+                } else {
+                    let latest = snapshot["latest"]
+                    LabeledContent("Observed tick", value: snapshot["tick"].text)
+                    if latest["reserved_turn"] == .bool(true) { Text("Oldest eligible plan receives this comparison’s reserved slot.").font(.caption) }
+                    if latest["chosen"].isNull { Text("No eligible positive review.").foregroundStyle(.secondary) }
+                    ForEach(Array(latest["assessments"].items.enumerated()), id: \.offset) { _, row in
+                        DisclosureGroup {
+                            if !row["blocked"].isNull {
+                                LabeledContent("Held", value: row["blocked"].text.replacingOccurrences(of: "_", with: " ").capitalized)
+                            } else {
+                                ForEach(weights, id: \.0) { field, name, weight in
+                                    if let units = number(row["components"][field]) {
+                                        LabeledContent(name, value: String(format:"%+.2f", units * Double(weight) / 10000))
+                                    }
+                                }
+                                if row["components"]["evidence_known"] == .bool(false) {
+                                    Text("Evidence unknown · safe local review only").font(.caption).foregroundStyle(.secondary)
+                                }
+                            }
+                            LabeledContent("Eligible observations waited", value: row["eligible_wait"].text)
+                        } label: {
+                            HStack {
+                                VStack(alignment: .leading) {
+                                    Text(goal(row["goal_id"].text)).font(.callout.weight(.medium)).lineLimit(2)
+                                    Text(method(row["method"].text)).font(.caption).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                if row["id"].text == latest["chosen"].text { Badge(text: "Proposed", tint: .blue) }
+                                else if row["id"].text == latest["strongest_alternative"].text { Badge(text: "Alternative", tint: .secondary) }
+                                if let score = number(row["score"]) { Text(String(format: "%.2f",score / 10000)).monospacedDigit() }
+                            }
+                        }
+                    }
+                }
+                Divider()
+                LabeledContent("Confirmed discretionary completions", value: snapshot["completed_slots"].text)
+                ForEach(snapshot["methods"].fields, id: \.key) { methodName, estimate in
+                    if let value = number(estimate) { LabeledContent(method(methodName), value: String(format:"%.0f%%",value/100)) }
+                }
+                if snapshot["confirmed_completions"].items.isEmpty {
+                    Text("No confirmed goal activity yet.").font(.caption).foregroundStyle(.secondary)
+                } else {
+                    ForEach(Array(snapshot["confirmed_completions"].items.enumerated()), id: \.offset) { _, receipt in
+                        LabeledContent(goal(receipt["goal_id"].text), value: receipt["count"].text + " confirmed writes")
+                    }
+                    Text("These receipts confirm private note storage, not verified goal milestones or total occupied ticks.").font(.caption).foregroundStyle(.secondary)
+                }
+                DisclosureGroup("Observed turn states") {
+                    ForEach(snapshot["counts"].fields, id: \.key) { name, count in
+                        LabeledContent(name.capitalized, value: count.text)
+                    }
+                }
+                Text("Grid actions remain unavailable for ranked dispatch until current permissions, evidence and budgets are verified.").font(.caption).foregroundStyle(.secondary)
+            } else if scope != nil && problem == nil { ProgressView("Reading comparison…").controlSize(.small) }
+            else if scope == nil { Text("Start the Brain to see its private comparison.").foregroundStyle(.secondary) }
+        }
+        .task(id: scope) {
+            let current=scope
+            snapshot=nil;profile=nil;problem=nil;loadedScope=current
+            guard let current else {return}
+            while !Task.isCancelled && current == scope {
+                do {
+                    let api=BrainAPI(port:current.port,secret:current.secret)
+                    let value=try await api.get("/local/activity-comparison",timeout:5)
+                    guard value["did"].text==current.did,value["comparison_only"] == .bool(true),value["ranking_active"] == .bool(false) else {
+                        throw BrainAPIError(message:"The running Brain did not return this Nous’s read-only comparison.")
+                    }
+                    let goals=try? await api.telos(for:current.did)
+                    guard !Task.isCancelled && current==scope else {return}
+                    snapshot=value;profile=goals;problem=nil
+                } catch {
+                    guard !Task.isCancelled && current==scope else {return}
+                    snapshot=nil;profile=nil;problem=error.localizedDescription
+                }
+                do {try await Task.sleep(for:.seconds(4))} catch {return}
+            }
+        }
+    }
+}

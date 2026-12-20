@@ -162,6 +162,22 @@ struct BrainAPI {
         return try JSONDecoder().decode(JSON.self, from: try await request("/local/community/join", body: body, timeout: 20))
     }
 
+    func telos(for did: String) async throws -> TelosProfile {
+        let data = try await request("/local/telos", timeout: 5)
+        let profile = try JSONDecoder().decode(TelosProfile.self, from: data)
+        guard profile.did == did else { throw BrainAPIError(message: "The running Brain belongs to a different Nous.") }
+        return profile
+    }
+
+    func mutateTelos(_ command: TelosCommand) async throws -> TelosReceipt {
+        let data = try await request("/local/telos", body: JSONEncoder().encode(command), timeout: 5)
+        let receipt = try JSONDecoder().decode(TelosReceipt.self, from: data)
+        guard receipt.did == command.did, receipt.requestID == command.requestID else {
+            throw BrainAPIError(message: "The Brain returned a different goal receipt.")
+        }
+        return receipt
+    }
+
     func autonomy(for did: String) async throws -> AutonomySnapshot {
         try await readAutonomy("/local/autonomy", did: did)
     }

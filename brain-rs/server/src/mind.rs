@@ -58,6 +58,8 @@ fn first(s: &str, n: usize) -> String {
 /// A planner step, its prompt built.
 struct Planning {
     goal: String,
+    goal_key: String,
+    goal_revision: u64,
     prompt: String,
 }
 
@@ -65,6 +67,8 @@ struct Planning {
 /// known.
 struct Deciding {
     goal: String,
+    goal_id: String,
+    goal_revision: u64,
     task: Option<LedgerTask>,
     lessons: Vec<String>,
     system: String,
@@ -96,8 +100,8 @@ pub struct MindDue {
 }
 
 impl Brain {
-    fn top_goal(&self) -> Option<String> {
-        self.lock_telos().top_priority(1).first().map(|g| g.description.clone())
+    fn top_goal(&self) -> Option<noesis_brain::telos::Goal> {
+        self.lock_telos().top_priority(1).first().map(|g| (*g).clone())
     }
 
     /// `_mind_can_step`: a planner or decision step may start (a Rust Brain's ticks are always
@@ -112,7 +116,7 @@ impl Brain {
             return false;
         }
         let Some(goal) = self.top_goal() else { return false };
-        store::pending_count(&self.lock_ledger(), &goal).is_ok_and(|n| n == 0)
+        store::pending_count(&self.lock_ledger(), if self.data_dir.is_some() { &goal.id } else { &goal.description }).is_ok_and(|n| n == 0)
     }
 
     /// `_should_run_decision_cycle`.
@@ -330,7 +334,10 @@ impl Brain {
     }
 
     fn prepare_plan(&self, tick: i64) -> Option<Planning> {
-        let goal = self.top_goal()?;
+        let chosen = self.top_goal()?;
+        let goal = chosen.description.clone();
+        let goal_key = if self.data_dir.is_some() { chosen.id.clone() } else { goal.clone() };
+        let goal_revision = chosen.revision;
         let ranked = self.ranked(&goal, tick, 8, None)?;
         let memories_text = ranked.iter().map(|c| format!("- {c}")).collect::<Vec<_>>().join("\n");
         let recent = self.recent(10)?;
@@ -338,14 +345,18 @@ impl Brain {
             recent.iter().filter(|m| m.memory_type == "reflection").take(3).map(|m| py_text(Some(&m.content))).collect();
         let refs: Vec<&str> = reflections.iter().map(String::as_str).collect();
         let prompt = build_planning_prompt(&goal, &memories_text, &refs);
-        Some(Planning { goal, prompt })
+        Some(Planning { goal, goal_key, goal_revision, prompt })
     }
 
-    async fn finish_plan(&self, tick: i64, Planning { goal, prompt }: Planning) {
+    async fn finish_plan(&self, tick: i64, Planning { goal, goal_key, goal_revision, prompt }: Planning) {
         let options = Options { temperature: 0.7, max_tokens: 256, json_mode: true, ..Options::default() };
         let Some(text) = self.ask(&prompt, &options).await else { return };
         let Some(tasks) = parse_task_list(&text).filter(|t| !t.is_empty()) else { return };
-        let n = store::add_tasks(&self.lock_ledger(), &goal, &tasks, tick).unwrap_or(0);
+        let telos = self.lock_telos();
+        if !telos.goals.iter().any(|g| g.is_active() && g.revision == goal_revision &&
+            (if self.data_dir.is_some() { &g.id } else { &g.description }) == &goal_key) { return; }
+        let n = store::add_tasks(&self.lock_ledger(), &goal_key, &tasks, tick).unwrap_or(0);
+        drop(telos);
         if n > 0 {
             self.remember(&first(&format!("Planned '{goal}': {n} tasks"), 300), tick);
         }
@@ -359,8 +370,9 @@ impl Brain {
     }
 
     fn prepare_decision(&self, tick: i64) -> Option<Deciding> {
-        let goal = self.top_goal()?;
-        let task = store::next_task(&self.lock_ledger(), &goal).ok()?;
+        let chosen = self.top_goal()?;
+        let goal = chosen.description.clone();
+        let task = store::next_task(&self.lock_ledger(), if self.data_dir.is_some() { &chosen.id } else { &goal }).ok()?;
         let work = task.as_ref().map_or(goal.as_str(), |t| t.description.as_str()).to_string();
         let lessons = self.ranked(&work, tick, 3, Some("Lesson:"))?;
         let intent = match &task {
@@ -378,10 +390,10 @@ impl Brain {
             input.intent = &intent;
             build_system_prompt(&input)
         };
-        Some(Deciding { goal, task, lessons, system })
+        Some(Deciding { goal, goal_id: chosen.id, goal_revision: chosen.revision, task, lessons, system })
     }
 
-    async fn finish_decision(&self, tick: i64, Deciding { goal, task, lessons, system }: Deciding) {
+    async fn finish_decision(&self, tick: i64, Deciding { goal, goal_id, goal_revision, task, lessons, system }: Deciding) {
         // `_see_places`: on a Grid, where it stands now; off it there are no places.
         let link = self.grid.get();
         let places = match link {
@@ -403,6 +415,7 @@ impl Brain {
             ..Options::default()
         };
         let Some(text) = self.ask(&prompt, &options).await else { return };
+        if self.data_dir.is_some() && !self.lock_telos().goals.iter().any(|g|g.id==goal_id&&g.revision==goal_revision&&g.is_active()) {return;}
         let Some(decision) = parse_decision(&text) else { return };
         let get = |k: &str| json::get(&decision, k);
         // `str(decision.get(k) or "")`
@@ -467,12 +480,12 @@ impl Brain {
             let _ = store::mark_done(&ledger, task.task_id, tick);
             store::total_count(&ledger, &task.goal_key).unwrap_or(0).max(1)
         };
-        {
-            let mut telos = self.lock_telos();
-            if let Some(goal) = telos.goals.iter_mut().find(|g| g.is_active() && g.description == task.goal_key) {
+        let _ = self.change_telos(|telos| {
+            if let Some(goal) = telos.goals.iter_mut().find(|g| g.is_active() &&
+                (if self.data_dir.is_some() { &g.id } else { &g.description }) == &task.goal_key) {
                 goal.advance(1.0 / total as f64, Some(tick));
             }
-        }
+        });
         self.remember(&first(&format!("Completed task '{}' toward '{}'", task.description, task.goal_key), 400), tick);
         self.fire_hook(
             "TaskCompleted",

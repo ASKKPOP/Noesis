@@ -353,6 +353,35 @@ async fn handle(State(app): State<Arc<App>>, request: Request) -> Response {
     let path = unquote(request.uri().path(), false);
     let method = request.method().clone();
     let secret_ok = secret_matches(request.headers().get("X-Brain-Secret"), &app.secret);
+    if path == "/local/activity-comparison" {
+        if !secret_ok {return unauthorized();}
+        if method != Method::GET {return method_not_allowed("GET");}
+        if query_get(request.uri().query(),"did").is_some_and(|did|did!=app.brain.did){return text(StatusCode::FORBIDDEN,"Forbidden".into());}
+        return match crate::activity_comparison::snapshot(&app.brain.lock_ledger(),&app.brain.did) {
+            Ok(value)=>match noesis_brain::json::parse(&value.to_string()){Some(value)=>json(&value),None=>internal_error()},
+            Err(_)=>internal_error(),
+        };
+    }
+    if path == "/local/telos" {
+        if !secret_ok { return unauthorized(); }
+        if query_get(request.uri().query(), "did").is_some_and(|did| did != app.brain.did) {
+            return text(StatusCode::FORBIDDEN, "Forbidden".into());
+        }
+        let outcome = if method == Method::GET {
+            let mut telos = app.brain.lock_telos();
+            crate::durable_telos::snapshot(&app.brain.lock_ledger(), &app.brain.did, &mut telos)
+        } else if method == Method::POST {
+            let bytes = match read_body_up_to(request, BODY_MAX).await {Ok(bytes)=>bytes,Err(response)=>return response};
+            let command = match crate::durable_telos::local_command(&bytes) {Ok(command)=>command,Err(_)=>return text(StatusCode::BAD_REQUEST,"Invalid command".into())};
+            if command["action"].as_str() == Some("replace") {return text(StatusCode::FORBIDDEN,"H4 operator replacement is a separate audited workflow".into());}
+            let mut telos = app.brain.lock_telos();
+            crate::durable_telos::request(&app.brain.lock_ledger(),&app.brain.did,&mut telos,&command)
+        } else {return method_not_allowed("GET, POST");};
+        return match outcome {
+            Ok(value) => match noesis_brain::json::parse(&value.to_string()) { Some(value)=>json(&value),None=>internal_error() },
+            Err(_) => text(StatusCode::CONFLICT,"Telos change unavailable or stale".into()),
+        };
+    }
     if matches!(path.as_str(), "/local/autonomy" | "/local/autonomy/order" | "/local/autonomy/research" | "/local/autonomy/research-topic") {
         if !secret_ok {
             return unauthorized();

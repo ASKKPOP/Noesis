@@ -185,6 +185,42 @@ class BrainHttpServer:
                 raise web.HTTPConflict()
             return web.json_response(_h.civic_autonomy())
 
+        async def _activity_comparison_route(req: web.Request) -> web.Response:
+            verify_brain_secret(req, _s)
+            if req.query.get("did", _h.did) != _h.did:
+                raise web.HTTPForbidden()
+            if _h._activity_comparison is None:
+                raise web.HTTPServiceUnavailable()
+            return web.json_response(_h._activity_comparison.snapshot())
+
+        self._app.router.add_get("/local/activity-comparison", _activity_comparison_route)
+        async def _telos_route(req: web.Request) -> web.Response:
+            verify_brain_secret(req, _s)
+            if req.query.get("did", _h.did) != _h.did:
+                raise web.HTTPForbidden()
+            profile = _h._goal_profile
+            if profile is None:
+                raise web.HTTPServiceUnavailable()
+            if req.method == "GET":
+                value = profile.snapshot()
+                _h.telos = profile.manager
+                return web.json_response(value)
+            from noesis_brain.governance.configured_duties import strict_json
+            try:
+                data = strict_json(await req.read())
+                if not isinstance(data, dict):
+                    raise ValueError("invalid command")
+                if data.get("action") == "replace":
+                    raise web.HTTPForbidden(text="H4 operator replacement is a separate audited workflow")
+                result = profile.request(data)
+                _h.telos = profile.manager
+            except (ValueError, TypeError, UnicodeError):
+                _h.telos = profile.manager
+                raise web.HTTPConflict() from None
+            return web.json_response(result)
+
+        self._app.router.add_get("/local/telos", _telos_route)
+        self._app.router.add_post("/local/telos", _telos_route)
         self._app.router.add_get("/local/autonomy", _autonomy_route)
         self._app.router.add_post("/local/autonomy", _autonomy_route)
         self._app.router.add_get("/local/state", _local_state_route)

@@ -92,6 +92,20 @@ impl GoalDomain {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Goal {
+    /// Stable, profile-local identity and insertion order.
+    pub id: String,
+    pub sequence: u64,
+    pub revision: u64,
+    pub purpose: String,
+    pub author: String,
+    pub parent_id: Option<String>,
+    pub deadline_tick: Option<i64>,
+    pub success_test: Option<String>,
+    pub dependencies: Vec<String>,
+    pub evidence_refs: Vec<String>,
+    pub audience: String,
+    pub blocked_reason: Option<String>,
+    pub next_review_tick: Option<i64>,
     pub description: String,
     pub goal_type: GoalType,
     pub status: GoalStatus,
@@ -143,6 +157,7 @@ pub const DEFAULT_PRIORITY_FLOOR: f64 = 0.1;
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct TelosManager {
     pub goals: Vec<Goal>,
+    pub revision: u64,
 }
 
 impl TelosManager {
@@ -154,14 +169,19 @@ impl TelosManager {
         for (goal_type, goals) in GoalType::ALL.into_iter().zip([short_term, medium_term, long_term]) {
             for (i, description) in goals.iter().enumerate() {
                 let priority = goal_type.base_priority() - (i as f64 * 0.05);
-                manager.add_goal(description, goal_type, 0.1_f64.max(priority), GoalDomain::General, 0);
+                manager.add_goal(description, goal_type, 0.1_f64.max(priority), GoalDomain::General, 0).author = "configuration".to_string();
             }
         }
         manager
     }
 
     pub fn add_goal(&mut self, description: &str, goal_type: GoalType, priority: f64, domain: GoalDomain, tick: i64) -> &mut Goal {
+        let sequence = self.goals.last().map_or(1, |goal| goal.sequence + 1);
         self.goals.push(Goal {
+            id: format!("g-{sequence}"), sequence, revision: 1,
+            purpose: description.to_string(), author: "nous".to_string(),
+            parent_id: None, deadline_tick: None, success_test: None, dependencies: Vec::new(), evidence_refs: Vec::new(),
+            audience: "private".into(), blocked_reason: None, next_review_tick: None,
             description: description.to_string(),
             goal_type,
             status: GoalStatus::Active,
@@ -175,7 +195,9 @@ impl TelosManager {
 
     /// The standing "earn a living" target: long-term, never auto-completes.
     pub fn seed_economic_goal(&mut self) -> &mut Goal {
-        self.add_goal(ECONOMIC_GOAL_TEXT, GoalType::LongTerm, ECONOMIC_GOAL_PRIORITY, GoalDomain::Economic, 0)
+        let goal = self.add_goal(ECONOMIC_GOAL_TEXT, GoalType::LongTerm, ECONOMIC_GOAL_PRIORITY, GoalDomain::Economic, 0);
+        goal.author = "configuration".to_string();
+        goal
     }
 
     /// A general goal left untouched with no progress for `stale_ticks` drops to the

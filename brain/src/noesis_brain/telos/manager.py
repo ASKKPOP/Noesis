@@ -17,6 +17,7 @@ class TelosManager:
 
     def __init__(self) -> None:
         self._goals: list[Goal] = []
+        self.revision = 0
 
     def add_goal(
         self,
@@ -26,7 +27,9 @@ class TelosManager:
         domain: GoalDomain = GoalDomain.GENERAL,
         tick: int = 0,
     ) -> Goal:
+        sequence = self._goals[-1].sequence + 1 if self._goals else 1
         goal = Goal(
+            id=f"g-{sequence}", sequence=sequence, purpose=description,
             description=description,
             goal_type=goal_type,
             priority=priority,
@@ -61,12 +64,14 @@ class TelosManager:
 
     def seed_economic_goal(self) -> Goal:
         """Add the standing 'earn a living' target (long-term, never auto-completes)."""
-        return self.add_goal(
+        goal = self.add_goal(
             ECONOMIC_GOAL_TEXT,
             GoalType.LONG_TERM,
             priority=_ECONOMIC_GOAL_PRIORITY,
             domain=GoalDomain.ECONOMIC,
         )
+        goal.author = "configuration"
+        return goal
 
     def economic_goals(self) -> list[Goal]:
         return [g for g in self._goals if g.domain == GoalDomain.ECONOMIC and g.is_active()]
@@ -116,7 +121,7 @@ class TelosManager:
                 # Higher priority for shorter-term goals
                 base_priority = {"short_term": 0.8, "medium_term": 0.5, "long_term": 0.3}
                 priority = base_priority.get(type_key, 0.5) - (i * 0.05)
-                manager.add_goal(desc, goal_type, priority=max(0.1, priority))
+                manager.add_goal(desc, goal_type, priority=max(0.1, priority)).author = "configuration"
         # NOTE: from_yaml is a *rebuild* contract (operator force_telos + Nous
         # dialogue refinement). It must NOT auto-seed the economic goal — doing so
         # breaks literal operator overrides and duplicates the goal on every

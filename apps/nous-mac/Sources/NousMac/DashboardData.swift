@@ -147,6 +147,17 @@ enum DashboardFiles {
         }
     }
 
+    /// Private, read-only profile from the exact same local ledger as its tasks.
+    static func telos(dataDir: URL, did: String) -> TelosProfile? {
+        let found: [TelosProfile?] = rows(dataDir.appendingPathComponent("ledger_\(didFileName(did)).db"),
+                                         "SELECT did,revision,goals_json FROM durable_telos WHERE singleton=1") { s in
+            guard text(s, 0) == did,
+                  let goals = try? JSONDecoder().decode([TelosProfile.Goal].self, from: Data(text(s, 2).utf8)) else { return nil }
+            return TelosProfile(did: did, revision: Int(sqlite3_column_int64(s, 1)), goals: goals)
+        }
+        return found.first ?? nil
+    }
+
     static func scheduled(dataDir: URL, did: String) -> [Scheduled] {
         rows(dataDir.appendingPathComponent("scheduler_\(didFileName(did)).db"),
              "SELECT id, kind, due_tick, status, reason FROM scheduled_tasks ORDER BY id DESC LIMIT 50") { s in

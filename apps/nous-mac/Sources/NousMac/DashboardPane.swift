@@ -22,6 +22,7 @@ struct DashboardPane: View {
     /// What the Dashboard reads from the data and home folders every few seconds.
     struct Files {
         var tasks: [Dashboard.Task] = []
+        var telos: TelosProfile?
         var scheduled: [DashboardFiles.Scheduled] = []
         var board: [Dashboard.Subtask]?
         var clock: Dashboard.Clock?
@@ -39,16 +40,30 @@ struct DashboardPane: View {
     private var did: String { state.value?["did"].text.nilIfEmpty ?? "did:noesis:nous:\(app.nousName.lowercased())" }
     private var live: JSON? { brain.isRunning ? state.value : nil }
     private var activeGoals: [String] {
+        if let profile = files.telos { return profile.goals.filter { $0.status == "active" }.map(\.description) }
         if let s = live { return s["active_goals"].items.map(\.text) }
         return viewer.view?.goals.map(\.description) ?? []
     }
-    private var groups: [Dashboard.GoalTasks] { Dashboard.group(files.tasks, activeGoals: activeGoals) }
+    private var activeGoalKeys: [String] {
+        if let profile = files.telos { return profile.goals.filter { $0.status == "active" }.map(\.id) }
+        guard let s = live else { return activeGoals }
+        let goals = s["telos"]["active_goals"].items
+        guard !goals.isEmpty, goals.allSatisfy({ $0["id"].text.hasPrefix("g-") }) else { return activeGoals }
+        return goals.map { $0["id"].text }
+    }
+    private func goalLabel(_ key: String) -> String {
+        if let goal = files.telos?.goals.first(where: { $0.id == key }) { return goal.description }
+        return live?["telos"]["active_goals"].items.first { $0["id"].text == key }?["description"].text ?? key
+    }
+    private var groups: [Dashboard.GoalTasks] { Dashboard.group(files.tasks, activeGoals: activeGoalKeys) }
+    @State private var managingGoals = false
 
     @AppStorage("detailsPanelShown") private var panelShown = true
 
     var body: some View {
         if myNous {
             main
+                .sheet(isPresented: $managingGoals) { DurableTelosPanel() }
                 .task(id: app.settings.grid) { await app.restoreAccount() }
                 .task(id: brain.pid) {
                     grid.clear()
@@ -58,7 +73,7 @@ struct DashboardPane: View {
                     await grid.poll("/local/grid", every: 5) { api }
                 }
         } else {
-            dashboard
+            dashboard.sheet(isPresented: $managingGoals) { DurableTelosPanel() }
         }
     }
 
@@ -159,6 +174,7 @@ struct DashboardPane: View {
         let dir = app.settings.brainDataDir
         var f = Files()
         f.tasks = DashboardFiles.tasks(dataDir: dir, did: did)
+        f.telos = DashboardFiles.telos(dataDir: dir, did: did)
         f.scheduled = DashboardFiles.scheduled(dataDir: dir, did: did)
         f.board = DashboardFiles.boardLines(dataDir: dir).map { Dashboard.subtasks(boardLines: $0) }
         f.clock = DashboardFiles.clock(dataDir: dir)
@@ -251,6 +267,7 @@ struct DashboardPane: View {
 
     private var tasksCard: some View {
         Card(title: "Goals and tasks") {
+            Button("Manage private goals…") { managingGoals = true }
             if groups.isEmpty {
                 if activeGoals.isEmpty {
                     Text("No goals yet.").foregroundStyle(.secondary)
@@ -260,12 +277,12 @@ struct DashboardPane: View {
                 }
             }
             ForEach(groups, id: \.goal) { g in goalBlock(g) }
-            let unplanned = activeGoals.filter { goal in !groups.contains { $0.goal == goal } }
+            let unplanned = activeGoalKeys.filter { goal in !groups.contains { $0.goal == goal } }
             if !unplanned.isEmpty, !groups.isEmpty {
                 Divider()
                 Text("Not planned yet").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                 ForEach(unplanned, id: \.self) { goal in
-                    Label(goal, systemImage: "circle.dashed").foregroundStyle(.secondary)
+                    Label(goalLabel(goal), systemImage: "circle.dashed").foregroundStyle(.secondary)
                 }
             }
         }
@@ -275,7 +292,7 @@ struct DashboardPane: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
                 Image(systemName: "target").foregroundStyle(.blue)
-                Text(g.goal).font(.headline).fixedSize(horizontal: false, vertical: true)
+                Text(goalLabel(g.goal)).font(.headline).fixedSize(horizontal: false, vertical: true)
                 Spacer()
                 if g.rank == nil { Badge(text: "no longer active", tint: .secondary) }
                 else if g.rank == 0 { Badge(text: "top goal", tint: .blue) }
@@ -765,12 +782,12 @@ private extension DashboardPane {
 
     var goalSummary: some View {
         MyNousCard(accent: OverviewSection.goals.color, symbol: OverviewSection.goals.icon,
-                   title: "Goals and tasks", action: "View works", open: { app.pane = .works }) {
+                   title: "Goals and tasks", action: "Manage goals", open: { managingGoals = true }) {
             if groups.isEmpty && activeGoals.isEmpty { Text("No goals yet.").foregroundStyle(.secondary) }
             ForEach(groups.prefix(3), id: \.goal) { group in
                 Divider()
                 HStack(alignment: .firstTextBaseline) {
-                    Text(group.goal).font(.headline).lineLimit(2)
+                    Text(goalLabel(group.goal)).font(.headline).lineLimit(2)
                     Spacer()
                     Text("\(group.done) of \(group.tasks.count)").foregroundStyle(.secondary).fixedSize()
                 }
@@ -778,9 +795,9 @@ private extension DashboardPane {
                 ProgressView(value: Double(group.done), total: Double(group.tasks.count))
                     .tint(group.done == group.tasks.count ? .mint : coral)
             }
-            ForEach(activeGoals.filter { goal in !groups.contains { $0.goal == goal } }.prefix(3), id: \.self) { goal in
+            ForEach(activeGoalKeys.filter { goal in !groups.contains { $0.goal == goal } }.prefix(3), id: \.self) { goal in
                 Divider()
-                Label(goal, systemImage: "circle.dashed").lineLimit(2)
+                Label(goalLabel(goal), systemImage: "circle.dashed").lineLimit(2)
             }
             if groups.count > 3 || activeGoals.count > 3 {
                 Button("All goals and tasks") { app.pane = .dashboard }.buttonStyle(.link)

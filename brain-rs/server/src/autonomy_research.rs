@@ -222,7 +222,7 @@ impl Brain {
                 return None;
             }
             Some((
-                goal.description.clone(),
+                (if self.data_dir.is_some() { goal.id.clone() } else { goal.description.clone() }),
                 PublicReference::from_goal(&goal.description)?,
             ))
         })?;
@@ -290,11 +290,11 @@ impl Brain {
     }
 
     fn update_reference_goal(&self, goal: &str, status: Option<&str>, tick: i64) {
-        let mut telos = self.lock_telos();
+        let _ = self.change_telos(|telos| {
         if let Some(active) = telos
             .goals
             .iter_mut()
-            .find(|g| g.is_active() && g.description == goal)
+            .find(|g| g.is_active() && (g.id == goal || (self.data_dir.is_none() && g.description == goal)))
         {
             match status {
                 Some("done") => active.advance(1.0, Some(tick)),
@@ -302,6 +302,7 @@ impl Brain {
                 _ => {}
             }
         }
+        });
     }
 }
 

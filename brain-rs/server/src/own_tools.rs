@@ -303,7 +303,7 @@ impl OwnTools {
             }
             "goals_list" => {
                 let telos = self.brain.lock_telos();
-                Ok(out(&Value::List(
+                let rows = Value::List(
                     telos
                         .goals
                         .iter()
@@ -311,6 +311,8 @@ impl OwnTools {
                         .map(|(i, g)| {
                             obj(vec![
                                 ("index", Value::Int(i as i64)),
+                                ("id", Value::Str(g.id.clone())),
+                                ("revision", Value::Int(g.revision as i64)),
                                 ("description", Value::Str(g.description.clone())),
                                 ("horizon", Value::Str(g.goal_type.as_str().into())),
                                 ("status", Value::Str(g.status.as_str().into())),
@@ -319,7 +321,8 @@ impl OwnTools {
                             ])
                         })
                         .collect(),
-                )))
+                );
+                Ok(out(&if self.brain.data_dir.is_some() { obj(vec![("profile_revision",Value::Int(telos.revision as i64)),("goals",rows)]) } else { rows }))
             }
             "goal_add" => {
                 let description = text(get("description"))?;
@@ -334,20 +337,38 @@ impl OwnTools {
                     Some(Value::Float(x)) if (0.0..=1.0).contains(x) => *x,
                     Some(_) => return Err("priority must be a number from 0 to 1".into()),
                 };
+                if self.brain.data_dir.is_some() {
+                    let Some(Value::Int(revision)) = get("expected_revision") else {return Err("Read goals_list for expected_revision".into());};
+                    let Some(Value::Str(request_id)) = get("request_id") else {return Err("A unique request_id is required".into());};
+                    let command=serde_json::json!({"did":self.brain.did,"request_id":request_id,"expected_revision":revision,"action":"add","description":description,"goal_type":horizon.as_str(),"priority":priority});
+                    let mut telos=self.brain.lock_telos();
+                    let value=crate::durable_telos::request_as(&self.brain.lock_ledger(),&self.brain.did,&mut telos,&command,"nous")?;
+                    return Ok(value.to_string());
+                }
                 let tick = (self.tick)().max(0);
-                let mut telos = self.brain.lock_telos();
-                let goal = telos.add_goal(&description, horizon, priority, GoalDomain::General, tick);
+                let goal = self.brain.change_telos(|telos| telos.add_goal(&description, horizon, priority, GoalDomain::General, tick).clone())?;
                 Ok(out(&obj(vec![("added", Value::Str(goal.description.clone())), ("horizon", Value::Str(goal.goal_type.as_str().into()))])))
             }
             "goal_drop" => {
-                let mut telos = self.brain.lock_telos();
-                let goals = &mut telos.goals;
+                if self.brain.data_dir.is_some() {
+                    let Some(Value::Int(revision))=get("expected_revision") else {return Err("Read goals_list for expected_revision".into());};
+                    let Some(Value::Int(goal_revision))=get("expected_goal_revision") else {return Err("Read goals_list for expected_goal_revision".into());};
+                    let Some(Value::Str(goal_id))=get("goal_id") else {return Err("Read goals_list for goal_id".into());};
+                    let Some(Value::Str(request_id))=get("request_id") else {return Err("A unique request_id is required".into());};
+                    let command=serde_json::json!({"did":self.brain.did,"request_id":request_id,"expected_revision":revision,"action":"dismiss","goal_id":goal_id,"expected_goal_revision":goal_revision});
+                    let mut telos=self.brain.lock_telos();
+                    let value=crate::durable_telos::request_as(&self.brain.lock_ledger(),&self.brain.did,&mut telos,&command,"nous")?;
+                    return Ok(value.to_string());
+                }
                 let index = match get("index") {
-                    Some(Value::Int(n)) if *n >= 0 && (*n as usize) < goals.len() => *n as usize,
+                    Some(Value::Int(n)) if *n >= 0 => *n as usize,
                     _ => return Err("index must be one shown by goals_list".into()),
                 };
-                goals[index].status = GoalStatus::Abandoned;
-                Ok(out(&obj(vec![("dropped", Value::Str(goals[index].description.clone()))])))
+                let dropped = self.brain.change_telos(|telos| telos.goals.get_mut(index).map(|goal| {
+                    goal.status = GoalStatus::Abandoned;
+                    goal.description.clone()
+                }))?.ok_or("index must be one shown by goals_list")?;
+                Ok(out(&obj(vec![("dropped", Value::Str(dropped))])))
             }
             "reminder_set" => {
                 let note = text(get("note"))?;
@@ -557,20 +578,21 @@ impl ToolSet for OwnTools {
                 description: "Your most recent memories, newest first.".into(),
                 input_schema: schema(vec![("limit", obj(vec![("type", Value::Str("integer".into())), ("minimum", Value::Int(1)), ("maximum", Value::Int(MEMORY_MAX))]))], &[]),
             },
-            ToolSpec { name: "goals_list".into(), description: "All your goals with their index, horizon, status, priority and progress.".into(), input_schema: none() },
+            ToolSpec { name: "goals_list".into(), description: "Your goals with stable IDs, revisions, horizon, status, priority and progress.".into(), input_schema: none() },
             ToolSpec {
                 name: "goal_add".into(),
-                description: "Add a goal of your own, when your human and you agree on one.".into(),
+                description: "Add a goal agreed with your human. For durable goals use a unique request_id and expected_revision from goals_list.".into(),
                 input_schema: schema(
                     vec![
                         ("description", obj(vec![("type", Value::Str("string".into())), ("maxLength", Value::Int(TEXT_MAX as i64))])),
                         ("horizon", obj(vec![("type", Value::Str("string".into())), ("enum", Value::List(["short_term", "medium_term", "long_term"].iter().map(|h| Value::Str((*h).into())).collect()))])),
                         ("priority", obj(vec![("type", Value::Str("number".into())), ("minimum", Value::Int(0)), ("maximum", Value::Int(1))])),
+                        ("request_id", s("string")), ("expected_revision", obj(vec![("type",Value::Str("integer".into())),("minimum",Value::Int(0))])),
                     ],
                     &["description"],
                 ),
             },
-            ToolSpec { name: "goal_drop".into(), description: "Give up one of your goals (by its index from goals_list).".into(), input_schema: schema(vec![("index", obj(vec![("type", Value::Str("integer".into())), ("minimum", Value::Int(0))]))], &["index"]) },
+            ToolSpec { name: "goal_drop".into(), description: "Dismiss your goal using goal_id, expected_goal_revision and expected_revision from goals_list, plus a unique request_id. Index is for ephemeral profiles.".into(), input_schema: schema(vec![("index", obj(vec![("type", Value::Str("integer".into())), ("minimum", Value::Int(0))])), ("goal_id",s("string")), ("request_id",s("string")), ("expected_revision",obj(vec![("type",Value::Str("integer".into())),("minimum",Value::Int(0))])), ("expected_goal_revision",obj(vec![("type",Value::Str("integer".into())),("minimum",Value::Int(1))]))], &[]) },
             ToolSpec {
                 name: "reminder_set".into(),
                 description: "Set yourself a reminder; it fires at due_tick (a Grid tick) if given.".into(),
