@@ -126,6 +126,14 @@ function makeStatefulCommunityRig(initialBalances: Record<string, bigint>) {
                 const rec = members.get(`${String(gridName)}:${String(cid)}:${String(did)}`);
                 return [rec && rec.status === 'active' ? [{ '1': 1 } as unknown as RowDataPacket] : [], {}];
             }
+            if (/SELECT status FROM communities/i.test(sql)) {
+                const [gridName,cid]=p; const row=communities.get(String(cid));
+                return [row&&row.grid_name===String(gridName)?[{status:row.status}] as RowDataPacket[]:[],{}];
+            }
+            if (/SELECT status FROM community_members/i.test(sql)) {
+                const [gridName,cid,did]=p;const row=members.get(`${String(gridName)}:${String(cid)}:${String(did)}`);
+                return [row?[{status:row.status}] as RowDataPacket[]:[],{}];
+            }
             if (/SELECT COUNT\(\*\) AS n FROM community_members/i.test(sql)) {
                 const [gridName, cid] = p;
                 let n = 0;
@@ -134,7 +142,7 @@ function makeStatefulCommunityRig(initialBalances: Record<string, bigint>) {
                 }
                 return [[{ n } as unknown as RowDataPacket], {}];
             }
-            if (/INSERT INTO community_posts\b/i.test(sql)) {
+            if (/INSERT INTO civic_community_posts\b/i.test(sql)) {
                 const [postId, _gridName, cid, posterDid] = p;
                 posts.push({ post_id: String(postId), community_id: String(cid), poster_civic_did: String(posterDid) });
                 return [{ affectedRows: 1 } as unknown as RowDataPacket[], {}];

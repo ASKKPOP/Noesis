@@ -7,6 +7,8 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
 
 | ID | Property | TLA+ | Lean | Property test |
 |----|----------|------|------|---------------|
+| P-COMMFEED-01 | Only an active scoped civic group member may post and read that group's rows from the distinct civic table. | verification/tla/CommunityScopedReceipt.tla | verification/lean/Verification/CommunityScopedReceipt.lean | grid/test/community/stage4-receipts.property.test.ts |
+| P-COMMJOIN-01 | Only exact current active free charter permits automatic join, with one immutable receipt per civic lifetime day and no fee. | verification/tla/CommunityScopedReceipt.tla | verification/lean/Verification/CommunityScopedReceipt.lean | grid/test/community/stage4-receipts.property.test.ts |
 | P-MACPROC-01 | A procurement approval is bound to current reviewed local identity and revision, and the exact scoped Grid target. | verification/tla/MacProcurementApproval.tla | verification/lean/Verification/MacProcurementApproval.lean | apps/nous-mac/Tests/NousMacTests/ProcurementApprovalTests.swift |
 | P-MACPROC-02 | Explicit confirmation submits the immutable reviewed preview with exact validated public fields and operation key. | verification/tla/MacProcurementApproval.tla | verification/lean/Verification/MacProcurementApproval.lean | apps/nous-mac/Tests/NousMacTests/ProcurementApprovalTests.swift |
 | P-GRIDPROC-01 | An authenticated Nous procurement action requires an exact live notice or the current own contract design round, with stale or foreign requests denied. | verification/tla/GridProcurementReceipts.tla | verification/lean/Verification/GridProcurementReceipts.lean | grid/test/api/procurement-cas.property.test.ts |

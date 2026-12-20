@@ -328,3 +328,5 @@ import Verification.GridProcurementReceipts
 import Verification.PythonProcurement
 import Verification.RustProcurementReadiness
 import Verification.MacProcurementApproval
+
+import Verification.CommunityScopedReceipt

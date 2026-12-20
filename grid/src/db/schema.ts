@@ -2636,4 +2636,51 @@ export const MIGRATIONS: Migration[] = [
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin`,
         down: 'DROP TABLE IF EXISTS procurement_action_receipts',
     },
+    {
+        version: 123,
+        name: 'work_action_receipts',
+        up: `ALTER TABLE works ADD COLUMN clock_epoch BIGINT UNSIGNED NULL, ADD COLUMN clock_started_at BIGINT UNSIGNED NULL, ADD COLUMN clock_lifetime_origin BIGINT UNSIGNED NULL;
+        CREATE TABLE IF NOT EXISTS work_action_receipts (
+            grid_name VARCHAR(63) NOT NULL,
+            civic_did VARCHAR(255) NOT NULL,
+            operation_key CHAR(36) NOT NULL,
+            receipt_json LONGTEXT NOT NULL,
+            PRIMARY KEY (grid_name, civic_did, operation_key)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin`,
+        down: 'DROP TABLE IF EXISTS work_action_receipts; ALTER TABLE works DROP COLUMN clock_lifetime_origin, DROP COLUMN clock_started_at, DROP COLUMN clock_epoch',
+    },
+    {
+        // Prospective exact refund receipts: slash or old zero balance cannot prove payment.
+        version: 124,
+        name: 'type_b_bond_refund_receipts',
+        up: `ALTER TABLE type_b_registry ADD COLUMN refund_amount_wei BIGINT UNSIGNED NULL, ADD COLUMN refund_lifetime_tick BIGINT UNSIGNED NULL`,
+        down: 'ALTER TABLE type_b_registry DROP COLUMN refund_lifetime_tick, DROP COLUMN refund_amount_wei',
+    },
+    {
+        // Stage 4: preserve Portal/community_posts and its replies. Distinct civic membership feed.
+        version: 125,
+        name: 'separate_member_community_posts',
+        up: `CREATE TABLE IF NOT EXISTS civic_community_posts (
+            post_id CHAR(36) NOT NULL,
+            grid_name VARCHAR(63) NOT NULL,
+            community_id CHAR(36) NOT NULL,
+            poster_civic_did VARCHAR(255) NOT NULL,
+            body MEDIUMTEXT NOT NULL,
+            posted_tick BIGINT NOT NULL,
+            PRIMARY KEY (post_id),
+            INDEX idx_civic_comm_post (grid_name,community_id,posted_tick,post_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+        CREATE TABLE IF NOT EXISTS community_open_join_receipts (
+            grid_name VARCHAR(63) NOT NULL,
+            member_civic_did VARCHAR(255) NOT NULL,
+            grid_day BIGINT UNSIGNED NOT NULL,
+            community_id CHAR(36) NOT NULL,
+            operation_key CHAR(36) NOT NULL,
+            charter_hash CHAR(64) NOT NULL,
+            joined_tick BIGINT UNSIGNED NOT NULL,
+            PRIMARY KEY (grid_name,member_civic_did,grid_day),
+            UNIQUE KEY uq_community_join_operation (grid_name,member_civic_did,operation_key)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin`,
+        down: 'DROP TABLE IF EXISTS community_open_join_receipts; DROP TABLE IF EXISTS civic_community_posts',
+    },
 ];

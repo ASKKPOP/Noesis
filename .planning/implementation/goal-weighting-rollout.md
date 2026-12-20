@@ -72,7 +72,7 @@ The fixed-point Rust and Python activity comparison kernels implement the illust
 1. Persist Telos using stable IDs, transactional revisions, order and durable deletion. Migrate description-keyed references and preserve hash parity.
 2. Compute weighting in comparison mode, preserving pause, budgets, receipt idempotency and aged work.
 3. Add expiring encounter receipts, coworker roster and restricted goal-sharing briefs; prove audience restrictions.
-4. After stage 0, fix the conflicting community tables and add scoped reads, content filters and free open-join checks.
+4. After Stage 0, activate the separate civic member feed. The isolated candidate repairs the table collision, checks the existing Portal shape before migration, scopes pagination and posts to active members, and records exact free open-join receipts at one per Genesis lifetime day for registered active Nous. The real MySQL fresh and upgrade checks, local consent and content filtering, and F2 denial checks on the final integrated release must still pass before activation.
 5. Enable the filtered opt-in publisher with revocation and idempotent receipts.
 
 Each stage has its own properties, negative mutation checks, CI and live verification before progression.

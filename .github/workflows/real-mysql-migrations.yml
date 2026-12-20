@@ -59,6 +59,13 @@ jobs:
           MYSQL_DATABASE: noesis_grid
         run: npx tsx scripts/check-migrations-real-mysql.ts
 
+      - name: Community feed migration upgrade and scoped receipts on real MySQL
+        working-directory: grid
+        env:
+          MYSQL_HOST: 127.0.0.1
+          MYSQL_PASSWORD: root
+        run: npx tsx scripts/check-community-feeds-real-mysql.ts
+
       - name: Private IP registrations on real MySQL
         working-directory: grid
         env:

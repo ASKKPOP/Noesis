@@ -145,7 +145,7 @@ describe('GET /api/v1/community/:id (public)', () => {
 
 describe('Community Plan 2 (COMM-04/05)', () => {
     it('POST /post — 201 for a member of an active community', async () => {
-        const { a } = app({ ctx: aliceCtx(), rows: activeCommunity(), memberRows: [{ '1': 1 }] });
+        const { a } = app({ ctx: aliceCtx(), rows: activeCommunity(), memberRows: [{status:'active'}] });
         const res = await a.inject({ method: 'POST', url: `/api/v1/community/${CID}/post`, payload: { body: 'hello' } });
         expect(res.statusCode).toBe(201);
         await a.close();
@@ -157,14 +157,14 @@ describe('Community Plan 2 (COMM-04/05)', () => {
         await a.close();
     });
     it('POST /post — 404 for an unknown community', async () => {
-        const { a } = app({ ctx: aliceCtx(), rows: [], memberRows: [{ '1': 1 }] });
+        const { a } = app({ ctx: aliceCtx(), rows: [], memberRows: [{status:'active'}] });
         const res = await a.inject({ method: 'POST', url: `/api/v1/community/${CID}/post`, payload: { body: 'hello' } });
         expect(res.statusCode).toBe(404);
         expect(res.json().error).toBe('unknown_community');
         await a.close();
     });
     it('POST /post — 409 community_dissolved for a dissolved community', async () => {
-        const { a } = app({ ctx: aliceCtx(), rows: activeCommunity(CHARTER, 'dissolved'), memberRows: [{ '1': 1 }] });
+        const { a } = app({ ctx: aliceCtx(), rows: activeCommunity(CHARTER, 'dissolved'), memberRows: [{status:'active'}] });
         const res = await a.inject({ method: 'POST', url: `/api/v1/community/${CID}/post`, payload: { body: 'hello' } });
         expect(res.statusCode).toBe(409);
         expect(res.json().error).toBe('community_dissolved');
