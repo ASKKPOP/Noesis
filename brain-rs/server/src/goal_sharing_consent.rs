@@ -121,7 +121,7 @@ impl<'de> Deserialize<'de> for Strict {
         d.deserialize_any(V)
     }
 }
-fn strict(raw: &str) -> Option<Value> {
+pub(crate) fn strict(raw: &str) -> Option<Value> {
     let Strict(v) = serde_json::from_str(raw).ok()?;
     Some(v)
 }

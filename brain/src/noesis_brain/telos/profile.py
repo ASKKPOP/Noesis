@@ -122,7 +122,8 @@ class GoalProfile:
         return outcome
 
     def request(
-        self, command: dict[str, Any], *, author: str = "operator", h4_issuer_scope: str | None = None
+        self, command: dict[str, Any], *, author: str = "operator", h4_issuer_scope: str | None = None,
+        h4_delivery: Callable[[sqlite3.Connection, dict[str, Any]], None] | None = None
     ) -> dict[str, Any]:
         """A private durable command. Replay returns its original receipt; changed reuse fails."""
         common = {"did", "request_id", "expected_revision", "action"}
@@ -153,13 +154,15 @@ class GoalProfile:
             if action != "replace":
                 raise ValueError("invalid H4 action")
             binding["h4_issuer_scope"] = h4_issuer_scope
+        if h4_delivery is not None and h4_issuer_scope is None:
+            raise ValueError("missing H4 issuer")
         raw = json.dumps(binding, sort_keys=True, ensure_ascii=False, allow_nan=False)
         self.conn.execute("BEGIN IMMEDIATE")
         try:
             self.refresh()
             receipt = self.conn.execute("SELECT request_json,response_json FROM durable_telos_requests WHERE request_id=?", (key,)).fetchone()
             if receipt is not None:
-                if json.loads(receipt[0]) != binding:
+                if h4_delivery is not None or json.loads(receipt[0]) != binding:
                     raise ValueError("request ID already used")
                 self.conn.commit()
                 self.refresh()
@@ -210,6 +213,8 @@ class GoalProfile:
             else:
                 outcome["goal_id"] = goal_id
             self.conn.execute("INSERT INTO durable_telos_requests VALUES (?, ?, ?)", (key, raw, json.dumps(outcome)))
+            if h4_delivery is not None:
+                h4_delivery(self.conn, outcome)
             self.conn.commit()
         except BaseException:
             self.conn.rollback()

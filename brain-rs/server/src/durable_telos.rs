@@ -385,6 +385,23 @@ pub(crate) fn request_bound(
     author: &str,
     h4_issuer_scope: Option<&str>,
 ) -> Result<serde_json::Value, String> {
+    request_bound_with_delivery(conn, did, profile, command, author, h4_issuer_scope, None)
+}
+
+pub(crate) type H4Delivery<'a> = &'a dyn Fn(&Connection, &serde_json::Value) -> Result<(), String>;
+
+pub(crate) fn request_bound_with_delivery(
+    conn: &Connection,
+    did: &str,
+    profile: &mut TelosManager,
+    command: &serde_json::Value,
+    author: &str,
+    h4_issuer_scope: Option<&str>,
+    h4_delivery: Option<H4Delivery<'_>>,
+) -> Result<serde_json::Value, String> {
+    if h4_delivery.is_some() && h4_issuer_scope.is_none() {
+        return Err("missing H4 issuer".into());
+    }
     let object = command.as_object().ok_or("invalid Telos command")?;
     let action = command["action"].as_str().ok_or("invalid Telos command")?;
     let extra: &[&str] = match action {
@@ -450,7 +467,7 @@ pub(crate) fn request_bound(
         .optional()
         .map_err(sql_error)?;
     if let Some((old, result)) = replay {
-        if serde_json::from_str::<serde_json::Value>(&old).map_err(|e| e.to_string())? != binding {
+        if h4_delivery.is_some() || serde_json::from_str::<serde_json::Value>(&old).map_err(|e| e.to_string())? != binding {
             return Err("request ID already used".into());
         }
         tx.commit().map_err(sql_error)?;
@@ -546,6 +563,9 @@ pub(crate) fn request_bound(
         params![key, raw, response.to_string()],
     )
     .map_err(sql_error)?;
+    if let Some(delivery) = h4_delivery {
+        delivery(&tx, &response)?;
+    }
     tx.commit().map_err(sql_error)?;
     *profile = next;
     Ok(response)

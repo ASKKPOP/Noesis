@@ -543,7 +543,7 @@ fn parse_joined_grid_proof(
     })
 }
 
-fn joined_https_origin(base: &str) -> Option<String> {
+pub(crate) fn joined_https_origin(base: &str) -> Option<String> {
     let url = reqwest::Url::parse(base).ok()?;
     if url.scheme() != "https"
         || url.host_str().is_none()

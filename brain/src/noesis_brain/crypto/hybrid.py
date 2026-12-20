@@ -62,6 +62,8 @@ WHISPER_LABEL = b"noesis-whisper-v2"
 P2P_LABEL = b"noesis-p2p-sdp-v2"
 WHISPER_MAGIC = b"NWv2"
 P2P_MAGIC = b"NPv2"
+H4_MAGIC = b"NHv1"
+H4_LABEL = b"noesis-h4-telos-v1"
 _X = 32
 _TAG = 16
 _OKM = 44
@@ -175,16 +177,26 @@ def p2p_open(recipient_secret: bytes, kem_key: suite.KemKey, blob: bytes) -> byt
     Raises:
         HybridError: on anything but a blob sealed for this recipient.
     """
-    if not is_p2p_v2(blob):
-        raise HybridError("not a hybrid P2P blob")
+    return _ephemeral_open(recipient_secret, kem_key, blob, P2P_MAGIC, P2P_LABEL)
+
+
+def h4_open(recipient_secret: bytes, kem_key: suite.KemKey, blob: bytes) -> bytes:
+    """Open only a purpose-separated H4 hybrid ciphertext."""
+    return _ephemeral_open(recipient_secret, kem_key, blob, H4_MAGIC, H4_LABEL)
+
+
+def _ephemeral_open(recipient_secret: bytes, kem_key: suite.KemKey, blob: bytes,
+                    magic: bytes, label: bytes) -> bytes:
+    if blob[:4] != magic or len(blob) < 4 + _X + suite.KEM_CIPHERTEXT_BYTES + _TAG:
+        raise HybridError("invalid hybrid ciphertext")
     epk = blob[4:4 + _X]
     ct_m = blob[4 + _X:4 + _X + suite.KEM_CIPHERTEXT_BYTES]
     sealed = blob[4 + _X + suite.KEM_CIPHERTEXT_BYTES:]
     ss_m = suite.kem_decapsulate(kem_key, ct_m)
     recipient_pub = crypto_scalarmult_base(recipient_secret)
-    key, nonce = combine(_x25519(recipient_secret, epk), ss_m, P2P_LABEL,
+    key, nonce = combine(_x25519(recipient_secret, epk), ss_m, label,
                          epk, recipient_pub, suite.kem_public_bytes(kem_key), ct_m)
     try:
-        return ChaCha20Poly1305(key).decrypt(nonce, sealed, P2P_MAGIC)
+        return ChaCha20Poly1305(key).decrypt(nonce, sealed, magic)
     except InvalidTag:
         raise HybridError("hybrid P2P blob did not open") from None

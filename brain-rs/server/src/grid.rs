@@ -305,6 +305,10 @@ impl TokenManager {
         &self.civic_did
     }
 
+    pub(crate) fn h4_recipient(&self, did: &str) -> Option<(String, [u8; 32])> {
+        (self.existence_did == did).then(|| (enroll::public_key_x(&self.key), noesis_brain::hybrid::x25519_secret_of_ed25519(&self.key)))
+    }
+
     /// `get_valid_token`.
     pub fn token(&self) -> String {
         let now = (self.clock)();

@@ -178,7 +178,16 @@ pub fn is_p2p_v2(blob: &[u8]) -> bool {
 
 /// Open a hybrid P2P blob with the recipient's X25519 secret and ML-KEM-768 key.
 pub fn p2p_open(recipient_secret: &[u8; X], kem_key: &KemKey, blob: &[u8]) -> Result<Vec<u8>, HybridError> {
-    if !is_p2p_v2(blob) {
+    ephemeral_open(recipient_secret, kem_key, blob, P2P_MAGIC, P2P_LABEL)
+}
+
+/// Open only a purpose-separated H4 hybrid ciphertext.
+pub fn h4_open(recipient_secret: &[u8; X], kem_key: &KemKey, blob: &[u8]) -> Result<Vec<u8>, HybridError> {
+    ephemeral_open(recipient_secret, kem_key, blob, b"NHv1", b"noesis-h4-telos-v1")
+}
+
+fn ephemeral_open(recipient_secret: &[u8; X], kem_key: &KemKey, blob: &[u8], magic: &[u8; 4], label: &[u8]) -> Result<Vec<u8>, HybridError> {
+    if blob.len() < P2P_V2_MIN_BYTES || &blob[..4] != magic {
         return Err(HybridError::DoesNotOpen);
     }
     let mut epk = [0u8; X];
@@ -186,6 +195,6 @@ pub fn p2p_open(recipient_secret: &[u8; X], kem_key: &KemKey, blob: &[u8]) -> Re
     let ct_m = &blob[4 + X..4 + X + CIPHERTEXT_BYTES];
     let ss_m = kem::decapsulate(kem_key, ct_m).ok_or(HybridError::DoesNotOpen)?;
     let ss_x = x25519(recipient_secret, &epk)?;
-    let (key, nonce) = combine(&ss_x, &ss_m, P2P_LABEL, &epk, &x25519_public(recipient_secret), &kem::public_bytes(kem_key), ct_m);
-    open(&key, nonce, P2P_MAGIC, &blob[4 + X + CIPHERTEXT_BYTES..])
+    let (key, nonce) = combine(&ss_x, &ss_m, label, &epk, &x25519_public(recipient_secret), &kem::public_bytes(kem_key), ct_m);
+    open(&key, nonce, magic, &blob[4 + X + CIPHERTEXT_BYTES..])
 }

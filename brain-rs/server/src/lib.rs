@@ -73,6 +73,7 @@ mod durable_telos;
 // Dormant until authenticated Grid delivery exists. Never expose this as an owner or tool route.
 #[allow(dead_code)]
 mod h4_force_telos;
+mod h4_delivery;
 
 mod activity_comparison;
 mod activity_grid_candidates;

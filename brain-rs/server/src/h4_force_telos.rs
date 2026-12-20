@@ -1,7 +1,7 @@
 //! P-H4TELOS-01/02: exact application of a transport-verified H4 command.
 //!
-//! No HTTP, tool, or RPC path constructs this authority. Only an authenticated delivery
-//! boundary may supply it, after checking the existing Grid operator grant and target.
+//! No inbound local HTTP, tool, or RPC path constructs this authority. The internal authenticated
+//! joined-Grid delivery boundary supplies it after checking the existing operator grant and target.
 use crate::brain::Brain;
 use noesis_brain::telos::TelosManager;
 use rusqlite::Connection;
@@ -19,7 +19,7 @@ pub(crate) struct VerifiedH4Scope {
     pub(crate) tier: u8,
 }
 impl VerifiedH4Scope {
-    fn binding(&self, grid: &str, did: &str) -> Result<String, String> {
+    pub(crate) fn binding(&self, grid: &str, did: &str) -> Result<String, String> {
         if grid.is_empty()
             || did.is_empty()
             || !grid.is_ascii()
@@ -66,6 +66,18 @@ pub(crate) fn apply_verified_h4(
     issuer: &VerifiedH4Scope,
     bytes: &[u8],
 ) -> Result<Value, String> {
+    apply_verified_h4_delivery(conn, grid, did, profile, issuer, bytes, None)
+}
+
+pub(crate) fn apply_verified_h4_delivery(
+    conn: &Connection,
+    grid: &str,
+    did: &str,
+    profile: &mut TelosManager,
+    issuer: &VerifiedH4Scope,
+    bytes: &[u8],
+    delivery: Option<crate::durable_telos::H4Delivery<'_>>,
+) -> Result<Value, String> {
     let binding = issuer.binding(grid, did)?;
     let command: Command = serde_json::from_slice(bytes).map_err(|_| "invalid H4 command")?;
     if command.force_telos_version != 1
@@ -102,13 +114,14 @@ pub(crate) fn apply_verified_h4(
     }
     let replacement = json!({"did":did,"request_id":command.request_id,"expected_revision":command.expected_revision,
                              "action":"replace","goals":goals});
-    let receipt = crate::durable_telos::request_bound(
+    let receipt = crate::durable_telos::request_bound_with_delivery(
         conn,
         did,
         profile,
         &replacement,
         "operator",
         Some(&binding),
+        delivery,
     )?;
     Ok(
         json!({"force_telos_version":1,"grid_name":grid,"target_did":did,"request_id":receipt["request_id"],

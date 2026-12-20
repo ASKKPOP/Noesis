@@ -1,9 +1,8 @@
 """P-H4TELOS-01/02: internal exact application of a transport-verified H4 command.
 
-No transport or public endpoint constructs this authority. The existing Grid operator
-gate must authenticate it and a future trusted delivery boundary must verify the
-recipient and issuer before calling this local application. A local owner or model
-request never supplies the independent issuer context.
+The existing Grid operator gate authenticates this authority. The internal trusted
+joined-Grid delivery boundary verifies the recipient and issuer before calling this
+local application. A local owner or model request never supplies the issuer context.
 """
 
 from __future__ import annotations
@@ -11,6 +10,8 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import sqlite3
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -56,7 +57,8 @@ class VerifiedH4Scope:
 
 
 def apply_verified_h4(
-    profile: GoalProfile, grid_name: str, issuer: VerifiedH4Scope, command: dict[str, Any]
+    profile: GoalProfile, grid_name: str, issuer: VerifiedH4Scope, command: dict[str, Any],
+    *, delivery: Callable[[sqlite3.Connection, dict[str, Any]], None] | None = None,
 ) -> dict[str, Any]:
     binding = issuer.binding(grid_name, profile.did)
     if (
@@ -108,7 +110,7 @@ def apply_verified_h4(
             for goal in rebuilt.all_goals()
         ],
     }
-    receipt = profile.request(replacement, h4_issuer_scope=binding)
+    receipt = profile.request(replacement, h4_issuer_scope=binding, h4_delivery=delivery)
     return {
         "force_telos_version": 1,
         "grid_name": grid_name,
