@@ -1,9 +1,24 @@
 import { createHash } from 'node:crypto';
 import type { Pool, PoolConnection, RowDataPacket } from 'mysql2/promise';
+import { CIVIC_DID_RE, GOVERNANCE_DID_RE } from '../util/id-patterns.js';
 
 export const PROCUREMENT_NOTICE_COLUMNS = 'notice_id, title, spec, budget_wei, zone, function_type, status, deadline_tick, parcel_id';
 export const PROCUREMENT_KEY = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 export const PROCUREMENT_HASH = /^[0-9a-f]{64}$/;
+
+/** P-GRIDPROC-03: use the current authoritative registry; versioned writes
+ * lock this same row on their transaction connection before any effect. */
+export async function procurementNous(db: Pool | PoolConnection, gridName: string, civicDid: string, locked = false): Promise<boolean> {
+    if (!CIVIC_DID_RE.test(civicDid)) return false;
+    const [rows] = await db.query<RowDataPacket[]>(
+        `SELECT existence_did, status, frozen FROM civic_did_registry WHERE grid_name = BINARY ? AND civic_did = BINARY ?${locked ? ' FOR UPDATE' : ''}`,
+        [gridName,civicDid],
+    );
+    const member = rows[0];
+    return !!member && member.status === 'active' &&
+        (member.frozen === false || member.frozen === 0 || member.frozen === '0') &&
+        typeof member.existence_did === 'string' && GOVERNANCE_DID_RE.test(member.existence_did);
+}
 
 export function procurementNotice(row: Record<string, unknown>) {
     const deadline = Number(row.deadline_tick);
