@@ -1125,7 +1125,7 @@ export function buildServerWithHub(
     void registerIrsRoutes(app, services);
     registerSystemMapRoute(app, services);  // System Map — live aggregate of 4 surfaces + 8 institutions
     registerOrbitalRoutes(app, services);
-    registerPhysicsRoutes(app);
+    registerPhysicsRoutes(app, services);
     registerGroupRoutes(app, services);   // W-B4 — Nous group join-sight
     registerCivicCatalogRoutes(app, services);  // Grid House Objects §15 — the seeded catalog
     void registerGovRoutes(app, services);

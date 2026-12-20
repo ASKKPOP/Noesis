@@ -460,7 +460,8 @@ jobs:
           set -euo pipefail
           for seed in 1729 2718; do
             PBT_SEED="$seed" PBT_CASES=1000 cargo test --manifest-path brain-rs/Cargo.toml --locked --test activity_weighting_properties
-            (cd brain && PBT_SEED="$seed" PBT_CASES=1000 uv run --frozen pytest -q test/test_activity_weighting_properties.py)
+            PBT_SEED="$seed" PBT_CASES=1000 cargo test --manifest-path brain-rs/Cargo.toml --locked -p noesis-brain-server --lib activity_grid_candidates::
+            (cd brain && PBT_SEED="$seed" PBT_CASES=1000 uv run --frozen pytest -q test/test_activity_weighting_properties.py test/test_activity_grid_candidates.py test/test_activity_comparison_properties.py)
           done
 
   viz-rs:

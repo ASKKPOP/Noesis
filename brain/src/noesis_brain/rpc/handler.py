@@ -263,7 +263,6 @@ class BrainHandler:
         # (PIANO bottleneck). Reflection (previously orphaned) + Reflexion
         # lessons close learn-from-acting. All cycles run as background tasks —
         # the on_tick returned-action contract is untouched.
-        from noesis_brain.identity import did_safe_stem
         legacy_profile = (ledger_db_dir is not None and
                           (Path(ledger_db_dir) / f"ledger_{did_safe_stem(did, empty='')}.db").exists())
         self._goal_ledger = GoalLedger(db_dir=ledger_db_dir, did=did)
@@ -2899,6 +2898,141 @@ class BrainHandler:
                       params.get("tick"), len(actions))
         return actions
 
+    async def physics_comparison_review(self) -> dict[str, Any] | None:
+        from noesis_brain.activity_grid_candidates import scope
+
+        wire = self._grid_wire_client
+        revision = self._civic_revision
+        if (
+            self._activity_comparison is None
+            or wire is None
+            or not self._civic_current(wire, revision)
+        ):
+            return None
+        result = await wire.physics_comparison_read()
+        if not result or result[0] != 200 or not self._civic_current(wire, revision):
+            return None
+        view = scope(result[1], self.grid_name, wire.civic_did)
+        if view is None:
+            return None
+        return {
+            "did": self.did,
+            "policy_revision": revision,
+            "observation": view,
+            "goals": [
+                {
+                    "goal_id": g.id,
+                    "goal_revision": g.revision,
+                    "description": g.description,
+                    "tasks": [
+                        {"task_id": r[0], "description": r[1]}
+                        for r in self._goal_ledger._conn.execute(
+                            "SELECT task_id,description FROM goal_tasks WHERE goal_key=? AND status='pending' ORDER BY task_id",
+                            (g.id,),
+                        )
+                    ],
+                }
+                for g in self.telos.active_goals()
+            ],
+        }
+
+    async def approve_physics_comparison(self, grant: dict[str, Any]) -> bool:
+        from noesis_brain.activity_grid_candidates import valid_grant, scope, register
+
+        wire = self._grid_wire_client
+        if (
+            self._activity_comparison is None
+            or wire is None
+            or not valid_grant(grant)
+            or grant["did"] != self.did
+            or not self._civic_current(wire, grant["policy_revision"])
+        ):
+            return False
+        receipt = await wire.physics_comparison_read(grant["plan_id"])
+        if receipt != (404, {"error": "physics_receipt_not_found"}):
+            return False
+        result = await wire.physics_comparison_read()
+        view = (
+            scope(result[1], self.grid_name, wire.civic_did)
+            if result and result[0] == 200
+            else None
+        )
+        if view is None or not self._civic_current(wire, grant["policy_revision"]):
+            return False
+        return register(
+            self._goal_ledger._conn,
+            self.did,
+            self.grid_name,
+            wire.civic_did,
+            wire._base_url,
+            self.telos,
+            grant,
+            view,
+        )
+
+    async def _observe_physics_comparison(
+        self,
+    ) -> tuple[dict[str, Any] | None, tuple[Any, ...], int | None, str | None]:
+        from noesis_brain.activity_grid_candidates import (
+            unconfirmed,
+            scope,
+            exact_receipt,
+            receipt_id,
+            METHOD,
+        )
+        from noesis_brain.activity_comparison import VerifiedReceipt
+
+        wire = self._grid_wire_client
+        revision = self._civic_revision
+        if wire is None or not self._civic_current(wire, revision):
+            return None, (), None, None
+        conn = self._goal_ledger._conn
+        pending = [
+            p
+            for p in unconfirmed(conn, self.did)
+            if p.grid == self.grid_name
+            and p.civic == wire.civic_did
+            and p.endpoint == wire._base_url
+        ]
+        if not pending:
+            return None, (), revision, wire._base_url
+        view = await wire.physics_comparison_read()
+        observed = (
+            scope(view[1], self.grid_name, wire.civic_did) if view and view[0] == 200 else None
+        )
+        if not self._civic_current(wire, revision):
+            return None, (), None, None
+        active = next((p for p in pending if p.active), None)
+        other = next((p for p in pending if not p.active), None)
+        receipts = []
+        # Fresh exact absence is required before a current plan is even compared.
+        for p in (active, other):
+            if p is None:
+                continue
+            result = await wire.physics_comparison_read(p.grant["plan_id"])
+            if not self._civic_current(wire, revision):
+                return None, (), None, None
+            with conn:
+                conn.execute(
+                    "UPDATE activity_physics_plans SET checked=(SELECT COALESCE(MAX(checked),0)+1 FROM activity_physics_plans WHERE did=?) WHERE did=? AND plan_id=?",
+                    (self.did, self.did, p.grant["plan_id"]),
+                )
+            if p.active and result != (404, {"error": "physics_receipt_not_found"}):
+                observed = None
+            exact = exact_receipt(result[1], p) if result and result[0] == 200 else None
+            if exact is not None:
+                receipts.append(
+                    VerifiedReceipt(
+                        receipt_id(p),
+                        p.grant["goal_id"],
+                        p.grant["goal_revision"],
+                        receipt_id(p),
+                        METHOD,
+                        *exact,
+                    )
+                )
+        return observed, tuple(receipts), revision, wire._base_url
+
     async def on_tick(self, params: dict[str, Any]) -> list[dict[str, Any]]:
         """A tick from outside the Brain: the Grid's socket bridge, the firehose
         TickDriver or the clock follower. Refused while the Brain keeps its own clock."""
@@ -3001,7 +3135,13 @@ class BrainHandler:
                             foreground_busy=self._chat_lock.locked() or self._mind_step_inflight or self._conversation_inflight or self._property_inflight or self._reflection_inflight or self._social_inflight,
                             mandatory_busy=self._work_inflight or self._econ_inflight or any(task is not None and not task.done() for task in (self._civic_payment_task,self._civic_vote_task,self._civic_reveal_task)))
                 scope = f"grid:{self.grid_name}" if self._grid_wire_client is not None else "own"
-                self._activity_comparison.observe(scope,turn,self.telos,receipts)
+                try:
+                    physics_view,physics_receipts,physics_revision,physics_endpoint=await asyncio.wait_for(self._observe_physics_comparison(),timeout=1.0)
+                except (TimeoutError,AttributeError,ValueError,sqlite3.Error):
+                    physics_view,physics_receipts,physics_revision,physics_endpoint=None,(),self._civic_revision,None
+                if self._civic_revision != physics_revision:
+                    physics_view,physics_receipts,physics_revision,physics_endpoint=None,(),None,None
+                self._activity_comparison.observe(scope,turn,self.telos,receipts+physics_receipts,physics_view,physics_revision,physics_endpoint)
             except (ValueError, sqlite3.Error, AttributeError, TypeError):
                 log.debug("Private activity comparison unavailable")
 

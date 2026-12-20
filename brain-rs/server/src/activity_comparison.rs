@@ -54,13 +54,13 @@ impl Default for State {
 }
 
 pub(crate) struct VerifiedReceipt {
-    id: String,
-    goal_id: String,
-    goal_revision: u64,
-    plan_id: String,
-    method: String,
-    tick: i64,
-    outcome: Receipt,
+    pub(crate) id: String,
+    pub(crate) goal_id: String,
+    pub(crate) goal_revision: u64,
+    pub(crate) plan_id: String,
+    pub(crate) method: String,
+    pub(crate) tick: i64,
+    pub(crate) outcome: Receipt,
 }
 fn sql(e: rusqlite::Error) -> String {
     e.to_string()
@@ -284,13 +284,14 @@ fn blocked(reason: BlockReason) -> &'static str {
 fn components(c: Components) -> J {
     json!({"goal_fit":c.goal_fit.units(),"evidence":c.evidence.units(),"evidence_known":c.evidence_known,"urgency":c.urgency.units(),"method_success":c.method_success.units(),"queue_age":c.queue_age.units(),"resource_cost":c.resource_cost.units()})
 }
-pub(crate) fn observe(
+pub(crate) fn observe_with_physics(
     conn: &Connection,
     did: &str,
     scope: &str,
     mut turn: Turn,
     profile: &TelosManager,
     receipts: &[VerifiedReceipt],
+    physics: Option<&crate::activity_grid_candidates::Observation>,
 ) -> Result<J, String> {
     if scope.is_empty() {
         return Err("missing clock scope".into());
@@ -299,11 +300,13 @@ pub(crate) fn observe(
     let tx = conn.unchecked_transaction().map_err(sql)?;
     let mut state = load(&tx, did)?;
     accept_receipts(&tx, did, &mut state, receipts)?;
+    if let Some(p)=physics { accept_receipts(&tx,did,&mut state,&p.receipts)?; }
     let tick = i64::try_from(turn.tick).map_err(|_| "invalid tick")?;
     if tick > *state.watermarks.get(scope).unwrap_or(&-1) {
         let history = history(&tx, did)?;
         turn.completed_discretionary_slots = state.slots;
         let mut candidates = collect(&tx, profile, &history)?;
+        if let Some(p)=physics { candidates.extend(crate::activity_grid_candidates::collect(&tx,did,profile,&history,p.view.as_ref(),p.revision,&p.endpoint)?); }
         let pre = compare(turn, &candidates);
         if state.clock_scope != scope {
             state.waiting.clear();
@@ -343,7 +346,7 @@ pub(crate) fn observe(
         state.waiting = waiting;
         let assessed:Vec<_>=compared.assessments.into_iter().map(|a|{
             let (c,score,b)=match a.result {Ok(c)=>(Some(components(c)),Some(c.score()),None),Err(reason)=>(None,None,Some(blocked(reason)))};
-            json!({"id":a.id,"goal_id":a.goal_id,"method":REVIEW,"eligible_wait":a.eligible_wait,"components":c,"score":score,"blocked":b})}).collect();
+            json!({"id":a.id,"goal_id":a.goal_id,"method":if a.id.starts_with("physics:"){"physics_check"}else{REVIEW},"eligible_wait":a.eligible_wait,"components":c,"score":score,"blocked":b})}).collect();
         state.latest = Some(
             json!({"chosen":compared.chosen,"strongest_alternative":compared.strongest_alternative,"reserved_turn":compared.reserved_turn,"assessments":assessed}),
         );
@@ -352,6 +355,8 @@ pub(crate) fn observe(
     tx.commit().map_err(sql)?;
     snapshot(conn, did)
 }
+#[cfg(test)]
+pub(crate) fn observe(conn:&Connection,did:&str,scope:&str,turn:Turn,profile:&TelosManager,receipts:&[VerifiedReceipt])->Result<J,String>{observe_with_physics(conn,did,scope,turn,profile,receipts,None)}
 pub(crate) fn snapshot(conn: &Connection, did: &str) -> Result<J, String> {
     conn.execute_batch(SCHEMA).map_err(sql)?;
     let tx = conn.unchecked_transaction().map_err(sql)?;
@@ -369,8 +374,8 @@ pub(crate) fn snapshot(conn: &Connection, did: &str) -> Result<J, String> {
     tx.commit().map_err(sql)?;
     Ok(
         json!({"did":did,"comparison_only":true,"ranking_active":false,"tick":state.tick,"observations":state.observations,
-        "completed_slots":state.slots,"counts":state.counts,"methods":{REVIEW:history.estimate(REVIEW).units(),NOTE:history.estimate(NOTE).units()},
-        "confirmed_completions":completions,"latest":state.latest,"grid_candidates_available":false}),
+        "completed_slots":state.slots,"counts":state.counts,"methods":{REVIEW:history.estimate(REVIEW).units(),NOTE:history.estimate(NOTE).units(),"physics_check":history.estimate("physics_check").units()},
+        "confirmed_completions":completions,"latest":state.latest,"grid_candidates_available":state.latest.as_ref().and_then(|v|v["assessments"].as_array()).is_some_and(|rows|rows.iter().any(|a|a["method"]=="physics_check"&&a["blocked"].is_null()))}),
     )
 }
 #[cfg(test)]

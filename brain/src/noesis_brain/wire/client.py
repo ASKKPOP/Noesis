@@ -330,6 +330,26 @@ class GridWireClient:
             )
         return self._independent_client
 
+    async def physics_comparison_read(self, key: str | None = None) -> tuple[int, Any] | None:
+        from noesis_brain.activity_grid_candidates import uuid
+        from noesis_brain.governance.configured_duties import strict_json
+
+        params = {"comparison_cas": "1"}
+        if key is not None:
+            if not uuid(key):
+                return None
+            params["receipt_operation_key"] = key
+        try:
+            client = await self._get_independent_client()
+            response = await client.get(
+                f"{self._base_url}/api/v1/physics/environments",
+                params=params,
+                headers={"Authorization": f"Bearer {self._token_manager.get_valid_token()}"},
+            )
+            return response.status_code, strict_json(response.content)
+        except Exception:
+            return None
+
     async def configured_civic_read(self, kind: str, target: str | None = None) -> Any:
         """Caller-scoped, strict versioned snapshots; no queue or model-supplied route."""
         from noesis_brain.governance.configured_duties import strict_json
