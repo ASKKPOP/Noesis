@@ -142,6 +142,7 @@ impl Brain {
             let curation = self.start_configured_curation(tick);
             let polis = self.start_configured_polis(tick);
             let police = self.start_configured_police(tick);
+            let appeal=self.start_configured_appeal(tick);
             let work = self.start_autonomous_research(tick).or_else(|| self.start_configured_work(tick));
             // A previous turn may still be running. Keep checking the Portal inbox
             // once per tick, but leave any waiting reply for a free turn.
@@ -168,7 +169,7 @@ impl Brain {
             });
             let mut background = self.background.lock().unwrap_or_else(|p| p.into_inner());
             background.retain(|handle| !handle.is_finished());
-            background.extend(work.into_iter().chain(conversation).chain(peer).chain(reveal).chain(inbox).chain(obligations).chain(procurement).chain(bonds).chain(curation).chain(polis).chain(police));
+            background.extend(work.into_iter().chain(conversation).chain(peer).chain(reveal).chain(inbox).chain(obligations).chain(procurement).chain(bonds).chain(curation).chain(polis).chain(police).chain(appeal));
             return;
         }
         let Some(revision) = self.autonomy.started() else { return };

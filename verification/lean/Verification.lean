@@ -349,3 +349,5 @@ import Verification.ConfiguredPolice
 import Verification.DeckDraft
 
 import Verification.AppealReceipt
+
+import Verification.ConfiguredAppealBrain

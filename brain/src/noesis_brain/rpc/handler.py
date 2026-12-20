@@ -321,6 +321,10 @@ class BrainHandler:
         from noesis_brain.governance.configured_deck_draft import DraftJournal
         self._deck_drafts = DraftJournal(Path(governance_db_dir) / "deck-drafts.json" if governance_db_dir is not None else None)
         self._deck_draft_task: asyncio.Task[None] | None = None
+        from noesis_brain.configured_appeal import Journal as AppealJournal
+        self._appeal = AppealJournal(Path(governance_db_dir) / "appeal-authority.json" if governance_db_dir is not None else None)
+        self._appeal_task: asyncio.Task[None] | None = None
+        self._appeal_authorizing = False
         self._civic_payment_task: asyncio.Task[None] | None = None
         self._civic_vote_task: asyncio.Task[None] | None = None
         self._civic_reveal_task: asyncio.Task[None] | None = None
@@ -1506,6 +1510,126 @@ class BrainHandler:
             self._civic_alert(row["action"], "done" if done else "dispatch_recorded")
         except Exception:
             self._civic_alert("Police duty unavailable", "blocked")
+    async def appeal_projection(self, target: str | None = None) -> dict[str, Any] | None:
+        from noesis_brain.configured_appeal import scope
+
+        wire = self._grid_wire_client
+        revision = self._civic_revision
+        if wire is None or not self._civic_current(wire, revision):
+            return None
+        result = await wire.configured_appeal_read("scope", target)
+        if not result or result[0] != 200 or not self._civic_current(wire, revision):
+            return None
+        view = scope(result[1], wire.civic_did)
+        if view is None or (
+            target is not None
+            and (len(view[1]) != 1 or view[1][0]["sanction"]["sanction_id"] != target)
+        ):
+            return None
+        try:
+            prior = self._appeal.load()
+            pending = (
+                {"grant": prior["grant"], "phase": prior["phase"]}
+                if prior
+                and prior["phase"] != "done"
+                and prior["civic"] == wire.civic_did
+                and prior["grid"] == wire._base_url
+                and prior["grant"]["did"] == self.did
+                else None
+            )
+        except (ValueError, OSError):
+            return None
+        return {"did": self.did, "revision": revision, "observation": result[1], "pending": pending}
+
+    async def authorize_appeal(self, grant: dict[str, Any]) -> bool:
+        from noesis_brain.configured_appeal import valid_grant, exact_scope
+
+        wire = self._grid_wire_client
+        if (
+            wire is None
+            or not valid_grant(grant)
+            or grant["did"] != self.did
+            or not self._civic_current(wire, grant["revision"])
+            or self._appeal_authorizing
+            or (self._appeal_task is not None and not self._appeal_task.done())
+        ):
+            return False
+        self._appeal_authorizing = True
+        try:
+            result = await wire.configured_appeal_read("scope", grant["sanction_id"])
+            if (
+                not result
+                or result[0] != 200
+                or exact_scope(result[1], wire.civic_did, grant) is None
+                or not self._civic_current(wire, grant["revision"])
+            ):
+                return False
+            return self._appeal.authorize(grant, wire.civic_did, wire._base_url)
+        except (ValueError, OSError):
+            return False
+        finally:
+            self._appeal_authorizing = False
+
+    async def _configured_appeal(self, wire: Any, revision: int) -> None:
+        from noesis_brain.configured_appeal import exact_scope, exact_receipt
+
+        def current() -> bool:
+            return self._civic_current(wire, revision)
+
+        try:
+            row = self._appeal.load()
+            if not row or row["phase"] == "done":
+                return
+            if (
+                row["civic"] != wire.civic_did
+                or row["grid"] != wire._base_url
+                or row["grant"]["did"] != self.did
+            ):
+                return
+            g = row["grant"]
+            history = await wire.configured_appeal_read("receipt", g["operation_key"])
+            if not current():
+                return
+            if (
+                history
+                and history[0] == 200
+                and exact_receipt(history[1], self.grid_name, wire.civic_did, g, row["floor"])
+            ):
+                self._appeal.done(row)
+                self._civic_alert("appeal_sanction", "done")
+                return
+            if (
+                row["phase"] == "hold"
+                or g["revision"] != revision
+                or history != (404, {"error": "appeal_receipt_not_found"})
+            ):
+                self._civic_alert("appeal_sanction", "blocked")
+                return
+            view = await wire.configured_appeal_read("scope", g["sanction_id"])
+            floor = exact_scope(view[1], wire.civic_did, g) if view and view[0] == 200 else None
+            if floor is None or floor < row["floor"] or not current():
+                self._civic_alert("appeal_sanction", "blocked")
+                return
+            row = {
+                **row,
+                "phase": "sent",
+                "floor": floor if row["phase"] == "ready" else row["floor"],
+            }
+            self._appeal.write(row)
+            response = await wire.configured_appeal_send(g, current)
+            if (
+                response
+                and response[0] == 201
+                and exact_receipt(response[1], self.grid_name, wire.civic_did, g, floor)
+            ):
+                self._appeal.done(row)
+                self._civic_alert("appeal_sanction", "done")
+            else:
+                if response is not None:
+                    self._appeal.write({**row, "phase": "hold"})
+                self._civic_alert("appeal_sanction", "dispatch_recorded")
+        except Exception:
+            self._civic_alert("appeal_sanction", "blocked")
 
     async def _configured_procurement(self, wire: Any, revision: int) -> None:
         from noesis_brain.configured_procurement import (advance, exact_receipt, own_contracts,
@@ -2054,6 +2178,8 @@ class BrainHandler:
             self._polis_task = asyncio.create_task(cycle(self, wire, revision))
         if tick % 10 == 0 and (self._police_task is None or self._police_task.done()):
             self._police_task = asyncio.create_task(self._configured_police(wire, revision))
+        if not self._appeal_authorizing and (self._appeal_task is None or self._appeal_task.done()):
+            self._appeal_task = asyncio.create_task(self._configured_appeal(wire, revision))
         if self._procurement_task is None or self._procurement_task.done():
             self._procurement_task = asyncio.create_task(self._configured_procurement(wire, revision))
         if self._configured_work_task is None or self._configured_work_task.done():

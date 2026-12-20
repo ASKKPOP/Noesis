@@ -227,6 +227,38 @@ class BrainHttpServer:
 
         self._app.router.add_get("/local/autonomy/deck-draft", _deck_draft_route)
         self._app.router.add_post("/local/autonomy/deck-draft", _deck_draft_route)
+        async def _appeal_route(req: web.Request) -> web.Response:
+            verify_brain_secret(req, _s)
+            if req.query.get("did", _h.did) != _h.did:
+                raise web.HTTPForbidden()
+            if req.method == "GET":
+                if set(req.query) - {"did", "sanction_id"} or any(
+                    len(req.query.getall(k)) != 1 for k in req.query
+                ):
+                    raise web.HTTPBadRequest()
+                result = await _h.appeal_projection(req.query.get("sanction_id"))
+                if result is None:
+                    raise web.HTTPConflict()
+                return web.json_response(result, headers={"Cache-Control": "no-store"})
+            from noesis_brain.governance.configured_duties import strict_json
+
+            raw = await req.read()
+            if len(raw) > 24000:
+                raise web.HTTPRequestEntityTooLarge(max_size=24000, actual_size=len(raw))
+            try:
+                data = strict_json(raw)
+            except (ValueError, UnicodeError):
+                raise web.HTTPBadRequest() from None
+            if not await _h.authorize_appeal(data):
+                raise web.HTTPConflict()
+            return web.json_response(
+                {"did": _h.did, "revision": data["revision"], "status": "ready"},
+                headers={"Cache-Control": "no-store"},
+            )
+
+        self._app.router.add_get("/local/autonomy/appeal", _appeal_route)
+        self._app.router.add_post("/local/autonomy/appeal", _appeal_route)
+
         self._app.router.add_get("/local/autonomy/procurement", _procurement_route)
         self._app.router.add_post("/local/autonomy/procurement", _procurement_route)
         async def _work_autonomy_route(req: web.Request) -> web.Response:

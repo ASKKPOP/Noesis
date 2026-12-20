@@ -446,6 +446,62 @@ class GridWireClient:
         except Exception:
             return None
 
+    async def configured_appeal_read(
+        self, kind: str = "scope", target: str | None = None
+    ) -> tuple[int, Any] | None:
+        from noesis_brain.configured_procurement import operation_key
+        from noesis_brain.governance.configured_duties import strict_json
+
+        params = {"appeal_cas": "1"}
+        if kind == "receipt" and target is not None and operation_key(target):
+            params["receipt_operation_key"] = target
+        elif kind == "scope" and target is not None and operation_key(target):
+            params["sanction_id"] = target
+        elif kind != "scope" or target is not None:
+            return None
+        try:
+            client = await self._get_independent_client()
+            token = self._token_manager.get_valid_token()
+            response = await client.get(
+                f"{self._base_url}/api/v1/gov/appeal",
+                params=params,
+                headers={"Authorization": f"Bearer {token}"},
+            )
+            return response.status_code, strict_json(response.content)
+        except Exception:
+            return None
+
+    async def configured_appeal_send(
+        self, grant: dict[str, Any], current: Callable[[], bool]
+    ) -> tuple[int, Any] | None:
+        from noesis_brain.configured_appeal import valid_grant, body
+        from noesis_brain.governance.configured_duties import strict_json
+
+        if not valid_grant(grant):
+            return None
+        try:
+            request = Request.from_relay(("POST", "/api/v1/gov/appeal", [], body(grant)))
+            permit = IndependentPermit.issue("polis", "appeal_sanction", None, request)
+            if permit is None or not current():
+                return None
+            client = await self._get_independent_client()
+            token = self._token_manager.get_valid_token()
+
+            async def send(approved: Request) -> httpx.Response:
+                return await client.post(
+                    f"{self._base_url}{approved.path}",
+                    json=approved.body(),
+                    headers={"Authorization": f"Bearer {token}"},
+                )
+
+            response = await permit.send(request, current, send)
+            try:
+                return response.status_code, strict_json(response.content)
+            except (ValueError, UnicodeError, RecursionError):
+                return response.status_code, None
+        except Exception:
+            return None
+
     async def configured_procurement_read(self, kind: str, target: str | None = None) -> tuple[int, Any] | None:
         """Authenticated versioned procurement projections and immutable receipts."""
         from noesis_brain.configured_procurement import operation_key

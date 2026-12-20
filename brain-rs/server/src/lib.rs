@@ -50,6 +50,7 @@ mod configured_procurement;
 mod configured_work;
 mod configured_polis;
 mod configured_police;
+mod configured_appeal;
 pub mod property;
 pub mod queue;
 pub mod reveal;

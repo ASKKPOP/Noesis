@@ -253,6 +253,21 @@ struct BrainAPI {
         return review
     }
 
+    func appealReview(for snapshot: AutonomySnapshot) async throws -> AppealReview {
+        let data = try await request("/local/autonomy/appeal", timeout: 10)
+        let result = try JSONDecoder().decode(AppealReview.self, from: data)
+        guard result.current(for: snapshot) else { throw BrainAPIError(message: "The own-sanction review changed.") }
+        return result
+    }
+
+    func approveAppeal(_ approval: AppealGrant, from snapshot: AutonomySnapshot) async throws {
+        guard approval.current(for: snapshot) else { throw BrainAPIError(message: "Automation changed. Review the current sanction again.") }
+        let data = try await request("/local/autonomy/appeal", body: JSONEncoder().encode(approval), timeout: 10)
+        struct Acknowledgment: Decodable { let did: String; let revision: Int64; let status: String }
+        let result = try JSONDecoder().decode(Acknowledgment.self, from: data)
+        guard result.did == approval.did, result.revision == approval.revision, result.status == "ready" else { throw BrainAPIError(message: "Appeal approval was not confirmed.") }
+    }
+
     private func readAutonomy(_ path: String, did: String, body: Data? = nil) async throws -> AutonomySnapshot {
         let data = try await request(path, body: body, timeout: 5)
         let snapshot = try JSONDecoder().decode(AutonomySnapshot.self, from: data)

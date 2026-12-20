@@ -131,6 +131,7 @@ struct AutonomySnapshot: Decodable, Equatable {
             case "work_notice": return "Approved Work announcement"
             case "registry_type_b_bond_refund": return "Mature sponsor bond refund"
             case "library_curate": return "Approved Library editorial action"
+            case "appeal_sanction": return "Private sanction appeal"
             default: return "Civic duty"
             }
         }
