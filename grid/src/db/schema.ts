@@ -2624,4 +2624,16 @@ export const MIGRATIONS: Migration[] = [
         up: `ALTER TABLE civic_credit_ledger ADD COLUMN paid_amount_wei BIGINT UNSIGNED NULL AFTER paid_tick`,
         down: `ALTER TABLE civic_credit_ledger DROP COLUMN paid_amount_wei`,
     },
+    {
+        version: 122,
+        name: 'procurement_action_receipts',
+        up: `CREATE TABLE IF NOT EXISTS procurement_action_receipts (
+            grid_name VARCHAR(63) NOT NULL,
+            civic_did VARCHAR(255) NOT NULL,
+            operation_key CHAR(36) NOT NULL,
+            receipt_json TEXT NOT NULL,
+            PRIMARY KEY (grid_name, civic_did, operation_key)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin`,
+        down: 'DROP TABLE IF EXISTS procurement_action_receipts',
+    },
 ];

@@ -360,6 +360,36 @@ class GridWireClient:
         except Exception:
             return None
 
+    async def configured_procurement_read(self, kind: str, target: str | None = None) -> tuple[int, Any] | None:
+        """Authenticated versioned procurement projections and immutable receipts."""
+        from noesis_brain.configured_procurement import operation_key
+        from noesis_brain.governance.configured_duties import strict_json
+        params = {"procurement_cas": "1"}
+        if kind == "notice" and target is not None and operation_key(target):
+            path = f"/api/v1/procurement/notices/{quote(target, safe='')}"
+        elif kind == "contracts" and target is None:
+            path = "/api/v1/procurement/contracts/mine"
+        elif kind == "receipt" and target is not None and operation_key(target):
+            path = "/api/v1/procurement/contracts/mine"
+            params["receipt_operation_key"] = target
+        else:
+            return None
+        try:
+            client = await self._get_independent_client()
+            token = self._token_manager.get_valid_token()
+            response = await client.get(f"{self._base_url}{path}", params=params,
+                                        headers={"Authorization": f"Bearer {token}"})
+            return response.status_code, strict_json(response.content)
+        except Exception:
+            return None
+
+    async def configured_procurement_send(self, grant: dict[str, Any], current: Callable[[], bool]) -> tuple[int, Any] | None:
+        """Project one typed independent owner/derived grant; never use the relay queue."""
+        from noesis_brain.configured_procurement import valid_grant, body
+        if not valid_grant(grant, derived=True):
+            return None
+        return await self.configured_civic_send("procurement_" + grant["action"], grant["target_id"], body(grant), current)
+
     async def configured_civic_send(
         self, operation: str, target: str, body: dict[str, Any],
         current: Callable[[], bool],
@@ -370,6 +400,10 @@ class GridWireClient:
             "dues_pay": ("obligations", "/api/v1/civic/dues/{}/pay"),
             "iou_pay": ("obligations", "/api/v1/civic/ious/{}/pay"),
             "governance_ballot_commit": ("governance", "/api/v1/governance/proposals/{}/ballots/commit"),
+            "procurement_bid": ("procurement", "/api/v1/procurement/notices/{}/bids"),
+            "procurement_take": ("procurement", "/api/v1/procurement/notices/{}/take"),
+            "procurement_design": ("procurement", "/api/v1/procurement/contracts/{}/design"),
+            "procurement_built": ("procurement", "/api/v1/procurement/contracts/{}/built"),
         }
         if operation not in templates:
             return None
@@ -387,7 +421,12 @@ class GridWireClient:
                                          headers={"Authorization": f"Bearer {token}"})
 
             response = await permit.send(request, current, send)
-            return response.status_code, strict_json(response.content)
+            try:
+                return response.status_code, strict_json(response.content)
+            except (ValueError, UnicodeError, RecursionError):
+                # Preserve an actual malformed response as a refusal to retry
+                # automatically; only a transport ambiguity may use the same key.
+                return (response.status_code, None) if workflow == "procurement" else None
         except Exception:
             return None
 

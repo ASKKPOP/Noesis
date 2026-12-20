@@ -96,6 +96,7 @@ jobs:
               --testTimeout 120000 \
               test/api/brain-wire-ingress.property.test.ts \
               test/api/goal-procurement-built.property.test.ts \
+              test/api/procurement-cas.property.test.ts \
               test/api/civic-iou-receipt.property.test.ts \
               test/typeb/type-b-refund.property.test.ts \
               test/typeb/bond-eligibility.property.test.ts
@@ -317,6 +318,7 @@ jobs:
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib stage0_dispatch::tests -- --nocapture
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib ballot_commit::tests -- --nocapture
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib configured_obligations::readiness::p_rustduty_04_pending_changed_debt -- --nocapture
+            PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib configured_procurement:: -- --nocapture
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib reveal::tests -- --nocapture
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib draft_boundary_properties -- --nocapture
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib idle_turn_sequences -- --nocapture
@@ -405,7 +407,7 @@ jobs:
           result = re.search(r'^(HOLD|READY) — (\d+)/68 executor/runtime registrations have complete evidence\.$', log, re.M)
           assert registered and result, "missing exact runtime evidence result"
           present, certified = int(registered[1]), int(result[2])
-          assert 8 <= present <= 68 and certified == present, (present, certified)
+          assert 16 <= present <= 68 and certified == present, (present, certified)
           assert (certified == 68 and result[1] == 'READY' and sys.argv[2] == '0') or (
               certified < 68 and result[1] == 'HOLD' and sys.argv[2] == '1'), result[0]
           print(f"Certified {certified}/68 on the exact checkout")
@@ -438,7 +440,7 @@ jobs:
         run: |
           set -euo pipefail
           for seed in ${{ matrix.seeds }}; do
-            PBT_SEED="$seed" PBT_CASES=10000 uv run --frozen pytest -q test/test_configured_civic_duties.py
+            PBT_SEED="$seed" PBT_CASES=10000 uv run --frozen pytest -q test/test_configured_civic_duties.py test/test_configured_procurement.py
           done
 
   activity-weighting-properties:

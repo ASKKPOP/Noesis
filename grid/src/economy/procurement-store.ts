@@ -37,6 +37,7 @@ import { appendProcurementCancelled } from '../audit/append-procurement-cancelle
 import { appendProcurementDesignSent } from '../audit/append-procurement-design-sent.js';
 import { appendProcurementDesignReturned } from '../audit/append-procurement-design-returned.js';
 import { designBriefFor, type BASE_HALL_BRIEF, type DesignItem } from './hall-design.js';
+import { PROCUREMENT_NOTICE_COLUMNS, procurementNoticeHash, recordProcurementReceipt, type NoticeCas, type DesignCas, type ProcurementReceipt } from './procurement-cas.js';
 
 const sha256Hex = (s: string): string => createHash('sha256').update(s).digest('hex');
 
@@ -165,23 +166,26 @@ export class ProcurementStore {
         }
     }
 
-    async placeBid(p: { gridName: string; bidId: string; noticeId: string; bidderDid: string; priceWei: bigint; artifactSpec: string; currentTick: number }): Promise<void> {
+    async placeBid(p: { gridName: string; bidId: string; noticeId: string; bidderDid: string; priceWei: bigint; artifactSpec: string; currentTick: number; cas?: NoticeCas }): Promise<ProcurementReceipt | void> {
         // A bid of 0 wei is an offer to do the work unpaid, as a civic duty (D-MONEY-10).
         if (p.priceWei < 0n) throw new Error('invalid_amount');
         // P-PROCBID-02: a bounded spec, so one bid cannot fill the table.
         if (p.artifactSpec.length > MAX_ARTIFACT_SPEC_CHARS) throw new Error('invalid_artifact_spec');
         const conn = await this.pool.getConnection();
+        let receipt: ProcurementReceipt | undefined;
         try {
             await conn.beginTransaction();
             const [rows] = await conn.query<RowDataPacket[]>(
-                `SELECT status, deadline_tick, parcel_id FROM procurement_notices WHERE notice_id = ? AND grid_name = ? FOR UPDATE`,
+                `SELECT ${p.cas ? PROCUREMENT_NOTICE_COLUMNS : 'status, deadline_tick, parcel_id'} FROM procurement_notices WHERE notice_id = ? AND grid_name = ? FOR UPDATE`,
                 [p.noticeId, p.gridName],
             );
             const notice = rows[0];
+            if (p.cas) p.currentTick = p.cas.currentTick();
             if (!notice || notice.status !== 'open') {
                 await conn.rollback();
                 throw new Error('notice_not_open');
             }
+            if (p.cas && (notice.notice_id !== p.noticeId || procurementNoticeHash(notice) !== p.cas.noticeHash || p.priceWei > BigInt(notice.budget_wei))) throw new Error('procurement_notice_changed');
             // A build job is taken at its budget (takeAtBudget), never bid on.
             if (notice.parcel_id !== null && notice.parcel_id !== undefined) {
                 await conn.rollback();
@@ -207,6 +211,11 @@ export class ProcurementStore {
                  VALUES (?, ?, ?, ?, ?, ?, 'submitted', ?)`,
                 [p.bidId, p.noticeId, p.gridName, p.bidderDid, p.priceWei.toString(), p.artifactSpec, p.currentTick],
             );
+            if (p.cas) {
+                receipt = { action: 'procurement_bid', operation_key: p.cas.operationKey, target_id: p.noticeId, civic_did: p.bidderDid,
+                    notice_sha256: p.cas.noticeHash, bid_id: p.bidId, price_wei: p.priceWei.toString(), artifact_sha256: sha256Hex(p.artifactSpec) };
+                await recordProcurementReceipt(conn, p.gridName, receipt);
+            }
             await conn.commit();
         } catch (err) {
             try { await conn.rollback(); } catch { /* ignore rollback error */ }
@@ -223,6 +232,7 @@ export class ProcurementStore {
                 tick: p.currentTick,
             });
         }
+        return receipt;
     }
 
     async award(p: { gridName: string; noticeId: string; bidId: string; contractId: string; escrowId: string; currentTick: number }): Promise<void> {
@@ -359,17 +369,20 @@ export class ProcurementStore {
      * when the crew inspects. A Nous once fired from any build job never takes another. One live job (active or built) per Nous. Only notices that name a
      * parcel can be taken; bidding notices keep the Polis award.
      */
-    async takeAtBudget(p: { gridName: string; noticeId: string; takerDid: string; bidId: string; contractId: string; escrowId: string; currentTick: number; nowS: number; isBuildable?: (parcelId: string) => boolean }): Promise<{ awardWei: bigint }> {
+    async takeAtBudget(p: { gridName: string; noticeId: string; takerDid: string; bidId: string; contractId: string; escrowId: string; currentTick: number; nowS: number; isBuildable?: (parcelId: string) => boolean; cas?: NoticeCas }): Promise<{ awardWei: bigint; receipt?: ProcurementReceipt }> {
         const conn = await this.pool.getConnection();
         let award = 0n;
+        let receipt: ProcurementReceipt | undefined;
         try {
             await conn.beginTransaction();
             const [noticeRows] = await conn.query<RowDataPacket[]>(
-                `SELECT status, budget_wei, parcel_id, deadline_tick FROM procurement_notices WHERE notice_id = ? AND grid_name = ? FOR UPDATE`,
+                `SELECT ${p.cas ? PROCUREMENT_NOTICE_COLUMNS : "status, budget_wei, parcel_id, deadline_tick"} FROM procurement_notices WHERE notice_id = ? AND grid_name = ? FOR UPDATE`,
                 [p.noticeId, p.gridName],
             );
             const notice = noticeRows[0];
+            if (p.cas) p.currentTick = p.cas.currentTick();
             if (!notice || notice.status !== 'open') throw new Error('notice_not_open');
+            if (p.cas && (notice.notice_id !== p.noticeId || procurementNoticeHash(notice) !== p.cas.noticeHash)) throw new Error('procurement_notice_changed');
             if (notice.parcel_id === null || notice.parcel_id === undefined) throw new Error('not_a_build_job');
             if (p.currentTick > Number(notice.deadline_tick)) throw new Error('notice_expired');
             // Never escrow the pay for land that can no longer get its hall.
@@ -407,6 +420,11 @@ export class ProcurementStore {
                 [p.contractId, p.noticeId, p.gridName, p.takerDid, award.toString(), p.escrowId, p.nowS, p.currentTick, p.currentTick],
             );
             await conn.query(`UPDATE procurement_notices SET status = 'awarded', updated_at = ? WHERE notice_id = ?`, [p.currentTick, p.noticeId]);
+            if (p.cas) {
+                receipt = { action: 'procurement_take', operation_key: p.cas.operationKey, target_id: p.noticeId, civic_did: p.takerDid,
+                    notice_sha256: p.cas.noticeHash, contract_id: p.contractId, wage_wei: award.toString() };
+                await recordProcurementReceipt(conn, p.gridName, receipt);
+            }
             await conn.commit();
         } catch (err) {
             try { await conn.rollback(); } catch { /* the first error is the one to report */ }
@@ -429,7 +447,7 @@ export class ProcurementStore {
                 console.error('[procurement] take committed; audit append failed', err);
             }
         }
-        return { awardWei: award };
+        return { awardWei: award, ...(receipt ? { receipt } : {}) };
     }
 
     /**
@@ -462,6 +480,53 @@ export class ProcurementStore {
                 console.error('[procurement] design saved; audit append failed', err);
             }
         }
+    }
+
+    /** Versioned design and built transitions use a single checked row and immutable receipt. */
+    async changeDesignVersion(p: { gridName: string; contractId: string; holderDid: string; cas: DesignCas;
+        currentTick: number; nowS: number; design?: { text: string; hash: string; items: number } }): Promise<ProcurementReceipt> {
+        const conn = await this.pool.getConnection();
+        const hash = p.design?.hash ?? p.cas.designHash;
+        if (!hash) throw new Error('no_design');
+        const receipt: ProcurementReceipt = { action: p.design ? 'procurement_design' : 'procurement_built',
+            operation_key: p.cas.operationKey, target_id: p.contractId, civic_did: p.holderDid,
+            design_sha256: hash, returned_count: p.cas.returnedCount };
+        try {
+            await conn.beginTransaction();
+            const [rows] = await conn.query<RowDataPacket[]>(
+                `SELECT c.status, c.design_sha256, c.returned_count, n.parcel_id FROM procurement_contracts c
+                 JOIN procurement_notices n ON n.notice_id = c.notice_id AND n.grid_name = BINARY c.grid_name
+                 WHERE c.contract_id = BINARY ? AND c.grid_name = BINARY ? AND c.winner_did = BINARY ? FOR UPDATE`,
+                [p.contractId, p.gridName, p.holderDid]);
+            const contract = rows[0];
+            if (!contract || contract.status !== 'active' || contract.parcel_id == null ||
+                contract.design_sha256 !== p.cas.designHash || Number(contract.returned_count) !== p.cas.returnedCount) {
+                throw new Error('procurement_design_changed');
+            }
+            if (p.design) {
+                await conn.execute(`UPDATE procurement_contracts SET design_json = ?, design_sha256 = ?, design_at_s = ?, updated_at = ? WHERE contract_id = BINARY ? AND grid_name = BINARY ? AND winner_did = BINARY ?`,
+                    [p.design.text, p.design.hash, p.nowS, p.currentTick, p.contractId, p.gridName, p.holderDid]);
+            } else {
+                await conn.execute(`UPDATE procurement_contracts SET status = 'built', built_at_s = ?, updated_at = ? WHERE contract_id = BINARY ? AND grid_name = BINARY ? AND winner_did = BINARY ?`,
+                    [p.nowS, p.currentTick, p.contractId, p.gridName, p.holderDid]);
+            }
+            await recordProcurementReceipt(conn, p.gridName, receipt);
+            await conn.commit();
+        } catch (err) {
+            try { await conn.rollback(); } catch { /* first error retained */ }
+            throw err;
+        } finally {
+            conn.release();
+        }
+        if (p.design && this.audit) {
+            try {
+                appendProcurementDesignSent(this.audit, { actor_did_hash: sha256Hex(p.holderDid), contract_id: p.contractId,
+                    design_sha256: hash, items: p.design.items, tick: p.currentTick });
+            } catch (err) {
+                console.error('[procurement] design saved; audit append failed', err);
+            }
+        }
+        return receipt;
     }
 
     /**

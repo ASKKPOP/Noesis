@@ -12,12 +12,14 @@ use crate::stage0_dispatch::{IndependentPermit, Workflow};
 
 // P-RUSTDUTY-02: owner-local status, separate from the model's memory stream.
 #[derive(Clone, Copy)]
-pub(crate) enum DutyOperation { Dues, Iou, BallotCommit, BallotReveal }
+pub(crate) enum DutyOperation { Dues, Iou, BallotCommit, BallotReveal, ProcurementBid, ProcurementTake, ProcurementDesign, ProcurementBuilt }
 impl DutyOperation {
-    fn name(self) -> &'static str {
+    pub(crate) fn name(self) -> &'static str {
         match self {
             Self::Dues => "dues_pay", Self::Iou => "iou_pay",
             Self::BallotCommit => "governance_ballot_commit", Self::BallotReveal => "governance_ballot_reveal",
+            Self::ProcurementBid => "procurement_bid", Self::ProcurementTake => "procurement_take",
+            Self::ProcurementDesign => "procurement_design", Self::ProcurementBuilt => "procurement_built",
         }
     }
 }
@@ -47,7 +49,7 @@ pub(crate) struct DutyAlert {
     observed_tick: i64,
 }
 
-fn duty_alert_table(conn: &rusqlite::Connection) -> rusqlite::Result<()> {
+pub(crate) fn duty_alert_table(conn: &rusqlite::Connection) -> rusqlite::Result<()> {
     conn.execute_batch("CREATE TABLE IF NOT EXISTS local_duty_alerts (
         id INTEGER PRIMARY KEY, did TEXT NOT NULL, operation TEXT NOT NULL, subject_digest BLOB NOT NULL,
         state TEXT NOT NULL, deadline_tick TEXT, observed_tick INTEGER NOT NULL,
