@@ -1,6 +1,6 @@
 /** P-POLCONFIG-01/02: current officer, actual source, exact CAS and atomic scoped receipt. */
 import { createHash, randomUUID } from 'node:crypto';
-import type { Pool, PoolConnection, RowDataPacket, ResultSetHeader } from 'mysql2/promise';
+import type { Pool, PoolConnection, RowDataPacket } from 'mysql2/promise';
 import type { AuditChain } from '../audit/chain.js';
 import { appendPoliceInvestigationOpened } from '../audit/append-police-investigation-opened.js';
 import { appendPoliceSanctionExecuted } from '../audit/append-police-sanction-executed.js';
@@ -14,7 +14,7 @@ const sha = /^[0-9a-f]{64}$/;
 const operation = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const digest = (v: unknown) => createHash('sha256').update(JSON.stringify(v)).digest('hex');
 export type PoliceAction = 'police_investigate_complaint' | 'police_investigate_dispute' | 'police_execute_sanction';
-type Kind = 'warning' | 'exile' | 'freeze';
+type Kind = 'warning' | 'exile';
 type Db = Pool | PoolConnection;
 interface Appointment {law: string; appointed: string}
 interface Candidate { action: PoliceAction; target_id: string; officer_law_id: string; source_sha256: string; sanction_type: Kind | null }
@@ -77,7 +77,7 @@ async function source(db: Db, grid: string, appointment: Appointment, action: Po
           ON c.grid_name=q.grid_name AND c.case_id=q.gov_session_id AND c.subject_id=q.charge_id AND c.charge_id=q.charge_id
           WHERE q.grid_name=? AND q.charge_id=? AND q.status='convicted' AND c.kind='trial' AND c.status='decided' AND c.outcome='convicted'${suffix}`, [grid,id]);
         row = rows[0];
-        if (!row || !['warning','freeze','exile'].includes(row.recommended_sanction)) return null;
+        if (!row || !['warning','exile'].includes(row.recommended_sanction)) return null;
         const [existing] = await db.query<RowDataPacket[]>(`SELECT sanction_id FROM police_sanctions WHERE grid_name=? AND charge_id=?${suffix}`, [grid,id]);
         if (existing.length !== 0) return null;
         const cast = Number(row.votes_cast), guilty = Number(row.votes_for);
@@ -94,7 +94,7 @@ export async function policeCandidates(pool: Pool, grid: string, did: string): P
     if (!law) return null;
     const result: Candidate[] = [];
     const specs: [PoliceAction,string][] = [
-        ['police_execute_sanction',"SELECT charge_id id FROM police_charges WHERE grid_name=? AND status='convicted' AND recommended_sanction<>'fine' ORDER BY charge_id LIMIT 100"],
+        ['police_execute_sanction',"SELECT charge_id id FROM police_charges WHERE grid_name=? AND status='convicted' AND recommended_sanction IN ('warning','exile') ORDER BY charge_id LIMIT 100"],
         ['police_investigate_complaint',"SELECT complaint_id id FROM police_complaints WHERE grid_name=? AND status='filed' ORDER BY complaint_id LIMIT 100"],
         ['police_investigate_dispute',"SELECT d.dispute_id id FROM marketplace_disputes d JOIN police_investigations i ON i.grid_name=d.grid_name AND i.source_ref=d.dispute_id AND i.source_type='marketplace_dispute' AND i.status='pending' WHERE d.grid_name=? AND d.dispute_status='pending_police' ORDER BY d.dispute_id LIMIT 100"],
     ];
@@ -125,10 +125,6 @@ export async function executePolice(pool: Pool,audit: AuditChain,grid: string,di
         const result = src.pendingId ?? randomUUID();
         if (action === 'police_execute_sanction') {
             const kind = src.candidate.sanction_type!;
-            if (kind === 'freeze') {
-                const [frozen] = await conn.query<ResultSetHeader>("UPDATE civic_did_registry SET frozen=1,presence_status='presumed_departed',last_seen_tick=? WHERE grid_name=? AND civic_did=?",[tick,grid,accused]);
-                if (!frozen.affectedRows) throw new PoliceCasError('accused_not_registered');
-            }
             await conn.query("UPDATE police_charges SET status='executed',resolved_at_tick=? WHERE grid_name=? AND charge_id=?",[tick,grid,id]);
             await conn.query('INSERT INTO police_sanctions (sanction_id,grid_name,charge_id,accused_civic_did,sanction_type,duration_ticks,community_id,amount_wei,executed_at_tick) VALUES (?,?,?,?,?,NULL,NULL,NULL,?)',[result,grid,id,accused,kind,tick]);
             const registered = await recordSanctionOnRegister(conn,{gridName:grid,accusedDid:accused,sanctionType:kind,tick});

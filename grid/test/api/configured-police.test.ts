@@ -40,9 +40,9 @@ describe('P-POLCONFIG-01/02 configured Police authoritative API',()=>{
             expect(db.complaints.get(COMPLAINT)?.status).toBe('investigating');expect(db.investigations.get(INV)?.status).toBe('open');expect(db.investigations.size).toBe(2);expect(db.sanctions.size).toBe(1);expect((await app.inject(read)).json().count).toBe(0);
         }finally{await app.close();}
     });
-    it('holds no jury conviction, missing fine amount, wrong or removed officer, changed snapshot and duplicate concurrent intake',async()=>{
+    it('holds no jury conviction, missing fine amount or freeze duration, wrong or removed officer, changed snapshot and duplicate concurrent intake',async()=>{
         const {db,app,post,setCaller}=await setup();
-        try{let cs=(await app.inject(read)).json().candidates;const sanction=cs.find((c:any)=>c.action==='police_execute_sanction');db.cases.get(CASE)!.votes_for=1;expect((await post(sanction)).statusCode).toBe(409);db.cases.get(CASE)!.votes_for=2;db.charges.get(CHARGE)!.recommended_sanction='fine';expect((await post(sanction)).statusCode).toBe(409);
+        try{let cs=(await app.inject(read)).json().candidates;const sanction=cs.find((c:any)=>c.action==='police_execute_sanction');db.cases.get(CASE)!.votes_for=1;expect((await post(sanction)).statusCode).toBe(409);db.cases.get(CASE)!.votes_for=2;db.charges.get(CHARGE)!.recommended_sanction='fine';expect((await post(sanction)).statusCode).toBe(409);db.charges.get(CHARGE)!.recommended_sanction='freeze';expect((await post(sanction)).statusCode).toBe(409);expect((await app.inject(read)).json().candidates.every((r:any)=>r.action!=='police_execute_sanction')).toBe(true);
             const complaint=cs.find((c:any)=>c.action==='police_investigate_complaint');db.officers.get(`genesis|${OFFICER}`)!.status='removed';expect((await app.inject(read)).statusCode).toBe(403);expect((await post(complaint)).statusCode).toBe(409);db.officers.get(`genesis|${OFFICER}`)!.status='active';
             db.seedCitizen(OFFICER,{existenceDid:'did:noesis:human:alice'});expect((await app.inject(read)).statusCode).toBe(403);expect((await post(complaint)).statusCode).toBe(409);db.seedCitizen(OFFICER);
             expect((await post(complaint,randomUUID(),{unexpected:'raw'})).statusCode).toBe(400);expect((await post(complaint,randomUUID(),{expected_source_sha256:'b'.repeat(64)})).statusCode).toBe(409);
@@ -50,7 +50,7 @@ describe('P-POLCONFIG-01/02 configured Police authoritative API',()=>{
             setCaller('did:civic:noesis:human:x');expect((await app.inject(read)).statusCode).toBe(403);expect(db.sanctions.size).toBe(0);
         }finally{await app.close();}
     });
-    it.each(['freeze','exile'] as const)('applies exactly the convicted %s effect and own receipt in one transaction',async kind=>{
+    it.each(['exile'] as const)('applies exactly the convicted %s effect and own receipt in one transaction',async kind=>{
         const {db,app,post}=await setup();
         try {
             db.charges.get(CHARGE)!.recommended_sanction=kind;
@@ -59,19 +59,18 @@ describe('P-POLCONFIG-01/02 configured Police authoritative API',()=>{
             expect(c.sanction_type).toBe(kind);
             const response=await post(c);expect(response.statusCode).toBe(201);expect(response.json().receipt.sanction_type).toBe(kind);
             expect(db.sanctions.size).toBe(1);
-            if(kind==='freeze')expect(db.citizens.get(ACCUSED)?.frozen).toBe(true);
-            else expect(db.register.get('did:noesis:nous:bob|genesis')).toBeTruthy();
+            expect(db.register.get('did:noesis:nous:bob|genesis')).toBeTruthy();
         }finally{await app.close();}
     });
-    it('duplicate operation key rolls back unrelated state including material freeze',async()=>{
+    it('duplicate operation key rolls back unrelated state including material exile',async()=>{
         const {db,app,post}=await setup();
         try {
-            db.charges.get(CHARGE)!.recommended_sanction='freeze';
+            db.charges.get(CHARGE)!.recommended_sanction='exile';db.existence.set(ACCUSED,'did:noesis:nous:bob');
             const cs=(await app.inject(read)).json().candidates;
             const key=randomUUID(),complaint=cs.find((r:any)=>r.action==='police_investigate_complaint'),charge=cs.find((r:any)=>r.action==='police_execute_sanction');
             expect((await post(complaint,key)).statusCode).toBe(201);
             expect((await post(charge,key)).statusCode).toBe(409);
-            expect(db.citizens.get(ACCUSED)?.frozen).toBe(false);expect(db.charges.get(CHARGE)?.status).toBe('convicted');expect(db.sanctions.size).toBe(0);
+            expect(db.register.get('did:noesis:nous:bob|genesis')).toBeUndefined();expect(db.charges.get(CHARGE)?.status).toBe('convicted');expect(db.sanctions.size).toBe(0);
             expect((await app.inject(`${read}&receipt_operation_key=${key}`)).json().receipt.action).toBe('police_investigate_complaint');
         }finally{await app.close();}
     });

@@ -32,7 +32,7 @@ def candidate(v: Any) -> bool:
     return (fields(v, "action target_id officer_law_id source_sha256 sanction_type")
             and v["action"] in ACTIONS and uuid_id(v["target_id"]) and uuid_id(v["officer_law_id"])
             and isinstance(v["source_sha256"], str) and re.fullmatch(r"[a-f0-9]{64}", v["source_sha256"]) is not None
-            and (v["sanction_type"] in ("warning", "exile", "freeze") if v["action"] == ACTIONS[0] else v["sanction_type"] is None))
+            and (v["sanction_type"] in ("warning", "exile") if v["action"] == ACTIONS[0] else v["sanction_type"] is None))
 
 
 def snapshot(v: Any, did: str) -> tuple[int, list[Json]] | None:

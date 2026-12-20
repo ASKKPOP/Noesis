@@ -67,7 +67,7 @@ impl Candidate {
             && match self.action {
                 Action::ExecuteSanction => matches!(
                     self.sanction_type.as_deref(),
-                    Some("warning" | "exile" | "freeze")
+                    Some("warning" | "exile")
                 ),
                 _ => self.sanction_type.is_none(),
             }

@@ -34,6 +34,14 @@ async function main(){
         const candidates=await policeCandidates(pool,grid,officer);
         assert.equal(candidates?.length,3);
         assert.equal(await policeCandidates(pool,grid,other),null);
+        const sanction=candidates!.find(c=>c.action==='police_execute_sanction')!;
+        for(const unresolved of ['fine','freeze']){
+            await db.execute('UPDATE police_charges SET recommended_sanction=? WHERE grid_name=? AND charge_id=?',[unresolved,grid,charge]);
+            const visible=await policeCandidates(pool,grid,officer);
+            assert(!visible?.some(c=>c.action==='police_execute_sanction'));
+            await assert.rejects(executePolice(pool,audit,grid,officer,sanction.action,sanction.target_id,{police_cas_version:1,operation_key:randomUUID(),expected_officer_law_id:sanction.officer_law_id,expected_source_sha256:sanction.source_sha256},10),/source_changed/);
+        }
+        await db.execute("UPDATE police_charges SET recommended_sanction='warning' WHERE grid_name=? AND charge_id=?",[grid,charge]);
         for(const c of candidates!){
             const key=randomUUID(),body={police_cas_version:1 as const,operation_key:key,expected_officer_law_id:c.officer_law_id,expected_source_sha256:c.source_sha256};
             await assert.rejects(executePolice(pool,audit,grid,officer,c.action,c.target_id,{...body,expected_source_sha256:'f'.repeat(64)},10));
