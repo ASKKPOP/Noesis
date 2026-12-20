@@ -365,9 +365,9 @@ class GridWireClient:
         from noesis_brain.governance.configured_duties import strict_json
         path = "/api/v1/polis/bills"
         params = {"polis_cas": "1"}
-        if kind == "bill" and operation_key(target):
+        if kind == "bill" and target is not None and operation_key(target):
             path += "/" + quote(target, safe="")
-        elif kind == "receipt" and operation_key(target):
+        elif kind == "receipt" and target is not None and operation_key(target):
             params["receipt_operation_key"] = target
         elif kind != "bills" or target is not None:
             return None
