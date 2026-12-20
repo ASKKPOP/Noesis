@@ -289,7 +289,7 @@ jobs:
   stage0-brain-rs:
     name: Stage 0 Rust properties (seed shard ${{ matrix.shard }} of 2)
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -316,6 +316,8 @@ jobs:
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib stage0_dispatch::tests -- --nocapture
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib ballot_commit::tests -- --nocapture
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib reveal::tests -- --nocapture
+            echo "[P-VOTE-05/P-GOALNONCE-01] seed=$seed cases=$PBT_CASES"
+            PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --test grid_reveal_properties
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib draft_boundary_properties -- --nocapture
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib idle_turn_sequences -- --nocapture
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --test grid_work_parity configured_public_work_privacy_properties -- --nocapture

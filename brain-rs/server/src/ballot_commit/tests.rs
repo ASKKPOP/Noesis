@@ -306,6 +306,13 @@ async fn configured_mind_turn_votes_only_from_scoped_text_and_local_exact_choice
             })
             .unwrap(),
         );
+        std::fs::write(dir.path().join("NOUS.md"), "PRIVATE_HOME_TEST_MARKER").unwrap();
+        let skill = dir.path().join("skills/private-vote-test");
+        std::fs::create_dir_all(&skill).unwrap();
+        std::fs::write(skill.join("SKILL.md"), "---\nname: private-vote-test\ndescription: PRIVATE_SKILL_TEST_MARKER\n---\nPrivate instructions\n").unwrap();
+        assert!(brain.home.set(crate::home::load_home(Some(dir.path()))).is_ok());
+        assert!(brain.with_home("ordinary").contains("PRIVATE_HOME_TEST_MARKER"));
+        assert!(brain.with_home("ordinary").contains("PRIVATE_SKILL_TEST_MARKER"));
         let link = Arc::new(GridLink::new(
             &host,
             Arc::new(TokenManager::test_identity(DID, CIVIC)),
@@ -330,7 +337,10 @@ async fn configured_mind_turn_votes_only_from_scoped_text_and_local_exact_choice
                 let request:J=serde_json::from_slice(&bytes).unwrap();
                 if request["messages"].as_array().unwrap().iter().any(|m|m["content"]==BALLOT_SYSTEM) {
                     calls.vote_prompts+=1;
-                    assert!(!request.to_string().contains("PRIVATE_OWNER_TEST_MARKER"));assert!(request.get("tools").is_none());
+                    assert!(!request.to_string().contains("PRIVATE_OWNER_TEST_MARKER"));
+                    assert!(!request.to_string().contains("PRIVATE_HOME_TEST_MARKER"));
+                    assert!(!request.to_string().contains("PRIVATE_SKILL_TEST_MARKER"));
+                    assert!(request.get("tools").is_none());
                     let content=request["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap();
                     let proposal:J=serde_json::from_str(content).unwrap();
                     assert_eq!(proposal["body_text"],"Exact restricted proposal text");
