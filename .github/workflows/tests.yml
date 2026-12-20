@@ -96,6 +96,7 @@ jobs:
               --testTimeout 120000 \
               test/api/brain-wire-ingress.property.test.ts \
               test/api/goal-procurement-built.property.test.ts \
+              test/api/civic-iou-receipt.property.test.ts \
               test/typeb/type-b-refund.property.test.ts \
               test/typeb/bond-eligibility.property.test.ts
           done
@@ -316,13 +317,149 @@ jobs:
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib stage0_dispatch::tests -- --nocapture
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib ballot_commit::tests -- --nocapture
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib reveal::tests -- --nocapture
-            echo "[P-VOTE-05/P-GOALNONCE-01] seed=$seed cases=$PBT_CASES"
-            PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --test grid_reveal_properties
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib draft_boundary_properties -- --nocapture
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib idle_turn_sequences -- --nocapture
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --test grid_work_parity configured_public_work_privacy_properties -- --nocapture
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --test grid_work_parity joined_grid_work_evidence_and_receipt_properties -- --nocapture
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --test configured_obligations_properties --test procurement_built_properties -- --nocapture
+          done
+
+  stage0-reveal-integration:
+    name: Stage 0 reveal integration (seed shard ${{ matrix.shard }} of 5)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: 1
+            seeds: '20261213 20261214'
+          - shard: 2
+            seeds: '20261215 20261216'
+          - shard: 3
+            seeds: '20261217 20261218'
+          - shard: 4
+            seeds: '20261219 20261220'
+          - shard: 5
+            seeds: '20261221 20261222'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generated Grid reveal sequences
+        working-directory: brain-rs
+        env:
+          CARGO_PROFILE_DEV_OPT_LEVEL: '2'
+          PBT_CASES: '10000'
+        run: |
+          set -euo pipefail
+          for seed in ${{ matrix.seeds }}; do
+            echo "[P-VOTE-05/P-GOALNONCE-01] seed=$seed cases=$PBT_CASES"
+            PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --test grid_reveal_properties
+          done
+
+  stage0-readiness-evidence:
+    name: Stage 0 cross-runtime readiness evidence
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install workspace deps
+        run: npm ci
+      - name: Build protocol for Grid fixtures
+        run: npm run build -w protocol
+      - name: Fetch locked Rust fixture dependencies
+        run: cargo fetch --manifest-path brain-rs/Cargo.toml --locked
+      - name: Install Brain fixture dependencies
+        working-directory: brain
+        run: |
+          pipx install uv
+          uv sync --extra dev --frozen
+      - name: Real fixture subprocess and gate properties (two seeds)
+        working-directory: grid
+        env:
+          NOESIS_REQUIRE_RUNTIME_EVIDENCE_TESTS: '1'
+        run: |
+          set -euo pipefail
+          for seed in 1729 2718; do
+            PBT_SEED="$seed" PBT_RUNS=1000 ../node_modules/.bin/vitest run test/brain-catalog/stage0-readiness-evidence.property.test.ts test/brain-catalog/stage0-readiness.property.test.ts
+          done
+      - name: Certify all registered configured duties on this exact checkout
+        working-directory: grid
+        run: |
+          set -euo pipefail
+          set +e
+          npm exec -- tsx scripts/check-stage0-readiness.ts | tee "$RUNNER_TEMP/stage0-readiness.log"
+          readiness_exit=${PIPESTATUS[0]}
+          set -e
+          python - "$RUNNER_TEMP/stage0-readiness.log" "$readiness_exit" <<'PY'
+          import pathlib, re, sys
+          log = pathlib.Path(sys.argv[1]).read_text()
+          registered = re.search(r'^(\d+)/68 executor/runtime registrations are present\.$', log, re.M)
+          result = re.search(r'^(HOLD|READY) — (\d+)/68 executor/runtime registrations have complete evidence\.$', log, re.M)
+          assert registered and result, "missing exact runtime evidence result"
+          present, certified = int(registered[1]), int(result[2])
+          assert 8 <= present <= 68 and certified == present, (present, certified)
+          assert (certified == 68 and result[1] == 'READY' and sys.argv[2] == '0') or (
+              certified < 68 and result[1] == 'HOLD' and sys.argv[2] == '1'), result[0]
+          print(f"Certified {certified}/68 on the exact checkout")
+          PY
+
+  stage0-python-configured-duties:
+    name: Stage 0 Python configured duties (seed shard ${{ matrix.shard }} of 2)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: 1
+            seeds: '20261213 20261214 20261215 20261216 20261217'
+          - shard: 2
+            seeds: '20261218 20261219 20261220 20261221 20261222'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Brain dependencies
+        working-directory: brain
+        run: |
+          pipx install uv
+          uv sync --extra dev --frozen
+      - name: Configured duties property tests
+        working-directory: brain
+        run: |
+          set -euo pipefail
+          for seed in ${{ matrix.seeds }}; do
+            PBT_SEED="$seed" PBT_CASES=10000 uv run --frozen pytest -q test/test_configured_civic_duties.py
+          done
+
+  activity-weighting-properties:
+    name: Activity weighting kernel (two seeds)
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Brain dependencies
+        working-directory: brain
+        run: |
+          pipx install uv
+          uv sync --extra dev --frozen
+      - name: Run Rust and Python comparison properties
+        run: |
+          set -euo pipefail
+          for seed in 1729 2718; do
+            PBT_SEED="$seed" PBT_CASES=1000 cargo test --manifest-path brain-rs/Cargo.toml --locked --test activity_weighting_properties
+            (cd brain && PBT_SEED="$seed" PBT_CASES=1000 uv run --frozen pytest -q test/test_activity_weighting_properties.py)
           done
 
   viz-rs:

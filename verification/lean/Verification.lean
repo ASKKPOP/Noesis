@@ -315,3 +315,11 @@ import Verification.GoalExecutorReadiness
 import Verification.GoalRevealNonce
 
 import Verification.GoalBondLifetime
+
+import Verification.ActivityWeighting
+import Verification.Stage0RuntimeEvidence
+import Verification.PythonConfiguredDuties
+
+import Verification.IouPaymentReceipt
+import Verification.RustDutyReadiness
+import Verification.RustDutyIouReceipt

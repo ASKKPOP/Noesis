@@ -24,10 +24,11 @@ export const SQL = {
     roleRevokeAll: 'UPDATE civic_parcel_roles SET revoked_tick = ? WHERE parcel_id = ? AND revoked_tick IS NULL',
     roleTrust: 'UPDATE civic_parcel_roles SET trust_score = ? WHERE parcel_id = ? AND holder_civic_did = ?',
     iouUpsert: 'INSERT INTO civic_credit_ledger (iou_id, grid_name, creditor_civic_did, debtor_civic_did, amount_wei, reason_ref, created_tick, settled_tick) '
-        + 'VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE amount_wei = VALUES(amount_wei), settled_tick = VALUES(settled_tick)',
+        + 'VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE amount_wei = CASE WHEN paid_tick IS NULL THEN VALUES(amount_wei) ELSE amount_wei END, settled_tick = CASE WHEN paid_tick IS NULL THEN VALUES(settled_tick) ELSE settled_tick END',
     taskUpsert: 'INSERT INTO civic_cowork_agreements (agreement_id, grid_name, parcel_id, host_civic_did, worker_civic_did, scope_ref, settlement_amount_wei, term_ticks, status, created_tick, completed_tick) '
         + 'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE worker_civic_did = VALUES(worker_civic_did), status = VALUES(status), completed_tick = VALUES(completed_tick)',
-    iouPay: 'UPDATE civic_credit_ledger SET settled_tick = ?, paid_tick = ? WHERE grid_name = ? AND iou_id = ? AND debtor_civic_did = ? AND creditor_civic_did = ? AND amount_wei = ? AND settled_tick IS NULL',
+    iouPay: 'UPDATE civic_credit_ledger SET settled_tick = ?, paid_tick = ?, paid_amount_wei = ? WHERE grid_name = ? AND iou_id = ? AND debtor_civic_did = ? AND creditor_civic_did = ? AND amount_wei = ? AND settled_tick IS NULL AND paid_tick IS NULL AND paid_amount_wei IS NULL',
+    iouReceipt: 'SELECT iou_id, creditor_civic_did, paid_amount_wei, paid_tick FROM civic_credit_ledger WHERE grid_name = ? AND iou_id = ? AND debtor_civic_did = ? AND paid_amount_wei IS NOT NULL AND paid_tick IS NOT NULL',
     iouPaidTick: 'SELECT paid_tick FROM civic_credit_ledger WHERE grid_name = ? AND iou_id = ?',
     taskClaim: "UPDATE civic_cowork_agreements SET worker_civic_did = ?, status = 'claimed' WHERE grid_name = ? AND agreement_id = ? AND status = 'posted'",
     taskComplete: "UPDATE civic_cowork_agreements SET status = 'completed', completed_tick = ? WHERE grid_name = ? AND agreement_id = ? AND status = 'claimed'",
@@ -70,6 +71,11 @@ export function makeCivicDb(): CivicDb {
         if (q === 'SELECT * FROM civic_cowork_agreements WHERE grid_name = ?') {
             return [[...tasks.values()].filter((r) => r.grid_name === params[0]).map((r) => ({ ...r, settlement_amount_wei: String(r.settlement_amount_wei) })), []];
         }
+        if (q === SQL.iouReceipt) {
+            const row = ious.get(k(params[0], params[1]));
+            return [row && row.debtor_civic_did === params[2] && row.paid_amount_wei != null && row.paid_tick != null
+                ? [{ iou_id: row.iou_id, creditor_civic_did: row.creditor_civic_did, paid_amount_wei: row.paid_amount_wei, paid_tick: row.paid_tick }] : [], []];
+        }
         if (q === SQL.iouPaidTick) {
             const row = ious.get(k(params[0], params[1]));
             return [row ? [{ paid_tick: row.paid_tick ?? null }] : [], []];
@@ -106,11 +112,11 @@ export function makeCivicDb(): CivicDb {
             throw new Error(`civic-db: unexpected roles statement: ${q}`);
         }
         if (q === SQL.iouPay) {
-            const [tick, paidTick, grid, id, debtor, creditor, amount] = params;
+            const [tick, paidTick, paidAmount, grid, id, debtor, creditor, amount] = params;
             const row = ious.get(k(grid, id));
             if (!row || row.debtor_civic_did !== debtor || row.creditor_civic_did !== creditor
-                || Number(row.amount_wei) !== Number(amount) || row.settled_tick !== null) return done(0);
-            row.settled_tick = tick; row.paid_tick = paidTick;
+                || Number(row.amount_wei) !== Number(amount) || row.settled_tick !== null || row.paid_tick != null || row.paid_amount_wei != null) return done(0);
+            row.settled_tick = tick; row.paid_tick = paidTick; row.paid_amount_wei = paidAmount;
             return done(1);
         }
         if (/civic_credit_ledger/.test(q)) {
@@ -118,8 +124,8 @@ export function makeCivicDb(): CivicDb {
             const [id, grid, creditor, debtor, amount, reason, created, settled] = params;
             const prior = ious.get(k(grid, id));
             ious.set(k(grid, id), prior
-                ? { ...prior, amount_wei: amount, settled_tick: settled }
-                : { iou_id: id, grid_name: grid, creditor_civic_did: creditor, debtor_civic_did: debtor, amount_wei: amount, reason_ref: reason, created_tick: created, settled_tick: settled, paid_tick: null });
+                ? (prior.paid_tick != null ? prior : { ...prior, amount_wei: amount, settled_tick: settled })
+                : { iou_id: id, grid_name: grid, creditor_civic_did: creditor, debtor_civic_did: debtor, amount_wei: amount, reason_ref: reason, created_tick: created, settled_tick: settled, paid_tick: null, paid_amount_wei: null });
             return done(1);
         }
         if (/civic_cowork_agreements/.test(q)) {

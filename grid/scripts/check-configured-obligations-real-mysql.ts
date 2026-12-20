@@ -175,6 +175,16 @@ async function main(): Promise<void> {
         assert.equal(await balance(B), 41n);
         assert.deepEqual(await debtRow(entry.iou_id), [{ settled_tick: 1, paid_tick: 1 }]);
         assert.equal((await get(A, '/api/v1/civic/ious')).json().i_owe.length, 0);
+        const receiptUri = `/api/v1/civic/ious?obligation_cas=1&receipt_iou_id=${encodeURIComponent(entry.iou_id)}`;
+        const receipt = { obligation_cas_version: 1, civic_did: A, iou_id: entry.iou_id,
+            counterparty_civic_did: B, amount_wei: '41', paid_tick: 1, paid: true };
+        assert.deepEqual((await get(A, receiptUri)).json(), receipt);
+        assert.equal((await get(B, receiptUri)).statusCode, 404);
+        // An out-of-date local ledger mirror cannot replace or reopen a paid row.
+        await parcels.persistIou({ ...entry, amount_wei: 10, settled_tick: null });
+        await assert.rejects(parcels.payIou({ iouId: entry.iou_id, debtorDid: A, creditorDid: B, amountWei: 10n, tick: 2 }), /iou_not_payable/);
+        assert.deepEqual((await get(A, receiptUri)).json(), receipt);
+        assert.equal(await balance(A), 28n);
         console.log(`${TAG} 4/5 stale IOU refused by SQL CAS, concurrent requests pay the creditor once`);
 
         await funds(C, 50n);

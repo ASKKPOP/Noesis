@@ -1126,10 +1126,19 @@ export function registerCivicParcelRoutes(app: FastifyInstance, services: GridSe
     );
 
     // --- GET /api/v1/civic/ious (the caller's own outstanding debts and credits) ---
-    app.get<{ Querystring: { obligation_cas?: string } }>('/api/v1/civic/ious', async (req, reply) => {
+    app.get<{ Querystring: { obligation_cas?: string; receipt_iou_id?: string } }>('/api/v1/civic/ious', async (req, reply) => {
         const guarded = requireCivicWriter(req, reply, services);
         if (!guarded) return reply;
         const me = guarded.buyerDid;
+        if (req.query.receipt_iou_id !== undefined) {
+            const id = req.query.receipt_iou_id;
+            if (req.query.obligation_cas !== '1' || typeof id !== 'string' || !/^iou:\d{1,12}$/.test(id)) {
+                return reply.code(400).send({ error: 'invalid_receipt_request' });
+            }
+            const receipt = await guarded.store.iouPaymentReceipt(id, me);
+            if (!receipt) return reply.code(404).send({ error: 'iou_receipt_not_found' });
+            return reply.code(200).send({ obligation_cas_version: 1, civic_did: me, ...receipt, paid: true });
+        }
         // A debt is bookkeeping between two: each side sees its own, nobody sees another's.
         const row = (e: IouEntry, counterparty: string) => ({
             iou_id: e.iou_id, counterparty_civic_did: counterparty, amount_wei: e.amount_wei, created_tick: e.created_tick,

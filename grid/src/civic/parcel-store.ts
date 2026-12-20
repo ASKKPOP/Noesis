@@ -574,10 +574,10 @@ export class ParcelStore {
             await conn.beginTransaction();
             const [res] = await conn.query<ResultSetHeader>(
                 `UPDATE civic_credit_ledger
-                    SET settled_tick = ?, paid_tick = ?
+                    SET settled_tick = ?, paid_tick = ?, paid_amount_wei = ?
                   WHERE grid_name = ? AND iou_id = ? AND debtor_civic_did = ? AND creditor_civic_did = ?
-                    AND amount_wei = ? AND settled_tick IS NULL`,
-                [p.tick, p.tick, this.gridName, p.iouId, p.debtorDid, p.creditorDid, p.amountWei.toString()],
+                    AND amount_wei = ? AND settled_tick IS NULL AND paid_tick IS NULL AND paid_amount_wei IS NULL`,
+                [p.tick, p.tick, p.amountWei.toString(), this.gridName, p.iouId, p.debtorDid, p.creditorDid, p.amountWei.toString()],
             );
             if (res.affectedRows !== 1) {
                 throw new Error(`iou_not_payable: ${p.iouId} is not an outstanding debt of that amount`);
@@ -607,10 +607,31 @@ export class ParcelStore {
         return tick === null || tick === undefined ? null : Number(tick);
     }
 
+    /** P-IOURECEIPT-01: immutable direct-payment receipt, scoped in SQL to the debtor.
+     * Legacy paid ticks, offsets and procurement settlements have no direct paid amount. */
+    async iouPaymentReceipt(iouId: string, debtorDid: string): Promise<{
+        iou_id: string; counterparty_civic_did: string; amount_wei: string; paid_tick: number;
+    } | null> {
+        const [rows] = await this.pool.query<RowDataPacket[]>(
+            `SELECT iou_id, creditor_civic_did, paid_amount_wei, paid_tick FROM civic_credit_ledger
+              WHERE grid_name = ? AND iou_id = ? AND debtor_civic_did = ?
+                AND paid_amount_wei IS NOT NULL AND paid_tick IS NOT NULL`,
+            [this.gridName, iouId, debtorDid],
+        );
+        const row = rows[0];
+        if (!row || row.iou_id !== iouId || typeof row.creditor_civic_did !== 'string') return null;
+        const amount = row.paid_amount_wei;
+        const tick = Number(row.paid_tick);
+        if ((typeof amount !== 'string' && typeof amount !== 'bigint' && (typeof amount !== 'number' || !Number.isSafeInteger(amount)))
+            || !/^[1-9]\d{0,64}$/.test(String(amount)) || row.paid_tick == null
+            || !Number.isSafeInteger(tick) || tick < 0) return null;
+        return { iou_id: iouId, counterparty_civic_did: row.creditor_civic_did, amount_wei: String(amount), paid_tick: tick };
+    }
+
     /** Persist an IOU settlement DB-first (stamp settled_tick). */
     async persistIouSettle(iouId: string, settledTick: number): Promise<void> {
         await this.pool.query<ResultSetHeader>(
-            `UPDATE civic_credit_ledger SET settled_tick = ? WHERE grid_name = ? AND iou_id = ?`,
+            `UPDATE civic_credit_ledger SET settled_tick = ? WHERE grid_name = ? AND iou_id = ? AND paid_tick IS NULL`,
             [settledTick, this.gridName, iouId],
         );
     }
@@ -710,8 +731,8 @@ const IOU_UPSERT_SQL = `INSERT INTO civic_credit_ledger
                  amount_wei, reason_ref, created_tick, settled_tick)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?)
              ON DUPLICATE KEY UPDATE
-                amount_wei = VALUES(amount_wei),
-                settled_tick = VALUES(settled_tick)`;
+                amount_wei = CASE WHEN paid_tick IS NULL THEN VALUES(amount_wei) ELSE amount_wei END,
+                settled_tick = CASE WHEN paid_tick IS NULL THEN VALUES(settled_tick) ELSE settled_tick END`;
 
 /** Map a civic_credit_ledger DB row into the in-memory IouEntry shape. */
 function rowToIou(row: CreditLedgerRow): IouEntry {

@@ -168,6 +168,25 @@ class BrainHttpServer:
         self._app.router.add_get("/skills/{hash}", _skills_lookup_route)
         self._app.router.add_get("/local-ai/models", _local_ai_models_route)
         self._app.router.add_get("/local-ai/status", _local_ai_status_route)
+        async def _autonomy_route(req: web.Request) -> web.Response:
+            verify_brain_secret(req, _s)
+            if req.query.get("did", _h.did) != _h.did:
+                raise web.HTTPForbidden()
+            if req.method == "GET":
+                return web.json_response(_h.civic_autonomy())
+            from noesis_brain.governance.configured_duties import strict_json, fields
+            try:
+                data = strict_json(await req.read())
+            except (ValueError, UnicodeError):
+                raise web.HTTPBadRequest() from None
+            if not fields(data, "did revision paused"):
+                raise web.HTTPBadRequest() from None
+            if not _h.change_civic_pause(data["did"], data["revision"], data["paused"]):
+                raise web.HTTPConflict()
+            return web.json_response(_h.civic_autonomy())
+
+        self._app.router.add_get("/local/autonomy", _autonomy_route)
+        self._app.router.add_post("/local/autonomy", _autonomy_route)
         self._app.router.add_get("/local/state", _local_state_route)
         self._app.router.add_get("/local/memory/recent", _local_memory_route)
         self._app.router.add_get("/local/wiki/pages", _local_wiki_route)

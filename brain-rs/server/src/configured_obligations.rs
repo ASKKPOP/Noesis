@@ -6,9 +6,150 @@ use crate::brain::Brain;
 use crate::grid::GridLink;
 use crate::grid_tools::{GridCaller, Request};
 use crate::obligations::{
-    select_configured_obligation, AuthenticatedResponse, Candidate, Responses,
+    assess_configured_obligations, AssessmentState, AuthenticatedResponse, Candidate, PendingIouReceipt, Responses,
 };
 use crate::stage0_dispatch::{IndependentPermit, Workflow};
+
+// P-RUSTDUTY-02: owner-local status, separate from the model's memory stream.
+#[derive(Clone, Copy)]
+pub(crate) enum DutyOperation { Dues, Iou, BallotCommit, BallotReveal }
+impl DutyOperation {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Dues => "dues_pay", Self::Iou => "iou_pay",
+            Self::BallotCommit => "governance_ballot_commit", Self::BallotReveal => "governance_ballot_reveal",
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum DutyState { Unavailable, Uncertain, Expired, Recovered, Paused, Unfunded }
+impl DutyState {
+    // P-RUSTDUTY-03: an unsuccessful response cannot record recovery.
+    fn receipt(acknowledged: bool, current: bool) -> Self {
+        if acknowledged { Self::Recovered } else if current { Self::Uncertain } else { Self::Paused }
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::Unavailable => "unavailable", Self::Uncertain => "uncertain", Self::Expired => "expired",
+            Self::Recovered => "recovered", Self::Paused => "paused", Self::Unfunded => "unfunded",
+        }
+    }
+}
+
+#[derive(serde::Serialize)]
+pub(crate) struct DutyAlert {
+    id: i64,
+    operation: String,
+    state: String,
+    deadline_tick: Option<String>,
+    observed_tick: i64,
+}
+
+fn duty_alert_table(conn: &rusqlite::Connection) -> rusqlite::Result<()> {
+    conn.execute_batch("CREATE TABLE IF NOT EXISTS local_duty_alerts (
+        id INTEGER PRIMARY KEY, did TEXT NOT NULL, operation TEXT NOT NULL, subject_digest BLOB NOT NULL,
+        state TEXT NOT NULL, deadline_tick TEXT, observed_tick INTEGER NOT NULL,
+        UNIQUE (did, operation, subject_digest)
+    ); CREATE TABLE IF NOT EXISTS local_pending_iou_receipts (
+        did TEXT NOT NULL, iou_id TEXT NOT NULL, amount TEXT NOT NULL, counterparty TEXT NOT NULL,
+        PRIMARY KEY (did, iou_id)
+    )")
+}
+
+impl Brain {
+    pub(crate) fn duty_alert(&self, operation: DutyOperation, state: DutyState, subject: Option<&str>, deadline: Option<&str>, tick: i64) {
+        use sha2::{Digest, Sha256};
+        let digest = subject.map(|s| Sha256::digest(s.as_bytes()).to_vec()).unwrap_or_default();
+        // An untrusted value cannot be relayed as an owner alert. Deadlines originate in a typed Grid observation.
+        let deadline = deadline.filter(|value| !value.is_empty() && value.len() <= 65 && value.bytes().all(|b| b.is_ascii_digit()));
+        let result = self.with_memory(|conn| {
+            duty_alert_table(conn)?;
+            conn.execute("INSERT INTO local_duty_alerts (did, operation, subject_digest, state, deadline_tick, observed_tick)
+                VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT (did, operation, subject_digest) DO UPDATE SET
+                state=excluded.state, deadline_tick=COALESCE(excluded.deadline_tick, local_duty_alerts.deadline_tick),
+                observed_tick=excluded.observed_tick", rusqlite::params![self.did, operation.name(), digest, state.name(), deadline, tick])
+        });
+        if result.is_err() { eprintln!("[Brain] local civic duty alert storage unavailable"); }
+    }
+
+    pub(crate) fn recover_duty_alert(&self, operation: DutyOperation, subject: Option<&str>, tick: i64) {
+        use sha2::{Digest, Sha256};
+        let digest = subject.map(|s| Sha256::digest(s.as_bytes()).to_vec()).unwrap_or_default();
+        let result = self.with_memory(|conn| {
+            duty_alert_table(conn)?;
+            conn.execute("UPDATE local_duty_alerts SET state='recovered', observed_tick=? WHERE did=? AND operation=? AND subject_digest=? AND state != 'recovered'",
+                rusqlite::params![tick, self.did, operation.name(), digest])
+        });
+        if result.is_err() { eprintln!("[Brain] local civic duty alert storage unavailable"); }
+    }
+
+    // P-RUSTDUTY-04: persist the immutable private receipt binding before dispatch.
+    // A fresh outstanding list is useful for eligibility, but absence alone is not payment evidence.
+    fn persist_iou_binding(&self, binding: &PendingIouReceipt) -> bool {
+        self.with_memory(|conn| {
+            duty_alert_table(conn)?;
+            conn.execute("INSERT INTO local_pending_iou_receipts (did,iou_id,amount,counterparty) VALUES (?1,?2,?3,?4) ON CONFLICT (did,iou_id) DO NOTHING",
+                rusqlite::params![self.did,binding.id,binding.amount,binding.counterparty])?;
+            conn.query_row("SELECT amount,counterparty FROM local_pending_iou_receipts WHERE did=? AND iou_id=?",
+                rusqlite::params![self.did,binding.id], |row| Ok((row.get::<_,String>(0)?,row.get::<_,String>(1)?)))
+                .map(|(amount,counterparty)| amount==binding.amount && counterparty==binding.counterparty)
+        }).unwrap_or(false)
+    }
+
+    fn pending_iou_bindings(&self) -> rusqlite::Result<Vec<PendingIouReceipt>> {
+        self.with_memory(|conn| {
+            duty_alert_table(conn)?;
+            let mut stmt = conn.prepare("SELECT iou_id,amount,counterparty FROM local_pending_iou_receipts WHERE did=?")?;
+            let rows=stmt.query_map([&self.did], |row| Ok(PendingIouReceipt {id:row.get(0)?,amount:row.get(1)?,counterparty:row.get(2)?}))?;
+            rows.collect()
+        })
+    }
+
+    fn finish_iou_binding(&self, binding:&PendingIouReceipt, tick:i64) {
+        use sha2::{Digest,Sha256};
+        let digest=Sha256::digest(binding.id.as_bytes()).to_vec();
+        let result=self.with_memory(|conn| {
+            duty_alert_table(conn)?;
+            let tx=conn.unchecked_transaction()?;
+            tx.execute("INSERT INTO local_duty_alerts (did,operation,subject_digest,state,deadline_tick,observed_tick) VALUES (?1,'iou_pay',?2,'recovered',NULL,?3)
+                ON CONFLICT (did,operation,subject_digest) DO UPDATE SET state='recovered', observed_tick=excluded.observed_tick",rusqlite::params![self.did,digest,tick])?;
+            tx.execute("DELETE FROM local_pending_iou_receipts WHERE did=? AND iou_id=? AND amount=? AND counterparty=?",rusqlite::params![self.did,binding.id,binding.amount,binding.counterparty])?;
+            tx.commit()
+        });
+        if result.is_err(){eprintln!("[Brain] local IOU receipt status unavailable");}
+    }
+
+    // Only a current authenticated Grid tick can expire a known commitment deadline.
+    pub(crate) fn expire_commit_alerts(&self, current_tick: i64, observed_tick: i64) {
+        let result = self.with_memory(|conn| {
+            duty_alert_table(conn)?;
+            let mut stmt = conn.prepare("SELECT id, deadline_tick FROM local_duty_alerts WHERE did=? AND operation='governance_ballot_commit' AND state NOT IN ('recovered','expired') AND deadline_tick IS NOT NULL")?;
+            let rows = stmt.query_map([&self.did], |row| Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?)))?.collect::<rusqlite::Result<Vec<_>>>()?;
+            for (id, deadline) in rows {
+                if deadline.parse::<i64>().is_ok_and(|deadline| current_tick > deadline) {
+                    conn.execute("UPDATE local_duty_alerts SET state='expired', observed_tick=? WHERE id=? AND did=?", rusqlite::params![observed_tick,id,self.did])?;
+                }
+            }
+            Ok::<_, rusqlite::Error>(())
+        });
+        if result.is_err() { eprintln!("[Brain] local civic duty alert storage unavailable"); }
+    }
+
+    pub(crate) fn duty_alerts(&self) -> rusqlite::Result<Vec<DutyAlert>> {
+        self.with_memory(|conn| {
+            duty_alert_table(conn)?;
+            let mut stmt = conn.prepare("SELECT id, operation, state, deadline_tick, observed_tick FROM local_duty_alerts
+                WHERE did=? ORDER BY CASE WHEN state='recovered' THEN 1 ELSE 0 END, observed_tick DESC, id DESC LIMIT 64")?;
+            let rows = stmt.query_map([&self.did], |row| Ok(DutyAlert {
+                id: row.get(0)?, operation: row.get(1)?, state: row.get(2)?,
+                deadline_tick: row.get(3)?, observed_tick: row.get(4)?,
+            }))?;
+            rows.collect()
+        })
+    }
+}
 
 struct Release(Arc<Brain>);
 impl Drop for Release {
@@ -40,7 +181,11 @@ impl Brain {
         self.lock_mind().last_economic_tick = tick;
         let release = Release(self.clone());
         Some(tokio::spawn(async move {
-            release.0.configured_obligations(&link, revision).await;
+            if release.0.configured_obligations(&link, revision, tick).await.is_none() && release.0.autonomy.current(revision) {
+                for operation in [DutyOperation::Dues, DutyOperation::Iou] {
+                    release.0.duty_alert(operation, DutyState::Unavailable, None, None, tick);
+                }
+            }
         }))
     }
 
@@ -53,7 +198,7 @@ impl Brain {
                 .is_some_and(|joined| Arc::ptr_eq(joined, link))
     }
 
-    async fn configured_obligations(&self, link: &Arc<GridLink>, revision: u64) -> Option<()> {
+    async fn configured_obligations(&self, link: &Arc<GridLink>, revision: u64, tick: i64) -> Option<()> {
         let caller = link.restricted_caller()?;
         let identity = caller.tokens.civic_did();
         let read = |path: &str, versioned: bool| {
@@ -77,7 +222,7 @@ impl Brain {
         let dues = read("/api/v1/civic/dues", true).await.ok()?;
         let ious = read("/api/v1/civic/ious", true).await.ok()?;
         let auth = |response: &(i64, String)| u16::try_from(response.0).ok();
-        let payment = select_configured_obligation(
+        let (payment, observations) = assess_configured_obligations(
             identity,
             Responses {
                 account: AuthenticatedResponse {
@@ -102,28 +247,68 @@ impl Brain {
                 },
             },
         )
-        .ok()??;
+        .ok()?;
+        if !self.obligations_current(link, revision) {
+            if let Some(payment) = &payment {
+                let (operation, id) = match payment.candidate() {
+                    Candidate::Due { id, .. } => (DutyOperation::Dues, id),
+                    Candidate::Iou { id, .. } => (DutyOperation::Iou, id),
+                };
+                let deadline = observations.iter().find(|o| o.id == *id).and_then(|o| o.deadline.as_deref());
+                self.duty_alert(operation, DutyState::Paused, Some(id), deadline, tick);
+            }
+            return Some(());
+        }
+        self.recover_duty_alert(DutyOperation::Dues, None, tick);
+        self.recover_duty_alert(DutyOperation::Iou, None, tick);
+        for binding in self.pending_iou_bindings().ok()? {
+            if observations.iter().any(|o| o.iou && o.id == binding.id) { continue; }
+            if !self.obligations_current(link, revision) { return Some(()); }
+            let request=Request{method:"GET".into(),path:"/api/v1/civic/ious".into(),
+                query:vec![("obligation_cas".into(),"1".into()),("receipt_iou_id".into(),binding.id.clone())],body:None};
+            if let Ok((status,text))=caller.call(request).await {
+                if self.obligations_current(link,revision) && binding.reconciled(identity,status,&text) {
+                    self.finish_iou_binding(&binding,tick);
+                }
+            }
+        }
+        for observation in &observations {
+            let operation = if observation.iou { DutyOperation::Iou } else { DutyOperation::Dues };
+            match observation.state {
+                AssessmentState::Expired => self.duty_alert(operation, DutyState::Expired, Some(&observation.id), observation.deadline.as_deref(), tick),
+                AssessmentState::Unfunded => self.duty_alert(operation, DutyState::Unfunded, Some(&observation.id), observation.deadline.as_deref(), tick),
+                AssessmentState::Paid => self.recover_duty_alert(operation, Some(&observation.id), tick),
+                AssessmentState::Pending => {},
+            }
+        }
+        let Some(payment) = payment else { return Some(()); };
         let request = payment.request(identity);
-        let (operation, id) = match payment.candidate() {
-            Candidate::Due { id, .. } => ("dues_pay", id.as_str()),
-            Candidate::Iou { id, .. } => ("iou_pay", id.as_str()),
+        let (operation, duty_operation, id) = match payment.candidate() {
+            Candidate::Due { id, .. } => ("dues_pay", DutyOperation::Dues, id.as_str()),
+            Candidate::Iou { id, .. } => ("iou_pay", DutyOperation::Iou, id.as_str()),
         };
         let permit =
             IndependentPermit::issue(Workflow::Obligations, operation, Some(id), request.clone())?;
         // Exact checked request only. The CAS on the Grid verifies payment preconditions
         // again, and the balance check occurs inside the corresponding DB transaction.
-        if let Ok((status, text)) = permit
-            .send(&caller, request, || {
-                self.obligations_current(link, revision)
-            })
-            .await
-        {
-            if payment.acknowledged(identity, status, &text) {
-                // The Grid's recorded payment is the only success source. No local ledger
-                // is decremented or marked paid, and no retry is queued.
-                eprintln!("[Brain] configured civic obligation payment acknowledged");
+        let deadline = observations.iter().find(|o| o.id == id).and_then(|o| o.deadline.as_deref());
+        let binding=payment.pending_iou_receipt();
+        if let Some(binding)=&binding {
+            if !self.persist_iou_binding(binding) {
+                self.duty_alert(duty_operation,DutyState::Unavailable,Some(id),deadline,tick);
+                return Some(());
             }
+            self.duty_alert(duty_operation,DutyState::Uncertain,Some(id),deadline,tick);
         }
+        let sent = permit.send(&caller, request, || self.obligations_current(link, revision)).await;
+        // An exact acknowledgment permits reporting recovery. A rejected, malformed,
+        // or lost answer does not authorize a blind retry or mark a debt as paid.
+        let acknowledged = matches!(&sent, Ok((status,text)) if payment.acknowledged(identity, *status, text));
+        let state = DutyState::receipt(acknowledged, self.obligations_current(link, revision));
+        if acknowledged {
+            if let Some(binding)=&binding { self.finish_iou_binding(binding,tick); }
+            else { self.duty_alert(duty_operation,state,Some(id),deadline,tick); }
+        } else { self.duty_alert(duty_operation,state,Some(id),deadline,tick); }
         Some(())
     }
 }
@@ -241,3 +426,6 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+mod readiness;

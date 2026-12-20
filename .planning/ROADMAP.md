@@ -6,7 +6,7 @@
 
 ## Goal-directed autonomy
 
-[Revision 9 rollout](implementation/goal-weighting-rollout.md) — Stage 0 prerequisite implementation includes actual route coverage, approved request projection boundaries, configured statutory settlement and source-verified public Work safeguards. Execution restrictions depend on verified independent workflow availability. Later stages remain pending.
+[Revision 9 rollout](implementation/goal-weighting-rollout.md) — Stage 0 prerequisite implementation includes actual route coverage, approved request projection boundaries, configured statutory settlement and source-verified public Work safeguards. Eight configured runtime/action registrations now cover dues, IOUs and independent ballot commit/reveal. The remaining sixty keep activation held. A fixed-point Rust/Python scoring kernel is available for isolated comparison; runtime weighting, durable goals and later stages remain pending.
 
 [Visual design](../docs/reports/nous-goal-autonomy-2026-12-11.html). The Mac settings and Activity view use per-Nous authority. The configured loop persists multi-step local plans and checks ordered Grid visits against live reachability. Owners can declare a public topic, enabling a bounded research job that compares cited source excerpts. A Nous can select an available peer, recover an uncertain invitation, and own a versioned Grid clock Work Card through independent verification. Use packaged-client pilots to calibrate cost and latency and exercise signed-in scenarios.
 

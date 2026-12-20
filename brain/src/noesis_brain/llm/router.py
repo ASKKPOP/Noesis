@@ -39,6 +39,14 @@ class ModelRouter(LLMAdapter):
         """Set the cloud fallback adapter."""
         self._fallback = adapter
 
+    async def generate_private_ballot(self, prompt: str) -> str | None:
+        """No fallback or different model tier may receive restricted civic text."""
+        from noesis_brain.llm.ollama import OllamaAdapter
+        primary = self._adapters.get(ModelTier.PRIMARY)
+        if type(primary) is OllamaAdapter:
+            return await primary.generate_private_ballot(prompt)
+        return None
+
     @overload
     async def generate(
         self,

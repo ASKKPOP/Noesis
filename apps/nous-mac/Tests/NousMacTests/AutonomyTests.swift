@@ -58,6 +58,22 @@ final class AutonomyTests: XCTestCase {
         XCTAssertEqual(AutonomyChange.publicTopic("Protocol standards").path, "/local/autonomy/research-topic")
     }
 
+    func testScopedCivicDutyAlertDecodesDeadlineAndState() throws {
+        let snapshot = try decode("""
+        {"did":"did:noesis:nous:demo","revision":7,"mode":"automatic","paused":false,
+         "configured":true,"status":"ready","duty_alerts":[{"id":1,"operation":"governance_ballot_reveal",
+         "state":"uncertain","deadline_tick":"100","observed_tick":95}]}
+        """)
+        let alert = try XCTUnwrap(snapshot.dutyAlerts?.first)
+        XCTAssertEqual(alert.title, "Saved ballot reveal")
+        XCTAssertEqual(alert.deadlineTick, "100")
+        XCTAssertEqual(alert.observedTick, 95)
+        XCTAssertTrue(alert.detail.contains("receipt unconfirmed"))
+        XCTAssertNil(try decode("""
+        {"did":"did:noesis:nous:demo","revision":7,"mode":"automatic","paused":false,"configured":true,"status":"ready"}
+        """).dutyAlerts)
+    }
+
     private func decode(_ document: String) throws -> AutonomySnapshot {
         try JSONDecoder().decode(AutonomySnapshot.self, from: Data(document.utf8))
     }

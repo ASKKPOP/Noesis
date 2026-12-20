@@ -315,6 +315,7 @@ class GridWireClient:
         self._replay_batch_size = replay_batch_size
         self._replay_lock = asyncio.Lock()  # prevents concurrent replays
         self._client: Optional[httpx.AsyncClient] = None
+        self._independent_client: Optional[httpx.AsyncClient] = None
 
     async def _get_client(self) -> httpx.AsyncClient:
         """Return the shared AsyncClient, constructing it on first use."""
@@ -322,11 +323,82 @@ class GridWireClient:
             self._client = httpx.AsyncClient(timeout=self._timeout)
         return self._client
 
+    async def _get_independent_client(self) -> httpx.AsyncClient:
+        if self._independent_client is None:
+            self._independent_client = httpx.AsyncClient(
+                timeout=self._timeout, trust_env=False, follow_redirects=False,
+            )
+        return self._independent_client
+
+    async def configured_civic_read(self, kind: str, target: str | None = None) -> Any:
+        """Caller-scoped, strict versioned snapshots; no queue or model-supplied route."""
+        from noesis_brain.governance.configured_duties import strict_json
+        paths = {
+            "account": ("/api/v1/civic/account", {}),
+            "credit": ("/api/v1/civic/credit", {}),
+            "dues": ("/api/v1/civic/dues", {"obligation_cas": "1"}),
+            "ious": ("/api/v1/civic/ious", {"obligation_cas": "1"}),
+            "proposals": ("/api/v1/governance/proposals", {"commit_self": "1"}),
+        }
+        if kind == "iou_receipt":
+            if not isinstance(target, str) or re.fullmatch(r"iou:[0-9]{1,12}", target) is None:
+                return None
+            paths[kind] = ("/api/v1/civic/ious", {"obligation_cas": "1", "receipt_iou_id": target})
+        elif target is not None:
+            return None
+        if kind not in paths:
+            return None
+        try:
+            token = self._token_manager.get_valid_token()
+            headers = {"Authorization": f"Bearer {token}"}
+            if kind == "proposals":
+                headers["x-noesis-independent-ballot"] = "1"
+            path, params = paths[kind]
+            client = await self._get_independent_client()
+            response = await client.get(f"{self._base_url}{path}", params=params, headers=headers)
+            return strict_json(response.content) if response.status_code == 200 else None
+        except Exception:
+            return None
+
+    async def configured_civic_send(
+        self, operation: str, target: str, body: dict[str, Any],
+        current: Callable[[], bool],
+    ) -> tuple[int, Any] | None:
+        """One exact reviewed independent request. Refusals and uncertain responses never queue."""
+        from noesis_brain.governance.configured_duties import strict_json
+        templates = {
+            "dues_pay": ("obligations", "/api/v1/civic/dues/{}/pay"),
+            "iou_pay": ("obligations", "/api/v1/civic/ious/{}/pay"),
+            "governance_ballot_commit": ("governance", "/api/v1/governance/proposals/{}/ballots/commit"),
+        }
+        if operation not in templates:
+            return None
+        try:
+            workflow, template = templates[operation]
+            request = Request.from_relay(("POST", template.format(quote(target, safe="")), [], body))
+            permit = IndependentPermit.issue(workflow, operation, target, request)
+            if permit is None or not current():
+                return None
+            client = await self._get_independent_client()
+            token = self._token_manager.get_valid_token()
+
+            async def send(approved: Request) -> httpx.Response:
+                return await client.post(f"{self._base_url}{approved.path}", json=approved.body(),
+                                         headers={"Authorization": f"Bearer {token}"})
+
+            response = await permit.send(request, current, send)
+            return response.status_code, strict_json(response.content)
+        except Exception:
+            return None
+
     async def aclose(self) -> None:
         """Close the underlying HTTP client and release connections."""
         if self._client is not None:
             await self._client.aclose()
             self._client = None
+        if self._independent_client is not None:
+            await self._independent_client.aclose()
+            self._independent_client = None
 
     # ── Live delivery ──────────────────────────────────────────────────────────
 
@@ -457,7 +529,7 @@ class GridWireClient:
         return proposals if isinstance(proposals, list) and proposal_statuses(proposals) is not None else None
 
     async def reveal_ballot(self, state: GovernanceState, reservation: RevealReservation,
-                            current: Callable[[], bool]) -> bool:
+                            current: Callable[[], bool], *, restricted: bool = False) -> bool:
         """Reveal only the exact currently reserved committed ballot (P-GOALBOUND-01/02)."""
         try:
             if not current() or not state.current_reveal(reservation):
@@ -472,7 +544,7 @@ class GridWireClient:
             if permit is None:
                 return False
             token = self._token_manager.get_valid_token()
-            client = await self._get_client()
+            client = await (self._get_independent_client() if restricted else self._get_client())
 
             async def send(approved: Request) -> httpx.Response:
                 return await client.post(f"{self._base_url}{approved.path}", json=approved.body(),

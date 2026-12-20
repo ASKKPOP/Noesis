@@ -232,7 +232,7 @@ pub fn select_obligation(
     responses: Responses<'_>,
     limits: &SpendLimits,
 ) -> Result<Option<Candidate>, InvalidSnapshot> {
-    select(expected_did, responses, Some(limits))
+    select(expected_did, responses, Some(limits), None)
         .map(|result| result.map(|payment| payment.candidate))
 }
 
@@ -248,13 +248,32 @@ pub fn select_configured_obligation(
     expected_did: &str,
     responses: Responses<'_>,
 ) -> Result<Option<Payment>, InvalidSnapshot> {
-    select(expected_did, responses, None)
+    select(expected_did, responses, None, None)
+}
+
+/// Fully authenticated observations for the owner-local duty alert list.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum AssessmentState { Pending, Unfunded, Expired, Paid }
+pub(crate) struct ObligationAssessment {
+    pub(crate) id: String,
+    pub(crate) iou: bool,
+    pub(crate) state: AssessmentState,
+    pub(crate) deadline: Option<String>,
+}
+
+pub(crate) fn assess_configured_obligations(
+    expected_did: &str, responses: Responses<'_>,
+) -> Result<(Option<Payment>, Vec<ObligationAssessment>), InvalidSnapshot> {
+    let mut observations = Vec::new();
+    let selected = select(expected_did, responses, None, Some(&mut observations))?;
+    Ok((selected, observations))
 }
 
 fn select(
     expected_did: &str,
     responses: Responses<'_>,
     limits: Option<&SpendLimits>,
+    observations: Option<&mut Vec<ObligationAssessment>>,
 ) -> Result<Option<Payment>, InvalidSnapshot> {
     if !civic_did(expected_did) {
         return Err(InvalidSnapshot::Identity);
@@ -329,6 +348,22 @@ fn select(
         }
     }
 
+    if let Some(observations) = observations {
+        let lifetime = lifetime.as_ref().ok_or(InvalidSnapshot::InvalidResponse)?;
+        for due in &dues.dues {
+            let state = if due.status == DueStatus::Paid { AssessmentState::Paid }
+                else if due.status == DueStatus::Delinquent || lifetime > &due.due_tick { AssessmentState::Expired }
+                else if due.amount_wei > account.balance_wei && due.amount_credit > credit.credit_balance { AssessmentState::Unfunded }
+                else { AssessmentState::Pending };
+            observations.push(ObligationAssessment { id: due.due_id.clone(), iou: false, state, deadline: Some(due.due_tick.decimal()) });
+        }
+        for iou in &ious.i_owe {
+            let state = if iou.amount_wei > account.balance_wei || dues.standing == Standing::Denied { AssessmentState::Unfunded }
+                else { AssessmentState::Pending };
+            observations.push(ObligationAssessment { id: iou.iou_id.clone(), iou: true, state, deadline: None });
+        }
+    }
+
     dues.dues
         .sort_by(|a, b| (&a.due_tick, &a.due_id).cmp(&(&b.due_tick, &b.due_id)));
     for due in dues.dues.into_iter().filter(|due| {
@@ -388,7 +423,36 @@ fn select(
         }))
 }
 
+/// Exact private binding for recovery of an uncertain IOU payment. No raw binding
+/// is included in the owner alert projection or a model prompt.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct PendingIouReceipt {
+    pub(crate) id: String,
+    pub(crate) amount: String,
+    pub(crate) counterparty: String,
+}
+impl PendingIouReceipt {
+    pub(crate) fn reconciled(&self, identity: &str, status: i64, body: &str) -> bool {
+        if status != 200 { return false; }
+        #[derive(Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Receipt { obligation_cas_version:u8, civic_did:String, iou_id:String,
+            counterparty_civic_did:String, amount_wei:String, paid_tick:u64, paid:bool }
+        if !body.trim_start().starts_with('{') { return false; }
+        serde_json::from_str::<Receipt>(body).ok().is_some_and(|receipt| {
+            receipt.obligation_cas_version == 1 && receipt.paid && receipt.paid_tick <= MAX_SAFE_INTEGER
+                && receipt.civic_did == identity && receipt.iou_id == self.id
+                && receipt.counterparty_civic_did == self.counterparty && receipt.amount_wei == self.amount
+        })
+    }
+}
+
 impl Payment {
+    pub(crate) fn pending_iou_receipt(&self) -> Option<PendingIouReceipt> {
+        let Candidate::Iou { id, amount } = &self.candidate else { return None; };
+        Some(PendingIouReceipt { id: id.clone(), amount: amount.decimal(), counterparty: self.counterparty.clone()? })
+    }
+
     pub fn candidate(&self) -> &Candidate {
         &self.candidate
     }

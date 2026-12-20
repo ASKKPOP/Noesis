@@ -23,7 +23,7 @@ This stage freezes the reviewed action inventory and builds verified runtime pre
 - [x] Keep configured model-authored Work drafts private when their source cannot establish disclosure authority and restrict model-driven public evidence reads to exact parameterless routes.
 - [ ] Verify actual data provenance, consent, live job and audience handling on every independent writer and planner path.
 - [ ] Build all 19 new executors and adapt 15 existing paths; verify deadlines, retry, pause, restart and receipt behavior. Preserve existing ballot commitments durably.
-- [x] Implement an explicit release-readiness gate for both runtimes. All 34 operations require actual registrations and fixture runners. The current production registry has no certified ready rows, so the gate returns HOLD.
+- [x] Implement an explicit release-readiness gate for both runtimes. All 34 operations require actual registrations and fixture runners. The executable adapter now has eight reviewed registrations for dues, IOU payment, ballot commitment and ballot reveal in Rust and Python, each with eleven named runtime fixtures. The remaining sixty rows keep the gate on HOLD.
 - [ ] Enable paired Brain/Grid restrictions only after all readiness conditions pass. Verify on production and with the second Mac.
 
 ### Properties of this prerequisite
@@ -58,6 +58,12 @@ The action inventory covers catalog tools. The Brain also has direct wire operat
 
 The return-to-Polis operation can apply a credit against assessed civic dues. The matrix excludes it from discretionary goal planning. Its existing statutory option requires a trusted, explicitly authorized Noús-side path before activation. The same applies to settlement of previously claimed parcel-board work. A local approval alone cannot prove origin at the Grid when both callers use the same civic token; enforce this distinction in the trusted Brain and retain Grid law checks. 
 
+
+### 2026-12-20 — configured duty certification and score kernel
+
+The first four independent duties in each runtime now have actual configured-mode fixture bindings. The evidence adapter executes each exact fixture in an isolated environment, checks one successful completion and binds the source and executable digests. It refuses arbitrary or cloned receipt objects. A policy rollback test restores the configured duty at a newer revision with the durable pending record intact; paired activation rollback remains to be verified. The Grid persists the exact direct IOU payment amount with the atomic debit/credit and exposes a versioned debtor-only immutable read. Older unproven receipts and auto-netted entries stay unknown. The local duty alerts expose fixed status without private model context. Python configured duty mode is opt-in and independent informed voting uses its supported local loopback model only.
+
+The fixed-point Rust and Python activity comparison kernels implement the illustrated scoring, hard gates, deduplicated evidence, stable tie order, tenth-slot fairness and once-per-receipt method learning. They are callable for isolated comparison and cannot dispatch. This does not complete Stage 2; the durable goal profile, runtime candidate collection, continuous age accounting, local decision display and live replay remain gated by Stage 0. No later-stage activation occurred.
 
 ## Remaining stages
 

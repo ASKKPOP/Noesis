@@ -37,6 +37,39 @@ class OllamaAdapter(LLMAdapter):
             timeout=httpx.Timeout(self._timeout),
         )
 
+    async def generate_private_ballot(self, prompt: str) -> str | None:
+        """Send eligible civic text only to an explicitly loopback model, once."""
+        from urllib.parse import urlsplit
+        from noesis_brain.governance.configured_duties import BALLOT_SYSTEM
+        url = urlsplit(self._base_url)
+        if (url.scheme != "http" or url.hostname not in ("localhost", "127.0.0.1", "::1")
+                or url.username is not None or url.password is not None
+                or url.path not in ("", "/") or url.query or url.fragment):
+            return None
+        try:
+            host = "[::1]" if url.hostname == "::1" else "127.0.0.1"
+            port = url.port or 80
+            async with httpx.AsyncClient(
+                base_url=f"http://{host}:{port}", timeout=self._timeout,
+                trust_env=False, follow_redirects=False,
+            ) as client:
+                response = await client.post("/api/chat", json={
+                    "model": self._model,
+                    "messages": [{"role": "system", "content": BALLOT_SYSTEM},
+                                 {"role": "user", "content": prompt}],
+                    "stream": False, "think": False, "format": "json",
+                    "options": {"temperature": 0.2, "num_predict": 64},
+                })
+                if response.status_code != 200:
+                    return None
+                message = response.json().get("message", {})
+                if not isinstance(message, dict) or message.get("tool_calls"):
+                    return None
+                content = message.get("content")
+                return content if isinstance(content, str) else None
+        except (httpx.HTTPError, OSError, ValueError, AttributeError):
+            return None
+
     @property
     def provider_name(self) -> str:
         return "ollama"
