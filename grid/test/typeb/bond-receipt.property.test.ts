@@ -15,6 +15,10 @@ it('P-BONDRECEIPT-01 and P-BONDRECEIPT-02: exact own approved direct refund is a
     await fc.assert(fc.asyncProperty(fc.record({amount:fc.integer({min:1,max:50000}),funded:fc.boolean(),met:fc.boolean(),mature:fc.boolean(),
         mismatch:fc.boolean(),other:fc.boolean(),slash:fc.boolean(),historic:fc.boolean()}),async s=>{
         const db=makeTypeBRegistryPool();const audit=new AuditChain();const app=Fastify({logger:false});
+        const roleKey=`${G}::${SPONSOR}`,existence='did:noesis:nous:sponsor',role={existence_did:existence,status:'active',frozen:0};
+        db.sponsorRoles.set(roleKey,role);
+        db.sponsorRoles.set(`${G}::${OTHER}`,{existence_did:'did:noesis:nous:other',status:'active',frozen:0});
+
         const issued=10;const now=issued+REFUND_ELIGIBLE_TICKS-(s.mature?0:1);
         db.seedRow({grid_name:G,request_id:ID,ceremony:'beta',status:'issued',type_b_did:TYPEB,sponsor_did:SPONSOR,purpose:'private purpose',bond_amount:s.historic?0:s.amount,filed_tick:0,eligible_tick:0,issued_lifetime_tick:issued});
         db.seedTreasury(s.funded?s.amount:0);db.seedAccount(SPONSOR,1);
@@ -30,6 +34,29 @@ it('P-BONDRECEIPT-01 and P-BONDRECEIPT-02: exact own approved direct refund is a
             if(s.slash&&!s.historic) await new TypeBRegistryStore(db.pool,audit).slashBond({gridName:G,requestId:ID,tick:now});
             const payload={bond_cas_version:1,expected_amount_wei:String(s.amount+(s.mismatch?1:0)),expected_type_b_did:TYPEB};
             const path=`/api/v1/registry/type-b/${ID}/bond-refund`;
+            // P-BONDRECEIPT-03: a normal member read may be stale by the time
+            // the refund enters its transaction; no payout or evidence may commit.
+            const variants=[{...role,frozen:1},{...role,status:'revoked'},{...role,existence_did:'did:noesis:human:sponsor'},
+                {...role,existence_did:'did:noesis:robot:unknown'},null];
+            const which=s.amount%6;
+            const before=db.snapshot(),balance=db.balanceOf(SPONSOR),treasury=db.treasuryOf();
+            if(which===5){
+                db.sponsorExiles.add(`${G.toUpperCase()}::${existence}`);
+                expect((await request('GET',mine,SPONSOR)).statusCode).toBe(403);
+                db.sponsorExiles.clear();
+                db.lockedSponsorExiles.add(`${G.toUpperCase()}::${existence}`);
+            }else{
+                const invalid=variants[which];
+                if(invalid)db.sponsorRoles.set(roleKey,invalid);else db.sponsorRoles.delete(roleKey);
+                expect((await request('GET',mine,SPONSOR)).statusCode).toBe(403);
+                db.sponsorRoles.set(roleKey,role);
+                db.lockedSponsorRoles.set(roleKey,invalid);
+            }
+            expect((await request('POST',path,SPONSOR,payload)).statusCode).toBe(403);
+            expect(db.snapshot()).toBe(before);expect(db.balanceOf(SPONSOR)).toBe(balance);expect(db.treasuryOf()).toBe(treasury);
+            db.lockedSponsorRoles.clear();db.lockedSponsorExiles.clear();
+            expect((await request('GET',receipt,SPONSOR)).statusCode).toBe(404);
+
             const responses=await Promise.all([request('POST',path,s.other?OTHER:SPONSOR,payload),request('POST',path,s.other?OTHER:SPONSOR,payload)]);
             const allowed=s.funded&&s.met&&s.mature&&!s.mismatch&&!s.other&&!s.slash&&!s.historic;
             expect(responses.filter(r=>r.statusCode===201).length).toBe(allowed?1:0);
@@ -40,4 +67,4 @@ it('P-BONDRECEIPT-01 and P-BONDRECEIPT-02: exact own approved direct refund is a
             if(allowed){const expected={bond_receipt_version:1,request_id:ID,sponsor_civic_did:SPONSOR,type_b_did:TYPEB,amount_wei:String(s.amount),refund_lifetime_tick:now,status:'bond_refunded'};expect(own.json()).toEqual(expected);expect(responses.find(r=>r.statusCode===201)!.json()).toEqual(expected);}else expect(own.statusCode).toBe(404);
         }finally{await app.close();}
     }),{seed,numRuns});
-});
+}, 60000);

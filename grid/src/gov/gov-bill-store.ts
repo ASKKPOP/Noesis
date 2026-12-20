@@ -12,6 +12,7 @@
  *
  * No Date.now / Math.random — every tick comes from the caller (request boundary).
  */
+import { beginConfiguredStandingTransaction, hasCurrentGridExile } from '../portal-identity/configured-standing.js';
 import type { Pool, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import type { SessionOutcome } from './types.js';
 import { GOVERNANCE_DID_RE } from '../util/id-patterns.js';
@@ -428,12 +429,13 @@ export class MySqlGovBillStore implements GovBillStore {
         return withGovPoolLock(this.pool, async () => {
             const conn = await this.pool.getConnection();
             try {
-                await conn.beginTransaction();
+                await beginConfiguredStandingTransaction(conn);
                 const [members]=await conn.query<RowDataPacket[]>(
                     `SELECT existence_did,status,frozen FROM civic_did_registry WHERE grid_name=BINARY ? AND civic_did=BINARY ? FOR UPDATE`,
                     [this.gridName,input.civic_did]);
                 const member=members[0];
-                if(!member||member.status!=='active'||Number(member.frozen)!==0||!GOVERNANCE_DID_RE.test(String(member.existence_did))){
+                if(!member||member.status!=='active'||Number(member.frozen)!==0||!GOVERNANCE_DID_RE.test(String(member.existence_did)) ||
+                    await hasCurrentGridExile(conn,this.gridName,member.existence_did,true)){
                     throw new Error('polis_role_changed');
                 }
                 const [rows] = await conn.query<(BillRow & RowDataPacket)[]>(

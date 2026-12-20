@@ -18,6 +18,7 @@
  * Usage (CI: .github/workflows/real-mysql-migrations.yml):
  *   cd grid && npx tsx scripts/check-crew-built-real-mysql.ts
  */
+import { duringPendingExile } from './check-configured-exile-fixture.js';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import Fastify from 'fastify';
@@ -194,6 +195,9 @@ async function checkProcurementReceipts(pool: Pool): Promise<void> {
             await denied;
         } finally { freeze.release(); }
         await pool.execute('UPDATE civic_did_registry SET frozen=0 WHERE grid_name=? AND civic_did=?',[gridName,winner]);
+        await duringPendingExile(pool,gridName,'did:noesis:nous:winner',async()=>{
+            await assert.rejects(invoke(),/procurement_role_changed/);
+        });
         assert.equal((await request('GET',`${mine}&receipt_operation_key=${key}`,winner)).statusCode,404);
     };
     try {

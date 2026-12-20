@@ -1,4 +1,5 @@
 /** Prospective, term-bound curation. Legacy curator rows cannot establish lifetime authority. */
+import { beginConfiguredStandingTransaction, hasCurrentGridExile } from '../portal-identity/configured-standing.js';
 import { createHash } from 'node:crypto';
 import type { Pool, PoolConnection, RowDataPacket } from 'mysql2/promise';
 import type { AuditChain } from '../audit/chain.js';
@@ -42,7 +43,8 @@ export function curationGrant(raw: unknown): CurationGrant|null {
 export async function curationTerm(db:DB,grid:string,me:string,now:number,locked=false):Promise<CurationTerm|null>{
     const [members]=await db.query<RowDataPacket[]>(`SELECT existence_did,status,frozen FROM civic_did_registry WHERE grid_name=BINARY ? AND civic_did=BINARY ?${locked?' FOR UPDATE':''}`,[grid,me]);
     const member=members[0];
-    if(!member||member.status!=='active'||Number(member.frozen)!==0||!NOUS_EXISTENCE_DID_RE.test(String(member.existence_did)))return null;
+    if(!member||member.status!=='active'||Number(member.frozen)!==0||!NOUS_EXISTENCE_DID_RE.test(String(member.existence_did))||
+        await hasCurrentGridExile(db,grid,member.existence_did,locked))return null;
     const [rows]=await db.query<RowDataPacket[]>(`SELECT term_key,term_start_lifetime_tick,term_end_lifetime_tick,status FROM library_curators WHERE grid_name=BINARY ? AND curator_civic_did=BINARY ?${locked?' FOR UPDATE':''}`,[grid,me]);
     const r=rows[0];
     if(!r||r.status!=='active'||typeof r.term_key!=='string'||!uuid.test(r.term_key)||r.term_start_lifetime_tick==null||r.term_end_lifetime_tick==null)return null;
@@ -70,7 +72,7 @@ export async function applyCuration(pool:Pool,audit:AuditChain,grid:string,me:st
     const conn=await pool.getConnection();
     let receipt:CurationReceipt;
     try{
-        await conn.beginTransaction();
+        await beginConfiguredStandingTransaction(conn);
         const now=clock();
         const term=await curationTerm(conn,grid,me,now,true);
         if(!term||term.term_key!==g.term_key)throw new Error('curation_term_changed');

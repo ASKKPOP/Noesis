@@ -79,23 +79,28 @@ describe('P-POLISCOS-01/02/03 versioned sponsored bill',()=>{
 });
 
 
-// P-POLISCOS-03: the transaction rechecks role after the earlier route projection, closing a freeze race.
+// P-CASSTANDING-01 / P-POLISCOS-03: the transaction rechecks role after the earlier route projection, closing a freeze race.
 it('rejects a caller whose role becomes invalid before the transactional dispatch',async()=>{
     const {app,store,id}=await fixture();
     const bill=(await store.getBill(id))!;
     const seed=Number(process.env.PBT_SEED??1729),numRuns=Number(process.env.PBT_RUNS??1000);
     try{
-        await fc.assert(fc.asyncProperty(fc.boolean(),fc.boolean(),fc.boolean(),async(frozen,revoked,human)=>{
-            let rolledBack=false,committed=false,insertions=0;
+        await fc.assert(fc.asyncProperty(fc.boolean(),fc.boolean(),fc.boolean(),fc.boolean(),async(frozen,revoked,human,exiled)=>{
+            let rolledBack=false,committed=false,insertions=0,isolated=false;
             const conn={
-                async beginTransaction(){},
+                async beginTransaction(){expect(isolated).toBe(true);},
                 async rollback(){rolledBack=true;},
                 async commit(){committed=true;},
                 release(){},
                 async query(sql:string){
+                    if(sql==='SET TRANSACTION ISOLATION LEVEL REPEATABLE READ'){isolated=true;return [[],{}];}
                     if(sql.includes('FROM civic_did_registry')){
                         expect(sql).toContain('FOR UPDATE');
                         return [[{existence_did:human?'did:noesis:human:bob':'did:noesis:nous:bob',status:revoked?'revoked':'active',frozen:frozen?1:0}],{}];
+                    }
+                    if(sql.includes('portal_sanction_register')){
+                        expect(sql).toContain('FOR UPDATE');
+                        return [[{grid_name:exiled?'GENESIS':'another-grid',kind:'exile'}],{}];
                     }
                     if(sql.includes('SELECT bill_id'))return [[bill],{}];
                     if(sql.includes('INSERT INTO'))insertions++;
@@ -105,12 +110,12 @@ it('rejects a caller whose role becomes invalid before the transactional dispatc
             const pool={getConnection:async()=>conn} as unknown as Pool;
             const realStore=new MySqlGovBillStore(pool,'genesis');
             const input={bill_id:id,civic_did:BOB,operation_key:randomUUID(),expected_bill_sha256:cosponsorHash(bill),tick:5,threshold:2};
-            const eligible=!frozen&&!revoked&&!human;
+            const eligible=!frozen&&!revoked&&!human&&!exiled;
             if(eligible)expect((await realStore.exactCosponsor(input)).civic_did).toBe(BOB);
             else await expect(realStore.exactCosponsor(input)).rejects.toThrow('polis_role_changed');
             expect(committed).toBe(eligible);
             expect(rolledBack).toBe(!eligible);
             expect(insertions).toBe(eligible?2:0);
-        }),{seed,numRuns,examples:[[false,true,false]]});
+        }),{seed,numRuns,examples:[[false,true,false,false],[false,false,false,true]]});
     }finally{await app.close();}
 });

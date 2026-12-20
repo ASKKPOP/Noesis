@@ -1,4 +1,5 @@
 /** Independent cosponsor role, bill CAS and immutable receipt against real MySQL. */
+import { duringPendingExile } from './check-configured-exile-fixture.js';
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { DatabaseConnection } from '../src/db/connection.js';
@@ -31,6 +32,12 @@ async function main() {
         assert.equal(await store.ownCosponsorReceipt(author,key),null);
         await assert.rejects(store.exactCosponsor({...request,bill_id:second.bill_id,expected_bill_sha256:cosponsorHash(second)}),/polis_operation_conflict/);
         assert.equal((await store.getBill(second.bill_id))!.cosponsor_count,0);
+        const exileKey=randomUUID();
+        await duringPendingExile(db.getPool(),grid,'did:noesis:nous:supporter',async()=>{
+            await assert.rejects(store.exactCosponsor({...request,bill_id:second.bill_id,operation_key:exileKey,expected_bill_sha256:cosponsorHash(second)}),/polis_role_changed/);
+            assert.equal(await store.ownCosponsorReceipt(supporter,exileKey),null);
+            assert.equal((await store.getBill(second.bill_id))!.cosponsor_count,0);
+        });
         await db.execute('UPDATE civic_did_registry SET frozen=1 WHERE grid_name=? AND civic_did=?',[grid,supporter]);
         await assert.rejects(store.exactCosponsor({...request,bill_id:second.bill_id,operation_key:randomUUID(),expected_bill_sha256:cosponsorHash(second)}),/polis_role_changed/);
         assert.equal((await store.getBill(second.bill_id))!.cosponsor_count,0);

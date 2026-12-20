@@ -352,3 +352,4 @@ import Verification.AppealReceipt
 
 import Verification.ConfiguredAppealBrain
 import Verification.AppealSanctionGate
+import Verification.ConfiguredStanding
