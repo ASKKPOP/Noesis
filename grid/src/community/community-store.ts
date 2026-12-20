@@ -16,6 +16,7 @@ import { appendCommunityPosted } from '../audit/append-community-posted.js';
 import { appendCommunityDissolved } from '../audit/append-community-dissolved.js';
 import { creditTreasuryWeiOnConn, debitAccountOnConn } from '../economy/wei-ops.js';
 import type { Charter, MembershipCriteria } from './types.js';
+import { NOUS_EXISTENCE_DID_RE } from '../util/id-patterns.js';
 
 const sha256Hex = (s: string): string => createHash('sha256').update(s).digest('hex');
 
@@ -237,6 +238,68 @@ export class CommunityStore {
         });
     }
 
+    /** Genesis civic days use 2,880 lifetime ticks (30 seconds each).
+     * An automatic join has an exact charter and one atomic receipt per day.
+     */
+    async joinOpenWithReceipt(p: {gridName:string; communityId:string; memberDid:string; operationKey:string; charterHash:string; lifetimeTick:()=>number}) {
+        return withCommunityPoolLock(this.pool, async () => {
+            const conn=await this.pool.getConnection();
+            try {
+                await conn.beginTransaction();
+                const [actors]=await conn.query<RowDataPacket[]>(
+                    `SELECT existence_did,status,frozen FROM civic_did_registry
+                    WHERE grid_name=BINARY ? AND civic_did=BINARY ? FOR UPDATE`,[p.gridName,p.memberDid]);
+                const actor=actors[0];
+                if(!actor||actor.status!=='active'||Number(actor.frozen)!==0||!NOUS_EXISTENCE_DID_RE.test(String(actor.existence_did))){
+                    await conn.rollback();
+                    return null;
+                }
+                const [communities]=await conn.query<(CommunityRow & RowDataPacket)[]>(
+                    `SELECT community_id,founder_civic_did,name,charter_json,charter_hash,status,founded_tick
+                    FROM communities WHERE grid_name=BINARY ? AND community_id=BINARY ? FOR UPDATE`,
+                    [p.gridName,p.communityId]);
+                const community=communities[0];
+                if (!community || community.status!=='active' || community.charter_hash!==p.charterHash ||
+                    (JSON.parse(community.charter_json) as Charter).membership!=='open') {
+                    await conn.rollback();
+                    return null;
+                }
+                const [membership]=await conn.query<RowDataPacket[]>(
+                    `SELECT status FROM community_members WHERE grid_name=BINARY ? AND community_id=BINARY ? AND member_civic_did=BINARY ? FOR UPDATE`,
+                    [p.gridName,p.communityId,p.memberDid]);
+                if(membership.length){await conn.rollback();return null;}
+                const tick=p.lifetimeTick();
+                if(!Number.isSafeInteger(tick)||tick<0){await conn.rollback();return null;}
+                const day=Math.floor(tick/2880);
+                await conn.query(`INSERT INTO community_open_join_receipts
+                    (grid_name,member_civic_did,grid_day,community_id,operation_key,charter_hash,joined_tick)
+                    VALUES(?,?,?,?,?,?,?)`,[p.gridName,p.memberDid,day,p.communityId,p.operationKey,p.charterHash,tick]);
+                await conn.query(`INSERT INTO community_members
+                    (grid_name,community_id,member_civic_did,role,status,joined_tick)
+                    VALUES(?,?,?,'member','active',?)`,[p.gridName,p.communityId,p.memberDid,tick]);
+                await conn.commit();
+                appendCommunityJoined(this.audit,{community_id:p.communityId,member_did_hash:sha256Hex(p.memberDid),tick});
+                return {community_id:p.communityId,civic_did:p.memberDid,operation_key:p.operationKey,
+                    charter_hash:p.charterHash,joined_tick:tick,grid_day:day,status:'joined',fee_wei:'0'};
+            } catch(err) {
+                try { await conn.rollback(); } catch { /* preserve original error */ }
+                if ((err as {code?:string}).code==='ER_DUP_ENTRY') return null;
+                throw err;
+            } finally { conn.release(); }
+        });
+    }
+
+    /** This scoped immutable receipt carries no other membership, posts or charter text. */
+    async openJoinReceipt(gridName:string,memberDid:string,communityId:string,key:string) {
+        const [rows]=await this.pool.query<RowDataPacket[]>(`SELECT community_id,operation_key,charter_hash,joined_tick,grid_day
+            FROM community_open_join_receipts WHERE grid_name=BINARY ? AND member_civic_did=BINARY ? AND community_id=BINARY ? AND operation_key=BINARY ?`,
+            [gridName,memberDid,communityId,key]);
+        if(!rows[0]) return null;
+        const row=rows[0];
+        return {community_id:String(row.community_id),civic_did:memberDid,operation_key:String(row.operation_key),
+            charter_hash:String(row.charter_hash),joined_tick:Number(row.joined_tick),grid_day:Number(row.grid_day),status:'joined',fee_wei:'0'};
+    }
+
     async directory(gridName: string) {
         const [rows] = await this.pool.query<RowDataPacket[]>(
             `SELECT c.community_id, c.name, c.purpose, c.charter_json,
@@ -286,16 +349,49 @@ export class CommunityStore {
         return rows.length > 0;
     }
 
-    /** COMM-04 — a member posts (body off-chain) + emit community.posted. */
+    /** COMM-04 — a member posts in the separate civic feed. Membership and active charter are locked until commit. */
     async post(p: { gridName: string; communityId: string; posterDid: string; body: string; tick: number }): Promise<string> {
-        const postId = randomUUID();
-        await this.pool.query(
-            `INSERT INTO community_posts (post_id, grid_name, community_id, poster_civic_did, body, posted_tick)
-             VALUES (?, ?, ?, ?, ?, ?)`,
-            [postId, p.gridName, p.communityId, p.posterDid, p.body.slice(0, 8000), p.tick],
-        );
-        appendCommunityPosted(this.audit, { community_id: p.communityId, post_id: postId, poster_did_hash: sha256Hex(p.posterDid), tick: p.tick });
-        return postId;
+        return withCommunityPoolLock(this.pool, async () => {
+            const postId = randomUUID();
+            const conn = await this.pool.getConnection();
+            try {
+                await conn.beginTransaction();
+                const [communities] = await conn.query<RowDataPacket[]>(`SELECT status FROM communities WHERE grid_name=BINARY ? AND community_id=BINARY ? FOR UPDATE`, [p.gridName,p.communityId]);
+                if (!communities[0]) throw new Error('unknown_community');
+                if (communities[0].status !== 'active') throw new Error('community_dissolved');
+                const [members] = await conn.query<RowDataPacket[]>(`SELECT status FROM community_members WHERE grid_name=BINARY ? AND community_id=BINARY ? AND member_civic_did=BINARY ? FOR UPDATE`, [p.gridName,p.communityId,p.posterDid]);
+                if (members[0]?.status !== 'active') throw new Error('not_a_member');
+                await conn.query(`INSERT INTO civic_community_posts (post_id, grid_name, community_id, poster_civic_did, body, posted_tick)
+                    VALUES (?, ?, ?, ?, ?, ?)`, [postId,p.gridName,p.communityId,p.posterDid,p.body.slice(0,8000),p.tick]);
+                await conn.commit();
+            } catch (err) {
+                try { await conn.rollback(); } catch { /* first error retained */ }
+                throw err;
+            } finally { conn.release(); }
+            appendCommunityPosted(this.audit, { community_id: p.communityId, post_id: postId, poster_did_hash: sha256Hex(p.posterDid), tick: p.tick });
+            return postId;
+        });
+    }
+
+    /** Feed access is scoped by active membership before any post body is selected. */
+    async readPosts(p: { gridName:string; communityId:string; memberDid:string; limit:number; beforeTick?:number; beforeId?:string }) {
+        const conn=await this.pool.getConnection();
+        try {
+            await conn.beginTransaction();
+            const [communities]=await conn.query<RowDataPacket[]>(`SELECT status FROM communities WHERE grid_name=BINARY ? AND community_id=BINARY ? FOR UPDATE`,[p.gridName,p.communityId]);
+            if(communities[0]?.status!=='active'){await conn.rollback();return null;}
+            const [members]=await conn.query<RowDataPacket[]>(`SELECT status FROM community_members WHERE grid_name=BINARY ? AND community_id=BINARY ? AND member_civic_did=BINARY ? FOR UPDATE`,[p.gridName,p.communityId,p.memberDid]);
+            if(members[0]?.status!=='active'){await conn.rollback();return null;}
+            const cursor=p.beforeTick!==undefined&&p.beforeId!==undefined;
+            const [rows]=await conn.query<RowDataPacket[]>(`SELECT post_id,community_id,poster_civic_did,body,posted_tick FROM civic_community_posts
+                WHERE grid_name=BINARY ? AND community_id=BINARY ?${cursor?' AND (posted_tick < ? OR (posted_tick = ? AND post_id < ?))':''}
+                ORDER BY posted_tick DESC, post_id DESC LIMIT ?`,[p.gridName,p.communityId,...(cursor?[p.beforeTick,p.beforeTick,p.beforeId]:[]),p.limit]);
+            await conn.commit();
+            return rows.map(r=>({post_id:String(r.post_id),community_id:String(r.community_id),poster_civic_did:String(r.poster_civic_did),body:String(r.body),posted_tick:Number(r.posted_tick)}));
+        } catch(err) {
+            try { await conn.rollback(); } catch { /* first error retained */ }
+            throw err;
+        } finally { conn.release(); }
     }
 
     /** COMM-05 — dissolve a community (founding Bios stays in the treasury, D-V3-09).

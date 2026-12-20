@@ -55,7 +55,9 @@ export const ROUTE_DID_POLICY: Readonly<Record<string, RouteDIDPolicy>> = Object
     'GET /api/v1/community/:communityId':           'public',
     'POST /api/v1/community/:communityId/join':     'civic_did_required',
     'POST /api/v1/community/:communityId/join-open':     'civic_did_required',
+    'GET /api/v1/community/:communityId/join-open':     'civic_did_required',
     // Phase 49 Plan 2 — posts, bounded subgovernance decision, founder dissolution.
+    'GET /api/v1/community/:communityId/posts': 'civic_did_required',
     'POST /api/v1/community/:communityId/post':     'civic_did_required',
     'POST /api/v1/community/:communityId/decision': 'civic_did_required',
     'POST /api/v1/community/:communityId/dissolve': 'civic_did_required',

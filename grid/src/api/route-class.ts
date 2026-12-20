@@ -149,6 +149,8 @@ export const ROUTE_CLASS: Readonly<Record<string, RouteClass>> = Object.freeze({
     'POST /api/v1/community/:communityId/dissolve': 'inside', // civic_did_required
     'POST /api/v1/community/:communityId/join': 'inside', // civic_did_required
     'POST /api/v1/community/:communityId/join-open': 'inside', // civic_did_required
+    'GET /api/v1/community/:communityId/join-open': 'inside', // civic_did_required
+    'GET /api/v1/community/:communityId/posts': 'inside', // civic_did_required
     'POST /api/v1/community/:communityId/post': 'inside', // civic_did_required
     'POST /api/v1/community/found': 'inside', // civic_did_required
     'GET /api/v1/court/open': 'inside', // public policy (P-COURT-08): the border gate, and the handler asks again (strict, like pass/check)

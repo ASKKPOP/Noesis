@@ -37,7 +37,7 @@ export class MigrationRunner {
 
         for (const migration of MIGRATIONS) {
             if (applied.has(migration.version)) continue;
-
+            if (migration.name === 'separate_member_community_posts') await this.verifyPortalPostsShape();
             await this.executeBlock(migration.up);
             await this.db.execute(
                 `INSERT INTO grid_migrations (version, name) VALUES (?, ?)`,
@@ -47,6 +47,16 @@ export class MigrationRunner {
         }
 
         return count;
+    }
+
+    /** Reject an ambiguous preexisting feed instead of copying or changing Portal data. */
+    private async verifyPortalPostsShape(): Promise<void> {
+        const columns = await this.db.query<{column_name:string;column_type:string}>(`SELECT COLUMN_NAME AS column_name,COLUMN_TYPE AS column_type FROM information_schema.COLUMNS
+            WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='community_posts' ORDER BY ORDINAL_POSITION`);
+        const expected = ['id:bigint unsigned','grid_name:varchar(63)','author_did:varchar(255)','content:text','created_at:timestamp(3)'];
+        if (columns.map(c => `${c.column_name}:${c.column_type.toLowerCase()}`).join('|') !== expected.join('|')) {
+            throw new Error('community_posts does not have the Portal feed shape; reconcile before member feed migration');
+        }
     }
 
     /**

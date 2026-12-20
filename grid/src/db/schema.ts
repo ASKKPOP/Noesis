@@ -2752,4 +2752,31 @@ export const MIGRATIONS: Migration[] = [
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin`,
         down: 'DROP TABLE IF EXISTS goal_sharing_receipts',
     },
+    {
+        // Stage 4: preserve Portal/community_posts and its replies. Distinct civic membership feed.
+        version: 133,
+        name: 'separate_member_community_posts',
+        up: `CREATE TABLE IF NOT EXISTS civic_community_posts (
+            post_id CHAR(36) NOT NULL,
+            grid_name VARCHAR(63) NOT NULL,
+            community_id CHAR(36) NOT NULL,
+            poster_civic_did VARCHAR(255) NOT NULL,
+            body MEDIUMTEXT NOT NULL,
+            posted_tick BIGINT NOT NULL,
+            PRIMARY KEY (post_id),
+            INDEX idx_civic_comm_post (grid_name,community_id,posted_tick,post_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+        CREATE TABLE IF NOT EXISTS community_open_join_receipts (
+            grid_name VARCHAR(63) NOT NULL,
+            member_civic_did VARCHAR(255) NOT NULL,
+            grid_day BIGINT UNSIGNED NOT NULL,
+            community_id CHAR(36) NOT NULL,
+            operation_key CHAR(36) NOT NULL,
+            charter_hash CHAR(64) NOT NULL,
+            joined_tick BIGINT UNSIGNED NOT NULL,
+            PRIMARY KEY (grid_name,member_civic_did,grid_day),
+            UNIQUE KEY uq_community_join_operation (grid_name,member_civic_did,operation_key)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin`,
+        down: 'DROP TABLE IF EXISTS community_open_join_receipts; DROP TABLE IF EXISTS civic_community_posts',
+    },
 ];
