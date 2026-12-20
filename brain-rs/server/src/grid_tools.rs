@@ -139,6 +139,9 @@ pub fn relay_request(tool: &Object, input: &Value, tick: i64) -> Result<Request,
         "police_cas" | "receipt_operation_key" | "police_cas_version" | "operation_key" | "expected_officer_law_id" | "expected_source_sha256")) {
         return Err("independent Police projection is not a catalog tool input".into());
     }
+    if path == "/api/v1/gov/appeal" && rest.iter().any(|(key, _)| matches!(key.as_str(), "appeal_cas" | "appeal_cas_version" | "receipt_operation_key" | "operation_key" | "expected_sanction_sha256")) {
+        return Err("independent appeal projection is not a catalog tool input".into());
+    }
     if method == "GET" {
         if path == "/api/v1/governance/proposals" && rest.iter().any(|(key, _)| key == "commit_self") {
             return Err("independent ballot view is not a catalog tool input".into());

@@ -124,6 +124,10 @@ def relay_request(tool: dict[str, Any], tool_input: Any, tick: int) -> tuple[str
         "police_cas", "receipt_operation_key", "police_cas_version", "operation_key", "expected_officer_law_id", "expected_source_sha256",
     }:
         raise ValueError("independent Police projection is not a catalog tool input")
+    if path == "/api/v1/gov/appeal" and rest.keys() & {
+        "appeal_cas", "appeal_cas_version", "receipt_operation_key", "operation_key", "expected_sanction_sha256",
+    }:
+        raise ValueError("independent appeal projection is not a catalog tool input")
     if method == "GET":
         if path == "/api/v1/governance/proposals" and "commit_self" in rest:
             raise ValueError("independent ballot view is not a catalog tool input")

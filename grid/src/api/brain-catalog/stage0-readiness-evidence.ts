@@ -384,6 +384,21 @@ const reviewedRuntimeFixtures: RuntimeFixtureManifest[] = [
         deadline: { kind: 'not-applicable', source: 'current candidate has no statutory drafting deadline' },
         receiptCheck: 'exact own operation UUID, candidate, title and content hashes and bill ID', cases: Object.freeze(Object.fromEntries(['eligible','wrong-role','unavailable','pause','restart','retry','rollback','alert-delivery','expiry','reconciliation','no-applicable-deadline'].map(testCase =>
             [testCase, `test/test_configured_deck_draft.py::test_stage0_bill_draft[${testCase}]`]))) },
+    { runtime: 'rust', mode: 'configured-autonomy', executorId: 'appeal_sanction', action: 'appeal_sanction',
+        route: 'POST /api/v1/gov/appeal', schemaHash: '7de4c18253c53e1f40887045f5ce427b6af129465d9ed07e17c8c201d147beda',
+        handler: 'Brain::start_configured_appeal', role: 'current own executed sanction and exact private reviewed grounds of registered Nous',
+        trigger: 'explicit owner-approved exact own statutory appeal and durable per-operation reservation',
+        deadline: { kind: 'not-applicable', source: 'own appeal eligibility has no statutory deadline in current law' },
+        receiptCheck: 'exact own immutable sanction and grounds receipt and pending jury case', target: 'lib', cases: Object.freeze({ ...fixtureCases('configured_appeal::readiness::', 'no-applicable-deadline'),
+            pause:'configured_appeal::readiness::pause_case', 'alert-delivery':'configured_appeal::readiness::alert_delivery',
+            'no-applicable-deadline':'configured_appeal::readiness::no_applicable_deadline' }) },
+    { runtime: 'python', mode: 'configured-autonomy', executorId: 'appeal_sanction', action: 'appeal_sanction',
+        route: 'POST /api/v1/gov/appeal', schemaHash: '7de4c18253c53e1f40887045f5ce427b6af129465d9ed07e17c8c201d147beda',
+        handler: 'BrainHandler._configured_appeal', role: 'current own executed sanction and exact private reviewed grounds of registered Nous',
+        trigger: 'explicit owner-approved exact own statutory appeal and durable per-operation reservation',
+        deadline: { kind: 'not-applicable', source: 'own appeal eligibility has no statutory deadline in current law' },
+        receiptCheck: 'exact own immutable sanction and grounds receipt and pending jury case', cases: Object.freeze(Object.fromEntries(['eligible','wrong-role','unavailable','pause','restart','retry','rollback','alert-delivery','expiry','reconciliation','no-applicable-deadline'].map(testCase =>
+            [testCase, `test/test_configured_appeal.py::test_stage0_appeal_sanction[${testCase}]`]))) },
 ];
 
 /** Runtime tests can be inspected independently, but only these immutable reviewed bindings can mint certification. */

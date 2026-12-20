@@ -18,7 +18,6 @@
  * The Government-session routes (appoint, remove, convict, resolve appeal) are removed.
  */
 import { AppealCasStore, appealCommand } from '../../police/appeal-cas.js';
-import { lifetimeTickFn } from '../../util/lifetime-tick.js';
 import { createHash } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { GridServices } from '../server.js';

@@ -105,7 +105,8 @@ jobs:
               test/library/configured-curation.test.ts \
               test/polis-cosponsor-cas.test.ts \
               test/api/configured-police.test.ts \
-              test/polis-deck-draft.test.ts
+              test/polis-deck-draft.test.ts \
+              test/api/appeal-cas.property.test.ts
           done
 
   web:
@@ -330,6 +331,7 @@ jobs:
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib configured_curation:: -- --nocapture
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib configured_polis:: -- --nocapture
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib configured_police:: -- --nocapture
+            PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib configured_appeal:: -- --nocapture
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib reveal::tests -- --nocapture
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib draft_boundary_properties -- --nocapture
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib idle_turn_sequences -- --nocapture
@@ -418,7 +420,7 @@ jobs:
           result = re.search(r'^(HOLD|READY) — (\d+)/68 executor/runtime registrations have complete evidence\.$', log, re.M)
           assert registered and result, "missing exact runtime evidence result"
           present, certified = int(registered[1]), int(result[2])
-          assert 46 <= present <= 68 and certified == present, (present, certified)
+          assert 50 <= present <= 68 and certified == present, (present, certified)
           assert (certified == 68 and result[1] == 'READY' and sys.argv[2] == '0') or (
               certified < 68 and result[1] == 'HOLD' and sys.argv[2] == '1'), result[0]
           print(f"Certified {certified}/68 on the exact checkout")
@@ -451,7 +453,7 @@ jobs:
         run: |
           set -euo pipefail
           for seed in ${{ matrix.seeds }}; do
-            PBT_SEED="$seed" PBT_CASES=10000 uv run --frozen pytest -q test/test_configured_civic_duties.py test/test_configured_procurement.py test/test_configured_work.py test/test_configured_bond_refund.py test/test_configured_curation.py test/test_configured_polis.py test/test_configured_police.py test/test_configured_deck_draft.py
+            PBT_SEED="$seed" PBT_CASES=10000 uv run --frozen pytest -q test/test_configured_civic_duties.py test/test_configured_procurement.py test/test_configured_work.py test/test_configured_bond_refund.py test/test_configured_curation.py test/test_configured_polis.py test/test_configured_police.py test/test_configured_deck_draft.py test/test_configured_appeal.py
           done
 
   activity-weighting-properties:
