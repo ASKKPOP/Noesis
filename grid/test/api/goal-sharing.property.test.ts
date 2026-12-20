@@ -35,7 +35,9 @@ function fixture() {
     const card = { owner_civic_did: iris, version: 1, stage: 'plan' };
     let waiting = Promise.resolve();
     let tick = 10;
+    const sqlTrace: { query: string; args: unknown[] }[] = [];
     const sql = async (query: string, args: unknown[]) => {
+        sqlTrace.push({ query, args });
         if (query.includes('FROM civic_did_registry')) {
             const did = String(args[1]);
             return [[{ civic_did: did, status: 'active', frozen: frozen.has(did) ? 1 : 0, existence_did: 'did:noesis:nous:fixture' }]];
@@ -80,7 +82,7 @@ function fixture() {
         if (typeof did === 'string') req.didContext = { tier: 'civic_member', did };
     });
     registerGoalSharingRoute(app, services);
-    return { app, services, card, leases, frozen, encounters, rosters,
+    return { app, services, card, leases, frozen, encounters, rosters, sqlTrace,
         advance: (next: number) => { tick = next; },
         post: (caller: string, payload: object) => app.inject({ method: 'POST', url: '/api/v1/civic/goal-sharing',
             headers: caller ? {'x-test-caller': caller} : {}, payload }) };
@@ -182,6 +184,8 @@ describe('Class A/B Stage 3 Goal sharing', () => {
             expect((await f.post(iris,command)).statusCode).toBe(400);
             const first=await f.post(iris,envelope);
             expect(first.statusCode,first.body).toBe(200);
+            const receiptLookup = f.sqlTrace.findIndex(({query}) => query.includes('FROM goal_sharing_receipts'));
+            expect(f.sqlTrace.slice(0,receiptLookup).filter(({query}) => query.includes('FROM civic_did_registry')).map(({args}) => args[1])).toEqual([iris,peer]);
             expect((await f.post(iris,envelope)).json()).toEqual(first.json());
             expect((await f.post(iris,{...envelope,command:{...command,version:1}})).statusCode).toBe(409);
             expect((await f.post(iris,{action:'operation_status',operation_key:key})).json()).toEqual(first.json());

@@ -3,7 +3,7 @@ import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 import type { GridServices } from '../api/server.js';
 import { getSharedPilotRoom, lockActiveNous } from '../civic-presence/room-visit.js';
 import { canReadBrief, emptyMeeting, emptyWorkspace, meetingChange, meetingProjection, workChange,
-    type Meeting, type MeetingCommand, type Workspace, type WorkCommand, type VisitPair } from './logic.js';
+    type Meeting, type MeetingCommand, type Workspace, type WorkCommand, type VisitPair, type SharingCommand } from './logic.js';
 
 type Result = { ok: true; value: unknown } | { ok: false; status: 403 | 404 | 409 | 503; error: string };
 const denied = (): Result => ({ ok: false, status: 403, error: 'access_denied' });
@@ -73,6 +73,24 @@ async function workCard(conn: PoolConnection, grid: string, workId: string, lock
         [grid, workId],
     );
     return rows[0] ?? null;
+}
+
+/** All mutations acquire the same ordered civic rows before touching a missing receipt key.
+ * InnoDB can otherwise deadlock on the receipt index gap while a peer waits for the civic row. */
+export async function lockSharingReceiptParticipants(conn: PoolConnection, services: GridServices, caller: string, command: SharingCommand): Promise<boolean> {
+    const grid = services.gridName;
+    const participants = new Set([caller]);
+    if ('work_id' in command) {
+        const observed = await workCard(conn, grid, command.work_id, false);
+        if (observed) participants.add(observed.owner_civic_did);
+    }
+    if ('peer' in command) participants.add(command.peer);
+    let callerActive = false;
+    for (const did of [...participants].sort()) {
+        const active = await lockActiveNous(conn, grid, did);
+        if (did === caller) callerActive = active;
+    }
+    return callerActive;
 }
 
 /** The current public card, member identity and private sharing row stay locked through the read or mutation. */

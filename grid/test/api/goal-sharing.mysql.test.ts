@@ -61,11 +61,13 @@ it.runIf(process.env.GOAL_SHARING_MYSQL_TEST === '1')('P-GOALSHARE-01/02/03 tran
         expect(offered.statusCode,offered.body).toBe(200);
         const confirmation={action:'meeting_confirm',peer:iris.civic,version:1,id:offered.json().receipt.result.id};
         const confirmed=await Promise.all([cmd(peer,confirmation),cmd(peer,confirmation)]);
-        expect(confirmed.map(r=>r.statusCode).sort()).toEqual([200,409]);
+        expect(confirmed.map(r=>r.statusCode).sort(), confirmed.map(r => r.body).join(' | ')).toEqual([200,409]);
         const key=randomUUID();
         const withdrawal={sharing_version:1,operation_key:key,command:{action:'meeting_withdraw',peer:peer.civic,version:2}};
-        const withdrew=await post(iris,'/api/v1/civic/goal-sharing',withdrawal);
+        const [withdrew, repeat] = await Promise.all([post(iris,'/api/v1/civic/goal-sharing',withdrawal),post(iris,'/api/v1/civic/goal-sharing',withdrawal)]);
         expect(withdrew.statusCode,withdrew.body).toBe(200);
+        expect(repeat.statusCode,repeat.body).toBe(200);
+        expect(repeat.json()).toEqual(withdrew.json());
         expect((await post(iris,'/api/v1/civic/goal-sharing',withdrawal)).json()).toEqual(withdrew.json());
         expect((await cmd(iris,{action:'operation_status',operation_key:key})).json()).toEqual(withdrew.json());
         const created=await post(iris,'/api/v1/works',{goal:'Review an observed route',for_whom:'The coworker',builder:peer.civic});

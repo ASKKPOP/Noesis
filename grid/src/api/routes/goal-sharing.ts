@@ -29,9 +29,12 @@ export function registerGoalSharingRoute(app: FastifyInstance, services: GridSer
             }
             await conn.commit();
             return reply.send(result.value);
-        } catch {
+        } catch (err) {
             // SQL errors can carry private briefing arguments. Return only a fixed reason.
             await conn.rollback().catch(()=>{ req.log.warn({operation:'goal_sharing',reason:'rollback_failed'},'configured civic transaction rollback failed'); conn.destroy(); });
+            if ((err as {code?: string}).code === 'ER_LOCK_DEADLOCK' || (err as {code?: string}).code === 'ER_DUP_ENTRY') {
+                return reply.code(409).send({ error: 'sharing_conflict' });
+            }
             return reply.code(503).send({ error: 'goal_sharing_unavailable' });
         } finally {
             conn.release();

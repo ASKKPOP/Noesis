@@ -315,6 +315,8 @@ jobs:
         run: |
           set -euo pipefail
           docker exec ${{ job.services.mysql.id }} mysql -uroot -proot -e 'CREATE DATABASE goal_sharing; CREATE DATABASE goal_community; CREATE DATABASE goal_publication;'
-          MYSQL_DATABASE=goal_sharing GOAL_SHARING_MYSQL_TEST=1 ../node_modules/.bin/vitest run test/api/goal-sharing.mysql.test.ts
-          MYSQL_DATABASE=goal_community STAGE4_MYSQL_TEST=1 ../node_modules/.bin/vitest run test/community/stage4-receipts.mysql.test.ts
-          MYSQL_DATABASE=goal_publication GOAL_PUBLICATION_MYSQL_TEST=1 ../node_modules/.bin/vitest run test/api/goal-publication.mysql.test.ts
+          result=0
+          MYSQL_DATABASE=goal_sharing GOAL_SHARING_MYSQL_TEST=1 ../node_modules/.bin/vitest run test/api/goal-sharing.mysql.test.ts || result=1
+          MYSQL_DATABASE=goal_community STAGE4_MYSQL_TEST=1 ../node_modules/.bin/vitest run test/community/stage4-receipts.mysql.test.ts || result=1
+          MYSQL_DATABASE=goal_publication GOAL_PUBLICATION_MYSQL_TEST=1 ../node_modules/.bin/vitest run test/api/goal-publication.mysql.test.ts || result=1
+          exit "$result"
