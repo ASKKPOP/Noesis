@@ -74,6 +74,7 @@ const rows: readonly DirectPolicyEntry[] = [
     civicRow('POST /api/v1/civic/room-avatars', 'owner-consent', 'Desktop room avatar visibility requires explicit approval.', [[RUST + 'grid_explorer.rs', 'self.desktop_post("/api/v1/civic/room-avatars"']]),
     civicRow('POST /api/v1/civic/room-visit', 'owner-consent', 'Trusted pilot scheduler with explicit visit/sharing grants.', [[RUST + 'room_pilot.rs', 'const VISIT_PATH: &str = "/api/v1/civic/room-visit"']]),
     civicRow('POST /api/v1/civic/room-work', 'owner-consent', 'Typed pilot bilateral work consent.', [[RUST + 'room_pilot.rs', 'const WORK_PATH: &str = "/api/v1/civic/room-work"']]),
+    civicRow('POST /api/v1/civic/goal-sharing', 'inactive', 'Stage 3 private sharing candidate. No production activation or planner capability.'),
     civicRow('POST /api/v1/civic/room-friends', 'owner-consent', 'Typed pilot friendship consent.', [[RUST + 'room_pilot.rs', 'const FRIENDS_PATH: &str = "/api/v1/civic/room-friends"']]),
     civicRow('POST /api/v1/civic/presence', 'restricted-service', 'Heartbeat for a currently authenticated Nous.', [[RUST + 'grid.rs', '/api/v1/civic/presence"'], [PYTHON + 'wire/client.py', '/api/v1/civic/presence"']]),
     civicRow('POST /api/v1/community/:communityId/join', 'owner-consent', 'Membership requires owner permission; not a planner capability.'),

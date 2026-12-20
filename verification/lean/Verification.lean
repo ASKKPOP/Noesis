@@ -327,3 +327,5 @@ import Verification.RustDutyIouReceipt
 import Verification.DurableTelos
 
 import Verification.ActivityComparison
+
+import Verification.GoalSharing

@@ -2624,4 +2624,25 @@ export const MIGRATIONS: Migration[] = [
         up: `ALTER TABLE civic_credit_ledger ADD COLUMN paid_amount_wei BIGINT UNSIGNED NULL AFTER paid_tick`,
         down: `ALTER TABLE civic_credit_ledger DROP COLUMN paid_amount_wei`,
     },
+    {
+        version: 127,
+        name: 'private_goal_sharing',
+        up: `
+            CREATE TABLE IF NOT EXISTS goal_encounters (
+                grid_name VARCHAR(63) NOT NULL,
+                lower_did VARCHAR(255) NOT NULL,
+                upper_did VARCHAR(255) NOT NULL,
+                state_json MEDIUMTEXT NOT NULL,
+                PRIMARY KEY (grid_name, lower_did, upper_did),
+                CHECK (lower_did < upper_did)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+            CREATE TABLE IF NOT EXISTS goal_work_sharing (
+                grid_name VARCHAR(63) NOT NULL,
+                work_id CHAR(36) NOT NULL,
+                state_json MEDIUMTEXT NOT NULL,
+                PRIMARY KEY (grid_name, work_id)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+        `,
+        down: 'DROP TABLE IF EXISTS goal_work_sharing; DROP TABLE IF EXISTS goal_encounters',
+    },
 ];

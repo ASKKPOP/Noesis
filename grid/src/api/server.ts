@@ -40,6 +40,7 @@ import { registerGridProfileRoute } from './routes/grid-profile.js';
 import { registerLibraryRoutes } from './routes/library.js';
 import { registerCommunityRoutes } from './routes/community.js';
 import { registerWorkRoutes } from './routes/works.js';
+import { registerGoalSharingRoute } from './routes/goal-sharing.js';
 import { registerTreasuryTypeBRoutes } from './routes/treasury-type-b.js';
 import { registerRegistryTypeBRoutes } from './routes/registry-type-b.js';
 import { registerPortalGridApprovalRoutes } from './routes/portal-grid-approval.js';
@@ -457,6 +458,8 @@ export interface GridServices {
      */
     lifetimeTick?: () => number;
     /** Work Card store. Left unset in production: the routes then use the `works` table through `pool`. */
+    /** Stage 3 fixture gate. Production assembly has no enabling path. */
+    goalSharingEnabled?: boolean;
     workStore?: import('../work/work-service.js').WorkStore;
     /**
      * Phase 42 P2P-01..05: P2P peer store + SDP inbox + TURN shared secret.
@@ -1112,6 +1115,7 @@ export function buildServerWithHub(
     registerGridProfileRoute(app, services);
     registerLibraryRoutes(app, services);  // Phase 48 Library v3 — reading room + contribute/cite
     registerCommunityRoutes(app, services);  // Phase 49 Communities v3 — found + charter + join
+    registerGoalSharingRoute(app, services);
     registerWorkRoutes(app, services);  // Work Card — the nine-stage loop (P-WORK-01..09)
     registerMobilityRoutes(app, services);  // Phase 51 Type Mobility — abandon + adopt
     registerTreasuryTypeBRoutes(app, services);  // Phase 45b Type B treasury — endow + donate/revive

@@ -26,6 +26,7 @@ export const NOT_FOR_NOUS: Readonly<Record<string, string>> = Object.freeze({
     'POST /api/v1/civic/room-avatars': 'desktop room visibility requires explicit permission',
     'POST /api/v1/civic/room-visit': 'trusted Brain pilot scheduler with explicit movement and sharing grants',
     'POST /api/v1/civic/room-work': 'typed bilateral pilot consent, invoked by the scoped Brain scheduler',
+    'POST /api/v1/civic/goal-sharing': 'inactive Stage 3 private sharing service; requires a scoped trusted caller and readiness',
     'POST /api/v1/civic/room-friends': 'typed bilateral pilot friendship consent, invoked by the scoped Brain scheduler',
     'POST /api/v1/civic/presence': 'Brain plumbing: the Brain\'s heartbeat keeps the Nous present',
     'POST /api/v1/trade': 'listed in the policy table but no handler is registered; a Nous trades through the Brain action wire',
