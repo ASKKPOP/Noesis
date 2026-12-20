@@ -310,8 +310,12 @@ jobs:
         run: |
           set -euo pipefail
           cargo test --locked -p noesis-brain-server --lib stage0_dispatch::tests -- --list | grep -E 'stage0_dispatch::tests::.*: test$'
+          cargo test --locked -p noesis-brain-server --lib ballot_commit::tests -- --list | grep -E 'ballot_commit::tests::.*: test$'
+          cargo test --locked -p noesis-brain-server --lib reveal::tests -- --list | grep -E 'reveal::tests::.*: test$'
           for seed in ${{ matrix.seeds }}; do
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib stage0_dispatch::tests -- --nocapture
+            PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib ballot_commit::tests -- --nocapture
+            PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib reveal::tests -- --nocapture
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib draft_boundary_properties -- --nocapture
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib idle_turn_sequences -- --nocapture
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --test grid_work_parity configured_public_work_privacy_properties -- --nocapture
