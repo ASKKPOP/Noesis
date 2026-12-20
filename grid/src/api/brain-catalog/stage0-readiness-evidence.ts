@@ -52,6 +52,17 @@ function pythonFixtureCases(action: string, deadline: 'near-deadline' | 'no-appl
         [testCase, `test/test_configured_civic_duties.py::test_stage0_${action}[${testCase}]`])));
 }
 
+function procurementRustCases(action: string, deadline: 'near-deadline' | 'no-applicable-deadline'): RuntimeFixtureManifest['cases'] {
+    const prefix = `configured_procurement::readiness::${action}_`;
+    return Object.freeze({ ...fixtureCases(prefix, deadline), 'alert-delivery': `${prefix}alert_delivery` });
+}
+function procurementPythonCases(action: string, deadline: 'near-deadline' | 'no-applicable-deadline'): RuntimeFixtureManifest['cases'] {
+    const cases = ['eligible', 'wrong-role', 'unavailable', 'pause', 'restart', 'retry', 'rollback',
+        'alert-delivery', 'expiry', 'reconciliation', deadline] as const;
+    return Object.freeze(Object.fromEntries(cases.map(testCase =>
+        [testCase, `test/test_configured_procurement.py::test_stage0_procurement[${testCase}-${action}]`])));
+}
+
 const reviewedRuntimeFixtures: RuntimeFixtureManifest[] = [
     { runtime: 'rust', mode: 'configured-autonomy', executorId: 'dues_pay', action: 'dues_pay',
         route: 'POST /api/v1/civic/dues/:dueId/pay', schemaHash: 'a21d3b4b2c4af6ffcdb9777d3480c6ed0ee863d0c9a407af55db4e52a7012c59',
@@ -107,6 +118,46 @@ const reviewedRuntimeFixtures: RuntimeFixtureManifest[] = [
         deadline: { kind: 'bounded', source: 'authenticated scoped reveal_deadline_tick' },
         receiptCheck: 'exact reserved choice and nonce, HTTP 2xx or exact already_revealed receipt',
         cases: pythonFixtureCases('governance_ballot_reveal', 'near-deadline') },
+    { runtime: 'rust', mode: 'configured-autonomy', executorId: 'procurement_bid', action: 'procurement_bid',
+        route: 'POST /api/v1/procurement/notices/:noticeId/bids', schemaHash: '3f8cecc6f51d166cf8914365e98cf25d46d547a740a26b234fa575fe0583ee07',
+        handler: 'Brain::start_configured_procurement', role: 'authenticated eligible Nous with exact current owner-approved artifact and price', trigger: 'configured procurement duty scheduler, durable exact owner grant or receipt-derived pending work',
+        deadline: { kind: 'bounded', source: 'authenticated versioned notice lifetime_tick and deadline_tick' },
+        receiptCheck: 'exact immutable own operation UUID, notice fingerprint, price and artifact hash', target: 'lib', cases: procurementRustCases('bid', 'near-deadline') },
+    { runtime: 'rust', mode: 'configured-autonomy', executorId: 'procurement_take', action: 'procurement_take',
+        route: 'POST /api/v1/procurement/notices/:noticeId/take', schemaHash: 'c48c85a4d4e40c03ad53a82197d7e372e73146b43309c0316904e5bcfd7b6acf',
+        handler: 'Brain::start_configured_procurement', role: 'authenticated eligible Nous with reviewed notice, exact wage, approved delivery payload and capacity', trigger: 'configured procurement duty scheduler, durable exact owner grant or receipt-derived pending work',
+        deadline: { kind: 'bounded', source: 'authenticated versioned notice lifetime_tick and deadline_tick' },
+        receiptCheck: 'exact immutable own operation UUID, notice fingerprint, wage and contract ID', target: 'lib', cases: procurementRustCases('take', 'near-deadline') },
+    { runtime: 'rust', mode: 'configured-autonomy', executorId: 'procurement_design', action: 'procurement_design',
+        route: 'POST /api/v1/procurement/contracts/:contractId/design', schemaHash: '062cd564e026ce403891ea6bd964fdad8ea9e333ae6e0fde9ba264b4c974214b',
+        handler: 'Brain::start_configured_procurement', role: 'authenticated own active parcel contract with exact approved public design or accepted take receipt', trigger: 'configured procurement duty scheduler, durable exact owner grant or receipt-derived pending work',
+        deadline: { kind: 'not-applicable', source: 'assigned parcel contract has no applicable design deadline' },
+        receiptCheck: 'exact immutable own operation UUID, contract, accepted canonical design hash and returned count', target: 'lib', cases: procurementRustCases('design', 'no-applicable-deadline') },
+    { runtime: 'rust', mode: 'configured-autonomy', executorId: 'procurement_built', action: 'procurement_built',
+        route: 'POST /api/v1/procurement/contracts/:contractId/built', schemaHash: '9fa36eeaf9445827601f3268d1b0f0745300fc432c6dcb563f87fceb0a665aa7',
+        handler: 'Brain::start_configured_procurement', role: 'authenticated own active parcel contract with acknowledged exact design receipt', trigger: 'configured procurement duty scheduler, durable exact owner grant or receipt-derived pending work',
+        deadline: { kind: 'not-applicable', source: 'assigned parcel contract has no applicable submission deadline' },
+        receiptCheck: 'exact immutable own operation UUID, current contract design hash and returned count', target: 'lib', cases: procurementRustCases('built', 'no-applicable-deadline') },
+    { runtime: 'python', mode: 'configured-autonomy', executorId: 'procurement_bid', action: 'procurement_bid',
+        route: 'POST /api/v1/procurement/notices/:noticeId/bids', schemaHash: '3f8cecc6f51d166cf8914365e98cf25d46d547a740a26b234fa575fe0583ee07',
+        handler: 'BrainHandler._configured_procurement', role: 'authenticated eligible Nous with exact current owner-approved artifact and price', trigger: '_start_configured_civic, single durable procurement journal and independent scheduler',
+        deadline: { kind: 'bounded', source: 'authenticated versioned notice lifetime_tick and deadline_tick' },
+        receiptCheck: 'exact immutable own operation UUID, notice fingerprint, price and artifact hash', cases: procurementPythonCases('bid', 'near-deadline') },
+    { runtime: 'python', mode: 'configured-autonomy', executorId: 'procurement_take', action: 'procurement_take',
+        route: 'POST /api/v1/procurement/notices/:noticeId/take', schemaHash: 'c48c85a4d4e40c03ad53a82197d7e372e73146b43309c0316904e5bcfd7b6acf',
+        handler: 'BrainHandler._configured_procurement', role: 'authenticated eligible Nous with reviewed notice, exact wage, approved delivery payload and capacity', trigger: '_start_configured_civic, single durable procurement journal and independent scheduler',
+        deadline: { kind: 'bounded', source: 'authenticated versioned notice lifetime_tick and deadline_tick' },
+        receiptCheck: 'exact immutable own operation UUID, notice fingerprint, wage and contract ID', cases: procurementPythonCases('take', 'near-deadline') },
+    { runtime: 'python', mode: 'configured-autonomy', executorId: 'procurement_design', action: 'procurement_design',
+        route: 'POST /api/v1/procurement/contracts/:contractId/design', schemaHash: '062cd564e026ce403891ea6bd964fdad8ea9e333ae6e0fde9ba264b4c974214b',
+        handler: 'BrainHandler._configured_procurement', role: 'authenticated own active parcel contract with exact approved public design or accepted take receipt', trigger: '_start_configured_civic, single durable procurement journal and independent scheduler',
+        deadline: { kind: 'not-applicable', source: 'assigned parcel contract has no applicable design deadline' },
+        receiptCheck: 'exact immutable own operation UUID, contract, accepted canonical design hash and returned count', cases: procurementPythonCases('design', 'no-applicable-deadline') },
+    { runtime: 'python', mode: 'configured-autonomy', executorId: 'procurement_built', action: 'procurement_built',
+        route: 'POST /api/v1/procurement/contracts/:contractId/built', schemaHash: '9fa36eeaf9445827601f3268d1b0f0745300fc432c6dcb563f87fceb0a665aa7',
+        handler: 'BrainHandler._configured_procurement', role: 'authenticated own active parcel contract with acknowledged exact design receipt', trigger: '_start_configured_civic, single durable procurement journal and independent scheduler',
+        deadline: { kind: 'not-applicable', source: 'assigned parcel contract has no applicable submission deadline' },
+        receiptCheck: 'exact immutable own operation UUID, current contract design hash and returned count', cases: procurementPythonCases('built', 'no-applicable-deadline') },
 ];
 
 /** Runtime tests can be inspected independently, but only these immutable reviewed bindings can mint certification. */

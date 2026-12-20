@@ -171,6 +171,28 @@ struct BrainAPI {
         return try await readAutonomy(change.path, did: snapshot.did, body: body)
     }
 
+    func procurementReview(_ target: ProcurementReview.Target, for snapshot: AutonomySnapshot) async throws -> ProcurementReview {
+        guard let path = target.path else { throw BrainAPIError(message: "Enter a valid procurement notice ID.") }
+        let data = try await request(path, timeout: 10)
+        let result = try JSONDecoder().decode(ProcurementReview.self, from: data)
+        guard result.current(for: snapshot), result.matches(target) else {
+            throw BrainAPIError(message: "Procurement review changed. Review the current Grid record again.")
+        }
+        return result
+    }
+
+    func approveProcurement(_ approval: ProcurementGrant, from snapshot: AutonomySnapshot) async throws {
+        guard approval.current(for: snapshot) else { throw BrainAPIError(message: "Automation changed. Review the Grid record again.") }
+        let data = try await request("/local/autonomy/procurement", body: JSONEncoder().encode(approval), timeout: 10)
+        // Both runtime endpoints acknowledge with the local identity and revision. A success
+        // only registers the grant locally; the Grid duty continues in the background.
+        struct Acknowledgment: Decodable { let did: String; let revision: Int64 }
+        let acknowledgment = try JSONDecoder().decode(Acknowledgment.self, from: data)
+        guard acknowledgment.did == approval.did, acknowledgment.revision == approval.revision else {
+            throw BrainAPIError(message: "Procurement approval acknowledgment could not be confirmed.")
+        }
+    }
+
     private func readAutonomy(_ path: String, did: String, body: Data? = nil) async throws -> AutonomySnapshot {
         let data = try await request(path, body: body, timeout: 5)
         let snapshot = try JSONDecoder().decode(AutonomySnapshot.self, from: data)

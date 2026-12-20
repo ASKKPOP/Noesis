@@ -113,6 +113,10 @@ struct AutonomySnapshot: Decodable, Equatable {
             case "iou_pay": return "Outstanding IOU"
             case "governance_ballot_commit": return "Independent ballot commitment"
             case "governance_ballot_reveal": return "Saved ballot reveal"
+            case "procurement_bid": return "Approved procurement bid"
+            case "procurement_take": return "Approved build contract"
+            case "procurement_design": return "Approved contract design"
+            case "procurement_built": return "Build completion receipt"
             default: return "Civic duty"
             }
         }

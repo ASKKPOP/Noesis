@@ -120,6 +120,10 @@ pub fn relay_request(tool: &Object, input: &Value, tick: i64) -> Result<Request,
         let body = Value::Object(vec![("tick".into(), Value::Int(tick.max(0))), ("actions".into(), Value::List(vec![action]))]);
         return Ok(Request { method, path, query: Vec::new(), body: Some(body) });
     }
+    if path.starts_with("/api/v1/procurement/") && rest.iter().any(|(key, _)| matches!(key.as_str(),
+        "procurement_cas" | "receipt_operation_key" | "procurement_cas_version" | "operation_key" | "expected_notice_sha256" | "expected_design_sha256" | "expected_returned_count")) {
+        return Err("independent procurement projection is not a catalog tool input".into());
+    }
     if method == "GET" {
         if path == "/api/v1/governance/proposals" && rest.iter().any(|(key, _)| key == "commit_self") {
             return Err("independent ballot view is not a catalog tool input".into());

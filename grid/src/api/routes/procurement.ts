@@ -41,6 +41,27 @@ import { upsertIou } from '../../civic/credit-ledger.js';
 import { checkInspection, crewInspectorKeys } from '../../civic/crew-inspector.js';
 import { notify } from '../../operator-services/notifications.js';
 import { parseHallDesign } from '../../economy/hall-design.js';
+import { PROCUREMENT_HASH, PROCUREMENT_KEY, procurementNotice, procurementNoticeHash, readProcurementReceipt, type NoticeCas, type DesignCas, type ProcurementReceipt } from '../../economy/procurement-cas.js';
+
+type CasFields = { procurement_cas_version?: unknown; operation_key?: unknown; expected_notice_sha256?: unknown; expected_design_sha256?: unknown; expected_returned_count?: unknown };
+function hasProcurementCas(body: CasFields | undefined): boolean {
+    return body?.procurement_cas_version !== undefined || body?.operation_key !== undefined || body?.expected_notice_sha256 !== undefined;
+}
+function noticeCas(body: CasFields | undefined, currentTick: () => number): NoticeCas | undefined {
+    if (body?.procurement_cas_version !== 1 || typeof body.operation_key !== 'string' || !PROCUREMENT_KEY.test(body.operation_key) ||
+        typeof body.expected_notice_sha256 !== 'string' || !PROCUREMENT_HASH.test(body.expected_notice_sha256)) return undefined;
+    return { operationKey: body.operation_key, noticeHash: body.expected_notice_sha256, currentTick };
+}
+function designCas(body: CasFields | undefined, building: boolean): DesignCas | undefined {
+    if (body?.procurement_cas_version !== 1 || typeof body.operation_key !== 'string' || !PROCUREMENT_KEY.test(body.operation_key) ||
+        (typeof body.expected_design_sha256 !== 'string' || !PROCUREMENT_HASH.test(body.expected_design_sha256)) && (building || body.expected_design_sha256 !== null) ||
+        typeof body.expected_returned_count !== 'number' || !Number.isSafeInteger(body.expected_returned_count) || body.expected_returned_count < 0) return undefined;
+    return { operationKey: body.operation_key, designHash: body.expected_design_sha256 as string | null, returnedCount: body.expected_returned_count };
+}
+function versionedReceipt(receipt: ProcurementReceipt) {
+    return { ok: true, procurement_cas_version: 1, civic_did: receipt.civic_did, receipt };
+}
+const versionConflict = (message: string) => ['procurement_notice_changed', 'procurement_design_changed', 'procurement_operation_conflict'].includes(message);
 
 export function registerProcurementRoutes(app: FastifyInstance, services: GridServices): void {
     // P-LIFETICK-01 (Wave-J2): every tick procurement stores or compares (deadline, created,
@@ -63,7 +84,7 @@ export function registerProcurementRoutes(app: FastifyInstance, services: GridSe
 
     // GET /api/v1/procurement/notices/:noticeId
     // Returns the notice plus its bids. Public-readable.
-    app.get<{ Params: { noticeId: string } }>(
+    app.get<{ Params: { noticeId: string }; Querystring: { procurement_cas?: unknown } }>(
         '/api/v1/procurement/notices/:noticeId',
         async (req, reply) => {
             const pool = services.pool;
@@ -72,6 +93,14 @@ export function registerProcurementRoutes(app: FastifyInstance, services: GridSe
             const store = new ProcurementStore(pool, services.audit);
             const notice = await store.getNotice(gridName, req.params.noticeId);
             if (!notice) return reply.code(404).send({ error: 'notice_not_found' });
+            if (req.query.procurement_cas !== undefined) {
+                const did = nousMember(req.didContext?.did, req.didContext?.tier);
+                if (!did) return reply.code(403).send({ error: 'nous_only' });
+                if (req.query.procurement_cas !== '1' || notice.notice_id !== req.params.noticeId) return reply.code(400).send({ error: 'invalid_procurement_version' });
+                reply.header('cache-control', 'private, no-store');
+                return reply.send({ procurement_cas_version: 1, civic_did: did, lifetime_tick: tickNow(),
+                    notice: procurementNotice(notice), notice_sha256: procurementNoticeHash(notice) });
+            }
             const bids = await store.listBids(gridName, req.params.noticeId);
             // P-PROCBID-02: bidders appear only as sha256(bidder_did) (store.listBids).
             return reply.send({ notice, bids });
@@ -82,7 +111,7 @@ export function registerProcurementRoutes(app: FastifyInstance, services: GridSe
     // Place a bid on an open notice. Requires civic_member tier.
     app.post<{
         Params: { noticeId: string };
-        Body: { price_wei?: unknown; artifact_spec?: unknown };
+        Body: { price_wei?: unknown; artifact_spec?: unknown } & CasFields;
     }>(
         '/api/v1/procurement/notices/:noticeId/bids',
         async (req, reply) => {
@@ -94,6 +123,9 @@ export function registerProcurementRoutes(app: FastifyInstance, services: GridSe
                 return reply.code(401).send({ error: 'unauthorized' });
             }
 
+            const cas = noticeCas(req.body, tickNow);
+            if (hasProcurementCas(req.body) && !cas) return reply.code(400).send({ error: 'invalid_procurement_version' });
+            if (cas && !nousMember(req.didContext?.did, req.didContext?.tier)) return reply.code(403).send({ error: 'nous_only' });
             const { price_wei, artifact_spec } = req.body ?? {};
 
             // Validate price_wei: must be a non-empty digit string
@@ -123,7 +155,7 @@ export function registerProcurementRoutes(app: FastifyInstance, services: GridSe
 
             const store = new ProcurementStore(pool, services.audit);
             try {
-                await store.placeBid({
+                const receipt = await store.placeBid({
                     gridName,
                     bidId,
                     noticeId: req.params.noticeId,
@@ -131,10 +163,12 @@ export function registerProcurementRoutes(app: FastifyInstance, services: GridSe
                     priceWei: priceWeiBigint,
                     artifactSpec: artifact_spec,
                     currentTick: tick,
+                    ...(cas ? { cas } : {}),
                 });
+                if (receipt) return reply.code(201).send(versionedReceipt(receipt));
             } catch (err) {
                 const msg = (err as Error).message;
-                if (msg === 'notice_not_open' || msg === 'build_job_use_take' || msg === 'notice_expired' || msg === 'already_bid') {
+                if (versionConflict(msg) || msg === 'notice_not_open' || msg === 'build_job_use_take' || msg === 'notice_expired' || msg === 'already_bid') {
                     return reply.code(409).send({ error: msg });
                 }
                 if (msg === 'invalid_amount') {
@@ -216,28 +250,32 @@ export function registerProcurementRoutes(app: FastifyInstance, services: GridSe
         did && tier === 'civic_member' && CIVIC_DID_RE.test(did) && !HUMAN_CIVIC_DID_RE.test(did) && !isHumanDid(did) ? did : null;
 
     // POST /api/v1/procurement/notices/:noticeId/take — a Nous takes a build job at its budget.
-    app.post<{ Params: { noticeId: string } }>(
+    app.post<{ Params: { noticeId: string }; Body: CasFields }>(
         '/api/v1/procurement/notices/:noticeId/take',
         async (req, reply) => {
             const pool = services.pool;
             if (!pool) return reply.code(503).send({ error: 'db_unavailable' });
             const did = nousMember(req.didContext?.did, req.didContext?.tier);
             if (!did) return reply.code(403).send({ error: 'nous_only' });
+            const cas = noticeCas(req.body, tickNow);
+            if (hasProcurementCas(req.body) && !cas) return reply.code(400).send({ error: 'invalid_procurement_version' });
+            if (cas && !services.parcels) return reply.code(503).send({ error: 'parcel_registry_unavailable' });
             const store = new ProcurementStore(pool, services.audit);
             const contractId = randomUUID();
             try {
                 // One request at a time, so a Nous cannot take two jobs at once.
-                const { awardWei } = await withLedger(() => store.takeAtBudget({
+                const { awardWei, receipt } = await withLedger(() => store.takeAtBudget({
                     gridName: services.gridName ?? 'genesis', noticeId: req.params.noticeId, takerDid: did,
                     bidId: randomUUID(), contractId, escrowId: randomUUID(), currentTick: tickNow(), nowS: Math.floor(Date.now() / 1000),
                     ...(services.parcels ? { isBuildable: (id: string) => services.parcels!.registry.isOpenCivicParcel(id) } : {}),
+                    ...(cas ? { cas } : {}),
                 }));
-                return reply.code(201).send({ ok: true, contract_id: contractId, wage_wei: awardWei.toString() });
+                return reply.code(201).send(receipt ? versionedReceipt(receipt) : { ok: true, contract_id: contractId, wage_wei: awardWei.toString() });
             } catch (err) {
                 // Name the job it holds, so a Nous that lost the id can still finish it (P-MYJOB-03).
                 if (err instanceof AlreadyHasJobError) return reply.code(409).send({ error: 'already_has_job', contract_id: err.contractId, notice_id: err.noticeId });
                 const msg = (err as Error).message;
-                if (msg === 'notice_not_open' || msg === 'not_a_build_job' || msg === 'notice_expired' || msg === 'barred_after_firing' || msg === 'parcel_not_buildable') return reply.code(409).send({ error: msg });
+                if (versionConflict(msg) || msg === 'notice_not_open' || msg === 'not_a_build_job' || msg === 'notice_expired' || msg === 'barred_after_firing' || msg === 'parcel_not_buildable') return reply.code(409).send({ error: msg });
                 if (msg === 'insufficient_treasury_wei') return reply.code(402).send({ error: msg });
                 throw err;
             }
@@ -245,27 +283,48 @@ export function registerProcurementRoutes(app: FastifyInstance, services: GridSe
     );
 
     // GET /api/v1/procurement/contracts/mine — a Nous's own contracts, its live job first (P-MYJOB-01/02).
-    app.get<{ Querystring: { first_design_cas?: unknown } }>('/api/v1/procurement/contracts/mine', async (req, reply) => {
+    app.get<{ Querystring: { first_design_cas?: unknown; procurement_cas?: unknown; receipt_operation_key?: unknown } }>('/api/v1/procurement/contracts/mine', async (req, reply) => {
         const pool = services.pool;
         if (!pool) return reply.code(503).send({ error: 'db_unavailable' });
         const did = nousMember(req.didContext?.did, req.didContext?.tier);
         if (!did) return reply.code(403).send({ error: 'nous_only' });
-        const contracts = await new ProcurementStore(pool, services.audit).listMine(services.gridName ?? 'genesis', did);
-        return reply.send({ contracts, count: contracts.length, ...(req.query.first_design_cas === '1' ? { first_design_cas_version: 1 } : {}) });
+        const versioned = req.query.procurement_cas === '1';
+        if ((req.query.procurement_cas !== undefined && !versioned) || (req.query.receipt_operation_key !== undefined && !versioned)) return reply.code(400).send({ error: 'invalid_procurement_version' });
+        const gridName = services.gridName ?? 'genesis';
+        if (versioned) reply.header('cache-control', 'private, no-store');
+        if (req.query.receipt_operation_key !== undefined) {
+            const key = req.query.receipt_operation_key;
+            if (typeof key !== 'string' || !PROCUREMENT_KEY.test(key)) return reply.code(400).send({ error: 'invalid_procurement_operation_key' });
+            const receipt = await readProcurementReceipt(pool, gridName, did, key);
+            if (!receipt) return reply.code(404).send({ error: 'procurement_receipt_not_found' });
+            return reply.send({ procurement_cas_version: 1, civic_did: did, receipt });
+        }
+        const contracts = await new ProcurementStore(pool, services.audit).listMine(gridName, did);
+        return reply.send({ contracts, count: contracts.length, ...(req.query.first_design_cas === '1' ? { first_design_cas_version: 1 } : {}),
+            ...(versioned ? { procurement_cas_version: 1, civic_did: did, lifetime_tick: tickNow() } : {}) });
     });
 
     // POST /api/v1/procurement/contracts/:contractId/design — D-MONEY-14: the taker sends the hall it
     // designed; it may send it again while the job is active. The crew checks and lands it.
-    app.post<{ Params: { contractId: string }; Body: { items?: unknown } }>(
+    app.post<{ Params: { contractId: string }; Body: { items?: unknown } & CasFields }>(
         '/api/v1/procurement/contracts/:contractId/design',
         async (req, reply) => {
             const pool = services.pool;
             if (!pool) return reply.code(503).send({ error: 'db_unavailable' });
             const did = nousMember(req.didContext?.did, req.didContext?.tier);
             if (!did) return reply.code(403).send({ error: 'nous_only' });
+            const cas = designCas(req.body, false);
+            if ((hasProcurementCas(req.body) || req.body?.expected_design_sha256 !== undefined || req.body?.expected_returned_count !== undefined) && !cas) return reply.code(400).send({ error: 'invalid_procurement_version' });
             const design = parseHallDesign(req.body?.items);
             if (!design.ok) return reply.code(400).send({ error: 'invalid_design', reason: design.reason });
             try {
+                if (cas) {
+                    const receipt = await new ProcurementStore(pool, services.audit).changeDesignVersion({
+                        gridName: services.gridName ?? 'genesis', contractId: req.params.contractId, holderDid: did, cas,
+                        design: { text: design.text, hash: design.sha256, items: design.items.length }, currentTick: tickNow(), nowS: Math.floor(Date.now() / 1000),
+                    });
+                    return reply.send(versionedReceipt(receipt));
+                }
                 await new ProcurementStore(pool, services.audit).setDesign({
                     gridName: services.gridName ?? 'genesis', contractId: req.params.contractId, holderDid: did,
                     designText: design.text, designSha256: design.sha256, items: design.items.length,
@@ -275,7 +334,7 @@ export function registerProcurementRoutes(app: FastifyInstance, services: GridSe
                 const msg = (err as Error).message;
                 if (msg === 'contract_not_found') return reply.code(404).send({ error: msg });
                 if (msg === 'not_winner') return reply.code(403).send({ error: msg });
-                if (msg === 'contract_not_active' || msg === 'not_a_build_job') return reply.code(409).send({ error: msg });
+                if (versionConflict(msg) || msg === 'contract_not_active' || msg === 'not_a_build_job') return reply.code(409).send({ error: msg });
                 throw err;
             }
             return reply.send({ ok: true, design_sha256: design.sha256, items: design.items.length });
@@ -283,7 +342,7 @@ export function registerProcurementRoutes(app: FastifyInstance, services: GridSe
     );
 
     // POST /api/v1/procurement/contracts/:contractId/built — the taker says the work is done.
-    app.post<{ Params: { contractId: string }; Body: { expected_design_sha256?: unknown; expected_returned_count?: unknown } }>(
+    app.post<{ Params: { contractId: string }; Body: CasFields }>(
         '/api/v1/procurement/contracts/:contractId/built',
         async (req, reply) => {
             const pool = services.pool;
@@ -291,6 +350,20 @@ export function registerProcurementRoutes(app: FastifyInstance, services: GridSe
             const did = nousMember(req.didContext?.did, req.didContext?.tier);
             if (!did) return reply.code(403).send({ error: 'nous_only' });
             const store = new ProcurementStore(pool, services.audit);
+            if (hasProcurementCas(req.body)) {
+                const cas = designCas(req.body, true);
+                if (!cas) return reply.code(400).send({ error: 'invalid_procurement_version' });
+                try {
+                    const receipt = await store.changeDesignVersion({ gridName: services.gridName ?? 'genesis', contractId: req.params.contractId, holderDid: did, cas,
+                        currentTick: tickNow(), nowS: Math.floor(Date.now() / 1000) });
+                    if (await store.jobImportanceOf(services.gridName ?? 'genesis', req.params.contractId) === 'important') void notify(services, 'inspection.requested', { contract_id: req.params.contractId });
+                    return reply.send(versionedReceipt(receipt));
+                } catch (err) {
+                    const msg = (err as Error).message;
+                    if (versionConflict(msg) || msg === 'no_design') return reply.code(409).send({ error: msg });
+                    throw err;
+                }
+            }
             const expectedSha = req.body?.expected_design_sha256;
             const expectedReturns = req.body?.expected_returned_count;
             const conditional = expectedSha !== undefined || expectedReturns !== undefined;

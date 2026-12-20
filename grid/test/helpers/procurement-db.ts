@@ -37,6 +37,7 @@ export interface ProcurementDb {
     escrow: Map<string, Row>;
     ious: Map<string, Row>;
     parcels: Map<string, Row>;
+    receipts: Map<string, Row>;
     seedParcel(id: string): void;
     seedIou(row: { iou_id: string; creditor: string; debtor: string; amount: bigint; created_tick: number }): void;
 }
@@ -52,11 +53,43 @@ export function makeProcurementDb(): ProcurementDb {
     let escrow = new Map<string, Row>();
     let ious = new Map<string, Row>();
     let parcels = new Map<string, Row>();
+    let receipts = new Map<string, Row>();
     let snap: Map<string, Row>[] | null = null;
     const copy = (m: Map<string, Row>) => new Map([...m].map(([k, v]) => [k, { ...v }]));
 
     function other(sqlRaw: string, p: unknown[]): [unknown, unknown] {
         const q = norm(sqlRaw);
+        if (q === 'INSERT INTO procurement_action_receipts (grid_name, civic_did, operation_key, receipt_json) VALUES (?, ?, ?, ?)') {
+            const key = JSON.stringify(p.slice(0, 3));
+            if (receipts.has(key)) throw Object.assign(new Error('duplicate receipt'), { code: 'ER_DUP_ENTRY' });
+            receipts.set(key, { receipt_json: p[3] });
+            return done(1);
+        }
+        if (q === 'SELECT receipt_json FROM procurement_action_receipts WHERE grid_name = BINARY ? AND civic_did = BINARY ? AND operation_key = BINARY ?') {
+            const r = receipts.get(JSON.stringify(p));
+            return rows(r ? [r] : []);
+        }
+        if (q === 'SELECT notice_id, title, spec, budget_wei, zone, function_type, status, deadline_tick, parcel_id FROM procurement_notices WHERE notice_id = ? AND grid_name = ? FOR UPDATE') {
+            const n = notices.get(String(p[0]));
+            return rows(n && n.grid_name === p[1] ? [n] : []);
+        }
+        if (q === 'SELECT c.status, c.design_sha256, c.returned_count, n.parcel_id FROM procurement_contracts c JOIN procurement_notices n ON n.notice_id = c.notice_id AND n.grid_name = BINARY c.grid_name WHERE c.contract_id = BINARY ? AND c.grid_name = BINARY ? AND c.winner_did = BINARY ? FOR UPDATE') {
+            const c = contracts.get(String(p[0]));
+            const n = c && notices.get(String(c.notice_id));
+            return rows(c && n && c.grid_name === p[1] && n.grid_name === p[1] && c.winner_did === p[2] ? [{ ...c, parcel_id: n.parcel_id }] : []);
+        }
+        if (q === 'UPDATE procurement_contracts SET design_json = ?, design_sha256 = ?, design_at_s = ?, updated_at = ? WHERE contract_id = BINARY ? AND grid_name = BINARY ? AND winner_did = BINARY ?') {
+            const c = contracts.get(String(p[4]));
+            if (!c || c.grid_name !== p[5] || c.winner_did !== p[6]) return done(0);
+            c.design_json = p[0]; c.design_sha256 = p[1]; c.design_at_s = p[2]; c.updated_at = p[3];
+            return done(1);
+        }
+        if (q === "UPDATE procurement_contracts SET status = 'built', built_at_s = ?, updated_at = ? WHERE contract_id = BINARY ? AND grid_name = BINARY ? AND winner_did = BINARY ?") {
+            const c = contracts.get(String(p[2]));
+            if (!c || c.grid_name !== p[3] || c.winner_did !== p[4]) return done(0);
+            c.status = 'built'; c.built_at_s = p[0]; c.updated_at = p[1];
+            return done(1);
+        }
         if (q.startsWith("UPDATE procurement_notices SET status = 'cancelled', updated_at = ? WHERE grid_name = ? AND parcel_id = ? AND status = 'open' AND deadline_tick < ?")) {
             let n = 0;
             for (const x of notices.values()) {
@@ -256,19 +289,21 @@ export function makeProcurementDb(): ProcurementDb {
     const inner = accts.pool as unknown as { query: Pool['query']; getConnection: () => Promise<PoolConnection> };
     const pool = {
         query: inner.query,
+        execute: inner.query,
         getConnection: async () => {
             const conn = await inner.getConnection();
             return {
                 query: conn.query,
+                execute: conn.query,
                 beginTransaction: async () => {
-                    snap = [copy(notices), copy(bids), copy(contracts), copy(escrow), copy(ious), copy(parcels)];
+                    snap = [copy(notices), copy(bids), copy(contracts), copy(escrow), copy(ious), copy(parcels), copy(receipts)];
                     await conn.beginTransaction();
                 },
                 commit: async () => { snap = null; await conn.commit(); },
                 rollback: async () => {
                     if (snap) {
-                        [notices, bids, contracts, escrow, ious, parcels] = snap;
-                        db.notices = notices; db.bids = bids; db.contracts = contracts; db.escrow = escrow; db.ious = ious; db.parcels = parcels;
+                        [notices, bids, contracts, escrow, ious, parcels, receipts] = snap;
+                        db.notices = notices; db.bids = bids; db.contracts = contracts; db.escrow = escrow; db.ious = ious; db.parcels = parcels; db.receipts = receipts;
                         snap = null;
                     }
                     await conn.rollback();
@@ -279,7 +314,7 @@ export function makeProcurementDb(): ProcurementDb {
     } as unknown as Pool;
 
     const db: ProcurementDb = {
-        pool, accts, notices, bids, contracts, escrow, ious, parcels,
+        pool, accts, notices, bids, contracts, escrow, ious, parcels, receipts,
         seedParcel(id) { parcels.set(id, { parcel_id: id, owner_civic_did: null, structure_type: null, structure_name: null }); },
         seedIou(r) {
             ious.set(r.iou_id, { iou_id: r.iou_id, grid_name: 'genesis', creditor_civic_did: r.creditor, debtor_civic_did: r.debtor, amount_wei: r.amount, reason_ref: 'test', created_tick: r.created_tick, settled_tick: null, paid_tick: null });

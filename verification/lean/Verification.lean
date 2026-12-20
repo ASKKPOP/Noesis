@@ -323,3 +323,8 @@ import Verification.PythonConfiguredDuties
 import Verification.IouPaymentReceipt
 import Verification.RustDutyReadiness
 import Verification.RustDutyIouReceipt
+
+import Verification.GridProcurementReceipts
+import Verification.PythonProcurement
+import Verification.RustProcurementReadiness
+import Verification.MacProcurementApproval

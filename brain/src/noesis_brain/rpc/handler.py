@@ -300,6 +300,9 @@ class BrainHandler:
         self._civic_history: list[dict[str, Any]] = []
         self._civic_history_sequence = 0
         self._civic_reconciled_ballots: set[tuple[str, str]] = set()
+        from noesis_brain.configured_procurement import ProcurementJournal
+        self._procurement = ProcurementJournal(Path(governance_db_dir) / "procurement-authority.json" if governance_db_dir is not None else None)
+        self._procurement_task: asyncio.Task[None] | None = None
         self._civic_payment_task: asyncio.Task[None] | None = None
         self._civic_vote_task: asyncio.Task[None] | None = None
         self._civic_reveal_task: asyncio.Task[None] | None = None
@@ -1402,6 +1405,133 @@ class BrainHandler:
         self._civic_history.append({"id": self._civic_history_sequence, "task": task, "state": state})
         self._civic_history = self._civic_history[-64:]
 
+    def authorize_procurement(self, grant: dict[str, Any]) -> bool:
+        from noesis_brain.configured_procurement import valid_grant
+        wire = self._grid_wire_client
+        if (wire is None or not valid_grant(grant) or grant["did"] != self.did
+                or not self._civic_current(wire, grant["revision"])
+                or (self._procurement_task is not None and not self._procurement_task.done())):
+            return False
+        try:
+            return self._procurement.authorize(grant, wire.civic_did)
+        except (ValueError, OSError):
+            return False
+
+    def procurement_autonomy(self) -> dict[str, Any]:
+        """Local authenticated status; approved public payload is never copied into the history."""
+        try:
+            row = self._procurement.load()
+            return {"did": self.did, "revision": self._civic_revision,
+                    "action": row["grant"]["action"] if row else None,
+                    "status": row["phase"] if row else "unassigned"}
+        except (ValueError, OSError):
+            return {"did": self.did, "revision": self._civic_revision, "status": "blocked"}
+
+    async def procurement_projection(self, kind: str, target: str | None = None) -> dict[str, Any] | None:
+        """Let the authenticated local owner review the exact scoped Grid projection."""
+        from noesis_brain.configured_procurement import own_contracts, notice_projection
+        wire = self._grid_wire_client
+        revision = self._civic_revision
+        if wire is None or not self._configured_civic:
+            return None
+        civic = wire.civic_did
+        result = await wire.configured_procurement_read(kind, target)
+        if (result is None or result[0] != 200 or wire is not self._grid_wire_client
+                or wire is None or civic != wire.civic_did or revision != self._civic_revision):
+            return None
+        value = result[1]
+        if kind == "notice":
+            notice = notice_projection(value, civic)
+            if notice is None or notice["notice_id"] != target:
+                return None
+        elif kind != "contracts" or own_contracts(value, civic) is None:
+            return None
+        return {"did": self.did, "revision": revision, "observation": value}
+
+    async def _configured_procurement(self, wire: Any, revision: int) -> None:
+        from noesis_brain.configured_procurement import (advance, exact_receipt, own_contracts,
+                                                       project_contract, project_notice)
+        from noesis_brain.governance.configured_duties import fields, versioned
+        def current() -> bool:
+            return self._civic_current(wire, revision) and wire.civic_did == civic
+        try:
+            civic = wire.civic_did
+            row = self._procurement.load()
+            if row is None or row["phase"] == "done":
+                return
+            grant = row["grant"]
+            if row["civic"] != civic or grant["did"] != self.did or not current():
+                self._civic_alert("Procurement authority unavailable", "blocked")
+                return
+            action = grant["action"]
+            history = await wire.configured_procurement_read("receipt", grant["operation_key"])
+            if not current():
+                return
+            if history is not None and history[0] == 200:
+                receipt = exact_receipt(grant, civic, history[1])
+                if receipt is not None:
+                    self._procurement.write(advance(row, receipt))
+                    self._civic_alert(f"Procurement {action} acknowledged", "done")
+                else:
+                    self._civic_alert("Procurement receipt mismatch", "blocked")
+                return
+            if row["phase"] == "sent_hold":
+                self._civic_alert("Procurement receipt uncertain; request retained", "dispatch_recorded")
+                return
+            if history != (404, {"error": "procurement_receipt_not_found"}):
+                self._civic_alert("Procurement receipt unavailable", "blocked")
+                return
+            previous = row["previous"]
+            if previous is not None:
+                proof = await wire.configured_procurement_read("receipt", previous["operation_key"])
+                if (proof is None or proof[0] != 200 or not fields(proof[1], "procurement_cas_version civic_did receipt")
+                        or not versioned(proof[1]["procurement_cas_version"]) or proof[1]["civic_did"] != civic
+                        or json.dumps(proof[1]["receipt"], sort_keys=True) != json.dumps(previous, sort_keys=True) or not current()):
+                    self._civic_alert("Procurement predecessor unavailable", "blocked")
+                    return
+            elif grant["revision"] != revision:
+                self._civic_alert("Procurement owner authorization requires current revision", "blocked")
+                return
+            contracts = []
+            if action != "bid":
+                result = await wire.configured_procurement_read("contracts")
+                owned = own_contracts(result[1], civic) if result is not None and result[0] == 200 else None
+                if owned is None or not current():
+                    self._civic_alert("Procurement ownership unavailable", "blocked")
+                    return
+                contracts = owned
+            if action in ("bid", "take"):
+                view = await wire.configured_procurement_read("notice", grant["target_id"])
+                eligible = view is not None and view[0] == 200 and project_notice(grant, view[1], civic)
+                if action == "take":
+                    eligible = eligible and not any(c["status"] in ("active", "built")
+                                                        or (c["status"] == "fired" and c["parcel_id"] is not None)
+                                                        for c in contracts)
+            else:
+                eligible = project_contract(grant, contracts)
+                if action == "design" and previous is not None:
+                    eligible = eligible and any(c["contract_id"] == grant["target_id"]
+                                                 and c["notice_id"] == previous["target_id"]
+                                                 and c["award_wei"] == previous["wage_wei"] for c in contracts)
+            if not eligible or not current():
+                self._civic_alert("Procurement eligibility or exact projection changed", "blocked")
+                return
+            # Durable before network I/O. An interrupted request can retry only
+            # the identical transaction key after an authoritative receipt miss
+            # and a fresh eligible projection. A refusal requires reconciliation.
+            row = {**row, "phase": "sent"}
+            self._procurement.write(row)
+            result = await wire.configured_procurement_send(grant, current)
+            receipt = None if result is None else exact_receipt(grant, civic, result[1], result[0])
+            if receipt is not None:
+                self._procurement.write(advance(row, receipt))
+            elif result is not None:
+                self._procurement.write({**row, "phase": "sent_hold"})
+            self._civic_alert(f"Procurement {action} acknowledged" if receipt is not None else "Procurement receipt uncertain; request retained",
+                              "done" if receipt is not None else "dispatch_recorded")
+        except Exception:
+            self._civic_alert("Procurement unavailable", "blocked")
+
     async def _configured_payment(self, wire: Any, revision: int) -> None:
         from noesis_brain.governance.configured_duties import observed_due_paid, select_payment
         if not self._civic_current(wire, revision):
@@ -1548,6 +1678,8 @@ class BrainHandler:
         revision = self._civic_revision
         if wire is None or not self._civic_current(wire, revision):
             return
+        if self._procurement_task is None or self._procurement_task.done():
+            self._procurement_task = asyncio.create_task(self._configured_procurement(wire, revision))
         if (self._civic_payment_task is None or self._civic_payment_task.done()) and tick - self._last_econ_tick >= self._ECON_COOLDOWN_TICKS:
             self._last_econ_tick = tick
             self._civic_payment_task = asyncio.create_task(self._configured_payment(wire, revision))

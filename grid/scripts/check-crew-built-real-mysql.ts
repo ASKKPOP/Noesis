@@ -138,6 +138,112 @@ async function checkFirstDesignCas(pool: Pool): Promise<void> {
     }
 }
 
+
+/** P-GRIDPROC-01/02: exercise all four versioned writes and the immutable receipt table on MySQL. */
+async function checkProcurementReceipts(pool: Pool): Promise<void> {
+    const gridName = `procure-gate-${randomUUID().slice(0, 12)}`;
+    const winner = `did:civic:noesis:${gridName}-winner`;
+    const outsider = `did:civic:noesis:${gridName}-other`;
+    const app = Fastify({ logger: false });
+    const parcel = `${gridName}:infrastructure:0001`;
+    let lifetime = 10;
+    app.addHook('onRequest', async req => {
+        const did = req.headers['x-test-did'];
+        req.didContext = typeof did === 'string' ? { did, tier: 'civic_member' } : null;
+    });
+    registerProcurementRoutes(app, { pool, gridName, currentTick: () => 1, lifetimeTick: () => lifetime,
+        parcels: { registry: { isOpenCivicParcel: (id: string) => id === parcel } } } as unknown as GridServices);
+    const store = new ProcurementStore(pool);
+    const request = (method: 'GET' | 'POST', url: string, did: string, payload?: object) => app.inject({
+        method, url, headers: { 'x-test-did': did }, ...(payload ? { payload } : {}),
+    });
+    const mine = '/api/v1/procurement/contracts/mine?procurement_cas=1';
+    const verifyReceipt = async (key: string, expected: unknown) => {
+        const route = `${mine}&receipt_operation_key=${key}`;
+        const own = await request('GET', route, winner);
+        assert.equal(own.statusCode, 200, own.body);
+        assert.deepEqual(own.json().receipt, expected);
+        const foreign = await request('GET', route, outsider);
+        assert.equal(foreign.statusCode, 404, foreign.body);
+        assert.deepEqual(foreign.json(), { error: 'procurement_receipt_not_found' });
+    };
+    const balance = async () => {
+        const [rows] = await pool.query<RowDataPacket[]>('SELECT balance_wei FROM civic_treasury WHERE grid_name = ?', [gridName]);
+        return String(rows[0]!.balance_wei);
+    };
+    const notice = async (build: boolean) => {
+        const id = randomUUID();
+        await store.issueNotice({ gridName, noticeId: id, polisAuthorizationRef: `test:${id}`, title: 'CI notice', spec: 'CI public work',
+            budgetWei: 100n, zone: 'infrastructure', functionType: 'hall', deadlineTick: 10, currentTick: 1,
+            ...(build ? { parcelId: parcel, structureName: 'CI hall' } : {}) });
+        const route = `/api/v1/procurement/notices/${id}`;
+        const get = await request('GET', `${route}?procurement_cas=1`, winner);
+        assert.equal(get.statusCode, 200, get.body);
+        return { route, id, sha: get.json().notice_sha256 as string };
+    };
+    try {
+        await pool.query('INSERT INTO civic_treasury (grid_name,balance_wei,last_updated_tick) VALUES (?,500,1)', [gridName]);
+        const bid = await notice(false);
+        const bidKey = randomUUID();
+        const bidBody = { procurement_cas_version: 1, operation_key: bidKey, expected_notice_sha256: bid.sha, price_wei: '90', artifact_spec: 'CI artifact' };
+        const staleBid = await request('POST', `${bid.route}/bids`, winner, { ...bidBody, expected_notice_sha256: 'a'.repeat(64) });
+        assert.equal(staleBid.statusCode, 409, staleBid.body);
+        const bids = await Promise.all([request('POST', `${bid.route}/bids`, winner, bidBody), request('POST', `${bid.route}/bids`, winner, bidBody)]);
+        assert.deepEqual(bids.map(r => r.statusCode).sort(), [201, 409]);
+        const acceptedBid = bids.find(r => r.statusCode === 201)!.json().receipt;
+        await verifyReceipt(bidKey, acceptedBid);
+        const take = await notice(true);
+        const takeKey = randomUUID();
+        const takeBody = { procurement_cas_version: 1, operation_key: takeKey, expected_notice_sha256: take.sha };
+        lifetime = 11;
+        assert.equal((await request('POST', `${take.route}/take`, winner, takeBody)).statusCode, 409);
+        lifetime = 10;
+        const duplicateKey = await request('POST', `${take.route}/take`, winner, { ...takeBody, operation_key: bidKey });
+        assert.equal(duplicateKey.statusCode, 409, duplicateKey.body);
+        assert.equal(await balance(), '500', 'receipt conflict rolls back treasury debit and escrow');
+        const takes = await Promise.all([request('POST', `${take.route}/take`, winner, takeBody), request('POST', `${take.route}/take`, winner, takeBody)]);
+        assert.deepEqual(takes.map(r => r.statusCode).sort(), [201, 409]);
+        const acceptedTake = takes.find(r => r.statusCode === 201)!.json().receipt;
+        await verifyReceipt(takeKey, acceptedTake);
+        assert.equal(await balance(), '400');
+        const contract = acceptedTake.contract_id as string;
+        const route = `/api/v1/procurement/contracts/${contract}`;
+        const designKey = randomUUID();
+        const design = { procurement_cas_version: 1, operation_key: designKey, expected_design_sha256: null, expected_returned_count: 0,
+            items: [{ kind: 'door', pos: [-19.85, 1.1, 0], size: [0.3, 2.2, 1.2], label: 'CI door' }] };
+        assert.equal((await request('POST', `${route}/design`, outsider, design)).statusCode, 409);
+        const designs = await Promise.all([request('POST', `${route}/design`, winner, design), request('POST', `${route}/design`, winner, design)]);
+        assert.deepEqual(designs.map(r => r.statusCode).sort(), [200, 409]);
+        const acceptedDesign = designs.find(r => r.statusCode === 200)!.json().receipt;
+        await verifyReceipt(designKey, acceptedDesign);
+        const builtKey = randomUUID();
+        const built = { procurement_cas_version: 1, operation_key: builtKey, expected_design_sha256: acceptedDesign.design_sha256, expected_returned_count: 0 };
+        assert.equal((await request('POST', `${route}/built`, winner, { ...built, expected_returned_count: 1 })).statusCode, 409);
+        assert.equal((await request('POST', `${route}/built`, winner, { ...built, operation_key: designKey })).statusCode, 409);
+        const builds = await Promise.all([request('POST', `${route}/built`, winner, built), request('POST', `${route}/built`, winner, built)]);
+        assert.deepEqual(builds.map(r => r.statusCode).sort(), [200, 409]);
+        const acceptedBuilt = builds.find(r => r.statusCode === 200)!.json().receipt;
+        await verifyReceipt(builtKey, acceptedBuilt);
+        // Simulate a crew return; historical acknowledgements remain immutable and the old round fails.
+        await pool.query("UPDATE procurement_contracts SET status='active', returned_count=1 WHERE grid_name=? AND contract_id=?", [gridName, contract]);
+        assert.equal((await request('POST', `${route}/built`, winner, { ...built, operation_key: randomUUID() })).statusCode, 409);
+        const correctedKey = randomUUID();
+        const corrected = await request('POST', `${route}/design`, winner, { ...design, operation_key: correctedKey, expected_design_sha256: acceptedDesign.design_sha256, expected_returned_count: 1 });
+        assert.equal(corrected.statusCode, 200, corrected.body);
+        const correctedBuilt = await request('POST', `${route}/built`, winner, { ...built, operation_key: randomUUID(), expected_returned_count: 1 });
+        assert.equal(correctedBuilt.statusCode, 200, correctedBuilt.body);
+        await verifyReceipt(builtKey, acceptedBuilt);
+        await verifyReceipt(designKey, acceptedDesign);
+        assert.equal(await balance(), '400');
+        console.log(`${TAG} P-GRIDPROC-01/02 real MySQL: exact reads and writes, transaction rollback on reused key, one winner at each concurrent transition, immutable round receipts`);
+    } finally {
+        await app.close();
+        for (const table of ['procurement_action_receipts','procurement_contracts','procurement_bids','procurement_notices','labor_escrow','civic_treasury']) {
+            await pool.query(`DELETE FROM ${table} WHERE grid_name = ?`, [gridName]);
+        }
+    }
+}
+
 async function main(): Promise<void> {
     const db = new DatabaseConnection({
         host:     process.env['MYSQL_HOST']     ?? '127.0.0.1',
@@ -216,6 +322,7 @@ async function main(): Promise<void> {
         console.log(`${TAG} 6/6 a reclaimed office and a given home return as the crew built them`);
 
         await checkFirstDesignCas(pool);
+        await checkProcurementReceipts(pool);
     } finally {
         await pool.query('DELETE FROM civic_parcel_roles WHERE parcel_id LIKE ?', [`${G}:%`]);
         await pool.query('DELETE FROM civic_parcels WHERE grid_name = ?', [G]);

@@ -353,7 +353,7 @@ async fn handle(State(app): State<Arc<App>>, request: Request) -> Response {
     let path = unquote(request.uri().path(), false);
     let method = request.method().clone();
     let secret_ok = secret_matches(request.headers().get("X-Brain-Secret"), &app.secret);
-    if matches!(path.as_str(), "/local/autonomy" | "/local/autonomy/order" | "/local/autonomy/research" | "/local/autonomy/research-topic") {
+    if matches!(path.as_str(), "/local/autonomy" | "/local/autonomy/order" | "/local/autonomy/research" | "/local/autonomy/research-topic" | "/local/autonomy/procurement") {
         if !secret_ok {
             return unauthorized();
         }
@@ -544,13 +544,29 @@ async fn autonomy(brain: &Brain, path: &str, method: Method, request: Request) -
     let order = path.ends_with("/order");
     let research = path.ends_with("/research");
     let topic = path.ends_with("/research-topic");
+    let procurement = path.ends_with("/procurement");
+    if procurement && method == Method::GET {
+        let query: Vec<(String,String)> = url::form_urlencoded::parse(request.uri().query().unwrap_or("").as_bytes()).into_owned().collect();
+        let Some(snapshot) = brain.procurement_review(&query).await else {
+            return text(StatusCode::CONFLICT,"Procurement review unavailable".into());
+        };
+        let mut response = Response::new(Body::from(snapshot.to_string()));
+        response.headers_mut().insert(header::CONTENT_TYPE, HeaderValue::from_static("application/json; charset=utf-8"));
+        response.headers_mut().insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+        return response;
+    }
     if method == Method::POST {
-        let body = match read_body_up_to(request, 4096).await {
+        let body = match read_body_up_to(request, if procurement { 210 * 1024 } else { 4096 }).await {
             Ok(body) => body,
             Err(response) => return response,
         };
         let applied = if order {
             return text(StatusCode::GONE, "Order-only mode has been retired".into());
+        } else if procurement {
+            match serde_json::from_slice::<crate::configured_procurement::Approval>(&body) {
+                Ok(cmd) => brain.approve_procurement(cmd),
+                _ => return text(StatusCode::BAD_REQUEST, "Invalid procurement approval".into()),
+            }
         } else if topic {
             match serde_json::from_slice::<crate::autonomy::ResearchTopic>(&body) {
                 Ok(cmd) if cmd.did == brain.did => brain.autonomy.submit_research_topic(cmd),
@@ -577,8 +593,8 @@ async fn autonomy(brain: &Brain, path: &str, method: Method, request: Request) -
         if !applied {
             return text(StatusCode::CONFLICT, "The autonomy state changed or does not permit that command".into());
         }
-    } else if order || research || topic || (method != Method::GET && method != Method::HEAD) {
-        return method_not_allowed(if order || research || topic { "POST" } else { "GET,HEAD,POST" });
+    } else if order || research || topic || procurement || (method != Method::GET && method != Method::HEAD) {
+        return method_not_allowed(if procurement { "GET,POST" } else if order || research || topic { "POST" } else { "GET,HEAD,POST" });
     }
 
     let (goal, task) = brain.autonomy_goal_task();

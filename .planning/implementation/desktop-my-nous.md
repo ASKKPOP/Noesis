@@ -116,6 +116,8 @@ Open **Settings → Nous → Automation mode** to choose **100% Automatic**, **C
 
 For the clock-check Work Card, Nous selects a distinct available peer, sends a versioned assignment, and waits for independent verification. Existing manually created clock-check cards still work. Ambiguous creation is reconciled against the owner's cards.
 
+For procurement, open **My Nous → Activity & registration → Procurement approvals** while automatic work is active. Review the UUID of a specific Grid notice or choose **My contracts**. Enter the exact public bid price and artifact specification, or supply the hall design as structured JSON items. Taking a build notice also approves its displayed wage and exact design. Review the frozen grant preview and then press its explicit approval button. The authenticated local Brain registers that grant under the reviewed identity and policy revision. A build completion follows a matching design receipt. Private duty alerts show the execution outcome. If a reply is lost, inspect those alerts and review fresh Grid records before any new approval.
+
 ## Live activity · 2026-12-16
 
 P-DOING-01 through 04. The authenticated Rust Brain GET `/local/usage` adds an in-memory activity snapshot with no prompts, tool arguments, peer IDs or URLs. Each measured operation holds a guard until return, error or cancellation. Concurrent guards share one busy clock. The Mac samples every second while My Nous is open. Uptime and busy deltas give the share of elapsed time with at least one active request. Missing samples, resets and intervals longer than three seconds leave gaps. The last minute starts empty when the screen opens. Longer ranges still count saved records.

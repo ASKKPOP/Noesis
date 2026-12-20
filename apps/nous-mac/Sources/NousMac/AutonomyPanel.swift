@@ -3,7 +3,7 @@ import SwiftUI
 struct AutonomyPanel: View {
     enum Surface { case settings, activity, overview }
 
-    private struct Scope: Equatable {
+    private struct Scope: Hashable {
         let did: String
         let configPath: String
         let dataDir: URL
@@ -180,6 +180,11 @@ struct AutonomyPanel: View {
                     send(.pause(!snapshot.paused), snapshot: snapshot, scope: scope)
                 }
                 .disabled(activeCommand != nil || readProblem != nil)
+            }
+            if snapshot.automaticActive {
+                ProcurementPanel(api: BrainAPI(port: scope.port, secret: scope.secret), snapshot: snapshot,
+                                 available: readProblem == nil && activeCommand == nil)
+                    .id(scope)
             }
             if let duties = snapshot.dutyAlerts, !duties.isEmpty {
                 let unresolved = duties.filter { $0.state != "recovered" }.count
