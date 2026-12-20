@@ -1,4 +1,5 @@
-import { createHash, createPublicKey, verify, type KeyObject } from 'node:crypto';
+import { createHash, createPublicKey, type KeyObject } from 'node:crypto';
+import { SUITES, verifyReleaseSignature } from '../../crypto/suite.js';
 import { canonicalStringify } from '../../export/canonical-json.js';
 import { CATALOG } from './index.js';
 import { privacyProjectionFixture } from './privacy-projections.js';
@@ -9,7 +10,7 @@ import type { ExecutorReadiness } from './stage0-readiness.js';
 export const STAGE0_ATTESTATION_DOMAIN = 'NOESIS-STAGE0-RELEASE-v1\n';
 /** Mirrors the existing pinned BrainRelease.swift release verification key. */
 export const STAGE0_RELEASE_PUBLIC_KEY_BASE64 = 'gmJfQJAHn7iM88988dRJlnX/hH3m9SFCmxIuIlFawys=';
-const releaseKey = createPublicKey({ key: { kty: 'OKP', crv: 'Ed25519',
+const releaseKey = createPublicKey({ key: { kty: SUITES.ed25519.kty, crv: SUITES.ed25519.crv,
     x: Buffer.from(STAGE0_RELEASE_PUBLIC_KEY_BASE64, 'base64').toString('base64url') }, format: 'jwk' });
 const maxEnvelopeBytes = 2 * 1024 * 1024;
 const hashPattern = /^[0-9a-f]{64}$/;
@@ -138,8 +139,7 @@ export function verifyStage0ReleaseWithTrustedKey(bytes: Buffer, signature: Buff
     previous: Stage0ReleaseHighWaterMark, trustedKey: KeyObject): Stage0ReleaseHighWaterMark | null {
     try {
         if (!keys(previous,['revision','envelopeSha256']) || !(previous.revision === 0 && previous.envelopeSha256 === null ||
-            positive(previous.revision) && isHash(previous.envelopeSha256)) || trustedKey.type !== 'public' || trustedKey.asymmetricKeyType !== 'ed25519' ||
-            bytes.length > maxEnvelopeBytes || signature.length !== 64 || !verify(null,bytes,trustedKey,signature)) return null;
+            positive(previous.revision) && isHash(previous.envelopeSha256)) || bytes.length > maxEnvelopeBytes || !verifyReleaseSignature(trustedKey,bytes,signature)) return null;
         const payload = parseEnvelope(bytes,expected);
         if (!payload || payload.releaseRevision < previous.revision) return null;
         const envelopeSha256 = sha256(bytes);
