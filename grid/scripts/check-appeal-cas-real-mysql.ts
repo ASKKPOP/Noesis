@@ -22,6 +22,7 @@ async function main(){
         await db.execute(`INSERT INTO court_cases (case_id,grid_name,kind,subject_id,charge_id,status,jury_target,opened_tick,outcome,decided_tick)
             VALUES(?,?,'trial',?,?,'decided',5,3,'convicted',4)`,[trial,grid,charge,charge]);
         const store=new AppealCasStore(db.getPool());
+        await db.execute('UPDATE civic_did_registry SET frozen=1 WHERE grid_name=? AND civic_did=?',[grid,did]);
         const scope=await store.scope(grid,did,sanction);
         assert.equal(scope?.length,1);
         assert.deepEqual(await store.scope(grid,other,sanction),[]);

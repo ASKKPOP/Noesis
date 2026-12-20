@@ -14,7 +14,7 @@ import { HUMAN_DID_RE } from '../../util/id-patterns.js';
  */
 export interface RequireDidServices extends TryDidServices {
     presenceService?: import('../../civic-presence/presence-service.js').PresenceService;
-    /** P-APPEAL-01: allow a frozen Civic-DID bearer through on POST /api/v1/gov/appeal only. */
+    /** P-APPEAL-01: allow a frozen Civic-DID bearer through on the scoped /api/v1/gov/appeal routes only. */
     allowFrozen?: boolean;
 }
 
@@ -47,7 +47,7 @@ export async function requireDid(
         return null;
     }
     // Phase 41 T-41-04: frozen Civic-DID gate — 409 before any handler runs
-    // (unless allowFrozen is set for POST /api/v1/gov/appeal per P-APPEAL-01).
+    // (unless allowFrozen is set for the scoped /api/v1/gov/appeal routes per P-APPEAL-01).
     if (services?.presenceService !== undefined && !services.allowFrozen) {
         const frozen = await services.presenceService.isFrozen(ctx.did);
         if (frozen) {

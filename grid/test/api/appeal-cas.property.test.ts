@@ -14,7 +14,7 @@ const LAW='33333333-3333-4333-8333-333333333333', TRIAL='44444444-4444-4444-8444
 const sha=(s:string)=>createHash('sha256').update(s).digest('hex');
 const seed=Number(process.env.PBT_SEED??1729), numRuns=Number(process.env.PBT_RUNS??1000);
 console.log('[P-APPEALCAS-01/P-APPEALCAS-02] seed=%d cases=%d',seed,numRuns);
-type Fixture={active:boolean;convicted:boolean;foreign:boolean;valid:boolean;fail:number};
+type Fixture={active:boolean;convicted:boolean;foreign:boolean;valid:boolean;fail:number;frozen?:boolean};
 function rig(f:Fixture) {
     const appeals:unknown[][]=[], cases:unknown[][]=[], receipts:unknown[][]=[];
     const stored={sanction_id:S,charge_id:C,trial_case_id:TRIAL,sanction_type:'warning',alleged_law_id:LAW,executed_at_tick:7};
@@ -26,7 +26,7 @@ function rig(f:Fixture) {
         release(){},
         async query(sql:string,params:unknown[]){
             if(sql.includes('FROM civic_did_registry')) {
-                return [params[0]===G&&params[1]===ME&&f.active?[{existence_did:'did:noesis:nous:appellant',status:'active',frozen:0}]:[],{}];
+                return [params[0]===G&&params[1]===ME&&f.active?[{existence_did:'did:noesis:nous:appellant',status:'active',frozen:f.frozen?1:0}]:[],{}];
             }
             if(sql.includes('FROM police_sanctions s')) {
                 const authorized=params[0]===G&&params[1]===ME&&params[2]===ME&&(!params[3]||params[3]===S);
@@ -59,7 +59,7 @@ function rig(f:Fixture) {
     return {app,appeals,cases,receipts,stored};
 }
 it('P-APPEALCAS-01 and P-APPEALCAS-02: actual route exact own convicted sanction, atomic grounds and case/receipt, no duplicate',async()=>{
-    await fc.assert(fc.asyncProperty(fc.record({active:fc.boolean(),convicted:fc.boolean(),foreign:fc.boolean(),valid:fc.boolean(),fail:fc.integer({min:0,max:3})}),
+    await fc.assert(fc.asyncProperty(fc.record({active:fc.boolean(),frozen:fc.boolean(),convicted:fc.boolean(),foreign:fc.boolean(),valid:fc.boolean(),fail:fc.integer({min:0,max:3})}),
         fc.string({minLength:1,maxLength:50}).filter(s=>s.trim()===s),async(f,grounds)=>{
         const r=rig(f);
         const call=(method:'GET'|'POST',path:string,did:string,payload?:object)=>r.app.inject({method,url:path,headers:{'x-test-did':did},...(payload?{payload}:{})});
@@ -92,7 +92,7 @@ it('P-APPEALCAS-01 and P-APPEALCAS-02: actual route exact own convicted sanction
     }),{seed,numRuns});
 });
 
-it('retains the frozen-actor counterexample as a deterministic regression',async()=>{
+it('retains the inactive-actor counterexample as a deterministic regression',async()=>{
     const r=rig({active:false,convicted:true,foreign:false,valid:true,fail:0});
     try{
         const projection={sanction_id:S,charge_id:C,trial_case_id:TRIAL,sanction_type:'warning',alleged_law_id:LAW,executed_tick:7};
@@ -103,5 +103,19 @@ it('retains the frozen-actor counterexample as a deterministic regression',async
         expect(r.appeals).toEqual([]);
         expect(r.cases).toEqual([]);
         expect(r.receipts).toEqual([]);
+    }finally{await r.app.close();}
+});
+
+
+it('P-APPEAL-01: an active registered frozen Nous can file and reconcile its exact own appeal',async()=>{
+    const r=rig({active:true,frozen:true,convicted:true,foreign:false,valid:true,fail:0});
+    const base='/api/v1/gov/appeal';
+    try{
+        const review=await r.app.inject({method:'GET',url:base+'?appeal_cas=1',headers:{'x-test-did':ME}});
+        expect(review.statusCode).toBe(200);
+        const command={appeal_cas_version:1,operation_key:KEY,sanction_id:S,expected_sanction_sha256:review.json().sanctions[0].sanction_sha256,grounds:'Appeal grounds'};
+        const response=await r.app.inject({method:'POST',url:base,headers:{'x-test-did':ME},payload:command});
+        expect(response.statusCode).toBe(201);
+        expect((await r.app.inject({method:'GET',url:base+'?appeal_cas=1&receipt_operation_key='+KEY,headers:{'x-test-did':ME}})).json()).toEqual(response.json());
     }finally{await r.app.close();}
 });

@@ -657,6 +657,13 @@ describe('P-APPEAL-01 — Frozen & civic-duty-denied citizen appeal reachability
                 if (/FROM portal_sanction_register/i.test(sql)) {
                     return [[], []];
                 }
+                if (sql.includes('SELECT existence_did,status,frozen FROM civic_did_registry')) {
+                    const did = String(params?.[1] ?? '');
+                    return [[{existence_did:`did:noesis:nous:${did.split(':').pop()}`,status:'active',frozen:did===activeAccused&&isFrozen?1:0}],[]];
+                }
+                if (sql.includes('FROM police_sanctions s JOIN police_charges c')) {
+                    return [[],[]]; // the legacy fixture has no authentic jury conviction projection
+                }
                 if (/FROM civic_did_registry/i.test(sql) && /existence_did = \?/i.test(sql)) {
                     const activeSuffix = activeAccused.split(':').pop()!;
                     const isAccusedExistence = String(params?.[0] ?? '').endsWith(activeSuffix);
@@ -761,7 +768,13 @@ describe('P-APPEAL-01 — Frozen & civic-duty-denied citizen appeal reachability
                             expect(blockedRes.json().error).toBe('civic_did_frozen');
                         }
 
-                        // 2. Appeal route is reachable even when frozen AND civic-duty-delinquent
+                        // 2. The scoped read and existing appeal act remain reachable even while frozen.
+                        const ownRead = await app.inject({
+                            method: 'GET', url: '/api/v1/gov/appeal?appeal_cas=1',
+                            remoteAddress: makeIp(ipSeq++), headers: { authorization: `Bearer ${accusedToken}` },
+                        });
+                        expect(ownRead.statusCode).toBe(200);
+                        expect(ownRead.json()).toMatchObject({appeal_cas_version:1,civic_did:activeAccused,count:0,sanctions:[]});
                         const token = isOwnCaller ? accusedToken : otherToken;
                         const firstRes = await app.inject({
                             method: 'POST',

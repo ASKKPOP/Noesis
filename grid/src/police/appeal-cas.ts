@@ -29,19 +29,19 @@ AND t.status='decided' AND t.outcome='convicted'
 AND NOT EXISTS (SELECT 1 FROM police_appeals a WHERE a.grid_name=s.grid_name AND a.sanction_id=s.sanction_id)`;
 type AppealReceipt={appeal_cas_version:1;grid_name:string;civic_did:string;operation_key:string;sanction_id:string;sanction_sha256:string;
 grounds_sha256:string;appeal_id:string;case_id:string;filed_lifetime_tick:number;status:'pending'};
-async function activeNous(conn:Pool|PoolConnection,grid:string,did:string,lock:boolean){
+async function registeredNous(conn:Pool|PoolConnection,grid:string,did:string,lock:boolean){
     const [rows]=await conn.query<RowDataPacket[]>(`SELECT existence_did,status,frozen FROM civic_did_registry WHERE grid_name=BINARY ? AND civic_did=BINARY ? ${lock?'FOR UPDATE':''}`,[grid,did]);
-    const row=rows[0];return !!row&&row.status==='active'&&Number(row.frozen)===0&&NOUS_EXISTENCE_DID_RE.test(String(row.existence_did));
+    const row=rows[0];return !!row&&row.status==='active'&&NOUS_EXISTENCE_DID_RE.test(String(row.existence_did));
 }
 export class AppealCasStore{
     constructor(private readonly pool:Pool){}
     async scope(grid:string,did:string,target?:string){
-        if(!await activeNous(this.pool,grid,did,false))return null;
+        if(!await registeredNous(this.pool,grid,did,false))return null;
         const [rows]=await this.pool.query<RowDataPacket[]>(SELECT+(target?' AND s.sanction_id=BINARY ?':'')+' ORDER BY s.executed_at_tick DESC,s.sanction_id LIMIT 100',[grid,did,did,...(target?[target]:[])]);
         return rows.map(view).filter(r=>safeTick(r.sanction.executed_tick));
     }
     async receipt(grid:string,did:string,key:string):Promise<AppealReceipt|null>{
-        if(!uuid(key)||!await activeNous(this.pool,grid,did,false))return null;
+        if(!uuid(key)||!await registeredNous(this.pool,grid,did,false))return null;
         const [rows]=await this.pool.query<RowDataPacket[]>(`SELECT receipt_json FROM police_appeal_receipts WHERE grid_name=BINARY ? AND civic_did=BINARY ? AND operation_key=BINARY ?`,[grid,did,key]);
         return rows[0] ? JSON.parse(rows[0].receipt_json) as AppealReceipt : null;
     }
@@ -50,7 +50,7 @@ export class AppealCasStore{
         const conn=await this.pool.getConnection();
         try{
             await conn.beginTransaction();
-            if(!await activeNous(conn,grid,did,true)){await conn.rollback();return null;}
+            if(!await registeredNous(conn,grid,did,true)){await conn.rollback();return null;}
             const [rows]=await conn.query<RowDataPacket[]>(SELECT+' AND s.sanction_id=BINARY ? FOR UPDATE',[grid,did,did,cmd.sanction_id]);
             if(rows.length!==1){await conn.rollback();return null;}
             const current=view(rows[0]),tick=lifetime();

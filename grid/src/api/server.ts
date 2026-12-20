@@ -747,7 +747,7 @@ export function buildServerWithHub(
         // visitor_pass_or_civic_did (Plan 05/06 layer the sub-tier checks; this plan enforces
         // civic_did_required minimum)
         // Phase 41 T-41-04: pass presenceService so frozen Civic-DIDs get 409.
-        const isAppealRoute = req.method === 'POST' && routePath === '/api/v1/gov/appeal';
+        const isAppealRoute = (req.method === 'POST' || req.method === 'GET') && routePath === '/api/v1/gov/appeal';
         const requireDidServices: RequireDidServices = {
             didStore: services.didStore,
             brainTokenStore: services.brainTokenStore,
@@ -795,7 +795,7 @@ export function buildServerWithHub(
             citizenState: (ctx) => citizenStateOf(ctx, gateCitizenDeps),
         });
         const allowFrozenAppeal =
-            req.method === 'POST'
+            (req.method === 'POST' || req.method === 'GET')
             && routePath === '/api/v1/gov/appeal'
             && req.didContext?.tier === 'civic_member'
             && !outcome.verdict.allow
