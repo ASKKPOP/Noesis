@@ -348,3 +348,5 @@ import Verification.PolisCosponsor
 import Verification.ConfiguredStanding
 
 import Verification.Stage0ReleaseAttestation
+
+import Verification.Stage0Consumer
