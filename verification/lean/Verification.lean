@@ -373,3 +373,4 @@ import Verification.Stage0ReleaseAttestation
 
 import Verification.CommunityTransport
 import Verification.MacActivityCandidateApproval
+import Verification.PublicationSend

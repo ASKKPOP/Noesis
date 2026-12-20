@@ -17,6 +17,9 @@ _SCHEMA = """CREATE TABLE IF NOT EXISTS publication_drafts(
 _CLOSURE_SCHEMA = """CREATE TABLE IF NOT EXISTS publication_closures(
  send_key TEXT PRIMARY KEY, did TEXT NOT NULL, confirmed INTEGER NOT NULL, receipt_json TEXT
 );"""
+_SEND_SCHEMA = """CREATE TABLE IF NOT EXISTS publication_sends(
+ send_key TEXT PRIMARY KEY, did TEXT NOT NULL, receipt_json TEXT
+);"""
 _BINDING_FIELDS = {
     "sender",
     "community_id",
@@ -96,6 +99,7 @@ def drafts(
     conn = profile.conn
     conn.execute(_SCHEMA)
     conn.execute(_CLOSURE_SCHEMA)
+    conn.execute(_SEND_SCHEMA)
     conn.execute("BEGIN IMMEDIATE")
     try:
         profile.refresh()
@@ -151,8 +155,18 @@ def drafts(
                 "SELECT confirmed,receipt_json FROM publication_closures WHERE send_key=? AND did=?",
                 (draft["send_key"], profile.did),
             ).fetchone()
+            send = conn.execute(
+                "SELECT receipt_json FROM publication_sends WHERE send_key=? AND did=?",
+                (draft["send_key"], profile.did),
+            ).fetchone()
             rows.append(
                 {
+                    "send_state": "confirmed"
+                    if send and send[0]
+                    else "pending"
+                    if send
+                    else "none",
+                    "send_receipt": json.loads(send[0]) if send and send[0] else None,
                     **draft,
                     "closure_state": "confirmed"
                     if closure and closure[0]
@@ -203,7 +217,10 @@ def remote_closure(draft: dict[str, Any], value: Any) -> tuple[str, Any] | None:
     ):
         return None
     state = c["state"]
-    if not isinstance(state, str) or (state, c["revision"]) not in {("approved", 1), ("revoked", 2)}:
+    if not isinstance(state, str) or (state, c["revision"]) not in {
+        ("approved", 1),
+        ("revoked", 2),
+    }:
         return None
     receipt = value["receipt"]
     if receipt is not None:
@@ -315,3 +332,125 @@ async def reconcile_closure(
         and confirm_closure(profile, scope, key, draft, response[1])
         else "pending"
     )
+
+
+def signed_publication_readiness() -> bool:
+    """The actual signed preceding release gates have no integration yet."""
+    return False
+
+
+def publication_draft(profile: GoalProfile, scope: _SCOPE, key: str) -> dict[str, Any] | None:
+    return next(
+        (
+            d
+            for d in drafts(profile, scope)["drafts"]
+            if d["send_key"] == key and scope == (d["grid_name"], d["grid_origin"], d["sender"])
+        ),
+        None,
+    )
+
+
+def claim_publication(profile: GoalProfile, scope: _SCOPE, draft: dict[str, Any]) -> bool:
+    conn = profile.conn
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        profile.refresh()
+        row = conn.execute(
+            "SELECT draft_json,revoked FROM publication_drafts WHERE send_key=? AND did=?",
+            (draft["send_key"], profile.did),
+        ).fetchone()
+        if (
+            not row
+            or row[1]
+            or not _current(profile, draft, scope)
+            or json.loads(row[0]) != {k: draft[k] for k in _FIELDS}
+        ):
+            conn.rollback()
+            return False
+        inserted = conn.execute(
+            "INSERT OR IGNORE INTO publication_sends VALUES(?,?,NULL)",
+            (draft["send_key"], profile.did),
+        ).rowcount
+        conn.commit()
+        return inserted == 1
+    except BaseException:
+        conn.rollback()
+        raise
+
+
+def record_publication(
+    profile: GoalProfile, scope: _SCOPE, draft: dict[str, Any], status: Any
+) -> bool:
+    remote = remote_closure(draft, status)
+    if remote is None or remote[1] is None:
+        return False
+    conn = profile.conn
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        row = conn.execute(
+            "SELECT draft_json FROM publication_drafts WHERE send_key=? AND did=?",
+            (draft["send_key"], profile.did),
+        ).fetchone()
+        if (
+            not row
+            or scope != (draft["grid_name"], draft["grid_origin"], draft["sender"])
+            or json.loads(row[0]) != {k: draft[k] for k in _FIELDS}
+        ):
+            conn.rollback()
+            return False
+        prior = conn.execute(
+            "SELECT receipt_json FROM publication_sends WHERE send_key=? AND did=?",
+            (draft["send_key"], profile.did),
+        ).fetchone()
+        if prior and prior[0] is not None:
+            conn.commit()
+            return bool(json.loads(prior[0]) == remote[1])
+        count = conn.execute(
+            "INSERT INTO publication_sends VALUES(?,?,?) ON CONFLICT(send_key) DO UPDATE SET receipt_json=excluded.receipt_json WHERE did=excluded.did",
+            (draft["send_key"], profile.did, json.dumps(remote[1])),
+        ).rowcount
+        conn.commit()
+        return count == 1
+    except BaseException:
+        conn.rollback()
+        raise
+
+
+async def publish_once(
+    profile: GoalProfile, scope: _SCOPE, key: str, call: Call, current_policy: Callable[[], bool]
+) -> str:
+    if not signed_publication_readiness() or not current_policy():
+        return "inactive"
+    draft = publication_draft(profile, scope, key)
+    if draft is None:
+        return "held"
+    if draft["send_state"] == "confirmed":
+        return "published"
+    if draft["state"] != "draft" and draft["send_state"] != "pending":
+        return "held"
+    response = await call({"action": "status", "sender": draft["sender"], "send_key": key})
+    if response is None or response[0] != 200:
+        return "pending" if draft["send_state"] == "pending" else "held"
+    status = response[1]
+    remote = remote_closure(draft, status)
+    if remote is None:
+        return "pending" if draft["send_state"] == "pending" else "held"
+    if remote[1] is not None:
+        return "published" if record_publication(profile, scope, draft, status) else "pending"
+    if draft["send_state"] == "pending":
+        return "pending"
+    if remote[0] != "approved" or not signed_publication_readiness() or not current_policy():
+        return "held"
+    if not claim_publication(profile, scope, draft):
+        return "held"
+    binding = {k: draft[k] for k in _BINDING_FIELDS}
+    response = await call({"action": "publish", "revision": 1, **binding})
+    if response is not None and response[0] == 200:
+        return (
+            "published"
+            if record_publication(
+                profile, scope, draft, {"consent": status["consent"], "receipt": response[1]}
+            )
+            else "pending"
+        )
+    return "pending"

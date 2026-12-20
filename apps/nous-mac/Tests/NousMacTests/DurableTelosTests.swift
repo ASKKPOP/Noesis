@@ -31,4 +31,17 @@ final class DurableTelosTests: XCTestCase {
             XCTAssertNil(drop.priority)
         }
     }
+    func testPublicationReconciliationOnlySavesExactLocalDraft() {
+        let fields = ["did","goal_id","goal_revision","grid_name","grid_origin","sender","community_id","work_id","work_revision","send_key","content_hash","charter_hash","policy","expiry_tick"]
+        var row: [String: Any] = Dictionary(uniqueKeysWithValues: fields.map { ($0, $0) })
+        row["state"] = "draft"
+        row["send_state"] = "pending"
+        row["closure_state"] = "none"
+        row["send_receipt"] = ["post_id": "fixture"]
+        let payload = PublicationConsentPanel.localSavePayload(row)
+        XCTAssertEqual(Set(payload.keys), Set(fields + ["action"]))
+        XCTAssertEqual(payload["action"] as? String, "save")
+        for field in fields { XCTAssertEqual(payload[field] as? String, field) }
+    }
+
 }
