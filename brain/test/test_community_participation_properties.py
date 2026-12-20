@@ -5,12 +5,13 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import pytest
-from hypothesis import given, seed, settings, strategies as st
+from hypothesis import example, given, seed, settings, strategies as st
 
 from noesis_brain.community_participation import (
     DAY,
     Journal,
     exact_quote,
+    exact_transport_request,
     run_once,
     screened_post,
     verified_work,
@@ -94,7 +95,7 @@ def journal(folder, rule=RULE):
 @settings(max_examples=CASES, deadline=None, database=None)
 @given(
     st.lists(
-        st.sampled_from(["revoke", "edit", "foreign", "restart", "reserve", "receipt"]),
+        st.sampled_from(["revoke", "edit", "foreign", "restart", "reserve", "receipt", "claim"]),
         min_size=1,
         max_size=12,
     )
@@ -138,6 +139,13 @@ def test_generated_owner_and_durable_join_sequences(ops):
                     pending = a
                 else:
                     assert a is None
+            elif op == "claim" and pending:
+                claimed = j.claim_send(RULE, pending)
+                if current and not pending.get("dispatch_claimed"):
+                    assert claimed is not None and claimed["dispatch_claimed"]
+                    pending = claimed
+                else:
+                    assert claimed is None
             elif op == "receipt" and pending:
                 receipt = {
                     "community_id": COMM,
@@ -201,8 +209,34 @@ def test_generated_sensitive_and_stale_claims(text, age, correct_scope):
         )
 
 
+@seed(SEED)
+@settings(max_examples=10_000, deadline=None, database=None)
+@example(True, False, True, True, True, 1)
+@given(st.booleans(),st.booleans(),st.booleans(),st.booleans(),st.booleans(),st.integers(min_value=1,max_value=2**52))
+def test_exact_dispatch_request(path, key, day, charter, claimed, other_day):
+    """P-COMMUNITYTRANSPORT-01 and P-COMMUNITYTRANSPORT-02 exact reserved one-use request binding."""
+    attempt = {**RULE, "rule_revision": RULE["revision"], "operation_key": KEY,
+               "grid_day": 0, "state":"pending", "dispatch_claimed": claimed}
+    target=f"/api/v1/community/{COMM if path else WORK}/join-open"
+    body={"join_version":1,"operation_key":KEY if key else WORK,
+          "grid_day":0 if day else other_day,"charter_hash":RULE["charter_hash"] if charter else "2"*64}
+    assert exact_transport_request(RULE,attempt,"POST",target,body)==(path and key and day and charter and claimed)
+
+
+def test_durable_claim_send_consumed(tmp_path):
+    j=journal(tmp_path)
+    attempt=j.reserve(RULE,QUOTE)
+    assert attempt is not None
+    held=j.claim_send(RULE,attempt)
+    assert held is not None and held["dispatch_claimed"]
+    assert j.claim_send(RULE,attempt) is None
+    assert j.claim_send(RULE,held) is None
+    assert j.pending()==held
+    j.conn.close()
+
+
 @pytest.mark.asyncio
-async def test_real_join_and_read_paths(tmp_path):
+async def test_real_join_and_read_paths(tmp_path, monkeypatch):
     j = journal(tmp_path)
     traffic = []
     receipt = None
@@ -257,19 +291,60 @@ async def test_real_join_and_read_paths(tmp_path):
             return 200, CARD
         raise AssertionError(path)
 
-    assert await run_once(j, RULE, call, activated=False) == "inactive"
-    assert not traffic
-    assert await run_once(j, RULE, call, activated=True) == "join_pending"
-    assert await run_once(j, RULE, call, activated=True) == "join_reconciled"
-    assert [m for m, _, _ in traffic].count("POST") == 1
-    assert await run_once(j, RULE, call, activated=True) == "read"
-    assert await run_once(j, RULE, call, activated=True) == "read"
-    state = j.command()
-    assert len(state["claims"]) == 1
-    assert "body" not in state["claims"][0] and "poster" not in state["claims"][0]
-    assert bad_marker not in str(state)
-    assert state["claims"][0]["task_id"] == 1
-    j.conn.close()
+    import httpx
+    import json
+    import noesis_brain.community_participation as participation
+    from noesis_brain.wire.client import GridWireClient
+
+    class Identity:
+        _civic_did = SCOPE[2]
+        def get_valid_token(self):
+            return "fixture-bearer"
+
+    async def respond(req):
+        assert req.headers["authorization"] == "Bearer fixture-bearer"
+        path=req.url.raw_path.decode()
+        result=await call(req.method,path,json.loads(req.content) if req.content else None)
+        if result is None:
+            raise httpx.ReadTimeout("lost response")
+        return httpx.Response(result[0],json=result[1])
+
+    wire=GridWireClient(grid_url=SCOPE[1],token_manager=Identity(),brain_did="fixture")
+    wire._independent_client=httpx.AsyncClient(transport=httpx.MockTransport(respond),follow_redirects=False)
+    policy=True
+    pause_after=None
+    def current():
+        return policy and (pause_after is None or len(traffic)<pause_after)
+    try:
+        assert await wire.configured_community_tick(j.profile,SCOPE[0],RULE,current) == "inactive"
+        monkeypatch.setattr(participation,"signed_community_readiness",lambda:True)
+        policy=False
+        assert await wire.configured_community_tick(j.profile,SCOPE[0],RULE,current) == "inactive"
+        assert not traffic
+        policy=True
+        pause_after=1
+        assert await wire.configured_community_tick(j.profile,SCOPE[0],RULE,current) == "held"
+        assert len(traffic)==1 and not j.command()["attempts"]
+        pause_after=None
+        assert await wire.configured_community_tick(j.profile,SCOPE[0],RULE,current) == "join_pending"
+        assert await wire.configured_community_tick(j.profile,SCOPE[0],RULE,current) == "join_reconciled"
+        assert [m for m, _, _ in traffic].count("POST") == 1
+        assert await wire.configured_community_tick(j.profile,SCOPE[0],RULE,current) == "read"
+        assert await wire.configured_community_tick(j.profile,SCOPE[0],RULE,current) == "read"
+        state = j.command()
+        assert len(state["claims"]) == 1
+        assert "body" not in state["claims"][0] and "poster" not in state["claims"][0]
+        assert bad_marker not in str(state)
+        assert state["claims"][0]["task_id"] == 1
+        j.command({"action":"revoke","did":"fixture","expected_revision":state["revision"],
+                   **{k:RULE[k] for k in ("grid_name","grid_origin","sender","community_id")}})
+        before=len(traffic)
+        assert await wire.configured_community_tick(j.profile,SCOPE[0],RULE,current) == "held"
+        assert len(traffic)==before
+        assert "private goal" not in str(traffic) and "private milestone" not in str(traffic)
+    finally:
+        await wire.aclose()
+        j.conn.close()
 
 
 def test_old_rule_cannot_reopen_after_new_owner_revision(tmp_path):

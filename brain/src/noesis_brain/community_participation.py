@@ -236,6 +236,22 @@ class Journal:
             data["attempts"].append(attempt)
             return attempt
 
+    def claim_send(self, rule: dict[str, Any], attempt: dict[str, Any]) -> dict[str, Any] | None:
+        """Consume the durable exact send permission before any transport."""
+        with self.state() as data:
+            if rule not in data["rules"] or not self.current(rule) or not rule["join_enabled"]:
+                return None
+            row = next((r for r in data["attempts"] if r == attempt), None)
+            if (
+                row is None or row.get("dispatch_claimed") or row["state"] != "pending"
+                or scope_of(row) != self.scope or row["community_id"] != rule["community_id"]
+                or row["charter_hash"] != rule["charter_hash"]
+                or row["rule_revision"] != rule["revision"]
+            ):
+                return None
+            row["dispatch_claimed"] = True
+            return dict(row)
+
     def confirm(self, attempt: dict[str, Any], receipt: Any) -> bool:
         if not matches_receipt(attempt, receipt):
             return False
@@ -393,9 +409,12 @@ def verified_work(claim: dict[str, Any], value: Any, grid: str) -> bool:
     )
 
 
-async def run_once(journal: Journal, rule: dict[str, Any], call: Call, *, activated: bool) -> str:
+async def run_once(
+    journal: Journal, rule: dict[str, Any], call: Call, *, activated: bool,
+    current_policy: Callable[[], bool] = lambda: True,
+) -> str:
     """Compare/fixture caller only until signed Stage 4 readiness. Never calls a model."""
-    if not activated or not valid_rule(rule):
+    if not activated or not current_policy() or not valid_rule(rule):
         return "inactive"
     pending = journal.pending()
     if pending:
@@ -435,6 +454,8 @@ async def run_once(journal: Journal, rule: dict[str, Any], call: Call, *, activa
         or selected[0]["charter"].get("membership") != "open"
     ):
         return "held"
+    if not current_policy() or not (journal.allowed(rule, "join_enabled") or journal.allowed(rule, "read_enabled")):
+        return "held"
     path = f"/api/v1/community/{rule['community_id']}/join-open"
     result = await call("GET", path, None)
     if not result or result[0] != 200 or not exact_quote(rule, result[1]):
@@ -444,9 +465,14 @@ async def run_once(journal: Journal, rule: dict[str, Any], call: Call, *, activa
         attempt = journal.reserve(rule, quote)
         if attempt is None:
             return "held"
-        if not journal.allowed(rule, "join_enabled"):
+        if not current_policy():
             journal.mark_attempt(attempt, "cancelled")
             return "held"
+        claimed = journal.claim_send(rule, attempt)
+        if claimed is None:
+            journal.mark_attempt(attempt, "cancelled")
+            return "held"
+        attempt = claimed
         response = await call(
             "POST",
             path,
@@ -467,7 +493,7 @@ async def run_once(journal: Journal, rule: dict[str, Any], call: Call, *, activa
         if response == (409, {"error": "join_conflict"}):
             journal.mark_attempt(attempt, "conflict_pending")
         return "join_pending"
-    if not journal.allowed(rule, "read_enabled"):
+    if not current_policy() or not journal.allowed(rule, "read_enabled"):
         return "member"
     feed = await call("GET", f"/api/v1/community/{rule['community_id']}/posts?limit={_PAGE}", None)
     page = feed[1] if feed and feed[0] == 200 else None
@@ -487,10 +513,11 @@ async def run_once(journal: Journal, rule: dict[str, Any], call: Call, *, activa
         return "held"
     for row in page["posts"]:
         claim = screened_post(rule, row, quote["lifetime_tick"])
-        if claim is None or not journal.allowed(rule, "read_enabled"):
+        if claim is None or not current_policy() or not journal.allowed(rule, "read_enabled"):
             continue
         source = await call("GET", f"/api/v1/works/{claim['work_id']}", None)
-        if source and source[0] == 200 and verified_work(claim, source[1], rule["grid_name"]):
+        if (source and source[0] == 200 and verified_work(claim, source[1], rule["grid_name"])
+            and current_policy() and journal.allowed(rule, "read_enabled")):
             fresh = await call("GET", path, None)
             if (
                 fresh
@@ -500,7 +527,7 @@ async def run_once(journal: Journal, rule: dict[str, Any], call: Call, *, activa
                 and fresh[1]["lifetime_tick"] >= quote["lifetime_tick"]
             ):
                 updated = screened_post(rule, row, fresh[1]["lifetime_tick"])
-                if updated is not None:
+                if updated is not None and current_policy():
                     journal.remember(rule, updated)
     return "read"
 
@@ -544,3 +571,33 @@ def review_topic(
         "charter_hash": quote["charter_hash"],
         "already_member": quote["already_member"],
     }
+
+
+def exact_transport_request(rule: dict[str, Any], attempt: dict[str, Any] | None,
+                            method: str, path: str, body: Any) -> bool:
+    """Closed route set for requests produced by run_once; no generic model binding."""
+    join = f"/api/v1/community/{rule['community_id']}/join-open"
+    if method == "POST":
+        return bool(
+            attempt and attempt.get("dispatch_claimed") is True and attempt["state"] == "pending"
+            and scope_of(attempt) == scope_of(rule) and attempt["community_id"] == rule["community_id"]
+            and attempt["rule_revision"] == rule["revision"] and attempt["charter_hash"] == rule["charter_hash"]
+            and path == join and isinstance(body, dict) and set(body) == {"join_version", "operation_key", "charter_hash", "grid_day"}
+            and type(body["join_version"]) is int and body["join_version"] == 1
+            and matches(_UUID, body["operation_key"]) and body["operation_key"] == attempt["operation_key"]
+            and body["charter_hash"] == attempt["charter_hash"]
+            and whole(body["grid_day"]) and body["grid_day"] == attempt["grid_day"]
+        )
+    if method != "GET" or body is not None:
+        return False
+    if attempt and scope_of(attempt) == scope_of(rule) and matches(_UUID, attempt["community_id"]) and matches(_UUID, attempt["operation_key"]):
+        if path == f"/api/v1/community/{attempt['community_id']}/join-open?operation_key={attempt['operation_key']}":
+            return True
+    return path in {"/api/v1/communities", join, f"/api/v1/community/{rule['community_id']}/posts?limit={_PAGE}"} or (
+        path.startswith("/api/v1/works/") and matches(_UUID, path.removeprefix("/api/v1/works/"))
+    )
+
+
+def signed_community_readiness() -> bool:
+    """No production activation exists until prior signed readiness is integrated."""
+    return False

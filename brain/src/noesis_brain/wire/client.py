@@ -346,6 +346,60 @@ class GridWireClient:
         except Exception:
             return None
 
+    async def configured_community_tick(
+        self, profile: Any, grid_name: str, rule: dict[str, Any],
+        current_policy: Callable[[], bool],
+    ) -> str:
+        """Dedicated configured caller; signed readiness remains unavailable."""
+        from noesis_brain.community_participation import (
+            Journal, exact_transport_request, run_once, signed_community_readiness,
+            scope_of, valid_rule,
+        )
+        from noesis_brain.governance.configured_duties import strict_json
+
+        if not signed_community_readiness() or not current_policy():
+            return "inactive"
+        scope = (grid_name, self._base_url, self.civic_did)
+        if not valid_rule(rule) or scope_of(rule) != scope:
+            return "held"
+        journal = Journal(profile, scope)
+        used = False
+
+        async def call(method: str, path: str, body: dict[str, Any] | None) -> tuple[int, Any] | None:
+            nonlocal used
+            if not signed_community_readiness() or not current_policy():
+                return None
+            attempt = journal.pending()
+            if not exact_transport_request(rule, attempt, method, path, body):
+                return None
+            receipt_read = attempt and method == "GET" and "operation_key=" in path
+            if not receipt_read:
+                join = journal.allowed(rule, "join_enabled")
+                read = journal.allowed(rule, "read_enabled")
+                if not (join or read) or (method == "POST" and (not join or used)):
+                    return None
+                if ("/posts?" in path or path.startswith("/api/v1/works/")) and not read:
+                    return None
+            if method == "POST":
+                used = True
+            try:
+                client = await self._get_independent_client()
+                headers = {"Authorization": f"Bearer {self._token_manager.get_valid_token()}"}
+                if method == "POST":
+                    response = await client.post(f"{self._base_url}{path}", json=body, headers=headers)
+                else:
+                    response = await client.get(f"{self._base_url}{path}", headers=headers)
+                if len(response.content) > 256_000:
+                    return None
+                return response.status_code, strict_json(response.content)
+            except Exception:
+                return None
+
+        return await run_once(
+            journal, rule, call, activated=True,
+            current_policy=lambda: signed_community_readiness() and current_policy(),
+        )
+
     async def configured_civic_read(self, kind: str, target: str | None = None) -> Any:
         """Caller-scoped, strict versioned snapshots; no queue or model-supplied route."""
         from noesis_brain.governance.configured_duties import strict_json
