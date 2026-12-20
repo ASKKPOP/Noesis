@@ -89,7 +89,7 @@ enum BrainLaunch {
         if s.joinGrid && !joining { return .failure(LaunchProblem(invalidGrid)) }
         // API credentials come from the Keychain. Grid routing is set by the saved launch settings.
         let reserved = ["BRAIN_HTTP_HOST", "BRAIN_HTTP_PORT", "BRAIN_HTTP_SECRET",
-                        "GRID_URL", "BRAIN_OWN_CLOCK", "BRAIN_CLOCK_FOLLOW"]
+                        "GRID_URL", "BRAIN_OWN_CLOCK", "BRAIN_CLOCK_FOLLOW", Stage0RuntimeProvenance.environmentKey]
             + BrainAPIKey.appManagedCloudVariables + ["LLM_PROVIDER", "LLM_MODEL", "OLLAMA_HOST", "OMLX_HOST"]
             + (s.brainProvider.simulationToolsOnly ? ["ANTHROPIC_API_KEY", "NOUS_TOOLS"] : [])
         var env = base.filter { !reserved.contains($0.key) }

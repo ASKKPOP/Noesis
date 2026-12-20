@@ -480,3 +480,5 @@ pub fn verify_and_record_stage0_release(
 
 #[cfg(test)]
 mod tests;
+
+pub mod runtime_provenance;

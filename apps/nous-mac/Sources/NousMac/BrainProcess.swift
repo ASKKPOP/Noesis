@@ -62,6 +62,12 @@ final class BrainProcess: ObservableObject {
                     uv: FileManager.default.isExecutableFile(atPath: uv) ? uv : nil)) { _, connector in connector }
             }
         }
+        // Inherited or configured paths never supply measured release authority.
+        environment.removeValue(forKey: Stage0RuntimeProvenance.environmentKey)
+        let provenance = Stage0RuntimeProvenance.rustProof(
+            program: command.executable, appExecutable: Bundle.main.executableURL,
+            resources: Bundle.main.resourceURL, publicKey: BrainRelease.publicKey)
+        if let provenance { environment[Stage0RuntimeProvenance.environmentKey] = provenance.manifestFile.path }
         process.environment = environment
 
         // Output to the log file, so the Brain never writes into a closed pipe once the app has quit.
@@ -89,6 +95,12 @@ final class BrainProcess: ObservableObject {
             try? out.close()
             stopFollowing()
             return "The Brain could not be started: \(error.localizedDescription)"
+        }
+        if let provenance, !Stage0RuntimeProvenance.runningMatches(provenance,pid:process.processIdentifier) {
+            process.terminate()
+            try? out.close()
+            stopFollowing()
+            return "The launched Brain no longer matches its verified release bytes."
         }
         try? out.close() // the Brain holds its own copy
         self.process = process
