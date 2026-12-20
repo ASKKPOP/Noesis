@@ -121,8 +121,10 @@ class GoalProfile:
         self.manager = next_goals
         return outcome
 
-    def request(self, command: dict[str, Any], *, author: str = "operator") -> dict[str, Any]:
-        """A scoped owner command. Replay returns its original receipt; changed reuse fails."""
+    def request(
+        self, command: dict[str, Any], *, author: str = "operator", h4_issuer_scope: str | None = None
+    ) -> dict[str, Any]:
+        """A private durable command. Replay returns its original receipt; changed reuse fails."""
         common = {"did", "request_id", "expected_revision", "action"}
         action = command.get("action")
         if not isinstance(action, str):
@@ -147,6 +149,10 @@ class GoalProfile:
         if action not in ("add", "replace") and (not isinstance(command["goal_id"], str) or type(command["expected_goal_revision"]) is not int):
             raise ValueError("invalid goal revision")
         binding = {"author": author, "command": command}
+        if h4_issuer_scope is not None:
+            if action != "replace":
+                raise ValueError("invalid H4 action")
+            binding["h4_issuer_scope"] = h4_issuer_scope
         raw = json.dumps(binding, sort_keys=True, ensure_ascii=False, allow_nan=False)
         self.conn.execute("BEGIN IMMEDIATE")
         try:

@@ -121,8 +121,8 @@ export function registerTelosForceRoute(
             let result: { telos_hash_before: string; telos_hash_after: string };
             try {
                 result = await runner.forceTelos(newTelosRaw as Record<string, unknown>);
-            } catch (err) {
-                req.log.warn({ err, targetDid }, 'brain forceTelos failed');
+            } catch {
+                req.log.warn({ targetDid }, 'brain forceTelos failed');
                 reply.code(503);
                 return { error: 'brain_unavailable' } satisfies ApiError;
             }
@@ -130,13 +130,15 @@ export function registerTelosForceRoute(
             // 7. Runtime guard on hash shape — closes contract drift at boundary.
             //    A malformed hash from the Brain MUST NOT enter the audit chain.
             if (
+                !result ||
+                Object.keys(result).sort().join(',') !== 'telos_hash_after,telos_hash_before' ||
                 typeof result.telos_hash_before !== 'string' ||
                 typeof result.telos_hash_after !== 'string' ||
                 !HEX64_RE.test(result.telos_hash_before) ||
                 !HEX64_RE.test(result.telos_hash_after)
             ) {
                 req.log.warn(
-                    { targetDid, result },
+                    { targetDid },
                     'brain forceTelos returned non-hex64 hash — contract drift',
                 );
                 reply.code(503);

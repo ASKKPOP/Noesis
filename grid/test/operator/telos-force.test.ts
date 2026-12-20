@@ -15,6 +15,7 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import Fastify from 'fastify';
+import { Writable } from 'node:stream';
 import { AuditChain } from '../../src/audit/chain.js';
 import { registerTelosForceRoute } from '../../src/api/operator/telos-force.js';
 import { withOperatorContext, TEST_OPERATOR_ID } from '../helpers/operator-session.js';
@@ -205,6 +206,29 @@ describe('POST /api/v1/operator/nous/:did/telos/force', () => {
             expect(resp.statusCode).toBe(400);
             expect(JSON.parse(resp.body).error).toBe('invalid_new_telos');
         });
+    });
+
+    it('P-H4TELOS-02: malformed receipt and thrown error do not log private Telos or append audit', async () => {
+        const output: string[] = [];
+        const stream = new Writable({ write(chunk, _encoding, callback) {
+            output.push(String(chunk)); callback();
+        } });
+        const secret = 'private replacement marker';
+        const runner = {connected:true, forceTelos: vi.fn()
+            .mockResolvedValueOnce({telos_hash_before:TELOS_HASH_BEFORE,telos_hash_after:TELOS_HASH_AFTER,new_telos:secret})
+            .mockRejectedValueOnce(new Error(secret))};
+        const app = Fastify({ logger: {level:'warn',stream} });
+        withOperatorContext(app);
+        registerTelosForceRoute(app,{...baseServices,getRunner:vi.fn().mockReturnValue(runner)} as GridServices);
+        try {
+            for(let i=0;i<2;i++){
+                const response=await app.inject({method:'POST',url:`/api/v1/operator/nous/${DID}/telos/force`,payload:{new_telos:VALID_NEW_TELOS}});
+                expect(response.statusCode).toBe(503);
+                expect(response.body).not.toContain(secret);
+            }
+            expect(output.join('')).not.toContain(secret);
+            expect(audit.query({eventType:'operator.telos_forced'})).toHaveLength(0);
+        } finally { await app.close(); }
     });
 
     describe('Runner lookup', () => {

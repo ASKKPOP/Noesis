@@ -1,0 +1,9 @@
+# H4 Telos replacement delivery
+
+The existing H4 Driver operation is POST `/api/v1/operator/nous/:did/telos/force`. Its operator tier and identifier are derived by the existing authenticated Portal operator gate. Its public audit payload remains the closed D-19 tuple of action, tier, operator identifier, target DID and the two Telos hashes. The Grid does not persist replacement text.
+
+The production Grid supplies `getRunner: () => undefined` (Grid main). Its headless action-dispatch runners use a disconnected stub bridge. The older Python JSON-RPC `brain.forceTelos` uses an on-host mode-0600 Unix socket, with no remote identity-bound H4 delivery or request correlation. The desktop Rust and Python Brains connect outward to the Grid and no current delivery endpoint authenticates this incoming, private operator command.
+
+The local application is prepared in both runtimes. A future authenticated transport must establish the existing H4 operator grant and bind the selected Grid, target DID and issuer independently of the command body. The versioned command contains an explicit UUID request ID, expected profile revision and the exact three structured Telos lists. Local application validates this scope, preserves historical goal IDs, journals the issuer-bound command and receipt atomically, and returns a correlated hash-only receipt. Exact replays are idempotent; changed issuer, target, payload or stale fresh revision are refused. The legacy owner and tool endpoints cannot invoke this boundary.
+
+This is comparison-rollout preparation, with no delivery or release activation. A future delivery mechanism must establish authenticated and encrypted transport to the identified desktop, and durably reconcile the exact successful receipt with a single D-19 audit event. Neither an operator's local HTTP secret nor a plaintext Grid queue supplies this authority.
