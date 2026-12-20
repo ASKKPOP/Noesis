@@ -271,6 +271,9 @@ async def test_configured_informed_ballot_is_durable_and_does_not_retry(tmp_path
         assert json.loads(payload["messages"][1]["content"])["body_text"] == text
         return web.json_response({"message": {"content": '{"choice":"yes"}'}})
     app = web.Application()
+    async def show_model(_):
+        return web.json_response({"model_info": {"general.architecture": "fixture"}})
+    app.router.add_post("/api/show", show_model)
     app.router.add_post("/api/chat", local)
     runner = web.AppRunner(app)
     await runner.setup()
@@ -298,6 +301,39 @@ async def test_configured_informed_ballot_is_durable_and_does_not_retry(tmp_path
         await runner.cleanup()
         await model._client.aclose()
         await grid.client.aclose()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("name, metadata, expected_show", [
+    ("qwen3:cloud", {"model_info": {"arch": "test"}}, 0),
+    ("qwen3:4b-cloud", {"model_info": {"arch": "test"}}, 0),
+    ("renamed-local", {"model_info": {"arch": "test"}, "remote_host": "https://cloud.invalid"}, 1),
+    ("renamed-local", {"model_info": {"arch": "test"}, "remote_model": "upstream"}, 1),
+    ("unknown-local", {}, 1),
+])
+async def test_private_ballot_does_not_send_to_cloud_or_unverified_model(name, metadata, expected_show):
+    shown = []
+    prompts = []
+    async def show(req):
+        shown.append(await req.json())
+        return web.json_response(metadata)
+    async def chat(req):
+        prompts.append(await req.json())
+        return web.json_response({"message": {"content": '{"choice":"yes"}'}})
+    app = web.Application()
+    app.router.add_post("/api/show", show)
+    app.router.add_post("/api/chat", chat)
+    runner = web.AppRunner(app)
+    await runner.setup()
+    await web.TCPSite(runner, "127.0.0.1", 0).start()
+    model = OllamaAdapter(model=name, base_url=f"http://127.0.0.1:{runner.addresses[0][1]}")
+    try:
+        assert await model.generate_private_ballot("synthetic restricted proposal") is None
+        assert shown == [{"model": name}] * expected_show
+        assert not prompts
+    finally:
+        await model._client.aclose()
+        await runner.cleanup()
 
 
 def test_corrupt_ballot_file_cannot_reserve(tmp_path):
@@ -379,6 +415,30 @@ async def test_configured_iou_disappearance_without_exact_receipt_holds_pending(
     assert len(grid.posts) == 1
     assert reopened._civic_payments.load() is not None
     assert any("uncertain" in row["task"] for row in reopened.civic_autonomy()["history"])
+    await grid.client.aclose()
+
+
+@pytest.mark.asyncio
+async def test_uncertain_iou_does_not_block_newly_funded_due(tmp_path):
+    grid = Grid(iou=True)
+    grid.mode = "pre-send-failed"
+    h = handler(tmp_path, grid.wire)
+    await h.on_tick({"tick": 50})
+    await settled(h)
+    assert len(grid.posts) == 1 and "/ious/" in grid.posts[0][0]
+    bound = h._civic_payments.load()
+    assert bound is not None and bound.operation == "iou_pay"
+    grid.values["credit"]["credit_balance"] = "40"
+    grid.mode = "ok"
+    h = handler(tmp_path, grid.wire)
+    await h.on_tick({"tick": 100})
+    await settled(h)
+    assert len(grid.posts) == 2 and "/dues/" in grid.posts[1][0]
+    assert h._civic_payments.load_all() == (bound,)
+    await h.on_tick({"tick": 150})
+    await settled(h)
+    assert len(grid.posts) == 3 and grid.posts[2] == grid.posts[0]
+    assert h._civic_payments.load_all() == ()
     await grid.client.aclose()
 
 
@@ -637,6 +697,9 @@ async def test_stage0_governance_ballot_commit(tmp_path, case):
             await local_pause(h, True)
         return web.json_response({"message": {"content": '{"choice":"yes"}'}})
     app = web.Application()
+    async def show_model(_):
+        return web.json_response({"model_info": {"general.architecture": "fixture"}})
+    app.router.add_post("/api/show", show_model)
     app.router.add_post("/api/chat", local)
     runner = web.AppRunner(app)
     await runner.setup()
@@ -719,3 +782,16 @@ def test_p_pycd_04_pending_projection_cannot_be_replaced(pending_journal, value,
     # cannot replace it; successful receipt/settlement reconciliation is exercised
     # by the live configured handler fixtures.
     assert PaymentJournal(journal.path).load() == initial
+
+
+@seed(SEED)
+@settings(max_examples=CASES, deadline=None, database=None,
+          suppress_health_check=[HealthCheck.function_scoped_fixture])
+@given(st.integers(1, 1000), st.integers(2, 1000))
+def test_p_pycd_04_independent_pending_keys(pending_journal, value, number):
+    journal, initial = pending_journal
+    other = Payment("iou_pay", f"iou:{number}", "wei", value, ME, PEER)
+    assert journal.reserve(other)
+    assert set(journal.load_all()) == {initial, other}
+    assert journal.complete(other)
+    assert journal.load_all() == (initial,)

@@ -100,35 +100,46 @@ class Payment:
                 and versioned(receipt["obligation_cas_version"]) and receipt["civic_did"] == self.civic
                 and receipt["iou_id"] == self.obligation_id and receipt["counterparty_civic_did"] == self.counterparty
                 and receipt["amount_wei"] == str(self.value) and type(receipt["paid_tick"]) is int
-                and receipt["paid_tick"] >= 0 and receipt["paid"] is True)
+                and 0 <= receipt["paid_tick"] <= 9_007_199_254_740_991 and receipt["paid"] is True)
 
 
 class PaymentJournal:
-    """One owner-only durable conditional payment projection, kept until exact evidence."""
+    """Owner-only durable conditional projections keyed by exact obligation, kept until evidence."""
 
     def __init__(self, path: Path | None) -> None:
         self.path = path
 
-    def load(self) -> Payment | None:
+    def load_all(self) -> tuple[Payment, ...]:
         if self.path is None or self.path.is_symlink():
             raise ValueError("payment journal unavailable")
         try:
-            row = strict_json(self.path.read_bytes())
+            data = strict_json(self.path.read_bytes())
         except FileNotFoundError:
-            return None
-        if not fields(row, "operation obligation_id method value civic counterparty"):
-            raise ValueError("invalid payment journal")
-        payment = Payment(**row)
-        if (not civic_did(payment.civic) or type(payment.value) is not int or not 0 < payment.value < 10**65
-                or not isinstance(payment.obligation_id, str)):
-            raise ValueError("invalid payment journal")
-        if payment.operation == "dues_pay" and _DUE.fullmatch(payment.obligation_id):
-            if payment.method in ("wei", "labor") and payment.counterparty is None:
-                return payment
-        if payment.operation == "iou_pay" and _IOU.fullmatch(payment.obligation_id):
-            if payment.method == "wei" and civic_did(payment.counterparty):
-                return payment
-        raise ValueError("invalid payment journal")
+            return ()
+        rows = data if isinstance(data, list) else [data]
+        pending = []
+        keys = set()
+        for row in rows:
+            if not fields(row, "operation obligation_id method value civic counterparty"):
+                raise ValueError("invalid payment journal")
+            payment = Payment(**row)
+            if (not civic_did(payment.civic) or type(payment.value) is not int or not 0 < payment.value < 10**65
+                    or not isinstance(payment.obligation_id, str)):
+                raise ValueError("invalid payment journal")
+            due = (payment.operation == "dues_pay" and _DUE.fullmatch(payment.obligation_id)
+                   and payment.method in ("wei", "labor") and payment.counterparty is None)
+            iou = (payment.operation == "iou_pay" and _IOU.fullmatch(payment.obligation_id)
+                   and payment.method == "wei" and civic_did(payment.counterparty))
+            key = (payment.operation, payment.obligation_id)
+            if not (due or iou) or key in keys:
+                raise ValueError("invalid payment journal")
+            keys.add(key)
+            pending.append(payment)
+        return tuple(pending)
+
+    def load(self) -> Payment | None:
+        rows = self.load_all()
+        return rows[0] if rows else None
 
     def _sync_directory(self) -> None:
         assert self.path is not None
@@ -138,12 +149,9 @@ class PaymentJournal:
         finally:
             os.close(fd)
 
-    def reserve(self, payment: Payment) -> bool:
+    def _write(self, payments: tuple[Payment, ...]) -> bool:
         if self.path is None:
             return False
-        existing = self.load()
-        if existing is not None:
-            return existing == payment
         scratch = self.path.with_name(self.path.name + ".tmp")
         if scratch.is_symlink() or self.path.is_symlink():
             return False
@@ -151,19 +159,25 @@ class PaymentJournal:
         fd = os.open(scratch, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0), 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as out:
             os.fchmod(fd, 0o600)
-            json.dump(asdict(payment), out)
+            json.dump([asdict(payment) for payment in payments], out)
             out.flush()
             os.fsync(out.fileno())
         os.replace(scratch, self.path)
         self._sync_directory()
-        return self.load() == payment
+        return self.load_all() == payments
+
+    def reserve(self, payment: Payment) -> bool:
+        pending = self.load_all()
+        for existing in pending:
+            if (existing.operation, existing.obligation_id) == (payment.operation, payment.obligation_id):
+                return existing == payment
+        return self._write((*pending, payment))
 
     def complete(self, payment: Payment) -> bool:
-        if self.path is None or self.load() != payment:
+        pending = self.load_all()
+        if payment not in pending:
             return False
-        self.path.unlink()
-        self._sync_directory()
-        return True
+        return self._write(tuple(row for row in pending if row != payment))
 
 
 def observed_due_paid(payment: Payment, dues: Any) -> bool:
@@ -195,7 +209,7 @@ def observed_due_paid(payment: Payment, dues: Any) -> bool:
     except (TypeError, KeyError, ValueError):
         return False
 
-def select_payment(civic: str, account: Any, credit: Any, dues: Any, ious: Any) -> Payment | None:
+def select_payment(civic: str, account: Any, credit: Any, dues: Any, ious: Any, pending: tuple[Payment, ...] = ()) -> Payment | None:
     """Mirrors the configured Rust selector; missing/ambiguous inputs fail closed."""
     try:
         if not civic_did(civic) or not fields(account, "civic_did balance_wei") or not fields(credit, "civic_did credit_balance"):
@@ -227,9 +241,10 @@ def select_payment(civic: str, account: Any, credit: Any, dues: Any, ious: Any) 
                     or (due["status"] == "paid") != (due["paid_in"] is not None)):
                 return None
             if due["status"] == "assessed" and lifetime <= deadline:
-                if credits <= labor:
+                existing = next((row for row in pending if row.operation == "dues_pay" and row.obligation_id == id_), None)
+                if credits <= labor and (existing is None or existing.method == "labor"):
                     candidates.append((deadline, id_, Payment("dues_pay", id_, "labor", credits, civic)))
-                elif wei <= balance:
+                elif wei <= balance and (existing is None or existing.method == "wei"):
                     candidates.append((deadline, id_, Payment("dues_pay", id_, "wei", wei, civic)))
         debts: list[tuple[int, str, Payment]] = []
         for owed, rows in ((True, ious["i_owe"]), (False, ious["owed_to_me"])):
@@ -246,6 +261,12 @@ def select_payment(civic: str, account: Any, credit: Any, dues: Any, ious: Any) 
                     return None
                 if owed and wei <= balance:
                     debts.append((created, id_, Payment("iou_pay", id_, "wei", wei, civic, peer)))
+        bindings = {(row.operation, row.obligation_id): row for row in pending}
+        def allowed(row: Payment) -> bool:
+            existing = bindings.get((row.operation, row.obligation_id))
+            return existing is None or existing == row
+        candidates = [row for row in candidates if allowed(row[2])]
+        debts = [row for row in debts if allowed(row[2])]
         if candidates:
             return min(candidates, key=lambda row: row[:2])[2]
         if dues["standing"] == "met" and debts:

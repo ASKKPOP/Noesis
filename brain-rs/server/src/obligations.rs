@@ -232,7 +232,7 @@ pub fn select_obligation(
     responses: Responses<'_>,
     limits: &SpendLimits,
 ) -> Result<Option<Candidate>, InvalidSnapshot> {
-    select(expected_did, responses, Some(limits), None)
+    select(expected_did, responses, Some(limits), None, &[])
         .map(|result| result.map(|payment| payment.candidate))
 }
 
@@ -248,7 +248,7 @@ pub fn select_configured_obligation(
     expected_did: &str,
     responses: Responses<'_>,
 ) -> Result<Option<Payment>, InvalidSnapshot> {
-    select(expected_did, responses, None, None)
+    select(expected_did, responses, None, None, &[])
 }
 
 /// Fully authenticated observations for the owner-local duty alert list.
@@ -262,10 +262,10 @@ pub(crate) struct ObligationAssessment {
 }
 
 pub(crate) fn assess_configured_obligations(
-    expected_did: &str, responses: Responses<'_>,
+    expected_did: &str, responses: Responses<'_>, pending: &[PendingIouReceipt],
 ) -> Result<(Option<Payment>, Vec<ObligationAssessment>), InvalidSnapshot> {
     let mut observations = Vec::new();
-    let selected = select(expected_did, responses, None, Some(&mut observations))?;
+    let selected = select(expected_did, responses, None, Some(&mut observations), pending)?;
     Ok((selected, observations))
 }
 
@@ -274,6 +274,7 @@ fn select(
     responses: Responses<'_>,
     limits: Option<&SpendLimits>,
     observations: Option<&mut Vec<ObligationAssessment>>,
+    pending: &[PendingIouReceipt],
 ) -> Result<Option<Payment>, InvalidSnapshot> {
     if !civic_did(expected_did) {
         return Err(InvalidSnapshot::Identity);
@@ -408,7 +409,9 @@ fn select(
         .i_owe
         .into_iter()
         .find(|iou| {
-            covered(
+            pending.iter().all(|bound| bound.id != iou.iou_id ||
+                (bound.amount == iou.amount_wei.decimal() && bound.counterparty == iou.counterparty_civic_did))
+            && covered(
                 &iou.amount_wei,
                 &account.balance_wei,
                 limits.iou_wei.as_ref(),

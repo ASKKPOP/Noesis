@@ -468,3 +468,27 @@ fn p_rustduty_04_generated_exact_iou_receipt_binding() {
         Ok(())
     }).unwrap();
 }
+
+#[test]
+fn p_rustduty_04_pending_changed_debt_does_not_block_other_debt() {
+    use proptest::prelude::*;
+    use proptest::test_runner::{Config, RngAlgorithm, TestRng, TestRunner};
+    let seed = std::env::var("PBT_SEED").ok().and_then(|s| s.parse::<u64>().ok()).unwrap_or(1729);
+    let cases = std::env::var("PBT_CASES").ok().and_then(|s| s.parse::<u32>().ok()).unwrap_or(10000);
+    eprintln!("P-RUSTDUTY-04 keyed selection seed={seed} cases={cases}");
+    let mut bytes = [0; 32];
+    bytes[..8].copy_from_slice(&seed.to_le_bytes());
+    let mut runner = TestRunner::new_with_rng(Config { cases, failure_persistence: None, ..Config::default() }, TestRng::from_seed(RngAlgorithm::ChaCha, &bytes));
+    runner.run(&(1u64..1000, 1u64..1000, any::<bool>()), |(initial, other, changed)| {
+        let account = json!({"civic_did":ME,"balance_wei":"5000"}).to_string();
+        let credit = json!({"civic_did":ME,"credit_balance":"0"}).to_string();
+        let dues = json!({"civic_did":ME,"dues":[],"count":0,"standing":"met","lifetime_tick":5,"obligation_cas_version":1}).to_string();
+        let ious = json!({"civic_did":ME,"i_owe":[{"iou_id":IOU,"counterparty_civic_did":OTHER,"amount_wei":initial + u64::from(changed),"created_tick":1},{"iou_id":"iou:18","counterparty_civic_did":OTHER,"amount_wei":other,"created_tick":2}],"owed_to_me":[],"obligation_cas_version":1}).to_string();
+        fn auth(body: &str) -> AuthenticatedResponse<'_> { AuthenticatedResponse { civic_did: ME, status: 200, body } }
+        let pending = PendingIouReceipt { id: IOU.into(), amount: initial.to_string(), counterparty: OTHER.into() };
+        let (payment, _) = assess_configured_obligations(ME, Responses { account: auth(&account), credit: auth(&credit), dues: auth(&dues), ious: auth(&ious) }, &[pending]).unwrap();
+        let selected = payment.unwrap();
+        prop_assert!(matches!(selected.candidate(), Candidate::Iou { id, .. } if id == if changed { "iou:18" } else { IOU }), "selected wrong debt");
+        Ok(())
+    }).unwrap();
+}

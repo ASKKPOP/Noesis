@@ -42,7 +42,8 @@ class OllamaAdapter(LLMAdapter):
         from urllib.parse import urlsplit
         from noesis_brain.governance.configured_duties import BALLOT_SYSTEM
         url = urlsplit(self._base_url)
-        if (url.scheme != "http" or url.hostname not in ("localhost", "127.0.0.1", "::1")
+        if (self._model.lower().removesuffix(":latest").endswith(("-cloud", ":cloud"))
+                or url.scheme != "http" or url.hostname not in ("localhost", "127.0.0.1", "::1")
                 or url.username is not None or url.password is not None
                 or url.path not in ("", "/") or url.query or url.fragment):
             return None
@@ -53,6 +54,16 @@ class OllamaAdapter(LLMAdapter):
                 base_url=f"http://{host}:{port}", timeout=self._timeout,
                 trust_env=False, follow_redirects=False,
             ) as client:
+                # A local daemon may proxy a remotely hosted model or a renamed alias.
+                # Inspect model metadata without sending proposal text first.
+                show = await client.post("/api/show", json={"model": self._model})
+                if show.status_code != 200:
+                    return None
+                metadata = show.json()
+                if (not isinstance(metadata, dict)
+                        or metadata.get("remote_model", "") != "" or metadata.get("remote_host", "") != ""
+                        or not isinstance(metadata.get("model_info"), dict) or not metadata["model_info"]):
+                    return None
                 response = await client.post("/api/chat", json={
                     "model": self._model,
                     "messages": [{"role": "system", "content": BALLOT_SYSTEM},

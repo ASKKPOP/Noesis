@@ -222,6 +222,7 @@ impl Brain {
         let dues = read("/api/v1/civic/dues", true).await.ok()?;
         let ious = read("/api/v1/civic/ious", true).await.ok()?;
         let auth = |response: &(i64, String)| u16::try_from(response.0).ok();
+        let pending = self.pending_iou_bindings().ok()?;
         let (payment, observations) = assess_configured_obligations(
             identity,
             Responses {
@@ -246,6 +247,7 @@ impl Brain {
                     body: &ious.1,
                 },
             },
+            &pending,
         )
         .ok()?;
         if !self.obligations_current(link, revision) {
@@ -261,7 +263,7 @@ impl Brain {
         }
         self.recover_duty_alert(DutyOperation::Dues, None, tick);
         self.recover_duty_alert(DutyOperation::Iou, None, tick);
-        for binding in self.pending_iou_bindings().ok()? {
+        for binding in pending {
             if observations.iter().any(|o| o.iou && o.id == binding.id) { continue; }
             if !self.obligations_current(link, revision) { return Some(()); }
             let request=Request{method:"GET".into(),path:"/api/v1/civic/ious".into(),

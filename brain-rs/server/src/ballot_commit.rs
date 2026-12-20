@@ -366,7 +366,7 @@ impl Brain {
             .activity
             .begin(crate::activity::Kind::Inference);
         let result = match &selected.primary {
-            Adapter::Ollama(model) => model.private_loopback()?.generate(&prompt, &options).await,
+            Adapter::Ollama(model) => model.private_loopback().await?.generate(&prompt, &options).await,
             Adapter::Omlx(model) => model.generate(&prompt, &options).await,
             _ => return None,
         };

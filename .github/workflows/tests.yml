@@ -316,6 +316,7 @@ jobs:
           for seed in ${{ matrix.seeds }}; do
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib stage0_dispatch::tests -- --nocapture
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib ballot_commit::tests -- --nocapture
+            PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib configured_obligations::readiness::p_rustduty_04_pending_changed_debt -- --nocapture
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib reveal::tests -- --nocapture
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib draft_boundary_properties -- --nocapture
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib idle_turn_sequences -- --nocapture

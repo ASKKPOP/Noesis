@@ -35,6 +35,16 @@ theorem retainedUntilExact (exactReceipt : Bool) :
     retainPending true exactReceipt = !exactReceipt := by
   cases exactReceipt <;> rfl
 
+-- P-PYCD-04: recording or acknowledging a separate obligation preserves the original binding.
+def setBinding (journal : Nat → Bool) (key : Nat) (present : Bool) : Nat → Bool :=
+  fun id => if id = key then present else journal id
+
+theorem unrelatedBindingRetained (journal : Nat → Bool) (id key : Nat) (present : Bool)
+    (h : id ≠ key) : setBinding journal key present id = journal id := by
+  simp [setBinding, h]
+
+#print axioms unrelatedBindingRetained
+
 #print axioms retainedUntilExact
 #print axioms authorizedFunded
 #print axioms exactAcknowledgement

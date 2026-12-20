@@ -1416,11 +1416,11 @@ class BrainHandler:
                     self._civic_alert("Civic obligation snapshot unavailable", "blocked")
                     return
                 snapshots.append(snapshot)
-            payment = select_payment(wire.civic_did, *snapshots)
+            pending_rows = self._civic_payments.load_all()
+            payment = select_payment(wire.civic_did, snapshots[0], snapshots[1], snapshots[2], snapshots[3], pending_rows)
             if not self._civic_current(wire, revision):
                 return
-            pending = self._civic_payments.load()
-            if pending is not None:
+            for pending in pending_rows:
                 if pending.civic != wire.civic_did:
                     self._civic_alert("Pending civic obligation belongs to another identity", "blocked")
                     return
@@ -1436,7 +1436,6 @@ class BrainHandler:
                     return
                 if payment != pending:
                     self._civic_alert("Civic obligation receipt remains uncertain; no replacement payment", "blocked")
-                    return
             if payment is None:
                 # No authoritative payment outcome can be inferred from an ineligible snapshot.
                 if snapshots[2].get("dues") or snapshots[3].get("i_owe"):

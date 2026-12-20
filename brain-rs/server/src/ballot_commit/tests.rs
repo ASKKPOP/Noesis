@@ -281,7 +281,7 @@ async fn configured_mind_turn_votes_only_from_scoped_text_and_local_exact_choice
         writes: usize,
         reads: usize,
     }
-    for fault in 0..4 {
+    for fault in 0..6 {
         let dir = tempfile::tempdir().unwrap();
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let host = format!("http://{}", listener.local_addr().unwrap());
@@ -301,7 +301,7 @@ async fn configured_mind_turn_votes_only_from_scoped_text_and_local_exact_choice
                             host.clone()
                         },
                     },
-                    model: "test-local".into(),
+                    model: if fault == 5 { "test:cloud".into() } else { "test-local".into() },
                 },
             })
             .unwrap(),
@@ -332,6 +332,10 @@ async fn configured_mind_turn_votes_only_from_scoped_text_and_local_exact_choice
                 calls.reads+=1;
                 let body=if fault==1 {json!({"proposals":[{"proposal_id":PROPOSAL,"status":"open"}]})}else{view("Exact restricted proposal text",None,"open")};
                 return (axum::http::StatusCode::OK,body.to_string()).into_response();
+            }
+            if uri.path()=="/api/show" {
+                let metadata = if fault == 4 { json!({"model_info":{"general.architecture":"fixture"},"remote_host":"https://cloud.invalid","remote_model":"test"}) } else { json!({"model_info":{"general.architecture":"fixture"}}) };
+                return (axum::http::StatusCode::OK,metadata.to_string()).into_response();
             }
             if uri.path()=="/api/chat" {
                 let request:J=serde_json::from_slice(&bytes).unwrap();

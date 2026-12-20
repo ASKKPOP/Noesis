@@ -192,14 +192,29 @@ impl Ollama {
 
     /// Restricted civic proposal text may only reach the selected local model.
     /// Pin the usual loopback name and disable ambient HTTP proxy/redirects.
-    pub(crate) fn private_loopback(&self) -> Option<Self> {
+    pub(crate) async fn private_loopback(&self) -> Option<Self> {
         if !local_schema_supported(&self.base, &self.model) { return None; }
+        let Value::Str(name) = &self.model else { return None; };
+        let lower = name.to_ascii_lowercase();
+        let tag = lower.strip_suffix(":latest").unwrap_or(&lower);
+        if tag.ends_with("-cloud") || tag.ends_with(":cloud") { return None; }
         let mut base = self.base.clone();
         if base.host_str().is_some_and(|host| host.eq_ignore_ascii_case("localhost")) {
             base.set_host(Some("127.0.0.1")).ok()?;
         }
         let http = crate::tls::client_builder().no_proxy().redirect(reqwest::redirect::Policy::none())
             .connect_timeout(Duration::from_secs(5)).read_timeout(Duration::from_secs(120)).build().ok()?;
+        // Loopback alone is insufficient: Ollama can proxy an upstream model by alias.
+        // Send only the model name to the metadata API before any proposal text.
+        let response = http.post(join_url(&base, "api/show"))
+            .header("content-type", "application/json").body(serde_json::json!({"model": name}).to_string())
+            .send().await.ok()?;
+        if response.status() != reqwest::StatusCode::OK { return None; }
+        let metadata: serde_json::Value = serde_json::from_slice(&response.bytes().await.ok()?).ok()?;
+        if !metadata.as_object().is_some_and(|row| {
+            ["remote_model", "remote_host"].iter().all(|key| row.get(*key).is_none_or(|v| v.as_str() == Some("")))
+                && row.get("model_info").and_then(|v| v.as_object()).is_some_and(|info| !info.is_empty())
+        }) { return None; }
         Some(Self { model: self.model.clone(), base, http, num_ctx: self.num_ctx, report_missing_model: self.report_missing_model })
     }
 

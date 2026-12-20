@@ -105,6 +105,9 @@ async fn run(case: Case) {
                 "body_text":if actual_hash.is_none()&&!c.expired{Some(TEXT)}else{None},"quorum_pct":50,"supermajority_pct":67});
             return(axum::http::StatusCode::OK,json!({"commit_self_version":1,"voter_did":DID,"civic_did":CIVIC,"current_tick":current_tick,"proposals":[row]}).to_string()).into_response();
         }
+        if path=="/api/show" {
+            return (axum::http::StatusCode::OK, json!({"model_info":{"general.architecture":"fixture"}}).to_string()).into_response();
+        }
         if path=="/api/chat" {
             c.model+=1;let request:J=serde_json::from_slice(&body).unwrap();
             assert!(request["messages"].as_array().unwrap().iter().any(|r|r["content"]==BALLOT_SYSTEM));assert!(request.get("tools").is_none());
