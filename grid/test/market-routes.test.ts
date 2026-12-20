@@ -677,9 +677,13 @@ describe('POST /api/v1/market/listing/:id/dispute', () => {
                 if (typeof sql === 'string' && sql.includes('marketplace_disputes')) {
                     return [{ affectedRows: 1 }];
                 }
+                if (typeof sql === 'string' && sql.includes('INSERT INTO police_investigations')) {
+                    investigationInserted = true;
+                    return [{ affectedRows: 1 }];
+                }
                 return [[]];
             }),
-            commit: vi.fn(async () => {}),
+            commit: vi.fn(async () => { expect(investigationInserted).toBe(true); }),
             rollback: vi.fn(async () => {}),
             release: vi.fn(() => {}),
         };
@@ -692,10 +696,9 @@ describe('POST /api/v1/market/listing/:id/dispute', () => {
                         seller_civic_did: 'did:civic:noesis:seller',
                     }]];
                 }
-                // police_investigations insert
+                // The investigation must be written within the escrow transaction.
                 if (typeof sql === 'string' && sql.includes('police_investigations')) {
-                    investigationInserted = true;
-                    return [{ affectedRows: 1 }];
+                    throw new Error('investigation_outside_transaction');
                 }
                 return [[]];
             }),
@@ -722,6 +725,8 @@ describe('POST /api/v1/market/listing/:id/dispute', () => {
         const disputedCalls = appendSpy.mock.calls.filter(c => c[0] === 'market.disputed');
         expect(disputedCalls.length).toBe(1);
         expect(investigationInserted).toBe(true);
+        expect(mockConn.commit).toHaveBeenCalledTimes(1);
+        expect(mockConn.rollback).not.toHaveBeenCalled();
         await app.close();
     });
 

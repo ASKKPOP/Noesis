@@ -394,6 +394,13 @@ async function apply(w: World, a: Action): Promise<bigint | typeof SKIP> {
     }
 }
 
+function disputeCases(listingId: string): { dispute_id: string; investigation_id: string | null }[] {
+    return ldb.db.prepare(`SELECT d.dispute_id, i.investigation_id FROM marketplace_disputes d
+        LEFT JOIN police_investigations i ON i.grid_name=d.grid_name AND i.source_ref=d.dispute_id
+          AND i.source_type='marketplace_dispute' WHERE d.listing_id=? ORDER BY d.dispute_id`).all(listingId) as
+        { dispute_id: string; investigation_id: string | null }[];
+}
+
 async function runCase(steps: { a: Action; fault: Fault }[]): Promise<void> {
     ldb.reset();
     const w = freshWorld();
@@ -401,6 +408,7 @@ async function runCase(steps: { a: Action; fault: Fault }[]): Promise<void> {
         const before = holderRows();
         const disputed = a.k === 'dispute' ? at(w.listings, a.i)?.id : undefined;
         const beforeBlind = disputed ? holderRows(disputed) : '';
+        const beforeCases = disputed ? disputeCases(disputed) : [];
         ldb.failNext(f);
         let issuedNow = 0n;
         let threw = false;
@@ -430,7 +438,11 @@ async function runCase(steps: { a: Action; fault: Fault }[]): Promise<void> {
         if (!['endow', 'foundBase'].includes(a.k)) expect(issuedNow).toBe(0n);
         expect(lowestHolder() >= 0n).toBe(true);
         // P-SUPPLY-03: a dispute freezes; the frozen escrow keeps its amount and stays held.
+        if (disputed !== undefined && threw) expect(disputeCases(disputed)).toEqual(beforeCases);
         if (disputed !== undefined && !threw) {
+            const cases = disputeCases(disputed);
+            expect(cases).toHaveLength(beforeCases.length + 1);
+            expect(cases.every(row => row.investigation_id !== null)).toBe(true);
             const e = ldb.db.prepare('SELECT escrow_status FROM marketplace_escrow WHERE listing_id = ?').get(disputed) as { escrow_status: string };
             expect(e.escrow_status).toBe('frozen');
             expect(holderRows(disputed)).toBe(beforeBlind);
@@ -531,7 +543,7 @@ describe('the paths once left out of P-SUPPLY-01', () => {
     }
     function escrowRowsOf(l: LedgerDb): string {
         const q = (sql: string) => l.db.prepare(sql).all();
-        return JSON.stringify([holderRowsOf(l), q('SELECT * FROM marketplace_escrow ORDER BY 1'), q('SELECT * FROM marketplace_listings ORDER BY 1'), q('SELECT * FROM marketplace_disputes ORDER BY 1')],
+        return JSON.stringify([holderRowsOf(l), q('SELECT * FROM marketplace_escrow ORDER BY 1'), q('SELECT * FROM marketplace_listings ORDER BY 1'), q('SELECT * FROM marketplace_disputes ORDER BY 1'), q('SELECT * FROM police_investigations ORDER BY 1')],
             (_k, v) => (typeof v === 'bigint' ? v.toString() : v));
     }
 });

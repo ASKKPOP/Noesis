@@ -41,6 +41,8 @@ CREATE TABLE marketplace_escrow (escrow_id TEXT PRIMARY KEY, listing_id TEXT NOT
   settled_at_tick INTEGER);
 CREATE TABLE marketplace_disputes (dispute_id TEXT PRIMARY KEY, listing_id TEXT NOT NULL, grid_name TEXT NOT NULL,
   complainant_civic_did_hash TEXT NOT NULL, dispute_status TEXT NOT NULL, created_at_tick INTEGER NOT NULL);
+CREATE TABLE police_investigations (investigation_id TEXT PRIMARY KEY, grid_name TEXT NOT NULL, source_type TEXT NOT NULL,
+  source_ref TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', opened_at_tick INTEGER NOT NULL, closed_at_tick INTEGER);
 CREATE TABLE procurement_notices (notice_id TEXT PRIMARY KEY, grid_name TEXT NOT NULL, polis_authorization_ref TEXT NOT NULL,
   title TEXT, spec TEXT, budget_wei INTEGER NOT NULL, rate_wei_per_hour INTEGER, zone TEXT, function_type TEXT, parcel_id TEXT,
   structure_name TEXT, importance TEXT NOT NULL DEFAULT 'routine', important_reason TEXT, status TEXT NOT NULL DEFAULT 'open',
