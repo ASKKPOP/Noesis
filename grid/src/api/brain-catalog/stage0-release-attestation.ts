@@ -81,7 +81,7 @@ function validIdentity(value: unknown): value is Stage0ReleaseIdentity {
 }
 
 /** P-GOALATTEST-01. The signed document must cover the exact complete reviewed inventory. */
-function completeEvidence(rows: unknown, sources: unknown): boolean {
+function completeEvidence(rows: unknown, sources: unknown): rows is readonly Stage0AttestationRow[] {
     if (!Array.isArray(rows) || rows.length !== 68 || inventory.length !== 34 || !keys(sources, STAGE0_RUNTIMES) ||
         !STAGE0_RUNTIMES.every(runtime => isHash(sources[runtime]))) return false;
     const remaining = new Set(STAGE0_RUNTIMES.flatMap(runtime => inventory.map(action => `${runtime}:${action.executor.id}`)));
@@ -124,7 +124,9 @@ function parseEnvelope(bytes: Buffer, expected: Stage0ReleaseIdentity): Stage0Re
         value.format !== 1 || value.designRevision !== 9 || !positive(value.releaseRevision)) return null;
     const identity = { gitCommit:value.gitCommit, gitTree:value.gitTree, policyDigest:value.policyDigest, privacyDigest:value.privacyDigest, artifacts:value.artifacts };
     if (!validIdentity(identity) || canonicalStringify(identity) !== canonicalStringify(expected) || !completeEvidence(value.executors,value.runtimeSources)) return null;
-    const payload = value as unknown as Stage0ReleaseAttestation;
+    if (!keys(value.runtimeSources, STAGE0_RUNTIMES) || !isHash(value.runtimeSources.rust) || !isHash(value.runtimeSources.python)) return null;
+    const payload: Stage0ReleaseAttestation = { ...identity, format: 1, designRevision: 9, releaseRevision: value.releaseRevision,
+        runtimeSources: { rust: value.runtimeSources.rust, python: value.runtimeSources.python }, executors: value.executors };
     // Reject alternate JSON encodings, duplicate object keys, trailing bytes and malformed UTF-8.
     return bytes.equals(encodeStage0ReleaseEnvelope(payload)) ? payload : null;
 }
