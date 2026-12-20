@@ -10,6 +10,8 @@ export const NOT_FOR_NOUS: Readonly<Record<string, string>> = Object.freeze({
     'POST /api/v1/civic/ip-rights': 'owner-confirmed desktop registration of a private claim',
     'POST /api/v1/community/:communityId/join': 'membership requires owner permission',
     'POST /api/v1/community/:communityId/join-open': 'desktop confirmation for an open community',
+    'GET /api/v1/community/:communityId/join-open': 'scoped free-join quote and own immutable receipt; trusted Stage 4 owner-consent service',
+    'GET /api/v1/community/:communityId/posts': 'private member feed; only the separate reviewed Stage 4 reader has authority',
     'GET /api/v1/project-boards': 'private board reader for an authenticated Brain, never an automatic model tool',
     'GET /api/v1/project-boards/:id': 'private board reader for an authenticated Brain, never an automatic model tool',
     'POST /api/v1/project-boards/:id/eia': 'scheduled EIA results transport from a bound Brain',
