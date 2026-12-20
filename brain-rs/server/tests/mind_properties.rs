@@ -123,7 +123,7 @@ fn p_localmind_01_02_rest_gate_and_cadence() {
                     // the tick evolves the goals before it looks at them (a stale goal is demoted)
                     let mut telos = brain.lock_telos().clone();
                     telos.evolve(t, 500, 0.1);
-                    let top = telos.top_priority(1).first().map(|g| g.description.clone());
+                    let top = telos.top_priority(1).first().map(|g| g.id.clone());
                     let pending = top.as_ref().map_or(0, |g| store::pending_count(&ledger, g).unwrap());
                     let plan = top.is_some() && pending == 0 && t - last_plan >= 200;
                     let decide = !plan && top.is_some() && t - last_dec >= 20;
@@ -520,6 +520,7 @@ fn p_localmind_06_07_failed_task_lesson_and_count() {
                 let stub = Stub::start(&script(true, r#"{"action": "rest"}"#)).await;
                 let tmp = tempfile::tempdir().unwrap();
                 let brain = open(tmp.path(), KAI, &stub.url);
+                let goal_id = brain.lock_telos().goals.iter().find(|g| g.description == GOAL).unwrap().id.clone();
                 let ledger = Connection::open(tmp.path().join("ledger_did_noesis_nous_kai.db")).unwrap();
                 let nous = Connection::open(tmp.path().join("nous.db")).unwrap();
                 let mut tasks: Vec<Task> = Vec::new();
@@ -530,13 +531,13 @@ fn p_localmind_06_07_failed_task_lesson_and_count() {
                     t += 1; // well inside the 500 ticks after which a stale goal is demoted
                     match op {
                         LessonOp::Plan(descs) => {
-                            store::add_tasks(&ledger, GOAL, descs, t).unwrap();
+                            store::add_tasks(&ledger, &goal_id, descs, t).unwrap();
                             tasks.extend(descs.iter().map(|d| Task { description: ref_strip(d), attempts: 0, status: "pending" }));
                         }
                         LessonOp::Decide(decision) => {
                             stub.set_script(&script(true, &decision.json()));
                             // A goal whose tasks are all done is complete; the mind then works on the next goal.
-                            let on_goal = brain.lock_telos().top_priority(1).first().is_some_and(|g| g.description == GOAL);
+                            let on_goal = brain.lock_telos().top_priority(1).first().is_some_and(|g| g.id == goal_id);
                             brain.decide(t).await;
                             let task = tasks.iter_mut().find(|k| k.status == "pending").filter(|_| on_goal);
                             if let (Decision::Work(note, c), Some(task)) = (decision, task) {
