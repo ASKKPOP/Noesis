@@ -133,6 +133,28 @@ struct BrainAPI {
         try JSONDecoder().decode(JSON.self, from: try await request(path, timeout: timeout))
     }
 
+    func activityCandidateReview(_ kind: ActivityCandidateKind, did: String, target: String? = nil) async throws -> ActivityCandidateReview {
+        guard let path = kind.path(did: did, target: target) else {
+            throw BrainAPIError(message: "Enter an exact Grid target.")
+        }
+        let raw = try JSONDecoder().decode(ActivityCandidateReview.Raw.self, from: try await request(path, timeout: 10))
+        return try ActivityCandidateReview(raw, kind: kind, expectedDID: did, target: target)
+    }
+
+    func approveActivityCandidate(_ approval: ActivityCandidateApproval, tick: UInt64?,
+                                  scopeIsCurrent: @MainActor () -> Bool = { true }) async throws {
+        guard await scopeIsCurrent() else { throw BrainAPIError(message: "The active Nous changed.") }
+        let review = try await activityCandidateReview(approval.kind, did: approval.did, target: approval.target)
+        guard !Task.isCancelled, await scopeIsCurrent(), approval.stillCurrent(review, tick: tick) else {
+            throw BrainAPIError(message: "The reviewed scope, evidence, deadline or task changed. Review again.")
+        }
+        let body = try JSONSerialization.data(withJSONObject: approval.body)
+        let result = try JSONDecoder().decode(JSON.self, from: try await request(approval.kind.endpoint, body: body, timeout: 10))
+        guard result["comparison_only"] == .bool(true), result["plan_id"] == .string(approval.planID) else {
+            throw BrainAPIError(message: "The Brain did not confirm this exact comparison plan.")
+        }
+    }
+
     func registerRight(_ fields: [String: String]) async throws -> JSON {
         let body = try JSONSerialization.data(withJSONObject: fields)
         let data = try await request("/local/ip-rights", body: body, timeout: 20)

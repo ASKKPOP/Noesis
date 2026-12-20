@@ -1,26 +1,30 @@
 import SwiftUI
 
-/// Read-only shadow comparison. No controls in this panel can change ranking or dispatch.
+struct ActivityComparisonScope: Hashable {
+    let did: String
+    let port: Int
+    let secret: String
+    let pid: Int32
+    let startedAt: Double
+
+    @MainActor static func current(app: AppModel, brain: BrainProcess) -> ActivityComparisonScope? {
+        guard let record = brain.runningRecord, record.port == app.settings.httpPort,
+              let did = NousID.did(name: app.nousName, override: app.settings.environment["NOUS_DID"]) else { return nil }
+        return ActivityComparisonScope(did: did, port: record.port, secret: app.secret, pid: record.pid, startedAt: record.startedAt)
+    }
+}
+
+
+/// Shadow comparison and explicit review of prospective plans. Ranking and dispatch remain disabled.
 struct ActivityComparisonPanel: View {
     @EnvironmentObject private var app: AppModel
     @EnvironmentObject private var brain: BrainProcess
     @State private var snapshot: JSON?
     @State private var profile: TelosProfile?
     @State private var problem: String?
-    @State private var loadedScope: Scope?
+    @State private var loadedScope: ActivityComparisonScope?
 
-    private struct Scope: Equatable {
-        let did: String
-        let port: Int
-        let secret: String
-        let pid: Int32
-        let startedAt: Double
-    }
-    private var scope: Scope? {
-        guard let record = brain.runningRecord, record.port == app.settings.httpPort,
-              let did = NousID.did(name: app.nousName, override: app.settings.environment["NOUS_DID"]) else {return nil}
-        return Scope(did: did, port: record.port, secret: app.secret, pid: record.pid, startedAt: record.startedAt)
-    }
+    private var scope: ActivityComparisonScope? { ActivityComparisonScope.current(app: app, brain: brain) }
     private func goal(_ id: String) -> String {
         profile?.goals.first(where: { $0.id == id })?.description ?? id
     }
@@ -29,7 +33,7 @@ struct ActivityComparisonPanel: View {
         return nil
     }
     private func method(_ id: String) -> String {
-        switch id { case "review_plan": return "Review local plan"; case "local_note_save": return "Save private notebook entry"; default: return "Unknown method" }
+        switch id { case "review_plan": return "Review local plan"; case "local_note_save": return "Save private notebook entry"; default: return ActivityCandidateKind(rawValue: id)?.title ?? "Unknown method" }
     }
     private let weights: [(String, String, Int)] = [
         ("goal_fit", "Goal fit", 35), ("evidence", "Evidence", 25), ("urgency", "Urgency", 20),
@@ -39,7 +43,7 @@ struct ActivityComparisonPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Label("Comparison only · ranking disabled", systemImage: "chart.bar.xaxis").foregroundStyle(.secondary)
-            Text("The current Brain still chooses its activities. This comparison reviews local goals and plans without dispatching them.")
+            Text("The current Brain still chooses its activities. Review goals and eligible Grid plans for comparison. Approvals register comparison plans only.")
                 .font(.caption).foregroundStyle(.secondary)
             if let problem { Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(coral) }
             if let snapshot, loadedScope == scope {
@@ -88,16 +92,19 @@ struct ActivityComparisonPanel: View {
                     Text("No confirmed goal activity yet.").font(.caption).foregroundStyle(.secondary)
                 } else {
                     ForEach(Array(snapshot["confirmed_completions"].items.enumerated()), id: \.offset) { _, receipt in
-                        LabeledContent(goal(receipt["goal_id"].text), value: receipt["count"].text + " confirmed writes")
+                        LabeledContent(goal(receipt["goal_id"].text), value: receipt["count"].text + " confirmed actions")
                     }
-                    Text("These receipts confirm private note storage, not verified goal milestones or total occupied ticks.").font(.caption).foregroundStyle(.secondary)
+                    Text("These receipts confirm private note storage or exact acknowledged Grid actions. Goal milestones and occupied ticks are separate measures.").font(.caption).foregroundStyle(.secondary)
                 }
                 DisclosureGroup("Observed turn states") {
                     ForEach(snapshot["counts"].fields, id: \.key) { name, count in
                         LabeledContent(name.capitalized, value: count.text)
                     }
                 }
-                Text("Grid actions remain unavailable for ranked dispatch until current permissions, evidence and budgets are verified.").font(.caption).foregroundStyle(.secondary)
+                if let current = scope {
+                    GridCandidateReviewPanel(scope: current, tick: ActivityCandidateReview.uint(snapshot["tick"]))
+                        .id(current)
+                }
             } else if scope != nil && problem == nil { ProgressView("Reading comparison…").controlSize(.small) }
             else if scope == nil { Text("Start the Brain to see its private comparison.").foregroundStyle(.secondary) }
         }
