@@ -794,13 +794,13 @@ export function buildServerWithHub(
             mode: immigration.mode,
             citizenState: (ctx) => citizenStateOf(ctx, gateCitizenDeps),
         });
-        const allowFrozenAppeal =
+        const allowSanctionAppeal =
             (req.method === 'POST' || req.method === 'GET')
             && routePath === '/api/v1/gov/appeal'
             && req.didContext?.tier === 'civic_member'
             && !outcome.verdict.allow
-            && outcome.verdict.error === 'civic_did_frozen';
-        if (outcome.enforced && !outcome.verdict.allow && !allowFrozenAppeal) {
+            && (outcome.verdict.error === 'civic_did_frozen' || outcome.verdict.error === 'immigration_refused');
+        if (outcome.enforced && !outcome.verdict.allow && !allowSanctionAppeal) {
             return reply.code(outcome.verdict.status).send({ error: outcome.verdict.error, border: BORDER_PATH });
         }
     });

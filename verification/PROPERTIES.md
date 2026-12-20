@@ -7,6 +7,7 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
 
 | ID | Property | TLA+ | Lean | Property test |
 |----|----------|------|------|---------------|
+| P-APPEALGATE-01 | Authenticated active frozen or exiled citizens retain access to the scoped own appeal route while ordinary inside routes and unavailable or inactive identities remain refused. | verification/tla/AppealSanctionGate.tla | verification/lean/Verification/AppealSanctionGate.lean | grid/test/security/wave-h3-grid-civic-security.property.test.ts |
 | P-MACCUR-01 | A local Library editorial approval requires an exact current reviewed curator term, public entry and valid editorial action. | verification/tla/MacCurationApproval.tla | verification/lean/Verification/MacCurationApproval.lean | apps/nous-mac/Tests/NousMacTests/CurationApprovalTests.swift |
 | P-BONDDUTY-01 | Authenticated current own mature sponsorship bond and current configured authority are required to send. | verification/tla/ConfiguredBondRefund.tla | verification/lean/Verification/ConfiguredBondRefund.lean | brain/test/test_configured_bond_refund.py |
 | P-BONDDUTY-02 | Only the exact immutable own refund receipt acknowledges a reserved request; same-request retry follows scoped authoritative absence. | verification/tla/ConfiguredBondRefund.tla | verification/lean/Verification/ConfiguredBondRefund.lean | brain/test/test_configured_bond_refund.py |

@@ -351,3 +351,4 @@ import Verification.DeckDraft
 import Verification.AppealReceipt
 
 import Verification.ConfiguredAppealBrain
+import Verification.AppealSanctionGate
