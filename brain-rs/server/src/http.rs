@@ -362,6 +362,19 @@ async fn handle(State(app): State<Arc<App>>, request: Request) -> Response {
             Err(_)=>internal_error(),
         };
     }
+    if path == "/local/publication-drafts" {
+        if !secret_ok { return unauthorized(); }
+        let body = if method == Method::GET { None } else if method == Method::POST {
+            match read_body_up_to(request, BODY_MAX).await { Ok(bytes)=>Some(bytes), Err(response)=>return response }
+        } else {return method_not_allowed("GET, POST");};
+        let scope=app.brain.grid.get().map(|link| (app.brain.grid_name.as_str(),link.base_url.as_str(),link.tokens.civic_did()));
+        let mut telos=app.brain.lock_telos();
+        let mut ledger=app.brain.lock_ledger();
+        return match crate::publication_drafts::drafts(&mut ledger,&app.brain.did,&mut telos,scope,body.as_deref()) {
+            Ok(value)=>match noesis_brain::json::parse(&value.to_string()){Some(value)=>json(&value),None=>internal_error()},
+            Err(_)=>text(StatusCode::CONFLICT,"Publication draft unavailable or stale".into()),
+        };
+    }
     if path == "/local/telos" {
         if !secret_ok { return unauthorized(); }
         if query_get(request.uri().query(), "did").is_some_and(|did| did != app.brain.did) {

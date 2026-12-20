@@ -194,6 +194,27 @@ class BrainHttpServer:
             return web.json_response(_h._activity_comparison.snapshot())
 
         self._app.router.add_get("/local/activity-comparison", _activity_comparison_route)
+        async def _publication_drafts_route(req: web.Request) -> web.Response:
+            verify_brain_secret(req, _s)
+            from noesis_brain.governance.configured_duties import strict_json
+            from noesis_brain.publication_drafts import drafts
+            profile = _h._goal_profile
+            if profile is None:
+                raise web.HTTPServiceUnavailable()
+            wire = _h._grid_wire_client
+            scope = (_h.grid_name, wire._base_url, wire.civic_did) if wire is not None else None
+            try:
+                command = strict_json(await req.read()) if req.method == "POST" else None
+                if req.method == "POST" and not isinstance(command, dict):
+                    raise ValueError("invalid publication draft")
+                result = drafts(profile, scope, command)
+                _h.telos = profile.manager
+                return web.json_response(result)
+            except (ValueError, TypeError, UnicodeError):
+                raise web.HTTPConflict() from None
+
+        self._app.router.add_get("/local/publication-drafts", _publication_drafts_route)
+        self._app.router.add_post("/local/publication-drafts", _publication_drafts_route)
         async def _telos_route(req: web.Request) -> web.Response:
             verify_brain_secret(req, _s)
             if req.query.get("did", _h.did) != _h.did:

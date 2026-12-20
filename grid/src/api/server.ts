@@ -39,6 +39,7 @@ import { registerCivicMapZoneRoute } from './routes/civic-map-zone.js';
 import { registerGridProfileRoute } from './routes/grid-profile.js';
 import { registerLibraryRoutes } from './routes/library.js';
 import { registerCommunityRoutes } from './routes/community.js';
+import { registerCommunityPublisherRoutes } from './routes/community-publisher.js';
 import { registerWorkRoutes } from './routes/works.js';
 import { registerGoalSharingRoute } from './routes/goal-sharing.js';
 import { registerTreasuryTypeBRoutes } from './routes/treasury-type-b.js';
@@ -460,6 +461,8 @@ export interface GridServices {
     /** Work Card store. Left unset in production: the routes then use the `works` table through `pool`. */
     /** Stage 3 fixture gate. Production assembly has no enabling path. */
     goalSharingEnabled?: boolean;
+    /** Stage 5 isolated fixture capability. Production assembly leaves this absent. */
+    communityPublisherEnabled?: boolean;
     workStore?: import('../work/work-service.js').WorkStore;
     /**
      * Phase 42 P2P-01..05: P2P peer store + SDP inbox + TURN shared secret.
@@ -1114,6 +1117,7 @@ export function buildServerWithHub(
     registerCivicMapZoneRoute(app, services);
     registerGridProfileRoute(app, services);
     registerLibraryRoutes(app, services);  // Phase 48 Library v3 — reading room + contribute/cite
+    registerCommunityPublisherRoutes(app, services);
     registerCommunityRoutes(app, services);  // Phase 49 Communities v3 — found + charter + join
     registerGoalSharingRoute(app, services);
     registerWorkRoutes(app, services);  // Work Card — the nine-stage loop (P-WORK-01..09)

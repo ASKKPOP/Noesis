@@ -54,7 +54,7 @@ describe('P-GOALDIRECT-01 direct route coverage', () => {
                 !covered.has(route);
         });
         expect(stage0DirectPolicyViolations()).toEqual([]);
-        expect(expected).toHaveLength(70);
+        expect(expected).toHaveLength(71);
         expect(STAGE0_DIRECT_POLICY.map(row => row.route).sort()).toEqual(expected.sort());
         expect(STAGE0_DIRECT_POLICY.filter(row => row.route.startsWith('GET '))).toHaveLength(3);
         expect(stage0DirectDisposition('POST /api/v1/brain/actions', 'civic_did_required')).toBe('unclassified');

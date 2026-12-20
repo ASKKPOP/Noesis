@@ -2645,4 +2645,30 @@ export const MIGRATIONS: Migration[] = [
         `,
         down: 'DROP TABLE IF EXISTS goal_work_sharing; DROP TABLE IF EXISTS goal_encounters',
     },
+    {
+        version: 129,
+        name: 'private_community_publisher_consent_receipts',
+        up: `
+            CREATE TABLE IF NOT EXISTS community_publisher_consents (
+                grid_name VARCHAR(63) NOT NULL,
+                sender_civic_did VARCHAR(255) NOT NULL,
+                send_key CHAR(36) NOT NULL,
+                consent_json MEDIUMTEXT NOT NULL,
+                PRIMARY KEY (grid_name,sender_civic_did,send_key)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+            CREATE TABLE IF NOT EXISTS community_publisher_receipts (
+                grid_name VARCHAR(63) NOT NULL,
+                sender_civic_did VARCHAR(255) NOT NULL,
+                send_key CHAR(36) NOT NULL,
+                community_id CHAR(36) NOT NULL,
+                grid_day BIGINT UNSIGNED NOT NULL,
+                content_hash CHAR(64) NOT NULL,
+                receipt_json MEDIUMTEXT NOT NULL,
+                PRIMARY KEY (grid_name,sender_civic_did,send_key),
+                UNIQUE KEY uq_publisher_day (grid_name,sender_civic_did,community_id,grid_day),
+                UNIQUE KEY uq_publisher_body (grid_name,sender_civic_did,community_id,content_hash)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+        `,
+        down: 'DROP TABLE IF EXISTS community_publisher_receipts; DROP TABLE IF EXISTS community_publisher_consents',
+    },
 ];

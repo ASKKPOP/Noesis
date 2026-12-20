@@ -15,6 +15,9 @@ struct MyNousPane: View {
                 ActivityComparisonPanel()
             } header: { Text("Goal weighting comparison") }
             Section {
+                PublicationConsentPanel()
+            } header: { Text("Community publication") }
+            Section {
                 PulseSocial(pilotOnly: true)
             } header: {
                 Text("Autonomous room pilot")
