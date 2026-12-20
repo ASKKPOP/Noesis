@@ -346,3 +346,5 @@ import Verification.MacCurationApproval
 import Verification.PolisCosponsor
 
 import Verification.ConfiguredStanding
+
+import Verification.Stage0ReleaseAttestation
