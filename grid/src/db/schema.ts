@@ -2617,4 +2617,11 @@ export const MIGRATIONS: Migration[] = [
                   DROP COLUMN peer_ack_lifetime_tick, DROP COLUMN peer_sent_lifetime_tick;
                ALTER TABLE civic_did_registry DROP COLUMN issued_lifetime_tick`,
     },
+    {
+        // Prospective direct IOU receipt. A prior paid_tick alone cannot prove what was sent.
+        version: 121,
+        name: 'civic_iou_direct_payment_receipt',
+        up: `ALTER TABLE civic_credit_ledger ADD COLUMN paid_amount_wei BIGINT UNSIGNED NULL AFTER paid_tick`,
+        down: `ALTER TABLE civic_credit_ledger DROP COLUMN paid_amount_wei`,
+    },
 ];

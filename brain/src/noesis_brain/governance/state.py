@@ -82,6 +82,7 @@ class GovernanceState:
         self._ballots: dict[str, CommittedBallot] = self._load()
         self._in_flight: dict[str, RevealReservation] = {}
         self._sent: set[RevealReservation] = set()
+        self._commit_in_flight: dict[str, CommittedBallot] = {}
 
     def remember(self, proposal_id: str, choice: str, nonce: str) -> None:
         """Store (choice, nonce) for proposal_id.
@@ -118,7 +119,7 @@ class GovernanceState:
         if (
             phase != "reveal"
             or not valid_reveal_ballot(ballot)
-            or proposal_id in self._in_flight
+            or proposal_id in self._in_flight or proposal_id in self._commit_in_flight
             or self.recall(proposal_id) != ballot
             or (self._path is not None and self._load().get(proposal_id) != ballot)
         ):
@@ -160,8 +161,45 @@ class GovernanceState:
         return True
 
     def forget_absent(self, proposal_id: str, observed: CommittedBallot) -> None:
-        if proposal_id not in self._in_flight and self.recall(proposal_id) == observed:
+        if proposal_id not in self._in_flight and proposal_id not in self._commit_in_flight and self.recall(proposal_id) == observed:
             self.forget(proposal_id)
+
+    def _exact_disk(self) -> bool:
+        """An unreadable or damaged file never proves absence of a prior ballot."""
+        from noesis_brain.governance.configured_duties import strict_json
+        if self._path is None or self._path.is_symlink():
+            return False
+        try:
+            saved = strict_json(self._path.read_bytes())
+        except FileNotFoundError:
+            return not self._ballots
+        except (ValueError, OSError):
+            return False
+        return isinstance(saved, dict) and saved == {pid: asdict(ballot) for pid, ballot in self._ballots.items()}
+
+    def reserve_commit(self, proposal_id: str, ballot: CommittedBallot) -> bool:
+        """P-PYCD-03: no commit send without one exact durable reservation."""
+        if (not valid_reveal_ballot(ballot) or proposal_id in self._ballots
+                or proposal_id in self._commit_in_flight or proposal_id in self._in_flight
+                or not self._exact_disk()):
+            return False
+        self._ballots[proposal_id] = ballot
+        try:
+            if not self._save() or not self._exact_disk():
+                # Retain the uncertain record in memory and avoid another vote.
+                return False
+        except (ValueError, OSError):
+            return False
+        self._commit_in_flight[proposal_id] = ballot
+        return True
+
+    def current_commit(self, proposal_id: str, ballot: CommittedBallot) -> bool:
+        return (self._commit_in_flight.get(proposal_id) is ballot
+                and self._ballots.get(proposal_id) is ballot and self._exact_disk())
+
+    def release_commit(self, proposal_id: str, ballot: CommittedBallot) -> None:
+        if self._commit_in_flight.get(proposal_id) is ballot:
+            del self._commit_in_flight[proposal_id]
 
     def _load(self) -> dict[str, CommittedBallot]:
         """The saved ballots. A missing or damaged file, or entry, is skipped; symlinks are refused."""
@@ -186,10 +224,10 @@ class GovernanceState:
             and isinstance(entry.get("nonce"), str)
         }
 
-    def _save(self) -> None:
+    def _save(self) -> bool:
         """Replace the file in one step (mode 0600, refusing symlinks). A failed write keeps the ballot in memory."""
         if self._path is None:
-            return
+            return False
         scratch = self._path.with_name(self._path.name + ".tmp")
         if os.path.islink(self._path) or os.path.islink(scratch):
             raise ValueError(f"Refusing symlink governance state path: {self._path}")
@@ -200,10 +238,19 @@ class GovernanceState:
             with os.fdopen(fd, "w", encoding="utf-8") as out:
                 os.fchmod(fd, 0o600)  # a scratch file left behind keeps its old mode
                 json.dump({pid: asdict(b) for pid, b in self._ballots.items()}, out)
+                out.flush()
+                os.fsync(out.fileno())
             if os.path.islink(self._path):
                 raise ValueError(f"Refusing symlink governance state path: {self._path}")
             os.replace(scratch, self._path)
             if not os.path.islink(self._path):
                 os.chmod(self._path, 0o600)
+            directory_fd = os.open(self._path.parent, os.O_RDONLY)
+            try:
+                os.fsync(directory_fd)
+            finally:
+                os.close(directory_fd)
+            return True
         except OSError as exc:
             log.warning("[Brain] ballots not saved (kept until restart): %s", exc)
+            return False

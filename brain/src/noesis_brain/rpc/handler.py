@@ -164,6 +164,9 @@ class BrainHandler:
         journal_dir: str | Path | None = None,  # chat tool-call journal (tools/journal.py)
         nous_home: str | Path | None = None,  # NOUS_HOME, for my_connectors
         governance_db_dir: str | Path | None = None,  # D-VOTE-01 — ballots awaiting reveal
+        configured_civic: bool = False,
+        civic_paused: bool = False,
+        civic_mode: str = "automatic",
     ) -> None:
         self.psyche = psyche
         self.thymos = thymos
@@ -285,6 +288,23 @@ class BrainHandler:
         self._governance_state = GovernanceState(
             Path(governance_db_dir) / "ballots.json" if governance_db_dir is not None else None
         )
+        # Configured automatic civic duties use independent typed handlers, never
+        # the old planner-driven economic or social workflow.
+        self._configured_civic = configured_civic
+        self._civic_mode = civic_mode if civic_mode in ("automatic", "confirm", "orders") else "orders"
+        self._civic_paused = civic_paused or self._civic_mode != "automatic"
+        self._civic_revision = 0
+        self._civic_policy_path = Path(governance_db_dir) / "civic-autonomy.json" if governance_db_dir is not None else None
+        from noesis_brain.governance.configured_duties import PaymentJournal
+        self._civic_payments = PaymentJournal(Path(governance_db_dir) / "civic-payment-pending.json" if governance_db_dir is not None else None)
+        self._civic_history: list[dict[str, Any]] = []
+        self._civic_history_sequence = 0
+        self._civic_reconciled_ballots: set[tuple[str, str]] = set()
+        self._civic_payment_task: asyncio.Task[None] | None = None
+        self._civic_vote_task: asyncio.Task[None] | None = None
+        self._civic_reveal_task: asyncio.Task[None] | None = None
+        if configured_civic:
+            self._load_civic_policy()
         # Duplicate-action guards (surfaced by the 2026-07-02 liveness run: the
         # real model bid the SAME open RFP every cycle and re-joined the same
         # group repeatedly → audit-chain spam). Track what's already been acted
@@ -1313,6 +1333,230 @@ class BrainHandler:
             ).to_dict()
             for t in trace
         ]
+
+    def _load_civic_policy(self) -> None:
+        from noesis_brain.governance.configured_duties import strict_json, fields
+        if self._civic_policy_path is None:
+            self._civic_paused = True
+            return
+        try:
+            if self._civic_policy_path.is_symlink():
+                raise ValueError("unsafe policy path")
+            data = strict_json(self._civic_policy_path.read_bytes())
+            if (not fields(data, "did paused revision") or data["did"] != self.did
+                    or type(data["paused"]) is not bool or type(data["revision"]) is not int
+                    or data["revision"] < 0):
+                raise ValueError("invalid civic policy")
+            self._civic_paused = self._civic_paused or data["paused"]
+            self._civic_revision = data["revision"]
+        except FileNotFoundError:
+            pass
+        except (OSError, ValueError):
+            self._civic_paused = True
+
+    def civic_autonomy(self) -> dict[str, Any]:
+        return {"did": self.did, "mode": self._civic_mode, "configured": self._configured_civic,
+                "paused": self._civic_paused, "revision": self._civic_revision,
+                "status": "paused" if self._civic_paused else "ready",
+                "history": list(self._civic_history)}
+
+    def change_civic_pause(self, did: str, revision: int, paused: bool) -> bool:
+        if (not self._configured_civic or did != self.did or type(revision) is not int
+                or revision != self._civic_revision or type(paused) is not bool
+                or self._civic_policy_path is None or (not paused and self._civic_mode != "automatic")):
+            return False
+        path = self._civic_policy_path
+        scratch = path.with_name(path.name + ".tmp")
+        try:
+            if path.is_symlink() or scratch.is_symlink():
+                raise ValueError("unsafe policy path")
+            path.parent.mkdir(parents=True, exist_ok=True)
+            fd = os.open(scratch, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0), 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as out:
+                os.fchmod(fd, 0o600)
+                json.dump({"did": self.did, "paused": paused, "revision": revision + 1}, out)
+                out.flush()
+                os.fsync(out.fileno())
+            os.replace(scratch, path)
+            dir_fd = os.open(path.parent, os.O_RDONLY)
+            try:
+                os.fsync(dir_fd)
+            finally:
+                os.close(dir_fd)
+        except (OSError, ValueError):
+            self._civic_paused = True
+            self._civic_revision += 1
+            return False
+        self._civic_paused = paused
+        self._civic_revision += 1
+        if paused:
+            self._civic_alert("Civic duties paused", "blocked")
+        return True
+
+    def _civic_current(self, wire: Any, revision: int) -> bool:
+        return (self._configured_civic and self._civic_mode == "automatic" and not self._civic_paused
+                and self._civic_revision == revision and self._grid_wire_client is wire)
+
+    def _civic_alert(self, task: str, state: str) -> None:
+        self._civic_history_sequence += 1
+        self._civic_history.append({"id": self._civic_history_sequence, "task": task, "state": state})
+        self._civic_history = self._civic_history[-64:]
+
+    async def _configured_payment(self, wire: Any, revision: int) -> None:
+        from noesis_brain.governance.configured_duties import observed_due_paid, select_payment
+        if not self._civic_current(wire, revision):
+            return
+        try:
+            snapshots = []
+            for kind in ("account", "credit", "dues", "ious"):
+                if not self._civic_current(wire, revision):
+                    return
+                snapshot = await wire.configured_civic_read(kind)
+                if snapshot is None:
+                    self._civic_alert("Civic obligation snapshot unavailable", "blocked")
+                    return
+                snapshots.append(snapshot)
+            pending_rows = self._civic_payments.load_all()
+            payment = select_payment(wire.civic_did, snapshots[0], snapshots[1], snapshots[2], snapshots[3], pending_rows)
+            if not self._civic_current(wire, revision):
+                return
+            for pending in pending_rows:
+                if pending.civic != wire.civic_did:
+                    self._civic_alert("Pending civic obligation belongs to another identity", "blocked")
+                    return
+                reconciled = observed_due_paid(pending, snapshots[2])
+                if pending.operation == "iou_pay":
+                    receipt = await wire.configured_civic_read("iou_receipt", pending.obligation_id)
+                    if not self._civic_current(wire, revision):
+                        return
+                    reconciled = pending.reconciled_iou(receipt)
+                if reconciled:
+                    if self._civic_payments.complete(pending):
+                        self._civic_alert("Civic obligation reconciled from exact Grid evidence", "done")
+                    return
+                if payment != pending:
+                    self._civic_alert("Civic obligation receipt remains uncertain; no replacement payment", "blocked")
+            if payment is None:
+                # No authoritative payment outcome can be inferred from an ineligible snapshot.
+                if snapshots[2].get("dues") or snapshots[3].get("i_owe"):
+                    self._civic_alert("No current funded civic obligation", "blocked")
+                return
+            if not self._civic_payments.reserve(payment):
+                self._civic_alert("Civic obligation durable reservation unavailable", "blocked")
+                return
+            result = await wire.configured_civic_send(
+                payment.operation, payment.obligation_id, payment.body(),
+                lambda: self._civic_current(wire, revision),
+            )
+            if result is not None and payment.acknowledged(*result) and self._civic_payments.complete(payment):
+                self._civic_alert("Civic obligation paid", "done")
+            else:
+                self._civic_alert("Civic obligation receipt uncertain; fresh snapshot required", "dispatch_recorded")
+        except Exception:
+            self._civic_alert("Civic obligation unavailable", "blocked")
+
+    async def _configured_vote(self, wire: Any, revision: int) -> None:
+        from noesis_brain.governance.commit_reveal import compute_commit_hash, generate_nonce, is_ballot_choice
+        from noesis_brain.governance.configured_duties import decode_proposals, fields, strict_json, versioned
+        from noesis_brain.governance.state import CommittedBallot
+        from noesis_brain.llm.ollama import OllamaAdapter
+        from noesis_brain.llm.router import ModelRouter
+
+        async def read() -> Any:
+            if not self._civic_current(wire, revision):
+                return None
+            response = await wire.configured_civic_read("proposals")
+            if not self._civic_current(wire, revision):
+                return None
+            return decode_proposals(response, self.did, wire.civic_did)
+
+        try:
+            view = await read()
+            if view is None:
+                self._civic_alert("Independent vote view unavailable", "blocked")
+                return
+            held = self._governance_state.all_committed()
+            observed = set()
+            for pid, ballot in held.items():
+                if not is_ballot_choice(ballot.choice):
+                    continue
+                try:
+                    digest = compute_commit_hash(ballot.choice, ballot.nonce, self.did)
+                except ValueError:
+                    continue
+                receipt = view[1].get(pid)
+                if receipt is not None and receipt[1] == digest:
+                    observed.add((pid, digest))
+                    if (pid, digest) not in self._civic_reconciled_ballots:
+                        self._civic_alert("Independent ballot reconciled from own commitment", "done")
+            self._civic_reconciled_ballots = observed
+            proposals = [p for p in view[0] if p.id not in held]
+            if not proposals:
+                return
+            proposal = min(proposals, key=lambda p: (p.deadline, p.id))
+            if not isinstance(self.llm, (ModelRouter, OllamaAdapter)) or type(self.llm) not in (ModelRouter, OllamaAdapter):
+                self._civic_alert("Independent vote requires a local primary model", "blocked")
+                return
+            prompt = json.dumps({"proposal_id": proposal.id, "body_text": proposal.motion, "deadline_tick": proposal.deadline,
+                                 "quorum_pct": proposal.quorum_pct, "supermajority_pct": proposal.supermajority_pct})
+            decision = await self.llm.generate_private_ballot(prompt)
+            if decision is None or not self._civic_current(wire, revision):
+                self._civic_alert("Independent vote model unavailable", "blocked")
+                return
+            choice = strict_json(decision)
+            if not fields(choice, "choice") or not isinstance(choice["choice"], str) or not is_ballot_choice(choice["choice"]):
+                self._civic_alert("Independent vote choice invalid", "blocked")
+                return
+            fresh = await read()
+            if fresh is None or proposal not in fresh[0]:
+                self._civic_alert("Independent vote eligibility or deadline changed", "blocked")
+                return
+            ballot = CommittedBallot(choice["choice"], generate_nonce())
+            commitment = compute_commit_hash(choice["choice"], ballot.nonce, self.did)
+            state = self._governance_state
+            if not self._civic_current(wire, revision) or not state.reserve_commit(proposal.id, ballot):
+                self._civic_alert("Independent vote durable reservation unavailable", "blocked")
+                return
+            try:
+                body = {"voter_did": self.did, "commit_hash": commitment, "expected_proposal_hash": proposal.hash,
+                        "commit_self_version": 1}
+                result = await wire.configured_civic_send(
+                    "governance_ballot_commit", proposal.id, body,
+                    lambda: self._civic_current(wire, revision) and state.current_commit(proposal.id, ballot),
+                )
+                recorded = False
+                if result is not None:
+                    code, receipt = result
+                    recorded = (code == 201 and fields(receipt, "commit_self_version voter_did civic_did proposal_id proposal_hash commit_hash")
+                                and versioned(receipt["commit_self_version"]) and receipt["voter_did"] == self.did
+                                and receipt["civic_did"] == wire.civic_did and receipt["proposal_id"] == proposal.id
+                                and receipt["proposal_hash"] == proposal.hash and receipt["commit_hash"] == commitment)
+                if not recorded:
+                    observed = await read()
+                    recorded = observed is not None and observed[1].get(proposal.id) == (proposal.hash, commitment)
+                if recorded:
+                    self._civic_reconciled_ballots.add((proposal.id, commitment))
+                self._civic_alert("Independent ballot committed" if recorded else "Independent ballot receipt uncertain; nonce retained",
+                                  "done" if recorded else "dispatch_recorded")
+            finally:
+                state.release_commit(proposal.id, ballot)
+        except Exception:
+            self._civic_alert("Independent vote unavailable", "blocked")
+
+    def _start_configured_civic(self, tick: int) -> None:
+        wire = self._grid_wire_client
+        revision = self._civic_revision
+        if wire is None or not self._civic_current(wire, revision):
+            return
+        if (self._civic_payment_task is None or self._civic_payment_task.done()) and tick - self._last_econ_tick >= self._ECON_COOLDOWN_TICKS:
+            self._last_econ_tick = tick
+            self._civic_payment_task = asyncio.create_task(self._configured_payment(wire, revision))
+        if (self._civic_reveal_task is None or self._civic_reveal_task.done()) and self._should_run_reveal_cycle(tick):
+            self._last_reveal_tick = tick
+            self._civic_reveal_task = asyncio.create_task(self._run_reveal_cycle(tick, revision))
+        if (self._civic_vote_task is None or self._civic_vote_task.done()) and tick - self._last_social_tick >= 1:
+            self._last_social_tick = tick
+            self._civic_vote_task = asyncio.create_task(self._configured_vote(wire, revision))
 
     # ── Economic decision cycle (W3b / D-MONEY-09) ────────────────────────────
     _ECON_COOLDOWN_TICKS = 50
@@ -2369,7 +2613,7 @@ class BrainHandler:
             return False
         return (tick - self._last_reveal_tick) >= self._REVEAL_CHECK_TICKS
 
-    async def _run_reveal_cycle(self, tick: int) -> None:
+    async def _run_reveal_cycle(self, tick: int, civic_revision: int | None = None) -> None:
         """Reveal each held ballot whose proposal the Grid lists as 'reveal' — by the
         Grid's word, not this Brain's tick. A ballot is kept until the Grid has it, or
         a list read successfully no longer holds its proposal. Background; never fatal."""
@@ -2378,24 +2622,45 @@ class BrainHandler:
             return
         try:
             # Taken before the read, so a ballot committed meanwhile is not judged by an older list.
+            def current() -> bool:
+                return (self._grid_wire_client is wire and ((civic_revision is None and not self._configured_civic)
+                        or (civic_revision is not None and self._civic_current(wire, civic_revision))))
+            if not current():
+                return
             held = self._governance_state.all_committed()
-            proposals = await wire.fetch_proposal_list()
-            status = proposal_statuses(proposals)
+            if civic_revision is None:
+                status = proposal_statuses(await wire.fetch_proposal_list())
+            else:
+                from noesis_brain.governance.configured_duties import scoped_reveal_statuses
+                view = await wire.configured_civic_read("proposals")
+                status = scoped_reveal_statuses(view, self.did, wire.civic_did, held)
             if status is None:
+                if civic_revision is not None:
+                    self._civic_alert("Independent reveal view unavailable; ballot retained", "blocked")
                 return
             for pid, ballot in held.items():
-                if wire is None or self._grid_wire_client is not wire:
+                if not current():
                     return
                 if pid not in status:
                     self._governance_state.forget_absent(pid, ballot)
+                    if civic_revision is not None:
+                        self._civic_alert("Independent ballot proposal no longer live", "blocked")
+                    continue
+                if civic_revision is not None and status[pid] == "expired":
+                    self._civic_alert("Independent reveal window expired; ballot retained", "blocked")
                     continue
                 reservation = self._governance_state.reserve_reveal(pid, ballot, status[pid])
                 if reservation is None:
+                    if civic_revision is not None and status[pid] in ("reveal", "hold"):
+                        self._civic_alert("Independent reveal reservation unavailable; ballot held", "blocked")
                     continue
                 try:
-                    accepted = await wire.reveal_ballot(
-                        self._governance_state, reservation, lambda: self._grid_wire_client is wire,
-                    )
+                    if civic_revision is None:
+                        accepted = await wire.reveal_ballot(self._governance_state, reservation, current)
+                    else:
+                        accepted = await wire.reveal_ballot(self._governance_state, reservation, current, restricted=True)
+                        self._civic_alert("Independent reveal acknowledged" if accepted else "Independent reveal refused; ballot retained",
+                                          "done" if accepted else "blocked")
                     if accepted and self._governance_state.acknowledge_reveal(reservation):
                         if self.memory is not None and hasattr(self.memory, "record_event"):
                             self.memory.record_event(
@@ -2754,83 +3019,86 @@ class BrainHandler:
         # above/below keeps running, and it wakes automatically when the model
         # answers again. The `_should_run_*` predicates are evaluated first so the
         # probe only fires on ticks where the Nous actually wants to think.
-        # Tool-loop activation (Phase 72b): when curious + tool-capable, research autonomously.
-        if self._should_run_tool_cycle(tick) and await self._mind_awake(tick):
-            self._last_tool_tick = tick
-            import asyncio as _asyncio
-            _asyncio.create_task(self._run_tool_cycle(tick))
-        # Economic decision cycle (W3b / D-MONEY-09): when a due/RFP exists, the Nous
-        # autonomously decides whether to pay / bid. Background task; never fatal.
-        if self._should_run_economic_cycle(tick) and await self._mind_awake(tick):
-            self._last_econ_tick = tick
-            self._econ_inflight = True  # reset by the cycle itself, in its finally
-            import asyncio as _asyncio
-            _asyncio.create_task(self._run_economic_cycle(tick))
-        # Property cycle: when the Nous could buy a parcel, build, or furnish, it is
-        # offered that one choice. Background task; never fatal.
-        if self._should_run_property_cycle(tick) and await self._mind_awake(tick):
-            self._last_property_tick = tick
-            self._property_inflight = True  # reset by the cycle itself, in its finally
-            import asyncio as _asyncio
-            _asyncio.create_task(self._run_property_cycle(tick))
-        # v3.3 Mind — synopsis: background research synthesis. Deterministic (no LLM),
-        # so it runs regardless of the rest gate. Background task; never fatal.
-        if self._should_run_synopsis_cycle(tick):
-            self._last_synopsis_tick = tick
-            import asyncio as _asyncio
-            _asyncio.create_task(self._run_synopsis_cycle(tick))
-        # W-A (Mind): the slow planner refills the goal ledger when dry; otherwise
-        # the fast decision cycle works the next task. `elif` keeps them mutually
-        # exclusive per tick (max one mind-LLM call). Background; never fatal.
-        if self._should_run_planner_cycle(tick) and await self._mind_awake(tick):
-            self._last_plan_tick = tick
-            self._mind_step_inflight = True  # reset by the step itself, in its finally
-            import asyncio as _asyncio
-            _asyncio.create_task(self._run_planner_cycle(tick))
-        elif self._should_run_decision_cycle(tick) and await self._mind_awake(tick):
-            self._last_decision_tick = tick
-            self._mind_step_inflight = True
-            import asyncio as _asyncio
-            _asyncio.create_task(self._run_decision_cycle(tick))
-        # W-B: the social/civic cycle — outreach, teaching, lore, voting. Its own
-        # (longer) cooldown; may share a tick with the mind cycles (different LLM
-        # temperature/purpose, and reveals must never wait behind a busy mind).
-        if self._should_run_social_cycle(tick) and await self._mind_awake(tick):
-            self._last_social_tick = tick
-            self._social_inflight = True  # reset by the cycle itself, in its finally
-            import asyncio as _asyncio
-            _asyncio.create_task(self._run_social_cycle(tick))
-        # The second half of a vote: no model, no rest gate (D-VOTE-01).
-        if self._should_run_reveal_cycle(tick):
-            self._last_reveal_tick = tick
-            import asyncio as _asyncio
-            _asyncio.create_task(self._run_reveal_cycle(tick))
-        # Brain inbox: answer humans waiting in the Portal. The awake-probe happens
-        # inside the cycle, only when a thread is actually waiting.
-        if self._should_run_conversation_cycle(tick):
-            self._last_conversation_tick = tick
-            self._conversation_inflight = True  # reset by the cycle itself, in its finally
-            import asyncio as _asyncio
-            _asyncio.create_task(self._run_conversation_cycle(tick))
-        # Works: this Nous's own steps on the Grid's Work Cards.
-        if self._should_run_work_cycle(tick) and await self._mind_awake(tick):
-            self._last_work_tick = tick
-            self._work_inflight = True  # reset by the cycle itself, in its finally
-            import asyncio as _asyncio
-            _asyncio.create_task(self._run_work_cycle(tick))
-        # Peer inbox: direct messages, taught skills and lore from other Nous.
-        if self._should_run_peer_inbox_cycle(tick):
-            self._last_peer_inbox_tick = tick
-            import asyncio as _asyncio
-            _asyncio.create_task(self._run_peer_inbox_cycle(tick))
-        # W-A3: reflection cadence — every tick counts (the counter must advance even
-        # while resting); the LLM-driven reflection dispatch itself waits for the mind.
-        if self._reflection is not None:
-            self._reflection.tick()
-            if self._should_run_reflection_cycle() and await self._mind_awake(tick):
-                self._reflection_inflight = True
+        if self._configured_civic:
+            self._start_configured_civic(tick)
+        else:
+            # Tool-loop activation (Phase 72b): when curious + tool-capable, research autonomously.
+            if self._should_run_tool_cycle(tick) and await self._mind_awake(tick):
+                self._last_tool_tick = tick
                 import asyncio as _asyncio
-                _asyncio.create_task(self._run_reflection_cycle(tick))
+                _asyncio.create_task(self._run_tool_cycle(tick))
+            # Economic decision cycle (W3b / D-MONEY-09): when a due/RFP exists, the Nous
+            # autonomously decides whether to pay / bid. Background task; never fatal.
+            if self._should_run_economic_cycle(tick) and await self._mind_awake(tick):
+                self._last_econ_tick = tick
+                self._econ_inflight = True  # reset by the cycle itself, in its finally
+                import asyncio as _asyncio
+                _asyncio.create_task(self._run_economic_cycle(tick))
+            # Property cycle: when the Nous could buy a parcel, build, or furnish, it is
+            # offered that one choice. Background task; never fatal.
+            if self._should_run_property_cycle(tick) and await self._mind_awake(tick):
+                self._last_property_tick = tick
+                self._property_inflight = True  # reset by the cycle itself, in its finally
+                import asyncio as _asyncio
+                _asyncio.create_task(self._run_property_cycle(tick))
+            # v3.3 Mind — synopsis: background research synthesis. Deterministic (no LLM),
+            # so it runs regardless of the rest gate. Background task; never fatal.
+            if self._should_run_synopsis_cycle(tick):
+                self._last_synopsis_tick = tick
+                import asyncio as _asyncio
+                _asyncio.create_task(self._run_synopsis_cycle(tick))
+            # W-A (Mind): the slow planner refills the goal ledger when dry; otherwise
+            # the fast decision cycle works the next task. `elif` keeps them mutually
+            # exclusive per tick (max one mind-LLM call). Background; never fatal.
+            if self._should_run_planner_cycle(tick) and await self._mind_awake(tick):
+                self._last_plan_tick = tick
+                self._mind_step_inflight = True  # reset by the step itself, in its finally
+                import asyncio as _asyncio
+                _asyncio.create_task(self._run_planner_cycle(tick))
+            elif self._should_run_decision_cycle(tick) and await self._mind_awake(tick):
+                self._last_decision_tick = tick
+                self._mind_step_inflight = True
+                import asyncio as _asyncio
+                _asyncio.create_task(self._run_decision_cycle(tick))
+            # W-B: the social/civic cycle — outreach, teaching, lore, voting. Its own
+            # (longer) cooldown; may share a tick with the mind cycles (different LLM
+            # temperature/purpose, and reveals must never wait behind a busy mind).
+            if self._should_run_social_cycle(tick) and await self._mind_awake(tick):
+                self._last_social_tick = tick
+                self._social_inflight = True  # reset by the cycle itself, in its finally
+                import asyncio as _asyncio
+                _asyncio.create_task(self._run_social_cycle(tick))
+            # The second half of a vote: no model, no rest gate (D-VOTE-01).
+            if self._should_run_reveal_cycle(tick):
+                self._last_reveal_tick = tick
+                import asyncio as _asyncio
+                _asyncio.create_task(self._run_reveal_cycle(tick))
+            # Brain inbox: answer humans waiting in the Portal. The awake-probe happens
+            # inside the cycle, only when a thread is actually waiting.
+            if self._should_run_conversation_cycle(tick):
+                self._last_conversation_tick = tick
+                self._conversation_inflight = True  # reset by the cycle itself, in its finally
+                import asyncio as _asyncio
+                _asyncio.create_task(self._run_conversation_cycle(tick))
+            # Works: this Nous's own steps on the Grid's Work Cards.
+            if self._should_run_work_cycle(tick) and await self._mind_awake(tick):
+                self._last_work_tick = tick
+                self._work_inflight = True  # reset by the cycle itself, in its finally
+                import asyncio as _asyncio
+                _asyncio.create_task(self._run_work_cycle(tick))
+            # Peer inbox: direct messages, taught skills and lore from other Nous.
+            if self._should_run_peer_inbox_cycle(tick):
+                self._last_peer_inbox_tick = tick
+                import asyncio as _asyncio
+                _asyncio.create_task(self._run_peer_inbox_cycle(tick))
+            # W-A3: reflection cadence — every tick counts (the counter must advance even
+            # while resting); the LLM-driven reflection dispatch itself waits for the mind.
+            if self._reflection is not None:
+                self._reflection.tick()
+                if self._should_run_reflection_cycle() and await self._mind_awake(tick):
+                    self._reflection_inflight = True
+                    import asyncio as _asyncio
+                    _asyncio.create_task(self._run_reflection_cycle(tick))
         runtime.on_tick(tick)
         for xing in runtime.drain_crossings():
             actions.append(
@@ -2893,7 +3161,8 @@ class BrainHandler:
                         self._pending_sleep_completed = result_hash
                         # W-A7 (Letta): consolidation is followed by learning —
                         # distill completed goals into skills + force reflection.
-                        await self._sleep_time_compute(t)
+                        if not self._configured_civic:
+                            await self._sleep_time_compute(t)
                     _asyncio.create_task(_run())
 
                 _make_sleep_task()

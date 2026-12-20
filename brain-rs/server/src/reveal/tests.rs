@@ -211,7 +211,7 @@ async fn scheduler_uses_current_receipt_and_cancellation_releases_it() {
 
     let cycle = || {
         let (brain, link) = (brain.clone(), link.clone());
-        tokio::spawn(async move { brain.reveal_cycle(0, link).await })
+        tokio::spawn(async move { brain.reveal_cycle(0, link, None).await })
     };
     let wait = |notice: Arc<Notify>| async move {
         tokio::time::timeout(std::time::Duration::from_secs(3), notice.notified()).await.unwrap();
@@ -399,4 +399,13 @@ fn p_goallist_01_rejects_duplicate_authority_fields_and_nonobjects() {
     ] {
         assert!(proposal_statuses(raw).is_none(), "{raw}");
     }
+}
+
+#[test]
+fn p_rustduty_01_configured_reveal_revision_and_link_gate() {
+    runner("P-RUSTDUTY-01").run(&(any::<bool>(),any::<bool>(), proptest::option::of(0u64..10),proptest::option::of(0u64..10)),|(joined,configured,current,expected)| {
+        let result=reveal_authorized(joined,configured,current,expected);
+        prop_assert_eq!(result,joined && if configured {expected.is_some() && expected==current}else{expected.is_none()});
+        Ok(())
+    }).unwrap();
 }

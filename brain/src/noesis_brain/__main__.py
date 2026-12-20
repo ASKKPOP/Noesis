@@ -474,6 +474,12 @@ def create_brain_app(
     from noesis_brain.bridge import build_registry
     bridge = build_registry(config_data.get("bridge", {}), data_dir=data_dir, nous_did=did)
 
+    # Explicit Python configured mode opts into the independent duty scheduler.
+    autonomy = config_data.get("autonomy", {})
+    configured_civic = isinstance(autonomy, dict) and autonomy.get("configured") is True
+    civic_paused = configured_civic and (autonomy.get("mode", "automatic") != "automatic"
+                                        or autonomy.get("paused", False) is not False)
+
     # Build handler
     handler = BrainHandler(
         psyche=psyche,
@@ -500,6 +506,9 @@ def create_brain_app(
         journal_dir=data_dir,
         # D-VOTE-01: committed ballots persist until revealed.
         governance_db_dir=data_dir,
+        configured_civic=configured_civic,
+        civic_paused=civic_paused,
+        civic_mode=autonomy.get("mode", "automatic") if isinstance(autonomy, dict) else "automatic",
         nous_home=os.environ.get(NOUS_HOME_ENV, "").strip() or None,
     )
 

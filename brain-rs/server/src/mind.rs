@@ -156,10 +156,10 @@ impl Brain {
                 let brain = self.clone();
                 Some(tokio::spawn(async move { brain.inbox_cycle(tick, link, revision).await }))
             });
-            let reveal = self.reveal_due(tick).map(|link| {
+            let reveal = self.reveal_due(tick).map(|(link, revision)| {
                 self.lock_mind().last_reveal_tick = tick;
                 let brain = self.clone();
-                tokio::spawn(async move { brain.reveal_cycle(tick, link).await })
+                tokio::spawn(async move { brain.reveal_cycle(tick, link, revision).await })
             });
             let mut background = self.background.lock().unwrap_or_else(|p| p.into_inner());
             background.retain(|handle| !handle.is_finished());
@@ -247,10 +247,10 @@ impl Brain {
             let brain = self.clone();
             started.push(tokio::spawn(async move { brain.clone().autonomy_legacy_scope(revision, brain.social_cycle(tick, link)).await }));
         }
-        if let Some(link) = self.reveal_due(tick) {
+        if let Some((link, revision)) = self.reveal_due(tick) {
             self.lock_mind().last_reveal_tick = tick;
             let brain = self.clone();
-            started.push(tokio::spawn(async move { brain.reveal_cycle(tick, link).await }));
+            started.push(tokio::spawn(async move { brain.reveal_cycle(tick, link, revision).await }));
         }
         if let Some(link) = converse {
             let brain = self.clone();

@@ -181,6 +181,25 @@ struct AutonomyPanel: View {
                 }
                 .disabled(activeCommand != nil || readProblem != nil)
             }
+            if let duties = snapshot.dutyAlerts, !duties.isEmpty {
+                let unresolved = duties.filter { $0.state != "recovered" }.count
+                if unresolved > 0 {
+                    Label("\(unresolved) unresolved civic duty alerts", systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(coral)
+                }
+                DisclosureGroup("Private civic duty alerts") {
+                    ForEach(duties) { duty in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(duty.title).font(.callout).fontWeight(.medium)
+                            Text(duty.detail).font(.caption).foregroundStyle(.secondary)
+                            if let deadline = duty.deadlineTick {
+                                LabeledContent("Deadline tick", value: deadline).font(.caption)
+                            }
+                            Text("Observed at tick \(duty.observedTick)").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
             if let history = snapshot.history, !history.isEmpty {
                 DisclosureGroup("Recent autonomous tasks") {
                     ForEach(history) { entry in

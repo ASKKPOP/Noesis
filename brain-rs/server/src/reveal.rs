@@ -14,6 +14,7 @@ use std::sync::Arc;
 use noesis_brain::json::{self, get, Object, Value};
 
 use crate::brain::Brain;
+use crate::configured_obligations::{DutyOperation, DutyState};
 use crate::grid::GridLink;
 use crate::grid_tools::{quote, GridCaller, Request};
 
@@ -365,31 +366,40 @@ struct ProposalList {
 
 /// P-GOALLIST-01. Invalid or ambiguous complete-list observations authorize
 /// neither absence cleanup nor a reveal. Extra response metadata has no authority.
+#[cfg(test)]
 fn proposal_statuses(raw: &str) -> Option<HashMap<String, Value>> {
+    proposal_observations(raw).map(|(statuses, _)| statuses)
+}
+
+fn proposal_observations(raw: &str) -> Option<(HashMap<String, Value>, HashMap<String, String>)> {
     let parsed: ProposalList = serde_json::from_str(raw).ok()?;
     let mut statuses = HashMap::new();
+    let mut deadlines = HashMap::new();
     for row in parsed.proposals {
         if row.proposal_id.is_empty() || !matches!(row.status.as_str(), "open" | "reveal") {
             return None;
+        }
+        if let Some(deadline) = row._extra.get("reveal_deadline_tick").and_then(serde_json::Value::as_u64) {
+            deadlines.insert(row.proposal_id.clone(), deadline.to_string());
         }
         if statuses.insert(row.proposal_id, Value::Str(row.status)).is_some() {
             return None;
         }
     }
-    Some(statuses)
+    Some((statuses, deadlines))
 }
 
 impl GridLink {
     /// Nothing on an unreadable or ambiguous list, so "no such proposal" and
     /// "no answer" cannot look alike.
-    async fn proposal_list(&self) -> Option<HashMap<String, Value>> {
+    async fn proposal_list(&self) -> Option<(HashMap<String, Value>, HashMap<String, String>)> {
         let request = Request { method: "GET".into(), path: PROPOSALS.into(), query: Vec::new(), body: None };
         let (200..=299, raw) = GridCaller::call(&self.caller(), request).await.ok()? else { return None };
-        proposal_statuses(&raw)
+        proposal_observations(&raw)
     }
 
     /// Only accepted reveals and exact duplicate-reveal responses acknowledge the ballot.
-    async fn reveal_ballot(&self, job: &RevealJob<'_>) -> Option<RevealAck> {
+    async fn reveal_ballot(&self, job: &RevealJob<'_>, revision: Option<u64>) -> Option<RevealAck> {
         let RevealReservation { encoded_proposal, ballot, .. } = &job.reservation;
         let body = vec![("choice".to_string(), Value::Str(ballot.choice.clone())), ("nonce".to_string(), Value::Str(ballot.nonce.clone()))];
         let path = format!("{PROPOSALS}/{encoded_proposal}/ballots/reveal");
@@ -402,7 +412,7 @@ impl GridLink {
         )?;
         let current = || {
             let ballots = job.brain.lock_ballots();
-            valid_ballot(ballot) && ballots.owns_reservation(&job.reservation)
+            job.brain.reveal_current(self, revision) && valid_ballot(ballot) && ballots.owns_reservation(&job.reservation)
                 && ballots.matches_held(&job.reservation.proposal_id, ballot)
         };
         let caller = self.restricted_caller()?;
@@ -422,32 +432,92 @@ impl GridLink {
     }
 }
 
+// P-RUSTDUTY-01: an expected configured revision and the current automatic revision
+// must match. The legacy path retains its pre-existing mode semantics.
+fn reveal_authorized(joined: bool, configured: bool, current: Option<u64>, expected: Option<u64>) -> bool {
+    joined && match expected {
+        Some(revision) => configured && current == Some(revision),
+        None => !configured,
+    }
+}
+
 impl Brain {
     /// `_should_run_reveal_cycle`: only while holding a ballot.
-    pub(crate) fn reveal_due(&self, tick: i64) -> Option<Arc<GridLink>> {
+    pub(crate) fn reveal_due(&self, tick: i64) -> Option<(Arc<GridLink>, Option<u64>)> {
         let link = self.grid.get()?.clone();
         let due = !self.lock_ballots().is_empty() && tick - self.lock_mind().last_reveal_tick >= REVEAL_EVERY;
-        due.then_some(link)
+        if !due { return None; }
+        let revision = if self.autonomy.configured() {
+            match self.autonomy.started() {
+                Some(revision) => Some(revision),
+                None => {
+                    self.duty_alert(DutyOperation::BallotReveal, DutyState::Paused, None, None, tick);
+                    return None;
+                }
+            }
+        } else { None };
+        Some((link, revision))
+    }
+
+    // P-RUSTDUTY-01: an already scheduled configured cycle is not a new
+    // authority if its paused/replaced revision or Grid link races a network read.
+    fn reveal_current(&self, link: &GridLink, revision: Option<u64>) -> bool {
+        reveal_authorized(self.grid.get().is_some_and(|joined| std::ptr::eq(joined.as_ref(), link)),
+            self.autonomy.configured(), self.autonomy.started(), revision)
     }
 
     /// `_run_reveal_cycle`.
-    pub(crate) async fn reveal_cycle(&self, tick: i64, link: Arc<GridLink>) {
+    pub(crate) async fn reveal_cycle(&self, tick: i64, link: Arc<GridLink>, revision: Option<u64>) {
         // Taken before the read, so a ballot committed meanwhile is not judged by an older list.
+        if !self.reveal_current(&link, revision) { return; }
         let held = self.lock_ballots().all();
-        let Some(status) = link.proposal_list().await else { return };
+        let observation = match revision {
+            Some(revision) => self.scoped_reveal_list(&link, revision, &held).await,
+            None => link.proposal_list().await,
+        };
+        let Some((status, deadlines)) = observation else {
+            if revision.is_some() && self.reveal_current(&link, revision) {
+                self.duty_alert(DutyOperation::BallotReveal, DutyState::Unavailable, None, None, tick);
+            }
+            return;
+        };
+        if !self.reveal_current(&link, revision) { return; }
+        if revision.is_some() { self.recover_duty_alert(DutyOperation::BallotReveal, None, tick); }
         for (proposal_id, ballot) in held {
+            if !self.reveal_current(&link, revision) { return; }
+            let deadline = deadlines.get(&proposal_id).map(String::as_str);
             match status.get(&proposal_id) {
-                None => self.lock_ballots().forget_absent(&proposal_id, &ballot),
+                None => {
+                    self.lock_ballots().forget_absent(&proposal_id, &ballot);
+                    if revision.is_some() {
+                        self.duty_alert(DutyOperation::BallotReveal, DutyState::Expired, Some(&proposal_id), deadline, tick);
+                    }
+                }
+                Some(Value::Str(phase)) if revision.is_some() && phase == "expired" => {
+                    self.duty_alert(DutyOperation::BallotReveal, DutyState::Expired, Some(&proposal_id), deadline, tick);
+                }
                 Some(phase) => {
                     // P-GOALREVEAL-01: only the exact, still-held, persisted ballot for this
                     // freshly observed reveal phase can produce a request.
-                    let Some(job) = RevealJob::reserve(self, &proposal_id, &ballot, Some(phase)) else { continue };
+                    let Some(job) = RevealJob::reserve(self, &proposal_id, &ballot, Some(phase)) else {
+                        if revision.is_some() && matches!(phase, Value::Str(s) if s == "hold" || (s == "reveal" && !valid_ballot(&ballot))) {
+                            self.duty_alert(DutyOperation::BallotReveal, DutyState::Unavailable, Some(&proposal_id), deadline, tick);
+                        }
+                        continue;
+                    };
                     // P-GOALACK-02: a response cannot remove the reserved ballot without
                     // a decoded acknowledgment of acceptance or an already-revealed result.
-                    if let Some(ack) = link.reveal_ballot(&job).await {
+                    if let Some(ack) = link.reveal_ballot(&job, revision).await {
                         if job.acknowledge(ack) {
-                            self.remember(&format!("Revealed my ballot on proposal {proposal_id}"), tick);
+                            if revision.is_some() {
+                                self.duty_alert(DutyOperation::BallotReveal, DutyState::Recovered, Some(&proposal_id), deadline, tick);
+                            } else {
+                                self.remember(&format!("Revealed my ballot on proposal {proposal_id}"), tick);
+                            }
                         }
+                    } else if revision.is_some() {
+                        let state = if self.reveal_current(&link, revision) { DutyState::Uncertain } else { DutyState::Paused };
+                        self.duty_alert(DutyOperation::BallotReveal, state, Some(&proposal_id), deadline, tick);
                     }
                 }
             }
@@ -458,3 +528,6 @@ impl Brain {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod readiness;

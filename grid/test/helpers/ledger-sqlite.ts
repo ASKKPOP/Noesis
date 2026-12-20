@@ -54,7 +54,7 @@ CREATE TABLE procurement_contracts (contract_id TEXT PRIMARY KEY, notice_id TEXT
   inspector_ref TEXT, inspection_sig TEXT, inspection_sig_pq TEXT, created_at INTEGER, updated_at INTEGER);
 CREATE TABLE civic_credit_ledger (iou_id TEXT NOT NULL, grid_name TEXT NOT NULL, creditor_civic_did TEXT NOT NULL,
   debtor_civic_did TEXT NOT NULL, amount_wei INTEGER NOT NULL, reason_ref TEXT, created_tick INTEGER NOT NULL,
-  settled_tick INTEGER, paid_tick INTEGER, PRIMARY KEY (grid_name, iou_id));
+  settled_tick INTEGER, paid_tick INTEGER, paid_amount_wei INTEGER, PRIMARY KEY (grid_name, iou_id));
 CREATE TABLE civic_cowork_agreements (agreement_id TEXT NOT NULL, grid_name TEXT NOT NULL, parcel_id TEXT NOT NULL,
   host_civic_did TEXT NOT NULL, worker_civic_did TEXT, scope_ref TEXT NOT NULL, settlement_amount_wei INTEGER NOT NULL,
   term_ticks INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'posted', created_tick INTEGER NOT NULL, completed_tick INTEGER,

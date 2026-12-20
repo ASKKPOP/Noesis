@@ -351,3 +351,25 @@ it('P-GOALPAY-02 configured IOU compares exact snapshot and returns a versioned 
     expect((await h.post(ALICE, url, exact)).statusCode).toBe(409);
     expect(h.db.accts.balanceOf(ALICE)).toBe(30n);
 });
+
+
+it('P-IOURECEIPT-01 exact own historical direct-payment receipt survives response loss and restart', async () => {
+    const id = await aliceOwesBob(50);
+    const url = `/api/v1/civic/ious?obligation_cas=1&receipt_iou_id=${encodeURIComponent(id)}`;
+    h.db.accts.seedAccount(ALICE, 80);
+    expect((await h.get(ALICE, url)).statusCode).toBe(404);
+    h.db.loseNextCommitAnswer();
+    const payment = await h.post(ALICE, `/api/v1/civic/ious/${id}/pay`, {
+        obligation_cas_version: 1, expected_civic_did: ALICE, expected_counterparty: BOB, expected_amount: '50',
+    });
+    expect(payment.statusCode).toBe(409);
+    const expected = { obligation_cas_version: 1, civic_did: ALICE, iou_id: id,
+        counterparty_civic_did: BOB, amount_wei: '50', paid_tick: TICK, paid: true };
+    expect((await h.get(ALICE, url)).json()).toEqual(expected);
+    expect((await h.get(BOB, url)).statusCode).toBe(404);
+    expect((await h.get(CAROL, url)).statusCode).toBe(404);
+    expect((await h.get(ALICE, url.replace('obligation_cas=1&', ''))).statusCode).toBe(400);
+    await h.restart();
+    expect((await h.get(ALICE, url)).json()).toEqual(expected);
+    expect(h.db.accts.balanceOf(ALICE)).toBe(30n);
+});

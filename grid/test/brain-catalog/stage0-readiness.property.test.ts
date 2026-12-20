@@ -45,7 +45,9 @@ describe('P-GOALREADY-01 readiness requires all actual registrations', () => {
 
     it('a complete synthetic registration suite with all receipts passes the shape gate only', async () => {
         const result = await evaluateStage0Readiness([...await reference('rust'), ...await reference('python', false)]);
-        expect(result.ready).toBe(true);
+        expect(result.shapeReady).toBe(true);
+        expect(result.ready).toBe(false);
+        expect(result.executors.every(row => !row.certified)).toBe(true);
         expect(result.executors).toHaveLength(68);
         expect((await evaluateStage0Readiness([], [])).ready).toBe(false);
         expect((await evaluateStage0Readiness(await reference('rust'), ['rust', 'rust'])).ready).toBe(false);
@@ -56,7 +58,7 @@ describe('P-GOALREADY-01 readiness requires all actual registrations', () => {
         const registrations = await reference('rust');
         registrations.push(registrations[0]!);
         const report = await evaluateStage0Readiness(registrations, ['rust']);
-        expect(report.ready).toBe(false);
+        expect(report.shapeReady).toBe(false);
         expect(report.executors[0]!.blockers).toContain('duplicate executor registrations');
     });
 
@@ -77,7 +79,7 @@ describe('P-GOALREADY-01 readiness requires all actual registrations', () => {
                     case 7: registrations[index] = { ...original, mode: 'legacy' as typeof STAGE0_MODE }; break;
                 }
                 const result = await evaluateStage0Readiness(registrations, [runtime]);
-                expect(result.ready).toBe(false);
+                expect(result.shapeReady).toBe(false);
                 expect(result.executors.some(row => row.blockers.length > 0) || result.unexpected.length > 0).toBe(true);
             }), { seed, numRuns });
     });
@@ -113,7 +115,7 @@ describe('P-GOALREADY-02 readiness requires each concrete fixture receipt', () =
                 if (mutation >= 2) receipts[testIndex] = modified;
                 registrations[index] = { ...original, runFixtures: async () => receipts };
                 const result = await evaluateStage0Readiness(registrations, ['rust']);
-                expect(result.ready).toBe(false);
+                expect(result.shapeReady).toBe(false);
                 expect(result.executors[index]!.blockers).toHaveLength(1);
             }), { seed, numRuns });
     });

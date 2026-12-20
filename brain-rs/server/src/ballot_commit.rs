@@ -10,6 +10,7 @@ use serde::{Deserialize, Deserializer};
 use sha2::{Digest, Sha256};
 
 use crate::brain::Brain;
+use crate::configured_obligations::{DutyOperation, DutyState};
 use crate::grid::GridLink;
 use crate::grid_tools::{quote, Request};
 use crate::llm::{Adapter, Options, Reply};
@@ -297,11 +298,22 @@ impl Brain {
             }
             mind.last_social_tick = tick;
         }
-        let Some(mut proposals) = self.informed_proposals(link, revision).await else {
-            eprintln!("[Brain] independent vote held: eligible proposal view unavailable");
+        let Some(view) = self.ballot_view(link, revision).await else {
+            if self.ballot_current(link, revision) { self.duty_alert(DutyOperation::BallotCommit, DutyState::Unavailable, None, None, tick); }
             return false;
         };
+        self.recover_duty_alert(DutyOperation::BallotCommit, None, tick);
         let held = self.lock_ballots().all();
+        // Reconcile an uncertain dispatch after restart from the exact authenticated
+        // own commitment hash; no second commit is permitted for a held ballot.
+        for (id, ballot) in &held {
+            let Some(hash) = commit_hash(&ballot.choice, &ballot.nonce, &self.did) else { continue; };
+            if view.proposals.iter().any(|row| row.proposal_id == *id && row.own_commit_hash.as_deref() == Some(hash.as_str())) {
+                self.recover_duty_alert(DutyOperation::BallotCommit, Some(id), tick);
+            }
+        }
+        self.expire_commit_alerts(view.current_tick, tick);
+        let mut proposals = view.informed(revision);
         proposals.retain(|p| !held.iter().any(|(id, _)| id == &p.id));
         let Some(proposal) = proposals
             .into_iter()
@@ -312,20 +324,24 @@ impl Brain {
         if !self.idle_turn_available(revision, false) {
             return false;
         }
+        let deadline = proposal.deadline_tick.to_string();
         let Some(choice) = self.local_vote_choice(&proposal).await else {
             if self.autonomy.current(revision) {
-                self.remember("Independent civic vote held: private local inference was unavailable or did not return a valid choice.", tick);
+                self.duty_alert(DutyOperation::BallotCommit, DutyState::Unavailable, Some(&proposal.id), Some(&deadline), tick);
             }
             return true;
         };
         if !self.idle_turn_available(revision, false) {
+            self.duty_alert(DutyOperation::BallotCommit, DutyState::Paused, Some(&proposal.id), Some(&deadline), tick);
             return true;
         }
-        match self.commit_informed_ballot(link, &proposal, choice).await {
-            CommitOutcome::Recorded => self.remember("Independent civic ballot committed; its sealed choice is saved for reveal.", tick),
-            CommitOutcome::Refused => self.remember("Independent civic vote held: the fresh proposal or durable ballot checks did not authorize commitment.", tick),
-            CommitOutcome::Unacknowledged => self.remember("Independent civic ballot receipt uncertain; the sealed ballot is kept and will not be blindly resent.", tick),
-        }
+        let state = match self.commit_informed_ballot(link, &proposal, choice).await {
+            CommitOutcome::Recorded => DutyState::Recovered,
+            CommitOutcome::Refused if !self.autonomy.current(revision) => DutyState::Paused,
+            CommitOutcome::Refused => DutyState::Unavailable,
+            CommitOutcome::Unacknowledged => DutyState::Uncertain,
+        };
+        self.duty_alert(DutyOperation::BallotCommit, state, Some(&proposal.id), Some(&deadline), tick);
         true
     }
 
@@ -350,7 +366,7 @@ impl Brain {
             .activity
             .begin(crate::activity::Kind::Inference);
         let result = match &selected.primary {
-            Adapter::Ollama(model) => model.private_loopback()?.generate(&prompt, &options).await,
+            Adapter::Ollama(model) => model.private_loopback().await?.generate(&prompt, &options).await,
             Adapter::Omlx(model) => model.generate(&prompt, &options).await,
             _ => return None,
         };
@@ -405,7 +421,29 @@ impl Brain {
         decode_view(status, &text, &self.did, link.tokens.civic_did())
     }
 
+    /// The independent reveal must observe the caller's exact saved commitment in
+    /// the authenticated view, never infer civic eligibility from the public list.
+    pub(crate) async fn scoped_reveal_list(
+        &self, link: &Arc<GridLink>, revision: u64, held: &[(String, Ballot)],
+    ) -> Option<(std::collections::HashMap<String, Value>, std::collections::HashMap<String, String>)> {
+        let view = self.ballot_view(link, revision).await?;
+        let mut statuses = std::collections::HashMap::new();
+        let mut deadlines = std::collections::HashMap::new();
+        for row in view.proposals {
+            let own = held.iter().find(|(id, _)| id == &row.proposal_id).and_then(|(_, ballot)| {
+                commit_hash(&ballot.choice, &ballot.nonce, &self.did)
+            });
+            let phase = if view.current_tick > row.reveal_deadline_tick { "expired".to_owned() }
+                else if row.status == "reveal" && (own.is_none() || own != row.own_commit_hash) { "hold".to_owned() }
+                else { row.status };
+            deadlines.insert(row.proposal_id.clone(), row.reveal_deadline_tick.to_string());
+            statuses.insert(row.proposal_id, Value::Str(phase));
+        }
+        Some((statuses, deadlines))
+    }
+
     /// The only scoped source of the independent voter's informed proposal text.
+    #[cfg(test)]
     pub(crate) async fn informed_proposals(
         &self,
         link: &Arc<GridLink>,
@@ -493,3 +531,6 @@ impl Brain {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod readiness;

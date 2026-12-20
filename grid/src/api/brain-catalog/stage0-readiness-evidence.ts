@@ -1,0 +1,290 @@
+/** Offline release evidence. Only reviewed source manifests are supplied by the release CLI. */
+import { execFile } from 'node:child_process';
+import { createHash, randomUUID } from 'node:crypto';
+import { mkdtemp, readFile, readdir, realpath, rm, stat } from 'node:fs/promises';
+import { homedir, tmpdir } from 'node:os';
+import { isAbsolute, relative, resolve, sep } from 'node:path';
+import { promisify } from 'node:util';
+import { requiredReadinessCases, type ExecutorRegistration, type HandlerIdentity,
+    type ReadinessCase, type ReadinessReceipt } from './stage0-readiness-contract.js';
+
+const execute = promisify(execFile);
+const sha = (value: Buffer | string): string => createHash('sha256').update(value).digest('hex');
+
+export type RuntimeFixtureManifest = HandlerIdentity & {
+    /** Case-specific exact libtest names or pytest nodeids. Incomplete manifests remain held. */
+    readonly cases: Readonly<Partial<Record<ReadinessCase, string>>>;
+} & ({ readonly runtime: 'rust'; readonly target: 'lib' | {readonly integration: string} }
+    | { readonly runtime: 'python' });
+
+/** JSON and other callbacks cannot mint evidence. Only the actual execution path below can mark a receipt. */
+const verifiedReceipts = new WeakSet<object>();
+function markRuntimeReceipt<T extends ReadinessReceipt>(receipt: T): T {
+    const frozen = Object.freeze({ ...receipt, deadline: Object.freeze({ ...receipt.deadline }) });
+    verifiedReceipts.add(frozen);
+    return frozen;
+}
+
+export function isVerifiedRuntimeReceipt(receipt: ReadinessReceipt): boolean {
+    return verifiedReceipts.has(receipt);
+}
+
+export interface RuntimeEvidenceReceipt extends ReadinessReceipt {
+    readonly sourceDigest: string;
+    readonly artifactDigest: string;
+    readonly fixtureRunId: string;
+    readonly outputDigest: string;
+}
+
+/** Explicitly reviewed runtime handlers only. Never derive registrations from the action catalog. */
+/** Exact case selectors in the runtime's reviewed readiness test module. */
+function fixtureCases(prefix: string, deadline: 'near-deadline' | 'no-applicable-deadline'): RuntimeFixtureManifest['cases'] {
+    return Object.freeze({ eligible: `${prefix}eligible`, 'wrong-role': `${prefix}wrong_role`, unavailable: `${prefix}unavailable`,
+        pause: `${prefix}pause`, restart: `${prefix}restart`, retry: `${prefix}retry`, rollback: `${prefix}rollback`,
+        'alert-delivery': `${prefix}alert`, expiry: `${prefix}expiry`, reconciliation: `${prefix}reconciliation`,
+        [deadline]: `${prefix}deadline` });
+}
+
+function pythonFixtureCases(action: string, deadline: 'near-deadline' | 'no-applicable-deadline'): RuntimeFixtureManifest['cases'] {
+    const cases = ['eligible', 'wrong-role', 'unavailable', 'pause', 'restart', 'retry', 'rollback',
+        'alert-delivery', 'expiry', 'reconciliation', deadline] as const;
+    return Object.freeze(Object.fromEntries(cases.map(testCase =>
+        [testCase, `test/test_configured_civic_duties.py::test_stage0_${action}[${testCase}]`])));
+}
+
+const reviewedRuntimeFixtures: RuntimeFixtureManifest[] = [
+    { runtime: 'rust', mode: 'configured-autonomy', executorId: 'dues_pay', action: 'dues_pay',
+        route: 'POST /api/v1/civic/dues/:dueId/pay', schemaHash: 'a21d3b4b2c4af6ffcdb9777d3480c6ed0ee863d0c9a407af55db4e52a7012c59',
+        handler: 'Brain::start_configured_obligations', role: 'authenticated civic member with own assessed dues',
+        trigger: 'economic_due, 50-tick cadence and in-flight reservation',
+        deadline: { kind: 'bounded', source: 'authoritative scoped civic dues lifetime and due_tick' },
+        receiptCheck: 'exact identity, amount, rail and fresh scoped state reconciliation', target: 'lib', cases: fixtureCases('configured_obligations::readiness::dues_', 'near-deadline') },
+    { runtime: 'rust', mode: 'configured-autonomy', executorId: 'iou_pay', action: 'iou_pay',
+        route: 'POST /api/v1/civic/ious/:id/pay', schemaHash: 'de02fdde09826db78d9956872bf1e5039c7a3e712b6a470026b656ee1d0b2607',
+        handler: 'Brain::start_configured_obligations', role: 'authenticated civic member with own outstanding IOU',
+        trigger: 'economic_due, 50-tick cadence and in-flight reservation',
+        deadline: { kind: 'not-applicable', source: 'authenticated own i_owe list has no applicable deadline' },
+        receiptCheck: 'exact POST acknowledgement or authenticated immutable GET receipt binding debtor, creditor, amount, status, version and tick', target: 'lib', cases: fixtureCases('configured_obligations::readiness::iou_', 'no-applicable-deadline') },
+    { runtime: 'rust', mode: 'configured-autonomy', executorId: 'governance_ballot_reveal', action: 'governance_ballot_reveal',
+        route: 'POST /api/v1/governance/proposals/:id/ballots/reveal', schemaHash: '0bf152eb8392ce4b216d44e4d51e75ccec42e9ce53419e9e7bf72a43b610fa29',
+        handler: 'Brain::reveal_due / reveal_cycle', role: 'authenticated eligible Nous holding own exact commitment',
+        trigger: '10-tick reveal_due and per-ballot receipt reservation',
+        deadline: { kind: 'bounded', source: 'authenticated scoped reveal_deadline_tick' },
+        receiptCheck: 'exact stored commitment, held choice and nonce, HTTP 2xx or exact already_revealed receipt', target: 'lib',
+        cases: fixtureCases('reveal::readiness::', 'near-deadline') },
+    { runtime: 'rust', mode: 'configured-autonomy', executorId: 'governance_ballot_commit', action: 'governance_ballot_commit',
+        route: 'POST /api/v1/governance/proposals/:id/ballots/commit', schemaHash: '73ae07528b73020e491ca5000a1256fdf05206750f04bebb412dfdb367eb1433',
+        handler: 'Brain::poll_informed_ballot', role: 'authenticated eligible Nous with scoped open proposal',
+        trigger: 'configured idle turn, 1-tick poll and durable per-ballot reservation',
+        deadline: { kind: 'bounded', source: 'authenticated scoped proposal current tick and deadline_tick' },
+        receiptCheck: 'exact authenticated own receipt, persisted nonce hash and fresh own commitment reconciliation', target: 'lib',
+        cases: fixtureCases('ballot_commit::readiness::', 'near-deadline') },
+    { runtime: 'python', mode: 'configured-autonomy', executorId: 'dues_pay', action: 'dues_pay',
+        route: 'POST /api/v1/civic/dues/:dueId/pay', schemaHash: 'a21d3b4b2c4af6ffcdb9777d3480c6ed0ee863d0c9a407af55db4e52a7012c59',
+        handler: 'BrainHandler._configured_payment', role: 'authenticated civic member with own assessed dues',
+        trigger: '_start_configured_civic, 50-tick cadence and in-flight reservation',
+        deadline: { kind: 'bounded', source: 'authoritative scoped civic dues lifetime and due_tick' },
+        receiptCheck: 'exact CAS payment acknowledgement and own paid dues row reconciliation',
+        cases: pythonFixtureCases('dues_pay', 'near-deadline') },
+    { runtime: 'python', mode: 'configured-autonomy', executorId: 'iou_pay', action: 'iou_pay',
+        route: 'POST /api/v1/civic/ious/:id/pay', schemaHash: 'de02fdde09826db78d9956872bf1e5039c7a3e712b6a470026b656ee1d0b2607',
+        handler: 'BrainHandler._configured_payment', role: 'authenticated civic member with own outstanding IOU',
+        trigger: '_start_configured_civic, 50-tick cadence and in-flight reservation',
+        deadline: { kind: 'not-applicable', source: 'authenticated own i_owe list has no applicable deadline' },
+        receiptCheck: 'exact CAS payment acknowledgement or authenticated immutable GET receipt binding debtor, creditor and amount',
+        cases: pythonFixtureCases('iou_pay', 'no-applicable-deadline') },
+    { runtime: 'python', mode: 'configured-autonomy', executorId: 'governance_ballot_commit', action: 'governance_ballot_commit',
+        route: 'POST /api/v1/governance/proposals/:id/ballots/commit', schemaHash: '73ae07528b73020e491ca5000a1256fdf05206750f04bebb412dfdb367eb1433',
+        handler: 'BrainHandler._configured_vote', role: 'authenticated eligible Nous with scoped open proposal',
+        trigger: '_start_configured_civic, each eligible tick and durable ballot reservation',
+        deadline: { kind: 'bounded', source: 'authenticated scoped proposal current tick and deadline_tick' },
+        receiptCheck: 'exact v1 commitment receipt, nonce hash and fresh own hash reconciliation',
+        cases: pythonFixtureCases('governance_ballot_commit', 'near-deadline') },
+    { runtime: 'python', mode: 'configured-autonomy', executorId: 'governance_ballot_reveal', action: 'governance_ballot_reveal',
+        route: 'POST /api/v1/governance/proposals/:id/ballots/reveal', schemaHash: '0bf152eb8392ce4b216d44e4d51e75ccec42e9ce53419e9e7bf72a43b610fa29',
+        handler: 'BrainHandler._run_reveal_cycle', role: 'authenticated eligible Nous holding own exact commitment',
+        trigger: '_start_configured_civic, 10-tick reveal cadence and exact held ballot reservation',
+        deadline: { kind: 'bounded', source: 'authenticated scoped reveal_deadline_tick' },
+        receiptCheck: 'exact reserved choice and nonce, HTTP 2xx or exact already_revealed receipt',
+        cases: pythonFixtureCases('governance_ballot_reveal', 'near-deadline') },
+];
+
+/** Runtime tests can be inspected independently, but only these immutable reviewed bindings can mint certification. */
+export const STAGE0_RUNTIME_FIXTURES: readonly RuntimeFixtureManifest[] = Object.freeze(reviewedRuntimeFixtures.map(manifest =>
+    Object.freeze({ ...manifest, deadline: Object.freeze({ ...manifest.deadline }), cases: Object.freeze({ ...manifest.cases }) })));
+const trustedManifestIdentities = new Set(STAGE0_RUNTIME_FIXTURES);
+
+
+/** P-GOALRUNTIME-03: no endpoint, token, wallet, DB or model credentials are inherited. */
+export function fixtureEnvironment(home: string, path: string): NodeJS.ProcessEnv {
+    return { HOME: home, TMPDIR: home, PATH: path, LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8',
+        NOESIS_STAGE0_FIXTURE_ONLY: '1', PYTHONDONTWRITEBYTECODE: '1', PYTEST_DISABLE_PLUGIN_AUTOLOAD: '1' };
+}
+
+/** Test outputs alone are insufficient: exactly one selection must complete, without skip or failure. */
+export function fixturePassed(runtime: 'rust' | 'python', selector: string, stdout: string, marker: string): boolean {
+    const lines = stdout.split(/\r?\n/).map(line => line.trim());
+    const prefix = `test ${selector} ... `;
+    const completion = lines.filter(line => line.includes('NOESIS_STAGE0_FIXTURE_PASS '));
+    if (completion.length !== 1 || ![marker, ...(runtime === 'rust' ? [`${prefix}${marker}`] : [])].includes(completion[0]!)) return false;
+    if (runtime === 'rust') {
+        const results = lines.filter(line => /^test .* \.\.\. (?:ok|FAILED|ignored)$/.test(line));
+        // With --nocapture libtest may print the fixture marker first, followed by a line containing only `ok`.
+        // A named start line and a single successful summary are mandatory in either formatting.
+        const named = lines.some(line => line === `test ${selector} ... ok` || line === `test ${selector} ...` ||
+            line === `test ${selector} ... ${marker}`);
+        const summaries = lines.filter(line => line.startsWith('test result: '));
+        return named && results.every(line => line === `test ${selector} ... ok`) && summaries.length === 1 &&
+            /^test result: ok\. 1 passed; 0 failed; 0 ignored;/.test(summaries[0]!);
+    }
+    const summaries = lines.filter(line => /^\d+ (?:passed|failed|skipped|error|xfailed|xpassed|deselected)\b/.test(line));
+    return summaries.length === 1 && /^1 passed(?:, \d+ warnings?)? in \d+(?:\.\d+)?s$/.test(summaries[0]!);
+}
+
+/** Source digest covers current handlers, test sources, build configuration and locks. */
+async function sourceDigest(root: string, paths: readonly string[]): Promise<string> {
+    const digest = createHash('sha256');
+    async function visit(path: string): Promise<void> {
+        const canonical = await realpath(path);
+        const key = relative(root, canonical);
+        if (key === '..' || key.startsWith(`..${sep}`) || isAbsolute(key)) throw new Error('fixture source escaped checkout');
+        const info = await stat(canonical);
+        if (info.isDirectory()) {
+            for (const entry of (await readdir(canonical, { withFileTypes: true })).sort((a, b) => a.name.localeCompare(b.name))) {
+                if (entry.isSymbolicLink()) throw new Error('fixture source contains a symlink');
+                if (['__pycache__', '.pytest_cache'].includes(entry.name)) continue;
+                await visit(resolve(canonical, entry.name));
+            }
+        } else if (info.isFile()) {
+            digest.update(JSON.stringify([key, sha(await readFile(canonical))]));
+        } else throw new Error('unsupported fixture source');
+    }
+    for (const path of [...paths].sort()) await visit(resolve(root, path));
+    return digest.digest('hex');
+}
+
+function runtimeSources(manifest: RuntimeFixtureManifest): readonly string[] {
+    return manifest.runtime === 'rust'
+        ? ['brain-rs/Cargo.toml', 'brain-rs/Cargo.lock', 'brain-rs/src', 'brain-rs/server/Cargo.toml', 'brain-rs/server/src', 'brain-rs/server/tests', 'brain-rs/tests']
+        : ['brain/pyproject.toml', 'brain/uv.lock', 'brain/src', 'brain/test', 'brain/.venv/pyvenv.cfg'];
+}
+
+function exactSelector(runtime: 'rust' | 'python', selector: string): boolean {
+    if (runtime === 'rust') return /^[A-Za-z0-9_]+(?:::[A-Za-z0-9_]+)*$/.test(selector);
+    const [file, ...test] = selector.split('::');
+    return !!file && file.startsWith('test/') && file.endsWith('.py') &&
+        file.split('/').every(part => /^[A-Za-z0-9_.-]+$/.test(part) && part !== '..' && part !== '.') &&
+        test.length > 0 && test.every(part => /^[A-Za-z0-9_]+(?:\[[A-Za-z0-9_-]+\])?$/.test(part));
+}
+
+interface PreparedFixture {
+    readonly executable: string;
+    readonly cwd: string;
+    readonly digest: string;
+}
+
+/** Rust is compiled from this checkout into a fresh artifact, rather than accepting a prebuilt path. */
+async function prepareFixture(root: string, manifest: RuntimeFixtureManifest, home: string, path: string): Promise<PreparedFixture> {
+    if (manifest.runtime === 'python') {
+        const executable = resolve(root, 'brain/.venv/bin/python');
+        return { executable, cwd: resolve(root, 'brain'), digest: sha(await readFile(executable)) };
+    }
+    const target = manifest.target === 'lib' ? ['--lib'] : ['--test', manifest.target.integration];
+    const cwd = resolve(root, 'brain-rs');
+    const built = await execute('cargo', ['test', '--locked', '--offline', '--no-run', '--message-format=json',
+        '-p', 'noesis-brain-server', ...target], { cwd, timeout: 15 * 60_000, maxBuffer: 64 * 1024 * 1024,
+        env: { ...fixtureEnvironment(home, path), CARGO_HOME: resolve(homedir(), '.cargo'),
+            RUSTUP_HOME: resolve(homedir(), '.rustup'), CARGO_TARGET_DIR: resolve(home, 'target') } });
+    const artifacts = built.stdout.split('\n').filter(Boolean).map(line => JSON.parse(line)).filter(value =>
+        value.reason === 'compiler-artifact' && value.profile?.test === true && typeof value.executable === 'string');
+    if (artifacts.length !== 1) throw new Error('fixture build did not identify exactly one test artifact');
+    const executable = await realpath(artifacts[0].executable);
+    if (!executable.startsWith(`${resolve(home, 'target')}${sep}`)) throw new Error('fixture artifact escaped isolated build');
+    return { executable, cwd, digest: sha(await readFile(executable)) };
+}
+
+/** The adapter runs one exact build per runtime target and one fresh home per case.
+ * Every row in that target group is discarded if its source or executable changes during the run. */
+async function runFixtureGroup(root: string, manifests: readonly RuntimeFixtureManifest[]): Promise<readonly (readonly RuntimeEvidenceReceipt[])[]> {
+    const first = manifests[0]!;
+    const canonicalRoot = await realpath(root);
+    const path = process.env.PATH ?? '';
+    const home = await realpath(await mkdtemp(resolve(tmpdir(), 'noesis-stage0-fixture-')));
+    const empty = () => manifests.map(() => []);
+    try {
+        const sourcePaths = runtimeSources(first);
+        const originalDigest = await sourceDigest(canonicalRoot, sourcePaths);
+        const prepared = await prepareFixture(canonicalRoot, first, home, path);
+        const unchanged = async () => await sourceDigest(canonicalRoot, sourcePaths) === originalDigest &&
+            sha(await readFile(prepared.executable)) === prepared.digest;
+        if (!await unchanged()) return empty();
+        const receiptGroups: RuntimeEvidenceReceipt[][] = [];
+        for (const manifest of manifests) {
+            const receipts: RuntimeEvidenceReceipt[] = [];
+            receiptGroups.push(receipts);
+            const { cases, ...identity } = manifest;
+            const required = requiredReadinessCases(manifest.deadline);
+            if (Object.keys(cases).some(testCase => !required.includes(testCase as ReadinessCase))) continue;
+            for (const testCase of required) {
+                const selector = cases[testCase];
+                if (!selector || !exactSelector(manifest.runtime, selector) || Object.values(cases).filter(name => name === selector).length !== 1) continue;
+                const marker = `NOESIS_STAGE0_FIXTURE_PASS ${manifest.executorId} ${testCase}`;
+                const args = manifest.runtime === 'rust' ? ['--exact', selector, '--nocapture', '--test-threads=1']
+                    : ['-m', 'pytest', '-s', '-q', '-p', 'pytest_asyncio.plugin', selector];
+                // Python resolves its checked-out source, not a possibly stale global installation.
+                if (!await unchanged()) return empty();
+                const caseHome = await mkdtemp(resolve(home, 'case-'));
+                const env = fixtureEnvironment(caseHome, path);
+                if (manifest.runtime === 'python') env.PYTHONPATH = resolve(canonicalRoot, 'brain/src');
+                try {
+                    const output = await execute(prepared.executable, args, { cwd: prepared.cwd, env,
+                        timeout: 120_000, maxBuffer: 8 * 1024 * 1024 });
+                    if (fixturePassed(manifest.runtime, selector, output.stdout, marker)) {
+                        const receipt: RuntimeEvidenceReceipt = { ...identity, case: testCase, plannerDisabled: true,
+                            fixture: selector, passed: true, sourceDigest: originalDigest, artifactDigest: prepared.digest,
+                            fixtureRunId: randomUUID(), outputDigest: sha(JSON.stringify([output.stdout, output.stderr])) };
+                        // Unreviewed manifests are diagnostic only, even when their test runs really pass.
+                        receipts.push(trustedManifestIdentities.has(manifest) ? markRuntimeReceipt(receipt) : receipt);
+                    }
+                } catch { /* Missing, failed, interrupted, or timed-out fixtures produce no receipt. */ }
+                finally { await rm(caseHome, { recursive: true, force: true }); }
+                if (!await unchanged()) return empty();
+            }
+        }
+        return receiptGroups;
+    } finally { await rm(home, { recursive: true, force: true }); }
+}
+
+export async function runRuntimeFixtures(root: string, manifest: RuntimeFixtureManifest): Promise<readonly RuntimeEvidenceReceipt[]> {
+    return (await runFixtureGroup(root, [manifest]))[0]!;
+}
+
+export function runtimeFixtureRegistrations(root: string, manifests: readonly RuntimeFixtureManifest[]): readonly ExecutorRegistration[] {
+    const groups = new Map<string, RuntimeFixtureManifest[]>();
+    const target = (manifest: RuntimeFixtureManifest) => manifest.runtime === 'python' ? 'python' :
+        manifest.target === 'lib' ? 'rust:lib' : `rust:test:${manifest.target.integration}`;
+    for (const manifest of manifests) {
+        const key = target(manifest);
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key)!.push(manifest);
+    }
+    const runs = new Map<string, { result: ReturnType<typeof runFixtureGroup>; delivered: Set<RuntimeFixtureManifest> }>();
+    return manifests.map(manifest => ({ ...manifest, async runFixtures() {
+        const key = target(manifest);
+        const group = groups.get(key)!;
+        let run = runs.get(key);
+        if (!run || run.delivered.has(manifest)) {
+            run = { result: runFixtureGroup(root, group), delivered: new Set() };
+            runs.set(key, run);
+        }
+        run.delivered.add(manifest);
+        try {
+            const receipts = (await run.result)[group.indexOf(manifest)]!;
+            // Cached group receipts are single-delivery and remain tied to the current checkout.
+            if (receipts.length && await sourceDigest(await realpath(root), runtimeSources(manifest)) !== receipts[0]!.sourceDigest) return [];
+            return receipts;
+        } finally {
+            if (run.delivered.size === group.length && runs.get(key) === run) runs.delete(key);
+        }
+    } }));
+}

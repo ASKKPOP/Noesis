@@ -16,6 +16,7 @@ struct AutonomySnapshot: Decodable, Equatable {
     let outcome: String?
     let tick: Int64?
     let history: [Activity]?
+    let dutyAlerts: [DutyAlert]?
     let publicResearch: Bool?
     let publicTopic: String?
     let publicResearchActivity: ResearchActivity?
@@ -90,6 +91,41 @@ struct AutonomySnapshot: Decodable, Equatable {
         case publicResearchActivity = "public_research_activity"
         case planProgress = "plan_progress"
         case peerActivity = "peer_activity"
+        case dutyAlerts = "duty_alerts"
+    }
+
+    struct DutyAlert: Decodable, Equatable, Identifiable {
+        let id: Int64
+        let operation: String
+        let state: String
+        let deadlineTick: String?
+        let observedTick: Int64
+
+        private enum CodingKeys: String, CodingKey {
+            case id, operation, state
+            case deadlineTick = "deadline_tick"
+            case observedTick = "observed_tick"
+        }
+
+        var title: String {
+            switch operation {
+            case "dues_pay": return "Civic dues"
+            case "iou_pay": return "Outstanding IOU"
+            case "governance_ballot_commit": return "Independent ballot commitment"
+            case "governance_ballot_reveal": return "Saved ballot reveal"
+            default: return "Civic duty"
+            }
+        }
+        var detail: String {
+            switch state {
+            case "recovered": return "Executor restored, duty acknowledged or no longer outstanding."
+            case "expired": return "Window ended or duty no longer listed. Check for missed rights or standing."
+            case "paused": return "Automatic work paused. Pending duty may have a deadline."
+            case "unfunded": return "Payment unavailable within the current balance or standing."
+            case "uncertain": return "Grid receipt unconfirmed. Waiting for a fresh authoritative observation."
+            default: return "Duty executor unavailable. Retry only after fresh authorization."
+            }
+        }
     }
 
     struct Activity: Decodable, Equatable, Identifiable {
