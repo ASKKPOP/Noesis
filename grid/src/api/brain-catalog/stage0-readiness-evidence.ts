@@ -339,6 +339,36 @@ const reviewedRuntimeFixtures: RuntimeFixtureManifest[] = [
         cases: Object.freeze(Object.fromEntries(['eligible','wrong-role','unavailable','pause','restart','retry','rollback','alert-delivery','expiry','reconciliation','no-applicable-deadline'].map(testCase =>
             [testCase, `test/test_configured_polis.py::test_stage0_bill_cosponsor[${testCase}]`]))) },
 
+    { runtime: 'rust', mode: 'configured-autonomy', executorId: 'police_investigate_complaint', action: 'police_investigate_complaint',
+        route: 'POST /api/v1/police/complaint/:complaintId/investigate', schemaHash: '09a62aa9b186f85e61169a87a99eaa65d614d92390a6fb65ba538060e0bb3866',
+        handler: 'Brain::start_configured_police', role: 'authenticated active Polis-appointed Nous Police officer with current exact actual filed complaint',
+        trigger: 'independent configured ten-tick Police intake with durable per-target reservation',
+        deadline: { kind: 'not-applicable', source: 'authenticated actual filed complaint has no applicable intake deadline' },
+        receiptCheck: 'exact immutable own operation UUID, appointment and target fingerprint, resulting investigation', target: 'lib', cases: Object.freeze({ ...fixtureCases('configured_police::readiness::complaint::', 'no-applicable-deadline'),
+            'alert-delivery':'configured_police::readiness::complaint::alert_delivery',
+            'no-applicable-deadline':'configured_police::readiness::complaint::no_applicable_deadline' }) },
+    { runtime: 'python', mode: 'configured-autonomy', executorId: 'police_investigate_complaint', action: 'police_investigate_complaint',
+        route: 'POST /api/v1/police/complaint/:complaintId/investigate', schemaHash: '09a62aa9b186f85e61169a87a99eaa65d614d92390a6fb65ba538060e0bb3866',
+        handler: 'BrainHandler._configured_police', role: 'authenticated active Polis-appointed Nous Police officer with current exact actual filed complaint',
+        trigger: 'independent configured ten-tick Police intake with durable per-target reservation',
+        deadline: { kind: 'not-applicable', source: 'authenticated actual filed complaint has no applicable intake deadline' },
+        receiptCheck: 'exact immutable own operation UUID, appointment and target fingerprint, resulting investigation', cases: Object.freeze(Object.fromEntries(['eligible','wrong-role','unavailable','pause','restart','retry','rollback','alert-delivery','expiry','reconciliation','no-applicable-deadline'].map(testCase =>
+            [testCase, `test/test_configured_police.py::test_stage0_police[${testCase}-police_investigate_complaint]`]))) },
+    { runtime: 'rust', mode: 'configured-autonomy', executorId: 'police_investigate_dispute', action: 'police_investigate_dispute',
+        route: 'POST /api/v1/police/investigate', schemaHash: '6f7d5300c5efc4cdc2915c5b63da7bd081069f299b3009e945a3e47ec628097b',
+        handler: 'Brain::start_configured_police', role: 'authenticated active Polis-appointed Nous Police officer with current exact actual pending Marketplace dispute',
+        trigger: 'independent configured ten-tick Police intake with durable per-target reservation',
+        deadline: { kind: 'not-applicable', source: 'authenticated actual pending Marketplace dispute has no applicable intake deadline' },
+        receiptCheck: 'exact immutable own operation UUID, appointment and target fingerprint, resulting investigation', target: 'lib', cases: Object.freeze({ ...fixtureCases('configured_police::readiness::dispute::', 'no-applicable-deadline'),
+            'alert-delivery':'configured_police::readiness::dispute::alert_delivery',
+            'no-applicable-deadline':'configured_police::readiness::dispute::no_applicable_deadline' }) },
+    { runtime: 'python', mode: 'configured-autonomy', executorId: 'police_investigate_dispute', action: 'police_investigate_dispute',
+        route: 'POST /api/v1/police/investigate', schemaHash: '6f7d5300c5efc4cdc2915c5b63da7bd081069f299b3009e945a3e47ec628097b',
+        handler: 'BrainHandler._configured_police', role: 'authenticated active Polis-appointed Nous Police officer with current exact actual pending Marketplace dispute',
+        trigger: 'independent configured ten-tick Police intake with durable per-target reservation',
+        deadline: { kind: 'not-applicable', source: 'authenticated actual pending Marketplace dispute has no applicable intake deadline' },
+        receiptCheck: 'exact immutable own operation UUID, appointment and target fingerprint, resulting investigation', cases: Object.freeze(Object.fromEntries(['eligible','wrong-role','unavailable','pause','restart','retry','rollback','alert-delivery','expiry','reconciliation','no-applicable-deadline'].map(testCase =>
+            [testCase, `test/test_configured_police.py::test_stage0_police[${testCase}-police_investigate_dispute]`]))) },
 ];
 
 /** Runtime tests can be inspected independently, but only these immutable reviewed bindings can mint certification. */

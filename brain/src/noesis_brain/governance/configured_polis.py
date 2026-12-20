@@ -26,8 +26,8 @@ ROW = "did civic grid bill_id bill_hash operation_key state"
 STATES = ("ready", "pending", "held", "complete", "declined", "abstained", "expired")
 
 
-def digest(text: str) -> str:
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+def digest(value: str) -> str:
+    return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
 
 def canonical(value: Any) -> str:
@@ -55,9 +55,9 @@ def bill_projection(bill: Any, grid: str, civic: str) -> dict[str, Any] | None:
 
 
 # P-POLISCOS-01: only strict independent local support authorizes sending.
-def decision(text: str) -> str | None:
+def decision(raw: str) -> str | None:
     try:
-        value = strict_json(text)
+        value = strict_json(raw)
         return value["choice"] if fields(value, "choice") and value["choice"] in ("support", "decline", "abstain") else None
     except (ValueError, TypeError):
         return None
@@ -133,7 +133,8 @@ class PolisJournal:
 
 async def cycle(handler: Any, wire: Any, revision: int) -> None:
     """P-POLISCOS-03: persist before send; only exact receipt absence plus current scope permits retry."""
-    current = lambda: handler._civic_current(wire, revision)
+    def current() -> bool:
+        return bool(handler._civic_current(wire, revision))
     alert = handler._civic_alert
     civic, did, grid = wire.civic_did, handler.did, handler.grid_name
     if not current() or not DID_RE.fullmatch(did) or not civic_did(civic):

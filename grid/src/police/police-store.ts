@@ -60,6 +60,10 @@ export class InvestigationNotOpenError extends Error {
 }
 
 /** P-POLICE-08: an investigation was asked to be opened on a complaint that is not (or no longer) 'filed'. */
+export class DisputeNotPendingError extends Error {
+    constructor() { super('dispute_not_pending'); this.name = 'DisputeNotPendingError'; }
+}
+
 export class ComplaintNotOpenError extends Error {
     readonly code = 'complaint_not_open' as const;
     constructor() { super('complaint_not_open'); this.name = 'ComplaintNotOpenError'; }
@@ -116,7 +120,7 @@ export class PoliceStore {
         if ((complaintId === null) === (disputeId === null)) {
             throw new Error('exactly one of complaintId / disputeId required');
         }
-        const investigationId = randomUUID();
+        let investigationId = randomUUID();
         const sourceType = complaintId !== null ? 'complaint' : 'marketplace_dispute';
         const sourceRef = (complaintId ?? disputeId) as string;
         if (complaintId !== null) {
@@ -143,12 +147,28 @@ export class PoliceStore {
                 conn.release();
             }
         } else {
-            await this.pool.query(
-                `INSERT INTO police_investigations
-                   (investigation_id, grid_name, source_type, source_ref, status, opened_at_tick)
-                 VALUES (?, ?, ?, ?, 'open', ?)`,
-                [investigationId, p.gridName, sourceType, sourceRef, p.tick],
-            );
+            const conn = await this.pool.getConnection();
+            try {
+                await conn.beginTransaction();
+                const [disputes] = await conn.query<RowDataPacket[]>(
+                    'SELECT dispute_status FROM marketplace_disputes WHERE grid_name=? AND dispute_id=? FOR UPDATE', [p.gridName, disputeId]);
+                if (disputes[0]?.dispute_status !== 'pending_police') throw new DisputeNotPendingError();
+                const [pending] = await conn.query<RowDataPacket[]>(
+                    "SELECT investigation_id,status FROM police_investigations WHERE grid_name=? AND source_type='marketplace_dispute' AND source_ref=? FOR UPDATE", [p.gridName,disputeId]);
+                if (pending.length === 0) {
+                    // Older dispute creation could fail between freezing escrow and creating the pending row.
+                    await conn.query(`INSERT INTO police_investigations
+                       (investigation_id, grid_name, source_type, source_ref, status, opened_at_tick)
+                       VALUES (?, ?, ?, ?, 'open', ?)`,[investigationId,p.gridName,sourceType,sourceRef,p.tick]);
+                } else if (pending.length === 1 && pending[0]?.status === 'pending') {
+                    investigationId = pending[0].investigation_id;
+                    await conn.query("UPDATE police_investigations SET status='open',opened_at_tick=? WHERE investigation_id=? AND grid_name=?",[p.tick,investigationId,p.gridName]);
+                } else throw new DisputeNotPendingError();
+                await conn.commit();
+            } catch (err) {
+                await conn.rollback();
+                throw err;
+            } finally { conn.release(); }
         }
         appendPoliceInvestigationOpened(this.audit, {
             complaint_id: complaintId, dispute_id: disputeId, investigation_id: investigationId, tick: p.tick,
@@ -232,8 +252,8 @@ export class PoliceStore {
         return rows[0] ?? null;
     }
 
-    /** POL-04 — record an executed sanction (the material effect — freeze — is applied by the
-     *  route BEFORE this call; a freeze is idempotent). One transaction: the charge is CLAIMED
+    /** POL-04 — record an executed sanction (the material effect — freeze — is applied atomically
+     *  with the charge claim). One transaction: the charge is CLAIMED
      *  first ('convicted' → 'executed', P-POLICE-04), then the sanction row and its Portal-register
      *  row (an exile, D-V3-48) are written; all commit together or not at all. If the claim finds
      *  the charge no longer 'convicted' (another execution won, or it never was), nothing is
@@ -241,7 +261,7 @@ export class PoliceStore {
      *  many executions race. The audit event is appended only after the commit. */
     async recordSanction(p: {
         gridName: string; chargeId: string; accusedDid: string; sanctionType: SanctionType;
-        durationTicks?: number | null; communityId?: string | null; amountWei?: bigint | null; tick: number;
+        durationTicks?: number | null; communityId?: string | null; amountWei?: bigint | null; tick: number; applyFreeze?: boolean;
     }): Promise<string> {
         const sanctionId = randomUUID();
         const conn = await this.pool.getConnection();
@@ -253,6 +273,9 @@ export class PoliceStore {
                 [p.tick, p.gridName, p.chargeId],
             );
             if (claim.affectedRows !== 1) throw new ChargeNotConvictedError();
+            if (p.sanctionType === 'freeze' && p.applyFreeze) {
+                await conn.query("UPDATE civic_did_registry SET frozen=1,presence_status='presumed_departed',last_seen_tick=? WHERE grid_name=? AND civic_did=?",[p.tick,p.gridName,p.accusedDid]);
+            }
             await conn.query(
                 `INSERT INTO police_sanctions
                    (sanction_id, grid_name, charge_id, accused_civic_did, sanction_type, duration_ticks, community_id, amount_wei, executed_at_tick)

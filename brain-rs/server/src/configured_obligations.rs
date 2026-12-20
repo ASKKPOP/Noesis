@@ -12,7 +12,7 @@ use crate::stage0_dispatch::{IndependentPermit, Workflow};
 
 // P-RUSTDUTY-02: owner-local status, separate from the model's memory stream.
 #[derive(Clone, Copy)]
-pub(crate) enum DutyOperation { Dues, Iou, BallotCommit, BallotReveal, ProcurementBid, ProcurementTake, ProcurementDesign, ProcurementBuilt, WorkCreate, WorkAnswer, WorkDefine, WorkPlan, WorkPlanApprove, WorkBuild, WorkTest, WorkVerify, WorkDeploy, WorkNotice, BondRefund, Curation, BillCosponsor }
+pub(crate) enum DutyOperation { Dues, Iou, BallotCommit, BallotReveal, ProcurementBid, ProcurementTake, ProcurementDesign, ProcurementBuilt, WorkCreate, WorkAnswer, WorkDefine, WorkPlan, WorkPlanApprove, WorkBuild, WorkTest, WorkVerify, WorkDeploy, WorkNotice, BondRefund, Curation, BillCosponsor, PoliceExecuteSanction, PoliceInvestigateComplaint, PoliceInvestigateDispute }
 impl DutyOperation {
     pub(crate) fn name(self) -> &'static str {
         match self {
@@ -25,6 +25,9 @@ impl DutyOperation {
             Self::WorkBuild=>"work_build",Self::WorkTest=>"work_test",Self::WorkVerify=>"work_verify",Self::WorkDeploy=>"work_deploy",Self::WorkNotice=>"work_notice",
             Self::BondRefund => "registry_type_b_bond_refund",
             Self::Curation => "library_curate",
+            Self::PoliceExecuteSanction => "police_execute_sanction",
+            Self::PoliceInvestigateComplaint => "police_investigate_complaint",
+            Self::PoliceInvestigateDispute => "police_investigate_dispute",
         }
     }
 }

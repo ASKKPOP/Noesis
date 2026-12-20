@@ -365,9 +365,9 @@ class GridWireClient:
         from noesis_brain.governance.configured_duties import strict_json
         path = "/api/v1/polis/bills"
         params = {"polis_cas": "1"}
-        if kind == "bill" and operation_key(target):
+        if kind == "bill" and target is not None and operation_key(target):
             path += "/" + quote(target, safe="")
-        elif kind == "receipt" and operation_key(target):
+        elif kind == "receipt" and target is not None and operation_key(target):
             params["receipt_operation_key"] = target
         elif kind != "bills" or target is not None:
             return None
@@ -377,6 +377,55 @@ class GridWireClient:
             response = await client.get(f"{self._base_url}{path}", params=params,
                                         headers={"Authorization": f"Bearer {token}"})
             return response.status_code, strict_json(response.content)
+        except Exception:
+            return None
+
+    async def configured_police_read(self, key: str | None = None) -> tuple[int, Any] | None:
+        from noesis_brain.configured_police import operation_key
+        from noesis_brain.governance.configured_duties import strict_json
+        if key is not None and not operation_key(key):
+            return None
+        params = {"police_cas": "1"}
+        if key is not None:
+            params["receipt_operation_key"] = key
+        try:
+            client = await self._get_independent_client()
+            token = self._token_manager.get_valid_token()
+            response = await client.get(f"{self._base_url}/api/v1/police/officers", params=params,
+                                        headers={"Authorization": f"Bearer {token}"})
+            return response.status_code, strict_json(response.content)
+        except Exception:
+            return None
+
+    async def configured_police_send(self, row: dict[str, Any], key: str, current: Callable[[], bool]) -> tuple[int, Any] | None:
+        from noesis_brain.configured_police import candidate, operation_key, body
+        from noesis_brain.governance.configured_duties import strict_json
+        if not candidate(row) or not operation_key(key):
+            return None
+        action = row["action"]
+        payload = body(row,key)
+        if action == "police_investigate_dispute":
+            path = "/api/v1/police/investigate"
+            payload.update(source_type="marketplace_dispute", source_ref=row["target_id"])
+            target = None
+        else:
+            target = row["target_id"]
+            path = (f"/api/v1/police/complaint/{target}/investigate" if action == "police_investigate_complaint"
+                    else f"/api/v1/police/charge/{target}/execute-sanction")
+        try:
+            request = Request.from_relay(("POST", path, [], payload))
+            permit = IndependentPermit.issue("police", action, target, request)
+            if permit is None or not current():
+                return None
+            client = await self._get_independent_client()
+            token = self._token_manager.get_valid_token()
+            async def send(approved: Request) -> httpx.Response:
+                return await client.post(f"{self._base_url}{approved.path}", json=approved.body(), headers={"Authorization": f"Bearer {token}"})
+            response = await permit.send(request,current,send)
+            try:
+                return response.status_code, strict_json(response.content)
+            except (ValueError, UnicodeError, RecursionError):
+                return response.status_code, None
         except Exception:
             return None
 

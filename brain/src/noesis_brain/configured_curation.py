@@ -219,7 +219,7 @@ class Journal:
             or not tick(row["floor"])
         ):
             raise ValueError("curation journal invalid")
-        return row  # type: ignore[no-any-return]
+        return dict(row)
 
     def save(self, row: Json) -> None:
         if self.path is None or self.path.is_symlink():

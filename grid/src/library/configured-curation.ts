@@ -27,14 +27,17 @@ export function curationGrant(raw: unknown): CurationGrant|null {
     if(Object.keys(x).length!==keys.length||!keys.every(k=>Object.hasOwn(x,k))||x.curation_cas_version!==1||
         typeof x.operation_key!=='string'||!uuid.test(x.operation_key)||typeof x.term_key!=='string'||!uuid.test(x.term_key)||
         typeof x.expected_entry_sha256!=='string'||!hash.test(x.expected_entry_sha256)) return null;
+    const core={curation_cas_version:1 as const,operation_key:x.operation_key,term_key:x.term_key,expected_entry_sha256:x.expected_entry_sha256};
     if(x.action==='categorize'){
         if(typeof x.category!=='string'||!VALID_LORE_CATEGORIES.has(x.category)||x.related_entry_id!==null||x.expected_related_sha256!==null)return null;
+        return {...core,action:x.action,category:x.category,related_entry_id:null,expected_related_sha256:null};
     }else if(x.action==='link'){
         if(x.category!==null||typeof x.related_entry_id!=='string'||!uuid.test(x.related_entry_id)||typeof x.expected_related_sha256!=='string'||!hash.test(x.expected_related_sha256))return null;
+        return {...core,action:x.action,category:null,related_entry_id:x.related_entry_id,expected_related_sha256:x.expected_related_sha256};
     }else if(x.action==='pin'||x.action==='flag'){
         if(x.category!==null||x.related_entry_id!==null||x.expected_related_sha256!==null)return null;
+        return {...core,action:x.action,category:null,related_entry_id:null,expected_related_sha256:null};
     }else return null;
-    return x as unknown as CurationGrant;
 }
 export async function curationTerm(db:DB,grid:string,me:string,now:number,locked=false):Promise<CurationTerm|null>{
     const [members]=await db.query<RowDataPacket[]>(`SELECT existence_did,status,frozen FROM civic_did_registry WHERE grid_name=BINARY ? AND civic_did=BINARY ?${locked?' FOR UPDATE':''}`,[grid,me]);
@@ -78,7 +81,7 @@ export async function applyCuration(pool:Pool,audit:AuditChain,grid:string,me:st
         for(const key of ids){const entry=await curationEntry(conn,grid,key,true);if(!entry)throw new Error('curation_projection_changed');entries.set(key,entry);}
         const entry=entries.get(id)!;
         if(sha(entry)!==g.expected_entry_sha256)throw new Error('curation_projection_changed');
-        let result:CurationEntry={...entry};
+        const result:CurationEntry={...entry};
         if(g.action==='pin'){
             if(entry.pinned)throw new Error('curation_projection_changed');
             await conn.execute('UPDATE library_entries SET pinned=1 WHERE grid_name=BINARY ? AND entry_id=BINARY ?',[grid,id]);result.pinned=true;

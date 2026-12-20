@@ -315,6 +315,9 @@ class BrainHandler:
         from noesis_brain.governance.configured_polis import PolisJournal
         self._polis_journal = PolisJournal(Path(governance_db_dir) / "polis-cosponsors.json" if governance_db_dir is not None else None)
         self._polis_task: asyncio.Task[None] | None = None
+        from noesis_brain.configured_police import Journal as PoliceJournal
+        self._police = PoliceJournal(Path(governance_db_dir) / "police-pending.sqlite" if governance_db_dir is not None else None)
+        self._police_task: asyncio.Task[None] | None = None
         self._civic_payment_task: asyncio.Task[None] | None = None
         self._civic_vote_task: asyncio.Task[None] | None = None
         self._civic_reveal_task: asyncio.Task[None] | None = None
@@ -1460,6 +1463,47 @@ class BrainHandler:
             return None
         return {"did": self.did, "revision": revision, "observation": value}
 
+    async def _configured_police(self, wire: Any, revision: int) -> None:
+        from noesis_brain.configured_police import snapshot, exact_receipt
+        def current() -> bool:
+            return self._civic_current(wire, revision)
+        civic = wire.civic_did
+        grid = wire._base_url
+        try:
+            view = await wire.configured_police_read()
+            observed = snapshot(view[1], civic) if view and view[0] == 200 else None
+            if not current():
+                return
+            now, rows = observed if observed is not None else (None, [])
+            pending = self._police.choose(grid, civic, now, rows)
+            if pending is None:
+                return
+            row, key, floor, hold = pending
+            history = await wire.configured_police_read(key)
+            if not current():
+                return
+            if history and history[0] == 200 and exact_receipt(history[1],civic,row,key,floor):
+                self._police.finish(grid,civic,key,True)
+                self._civic_alert(row["action"], "done")
+                return
+            if hold or history != (404, {"error":"police_receipt_not_found"}):
+                self._civic_alert(row["action"], "blocked")
+                return
+            view = await wire.configured_police_read()
+            fresh = snapshot(view[1],civic) if view and view[0] == 200 else None
+            if fresh is None or row not in fresh[1] or fresh[0] < floor or not current():
+                self._civic_alert(row["action"], "blocked")
+                return
+            if not self._police.reserve(grid,civic,key,fresh[0]):
+                return
+            result = await wire.configured_police_send(row,key,current)
+            done = bool(result and result[0] == 201 and exact_receipt(result[1],civic,row,key,fresh[0]))
+            if result is not None:
+                self._police.finish(grid,civic,key,done)
+            self._civic_alert(row["action"], "done" if done else "dispatch_recorded")
+        except Exception:
+            self._civic_alert("Police duty unavailable", "blocked")
+
     async def _configured_procurement(self, wire: Any, revision: int) -> None:
         from noesis_brain.configured_procurement import (advance, exact_receipt, own_contracts,
                                                        project_contract, project_notice)
@@ -2002,6 +2046,8 @@ class BrainHandler:
         if tick % 50 == 1 and (self._polis_task is None or self._polis_task.done()):
             from noesis_brain.governance.configured_polis import cycle
             self._polis_task = asyncio.create_task(cycle(self, wire, revision))
+        if tick % 10 == 0 and (self._police_task is None or self._police_task.done()):
+            self._police_task = asyncio.create_task(self._configured_police(wire, revision))
         if self._procurement_task is None or self._procurement_task.done():
             self._procurement_task = asyncio.create_task(self._configured_procurement(wire, revision))
         if self._configured_work_task is None or self._configured_work_task.done():

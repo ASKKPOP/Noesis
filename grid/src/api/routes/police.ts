@@ -22,6 +22,8 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { GridServices } from '../server.js';
 import { PoliceStore, ChargeNotConvictedError, InvestigationNotOpenError, ComplaintNotOpenError, DuplicateAppealError, disputeAccused } from '../../police/police-store.js';
 import { SANCTION_TYPES, type SanctionType } from '../../police/types.js';
+import { policeBody, policeCandidates, policeOperationKey, policeReceipt, executePolice, PoliceCasError, type PoliceAction } from '../../police/configured-police.js';
+import { lifetimeTickFn } from '../../util/lifetime-tick.js';
 import { CIVIC_DID_RE } from '../../util/id-patterns.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -43,6 +45,24 @@ export async function requireOfficer(
         return null;
     }
     return caller;
+}
+
+/** The versioned branch accepts only a host-derived CAS, never caller-selected sentencing. */
+export async function policeConfiguredWrite(req: FastifyRequest, reply: FastifyReply, services: GridServices, action: PoliceAction, id: string, body: unknown) {
+    const pool = services.pool, audit = services.audit, tick = lifetimeTickFn(services);
+    if (!pool || !audit || !tick) return reply.code(503).send({ error: 'police_unavailable' });
+    const did = req.didContext?.did;
+    if (!did || req.didContext?.tier !== 'civic_member' || !CIVIC_DID_RE.test(did)) return reply.code(401).send({ error: 'civic_did_required' });
+    if (!policeBody(body)) return reply.code(400).send({ error: 'invalid_police_cas' });
+    const now = tick();
+    if (!Number.isSafeInteger(now) || now < 0) return reply.code(503).send({ error: 'police_unavailable' });
+    try {
+        const receipt = await executePolice(pool,audit,services.gridName ?? 'genesis',did,action,id,body,now);
+        return reply.code(201).send({ police_cas_version:1,civic_did:did,receipt });
+    } catch (err) {
+        if (err instanceof PoliceCasError) return reply.code(409).send({ error:'police_cas_conflict' });
+        throw err;
+    }
 }
 
 export function registerPoliceRoutes(app: FastifyInstance, services: GridServices): void {
@@ -77,9 +97,10 @@ export function registerPoliceRoutes(app: FastifyInstance, services: GridService
     );
 
     // POL-02 — open an investigation from a filed complaint.
-    app.post<{ Params: { complaintId: string } }>(
+    app.post<{ Params: { complaintId: string }; Body: Record<string, unknown> }>(
         '/api/v1/police/complaint/:complaintId/investigate',
         async (req, reply) => {
+            if (req.body && typeof req.body === 'object' && 'police_cas_version' in req.body) return policeConfiguredWrite(req,reply,services,'police_investigate_complaint',req.params.complaintId,req.body);
             const pool = services.pool; const audit = services.audit;
             if (!pool || !audit) return reply.code(503).send({ error: 'police_unavailable' });
             const store = new PoliceStore(pool, audit);
@@ -169,9 +190,10 @@ export function registerPoliceRoutes(app: FastifyInstance, services: GridService
     // POL-04 — an officer executes a sanction, ONLY against a CONVICTED charge. The
     // conviction (government_only, above) is the constitutional gate; no operator/Police-
     // direct sanction path exists (D-V3-18).
-    app.post<{ Params: { chargeId: string }; Body: { sanction_type?: unknown; duration_ticks?: unknown; community_id?: unknown; amount_wei?: unknown } }>(
+    app.post<{ Params: { chargeId: string }; Body: { sanction_type?: unknown; duration_ticks?: unknown; community_id?: unknown; amount_wei?: unknown; police_cas_version?: unknown } }>(
         '/api/v1/police/charge/:chargeId/execute-sanction',
         async (req, reply) => {
+            if (req.body && typeof req.body === 'object' && 'police_cas_version' in req.body) return policeConfiguredWrite(req,reply,services,'police_execute_sanction',req.params.chargeId,req.body);
             const pool = services.pool; const audit = services.audit;
             if (!pool || !audit) return reply.code(503).send({ error: 'police_unavailable' });
             const store = new PoliceStore(pool, audit);
@@ -196,9 +218,6 @@ export function registerPoliceRoutes(app: FastifyInstance, services: GridService
             // and MUST NOT be taken from the untrusted request body. A monetary 'fine' is
             // therefore recorded with amount=null (no arbitrary treasury credit); binding an
             // exact amount is a follow-up that carries it on the charge at conviction time.
-            if (sanctionType === 'freeze') {
-                if (services.civicDidStore) await services.civicDidStore.markFrozen(grid, accused, tick());
-            }
             // 'fine' (amount deferred), 'warning', and 'exile' are recorded only.
 
             // P-POLICE-04: recordSanction claims the charge atomically; a losing race gets 409.
@@ -206,7 +225,7 @@ export function registerPoliceRoutes(app: FastifyInstance, services: GridService
             try {
                 sanctionId = await store.recordSanction({
                     gridName: grid, chargeId, accusedDid: accused, sanctionType,
-                    durationTicks: null, communityId: null, amountWei: null, tick: tick(),
+                    durationTicks: null, communityId: null, amountWei: null, tick: tick(), applyFreeze: !!services.civicDidStore,
                 });
             } catch (err) {
                 if (err instanceof ChargeNotConvictedError) return reply.code(409).send({ error: 'charge_not_convicted' });
@@ -257,9 +276,26 @@ export function registerPoliceRoutes(app: FastifyInstance, services: GridService
     );
 
     // D-POL-01 — who holds police power in this Grid (any citizen may read it).
-    app.get('/api/v1/police/officers', async (_req, reply) => {
+    app.get<{ Querystring: { police_cas?: string; receipt_operation_key?: string } }>('/api/v1/police/officers', async (req, reply) => {
         const pool = services.pool; const audit = services.audit;
         if (!pool || !audit) return reply.code(503).send({ error: 'police_unavailable' });
+        if (req.query.police_cas !== undefined) {
+            const did = req.didContext?.did;
+            if (!did || req.didContext?.tier !== 'civic_member' || !CIVIC_DID_RE.test(did)) return reply.code(401).send({ error:'civic_did_required' });
+            if (req.query.police_cas !== '1') return reply.code(400).send({ error:'invalid_police_cas' });
+            if (req.query.receipt_operation_key !== undefined) {
+                if (!policeOperationKey(req.query.receipt_operation_key)) return reply.code(400).send({ error:'invalid_operation_key' });
+                const receipt = await policeReceipt(pool,grid,did,req.query.receipt_operation_key);
+                return receipt ? reply.send({ police_cas_version:1,civic_did:did,receipt }) : reply.code(404).send({error:'police_receipt_not_found'});
+            }
+            const lifetime = lifetimeTickFn(services);
+            if (!lifetime) return reply.code(503).send({ error:'police_unavailable' });
+            const now = lifetime();
+            if (!Number.isSafeInteger(now) || now < 0) return reply.code(503).send({ error:'police_unavailable' });
+            const candidates = await policeCandidates(pool,grid,did);
+            if (candidates === null) return reply.code(403).send({ error:'police_officer_required' });
+            return reply.send({police_cas_version:1,civic_did:did,lifetime_tick:now,candidates,count:candidates.length});
+        }
         const officers = await new PoliceStore(pool, audit).listOfficers(grid);
         return reply.send({ officers, count: officers.length });
     });

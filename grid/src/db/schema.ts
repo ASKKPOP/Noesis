@@ -2678,4 +2678,16 @@ export const MIGRATIONS: Migration[] = [
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin`,
         down: 'DROP TABLE IF EXISTS polis_cosponsor_receipts',
     },
+    {
+        version: 127,
+        name: 'police_action_receipts',
+        up: `CREATE TABLE IF NOT EXISTS police_action_receipts (
+            grid_name VARCHAR(63) NOT NULL,
+            civic_did VARCHAR(255) NOT NULL,
+            operation_key CHAR(36) NOT NULL,
+            receipt_json TEXT NOT NULL,
+            PRIMARY KEY (grid_name,civic_did,operation_key)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin`,
+        down: 'DROP TABLE IF EXISTS police_action_receipts',
+    },
 ];

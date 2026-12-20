@@ -508,7 +508,7 @@ export class MarketplaceStore {
         listingId: string;
         complainantCivicDid: string;
         currentTick: number;
-    }): Promise<{ disputeId: string; sellerCivicDid: string; buyerCivicDid: string }> {
+    }): Promise<{ disputeId: string; investigationId: string; sellerCivicDid: string; buyerCivicDid: string }> {
         const conn = await this.pool.getConnection();
         try {
             await conn.beginTransaction();
@@ -543,8 +543,12 @@ export class MarketplaceStore {
                 [disputeId, params.listingId, params.gridName,
                  sha256Hex(params.complainantCivicDid), params.currentTick],
             );
+            const investigationId = randomUUID();
+            await conn.query(`INSERT INTO police_investigations
+                (investigation_id,grid_name,source_type,source_ref,status,opened_at_tick)
+                VALUES (?,?,'marketplace_dispute',?,'pending',?)`,[investigationId,params.gridName,disputeId,params.currentTick]);
             await conn.commit();
-            return { disputeId, sellerCivicDid: escrow.seller_civic_did, buyerCivicDid: escrow.buyer_civic_did };
+            return { disputeId, investigationId, sellerCivicDid: escrow.seller_civic_did, buyerCivicDid: escrow.buyer_civic_did };
         } catch (err) {
             try { await conn.rollback(); } catch { /* ignore rollback error */ }
             throw err;

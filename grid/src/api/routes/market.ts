@@ -27,7 +27,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { ResultSetHeader, RowDataPacket } from 'mysql2/promise'; // used for pool.query<RowDataPacket[]> calls
 import type { GridServices } from '../server.js';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { appendMarketListingCreated } from '../../audit/append-market-listing-created.js';
 import { appendMarketBidPlaced } from '../../audit/append-market-bid-placed.js';
 import { appendMarketSettled } from '../../audit/append-market-settled.js';
@@ -39,8 +39,8 @@ import { parseGridConfigNumber } from '../../util/grid-config-value.js';
 import { NousAccountStore } from '../../economy/nous-account-store.js';
 import { structureRevenueDue, getZoneTaxBps } from '../../civic/founding-law.js';
 import { CIVIC_DID_RE } from '../../util/id-patterns.js';
-import { PoliceStore } from '../../police/police-store.js';
-import { requireOfficer } from './police.js';
+import { PoliceStore, DisputeNotPendingError } from '../../police/police-store.js';
+import { requireOfficer, policeConfiguredWrite } from './police.js';
 import { lifetimeTickFn } from '../../util/lifetime-tick.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -528,9 +528,10 @@ export async function registerMarketRoutes(
         const currentTick = tickFn();
         const store = new MarketplaceStore(pool);
         let disputeId: string;
+        let investigationId: string;
         let buyerCivicDid: string;
         try {
-            ({ disputeId, buyerCivicDid } = await store.dispute({
+            ({ disputeId, buyerCivicDid, investigationId } = await store.dispute({
                 gridName: services.gridName,
                 listingId: req.params.id,
                 complainantCivicDid: civicDid,
@@ -544,15 +545,6 @@ export async function registerMarketRoutes(
             req.log.error({ err: msg }, 'dispute_unhandled');
             return reply.code(500).send({ error: 'internal' });
         }
-
-        // Insert police investigation row directly (T-44-04-08: no SSRF — direct DB insert).
-        const investigationId = randomUUID();
-        await pool.query(
-            `INSERT INTO police_investigations
-                (investigation_id, grid_name, source_type, source_ref, status, opened_at_tick)
-             VALUES (?, ?, 'marketplace_dispute', ?, 'pending', ?)`,
-            [investigationId, services.gridName, disputeId, currentTick],
-        );
 
         // Emit market.disputed AFTER DB writes (Pitfall 4).
         appendMarketDisputed(audit, {
@@ -568,8 +560,14 @@ export async function registerMarketRoutes(
     // A Police officer opens an investigation into a marketplace dispute of this Grid that is
     // still pending_police. The investigation is 'open' (a charge may cite it) and
     // police.investigation_opened is emitted (PoliceStore.openInvestigation).
-    app.post<{ Body: { source_type?: unknown; source_ref?: unknown } }>(
+    app.post<{ Body: { source_type?: unknown; source_ref?: unknown; police_cas_version?: unknown } }>(
         '/api/v1/police/investigate', async (req, reply) => {
+        if (req.body && typeof req.body === 'object' && 'police_cas_version' in req.body) {
+            const {source_type,source_ref,...cas} = req.body;
+            if (source_type !== 'marketplace_dispute' || typeof source_ref !== 'string') return reply.code(400).send({error:'invalid_source'});
+            return policeConfiguredWrite(req,reply,services,'police_investigate_dispute',source_ref,cas);
+        }
+
         const pool = services.pool;
         const audit = services.audit;
         const tickFn = lifetimeTickFn(services);
@@ -591,7 +589,12 @@ export async function registerMarketRoutes(
         if (dispute.dispute_status !== 'pending_police') {
             return reply.code(409).send({ error: 'dispute_not_pending', status: dispute.dispute_status });
         }
-        const investigationId = await store.openInvestigation({ gridName: services.gridName, disputeId: source_ref, tick: tickFn() });
-        return reply.code(201).send({ investigation_id: investigationId });
+        try {
+            const investigationId = await store.openInvestigation({ gridName: services.gridName, disputeId: source_ref, tick: tickFn() });
+            return reply.code(201).send({ investigation_id: investigationId });
+        } catch (err) {
+            if (err instanceof DisputeNotPendingError) return reply.code(409).send({ error:'dispute_not_pending' });
+            throw err;
+        }
     });
 }
