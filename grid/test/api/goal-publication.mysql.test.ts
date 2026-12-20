@@ -35,7 +35,7 @@ it.runIf(process.env.GOAL_PUBLICATION_MYSQL_TEST==='1')('P-GOALPUBLISH-01/02 and
         await db.execute(`INSERT INTO brain_tokens (grid_name,brain_did,public_key_jwk,issued_at,expires_at,operator_did) VALUES (?,?,?,1,4000000000,?)`,
             [gridName,brain,JSON.stringify(jwk),owner]);
         const charter=JSON.stringify({membership:'open',subgovernance:'founder_led',conduct_rules:'Respect members',exit_terms:'Free'});
-        await db.execute('INSERT INTO communities (community_id,grid_name,founder_civic_did,name,purpose,charter_json,charter_hash,bios_paid,founded_tick) VALUES (?,?,?,?,?,?,?,0,0)',
+        await db.execute('INSERT INTO communities (community_id,grid_name,founder_civic_did,name,purpose,charter_json,charter_hash,wei_paid,founded_tick) VALUES (?,?,?,?,?,?,?,0,0)',
             [community,gridName,sender,'Fixture','Fixture',charter,hash(charter)]);
         await db.execute("INSERT INTO community_members (grid_name,community_id,member_civic_did,role,status,joined_tick) VALUES (?,?,?,'founder','active',0)",
             [gridName,community,sender]);

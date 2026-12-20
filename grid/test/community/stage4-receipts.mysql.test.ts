@@ -44,7 +44,7 @@ it.runIf(process.env.STAGE4_MYSQL_TEST === '1')('P-COMMJOIN-01/P-COMMFEED-01 aut
         const charterHash = createHash('sha256').update(charter).digest('hex');
         async function community() {
             const id = randomUUID();
-            await db.execute(`INSERT INTO communities (community_id,grid_name,founder_civic_did,name,purpose,charter_json,charter_hash,bios_paid,founded_tick)
+            await db.execute(`INSERT INTO communities (community_id,grid_name,founder_civic_did,name,purpose,charter_json,charter_hash,wei_paid,founded_tick)
                 VALUES (?,?,?,?,?,?,?,0,0)`, [id, gridName, founder.civic, id, 'Fixture', charter, charterHash]);
             await db.execute(`INSERT INTO community_members (grid_name,community_id,member_civic_did,role,status,joined_tick)
                 VALUES (?,?,?,'founder','active',0)`, [gridName, id, founder.civic]);
