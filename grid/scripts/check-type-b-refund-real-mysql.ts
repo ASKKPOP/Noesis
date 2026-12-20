@@ -75,6 +75,8 @@ async function main(): Promise<void> {
                 (grid_name,civic_did,existence_did,credential_json,status,issued_at_tick,issued_lifetime_tick)
                 VALUES (?,?,?,'{}','active',0,0)`, [grid, did, existenceDid]);
             await register(subject, existence);
+            const sponsorExistence='did:noesis:nous:bond-it-sponsor';
+            await register(sponsor,sponsorExistence);
             for (const peer of peerDids) await register(peer, `did:noesis:nous:${peer.split(':').at(-1)}`);
             const authenticAudit = new AuditChain();
             authenticAudit.append('registry.civic_did_issued', subject, { grid_name:grid, civic_did:subject, existence_did:existence, issued_at_tick:0 });
@@ -118,6 +120,23 @@ async function main(): Promise<void> {
             assert.deepEqual(await production.ownRefundCandidates(grid,sponsor,clockTick),[{request_id:eligibleId,type_b_did:existence,amount_wei:'1000',issued_lifetime_tick:0}]);
             assert.deepEqual(await production.ownRefundCandidates(grid,subject,clockTick),[]);
             const cas={amountWei:'1000',typeBDid:existence};
+            // P-BONDRECEIPT-03: an ordinary inside civic action must lose to a
+            // concurrent membership freeze. The payout and receipt remain absent.
+            const freeze=await pool.getConnection();
+            try{
+                await freeze.beginTransaction();
+                await freeze.query('UPDATE civic_did_registry SET frozen=1 WHERE grid_name=? AND civic_did=?',[grid,sponsor]);
+                const denied=production.refundBond({...args(eligibleId),tick:clockTick,cas});
+                await freeze.commit();
+                assert.deepEqual(await denied,{ok:false,reason:'not_sponsor'});
+            }finally{freeze.release();}
+            await pool.query('UPDATE civic_did_registry SET frozen=0 WHERE grid_name=? AND civic_did=?',[grid,sponsor]);
+            await pool.query("INSERT INTO portal_sanction_register(existence_did,grid_name,kind,recorded_at) VALUES (?,?,'exile',1)",[sponsorExistence,grid]);
+            assert.deepEqual(await production.refundBond({...args(eligibleId),tick:clockTick,cas}),{ok:false,reason:'not_sponsor'});
+            await pool.query('DELETE FROM portal_sanction_register WHERE existence_did=? AND grid_name=?',[sponsorExistence,grid]);
+            assert.equal(await production.ownRefundReceipt(grid,sponsor,eligibleId),null);
+            assert.deepEqual(await state(eligibleId),[1000n,1000n,1100n]);
+
             assert.deepEqual(await production.refundBond({...args(eligibleId),tick:clockTick,cas:{...cas,amountWei:'1001'}}),{ok:false,reason:'bond_binding_changed'});
             const result=await production.refundBond({...args(eligibleId),tick:clockTick,cas});
             const receipt={bond_receipt_version:1,request_id:eligibleId,sponsor_civic_did:sponsor,type_b_did:existence,amount_wei:'1000',refund_lifetime_tick:clockTick,status:'bond_refunded'};

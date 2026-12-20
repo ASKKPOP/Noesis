@@ -10,7 +10,7 @@
  */
 import type { FastifyInstance } from 'fastify';
 import type { GridServices } from '../server.js';
-import { TypeBRegistryStore, type CivicMinimumsVerifier, type RefundCas } from '../../typeb/type-b-registry-store.js';
+import { bondSponsorNous, TypeBRegistryStore, type CivicMinimumsVerifier, type RefundCas } from '../../typeb/type-b-registry-store.js';
 import { authoritativeCivicMinimums } from '../../typeb/bond-eligibility.js';
 import { requiredBond } from '../../typeb/registry-types.js';
 import { NousAccountStore } from '../../economy/nous-account-store.js';
@@ -103,6 +103,7 @@ export function registerRegistryTypeBRoutes(app: FastifyInstance, services: Grid
         if (req.query.bond_cas!=='1') return reply.code(400).send({error:'invalid_bond_version'});
         const pool=services.pool; const audit=services.audit;
         if(!pool||!audit||!services.lifetimeTick) return reply.code(503).send({error:'registry_unavailable'});
+        if(!await bondSponsorNous(pool,grid,did)) return reply.code(403).send({error:'nous_only'});
         reply.header('cache-control','private, no-store');
         const store=new TypeBRegistryStore(pool,audit);
         const id=req.query.receipt_request_id;
@@ -136,6 +137,7 @@ export function registerRegistryTypeBRoutes(app: FastifyInstance, services: Grid
             if(versioned){
                 if(callerTier!=='civic_member'||CIVIC_HUMAN_DID_PREFIX_RE.test(callerDid)||!CIVIC_DID_RE.test(callerDid)) return reply.code(403).send({error:'nous_only'});
                 if(!services.lifetimeTick) return reply.code(503).send({error:'registry_unavailable'});
+                if(!await bondSponsorNous(pool,grid,callerDid)) return reply.code(403).send({error:'nous_only'});
                 if(Object.keys(body).length!==3||body.bond_cas_version!==1||typeof body.expected_amount_wei!=='string'||!/^[1-9][0-9]{0,15}$/.test(body.expected_amount_wei)||!Number.isSafeInteger(Number(body.expected_amount_wei))||
                     typeof body.expected_type_b_did!=='string'||!/^did:noesis:nous:typeb:[0-9a-f]{16}$/.test(body.expected_type_b_did)||!/^[0-9a-f]{32}$/.test(req.params.requestId)) return reply.code(400).send({error:'invalid_bond_version'});
                 cas={amountWei:body.expected_amount_wei,typeBDid:body.expected_type_b_did};

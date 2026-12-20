@@ -24,9 +24,14 @@ export interface TypeBRow {
     refund_lifetime_tick?: number;
 }
 
+type SponsorRole = { existence_did:string; status:string; frozen:number };
 export interface TypeBRegistryPool {
     pool: Pool;
     seedRow(row: TypeBRow): void;
+    sponsorRoles: Map<string,SponsorRole>;
+    lockedSponsorRoles: Map<string,SponsorRole | null>;
+    sponsorExiles: Set<string>;
+    lockedSponsorExiles: Set<string>;
     getRow(gridName: string, requestId: string): TypeBRow | undefined;
     seedAccount(civicDid: string, wei: bigint | number, gridName?: string): void;
     seedTreasury(wei: bigint | number, gridName?: string): void;
@@ -46,6 +51,10 @@ const acctKey = (g: string, did: string): string => `${g}::${did}`;
 
 export function makeTypeBRegistryPool(opts: { yieldBetweenOps?: boolean } = {}): TypeBRegistryPool {
     const rows = new Map<string, TypeBRow>();
+    const sponsorRoles=new Map<string,SponsorRole>();
+    const lockedSponsorRoles=new Map<string,SponsorRole|null>();
+    const sponsorExiles=new Set<string>();
+    const lockedSponsorExiles=new Set<string>();
     const accounts = new Map<string, bigint>();
     const treasury = new Map<string, bigint>();
     const yieldOps = opts.yieldBetweenOps ?? true;
@@ -90,6 +99,22 @@ export function makeTypeBRegistryPool(opts: { yieldBetweenOps?: boolean } = {}):
     ): Promise<[unknown, unknown]> {
         const s = norm(sqlRaw);
         if (yieldOps) await Promise.resolve();
+
+        const roleSql='SELECT existence_did, status, frozen FROM civic_did_registry WHERE grid_name = BINARY ? AND civic_did = BINARY ?';
+        const exileSql="SELECT kind FROM portal_sanction_register WHERE existence_did = BINARY ? AND grid_name = BINARY ? AND kind = 'exile'";
+        if(s===roleSql||s===roleSql+' FOR UPDATE'){
+            const key=rowKey(String(params[0]),String(params[1]));
+            const locked=s.endsWith('FOR UPDATE');
+            if(locked){if(!heldLocks)throw new Error('role lock outside transaction');await acquireLock('sponsor-role:'+key,heldLocks);}
+            const role=locked&&lockedSponsorRoles.has(key)?lockedSponsorRoles.get(key):sponsorRoles.get(key);
+            return [role?[{...role}]:[],{}];
+        }
+        if(s===exileSql||s===exileSql+' FOR UPDATE'){
+            const key=rowKey(String(params[1]),String(params[0]));
+            const locked=s.endsWith('FOR UPDATE');
+            if(locked){if(!heldLocks)throw new Error('exile lock outside transaction');await acquireLock('sponsor-exile:'+key,heldLocks);}
+            return [sponsorExiles.has(key)||(locked&&lockedSponsorExiles.has(key))?[{kind:'exile'}]:[],{}];
+        }
 
         const recordRowUndo = (k: string): void => {
             if (!undoLog) return;
@@ -329,7 +354,7 @@ export function makeTypeBRegistryPool(opts: { yieldBetweenOps?: boolean } = {}):
     } as unknown as Pool;
 
     return {
-        pool,
+        pool,sponsorRoles,lockedSponsorRoles,sponsorExiles,lockedSponsorExiles,
         seedRow(row: TypeBRow): void { rows.set(rowKey(row.grid_name, row.request_id), { ...row }); },
         getRow(gridName: string, requestId: string): TypeBRow | undefined {
             const r = rows.get(rowKey(gridName, requestId));
