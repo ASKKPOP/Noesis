@@ -17,6 +17,8 @@
  * vote (police-law.ts), and a charge or an appeal is decided only by a jury of Nous (court/).
  * The Government-session routes (appoint, remove, convict, resolve appeal) are removed.
  */
+import { AppealCasStore, appealCommand } from '../../police/appeal-cas.js';
+import { lifetimeTickFn } from '../../util/lifetime-tick.js';
 import { createHash } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { GridServices } from '../server.js';
@@ -237,7 +239,26 @@ export function registerPoliceRoutes(app: FastifyInstance, services: GridService
 
     // POL-04 appeals — the sanctioned party appeals their executed sanction (civic).
     // It routes to the Government; only the accused may appeal their own sanction.
-    app.post<{ Body: { sanction_id?: unknown; grounds?: unknown } }>(
+    app.get<{Querystring:{appeal_cas?:unknown;sanction_id?:unknown;receipt_operation_key?:unknown}}>('/api/v1/gov/appeal',async(req,reply)=>{
+        const did=req.didContext?.did;
+        if(!did||req.didContext?.tier!=='civic_member'||!CIVIC_DID_RE.test(did))return reply.code(401).send({error:'civic_did_required'});
+        if(req.query.appeal_cas!=='1')return reply.code(400).send({error:'invalid_appeal_version'});
+        const pool=services.pool,lifetime=lifetimeTickFn(services);
+        if(!pool||!lifetime)return reply.code(503).send({error:'appeal_unavailable'});
+        const store=new AppealCasStore(pool),key=req.query.receipt_operation_key,target=req.query.sanction_id;
+        reply.header('cache-control','private, no-store');
+        if(key!==undefined){
+            if(typeof key!=='string'||!UUID_RE.test(key)||target!==undefined)return reply.code(400).send({error:'invalid_appeal_query'});
+            const receipt=await store.receipt(grid,did,key);
+            return receipt?reply.send({receipt}):reply.code(404).send({error:'appeal_receipt_not_found'});
+        }
+        if(target!==undefined&&(typeof target!=='string'||!UUID_RE.test(target)))return reply.code(400).send({error:'invalid_appeal_query'});
+        const sanctions=await store.scope(grid,did,target);
+        if(!sanctions)return reply.code(403).send({error:'appeal_role_required'});
+        if(target!==undefined&&sanctions.length!==1)return reply.code(404).send({error:'unknown_own_sanction'});
+        return reply.send({appeal_cas_version:1,civic_did:did,lifetime_tick:lifetime(),sanctions,count:sanctions.length});
+    });
+    app.post<{ Body: { sanction_id?: unknown; grounds?: unknown; appeal_cas_version?: unknown; operation_key?: unknown; expected_sanction_sha256?: unknown } }>(
         '/api/v1/gov/appeal',
         async (req, reply) => {
             const caller = req.didContext?.did;
@@ -246,6 +267,13 @@ export function registerPoliceRoutes(app: FastifyInstance, services: GridService
             }
             const pool = services.pool; const audit = services.audit;
             if (!pool || !audit) return reply.code(503).send({ error: 'police_unavailable' });
+            if(req.body&&['appeal_cas_version','operation_key','expected_sanction_sha256'].some(k=>Object.hasOwn(req.body,k))){
+                const command=appealCommand(req.body),lifetime=lifetimeTickFn(services);
+                if(!command)return reply.code(400).send({error:'invalid_appeal_command'});
+                if(!lifetime||!services.court)return reply.code(503).send({error:'appeal_unavailable'});
+                const receipt=await new AppealCasStore(pool).file(grid,caller,command,lifetime);
+                return receipt?reply.code(201).send({receipt}):reply.code(409).send({error:'appeal_conflict'});
+            }
             const sanctionId = typeof req.body?.sanction_id === 'string' ? req.body.sanction_id.trim() : '';
             const rawGrounds = req.body?.grounds;
             if (!UUID_RE.test(sanctionId)) return reply.code(400).send({ error: 'invalid_sanction_id' });

@@ -136,6 +136,13 @@ jobs:
           MYSQL_DATABASE: noesis_grid
         run: npx tsx scripts/check-governance-real-mysql.ts
 
+      - name: Exact own appeal and pending jury receipt on real MySQL
+        working-directory: grid
+        env:
+          MYSQL_HOST: 127.0.0.1
+          MYSQL_PASSWORD: root
+        run: npx tsx scripts/check-appeal-cas-real-mysql.ts
+
       - name: Exact configured Police intake and scoped receipts on real MySQL
         working-directory: grid
         env:

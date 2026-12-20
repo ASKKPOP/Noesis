@@ -503,6 +503,7 @@ export const ROUTE_DID_POLICY: Readonly<Record<string, RouteDIDPolicy>> = Object
     // Phase 47 Plan 3 — appeals. The sanctioned party appeals (civic); since D-POL-03 a jury of 7
     // Nous (none from the first jury) upholds or overturns it. All sanctions are appealable.
     'POST /api/v1/gov/appeal':                                      'civic_did_required',
+    'GET /api/v1/gov/appeal':                                      'civic_did_required',
 
     // W — Conversation routes: human↔Nous chat thread (de-orphan ConversationStore).
     // Content is private (never on the audit chain); sender inferred from DID form.

@@ -347,3 +347,5 @@ import Verification.PolisCosponsor
 
 import Verification.ConfiguredPolice
 import Verification.DeckDraft
+
+import Verification.AppealReceipt
