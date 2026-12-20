@@ -18,6 +18,8 @@ export const NOT_FOR_NOUS: Readonly<Record<string, string>> = Object.freeze({
     'GET /api/v1/research/eia': 'fixed public EIA data for the Brain scheduler, excluded from model tools',
     'GET /api/v1/brain/catalog': 'the catalog itself: every Brain reads it to build its tools',
     'GET /api/v1/brain/stage0-release-proof': 'trusted joined-Brain release proof only; no model tool, no activation',
+    'POST /api/v1/brain/h4-delivery/claim': 'Inactive trusted H4 receipt channel; only the separate registered Brain executor may receive one authorized encrypted command.',
+    'POST /api/v1/brain/h4-delivery/:requestId/receipt': 'Inactive trusted H4 receipt reconciliation; no model capability or delivery authority.',
     'POST /api/v1/brain/events/batch': 'Brain plumbing: the Brain posts its own events in batches, not the model',
     'GET /api/v1/brain/firehose': 'Brain plumbing: a live stream, not a call',
     'POST /api/v1/p2p/announce': 'Brain plumbing: the Brain announces itself for peer links',

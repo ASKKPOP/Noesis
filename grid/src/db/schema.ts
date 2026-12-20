@@ -2814,4 +2814,21 @@ export const MIGRATIONS: Migration[] = [
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin`,
         down: 'DROP TABLE IF EXISTS movement_comparison_operations',
     },
+    {
+        version: 136,
+        name: 'private_h4_encrypted_delivery_receipts',
+        up: `CREATE TABLE IF NOT EXISTS h4_delivery (
+            grid_name VARCHAR(63) NOT NULL, target_did VARCHAR(255) NOT NULL, request_id CHAR(36) NOT NULL,
+            civic_did VARCHAR(255) NOT NULL, issuer_did VARCHAR(255) NOT NULL, operator_id VARCHAR(64) NOT NULL,
+            tier TINYINT UNSIGNED NOT NULL, issuer_source ENUM('env','db') NOT NULL,
+            expected_revision BIGINT UNSIGNED NOT NULL, key_sha256 CHAR(64) NOT NULL,
+            command_sha256 CHAR(64) NOT NULL, command_ciphertext MEDIUMBLOB NULL,
+            state ENUM('queued','claimed','audit_reserved','audit_linked','completed','cancelled') NOT NULL,
+            claim_id CHAR(36) NULL, claimed_at BIGINT UNSIGNED NULL, claim_expires_at BIGINT UNSIGNED NULL,
+            receipt_json TEXT NULL, audit_event_id BIGINT UNSIGNED NULL, audit_event_hash CHAR(64) NULL,
+            PRIMARY KEY(grid_name,target_did,request_id),
+            INDEX idx_h4_pending(grid_name,target_did,state)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin`,
+        down: 'DROP TABLE IF EXISTS h4_delivery',
+    },
 ];

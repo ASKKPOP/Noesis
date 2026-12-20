@@ -485,6 +485,10 @@ export interface GridServices {
      * (fail-closed). Tests inject a fixture map here to avoid touching env.
      */
     operatorAllowlist?: Map<string, import('./preHandlers/operatorAuth.js').OperatorGrant>;
+    /** Dormant H4 delivery candidate. Production wiring does not enable it.
+     * Closing the gate stops new enqueue/claim, never exact prior receipt reconciliation. */
+    h4DeliveryEnabled?: boolean;
+
     /**
      * D-SITE-02: the system users a super user added (table system_operators). main.ts folds its
      * rows into operatorAllowlist at boot; the system-operators routes write both. Absent (no

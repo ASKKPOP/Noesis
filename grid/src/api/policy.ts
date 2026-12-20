@@ -307,6 +307,7 @@ export const ROUTE_DID_POLICY: Readonly<Record<string, RouteDIDPolicy>> = Object
     'POST /api/v1/operator/nous/:did/slash': 'operator_only',
     'POST /api/v1/operator/nous/:did/force-sleep': 'operator_only',
     'POST /api/v1/operator/nous/:did/telos/force': 'operator_only',
+    'GET /api/v1/operator/nous/:did/telos/force': 'operator_only',
     // cognitive-snapshot is registered as POST (cognitive-snapshot.ts), not GET.
     'POST /api/v1/operator/nous/:did/cognitive-snapshot': 'operator_only',
     'POST /api/v1/operator/nous/:did/memory/query': 'operator_only',
@@ -406,6 +407,8 @@ export const ROUTE_DID_POLICY: Readonly<Record<string, RouteDIDPolicy>> = Object
     // civic_did_required: the JWT subject is a Civic-DID; the issuer is the
     // existence-DID (verified against brain_tokens public key in tryDid).
     'POST /api/v1/brain/actions': 'civic_did_required',
+    'POST /api/v1/brain/h4-delivery/claim': 'civic_did_required',
+    'POST /api/v1/brain/h4-delivery/:requestId/receipt': 'civic_did_required',
 
     // Phase 38 (WIRE-03 batch replay + WIRE-04 idempotency) — offline replay endpoint.
     // Same auth requirements as /brain/actions: Civic-DID bearer JWT.

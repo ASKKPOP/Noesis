@@ -167,3 +167,30 @@ export function p2pOpen(recipient: HybridRecipient, blob: Buffer): Buffer {
         epk, x25519PublicOf(recipient.x25519Secret), kem.publicBytes, ctM);
     return aeadOpen(key, nonce, P2P_MAGIC, blob.subarray(4 + X + KEM_CIPHERTEXT_BYTES), 'hybrid P2P blob');
 }
+
+// H4 transports the existing authenticated operator command to its registered Brain.
+// Separate HKDF label and AEAD magic prohibit use as a whisper or P2P offer.
+export const H4_LABEL = Buffer.from('noesis-h4-telos-v1', 'ascii');
+export const H4_MAGIC = Buffer.from('NHv1', 'ascii');
+
+export function h4Seal(recipientPub: Buffer, recipientEk: Buffer, data: Buffer): Buffer {
+    const { shared, ciphertext } = kemEncapsulate(recipientEk);
+    checkEncaps(recipientEk, shared, ciphertext);
+    const pkcs8 = generateKeyPairSync('x25519').privateKey.export({ format: 'der', type: 'pkcs8' });
+    const ephemeral = Buffer.from(pkcs8.subarray(X25519_PKCS8_PREFIX.length));
+    const epk = x25519PublicOf(ephemeral);
+    const { key, nonce } = combine(x25519(ephemeral, recipientPub), shared, H4_LABEL, epk, recipientPub, recipientEk, ciphertext);
+    return Buffer.concat([H4_MAGIC, epk, ciphertext, aeadSeal(key, nonce, H4_MAGIC, data)]);
+}
+
+/** Reference decoder for cross-runtime verification; the running Grid never holds recipient secrets. */
+export function h4Open(recipient: HybridRecipient, blob: Buffer): Buffer {
+    if (blob.length < P2P_V2_MIN_BYTES || !blob.subarray(0, 4).equals(H4_MAGIC)) throw new HybridError('not an H4 hybrid blob');
+    const epk = blob.subarray(4, 4 + X);
+    const ctM = blob.subarray(4 + X, 4 + X + KEM_CIPHERTEXT_BYTES);
+    const kem = kemKeyFromSeed(recipient.kemSeed);
+    const shared = kemDecapsulate(kem.privateKey, ctM);
+    const { key, nonce } = combine(x25519(recipient.x25519Secret, epk), shared, H4_LABEL,
+        epk, x25519PublicOf(recipient.x25519Secret), kem.publicBytes, ctM);
+    return aeadOpen(key, nonce, H4_MAGIC, blob.subarray(4 + X + KEM_CIPHERTEXT_BYTES), 'H4 hybrid blob');
+}

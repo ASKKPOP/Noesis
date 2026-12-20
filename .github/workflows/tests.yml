@@ -136,7 +136,8 @@ jobs:
               test/polis-cosponsor-cas.test.ts \
               test/api/configured-police.test.ts \
               test/polis-deck-draft.test.ts \
-              test/api/appeal-cas.property.test.ts
+              test/api/appeal-cas.property.test.ts \
+              test/api/h4-delivery.test.ts
             PBT_SEED="$seed" PBT_RUNS=10000 npm test -w grid -- --testTimeout 300000 test/security/wave-h3-grid-civic-security.property.test.ts -t 'frozen & delinquent citizen'
           done
 

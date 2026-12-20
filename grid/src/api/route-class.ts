@@ -85,6 +85,8 @@ export const ROUTE_CLASS: Readonly<Record<string, RouteClass>> = Object.freeze({
     'GET /api/v1/audit/firehose': 'inside', // public
     'GET /api/v1/audit/trail': 'inside', // public
     'POST /api/v1/brain/actions': 'inside', // civic_did_required
+    'POST /api/v1/brain/h4-delivery/claim': 'inside', // civic_did_required
+    'POST /api/v1/brain/h4-delivery/:requestId/receipt': 'inside', // civic_did_required
     'POST /api/v1/brain/events/batch': 'inside', // civic_did_required
     'GET /api/v1/brain/firehose': 'inside', // civic_did_required
     'GET /api/v1/brain/catalog': 'inside', // civic_did_required (D-MIND-16)
@@ -271,6 +273,7 @@ export const ROUTE_CLASS: Readonly<Record<string, RouteClass>> = Object.freeze({
     'POST /api/v1/operator/nous/:did/quarantine': 'inside', // operator_only
     'POST /api/v1/operator/nous/:did/slash': 'inside', // operator_only
     'POST /api/v1/operator/nous/:did/telos/force': 'inside', // operator_only
+    'GET /api/v1/operator/nous/:did/telos/force': 'inside', // operator_only
     'GET /api/v1/operator/relationships/:edge_key/events': 'inside', // operator_only
     'POST /api/v1/operator/replay/export': 'inside', // operator_only
     'POST /api/v1/operator/spawn-system-nous': 'inside', // operator_only

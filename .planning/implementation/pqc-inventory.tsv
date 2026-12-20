@@ -77,6 +77,7 @@ docker/Dockerfile.grid	TLS client (OpenSSL 3.5 runtime)	hyb
 grid/package.json	X25519 key agreement	own
 grid/package.json	secp256k1 ECDSA (Ethereum)	eco
 grid/src/api/brain-catalog/stage0-release-attestation.ts	Ed25519	own
+grid/src/api/operator/h4-delivery-contract.ts	X25519 key agreement	own
 grid/src/api/portal/auth.ts	secp256k1 ECDSA (Ethereum)	eco
 grid/src/api/portal/google-signin.ts	OIDC ID tokens (Google, Apple)	eco
 grid/src/api/route-class.ts	ML-KEM (FIPS 203)	hyb
