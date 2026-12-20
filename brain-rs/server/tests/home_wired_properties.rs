@@ -638,6 +638,9 @@ fn p_nousmd_03_04_every_call_site_composes_once() {
     assert!(sites >= 9, "{sites} call sites");
     assert_eq!(ballot_sites, 1, "the fixed independent ballot prompt omits home");
     assert_eq!(polis_sites, 1, "the fixed independent cosponsorship prompt omits home");
+    let draft = std::fs::read_to_string(src.join("configured_polis/draft.rs")).unwrap();
+    let draft_sites: Vec<_> = draft.lines().filter(|line| line.contains("system_prompt: Some(")).map(str::trim).collect();
+    assert_eq!(draft_sites, ["system_prompt: Some(SYSTEM_DRAFT.into()),"], "the independent public deck draft must not use private home context");
     let tool_loop = std::fs::read_to_string(src.join("tool_loop.rs")).unwrap();
     assert_eq!(scoped_sites, 1, "the single shared loop must select the prompt exactly once");
     assert_eq!(tool_loop.matches("run_tools_scoped(").count(), 3); // definition and the two scoped entry points
