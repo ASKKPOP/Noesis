@@ -333,3 +333,5 @@ import Verification.GoalSharing
 import Verification.GoalPublication
 
 import Verification.PublicationClosure
+
+import Verification.PublicationSend

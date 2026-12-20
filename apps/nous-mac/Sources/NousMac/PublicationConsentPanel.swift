@@ -47,6 +47,12 @@ struct PublicationConsentPanel: View {
         let b=s.session.grid.absoluteString.hasSuffix("/") ? String(s.session.grid.absoluteString.dropLast()) : s.session.grid.absoluteString
         return url.user==nil && url.password==nil && url.fragment==nil && a==b
     }
+    static func localSavePayload(_ draft: [String: Any]) -> [String: Any] {
+        let keys:Set<String> = ["did","goal_id","goal_revision","grid_name","grid_origin","sender","community_id","work_id","work_revision","send_key","content_hash","charter_hash","policy","expiry_tick"]
+        var payload=draft.filter { keys.contains($0.key) }
+        payload["action"]="save"
+        return payload
+    }
     private func ownerBinding(_ draft: [String: Any]) -> [String: Any] {
         let keys: Set<String> = ["sender","community_id","work_id","work_revision","send_key","content_hash","charter_hash","policy","expiry_tick"]
         return draft.filter { keys.contains($0.key) }
@@ -74,6 +80,8 @@ struct PublicationConsentPanel: View {
                 ForEach(Array((journal?["drafts"].items ?? []).enumerated()),id:\.offset) { _, row in
                     VStack(alignment:.leading) {
                         Text("Work \(row["work_id"].text) · \(row["state"].text)").font(.caption).textSelection(.enabled)
+                        if row["send_state"].text=="pending" { Text("Publication receipt awaiting reconciliation").font(.caption).foregroundStyle(.secondary) }
+                        if row["send_state"].text=="confirmed" { Text("Publication confirmed").font(.caption).foregroundStyle(.secondary) }
                         if row["closure_state"].text=="pending" { Text("Grid withdrawal awaiting reconciliation").font(.caption).foregroundStyle(.secondary) }
                         if row["closure_state"].text=="confirmed" {
                             Text(row["closure_receipt"].isNull ? "Withdrawal confirmed" : "Withdrawal confirmed · previously published").font(.caption).foregroundStyle(.secondary)
@@ -124,7 +132,7 @@ struct PublicationConsentPanel: View {
         guard s==scope,draft["did"] as? String==s.did,let origin=draft["grid_origin"] as? String,sameGrid(origin,s) else{return}
         busy=true; message=""
         defer{if s==scope{busy=false}}
-        var local=draft;local.removeValue(forKey:"state");local["action"]="save"
+        let local=Self.localSavePayload(draft)
         do{
             let held=try await api(s).publicationDraft(local)
             guard s==scope,held["drafts"].items.contains(where:{$0["send_key"].text==draft["send_key"] as? String && $0["state"].text=="draft"}) else{return}

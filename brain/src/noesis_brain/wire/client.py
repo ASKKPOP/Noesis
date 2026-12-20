@@ -359,6 +359,48 @@ class GridWireClient:
 
         return await reconcile_closure(profile, scope, key, call, activated=True)
 
+    async def configured_publication_tick(
+        self, profile: Any, grid_name: str, key: str, current_policy: Callable[[], bool]
+    ) -> str:
+        """Dedicated publisher transport, inactive until signed readiness."""
+        from noesis_brain.publication_drafts import (
+            publish_once, publication_draft, signed_publication_readiness, _BINDING_FIELDS,
+        )
+        from noesis_brain.governance.configured_duties import strict_json
+        if not signed_publication_readiness() or not current_policy():
+            return "inactive"
+        scope = (grid_name, self._base_url, self.civic_did)
+        used = False
+
+        async def call(body: dict[str, Any]) -> tuple[int, Any] | None:
+            nonlocal used
+            if not signed_publication_readiness() or not current_policy():
+                return None
+            draft = publication_draft(profile, scope, key)
+            if draft is None or body.get("sender") != self.civic_did:
+                return None
+            if body.get("action") == "publish":
+                expected = {k: draft[k] for k in _BINDING_FIELDS}
+                expected.update(action="publish", revision=1)
+                if used or body != expected or draft["state"] != "draft" or draft["send_state"] != "pending":
+                    return None
+                used = True
+            elif body != {"action": "status", "sender": self.civic_did, "send_key": key}:
+                return None
+            try:
+                client = await self._get_independent_client()
+                response = await client.post(
+                    f"{self._base_url}/api/v1/civic/community-publisher", json=body,
+                    headers={"Authorization": f"Bearer {self._token_manager.get_valid_token()}"},
+                )
+                if len(response.content) > 64_000:
+                    return None
+                return response.status_code, strict_json(response.content)
+            except Exception:
+                return None
+
+        return await publish_once(profile, scope, key, call, current_policy)
+
     async def configured_civic_read(self, kind: str, target: str | None = None) -> Any:
         """Caller-scoped, strict versioned snapshots; no queue or model-supplied route."""
         from noesis_brain.governance.configured_duties import strict_json

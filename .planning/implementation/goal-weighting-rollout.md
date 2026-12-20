@@ -139,3 +139,19 @@ Goal edits, completion, abandonment, deletion and explicit local draft revocatio
 | Integration | Grid MySQL transaction and integrated migration fixture remain unrun; Docker is unavailable. The prepared clients have no production caller. |
 
 The signed release gates and an approved configured-mode scheduler must precede automatic execution of withdrawal. A disconnected or re-paired sender holds until the original scoped authority is available. An absent remote approval status also remains pending, because the same operation may still have an uncertain owner-approval transport. The configured publication sender, ordinary publication receipt import, and other independently verified public factual producers remain pending. No production disclosure occurred.
+
+
+### Stage 5 candidate — actual dedicated publication transport (unactivated)
+
+Both runtimes prepare an authenticated exact publisher caller. It first reads only its own operation's status, validates the exact stored reviewed binding and current owner grant, then checks current local goal revision and policy and claims the key once in the local SQLite journal. The request contains the public reviewed source binding, exact approval revision and sender, never local goal text or IDs. Grid continues to authorize current membership, factual source, expiry, owner consent and daily quota. A successful matching immutable receipt is saved locally. An uncertain send may only reconcile the exact historical receipt through status, including after the goal has closed. A lost response with no authoritative receipt remains pending, without blind replay. Owner UI displays pending and confirmed receipt states. Reconciliation projects exactly the local draft fields and excludes status and receipt display metadata; the Swift regression check passed twice. The Rust readiness seal has no production constructor, and the Python signed-readiness function returns false; the current signed activation and configured scheduler remain pending.
+
+**Class A/B, P-GOALPUBSEND-01.** Scoped checks:
+
+| Leg | Evidence |
+|---|---|
+| TLA+ | PublicationSend, one operation and Boolean readiness/policy/approval/receipt states, 1339 generated/80 distinct states, depth 9, two clean runs. Removing exact-binding authorization fails Safety. |
+| Lean | PublicationSend, seven theorems, two clean runs. Omitting exact-binding fails mismatched. |
+| Generated actual code | Rust/Python exact approval/receipt inputs 10,000 cases and durable one-use state sequences 1,000 cases per seed 1729/2718. Foreign-sender mutation retained as a regression witness. Both authenticated fixtures exercise inactive/paused, pause after status, one send with lost reply, status receipt reconciliation after goal closure, and no repeat publication. |
+| Integration | Actual configured policy-revision and signed readiness source must still be wired at the scheduler entry. Integrated real MySQL fixture has not run; other public factual projections, encounter summary and Stage 3/4/5 rollout readiness remain pending. |
+
+These prepared clients do not run in production. Private goals and arbitrary model outputs never enter the public transport.
