@@ -8,15 +8,15 @@ theorem scopedFeed (active member scope : Bool) (h : mayAccess active member sco
   exact ⟨h.1.1, h.1.2, h.2⟩
 
 -- P-COMMJOIN-01
-@[simp] def mayJoin (eligible active free exact alreadyJoined usedDay : Bool) : Bool :=
-  eligible && active && free && exact && !alreadyJoined && !usedDay
+@[simp] def mayJoin (eligible active free exact dayMatches alreadyJoined usedDay : Bool) : Bool :=
+  eligible && active && free && exact && dayMatches && !alreadyJoined && !usedDay
 
-theorem freeExactUnused (eligible active free exact joined day : Bool) (h : mayJoin eligible active free exact joined day = true) :
-    eligible = true ∧ active = true ∧ free = true ∧ exact = true ∧ joined = false ∧ day = false := by
+theorem freeExactUnused (eligible active free exact dayMatches joined day : Bool) (h : mayJoin eligible active free exact dayMatches joined day = true) :
+    eligible = true ∧ active = true ∧ free = true ∧ exact = true ∧ dayMatches = true ∧ joined = false ∧ day = false := by
   simp [mayJoin, Bool.and_eq_true] at h
-  exact ⟨h.1.1.1.1.1, h.1.1.1.1.2, h.1.1.1.2, h.1.1.2, h.1.2, h.2⟩
+  exact ⟨h.1.1.1.1.1.1, h.1.1.1.1.1.2, h.1.1.1.1.2, h.1.1.1.2, h.1.1.2, h.1.2, h.2⟩
 
-theorem noSecondJoin (eligible active free exact joined : Bool) : mayJoin eligible active free exact joined true = false := by
+theorem noSecondJoin (eligible active free exact dayMatches joined : Bool) : mayJoin eligible active free exact dayMatches joined true = false := by
   simp [mayJoin]
 
 #print axioms scopedFeed

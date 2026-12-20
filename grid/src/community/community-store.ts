@@ -241,7 +241,7 @@ export class CommunityStore {
     /** Genesis civic days use 2,880 lifetime ticks (30 seconds each).
      * An automatic join has an exact charter and one atomic receipt per day.
      */
-    async joinOpenWithReceipt(p: {gridName:string; communityId:string; memberDid:string; operationKey:string; charterHash:string; lifetimeTick:()=>number}) {
+    async joinOpenWithReceipt(p: {gridName:string; communityId:string; memberDid:string; operationKey:string; charterHash:string; gridDay:number; lifetimeTick:()=>number}) {
         return withCommunityPoolLock(this.pool, async () => {
             const conn=await this.pool.getConnection();
             try {
@@ -271,6 +271,7 @@ export class CommunityStore {
                 const tick=p.lifetimeTick();
                 if(!Number.isSafeInteger(tick)||tick<0){await conn.rollback();return null;}
                 const day=Math.floor(tick/2880);
+                if(!Number.isSafeInteger(p.gridDay)||p.gridDay!==day){await conn.rollback();return null;}
                 await conn.query(`INSERT INTO community_open_join_receipts
                     (grid_name,member_civic_did,grid_day,community_id,operation_key,charter_hash,joined_tick)
                     VALUES(?,?,?,?,?,?,?)`,[p.gridName,p.memberDid,day,p.communityId,p.operationKey,p.charterHash,tick]);

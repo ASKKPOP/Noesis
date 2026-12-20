@@ -107,15 +107,16 @@ export function registerCommunityRoutes(app: FastifyInstance, services: GridServ
                 if(typeof body!=='object'||Array.isArray(body)) return reply.code(400).send({error:'invalid_join'});
                 const data=body as Record<string,unknown>;
                 if(Object.keys(data).length) {
-                    if(Object.keys(data).sort().join(',')!=='charter_hash,join_version,operation_key' ||
+                    if(Object.keys(data).sort().join(',')!=='charter_hash,grid_day,join_version,operation_key' ||
                         data.join_version!==1||typeof data.operation_key!=='string'||!UUID_RE.test(data.operation_key)||
-                        typeof data.charter_hash!=='string'||!/^[a-f0-9]{64}$/.test(data.charter_hash)) {
+                        typeof data.charter_hash!=='string'||!/^[a-f0-9]{64}$/.test(data.charter_hash)||
+                        typeof data.grid_day!=='number'||!Number.isSafeInteger(data.grid_day)||data.grid_day<0) {
                         return reply.code(400).send({error:'invalid_join'});
                     }
                     const lifetime=lifetimeTickFn(services);
                     if(!lifetime||grid!=='genesis') return reply.code(503).send({error:'community_clock_unavailable'});
                     const receipt=await store.joinOpenWithReceipt({gridName:grid,communityId,memberDid:joiner,
-                        operationKey:data.operation_key,charterHash:data.charter_hash,lifetimeTick:lifetime});
+                        operationKey:data.operation_key,charterHash:data.charter_hash,gridDay:data.grid_day,lifetimeTick:lifetime});
                     if(!receipt) return reply.code(409).send({error:'join_conflict'});
                     return reply.code(201).send({receipt});
                 }
@@ -156,7 +157,7 @@ export function registerCommunityRoutes(app: FastifyInstance, services: GridServ
         if(!community||community.status!=='active'||JSON.parse(community.charter_json).membership!=='open') return reply.code(404).send({error:'unknown_open_community'});
         const tick=lifetime();
         if(!Number.isSafeInteger(tick)||tick<0) return reply.code(503).send({error:'community_clock_unavailable'});
-        return reply.send({community_id:communityId,civic_did:caller,charter_hash:community.charter_hash,
+        return reply.send({join_version:1,community_id:communityId,civic_did:caller,charter_hash:community.charter_hash,
             already_member:await store.isMember(grid,communityId,caller),lifetime_tick:tick,grid_day:Math.floor(tick/2880),fee_wei:'0'});
     });
 
