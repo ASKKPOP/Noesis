@@ -1,6 +1,7 @@
 /** The only bounded draft producer is a crew-built deck the Polis may lawfully open. */
 import { createHash } from 'node:crypto';
-import { CREW_BUILT_GRID, GENESIS_DECKS_OPEN, GENESIS_CREW_PARCELS, deckParcels } from '../civic/founding-law.js';
+import { CREW_BUILT_GRID, GENESIS_DECKS_OPEN, deckParcels } from '../civic/founding-law.js';
+import { buildGenesisCoreParcels } from '../civic/parcel-store.js';
 import type { GridServices } from '../api/server.js';
 import type { GovBillStore, BillRow, InsertBillInput } from './gov-bill-store.js';
 
@@ -26,12 +27,7 @@ export function missingDeckCandidates(services:GridServices):DeckCandidate[]|nul
     if(services.gridName!==CREW_BUILT_GRID) return [];
     if(!services.parcels) return null;
     const parcels=new Map(services.parcels.registry.list().map(p=>[p.id,p]));
-    for(const [zone,rooms] of Object.entries(GENESIS_CREW_PARCELS)){
-        if(zone==='government_quarter')continue;
-        for(let i=1;i<=rooms.length;i++){
-            if(!parcels.has(`${CREW_BUILT_GRID}:${zone}:${String(i).padStart(4,'0')}`))return null;
-        }
-    }
+    if(!buildGenesisCoreParcels(services.gridName).every(parcel=>parcels.has(parcel.id)))return null;
     const candidates:DeckCandidate[]=[];
     for(let deck=2;deck<=GENESIS_DECKS_OPEN;deck++){
         const missing=deckParcels(services.gridName,deck,parcels).map(p=>p.id).sort();

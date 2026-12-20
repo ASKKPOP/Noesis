@@ -34,10 +34,9 @@ impl Proposal {
                 let parts: Vec<_> = room.split(':').collect();
                 parts.len() == 3
                     && parts[0] == "genesis"
-                    && matches!(
-                        parts[1],
-                        "residential" | "infrastructure" | "business" | "shopping" | "manufacture"
-                    )
+                    && (2..=31).contains(&parts[1].len())
+                    && parts[1].bytes().next().is_some_and(|b| b.is_ascii_lowercase())
+                    && parts[1].bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
                     && parts[2].len() == 4
                     && parts[2].bytes().all(|b| b.is_ascii_digit())
             })

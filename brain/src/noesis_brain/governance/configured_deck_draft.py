@@ -1,6 +1,7 @@
 """D-NH-15 scoped independent draft, exact disclosure approval and immutable receipt."""
 from __future__ import annotations
 
+import re
 from typing import Any
 from uuid import uuid4
 
@@ -30,7 +31,7 @@ def valid(proposal: Any, grid: str) -> bool:
         return False
     for room in rooms:
         parts=room.split(":")
-        if (len(parts)!=3 or parts[0]!="genesis" or parts[1] not in ("residential","infrastructure","business","shopping","manufacture")
+        if (len(parts)!=3 or parts[0]!="genesis" or not re.fullmatch(r"[a-z][a-z0-9_]{1,30}", parts[1])
                 or len(parts[2])!=4 or not parts[2].isascii() or not parts[2].isdigit()):
             return False
     return bool(proposal["candidate_sha256"] == digest(canonical({k:c[k] for k in CANDIDATE.split()})))
