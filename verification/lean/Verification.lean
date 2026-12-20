@@ -364,3 +364,4 @@ import Verification.GoalSharingConsent
 
 import Verification.CommunityScopedReceipt
 import Verification.CommunityParticipation
+import Verification.GoalPublication

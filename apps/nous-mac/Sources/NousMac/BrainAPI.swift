@@ -172,6 +172,11 @@ struct BrainAPI {
         return try JSONDecoder().decode(JSON.self, from: try await request("/local/community-participation", body: body, timeout: 10))
     }
 
+    func publicationDraft(_ command: [String: Any]) async throws -> JSON {
+        let body = try JSONSerialization.data(withJSONObject: command)
+        return try JSONDecoder().decode(JSON.self, from: try await request("/local/publication-drafts", body: body, timeout: 5))
+    }
+
     func telos(for did: String) async throws -> TelosProfile {
         let data = try await request("/local/telos", timeout: 5)
         let profile = try JSONDecoder().decode(TelosProfile.self, from: data)
