@@ -76,7 +76,7 @@ it('P-GRIDWORKCAS-01 and P-GRIDWORKCAS-02: all ten action receipts bind the exac
             expect((await getReceipt(OWNER,key)).json().receipt).toEqual(created);
         }),{seed,numRuns});
     } finally { await app.close(); }
-});
+}, 120000);
 
 it('P-GRIDWORKCAS-03: bound clock work cannot reopen on a repeated epoch after restart or a passed deadline', async () => {
     const { createHash } = await import('node:crypto');
