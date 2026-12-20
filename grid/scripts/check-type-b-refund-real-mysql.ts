@@ -1,4 +1,5 @@
 /** P-GOALBOND-01/02 — verify Type B eligibility and atomic settlement on real InnoDB. */
+import { duringPendingExile } from './check-configured-exile-fixture.js';
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import mysql from 'mysql2/promise';
@@ -33,6 +34,10 @@ async function main(): Promise<void> {
             for (const version of [23, 30, 31, 45, 46, 49, 58, 59, 66, 70, 82, 90, 120, 124]) {
                 for (const statement of MIGRATIONS.find((m) => m.version === version)!.up.split(';').map((s) => s.trim()).filter(Boolean)) await pool.query(statement);
             }
+            // Migration 83's production schema/index; its legacy police backfill
+            // is irrelevant to a fresh isolated bond fixture with no sanctions.
+            const standingDdl=MIGRATIONS.find(m=>m.version===83)!.up.split(';').slice(0,2);
+            for(const statement of standingDdl)await pool.query(statement.trim());
             await pool.query(`INSERT INTO civic_treasury (grid_name, balance_wei) VALUES (?, 2000)`, [grid]);
             await pool.query(`INSERT INTO nous_accounts (grid_name, civic_did, balance_wei, created_at, updated_at) VALUES (?, ?, 100, 0, 0)`, [grid, sponsor]);
             const seed = (id: string, bond: number, existence = `did:noesis:nous:typeb:${id}`) => pool.query(
@@ -131,9 +136,9 @@ async function main(): Promise<void> {
                 assert.deepEqual(await denied,{ok:false,reason:'not_sponsor'});
             }finally{freeze.release();}
             await pool.query('UPDATE civic_did_registry SET frozen=0 WHERE grid_name=? AND civic_did=?',[grid,sponsor]);
-            await pool.query("INSERT INTO portal_sanction_register(existence_did,grid_name,kind,recorded_at) VALUES (?,?,'exile',1)",[sponsorExistence,grid]);
-            assert.deepEqual(await production.refundBond({...args(eligibleId),tick:clockTick,cas}),{ok:false,reason:'not_sponsor'});
-            await pool.query('DELETE FROM portal_sanction_register WHERE existence_did=? AND grid_name=?',[sponsorExistence,grid]);
+            await duringPendingExile(pool,grid,sponsorExistence,async()=>{
+                assert.deepEqual(await production.refundBond({...args(eligibleId),tick:clockTick,cas}),{ok:false,reason:'not_sponsor'});
+            });
             assert.equal(await production.ownRefundReceipt(grid,sponsor,eligibleId),null);
             assert.deepEqual(await state(eligibleId),[1000n,1000n,1100n]);
 

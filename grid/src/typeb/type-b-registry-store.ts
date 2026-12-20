@@ -6,6 +6,7 @@
  * emits its OWN registry.type_b_* events (the Foundation/Polis pipeline) and never imports the
  * Phase-37 issuance producer, so D-V3-33 / check-civic-did-issuance-path.mjs stays green.
  */
+import { beginConfiguredStandingTransaction, hasCurrentGridExile } from '../portal-identity/configured-standing.js';
 import { createHash } from 'node:crypto';
 import type { Pool, PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import { CIVIC_DID_RE, GOVERNANCE_DID_RE } from '../util/id-patterns.js';
@@ -55,19 +56,18 @@ export async function bondSponsorNous(db: Pool | PoolConnection, grid: string, d
     const member = members[0];
     if (!member || member.status !== 'active' || ![false,0,'0'].some(value => value===member.frozen) ||
         typeof member.existence_did !== 'string' || !GOVERNANCE_DID_RE.test(member.existence_did)) return false;
-    const [exiles] = await db.query<RowDataPacket[]>(
-        `SELECT kind FROM portal_sanction_register WHERE existence_did = BINARY ? AND grid_name = BINARY ? AND kind = 'exile'${lock}`, [member.existence_did,grid]);
-    return exiles.length === 0;
+    return !await hasCurrentGridExile(db,grid,member.existence_did,locked);
 }
 
 export class TypeBRegistryStore {
     constructor(private readonly pool: Pool, private readonly audit: AuditChain,
         private readonly verifyMinimums?: CivicMinimumsVerifier) {}
 
-    private async withTx<T>(fn: (conn: PoolConnection) => Promise<{ commit: boolean; result: T }>, beforeCommit?: () => T | undefined): Promise<T> {
+    private async withTx<T>(fn: (conn: PoolConnection) => Promise<{ commit: boolean; result: T }>, beforeCommit?: () => T | undefined, configuredStanding = false): Promise<T> {
         const conn = await this.pool.getConnection();
         try {
-            await conn.beginTransaction();
+            if(configuredStanding) await beginConfiguredStandingTransaction(conn);
+            else await conn.beginTransaction();
             const { commit, result } = await fn(conn);
             if (commit) {
                 const refusal = beforeCommit?.();
@@ -293,7 +293,7 @@ export class TypeBRegistryStore {
                 throw err;
             }
             return { commit: true, result: { ok: true, amount: bondAmount, sponsorDid: r.sponsor_did, typeBDid: r.type_b_did } };
-        }, () => fresh() ? undefined : stale);
+        }, () => fresh() ? undefined : stale, !!p.cas);
         if (!res.ok) return res;
         appendRegistrySponsorshipBondRefunded(this.audit, { bond_amount: res.amount, sponsor_did_hash: sha256Hex(res.sponsorDid), tick: p.tick, type_b_did_hash: sha256Hex(res.typeBDid) });
         return { ok: true, amount: res.amount, sponsorDid: res.sponsorDid, ...(p.cas ? { receipt: {bond_receipt_version:1,request_id:p.requestId,sponsor_civic_did:res.sponsorDid,type_b_did:res.typeBDid,amount_wei:String(res.amount),refund_lifetime_tick:p.tick,status:'bond_refunded'} } : {}) };

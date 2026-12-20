@@ -10,6 +10,7 @@
  * Usage (CI: .github/workflows/real-mysql-migrations.yml):
  *   cd grid && npx tsx scripts/check-works-real-mysql.ts
  */
+import { duringPendingExile } from './check-configured-exile-fixture.js';
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { DatabaseConnection } from '../src/db/connection.js';
@@ -152,6 +153,13 @@ async function main(): Promise<void> {
             assert.equal(await store.readReceipt(G,SOPHIA,denied.operationKey),null);
             await pool.execute(`UPDATE civic_did_registry SET ${field}=? WHERE grid_name=? AND civic_did=?`,[restored,G,did]);
         }
+        for (const passport of ['did:noesis:nous:sophia','did:noesis:nous:hermes']) {
+            const denied:WorkCas={...create,operationKey:randomUUID()};
+            await duringPendingExile(pool,G,passport,async()=>{
+                assert.equal((await casService.create(SOPHIA,denied.request,5,denied)).ok,false);
+                assert.equal(await store.readReceipt(G,SOPHIA,denied.operationKey),null);
+            });
+        }
         const creates = await Promise.all([casService.create(SOPHIA,create.request,5,create),casService.create(SOPHIA,create.request,5,create)]);
         assert.equal(creates.filter(r=>r.ok).length,1,'one create and receipt per operation key');
         const created = creates.find(r=>r.ok)!;
@@ -186,6 +194,11 @@ async function main(): Promise<void> {
             assert.equal(await store.readReceipt(G,HERMES,deniedAnswer.operationKey),null);
         }finally{freeze.release();}
         await pool.execute('UPDATE civic_did_registry SET frozen=0 WHERE grid_name=? AND civic_did=?',[G,HERMES]);
+        await duringPendingExile(pool,G,'did:noesis:nous:hermes',async()=>{
+            assert.equal((await casService.write(HERMES,clockId,answerBase.card.version,{},live.tick,deniedAnswer)).ok,false);
+            assert.deepEqual(await store.get(G,clockId),answerBase);
+            assert.equal(await store.readReceipt(G,HERMES,deniedAnswer.operationKey),null);
+        });
         await transition(HERMES,'work_answer',{accept:true,reason:'yes'});
         await transition(SOPHIA,'work_define',{for_what:'Check that the simulated Grid clock is running.',how:'Read the Grid clock endpoint and record its observed tick.',which:['/api/v1/grid/clock'],checks:['Record the observed Grid tick']});
         const plan=await transition(HERMES,'work_plan',{steps:[{do:'Record the observed Grid tick',by_tick:10}]});

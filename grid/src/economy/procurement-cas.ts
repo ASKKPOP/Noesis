@@ -1,3 +1,4 @@
+import { hasCurrentGridExile } from '../portal-identity/configured-standing.js';
 import { createHash } from 'node:crypto';
 import type { Pool, PoolConnection, RowDataPacket } from 'mysql2/promise';
 import { CIVIC_DID_RE, GOVERNANCE_DID_RE } from '../util/id-patterns.js';
@@ -17,7 +18,8 @@ export async function procurementNous(db: Pool | PoolConnection, gridName: strin
     const member = rows[0];
     return !!member && member.status === 'active' &&
         (member.frozen === false || member.frozen === 0 || member.frozen === '0') &&
-        typeof member.existence_did === 'string' && GOVERNANCE_DID_RE.test(member.existence_did);
+        typeof member.existence_did === 'string' && GOVERNANCE_DID_RE.test(member.existence_did) &&
+        !await hasCurrentGridExile(db,gridName,member.existence_did,locked);
 }
 
 export function procurementNotice(row: Record<string, unknown>) {

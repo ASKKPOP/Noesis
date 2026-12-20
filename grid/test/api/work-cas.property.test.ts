@@ -149,13 +149,19 @@ const lockMembers = [
 
 /** Dial the race between the initial service lookup and the authoritative
  * transaction read. The real MySQL script independently checks the SQL locks. */
-function rolePool(actor: LockMember, builder: LockMember, stored?: { json:string; hash:string }) {
+function rolePool(actor: LockMember, builder: LockMember, stored?: { json:string; hash:string }, actorExile=false, builderExile=false) {
     const queries:string[]=[];
     let staged=0, committed=0, rolledBack=false;
     const conn={
         beginTransaction:async()=>{queries.push('begin');},
         query:async(sql:string,params:string[])=>{
             queries.push(sql);
+            if(sql==='SET TRANSACTION ISOLATION LEVEL REPEATABLE READ')return [[],[]];
+            if(sql.includes('portal_sanction_register')) {
+                expect(sql).toContain('FOR UPDATE');
+                const exiled=(actor?.existence_did===params[0]&&actorExile)||(builder?.existence_did===params[0]&&builderExile);
+                return [exiled?[{grid_name:'GENESIS',kind:'exile'}]:[{grid_name:'other',kind:'exile'}],[]];
+            }
             expect(sql).toContain('civic_did_registry');
             expect(sql).toContain('FOR UPDATE');
             expect(params[0]).toBe('genesis');
@@ -174,13 +180,14 @@ function rolePool(actor: LockMember, builder: LockMember, stored?: { json:string
     return {pool:pool as unknown as Pool,queries,counts:()=>({committed,rolledBack})};
 }
 
-it('P-GRIDWORKCAS-04 locked current registry role supersedes stale member reads for insert and replace', async()=>{
-    await fc.assert(fc.asyncProperty(fc.integer({min:0,max:lockMembers.length-1}),fc.integer({min:0,max:lockMembers.length-1}),fc.boolean(),
-        async (actorIndex,builderIndex,replace)=>{
+it('P-CASSTANDING-01 / P-GRIDWORKCAS-04 locked current registry role supersedes stale member reads for insert and replace', async()=>{
+    await fc.assert(fc.asyncProperty(fc.integer({min:0,max:lockMembers.length-1}),fc.integer({min:0,max:lockMembers.length-1}),fc.boolean(),fc.boolean(),fc.boolean(),
+        async (actorIndex,builderIndex,replace,actorExile,builderExile)=>{
             // Positive role fixtures include modern and legacy Nous; all other
             // members are either legally ineligible for CAS or not known.
-            const actor=lockMembers[actorIndex],builder=lockMembers[builderIndex];
-            const allowed=actorIndex<2 && (replace||builderIndex<2);
+            const actor=lockMembers[actorIndex],builderBase=lockMembers[builderIndex];
+            const builder=builderBase&&{...builderBase,existence_did:builderBase.existence_did+'builder'};
+            const allowed=actorIndex<2 && !actorExile && (replace||(builderIndex<2&&!builderExile));
             const expected=(member:LockMember)=>member&&workMemberKind({existenceDid:member.existence_did,status:member.status,frozen:member.frozen});
             expect(expected(actor)==='nous').toBe(actorIndex<2);
             expect(expected(builder)==='nous').toBe(builderIndex<2);
@@ -190,7 +197,7 @@ it('P-GRIDWORKCAS-04 locked current registry role supersedes stale member reads 
             const created=await initial.create(BUILDER,{goal:'A public work',for_whom:'members',builder:OWNER},1);
             if(!created.ok)throw new Error('fixture create failed');
             const base=workRow(created.card);
-            const fixture=rolePool(actor,builder,base);
+            const fixture=rolePool(actor,builder,base,actorExile,builderExile);
             const svc=new WorkService({gridName:'genesis',store:new MysqlWorkStore(fixture.pool),audit:new AuditChain(),newId:randomUUID,memberKind:async()=> 'nous'});
             const key=randomUUID();
             let result;
@@ -203,10 +210,11 @@ it('P-GRIDWORKCAS-04 locked current registry role supersedes stale member reads 
             }
             expect(result.ok).toBe(allowed);
             expect(fixture.counts()).toEqual({committed:allowed?2:0,rolledBack:!allowed});
+            expect(fixture.queries.slice(0,2)).toEqual(['SET TRANSACTION ISOLATION LEVEL REPEATABLE READ','begin']);
             if(allowed){
                 const firstWrite=fixture.queries.findIndex(q=>q.startsWith('INSERT INTO works')||q.startsWith('UPDATE works'));
                 const locks=fixture.queries.filter(q=>q.includes('FOR UPDATE'));
-                expect(locks).toHaveLength(replace?1:2);
+                expect(locks).toHaveLength(replace?2:4);
                 expect(firstWrite).toBeGreaterThan(fixture.queries.lastIndexOf(locks.at(-1)!));
                 expect(result.ok&&result.receipt?.operation_key).toBe(key);
             }else{

@@ -41,10 +41,10 @@ it('P-BONDRECEIPT-01 and P-BONDRECEIPT-02: exact own approved direct refund is a
             const which=s.amount%6;
             const before=db.snapshot(),balance=db.balanceOf(SPONSOR),treasury=db.treasuryOf();
             if(which===5){
-                db.sponsorExiles.add(`${G}::${existence}`);
+                db.sponsorExiles.add(`${G.toUpperCase()}::${existence}`);
                 expect((await request('GET',mine,SPONSOR)).statusCode).toBe(403);
                 db.sponsorExiles.clear();
-                db.lockedSponsorExiles.add(`${G}::${existence}`);
+                db.lockedSponsorExiles.add(`${G.toUpperCase()}::${existence}`);
             }else{
                 const invalid=variants[which];
                 if(invalid)db.sponsorRoles.set(roleKey,invalid);else db.sponsorRoles.delete(roleKey);

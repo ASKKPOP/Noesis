@@ -100,8 +100,9 @@ export function makeTypeBRegistryPool(opts: { yieldBetweenOps?: boolean } = {}):
         const s = norm(sqlRaw);
         if (yieldOps) await Promise.resolve();
 
+        if(s==='SET TRANSACTION ISOLATION LEVEL REPEATABLE READ')return [{affectedRows:0},{}];
         const roleSql='SELECT existence_did, status, frozen FROM civic_did_registry WHERE grid_name = BINARY ? AND civic_did = BINARY ?';
-        const exileSql="SELECT kind FROM portal_sanction_register WHERE existence_did = BINARY ? AND grid_name = BINARY ? AND kind = 'exile'";
+        const exileSql="SELECT grid_name, kind FROM portal_sanction_register WHERE existence_did = ?";
         if(s===roleSql||s===roleSql+' FOR UPDATE'){
             const key=rowKey(String(params[0]),String(params[1]));
             const locked=s.endsWith('FOR UPDATE');
@@ -110,10 +111,11 @@ export function makeTypeBRegistryPool(opts: { yieldBetweenOps?: boolean } = {}):
             return [role?[{...role}]:[],{}];
         }
         if(s===exileSql||s===exileSql+' FOR UPDATE'){
-            const key=rowKey(String(params[1]),String(params[0]));
+            const passport=String(params[0]);
             const locked=s.endsWith('FOR UPDATE');
-            if(locked){if(!heldLocks)throw new Error('exile lock outside transaction');await acquireLock('sponsor-exile:'+key,heldLocks);}
-            return [sponsorExiles.has(key)||(locked&&lockedSponsorExiles.has(key))?[{kind:'exile'}]:[],{}];
+            if(locked){if(!heldLocks)throw new Error('exile lock outside transaction');await acquireLock('sponsor-exile:'+passport,heldLocks);}
+            const keys=new Set([...sponsorExiles,...(locked?lockedSponsorExiles:[])]);
+            return [[...keys].filter(key=>key.endsWith('::'+passport)).map(key=>({grid_name:key.slice(0,-passport.length-2),kind:'exile'})),{}];
         }
 
         const recordRowUndo = (k: string): void => {

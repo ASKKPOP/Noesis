@@ -4,6 +4,7 @@
  * text. `replace` is the version check: the row changes only while it still holds the
  * version the write was based on.
  */
+import { beginConfiguredStandingTransaction, hasCurrentGridExile } from '../portal-identity/configured-standing.js';
 import type { Pool, PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import type { WorkCard } from './work-logic.js';
 import { workMemberKind, workRow, type WorkListOptions, type WorkRow, type WorkStore } from './work-service.js';
@@ -52,7 +53,7 @@ export class MysqlWorkStore implements WorkStore {
         additionalNous: readonly string[] = []): Promise<boolean> {
         const conn = await this.pool.getConnection();
         try {
-            await conn.beginTransaction();
+            await beginConfiguredStandingTransaction(conn);
             // P-GRIDWORKCAS-01: lock the exact acting Nous (and assigned builder on
             // creation) before changing the card. A concurrent freeze/revocation
             // either wins before this check or waits until the atomic write commits.
@@ -63,7 +64,8 @@ export class MysqlWorkStore implements WorkStore {
                     [row.card.grid, did],
                 );
                 const member = rows[0];
-                if (workMemberKind(member && { existenceDid: member.existence_did, status: member.status, frozen: member.frozen }) !== 'nous') {
+                if (workMemberKind(member && { existenceDid: member.existence_did, status: member.status, frozen: member.frozen }) !== 'nous' ||
+                    await hasCurrentGridExile(conn,row.card.grid,member.existence_did,true)) {
                     await conn.rollback();
                     return false;
                 }

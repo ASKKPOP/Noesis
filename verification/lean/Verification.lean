@@ -344,3 +344,5 @@ import Verification.ConfiguredLibraryCuration
 import Verification.MacCurationApproval
 
 import Verification.PolisCosponsor
+
+import Verification.ConfiguredStanding

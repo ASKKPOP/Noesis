@@ -14,15 +14,18 @@ function grant(action:CurationGrant['action']='flag'):CurationGrant{
     return {curation_cas_version:1,operation_key:KEY,term_key:TERM,expected_entry_sha256:entryHash(entry()),action,
         category:action==='categorize'?'synthesis':null,related_entry_id:action==='link'?RELATED:null,expected_related_sha256:action==='link'?entryHash(entry(RELATED)):null};
 }
-function fixture(opts:{legacy?:boolean;frozen?:boolean;wrongTerm?:boolean;duplicate?:boolean;entryChanged?:boolean}={}){
+function fixture(opts:{legacy?:boolean;frozen?:boolean;exiled?:boolean;wrongTerm?:boolean;duplicate?:boolean;entryChanged?:boolean}={}){
     const state={entry:entry(),links:0,receipt:null as string|null,committed:false,rolledback:false};
     const original=structuredClone(state);
     if(opts.entryChanged)state.entry.pinned=true;
     const term={term_key:opts.legacy?null:opts.wrongTerm?RELATED:TERM,term_start_lifetime_tick:10,term_end_lifetime_tick:20,status:'active'};
+    let isolated=false;
     const conn={
-        beginTransaction:vi.fn(async()=>{}),
+        beginTransaction:vi.fn(async()=>{expect(isolated).toBe(true);}),
         query:vi.fn(async(sql:string,args:unknown[])=>{
+            if(sql==='SET TRANSACTION ISOLATION LEVEL REPEATABLE READ'){isolated=true;return [[],{}];}
             if(sql.includes('civic_did_registry'))return [[{existence_did:'did:noesis:nous:curator',status:'active',frozen:opts.frozen?1:0}],{}];
+            if(sql.includes('portal_sanction_register'))return [[{grid_name:opts.exiled?'GENESIS':'foreign',kind:'exile'}],{}];
             if(sql.includes('library_curators'))return [[term],{}];
             if(sql.includes('library_entries')){const e=args[1]===ID?state.entry:entry(RELATED);return [[{...e,pinned:Number(e.pinned)}],{}];}
             if(sql.includes('library_curation_receipts'))return [state.receipt?[{receipt_json:state.receipt}]:[],{}];
@@ -57,7 +60,7 @@ describe('versioned curator transaction (P-CURDUTY-01, P-CURDUTY-02, P-CURDUTY-0
         expect(f.conn.query.mock.calls.some(([sql])=>sql.includes('library_curators')&&sql.includes('FOR UPDATE'))).toBe(true);
         expect(audit.query({eventType:'library.entry_curated'})).toHaveLength(1);
     });
-    for(const opts of [{legacy:true},{frozen:true},{wrongTerm:true},{duplicate:true},{entryChanged:true}])it(`refuses ${Object.keys(opts)[0]} without effect receipt`,async()=>{
+    for(const opts of [{legacy:true},{frozen:true},{exiled:true},{wrongTerm:true},{duplicate:true},{entryChanged:true}])it(`refuses ${Object.keys(opts)[0]} without effect receipt`,async()=>{
         const f=fixture(opts);const audit=new AuditChain();
         await expect(applyCuration(f.pool,audit,'genesis',ME,ID,grant(),()=>15)).rejects.toThrow();
         expect(f.state.committed).toBe(false);expect(f.state.receipt).toBeNull();expect(audit.query({eventType:'library.entry_curated'})).toHaveLength(0);
@@ -75,16 +78,17 @@ describe('versioned curator transaction (P-CURDUTY-01, P-CURDUTY-02, P-CURDUTY-0
     });
 });
 
-it('P-CURDUTY-01/02 generated current-term and exact projection transition',async()=>{
+it('P-CASSTANDING-01 / P-CURDUTY-01/02 generated current-term and exact projection transition',async()=>{
     const seed=Number(process.env.PBT_SEED??1729),numRuns=Number(process.env.PBT_RUNS??1000);
-    await fc.assert(fc.asyncProperty(fc.integer({min:0,max:40}),fc.boolean(),fc.boolean(),fc.constantFrom('pin','flag','categorize','link'),async(now,role,exact,action)=>{
-        const f=fixture({frozen:!role});const g=grant(action as CurationGrant['action']);
+    await fc.assert(fc.asyncProperty(fc.integer({min:0,max:40}),fc.boolean(),fc.boolean(),fc.boolean(),fc.constantFrom('pin','flag','categorize','link'),async(now,role,exact,exiled,action)=>{
+        const f=fixture({frozen:!role,exiled});const g=grant(action as CurationGrant['action']);
         if(!exact)g.expected_entry_sha256='0'.repeat(64);
-        const valid=role&&exact&&now>=10&&now<20;
+        const valid=role&&!exiled&&exact&&now>=10&&now<20;
         let r:CurationReceipt|undefined;
         try{r=await applyCuration(f.pool,new AuditChain(),'genesis',ME,ID,g,()=>now);}catch{ /* invalid typed projection */ }
         expect(!!r).toBe(valid);
         expect(f.state.committed).toBe(valid);
+        if(role) expect(f.conn.query.mock.calls.some(([sql])=>sql.includes('portal_sanction_register')&&sql.includes('FOR UPDATE'))).toBe(true);
         if(valid)expect(r?.result_entry_sha256).toBe(entryHash(f.state.entry));
     }),{seed,numRuns});
 });

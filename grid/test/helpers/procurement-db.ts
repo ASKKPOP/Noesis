@@ -41,6 +41,8 @@ export interface ProcurementDb {
     /** Independent versioned route read and locking SQL role observations. */
     members: Map<string, Row>;
     lockedMembers: Map<string, Row | null>;
+    exiledPassports: Set<string>;
+    lockedExiledPassports: Set<string>;
     seedParcel(id: string): void;
     seedIou(row: { iou_id: string; creditor: string; debtor: string; amount: bigint; created_tick: number }): void;
 }
@@ -59,11 +61,24 @@ export function makeProcurementDb(): ProcurementDb {
     let receipts = new Map<string, Row>();
     const members = new Map<string, Row>();
     const lockedMembers = new Map<string, Row | null>();
+    const exiledPassports = new Set<string>();
+    const lockedExiledPassports = new Set<string>();
     let snap: Map<string, Row>[] | null = null;
     const copy = (m: Map<string, Row>) => new Map([...m].map(([k, v]) => [k, { ...v }]));
 
     function other(sqlRaw: string, p: unknown[]): [unknown, unknown] {
         const q = norm(sqlRaw);
+        if (q === 'SET TRANSACTION ISOLATION LEVEL REPEATABLE READ') {
+            if(snap!==null) throw new Error('standing isolation after transaction start');
+            return done(0);
+        }
+        const exileSql = 'SELECT grid_name, kind FROM portal_sanction_register WHERE existence_did = ?';
+        if (q === exileSql || q === exileSql + ' FOR UPDATE') {
+            const locked=q.endsWith('FOR UPDATE');
+            if(locked && snap===null) throw new Error('procurement exile lock outside transaction');
+            const passport=String(p[0]);
+            return rows(exiledPassports.has(passport)||(locked&&lockedExiledPassports.has(passport)) ? [{grid_name:'GENESIS',kind:'exile'}] : [{grid_name:'other',kind:'exile'}]);
+        }
         const roleSql = 'SELECT existence_did, status, frozen FROM civic_did_registry WHERE grid_name = BINARY ? AND civic_did = BINARY ?';
         if (q === roleSql || q === roleSql + ' FOR UPDATE') {
             const key = JSON.stringify(p);
@@ -326,7 +341,7 @@ export function makeProcurementDb(): ProcurementDb {
     } as unknown as Pool;
 
     const db: ProcurementDb = {
-        pool, accts, notices, bids, contracts, escrow, ious, parcels, receipts, members, lockedMembers,
+        pool, accts, notices, bids, contracts, escrow, ious, parcels, receipts, members, lockedMembers, exiledPassports, lockedExiledPassports,
         seedParcel(id) { parcels.set(id, { parcel_id: id, owner_civic_did: null, structure_type: null, structure_name: null }); },
         seedIou(r) {
             ious.set(r.iou_id, { iou_id: r.iou_id, grid_name: 'genesis', creditor_civic_did: r.creditor, debtor_civic_did: r.debtor, amount_wei: r.amount, reason_ref: 'test', created_tick: r.created_tick, settled_tick: null, paid_tick: null });

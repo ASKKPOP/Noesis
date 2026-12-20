@@ -1,4 +1,5 @@
 /** P-CURDUTY-01/02/03: real MySQL lifetime authority, CAS and immutable receipt. */
+import { duringPendingExile } from './check-configured-exile-fixture.js';
 import assert from 'node:assert/strict';
 import { createHash,randomUUID } from 'node:crypto';
 import { DatabaseConnection } from '../src/db/connection.js';
@@ -35,6 +36,11 @@ async function main(){
         await assert.rejects(()=>applyCuration(pool,audit,grid,me,related.entry_id,flag,()=>++count===1?19:20));
         assert.equal((await curationEntry(pool,grid,related.entry_id))?.status,'published');
         assert.equal(await curationReceipt(pool,grid,me,flag.operation_key),null);
+        await duringPendingExile(pool,grid,'did:noesis:nous:curator',async()=>{
+            await assert.rejects(()=>applyCuration(pool,audit,grid,me,related.entry_id,flag,()=>15),/curation_term_changed/);
+            assert.equal((await curationEntry(pool,grid,related.entry_id))?.status,'published');
+            assert.equal(await curationReceipt(pool,grid,me,flag.operation_key),null);
+        });
         await pool.execute("UPDATE civic_did_registry SET frozen=1 WHERE grid_name=? AND civic_did=?",[grid,me]);
         await assert.rejects(()=>applyCuration(pool,audit,grid,me,related.entry_id,flag,()=>15));
         console.log('[check-library-curation-real-mysql] term, atomic race, link and expiry rollback verified');
