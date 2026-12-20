@@ -51,6 +51,7 @@ CI_JOBS = {
         ),
         *(f"brain-rs (cargo test, part {part} of 4)" for part in range(1, 5)),
         *(f"Stage 0 Rust properties (seed shard {part} of 5)" for part in range(1, 6)),
+        *(f"Stage 0 Grid HTTP properties (seed shard {part} of 5)" for part in range(1, 6)),
         *(
             f"Stage 0 reveal integration (seed shard {part} of 5)"
             for part in range(1, 6)
