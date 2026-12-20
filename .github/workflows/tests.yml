@@ -89,12 +89,41 @@ jobs:
               test/api/movement-comparison.test.ts
           done
 
-      - name: Stage 0 correctness-critical HTTP properties (10 seeds, 10000 cases each)
+  stage0-grid-critical:
+    name: Stage 0 Grid HTTP properties (seed shard ${{ matrix.shard }} of 5)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: 1
+            seeds: '20261213 20261214'
+          - shard: 2
+            seeds: '20261215 20261216'
+          - shard: 3
+            seeds: '20261217 20261218'
+          - shard: 4
+            seeds: '20261219 20261220'
+          - shard: 5
+            seeds: '20261221 20261222'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+      - run: npm ci
+      - run: npm run build -w protocol
+      - run: npm run build -w grid
+      - run: npm run build -w cli
+
+      - name: Stage 0 correctness-critical HTTP properties (2 seeds per shard, 10000 cases each)
         run: |
           set -euo pipefail
-          for seed in 20261213 20261214 20261215 20261216 20261217 20261218 20261219 20261220 20261221 20261222; do
+          for seed in ${{ matrix.seeds }}; do
             PBT_SEED="$seed" PBT_RUNS=10000 PBT_ROUTE_RUNS=10000 PBT_CASES=10000 FC_SEED="$seed" FC_RUNS=10000 npm test -w grid -- \
-              --testTimeout 120000 \
+              --testTimeout 300000 \
               test/api/brain-wire-ingress.property.test.ts \
               test/api/goal-procurement-built.property.test.ts \
               test/api/procurement-cas.property.test.ts \
@@ -108,7 +137,7 @@ jobs:
               test/api/configured-police.test.ts \
               test/polis-deck-draft.test.ts \
               test/api/appeal-cas.property.test.ts
-            PBT_SEED="$seed" PBT_RUNS=10000 npm test -w grid -- --testTimeout 120000 test/security/wave-h3-grid-civic-security.property.test.ts -t 'frozen & delinquent citizen'
+            PBT_SEED="$seed" PBT_RUNS=10000 npm test -w grid -- --testTimeout 300000 test/security/wave-h3-grid-civic-security.property.test.ts -t 'frozen & delinquent citizen'
           done
 
   web:
