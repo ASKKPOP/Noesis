@@ -55,7 +55,15 @@ proptest! {
         for step in steps {
             match step {
                 0|1=>{let actual=reserve(&conn,DID,&original,Some("100")).unwrap();prop_assert_eq!(actual,state==0);if actual{state=1;}},
-                2|3=>{let mut r=take_receipt();if step==2{r["receipt"]["wage_wei"]=json!("101");}if let Some(exact)=exact_receipt(&a,KEY,CIVIC,&r){let actual=finish(&conn,DID,CIVIC,&original,&exact,10).unwrap();prop_assert_eq!(actual,state==1);if actual{state=2;model_finished=true;}}},
+                2|3=>{
+                    let mut r=take_receipt();
+                    if step==2 { r["receipt"]["wage_wei"]=json!("101"); }
+                    if let Some(exact)=exact_receipt(&a,KEY,CIVIC,&r) {
+                        let actual=finish(&conn,DID,CIVIC,&original,&exact,10).unwrap();
+                        prop_assert_eq!(actual,state==1);
+                        if actual { state=2; model_finished=true; }
+                    }
+                },
                 4=>{let current=load(&conn,DID,CIVIC).unwrap();if state==1{prop_assert!(current.iter().any(|j|j.key==KEY&&j.pending()));}},
                 5=>{let result:usize=conn.query_row("SELECT COUNT(*) FROM local_procurement_approvals WHERE state='complete'",[],|r|r.get(0)).unwrap();prop_assert_eq!(result,usize::from(model_finished));},
                 _=>{prop_assert!(load(&conn,"another-member",CIVIC).unwrap().is_empty());},
@@ -95,14 +103,30 @@ fn mismatched_civic_receipt_cannot_recover() {
     assert!(exact_receipt(&take(), KEY, CIVIC, &receipt).is_none());
 }
 
-
 #[test]
 fn generic_catalog_cannot_supply_procurement_authority() {
     use noesis_brain::json::Value;
-    for key in ["procurement_cas", "receipt_operation_key", "procurement_cas_version", "operation_key", "expected_notice_sha256", "expected_design_sha256", "expected_returned_count"] {
-        for (method, path) in [("GET", "/api/v1/procurement/contracts/mine"), ("POST", "/api/v1/procurement/contracts/:contractId/built")] {
-            let tool = vec![("method".into(), Value::Str(method.into())), ("path".into(), Value::Str(path.into()))];
-            let args = Value::Object(vec![("contractId".into(), Value::Str("fixture".into())), (key.into(), Value::Str("fixture".into()))]);
+    for key in [
+        "procurement_cas",
+        "receipt_operation_key",
+        "procurement_cas_version",
+        "operation_key",
+        "expected_notice_sha256",
+        "expected_design_sha256",
+        "expected_returned_count",
+    ] {
+        for (method, path) in [
+            ("GET", "/api/v1/procurement/contracts/mine"),
+            ("POST", "/api/v1/procurement/contracts/:contractId/built"),
+        ] {
+            let tool = vec![
+                ("method".into(), Value::Str(method.into())),
+                ("path".into(), Value::Str(path.into())),
+            ];
+            let args = Value::Object(vec![
+                ("contractId".into(), Value::Str("fixture".into())),
+                (key.into(), Value::Str("fixture".into())),
+            ]);
             assert!(crate::grid_tools::relay_request(&tool, &args, 1).is_err());
         }
     }
