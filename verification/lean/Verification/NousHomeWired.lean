@@ -27,12 +27,12 @@ def withHome (hasLayer : Bool) (s : List Part) : List Part :=
 /-- Where a prompt leaves for the model. Conversation and configured public Work send it as built. -/
 inductive Site where
   | chat | chatNoTools | decision | economic | property | social | workThink | loop
-  | conversation | workPublicThink | workPublicLoop | workJoinedLegacy | independentBallot
+  | conversation | workPublicThink | workPublicLoop | workJoinedLegacy | independentBallot | independentLegislative
   deriving DecidableEq
 
 def permitsHome (site : Site) : Bool :=
   match site with
-  | .conversation | .workPublicThink | .workPublicLoop | .independentBallot => false
+  | .conversation | .workPublicThink | .workPublicLoop | .independentBallot | .independentLegislative => false
   | _ => true
 
 def toModel (hasLayer : Bool) (site : Site) (s : List Part) : List Part :=
@@ -111,7 +111,7 @@ theorem skillfile_04_eligible (hasSkills : Bool) (tools : List String) :
 
 def permitsSkill (site : Site) : Bool :=
   match site with
-  | .conversation | .workPublicThink | .workPublicLoop | .workJoinedLegacy | .independentBallot => false
+  | .conversation | .workPublicThink | .workPublicLoop | .workJoinedLegacy | .independentBallot | .independentLegislative => false
   | _ => true
 
 def offerAt (site : Site) (hasSkills : Bool) (tools : List String) : List String :=
@@ -125,6 +125,11 @@ theorem joined_work_no_home_skill (hasSkills : Bool) (tools : List String) :
 theorem independent_ballot_no_home_skill (hasSkills : Bool) :
     offerAt .independentBallot hasSkills [] = [] := by
   simp [offerAt, permitsSkill, offerScoped, offer]
+
+/-- P-NOUSMD-04: the independent legislative prompt omits home and offers no private Skill. -/
+theorem nousmd_04_independent_legislative (hasLayer hasSkills : Bool) (s : List Part) (built : Part.home ∉ s) :
+    Part.home ∉ toModel hasLayer .independentLegislative s ∧ offerAt .independentLegislative hasSkills [] = [] := by
+  simp [toModel, permitsHome, offerAt, permitsSkill, offerScoped, offer, built]
 
 /-- `use_grid`'s memory rule: a call other than the home's `Skill` ran, and the model said something. -/
 def remembers (hasSkills : Bool) (calls : List String) (said : Bool) : Bool :=
@@ -164,6 +169,7 @@ end NousHomeWired
 #print axioms NousHomeWired.nousmd_04_public_work
 #print axioms NousHomeWired.nousmd_04_independent_ballot
 #print axioms NousHomeWired.independent_ballot_no_home_skill
+#print axioms NousHomeWired.nousmd_04_independent_legislative
 #print axioms NousHomeWired.legacy_joined_keeps_home
 #print axioms NousHomeWired.nousmd_03_twice_is_wrong
 #print axioms NousHomeWired.skillfile_04_once

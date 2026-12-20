@@ -11,7 +11,7 @@
    Brain started with is fixed; Init takes every kind. `last` is the request that last left for the model.
 
    P-NOUSMD-03 owner/private and legacy sites compose the nonempty home once, last.
-   P-NOUSMD-04 conversation, configured public Work, and independent ballot inference carry no home layer.
+   P-NOUSMD-04 conversation, configured public Work, and independent ballot and legislative inference carry no home layer.
    P-SKILLFILE-04 a toolset supporting home skills offers Skill once, first, when the home has a skill.
                Joined Work evidence loops (legacy and configured) retain only their public reads.
                GET /local/tools lists what a stream turn offers.
@@ -28,9 +28,9 @@ CONSTANTS Skills,     \* the skills a home with skills holds
 LoopTools == <<"own", "Skill">>
 
 Sites == {"chat", "chat_no_tools", "decision", "economic", "property", "social", "work_think", "conversation",
-          "work_public_think", "independent_ballot"}
+          "work_public_think", "independent_ballot", "independent_legislative"}
 Loops == {"chat_stream", "tool_cycle", "work_act", "work_joined_legacy", "work_public_act", "use_grid"}
-PublicSites == {"conversation", "work_public_think", "work_public_act", "independent_ballot"}
+PublicSites == {"conversation", "work_public_think", "work_public_act", "independent_ballot", "independent_legislative"}
 JoinedWorkLoops == {"work_joined_legacy", "work_public_act"}
 Toolset(st) == IF st \in JoinedWorkLoops THEN <<"public_read">> ELSE LoopTools
 Homes == SUBSET {"md", "skills"}
@@ -140,12 +140,12 @@ TypeOK == /\ home \in Homes
           /\ wrote \in BOOLEAN /\ gridUse \in BOOLEAN
 
 \* P-NOUSMD-03
-HomeOnceLast == last.site \notin {"none", "conversation", "work_public_think", "work_public_act", "independent_ballot"} =>
+HomeOnceLast == last.site \notin {"none", "conversation", "work_public_think", "work_public_act", "independent_ballot", "independent_legislative"} =>
                     IF HasLayer THEN Count(last.sys, "home") = 1 /\ last.sys[Len(last.sys)] = "home"
                                 ELSE Count(last.sys, "home") = 0
 \* P-NOUSMD-04
 NoHomeToStrangers == last.site \in {"conversation", "work_public_think", "work_public_act"} => Count(last.sys, "home") = 0
-NoBallotHomeOrTools == last.site = "independent_ballot" => Count(last.sys, "home") = 0 /\ last.tools = <<>>
+NoBallotHomeOrTools == last.site \in {"independent_ballot", "independent_legislative"} => Count(last.sys, "home") = 0 /\ last.tools = <<>>
 \* P-SKILLFILE-04
 SkillOffered == /\ last.site \in Loops =>
                      IF SkillsEnabled(last.site) THEN Count(last.tools, "Skill") = 1 /\ Head(last.tools) = "Skill"
