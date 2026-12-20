@@ -4,6 +4,7 @@ import type { Pool, PoolConnection, RowDataPacket } from 'mysql2/promise';
 import type { AuditChain } from '../audit/chain.js';
 import { appendPoliceInvestigationOpened } from '../audit/append-police-investigation-opened.js';
 import { appendPoliceSanctionExecuted } from '../audit/append-police-sanction-executed.js';
+import { beginConfiguredStandingTransaction, hasCurrentGridExile } from '../portal-identity/configured-standing.js';
 import { recordSanctionOnRegister } from '../portal-identity/register.js';
 import { isHumanDid } from '../civic/roles.js';
 import { CIVIC_DID_RE, GOVERNANCE_DID_RE } from '../util/id-patterns.js';
@@ -38,7 +39,9 @@ async function officer(db: Db, grid: string, did: string, lock: boolean): Promis
         WHERE o.grid_name=? AND o.officer_civic_did=? AND o.status='active' AND c.status='active' AND c.frozen=0${lock ? ' FOR UPDATE' : ''}`, [grid, did]);
     const law = rows[0]?.law_id;
     const appointed = String(rows[0]?.appointed_at_tick);
-    return GOVERNANCE_DID_RE.test(String(rows[0]?.existence_did)) && typeof law === 'string' && uuid.test(law) && /^(0|[1-9][0-9]*)$/.test(appointed) ? {law,appointed} : null;
+    const passport=String(rows[0]?.existence_did);
+    if(!GOVERNANCE_DID_RE.test(passport)||typeof law!=='string'||!uuid.test(law)||!/^(0|[1-9][0-9]*)$/.test(appointed))return null;
+    return await hasCurrentGridExile(db,grid,passport,lock)?null:{law,appointed};
 }
 async function source(db: Db, grid: string, appointment: Appointment, action: PoliceAction, id: string, lock: boolean): Promise<Source | null> {
     if (!uuid.test(id)) return null;
@@ -116,7 +119,7 @@ export async function executePolice(pool: Pool,audit: AuditChain,grid: string,di
     let receipt: PoliceReceipt;
     let accused: string;
     try {
-        await conn.beginTransaction();
+        await beginConfiguredStandingTransaction(conn);
         const law = await officer(conn,grid,did,true);
         if (!law || law.law !== body.expected_officer_law_id) throw new PoliceCasError('officer_changed');
         const src = await source(conn,grid,law,action,id,true);

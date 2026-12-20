@@ -13,7 +13,9 @@ it('P-DECKDRAFT-01/02/03 uses only lawful missing rooms, immutable current sourc
     const store=new InMemoryGovBillStore('genesis'),audit=new AuditChain(),app=Fastify();
     const parcels=new Map(buildGenesisCoreParcels('genesis').map(p=>[p.id,p]));
     const open: {body_text:string}[]=[];
+    let exileGrid:string|null=null;
     const services={gridName:'genesis',govStore:store,audit,currentTick:()=>10,
+        pool:{query:async()=>[exileGrid?[{grid_name:exileGrid,kind:'exile'}]:[],[]]},
         civicDidStore:{get:async(_g:string,did:string)=>({status:'active',frozen:false,existenceDid:did.endsWith('human')?'did:noesis:human:human':'did:noesis:nous:drafter'})},
         parcels:{registry:{list:()=>[...parcels.values()]}},governance:{store:{getOpenProposals:async()=>open}}} as unknown as GridServices;
     app.addHook('onRequest',async req=>{const did=req.headers['x-test-did'] as string??DID;req.didContext={did,tier:'civic_member',operatorDid:did.endsWith('human')?'did:noesis:human:human':'did:noesis:nous:drafter'}});
@@ -28,6 +30,8 @@ it('P-DECKDRAFT-01/02/03 uses only lawful missing rooms, immutable current sourc
         const body={draft_cas_version:1,operation_key:key,expected_candidate_sha256:chosen.candidate_sha256,title:chosen.candidate.title,body:chosen.candidate.body,category:chosen.candidate.category};
         expect((await post({...body,body:'arbitrary unlawful text'})).statusCode).toBe(409);
         expect((await post(body,'did:civic:noesis:human')).statusCode).toBe(403);
+        exileGrid='GENESIS';expect((await get()).statusCode).toBe(403);expect((await post(body)).statusCode).toBe(403);
+        exileGrid='another-grid';expect((await get()).statusCode).toBe(200);exileGrid=null;
         const results=await Promise.all([post(body),post(body)]);
         expect(results.map(r=>r.statusCode).sort()).toEqual([201,409]);
         expect((await store.listBills())).toHaveLength(1);

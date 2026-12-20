@@ -75,6 +75,8 @@ export function makePoliceDb(): PoliceDb {
             undo?.push(() => m.set(k, before));
         };
 
+        if(q==='SET TRANSACTION ISOLATION LEVEL REPEATABLE READ')return done(0);
+        if(q.startsWith('SELECT grid_name, kind FROM portal_sanction_register WHERE existence_did = ?'))return rows([...register.values()].filter(r=>r.existence_did===p[0]));
         // Versioned Police projections use the same persistent fixture rows and transactional undo.
         if (q.startsWith('SELECT o.law_id,o.appointed_at_tick,c.existence_did FROM police_officers o JOIN civic_did_registry c')) {
             const o=officers.get(`${p[0]}|${p[1]}`); const c=citizens.get(String(p[1]));

@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { DatabaseConnection } from '../src/db/connection.js';
+import { duringPendingExile } from './check-configured-exile-fixture.js';
 import { MySqlGovBillStore } from '../src/gov/gov-bill-store.js';
 const sha=(s:string)=>createHash('sha256').update(s).digest('hex');
 async function main(){
@@ -27,6 +28,9 @@ async function main(){
         await db.execute(`UPDATE civic_did_registry SET frozen=1 WHERE grid_name=? AND civic_did=?`,[grid,did]);
         await assert.rejects(store.exactDraft(input(3,randomUUID()),current,missing),/draft_role_changed/);
         await db.execute(`UPDATE civic_did_registry SET frozen=0 WHERE grid_name=? AND civic_did=?`,[grid,did]);
+        await duringPendingExile(db.getPool(),grid,'did:noesis:nous:author',async()=>{
+            await assert.rejects(store.exactDraft(input(3,randomUUID()),current,missing),/draft_role_changed/);
+        });
         await db.execute(`INSERT INTO governance_proposals(grid_name,proposal_id,proposer_did,title_hash,body_text,deadline_tick,opened_at_tick) VALUES(?,?,?,?,?,10,1)`,[grid,randomUUID(),did,'a'.repeat(32),b.body_text]);
         await assert.rejects(store.exactDraft(input(3,randomUUID()),current,missing),/draft_candidate_changed/);
         assert.equal((await store.listBills()).length,1);

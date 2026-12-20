@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import type { BillRow } from './gov-bill-store.js';
 import type { GridServices } from '../api/server.js';
 import type { DIDContext } from '../api/preHandlers/types.js';
+import { hasCurrentGridExile } from '../portal-identity/configured-standing.js';
 import { CIVIC_DID_RE, GOVERNANCE_DID_RE } from '../util/id-patterns.js';
 
 export const POLIS_KEY = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -15,6 +16,7 @@ export async function polisNous(services: GridServices, ctx: DIDContext | null |
     const record = await services.civicDidStore.get(services.gridName, ctx.did);
     if (!record || record.status !== 'active' || record.frozen || !GOVERNANCE_DID_RE.test(record.existenceDid)
         || (ctx.operatorDid !== undefined && ctx.operatorDid !== null && ctx.operatorDid !== record.existenceDid)) return null;
+    if(services.pool && await hasCurrentGridExile(services.pool,services.gridName,record.existenceDid))return null;
     return ctx.did;
 }
 

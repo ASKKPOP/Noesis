@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash,randomUUID } from 'node:crypto';
 import { DatabaseConnection } from '../src/db/connection.js';
 import { AuditChain } from '../src/audit/chain.js';
+import { duringPendingExile } from './check-configured-exile-fixture.js';
 import { executePolice,policeCandidates,policeReceipt } from '../src/police/configured-police.js';
 
 const sha=(text:string)=>createHash('sha256').update(text).digest('hex');
@@ -35,6 +36,10 @@ async function main(){
         assert.equal(candidates?.length,3);
         assert.equal(await policeCandidates(pool,grid,other),null);
         const sanction=candidates!.find(c=>c.action==='police_execute_sanction')!;
+        const pendingExileCandidate=candidates!.find(c=>c.action==='police_investigate_complaint')!;
+        await duringPendingExile(pool,grid,'did:noesis:nous:officer',async()=>{
+            await assert.rejects(executePolice(pool,audit,grid,officer,pendingExileCandidate.action,pendingExileCandidate.target_id,{police_cas_version:1,operation_key:randomUUID(),expected_officer_law_id:pendingExileCandidate.officer_law_id,expected_source_sha256:pendingExileCandidate.source_sha256},10),/officer_changed/);
+        });
         for(const unresolved of ['fine','freeze']){
             await db.execute('UPDATE police_charges SET recommended_sanction=? WHERE grid_name=? AND charge_id=?',[unresolved,grid,charge]);
             const visible=await policeCandidates(pool,grid,officer);

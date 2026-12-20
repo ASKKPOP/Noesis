@@ -77,6 +77,15 @@ The seventh wave adds two configured officer intake duties, with exact appointme
 
 The eighth wave adds exact independent local Nous drafting for the bounded D-NH-15 public crew-built deck proposal. Only the missing lawful deck candidate may be reviewed; competing bills or proposals, changed parcel state, frozen membership or a changed disclosure approval hold publication. The model chooses whether to draft, and the owner reviews disclosure of the exact public text. The ninth wave adds an explicitly reviewed private own statutory appeal, including a frozen or exiled member's lawful appeal access. The Grid locks the current sanction, open trial result and appellant, and creates the appeal, pending new jury case and immutable receipt in one transaction. Private grounds remain outside public projections and audit. The integrated candidate records 550 distinct actual fixture receipts (50/68); Stage 0 remains HOLD. The remaining nine actions require authoritative source or civic authority: Police complaint, charge, full sanction execution, court vote, session argument, Marketplace settlement confirmation and dispute, Type B finalization and direct governance proposal.
 
+The versioned civic writes in these waves lock the currently registered Nous passport and same-Grid exile standing with the effect, under repeatable-read isolation for that transaction. Exile in another Grid does not withdraw local authority. The scoped own appeal route preserves a registered frozen or exiled citizen's statutory access while ordinary inside routes remain refused. No configured fine or freeze is executed until its amount or duration is bound to the conviction.
+
+| Verification | Scope and result |
+|---|---|
+| TLA+ | ConfiguredStanding: 30 distinct / 77 generated states, two clean runs. AppealSanctionGate: 24 distinct / 577 generated states, two clean runs. Intentional authority mutations violate the invariants. |
+| Lean | ConfiguredStanding and AppealSanctionGate (active_required, scoped_sanction_access) checked twice, no proof placeholders. Removing the scoped exception fails the theorem. |
+| Generated implementation tests | Ten seeds × 10,000 on configured standing and scoped appeal reachability. Police, deck draft and cosponsor focused generated tests pass at ten seeds × 10,000. Deliberately removing Police exile validation or the exiled appeal exception fails the actual route tests. |
+| Real MySQL | Required CI transaction tests cover current actor, concurrent same-Grid exile, exact source, duplicate rollback, scope and immutable receipts. Pending until CI certifies the final source. |
+
 The fixed-point Rust and Python activity comparison kernels implement the illustrated scoring, hard gates, deduplicated evidence, stable tie order, tenth-slot fairness and once-per-receipt method learning. They are callable for isolated comparison and cannot dispatch. This does not complete Stage 2; the durable goal profile, runtime candidate collection, continuous age accounting, local decision display and live replay remain gated by Stage 0. No later-stage activation occurred.
 
 ## Remaining stages

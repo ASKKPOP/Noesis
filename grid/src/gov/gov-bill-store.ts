@@ -333,12 +333,12 @@ export class MySqlGovBillStore implements GovBillStore {
             if(!await current())throw new Error('draft_candidate_changed');
             const conn=await this.pool.getConnection();
             try{
-                await conn.beginTransaction();
+                await beginConfiguredStandingTransaction(conn);
                 const [members]=await conn.query<RowDataPacket[]>(
                     `SELECT existence_did,status,frozen FROM civic_did_registry WHERE grid_name=BINARY ? AND civic_did=BINARY ? FOR UPDATE`,
                     [this.gridName,input.author_civic_did]);
                 const member=members[0];
-                if(!member||member.status!=='active'||Number(member.frozen)!==0||!GOVERNANCE_DID_RE.test(String(member.existence_did)))throw new Error('draft_role_changed');
+                if(!member||member.status!=='active'||Number(member.frozen)!==0||!GOVERNANCE_DID_RE.test(String(member.existence_did))||await hasCurrentGridExile(conn,this.gridName,String(member.existence_did),true))throw new Error('draft_role_changed');
                 const [open]=await conn.query<RowDataPacket[]>(`SELECT body_text FROM governance_proposals WHERE grid_name=? AND status='open' FOR UPDATE`,[this.gridName]);
                 if(open.some(row=>equivalentDeck(String(row.body_text),input.deck)))throw new Error('draft_candidate_changed');
                 const [rows]=await conn.query<RowDataPacket[]>(`SELECT body_text,status FROM gov_bills WHERE grid_name=? AND status NOT IN ('rejected','withdrawn') FOR UPDATE`,[this.gridName]);
