@@ -304,3 +304,17 @@ jobs:
           MYSQL_PASSWORD: root
           MYSQL_DATABASE: noesis_grid
         run: npx tsx scripts/check-library-curation-real-mysql.ts
+
+      - name: Goal sharing, open community join and publication (isolated MySQL databases)
+        working-directory: grid
+        env:
+          MYSQL_HOST: 127.0.0.1
+          MYSQL_PORT: '3306'
+          MYSQL_USER: root
+          MYSQL_PASSWORD: root
+        run: |
+          set -euo pipefail
+          docker exec ${{ job.services.mysql.id }} mysql -uroot -proot -e 'CREATE DATABASE goal_sharing; CREATE DATABASE goal_community; CREATE DATABASE goal_publication;'
+          MYSQL_DATABASE=goal_sharing GOAL_SHARING_MYSQL_TEST=1 ../node_modules/.bin/vitest run test/api/goal-sharing.mysql.test.ts
+          MYSQL_DATABASE=goal_community STAGE4_MYSQL_TEST=1 ../node_modules/.bin/vitest run test/community/stage4-receipts.mysql.test.ts
+          MYSQL_DATABASE=goal_publication GOAL_PUBLICATION_MYSQL_TEST=1 ../node_modules/.bin/vitest run test/api/goal-publication.mysql.test.ts
