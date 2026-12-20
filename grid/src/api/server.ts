@@ -747,7 +747,7 @@ export function buildServerWithHub(
         // visitor_pass_or_civic_did (Plan 05/06 layer the sub-tier checks; this plan enforces
         // civic_did_required minimum)
         // Phase 41 T-41-04: pass presenceService so frozen Civic-DIDs get 409.
-        const isAppealRoute = req.method === 'POST' && routePath === '/api/v1/gov/appeal';
+        const isAppealRoute = (req.method === 'POST' || req.method === 'GET') && routePath === '/api/v1/gov/appeal';
         const requireDidServices: RequireDidServices = {
             didStore: services.didStore,
             brainTokenStore: services.brainTokenStore,
@@ -794,13 +794,13 @@ export function buildServerWithHub(
             mode: immigration.mode,
             citizenState: (ctx) => citizenStateOf(ctx, gateCitizenDeps),
         });
-        const allowFrozenAppeal =
-            req.method === 'POST'
+        const allowSanctionAppeal =
+            (req.method === 'POST' || req.method === 'GET')
             && routePath === '/api/v1/gov/appeal'
             && req.didContext?.tier === 'civic_member'
             && !outcome.verdict.allow
-            && outcome.verdict.error === 'civic_did_frozen';
-        if (outcome.enforced && !outcome.verdict.allow && !allowFrozenAppeal) {
+            && (outcome.verdict.error === 'civic_did_frozen' || outcome.verdict.error === 'immigration_refused');
+        if (outcome.enforced && !outcome.verdict.allow && !allowSanctionAppeal) {
             return reply.code(outcome.verdict.status).send({ error: outcome.verdict.error, border: BORDER_PATH });
         }
     });

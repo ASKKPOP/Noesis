@@ -353,7 +353,11 @@ async fn handle(State(app): State<Arc<App>>, request: Request) -> Response {
     let path = unquote(request.uri().path(), false);
     let method = request.method().clone();
     let secret_ok = secret_matches(request.headers().get("X-Brain-Secret"), &app.secret);
-    if matches!(path.as_str(), "/local/autonomy" | "/local/autonomy/order" | "/local/autonomy/research" | "/local/autonomy/research-topic" | "/local/autonomy/procurement") {
+    if path == "/local/autonomy/work" {
+        if !secret_ok { return unauthorized(); }
+        return work_autonomy(&app.brain,method,request).await;
+    }
+    if matches!(path.as_str(), "/local/autonomy" | "/local/autonomy/order" | "/local/autonomy/research" | "/local/autonomy/research-topic" | "/local/autonomy/procurement" | "/local/autonomy/curation" | "/local/autonomy/deck-draft" | "/local/autonomy/appeal") {
         if !secret_ok {
             return unauthorized();
         }
@@ -540,14 +544,57 @@ async fn handle(State(app): State<Arc<App>>, request: Request) -> Response {
     }
 }
 
+async fn work_autonomy(brain:&Brain,method:Method,request:Request)->Response {
+    let value=if method==Method::GET {
+        let query:Vec<(String,String)>=url::form_urlencoded::parse(request.uri().query().unwrap_or("").as_bytes()).into_owned().collect();
+        if query.is_empty(){brain.work_autonomy()}else{let Some(v)=brain.work_projection(&query).await else{return text(StatusCode::SERVICE_UNAVAILABLE,"Work review unavailable".into());};v}
+    } else if method==Method::POST {
+        let body=match read_body_up_to(request,64*1024).await{Ok(b)=>b,Err(r)=>return r};
+        let Ok(grant)=serde_json::from_slice::<crate::configured_work::Grant>(&body)else{return text(StatusCode::BAD_REQUEST,"Invalid Work authorization".into());};
+        if !brain.authorize_work(grant){return text(StatusCode::CONFLICT,"Work authorization unavailable".into());}
+        brain.work_autonomy()
+    }else{return method_not_allowed("GET,POST");};
+    let mut response=Response::new(Body::from(value.to_string()));
+    response.headers_mut().insert(header::CONTENT_TYPE,HeaderValue::from_static("application/json; charset=utf-8"));
+    response.headers_mut().insert(header::CACHE_CONTROL,HeaderValue::from_static("no-store"));response
+}
+
 async fn autonomy(brain: &Brain, path: &str, method: Method, request: Request) -> Response {
+    if path.ends_with("/deck-draft") {
+        if method == Method::POST {
+            let body=match read_body_up_to(request,4096).await {Ok(body)=>body,Err(response)=>return response};
+            let Ok(approval)=serde_json::from_slice::<crate::configured_polis::draft::Disclosure>(&body)else{return text(StatusCode::BAD_REQUEST,"Invalid disclosure approval".into())};
+            if !brain.approve_deck_draft(approval){return text(StatusCode::CONFLICT,"Disclosure approval unavailable".into())}
+        } else if method != Method::GET {return method_not_allowed("GET,POST")}
+        let Some(snapshot)=brain.deck_draft_review()else{return text(StatusCode::CONFLICT,"Disclosure review unavailable".into())};
+        let mut response=Response::new(Body::from(snapshot.to_string()));
+        response.headers_mut().insert(header::CONTENT_TYPE,HeaderValue::from_static("application/json; charset=utf-8"));
+        response.headers_mut().insert(header::CACHE_CONTROL,HeaderValue::from_static("no-store"));
+        return response
+    }
     let order = path.ends_with("/order");
     let research = path.ends_with("/research");
     let topic = path.ends_with("/research-topic");
     let procurement = path.ends_with("/procurement");
-    if procurement && method == Method::GET {
+    if path.ends_with("/appeal") {
+        let value = if method == Method::GET {
+            let query:Vec<(String,String)>=url::form_urlencoded::parse(request.uri().query().unwrap_or("").as_bytes()).into_owned().collect();
+            brain.appeal_review(&query).await
+        } else if method == Method::POST {
+            let body=match read_body_up_to(request,24000).await{Ok(body)=>body,Err(response)=>return response};
+            let Ok(grant)=serde_json::from_slice::<crate::configured_appeal::Approval>(&body)else{return text(StatusCode::BAD_REQUEST,"Invalid appeal approval".into())};
+            brain.approve_appeal(grant).await
+        } else {return method_not_allowed("GET,POST");};
+        let Some(value)=value else{return text(StatusCode::CONFLICT,"Appeal review or approval unavailable".into());};
+        let mut response=Response::new(Body::from(value.to_string()));
+        response.headers_mut().insert(header::CONTENT_TYPE,HeaderValue::from_static("application/json; charset=utf-8"));
+        response.headers_mut().insert(header::CACHE_CONTROL,HeaderValue::from_static("no-store"));return response;
+    }
+    let curation = path.ends_with("/curation");
+    if (procurement || curation) && method == Method::GET {
         let query: Vec<(String,String)> = url::form_urlencoded::parse(request.uri().query().unwrap_or("").as_bytes()).into_owned().collect();
-        let Some(snapshot) = brain.procurement_review(&query).await else {
+        let result = if curation {brain.curation_review(&query).await} else {brain.procurement_review(&query).await};
+        let Some(snapshot) = result else {
             return text(StatusCode::CONFLICT,"Procurement review unavailable".into());
         };
         let mut response = Response::new(Body::from(snapshot.to_string()));
@@ -562,6 +609,11 @@ async fn autonomy(brain: &Brain, path: &str, method: Method, request: Request) -
         };
         let applied = if order {
             return text(StatusCode::GONE, "Order-only mode has been retired".into());
+        } else if curation {
+            match serde_json::from_slice::<crate::configured_curation::Grant>(&body) {
+                Ok(cmd)=>brain.approve_curation(cmd),
+                _=>return text(StatusCode::BAD_REQUEST,"Invalid curation approval".into()),
+            }
         } else if procurement {
             match serde_json::from_slice::<crate::configured_procurement::Approval>(&body) {
                 Ok(cmd) => brain.approve_procurement(cmd),
@@ -593,8 +645,8 @@ async fn autonomy(brain: &Brain, path: &str, method: Method, request: Request) -
         if !applied {
             return text(StatusCode::CONFLICT, "The autonomy state changed or does not permit that command".into());
         }
-    } else if order || research || topic || procurement || (method != Method::GET && method != Method::HEAD) {
-        return method_not_allowed(if procurement { "GET,POST" } else if order || research || topic { "POST" } else { "GET,HEAD,POST" });
+    } else if order || research || topic || procurement || curation || (method != Method::GET && method != Method::HEAD) {
+        return method_not_allowed(if procurement || curation { "GET,POST" } else if order || research || topic { "POST" } else { "GET,HEAD,POST" });
     }
 
     let (goal, task) = brain.autonomy_goal_task();

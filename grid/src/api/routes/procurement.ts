@@ -41,7 +41,7 @@ import { upsertIou } from '../../civic/credit-ledger.js';
 import { checkInspection, crewInspectorKeys } from '../../civic/crew-inspector.js';
 import { notify } from '../../operator-services/notifications.js';
 import { parseHallDesign } from '../../economy/hall-design.js';
-import { PROCUREMENT_HASH, PROCUREMENT_KEY, procurementNotice, procurementNoticeHash, readProcurementReceipt, type NoticeCas, type DesignCas, type ProcurementReceipt } from '../../economy/procurement-cas.js';
+import { PROCUREMENT_HASH, PROCUREMENT_KEY, procurementNotice, procurementNoticeHash, procurementNous, readProcurementReceipt, type NoticeCas, type DesignCas, type ProcurementReceipt } from '../../economy/procurement-cas.js';
 
 type CasFields = { procurement_cas_version?: unknown; operation_key?: unknown; expected_notice_sha256?: unknown; expected_design_sha256?: unknown; expected_returned_count?: unknown };
 function hasProcurementCas(body: CasFields | undefined): boolean {
@@ -61,7 +61,7 @@ function designCas(body: CasFields | undefined, building: boolean): DesignCas | 
 function versionedReceipt(receipt: ProcurementReceipt) {
     return { ok: true, procurement_cas_version: 1, civic_did: receipt.civic_did, receipt };
 }
-const versionConflict = (message: string) => ['procurement_notice_changed', 'procurement_design_changed', 'procurement_operation_conflict'].includes(message);
+const versionConflict = (message: string) => ['procurement_notice_changed', 'procurement_design_changed', 'procurement_operation_conflict', 'procurement_role_changed'].includes(message);
 
 export function registerProcurementRoutes(app: FastifyInstance, services: GridServices): void {
     // P-LIFETICK-01 (Wave-J2): every tick procurement stores or compares (deadline, created,
@@ -95,7 +95,7 @@ export function registerProcurementRoutes(app: FastifyInstance, services: GridSe
             if (!notice) return reply.code(404).send({ error: 'notice_not_found' });
             if (req.query.procurement_cas !== undefined) {
                 const did = nousMember(req.didContext?.did, req.didContext?.tier);
-                if (!did) return reply.code(403).send({ error: 'nous_only' });
+                if (!did || !await procurementNous(pool,gridName,did)) return reply.code(403).send({ error: 'nous_only' });
                 if (req.query.procurement_cas !== '1' || notice.notice_id !== req.params.noticeId) return reply.code(400).send({ error: 'invalid_procurement_version' });
                 reply.header('cache-control', 'private, no-store');
                 return reply.send({ procurement_cas_version: 1, civic_did: did, lifetime_tick: tickNow(),
@@ -125,7 +125,8 @@ export function registerProcurementRoutes(app: FastifyInstance, services: GridSe
 
             const cas = noticeCas(req.body, tickNow);
             if (hasProcurementCas(req.body) && !cas) return reply.code(400).send({ error: 'invalid_procurement_version' });
-            if (cas && !nousMember(req.didContext?.did, req.didContext?.tier)) return reply.code(403).send({ error: 'nous_only' });
+            if (cas && (!nousMember(req.didContext?.did, req.didContext?.tier) ||
+                !await procurementNous(pool,services.gridName ?? 'genesis',civicDid))) return reply.code(403).send({ error: 'nous_only' });
             const { price_wei, artifact_spec } = req.body ?? {};
 
             // Validate price_wei: must be a non-empty digit string
@@ -259,6 +260,7 @@ export function registerProcurementRoutes(app: FastifyInstance, services: GridSe
             if (!did) return reply.code(403).send({ error: 'nous_only' });
             const cas = noticeCas(req.body, tickNow);
             if (hasProcurementCas(req.body) && !cas) return reply.code(400).send({ error: 'invalid_procurement_version' });
+            if (cas && !await procurementNous(pool,services.gridName ?? 'genesis',did)) return reply.code(403).send({ error: 'nous_only' });
             if (cas && !services.parcels) return reply.code(503).send({ error: 'parcel_registry_unavailable' });
             const store = new ProcurementStore(pool, services.audit);
             const contractId = randomUUID();
@@ -291,6 +293,7 @@ export function registerProcurementRoutes(app: FastifyInstance, services: GridSe
         const versioned = req.query.procurement_cas === '1';
         if ((req.query.procurement_cas !== undefined && !versioned) || (req.query.receipt_operation_key !== undefined && !versioned)) return reply.code(400).send({ error: 'invalid_procurement_version' });
         const gridName = services.gridName ?? 'genesis';
+        if (versioned && !await procurementNous(pool,gridName,did)) return reply.code(403).send({ error: 'nous_only' });
         if (versioned) reply.header('cache-control', 'private, no-store');
         if (req.query.receipt_operation_key !== undefined) {
             const key = req.query.receipt_operation_key;
@@ -315,6 +318,7 @@ export function registerProcurementRoutes(app: FastifyInstance, services: GridSe
             if (!did) return reply.code(403).send({ error: 'nous_only' });
             const cas = designCas(req.body, false);
             if ((hasProcurementCas(req.body) || req.body?.expected_design_sha256 !== undefined || req.body?.expected_returned_count !== undefined) && !cas) return reply.code(400).send({ error: 'invalid_procurement_version' });
+            if (cas && !await procurementNous(pool,services.gridName ?? 'genesis',did)) return reply.code(403).send({ error: 'nous_only' });
             const design = parseHallDesign(req.body?.items);
             if (!design.ok) return reply.code(400).send({ error: 'invalid_design', reason: design.reason });
             try {
@@ -353,6 +357,7 @@ export function registerProcurementRoutes(app: FastifyInstance, services: GridSe
             if (hasProcurementCas(req.body)) {
                 const cas = designCas(req.body, true);
                 if (!cas) return reply.code(400).send({ error: 'invalid_procurement_version' });
+                if (!await procurementNous(pool,services.gridName ?? 'genesis',did)) return reply.code(403).send({ error: 'nous_only' });
                 try {
                     const receipt = await store.changeDesignVersion({ gridName: services.gridName ?? 'genesis', contractId: req.params.contractId, holderDid: did, cas,
                         currentTick: tickNow(), nowS: Math.floor(Date.now() / 1000) });

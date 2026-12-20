@@ -404,3 +404,15 @@ fn generic_catalog_reads_cannot_opt_in_to_the_independent_ballot_view() {
         assert!(crate::grid_tools::relay_request(&tool, &input, 0).is_err());
     }
 }
+
+
+#[test]
+fn generic_catalog_work_authority_is_reserved() {
+    for key in ["work_cas", "receipt_operation_key", "work_cas_version", "operation_key", "expected_work_sha256"] {
+        for (method, path) in [("GET", "/api/v1/works"), ("POST", "/api/v1/works/:workId/build")] {
+            let tool = vec![("method".into(), Value::Str(method.into())), ("path".into(), Value::Str(path.into()))];
+            let args = Value::Object(vec![("workId".into(), Value::Str("fixture".into())), (key.into(), Value::Str("fixture".into()))]);
+            assert!(crate::grid_tools::relay_request(&tool, &args, 1).is_err());
+        }
+    }
+}

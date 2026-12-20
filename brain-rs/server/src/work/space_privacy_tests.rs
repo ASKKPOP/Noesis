@@ -200,7 +200,7 @@ impl Fixture {
         self.brain.lock_mind().work_waits.forget();
         self.brain.remember(&format!("Genesis friends exchanged the published Library reference {}", trial.marker), 24);
         *self.world.lock().unwrap() = World { trial: Some(trial), observed: Observed::default() };
-        self.brain.configured_joined_work(25, &self.link, self.brain.autonomy.started().unwrap()).await;
+        self.brain.configured_joined_work_preflight(25, &self.link, self.brain.autonomy.started().unwrap()).await;
         let mut result = std::mem::take(&mut self.world.lock().unwrap().observed);
         result.local_report = self.brain.with_memory(|db| {
             db.query_row("SELECT content FROM wiki_pages WHERE source='genesis-evidence'", [], |r| r.get(0)).unwrap()

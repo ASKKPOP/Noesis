@@ -263,7 +263,10 @@ fn approved_task(c: &J, me: &str) -> Option<Task> {
 
 const PACKET: &str = "/api/v1/library/entries/genesis-battery-sources-2026-12-13";
 
-async fn library_packet(link: &GridLink) -> Option<(String, String)> {
+async fn library_packet(brain: &Brain, link: &GridLink) -> Option<(String, String)> {
+    if !brain.work_read_allowed("library_entry", Value::Object(vec![("entryId".into(), Value::Str("genesis-battery-sources-2026-12-13".into()))])).await {
+        return None;
+    }
     let (200, raw) = link.get_explorer_text(PACKET).await? else {
         return None;
     };
@@ -326,11 +329,13 @@ fn public_space_open(parcel: &Object) -> bool {
 }
 
 async fn space_report(brain: &Brain, link: &GridLink, step: i64) -> Option<SpaceReport> {
+    if !brain.work_read_allowed("civic_parcels",Value::Object(vec![])).await {return None;}
     let rows = link.fetch_list("/api/v1/civic/parcels", "parcels").await;
     let parcel = own_parcel(&rows, link.tokens.civic_did())?;
     let Value::Str(id) = get(&parcel, "id")? else {
         return None;
     };
+    if !brain.work_read_allowed("civic_parcel_interior",Value::Object(vec![("id".into(),Value::Str(id.clone()))])).await {return None;}
     let tree = link.fetch_interior(id).await?;
     let rooms = interior_summary(Some(&tree));
     if !rooms
@@ -349,7 +354,7 @@ async fn space_report(brain: &Brain, link: &GridLink, step: i64) -> Option<Space
     );
     let mut library_reference = None;
     if step >= 3 {
-        let (packet, reference) = library_packet(link).await?;
+        let (packet, reference) = library_packet(brain, link).await?;
         content.push_str(&format!(
             "\n\nWorkspace reading list\n{reference}\n{}\n\nRecent research sources\n{}",
             packet,
@@ -393,11 +398,12 @@ struct PublicSpaceEvidence {
 }
 
 impl PublicSpaceEvidence {
-    async fn read(link: &GridLink, report: &SpaceReport) -> Option<Self> {
+    async fn read(brain: &Brain, link: &GridLink, report: &SpaceReport) -> Option<Self> {
         let id = &report.parcel_id;
         if !report.open || !crate::property::is_parcel_id(id) { return None; }
         // Verify the parcel ID is itself public before referencing its interior publicly.
         let parcel_path = format!("/api/v1/civic/parcels/{id}");
+        if !brain.work_read_allowed("civic_parcel",Value::Object(vec![("id".into(),Value::Str(id.clone()))])).await {return None;}
         let raw = public_space_read(link, &parcel_path).await?;
         let Value::Object(parcel) = json::parse(&raw)? else { return None };
         let owner = noesis_brain::property::civic_did_hash(link.tokens.civic_did());
@@ -406,6 +412,7 @@ impl PublicSpaceEvidence {
             || !public_space_open(&parcel)
         { return None; }
         let path = format!("{parcel_path}/interior");
+        if !brain.work_read_allowed("civic_parcel_interior",Value::Object(vec![("id".into(),Value::Str(id.clone()))])).await {return None;}
         let raw = public_space_read(link, &path).await?;
         let Value::Object(interior) = json::parse(&raw)? else { return None };
         if get(&interior, "parcel_id") != Some(&Value::Str(id.clone()))
@@ -426,7 +433,8 @@ impl PublicSpaceEvidence {
 }
 
 async fn battery_report(brain: &Brain, link: &GridLink, step: i64) -> Option<(String, String)> {
-    let (packet, reference) = library_packet(link).await?;
+    let (packet, reference) = library_packet(brain, link).await?;
+    if format!("{:x}",Sha256::digest(packet.as_bytes()))!="7b26f7f22a573bdfa873548eed9223634fbb588226dbdf1bc0837203facf34dd" {return None;}
     // Require the actual four sections before building the comparison.
     let sections: Vec<_> = packet
         .split("\n\n")
@@ -479,8 +487,17 @@ async fn battery_report(brain: &Brain, link: &GridLink, step: i64) -> Option<(St
     Some((content,format!("{} Saved the source comparison with units, conditions, scale, limitations and DOI references.\n{reference}",analysis[n-1])))
 }
 
+/// Versioned configured dispatcher uses only the previously established fixed public
+/// Battery/Space paths. Any semantic repair requiring model judgement remains local.
+pub(crate) async fn configured_projection(brain:&Brain,link:&GridLink,card:&Value,step:Step,revision:u64)->Option<Object>{
+    let c:J=serde_json::from_str(&json::dumps_python(card)).ok()?;
+    approved_task(&c,link.tokens.civic_did())?;
+    if step==Step::Test && !c["results"].as_array()?.iter().any(J::is_null){return None;}
+    execute(brain,link,card,step,revision).await.flatten()
+}
+
 /// For recognized approved plans, a failed execution must not fall back to a model's claimed action.
-pub(super) async fn execute(
+pub(crate) async fn execute(
     brain: &Brain,
     link: &GridLink,
     card: &Value,
@@ -719,7 +736,7 @@ async fn execute_task(
         // The exchange step and the overall Test depend on information in private memory.
         // Keep the inspection locally; neither can advance until there is public evidence.
         if step != Step::Build || !(1..=3).contains(&number) { return None; }
-        let evidence = PublicSpaceEvidence::read(link, &report).await?;
+        let evidence = PublicSpaceEvidence::read(brain, link, &report).await?;
         return if current() { evidence.build_body(number) } else { None };
     }
     let (content, mut note) = battery_report(brain, link, report_step).await?;
@@ -1041,7 +1058,7 @@ mod execution_integration {
         if !matches!(case, PrivacyCase::Safe) {
             brain.remember(&private, 19);
         }
-        let attempted = brain.configured_joined_work(25, &fixture.link, brain.autonomy.started().unwrap()).await;
+        let attempted = brain.configured_joined_work_preflight(25, &fixture.link, brain.autonomy.started().unwrap()).await;
         let mut world = fixture.world.lock().unwrap();
         (std::mem::take(&mut world.requests), std::mem::take(&mut world.posts), std::mem::take(&mut world.reads), attempted)
     }
@@ -1146,7 +1163,7 @@ mod execution_integration {
         assert!(brain.grid.set(link.clone()).is_ok());
         for tick in 1..=9 {
             brain
-                .configured_joined_work(tick, &link, brain.autonomy.started().unwrap())
+                .configured_joined_work_preflight(tick, &link, brain.autonomy.started().unwrap())
                 .await;
         }
         let result = card.lock().unwrap().clone();
@@ -1198,7 +1215,7 @@ mod execution_integration {
             }
             for tick in [20, 21, 30] {
                 brain
-                    .configured_joined_work(tick, &link, brain.autonomy.started().unwrap())
+                    .configured_joined_work_preflight(tick, &link, brain.autonomy.started().unwrap())
                     .await;
             }
             let result = card.lock().unwrap().clone();

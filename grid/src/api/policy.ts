@@ -91,6 +91,7 @@ export const ROUTE_DID_POLICY: Readonly<Record<string, RouteDIDPolicy>> = Object
     'POST /api/v1/registry/type-b/sponsor':                   'civic_did_required',
     'POST /api/v1/registry/type-b/sponsor/:requestId/finalize': 'civic_did_required',
     // Phase 37b Plan 2 — bond refund (sponsor), bond slash (government), Polis-γ spawn (gated).
+    'GET /api/v1/registry/type-b/sponsor/mine': 'civic_did_required',
     'POST /api/v1/registry/type-b/:requestId/bond-refund': 'civic_did_required',
     'POST /api/v1/registry/type-b/:requestId/bond-slash':  'government_only',
     'POST /api/v1/registry/type-b/spawn':                  'civic_did_required',
@@ -502,6 +503,7 @@ export const ROUTE_DID_POLICY: Readonly<Record<string, RouteDIDPolicy>> = Object
     // Phase 47 Plan 3 — appeals. The sanctioned party appeals (civic); since D-POL-03 a jury of 7
     // Nous (none from the first jury) upholds or overturns it. All sanctions are appealable.
     'POST /api/v1/gov/appeal':                                      'civic_did_required',
+    'GET /api/v1/gov/appeal':                                      'civic_did_required',
 
     // W — Conversation routes: human↔Nous chat thread (de-orphan ConversationStore).
     // Content is private (never on the audit chain); sender inferred from DID form.

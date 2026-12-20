@@ -358,7 +358,12 @@ pub struct Brain {
     pub social_inflight: AtomicBool,
     /// `_econ_inflight`.
     pub economic_inflight: AtomicBool,
+    pub(crate) polis_inflight: AtomicBool,
     pub(crate) configured_obligations_inflight: AtomicBool,
+    pub(crate) configured_bond_inflight: AtomicBool,
+    pub(crate) configured_curation_inflight: AtomicBool,
+    pub(crate) configured_police_inflight: AtomicBool,
+    pub(crate) configured_appeal_inflight: AtomicBool,
     /// `_property_inflight`.
     pub property_inflight: AtomicBool,
     /// `_property_cycle_enabled`: off unless `BRAIN_PROPERTY_CYCLE=on` (owning land is safe only on a
@@ -446,7 +451,12 @@ impl Brain {
             work_inflight: AtomicBool::new(false),
             social_inflight: AtomicBool::new(false),
             economic_inflight: AtomicBool::new(false),
+            polis_inflight: AtomicBool::new(false),
             configured_obligations_inflight: AtomicBool::new(false),
+            configured_bond_inflight: AtomicBool::new(false),
+            configured_curation_inflight: AtomicBool::new(false),
+            configured_police_inflight: AtomicBool::new(false),
+            configured_appeal_inflight: AtomicBool::new(false),
             property_inflight: AtomicBool::new(false),
             property_enabled: AtomicBool::new(std::env::var("BRAIN_PROPERTY_CYCLE").is_ok_and(|v| v.trim().to_lowercase() == "on")),
             ballots: Mutex::new(crate::reveal::Ballots::open(settings.data_dir.as_deref())),

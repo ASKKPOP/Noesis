@@ -136,6 +136,34 @@ jobs:
           MYSQL_DATABASE: noesis_grid
         run: npx tsx scripts/check-governance-real-mysql.ts
 
+      - name: Exact own appeal and pending jury receipt on real MySQL
+        working-directory: grid
+        env:
+          MYSQL_HOST: 127.0.0.1
+          MYSQL_PASSWORD: root
+        run: npx tsx scripts/check-appeal-cas-real-mysql.ts
+
+      - name: Exact configured Police intake and scoped receipts on real MySQL
+        working-directory: grid
+        env:
+          MYSQL_HOST: 127.0.0.1
+          MYSQL_PASSWORD: root
+        run: npx tsx scripts/check-configured-police-real-mysql.ts
+
+      - name: Independent exact Polis deck draft on real MySQL
+        working-directory: grid
+        env:
+          MYSQL_HOST: 127.0.0.1
+          MYSQL_PASSWORD: root
+        run: npx tsx scripts/check-polis-draft-real-mysql.ts
+
+      - name: Independent exact Polis cosponsorship on real MySQL
+        working-directory: grid
+        env:
+          MYSQL_HOST: 127.0.0.1
+          MYSQL_PASSWORD: root
+        run: npx tsx scripts/check-polis-cosponsor-real-mysql.ts
+
       - name: Portal sessions on real MySQL 8.0 (hash only, claims exact, kept across restarts, sign-out and expiry end them)
         working-directory: grid
         env:
@@ -259,3 +287,13 @@ jobs:
           MYSQL_USER: root
           MYSQL_PASSWORD: root
         run: npx tsx scripts/check-type-b-refund-real-mysql.ts
+
+      - name: Library configured curation on real MySQL (prospective term, exact CAS, receipt rollback)
+        working-directory: grid
+        env:
+          MYSQL_HOST: 127.0.0.1
+          MYSQL_PORT: '3306'
+          MYSQL_USER: root
+          MYSQL_PASSWORD: root
+          MYSQL_DATABASE: noesis_grid
+        run: npx tsx scripts/check-library-curation-real-mysql.ts

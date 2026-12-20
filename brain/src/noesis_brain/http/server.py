@@ -209,8 +209,105 @@ class BrainHttpServer:
                     raise web.HTTPConflict()
             return web.json_response(_h.procurement_autonomy())
 
+        async def _deck_draft_route(req: web.Request) -> web.Response:
+            verify_brain_secret(req, _s)
+            from noesis_brain.governance.configured_deck_draft import review, approve
+            from noesis_brain.governance.configured_duties import strict_json
+            if req.method == "POST":
+                try:
+                    data = strict_json(await req.read())
+                except (ValueError, UnicodeError):
+                    raise web.HTTPBadRequest() from None
+                if not approve(_h, data):
+                    raise web.HTTPConflict()
+            snapshot = review(_h)
+            if snapshot is None:
+                raise web.HTTPConflict()
+            return web.json_response(snapshot, headers={"Cache-Control": "no-store"})
+
+        self._app.router.add_get("/local/autonomy/deck-draft", _deck_draft_route)
+        self._app.router.add_post("/local/autonomy/deck-draft", _deck_draft_route)
+        async def _appeal_route(req: web.Request) -> web.Response:
+            verify_brain_secret(req, _s)
+            if req.query.get("did", _h.did) != _h.did:
+                raise web.HTTPForbidden()
+            if req.method == "GET":
+                if set(req.query) - {"did", "sanction_id"} or any(
+                    len(req.query.getall(k)) != 1 for k in req.query
+                ):
+                    raise web.HTTPBadRequest()
+                result = await _h.appeal_projection(req.query.get("sanction_id"))
+                if result is None:
+                    raise web.HTTPConflict()
+                return web.json_response(result, headers={"Cache-Control": "no-store"})
+            from noesis_brain.governance.configured_duties import strict_json
+
+            raw = await req.read()
+            if len(raw) > 24000:
+                raise web.HTTPRequestEntityTooLarge(max_size=24000, actual_size=len(raw))
+            try:
+                data = strict_json(raw)
+            except (ValueError, UnicodeError):
+                raise web.HTTPBadRequest() from None
+            if not await _h.authorize_appeal(data):
+                raise web.HTTPConflict()
+            return web.json_response(
+                {"did": _h.did, "revision": data["revision"], "status": "ready"},
+                headers={"Cache-Control": "no-store"},
+            )
+
+        self._app.router.add_get("/local/autonomy/appeal", _appeal_route)
+        self._app.router.add_post("/local/autonomy/appeal", _appeal_route)
+
         self._app.router.add_get("/local/autonomy/procurement", _procurement_route)
         self._app.router.add_post("/local/autonomy/procurement", _procurement_route)
+        async def _work_autonomy_route(req: web.Request) -> web.Response:
+            verify_brain_secret(req, _s)
+            if req.query.get("did", _h.did) != _h.did:
+                raise web.HTTPForbidden()
+            if req.method == "GET" and ("work_id" in req.query or "role" in req.query):
+                if "work_id" in req.query and "role" not in req.query:
+                    result = await _h.work_projection("detail", req.query["work_id"])
+                elif "role" in req.query and "work_id" not in req.query:
+                    result = await _h.work_projection("list", req.query["role"])
+                else:
+                    raise web.HTTPBadRequest()
+                if result is None:
+                    raise web.HTTPServiceUnavailable()
+                return web.json_response(result)
+            if req.method == "POST":
+                from noesis_brain.governance.configured_duties import strict_json
+                try:
+                    data = strict_json(await req.read())
+                except (ValueError, UnicodeError):
+                    raise web.HTTPBadRequest() from None
+                if not _h.authorize_work(data):
+                    raise web.HTTPConflict()
+            return web.json_response(_h.work_autonomy())
+
+        self._app.router.add_get("/local/autonomy/work", _work_autonomy_route)
+        self._app.router.add_post("/local/autonomy/work", _work_autonomy_route)
+        async def _curation_route(req: web.Request) -> web.Response:
+            verify_brain_secret(req, _s)
+            if req.query.get("did", _h.did) != _h.did:
+                raise web.HTTPForbidden()
+            if req.method == "GET" and ("entry_id" in req.query or req.query.get("term") == "1"):
+                result=await _h.curation_projection(req.query.get("entry_id"))
+                if result is None:
+                    raise web.HTTPServiceUnavailable()
+                return web.json_response(result)
+            if req.method=="POST":
+                from noesis_brain.governance.configured_duties import strict_json
+                try:
+                    data=strict_json(await req.read())
+                except (ValueError,UnicodeError):
+                    raise web.HTTPBadRequest() from None
+                if not _h.authorize_curation(data):
+                    raise web.HTTPConflict()
+            return web.json_response(_h.curation_autonomy())
+
+        self._app.router.add_get("/local/autonomy/curation", _curation_route)
+        self._app.router.add_post("/local/autonomy/curation", _curation_route)
         self._app.router.add_get("/local/autonomy", _autonomy_route)
         self._app.router.add_post("/local/autonomy", _autonomy_route)
         self._app.router.add_get("/local/state", _local_state_route)

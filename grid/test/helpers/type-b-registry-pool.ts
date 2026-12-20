@@ -19,11 +19,19 @@ export interface TypeBRow {
     bond_amount: number;
     filed_tick: number;
     eligible_tick: number;
+    issued_lifetime_tick?: number;
+    refund_amount_wei?: string;
+    refund_lifetime_tick?: number;
 }
 
+type SponsorRole = { existence_did:string; status:string; frozen:number };
 export interface TypeBRegistryPool {
     pool: Pool;
     seedRow(row: TypeBRow): void;
+    sponsorRoles: Map<string,SponsorRole>;
+    lockedSponsorRoles: Map<string,SponsorRole | null>;
+    sponsorExiles: Set<string>;
+    lockedSponsorExiles: Set<string>;
     getRow(gridName: string, requestId: string): TypeBRow | undefined;
     seedAccount(civicDid: string, wei: bigint | number, gridName?: string): void;
     seedTreasury(wei: bigint | number, gridName?: string): void;
@@ -43,6 +51,10 @@ const acctKey = (g: string, did: string): string => `${g}::${did}`;
 
 export function makeTypeBRegistryPool(opts: { yieldBetweenOps?: boolean } = {}): TypeBRegistryPool {
     const rows = new Map<string, TypeBRow>();
+    const sponsorRoles=new Map<string,SponsorRole>();
+    const lockedSponsorRoles=new Map<string,SponsorRole|null>();
+    const sponsorExiles=new Set<string>();
+    const lockedSponsorExiles=new Set<string>();
     const accounts = new Map<string, bigint>();
     const treasury = new Map<string, bigint>();
     const yieldOps = opts.yieldBetweenOps ?? true;
@@ -87,6 +99,24 @@ export function makeTypeBRegistryPool(opts: { yieldBetweenOps?: boolean } = {}):
     ): Promise<[unknown, unknown]> {
         const s = norm(sqlRaw);
         if (yieldOps) await Promise.resolve();
+
+        if(s==='SET TRANSACTION ISOLATION LEVEL REPEATABLE READ')return [{affectedRows:0},{}];
+        const roleSql='SELECT existence_did, status, frozen FROM civic_did_registry WHERE grid_name = BINARY ? AND civic_did = BINARY ?';
+        const exileSql="SELECT grid_name, kind FROM portal_sanction_register WHERE existence_did = ?";
+        if(s===roleSql||s===roleSql+' FOR UPDATE'){
+            const key=rowKey(String(params[0]),String(params[1]));
+            const locked=s.endsWith('FOR UPDATE');
+            if(locked){if(!heldLocks)throw new Error('role lock outside transaction');await acquireLock('sponsor-role:'+key,heldLocks);}
+            const role=locked&&lockedSponsorRoles.has(key)?lockedSponsorRoles.get(key):sponsorRoles.get(key);
+            return [role?[{...role}]:[],{}];
+        }
+        if(s===exileSql||s===exileSql+' FOR UPDATE'){
+            const passport=String(params[0]);
+            const locked=s.endsWith('FOR UPDATE');
+            if(locked){if(!heldLocks)throw new Error('exile lock outside transaction');await acquireLock('sponsor-exile:'+passport,heldLocks);}
+            const keys=new Set([...sponsorExiles,...(locked?lockedSponsorExiles:[])]);
+            return [[...keys].filter(key=>key.endsWith('::'+passport)).map(key=>({grid_name:key.slice(0,-passport.length-2),kind:'exile'})),{}];
+        }
 
         const recordRowUndo = (k: string): void => {
             if (!undoLog) return;
@@ -202,6 +232,15 @@ export function makeTypeBRegistryPool(opts: { yieldBetweenOps?: boolean } = {}):
                 return [{ affectedRows: 1 } as ResultSetHeader, {}];
             }
         }
+        if (s.startsWith('SELECT r.request_id,r.type_b_did,r.bond_amount,c.issued_lifetime_tick FROM type_b_registry r')) {
+            const [g,did,cutoff] = params as [string,string,number];
+            return [[...rows.values()].filter(r=>r.grid_name===g&&r.sponsor_did===did&&r.ceremony==='beta'&&r.status==='issued'&&r.bond_amount>0&&r.issued_lifetime_tick!==undefined&&r.issued_lifetime_tick<=cutoff)
+                .map(r=>({...r})),{}];
+        }
+        if(s.startsWith('SELECT request_id,type_b_did,sponsor_did,refund_amount_wei,refund_lifetime_tick FROM type_b_registry')){
+            const [g,id,did]=params as [string,string,string];const r=rows.get(rowKey(g,id));
+            return [r&&r.sponsor_did===did&&r.ceremony==='beta'&&r.bond_amount===0&&r.refund_amount_wei!=null&&r.refund_lifetime_tick!=null?[{...r}]:[],{}];
+        }
         if (/^UPDATE type_b_registry SET status = 'issued'/i.test(s)) {
             const [g, id] = params as [string, string];
             const k = rowKey(g, id);
@@ -216,15 +255,18 @@ export function makeTypeBRegistryPool(opts: { yieldBetweenOps?: boolean } = {}):
             return [{ affectedRows: 1 } as ResultSetHeader, {}];
         }
         if (/^UPDATE type_b_registry SET bond_amount = 0/i.test(s)) {
-            const [g, id] = params as [string, string];
+            const refunded = s.includes('refund_amount_wei = ?');
+            const [g, id] = (refunded ? params.slice(2) : params) as [string, string];
             const k = rowKey(g, id);
             const r = rows.get(k);
             if (!r) return [{ affectedRows: 0 } as ResultSetHeader, {}];
             if (/ceremony = 'beta'/i.test(s) && r.ceremony !== 'beta') return [{ affectedRows: 0 } as ResultSetHeader, {}];
             if (/status = 'issued'/i.test(s) && r.status !== 'issued') return [{ affectedRows: 0 } as ResultSetHeader, {}];
             if (/bond_amount > 0/i.test(s) && r.bond_amount <= 0) return [{ affectedRows: 0 } as ResultSetHeader, {}];
+            if (refunded && (r.refund_amount_wei != null || r.refund_lifetime_tick != null)) return [{ affectedRows: 0 } as ResultSetHeader, {}];
             recordRowUndo(k);
             r.bond_amount = 0;
+            if (refunded) { r.refund_amount_wei = String(params[0]); r.refund_lifetime_tick = Number(params[1]); }
             return [{ affectedRows: 1 } as ResultSetHeader, {}];
         }
 
@@ -314,7 +356,7 @@ export function makeTypeBRegistryPool(opts: { yieldBetweenOps?: boolean } = {}):
     } as unknown as Pool;
 
     return {
-        pool,
+        pool,sponsorRoles,lockedSponsorRoles,sponsorExiles,lockedSponsorExiles,
         seedRow(row: TypeBRow): void { rows.set(rowKey(row.grid_name, row.request_id), { ...row }); },
         getRow(gridName: string, requestId: string): TypeBRow | undefined {
             const r = rows.get(rowKey(gridName, requestId));

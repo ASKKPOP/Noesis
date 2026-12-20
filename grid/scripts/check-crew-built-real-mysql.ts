@@ -18,6 +18,7 @@
  * Usage (CI: .github/workflows/real-mysql-migrations.yml):
  *   cd grid && npx tsx scripts/check-crew-built-real-mysql.ts
  */
+import { duringPendingExile } from './check-configured-exile-fixture.js';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import Fastify from 'fastify';
@@ -26,6 +27,7 @@ import { registerProcurementRoutes } from '../src/api/routes/procurement.js';
 import type { GridServices } from '../src/api/server.js';
 import '../src/api/preHandlers/types.js';
 import { ProcurementStore } from '../src/economy/procurement-store.js';
+import { parseHallDesign } from '../src/economy/hall-design.js';
 import { DatabaseConnection } from '../src/db/connection.js';
 import { ParcelRegistry } from '../src/civic/parcel-registry.js';
 import { ParcelStore, buildGenesisCoreParcels } from '../src/civic/parcel-store.js';
@@ -181,13 +183,37 @@ async function checkProcurementReceipts(pool: Pool): Promise<void> {
         assert.equal(get.statusCode, 200, get.body);
         return { route, id, sha: get.json().notice_sha256 as string };
     };
+    // P-GRIDPROC-03: a transaction that has only an earlier valid bearer/role
+    // observation must lose the race when the registry freeze commits first.
+    const deniedAfterFreeze = async (key:string, invoke:()=>Promise<unknown>) => {
+        const freeze=await pool.getConnection();
+        try {
+            await freeze.beginTransaction();
+            await freeze.execute('UPDATE civic_did_registry SET frozen=1 WHERE grid_name=? AND civic_did=?',[gridName,winner]);
+            const denied=assert.rejects(invoke(),/procurement_role_changed/);
+            await freeze.commit();
+            await denied;
+        } finally { freeze.release(); }
+        await pool.execute('UPDATE civic_did_registry SET frozen=0 WHERE grid_name=? AND civic_did=?',[gridName,winner]);
+        await duringPendingExile(pool,gridName,'did:noesis:nous:winner',async()=>{
+            await assert.rejects(invoke(),/procurement_role_changed/);
+        });
+        assert.equal((await request('GET',`${mine}&receipt_operation_key=${key}`,winner)).statusCode,404);
+    };
     try {
+        for(const [did,role] of [[winner,'winner'],[outsider,'other']]) {
+            await pool.execute(`INSERT INTO civic_did_registry (grid_name,civic_did,existence_did,credential_json,status,issued_at_tick)
+                VALUES (?,?,?,?,'active',1)`,[gridName,did,`did:noesis:nous:${role}`,'{}']);
+        }
         await pool.query('INSERT INTO civic_treasury (grid_name,balance_wei,last_updated_tick) VALUES (?,500,1)', [gridName]);
         const bid = await notice(false);
         const bidKey = randomUUID();
         const bidBody = { procurement_cas_version: 1, operation_key: bidKey, expected_notice_sha256: bid.sha, price_wei: '90', artifact_spec: 'CI artifact' };
         const staleBid = await request('POST', `${bid.route}/bids`, winner, { ...bidBody, expected_notice_sha256: 'a'.repeat(64) });
         assert.equal(staleBid.statusCode, 409, staleBid.body);
+        const deniedBid=randomUUID();
+        await deniedAfterFreeze(deniedBid,()=>store.placeBid({gridName,bidId:randomUUID(),noticeId:bid.id,bidderDid:winner,priceWei:90n,artifactSpec:'CI artifact',currentTick:lifetime,cas:{operationKey:deniedBid,noticeHash:bid.sha,currentTick:()=>lifetime}}));
+        assert.equal(await balance(),'500');
         const bids = await Promise.all([request('POST', `${bid.route}/bids`, winner, bidBody), request('POST', `${bid.route}/bids`, winner, bidBody)]);
         assert.deepEqual(bids.map(r => r.statusCode).sort(), [201, 409]);
         const acceptedBid = bids.find(r => r.statusCode === 201)!.json().receipt;
@@ -201,6 +227,9 @@ async function checkProcurementReceipts(pool: Pool): Promise<void> {
         const duplicateKey = await request('POST', `${take.route}/take`, winner, { ...takeBody, operation_key: bidKey });
         assert.equal(duplicateKey.statusCode, 409, duplicateKey.body);
         assert.equal(await balance(), '500', 'receipt conflict rolls back treasury debit and escrow');
+        const deniedTake=randomUUID();
+        await deniedAfterFreeze(deniedTake,()=>store.takeAtBudget({gridName,noticeId:take.id,takerDid:winner,bidId:randomUUID(),contractId:randomUUID(),escrowId:randomUUID(),currentTick:lifetime,nowS:1,isBuildable:id=>id===parcel,cas:{operationKey:deniedTake,noticeHash:take.sha,currentTick:()=>lifetime}}));
+        assert.equal(await balance(),'500');
         const takes = await Promise.all([request('POST', `${take.route}/take`, winner, takeBody), request('POST', `${take.route}/take`, winner, takeBody)]);
         assert.deepEqual(takes.map(r => r.statusCode).sort(), [201, 409]);
         const acceptedTake = takes.find(r => r.statusCode === 201)!.json().receipt;
@@ -212,6 +241,11 @@ async function checkProcurementReceipts(pool: Pool): Promise<void> {
         const design = { procurement_cas_version: 1, operation_key: designKey, expected_design_sha256: null, expected_returned_count: 0,
             items: [{ kind: 'door', pos: [-19.85, 1.1, 0], size: [0.3, 2.2, 1.2], label: 'CI door' }] };
         assert.equal((await request('POST', `${route}/design`, outsider, design)).statusCode, 409);
+        const deniedDesign=randomUUID();
+        const parsed=parseHallDesign(design.items);
+        assert.equal(parsed.ok,true);
+        if(!parsed.ok)throw new Error(parsed.reason);
+        await deniedAfterFreeze(deniedDesign,()=>store.changeDesignVersion({gridName,contractId:contract,holderDid:winner,currentTick:lifetime,nowS:1,cas:{operationKey:deniedDesign,designHash:null,returnedCount:0},design:{text:parsed.text,hash:parsed.sha256,items:parsed.items.length}}));
         const designs = await Promise.all([request('POST', `${route}/design`, winner, design), request('POST', `${route}/design`, winner, design)]);
         assert.deepEqual(designs.map(r => r.statusCode).sort(), [200, 409]);
         const acceptedDesign = designs.find(r => r.statusCode === 200)!.json().receipt;
@@ -220,6 +254,8 @@ async function checkProcurementReceipts(pool: Pool): Promise<void> {
         const built = { procurement_cas_version: 1, operation_key: builtKey, expected_design_sha256: acceptedDesign.design_sha256, expected_returned_count: 0 };
         assert.equal((await request('POST', `${route}/built`, winner, { ...built, expected_returned_count: 1 })).statusCode, 409);
         assert.equal((await request('POST', `${route}/built`, winner, { ...built, operation_key: designKey })).statusCode, 409);
+        const deniedBuilt=randomUUID();
+        await deniedAfterFreeze(deniedBuilt,()=>store.changeDesignVersion({gridName,contractId:contract,holderDid:winner,currentTick:lifetime,nowS:1,cas:{operationKey:deniedBuilt,designHash:acceptedDesign.design_sha256,returnedCount:0}}));
         const builds = await Promise.all([request('POST', `${route}/built`, winner, built), request('POST', `${route}/built`, winner, built)]);
         assert.deepEqual(builds.map(r => r.statusCode).sort(), [200, 409]);
         const acceptedBuilt = builds.find(r => r.statusCode === 200)!.json().receipt;
@@ -238,7 +274,7 @@ async function checkProcurementReceipts(pool: Pool): Promise<void> {
         console.log(`${TAG} P-GRIDPROC-01/02 real MySQL: exact reads and writes, transaction rollback on reused key, one winner at each concurrent transition, immutable round receipts`);
     } finally {
         await app.close();
-        for (const table of ['procurement_action_receipts','procurement_contracts','procurement_bids','procurement_notices','labor_escrow','civic_treasury']) {
+        for (const table of ['procurement_action_receipts','procurement_contracts','procurement_bids','procurement_notices','labor_escrow','civic_treasury','civic_did_registry']) {
             await pool.query(`DELETE FROM ${table} WHERE grid_name = ?`, [gridName]);
         }
     }

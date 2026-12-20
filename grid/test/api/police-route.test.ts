@@ -262,12 +262,13 @@ describe('POST /api/v1/police/charge/:id/execute-sanction (POL-04, officer only 
     });
     it('201 executing a freeze on a convicted charge — and the accused DID is frozen', async () => {
         const markFrozen = vi.fn(async () => true);
-        const db = seeded();
+        const db = seeded(); db.seedCitizen(BOB);
         const a = dbApp(db, aliceCtx(), { markFrozen });
         const res = await a.inject({ method: 'POST', url: `/api/v1/police/charge/${CHG}/execute-sanction`, payload: { sanction_type: 'freeze', duration_ticks: 1000 } });
         expect(res.statusCode).toBe(201);
         expect(res.json().sanction_type).toBe('freeze');
-        expect(markFrozen).toHaveBeenCalledWith('genesis', BOB, 5);
+        expect(db.citizens.get(BOB)).toMatchObject({frozen:true,last_seen_tick:5});
+        expect(markFrozen).not.toHaveBeenCalled(); // the material effect commits with the charge
         expect(db.charges.get(CHG)?.status).toBe('executed');
         await a.close();
     });

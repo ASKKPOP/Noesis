@@ -124,6 +124,24 @@ pub fn relay_request(tool: &Object, input: &Value, tick: i64) -> Result<Request,
         "procurement_cas" | "receipt_operation_key" | "procurement_cas_version" | "operation_key" | "expected_notice_sha256" | "expected_design_sha256" | "expected_returned_count")) {
         return Err("independent procurement projection is not a catalog tool input".into());
     }
+    if (path == "/api/v1/works" || path.starts_with("/api/v1/works/")) && rest.iter().any(|(key, _)| matches!(key.as_str(),
+        "work_cas" | "receipt_operation_key" | "work_cas_version" | "operation_key" | "expected_work_sha256")) {
+        return Err("independent Work projection is not a catalog tool input".into());
+    }
+    if path.starts_with("/api/v1/library/") && rest.iter().any(|(key, _)| matches!(key.as_str(),
+        "curation_cas" | "receipt_operation_key" | "curation_cas_version" | "operation_key" | "term_key" | "expected_entry_sha256" | "expected_related_sha256")) {
+        return Err("independent library projection is not a catalog tool input".into());
+    }
+    if (path.starts_with("/api/v1/polis/bills") || path.starts_with("/api/v1/gov/bill/")) && rest.iter().any(|(key, _)| matches!(key.as_str(), "polis_cas" | "polis_cas_version" | "receipt_operation_key" | "operation_key" | "expected_bill_sha256" | "draft_cas" | "draft_cas_version" | "expected_candidate_sha256")) {
+        return Err("independent Polis projection is not a catalog tool input".into());
+    }
+    if path.starts_with("/api/v1/police/") && rest.iter().any(|(key, _)| matches!(key.as_str(),
+        "police_cas" | "receipt_operation_key" | "police_cas_version" | "operation_key" | "expected_officer_law_id" | "expected_source_sha256")) {
+        return Err("independent Police projection is not a catalog tool input".into());
+    }
+    if path == "/api/v1/gov/appeal" && rest.iter().any(|(key, _)| matches!(key.as_str(), "appeal_cas" | "appeal_cas_version" | "receipt_operation_key" | "operation_key" | "expected_sanction_sha256")) {
+        return Err("independent appeal projection is not a catalog tool input".into());
+    }
     if method == "GET" {
         if path == "/api/v1/governance/proposals" && rest.iter().any(|(key, _)| key == "commit_self") {
             return Err("independent ballot view is not a catalog tool input".into());

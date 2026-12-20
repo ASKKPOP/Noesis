@@ -240,6 +240,27 @@ class MemoryStore:
         page.id = cur.lastrowid
         return page
 
+    def persist_work_evidence(self, title: str, content: str) -> bool:
+        """Save the private Work report without replacing an owner-authored page."""
+        if not title or not content:
+            return False
+        now = datetime.now(timezone.utc).isoformat()
+        with self._conn:
+            self._conn.execute(
+                """INSERT INTO wiki_pages(title,category,content,source,updated_at,created_at)
+                   VALUES (?,'research',?,'genesis-evidence',?,?)
+                   ON CONFLICT(title) DO UPDATE SET content=excluded.content,
+                       version=version+1,updated_at=excluded.updated_at
+                   WHERE source='genesis-evidence' AND content<>excluded.content""",
+                (title, content, now, now),
+            )
+            row = self._conn.execute(
+                """SELECT 1 FROM wiki_pages
+                   WHERE title=? AND source='genesis-evidence' AND content=?""",
+                (title, content),
+            ).fetchone()
+        return row is not None
+
     def get_wiki_page(self, title: str) -> WikiPage | None:
         """Get a wiki page by title."""
         row = self._conn.execute(

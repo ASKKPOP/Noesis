@@ -107,6 +107,27 @@ def relay_request(tool: dict[str, Any], tool_input: Any, tick: int) -> tuple[str
         "expected_notice_sha256", "expected_design_sha256", "expected_returned_count",
     }:
         raise ValueError("independent procurement projection is not a catalog tool input")
+    if (path == "/api/v1/works" or path.startswith("/api/v1/works/")) and rest.keys() & {
+        "work_cas", "receipt_operation_key", "work_cas_version", "operation_key", "expected_work_sha256",
+    }:
+        raise ValueError("independent Work projection is not a catalog tool input")
+    if path.startswith("/api/v1/library/") and rest.keys() & {
+        "curation_cas", "receipt_operation_key", "curation_cas_version", "operation_key", "term_key",
+        "expected_entry_sha256", "expected_related_sha256",
+    }:
+        raise ValueError("independent library projection is not a catalog tool input")
+    if path.startswith(("/api/v1/polis/bills", "/api/v1/gov/bill/")) and rest.keys() & {
+        "polis_cas", "polis_cas_version", "receipt_operation_key", "operation_key", "expected_bill_sha256", "draft_cas", "draft_cas_version", "expected_candidate_sha256",
+    }:
+        raise ValueError("independent Polis projection is not a catalog tool input")
+    if path.startswith("/api/v1/police/") and rest.keys() & {
+        "police_cas", "receipt_operation_key", "police_cas_version", "operation_key", "expected_officer_law_id", "expected_source_sha256",
+    }:
+        raise ValueError("independent Police projection is not a catalog tool input")
+    if path == "/api/v1/gov/appeal" and rest.keys() & {
+        "appeal_cas", "appeal_cas_version", "receipt_operation_key", "operation_key", "expected_sanction_sha256",
+    }:
+        raise ValueError("independent appeal projection is not a catalog tool input")
     if method == "GET":
         if path == "/api/v1/governance/proposals" and "commit_self" in rest:
             raise ValueError("independent ballot view is not a catalog tool input")

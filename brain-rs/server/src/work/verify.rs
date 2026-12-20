@@ -242,7 +242,7 @@ mod tests {
         ));
         assert!(brain.grid.set(link.clone()).is_ok());
         brain
-            .configured_joined_work(25, &link, brain.autonomy.started().unwrap())
+            .configured_joined_work_preflight(25, &link, brain.autonomy.started().unwrap())
             .await;
         let accepted = brain.with_memory(|db| {
             db.query_row(

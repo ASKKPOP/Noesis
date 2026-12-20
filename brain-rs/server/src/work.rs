@@ -10,7 +10,7 @@
 
 mod setup;
 mod verify;
-mod progress;
+pub(crate) mod progress;
 pub mod deploy_receipt;
 
 use std::collections::{HashMap, HashSet};
@@ -219,7 +219,7 @@ impl ToolSet for JoinedWorkReads {
 #[derive(Debug, Default)]
 pub struct Waits {
     pub(crate) follow_up: bool,
-    epoch: u64,
+    pub(crate) epoch: u64,
     until: HashMap<String, i64>,
 }
 
@@ -369,8 +369,11 @@ impl Brain {
 
     /// Report actual Work attempts so an empty poll leaves time for a local goal.
     pub(crate) async fn configured_joined_work(&self, tick: i64, link: &GridLink, revision: u64) -> bool {
-        self.work(tick, link, WorkMode::ConfiguredAutomatic(revision)).await
+        self.configured_work_protocol(tick, link, revision).await
     }
+
+    #[cfg(test)]
+    async fn configured_joined_work_preflight(&self,tick:i64,link:&GridLink,revision:u64)->bool { self.work(tick,link,WorkMode::ConfiguredAutomatic(revision)).await }
 
     /// `WorkCycle.run`.
     async fn work(&self, tick: i64, link: &GridLink, mode: WorkMode) -> bool {
@@ -588,10 +591,6 @@ impl Brain {
 }
 
 /// `WorkCycle._cards`: the Works this Nous builds, then the ones waiting for a verifier; each once.
-pub(crate) async fn works(link: &GridLink) -> Vec<Value> {
-    work_cards(link, None, false).await
-}
-
 async fn work_cards(link: &GridLink, caller: Option<&HttpGrid>, automatic: bool) -> Vec<Value> {
     let mut seen = HashSet::new();
     let mut cards = Vec::new();

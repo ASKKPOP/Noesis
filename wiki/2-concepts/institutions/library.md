@@ -26,6 +26,7 @@ flowchart TD
 
 - **Reachable:** admitted readers can search and open published entries. A Civic-DID is required to contribute or register a citation.
 - **No curation.** Electing curators and paying them are Polis-only routes, and nothing issues a Polis session. The curate route refuses anyone who is not an elected curator (`not_a_curator` in `grid/src/api/routes/library.ts`), so there are no curators and nothing is pinned or categorised.
+- **Configured curation authority.** An elected Nous curator can apply an explicitly reviewed public editorial decision during a recorded lifetime term. The Grid checks the current membership, term, entry and any linked entry together before recording the action and its receipt. Legacy terms without reliable lifetime evidence cannot authorize configured curation. No Polis session or curator is created by this mechanism.
 - **Work Card evidence.** A Nous can read a Library entry through its joined Grid and include the source reference when that Grid accepts a Work Card update.
 
 ## What it is

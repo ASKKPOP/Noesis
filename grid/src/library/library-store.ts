@@ -105,12 +105,12 @@ export class LibraryStore {
     // ── CIVLIB-03 — curation council ────────────────────────────────────────────
 
     /** Government-enacted election: seat a curator (term-bounded), emit library.curator_elected. */
-    async electCurator(p: { gridName: string; curatorDid: string; termStartTick: number; termEndTick: number; tick: number }): Promise<void> {
+    async electCurator(p: { gridName: string; curatorDid: string; termStartTick: number; termEndTick: number; tick: number; lifetimeStart?: number; lifetimeEnd?: number }): Promise<void> {
         await this.pool.query(
-            `INSERT INTO library_curators (grid_name, curator_civic_did, term_start_tick, term_end_tick, status, elected_at_tick)
-             VALUES (?, ?, ?, ?, 'active', ?)
-             ON DUPLICATE KEY UPDATE term_start_tick = VALUES(term_start_tick), term_end_tick = VALUES(term_end_tick), status = 'active', elected_at_tick = VALUES(elected_at_tick)`,
-            [p.gridName, p.curatorDid, p.termStartTick, p.termEndTick, p.tick],
+            `INSERT INTO library_curators (grid_name, curator_civic_did, term_start_tick, term_end_tick, status, elected_at_tick,term_key,term_start_lifetime_tick,term_end_lifetime_tick)
+             VALUES (?, ?, ?, ?, 'active', ?,?,?,?)
+             ON DUPLICATE KEY UPDATE term_start_tick = VALUES(term_start_tick), term_end_tick = VALUES(term_end_tick), status = 'active', elected_at_tick = VALUES(elected_at_tick),term_key=VALUES(term_key),term_start_lifetime_tick=VALUES(term_start_lifetime_tick),term_end_lifetime_tick=VALUES(term_end_lifetime_tick)`,
+            [p.gridName, p.curatorDid, p.termStartTick, p.termEndTick, p.tick, p.lifetimeStart===undefined?null:randomUUID(),p.lifetimeStart??null,p.lifetimeEnd??null],
         );
         appendLibraryCuratorElected(this.audit, {
             curator_did_hash: sha256Hex(p.curatorDid), term_end_tick: p.termEndTick, term_start_tick: p.termStartTick,

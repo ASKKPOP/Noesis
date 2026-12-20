@@ -12,8 +12,11 @@
  *
  * No Date.now / Math.random — every tick comes from the caller (request boundary).
  */
+import { beginConfiguredStandingTransaction, hasCurrentGridExile } from '../portal-identity/configured-standing.js';
 import type { Pool, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import type { SessionOutcome } from './types.js';
+import { GOVERNANCE_DID_RE } from '../util/id-patterns.js';
+import { checkCosponsor, cosponsorReceipt, type CosponsorInput, type CosponsorReceipt } from './polis-cosponsor.js';
 
 const MAX_BILLS_LIST = 500;
 
@@ -35,6 +38,8 @@ async function withGovPoolLock<T>(pool: Pool, fn: () => Promise<T>): Promise<T> 
         }
     }
 }
+
+import { activeDeckBill, draftReceipt, equivalentDeck, type DraftReceipt, type ExactDraftInput } from './polis-deck-draft.js';
 
 export type BillStatus = 'drafted' | 'cosponsored' | 'in_session' | 'enacted' | 'rejected' | 'withdrawn';
 export type SessionStatus = 'open' | 'closed';
@@ -91,11 +96,18 @@ export interface InsertBillInput {
 
 export interface GovBillStore {
     insertBill(input: InsertBillInput): Promise<void>;
+    activeDeckBill?(deck:number):Promise<boolean>;
+    exactDraft?(input:ExactDraftInput, current:()=>Promise<boolean>, stillMissing:()=>boolean):Promise<DraftReceipt>;
+    ownDraftReceipt?(civicDid:string,operationKey:string):Promise<DraftReceipt|null>;
     getBill(bill_id: string): Promise<BillRow | null>;
     /** All bills for the store's grid, most recent first — backs the visitor-facing bill list. */
     listBills(): Promise<BillRow[]>;
     /** Adds a distinct co-sponsor; throws Error('duplicate_cosponsor') on repeat. Returns the new count. */
     addCosponsor(input: { bill_id: string; cosponsor_civic_did: string; cosponsored_at_tick: number }): Promise<number>;
+    /** Opted-in versioned path; unsupported legacy adapters fail closed. */
+    hasCosponsor?(billId: string, civicDid: string): Promise<boolean>;
+    exactCosponsor?(input: CosponsorInput): Promise<CosponsorReceipt>;
+    ownCosponsorReceipt?(civicDid: string, operationKey: string): Promise<CosponsorReceipt|null>;
     setBillStatus(bill_id: string, status: BillStatus): Promise<void>;
     setBillProposalId(bill_id: string, proposal_id: string): Promise<void>;
     openSession(input: { session_id: string; bill_id: string; speaker_civic_did: string; debate_deadline_tick: number; opened_at_tick: number }): Promise<void>;
@@ -112,6 +124,9 @@ export interface GovBillStore {
 
 export class InMemoryGovBillStore implements GovBillStore {
     private readonly bills = new Map<string, BillRow>();
+    private readonly exactReceipts = new Map<string, CosponsorReceipt>();
+    private readonly draftReceipts = new Map<string,DraftReceipt>();
+    private draftQueue:Promise<unknown>=Promise.resolve();
     private readonly cosponsors = new Set<string>();           // `${bill_id}::${civic_did}`
     private readonly sessions = new Map<string, SessionRow>();
     private readonly args: { session_id: string; author_civic_did: string; argument_text: string; posted_at_tick: number }[] = [];
@@ -136,6 +151,27 @@ export class InMemoryGovBillStore implements GovBillStore {
         });
     }
 
+    async activeDeckBill(deck:number):Promise<boolean>{return [...this.bills.values()].some(row=>activeDeckBill(row,deck));}
+
+    async exactDraft(input:ExactDraftInput,current:()=>Promise<boolean>, stillMissing:()=>boolean):Promise<DraftReceipt>{
+        const run=this.draftQueue.then(async()=>{
+            const key=`${input.author_civic_did}::${input.operation_key}`;
+            if(this.draftReceipts.has(key))throw new Error('draft_operation_conflict');
+            if(!await current() || !stillMissing() || await this.activeDeckBill(input.deck))throw new Error('draft_candidate_changed');
+            await this.insertBill(input);
+            const receipt=draftReceipt(input);
+            this.draftReceipts.set(key,receipt);
+            return {...receipt};
+        });
+        this.draftQueue=run.catch(()=>undefined);
+        return run;
+    }
+
+    async ownDraftReceipt(civicDid:string,operationKey:string):Promise<DraftReceipt|null>{
+        const r=this.draftReceipts.get(`${civicDid}::${operationKey}`);
+        return r?{...r}:null;
+    }
+
     async getBill(bill_id: string): Promise<BillRow | null> {
         const row = this.bills.get(bill_id);
         return row ? { ...row } : null;
@@ -158,6 +194,27 @@ export class InMemoryGovBillStore implements GovBillStore {
         if (!bill) throw new Error('bill_not_found');
         bill.cosponsor_count += 1;
         return bill.cosponsor_count;
+    }
+
+    async hasCosponsor(billId: string, civicDid: string): Promise<boolean> {
+        return this.cosponsors.has(`${billId}::${civicDid}`);
+    }
+    async exactCosponsor(input: CosponsorInput): Promise<CosponsorReceipt> {
+        const key = `${input.civic_did}::${input.operation_key}`;
+        if (this.exactReceipts.has(key)) throw new Error('polis_operation_conflict');
+        const bill = checkCosponsor(this.bills.get(input.bill_id) ?? null, input);
+        const sponsor = `${input.bill_id}::${input.civic_did}`;
+        if (this.cosponsors.has(sponsor)) throw new Error('duplicate_cosponsor');
+        this.cosponsors.add(sponsor);
+        bill.cosponsor_count += 1;
+        const receipt = cosponsorReceipt(input, bill.cosponsor_count);
+        if (receipt.eligible && bill.status === 'drafted') bill.status = 'cosponsored';
+        this.exactReceipts.set(key, receipt);
+        return { ...receipt };
+    }
+    async ownCosponsorReceipt(civicDid: string, operationKey: string): Promise<CosponsorReceipt|null> {
+        const row = this.exactReceipts.get(`${civicDid}::${operationKey}`);
+        return row ? { ...row } : null;
     }
 
     async setBillStatus(bill_id: string, status: BillStatus): Promise<void> {
@@ -266,6 +323,48 @@ export class MySqlGovBillStore implements GovBillStore {
         );
     }
 
+    async activeDeckBill(deck:number):Promise<boolean>{
+        const [rows]=await this.pool.query<RowDataPacket[]>(`SELECT body_text,status FROM gov_bills WHERE grid_name=? AND status NOT IN ('rejected','withdrawn')`,[this.gridName]);
+        return rows.some(row=>activeDeckBill(row as BillRow,deck));
+    }
+
+    async exactDraft(input:ExactDraftInput,current:()=>Promise<boolean>, stillMissing:()=>boolean):Promise<DraftReceipt>{
+        return withGovPoolLock(this.pool,async()=>{
+            if(!await current())throw new Error('draft_candidate_changed');
+            const conn=await this.pool.getConnection();
+            try{
+                await beginConfiguredStandingTransaction(conn);
+                const [members]=await conn.query<RowDataPacket[]>(
+                    `SELECT existence_did,status,frozen FROM civic_did_registry WHERE grid_name=BINARY ? AND civic_did=BINARY ? FOR UPDATE`,
+                    [this.gridName,input.author_civic_did]);
+                const member=members[0];
+                if(!member||member.status!=='active'||Number(member.frozen)!==0||!GOVERNANCE_DID_RE.test(String(member.existence_did))||await hasCurrentGridExile(conn,this.gridName,String(member.existence_did),true))throw new Error('draft_role_changed');
+                const [open]=await conn.query<RowDataPacket[]>(`SELECT body_text FROM governance_proposals WHERE grid_name=? AND status='open' FOR UPDATE`,[this.gridName]);
+                if(open.some(row=>equivalentDeck(String(row.body_text),input.deck)))throw new Error('draft_candidate_changed');
+                const [rows]=await conn.query<RowDataPacket[]>(`SELECT body_text,status FROM gov_bills WHERE grid_name=? AND status NOT IN ('rejected','withdrawn') FOR UPDATE`,[this.gridName]);
+                if(!stillMissing()||rows.some(row=>activeDeckBill(row as BillRow,input.deck)))throw new Error('draft_candidate_changed');
+                await conn.query(`INSERT INTO gov_bills (bill_id,grid_name,author_civic_did,title,title_hash,body_text,body_hash,category,status,cosponsor_count,created_at_tick) VALUES (?,?,?,?,?,?,?,?,'drafted',0,?)`,
+                    [input.bill_id,this.gridName,input.author_civic_did,input.title,input.title_hash,input.body_text,input.body_hash,input.category,input.created_at_tick]);
+                const receipt=draftReceipt(input);
+                try{
+                    await conn.query(`INSERT INTO polis_draft_receipts (grid_name,civic_did,operation_key,receipt_json) VALUES (?,?,?,?)`,[this.gridName,input.author_civic_did,input.operation_key,JSON.stringify(receipt)]);
+                }catch(error){
+                    if((error as {code?:string}).code==='ER_DUP_ENTRY')throw new Error('draft_operation_conflict');
+                    throw error;
+                }
+                await conn.commit();
+                return receipt;
+            }catch(error){await conn.rollback();throw error;}finally{conn.release();}
+        });
+    }
+
+    async ownDraftReceipt(civicDid:string,operationKey:string):Promise<DraftReceipt|null>{
+        const [rows]=await this.pool.query<RowDataPacket[]>(`SELECT receipt_json FROM polis_draft_receipts WHERE grid_name=BINARY ? AND civic_did=BINARY ? AND operation_key=BINARY ?`,[this.gridName,civicDid,operationKey]);
+        if(!rows[0])return null;
+        const r=JSON.parse(String(rows[0].receipt_json)) as DraftReceipt;
+        return r.civic_did===civicDid&&r.operation_key===operationKey?r:null;
+    }
+
     async getBill(bill_id: string): Promise<BillRow | null> {
         const [rows] = await this.pool.query<RowDataPacket[]>(
             `SELECT bill_id, grid_name, author_civic_did, title, title_hash, body_text, body_hash, category,
@@ -318,6 +417,56 @@ export class MySqlGovBillStore implements GovBillStore {
         } finally {
             conn.release();
         }
+    }
+
+    async hasCosponsor(billId: string, civicDid: string): Promise<boolean> {
+        const [rows] = await this.pool.query<RowDataPacket[]>(
+            `SELECT c.bill_id FROM gov_bill_cosponsors c JOIN gov_bills b ON b.bill_id=c.bill_id
+             WHERE b.grid_name=? AND c.bill_id=? AND c.cosponsor_civic_did=BINARY ? LIMIT 1`, [this.gridName,billId,civicDid]);
+        return rows.length > 0;
+    }
+    async exactCosponsor(input: CosponsorInput): Promise<CosponsorReceipt> {
+        return withGovPoolLock(this.pool, async () => {
+            const conn = await this.pool.getConnection();
+            try {
+                await beginConfiguredStandingTransaction(conn);
+                const [members]=await conn.query<RowDataPacket[]>(
+                    `SELECT existence_did,status,frozen FROM civic_did_registry WHERE grid_name=BINARY ? AND civic_did=BINARY ? FOR UPDATE`,
+                    [this.gridName,input.civic_did]);
+                const member=members[0];
+                if(!member||member.status!=='active'||Number(member.frozen)!==0||!GOVERNANCE_DID_RE.test(String(member.existence_did)) ||
+                    await hasCurrentGridExile(conn,this.gridName,member.existence_did,true)){
+                    throw new Error('polis_role_changed');
+                }
+                const [rows] = await conn.query<(BillRow & RowDataPacket)[]>(
+                    `SELECT bill_id, grid_name, author_civic_did, title,title_hash,body_text,body_hash,category,status,cosponsor_count,proposal_id,created_at_tick
+                     FROM gov_bills WHERE grid_name=? AND bill_id=? FOR UPDATE`, [this.gridName,input.bill_id]);
+                const bill = checkCosponsor(rows[0] ?? null,input);
+                try {
+                    await conn.query(`INSERT INTO gov_bill_cosponsors (bill_id,cosponsor_civic_did,cosponsored_at_tick) VALUES (?,?,?)`, [input.bill_id,input.civic_did,input.tick]);
+                } catch (error) {
+                    if ((error as {code?:string}).code==='ER_DUP_ENTRY') throw new Error('duplicate_cosponsor');
+                    throw error;
+                }
+                const result = cosponsorReceipt(input,bill.cosponsor_count+1);
+                await conn.query(`UPDATE gov_bills SET cosponsor_count=?,status=? WHERE grid_name=? AND bill_id=?`,[result.cosponsor_count,result.eligible?'cosponsored':bill.status,this.gridName,input.bill_id]);
+                try {
+                    await conn.query(`INSERT INTO polis_cosponsor_receipts (grid_name,civic_did,operation_key,receipt_json) VALUES (?,?,?,?)`,[this.gridName,input.civic_did,input.operation_key,JSON.stringify(result)]);
+                } catch(error) {
+                    if ((error as {code?:string}).code==='ER_DUP_ENTRY') throw new Error('polis_operation_conflict');
+                    throw error;
+                }
+                await conn.commit();
+                return result;
+            } catch(error) { await conn.rollback(); throw error; }
+            finally { conn.release(); }
+        });
+    }
+    async ownCosponsorReceipt(civicDid: string,operationKey:string):Promise<CosponsorReceipt|null> {
+        const [rows] = await this.pool.query<RowDataPacket[]>(`SELECT receipt_json FROM polis_cosponsor_receipts WHERE grid_name=BINARY ? AND civic_did=BINARY ? AND operation_key=BINARY ?`,[this.gridName,civicDid,operationKey]);
+        if (!rows[0]) return null;
+        const result=JSON.parse(String(rows[0].receipt_json)) as CosponsorReceipt;
+        return result.civic_did===civicDid&&result.operation_key===operationKey?result:null;
     }
 
     async setBillStatus(bill_id: string, status: BillStatus): Promise<void> {

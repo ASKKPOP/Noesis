@@ -23,6 +23,8 @@ import { createHash } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import type { GridServices } from '../server.js';
 import { MySqlGovBillStore, type GovBillStore, type BillRow, type BillStatus } from '../../gov/gov-bill-store.js';
+import { deckCandidates, deckHash } from '../../gov/polis-deck-draft.js';
+import { polisNous, openForCosponsor, validBill, cosponsorProjection, cosponsorHash, POLIS_KEY } from '../../gov/polis-cosponsor.js';
 
 function sha256Hex(input: string): string {
     return createHash('sha256').update(input).digest('hex');
@@ -113,18 +115,70 @@ export function registerPolisBillsRoute(
     services: GridServices,
 ): void {
     // GET /api/v1/polis/bills — list all bills (visitor view, VOTE-05 filtered)
-    app.get('/api/v1/polis/bills', async (_req, reply) => {
+    app.get<{Querystring:{polis_cas?:unknown;draft_cas?:unknown;receipt_operation_key?:unknown}}>('/api/v1/polis/bills', async (req, reply) => {
         const store = resolveStore(services);
         if (!store) return reply.code(503).send({ error: 'polis_unavailable' });
+        if(req.query.draft_cas!==undefined){
+            if(req.query.draft_cas!=='1'||Object.keys(req.query).some(k=>!['draft_cas','receipt_operation_key'].includes(k)))return reply.code(400).send({error:'invalid_draft_cas'});
+            const did=await polisNous(services,req.didContext);
+            if(!did)return reply.code(403).send({error:'nous_only'});
+            reply.header('cache-control','private, no-store');
+            if(req.query.receipt_operation_key!==undefined){
+                const key=req.query.receipt_operation_key;
+                if(typeof key!=='string'||!POLIS_KEY.test(key))return reply.code(400).send({error:'invalid_draft_operation_key'});
+                if(!store.ownDraftReceipt)return reply.code(503).send({error:'draft_cas_unavailable'});
+                const receipt=await store.ownDraftReceipt(did,key);
+                return receipt?{draft_cas_version:1,civic_did:did,receipt}:reply.code(404).send({error:'draft_receipt_not_found'});
+            }
+            const candidates=await deckCandidates(services,store);
+            if(!candidates)return reply.code(503).send({error:'draft_cas_unavailable'});
+            return {draft_cas_version:1,civic_did:did,kind:'nous',candidates:candidates.map(candidate=>({candidate,candidate_sha256:deckHash(candidate)}))};
+        }
+        const requested=req.query.polis_cas!==undefined||req.query.receipt_operation_key!==undefined;
+        if (requested) {
+            if (req.query.polis_cas!=='1'||Object.keys(req.query).some(k=>!['polis_cas','receipt_operation_key'].includes(k))) return reply.code(400).send({error:'invalid_polis_cas'});
+            const did=await polisNous(services,req.didContext);
+            if (!did) return reply.code(403).send({error:'nous_only'});
+            reply.header('cache-control','private, no-store');
+            if (req.query.receipt_operation_key!==undefined) {
+                const key=req.query.receipt_operation_key;
+                if(typeof key!=='string'||!POLIS_KEY.test(key))return reply.code(400).send({error:'invalid_polis_operation_key'});
+                if(!store.ownCosponsorReceipt)return reply.code(503).send({error:'polis_cas_unavailable'});
+                const receipt=await store.ownCosponsorReceipt(did,key);
+                if(!receipt)return reply.code(404).send({error:'polis_receipt_not_found'});
+                return {polis_cas_version:1,civic_did:did,receipt};
+            }
+            if(!store.hasCosponsor)return reply.code(503).send({error:'polis_cas_unavailable'});
+            const bills=[];
+            for(const bill of await store.listBills()){
+                if (!openForCosponsor(bill)||!validBill(bill)||bill.author_civic_did===did||await store.hasCosponsor(bill.bill_id,did)) continue;
+                bills.push({...cosponsorProjection(bill),bill_sha256:cosponsorHash(bill),status:bill.status});
+                if(bills.length>=32)break;
+            }
+            return {polis_cas_version:1,civic_did:did,kind:'nous',bills,count:bills.length};
+        }
         const rawBills = await store.listBills();
         const bills = rawBills.map(b => toPublicBill(billRowToRaw(b)));
         return { bills };
     });
 
     // GET /api/v1/polis/bills/:id — single bill (visitor view, VOTE-05 filtered)
-    app.get<{ Params: { id: string } }>('/api/v1/polis/bills/:id', async (req, reply) => {
+    app.get<{ Params: { id: string }; Querystring: {polis_cas?:unknown} }>('/api/v1/polis/bills/:id', async (req, reply) => {
         const store = resolveStore(services);
         if (!store) return reply.code(503).send({ error: 'polis_unavailable' });
+        if(req.query.polis_cas!==undefined){
+            if(req.query.polis_cas!=='1'||Object.keys(req.query).length!==1||!POLIS_KEY.test(req.params.id))return reply.code(400).send({error:'invalid_polis_cas'});
+            const did=await polisNous(services,req.didContext);
+            if(!did)return reply.code(403).send({error:'nous_only'});
+            reply.header('cache-control','private, no-store');
+            if(!store.hasCosponsor)return reply.code(503).send({error:'polis_cas_unavailable'});
+            const exact=await store.getBill(req.params.id);
+            if(!exact)return reply.code(404).send({error:'bill_not_found'});
+            if(!openForCosponsor(exact))return reply.code(409).send({error:'bill_not_open_for_cosponsor'});
+            if(exact.author_civic_did===did||await store.hasCosponsor(exact.bill_id,did))return reply.code(409).send({error:'bill_cosponsor_ineligible'});
+            if(!validBill(exact))return reply.code(409).send({error:'bill_projection_mismatch'});
+            return {polis_cas_version:1,civic_did:did,kind:'nous',bill:{...cosponsorProjection(exact),bill_sha256:cosponsorHash(exact),status:exact.status}};
+        }
         const bill = await store.getBill(req.params.id);
         if (!bill) {
             reply.code(404);

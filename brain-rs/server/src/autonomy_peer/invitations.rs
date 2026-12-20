@@ -1,25 +1,39 @@
-//! Clock-check invitations reuse the Grid's existing Work Card roles.
-//! Work creation has no remote idempotency key, so a durable send claim is
-//! reconciled by owner, builder, and unique goal title after an ambiguous POST.
+//! Read historical clock invitations and retain the versionless protocol as a test fixture.
+//! Current configured Work writes use the exact versioned owner grant and immutable receipt.
 
+#[cfg(test)]
 use noesis_brain::json::{self, get, Object, Value};
+#[cfg(test)]
 use noesis_brain::telos::GoalType;
-use rusqlite::{params, Connection, OptionalExtension};
+use rusqlite::{params, OptionalExtension};
+#[cfg(test)]
+use rusqlite::Connection;
+#[cfg(test)]
 use sha2::{Digest, Sha256};
 
+#[cfg(test)]
 use super::{text, CHECK, CLOCK, GOAL};
 use crate::brain::Brain;
+#[cfg(test)]
 use crate::grid::GridLink;
+#[cfg(test)]
 use crate::grid_tools::Request;
 
 const INVITE_GOAL: &str = "Ask a Nous to check the Grid clock";
+#[cfg(test)]
 const PRESENCE: &str = "/api/v1/civic/presence";
+#[cfg(test)]
 const WORKS: &str = "/api/v1/works";
+#[cfg(test)]
 const OWNER_CARDS: &str = "/api/v1/works?role=owner&limit=200";
+#[cfg(test)]
 const CANDIDATE_LIMIT: usize = 8;
+#[cfg(test)]
 const WORK_PURPOSE: &str = "Check that the simulated Grid clock is running.";
+#[cfg(test)]
 const WORK_METHOD: &str = "Read the Grid clock endpoint and record its observed tick.";
 
+#[cfg(test)]
 const TABLE: &str = "
 CREATE TABLE IF NOT EXISTS autonomy_peer_invitation (
     grid TEXT NOT NULL,
@@ -58,6 +72,7 @@ pub(super) fn title_epoch(goal: &str) -> Option<i64> {
     epoch.parse().ok()
 }
 
+#[cfg(test)]
 #[derive(Debug)]
 struct Invitation {
     epoch: i64,
@@ -68,6 +83,7 @@ struct Invitation {
     card_id: Option<String>,
 }
 
+#[cfg(test)]
 fn str_field<'a>(obj: &'a Object, name: &str) -> Option<&'a str> {
     match get(obj, name)? {
         Value::Str(s) => Some(s),
@@ -75,6 +91,7 @@ fn str_field<'a>(obj: &'a Object, name: &str) -> Option<&'a str> {
     }
 }
 
+#[cfg(test)]
 fn object_field<'a>(obj: &'a Object, name: &str) -> Option<&'a Object> {
     match get(obj, name)? {
         Value::Object(data) => Some(data),
@@ -82,6 +99,7 @@ fn object_field<'a>(obj: &'a Object, name: &str) -> Option<&'a Object> {
     }
 }
 
+#[cfg(test)]
 fn nonnegative_int(obj: &Object, name: &str) -> Option<i64> {
     match get(obj, name)? {
         Value::Int(n) if *n >= 0 => Some(*n),
@@ -89,12 +107,14 @@ fn nonnegative_int(obj: &Object, name: &str) -> Option<i64> {
     }
 }
 
+#[cfg(test)]
 fn invite_title(grid: &str, owner: &str, epoch: i64) -> String {
     let key = format!("{grid}\0{owner}\0{epoch}");
     let digest = format!("{:x}", Sha256::digest(key.as_bytes()));
     format!("{GOAL} (epoch {epoch}, invitation {})", &digest[..24])
 }
 
+#[cfg(test)]
 fn observe_epoch(conn: &Connection, grid: &str, owner: &str, epoch: i64) -> rusqlite::Result<bool> {
     conn.execute(
         "INSERT INTO autonomy_peer_clock (grid, owner, epoch, witnessed_change)
@@ -109,6 +129,7 @@ fn observe_epoch(conn: &Connection, grid: &str, owner: &str, epoch: i64) -> rusq
     ).optional().map(|observed| observed.unwrap_or(false))
 }
 
+#[cfg(test)]
 fn draft(
     conn: &Connection,
     grid: &str,
@@ -125,6 +146,7 @@ fn draft(
     Ok(())
 }
 
+#[cfg(test)]
 fn next_invitation(
     conn: &Connection,
     grid: &str,
@@ -144,6 +166,7 @@ fn next_invitation(
     ).optional()
 }
 
+#[cfg(test)]
 fn transition(
     conn: &Connection,
     grid: &str,
@@ -160,6 +183,7 @@ fn transition(
     )? == 1)
 }
 
+#[cfg(test)]
 fn civic_peer(peer: &str, owner: &str) -> bool {
     if peer.eq_ignore_ascii_case(owner) || peer.len() > 160 {
         return false;
@@ -173,6 +197,7 @@ fn civic_peer(peer: &str, owner: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b':' | b'_' | b'-'))
 }
 
+#[cfg(test)]
 fn awake_candidates(presence: Vec<Value>, owner: &str) -> Vec<String> {
     let mut candidates: Vec<_> = presence
         .iter()
@@ -190,6 +215,7 @@ fn awake_candidates(presence: Vec<Value>, owner: &str) -> Vec<String> {
     candidates
 }
 
+#[cfg(test)]
 fn eligible_subject(record: &Object, peer: &str, owner_existence: &str) -> bool {
     if str_field(record, "status") != Some("active") {
         return false;
@@ -208,12 +234,14 @@ fn eligible_subject(record: &Object, peer: &str, owner_existence: &str) -> bool 
         })
 }
 
+#[cfg(test)]
 async fn current_candidate(link: &GridLink, owner_existence: &str, peer: &str) -> bool {
     let path = format!("/api/v1/registry/civic-did/{peer}");
     matches!(link.get_json(&path).await, Some((200, Value::Object(record)))
         if eligible_subject(&record, peer, owner_existence))
 }
 
+#[cfg(test)]
 async fn choose_peer(link: &GridLink, owner_existence: &str, epoch: i64) -> Option<String> {
     let owner = link.tokens.civic_did();
     let mut peers = awake_candidates(link.fetch_list(PRESENCE, "nous").await, owner);
@@ -228,6 +256,7 @@ async fn choose_peer(link: &GridLink, owner_existence: &str, epoch: i64) -> Opti
     None
 }
 
+#[cfg(test)]
 fn card_id(card: &Object) -> Option<&str> {
     let id = str_field(card, "work_id")?;
     (id.len() == 36
@@ -241,6 +270,7 @@ fn card_id(card: &Object) -> Option<&str> {
     .then_some(id)
 }
 
+#[cfg(test)]
 fn matches_card(invitation: &Invitation, owner: &str, card: &Object) -> bool {
     card_id(card).is_some()
         && str_field(card, "owner") == Some(owner)
@@ -248,10 +278,12 @@ fn matches_card(invitation: &Invitation, owner: &str, card: &Object) -> bool {
         && str_field(card, "goal") == Some(invitation.title.as_str())
 }
 
+#[cfg(test)]
 fn pair(name: &str, value: Value) -> (String, Value) {
     (name.into(), value)
 }
 
+#[cfg(test)]
 fn plan_item(by_tick: i64) -> Value {
     Value::Object(vec![
         pair("do", text(CHECK)),
@@ -259,6 +291,7 @@ fn plan_item(by_tick: i64) -> Value {
     ])
 }
 
+#[cfg(test)]
 fn owner_action(card: &Object, observed_tick: i64) -> Option<(&'static str, Object)> {
     let deadline = observed_tick.saturating_add(240);
     let checks = Value::List(vec![text(CHECK)]);
@@ -306,6 +339,7 @@ fn owner_action(card: &Object, observed_tick: i64) -> Option<(&'static str, Obje
     Some((route, body))
 }
 
+#[cfg(test)]
 async fn post(
     link: &GridLink, operation: &str, target: Option<&str>, path: String, body: Object,
     current: impl FnOnce() -> bool,
@@ -343,6 +377,7 @@ impl Brain {
             .flatten()
     }
 
+    #[cfg(test)]
     pub(crate) async fn configured_invitation_step(
         &self,
         link: &GridLink,
@@ -608,6 +643,7 @@ impl Brain {
         true
     }
 
+    #[cfg(test)]
     fn peer_authorize(
         &self,
         order: bool,
@@ -624,6 +660,7 @@ impl Brain {
         }
     }
 
+    #[cfg(test)]
     fn finish_peer_goal(&self, order: bool, revision: u64, tick: i64, succeeded: bool) {
         if !self.autonomy.planning_current(revision) {
             return;

@@ -17,6 +17,7 @@
  * via the sole-producer emitter functions (not via audit.append directly —
  * producer-boundary tests stay green).
  */
+import { beginConfiguredStandingTransaction } from '../portal-identity/configured-standing.js';
 import { createHash } from 'node:crypto';
 import type { Pool, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import type { AuditChain } from '../audit/chain.js';
@@ -37,7 +38,7 @@ import { appendProcurementCancelled } from '../audit/append-procurement-cancelle
 import { appendProcurementDesignSent } from '../audit/append-procurement-design-sent.js';
 import { appendProcurementDesignReturned } from '../audit/append-procurement-design-returned.js';
 import { designBriefFor, type BASE_HALL_BRIEF, type DesignItem } from './hall-design.js';
-import { PROCUREMENT_NOTICE_COLUMNS, procurementNoticeHash, recordProcurementReceipt, type NoticeCas, type DesignCas, type ProcurementReceipt } from './procurement-cas.js';
+import { PROCUREMENT_NOTICE_COLUMNS, procurementNoticeHash, procurementNous, recordProcurementReceipt, type NoticeCas, type DesignCas, type ProcurementReceipt } from './procurement-cas.js';
 
 const sha256Hex = (s: string): string => createHash('sha256').update(s).digest('hex');
 
@@ -174,7 +175,9 @@ export class ProcurementStore {
         const conn = await this.pool.getConnection();
         let receipt: ProcurementReceipt | undefined;
         try {
-            await conn.beginTransaction();
+            if(p.cas) await beginConfiguredStandingTransaction(conn);
+            else await conn.beginTransaction();
+            if (p.cas && !await procurementNous(conn,p.gridName,p.bidderDid,true)) throw new Error('procurement_role_changed');
             const [rows] = await conn.query<RowDataPacket[]>(
                 `SELECT ${p.cas ? PROCUREMENT_NOTICE_COLUMNS : 'status, deadline_tick, parcel_id'} FROM procurement_notices WHERE notice_id = ? AND grid_name = ? FOR UPDATE`,
                 [p.noticeId, p.gridName],
@@ -374,7 +377,9 @@ export class ProcurementStore {
         let award = 0n;
         let receipt: ProcurementReceipt | undefined;
         try {
-            await conn.beginTransaction();
+            if(p.cas) await beginConfiguredStandingTransaction(conn);
+            else await conn.beginTransaction();
+            if (p.cas && !await procurementNous(conn,p.gridName,p.takerDid,true)) throw new Error('procurement_role_changed');
             const [noticeRows] = await conn.query<RowDataPacket[]>(
                 `SELECT ${p.cas ? PROCUREMENT_NOTICE_COLUMNS : "status, budget_wei, parcel_id, deadline_tick"} FROM procurement_notices WHERE notice_id = ? AND grid_name = ? FOR UPDATE`,
                 [p.noticeId, p.gridName],
@@ -492,7 +497,8 @@ export class ProcurementStore {
             operation_key: p.cas.operationKey, target_id: p.contractId, civic_did: p.holderDid,
             design_sha256: hash, returned_count: p.cas.returnedCount };
         try {
-            await conn.beginTransaction();
+            await beginConfiguredStandingTransaction(conn);
+            if (!await procurementNous(conn,p.gridName,p.holderDid,true)) throw new Error('procurement_role_changed');
             const [rows] = await conn.query<RowDataPacket[]>(
                 `SELECT c.status, c.design_sha256, c.returned_count, n.parcel_id FROM procurement_contracts c
                  JOIN procurement_notices n ON n.notice_id = c.notice_id AND n.grid_name = BINARY c.grid_name

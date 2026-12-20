@@ -38,7 +38,7 @@ export interface PoliceDb {
     jurors: Map<string, Row>;          // key case|did
     appeals: Map<string, Row>;
     citizens: Map<string, Row>;        // civic_did → {grid_name, status, frozen}
-    seedCitizen(did: string, opts?: { frozen?: boolean; status?: string; grid?: string }): void;
+    seedCitizen(did: string, opts?: { frozen?: boolean; status?: string; grid?: string; existenceDid?: string }): void;
 }
 
 export function makePoliceDb(): PoliceDb {
@@ -55,6 +55,7 @@ export function makePoliceDb(): PoliceDb {
     const jurors = new Map<string, Row>();
     const appeals = new Map<string, Row>();
     const citizens = new Map<string, Row>();
+    const policeReceipts = new Map<string, Row>();
     const CASE_KEYS = ['case_id', 'grid_name', 'kind', 'subject_id', 'charge_id', 'status', 'jury_target', 'nonce_commit', 'draw_nonce',
         'chain_head', 'pool_json', 'vote_deadline', 'outcome', 'votes_cast', 'votes_for', 'opened_tick', 'decided_tick'];
     const caseOut = (c: Row) => Object.fromEntries(CASE_KEYS.map((k) => [k, c[k] ?? null]));
@@ -74,6 +75,46 @@ export function makePoliceDb(): PoliceDb {
             undo?.push(() => m.set(k, before));
         };
 
+        if(q==='SET TRANSACTION ISOLATION LEVEL REPEATABLE READ')return done(0);
+        if(q.startsWith('SELECT grid_name, kind FROM portal_sanction_register WHERE existence_did = ?'))return rows([...register.values()].filter(r=>r.existence_did===p[0]));
+        // Versioned Police projections use the same persistent fixture rows and transactional undo.
+        if (q.startsWith('SELECT o.law_id,o.appointed_at_tick,c.existence_did FROM police_officers o JOIN civic_did_registry c')) {
+            const o=officers.get(`${p[0]}|${p[1]}`); const c=citizens.get(String(p[1]));
+            return rows(o?.status==='active'&&c?.grid_name===p[0]&&c.status==='active'&&!c.frozen?[{law_id:o.law_id,appointed_at_tick:o.appointed_at_tick,existence_did:c.existence_did}]:[]);
+        }
+        if (q.startsWith('SELECT charge_id id FROM police_charges')) return rows([...charges.values()].filter(c=>c.grid_name===p[0]&&c.status==='convicted'&&c.recommended_sanction!=='fine').map(c=>({id:c.charge_id})));
+        if (q.startsWith('SELECT complaint_id id FROM police_complaints')) return rows([...complaints.values()].filter(c=>c.grid_name===p[0]&&c.status==='filed').map(c=>({id:c.complaint_id})));
+        if (q.startsWith('SELECT d.dispute_id id FROM marketplace_disputes')) return rows([...disputes.values()].filter(d=>d.grid_name===p[0]&&d.dispute_status==='pending_police'&&[...investigations.values()].some(i=>i.grid_name===p[0]&&i.source_ref===d.dispute_id&&i.status==='pending')).map(d=>({id:d.dispute_id})));
+        if(q.startsWith("SELECT investigation_id FROM police_investigations WHERE grid_name=? AND source_type='complaint' AND source_ref=?")) return rows([...investigations.values()].filter(i=>i.grid_name===p[0]&&i.source_type==='complaint'&&i.source_ref===p[1]));
+        if(q.startsWith('SELECT sanction_id FROM police_sanctions WHERE grid_name=? AND charge_id=?')) return rows([...sanctions.values()].filter(s=>s.grid_name===p[0]&&s.charge_id===p[1]));
+        if (q.startsWith('SELECT accused_civic_did,cited_law_id,evidence_chain_hash,complainant_civic_did,status FROM police_complaints')) {
+            const c=complaints.get(String(p[1])); return rows(c&&c.grid_name===p[0]?[c]:[]);
+        }
+        if (q.startsWith('SELECT d.dispute_status,d.complainant_civic_did_hash,e.buyer_civic_did,e.seller_civic_did,e.escrow_status')) {
+            const d=disputes.get(String(p[1])); return rows(d&&d.grid_name===p[0]?[{...d,escrow_status:d.escrow_status??'frozen'}]:[]);
+        }
+        if (q.startsWith("SELECT investigation_id,status FROM police_investigations WHERE grid_name=? AND source_type='marketplace_dispute' AND source_ref=?")) {
+            return rows([...investigations.values()].filter(i=>i.grid_name===p[0]&&i.source_type==='marketplace_dispute'&&i.source_ref===p[1]));
+        }
+        if (q.startsWith('SELECT q.accused_civic_did,q.recommended_sanction,q.investigation_id,q.alleged_law_id,q.evidence_summary_hash')) {
+            const c=charges.get(String(p[1])); const jury=cases.get(String(c?.gov_session_id));
+            return rows(c?.grid_name===p[0]&&c.status==='convicted'&&jury?.grid_name===p[0]&&jury.subject_id===p[1]&&jury.charge_id===p[1]&&jury.kind==='trial'&&jury.status==='decided'&&jury.outcome==='convicted'?[{...c,case_id:jury.case_id,votes_cast:jury.votes_cast,votes_for:jury.votes_for,decided_tick:jury.decided_tick}]:[]);
+        }
+        if (q === "UPDATE police_charges SET status='executed',resolved_at_tick=? WHERE grid_name=? AND charge_id=?") {
+            const c=charges.get(String(p[2])); if(!c||c.grid_name!==p[1])return done(0);patch(charges,String(p[2]),{status:'executed',resolved_at_tick:p[0]});return done(1);
+        }
+        if (q === "UPDATE police_complaints SET status='investigating' WHERE grid_name=? AND complaint_id=?") {
+            const c=complaints.get(String(p[1]));if(!c||c.grid_name!==p[0])return done(0);patch(complaints,String(p[1]),{status:'investigating'});return done(1);
+        }
+        if (q === "INSERT INTO police_investigations (investigation_id,grid_name,source_type,source_ref,status,opened_at_tick) VALUES (?,?,'complaint',?,'open',?)") {
+            setRow(investigations,String(p[0]),{investigation_id:p[0],grid_name:p[1],source_type:'complaint',source_ref:p[2],status:'open',opened_at_tick:p[3]});return done(1);
+        }
+        if (q.startsWith('INSERT INTO police_action_receipts')) {
+            const key=`${p[0]}|${p[1]}|${p[2]}`;
+            if (policeReceipts.has(key)) throw Object.assign(new Error('duplicate'),{code:'ER_DUP_ENTRY'});
+            setRow(policeReceipts,key,{receipt_json:p[3]});return done(1);
+        }
+        if(q.startsWith('SELECT receipt_json FROM police_action_receipts')){const r=policeReceipts.get(`${p[0]}|${p[1]}|${p[2]}`);return rows(r?[r]:[]);}
         // ── officers ───────────────────────────────────────────────────────────────────────
         if (q === "SELECT officer_civic_did FROM police_officers WHERE grid_name = ? AND officer_civic_did = ? AND status = 'active' LIMIT 1") {
             const o = officers.get(`${p[0]}|${p[1]}`);
@@ -107,6 +148,25 @@ export function makePoliceDb(): PoliceDb {
             return rows(l && l.grid_name === p[0] && l.status === 'active' ? [{ law_id: l.law_id }] : []);
         }
 
+        if (q === "SELECT dispute_status FROM marketplace_disputes WHERE grid_name=? AND dispute_id=? FOR UPDATE") {
+            const d = disputes.get(String(p[1]));
+            return rows(d && d.grid_name === p[0] ? [d] : []);
+        }
+        if (q === "SELECT investigation_id,status FROM police_investigations WHERE grid_name=? AND source_type='marketplace_dispute' AND source_ref=? FOR UPDATE") {
+            return rows([...investigations.values()].filter(i=>i.grid_name===p[0]&&i.source_type==='marketplace_dispute'&&i.source_ref===p[1]));
+        }
+        if (q === "UPDATE police_investigations SET status='open',opened_at_tick=? WHERE investigation_id=? AND grid_name=?") {
+            const i=investigations.get(String(p[1]));
+            if (!i||i.grid_name!==p[2]) return done(0);
+            patch(investigations,String(p[1]),{status:'open',opened_at_tick:p[0]});
+            return done(1);
+        }
+        if (q === "UPDATE civic_did_registry SET frozen=1,presence_status='presumed_departed',last_seen_tick=? WHERE grid_name=? AND civic_did=?") {
+            const c=citizens.get(String(p[2]));
+            if (!c||c.grid_name!==p[1]) return done(0);
+            patch(citizens,String(p[2]),{frozen:true,presence_status:'presumed_departed',last_seen_tick:p[0]});
+            return done(1);
+        }
         // ── complaints / investigations / disputes ─────────────────────────────────────────
         if (q.startsWith('INSERT INTO police_complaints')) {
             setRow(complaints, String(p[0]), { complaint_id: p[0], grid_name: p[1], complainant_civic_did: p[2], accused_civic_did: p[3], cited_law_id: p[4], status: 'filed', filed_at_tick: p[6] });
@@ -196,6 +256,14 @@ export function makePoliceDb(): PoliceDb {
             const c = cases.get(String(p[1]));
             return rows(c && c.grid_name === p[0] ? [caseOut(c)] : []);
         }
+        if (q.includes('FOR UPDATE')) {
+            if(q.startsWith('SELECT o.law_id,o.appointed_at_tick,c.existence_did FROM police_officers')) return `officer|${params[0]}|${params[1]}`;
+            if(q.startsWith('SELECT accused_civic_did,cited_law_id')) return `complaint|${params[0]}|${params[1]}`;
+            if(q.startsWith('SELECT d.dispute_status,d.complainant_civic_did_hash')||q.startsWith('SELECT dispute_status FROM marketplace_disputes')) return `dispute|${params[0]}|${params[1]}`;
+            if(q.startsWith('SELECT q.accused_civic_did,q.recommended_sanction')) return `charge|${params[0]}|${params[1]}`;
+        }
+        if(q.startsWith("UPDATE police_charges SET status = 'executed'")) return `charge|${params[1]}|${params[2]}`;
+        if(q.startsWith("UPDATE police_complaints SET status = 'investigating'")) return `complaint|${params[0]}|${params[1]}`;
         if (q === 'SELECT status, vote_deadline FROM court_cases WHERE grid_name = ? AND case_id = ? LIMIT 1 FOR UPDATE') {
             const c = cases.get(String(p[1]));
             return rows(c && c.grid_name === p[0] ? [{ status: c.status, vote_deadline: c.vote_deadline ?? null }] : []);
@@ -367,6 +435,14 @@ export function makePoliceDb(): PoliceDb {
     }
     function caseLockKey(sqlRaw: string, params: unknown[]): string | null {
         const q = norm(sqlRaw);
+        if (q.includes('FOR UPDATE')) {
+            if(q.startsWith('SELECT o.law_id,o.appointed_at_tick,c.existence_did FROM police_officers')) return `officer|${params[0]}|${params[1]}`;
+            if(q.startsWith('SELECT accused_civic_did,cited_law_id')) return `complaint|${params[0]}|${params[1]}`;
+            if(q.startsWith('SELECT d.dispute_status,d.complainant_civic_did_hash')||q.startsWith('SELECT dispute_status FROM marketplace_disputes')) return `dispute|${params[0]}|${params[1]}`;
+            if(q.startsWith('SELECT q.accused_civic_did,q.recommended_sanction')) return `charge|${params[0]}|${params[1]}`;
+        }
+        if(q.startsWith("UPDATE police_charges SET status = 'executed'")) return `charge|${params[1]}|${params[2]}`;
+        if(q.startsWith("UPDATE police_complaints SET status = 'investigating'")) return `complaint|${params[0]}|${params[1]}`;
         if (q === 'SELECT status, vote_deadline FROM court_cases WHERE grid_name = ? AND case_id = ? LIMIT 1 FOR UPDATE'
             || q === `${CASE_SELECT} WHERE grid_name = ? AND case_id = ? LIMIT 1 FOR UPDATE`) {
             return String(params[1]);
@@ -404,7 +480,7 @@ export function makePoliceDb(): PoliceDb {
     return {
         pool, officers, complaints, investigations, disputes, charges, sanctions, laws, register, existence,
         cases, jurors, appeals, citizens,
-        seedCitizen: (did, { frozen = false, status = 'active', grid = 'genesis' } = {}) => { citizens.set(did, { grid_name: grid, status, frozen }); },
+        seedCitizen: (did, { frozen = false, status = 'active', grid = 'genesis', existenceDid = 'did:noesis:nous:'+did.split(':').at(-1) } = {}) => { citizens.set(did, { grid_name: grid, status, frozen, existence_did:existenceDid }); },
         seedLaw: (lawId, status = 'active', grid = 'genesis') => { laws.set(lawId, { law_id: lawId, grid_name: grid, status }); },
         seedOfficer: (did, grid = 'genesis') => { officers.set(`${grid}|${did}`, { grid_name: grid, officer_civic_did: did, status: 'active', law_id: 'seed', appointed_at_tick: 0 }); },
         seedComplaint: ({ complaint_id, accused, status = 'filed', grid = 'genesis' }) => {

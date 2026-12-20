@@ -230,6 +230,11 @@ fn eligible(card: &Card, me: &str, grid: &str, id: &str, version: i64) -> bool {
         })
 }
 
+pub(crate) fn fixed_projection(card:&serde_json::Value,me:&str,grid:&str)->Option<serde_json::Value>{
+    let row:Card=serde_json::from_value(card.clone()).ok()?;
+    eligible(&row,me,grid,&row.work_id,row.version).then(||serde_json::json!({"where":WHERE,"changed":CHANGED}))
+}
+
 fn acknowledged(before: &Card, after: &Card) -> bool {
     let Some(verified) = &before.verified else {
         return false;

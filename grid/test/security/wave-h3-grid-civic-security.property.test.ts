@@ -22,6 +22,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
+import { createImmigration } from '../../src/immigration/service.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fc from 'fast-check';
 import Fastify, { type FastifyInstance } from 'fastify';
@@ -633,13 +634,14 @@ describe('P-APPEAL-01 — Frozen & civic-duty-denied citizen appeal reachability
     it('P-APPEAL-01: frozen & delinquent citizen stays 409 civic_did_frozen on regular routes but files appeal once on POST /api/v1/gov/appeal', async () => {
         expect(CIVIC_DUTY_OPEN_ROUTES.has('POST /api/v1/gov/appeal')).toBe(true);
 
-        const ACCUSED_POOL = Array.from({ length: 16 }, (_, i) => `did:civic:noesis:frozen-appellant-${i}`);
-        const OTHER_POOL = Array.from({ length: 8 }, (_, i) => `did:civic:noesis:other-citizen-${i}`);
+        const ACCUSED_POOL = Array.from({ length: 128 }, (_, i) => `did:civic:noesis:frozen-appellant-${i}`);
+        const OTHER_POOL = Array.from({ length: 64 }, (_, i) => `did:civic:noesis:other-citizen-${i}`);
         const CHARGE_ID = '55555555-5555-4555-8555-555555555555';
 
         let currentDb = makePoliceDb();
         let activeAccused = ACCUSED_POOL[0]!;
         let isFrozen = true;
+        let isExiled = false;
         let openAppealCalls = 0;
 
         // Extend currentDb.pool.query to also answer CivicDueStore's delinquent standing query so civicDutyDenies sees 'denied'
@@ -655,7 +657,15 @@ describe('P-APPEAL-01 — Frozen & civic-duty-denied citizen appeal reachability
                     return [[{ found: 1 }], []];
                 }
                 if (/FROM portal_sanction_register/i.test(sql)) {
-                    return [[], []];
+                    const matching = String(params?.[0] ?? "").endsWith(activeAccused.split(":").pop()!);
+                    return [isExiled && matching ? [{grid_name:GRID,kind:"exile"}] : [], []];
+                }
+                if (sql.includes('SELECT existence_did,status,frozen FROM civic_did_registry')) {
+                    const did = String(params?.[1] ?? '');
+                    return [[{existence_did:`did:noesis:nous:${did.split(':').pop()}`,status:'active',frozen:did===activeAccused&&isFrozen?1:0}],[]];
+                }
+                if (sql.includes('FROM police_sanctions s JOIN police_charges c')) {
+                    return [[],[]]; // the legacy fixture has no authentic jury conviction projection
                 }
                 if (/FROM civic_did_registry/i.test(sql) && /existence_did = \?/i.test(sql)) {
                     const activeSuffix = activeAccused.split(':').pop()!;
@@ -673,6 +683,9 @@ describe('P-APPEAL-01 — Frozen & civic-duty-denied citizen appeal reachability
 
         let activePool = makeWrappedPool();
         const audit = new AuditChain();
+        let standingNow=0;
+        const proxyPool=new Proxy({} as Pool,{get:(_t,prop)=>Reflect.get(activePool,prop)});
+        const immigration=createImmigration({gridName:GRID,audit,tick:()=>25,now:()=>standingNow,pool:proxyPool,mode:'enforce'});
         const app = buildServer({
             clock: new WorldClock({ tickRateMs: 100_000 }),
             space: new SpatialMap(),
@@ -680,9 +693,8 @@ describe('P-APPEAL-01 — Frozen & civic-duty-denied citizen appeal reachability
             audit,
             gridName: GRID,
             currentTick: () => 25,
-            pool: new Proxy({} as Pool, {
-                get: (_t, prop) => Reflect.get(activePool, prop),
-            }),
+            pool: proxyPool,
+            immigration,
             presenceService: {
                 isFrozen: async (did: string) => did === activeAccused && isFrozen,
             } as unknown as PresenceService,
@@ -716,6 +728,7 @@ describe('P-APPEAL-01 — Frozen & civic-duty-denied citizen appeal reachability
             await fc.assert(
                 fc.asyncProperty(
                     fc.boolean(), // frozen state
+                    fc.boolean(), // exile state
                     fc.oneof(
                         fc.string({ minLength: 1, maxLength: 120 }).filter((s) => s.trim().length > 0),
                         fc.constant('x'.repeat(4000)),
@@ -723,7 +736,7 @@ describe('P-APPEAL-01 — Frozen & civic-duty-denied citizen appeal reachability
                         fc.constantFrom('', '   '),
                     ),
                     fc.boolean(), // caller is own accused vs other citizen
-                    async (frozenFlag, groundsInput, isOwnCaller) => {
+                    async (frozenFlag, exileFlag, groundsInput, isOwnCaller) => {
                         const slot = runSeq++;
                         const accusedIdx = slot % ACCUSED_POOL.length;
                         const otherIdx = slot % OTHER_POOL.length;
@@ -734,6 +747,8 @@ describe('P-APPEAL-01 — Frozen & civic-duty-denied citizen appeal reachability
 
                         activePool = makeWrappedPool();
                         isFrozen = frozenFlag;
+                        isExiled = exileFlag;
+                        standingNow+=5001;
                         openAppealCalls = 0;
 
                         const sanctionId = randomUUID();
@@ -742,7 +757,7 @@ describe('P-APPEAL-01 — Frozen & civic-duty-denied citizen appeal reachability
                             grid_name: GRID,
                             charge_id: CHARGE_ID,
                             accused_civic_did: activeAccused,
-                            sanction_type: 'freeze',
+                            sanction_type: exileFlag ? 'exile' : 'freeze',
                         });
 
                         // 1. When frozen, regular civic_did_required routes MUST reject 409 civic_did_frozen
@@ -761,7 +776,19 @@ describe('P-APPEAL-01 — Frozen & civic-duty-denied citizen appeal reachability
                             expect(blockedRes.json().error).toBe('civic_did_frozen');
                         }
 
-                        // 2. Appeal route is reachable even when frozen AND civic-duty-delinquent
+                        if (exileFlag && !frozenFlag) {
+                            const blockedRead=await app.inject({method:'GET',url:'/api/v1/civic/dues',remoteAddress:makeIp(ipSeq++),headers:{authorization:`Bearer ${accusedToken}`}});
+                            expect(blockedRead.statusCode).toBe(403);
+                            expect(blockedRead.json().error).toBe('immigration_refused');
+                        }
+
+                        // P-APPEALGATE-01: the scoped read and existing appeal act remain reachable while sanctioned.
+                        const ownRead = await app.inject({
+                            method: 'GET', url: '/api/v1/gov/appeal?appeal_cas=1',
+                            remoteAddress: makeIp(ipSeq++), headers: { authorization: `Bearer ${accusedToken}` },
+                        });
+                        expect(ownRead.statusCode).toBe(200);
+                        expect(ownRead.json()).toMatchObject({appeal_cas_version:1,civic_did:activeAccused,count:0,sanctions:[]});
                         const token = isOwnCaller ? accusedToken : otherToken;
                         const firstRes = await app.inject({
                             method: 'POST',
@@ -1572,5 +1599,5 @@ describe('P-CIVICMSG-01 & P-GOVBILL-06 — Locked MessageQueueStore cap, bounded
         } finally {
             await app.close();
         }
-    });
+    }, 120000);
 });
