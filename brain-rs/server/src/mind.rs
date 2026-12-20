@@ -492,12 +492,15 @@ impl Brain {
                 goal.advance(1.0 / total as f64, Some(tick));
             }
         });
-        self.remember(&first(&format!("Completed task '{}' toward '{}'", task.description, task.goal_key), 400), tick);
+        let goal_description = self.lock_telos().goals.iter().find(|goal| {
+            (if self.data_dir.is_some() { &goal.id } else { &goal.description }) == &task.goal_key
+        }).map(|goal| goal.description.clone()).unwrap_or_else(|| task.goal_key.clone());
+        self.remember(&first(&format!("Completed task '{}' toward '{}'", task.description, goal_description), 400), tick);
         self.fire_hook(
             "TaskCompleted",
             &task.description,
             tick,
-            vec![("task".into(), Value::Str(task.description.clone())), ("goal".into(), Value::Str(task.goal_key.clone()))],
+            vec![("task".into(), Value::Str(task.description.clone())), ("goal".into(), Value::Str(goal_description))],
         );
     }
 

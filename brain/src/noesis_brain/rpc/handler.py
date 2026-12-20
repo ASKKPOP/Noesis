@@ -2889,6 +2889,13 @@ class BrainHandler:
         if result.trace and result.final_text and record is not None:  # no call, nothing was used
             record(content=f"Used my Grid ({goal}): {result.final_text}"[:1000], source_did=self.did, tick=tick)
 
+    def _goal_description(self, goal_key: str) -> str:
+        if self._goal_profile is not None:
+            for goal in self.telos.all_goals():
+                if goal.id == goal_key:
+                    return goal.description
+        return goal_key
+
     def record_task_outcome(
         self, task: LedgerTask, success: bool, note: str = "", tick: int = 0
     ) -> None:
@@ -2909,14 +2916,15 @@ class BrainHandler:
             completed = self.change_telos(advance)
             if completed:
                 self._pending_distill.append(completed)
+            goal_description = self._goal_description(task.goal_key)
             if self.memory is not None and hasattr(self.memory, "record_event"):
                 self.memory.record_event(
-                    content=f"Completed task '{task.description}' toward '{task.goal_key}'"[:400],
+                    content=f"Completed task '{task.description}' toward '{goal_description}'"[:400],
                     source_did=self.did, tick=tick,
                 )
             if self._hooks is not None:
                 self._hooks.fire("TaskCompleted", task.description, tick,
-                                 {"task": task.description, "goal": task.goal_key})
+                                 {"task": task.description, "goal": goal_description})
         else:
             attempt = self._goal_ledger.mark_attempt(task.task_id, tick)
             if attempt is None or attempt.status != "failed":
@@ -2960,7 +2968,8 @@ class BrainHandler:
             done = self._goal_ledger.done_tasks(goal_key)
             if not done:
                 return
-            prompt = build_skill_distill_prompt(goal_key, [t.description for t in done])
+            goal_description = self._goal_description(goal_key)
+            prompt = build_skill_distill_prompt(goal_description, [t.description for t in done])
             response = await self.llm.generate(
                 prompt,
                 GenerateOptions(temperature=0.7, max_tokens=400, purpose="skill_distill", json_mode=True),
@@ -2984,7 +2993,7 @@ class BrainHandler:
                 return  # name collision / validation — skip quietly
             if self.memory is not None and hasattr(self.memory, "record_event"):
                 self.memory.record_event(
-                    content=f"Distilled skill '{skill.name}' from completed goal '{goal_key}'"[:300],
+                    content=f"Distilled skill '{skill.name}' from completed goal '{goal_description}'"[:300],
                     source_did=self.did, tick=tick,
                 )
         except Exception as exc:  # never let distillation take down sleep

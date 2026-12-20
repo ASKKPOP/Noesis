@@ -91,9 +91,9 @@ SCENARIOS: list[dict[str, Any]] = [
     {"name": "own_tools", "tick": 7, "script": {
         "GET /api/tags": [TAGS], "GET /api/v1/brain/catalog": [CAT],
         "POST /api/chat": [
-            _calls(("goals_list", {}), ("goal_add", {"description": "  Build a quiet garden  ", "horizon": "medium_term", "priority": 0.8})),
+            _calls(("goals_list", {}), ("goal_add", {"description": "  Build a quiet garden  ", "horizon": "medium_term", "priority": 0.8, "request_id": "garden-add", "expected_revision": 0})),
             _calls(("reminder_set", {"note": "water it", "due_tick": 50}), ("reminders_list", {}), ("reminder_set", {"note": "no tick"})),
-            _calls(("goal_drop", {"index": 0}), ("my_state", {}), ("memory_recent", {"limit": 3})),
+            _calls(("goal_drop", {"goal_id": "g-1", "expected_goal_revision": 1, "expected_revision": 1, "request_id": "garden-drop"}), ("my_state", {}), ("memory_recent", {"limit": 3})),
             _say("Done: a new goal and a reminder.")]},
      "requests": [_chat({"text": "Remember our garden plan."})]},
     {"name": "refused_and_errors", "tick": 3, "script": {
@@ -161,7 +161,7 @@ SCENARIOS: list[dict[str, Any]] = [
     {"name": "off_grid_own_tools", "tick": 6, "off_grid": True, "script": {
         "GET /api/tags": [TAGS],
         "POST /api/chat": [
-            _calls(("goals_list", {}), ("goal_add", {"description": "Learn the stars", "horizon": "long_term"}), ("civic_account", {})),
+            _calls(("goals_list", {}), ("goal_add", {"description": "Learn the stars", "horizon": "long_term", "request_id": "learn-stars", "expected_revision": 0}), ("civic_account", {})),
             _calls(("reminder_set", {"note": "look up", "due_tick": 9}), ("my_state", {})),
             _say("  I set myself a new goal.  ")]},
      "requests": [_chat({"text": "What could we work on?"}), _grid()]},
@@ -170,7 +170,7 @@ SCENARIOS: list[dict[str, Any]] = [
     {"name": "off_grid_journal_inputs", "tick": 12, "off_grid": True, "script": {
         "GET /api/tags": [TAGS],
         "POST /api/chat": [
-            _calls(("goal_add", {"description": "Étude \u2603 \U0001f600 \"q\" \\ \n\t\u007f", "priority": 0.1}),
+            _calls(("goal_add", {"description": "Étude \u2603 \U0001f600 \"q\" \\ \n\t\u007f", "priority": 0.1, "request_id": "journal-goal", "expected_revision": 0}),
                    ("nobody", {"z": 1, "a": [1.0, -0.0, 1e-07, 1e+21, 100000000000000000.0, True, None, {"k": ""}]})),
             _say("Noted.")]},
      "requests": [_chat({"text": "Note these."})]},
