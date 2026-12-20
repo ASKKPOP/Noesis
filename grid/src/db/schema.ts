@@ -2645,4 +2645,17 @@ export const MIGRATIONS: Migration[] = [
         `,
         down: 'DROP TABLE IF EXISTS goal_work_sharing; DROP TABLE IF EXISTS goal_encounters',
     },
+    {
+        version: 128,
+        name: 'private_goal_sharing_operation_receipts',
+        up: `CREATE TABLE IF NOT EXISTS goal_sharing_receipts (
+            grid_name VARCHAR(63) NOT NULL,
+            civic_did VARCHAR(255) NOT NULL,
+            operation_key CHAR(36) NOT NULL,
+            command_hash CHAR(64) NOT NULL,
+            result_json MEDIUMTEXT NOT NULL,
+            PRIMARY KEY (grid_name,civic_did,operation_key)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin`,
+        down: 'DROP TABLE IF EXISTS goal_sharing_receipts',
+    },
 ];

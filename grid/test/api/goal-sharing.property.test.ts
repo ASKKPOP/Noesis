@@ -1,3 +1,4 @@
+import {randomUUID} from 'node:crypto';
 import Fastify from 'fastify';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
@@ -30,6 +31,7 @@ function fixture() {
     const frozen = new Set<string>();
     const encounters = new Map<string, Meeting>();
     const rosters = new Map<string, Workspace>();
+    const receipts = new Map<string,{command_hash:string;result_json:string}>();
     const card = { owner_civic_did: iris, version: 1, stage: 'plan' };
     let waiting = Promise.resolve();
     let tick = 10;
@@ -43,6 +45,11 @@ function fixture() {
             return [lease ? [{ ...lease }] : []];
         }
         if (query.includes('FROM works')) return [[...(args[0] === 'genesis' && args[1] === work ? [{...card}] : [])]];
+        if (query.includes('FROM goal_sharing_receipts') || query.startsWith('INSERT INTO goal_sharing_receipts')) {
+            const key=JSON.stringify(args.slice(0,3));
+            if(query.startsWith('INSERT')){receipts.set(key,{command_hash:String(args[3]),result_json:String(args[4])});return [{affectedRows:1}];}
+            return [receipts.has(key)?[receipts.get(key)]:[]];
+        }
         if (query.includes('FROM goal_encounters') || query.startsWith('INSERT INTO goal_encounters')) {
             const key = JSON.stringify(args.slice(0, 3));
             if (query.startsWith('INSERT')) { encounters.set(key, JSON.parse(String(args[3]))); return [{affectedRows: 1}]; }
@@ -166,9 +173,25 @@ describe('Class A/B Stage 3 Goal sharing', () => {
         }), options);
     });
 
+    it('P-GOALSHARERUNTIME-03 prospective operation receipts are atomic, scoped and immutable in the real handler',async()=>{
+        const f=fixture();
+        const key='a0000000-0000-0000-0000-000000000009';
+        const command={action:'meeting_offer',peer,version:0};
+        const envelope={sharing_version:1,operation_key:key,command};
+        try{
+            expect((await f.post(iris,command)).statusCode).toBe(400);
+            const first=await f.post(iris,envelope);
+            expect(first.statusCode,first.body).toBe(200);
+            expect((await f.post(iris,envelope)).json()).toEqual(first.json());
+            expect((await f.post(iris,{...envelope,command:{...command,version:1}})).statusCode).toBe(409);
+            expect((await f.post(iris,{action:'operation_status',operation_key:key})).json()).toEqual(first.json());
+            expect((await f.post(stranger,{action:'operation_status',operation_key:key})).statusCode).toBe(404);
+            expect((await f.post(iris,{action:'meeting_status',peer})).json().version).toBe(1);
+        }finally{await f.app.close();}
+    });
     it('P-GOALSHARE-01/02/03: actual HTTP handlers use verified pilot visits, private storage and current card revision', async () => {
         const f = fixture();
-        const send = (who: string, cmd: object) => f.post(who, cmd);
+        const send = (who: string, cmd: {action:string;[key:string]:unknown}) => f.post(who, ['meeting_status','work_status','work_read','operation_status'].includes(cmd.action)?cmd:{sharing_version:1,operation_key:randomUUID(),command:cmd});
         const workSend = (who: string, action: string, version?: number, extra: object = {}) =>
             send(who, {...base, card_version:f.card.version, action, ...(version !== undefined ? {version} : {}), ...extra});
         try {
@@ -179,13 +202,13 @@ describe('Class A/B Stage 3 Goal sharing', () => {
             expect((await send(iris,{action:'meeting_offer',peer:stranger,version:0})).statusCode).toBe(409);
             const offered = await send(iris,{action:'meeting_offer',peer,version:0});
             expect(offered.statusCode,offered.body).toBe(200);
-            const id = offered.json().id;
+            const id = offered.json().receipt.result.id;
             expect(offered.body).not.toContain('private-visit');
             expect((await send(iris,{action:'meeting_confirm',peer,version:1,id})).statusCode).toBe(409);
             f.leases.get(peer)!.sharing_active=0;
             expect((await send(peer,{action:'meeting_confirm',peer:iris,version:1,id})).statusCode).toBe(409);
             f.leases.get(peer)!.sharing_active=1;
-            expect((await send(peer,{action:'meeting_confirm',peer:iris,version:1,id})).json().state).toBe('confirmed');
+            expect((await send(peer,{action:'meeting_confirm',peer:iris,version:1,id})).json().receipt.result.state).toBe('confirmed');
             f.advance(10+GRID_DAY_TICKS);
             expect((await send(iris,{action:'meeting_status',peer})).json().state).toBe('expired');
             expect((await send(iris,{action:'meeting_offer',peer,version:2})).statusCode).toBe(409);
@@ -193,6 +216,7 @@ describe('Class A/B Stage 3 Goal sharing', () => {
             expect((await send(iris,{action:'meeting_offer',peer,version:2})).statusCode).toBe(200);
             expect((await workSend(stranger,'work_status')).statusCode).toBe(403);
             expect((await workSend(iris,'work_link',0,{brief})).statusCode).toBe(200);
+            expect((await workSend(iris,'work_unlink_exact',1,{share_ref:meeting,goal_revision:1})).statusCode).toBe(409);
             expect((await workSend(peer,'work_read',1)).statusCode).toBe(403);
             expect((await workSend(iris,'work_invite',1,{peer})).statusCode).toBe(200);
             expect((await workSend(peer,'work_read',2)).statusCode).toBe(403);
@@ -227,7 +251,7 @@ describe('Class A/B Stage 3 Goal sharing', () => {
             expect((await workSend(iris,'work_link',8,{brief})).statusCode).toBe(200);
             f.card.stage='done';
             expect((await workSend(peer,'work_read',9)).statusCode).toBe(403);
-            expect((await workSend(iris,'work_unlink',9)).statusCode).toBe(200);
+            expect((await workSend(iris,'work_unlink_exact',9,{share_ref:share,goal_revision:1})).statusCode).toBe(200);
             expect([...f.rosters.values()][0]?.brief).toBeNull();
             expect(f.card).toEqual({owner_civic_did:iris,version:2,stage:'done'});
         } finally { await f.app.close(); }

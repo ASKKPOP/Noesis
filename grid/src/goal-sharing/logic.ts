@@ -72,7 +72,8 @@ export type WorkCommand =
     | { action: 'work_status' | 'work_read'; work_id: string; card_version: number; version?: number }
     | { action: 'work_invite' | 'work_activate' | 'work_remove'; work_id: string; card_version: number; version: number; peer: string }
     | { action: 'work_accept' | 'work_leave' | 'work_unlink'; work_id: string; card_version: number; version: number }
-    | { action: 'work_link'; work_id: string; card_version: number; version: number; brief: Brief };
+    | { action: 'work_link'; work_id: string; card_version: number; version: number; brief: Brief }
+    | { action: 'work_unlink_exact'; work_id: string; card_version: number; version: number; share_ref: string; goal_revision: number };
 type WorkAccess = { owner: string; cardVersion: number; open: boolean; actorActive: boolean; peerActive: boolean; blocked: boolean };
 
 /** P-GOALSHARE-02. Actor is authenticated, and access comes from the locked current card and pair. */
@@ -88,6 +89,8 @@ export function workChange(row: Workspace, caller: string, cmd: WorkCommand, acc
     const owner = caller === access.owner;
     const next = { ...row, version: row.version + 1, members: { ...row.members } };
     if (cmd.action === 'work_unlink') return owner ? { ...next, brief: null } : null;
+    if (cmd.action === 'work_unlink_exact') return owner && row.brief?.share_ref === cmd.share_ref && row.brief?.goal_revision === cmd.goal_revision
+        ? { ...next, brief: null } : null;
     if (cmd.action === 'work_leave') {
         if (owner || !row.members[caller] || row.members[caller] === 'left') return null;
         next.members[caller] = 'left';
@@ -172,6 +175,9 @@ export function parseSharingCommand(input: unknown): SharingCommand | null {
             return keys(b, baseKeys) ? { action, ...revision } : null;
         case 'work_invite': case 'work_activate': case 'work_remove':
             return keys(b, [...baseKeys, 'peer']) && validDid(peer) ? { action, ...revision, peer } : null;
+        case 'work_unlink_exact':
+            return keys(b,[...baseKeys,'share_ref','goal_revision']) && validId(b.share_ref) && validVersion(b.goal_revision) && b.goal_revision>0
+                ? {action,...revision,share_ref:b.share_ref,goal_revision:b.goal_revision}:null;
         case 'work_link': {
             const brief = parseBrief(b.brief, card_version);
             return keys(b, [...baseKeys, 'brief']) && brief ? { action, ...revision, brief } : null;

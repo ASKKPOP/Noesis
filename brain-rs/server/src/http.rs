@@ -362,6 +362,23 @@ async fn handle(State(app): State<Arc<App>>, request: Request) -> Response {
             Err(_)=>internal_error(),
         };
     }
+    if path == "/local/goal-sharing" {
+        if !secret_ok {return unauthorized();}
+        let body=if method==Method::GET {None} else if method==Method::POST {
+            match read_body_up_to(request,BODY_MAX).await {Ok(bytes)=>Some(bytes),Err(response)=>return response}
+        } else {return method_not_allowed("GET, POST");};
+        let scope=app.brain.grid.get().map(|link|(app.brain.grid_name.as_str(),link.base_url.as_str(),link.tokens.civic_did()));
+        if let Some(scope)=scope {
+            if let Some(query)=body.as_deref().and_then(|raw|crate::goal_sharing_consent::inspect_command(raw,&app.brain.did,scope)){
+                let Some(link)=app.brain.grid.get() else{return internal_error();};
+                let Some(projected)=crate::goal_sharing_consent::inspect_connected(link,scope,query).await else{return text(StatusCode::CONFLICT,"Goal sharing inspection unavailable".into());};
+                return match noesis_brain::json::parse(&serde_json::json!({"did":app.brain.did,"projection":projected}).to_string()){Some(value)=>json(&value),None=>internal_error()};
+            }
+        }
+        let mut telos=app.brain.lock_telos();let mut ledger=app.brain.lock_ledger();
+        let result=crate::goal_sharing_consent::Journal::new(&mut ledger,&app.brain.did,&mut telos,scope).command(body.as_deref());
+        return match result{Ok(value)=>match noesis_brain::json::parse(&value.to_string()){Some(value)=>json(&value),None=>internal_error()},Err(_)=>text(StatusCode::CONFLICT,"Goal sharing consent unavailable or stale".into())};
+    }
     if path == "/local/telos" {
         if !secret_ok { return unauthorized(); }
         if query_get(request.uri().query(), "did").is_some_and(|did| did != app.brain.did) {

@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { GridServices } from '../server.js';
-import { parseSharingCommand, validDid, type MeetingCommand, type WorkCommand } from '../../goal-sharing/logic.js';
-import { encounterCommand, workCommand } from '../../goal-sharing/mysql-store.js';
+import { validDid } from '../../goal-sharing/logic.js';
+import { parseSharingRequest, sharingRequest } from '../../goal-sharing/receipts.js';
 
 /**
  * Stage 3 candidate. The production assembler does not enable this route.
@@ -16,15 +16,13 @@ export function registerGoalSharingRoute(app: FastifyInstance, services: GridSer
         }
         const caller = req.didContext?.did;
         if (req.didContext?.tier !== 'civic_member' || !validDid(caller)) return reply.code(401).send({ error: 'membership_required' });
-        const cmd = parseSharingCommand(req.body);
+        const cmd = parseSharingRequest(req.body);
         if (!cmd) return reply.code(400).send({ error: 'invalid_sharing_command' });
         const conn = await services.pool.getConnection().catch(() => null);
         if (!conn) return reply.code(503).send({ error: 'goal_sharing_unavailable' });
         try {
             await conn.beginTransaction();
-            const result = cmd.action.startsWith('meeting_')
-                ? await encounterCommand(conn, services, caller, cmd as MeetingCommand)
-                : await workCommand(conn, services, caller, cmd as WorkCommand);
+            const result = await sharingRequest(conn, services, caller, cmd);
             if (!result.ok) {
                 await conn.rollback();
                 return reply.code(result.status).send({ error: result.error });

@@ -329,3 +329,5 @@ import Verification.DurableTelos
 import Verification.ActivityComparison
 
 import Verification.GoalSharing
+
+import Verification.GoalSharingConsent

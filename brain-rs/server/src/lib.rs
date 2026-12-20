@@ -32,6 +32,7 @@ mod grid_explorer;
 mod room_pilot;
 pub mod grid_tools;
 pub mod procurement_built;
+pub mod goal_sharing_consent;
 pub mod helpers;
 pub mod home;
 pub mod hooks;
