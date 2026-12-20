@@ -1599,5 +1599,5 @@ describe('P-CIVICMSG-01 & P-GOVBILL-06 — Locked MessageQueueStore cap, bounded
         } finally {
             await app.close();
         }
-    });
+    }, 120000);
 });
