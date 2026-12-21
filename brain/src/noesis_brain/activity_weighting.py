@@ -4,7 +4,8 @@ Scores use the same 10,000-unit scale as the Rust Brain. This module does not
 execute a plan or grant permission, and comparison never consumes a slot.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from collections import Counter
 from enum import Enum
 
 SCALE = 10_000
@@ -38,7 +39,7 @@ def support(signals: tuple[Signal, ...]) -> int | None:
     """P-ACTWEIGHT-03: count exact source retransmissions once; reject ambiguity."""
     unique: dict[str, tuple[int, int]] = {}
     for signal in signals:
-        if not signal.source:
+        if not isinstance(signal.source, str) or not signal.source:
             return None
         datum = (signal.value, signal.precision)
         if signal.source in unique and unique[signal.source] != datum:
@@ -224,27 +225,98 @@ def _toward(old: int, target: int) -> int:
     return old + step if old < target else old - step
 
 
+def strategy(method: str) -> str:
+    return "habitual" if method in ("act_move", "parcel_join", "parcel_leave") else "deliberate"
+
+
 @dataclass
 class MethodHistory:
-    """P-ACTWEIGHT-04: the estimates and exact receipt ledger persist together."""
+    """Private method, strategy, associative and network weights, replayed from exact receipts."""
     _estimates: dict[str, int] = field(default_factory=dict, init=False)
-    _receipts: dict[str, tuple[str, Receipt]] = field(default_factory=dict, init=False)
+    _receipts: dict[str, tuple[str | None, str, Receipt]] = field(default_factory=dict, init=False)
+    _method_counts: Counter[str] = field(default_factory=Counter, init=False)
+    _strategies: dict[str, int] = field(default_factory=dict, init=False)
+    _associations: dict[str, dict[str, int]] = field(default_factory=dict, init=False)
+    _edges: Counter[tuple[str, str]] = field(default_factory=Counter, init=False)
 
     def estimate(self, method: str) -> int:
         return self._estimates.get(method, 5000)
 
+    def association(self, goal: str, method: str) -> int:
+        return self._associations.get(goal, {}).get(method, 5000)
+
+    def strategy_estimate(self, mode: str) -> int:
+        return self._strategies.get(mode, 5000)
+
     def observe(self, receipt_id: str, method: str, receipt: Receipt) -> Update:
+        return self._observe(receipt_id, None, method, receipt)
+
+    def observe_for_goal(self, receipt_id: str, goal: str, method: str, receipt: Receipt) -> Update:
+        if not goal:
+            return Update.CONFLICT
+        return self._observe(receipt_id, goal, method, receipt)
+
+    def _observe(self, receipt_id: str, goal: str | None, method: str, receipt: Receipt) -> Update:
+        # P-BRAINWEIGHT-03, 04: verify the complete receipt identity before learning.
         if not receipt_id or not method or not isinstance(receipt, Receipt):
             return Update.CONFLICT
+        identity = (goal, method, receipt)
         if receipt_id in self._receipts:
-            return (Update.DUPLICATE if self._receipts[receipt_id] == (method, receipt)
-                    else Update.CONFLICT)
+            return Update.DUPLICATE if self._receipts[receipt_id] == identity else Update.CONFLICT
         if receipt is Receipt.PENDING:
             return Update.PENDING
         target = SCALE if receipt is Receipt.VERIFIED_SUCCESS else 0
         self._estimates[method] = _toward(self.estimate(method), target)
-        self._receipts[receipt_id] = (method, receipt)
+        self._method_counts[method] += 1
+        mode = strategy(method)
+        self._strategies[mode] = _toward(self.strategy_estimate(mode), target)
+        self._receipts[receipt_id] = identity
+        if goal is not None:
+            associations = self._associations.setdefault(goal, {})
+            for other, weight in associations.items():
+                if other != method:
+                    associations[other] = _toward(weight, 5000)
+            associations[method] = _toward(self.association(goal, method), target)
+            path = (f"goal:{goal}", f"strategy:{mode}", f"method:{method}",
+                    "outcome:success" if target else "outcome:failure")
+            self._edges.update(zip(path, path[1:], strict=False))
         return Update.APPLIED
+
+    def calibrated_signals(self, goal: str, method: str, raw: tuple[Signal, ...]) -> tuple[Signal, ...]:
+        """P-BRAINWEIGHT-01: experience refines an existing observation, never supplies one."""
+        if any(isinstance(signal.source, str) and signal.source.startswith("history-prior:") for signal in raw):
+            return ()
+        if support(raw) is None:
+            return raw
+        multiplier = 1 + self.estimate(method) // 2500
+        current = tuple(replace(signal, precision=min(2**32 - 1, signal.precision * multiplier))
+                        for signal in raw)
+        return current + (Signal(f"history-prior:{goal}:{method}", self.association(goal, method),
+                                 1 + min(self._method_counts[method], 4)),)
+
+    def strategy_score(self, goal: str, method: str, signals: tuple[Signal, ...]) -> int:
+        """P-BRAINWEIGHT-02: uncertainty favors deliberation over habitual activity."""
+        mode = strategy(method)
+        base = (self.estimate(method) + self.association(goal, method) + self.strategy_estimate(mode)) // 3
+        evidence = support(signals) or 0
+        if mode == "habitual":
+            return base * evidence // SCALE
+        return base + (SCALE - base) * (SCALE - evidence) // (2 * SCALE)
+
+    def associations(self) -> list[dict[str, str | int]]:
+        return [{"goal_id": goal, "method": method, "weight": weight}
+                for goal, methods in sorted(self._associations.items())
+                for method, weight in sorted(methods.items())]
+
+    def strategies(self) -> dict[str, int]:
+        return {mode: self.strategy_estimate(mode) for mode in ("habitual", "deliberate")}
+
+    def network(self) -> list[dict[str, str | int]]:
+        totals: Counter[str] = Counter()
+        for (source, _), count in self._edges.items():
+            totals[source] += count
+        return [{"from": source, "to": target, "count": count, "weight": count * SCALE // totals[source]}
+                for (source, target), count in sorted(self._edges.items())]
 
     def decay(self, method: str) -> int:
         value = _toward(self.estimate(method), 5000)

@@ -1806,3 +1806,14 @@ Run the model legs with `./verification/run.sh`; the property tests run in each 
 | P-POLISAUTO-04 | Only the current eligible author can independently submit the exact reviewed bill after lawful debate with an immutable proposal receipt, without casting a vote or enacting a law. | verification/tla/PolisAutomaticHearing.tla | verification/lean/Verification/PolisAutomaticHearing.lean | grid/test/polis-automatic-hearing.property.test.ts |
 | P-GOALSHARERUN-01 | Trusted release and scope, exact current owner consent, durable reserve and receipt-only uncertainty guard the scheduled sharing action; stale linked goals admit exact withdrawal. | verification/tla/GoalSharingScheduler.tla | verification/lean/Verification/GoalSharingScheduler.lean | brain/test/test_goal_sharing_consent_properties.py |
 | P-GOALCOMMRUN-01 | Trusted release and scope, exact current owner rule and one-use free join guard the scheduled community action; a receipt remains reconcilable after a stale rule and member reads admit only closed verified claims. | verification/tla/GoalSharingScheduler.tla | verification/lean/Verification/GoalSharingScheduler.lean | brain/test/test_community_participation_properties.py |
+
+### Adaptive Brain activity weighting (four mechanisms)
+
+Python conformance tests: `brain/test/test_adaptive_brain_weighting_properties.py`.
+
+| Property | Statement | TLA+ | Lean | Property test |
+|---|---|---|---|---|
+| P-BRAINWEIGHT-01 | Calibration combines current reliable observations with a bounded experience prior; no prior can make absent, conflicting or zero-precision observations known. | verification/tla/AdaptiveBrainWeighting.tla | verification/lean/Verification/AdaptiveBrainWeighting.lean | brain-rs/tests/adaptive_brain_weighting_properties.rs |
+| P-BRAINWEIGHT-02 | Habitual and deliberative strategy weights are bounded, and increasing uncertainty reduces habitual influence and increases deliberative influence for the same history; eligibility gates remain authoritative. | verification/tla/AdaptiveBrainWeighting.tla | verification/lean/Verification/AdaptiveBrainWeighting.lean | brain-rs/tests/adaptive_brain_weighting_properties.rs |
+| P-BRAINWEIGHT-03 | A distinct verified receipt updates one goal-method association toward its outcome, ages other associations for that goal toward neutral, and updates the corresponding strategy exactly once; pending or repeated receipts never learn. | verification/tla/AdaptiveBrainWeighting.tla | verification/lean/Verification/AdaptiveBrainWeighting.lean | brain-rs/tests/adaptive_brain_weighting_properties.rs |
+| P-BRAINWEIGHT-04 | Each distinct verified outcome contributes exactly one transition along goal→strategy→method→outcome; graph weights derive from actual counts and stay in the unit interval. | verification/tla/AdaptiveBrainWeighting.tla | verification/lean/Verification/AdaptiveBrainWeighting.lean | brain-rs/tests/adaptive_brain_weighting_properties.rs |

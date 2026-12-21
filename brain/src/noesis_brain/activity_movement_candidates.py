@@ -369,13 +369,15 @@ def collect_candidate(
         observed_tick = max(current_tick, view["clock_tick"] if view else current_tick)
         remaining_ticks = min(remaining_ticks, max(0, goal.deadline_tick - observed_tick))
     completed = {x.id for x in goals.all_goals() if x.status == GoalStatus.COMPLETED}
+    raw = (Signal(f"grid-movement:{g['expected_projection_sha256']}", 10000, 1),) if actual else ()
+    signals = history.calibrated_signals(goal.id, g["action"], raw)
     return Candidate(
         receipt_id(p),
         goal.id,
         int(goal.priority * 10000),
         g["relevance"],
-        (Signal(f"grid-movement:{g['expected_projection_sha256']}", 10000, 1),) if actual else (),
-        history.estimate(g["action"]),
+        signals,
+        history.strategy_score(goal.id, g["action"], signals),
         0,
         goal.deadline_tick,
         (

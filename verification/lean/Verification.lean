@@ -401,3 +401,5 @@ import Verification.PublicationScheduler
 import Verification.H4AuditRecovery
 
 import Verification.Stage0DockerObservation
+
+import Verification.AdaptiveBrainWeighting

@@ -353,13 +353,15 @@ def collect_candidate(
         and view["lifetime_tick"] >= p.issued_tick
     )
     completed = {x.id for x in goals.all_goals() if x.status == GoalStatus.COMPLETED}
+    raw = (Signal(f"grid-env:{g['expected_environment_sha256']}", 10000, 1),) if actual else ()
+    signals = history.calibrated_signals(goal.id, METHOD, raw)
     return Candidate(
         receipt_id(p),
         goal.id,
         int(goal.priority * 10000),
         g["relevance"],
-        (Signal(f"grid-env:{g['expected_environment_sha256']}", 10000, 1),) if actual else (),
-        history.estimate(METHOD),
+        signals,
+        history.strategy_score(goal.id, METHOD, signals),
         0,
         goal.deadline_tick,
         (Resource(1, max(0, g["check_budget"] - spent)),),

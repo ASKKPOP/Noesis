@@ -375,21 +375,24 @@ pub(crate) fn collect(
                     && exact_env(g, v)
                     && v["lifetime_tick"].as_u64().is_some_and(|t| t >= p.issued)
             });
+        let raw = if actual {
+            vec![Signal {
+                source: format!("grid-env:{}", g.expected_environment_sha256),
+                value: Unit::ONE,
+                precision: 1,
+            }]
+        } else {
+            vec![]
+        };
+        let signals = history.calibrated_signals(&g.goal_id, METHOD, &raw);
+        let method_success = history.strategy_score(&g.goal_id, METHOD, &signals);
         result.push(Candidate {
             id: id(&p),
             goal_id: g.goal_id.clone(),
             priority: Unit::new((goal.priority * 10000.0) as u16).ok_or("invalid priority")?,
             relevance: Unit::new(g.relevance).ok_or("invalid relevance")?,
-            signals: if actual {
-                vec![Signal {
-                    source: format!("grid-env:{}", g.expected_environment_sha256),
-                    value: Unit::ONE,
-                    precision: 1,
-                }]
-            } else {
-                vec![]
-            },
-            method_success: history.estimate(METHOD),
+            signals,
+            method_success,
             eligible_wait: 0,
             deadline_tick: goal.deadline_tick.map(|t| u64::try_from(t).unwrap_or(0)),
             resources: vec![Resource {
