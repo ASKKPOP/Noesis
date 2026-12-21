@@ -267,6 +267,17 @@ jobs:
           uv python install 3.12.13
           executable=$(realpath "$(uv python find --managed-python 3.12.13)")
           uv sync --project /opt/noesis-stage0/brain --frozen --no-dev --no-editable --link-mode copy --python "$executable"
+          # Linux uv creates a lib64 -> lib compatibility link. The provenance
+          # measurement rejects directory aliases, so remove only that exact
+          # redundant link before measuring the canonical installation.
+          for runtime_dir in /opt/noesis-stage0/brain/.venv "$(dirname "$(dirname "$executable")")"; do
+            if [[ -L "$runtime_dir/lib64" ]]; then
+              test "$(readlink "$runtime_dir/lib64")" = lib
+              test -d "$runtime_dir/lib" && test ! -L "$runtime_dir/lib"
+              unlink "$runtime_dir/lib64"
+            fi
+          done
+          /opt/noesis-stage0/brain/.venv/bin/python -I -B -c 'import noesis_brain, httpx, aiohttp, nacl, aiortc; import sys; assert sys.flags.isolated and sys.dont_write_bytecode'
           /opt/noesis-stage0/brain/.venv/bin/python -I -B scripts/measure-stage0-python-install.py             "$RUNNER_TEMP/paired-verified/stage0-release.unsigned" "$RUNNER_TEMP/paired-verified/python/noesis-brain.tar.gz" "$RUNNER_TEMP/paired-verified/stage0-runtime-provenance.json"
           tar -czf "$RUNNER_TEMP/paired-verified/python-runtime.tar.gz" -C /opt noesis-stage0
           sudo mv /opt/noesis-stage0 /opt/noesis-stage0-measured
