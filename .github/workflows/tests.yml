@@ -202,7 +202,7 @@ jobs:
   brain:
     name: brain (pytest, parity fixtures)
     runs-on: ubuntu-latest
-    # The full suite and ten critical-property runs both need time on clean runners.
+    # The full suite needs time on clean runners; critical dispatch seeds run separately.
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -234,11 +234,39 @@ jobs:
           PYTEST_WATCHDOG: '120'
         run: uv run --frozen pytest -q -p no:faulthandler --capture=sys
 
-      - name: Stage 0 Python dispatch and ballot properties (10 seeds, 10000 cases each)
+  stage0-python-dispatch:
+    name: Stage 0 Python dispatch and ballot (seed shard ${{ matrix.shard }} of 5)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: 1
+            seeds: '20261213 20261214'
+          - shard: 2
+            seeds: '20261215 20261216'
+          - shard: 3
+            seeds: '20261217 20261218'
+          - shard: 4
+            seeds: '20261219 20261220'
+          - shard: 5
+            seeds: '20261221 20261222'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install uv
+        run: pipx install uv
+      - name: Install brain deps from uv.lock
+        working-directory: brain
+        run: uv sync --extra dev --frozen
+      - name: Stage 0 Python dispatch and ballot properties (2 seeds, 10000 cases each)
         working-directory: brain
         run: |
           set -euo pipefail
-          for seed in 20261213 20261214 20261215 20261216 20261217 20261218 20261219 20261220 20261221 20261222; do
+          for seed in ${{ matrix.seeds }}; do
             PBT_SEED="$seed" PBT_CASES=10000 uv run --frozen pytest -q \
               test/test_stage0_dispatch_properties.py \
               test/test_vote_reveal_ack_properties.py \
@@ -384,10 +412,32 @@ jobs:
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib reveal::tests -- --nocapture
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib draft_boundary_properties -- --nocapture
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib idle_turn_sequences -- --nocapture
-            PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --test grid_work_parity configured_public_work_privacy_properties -- --nocapture
-            PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --test grid_work_parity joined_grid_work_evidence_and_receipt_properties -- --nocapture
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --test configured_obligations_properties --test procurement_built_properties -- --nocapture
           done
+
+  # The Work privacy test can take 17 minutes for one seed on a clean runner.
+  # Run each seed independently so the complete ten-seed gate fits its deadline.
+  stage0-rust-work:
+    name: Stage 0 Rust Work privacy and receipt (seed ${{ matrix.seed }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [20261213, 20261214, 20261215, 20261216, 20261217, 20261218, 20261219, 20261220, 20261221, 20261222]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Stage 0 Work privacy and exact receipt properties (10000 cases)
+        working-directory: brain-rs
+        env:
+          CARGO_PROFILE_DEV_OPT_LEVEL: '2'
+          PBT_RUNS: '10000'
+          PBT_CASES: '10000'
+          PBT_SEED: ${{ matrix.seed }}
+        run: |
+          set -euo pipefail
+          cargo test --locked -p noesis-brain-server --test grid_work_parity configured_public_work_privacy_properties -- --nocapture
+          cargo test --locked -p noesis-brain-server --test grid_work_parity joined_grid_work_evidence_and_receipt_properties -- --nocapture
 
   stage0-reveal-integration:
     name: Stage 0 reveal integration (seed shard ${{ matrix.shard }} of 5)
