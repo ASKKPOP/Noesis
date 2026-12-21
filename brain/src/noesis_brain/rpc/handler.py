@@ -9,6 +9,7 @@ import logging
 import os
 import sqlite3
 from datetime import datetime
+from collections.abc import Callable
 from typing import Any
 
 from noesis_brain.aisthesis import AisthesisTracker, MEMORY_THRESHOLD as AISTHESIS_MEMORY_THRESHOLD
@@ -274,6 +275,7 @@ class BrainHandler:
             self.telos = self._goal_profile.manager
         from noesis_brain.activity_comparison import ComparisonJournal
         self._activity_comparison = (ComparisonJournal(self._goal_ledger._conn,did) if self._goal_profile is not None else None)
+        self._publication_task: asyncio.Task[None] | None = None
         self._last_plan_tick = -10_000
         self._last_decision_tick = -10_000
         self._current_intent: str | None = None
@@ -2473,6 +2475,33 @@ class BrainHandler:
             self._civic_alert("Library curation acknowledged" if accepted else "Library curation uncertain; request retained","done" if accepted else "dispatch_recorded")
         except Exception:
             self._civic_alert("Library curation unavailable","blocked")
+
+    def start_configured_publication(
+        self, wire: Any, revision: int, current: Callable[[], bool]
+    ) -> None:
+        from noesis_brain.publication_drafts import configured_cycle
+
+        profile = self._goal_profile
+
+        def authorized() -> bool:
+            return current() and self._civic_current(wire, revision)
+
+        if (
+            profile is None
+            or not authorized()
+            or (self._publication_task is not None and not self._publication_task.done())
+        ):
+            return
+
+        async def cycle() -> None:
+            try:
+                await configured_cycle(profile, self.grid_name, wire, authorized)
+            except (ValueError, OSError, TypeError, sqlite3.Error):
+                self._civic_alert("Community publication unavailable", "blocked")
+            finally:
+                self.telos = profile.manager
+
+        self._publication_task = asyncio.create_task(cycle())
 
     def _start_configured_civic(self, tick: int) -> None:
         wire = self._grid_wire_client

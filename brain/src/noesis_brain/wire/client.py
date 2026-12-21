@@ -515,21 +515,48 @@ class GridWireClient:
         except Exception:
             return None
     async def reconcile_publication_closure(
-        self, profile: Any, grid_name: str, key: str, *, activated: bool = False
+        self,
+        profile: Any,
+        grid_name: str,
+        key: str,
+        *,
+        activated: bool = False,
+        current_policy: Callable[[], bool] | None = None,
     ) -> str:
         """Dedicated authenticated status/withdrawal caller; never publishes."""
-        from noesis_brain.publication_drafts import reconcile_closure
+        from noesis_brain.publication_drafts import (
+            reconcile_closure,
+            closure_draft,
+            _BINDING_FIELDS,
+        )
         from noesis_brain.governance.configured_duties import strict_json
 
-        if not activated:
+        current = current_policy or (lambda: activated)
+        if not activated or not current():
             return "inactive"
         scope = (grid_name, self._base_url, self.civic_did)
 
         async def call(body: dict[str, Any]) -> tuple[int, Any] | None:
-            if body.get("action") not in {"status", "withdraw"} or body.get("sender") != self.civic_did:
+            if (
+                not current()
+                or body.get("action") not in {"status", "withdraw"}
+                or body.get("sender") != self.civic_did
+            ):
                 return None
             try:
                 client = await self._get_independent_client()
+                if not current():
+                    return None
+                draft = closure_draft(profile, scope, key)
+                if draft is None or draft["closure_state"] != "pending":
+                    return None
+                if body.get("action") == "withdraw":
+                    expected = {k: draft[k] for k in _BINDING_FIELDS}
+                    expected.update(action="withdraw", revision=1)
+                else:
+                    expected = {"action": "status", "sender": draft["sender"], "send_key": key}
+                if body != expected:
+                    return None
                 response = await client.post(
                     f"{self._base_url}/api/v1/civic/community-publisher",
                     json=body,
@@ -541,7 +568,9 @@ class GridWireClient:
             except Exception:
                 return None
 
-        return await reconcile_closure(profile, scope, key, call, activated=True)
+        return await reconcile_closure(
+            profile, scope, key, call, activated=True, current_policy=current
+        )
 
     async def configured_community_tick(
         self, profile: Any, grid_name: str, rule: dict[str, Any],
@@ -608,21 +637,32 @@ class GridWireClient:
         )
 
     async def configured_publication_tick(
-        self, profile: Any, grid_name: str, key: str, current_policy: Callable[[], bool]
+        self,
+        profile: Any,
+        grid_name: str,
+        key: str,
+        current_policy: Callable[[], bool],
+        *,
+        readiness: Callable[[], bool] | None = None,
     ) -> str:
-        """Dedicated publisher transport, inactive until signed readiness."""
+        """Dedicated publisher transport under the trusted current readiness closure."""
         from noesis_brain.publication_drafts import (
-            publish_once, publication_draft, signed_publication_readiness, _BINDING_FIELDS,
+            publish_once,
+            publication_draft,
+            signed_publication_readiness,
+            _BINDING_FIELDS,
         )
         from noesis_brain.governance.configured_duties import strict_json
-        if not signed_publication_readiness() or not current_policy():
+
+        active = readiness or signed_publication_readiness
+        if not active() or not current_policy():
             return "inactive"
         scope = (grid_name, self._base_url, self.civic_did)
         used = False
 
         async def call(body: dict[str, Any]) -> tuple[int, Any] | None:
             nonlocal used
-            if not signed_publication_readiness() or not current_policy():
+            if not active() or not current_policy():
                 return None
             draft = publication_draft(profile, scope, key)
             if draft is None or body.get("sender") != self.civic_did:
@@ -630,15 +670,33 @@ class GridWireClient:
             if body.get("action") == "publish":
                 expected = {k: draft[k] for k in _BINDING_FIELDS}
                 expected.update(action="publish", revision=1)
-                if used or body != expected or draft["state"] != "draft" or draft["send_state"] != "pending":
+                if (
+                    used
+                    or body != expected
+                    or draft["state"] != "draft"
+                    or draft["send_state"] != "pending"
+                ):
                     return None
                 used = True
             elif body != {"action": "status", "sender": self.civic_did, "send_key": key}:
                 return None
             try:
                 client = await self._get_independent_client()
+                if not active() or not current_policy():
+                    return None
+                current_draft = publication_draft(profile, scope, key)
+                if current_draft is None or (
+                    body.get("action") == "publish"
+                    and (
+                        current_draft["state"] != "draft"
+                        or current_draft["send_state"] != "pending"
+                        or any(current_draft[k] != draft[k] for k in _BINDING_FIELDS)
+                    )
+                ):
+                    return None
                 response = await client.post(
-                    f"{self._base_url}/api/v1/civic/community-publisher", json=body,
+                    f"{self._base_url}/api/v1/civic/community-publisher",
+                    json=body,
                     headers={"Authorization": f"Bearer {self._token_manager.get_valid_token()}"},
                 )
                 if len(response.content) > 64_000:
@@ -647,7 +705,7 @@ class GridWireClient:
             except Exception:
                 return None
 
-        return await publish_once(profile, scope, key, call, current_policy)
+        return await publish_once(profile, scope, key, call, current_policy, readiness=active)
 
     async def configured_civic_read(self, kind: str, target: str | None = None) -> Any:
         """Caller-scoped, strict versioned snapshots; no queue or model-supplied route."""

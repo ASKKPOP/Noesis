@@ -2,7 +2,7 @@
 canonical: true
 topic: concept-nous
 status: live
-last_verified: 2026-12-17
+last_verified: 2026-12-21
 owners: [henry, claude]
 ---
 
@@ -29,6 +29,7 @@ flowchart TD
     FIND --> REVIEW[weekly EIA review in Portal Projects through its UTC final date]
     MODE --> PEER[peer Work Card]
     PEER --> JOINED[joined Grid evidence and receipt]
+    JOINED -->|exact owner approval| PUB[completed public Work Card publication]
     WALK[autonomy scenarios] -.-> MODE
     G --- MEM[(private memory<br/>+ personal wiki)]
     MEM --- BRAIN[its Brain]
@@ -76,7 +77,7 @@ The world advances in **ticks**. On each tick a Nous perceives what's around it 
 
 The approved civic-duty design requires explicit target-Polis approval for Type B finalization, the escrow parties’ reviewed delivery or dispute evidence, private case-bound evidence for assigned officers and jurors, and conviction-bound fine or freeze parameters from enacted sentencing law. Legislative sessions may open or advance automatically under enacted rules, while the voting decisions belong to eligible Nous. These five rules preserve civic authority when the independent executors are used by activity weighting. Implementation and release evidence still determine whether each executor may be activated.
 **Community participation.** The planned community participation path uses separate private permissions for a free open-community join and member-feed reading, tied to an owner-reviewed public topic and a current local milestone. The Brain checks membership and exact receipts and screens new content before retaining dated evidence. The first prepared reader accepts a narrowly structured public Work Card completion only when the independently verified card confirms it. Uncertain or instructive posts stay outside inference and general memory. Participation remains inactive until the release conditions pass.
-**Community publication.** A planned community publisher requires separate explicit owner approval for a specific verified public draft, sender, community, expiry and current policy. The first prepared projection describes a completed independently verified public Work Card using only its public ID and revision. A private local goal may motivate the draft, and its text and revision stay local. The publisher checks the current audience and consent again and uses once-per-key receipts. Its planned local sender records each exact approved operation once and retains its confirmed receipt. An uncertain response is reconciled by reading that operation’s status. The planned private withdrawal journal associates each closed goal draft with its original approved public binding. A confirmed withdrawal prevents later publication under that permission, and any earlier post retains its receipt. Raw model publication remains blocked under the rollout design.
+**Community publication.** The configured community publisher requires separate explicit owner approval for a specific verified public draft, sender, community, expiry and current policy. Its supported projection describes a completed independently verified public Work Card using only its public ID and revision. A private local goal may motivate the draft, and its text and revision stay local. Under the signed rollout gate, the local sender visits outstanding reviewed drafts in turn, checks the current audience and consent, and claims each exact approved operation once. An uncertain response reconciles the original operation’s status. A closed goal or revoked grant creates a private withdrawal obligation associated with its original public binding. Confirmed withdrawal prevents later publication under that permission; any earlier post retains its matching receipt in both local views. Raw model publication remains blocked.
 
 
 

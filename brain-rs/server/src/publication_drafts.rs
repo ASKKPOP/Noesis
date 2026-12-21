@@ -1,10 +1,11 @@
 //! Owner-local publication drafts and prepared exact withdrawal reconciliation.
-use crate::durable_telos;
+use crate::{brain::Brain, durable_telos, grid::GridLink};
 use noesis_brain::telos::{GoalStatus, TelosManager};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
+use std::sync::{atomic::Ordering, Arc};
 
 const SCHEMA: &str = "CREATE TABLE IF NOT EXISTS publication_drafts(
  send_key TEXT PRIMARY KEY, did TEXT NOT NULL, draft_json TEXT NOT NULL, revoked INTEGER NOT NULL
@@ -12,6 +13,8 @@ const SCHEMA: &str = "CREATE TABLE IF NOT EXISTS publication_drafts(
 const CLOSURE_SCHEMA: &str = "CREATE TABLE IF NOT EXISTS publication_closures(
  send_key TEXT PRIMARY KEY, did TEXT NOT NULL, confirmed INTEGER NOT NULL, receipt_json TEXT
 );";
+const POLL_SCHEMA: &str =
+    "CREATE TABLE IF NOT EXISTS publication_poll(did TEXT PRIMARY KEY,last_key TEXT NOT NULL);";
 const SEND_SCHEMA: &str = "CREATE TABLE IF NOT EXISTS publication_sends(send_key TEXT PRIMARY KEY,did TEXT NOT NULL,receipt_json TEXT);";
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -105,6 +108,7 @@ pub(crate) fn drafts(
     conn.execute_batch(SCHEMA).map_err(err)?;
     conn.execute_batch(CLOSURE_SCHEMA).map_err(err)?;
     conn.execute_batch(SEND_SCHEMA).map_err(err)?;
+    conn.execute_batch(POLL_SCHEMA).map_err(err)?;
     let tx = conn
         .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
         .map_err(err)?;
@@ -195,6 +199,7 @@ pub(crate) fn drafts(
                 Some(_) => "pending",
                 None => "none",
             });
+            let closed = closure.as_ref().is_some_and(|(confirmed, _)| *confirmed);
             value["closure_receipt"] = match closure.and_then(|(_, r)| r) {
                 Some(raw) => serde_json::from_str(&raw).map_err(err)?,
                 None => Value::Null,
@@ -209,7 +214,12 @@ pub(crate) fn drafts(
                 .map_err(err)?;
             value["send_state"] = json!(match &send {
                 None => "none",
-                Some(None) => "pending",
+                Some(None) =>
+                    if closed {
+                        "closed"
+                    } else {
+                        "pending"
+                    },
                 Some(Some(_)) => "confirmed",
             });
             value["send_receipt"] = match send.flatten() {
@@ -335,26 +345,59 @@ fn confirm_closure(
             )
             .optional()
             .map_err(err)?;
-        let Some((raw, revoked)) = row else {
+        let Some((raw, _revoked)) = row else {
             return Ok(false);
         };
         let held: Draft = serde_json::from_str(&raw).map_err(err)?;
-        if held != *draft || held.scope() != scope || (!revoked && held.goal_current(telos)) {
+        if held != *draft || held.scope() != scope {
             return Ok(false);
         }
-        let closure:Option<(bool,Option<String>)>=tx.query_row("SELECT confirmed,receipt_json FROM publication_closures WHERE send_key=? AND did=?",params![draft.send_key,did],
-    |r|Ok((r.get(0)?,r.get(1)?))).optional().map_err(err)?;
+        tx.execute(
+            "UPDATE publication_drafts SET revoked=1 WHERE send_key=? AND did=?",
+            params![draft.send_key, did],
+        )
+        .map_err(err)?;
+        tx.execute(
+            "INSERT OR IGNORE INTO publication_closures VALUES (?,?,0,NULL)",
+            params![draft.send_key, did],
+        )
+        .map_err(err)?;
+        let closure:Option<(bool,Option<String>)>=tx.query_row("SELECT confirmed,receipt_json FROM publication_closures WHERE send_key=? AND did=?",params![draft.send_key,did],|r|Ok((r.get(0)?,r.get(1)?))).optional().map_err(err)?;
         let Some((confirmed, prior)) = closure else {
             return Ok(false);
         };
+        let prior: Option<RemoteReceipt> = prior
+            .as_deref()
+            .map(serde_json::from_str)
+            .transpose()
+            .map_err(err)?;
+        let known: Option<Option<String>> = tx
+            .query_row(
+                "SELECT receipt_json FROM publication_sends WHERE send_key=? AND did=?",
+                params![draft.send_key, did],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(err)?;
+        let known: Option<RemoteReceipt> = known
+            .flatten()
+            .as_deref()
+            .map(serde_json::from_str)
+            .transpose()
+            .map_err(err)?;
+        if (confirmed && prior != response.receipt)
+            || (known.is_some() && known != response.receipt)
+        {
+            return Ok(false);
+        }
+        if let Some(receipt) = response.receipt.as_ref() {
+            if !save_receipt(&tx, did, &draft.send_key, receipt)? {
+                return Ok(false);
+            }
+        }
         if confirmed {
-            let prior: Option<RemoteReceipt> = prior
-                .as_deref()
-                .map(serde_json::from_str)
-                .transpose()
-                .map_err(err)?;
             tx.commit().map_err(err)?;
-            return Ok(prior == response.receipt);
+            return Ok(true);
         }
         let receipt = response
             .receipt
@@ -372,8 +415,31 @@ fn confirm_closure(
     })();
     outcome.unwrap_or(false)
 }
+enum JournalAccess<'a> {
+    #[cfg(test)]
+    Borrowed {
+        conn: &'a mut Connection,
+        did: &'a str,
+        telos: &'a mut TelosManager,
+    },
+    Brain(&'a Brain),
+}
+impl JournalAccess<'_> {
+    fn with<R>(&mut self, f: impl FnOnce(&mut Connection, &str, &mut TelosManager) -> R) -> R {
+        match self {
+            #[cfg(test)]
+            Self::Borrowed { conn, did, telos } => f(conn, did, telos),
+            Self::Brain(brain) => {
+                let mut telos = brain.lock_telos();
+                let mut ledger = brain.lock_ledger();
+                f(&mut ledger, &brain.did, &mut telos)
+            }
+        }
+    }
+}
+
 async fn closure_call(
-    link: &crate::grid::GridLink,
+    link: &GridLink,
     client: &reqwest::Client,
     body: Value,
 ) -> Option<RemoteStatus> {
@@ -402,21 +468,20 @@ async fn closure_call(
     }
     serde_json::from_slice(&bytes).ok()
 }
-/// Actual authenticated withdrawal/status transport. No scheduler can activate it yet.
-pub async fn reconcile_closure_connected(
-    conn: &mut Connection,
-    did: &str,
-    telos: &mut TelosManager,
+async fn run_closure(
+    mut access: JournalAccess<'_>,
     grid_name: &str,
     key: &str,
-    link: &crate::grid::GridLink,
-    activated: bool,
+    link: &GridLink,
+    current: &(dyn Fn() -> bool + Send + Sync),
 ) -> &'static str {
-    if !activated {
+    if !current() {
         return "inactive";
     }
     let scope = (grid_name, link.base_url.as_str(), link.tokens.civic_did());
-    let Ok(Some((draft, confirmed))) = closure_draft(conn, did, telos, scope, key) else {
+    let Ok(Some((draft, confirmed))) =
+        access.with(|conn, did, telos| closure_draft(conn, did, telos, scope, key))
+    else {
         return "held";
     };
     if confirmed {
@@ -443,13 +508,17 @@ pub async fn reconcile_closure_connected(
         return "pending";
     }
     if remote.consent.state == "revoked" {
-        return if confirm_closure(conn, did, telos, scope, &draft, remote) {
+        return if access
+            .with(|conn, did, telos| confirm_closure(conn, did, telos, scope, &draft, remote))
+        {
             "revoked"
         } else {
             "pending"
         };
     }
-    let Ok(Some((now, false))) = closure_draft(conn, did, telos, scope, key) else {
+    let Ok(Some((now, false))) =
+        access.with(|conn, did, telos| closure_draft(conn, did, telos, scope, key))
+    else {
         return "held";
     };
     if now != draft {
@@ -458,14 +527,37 @@ pub async fn reconcile_closure_connected(
     let mut body = draft.binding();
     body["action"] = json!("withdraw");
     body["revision"] = json!(1);
+    if !current() {
+        return "pending";
+    }
     let Some(response) = closure_call(link, &client, body).await else {
         return "pending";
     };
-    if confirm_closure(conn, did, telos, scope, &draft, response) {
+    if access.with(|conn, did, telos| confirm_closure(conn, did, telos, scope, &draft, response)) {
         "revoked"
     } else {
         "pending"
     }
+}
+
+#[cfg(test)]
+async fn reconcile_closure_connected(
+    conn: &mut Connection,
+    did: &str,
+    telos: &mut TelosManager,
+    grid_name: &str,
+    key: &str,
+    link: &GridLink,
+    activated: bool,
+) -> &'static str {
+    run_closure(
+        JournalAccess::Borrowed { conn, did, telos },
+        grid_name,
+        key,
+        link,
+        &|| activated,
+    )
+    .await
 }
 
 fn publication_draft(
@@ -534,6 +626,28 @@ fn claim_publication(
     })();
     result.unwrap_or(false)
 }
+fn save_receipt(
+    conn: &Connection,
+    did: &str,
+    key: &str,
+    receipt: &RemoteReceipt,
+) -> Result<bool, String> {
+    let prior: Option<Option<String>> = conn
+        .query_row(
+            "SELECT receipt_json FROM publication_sends WHERE send_key=? AND did=?",
+            params![key, did],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(err)?;
+    if let Some(Some(raw)) = prior {
+        let prior: RemoteReceipt = serde_json::from_str(&raw).map_err(err)?;
+        return Ok(&prior == receipt);
+    }
+    let raw = serde_json::to_string(receipt).map_err(err)?;
+    let count=conn.execute("INSERT INTO publication_sends VALUES(?,?,?) ON CONFLICT(send_key) DO UPDATE SET receipt_json=excluded.receipt_json WHERE did=excluded.did",params![key,did,raw]).map_err(err)?;
+    Ok(count == 1)
+}
 fn record_publication(
     conn: &mut Connection,
     did: &str,
@@ -562,32 +676,32 @@ fn record_publication(
         if draft.scope() != scope || serde_json::from_str::<Draft>(&raw).map_err(err)? != *draft {
             return Ok(false);
         }
-        let prior: Option<Option<String>> = tx
-            .query_row(
-                "SELECT receipt_json FROM publication_sends WHERE send_key=? AND did=?",
-                params![draft.send_key, did],
-                |r| r.get(0),
-            )
-            .optional()
-            .map_err(err)?;
-        if let Some(Some(raw)) = prior {
-            let prior: RemoteReceipt = serde_json::from_str(&raw).map_err(err)?;
-            tx.commit().map_err(err)?;
-            return Ok(Some(prior) == status.receipt);
+        let closure:Option<(bool,Option<String>)>=tx.query_row("SELECT confirmed,receipt_json FROM publication_closures WHERE send_key=? AND did=?",params![draft.send_key,did],|r|Ok((r.get(0)?,r.get(1)?))).optional().map_err(err)?;
+        if let Some((true, raw)) = closure {
+            let prior: Option<RemoteReceipt> = raw
+                .as_deref()
+                .map(serde_json::from_str)
+                .transpose()
+                .map_err(err)?;
+            if prior != status.receipt {
+                return Ok(false);
+            }
         }
-        let raw = serde_json::to_string(status.receipt.as_ref().unwrap()).map_err(err)?;
-        let count=tx.execute("INSERT INTO publication_sends VALUES(?,?,?) ON CONFLICT(send_key) DO UPDATE SET receipt_json=excluded.receipt_json WHERE did=excluded.did",params![draft.send_key,did,raw]).map_err(err)?;
-        tx.commit().map_err(err)?;
-        Ok(count == 1)
+        let accepted = save_receipt(&tx, did, &draft.send_key, status.receipt.as_ref().unwrap())?;
+        if accepted {
+            tx.commit().map_err(err)?;
+        }
+        Ok(accepted)
     })();
     result.unwrap_or(false)
 }
-/// No production constructor before signed Stage 5 release gates.
-pub struct SignedPublicationReadiness {
+/// Fixture-only readiness; the production scheduler receives the trusted current gate.
+#[cfg(test)]
+struct SignedPublicationReadiness {
     _private: (),
 }
 async fn publish_call<T: serde::de::DeserializeOwned>(
-    link: &crate::grid::GridLink,
+    link: &GridLink,
     client: &reqwest::Client,
     body: Value,
 ) -> Option<T> {
@@ -616,23 +730,20 @@ async fn publish_call<T: serde::de::DeserializeOwned>(
     }
     serde_json::from_slice(&bytes).ok()
 }
-/// Actual selected-draft publisher, reachable only with a trusted readiness seal and current policy.
-#[allow(clippy::too_many_arguments)]
-pub async fn configured_publication_tick(
-    conn: &mut Connection,
-    did: &str,
-    telos: &mut TelosManager,
+async fn run_publication(
+    mut access: JournalAccess<'_>,
     grid_name: &str,
     key: &str,
-    link: &crate::grid::GridLink,
-    readiness: Option<&SignedPublicationReadiness>,
-    current_policy: &dyn Fn() -> bool,
+    link: &GridLink,
+    current_policy: &(dyn Fn() -> bool + Send + Sync),
 ) -> &'static str {
-    if readiness.is_none() || !current_policy() {
+    if !current_policy() {
         return "inactive";
     }
     let scope = (grid_name, link.base_url.as_str(), link.tokens.civic_did());
-    let Some((draft, state, send)) = publication_draft(conn, did, telos, scope, key) else {
+    let Some((draft, state, send)) =
+        access.with(|conn, did, telos| publication_draft(conn, did, telos, scope, key))
+    else {
         return "held";
     };
     if send == "confirmed" {
@@ -661,8 +772,23 @@ pub async fn configured_publication_tick(
     if !remote_closure(&draft, &remote) {
         return if send == "pending" { "pending" } else { "held" };
     }
+    if remote.consent.state == "revoked" {
+        let has_receipt = remote.receipt.is_some();
+        return if access
+            .with(|conn, did, telos| confirm_closure(conn, did, telos, scope, &draft, remote))
+        {
+            if has_receipt {
+                "published"
+            } else {
+                "revoked"
+            }
+        } else {
+            "pending"
+        };
+    }
     if remote.receipt.is_some() {
-        return if record_publication(conn, did, scope, &draft, &remote) {
+        return if access.with(|conn, did, _| record_publication(conn, did, scope, &draft, &remote))
+        {
             "published"
         } else {
             "pending"
@@ -673,9 +799,18 @@ pub async fn configured_publication_tick(
     }
     if remote.consent.state != "approved"
         || !current_policy()
-        || !claim_publication(conn, did, telos, scope, &draft)
+        || !access.with(|conn, did, telos| claim_publication(conn, did, telos, scope, &draft))
     {
         return "held";
+    }
+    if !current_policy()
+        || !access.with(|conn, did, telos| {
+            publication_draft(conn, did, telos, scope, key).is_some_and(|(row, state, pending)| {
+                row == draft && state == "draft" && pending == "pending"
+            })
+        })
+    {
+        return "pending";
     }
     if !current_policy() {
         return "pending";
@@ -687,10 +822,166 @@ pub async fn configured_publication_tick(
         return "pending";
     };
     remote.receipt = Some(receipt);
-    if record_publication(conn, did, scope, &draft, &remote) {
+    if access.with(|conn, did, _| record_publication(conn, did, scope, &draft, &remote)) {
         "published"
     } else {
         "pending"
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::too_many_arguments)]
+async fn configured_publication_tick(
+    conn: &mut Connection,
+    did: &str,
+    telos: &mut TelosManager,
+    grid_name: &str,
+    key: &str,
+    link: &GridLink,
+    readiness: Option<&SignedPublicationReadiness>,
+    current_policy: &(dyn Fn() -> bool + Send + Sync),
+) -> &'static str {
+    if readiness.is_none() {
+        return "inactive";
+    }
+    run_publication(
+        JournalAccess::Borrowed { conn, did, telos },
+        grid_name,
+        key,
+        link,
+        current_policy,
+    )
+    .await
+}
+
+/// P-RSGOALPUBSCHED-01: durable per-identity fair cursor. Reconcile a closure before its send.
+fn next_operation(
+    conn: &mut Connection,
+    did: &str,
+    telos: &mut TelosManager,
+    scope: (&str, &str, &str),
+) -> Result<Option<(String, bool)>, String> {
+    let snapshot = drafts(conn, did, telos, Some(scope), None)?;
+    let mut candidates = Vec::new();
+    for row in snapshot["drafts"]
+        .as_array()
+        .ok_or("invalid publication journal")?
+    {
+        let matches = row["grid_name"] == scope.0
+            && row["grid_origin"] == scope.1
+            && row["sender"] == scope.2;
+        let closure = row["closure_state"] == "pending";
+        let send = row["closure_state"] != "confirmed"
+            && (row["send_state"] == "pending"
+                || (row["state"] == "draft" && row["send_state"] == "none"));
+        if matches && (closure || send) {
+            candidates.push((
+                row["send_key"]
+                    .as_str()
+                    .ok_or("invalid publication key")?
+                    .to_owned(),
+                closure,
+            ));
+        }
+    }
+    if candidates.is_empty() {
+        return Ok(None);
+    }
+    candidates.sort_by(|a, b| a.0.cmp(&b.0));
+    let tx = conn
+        .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+        .map_err(err)?;
+    let prior: Option<String> = tx
+        .query_row(
+            "SELECT last_key FROM publication_poll WHERE did=?",
+            [did],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(err)?;
+    let selected = candidates
+        .iter()
+        .find(|(key, _)| prior.as_ref().is_none_or(|last| key > last))
+        .unwrap_or(&candidates[0])
+        .clone();
+    tx.execute("INSERT INTO publication_poll VALUES(?,?) ON CONFLICT(did) DO UPDATE SET last_key=excluded.last_key",params![did,selected.0]).map_err(err)?;
+    tx.commit().map_err(err)?;
+    Ok(Some(selected))
+}
+impl Brain {
+    pub(crate) fn start_configured_publication(
+        self: &Arc<Self>,
+        tick: i64,
+        current: Arc<dyn Fn() -> bool + Send + Sync>,
+    ) -> Option<tokio::task::JoinHandle<()>> {
+        self.data_dir.as_ref()?;
+        if tick % 10 != 0 || !current() {
+            return None;
+        }
+        let revision = self.autonomy.started()?;
+        let link = self.grid.get()?.clone();
+        if self
+            .configured_publication_inflight
+            .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+            .is_err()
+        {
+            return None;
+        }
+        let brain = self.clone();
+        Some(tokio::spawn(async move {
+            struct Release<'a>(&'a Brain);
+            impl Drop for Release<'_> {
+                fn drop(&mut self) {
+                    self.0
+                        .configured_publication_inflight
+                        .store(false, Ordering::SeqCst);
+                }
+            }
+            let _release = Release(&brain);
+            let authorized = || {
+                current()
+                    && brain.autonomy.configured()
+                    && brain.autonomy.current(revision)
+                    && brain.grid.get().is_some_and(|l| Arc::ptr_eq(l, &link))
+            };
+            if !authorized() {
+                return;
+            }
+            let scope = (
+                brain.grid_name.as_str(),
+                link.base_url.as_str(),
+                link.tokens.civic_did(),
+            );
+            let selected = JournalAccess::Brain(&brain)
+                .with(|conn, did, telos| next_operation(conn, did, telos, scope))
+                .ok()
+                .flatten();
+            let Some((key, closure)) = selected else {
+                return;
+            };
+            if !authorized() {
+                return;
+            }
+            if closure {
+                run_closure(
+                    JournalAccess::Brain(&brain),
+                    &brain.grid_name,
+                    &key,
+                    &link,
+                    &authorized,
+                )
+                .await;
+            } else {
+                run_publication(
+                    JournalAccess::Brain(&brain),
+                    &brain.grid_name,
+                    &key,
+                    &link,
+                    &authorized,
+                )
+                .await;
+            }
+        }))
     }
 }
 
@@ -1153,5 +1444,313 @@ mod tests {
             ["status", "status", "publish", "status"]
         );
         server.abort();
+    }
+
+    fn scheduled_draft(
+        index: u64,
+        scope: (&str, &str, &str),
+        did: &str,
+        goal_id: &str,
+        goal_revision: u64,
+    ) -> Draft {
+        let work_id = format!("b0000000-0000-0000-0000-{index:012}");
+        let content_hash = format!(
+            "{:x}",
+            Sha256::digest(format!(
+                "Work Card {work_id} was independently verified and completed (revision 2)."
+            ))
+        );
+        Draft {
+            did: did.into(),
+            goal_id: goal_id.into(),
+            goal_revision,
+            grid_name: scope.0.into(),
+            grid_origin: scope.1.into(),
+            sender: scope.2.into(),
+            community_id: "a0000000-0000-0000-0000-000000000003".into(),
+            work_id,
+            work_revision: 2,
+            send_key: format!("a0000000-0000-0000-0000-{index:012}"),
+            content_hash,
+            charter_hash: "0".repeat(64),
+            policy: "work-completion-v1".into(),
+            expiry_tick: 500,
+        }
+    }
+    fn save_scheduled(conn: &mut Connection, did: &str, telos: &mut TelosManager, d: &Draft) {
+        let mut command = serde_json::to_value(d).unwrap();
+        command["action"] = json!("save");
+        drafts(
+            conn,
+            did,
+            telos,
+            Some(d.scope()),
+            Some(&serde_json::to_vec(&command).unwrap()),
+        )
+        .unwrap();
+    }
+    // P-RSGOALPUBSCHED-01: fair durable cursor, scope isolation and closure-first scheduling.
+    #[test]
+    fn generated_scheduler_cursor() {
+        use proptest::test_runner::{Config, RngAlgorithm, TestRng, TestRunner};
+        let seed = std::env::var("PBT_SEED")
+            .ok()
+            .and_then(|s| s.parse::<u64>().ok())
+            .unwrap_or(1729);
+        let cases = std::env::var("PBT_CASES")
+            .ok()
+            .and_then(|s| s.parse::<u32>().ok())
+            .unwrap_or(1000);
+        println!("P-RSGOALPUBSCHED-01 seed={seed} cases={cases}");
+        let mut runner = TestRunner::new_with_rng(
+            Config {
+                cases,
+                failure_persistence: None,
+                ..Default::default()
+            },
+            TestRng::from_seed(RngAlgorithm::ChaCha, &[seed.to_le_bytes(); 4].concat()),
+        );
+        runner.run(&(1usize..6,proptest::collection::vec((0u8..3,0usize..5),1..13)),|(n,ops)|{
+            let mut conn=Connection::open_in_memory().unwrap();conn.execute_batch(crate::schema::LEDGER_SCHEMA).unwrap();let mut telos=durable_telos::open(&mut conn,"fixture",&TelosManager::from_config(&["private goal"],&[],&[]),false).unwrap();let scope=("genesis","https://fixture.invalid","did:civic:noesis:fixture");
+            let foreign=("foreign",scope.1,scope.2);let rows=(0..n).map(|i|scheduled_draft(i as u64,scope,"fixture","g-1",1)).collect::<Vec<_>>();for d in &rows{save_scheduled(&mut conn,"fixture",&mut telos,d);}let outsider=scheduled_draft(99,foreign,"fixture","g-1",1);save_scheduled(&mut conn,"fixture",&mut telos,&outsider);
+            let mut cursor=None;let mut revoked=std::collections::HashSet::new();
+            for(op,i)in ops{if op==1&&i<n{let command=json!({"action":"revoke","did":"fixture","send_key":rows[i].send_key});drafts(&mut conn,"fixture",&mut telos,Some(scope),Some(&serde_json::to_vec(&command).unwrap())).unwrap();revoked.insert(i);}else if op==2{prop_assert_eq!(next_operation(&mut conn,"fixture",&mut telos,foreign).unwrap(),Some((outsider.send_key.clone(),false)));cursor=Some(99);}else if op==0{let next=cursor.map_or(0,|c|if c+1<n{c+1}else{0});cursor=Some(next);prop_assert_eq!(next_operation(&mut conn,"fixture",&mut telos,scope).unwrap(),Some((rows[next].send_key.clone(),revoked.contains(&next))));}}
+            Ok(())
+        }).unwrap();
+    }
+
+    #[tokio::test]
+    async fn actual_scheduler_fair_lost_reply_and_withdrawal() {
+        use crate::{
+            brain::{LlmSettings, Provider, Settings},
+            grid::TokenManager,
+        };
+        use axum::{
+            extract::State,
+            http::{HeaderMap, StatusCode},
+            routing::post,
+            Router,
+        };
+        use std::sync::{atomic::AtomicBool, Mutex};
+        struct Fixture {
+            first: String,
+            approved: Value,
+            receipt: Value,
+            calls: Vec<String>,
+            published: bool,
+            revoked: bool,
+        }
+        async fn endpoint(
+            State(state): State<Arc<Mutex<Fixture>>>,
+            headers: HeaderMap,
+            body: String,
+        ) -> (StatusCode, String) {
+            let body: Value = serde_json::from_str(&body).unwrap();
+            assert!(headers["authorization"]
+                .to_str()
+                .unwrap()
+                .starts_with("Bearer "));
+            assert!(body.get("goal_id").is_none());
+            let mut st = state.lock().unwrap();
+            let action = body["action"].as_str().unwrap().to_owned();
+            st.calls.push(action.clone());
+            if body["send_key"] == st.first {
+                return (StatusCode::NOT_FOUND, "{}".into());
+            }
+            assert_eq!(body["send_key"], st.approved["send_key"]);
+            if action == "publish" || action == "withdraw" {
+                let mut expected = st.approved.clone();
+                expected["action"] = json!(action);
+                expected["revision"] = json!(1);
+                assert_eq!(body, expected);
+                if action == "publish" {
+                    assert!(!st.published && !st.revoked);
+                    st.published = true;
+                } else {
+                    st.revoked = true;
+                }
+                return (StatusCode::SERVICE_UNAVAILABLE, "{}".into());
+            }
+            assert_eq!(action, "status");
+            let mut consent = st.approved.clone();
+            consent["approved_tick"] = json!(10);
+            consent["state"] = json!(if st.revoked { "revoked" } else { "approved" });
+            consent["revision"] = json!(if st.revoked { 2 } else { 1 });
+            (StatusCode::OK,json!({"consent":consent,"receipt":if st.published{st.receipt.clone()}else{Value::Null}}).to_string())
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let origin = format!("http://{}", listener.local_addr().unwrap());
+        let brain = Arc::new(
+            Brain::open_automatic(&Settings {
+                yaml: "identity: {name: Fixture}\ntelos: {short_term: [private goal]}".into(),
+                did: "fixture".into(),
+                grid_name: "genesis".into(),
+                location: "Here".into(),
+                data_dir: Some(dir.path().into()),
+                llm: LlmSettings {
+                    provider: Provider::Ollama {
+                        host: origin.clone(),
+                    },
+                    model: "never-call-model".into(),
+                },
+            })
+            .unwrap(),
+        );
+        let sender = "did:civic:noesis:fixture";
+        let scope = ("genesis", origin.as_str(), sender);
+        assert!(brain
+            .grid
+            .set(Arc::new(GridLink::new(
+                &origin,
+                Arc::new(TokenManager::test_identity("fixture", sender))
+            )))
+            .is_ok());
+        let (goal_id, goal_revision) = {
+            let telos = brain.lock_telos();
+            let g = &telos.goals[0];
+            (g.id.clone(), g.revision)
+        };
+        let a = scheduled_draft(1, scope, "fixture", &goal_id, goal_revision);
+        let b = scheduled_draft(2, scope, "fixture", &goal_id, goal_revision);
+        {
+            let mut telos = brain.lock_telos();
+            let mut ledger = brain.lock_ledger();
+            save_scheduled(&mut ledger, "fixture", &mut telos, &a);
+            save_scheduled(&mut ledger, "fixture", &mut telos, &b);
+        }
+        let receipt = json!({"send_key":b.send_key,"post_id":"a0000000-0000-0000-0000-000000000004","posted_tick":20,"content_hash":b.content_hash});
+        let state = Arc::new(Mutex::new(Fixture {
+            first: a.send_key.clone(),
+            approved: b.binding(),
+            receipt: receipt.clone(),
+            calls: vec![],
+            published: false,
+            revoked: false,
+        }));
+        let app = Router::new()
+            .route("/api/v1/civic/community-publisher", post(endpoint))
+            .with_state(state.clone());
+        let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let active = Arc::new(AtomicBool::new(false));
+        let gate = active.clone();
+        let current: Arc<dyn Fn() -> bool + Send + Sync> =
+            Arc::new(move || gate.load(Ordering::SeqCst));
+        assert!(brain
+            .start_configured_publication(10, current.clone())
+            .is_none());
+        assert!(state.lock().unwrap().calls.is_empty());
+        active.store(true, Ordering::SeqCst);
+        for tick in [10, 20] {
+            let task = brain
+                .start_configured_publication(tick, current.clone())
+                .unwrap();
+            assert!(brain
+                .start_configured_publication(tick, current.clone())
+                .is_none());
+            task.await.unwrap();
+        }
+        assert!(state.lock().unwrap().published);
+        {
+            let mut telos = brain.lock_telos();
+            let mut ledger = brain.lock_ledger();
+            let revoke = json!({"action":"revoke","did":"fixture","send_key":b.send_key});
+            drafts(
+                &mut ledger,
+                "fixture",
+                &mut telos,
+                Some(scope),
+                Some(&serde_json::to_vec(&revoke).unwrap()),
+            )
+            .unwrap();
+        }
+        for tick in [30, 40, 50, 60, 70, 80] {
+            brain
+                .start_configured_publication(tick, current.clone())
+                .unwrap()
+                .await
+                .unwrap();
+        }
+        {
+            let mut telos = brain.lock_telos();
+            let mut ledger = brain.lock_ledger();
+            let snapshot = drafts(&mut ledger, "fixture", &mut telos, Some(scope), None).unwrap();
+            let row = snapshot["drafts"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|r| r["send_key"] == b.send_key)
+                .unwrap();
+            assert_eq!(row["closure_state"], "confirmed");
+            assert_eq!(row["send_state"], "confirmed");
+            assert_eq!(row["closure_receipt"], receipt);
+            assert_eq!(row["send_receipt"], receipt);
+        }
+        {
+            let st = state.lock().unwrap();
+            assert!(st.revoked);
+            assert_eq!(
+                st.calls.iter().filter(|c| c.as_str() == "publish").count(),
+                1
+            );
+            assert_eq!(
+                st.calls.iter().filter(|c| c.as_str() == "withdraw").count(),
+                1
+            );
+        }
+        server.abort();
+    }
+    #[test]
+    fn closed_receipt_conflict_is_immutable() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(crate::schema::LEDGER_SCHEMA).unwrap();
+        let mut telos = durable_telos::open(
+            &mut conn,
+            "fixture",
+            &TelosManager::from_config(&["private goal"], &[], &[]),
+            false,
+        )
+        .unwrap();
+        let scope = (
+            "genesis",
+            "https://fixture.invalid",
+            "did:civic:noesis:fixture",
+        );
+        let d = scheduled_draft(1, scope, "fixture", "g-1", 1);
+        save_scheduled(&mut conn, "fixture", &mut telos, &d);
+        let mut consent = d.binding();
+        consent["state"] = json!("revoked");
+        consent["revision"] = json!(2);
+        consent["approved_tick"] = json!(10);
+        let empty = json!({"consent":consent,"receipt":Value::Null});
+        assert!(confirm_closure(
+            &mut conn,
+            "fixture",
+            &mut telos,
+            scope,
+            &d,
+            serde_json::from_value(empty).unwrap()
+        ));
+        let wrong = json!({"consent":consent,"receipt":{"send_key":d.send_key,"post_id":"a0000000-0000-0000-0000-000000000004","posted_tick":20,"content_hash":d.content_hash}});
+        assert!(!confirm_closure(
+            &mut conn,
+            "fixture",
+            &mut telos,
+            scope,
+            &d,
+            serde_json::from_value(wrong.clone()).unwrap()
+        ));
+        assert!(!record_publication(
+            &mut conn,
+            "fixture",
+            scope,
+            &d,
+            &serde_json::from_value(wrong).unwrap()
+        ));
+        let state = drafts(&mut conn, "fixture", &mut telos, Some(scope), None).unwrap();
+        let row = &state["drafts"][0];
+        assert_eq!(row["closure_state"], "confirmed");
+        assert!(row["closure_receipt"].is_null());
+        assert!(row["send_receipt"].is_null());
     }
 }
