@@ -2,6 +2,18 @@
 
 The [approved design](https://noesiis.com/reports/nous-goal-weighting-2026-12-18) is implemented in ordered stages. Classes A and B require TLA+, Lean and generated tests. Every stage requires implementation evidence and independent review. Stage 0 readiness is a release dependency for all subsequent stages.
 
+## Civic authority decisions — 2026-12-21
+
+The operator explicitly approved all five bounded rules for the remaining nine independent actions. These rules govern the implementation and do not establish that the corresponding executors already work.
+
+- Type B finalization requires a recorded explicit target-Polis approval reached through the existing Portal pre-screen and charter evaluation path. A sponsor cannot substitute their own declaration for that decision.
+- Marketplace settlement and disputes require the exact buyer or seller's reviewed delivery or dispute declaration and the actual current escrow evidence. The existing parties, settlement conservation, investigation and refund authority remain binding.
+- Private evidence access is scoped to the exact assigned Police officer or selected Nous juror, current case and immutable evidence identity. The public audit contains hashes and permitted projections only.
+- Fine and freeze parameters must be exact values bound to the conviction and enacted sentencing law. No executor may select the amount or duration.
+- Legislative sessions may open and advance automatically under enacted rules. No person, Nous or operator impersonates the Polis. The ordinary draft, cosponsorship and independent Nous vote requirements remain.
+
+The current production count is still 50/68. The final activation must verify all 68 actual runtime/action bindings and the exact paired production artifacts, then check live activity weighting and rollback.
+
 ## Stage 0 — Class A, prerequisite unit Class B
 
 This stage freezes the reviewed action inventory and builds verified runtime prerequisites. The paired Stage 0 goal-planning activation remains gated on complete executor readiness.
