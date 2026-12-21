@@ -399,3 +399,5 @@ import Verification.ConfiguredCivicEvidence
 import Verification.GoalSharingScheduler
 import Verification.PublicationScheduler
 import Verification.H4AuditRecovery
+
+import Verification.Stage0DockerObservation

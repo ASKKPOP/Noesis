@@ -5,7 +5,7 @@ import { exportJWK,generateKeyPair,SignJWT } from 'jose';
 import fc from 'fast-check';
 import { expect,it } from 'vitest';
 import { encodeStage0ReleaseEnvelope,sha256,STAGE0_ATTESTATION_DOMAIN,verifyStage0ReleaseWithTrustedKey,validUnsignedStage0Release,type Stage0ReleaseAttestation } from '../../src/api/brain-catalog/stage0-release-attestation.js';
-import { currentProtectedGridProof,GRID_PROOF_ROUTE,protectedGridEvidenceMetadata,prepareGridDeploymentEvidence,verifyGridDeploymentEvidenceWithTrustedKey,type DockerObservation,type GridDeploymentEvidence } from '../../src/deployment/stage0-grid-proof.js';
+import { currentProtectedGridProof,GRID_PROOF_ROUTE,protectedGridEvidenceMetadata,prepareGridDeploymentEvidence,sameDockerObservation,verifyGridDeploymentEvidenceWithTrustedKey,type DockerObservation,type GridDeploymentEvidence } from '../../src/deployment/stage0-grid-proof.js';
 import { registerStage0GridProofRoute } from '../../src/api/routes/stage0-grid-proof.js';
 import { tryDid } from '../../src/api/preHandlers/tryDid.js';
 import type { GridServices } from '../../src/api/server.js';
@@ -65,6 +65,32 @@ it('P-GRIDPROOF-03 accepts only the signed classic config or exact containerd pl
         const classic=mode==='classic' && [containerKind,imageKind].every(kind=>kind==='absent'||kind==='exact');
         const containerd=mode==='manifest' && containerKind==='exact' && imageKind==='exact';
         expect(verifyGridDeploymentEvidenceWithTrustedKey({...proof,container:candidate},host,pub)!==null).toBe(repoMatches&&(classic||containerd));
+    }),{seed,numRuns});
+});
+
+it('P-GRIDPROOF-04 accepts reordered Docker lists and rejects changes to the observed fields',()=>{
+    const lists=fc.array(fc.string({minLength:1,maxLength:30}),{minLength:2,maxLength:8});
+    fc.assert(fc.property(lists,lists,lists,fc.integer({min:0,max:15}),(mountDestinations,repoDigests,codeChanges,kind)=>{
+        const before:DockerObservation={...container,mountDestinations,repoDigests,codeChanges};
+        const after={...before,mountDestinations:[...mountDestinations].reverse(),repoDigests:[...repoDigests].reverse(),codeChanges:[...codeChanges].reverse()};
+        switch(kind){
+            case 1:after.mountDestinations.push(after.mountDestinations[0]!);break;
+            case 2:after.mountDestinations.pop();break;
+            case 3:after.repoDigests.push('foreign');break;
+            case 4:after.repoDigests.pop();break;
+            case 5:after.codeChanges.push('/app');break;
+            case 6:after.codeChanges.pop();break;
+            case 7:after.containerId='b'.repeat(64);break;
+            case 8:after.hostname='foreign';break;
+            case 9:after.imageId='foreign';break;
+            case 10:after.running=false;break;
+            case 11:after.user='root';break;
+            case 12:after.privileged=true;break;
+            case 13:after.capAdd=['SYS_ADMIN'];break;
+            case 14:after.containerManifest={digest:'foreign',mediaType:'foreign',size:1};break;
+            case 15:after.imageManifest={digest:'foreign',mediaType:'foreign',size:1};break;
+        }
+        expect(sameDockerObservation(before,after)).toBe(kind===0);
     }),{seed,numRuns});
 });
 

@@ -38,6 +38,17 @@ export interface DockerObservation {
     readonly mountDestinations: readonly string[];
     readonly codeChanges: readonly string[];
 }
+/** P-GRIDPROOF-04: compare the complete observations without relying on daemon list order. */
+export function sameDockerObservation(before:DockerObservation,after:DockerObservation):boolean {
+    const normalize=(value:DockerObservation)=>({
+        ...value,
+        mountDestinations:[...value.mountDestinations].sort(),
+        repoDigests:[...value.repoDigests].sort(),
+        codeChanges:[...value.codeChanges].sort(),
+        capAdd:value.capAdd===null?null:[...value.capAdd].sort(),
+    });
+    return canonicalStringify(normalize(before))===canonicalStringify(normalize(after));
+}
 export interface GridDeploymentEvidence {
     readonly format: 1;
     readonly container: DockerObservation;
