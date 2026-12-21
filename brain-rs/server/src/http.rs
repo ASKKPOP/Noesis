@@ -454,7 +454,7 @@ async fn handle(State(app): State<Arc<App>>, request: Request) -> Response {
         if !secret_ok { return unauthorized(); }
         return work_autonomy(&app.brain,method,request).await;
     }
-    if matches!(path.as_str(), "/local/autonomy" | "/local/autonomy/order" | "/local/autonomy/research" | "/local/autonomy/research-topic" | "/local/autonomy/procurement" | "/local/autonomy/curation" | "/local/autonomy/deck-draft" | "/local/autonomy/hearing" | "/local/autonomy/appeal") {
+    if matches!(path.as_str(), "/local/autonomy" | "/local/autonomy/order" | "/local/autonomy/research" | "/local/autonomy/research-topic" | "/local/autonomy/procurement" | "/local/autonomy/curation" | "/local/autonomy/deck-draft" | "/local/autonomy/hearing" | "/local/autonomy/appeal" | "/local/autonomy/market") {
         if !secret_ok {
             return unauthorized();
         }
@@ -695,6 +695,20 @@ async fn autonomy(brain: &Brain, path: &str, method: Method, request: Request) -
             brain.approve_appeal(grant).await
         } else {return method_not_allowed("GET,POST");};
         let Some(value)=value else{return text(StatusCode::CONFLICT,"Appeal review or approval unavailable".into());};
+        let mut response=Response::new(Body::from(value.to_string()));
+        response.headers_mut().insert(header::CONTENT_TYPE,HeaderValue::from_static("application/json; charset=utf-8"));
+        response.headers_mut().insert(header::CACHE_CONTROL,HeaderValue::from_static("no-store"));return response;
+    }
+    if path.ends_with("/market") {
+        let value = if method == Method::GET {
+            let query:Vec<(String,String)>=url::form_urlencoded::parse(request.uri().query().unwrap_or("").as_bytes()).into_owned().collect();
+            brain.market_review(&query).await
+        } else if method == Method::POST {
+            let body=match read_body_up_to(request,24000).await{Ok(body)=>body,Err(response)=>return response};
+            let Ok(grant)=serde_json::from_slice::<crate::configured_market::Approval>(&body)else{return text(StatusCode::BAD_REQUEST,"Invalid market approval".into())};
+            brain.approve_market(grant).await
+        } else {return method_not_allowed("GET,POST");};
+        let Some(value)=value else{return text(StatusCode::CONFLICT,"Market review or approval unavailable".into());};
         let mut response=Response::new(Body::from(value.to_string()));
         response.headers_mut().insert(header::CONTENT_TYPE,HeaderValue::from_static("application/json; charset=utf-8"));
         response.headers_mut().insert(header::CACHE_CONTROL,HeaderValue::from_static("no-store"));return response;

@@ -8,6 +8,8 @@
  *
  * Deliberate latency throughout: no instant Type B birth.
  */
+import { randomUUID } from 'node:crypto';
+import { TypeBFinalizationStore,finalizationCommand,ceremonyId } from '../../typeb/configured-finalization.js';
 import type { FastifyInstance } from 'fastify';
 import type { GridServices } from '../server.js';
 import { bondSponsorNous, TypeBRegistryStore, type CivicMinimumsVerifier, type RefundCas } from '../../typeb/type-b-registry-store.js';
@@ -61,40 +63,56 @@ export function registerRegistryTypeBRoutes(app: FastifyInstance, services: Grid
             const purpose = typeof req.body?.purpose === 'string' ? req.body.purpose.trim() : '';
             const bond = typeof req.body?.bond_amount === 'number' ? Math.floor(req.body.bond_amount) : NaN;
             if (!purpose) return reply.code(400).send({ error: 'empty_purpose' });
-            if (!Number.isInteger(bond) || bond <= 0) return reply.code(400).send({ error: 'invalid_bond' });
+            if (!Number.isSafeInteger(bond) || bond <= 0) return reply.code(400).send({ error: 'invalid_bond' });
 
             const store = new TypeBRegistryStore(pool, audit);
             const activeCount = await store.activeTypeBCount(grid);
             const required = requiredBond(activeCount);
             if (bond < required) return reply.code(400).send({ error: 'insufficient_bond', required });
 
-            // Charge the refundable bond on the unified ledger: sponsor → civic_treasury escrow
-            // (Phase 62.5-02). 402 on insufficient Bios.
+            // Prospective lifetime-marked ceremony and its bond are funded in one transaction.
+            // Legacy fixtures without a lifetime clock retain the older direct funding path.
+            const lifetime=services.lifetimeTick?.();
+            let r:Awaited<ReturnType<TypeBRegistryStore['postSponsorBond']>>;
             try {
-                await new NousAccountStore(pool).chargeToTreasury({ gridName: grid, civicDid: sponsor, amountWei: BigInt(bond), currentTick: tick() });
-            } catch (err) {
-                const msg = err instanceof Error ? err.message : 'charge_failed';
-                if (msg === 'insufficient_balance') return reply.code(402).send({ error: 'insufficient_wei', required });
-                return reply.code(400).send({ error: msg });
+                if(lifetime===undefined)await new NousAccountStore(pool).chargeToTreasury({gridName:grid,civicDid:sponsor,amountWei:BigInt(bond),currentTick:tick()});
+                r=await store.postSponsorBond({gridName:grid,sponsorDid:sponsor,purpose,bondAmount:bond,activeTypeBCount:activeCount,tick:tick(),lifetimeTick:lifetime});
+            } catch(err) {
+                const msg=err instanceof Error?err.message:'charge_failed';
+                if(msg==='insufficient_balance')return reply.code(402).send({error:'insufficient_wei',required});
+                if((err as {code?:string}).code==='ER_DUP_ENTRY')return reply.code(409).send({error:'sponsorship_exists'});
+                return reply.code(400).send({error:'charge_failed'});
             }
-            const r = await store.postSponsorBond({ gridName: grid, sponsorDid: sponsor, purpose, bondAmount: bond, activeTypeBCount: activeCount, tick: tick() });
             if (!r) return reply.code(400).send({ error: 'insufficient_bond', required });
             return reply.code(201).send({ status: 'comment_window', request_id: r.requestId, type_b_did: r.typeBDid, eligible_tick: r.eligibleTick });
         },
     );
 
-    // Polis-β: finalize after the comment window.
-    app.post<{ Params: { requestId: string } }>(
-        '/api/v1/registry/type-b/sponsor/:requestId/finalize',
-        async (req, reply) => {
-            if (!req.didContext?.did) return reply.code(401).send({ error: 'civic_did_required' });
-            const pool = services.pool; const audit = services.audit;
-            if (!pool || !audit) return reply.code(503).send({ error: 'registry_unavailable' });
-            const r = await new TypeBRegistryStore(pool, audit).finalizeSponsorship({ gridName: grid, requestId: req.params.requestId, tick: tick() });
-            if (!r.ok) return reply.code(r.reason === 'too_early' ? 425 : r.reason === 'not_found' ? 404 : 409).send({ error: r.reason });
-            return reply.code(201).send({ status: 'sponsored', type_b_did: r.typeBDid });
-        },
-    );
+    // Sponsor-only exact finalization following a recorded Portal→Polis approval.
+    app.get<{Querystring:{finalization_cas?:unknown;request_id?:unknown;receipt_operation_key?:unknown}}>('/api/v1/registry/type-b/sponsor/finalization',async(req,reply)=>{
+        const did=req.didContext?.did,pool=services.pool,audit=services.audit,lifetime=services.lifetimeTick;
+        if(!did||req.didContext?.tier!=='civic_member')return reply.code(403).send({error:'sponsor_required'});
+        if(!pool||!audit||!lifetime)return reply.code(503).send({error:'registry_unavailable'});
+        const {finalization_cas,request_id,receipt_operation_key}=req.query;
+        if(finalization_cas!=='1'||(request_id!==undefined&&!ceremonyId(request_id))||(receipt_operation_key!==undefined&&(typeof receipt_operation_key!=='string'||request_id!==undefined)))return reply.code(400).send({error:'invalid_finalization_version'});
+        const store=new TypeBFinalizationStore(pool,audit);reply.header('cache-control','private, no-store');
+        if(receipt_operation_key!==undefined){const receipt=await store.receipt(grid,did,receipt_operation_key);return receipt?reply.send({receipt}):reply.code(404).send({error:'finalization_receipt_not_found'});}
+        const now=lifetime(),decisions=await store.scope(grid,did,now,request_id);
+        return decisions?reply.send({finalization_cas_version:1,sponsor_civic_did:did,lifetime_tick:now,decisions,count:decisions.length}):reply.code(403).send({error:'sponsor_required'});
+    });
+    app.post<{Params:{requestId:string}}>('/api/v1/registry/type-b/sponsor/:requestId/finalize',async(req,reply)=>{
+        const did=req.didContext?.did,pool=services.pool,audit=services.audit,lifetime=services.lifetimeTick;
+        if(!did||req.didContext?.tier!=='civic_member')return reply.code(403).send({error:'sponsor_required'});
+        if(!pool||!audit||!lifetime)return reply.code(503).send({error:'registry_unavailable'});
+        const store=new TypeBFinalizationStore(pool,audit),id=req.params.requestId;
+        const configured=req.body!==undefined&&req.body!==null&&(!(typeof req.body==='object'&&!Array.isArray(req.body))||Object.keys(req.body as object).length>0);
+        let cmd=finalizationCommand(req.body);
+        if(!configured){const scope=await store.scope(grid,did,lifetime(),id,false);if(scope?.length===1)cmd={finalization_cas_version:1,operation_key:randomUUID(),expected_approval_sha256:scope[0].approval_sha256};}
+        if(!cmd)return reply.code(configured?400:409).send({error:'finalization_approval_required'});
+        const receipt=await store.finalize(grid,did,id,cmd,lifetime,configured);
+        if(!receipt)return reply.code(409).send({error:'finalization_approval_required'});
+        return reply.header('cache-control','private, no-store').code(201).send(configured?{receipt}:{status:'sponsored',type_b_did:receipt.type_b_did});
+    });
 
     // The authenticated sponsor's own mature prospective bonds and immutable direct-refund receipt.
     app.get<{Querystring:{bond_cas?:unknown;receipt_request_id?:unknown}}>('/api/v1/registry/type-b/sponsor/mine', async (req,reply) => {

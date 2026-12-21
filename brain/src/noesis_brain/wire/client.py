@@ -821,6 +821,65 @@ class GridWireClient:
         except Exception:
             return None
 
+    async def configured_market_read(
+        self, kind: str = "scope", target: str | None = None
+    ) -> tuple[int, Any] | None:
+        from noesis_brain.configured_procurement import operation_key
+        from noesis_brain.governance.configured_duties import strict_json
+
+        params = {"market_cas": "1"}
+        if kind == "receipt" and target is not None and operation_key(target):
+            params["receipt_operation_key"] = target
+        elif kind == "scope" and target is not None and operation_key(target):
+            params["listing_id"] = target
+        elif kind != "scope" or target is not None:
+            return None
+        try:
+            client = await self._get_independent_client()
+            token = self._token_manager.get_valid_token()
+            response = await client.get(
+                f"{self._base_url}/api/v1/market/settlement/mine",
+                params=params,
+                headers={"Authorization": f"Bearer {token}"},
+            )
+            return response.status_code, strict_json(response.content)
+        except Exception:
+            return None
+
+    async def configured_market_send(
+        self, grant: dict[str, Any], current: Callable[[], bool]
+    ) -> tuple[int, Any] | None:
+        from noesis_brain.configured_market import ACTIONS, valid_grant, body
+        from noesis_brain.governance.configured_duties import strict_json
+
+        if not valid_grant(grant):
+            return None
+        try:
+            action = ACTIONS[grant["declaration"]]
+            listing = grant["listing_id"]
+            suffix = "confirm-settlement" if action == "market_confirm_settlement" else "dispute"
+            request = Request.from_relay(("POST", f"/api/v1/market/listing/{listing}/{suffix}", [], body(grant)))
+            permit = IndependentPermit.issue("market", action, listing, request)
+            if permit is None or not current():
+                return None
+            client = await self._get_independent_client()
+            token = self._token_manager.get_valid_token()
+
+            async def send(approved: Request) -> httpx.Response:
+                return await client.post(
+                    f"{self._base_url}{approved.path}",
+                    json=approved.body(),
+                    headers={"Authorization": f"Bearer {token}"},
+                )
+
+            response = await permit.send(request, current, send)
+            try:
+                return response.status_code, strict_json(response.content)
+            except (ValueError, UnicodeError, RecursionError):
+                return response.status_code, None
+        except Exception:
+            return None
+
     async def configured_procurement_read(self, kind: str, target: str | None = None) -> tuple[int, Any] | None:
         """Authenticated versioned procurement projections and immutable receipts."""
         from noesis_brain.configured_procurement import operation_key
@@ -948,6 +1007,23 @@ class GridWireClient:
         except Exception:
             return None
 
+    async def configured_finalization_read(self, target: str | None = None) -> tuple[int, Any] | None:
+        from noesis_brain.configured_procurement import operation_key
+        from noesis_brain.governance.configured_duties import strict_json
+        params = {"finalization_cas": "1"}
+        if target is not None:
+            if not operation_key(target):
+                return None
+            params["receipt_operation_key"] = target
+        try:
+            client = await self._get_independent_client()
+            token = self._token_manager.get_valid_token()
+            response = await client.get(f"{self._base_url}/api/v1/registry/type-b/sponsor/finalization",
+                                        params=params, headers={"Authorization": f"Bearer {token}"})
+            return response.status_code, strict_json(response.content)
+        except Exception:
+            return None
+
     async def configured_curation_read(self, kind: str, target: str | None = None) -> tuple[int, Any] | None:
         from noesis_brain.configured_curation import key
         from noesis_brain.governance.configured_duties import strict_json
@@ -975,6 +1051,7 @@ class GridWireClient:
         from noesis_brain.governance.configured_duties import strict_json
         templates = {
             "registry_type_b_bond_refund": ("registry", "/api/v1/registry/type-b/{}/bond-refund"),
+            "registry_type_b_finalize": ("registry", "/api/v1/registry/type-b/sponsor/{}/finalize"),
             "library_curate": ("library", "/api/v1/library/curate/{}"),
             "dues_pay": ("obligations", "/api/v1/civic/dues/{}/pay"),
             "iou_pay": ("obligations", "/api/v1/civic/ious/{}/pay"),

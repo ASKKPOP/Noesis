@@ -93,6 +93,7 @@ export const ROUTE_DID_POLICY: Readonly<Record<string, RouteDIDPolicy>> = Object
     'POST /api/v1/registry/type-b/sponsor':                   'civic_did_required',
     'POST /api/v1/registry/type-b/sponsor/:requestId/finalize': 'civic_did_required',
     // Phase 37b Plan 2 — bond refund (sponsor), bond slash (government), Polis-γ spawn (gated).
+    'GET /api/v1/registry/type-b/sponsor/finalization': 'civic_did_required',
     'GET /api/v1/registry/type-b/sponsor/mine': 'civic_did_required',
     'POST /api/v1/registry/type-b/:requestId/bond-refund': 'civic_did_required',
     'POST /api/v1/registry/type-b/:requestId/bond-slash':  'government_only',
@@ -604,6 +605,7 @@ export const ROUTE_DID_POLICY: Readonly<Record<string, RouteDIDPolicy>> = Object
     'POST /api/v1/market/listing/:id/bid':                'civic_did_required',   // MKT-03
     'POST /api/v1/market/listing/:id/accept':             'civic_did_required',   // MKT-03 seller accept
     'POST /api/v1/market/listing/:id/reject':             'civic_did_required',   // MKT-03 seller reject
+    'GET /api/v1/market/settlement/mine': 'civic_did_required',
     'POST /api/v1/market/listing/:id/confirm-settlement': 'civic_did_required',   // MKT-04
     'POST /api/v1/market/listing/:id/dispute':            'civic_did_required',   // MKT-05
     'POST /api/v1/police/investigate':                    'civic_did_required',   // D-44-05; officer-only in the handler (D-POL-01)

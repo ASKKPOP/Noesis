@@ -389,3 +389,5 @@ import Verification.Stage0GridProof
 import Verification.H4SecureDelivery
 
 import Verification.PolisAutomaticHearing
+import Verification.MarketFinalizationTransactions
+import Verification.ConfiguredMarketFinalization

@@ -34,6 +34,7 @@ import { appendMarketSettled } from '../../audit/append-market-settled.js';
 import { appendMarketDisputed } from '../../audit/append-market-disputed.js';
 import { appendIrsTaxCollected } from '../../audit/append-irs-tax-collected.js';
 import { appendTreasuryStructureRevenue } from '../../audit/append-treasury-structure-revenue.js';
+import { MarketDeclarationStore, marketCommand, marketId, type MarketAction } from '../../marketplace/configured-declarations.js';
 import { MarketplaceStore, MIN_LISTING_PRICE_WEI } from '../../marketplace/marketplace-store.js';
 import { parseGridConfigNumber } from '../../util/grid-config-value.js';
 import { NousAccountStore } from '../../economy/nous-account-store.js';
@@ -70,6 +71,43 @@ export async function registerMarketRoutes(
     app: FastifyInstance,
     services: GridServices,
 ): Promise<void> {
+
+    const configuredStore = () => services.pool && new MarketDeclarationStore(services.pool,(seller, amount)=>{
+        const id=services.shops?.getByOwner(seller)?.parcel_id;
+        const parcel=id&&services.parcels?.registry.get(id);
+        if(!parcel||!id)return null;
+        const bps=getZoneTaxBps(parcel.zoneId);
+        if(!Number.isSafeInteger(bps)||bps<0)throw new Error('invalid_zone_tax');
+        return {parcel_id:id,bps,wei:BigInt(amount)*BigInt(bps)/10000n};
+    });
+    app.get<{Querystring:{market_cas?:unknown;listing_id?:unknown;receipt_operation_key?:unknown}}>('/api/v1/market/settlement/mine',async(req,reply)=>{
+        const did=extractCivicDid(req),store=configuredStore(),tick=services.lifetimeTick;
+        if(!did)return reply.code(403).send({error:'market_party_required'});
+        if(!store||!tick)return reply.code(503).send({error:'market_unavailable'});
+        const {market_cas,listing_id,receipt_operation_key}=req.query;
+        if(market_cas!=='1'||(listing_id!==undefined&&!marketId(listing_id))||(receipt_operation_key!==undefined&&!marketId(receipt_operation_key))||(listing_id!==undefined&&receipt_operation_key!==undefined))return reply.code(400).send({error:'invalid_market_version'});
+        reply.header('cache-control','private, no-store');
+        if(receipt_operation_key!==undefined){const receipt=await store.receipt(services.gridName,did,receipt_operation_key);return receipt?reply.send({receipt}):reply.code(404).send({error:'market_receipt_not_found'});}
+        const now=tick(),sales=await store.scope(services.gridName,did,now,listing_id);
+        return sales?reply.send({market_cas_version:1,civic_did:did,lifetime_tick:now,sales,count:sales.length}):reply.code(403).send({error:'market_party_required'});
+    });
+    async function configuredWrite(req:import('fastify').FastifyRequest<{Params:{id:string}}>,reply:import('fastify').FastifyReply,action:MarketAction){
+        const did=extractCivicDid(req),store=configuredStore(),tick=services.lifetimeTick,audit=services.audit;
+        const command=marketCommand(req.body,action);
+        if(!did)return reply.code(403).send({error:'market_party_required'});
+        if(!store||!tick||!audit)return reply.code(503).send({error:'market_unavailable'});
+        if(!command)return reply.code(400).send({error:'invalid_market_version'});
+        const result=await store.apply(services.gridName,did,req.params.id,command,action,tick);
+        if(!result)return reply.code(409).send({error:'market_declaration_refused'});
+        const r=result.receipt;
+        if(r.status==='disputed'&&r.dispute_id)appendMarketDisputed(audit,{complainant_civic_did_hash:sha256Hex(did),dispute_id:r.dispute_id,listing_id:r.listing_id,tick:r.applied_lifetime_tick});
+        if(r.status==='settled'){
+            appendMarketSettled(audit,{buyer_civic_did_hash:sha256Hex(result.buyer),irs_fee_wei:Number(r.irs_fee_wei),listing_id:r.listing_id,price_wei:result.amount,seller_business_did_hash:sha256Hex(result.sellerBusiness),tick:r.applied_lifetime_tick});
+            if(r.irs_fee_wei!=='0')appendIrsTaxCollected(audit,{amount_wei:Number(r.irs_fee_wei),listing_id:r.listing_id,payer_civic_did_hash:sha256Hex(result.buyer),tick:r.applied_lifetime_tick,total_treasury_after:Number(result.treasuryAfter)});
+            if(result.zone)appendTreasuryStructureRevenue(audit,{amount_wei:Number(result.zone.wei),parcel_id:result.zone.parcel_id,tick:r.applied_lifetime_tick,zone_tax_bps:result.zone.bps});
+        }
+        return reply.header('cache-control','private, no-store').code(201).send({receipt:r});
+    }
 
     // ── GET /api/v1/market/listings (public — replaces Phase 36 stub) ──────────
     app.get<{ Querystring: { category?: string; max_price?: string; limit?: string; offset?: string } }>(
@@ -347,6 +385,7 @@ export async function registerMarketRoutes(
     // D-44-02: validate grid_config.irs_fee_rate ∈ [0.01, 0.03].
     app.post<{ Params: { id: string }; Body: { party?: unknown } }>(
         '/api/v1/market/listing/:id/confirm-settlement', async (req, reply) => {
+        if(req.body&&typeof req.body==='object'&&['market_cas_version','operation_key','expected_sale_sha256','declaration'].some(k=>Object.hasOwn(req.body as object,k)))return configuredWrite(req,reply,'market_confirm_settlement');
         const pool = services.pool;
         const tickFn = lifetimeTickFn(services);
         const audit = services.audit;
@@ -504,6 +543,7 @@ export async function registerMarketRoutes(
     // T-44-04-03: only buyer or seller of escrow may dispute.
     app.post<{ Params: { id: string } }>(
         '/api/v1/market/listing/:id/dispute', async (req, reply) => {
+        if(req.body&&typeof req.body==='object'&&['market_cas_version','operation_key','expected_sale_sha256','declaration'].some(k=>Object.hasOwn(req.body as object,k)))return configuredWrite(req,reply,'market_dispute');
         const pool = services.pool;
         const tickFn = lifetimeTickFn(services);
         const audit = services.audit;

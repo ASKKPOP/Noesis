@@ -320,6 +320,9 @@ class BrainHandler:
         from noesis_brain.configured_bond_refund import Journal as BondJournal
         self._bond_journal = BondJournal(Path(governance_db_dir) / "bond-refunds.sqlite" if governance_db_dir is not None else None)
         self._bond_task: asyncio.Task[None] | None = None
+        from noesis_brain.configured_type_b_finalize import Journal as FinalizeJournal
+        self._finalize_journal = FinalizeJournal(Path(governance_db_dir) / "type-b-finalize.sqlite" if governance_db_dir is not None else None)
+        self._finalize_task: asyncio.Task[None] | None = None
         from noesis_brain.configured_curation import Journal as CuratorJournal
         self._curation_journal = CuratorJournal(Path(governance_db_dir) / "configured-curation.json" if governance_db_dir is not None else None)
         self._curation_task: asyncio.Task[None] | None = None
@@ -339,6 +342,10 @@ class BrainHandler:
         self._appeal = AppealJournal(Path(governance_db_dir) / "appeal-authority.json" if governance_db_dir is not None else None)
         self._appeal_task: asyncio.Task[None] | None = None
         self._appeal_authorizing = False
+        from noesis_brain.configured_market import Journal as MarketJournal
+        self._market = MarketJournal(Path(governance_db_dir) / "market-authority.json" if governance_db_dir is not None else None)
+        self._market_task: asyncio.Task[None] | None = None
+        self._market_authorizing = False
         self._civic_payment_task: asyncio.Task[None] | None = None
         self._civic_vote_task: asyncio.Task[None] | None = None
         self._civic_reveal_task: asyncio.Task[None] | None = None
@@ -1645,6 +1652,127 @@ class BrainHandler:
         except Exception:
             self._civic_alert("appeal_sanction", "blocked")
 
+    async def market_projection(self, target: str | None = None) -> dict[str, Any] | None:
+        from noesis_brain.configured_market import scope
+
+        wire = self._grid_wire_client
+        revision = self._civic_revision
+        if wire is None or not self._civic_current(wire, revision):
+            return None
+        result = await wire.configured_market_read("scope", target)
+        if not result or result[0] != 200 or not self._civic_current(wire, revision):
+            return None
+        view = scope(result[1], wire.civic_did)
+        if view is None or (
+            target is not None
+            and (len(view[1]) != 1 or view[1][0]["sale"]["listing_id"] != target)
+        ):
+            return None
+        try:
+            prior = self._market.load()
+            pending = (
+                {"grant": prior["grant"], "phase": prior["phase"]}
+                if prior
+                and prior["phase"] != "done"
+                and prior["civic"] == wire.civic_did
+                and prior["grid"] == wire._base_url
+                and prior["grant"]["did"] == self.did
+                else None
+            )
+        except (ValueError, OSError):
+            return None
+        return {"did": self.did, "revision": revision, "observation": result[1], "pending": pending}
+
+    async def authorize_market(self, grant: dict[str, Any]) -> bool:
+        from noesis_brain.configured_market import valid_grant, exact_scope
+
+        wire = self._grid_wire_client
+        if (
+            wire is None
+            or not valid_grant(grant)
+            or grant["did"] != self.did
+            or not self._civic_current(wire, grant["revision"])
+            or self._market_authorizing
+            or (self._market_task is not None and not self._market_task.done())
+        ):
+            return False
+        self._market_authorizing = True
+        try:
+            result = await wire.configured_market_read("scope", grant["listing_id"])
+            if (
+                not result
+                or result[0] != 200
+                or exact_scope(result[1], wire.civic_did, grant) is None
+                or not self._civic_current(wire, grant["revision"])
+            ):
+                return False
+            return self._market.authorize(grant, wire.civic_did, wire._base_url)
+        except (ValueError, OSError):
+            return False
+        finally:
+            self._market_authorizing = False
+
+    async def _configured_market(self, wire: Any, revision: int) -> None:
+        from noesis_brain.configured_market import ACTIONS, exact_scope, exact_receipt
+
+        def current() -> bool:
+            return self._civic_current(wire, revision)
+
+        try:
+            row = self._market.load()
+            if not row or row["phase"] == "done":
+                return
+            if (
+                row["civic"] != wire.civic_did
+                or row["grid"] != wire._base_url
+                or row["grant"]["did"] != self.did
+            ):
+                return
+            g = row["grant"]
+            history = await wire.configured_market_read("receipt", g["operation_key"])
+            if not current():
+                return
+            if (
+                history
+                and history[0] == 200
+                and exact_receipt(history[1], self.grid_name, wire.civic_did, g, row["floor"])
+            ):
+                self._market.done(row)
+                self._civic_alert(ACTIONS[g["declaration"]], "done")
+                return
+            if (
+                row["phase"] == "hold"
+                or g["revision"] != revision
+                or history != (404, {"error": "market_receipt_not_found"})
+            ):
+                self._civic_alert(ACTIONS[g["declaration"]], "blocked")
+                return
+            view = await wire.configured_market_read("scope", g["listing_id"])
+            floor = exact_scope(view[1], wire.civic_did, g) if view and view[0] == 200 else None
+            if floor is None or floor < row["floor"] or not current():
+                self._civic_alert(ACTIONS[g["declaration"]], "blocked")
+                return
+            row = {
+                **row,
+                "phase": "sent",
+                "floor": floor if row["phase"] == "ready" else row["floor"],
+            }
+            self._market.write(row)
+            response = await wire.configured_market_send(g, current)
+            if (
+                response
+                and response[0] == 201
+                and exact_receipt(response[1], self.grid_name, wire.civic_did, g, floor)
+            ):
+                self._market.done(row)
+                self._civic_alert(ACTIONS[g["declaration"]], "done")
+            else:
+                if response is not None:
+                    self._market.write({**row, "phase": "hold"})
+                self._civic_alert(ACTIONS[g["declaration"]], "dispatch_recorded")
+        except Exception:
+            self._civic_alert("Marketplace declaration unavailable", "blocked")
+
     async def _configured_procurement(self, wire: Any, revision: int) -> None:
         from noesis_brain.configured_procurement import (advance, exact_receipt, own_contracts,
                                                        project_contract, project_notice)
@@ -2120,6 +2248,46 @@ class BrainHandler:
                 self._civic_alert("Sponsor bond refund uncertain; request retained", "dispatch_recorded")
         except Exception:
             self._civic_alert("Sponsor bond observation unavailable", "blocked")
+    async def _configured_type_b_finalize(self, wire: Any, revision: int) -> None:
+        from noesis_brain.configured_type_b_finalize import body, receipt, snapshot, operation_key
+        try:
+            sponsor, grid = wire.civic_did, self.grid_name
+            def current() -> bool:
+                return self._civic_current(wire, revision) and wire.civic_did == sponsor and self.grid_name == grid
+            result = await wire.configured_finalization_read()
+            view = snapshot(result[1], sponsor) if result is not None and result[0] == 200 else None
+            if view is None or not current():
+                if current():
+                    self._civic_alert("Type B approval unavailable", "blocked")
+                return
+            now, bonds = view
+            selected = self._finalize_journal.select(wire._base_url, sponsor, now, bonds)
+            if selected is None:
+                return
+            bond, floor = selected
+            found = await wire.configured_finalization_read(operation_key(bond))
+            if not current():
+                return
+            if found is not None and found[0] == 200 and receipt(found[1], grid, sponsor, bond, floor):
+                self._finalize_journal.complete(wire._base_url, sponsor, bond)
+                self._civic_alert("registry_type_b_finalize", "done")
+                return
+            if found != (404, {"error": "finalization_receipt_not_found"}):
+                self._civic_alert("registry_type_b_finalize", "blocked")
+                return
+            result = await wire.configured_finalization_read()
+            fresh = snapshot(result[1], sponsor) if result is not None and result[0] == 200 else None
+            if fresh is None or fresh[0] < now or bond not in fresh[1] or not current():
+                self._civic_alert("registry_type_b_finalize", "blocked")
+                return
+            result = await wire.configured_civic_send("registry_type_b_finalize", bond["decision"]["request_id"], body(bond), current)
+            if result is not None and result[0] == 201 and receipt(result[1], grid, sponsor, bond, floor):
+                self._finalize_journal.complete(wire._base_url, sponsor, bond)
+                self._civic_alert("registry_type_b_finalize", "done")
+            else:
+                self._civic_alert("registry_type_b_finalize", "dispatch_recorded")
+        except Exception:
+            self._civic_alert("Type B approval unavailable", "blocked")
     def authorize_curation(self, grant: dict[str, Any]) -> bool:
         from noesis_brain.configured_curation import grant_valid
         wire = self._grid_wire_client
@@ -2205,6 +2373,8 @@ class BrainHandler:
             return
         if tick % 10 == 0 and (self._bond_task is None or self._bond_task.done()):
             self._bond_task = asyncio.create_task(self._configured_bond_refund(wire, revision))
+        if tick % 10 == 0 and (self._finalize_task is None or self._finalize_task.done()):
+            self._finalize_task = asyncio.create_task(self._configured_type_b_finalize(wire, revision))
         if tick % 10 == 0 and (self._curation_task is None or self._curation_task.done()):
             self._curation_task = asyncio.create_task(self._configured_curation(wire, revision))
         if tick % 50 in (12, 37) and (self._hearing_task is None or self._hearing_task.done()):
@@ -2220,6 +2390,8 @@ class BrainHandler:
             self._police_task = asyncio.create_task(self._configured_police(wire, revision))
         if not self._appeal_authorizing and (self._appeal_task is None or self._appeal_task.done()):
             self._appeal_task = asyncio.create_task(self._configured_appeal(wire, revision))
+        if not self._market_authorizing and (self._market_task is None or self._market_task.done()):
+            self._market_task = asyncio.create_task(self._configured_market(wire, revision))
         if self._procurement_task is None or self._procurement_task.done():
             self._procurement_task = asyncio.create_task(self._configured_procurement(wire, revision))
         if self._configured_work_task is None or self._configured_work_task.done():

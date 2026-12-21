@@ -11,7 +11,7 @@ import { createHash } from 'node:crypto';
 import type { Pool, PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import { CIVIC_DID_RE, GOVERNANCE_DID_RE } from '../util/id-patterns.js';
 import type { AuditChain } from '../audit/chain.js';
-import { creditAccountOnConn, debitTreasuryWeiOnConn } from '../economy/wei-ops.js';
+import { creditAccountOnConn, debitTreasuryWeiOnConn, debitAccountOnConn, creditTreasuryWeiOnConn } from '../economy/wei-ops.js';
 import { appendRegistryTypeBChartered } from '../audit/append-registry-type-b-chartered.js';
 import { appendRegistrySponsorshipBondPosted } from '../audit/append-registry-sponsorship-bond-posted.js';
 import { appendRegistryTypeBSponsored } from '../audit/append-registry-type-b-sponsored.js';
@@ -156,17 +156,26 @@ export class TypeBRegistryStore {
 
     /** Post a Polis-β bond → opens the 7-day comment window + registry.sponsorship_bond_posted.
      *  Returns null if the bond is below the required nonlinear amount. */
-    async postSponsorBond(p: { gridName: string; sponsorDid: string; purpose: string; bondAmount: number; activeTypeBCount: number; tick: number }): Promise<{ requestId: string; typeBDid: string; eligibleTick: number } | null> {
+    async postSponsorBond(p: { gridName: string; sponsorDid: string; purpose: string; bondAmount: number; activeTypeBCount: number; tick: number; lifetimeTick?: number }): Promise<{ requestId: string; typeBDid: string; eligibleTick: number } | null> {
         if (p.bondAmount < requiredBond(p.activeTypeBCount)) return null;
-        const reqId = requestId(p.sponsorDid, p.purpose, p.tick);
-        const typeBDid = prospectiveTypeBDid(p.sponsorDid, p.purpose, p.tick);
-        const eligibleTick = p.tick + SPONSOR_COMMENT_TICKS;
-        await this.pool.query(
+        const identityTick=p.lifetimeTick??p.tick;
+        const reqId = requestId(p.sponsorDid, p.purpose, identityTick);
+        const typeBDid = prospectiveTypeBDid(p.sponsorDid,p.purpose,identityTick);
+        const eligibleTick = identityTick + SPONSOR_COMMENT_TICKS;
+        if(p.lifetimeTick!==undefined){
+            if(!Number.isSafeInteger(p.lifetimeTick)||p.lifetimeTick<0||!Number.isSafeInteger(p.lifetimeTick+SPONSOR_COMMENT_TICKS))return null;
+            await this.withTx(async conn=>{
+                await debitAccountOnConn(conn,{gridName:p.gridName,civicDid:p.sponsorDid,amountWei:BigInt(p.bondAmount),currentTick:identityTick});
+                await creditTreasuryWeiOnConn(conn,{gridName:p.gridName,amountWei:BigInt(p.bondAmount),currentTick:identityTick});
+                await conn.query(`INSERT INTO type_b_registry (grid_name,request_id,ceremony,status,type_b_did,sponsor_did,purpose,bond_amount,filed_tick,eligible_tick,filed_lifetime_tick,eligible_lifetime_tick) VALUES (?,?,'beta','comment_window',?,?,?,?,?,?,?,?)`,[p.gridName,reqId,typeBDid,p.sponsorDid,p.purpose,p.bondAmount,identityTick,eligibleTick,identityTick,eligibleTick]);
+                return {commit:true,result:undefined};
+            });
+        }else await this.pool.query(
             `INSERT INTO type_b_registry (grid_name, request_id, ceremony, status, type_b_did, sponsor_did, purpose, bond_amount, filed_tick, eligible_tick)
              VALUES (?, ?, 'beta', 'comment_window', ?, ?, ?, ?, ?, ?)`,
             [p.gridName, reqId, typeBDid, p.sponsorDid, p.purpose, p.bondAmount, p.tick, eligibleTick],
         );
-        appendRegistrySponsorshipBondPosted(this.audit, { bond_amount: p.bondAmount, sponsor_did_hash: sha256Hex(p.sponsorDid), tick: p.tick, type_b_did_hash: sha256Hex(typeBDid) });
+        appendRegistrySponsorshipBondPosted(this.audit, { bond_amount: p.bondAmount, sponsor_did_hash: sha256Hex(p.sponsorDid), tick: identityTick, type_b_did_hash: sha256Hex(typeBDid) });
         return { requestId: reqId, typeBDid, eligibleTick };
     }
 

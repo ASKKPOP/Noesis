@@ -2832,6 +2832,15 @@ export const MIGRATIONS: Migration[] = [
         down: 'DROP TABLE IF EXISTS h4_delivery',
     },
     {
+        version: 137,
+        name: 'market_configured_receipts',
+        up: `CREATE TABLE IF NOT EXISTS market_configured_receipts (
+            grid_name VARCHAR(63) NOT NULL, civic_did VARCHAR(255) NOT NULL, operation_key CHAR(36) NOT NULL,
+            receipt_json TEXT NOT NULL, PRIMARY KEY(grid_name,civic_did,operation_key)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin`,
+        down: 'DROP TABLE IF EXISTS market_configured_receipts',
+    },
+    {
         version: 139,
         name: 'automatic_polis_hearings_and_arguments',
         up: `CREATE TABLE IF NOT EXISTS polis_automatic_hearings (
@@ -2851,5 +2860,17 @@ export const MIGRATIONS: Migration[] = [
             UNIQUE KEY uq_automatic_proposal(grid_name,session_id)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin`,
         down: 'DROP TABLE IF EXISTS polis_hearing_proposals; DROP TABLE IF EXISTS polis_hearing_arguments; DROP TABLE IF EXISTS polis_automatic_hearings',
+    },
+    {
+        version: 143,
+        name: 'type_b_explicit_approval_receipts',
+        up: `ALTER TABLE type_b_registry ADD COLUMN filed_lifetime_tick BIGINT UNSIGNED NULL,
+            ADD COLUMN eligible_lifetime_tick BIGINT UNSIGNED NULL, ADD COLUMN approved_registration_id CHAR(36) NULL,
+            ADD COLUMN approval_lifetime_tick BIGINT UNSIGNED NULL;
+            CREATE TABLE IF NOT EXISTS type_b_finalize_receipts (
+                grid_name VARCHAR(63) NOT NULL, sponsor_did VARCHAR(255) NOT NULL, operation_key CHAR(36) NOT NULL,
+                receipt_json TEXT NOT NULL, PRIMARY KEY(grid_name,sponsor_did,operation_key)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin`,
+        down: 'DROP TABLE IF EXISTS type_b_finalize_receipts; ALTER TABLE type_b_registry DROP COLUMN filed_lifetime_tick,DROP COLUMN eligible_lifetime_tick,DROP COLUMN approved_registration_id,DROP COLUMN approval_lifetime_tick',
     },
 ];

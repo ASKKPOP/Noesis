@@ -138,6 +138,7 @@ jobs:
               test/polis-deck-draft.test.ts \
               test/polis-automatic-hearing.property.test.ts \
               test/api/appeal-cas.property.test.ts \
+              test/api/configured-market-finalize.property.test.ts \
               test/api/h4-delivery.test.ts
             PBT_SEED="$seed" PBT_RUNS=10000 npm test -w grid -- --testTimeout 300000 test/security/wave-h3-grid-civic-security.property.test.ts -t 'frozen & delinquent citizen'
           done
@@ -239,7 +240,9 @@ jobs:
             PBT_SEED="$seed" PBT_CASES=10000 uv run --frozen pytest -q \
               test/test_stage0_dispatch_properties.py \
               test/test_vote_reveal_ack_properties.py \
-              test/test_goal_reveal_reservation_properties.py
+              test/test_goal_reveal_reservation_properties.py \
+              test/test_configured_market.py \
+              test/test_configured_type_b_finalize.py
           done
 
   # The live differential tests run the Python Brain and the Rust programs side by side on generated
@@ -366,6 +369,8 @@ jobs:
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib configured_obligations::readiness::p_rustduty_04_pending_changed_debt -- --nocapture
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib configured_procurement:: -- --nocapture
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib configured_work:: -- --nocapture
+            PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib configured_market:: -- --nocapture
+            PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib configured_type_b_finalize:: -- --nocapture
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib configured_bond_refund:: -- --nocapture
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib configured_curation:: -- --nocapture
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib configured_polis:: -- --nocapture
