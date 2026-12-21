@@ -493,6 +493,79 @@ impl<'a> Journal<'a> {
    Ok(json!({"did":did,"sharing_active":false,"revocations":state.revocations,"revision":state.revision,"scope":scope.map(|(g,o,s)|[g,o,s]),"drafts":drafts,"visibility":visibility,"tasks":tasks}))
   })
     }
+    fn authorized_wire(&mut self, body: &Value) -> bool {
+        if body["sharing_version"] != 1 {
+            return true;
+        }
+        self.with(|data, conn, telos, scope, now| {
+            if let Some(row) = data
+                .drafts
+                .iter()
+                .find(|r| body["operation_key"] == r.request_key && Some(r.scope()) == scope)
+            {
+                return Ok(row.state == "pending"
+                    && row.wire.as_ref() == Some(&body["command"])
+                    && current(conn, telos, scope, now, row));
+            }
+            if let Some(rv) = data
+                .revocations
+                .iter()
+                .find(|r| body["operation_key"] == r.operation_key && Some(r.scope()) == scope)
+            {
+                return Ok(data.drafts.iter().any(|r| {
+                    r.request_key == rv.original_key
+                        && Some(r.scope()) == scope
+                        && r.state == "confirmed"
+                        && act(&r.intent) == "work_link"
+                        && !goal_current(conn, telos, &r.intent, true)
+                }) && rv.state == "pending"
+                    && rv.wire == body["command"]);
+            }
+            Ok(false)
+        })
+        .unwrap_or(false)
+    }
+    fn scheduled(
+        &mut self,
+        turn: u64,
+    ) -> Result<(Option<String>, Option<String>, Option<String>), String> {
+        self.with(|data, conn, telos, scope, now| {
+            let owned = data.drafts.iter().filter(|r| Some(r.scope()) == scope);
+            let select = |keys: Vec<String>| {
+                (!keys.is_empty()).then(|| keys[(turn % (keys.len() as u64)) as usize].clone())
+            };
+            let stale = select(
+                owned
+                    .clone()
+                    .filter(|r| {
+                        r.state == "confirmed" && act(&r.intent) == "work_link" && {
+                            match data.revocations.iter().find(|v| {
+                                v.original_key == r.request_key && Some(v.scope()) == scope
+                            }) {
+                                Some(v) => v.state == "pending",
+                                None => !goal_current(conn, telos, &r.intent, true),
+                            }
+                        }
+                    })
+                    .map(|r| r.request_key.clone())
+                    .collect(),
+            );
+            let pending = select(
+                owned
+                    .clone()
+                    .filter(|r| r.state == "pending")
+                    .map(|r| r.request_key.clone())
+                    .collect(),
+            );
+            let staged = select(
+                owned
+                    .filter(|r| r.state == "staged" && current(conn, telos, scope, now, r))
+                    .map(|r| r.request_key.clone())
+                    .collect(),
+            );
+            Ok((stale, pending, staged))
+        })
+    }
     fn load(&mut self, key: &str) -> Result<Option<(Draft, bool)>, String> {
         self.with(|state, conn, telos, scope, now| {
             Ok(state
@@ -686,7 +759,16 @@ pub async fn execute(
     caller: &dyn GridCaller,
     activated: bool,
 ) -> &'static str {
-    if !activated {
+    execute_with_policy(j, key, caller, activated, &|| true).await
+}
+async fn execute_with_policy(
+    j: &mut Journal<'_>,
+    key: &str,
+    caller: &dyn GridCaller,
+    activated: bool,
+    policy: &(dyn Fn() -> bool + Send + Sync),
+) -> &'static str {
+    if !activated || !policy() {
         return "inactive";
     }
     let Ok(Some((row, is_current))) = j.load(key) else {
@@ -703,7 +785,7 @@ pub async fn execute(
             Some(json!({"action":"operation_status","operation_key":key})),
         )
         .await;
-        return if result.is_some_and(|v| j.confirm(key, &wire, v)) {
+        return if policy() && result.is_some_and(|v| j.confirm(key, &wire, v)) {
             "confirmed"
         } else {
             "pending"
@@ -716,7 +798,7 @@ pub async fn execute(
     let Some(status) = call(caller, "POST", PATH, Some(status_query(c))).await else {
         return "held";
     };
-    if !current_status(c, &status) {
+    if !policy() || !current_status(c, &status) {
         return "held";
     }
     let wire = if act(c) == "work_link" {
@@ -737,8 +819,11 @@ pub async fn execute(
     } else {
         c.clone()
     };
-    if !j.reserve(&row, wire.clone()) {
+    if !policy() || !j.reserve(&row, wire.clone()) {
         return "held";
+    }
+    if !policy() {
+        return "pending";
     }
     let result = call(
         caller,
@@ -747,7 +832,7 @@ pub async fn execute(
         Some(json!({"sharing_version":1,"operation_key":key,"command":wire})),
     )
     .await;
-    if result.is_some_and(|v| j.confirm(key, &wire, v)) {
+    if policy() && result.is_some_and(|v| j.confirm(key, &wire, v)) {
         "confirmed"
     } else {
         "pending"
@@ -828,13 +913,24 @@ struct AuthenticatedCaller {
     base: String,
     tokens: std::sync::Arc<crate::grid::TokenManager>,
     client: reqwest::Client,
+    policy: std::sync::Arc<dyn Fn() -> bool + Send + Sync>,
+    guard: Option<std::sync::Arc<dyn Fn(&Value) -> bool + Send + Sync>>,
 }
 impl AuthenticatedCaller {
     fn from_link(link: &crate::grid::GridLink) -> Option<Self> {
+        Self::with_policy(link, std::sync::Arc::new(|| true))
+    }
+    fn with_policy(
+        link: &crate::grid::GridLink,
+        policy: std::sync::Arc<dyn Fn() -> bool + Send + Sync>,
+    ) -> Option<Self> {
         Some(Self {
+            policy,
+            guard: None,
             base: link.base_url.clone(),
             tokens: link.tokens.clone(),
             client: crate::tls::client_builder()
+                .no_proxy()
                 .redirect(reqwest::redirect::Policy::none())
                 .retry(reqwest::retry::never())
                 .timeout(std::time::Duration::from_secs(10))
@@ -861,8 +957,15 @@ impl GridCaller for AuthenticatedCaller {
         let base = self.base.clone();
         let client = self.client.clone();
         let token = self.tokens.token();
+        let policy = self.policy.clone();
+        let guard = self.guard.clone();
+        let mutation = request
+            .body
+            .as_ref()
+            .and_then(|b| strict(&noesis_brain::json::dumps_canonical(b, false)))
+            .filter(|v| v["sharing_version"] == 1);
         Box::pin(async move {
-            if !valid || !request.query.is_empty() {
+            if !policy() || !valid || !request.query.is_empty() {
                 return Err("sharing path refused".into());
             }
             let method = reqwest::Method::from_bytes(request.method.as_bytes()).map_err(err)?;
@@ -873,6 +976,13 @@ impl GridCaller for AuthenticatedCaller {
                 req = req
                     .header("content-type", "application/json")
                     .body(noesis_brain::json::dumps_canonical(&body, false));
+            }
+            if !policy()
+                || mutation
+                    .as_ref()
+                    .is_some_and(|v| guard.as_ref().is_some_and(|check| !check(v)))
+            {
+                return Err("sharing activation or local authority changed".into());
             }
             let reply = req.send().await.map_err(err)?;
             let code = i64::from(reply.status().as_u16());
@@ -989,7 +1099,16 @@ pub async fn revoke_stale(
     caller: &dyn GridCaller,
     activated: bool,
 ) -> &'static str {
-    if !activated {
+    revoke_with_policy(j, key, caller, activated, &|| true).await
+}
+async fn revoke_with_policy(
+    j: &mut Journal<'_>,
+    key: &str,
+    caller: &dyn GridCaller,
+    activated: bool,
+    policy: &(dyn Fn() -> bool + Send + Sync),
+) -> &'static str {
+    if !activated || !policy() {
         return "inactive";
     }
     match j.revoke_status(key) {
@@ -998,6 +1117,9 @@ pub async fn revoke_stale(
             if operation.state == "confirmed" {
                 return "revoked";
             }
+            if !policy() {
+                return "pending";
+            }
             let response = call(
                 caller,
                 "POST",
@@ -1005,7 +1127,7 @@ pub async fn revoke_stale(
                 Some(json!({"action":"operation_status","operation_key":operation.operation_key})),
             )
             .await;
-            return if response.is_some_and(|v| j.confirm_revocation(&operation, v)) {
+            return if policy() && response.is_some_and(|v| j.confirm_revocation(&operation, v)) {
                 "revoked"
             } else {
                 "pending"
@@ -1023,7 +1145,8 @@ pub async fn revoke_stale(
         return "held";
     };
     let w = &source["work"];
-    if w["grid"] != row.scope[0]
+    if !policy()
+        || w["grid"] != row.scope[0]
         || w["owner"] != row.scope[2]
         || w["work_id"] != work_id
         || !integer(&w["version"], true)
@@ -1034,7 +1157,7 @@ pub async fn revoke_stale(
     let Some(status) = call(caller, "POST", PATH, Some(query.clone())).await else {
         return "held";
     };
-    if !workspace_projection(&query, &status) || status["role"] != "owner" {
+    if !policy() || !workspace_projection(&query, &status) || status["role"] != "owner" {
         return "held";
     }
     let Some(held) = &row.wire else {
@@ -1042,9 +1165,15 @@ pub async fn revoke_stale(
     };
     let brief = &held["brief"];
     let wire = json!({"action":"work_unlink_exact","work_id":work_id,"card_version":w["version"],"version":status["version"],"share_ref":brief["share_ref"],"goal_revision":brief["goal_revision"]});
+    if !policy() {
+        return "held";
+    }
     let Ok(Some(operation)) = j.reserve_revocation(key, wire.clone()) else {
         return "held";
     };
+    if !policy() {
+        return "pending";
+    }
     let response = call(
         caller,
         "POST",
@@ -1052,7 +1181,7 @@ pub async fn revoke_stale(
         Some(json!({"sharing_version":1,"operation_key":operation.operation_key,"command":wire})),
     )
     .await;
-    if response.is_some_and(|v| j.confirm_revocation(&operation, v)) {
+    if policy() && response.is_some_and(|v| j.confirm_revocation(&operation, v)) {
         "revoked"
     } else {
         "pending"
@@ -1071,6 +1200,83 @@ pub async fn revoke_stale_connected(
         return "held";
     };
     revoke_stale(j, key, &caller, true).await
+}
+
+/// Open the existing per-DID ledger without creating a replacement or holding Brain mutexes across await.
+pub(crate) fn scheduler_ledger(data_dir: &std::path::Path, did: &str) -> Option<Connection> {
+    if did.is_empty() || did.contains(['/', '\\']) {
+        return None;
+    }
+    let path = data_dir.join(format!("ledger_{}.db", did.replace(':', "_")));
+    if !path.is_file() {
+        return None;
+    }
+    let conn =
+        Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_WRITE).ok()?;
+    conn.busy_timeout(std::time::Duration::from_secs(3)).ok()?;
+    let owner: String = conn
+        .query_row("SELECT did FROM durable_telos WHERE singleton=1", [], |r| {
+            r.get(0)
+        })
+        .ok()?;
+    (owner == did).then_some(conn)
+}
+/// P-GOALSHARERUN-01: only the trusted current release/policy closure reaches the dedicated transport.
+pub(crate) async fn configured_cycle(
+    data_dir: &std::path::Path,
+    did: &str,
+    grid: &str,
+    link: &crate::grid::GridLink,
+    turn: u64,
+    current: std::sync::Arc<dyn Fn() -> bool + Send + Sync>,
+) -> Vec<&'static str> {
+    if grid != "genesis" || !current() {
+        return vec![];
+    }
+    let Some(mut ledger) = scheduler_ledger(data_dir, did) else {
+        return vec!["held"];
+    };
+    let mut telos = TelosManager::default();
+    let scope = (grid, link.base_url.as_str(), link.tokens.civic_did());
+    let mut journal = Journal::new(&mut ledger, did, &mut telos, Some(scope));
+    let Ok((stale, pending, staged)) = journal.scheduled(turn) else {
+        return vec!["held"];
+    };
+    let Some(mut caller) = AuthenticatedCaller::with_policy(link, current.clone()) else {
+        return vec!["held"];
+    };
+    let owned_dir = data_dir.to_path_buf();
+    let own = did.to_owned();
+    let origin = link.base_url.clone();
+    let civic = link.tokens.civic_did().to_owned();
+    let gate = current.clone();
+    caller.guard = Some(std::sync::Arc::new(move |body| {
+        if !gate() {
+            return false;
+        }
+        let Some(mut conn) = scheduler_ledger(&owned_dir, &own) else {
+            return false;
+        };
+        let mut telos = TelosManager::default();
+        let mut journal = Journal::new(
+            &mut conn,
+            &own,
+            &mut telos,
+            Some(("genesis", &origin, &civic)),
+        );
+        journal.authorized_wire(body)
+    }));
+    let mut outcomes = Vec::new();
+    if let Some(key) = stale.filter(|_| current()) {
+        outcomes.push(revoke_with_policy(&mut journal, &key, &caller, true, &*current).await);
+    }
+    if let Some(key) = pending.filter(|_| current()) {
+        outcomes.push(execute_with_policy(&mut journal, &key, &caller, true, &*current).await);
+    }
+    if let Some(key) = staged.filter(|_| current()) {
+        outcomes.push(execute_with_policy(&mut journal, &key, &caller, true, &*current).await);
+    }
+    outcomes
 }
 
 #[cfg(test)]
@@ -1132,6 +1338,7 @@ mod tests {
         )
     }
     #[test]
+    // P-GOALSHARERUN-01 actual scheduler selection rejects stale/foreign/cancelled candidates.
     fn p_goalshareruntime_01_owner_durable_consent() {
         runner(1000).run(&prop::collection::vec(0u8..5,1..10),|ops|{
             let d=tempfile::tempdir().unwrap();let path=d.path().join("ledger.db");
@@ -1146,7 +1353,7 @@ mod tests {
                         let r=j.command(Some(&bytes));prop_assert_eq!(r.is_ok(),saved||active);if r.is_ok(){saved=true;}
                     }
                     1=>{let rev=telos.revision;durable_telos::change(&conn,"fixture",&mut telos,rev,|m|m.goals[0].priority=0.99).unwrap();active=false;}
-                    2=>{let mut j=Journal::new(&mut conn,"fixture",&mut telos,Some(("other",scope.1,scope.2)));prop_assert!(j.load(KEY).unwrap().is_none());}
+                    2=>{let mut j=Journal::new(&mut conn,"fixture",&mut telos,Some(("other",scope.1,scope.2)));prop_assert!(j.load(KEY).unwrap().is_none());prop_assert_eq!(j.scheduled(0).unwrap(),(None,None,None));}
                     3 if saved&&!cancelled=>{
                         let mut j=Journal::new(&mut conn,"fixture",&mut telos,Some(scope));
                         let revision=j.command(None).unwrap()["revision"].clone();
@@ -1159,6 +1366,7 @@ mod tests {
                 let r=j.load(KEY).unwrap();prop_assert_eq!(r.is_some(),saved);
                 if let Some((row,is_current))=r{prop_assert_eq!(is_current,active);prop_assert_eq!(row.state.as_str(),if cancelled{"cancelled"}else{"staged"});
                     prop_assert!(!current(j.conn,j.telos,Some(scope),row.expires_ms,&row));}
+                prop_assert_eq!(j.scheduled(3).unwrap(),(None,None,(saved&&active&&!cancelled).then(||KEY.to_owned())));
             }
             Ok(())
         }).unwrap();
@@ -1276,8 +1484,7 @@ mod tests {
         }
         (StatusCode::OK, receipt.to_string())
     }
-    #[tokio::test]
-    async fn p_goalshareruntime_real_authenticated_transport_and_exact_revoke() {
+    async fn authenticated_transport(scheduled: bool) {
         let fixture = Arc::new(Mutex::new(Fixture {
             work_version: 4,
             version: 1,
@@ -1298,24 +1505,89 @@ mod tests {
         ));
         let link_grid = crate::grid::GridLink::new(&url, tokens);
         let scope = ("genesis", url.as_str(), SENDER);
-        let mut conn = Connection::open_in_memory().unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let mut conn = Connection::open(dir.path().join("ledger_fixture.db")).unwrap();
         let mut telos = init(&mut conn);
         let cmd = json!({"action":"stage","did":"fixture","expected_revision":0,"scope":[scope.0,scope.1,scope.2],"request_key":KEY,"intent":link()});
         let mut j = Journal::new(&mut conn, "fixture", &mut telos, Some(scope));
         j.command(Some(&serde_json::to_vec(&cmd).unwrap())).unwrap();
-        assert_eq!(
-            execute_connected(&mut j, KEY, &link_grid, false).await,
-            "inactive"
-        );
-        assert!(fixture.lock().unwrap().calls.is_empty());
-        assert_eq!(
-            execute_connected(&mut j, KEY, &link_grid, true).await,
-            "pending"
-        );
-        assert_eq!(
-            execute_connected(&mut j, KEY, &link_grid, true).await,
-            "confirmed"
-        );
+        if scheduled {
+            assert!(configured_cycle(
+                dir.path(),
+                "fixture",
+                "genesis",
+                &link_grid,
+                0,
+                Arc::new(|| false)
+            )
+            .await
+            .is_empty());
+            assert!(fixture.lock().unwrap().calls.is_empty());
+            let watched = fixture.clone();
+            assert_eq!(
+                configured_cycle(
+                    dir.path(),
+                    "fixture",
+                    "genesis",
+                    &link_grid,
+                    1,
+                    Arc::new(move || watched.lock().unwrap().calls.is_empty())
+                )
+                .await,
+                vec!["held"]
+            );
+            assert_eq!(j.load(KEY).unwrap().unwrap().0.state, "staged");
+            assert_eq!(
+                configured_cycle(
+                    dir.path(),
+                    "fixture",
+                    "genesis",
+                    &link_grid,
+                    2,
+                    Arc::new(|| true)
+                )
+                .await,
+                vec!["pending"]
+            );
+            let before = fixture.lock().unwrap().calls.len();
+            assert!(configured_cycle(
+                dir.path(),
+                "fixture",
+                "genesis",
+                &link_grid,
+                3,
+                Arc::new(|| false)
+            )
+            .await
+            .is_empty());
+            assert_eq!(fixture.lock().unwrap().calls.len(), before);
+            assert_eq!(
+                configured_cycle(
+                    dir.path(),
+                    "fixture",
+                    "genesis",
+                    &link_grid,
+                    4,
+                    Arc::new(|| true)
+                )
+                .await,
+                vec!["confirmed"]
+            );
+        } else {
+            assert_eq!(
+                execute_connected(&mut j, KEY, &link_grid, false).await,
+                "inactive"
+            );
+            assert!(fixture.lock().unwrap().calls.is_empty());
+            assert_eq!(
+                execute_connected(&mut j, KEY, &link_grid, true).await,
+                "pending"
+            );
+            assert_eq!(
+                execute_connected(&mut j, KEY, &link_grid, true).await,
+                "confirmed"
+            );
+        }
         let rev = telos.revision;
         durable_telos::change(&conn, "fixture", &mut telos, rev, |m| {
             m.goals[0].priority = 0.99
@@ -1323,14 +1595,39 @@ mod tests {
         .unwrap();
         fixture.lock().unwrap().work_version = 5;
         let mut j = Journal::new(&mut conn, "fixture", &mut telos, Some(scope));
-        assert_eq!(
-            revoke_stale_connected(&mut j, KEY, &link_grid, true).await,
-            "revoked"
-        );
-        assert_eq!(
-            revoke_stale_connected(&mut j, KEY, &link_grid, true).await,
-            "revoked"
-        );
+        if scheduled {
+            assert_eq!(
+                configured_cycle(
+                    dir.path(),
+                    "fixture",
+                    "genesis",
+                    &link_grid,
+                    5,
+                    Arc::new(|| true)
+                )
+                .await,
+                vec!["revoked"]
+            );
+            assert!(configured_cycle(
+                dir.path(),
+                "fixture",
+                "genesis",
+                &link_grid,
+                6,
+                Arc::new(|| true)
+            )
+            .await
+            .is_empty());
+        } else {
+            assert_eq!(
+                revoke_stale_connected(&mut j, KEY, &link_grid, true).await,
+                "revoked"
+            );
+            assert_eq!(
+                revoke_stale_connected(&mut j, KEY, &link_grid, true).await,
+                "revoked"
+            );
+        }
         assert_eq!(
             fixture
                 .lock()
@@ -1342,5 +1639,13 @@ mod tests {
             2
         );
         server.abort();
+    }
+    #[tokio::test]
+    async fn p_goalshareruntime_real_authenticated_transport_and_exact_revoke() {
+        authenticated_transport(false).await;
+    }
+    #[tokio::test]
+    async fn p_goalshare_run_01_actual_scheduled_consent_and_revocation() {
+        authenticated_transport(true).await;
     }
 }

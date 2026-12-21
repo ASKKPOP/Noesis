@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import re
+import sqlite3
+from pathlib import Path
 import time
 import uuid
 from collections.abc import Awaitable, Callable, Iterator
@@ -437,6 +439,65 @@ class Journal:
                 "visibility": [{**r, "current": self.goal_current(r)} for r in data["visibility"]],
             }
 
+    def authorized_wire(self, body: dict[str, Any]) -> bool:
+        """The final transport guard reopens the durable local grant immediately before send."""
+        if body.get("sharing_version") != 1:
+            return True
+        key, wire = body.get("operation_key"), body.get("command")
+        with self.state() as data:
+            for row in data["drafts"]:
+                if row["request_key"] == key and tuple(row["scope"]) == self.scope:
+                    return row["state"] == "pending" and row["wire"] == wire and self.current(row)
+            for revocation in data["revocations"]:
+                if revocation["operation_key"] != key or tuple(revocation["scope"]) != self.scope:
+                    continue
+                original = next(
+                    (
+                        r
+                        for r in data["drafts"]
+                        if r["request_key"] == revocation["original_key"]
+                        and tuple(r["scope"]) == self.scope
+                    ),
+                    None,
+                )
+                return bool(
+                    original
+                    and original["state"] == "confirmed"
+                    and original["intent"]["action"] == "work_link"
+                    and not self.goal_current(original["intent"], True)
+                    and revocation["state"] == "pending"
+                    and revocation["wire"] == wire
+                )
+            return False
+
+    def scheduled(self, turn: int) -> tuple[str | None, str | None, str | None]:
+        """At most one stale revocation, one receipt lookup and one fresh owner grant per cycle."""
+        with self.state() as data:
+            owned = [r for r in data["drafts"] if tuple(r["scope"]) == self.scope]
+            revocations = {
+                r["original_key"]: r for r in data["revocations"] if tuple(r["scope"]) == self.scope
+            }
+            stale = [
+                r["request_key"]
+                for r in owned
+                if r["state"] == "confirmed"
+                and r["intent"]["action"] == "work_link"
+                and (
+                    revocations.get(r["request_key"], {}).get("state") == "pending"
+                    or (
+                        r["request_key"] not in revocations
+                        and not self.goal_current(r["intent"], True)
+                    )
+                )
+            ]
+            pending = [r["request_key"] for r in owned if r["state"] == "pending"]
+            staged = [r["request_key"] for r in owned if r["state"] == "staged" and self.current(r)]
+
+            def select(keys: list[str]) -> str | None:
+                return keys[turn % len(keys)] if keys else None
+
+            return select(stale), select(pending), select(staged)
+
     def load(self, key: str) -> dict[str, Any] | None:
         with self.state() as data:
             row = next(
@@ -553,8 +614,15 @@ class Journal:
             return True
 
 
-async def execute(journal: Journal, key: str, call: Call, *, activated: bool) -> str:
-    if not activated:
+async def execute(
+    journal: Journal,
+    key: str,
+    call: Call,
+    *,
+    activated: bool,
+    current_policy: Callable[[], bool] = lambda: True,
+) -> str:
+    if not activated or not current_policy():
         return "inactive"
     row = journal.load(key)
     if not row:
@@ -563,14 +631,17 @@ async def execute(journal: Journal, key: str, call: Call, *, activated: bool) ->
         result = await call("POST", _PATH, {"action": "operation_status", "operation_key": key})
         return (
             "confirmed"
-            if result and result[0] == 200 and journal.confirm(key, row["wire"], result[1])
+            if current_policy()
+            and result
+            and result[0] == 200
+            and journal.confirm(key, row["wire"], result[1])
             else "pending"
         )
     if row["state"] != "staged" or not row["current"]:
         return "held"
     c = row["intent"]
     status = await call("POST", _PATH, status_query(c))
-    if not status or status[0] != 200 or not current_status(c, status[1]):
+    if not current_policy() or not status or status[0] != 200 or not current_status(c, status[1]):
         return "held"
     wire = c
     if c["action"] == "work_link":
@@ -584,12 +655,14 @@ async def execute(journal: Journal, key: str, call: Call, *, activated: bool) ->
             return "held"
         wire = {k: c[k] for k in ("action", "work_id", "card_version", "version")}
         wire["brief"] = brief
-    if not journal.reserve(row, wire):
+    if not current_policy() or not journal.reserve(row, wire):
         return "held"
+    if not current_policy():
+        return "pending"
     reply = await call("POST", _PATH, {"sharing_version": 1, "operation_key": key, "command": wire})
     return (
         "confirmed"
-        if reply and reply[0] == 200 and journal.confirm(key, wire, reply[1])
+        if current_policy() and reply and reply[0] == 200 and journal.confirm(key, wire, reply[1])
         else "pending"
     )
 
@@ -707,9 +780,16 @@ def wire_request(body: Any, sender: str) -> bool:
     )
 
 
-async def revoke_stale(journal: Journal, key: str, call: Call, *, activated: bool) -> str:
+async def revoke_stale(
+    journal: Journal,
+    key: str,
+    call: Call,
+    *,
+    activated: bool,
+    current_policy: Callable[[], bool] = lambda: True,
+) -> str:
     """A prior exact owner grant cannot persist after its local goal/milestone changes."""
-    if not activated:
+    if not activated or not current_policy():
         return "inactive"
     prior = journal.revoke_status(key)
     if prior:
@@ -720,7 +800,10 @@ async def revoke_stale(journal: Journal, key: str, call: Call, *, activated: boo
         )
         return (
             "revoked"
-            if reply and reply[0] == 200 and journal.confirm_revocation(prior, reply[1])
+            if current_policy()
+            and reply
+            and reply[0] == 200
+            and journal.confirm_revocation(prior, reply[1])
             else "pending"
         )
     stale = journal.stale_link(key)
@@ -729,7 +812,8 @@ async def revoke_stale(journal: Journal, key: str, call: Call, *, activated: boo
     work_id = stale["intent"]["work_id"]
     source = await call("GET", f"/api/v1/works/{work_id}", None)
     if (
-        not source
+        not current_policy()
+        or not source
         or source[0] != 200
         or not isinstance(source[1], dict)
         or not isinstance(source[1].get("work"), dict)
@@ -746,7 +830,8 @@ async def revoke_stale(journal: Journal, key: str, call: Call, *, activated: boo
     query = {"action": "work_status", "work_id": work_id, "card_version": w["version"]}
     status = await call("POST", _PATH, query)
     if (
-        not status
+        not current_policy()
+        or not status
         or status[0] != 200
         or not workspace_projection(query, status[1])
         or status[1]["role"] != "owner"
@@ -761,9 +846,13 @@ async def revoke_stale(journal: Journal, key: str, call: Call, *, activated: boo
         "share_ref": brief["share_ref"],
         "goal_revision": brief["goal_revision"],
     }
+    if not current_policy():
+        return "held"
     operation = journal.reserve_revocation(key, command)
     if not operation:
         return "held"
+    if not current_policy():
+        return "pending"
     reply = await call(
         "POST",
         _PATH,
@@ -771,6 +860,74 @@ async def revoke_stale(journal: Journal, key: str, call: Call, *, activated: boo
     )
     return (
         "revoked"
-        if reply and reply[0] == 200 and journal.confirm_revocation(operation, reply[1])
+        if current_policy()
+        and reply
+        and reply[0] == 200
+        and journal.confirm_revocation(operation, reply[1])
         else "pending"
     )
+
+
+@contextmanager
+def detached_profile(profile: GoalProfile) -> Iterator[GoalProfile]:
+    """A scheduler never holds a shared local profile transaction during network I/O.
+    Opening an absent or in-memory ledger cannot create a new consent authority.
+    """
+    row = next((r for r in profile.conn.execute("PRAGMA database_list") if r[1] == "main"), None)
+    if row is None or not row[2]:
+        raise ValueError("durable goal ledger required")
+    path = Path(row[2])
+    if not path.is_file():
+        raise ValueError("durable goal ledger unavailable")
+    conn = sqlite3.connect(path.resolve().as_uri() + "?mode=rw", uri=True, timeout=3)
+    try:
+        if conn.execute("SELECT did FROM durable_telos WHERE singleton=1").fetchone() != (
+            profile.did,
+        ):
+            raise ValueError("goal ledger identity changed")
+        yield GoalProfile(conn, profile.did, profile.manager)
+    finally:
+        conn.close()
+
+
+async def configured_cycle(
+    profile: GoalProfile, wire: Any, grid_name: str, turn: int, current: Callable[[], bool]
+) -> list[str]:
+    """P-GOALSHARERUN-01: trusted current gate, selected durable grants and exact stale revocation."""
+    scope = (grid_name, wire._base_url, wire.civic_did)
+    if grid_name != "genesis" or not integer(turn) or not current():
+        return []
+
+    def policy() -> bool:
+        return current() and (grid_name, wire._base_url, wire.civic_did) == scope
+
+    async def call(method: str, path: str, body: dict[str, Any] | None) -> tuple[int, Any] | None:
+        if not policy():
+            return None
+        return await wire._goal_sharing_call(
+            method,
+            path,
+            body,
+            current_policy=lambda: policy() and (body is None or journal.authorized_wire(body)),
+        )
+
+    try:
+        with detached_profile(profile) as private:
+            journal = Journal(private, scope)
+            stale, pending, staged = journal.scheduled(turn)
+            results = []
+            if stale and policy():
+                results.append(
+                    await revoke_stale(journal, stale, call, activated=True, current_policy=policy)
+                )
+            if pending and policy():
+                results.append(
+                    await execute(journal, pending, call, activated=True, current_policy=policy)
+                )
+            if staged and policy():
+                results.append(
+                    await execute(journal, staged, call, activated=True, current_policy=policy)
+                )
+            return results
+    except (ValueError, OSError, sqlite3.Error, TypeError, KeyError):
+        return ["held"]

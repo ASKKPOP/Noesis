@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import sqlite3
 import uuid
 from collections.abc import Awaitable, Callable, Iterator
 from contextlib import contextmanager
@@ -193,6 +194,26 @@ class Journal:
         with self.state() as data:
             return rule in data["rules"] and self.current(rule) and rule[field] is True
 
+    def scheduled(self, turn: int) -> dict[str, Any] | None:
+        with self.state() as data:
+            scoped = [r for r in data["rules"] if scope_of(r) == self.scope and valid_rule(r)]
+            pending = next(
+                (
+                    a
+                    for a in data["attempts"]
+                    if scope_of(a) == self.scope and a["state"] in {"pending", "conflict_pending"}
+                ),
+                None,
+            )
+            if pending:
+                return next(
+                    (r for r in scoped if r["community_id"] == pending["community_id"]), None
+                )
+            rules = [
+                r for r in scoped if self.current(r) and (r["join_enabled"] or r["read_enabled"])
+            ]
+            return rules[turn % len(rules)] if rules else None
+
     def pending(self) -> dict[str, Any] | None:
         with self.state() as data:
             return next(
@@ -243,8 +264,11 @@ class Journal:
                 return None
             row = next((r for r in data["attempts"] if r == attempt), None)
             if (
-                row is None or row.get("dispatch_claimed") or row["state"] != "pending"
-                or scope_of(row) != self.scope or row["community_id"] != rule["community_id"]
+                row is None
+                or row.get("dispatch_claimed")
+                or row["state"] != "pending"
+                or scope_of(row) != self.scope
+                or row["community_id"] != rule["community_id"]
                 or row["charter_hash"] != rule["charter_hash"]
                 or row["rule_revision"] != rule["revision"]
             ):
@@ -410,7 +434,11 @@ def verified_work(claim: dict[str, Any], value: Any, grid: str) -> bool:
 
 
 async def run_once(
-    journal: Journal, rule: dict[str, Any], call: Call, *, activated: bool,
+    journal: Journal,
+    rule: dict[str, Any],
+    call: Call,
+    *,
+    activated: bool,
     current_policy: Callable[[], bool] = lambda: True,
 ) -> str:
     """Compare/fixture caller only until signed Stage 4 readiness. Never calls a model."""
@@ -421,15 +449,21 @@ async def run_once(
         path = f"/api/v1/community/{pending['community_id']}/join-open?operation_key={pending['operation_key']}"
         response = await call("GET", path, None)
         if (
-            response
+            current_policy()
+            and response
             and response[0] == 200
             and isinstance(response[1], dict)
             and journal.confirm(pending, response[1].get("receipt"))
         ):
             return "join_reconciled"
-        if pending["state"] == "conflict_pending" and response == (
-            404,
-            {"error": "unknown_receipt"},
+        if (
+            current_policy()
+            and pending["state"] == "conflict_pending"
+            and response
+            == (
+                404,
+                {"error": "unknown_receipt"},
+            )
         ):
             journal.mark_attempt(pending, "refused")
             return "join_refused"
@@ -454,11 +488,13 @@ async def run_once(
         or selected[0]["charter"].get("membership") != "open"
     ):
         return "held"
-    if not current_policy() or not (journal.allowed(rule, "join_enabled") or journal.allowed(rule, "read_enabled")):
+    if not current_policy() or not (
+        journal.allowed(rule, "join_enabled") or journal.allowed(rule, "read_enabled")
+    ):
         return "held"
     path = f"/api/v1/community/{rule['community_id']}/join-open"
     result = await call("GET", path, None)
-    if not result or result[0] != 200 or not exact_quote(rule, result[1]):
+    if not current_policy() or not result or result[0] != 200 or not exact_quote(rule, result[1]):
         return "held"
     quote = result[1]
     if not quote["already_member"]:
@@ -473,6 +509,8 @@ async def run_once(
             journal.mark_attempt(attempt, "cancelled")
             return "held"
         attempt = claimed
+        if not current_policy():
+            return "join_pending"
         response = await call(
             "POST",
             path,
@@ -484,13 +522,14 @@ async def run_once(
             },
         )
         if (
-            response
+            current_policy()
+            and response
             and response[0] == 201
             and isinstance(response[1], dict)
             and journal.confirm(attempt, response[1].get("receipt"))
         ):
             return "joined"
-        if response == (409, {"error": "join_conflict"}):
+        if current_policy() and response == (409, {"error": "join_conflict"}):
             journal.mark_attempt(attempt, "conflict_pending")
         return "join_pending"
     if not current_policy() or not journal.allowed(rule, "read_enabled"):
@@ -516,8 +555,13 @@ async def run_once(
         if claim is None or not current_policy() or not journal.allowed(rule, "read_enabled"):
             continue
         source = await call("GET", f"/api/v1/works/{claim['work_id']}", None)
-        if (source and source[0] == 200 and verified_work(claim, source[1], rule["grid_name"])
-            and current_policy() and journal.allowed(rule, "read_enabled")):
+        if (
+            source
+            and source[0] == 200
+            and verified_work(claim, source[1], rule["grid_name"])
+            and current_policy()
+            and journal.allowed(rule, "read_enabled")
+        ):
             fresh = await call("GET", path, None)
             if (
                 fresh
@@ -573,31 +617,76 @@ def review_topic(
     }
 
 
-def exact_transport_request(rule: dict[str, Any], attempt: dict[str, Any] | None,
-                            method: str, path: str, body: Any) -> bool:
+def exact_transport_request(
+    rule: dict[str, Any], attempt: dict[str, Any] | None, method: str, path: str, body: Any
+) -> bool:
     """Closed route set for requests produced by run_once; no generic model binding."""
     join = f"/api/v1/community/{rule['community_id']}/join-open"
     if method == "POST":
         return bool(
-            attempt and attempt.get("dispatch_claimed") is True and attempt["state"] == "pending"
-            and scope_of(attempt) == scope_of(rule) and attempt["community_id"] == rule["community_id"]
-            and attempt["rule_revision"] == rule["revision"] and attempt["charter_hash"] == rule["charter_hash"]
-            and path == join and isinstance(body, dict) and set(body) == {"join_version", "operation_key", "charter_hash", "grid_day"}
-            and type(body["join_version"]) is int and body["join_version"] == 1
-            and matches(_UUID, body["operation_key"]) and body["operation_key"] == attempt["operation_key"]
+            attempt
+            and attempt.get("dispatch_claimed") is True
+            and attempt["state"] == "pending"
+            and scope_of(attempt) == scope_of(rule)
+            and attempt["community_id"] == rule["community_id"]
+            and attempt["rule_revision"] == rule["revision"]
+            and attempt["charter_hash"] == rule["charter_hash"]
+            and path == join
+            and isinstance(body, dict)
+            and set(body) == {"join_version", "operation_key", "charter_hash", "grid_day"}
+            and type(body["join_version"]) is int
+            and body["join_version"] == 1
+            and matches(_UUID, body["operation_key"])
+            and body["operation_key"] == attempt["operation_key"]
             and body["charter_hash"] == attempt["charter_hash"]
-            and whole(body["grid_day"]) and body["grid_day"] == attempt["grid_day"]
+            and whole(body["grid_day"])
+            and body["grid_day"] == attempt["grid_day"]
         )
     if method != "GET" or body is not None:
         return False
-    if attempt and scope_of(attempt) == scope_of(rule) and matches(_UUID, attempt["community_id"]) and matches(_UUID, attempt["operation_key"]):
-        if path == f"/api/v1/community/{attempt['community_id']}/join-open?operation_key={attempt['operation_key']}":
+    if (
+        attempt
+        and scope_of(attempt) == scope_of(rule)
+        and matches(_UUID, attempt["community_id"])
+        and matches(_UUID, attempt["operation_key"])
+    ):
+        if (
+            path
+            == f"/api/v1/community/{attempt['community_id']}/join-open?operation_key={attempt['operation_key']}"
+        ):
             return True
-    return path in {"/api/v1/communities", join, f"/api/v1/community/{rule['community_id']}/posts?limit={_PAGE}"} or (
-        path.startswith("/api/v1/works/") and matches(_UUID, path.removeprefix("/api/v1/works/"))
-    )
+    return path in {
+        "/api/v1/communities",
+        join,
+        f"/api/v1/community/{rule['community_id']}/posts?limit={_PAGE}",
+    } or (path.startswith("/api/v1/works/") and matches(_UUID, path.removeprefix("/api/v1/works/")))
 
 
 def signed_community_readiness() -> bool:
     """No production activation exists until prior signed readiness is integrated."""
     return False
+
+
+async def configured_cycle(
+    profile: GoalProfile, wire: Any, grid_name: str, turn: int, current: Callable[[], bool]
+) -> str:
+    """P-GOALCOMMRUN-01: exact receipt reconciliation precedes any fresh public read or join."""
+    from noesis_brain.goal_sharing import detached_profile
+
+    scope = (grid_name, wire._base_url, wire.civic_did)
+    if grid_name != "genesis" or not whole(turn) or not current():
+        return "inactive"
+
+    def policy() -> bool:
+        return current() and (grid_name, wire._base_url, wire.civic_did) == scope
+
+    try:
+        with detached_profile(profile) as private:
+            rule = Journal(private, scope).scheduled(turn)
+            if rule is None or not policy():
+                return "held"
+            return await wire.configured_community_tick(
+                private, grid_name, rule, policy, trusted_current=policy
+            )
+    except (ValueError, OSError, sqlite3.Error, TypeError, KeyError):
+        return "held"

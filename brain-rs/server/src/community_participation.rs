@@ -448,6 +448,29 @@ impl<'a> Journal<'a> {
         })
         .unwrap_or(false)
     }
+    fn scheduled(&mut self, turn: u64) -> Result<Option<Rule>, String> {
+        self.with_state(|data, conn, telos, scope| {
+            let scoped = data
+                .rules
+                .iter()
+                .filter(|r| Some(r.scope()) == scope && r.valid());
+            if let Some(pending) = data.attempts.iter().find(|a| {
+                Some(a.scope()) == scope
+                    && matches!(a.state.as_str(), "pending" | "conflict_pending")
+            }) {
+                return Ok(scoped
+                    .into_iter()
+                    .find(|r| r.community_id == pending.community_id)
+                    .cloned());
+            }
+            let available: Vec<_> = scoped
+                .filter(|r| r.current(conn, telos, scope) && (r.join_enabled || r.read_enabled))
+                .cloned()
+                .collect();
+            Ok((!available.is_empty())
+                .then(|| available[(turn % (available.len() as u64)) as usize].clone()))
+        })
+    }
     /// Exact current reviewed settings, with no private descriptions.
     pub fn rules(&mut self) -> Result<Vec<Rule>, String> {
         self.with_state(|data, conn, telos, scope| {
@@ -756,8 +779,8 @@ async fn run_with_policy(
     rule: &Rule,
     caller: &dyn GridCaller,
     activated: bool,
-    policy: &dyn Fn() -> bool,
-    grant: &dyn Fn(&Attempt),
+    policy: &(dyn Fn() -> bool + Send + Sync),
+    grant: &(dyn Fn(&Attempt) + Send + Sync),
 ) -> &'static str {
     if !activated || !policy() || !rule.valid() {
         return "inactive";
@@ -773,10 +796,11 @@ async fn run_with_policy(
                 None,
             )
             .await;
-            if receipt(&reply, 200).is_some_and(|v| j.confirm(&a, &v.receipt)) {
+            if policy() && receipt(&reply, 200).is_some_and(|v| j.confirm(&a, &v.receipt)) {
                 return "join_reconciled";
             }
-            if a.state == "conflict_pending" && refused(&reply, 404, "unknown_receipt") {
+            if policy() && a.state == "conflict_pending" && refused(&reply, 404, "unknown_receipt")
+            {
                 j.mark_attempt(&a, "refused");
                 return "join_refused";
             }
@@ -820,7 +844,7 @@ async fn run_with_policy(
     else {
         return "held";
     };
-    if !quote.matches(rule) {
+    if !policy() || !quote.matches(rule) {
         return "held";
     }
     if !quote.already_member {
@@ -835,12 +859,15 @@ async fn run_with_policy(
             j.mark_attempt(&a, "cancelled");
             return "held";
         };
+        if !policy() {
+            return "join_pending";
+        }
         grant(&a);
         let reply=raw_call(caller,"POST",path,vec![],Some(json!({"join_version":1,"operation_key":a.operation_key,"charter_hash":a.charter_hash,"grid_day":a.grid_day}))).await;
-        if receipt(&reply, 201).is_some_and(|v| j.confirm(&a, &v.receipt)) {
+        if policy() && receipt(&reply, 201).is_some_and(|v| j.confirm(&a, &v.receipt)) {
             return "joined";
         }
-        if refused(&reply, 409, "join_conflict") {
+        if policy() && refused(&reply, 409, "join_conflict") {
             j.mark_attempt(&a, "conflict_pending");
         }
         return "join_pending";
@@ -915,6 +942,7 @@ struct DedicatedTransport {
     pending: Option<Attempt>,
     permit: Mutex<Option<Attempt>>,
     policy: Arc<dyn Fn() -> bool + Send + Sync>,
+    local_guard: Option<Arc<dyn Fn(bool, bool) -> bool + Send + Sync>>,
 }
 fn exact_request(
     rule: &Rule,
@@ -975,6 +1003,12 @@ impl GridCaller for DedicatedTransport {
         };
         let client = self.client.clone();
         let policy = self.policy.clone();
+        let local_guard = self.local_guard.clone();
+        let mutation = request.method == "POST";
+        let receipt_read =
+            request.method == "GET" && request.query.iter().any(|(k, _)| k == "operation_key");
+        let read_only =
+            request.path.ends_with("/posts") || request.path.starts_with("/api/v1/works/");
         let url = format!("{}{}", self.origin, request.path);
         let token = self.tokens.token();
         Box::pin(async move {
@@ -990,6 +1024,14 @@ impl GridCaller for DedicatedTransport {
                 builder = builder
                     .header("content-type", "application/json")
                     .body(noesis_brain::json::dumps_canonical(&body, false));
+            }
+            if !policy()
+                || !receipt_read
+                    && local_guard
+                        .as_ref()
+                        .is_some_and(|check| !check(mutation, read_only))
+            {
+                return Err("community activation or local rule changed".into());
             }
             let response = builder.send().await.map_err(err)?;
             let status = i64::from(response.status().as_u16());
@@ -1010,7 +1052,19 @@ pub async fn configured_community_tick(
     readiness: Option<&SignedCommunityReadiness>,
     policy: Arc<dyn Fn() -> bool + Send + Sync>,
 ) -> &'static str {
-    if readiness.is_none() || !policy() {
+    if readiness.is_none() {
+        return "inactive";
+    }
+    run_connected(j, rule, link, policy, None).await
+}
+async fn run_connected(
+    j: &mut Journal<'_>,
+    rule: &Rule,
+    link: &crate::grid::GridLink,
+    policy: Arc<dyn Fn() -> bool + Send + Sync>,
+    local_guard: Option<Arc<dyn Fn(bool, bool) -> bool + Send + Sync>>,
+) -> &'static str {
+    if !policy() {
         return "inactive";
     }
     let scope = (
@@ -1025,6 +1079,7 @@ pub async fn configured_community_tick(
         return "held";
     };
     let Ok(client) = crate::tls::client_builder()
+        .no_proxy()
         .redirect(reqwest::redirect::Policy::none())
         .retry(reqwest::retry::never())
         .timeout(std::time::Duration::from_secs(10))
@@ -1040,11 +1095,69 @@ pub async fn configured_community_tick(
         pending,
         permit: Mutex::new(None),
         policy: policy.clone(),
+        local_guard,
     };
     run_with_policy(j, rule, &caller, true, &*policy, &|attempt| {
         *caller.permit.lock().unwrap() = Some(attempt.clone());
     })
     .await
+}
+
+/// P-GOALCOMMRUN-01: receipt-first narrow scheduler under the trusted current signed release closure.
+pub(crate) async fn configured_cycle(
+    data_dir: &std::path::Path,
+    did: &str,
+    grid: &str,
+    link: &crate::grid::GridLink,
+    turn: u64,
+    current: Arc<dyn Fn() -> bool + Send + Sync>,
+) -> &'static str {
+    if grid != "genesis" || !current() {
+        return "inactive";
+    }
+    let Some(mut ledger) = crate::goal_sharing_consent::scheduler_ledger(data_dir, did) else {
+        return "held";
+    };
+    let mut telos = TelosManager::default();
+    let scope = (grid, link.base_url.as_str(), link.tokens.civic_did());
+    let mut journal = Journal::new(&mut ledger, did, &mut telos, Some(scope));
+    let Ok(Some(rule)) = journal.scheduled(turn) else {
+        return "held";
+    };
+    if !current() {
+        return "inactive";
+    }
+    let owned_dir = data_dir.to_path_buf();
+    let own = did.to_owned();
+    let origin = link.base_url.clone();
+    let civic = link.tokens.civic_did().to_owned();
+    let scoped_rule = rule.clone();
+    let gate = current.clone();
+    let local_guard: Arc<dyn Fn(bool, bool) -> bool + Send + Sync> =
+        Arc::new(move |mutation, read_only| {
+            if !gate() {
+                return false;
+            }
+            let Some(mut conn) = crate::goal_sharing_consent::scheduler_ledger(&owned_dir, &own)
+            else {
+                return false;
+            };
+            let mut telos = TelosManager::default();
+            let mut journal = Journal::new(
+                &mut conn,
+                &own,
+                &mut telos,
+                Some(("genesis", &origin, &civic)),
+            );
+            if mutation {
+                journal.allowed(&scoped_rule, true)
+            } else if read_only {
+                journal.allowed(&scoped_rule, false)
+            } else {
+                journal.allowed(&scoped_rule, true) || journal.allowed(&scoped_rule, false)
+            }
+        });
+    run_connected(&mut journal, &rule, link, current, Some(local_guard)).await
 }
 
 #[cfg(test)]
@@ -1142,6 +1255,7 @@ mod tests {
             .unwrap();
     }
     #[test]
+    // P-GOALCOMMRUN-01 receipt-first selection over current scoped rules.
     fn p_communityruntime_01_02_durable_sequences() {
         runner(1000).run(&prop::collection::vec(0u8..7,1..12),|ops|{
             let dir=tempfile::tempdir().unwrap();let path=dir.path().join("ledger.db");
@@ -1181,6 +1295,8 @@ mod tests {
                 let mut j=Journal::new(&mut conn,"fixture",&mut telos,Some(SCOPE));
                 prop_assert_eq!(j.allowed(&r,true),current);
                 prop_assert_eq!(j.pending().unwrap(),pending.clone());
+                let selected=j.scheduled(7).unwrap();prop_assert_eq!(selected.is_some(),current||pending.is_some());
+                if let Some(selected)=selected{prop_assert_eq!(selected.community_id.as_str(),COMM);}
             }
             Ok(())
         }).unwrap();
@@ -1350,8 +1466,7 @@ mod tests {
             Ok(())
         }).unwrap();
     }
-    #[tokio::test]
-    async fn p_communitytransport_authenticated_fixture() {
+    async fn authenticated_fixture(scheduled: bool) {
         use axum::{
             extract::State,
             http::{HeaderMap, Method, StatusCode, Uri},
@@ -1404,7 +1519,8 @@ mod tests {
             SCOPE.2,
         ));
         let link = crate::grid::GridLink::new(&origin, tokens);
-        let mut conn = Connection::open_in_memory().unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let mut conn = Connection::open(dir.path().join("ledger_fixture.db")).unwrap();
         let mut telos = configured(&mut conn);
         let mut r = rule();
         r.grid_origin = origin.clone();
@@ -1417,39 +1533,74 @@ mod tests {
         save(&mut j, &r);
         let seal = SignedCommunityReadiness { _private: () };
         let allowed: Arc<dyn Fn() -> bool + Send + Sync> = Arc::new(|| true);
-        assert_eq!(
-            configured_community_tick(&mut j, &r, &link, None, allowed.clone()).await,
-            "inactive"
-        );
-        assert_eq!(
-            configured_community_tick(&mut j, &r, &link, Some(&seal), Arc::new(|| false)).await,
-            "inactive"
-        );
+        if scheduled {
+            assert_eq!(
+                configured_cycle(
+                    dir.path(),
+                    "fixture",
+                    "genesis",
+                    &link,
+                    0,
+                    Arc::new(|| false)
+                )
+                .await,
+                "inactive"
+            );
+        } else {
+            assert_eq!(
+                configured_community_tick(&mut j, &r, &link, None, allowed.clone()).await,
+                "inactive"
+            );
+            assert_eq!(
+                configured_community_tick(&mut j, &r, &link, Some(&seal), Arc::new(|| false)).await,
+                "inactive"
+            );
+        }
         assert!(grid.0.lock().unwrap().requests.is_empty());
         let watched = grid.clone();
         let pause_after_directory: Arc<dyn Fn() -> bool + Send + Sync> =
             Arc::new(move || watched.0.lock().unwrap().requests.is_empty());
-        assert_eq!(
-            configured_community_tick(&mut j, &r, &link, Some(&seal), pause_after_directory).await,
-            "held"
-        );
+        if scheduled {
+            assert_eq!(
+                configured_cycle(
+                    dir.path(),
+                    "fixture",
+                    "genesis",
+                    &link,
+                    1,
+                    pause_after_directory
+                )
+                .await,
+                "held"
+            );
+        } else {
+            assert_eq!(
+                configured_community_tick(&mut j, &r, &link, Some(&seal), pause_after_directory)
+                    .await,
+                "held"
+            );
+        }
         assert_eq!(grid.0.lock().unwrap().requests.len(), 1);
         assert!(j.command(None).unwrap()["attempts"]
             .as_array()
             .unwrap()
             .is_empty());
-        assert_eq!(
-            configured_community_tick(&mut j, &r, &link, Some(&seal), allowed.clone()).await,
-            "join_pending"
-        );
-        assert_eq!(
-            configured_community_tick(&mut j, &r, &link, Some(&seal), allowed.clone()).await,
-            "join_reconciled"
-        );
-        assert_eq!(
-            configured_community_tick(&mut j, &r, &link, Some(&seal), allowed.clone()).await,
-            "read"
-        );
+        for (turn, wanted) in [(2, "join_pending"), (3, "join_reconciled"), (4, "read")] {
+            let got = if scheduled {
+                configured_cycle(
+                    dir.path(),
+                    "fixture",
+                    "genesis",
+                    &link,
+                    turn,
+                    allowed.clone(),
+                )
+                .await
+            } else {
+                configured_community_tick(&mut j, &r, &link, Some(&seal), allowed.clone()).await
+            };
+            assert_eq!(got, wanted);
+        }
         assert_eq!(
             j.command(None).unwrap()["claims"].as_array().unwrap().len(),
             1
@@ -1457,13 +1608,53 @@ mod tests {
         let rev = j.command(None).unwrap()["revision"].as_u64().unwrap();
         j.command(Some(&serde_json::to_vec(&json!({"action":"revoke","did":"fixture","expected_revision":rev,"grid_name":"genesis","grid_origin":origin,"sender":SCOPE.2,"community_id":COMM})).unwrap())).unwrap();
         let before = grid.0.lock().unwrap().requests.len();
-        assert_eq!(
-            configured_community_tick(&mut j, &r, &link, Some(&seal), allowed).await,
-            "held"
-        );
+        let got = if scheduled {
+            configured_cycle(dir.path(), "fixture", "genesis", &link, 5, allowed).await
+        } else {
+            configured_community_tick(&mut j, &r, &link, Some(&seal), allowed).await
+        };
+        assert_eq!(got, "held");
         let g = grid.0.lock().unwrap();
         assert_eq!(g.requests.len(), before);
         assert_eq!(g.requests.iter().filter(|r| r.method == "POST").count(), 1);
         server.abort();
     }
+    #[tokio::test]
+    async fn p_communitytransport_authenticated_fixture() {
+        authenticated_fixture(false).await;
+    }
+    #[tokio::test]
+    async fn p_goalcomm_run_01_actual_scheduled_join_and_read() {
+        authenticated_fixture(true).await;
+    }
+}
+
+#[test]
+fn configured_cycles_are_send() {
+    fn check<T: Send>(_: T) {}
+    let dir = tempfile::tempdir().unwrap();
+    let link = crate::grid::GridLink::new(
+        "http://127.0.0.1:1",
+        Arc::new(crate::grid::TokenManager::test_identity(
+            "did:noesis:nous:fixture",
+            "did:civic:noesis:fixture",
+        )),
+    );
+    let current: Arc<dyn Fn() -> bool + Send + Sync> = Arc::new(|| false);
+    check(configured_cycle(
+        dir.path(),
+        "fixture",
+        "genesis",
+        &link,
+        0,
+        current.clone(),
+    ));
+    check(crate::goal_sharing_consent::configured_cycle(
+        dir.path(),
+        "fixture",
+        "genesis",
+        &link,
+        0,
+        current,
+    ));
 }

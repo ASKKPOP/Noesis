@@ -453,15 +453,19 @@ class GridWireClient:
         except Exception:
             return None
 
-    async def _goal_sharing_call(self, method: str, path: str, body: dict[str, Any] | None) -> tuple[int, Any] | None:
+    async def _goal_sharing_call(self, method: str, path: str, body: dict[str, Any] | None, *, current_policy: Callable[[], bool] = lambda: True) -> tuple[int, Any] | None:
         """Trusted scoped Stage 3 transport; only the dedicated service or a public Work Card."""
         from noesis_brain.governance.configured_duties import strict_json
         from noesis_brain.goal_sharing import wire_request
         if not ((method == "POST" and path == "/api/v1/civic/goal-sharing" and wire_request(body,self.civic_did))
                 or (method == "GET" and re.fullmatch(r"/api/v1/works/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}",path) and body is None)):
             return None
+        if not current_policy():
+            return None
         try:
             client = await self._get_independent_client()
+            if not current_policy():
+                return None
             headers = {"Authorization": f"Bearer {self._token_manager.get_valid_token()}"}
             if method == "POST":
                 response = await client.post(f"{self._base_url}{path}",json=body,headers=headers)
@@ -539,16 +543,18 @@ class GridWireClient:
 
     async def configured_community_tick(
         self, profile: Any, grid_name: str, rule: dict[str, Any],
-        current_policy: Callable[[], bool],
+        current_policy: Callable[[], bool], *, trusted_current: Callable[[], bool] | None = None,
     ) -> str:
-        """Dedicated configured caller; signed readiness remains unavailable."""
+        """Dedicated configured caller; trusted caller supplies current release and policy gate."""
         from noesis_brain.community_participation import (
             Journal, exact_transport_request, run_once, signed_community_readiness,
             scope_of, valid_rule,
         )
         from noesis_brain.governance.configured_duties import strict_json
 
-        if not signed_community_readiness() or not current_policy():
+        def active() -> bool:
+            return (trusted_current() if trusted_current is not None else signed_community_readiness()) and current_policy()
+        if not active():
             return "inactive"
         scope = (grid_name, self._base_url, self.civic_did)
         if not valid_rule(rule) or scope_of(rule) != scope:
@@ -558,7 +564,7 @@ class GridWireClient:
 
         async def call(method: str, path: str, body: dict[str, Any] | None) -> tuple[int, Any] | None:
             nonlocal used
-            if not signed_community_readiness() or not current_policy():
+            if not active():
                 return None
             attempt = journal.pending()
             if not exact_transport_request(rule, attempt, method, path, body):
@@ -576,6 +582,12 @@ class GridWireClient:
             try:
                 client = await self._get_independent_client()
                 headers = {"Authorization": f"Bearer {self._token_manager.get_valid_token()}"}
+                if not active():
+                    return None
+                if method == "POST" and not journal.allowed(rule,"join_enabled"):
+                    return None
+                if method == "GET" and not receipt_read and not (journal.allowed(rule,"read_enabled") or journal.allowed(rule,"join_enabled")):
+                    return None
                 if method == "POST":
                     response = await client.post(f"{self._base_url}{path}", json=body, headers=headers)
                 else:
@@ -588,7 +600,7 @@ class GridWireClient:
 
         return await run_once(
             journal, rule, call, activated=True,
-            current_policy=lambda: signed_community_readiness() and current_policy(),
+            current_policy=active,
         )
 
     async def configured_publication_tick(

@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 
 import httpx
 import pytest
-from hypothesis import given, seed, settings, strategies as st
+from hypothesis import example, given, seed, settings, strategies as st
 
 from noesis_brain.goal_sharing import (
     Journal,
@@ -92,6 +92,7 @@ def command(intent=LINK):
 
 @seed(SEED)
 @settings(max_examples=1000, deadline=None, database=None)
+@example(["stage", "edit"])
 @given(
     st.lists(
         st.sampled_from(["stage", "edit", "expire", "foreign", "cancel", "restart"]),
@@ -100,7 +101,7 @@ def command(intent=LINK):
     )
 )
 def test_generated_local_consent(ops):
-    """P-GOALSHARERUNTIME-01 actual durable local scope, goal and consent expiry."""
+    """P-GOALSHARERUNTIME-01/P-GOALSHARERUN-01 actual durable local scope, goal and scheduler selection."""
     with TemporaryDirectory() as folder:
         p = profile(folder)
         clock = [1000]
@@ -126,7 +127,8 @@ def test_generated_local_consent(ops):
             elif op == "expire":
                 clock[0] += CONSENT_MS
             elif op == "foreign":
-                assert Journal(p, ("other", SCOPE[1], SCOPE[2]), lambda: clock[0]).load(KEY) is None
+                foreign = Journal(p, ("other", SCOPE[1], SCOPE[2]), lambda: clock[0])
+                assert foreign.load(KEY) is None and foreign.scheduled(0) == (None, None, None)
             elif op == "cancel" and saved and not cancelled:
                 j.command(
                     {
@@ -154,6 +156,16 @@ def test_generated_local_consent(ops):
                 )
             else:
                 assert j.load(KEY) is None
+            assert j.scheduled(3) == (
+                None,
+                None,
+                KEY
+                if saved
+                and not cancelled
+                and goal_current
+                and approved_at <= clock[0] < approved_at + CONSENT_MS
+                else None,
+            )
         p.conn.close()
 
 
@@ -202,9 +214,10 @@ def test_exact_receipt_flags(key, version, scope, state):
 
 
 @pytest.mark.asyncio
-async def test_actual_authenticated_transport_and_bound_stale_revoke(tmp_path):
+@pytest.mark.parametrize("scheduled", [False, True])
+async def test_actual_authenticated_transport_and_bound_stale_revoke(tmp_path, scheduled):
     p = profile(tmp_path)
-    j = Journal(p, SCOPE, lambda: 1000)
+    j = Journal(p, SCOPE) if scheduled else Journal(p, SCOPE, lambda: 1000)
     j.command(command())
     calls = []
     held = {}
@@ -278,15 +291,33 @@ async def test_actual_authenticated_transport_and_bound_stale_revoke(tmp_path):
         transport=httpx.MockTransport(respond), follow_redirects=False
     )
     try:
-        assert await client.execute_goal_sharing(j, KEY, activated=False) == "inactive"
-        assert not calls
-        assert await client.execute_goal_sharing(j, KEY, activated=True) == "pending"
-        assert await client.execute_goal_sharing(j, KEY, activated=True) == "confirmed"
+        from noesis_brain.goal_sharing import configured_cycle
+
+        if scheduled:
+            assert await configured_cycle(p, client, SCOPE[0], 0, lambda: False) == []
+            assert not calls
+            assert await configured_cycle(p, client, SCOPE[0], 1, lambda: not calls) == ["held"]
+            assert len(calls) == 1 and j.load(KEY)["state"] == "staged"
+            assert await configured_cycle(p, client, SCOPE[0], 2, lambda: True) == ["pending"]
+            # Paused activation does not reconcile or resubmit the uncertain effect.
+            before = len(calls)
+            assert await configured_cycle(p, client, SCOPE[0], 3, lambda: False) == []
+            assert len(calls) == before
+            assert await configured_cycle(p, client, SCOPE[0], 4, lambda: True) == ["confirmed"]
+        else:
+            assert await client.execute_goal_sharing(j, KEY, activated=False) == "inactive"
+            assert not calls
+            assert await client.execute_goal_sharing(j, KEY, activated=True) == "pending"
+            assert await client.execute_goal_sharing(j, KEY, activated=True) == "confirmed"
         assert sum(1 for _, b in calls if b and b.get("sharing_version")) == 1
         p.change(p.manager.revision, lambda m: setattr(m.all_goals()[0], "priority", 0.99))
         work_version = 5
-        assert await client.revoke_stale_goal_sharing(j, KEY, activated=True) == "revoked"
-        assert await client.revoke_stale_goal_sharing(j, KEY, activated=True) == "revoked"
+        if scheduled:
+            assert await configured_cycle(p, client, SCOPE[0], 5, lambda: True) == ["revoked"]
+            assert await configured_cycle(p, client, SCOPE[0], 6, lambda: True) == []
+        else:
+            assert await client.revoke_stale_goal_sharing(j, KEY, activated=True) == "revoked"
+            assert await client.revoke_stale_goal_sharing(j, KEY, activated=True) == "revoked"
         assert sum(1 for _, b in calls if b and b.get("sharing_version")) == 2
         assert not inspect_projection(
             {"action": "work_read", "work_id": WORK, "card_version": 5, "version": 2},
