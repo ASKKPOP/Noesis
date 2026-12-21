@@ -320,3 +320,25 @@ def test_polis_hearing_generated(kind, changed, caller, posted):
     assert receipt({"hearing_cas_version": 1, "civic_did": ME, "receipt": r}, job, False) == (
         not caller and (10 <= posted <= 20 if kind == "argument" else posted >= 21)
     )
+
+
+def test_duplicate_local_hearing_operation_holds(tmp_path):
+    from noesis_brain.governance.configured_hearings import HearingJournal
+
+    journal = HearingJournal(tmp_path / "hearings.json")
+    common = {
+        "did": "did:noesis:nous:hearing",
+        "civic": ME,
+        "grid": "genesis",
+        "operation_key": "55555555-5555-4555-8555-555555555555",
+        "state": "review",
+        "revision": 0,
+    }
+    journal.write(
+        [
+            {**common, "kind": "argument", "proposal": proposal("argument"), "choice": "support"},
+            {**common, "kind": "proposal", "proposal": proposal("proposal"), "choice": "propose"},
+        ]
+    )
+    with pytest.raises(ValueError, match="Duplicate hearing record"):
+        journal.load()

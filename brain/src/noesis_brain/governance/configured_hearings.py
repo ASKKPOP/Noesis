@@ -98,6 +98,7 @@ class HearingJournal(PolisJournal):
         if not isinstance(rows, list):
             raise ValueError("Invalid hearing journal")
         seen = set()
+        operations = set()
         for r in rows:
             if (
                 not fields(r, "did civic grid kind operation_key proposal state revision choice")
@@ -126,9 +127,11 @@ class HearingJournal(PolisJournal):
                 r["kind"],
                 r["proposal"]["candidate"]["session_id"],
             )
-            if identity in seen:
+            operation = (r["did"], r["civic"], r["grid"], r["operation_key"])
+            if identity in seen or operation in operations:
                 raise ValueError("Duplicate hearing record")
             seen.add(identity)
+            operations.add(operation)
         return rows
 
 

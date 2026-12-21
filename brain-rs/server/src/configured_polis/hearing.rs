@@ -32,7 +32,13 @@ struct Candidate {
     bill_sha256: String,
     opened_tick: u64,
     deadline_tick: u64,
+    #[serde(deserialize_with = "required_optional_tick")]
     closed_tick: Option<u64>,
+}
+fn required_optional_tick<'de, D: serde::Deserializer<'de>>(
+    value: D,
+) -> Result<Option<u64>, D::Error> {
+    Option::<u64>::deserialize(value)
 }
 #[derive(Clone, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
@@ -112,7 +118,7 @@ impl Job {
     }
 }
 fn table(conn: &rusqlite::Connection) -> rusqlite::Result<()> {
-    conn.execute_batch("CREATE TABLE IF NOT EXISTS local_polis_hearings (did TEXT NOT NULL,civic TEXT NOT NULL,grid TEXT NOT NULL,kind TEXT NOT NULL,session_id TEXT NOT NULL,operation_key TEXT NOT NULL,candidate_hash TEXT NOT NULL,candidate_json TEXT NOT NULL,state TEXT NOT NULL,revision INTEGER NOT NULL,choice TEXT NOT NULL,PRIMARY KEY(did,civic,grid,kind,session_id))")
+    conn.execute_batch("CREATE TABLE IF NOT EXISTS local_polis_hearings (did TEXT NOT NULL,civic TEXT NOT NULL,grid TEXT NOT NULL,kind TEXT NOT NULL,session_id TEXT NOT NULL,operation_key TEXT NOT NULL,candidate_hash TEXT NOT NULL,candidate_json TEXT NOT NULL,state TEXT NOT NULL,revision INTEGER NOT NULL,choice TEXT NOT NULL,PRIMARY KEY(did,civic,grid,kind,session_id)); CREATE UNIQUE INDEX IF NOT EXISTS local_polis_hearing_operation ON local_polis_hearings(did,civic,grid,operation_key)")
 }
 fn jobs(
     conn: &rusqlite::Connection,
@@ -188,6 +194,12 @@ struct Envelope<T> {
     receipt: T,
 }
 fn exact_receipt(text: &str, civic: &str, j: &Job, posted: bool) -> bool {
+    let Ok(shape) = serde_json::from_str::<serde_json::Value>(text) else {
+        return false;
+    };
+    if !posted && shape.get("ok").is_some() {
+        return false;
+    }
     let c = &j.proposal.candidate;
     let matches_base = |v: u8,
                         owner: &str,

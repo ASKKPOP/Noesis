@@ -366,3 +366,30 @@ fn generated_hearing_receipt() {
         )
         .unwrap();
 }
+
+#[test]
+fn explicit_null_ack_and_omitted_closure_are_refused() {
+    let p = proposal("argument");
+    let mut value = serde_json::to_value(&p).unwrap();
+    value["candidate"]
+        .as_object_mut()
+        .unwrap()
+        .remove("closed_tick");
+    assert!(serde_json::from_value::<Proposal>(value).is_err());
+    let key = "55555555-5555-4555-8555-555555555555";
+    let j = Job {
+        kind: "argument".into(),
+        operation_key: key.into(),
+        proposal: p,
+        state: "pending".into(),
+        revision: 0,
+        choice: "support".into(),
+    };
+    let r = receipt_value("argument", key);
+    assert!(!exact_receipt(
+        &json!({"hearing_cas_version":1,"civic_did":CIVIC,"receipt":r,"ok":null}).to_string(),
+        CIVIC,
+        &j,
+        false
+    ));
+}
