@@ -41,6 +41,20 @@ const SEQ_RUNS = Number(process.env.FC_SEQ_RUNS ?? 1_250);
 
 console.log(`[P-REGFLOW-01..03] seed=${SEED} pureRuns=${PURE_RUNS} seqRuns=${SEQ_RUNS}`);
 
+interface StoredCeremony {
+    grid_name: string;
+    request_id: string;
+    type_b_did: string;
+    sponsor_did: string;
+    ceremony: 'alpha' | 'beta' | 'gamma';
+    status: 'comment_window' | 'issued' | 'rejected';
+    bond_amount: number;
+    filed_lifetime_tick: number | null;
+    eligible_lifetime_tick: number | null;
+    approved_registration_id: string | null;
+    approval_lifetime_tick: number | null;
+}
+
 interface StoredRegRow extends NousRegListRow {
     brain_key_x: string | null;
     brain_pq_kid: string | null;
@@ -51,6 +65,9 @@ function makeInMemoryRegPool() {
     const regs = new Map<string, StoredRegRow>();
     const residences = new Map<string, { grid_name: string; civic_did: string; residence_id: string; assigned_tick: number }>();
     const humanFlags = new Map<string, { frozen: 0 | 1; banned: 0 | 1 }>();
+    const ceremonies = new Map<string, StoredCeremony>();
+    const members = new Map<string, {grid_name:string;civic_did:string;existence_did:string;status:string;frozen:0|1}>();
+    const exile = new Set<string>();
 
     const query = async (sql: string, params: unknown[] = []): Promise<[unknown, unknown]> => {
         const norm = sql.replace(/\s+/g, ' ').trim();
@@ -98,13 +115,60 @@ function makeInMemoryRegPool() {
             return [found ? [{ ...found }] : [], {}];
         }
 
-        if (norm.startsWith('SELECT brain_key_x, brain_pq_kid FROM nous_registrations')) {
+        if (norm.startsWith('SELECT brain_key_x, brain_pq_kid,nous_type,registrant_did,request_id FROM nous_registrations')) {
             const [grid, nousDid] = params as [string, string];
             const found = [...regs.values()].find(
                 (r) => r.target_grid === grid && r.nous_did === nousDid && r.status === 'approved',
             );
-            return [found ? [{ brain_key_x: found.brain_key_x, brain_pq_kid: found.brain_pq_kid }] : [], {}];
+            return [found ? [{brain_key_x:found.brain_key_x,brain_pq_kid:found.brain_pq_kid,nous_type:found.nous_type,registrant_did:found.registrant_did,request_id:found.request_id}] : [], {}];
         }
+
+        if (norm.startsWith('SELECT request_id FROM type_b_registry WHERE grid_name=BINARY ?')) {
+            const [grid,ceremonyId,nousDid,registrationId]=params as [string,string,string,string];
+            const row=ceremonies.get(ceremonyId);
+            const matches=row?.grid_name===grid&&row.request_id===ceremonyId&&row.type_b_did===nousDid&&row.status==='issued'&&(row.ceremony!=='beta'||row.approved_registration_id===registrationId);
+            return [matches?[{request_id:row.request_id}]:[],{}];
+        }
+
+        if (norm.includes('FROM civic_did_registry WHERE grid_name') && norm.includes('civic_did = BINARY ?')) {
+            const [grid,did]=params as [string,string];
+            const row=members.get(`${grid}|${did}`);
+            return [row?[{...row}]:[],{}];
+        }
+        if (norm.startsWith('SELECT existence_did,status,frozen FROM civic_did_registry')) {
+            const [grid,did]=params as [string,string];
+            const row=members.get(`${grid}|${did}`);
+            return [row?[{...row}]:[],{}];
+        }
+        if (norm.startsWith('SELECT grid_name, kind FROM portal_sanction_register')) {
+            const [did]=params as [string];
+            return [[...exile].filter(key=>key.startsWith(`${did}|`)).map(key=>({grid_name:key.split('|')[1],kind:'exile'})),{}];
+        }
+        if (norm.startsWith('SELECT * FROM type_b_registry WHERE grid_name=BINARY ?')) {
+            const [grid,id,sponsor]=params as [string,string,string];
+            const row=ceremonies.get(id);
+            return [row?.grid_name===grid&&row.request_id===id&&row.sponsor_did===sponsor&&row.ceremony==='beta'&&row.status==='comment_window'&&row.bond_amount>0?[{...row}]:[],{}];
+        }
+        if (norm.startsWith('SELECT request_id FROM nous_registrations WHERE target_grid=BINARY ?')) {
+            const [grid,nousDid]=params as [string,string];
+            return [[...regs.values()].filter(row=>row.target_grid===grid&&row.nous_did===nousDid&&row.status!=='rejected').map(row=>({request_id:row.request_id})),{}];
+        }
+        if (norm.startsWith('SELECT brain_key_x FROM nous_registrations WHERE request_id=BINARY ?')) {
+            const [id,grid]=params as [string,string];
+            const row=regs.get(id);
+            return [row?.target_grid===grid?[{brain_key_x:row.brain_key_x}]:[],{}];
+        }
+        if (norm.startsWith('SELECT civic_did FROM civic_did_registry WHERE grid_name=BINARY ? AND existence_did=BINARY ?')) {
+            const [grid,existenceDid]=params as [string,string];
+            return [[...members.values()].filter(row=>row.grid_name===grid&&row.existence_did===existenceDid).map(row=>({civic_did:row.civic_did})),{}];
+        }
+        if (norm.startsWith('UPDATE type_b_registry SET approved_registration_id=')) {
+            const [registrationId,tick,grid,id]=params as [string,number,string,string];
+            const row=ceremonies.get(id);
+            if(row?.grid_name===grid){row.approved_registration_id=registrationId;row.approval_lifetime_tick=tick;return [{affectedRows:1},{}];}
+            return [{affectedRows:0},{}];
+        }
+        if (norm==='SET TRANSACTION ISOLATION LEVEL REPEATABLE READ') return [[],{}];
 
         if (norm.startsWith('SELECT registrant_did FROM nous_registrations')) {
             const [grid, nousDid] = params as [string, string];
@@ -113,6 +177,7 @@ function makeInMemoryRegPool() {
                     r.target_grid === grid &&
                     r.nous_did === nousDid &&
                     r.status === 'approved' &&
+                    r.nous_type === 'A' &&
                     r.brain_key_x !== null,
             );
             return [found ? [{ registrant_did: found.registrant_did }] : [], {}];
@@ -188,6 +253,9 @@ function makeInMemoryRegPool() {
         regs,
         residences,
         humanFlags,
+        ceremonies,
+        members,
+        exile,
     };
 }
 
@@ -280,6 +348,7 @@ describe('P-REGFLOW-01..03 — Portal -> Polis registration statechart (D-V3-33)
 
                 interface ModelFiling {
                     requestId: string;
+                    nousType: NousType;
                     nousDid: string;
                     registrantDid: string;
                     brainKeyX: string;
@@ -330,6 +399,7 @@ describe('P-REGFLOW-01..03 — Portal -> Polis registration statechart (D-V3-33)
                             });
                             modelFilings.push({
                                 requestId,
+                                nousType: step.nousType,
                                 nousDid,
                                 registrantDid,
                                 brainKeyX,
@@ -398,6 +468,11 @@ describe('P-REGFLOW-01..03 — Portal -> Polis registration statechart (D-V3-33)
                         if (prevStatus !== 'polis_pending') {
                             expect(res).toEqual({ ok: false, reason: 'bad_state' });
                             expect(audit.length).toBe(auditBefore);
+                        } else if (verdict.approved && target.nousType === 'B') {
+                            // The old direct filing had no prospective ceremony or explicit target approval.
+                            // Even a positive charter verdict cannot advance such a Type B row.
+                            expect(res).toEqual({ok:false,reason:'bad_state'});
+                            expect(audit.length).toBe(auditBefore);
                         } else if (verdict.approved) {
                             expect(res.ok).toBe(true);
                             target.status = 'approved';
@@ -451,6 +526,58 @@ describe('P-REGFLOW-01..03 — Portal -> Polis registration statechart (D-V3-33)
             }),
             { seed: SEED, numRuns: SEQ_RUNS },
         );
+    });
+
+    it('P-REGFLOW-01: a Type B key remains unavailable until its exact prospective ceremony and Portal approval have finalized',async()=>{
+        const {pool,regs,residences,ceremonies,members,exile}=makeInMemoryRegPool();
+        const audit=new AuditChain(),store=new NousRegistrationStore(pool,audit),grid='genesis';
+        const ceremonyId='a'.repeat(32),nousDid='did:noesis:nous:typeb:'+'b'.repeat(16),sponsor='did:civic:noesis:genesis:nous:sponsor';
+        const passport='did:noesis:nous:sponsor';
+        members.set(`${grid}|${sponsor}`,{grid_name:grid,civic_did:sponsor,existence_did:passport,status:'active',frozen:0});
+        const ceremony:StoredCeremony={grid_name:grid,request_id:ceremonyId,type_b_did:nousDid,sponsor_did:sponsor,ceremony:'beta',status:'comment_window',bond_amount:1000,filed_lifetime_tick:1,eligible_lifetime_tick:20161,approved_registration_id:null,approval_lifetime_tick:null};
+        ceremonies.set(ceremonyId,ceremony);
+        const {requestId}=await store.request({type:'B',registrantDid:ceremonyId,nousDid,targetGrid:grid,tick:1,brainKeyX:'key_x',brainPqKid:'pq_key',typeBSponsor:sponsor});
+        const approve={requestId,targetGrid:grid,decision:'approve' as const,tick:20161};
+        expect(await store.polisReview(approve)).toEqual({ok:false,reason:'bad_state'});
+        expect(await store.preScreen({requestId,targetGrid:grid,pass:true,tick:2})).toEqual({ok:true,forwarded:true});
+        expect(await store.polisReview(approve)).toEqual({ok:false,reason:'bad_state'});
+        expect(await store.polisReview({...approve,typeBApproval:{sponsor,lifetime:()=>20160}})).toEqual({ok:false,reason:'bad_state'});
+        exile.add(`${passport}|${grid}`);
+        expect(await store.polisReview({...approve,typeBApproval:{sponsor,lifetime:()=>20161}})).toEqual({ok:false,reason:'bad_state'});
+        exile.clear();
+        expect(await store.polisReview({...approve,typeBApproval:{sponsor,lifetime:()=>20161}})).toMatchObject({ok:true});
+        expect(ceremony.approved_registration_id).toBe(requestId);
+        expect(ceremony.approval_lifetime_tick).toBe(20161);
+        expect(regs.get(requestId)?.status).toBe('approved');
+        expect(residences.has(`${grid}|${nousDid}`)).toBe(true);
+        expect(await store.approvedBrainKeys(grid,nousDid)).toBeUndefined();
+        expect(await store.approvedSponsor(grid,nousDid)).toBeNull();
+        // A simulated durable registry transition supplies the source of the read gate;
+        // changing any of its recorded scope fields must still hold Civic-DID issuance.
+        ceremony.status='issued';
+        ceremony.approved_registration_id='foreign';
+        expect(await store.approvedBrainKeys(grid,nousDid)).toBeUndefined();
+        ceremony.approved_registration_id=requestId;
+        ceremony.grid_name='other';
+        expect(await store.approvedBrainKeys(grid,nousDid)).toBeUndefined();
+        ceremony.grid_name=grid;
+        ceremony.type_b_did='did:noesis:nous:other';
+        expect(await store.approvedBrainKeys(grid,nousDid)).toBeUndefined();
+        ceremony.type_b_did=nousDid;
+        expect(await store.approvedBrainKeys(grid,nousDid)).toEqual({x:'key_x',pqKid:'pq_key'});
+        expect(await store.approvedSponsor(grid,nousDid)).toBeNull();
+        // Generated variations of the same durable approval must not authorize a
+        // different Grid, ceremony, existence DID, state or approved request.
+        await fc.assert(fc.asyncProperty(fc.record({grid:fc.boolean(),ceremony:fc.boolean(),did:fc.boolean(),issued:fc.boolean(),approval:fc.boolean()}),async variant=>{
+            ceremony.grid_name=variant.grid?grid:'other';
+            ceremony.request_id=variant.ceremony?ceremonyId:'c'.repeat(32);
+            ceremony.type_b_did=variant.did?nousDid:'did:noesis:nous:other';
+            ceremony.status=variant.issued?'issued':'comment_window';
+            ceremony.approved_registration_id=variant.approval?requestId:null;
+            const allowed=variant.grid&&variant.ceremony&&variant.did&&variant.issued&&variant.approval;
+            expect(await store.approvedBrainKeys(grid,nousDid)).toEqual(allowed?{x:'key_x',pqKid:'pq_key'}:undefined);
+            expect(await store.approvedSponsor(grid,nousDid)).toBeNull();
+        }),{seed:SEED,numRuns:PURE_RUNS});
     });
 
     it('P-REGFLOW-03 (real Fastify reviewer route): self-review is refused with 403 self_review_forbidden while distinct Tier-5 reviewer succeeds', async () => {
