@@ -6,9 +6,9 @@ name: nous-app-tests
 on:
   pull_request:
     paths: ['apps/nous-mac/**', 'brain-rs/**', '.github/workflows/nous-app-tests.yml']
+  # The paired release gate requires exact-main evidence even for Grid-only changes.
   push:
     branches: [main]
-    paths: ['apps/nous-mac/**', 'brain-rs/**', '.github/workflows/nous-app-tests.yml']
   workflow_dispatch:
 permissions:
   contents: read

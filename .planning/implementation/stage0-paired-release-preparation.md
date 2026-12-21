@@ -27,3 +27,5 @@ The fixed Linux Python runtime is measured remotely before use. The installation
 The deployment controller retains the previous Python installation until the live paired Grid proof and current-tag marker are committed. Its exit handler restores the Python runtime on pre-commit failure after a swap, including failure during Grid recovery. The separate installation-wide high-water marker is preserved.
 
 Docker Engine 29.5.2 on the production host uses the OCI manifest digest as the image ID. The proof collector reads the platform-specific `ImageManifestDescriptor` and the local image `Descriptor`; both must exactly match the signed manifest digest, media type, and size. Classic config-ID stores retain the exact signed config and repository digest checks. The first paired deployment of revision 1 correctly held and restored the prior Grid on its incompatible proof check.
+
+The Mac test workflow runs on every main push because a Grid-only paired release still requires a complete exact-main CI inventory. The PR path filter remains focused on Mac and Rust changes.
