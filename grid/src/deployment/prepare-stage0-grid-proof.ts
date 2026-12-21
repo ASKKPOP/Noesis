@@ -3,7 +3,7 @@
 import http from 'node:http';
 import { readFile, writeFile } from 'node:fs/promises';
 import { canonicalStringify } from '../export/canonical-json.js';
-import { coversGridImageCode, prepareGridDeploymentEvidence, type DockerObservation } from './stage0-grid-proof.js';
+import { coversGridImageCode, prepareGridDeploymentEvidence, type DockerObservation, type DockerImageDescriptor } from './stage0-grid-proof.js';
 
 const ID=/^[a-f0-9]{64}$/;
 const DIGEST=/^sha256:[a-f0-9]{64}$/;
@@ -28,6 +28,12 @@ function stringList(value:unknown):string[]{
     if(!Array.isArray(value)||!value.every((entry:unknown):entry is string=>typeof entry==='string'))throw new Error('stage0_docker_list_invalid');
     return value;
 }
+function descriptor(value:unknown):DockerImageDescriptor|null{
+    if(value==null)return null;
+    const entry=record(value);
+    if(typeof entry.digest!=='string'||!DIGEST.test(entry.digest)||typeof entry.mediaType!=='string'||typeof entry.size!=='number'||!Number.isSafeInteger(entry.size)||entry.size<=0)throw new Error('stage0_image_manifest_descriptor_invalid');
+    return {digest:entry.digest,mediaType:entry.mediaType,size:entry.size};
+}
 async function observe(id:string):Promise<DockerObservation>{
     const container=record(await docker(`/containers/${id}/json`));
     if(container.Id!==id||typeof container.Image!=='string'||!DIGEST.test(container.Image))throw new Error('stage0_container_identity_changed');
@@ -43,7 +49,7 @@ async function observe(id:string):Promise<DockerObservation>{
     if(!Array.isArray(container.Mounts))throw new Error('stage0_mounts_unavailable');
     const config=record(container.Config),state=record(container.State),host=record(container.HostConfig);
     if(typeof config.Hostname!=='string'||typeof config.User!=='string'||typeof state.Running!=='boolean'||typeof host.Privileged!=='boolean')throw new Error('stage0_container_config_invalid');
-    return {containerId:id,hostname:config.Hostname,imageId:container.Image,running:state.Running,user:config.User,
+    return {containerId:id,hostname:config.Hostname,imageId:container.Image,containerManifest:descriptor(container.ImageManifestDescriptor),imageManifest:descriptor(image.Descriptor),running:state.Running,user:config.User,
         privileged:host.Privileged,capAdd:host.CapAdd==null?null:stringList(host.CapAdd),
         mountDestinations:stringList(container.Mounts.map((entry:unknown)=>record(entry).Destination)),repoDigests:stringList(image.RepoDigests),codeChanges};
 }

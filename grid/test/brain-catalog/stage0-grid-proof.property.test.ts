@@ -21,7 +21,7 @@ const payload:Stage0ReleaseAttestation=JSON.parse(vector.message.slice(STAGE0_AT
 const exact={...payload,artifacts:{...payload.artifacts,grid:{sha256:sha256(manifest),bytes:manifest.length}}};
 const envelope=encodeStage0ReleaseEnvelope(exact);const signature=sign(null,envelope,key);
 const id='a'.repeat(64),host=id.slice(0,12);
-const container:DockerObservation={containerId:id,hostname:host,imageId,repoDigests:[`registry.test/grid@sha256:${sha256(manifest)}`],running:true,user:'nous',privileged:false,capAdd:null,mountDestinations:['/var/lib/noesis-grid','/ops'],codeChanges:[]};
+const container:DockerObservation={containerId:id,hostname:host,imageId,containerManifest:null,imageManifest:null,repoDigests:[`registry.test/grid@sha256:${sha256(manifest)}`],running:true,user:'nous',privileged:false,capAdd:null,mountDestinations:['/var/lib/noesis-grid','/ops'],codeChanges:[]};
 const proof:GridDeploymentEvidence={format:1,container,envelope:envelope.toString('base64'),signature:signature.toString('base64'),manifest:manifest.toString('base64')};
 const valid=verifyGridDeploymentEvidenceWithTrustedKey(proof,host,pub)!;
 
@@ -39,6 +39,33 @@ it('P-GRIDPROOF-01 verifies the exact signed Grid manifest/config/repository dig
     const index=Buffer.from(JSON.stringify({schemaVersion:2,mediaType:'application/vnd.oci.image.index.v1+json',manifests:[]}));
     const signedIndex=encodeStage0ReleaseEnvelope({...exact,artifacts:{...exact.artifacts,grid:{sha256:sha256(index),bytes:index.length}}});
     expect(verifyGridDeploymentEvidenceWithTrustedKey({...proof,manifest:index.toString('base64'),envelope:signedIndex.toString('base64'),signature:sign(null,signedIndex,key).toString('base64')},host,pub)).toBeNull();
+});
+
+it('P-GRIDPROOF-03 accepts only the signed classic config or exact containerd platform identity',()=>{
+    const descriptor={digest:`sha256:${sha256(manifest)}`,mediaType:'application/vnd.oci.image.manifest.v1+json',size:manifest.length};
+    const modern={...container,imageId:descriptor.digest,containerManifest:descriptor,imageManifest:descriptor};
+    expect(verifyGridDeploymentEvidenceWithTrustedKey({...proof,container:modern},host,pub)).toEqual(valid);
+    const modes=['classic','manifest','foreign'] as const;
+    const descriptors=['absent','exact','wrongDigest','wrongSize','wrongMedia'] as const;
+    fc.assert(fc.property(fc.constantFrom(...modes),fc.constantFrom(...descriptors),fc.constantFrom(...descriptors),fc.boolean(),fc.string({maxLength:40}),(mode,containerKind,imageKind,repoMatches,nonce)=>{
+        const wrongDigest=`sha256:${sha256('foreign'+nonce)}`;
+        const observed=(kind:typeof descriptors[number])=>{
+            switch(kind){
+                case 'absent':return null;
+                case 'exact':return descriptor;
+                case 'wrongDigest':return {...descriptor,digest:wrongDigest};
+                case 'wrongSize':return {...descriptor,size:descriptor.size+1};
+                case 'wrongMedia':return {...descriptor,mediaType:'application/vnd.oci.image.index.v1+json'};
+            }
+        };
+        const candidate:DockerObservation={...container,
+            imageId:mode==='classic'?imageId:mode==='manifest'?descriptor.digest:wrongDigest,
+            containerManifest:observed(containerKind),imageManifest:observed(imageKind),
+            repoDigests:repoMatches?container.repoDigests:[`registry.test/grid@${wrongDigest}`]};
+        const classic=mode==='classic' && [containerKind,imageKind].every(kind=>kind==='absent'||kind==='exact');
+        const containerd=mode==='manifest' && containerKind==='exact' && imageKind==='exact';
+        expect(verifyGridDeploymentEvidenceWithTrustedKey({...proof,container:candidate},host,pub)!==null).toBe(repoMatches&&(classic||containerd));
+    }),{seed,numRuns});
 });
 
 it('P-GRIDPROOF-01 generated stale container, wrong artifact, code overlay, privilege and malformed evidence hold',()=>{
