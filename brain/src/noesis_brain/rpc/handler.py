@@ -332,6 +332,9 @@ class BrainHandler:
         from noesis_brain.governance.configured_deck_draft import DraftJournal
         self._deck_drafts = DraftJournal(Path(governance_db_dir) / "deck-drafts.json" if governance_db_dir is not None else None)
         self._deck_draft_task: asyncio.Task[None] | None = None
+        from noesis_brain.governance.configured_hearings import HearingJournal
+        self._hearing_journal = HearingJournal(Path(governance_db_dir) / "polis-hearings.json" if governance_db_dir is not None else None)
+        self._hearing_task: asyncio.Task[None] | None = None
         from noesis_brain.configured_appeal import Journal as AppealJournal
         self._appeal = AppealJournal(Path(governance_db_dir) / "appeal-authority.json" if governance_db_dir is not None else None)
         self._appeal_task: asyncio.Task[None] | None = None
@@ -2204,6 +2207,9 @@ class BrainHandler:
             self._bond_task = asyncio.create_task(self._configured_bond_refund(wire, revision))
         if tick % 10 == 0 and (self._curation_task is None or self._curation_task.done()):
             self._curation_task = asyncio.create_task(self._configured_curation(wire, revision))
+        if tick % 50 in (12, 37) and (self._hearing_task is None or self._hearing_task.done()):
+            from noesis_brain.governance.configured_hearings import cycle
+            self._hearing_task = asyncio.create_task(cycle(self, wire, revision, "argument" if tick % 50 == 12 else "proposal"))
         if tick % 50 == 26 and (self._deck_draft_task is None or self._deck_draft_task.done()):
             from noesis_brain.governance.configured_deck_draft import cycle
             self._deck_draft_task = asyncio.create_task(cycle(self, wire, revision))

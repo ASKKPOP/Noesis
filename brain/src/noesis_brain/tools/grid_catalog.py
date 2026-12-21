@@ -116,8 +116,12 @@ def relay_request(tool: dict[str, Any], tool_input: Any, tick: int) -> tuple[str
         "expected_entry_sha256", "expected_related_sha256",
     }:
         raise ValueError("independent library projection is not a catalog tool input")
+    if (path.startswith("/api/v1/gov/session/") or path == "/api/v1/governance/proposals") and rest.keys() & {
+        "hearing_cas", "hearing_cas_version", "operation_key", "expected_hearing_sha256", "session_id",
+    }:
+        raise ValueError("independent hearing projection is not a catalog tool input")
     if path.startswith(("/api/v1/polis/bills", "/api/v1/gov/bill/")) and rest.keys() & {
-        "polis_cas", "polis_cas_version", "receipt_operation_key", "operation_key", "expected_bill_sha256", "draft_cas", "draft_cas_version", "expected_candidate_sha256",
+        "polis_cas", "polis_cas_version", "receipt_operation_key", "operation_key", "expected_bill_sha256", "hearing_cas", "draft_cas", "draft_cas_version", "expected_candidate_sha256",
     }:
         raise ValueError("independent Polis projection is not a catalog tool input")
     if path.startswith("/api/v1/police/") and rest.keys() & {

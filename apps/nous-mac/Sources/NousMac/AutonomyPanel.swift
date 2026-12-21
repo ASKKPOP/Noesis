@@ -200,6 +200,9 @@ struct AutonomyPanel: View {
                 ComplaintApprovalPanel(api: BrainAPI(port: scope.port, secret: scope.secret), snapshot: snapshot,
                                        available: readProblem == nil && activeCommand == nil)
                     .id(scope)
+                HearingDisclosurePanel(api: BrainAPI(port: scope.port, secret: scope.secret), snapshot: snapshot,
+                                       available: readProblem == nil && activeCommand == nil)
+                    .id(scope)
                 AppealPanel(api: BrainAPI(port: scope.port, secret: scope.secret), snapshot: snapshot,
                             available: readProblem == nil && activeCommand == nil)
                     .id(scope)

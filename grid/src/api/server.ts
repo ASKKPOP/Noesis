@@ -479,6 +479,7 @@ export interface GridServices {
      * Tests inject an InMemoryGovBillStore.
      */
     govStore?: import('../gov/gov-bill-store.js').GovBillStore;
+    polisHearings?: import('../gov/polis-automatic-hearing.js').MySqlPolisHearings;
     /**
      * Server-trusted operator allowlist (SECURITY 2026-07-09). Maps operator
      * Portal-DID → { operatorId, tier }. When absent, buildServerWithHub parses
@@ -1206,6 +1207,7 @@ export function buildServerWithHub(
                 store: services.governance!.store,
                 registry: services.registry!,
                 logos: services.logos,
+                ...(services.polisHearings ? {polisHearings:services.polisHearings} : {}),
                 currentTick: () => services.clock.state.tick,
             });
         });

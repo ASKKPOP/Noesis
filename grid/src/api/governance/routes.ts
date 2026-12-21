@@ -80,6 +80,7 @@ export function isOwnBallotRead(url: string): boolean {
 }
 
 export interface GovernanceRouteDeps extends BallotBoxDeps {
+    readonly polisHearings?: import('../../gov/polis-automatic-hearing.js').MySqlPolisHearings;
     readonly logos: LogosEngine | { addLaw(): void; activeLaws(): unknown[] };
 }
 
@@ -127,6 +128,21 @@ export async function registerGovernanceRoutes(
             if ('error' in acting) {
                 reply.code(acting.status);
                 return { error: acting.error };
+            }
+            if(['hearing_cas_version','operation_key','session_id','expected_hearing_sha256'].some(k=>Object.hasOwn(body,k))){
+                if(req.didContext?.operatorDid!==acting.did||!deps.polisHearings)return reply.code(403).send({error:'hearing_proposal_unavailable'});
+                if(Object.keys(body).length!==5||body.hearing_cas_version!==1||typeof body.operation_key!=='string'||typeof body.session_id!=='string'||typeof body.expected_hearing_sha256!=='string'||typeof body.body_text!=='string')return reply.code(400).send({error:'invalid_hearing_proposal'});
+                try {
+                    const receipt=await deps.polisHearings.propose(deps,req.didContext.did,acting.did,body.session_id,body.operation_key,body.expected_hearing_sha256,body.body_text);
+                    return reply.code(201).send({ok:true,hearing_cas_version:1,civic_did:req.didContext.did,receipt});
+                } catch(e){
+                    const reason=e instanceof Error?e.message:'';
+                    if(e instanceof GovernanceError)return reply.code(e.httpStatus).send({error:e.code});
+                    if(reason==='hearing_role_changed')return reply.code(403).send({error:reason});
+                    if(reason==='invalid_hearing_proposal')return reply.code(400).send({error:reason});
+                    if(reason==='hearing_changed'||(e as {code?:string}).code==='ER_DUP_ENTRY')return reply.code(409).send({error:'hearing_conflict'});
+                    return reply.code(503).send({error:'hearing_proposal_unavailable'});
+                }
             }
             return answer(reply, async () => openProposal(deps, acting.did, body));
         },

@@ -2831,4 +2831,25 @@ export const MIGRATIONS: Migration[] = [
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin`,
         down: 'DROP TABLE IF EXISTS h4_delivery',
     },
+    {
+        version: 139,
+        name: 'automatic_polis_hearings_and_arguments',
+        up: `CREATE TABLE IF NOT EXISTS polis_automatic_hearings (
+            grid_name VARCHAR(63) NOT NULL, session_id CHAR(36) NOT NULL, bill_id CHAR(36) NOT NULL,
+            bill_sha256 CHAR(64) NOT NULL, opened_tick INT UNSIGNED NOT NULL, deadline_tick INT UNSIGNED NOT NULL,
+            closed_tick INT UNSIGNED NULL, PRIMARY KEY(grid_name,session_id), UNIQUE KEY uq_automatic_bill(grid_name,bill_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+        CREATE TABLE IF NOT EXISTS polis_hearing_arguments (
+            grid_name VARCHAR(63) NOT NULL, civic_did VARCHAR(255) NOT NULL, operation_key CHAR(36) NOT NULL,
+            session_id CHAR(36) NOT NULL, receipt_json TEXT NOT NULL, PRIMARY KEY(grid_name,civic_did,operation_key),
+            UNIQUE KEY uq_automatic_argument(grid_name,civic_did,session_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+        CREATE TABLE IF NOT EXISTS polis_hearing_proposals (
+            grid_name VARCHAR(63) NOT NULL, civic_did VARCHAR(255) NOT NULL, operation_key CHAR(36) NOT NULL,
+            session_id CHAR(36) NOT NULL, proposal_id CHAR(36) NOT NULL, audit_deadline_tick INT UNSIGNED NOT NULL,
+            receipt_json TEXT NOT NULL, PRIMARY KEY(grid_name,civic_did,operation_key),
+            UNIQUE KEY uq_automatic_proposal(grid_name,session_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin`,
+        down: 'DROP TABLE IF EXISTS polis_hearing_proposals; DROP TABLE IF EXISTS polis_hearing_arguments; DROP TABLE IF EXISTS polis_automatic_hearings',
+    },
 ];

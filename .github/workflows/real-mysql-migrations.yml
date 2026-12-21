@@ -157,6 +157,13 @@ jobs:
           MYSQL_PASSWORD: root
         run: npx tsx scripts/check-configured-police-real-mysql.ts
 
+      - name: Automatic Polis hearing, exact testimony and proposal on real MySQL
+        working-directory: grid
+        env:
+          MYSQL_HOST: 127.0.0.1
+          MYSQL_PASSWORD: root
+        run: npx tsx scripts/check-polis-hearing-real-mysql.ts
+
       - name: Independent exact Polis deck draft on real MySQL
         working-directory: grid
         env:

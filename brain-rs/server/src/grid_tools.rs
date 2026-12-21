@@ -132,7 +132,10 @@ pub fn relay_request(tool: &Object, input: &Value, tick: i64) -> Result<Request,
         "curation_cas" | "receipt_operation_key" | "curation_cas_version" | "operation_key" | "term_key" | "expected_entry_sha256" | "expected_related_sha256")) {
         return Err("independent library projection is not a catalog tool input".into());
     }
-    if (path.starts_with("/api/v1/polis/bills") || path.starts_with("/api/v1/gov/bill/")) && rest.iter().any(|(key, _)| matches!(key.as_str(), "polis_cas" | "polis_cas_version" | "receipt_operation_key" | "operation_key" | "expected_bill_sha256" | "draft_cas" | "draft_cas_version" | "expected_candidate_sha256")) {
+    if (path.starts_with("/api/v1/gov/session/") || path == "/api/v1/governance/proposals") && rest.iter().any(|(key,_)|matches!(key.as_str(),"hearing_cas"|"hearing_cas_version"|"operation_key"|"expected_hearing_sha256"|"session_id")) {
+        return Err("independent hearing projection is not a catalog tool input".into());
+    }
+    if (path.starts_with("/api/v1/polis/bills") || path.starts_with("/api/v1/gov/bill/")) && rest.iter().any(|(key, _)| matches!(key.as_str(), "hearing_cas" | "polis_cas" | "polis_cas_version" | "receipt_operation_key" | "operation_key" | "expected_bill_sha256" | "draft_cas" | "draft_cas_version" | "expected_candidate_sha256")) {
         return Err("independent Polis projection is not a catalog tool input".into());
     }
     if path.starts_with("/api/v1/police/") && rest.iter().any(|(key, _)| matches!(key.as_str(),

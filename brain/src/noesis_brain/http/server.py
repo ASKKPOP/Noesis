@@ -225,6 +225,23 @@ class BrainHttpServer:
                 raise web.HTTPConflict()
             return web.json_response(snapshot, headers={"Cache-Control": "no-store"})
 
+        async def _hearing_route(req: web.Request) -> web.Response:
+            verify_brain_secret(req, _s)
+            from noesis_brain.governance.configured_hearings import review, approve
+            from noesis_brain.governance.configured_duties import strict_json
+            if req.method == "POST":
+                try:
+                    data = strict_json(await req.read())
+                except (ValueError, UnicodeError):
+                    raise web.HTTPBadRequest() from None
+                if not approve(_h,data):
+                    raise web.HTTPConflict()
+            result=review(_h)
+            if result is None:
+                raise web.HTTPConflict()
+            return web.json_response(result,headers={"Cache-Control":"no-store"})
+        self._app.router.add_get("/local/autonomy/hearing",_hearing_route)
+        self._app.router.add_post("/local/autonomy/hearing",_hearing_route)
         self._app.router.add_get("/local/autonomy/deck-draft", _deck_draft_route)
         self._app.router.add_post("/local/autonomy/deck-draft", _deck_draft_route)
         async def _appeal_route(req: web.Request) -> web.Response:

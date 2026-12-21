@@ -306,6 +306,21 @@ struct BrainAPI {
         return review
     }
 
+    func hearingReview(for snapshot: AutonomySnapshot) async throws -> HearingReview {
+        let data = try await request("/local/autonomy/hearing", timeout: 10)
+        let review = try JSONDecoder().decode(HearingReview.self, from: data)
+        guard review.did == snapshot.did, review.revision == snapshot.revision else { throw BrainAPIError(message: "Hearing review changed.") }
+        return review
+    }
+
+    func approveHearing(_ approval: HearingReview.Approval, for snapshot: AutonomySnapshot) async throws -> HearingReview {
+        guard approval.did == snapshot.did, approval.revision == snapshot.revision, !snapshot.paused else { throw BrainAPIError(message: "Hearing authority changed.") }
+        let data = try await request("/local/autonomy/hearing", body: JSONEncoder().encode(approval), timeout: 10)
+        let review = try JSONDecoder().decode(HearingReview.self, from: data)
+        guard review.did == snapshot.did, review.revision == snapshot.revision else { throw BrainAPIError(message: "Hearing disclosure approval is uncertain.") }
+        return review
+    }
+
     func appealReview(for snapshot: AutonomySnapshot) async throws -> AppealReview {
         let data = try await request("/local/autonomy/appeal", timeout: 10)
         let result = try JSONDecoder().decode(AppealReview.self, from: data)

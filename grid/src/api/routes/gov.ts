@@ -37,6 +37,7 @@ import type { SessionOutcome } from '../../gov/types.js';
 import { CIVIC_DID_RE } from '../../util/id-patterns.js';
 import { normalizeGridConfigNumber } from '../../util/grid-config-value.js';
 import { deckCandidates, deckHash, missingDeckCandidates } from '../../gov/polis-deck-draft.js';
+import { AUTOMATIC_HEARING_LAW } from '../../gov/polis-automatic-hearing.js';
 import { polisNous, POLIS_KEY, POLIS_HASH } from '../../gov/polis-cosponsor.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -264,7 +265,7 @@ export async function registerGovRoutes(
     // ── POST /api/v1/gov/session/:id/argument (civic_did_required) ──────────────
     // Public hearing: visitors (no DID) are 401'd by the policy hook; only Civic-DID
     // holders speak. Arguments are Grid-side debate text — NOT audit-chained.
-    app.post<{ Params: { id: string }; Body: { argument?: unknown } }>(
+    app.post<{ Params: { id: string }; Body: { argument?: unknown; hearing_cas_version?:unknown; operation_key?:unknown; expected_hearing_sha256?:unknown } }>(
         '/api/v1/gov/session/:id/argument', async (req, reply) => {
         const store = resolveStore(services);
         const tickFn = services.currentTick;
@@ -273,15 +274,32 @@ export async function registerGovRoutes(
         const civicDid = extractCivicDid(req);
         if (!civicDid) return reply.code(401).send({ error: 'unauthorized' });
 
+        const body=req.body??{};
+        if(['hearing_cas_version','operation_key','expected_hearing_sha256'].some(k=>Object.hasOwn(body,k))){
+            const did=await polisNous(services,req.didContext);
+            if(!did||!req.didContext?.operatorDid)return reply.code(403).send({error:'nous_only'});
+            if(!services.polisHearings)return reply.code(503).send({error:'hearing_unavailable'});
+            if(Object.keys(body).length!==4||body.hearing_cas_version!==1||typeof body.operation_key!=='string'||typeof body.expected_hearing_sha256!=='string'||typeof body.argument!=='string')return reply.code(400).send({error:'invalid_hearing_argument'});
+            try{
+                const receipt=await services.polisHearings.argument(did,req.params.id,body.operation_key,body.expected_hearing_sha256,body.argument);
+                return reply.code(201).send({ok:true,hearing_cas_version:1,civic_did:did,receipt});
+            }catch(e){
+                const reason=e instanceof Error?e.message:'';
+                if(reason==='hearing_role_changed')return reply.code(403).send({error:reason});
+                if(reason==='invalid_hearing_argument')return reply.code(400).send({error:reason});
+                if(reason==='hearing_changed'||(e as {code?:string}).code==='ER_DUP_ENTRY')return reply.code(409).send({error:'hearing_conflict'});
+                return reply.code(503).send({error:'hearing_unavailable'});
+            }
+        }
         const session = await store.getSession(req.params.id);
         if (!session) return reply.code(404).send({ error: 'session_not_found' });
 
+        if(session.speaker_civic_did===AUTOMATIC_HEARING_LAW)return reply.code(422).send({error:'hearing_cas_required'});
         const currentTick = tickFn();
         if (session.status !== 'open' || currentTick > session.debate_deadline_tick) {
             return reply.code(422).send({ error: 'debate_closed' });
         }
 
-        const body = req.body ?? {};
         if (typeof body.argument !== 'string' || body.argument.length === 0 || Buffer.byteLength(body.argument, 'utf8') > MAX_ARGUMENT_BYTES) {
             return reply.code(400).send({ error: 'invalid_argument' });
         }
@@ -313,7 +331,7 @@ export async function registerGovRoutes(
         }
         const session = await store.getSession(body.session_id);
         if (!session) return reply.code(404).send({ error: 'session_not_found' });
-        if (session.status !== 'open') return reply.code(422).send({ error: 'session_not_open' });
+        if (session.status !== 'open' || session.speaker_civic_did===AUTOMATIC_HEARING_LAW) return reply.code(422).send({ error: 'session_not_open' });
 
         const outcome = body.outcome as SessionOutcome;
         const currentTick = tickFn();

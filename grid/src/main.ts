@@ -35,6 +35,7 @@ import { AuditReconcile } from './db/audit-reconcile.js';
 import { CivicDidStore, BusinessDidStore } from './civic-registry/index.js';
 import { BrainTokenStore } from './db/stores/brain-token-store.js';
 import { GovernanceStore } from './governance/store.js';
+import { MySqlPolisHearings } from './gov/polis-automatic-hearing.js';
 import { LawStore } from './logos/law-store.js';
 import { PresenceStore } from './civic-presence/presence-store.js';
 import { MessageQueueStore } from './civic-presence/message-queue-store.js';
@@ -632,6 +633,8 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
         ...(brainTokenStore ? { brainTokenStore } : {}),
     });
 
+    const polisHearings = dbConn ? new MySqlPolisHearings(dbConn.getPool(),config.genesisConfig.gridName,launcher.audit,()=>lifetimeTick(ticksBeforeStart,launcher.clock.currentTick)) : undefined;
+    if(polisHearings) launcher.governance.attachAutomaticHearings(()=>polisHearings.sweep());
     const server = buildServer({
         immigration,
         clock: launcher.clock,
@@ -675,6 +678,7 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
         relationships: launcher.relationships,
         humanRegistry,
         config: { relationship: config.genesisConfig.relationship },
+        ...(polisHearings ? {polisHearings} : {}),
         governance: {
             store: launcher.governanceStore,
             engine: launcher.governance,

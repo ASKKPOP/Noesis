@@ -663,6 +663,22 @@ class GridWireClient:
         except Exception:
             return None
 
+    async def configured_hearing_read(self, kind: str, key: str | None = None) -> tuple[int, Any] | None:
+        from noesis_brain.configured_procurement import operation_key
+        from noesis_brain.governance.configured_duties import strict_json
+        if kind not in ("argument", "proposal") or key is not None and not operation_key(key):
+            return None
+        params = {"hearing_cas": kind}
+        if key is not None:
+            params["receipt_operation_key"] = key
+        try:
+            client = await self._get_independent_client()
+            response = await client.get(f"{self._base_url}/api/v1/polis/bills", params=params,
+                headers={"Authorization": f"Bearer {self._token_manager.get_valid_token()}"})
+            return response.status_code, strict_json(response.content)
+        except Exception:
+            return None
+
     async def configured_deck_read(self, key: str | None = None) -> tuple[int, Any] | None:
         from noesis_brain.configured_procurement import operation_key
         from noesis_brain.governance.configured_duties import strict_json
@@ -963,6 +979,8 @@ class GridWireClient:
             "dues_pay": ("obligations", "/api/v1/civic/dues/{}/pay"),
             "iou_pay": ("obligations", "/api/v1/civic/ious/{}/pay"),
             "governance_ballot_commit": ("governance", "/api/v1/governance/proposals/{}/ballots/commit"),
+            "session_argument": ("polis", "/api/v1/gov/session/{}/argument"),
+            "governance_propose": ("governance", "/api/v1/governance/proposals"),
             "bill_draft": ("polis", "/api/v1/gov/bill/draft"),
             "bill_cosponsor": ("polis", "/api/v1/gov/bill/{}/cosponsor"),
             "procurement_bid": ("procurement", "/api/v1/procurement/notices/{}/bids"),
