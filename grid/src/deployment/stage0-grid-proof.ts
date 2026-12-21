@@ -19,10 +19,17 @@ const PROTECTED_CODE_ROOTS=['/app','/usr','/lib','/bin','/sbin','/etc'];
 export function coversGridImageCode(path:string):boolean {return path==='/'||PROTECTED_CODE_ROOTS.some(root=>path===root||path.startsWith(root+'/'));}
 const IMAGE_CONFIG = ['application/vnd.oci.image.config.v1+json','application/vnd.docker.container.image.v1+json'];
 
+export interface DockerImageDescriptor {
+    readonly digest: string;
+    readonly mediaType: string;
+    readonly size: number;
+}
 export interface DockerObservation {
     readonly containerId: string;
     readonly hostname: string;
     readonly imageId: string;
+    readonly containerManifest: DockerImageDescriptor | null;
+    readonly imageManifest: DockerImageDescriptor | null;
     readonly repoDigests: readonly string[];
     readonly running: boolean;
     readonly user: string;
@@ -59,7 +66,7 @@ function decode(value:unknown, max:number):Buffer|null {
 }
 
 /** P-GRIDPROOF-01. An OCI index is not the measured platform image manifest. */
-function manifestConfig(bytes:Buffer):string|null {
+function manifestDetails(bytes:Buffer):{configId:string;mediaType:string}|null {
     try {
         if(bytes.length===0||bytes.length>MAX_MANIFEST)return null;
         const textValue=bytes.toString('utf8');
@@ -71,17 +78,24 @@ function manifestConfig(bytes:Buffer):string|null {
         const c=config as Record<string,unknown>;
         if(!text(c.digest,DIGEST)||!size(c.size)||typeof c.mediaType!=='string'||!IMAGE_CONFIG.includes(c.mediaType)||!Array.isArray(v.layers)||!v.layers.length)return null;
         if(!v.layers.every(layer=>layer&&typeof layer==='object'&&text(layer.digest,DIGEST)&&size(layer.size)&&typeof layer.mediaType==='string'))return null;
-        return c.digest;
+        return {configId:c.digest,mediaType:v.mediaType};
     }catch{return null;}
 }
 
 function observationMatches(value:unknown,manifest:Buffer,currentHostname:string):value is DockerObservation {
-    if(!keys(value,['containerId','hostname','imageId','repoDigests','running','user','privileged','capAdd','mountDestinations','codeChanges'])||!text(value.containerId,HEX)||
+    const details=manifestDetails(manifest);
+    if(!details||!keys(value,['containerId','hostname','imageId','containerManifest','imageManifest','repoDigests','running','user','privileged','capAdd','mountDestinations','codeChanges'])||!text(value.containerId,HEX)||
         value.hostname!==value.containerId.slice(0,12)||value.hostname!==currentHostname||value.running!==true||value.user!=='nous'||!text(value.imageId,DIGEST)||
         value.privileged!==false||!(value.capAdd===null||Array.isArray(value.capAdd)&&value.capAdd.length===0)||
         !Array.isArray(value.mountDestinations)||value.mountDestinations.some(p=>typeof p!=='string'||coversGridImageCode(p))||
-        !Array.isArray(value.codeChanges)||value.codeChanges.length!==0||value.imageId!==manifestConfig(manifest)||!Array.isArray(value.repoDigests)||!value.repoDigests.length||!value.repoDigests.every(d=>text(d,REPO_DIGEST)))return false;
-    return value.repoDigests.some((d:string)=>d.endsWith(`@sha256:${sha256(manifest)}`));
+        !Array.isArray(value.codeChanges)||value.codeChanges.length!==0||!Array.isArray(value.repoDigests)||!value.repoDigests.length||!value.repoDigests.every(d=>text(d,REPO_DIGEST)))return false;
+    const manifestId=`sha256:${sha256(manifest)}`;
+    const exactDescriptor=(descriptor:unknown)=>keys(descriptor,['digest','mediaType','size'])&&descriptor.digest===manifestId&&descriptor.mediaType===details.mediaType&&descriptor.size===manifest.length;
+    // P-GRIDPROOF-03: classic stores use the config digest. Docker's containerd
+    // store uses the exact platform manifest digest and exposes both descriptors.
+    const classic=value.imageId===details.configId && (value.containerManifest===null||exactDescriptor(value.containerManifest)) && (value.imageManifest===null||exactDescriptor(value.imageManifest));
+    const containerd=value.imageId===manifestId && exactDescriptor(value.containerManifest) && exactDescriptor(value.imageManifest);
+    return (classic||containerd) && value.repoDigests.some((d:string)=>d.endsWith(`@${manifestId}`));
 }
 
 type Inspector=(envelope:Buffer,signature:Buffer)=>Stage0ReleaseAttestation|null;
