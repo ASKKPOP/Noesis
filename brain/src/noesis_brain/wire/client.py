@@ -467,6 +467,8 @@ class GridWireClient:
             if not current_policy():
                 return None
             headers = {"Authorization": f"Bearer {self._token_manager.get_valid_token()}"}
+            if not current_policy():
+                return None
             if method == "POST":
                 response = await client.post(f"{self._base_url}{path}",json=body,headers=headers)
             else:
@@ -587,6 +589,8 @@ class GridWireClient:
                 if method == "POST" and not journal.allowed(rule,"join_enabled"):
                     return None
                 if method == "GET" and not receipt_read and not (journal.allowed(rule,"read_enabled") or journal.allowed(rule,"join_enabled")):
+                    return None
+                if not active():
                     return None
                 if method == "POST":
                     response = await client.post(f"{self._base_url}{path}", json=body, headers=headers)

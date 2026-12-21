@@ -908,7 +908,7 @@ async def configured_cycle(
             method,
             path,
             body,
-            current_policy=lambda: policy() and (body is None or journal.authorized_wire(body)),
+            current_policy=lambda: policy() and (body is None or journal.authorized_wire(body)) and policy(),
         )
 
     try:

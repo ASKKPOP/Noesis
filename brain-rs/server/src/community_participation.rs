@@ -1030,6 +1030,7 @@ impl GridCaller for DedicatedTransport {
                     && local_guard
                         .as_ref()
                         .is_some_and(|check| !check(mutation, read_only))
+                || !policy()
             {
                 return Err("community activation or local rule changed".into());
             }

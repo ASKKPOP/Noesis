@@ -981,6 +981,7 @@ impl GridCaller for AuthenticatedCaller {
                 || mutation
                     .as_ref()
                     .is_some_and(|v| guard.as_ref().is_some_and(|check| !check(v)))
+                || !policy()
             {
                 return Err("sharing activation or local authority changed".into());
             }
