@@ -51,12 +51,38 @@ done
 python_root=/opt/noesis-stage0
 python_backup="/opt/.noesis-stage0-backup-$TAG"
 python_changed=false
+pair_committed=false
+# P-PAIRDEPLOY-01: retain the previous runtime until the paired Grid proof and
+# current marker commit. Any pre-commit exit must restore the Python side too.
 restore_python() {
   if [[ "$python_changed" == true ]]; then
-    if [[ -e "$python_root" ]]; then sudo mv "$python_root" "$python_root.failed-$TAG"; fi
-    if [[ -e "$python_backup" ]]; then sudo mv "$python_backup" "$python_root"; fi
+    if [[ -e "$python_root" ]]; then
+      local failed
+      failed=$(sudo mktemp -d "$(dirname "$python_root")/.noesis-stage0-failed-$TAG.XXXXXXXX") || return 1
+      sudo mv "$python_root" "$failed/runtime" || return 1
+    fi
+    if [[ -e "$python_backup" ]]; then sudo mv "$python_backup" "$python_root" || return 1; fi
+    python_changed=false
   fi
 }
+restore_python_on_exit() {
+  local status=$?
+  trap - EXIT
+  if [[ "$pair_committed" != true ]] && ! restore_python; then
+    echo 'Paired Python rollback failed; deployment remains held.' >&2
+    exit 1
+  fi
+  exit "$status"
+}
+trap restore_python_on_exit EXIT
+# An interrupted prior attempt may have left its backup before committing the tag.
+if [[ -e "$python_backup" ]] && { [[ ! -f "$HOME/noesis-paired-releases/current-tag" ]] || [[ $(cat "$HOME/noesis-paired-releases/current-tag") != "$TAG" ]]; }; then
+  if pgrep -f '^/opt/noesis-stage0/brain/.venv/bin/python' >/dev/null; then
+    echo 'Paired Python runtime is in use; stop its managed process before recovery.' >&2; exit 1
+  fi
+  python_changed=true
+  restore_python
+fi
 if [[ ! -e "$python_root" ]] || ! cmp -s "$release_dir/stage0-release.json" "$python_root/provenance/stage0-release.json"; then
   if [[ -e "$python_root" ]]; then
     test -f "$python_root/provenance/stage0-release.json"
@@ -67,7 +93,7 @@ if [[ ! -e "$python_root" ]] || ! cmp -s "$release_dir/stage0-release.json" "$py
     sudo mv "$python_root" "$python_backup"
   fi
   python_changed=true
-  if ! sudo tar --no-same-owner -xzf "$release_dir/python-runtime.tar.gz" -C /opt; then restore_python; exit 1; fi
+  if ! sudo tar --no-same-owner -xzf "$release_dir/python-runtime.tar.gz" -C /opt; then exit 1; fi
   sudo install -d -m 0755 "$python_root/provenance"
   for name in stage0-release.json stage0-release.sig stage0-runtime-provenance.json stage0-runtime-provenance.sig noesis-brain.tar.gz noesis-brain.tar.gz.sig; do
     sudo install -m 0444 "$release_dir/$name" "$python_root/provenance/$name"
@@ -75,7 +101,7 @@ if [[ ! -e "$python_root" ]] || ! cmp -s "$release_dir/stage0-release.json" "$py
 fi
 if ! cmp "$release_dir/stage0-release.json" "$python_root/provenance/stage0-release.json" ||
   ! "$python_root/brain/.venv/bin/python" -I -B -c 'from noesis_brain.runtime_provenance import measured_current_release; assert measured_current_release() is not None; print("Verified exact paired Python installation on production host")'; then
-  restore_python; exit 1
+  exit 1
 fi
 # An explicit first installation marker is durable independently of the SQLite file.
 state_dir=/var/lib/noesis-stage0
@@ -88,7 +114,6 @@ if [[ ! -e "$marker" && ! -e "$state_file" ]]; then
   "$python_root/brain/.venv/bin/python" -I -B -c 'from pathlib import Path; from noesis_brain.stage0_release import initialize_stage0_release_state; assert initialize_stage0_release_state(Path("/var/lib/noesis-stage0/release.sqlite"))'
 fi
 test -f "$marker" && test -f "$state_file" && [[ $(stat -c %a "$state_file") == 600 ]]
-if [[ -e "$python_backup" ]]; then sudo mv "$python_backup" "$release_dir/python-previous"; fi
 DIGEST=$(cat "$release_dir/grid-digest")
 REGISTRY=noesis-stage0-release-registry
 if ! docker inspect "$REGISTRY" >/dev/null 2>&1; then
@@ -158,6 +183,11 @@ install_grid_proof "$container" "$release_dir" "$image"
 "${compose[@]}" up -d --no-deps --no-build --force-recreate nginx
 printf '%s\n' "$TAG" > "$HOME/noesis-paired-releases/current-tag.new"
 mv "$HOME/noesis-paired-releases/current-tag.new" "$HOME/noesis-paired-releases/current-tag"
+pair_committed=true
 trap - ERR
+if [[ -e "$python_backup" ]]; then
+  sudo mv "$python_backup" "$release_dir/python-previous" || echo 'Previous Python runtime retained at its backup path.' >&2
+fi
+trap - EXIT
 REMOTE
 curl -fsS https://api.noesiis.com/health

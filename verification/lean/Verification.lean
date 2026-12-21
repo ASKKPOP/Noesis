@@ -377,6 +377,7 @@ import Verification.PublicationSend
 import Verification.Stage0Consumer
 import Verification.Stage0Activation
 import Verification.Stage0Promotion
+import Verification.Stage0PairDeploy
 import Verification.MacStage0Installation
 import Verification.WeightedDispatch
 import Verification.MacCivicDeclaration

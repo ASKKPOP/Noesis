@@ -318,6 +318,46 @@ class PreparationTests(unittest.TestCase):
             with self.assertRaises(pair.Hold):
                 pair.validate_ci_jobs(changed, selected, CTX)
 
+    # P-PAIRDEPLOY-01: the actual exit handler restores the prior Python runtime
+    # at every pre-commit failure, retaining both copies only after commit.
+    def test_generated_paired_python_rollback(self):
+        seed = int(os.getenv("PBT_SEED", "1729"))
+        cases = int(os.getenv("PBT_DEPLOY_CASES", "1000"))
+        print(f"P-PAIRDEPLOY-01 seed={seed} cases={cases}")
+        rng = random.Random(seed)
+        source = (ROOT / "scripts/deploy-stage0-pair.sh").read_text()
+        start = source.index("python_changed=false\n")
+        end = source.index("trap restore_python_on_exit EXIT", start) + len("trap restore_python_on_exit EXIT")
+        self.assertGreater(source.index('sudo mv "$python_backup" "$release_dir/python-previous"'), source.index("pair_committed=true"))
+        harness = (
+            'set -Eeuo pipefail\nsudo() { "$@"; }\nTAG=fixture\n'
+            'python_root="$1/runtime"\npython_backup="$1/backup"\n'
+            + source[start:end]
+            + '\npython_changed="$2"\npair_committed="$3"\nexit "$4"\n'
+        )
+        for _ in range(cases):
+            prior = bool(rng.getrandbits(1))
+            changed = bool(rng.getrandbits(1))
+            installed = changed and bool(rng.getrandbits(1))
+            committed = (installed or not changed) and bool(rng.getrandbits(1))
+            status = 0 if committed else rng.randint(1, 7)
+            with tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                runtime, backup = root / "runtime", root / "backup"
+                if prior:
+                    original = backup if changed else runtime
+                    original.mkdir()
+                    (original / "identity").write_text("prior")
+                if installed:
+                    runtime.mkdir()
+                    (runtime / "identity").write_text("candidate")
+                result = subprocess.run(["bash", "-c", harness, "-", directory, str(changed).lower(), str(committed).lower(), str(status)], capture_output=True, text=True)
+                self.assertEqual(result.returncode, status, result.stderr)
+                expected = "candidate" if committed and installed else "prior" if prior else None
+                self.assertEqual((runtime / "identity").read_text() if runtime.exists() else None, expected)
+                self.assertEqual(backup.exists(), changed and prior and committed)
+                self.assertEqual(len(list(root.glob(".noesis-stage0-failed-*/runtime/identity"))), int(installed and not committed))
+
     # P-PAIRPROMO-01: original producer and exact same-run gathered provenance.
     def test_generated_promotion_content(self):
         seed=int(os.getenv("PBT_SEED","1729"));cases=int(os.getenv("PBT_CASES","10000"))
