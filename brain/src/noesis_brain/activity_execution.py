@@ -13,8 +13,10 @@ from noesis_brain.tools.stage0_dispatch import Request
 
 
 def verified(handler) -> bool:
-    return (getattr(handler,"_stage0_verified_tick",-1)==handler._last_tick_seen and handler._last_tick_seen>=0
-            and handler._configured_civic and not handler._civic_paused and handler._civic_mode=="automatic")
+    active=getattr(handler,"_stage0_active_receipt",None)
+    return (active is not None and getattr(handler,"_stage0_verified_tick",-1)==handler._last_tick_seen and handler._last_tick_seen>=0
+            and handler._configured_civic and not handler._civic_paused and handler._civic_mode=="automatic"
+            and active.with_current(lambda: True) is True)
 
 
 def start(handler, tick: int) -> None:
@@ -45,11 +47,13 @@ async def _run(handler,wire,revision:int,tick:int,chosen:str | None,state:Path,d
     active=await activate_current_stage0(state,wire,handler.grid_name)
     if active is None:
         handler._stage0_verified_tick=-1
+        handler._stage0_active_receipt=None
         start_delivery(handler,tick,lambda:False)
         return
     start_delivery(handler,tick,lambda:active.with_current(lambda:handler._grid_wire_client is wire and handler._last_tick_seen==tick) is True)
     if not handler._civic_current(wire,revision) or handler._last_tick_seen != tick:
         return
+    handler._stage0_active_receipt=active
     handler._stage0_verified_tick=tick
     if chosen is not None and not handler._mind_step_inflight and not handler._chat_lock.locked() and journal.selected(tick)==chosen:
         await _execute_choice(handler,wire,revision,tick,chosen,journal,active)
@@ -60,8 +64,7 @@ async def _run(handler,wire,revision:int,tick:int,chosen:str | None,state:Path,d
     if handler._goal_profile is not None:
         await sharing_cycle(handler._goal_profile,wire,handler.grid_name,tick,current)
         await community_cycle(handler._goal_profile,wire,handler.grid_name,tick,current)
-    from noesis_brain.publication_drafts import start_configured_publication
-    start_configured_publication(handler,wire,revision,current)
+    handler.start_configured_publication(wire,revision,current)
 
 
 async def _execute_choice(handler,wire,revision:int,tick:int,chosen:str,journal,active) -> None:

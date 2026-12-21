@@ -315,6 +315,8 @@ jobs:
         run: |
           set -euo pipefail
           export PYTHONDONTWRITEBYTECODE=1
+          export PATH="$(brew --prefix openssl@3)/bin:$PATH"
+          openssl version | grep '^OpenSSL 3'
           python3 scripts/verify-stage0-signed-bundle.py artifact signed "$RUNNER_TEMP/paired-signed" "$SIGN_ARTIFACT_ID" "$SIGN_ARTIFACT_DIGEST"
           python3 scripts/verify-stage0-signed-bundle.py artifact rust "$RUNNER_TEMP/paired-mac" "$RUST_ARTIFACT_ID" "$RUST_ARTIFACT_DIGEST"
           mkdir "$RUNNER_TEMP/paired-final" "$RUNNER_TEMP/paired-app"
@@ -379,7 +381,31 @@ jobs:
           base=$(python3 -c "import tomllib; print(tomllib.load(open('brain/pyproject.toml','rb'))['project']['version'])")
           version="$(echo "$base" | cut -d. -f1).$(( $(echo "$base" | cut -d. -f2) + 1 )).$GITHUB_RUN_NUMBER"
           signed="$RUNNER_TEMP/paired-signed"
-          gh release create "stage0-pair-v$version" --target "$GITHUB_SHA" --title "Paired activity weighting $version" --latest=false             "$signed"/stage0-release.{json,sig} "$signed"/stage0-runtime-provenance.{json,sig} "$signed/python-runtime.tar.gz" "$signed/python-runtime.tar.gz.sig"             "$RUNNER_TEMP/paired-grid/grid.oci.tar" "$RUNNER_TEMP/paired-grid/grid.manifest.json"             --notes "Exact protected paired release from $GITHUB_SHA, revision $GITHUB_RUN_NUMBER."
-          gh release create "brain-v$version" --target "$GITHUB_SHA" --title "Brain $version (paired)" --latest=false             "$RUNNER_TEMP/paired-python/noesis-brain.tar.gz" "$signed/noesis-brain.tar.gz.sig" "$signed"/stage0-runtime-provenance.{json,sig} "$signed"/stage0-release.{json,sig}             --notes "Exact signed paired Python source release from $GITHUB_SHA."
-          sha=$(sha256sum "$RUNNER_TEMP/paired-mac/Nous-macOS.zip" | cut -d' ' -f1)
-          gh release create "nous-app-v$version" --target "$GITHUB_SHA" --title "Nous for Mac $version (paired)" --latest=false             "$RUNNER_TEMP/paired-mac/Nous-macOS.zip" --notes "Paired Nous for Mac from $GITHUB_SHA. SHA-256: $sha"
+          export PYTHONDONTWRITEBYTECODE=1
+          test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" = "$GITHUB_SHA"
+          pair="stage0-pair-v$version"
+          brain="brain-v$version"
+          mac="nous-app-v$version"
+          for tag in "$pair" "$brain" "$mac"; do
+            if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" >/dev/null 2>&1; then
+              echo 'Paired release tag already exists' >&2; exit 1
+            fi
+            if gh release view "$tag" >/dev/null 2>&1; then
+              echo 'Paired release already exists' >&2; exit 1
+            fi
+          done
+          brain_assets=("$RUNNER_TEMP/paired-python/noesis-brain.tar.gz" "$signed/noesis-brain.tar.gz.sig" "$signed"/stage0-runtime-provenance.{json,sig} "$signed"/stage0-release.{json,sig})
+          mac_assets=("$RUNNER_TEMP/paired-mac/Nous-macOS.zip")
+          pair_assets=("${brain_assets[@]}" "${mac_assets[@]}" "$signed/python-runtime.tar.gz" "$signed/python-runtime.tar.gz.sig" "$RUNNER_TEMP/paired-grid/grid.oci.tar" "$RUNNER_TEMP/paired-grid/grid.manifest.json")
+          sha=$(sha256sum "${mac_assets[0]}" | cut -d' ' -f1)
+          gh release create "$pair" --draft --target "$GITHUB_SHA" --title "Paired activity weighting $version" --latest=false "${pair_assets[@]}" --notes "Exact protected paired release from $GITHUB_SHA, revision $GITHUB_RUN_NUMBER."
+          gh release create "$brain" --draft --target "$GITHUB_SHA" --title "Brain $version (paired)" --latest=false "${brain_assets[@]}" --notes "Exact signed paired Python source release from $GITHUB_SHA."
+          gh release create "$mac" --draft --target "$GITHUB_SHA" --title "Nous for Mac $version (paired)" --latest=false "${mac_assets[@]}" --notes "Paired Nous for Mac from $GITHUB_SHA. SHA-256: $sha"
+          python3 scripts/verify-stage0-release-draft.py "$pair" "${pair_assets[@]}"
+          python3 scripts/verify-stage0-release-draft.py "$brain" "${brain_assets[@]}"
+          python3 scripts/verify-stage0-release-draft.py "$mac" "${mac_assets[@]}"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" = "$GITHUB_SHA"
+          for tag in "$pair" "$brain" "$mac"; do
+            gh release edit "$tag" --draft=false --latest=false
+            test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq .object.sha)" = "$GITHUB_SHA"
+          done

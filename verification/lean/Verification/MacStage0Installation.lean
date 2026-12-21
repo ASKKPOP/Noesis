@@ -3,7 +3,7 @@ namespace MacStage0Installation
 def first (markerExists markerMissing fileExists confirmedAbsent : Bool) : Bool :=
   !markerExists && markerMissing && !fileExists && confirmedAbsent
 
-theorem noReset (missing exists absent : Bool) : first true missing exists absent = false := by simp [first]
+theorem noReset (missing fileExists absent : Bool) : first true missing fileExists absent = false := by simp [first]
 theorem confirmedAbsence (a b c d : Bool) (h : first a b c d = true) : a=false ∧ b=true ∧ c=false ∧ d=true := by
   simp [first,Bool.and_assoc] at h
   exact h

@@ -64,10 +64,10 @@ const rows: readonly DirectPolicyEntry[] = [
     publicRow('POST /portal/api/v1/cross-grid/identity/confirm', 'inactive', 'Cross-Grid identity confirmation remains dormant.'),
     publicRow('PUT /api/v1/admin/config', 'non-brain', 'Grid Manager operation with separate admin gates.'),
     publicRow('POST /api/v1/admin/restart/:service', 'non-brain', 'Grid Manager restart requires its admin gates.'),
-    civicRow('POST /api/v1/brain/h4-delivery/claim', 'inactive', 'Trusted-only registered Brain receiver of one existing H4 grant; candidate gate held.', [
+    civicRow('POST /api/v1/brain/h4-delivery/claim', 'restricted-service', 'Trusted-only registered Brain receiver of one existing H4 grant under the current paired release.', [
         [RUST + 'h4_delivery.rs', 'const ROUTE: &str = "/api/v1/brain/h4-delivery";'], [RUST + 'h4_delivery.rs', 'format!("{ROUTE}/claim")'],
         [PYTHON + 'telos/h4_delivery.py', '_ROUTE = "/api/v1/brain/h4-delivery"'], [PYTHON + 'telos/h4_delivery.py', '_ROUTE + "/claim"']]),
-    civicRow('POST /api/v1/brain/h4-delivery/:requestId/receipt', 'inactive', 'Trusted-only exact prior H4 receipt reconciliation; no new model or transport grant.', [
+    civicRow('POST /api/v1/brain/h4-delivery/:requestId/receipt', 'restricted-service', 'Trusted-only exact prior H4 receipt reconciliation; no new model or transport grant.', [
         [RUST + 'h4_delivery.rs', 'format!("{ROUTE}/{request}/receipt")'], [PYTHON + 'telos/h4_delivery.py', 'f"{_ROUTE}/{request_id}/receipt"']]),
     civicRow('POST /api/v1/brain/events/batch', 'restricted-service', 'Replay trusted queued actions; each action type must pass the wire policy.', baseWire('/api/v1/brain/events/batch"')),
     civicRow('POST /api/v1/civic/operations', 'restricted-service', 'Scheduled founder Brain check with bound authority.', [[RUST + 'grid/genesis_duty.rs', 'const PATH: &str = "/api/v1/civic/operations"']]),

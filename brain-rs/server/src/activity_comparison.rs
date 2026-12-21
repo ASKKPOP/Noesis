@@ -355,7 +355,8 @@ pub(crate) fn observe_with_physics(
         state.waiting = waiting;
         let assessed:Vec<_>=compared.assessments.into_iter().map(|a|{
             let (c,score,b)=match a.result {Ok(c)=>(Some(components(c)),Some(c.score()),None),Err(reason)=>(None,None,Some(blocked(reason)))};
-            json!({"id":a.id,"goal_id":a.goal_id,"method":if a.id.starts_with("physics:"){"physics_check"}else{movement_methods.get(&a.id).map(String::as_str).unwrap_or(REVIEW)},"eligible_wait":a.eligible_wait,"components":c,"score":score,"blocked":b})}).collect();
+            let revision=profile.goals.iter().find(|goal|goal.id==a.goal_id).map(|goal|goal.revision);
+            json!({"id":a.id,"goal_id":a.goal_id,"goal_revision":revision,"method":if a.id.starts_with("physics:"){"physics_check"}else{movement_methods.get(&a.id).map(String::as_str).unwrap_or(REVIEW)},"eligible_wait":a.eligible_wait,"components":c,"score":score,"blocked":b})}).collect();
         state.latest = Some(
             json!({"chosen":compared.chosen,"strongest_alternative":compared.strongest_alternative,"reserved_turn":compared.reserved_turn,"assessments":assessed}),
         );
@@ -404,6 +405,7 @@ pub(crate) fn execute_local_review(conn: &Connection,did: &str,tick:i64,chosen:&
     if compare(turn,std::slice::from_ref(candidate)).chosen.as_deref()!=Some(chosen) {return Ok(false);}
     let goal=profile.goals.iter().find(|g|g.id==candidate.goal_id).ok_or("goal unavailable")?;
     let mut state=load(&tx,did)?;
+    if !state.latest.as_ref().and_then(|latest|latest["assessments"].as_array()).is_some_and(|rows|rows.iter().any(|row|row["id"]==chosen&&row["goal_revision"].as_u64()==Some(goal.revision))){return Ok(false);}
     let receipt=VerifiedReceipt{id:format!("{chosen}:revision:{}",goal.revision),goal_id:goal.id.clone(),goal_revision:goal.revision,plan_id:chosen.into(),method:REVIEW.into(),tick,outcome:Receipt::VerifiedSuccess};
     let before=state.slots;
     accept_receipts(&tx,did,&mut state,&[receipt])?;

@@ -10,6 +10,7 @@ impl Brain {
     pub(crate) fn stage0_verified(&self) -> bool {
         let verified=self.stage0_verified_tick.load(Ordering::SeqCst);
         verified>=0 && self.lock_mind().last_tick_seen==Some(verified) && self.autonomy.started().is_some()
+            && self.stage0_active_receipt.lock().ok().and_then(|mark|mark.clone()).is_some_and(|mark|mark.with_current(||true)==Some(true))
     }
 
     pub(crate) fn start_weighted_activity(self: &Arc<Self>, tick: i64) -> Option<tokio::task::JoinHandle<()>> {
@@ -28,6 +29,7 @@ impl Brain {
                     if let Some(delivery)=brain.start_h4_delivery(tick,move |b| h4_active.with_current(||b.grid.get().is_some_and(|l|Arc::ptr_eq(l,&h4_link))&&b.lock_mind().last_tick_seen==Some(tick))==Some(true)){let _=delivery.await;}
                 }
                 if let Some(revision)=revision.filter(|revision|brain.autonomy.current(*revision) && brain.grid.get().is_some_and(|l|Arc::ptr_eq(l,&link)) && brain.lock_mind().last_tick_seen==Some(tick)) {
+                    if let Ok(mut mark)=brain.stage0_active_receipt.lock(){*mark=Some(activation.clone());}
                     brain.stage0_verified_tick.store(tick,Ordering::SeqCst);
                     brain.execute_weighted_choice(&link,revision,tick,&activation).await;
                     let current:Arc<dyn Fn()->bool+Send+Sync>={
@@ -44,6 +46,7 @@ impl Brain {
                 }
             } else {
                 brain.stage0_verified_tick.store(-1,Ordering::SeqCst);
+                if let Ok(mut mark)=brain.stage0_active_receipt.lock(){*mark=None;}
                 if let Some(delivery)=brain.start_h4_delivery(tick,|_|false){let _=delivery.await;}
             }
         }))

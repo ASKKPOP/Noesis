@@ -297,6 +297,7 @@ class ComparisonJournal:
                         {
                             "id": a.id,
                             "goal_id": a.goal_id,
+                            "goal_revision": next((goal.revision for goal in goals.all_goals() if goal.id == a.goal_id),None),
                             "method": "physics_check" if a.id.startswith("physics:") else movement_methods.get(a.id,METHOD_REVIEW),
                             "eligible_wait": a.eligible_wait,
                             **row,
@@ -360,6 +361,8 @@ class ComparisonJournal:
                 return False
             goal=next(g for g in goals.all_goals() if g.id==candidate.goal_id)
             state=self._load()
+            if not any(a["id"]==chosen and a.get("goal_revision")==goal.revision for a in state["latest"]["assessments"]):
+                return False
             before=state["slots"]
             self._accept_receipts(state,(VerifiedReceipt(f"{chosen}:revision:{goal.revision}",goal.id,goal.revision,chosen,METHOD_REVIEW,tick,Receipt.VERIFIED_SUCCESS),))
             self._persist(state)

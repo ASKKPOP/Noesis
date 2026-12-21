@@ -2900,7 +2900,7 @@ export const MIGRATIONS: Migration[] = [
         down: 'ALTER TABLE h4_delivery DROP COLUMN audit_correlation_sha256; ALTER TABLE audit_trail DROP INDEX uq_h4_audit_correlation, DROP COLUMN h4_correlation_sha256',
     },
     {
-        version: 143,
+        version: 142,
         name: 'type_b_explicit_approval_receipts',
         up: `ALTER TABLE type_b_registry ADD COLUMN filed_lifetime_tick BIGINT UNSIGNED NULL,
             ADD COLUMN eligible_lifetime_tick BIGINT UNSIGNED NULL, ADD COLUMN approved_registration_id CHAR(36) NULL,

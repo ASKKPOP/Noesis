@@ -318,6 +318,27 @@ class PreparationTests(unittest.TestCase):
             with self.assertRaises(pair.Hold):
                 pair.validate_ci_jobs(changed, selected, CTX)
 
+    # P-PAIRPROMO-01: original producer and exact same-run gathered provenance.
+    def test_generated_promotion_content(self):
+        seed=int(os.getenv("PBT_SEED","1729"));cases=int(os.getenv("PBT_CASES","10000"))
+        print(f"P-PAIRPROMO-01 seed={seed} cases={cases}")
+        rng=random.Random(seed)
+        for _ in range(cases):
+            unsigned=rng.randbytes(rng.randint(1,128));revision=rng.randint(1,2**32)
+            provenance=rng.randbytes(40);expected=provenance
+            body={"unsignedSha256":hashlib.sha256(unsigned).hexdigest(),"releaseRevision":revision,"signingReady":False}
+            mode=rng.randrange(7)
+            if mode==1: unsigned+=b"x"
+            elif mode==2: revision+=1
+            elif mode==3: provenance+=b"x"
+            elif mode==4: body["signingReady"]=True
+            elif mode==5: body["unexpected"]=True
+            elif mode==6: unsigned=b""
+            summary=pair.canonical(body)
+            if mode==0: pair.validate_promotion_content(unsigned,summary,provenance,expected,revision)
+            else:
+                with self.assertRaises(pair.Hold): pair.validate_promotion_content(unsigned,summary,provenance,expected,revision)
+
     # P-PAIRPREP-01 and P-PAIRPREP-02: generated exact protected workflow, same-run artifact and CI binding.
     def test_generated_scope_and_evidence(self):
         seed = int(os.getenv("PBT_SEED", "1729"))

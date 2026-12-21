@@ -575,6 +575,14 @@ def fetch(
     return {"id": artifact_id, "archiveSha256": sha256, "provenance": result}
 
 
+def validate_promotion_content(unsigned:bytes,summary:bytes,provenance:bytes,expected_provenance:bytes,revision:int)->None:
+    # P-PAIRPROMO-01: promotion can consume only the exact independently gathered
+    # preparation and its original unsigned producer bytes.
+    require(provenance==expected_provenance,"preparation_build_identity_changed")
+    require(0<len(unsigned)<=2*1024*1024 and positive(revision),"preparation_unsigned_invalid")
+    require(summary==canonical({"unsignedSha256":hashlib.sha256(unsigned).hexdigest(),"releaseRevision":revision,"signingReady":False}),"preparation_unsigned_identity_changed")
+
+
 def fetch_preparation(directory: Path, context: dict[str, Any], artifact_id: int, digest: str) -> None:
     """Re-download exact same-run producer output independently before signing."""
     endpoint = f"repos/{context['repository']}/actions/artifacts/{artifact_id}"
@@ -592,10 +600,10 @@ def fetch_preparation(directory: Path, context: dict[str, Any], artifact_id: int
             for row in rows:
                 require(not row.is_dir() and stat.S_IFMT(row.external_attr>>16) in (0,stat.S_IFREG)
                         and 0<row.file_size<=2*1024*1024,"invalid_preparation_member")
-            require(archive.read("prepared-provenance.json")== (directory/"prepared-provenance.json").read_bytes(),"preparation_build_identity_changed")
             unsigned=archive.read("stage0-release.unsigned")
             summary=archive.read("preparation-only.json")
-            require(summary==canonical({"unsignedSha256":hashlib.sha256(unsigned).hexdigest(),"releaseRevision":context["releaseRevision"],"signingReady":False}),"preparation_unsigned_identity_changed")
+            validate_promotion_content(unsigned,summary,archive.read("prepared-provenance.json"),
+                (directory/"prepared-provenance.json").read_bytes(),context["releaseRevision"])
             with (directory/"stage0-release.unsigned").open("xb") as out:
                 out.write(unsigned)
     require(gh_json(endpoint)==meta,"preparation_artifact_metadata_changed")

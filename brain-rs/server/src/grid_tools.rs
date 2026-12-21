@@ -103,10 +103,9 @@ pub fn relay_request(tool: &Object, input: &Value, tick: i64) -> Result<Request,
         }
         i = j;
     }
-    if rest.iter().any(|(key,_)|matches!(key.as_str(),"comparison_cas"|"comparison_cas_version"|"movement_cas"|"movement_cas_version"|"market_cas"|"market_cas_version"|"finalization_cas"|"finalization_cas_version"|"civic_cas"|"civic_cas_version"|"preview_selection"|"expected_environment_sha256"|"expected_spec_sha256"|"expected_projection_sha256"|"expected_sale_sha256"|"expected_approval_sha256"|"receipt_operation_key"|"operation_key")) {
-        return Err("trusted civic or weighted protocol fields are not catalog inputs".into());
-    }
+    let trusted_protocol = rest.iter().any(|(key,_)|matches!(key.as_str(),"comparison_cas"|"comparison_cas_version"|"movement_cas"|"movement_cas_version"|"market_cas"|"market_cas_version"|"finalization_cas"|"finalization_cas_version"|"civic_cas"|"civic_cas_version"|"preview_selection"|"expected_environment_sha256"|"expected_spec_sha256"|"expected_projection_sha256"|"expected_sale_sha256"|"expected_approval_sha256"|"receipt_operation_key"|"operation_key"));
     if let Some(wire) = json::get(tool, "wire_action").filter(|w| noesis_brain::pytext::truthy(Some(w))) {
+        if trusted_protocol {return Err("trusted civic or weighted protocol fields are not catalog inputs".into());}
         let text_of = |v: Option<Value>| match v {
             None => String::new(),
             Some(Value::Str(s)) => s,
@@ -148,6 +147,7 @@ pub fn relay_request(tool: &Object, input: &Value, tick: i64) -> Result<Request,
     if path == "/api/v1/gov/appeal" && rest.iter().any(|(key, _)| matches!(key.as_str(), "appeal_cas" | "appeal_cas_version" | "receipt_operation_key" | "operation_key" | "expected_sanction_sha256")) {
         return Err("independent appeal projection is not a catalog tool input".into());
     }
+    if trusted_protocol {return Err("trusted civic or weighted protocol fields are not catalog inputs".into());}
     if method == "GET" {
         if path == "/api/v1/governance/proposals" && rest.iter().any(|(key, _)| key == "commit_self") {
             return Err("independent ballot view is not a catalog tool input".into());

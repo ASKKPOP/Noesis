@@ -386,6 +386,7 @@ pub struct Brain {
     pub(crate) foreground: tokio::sync::RwLock<()>,
     pub(crate) weighted_active_tick: std::sync::atomic::AtomicI64,
     pub(crate) stage0_verified_tick: std::sync::atomic::AtomicI64,
+    pub(crate) stage0_active_receipt: Mutex<Option<Arc<crate::stage0_release::ActiveStage0>>>,
     pub(crate) paired_inflight: AtomicBool,
     /// A setting change `my_settings_set` asked about; the next chat message answers it.
     pub pending_setting: Mutex<Option<(String, String)>>,
@@ -487,6 +488,7 @@ impl Brain {
             foreground: Default::default(),
             weighted_active_tick: std::sync::atomic::AtomicI64::new(-1),
             stage0_verified_tick: std::sync::atomic::AtomicI64::new(-1),
+            stage0_active_receipt: Mutex::new(None),
             paired_inflight: AtomicBool::new(false),
             pending_setting: Default::default(),
             pending_connector: Default::default(),

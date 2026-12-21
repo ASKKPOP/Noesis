@@ -399,7 +399,8 @@ class BrainHttpServer:
                 raise web.HTTPServiceUnavailable()
             value=_h._activity_comparison.snapshot()
             last=getattr(_h,"_weighted_active_tick",None)
-            active=getattr(_h,"_stage0_verified_tick",-1)==_h._last_tick_seen and _h._last_tick_seen>=0 and not _h._civic_paused
+            from noesis_brain.activity_execution import verified
+            active=verified(_h)
             value.update(last_ranked_tick=last,ranking_active=active,comparison_only=not active)
             return web.json_response(value)
 
