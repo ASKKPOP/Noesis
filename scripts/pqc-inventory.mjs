@@ -93,6 +93,8 @@ const CLASSIFY = new Map([
     ['grid/src/whisper/crypto.ts', 'own'],
     // D-PQC-09: hybrid X25519 + ML-KEM-768 (the X25519 half is ours; ML-KEM keeps it safe).
     ['grid/src/whisper/hybrid.ts', 'own'],
+    // H4 only converts the registered Brain key for the mandatory hybrid envelope.
+    ['grid/src/api/operator/h4-delivery-contract.ts', 'own'],
     ['brain/src/noesis_brain/crypto/hybrid.py', 'own'],
     ['brain/src/noesis_brain/crypto/suite.py', 'own'],
     ['brain/src/noesis_brain/wire/token_manager.py', 'own'],

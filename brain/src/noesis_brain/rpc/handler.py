@@ -7,7 +7,9 @@ import hashlib
 import json
 import logging
 import os
+import sqlite3
 from datetime import datetime
+from collections.abc import Callable
 from typing import Any
 
 from noesis_brain.aisthesis import AisthesisTracker, MEMORY_THRESHOLD as AISTHESIS_MEMORY_THRESHOLD
@@ -26,6 +28,7 @@ from noesis_brain.reminders import Reminder, ReminderCondition, ReminderStore
 from noesis_brain.scheduler import ScheduledTask, TaskQueue
 from noesis_brain.state_hash import compute_pre_deletion_state_hash
 from noesis_brain.telos.hashing import compute_active_telos_hash
+from noesis_brain.telos.h4_force import VerifiedH4Scope
 from noesis_brain.telos.manager import TelosManager
 from noesis_brain.telos.types import Goal
 from noesis_brain.thymos.tracker import ThymosTracker
@@ -262,7 +265,17 @@ class BrainHandler:
         # (PIANO bottleneck). Reflection (previously orphaned) + Reflexion
         # lessons close learn-from-acting. All cycles run as background tasks —
         # the on_tick returned-action contract is untouched.
+        legacy_profile = (ledger_db_dir is not None and
+                          (Path(ledger_db_dir) / f"ledger_{did_safe_stem(did, empty='')}.db").exists())
         self._goal_ledger = GoalLedger(db_dir=ledger_db_dir, did=did)
+        from noesis_brain.telos.profile import GoalProfile
+        self._goal_profile = (GoalProfile(self._goal_ledger._conn, did, telos, legacy_profile=legacy_profile)
+                              if ledger_db_dir is not None else None)
+        if self._goal_profile is not None:
+            self.telos = self._goal_profile.manager
+        from noesis_brain.activity_comparison import ComparisonJournal
+        self._activity_comparison = (ComparisonJournal(self._goal_ledger._conn,did) if self._goal_profile is not None else None)
+        self._publication_task: asyncio.Task[None] | None = None
         self._last_plan_tick = -10_000
         self._last_decision_tick = -10_000
         self._current_intent: str | None = None
@@ -309,6 +322,9 @@ class BrainHandler:
         from noesis_brain.configured_bond_refund import Journal as BondJournal
         self._bond_journal = BondJournal(Path(governance_db_dir) / "bond-refunds.sqlite" if governance_db_dir is not None else None)
         self._bond_task: asyncio.Task[None] | None = None
+        from noesis_brain.configured_type_b_finalize import Journal as FinalizeJournal
+        self._finalize_journal = FinalizeJournal(Path(governance_db_dir) / "type-b-finalize.sqlite" if governance_db_dir is not None else None)
+        self._finalize_task: asyncio.Task[None] | None = None
         from noesis_brain.configured_curation import Journal as CuratorJournal
         self._curation_journal = CuratorJournal(Path(governance_db_dir) / "configured-curation.json" if governance_db_dir is not None else None)
         self._curation_task: asyncio.Task[None] | None = None
@@ -321,10 +337,21 @@ class BrainHandler:
         from noesis_brain.governance.configured_deck_draft import DraftJournal
         self._deck_drafts = DraftJournal(Path(governance_db_dir) / "deck-drafts.json" if governance_db_dir is not None else None)
         self._deck_draft_task: asyncio.Task[None] | None = None
+        from noesis_brain.governance.configured_hearings import HearingJournal
+        self._hearing_journal = HearingJournal(Path(governance_db_dir) / "polis-hearings.json" if governance_db_dir is not None else None)
+        self._hearing_task: asyncio.Task[None] | None = None
+        from noesis_brain.configured_civic_evidence import Journal as EvidenceJournal
+        self._civic_evidence = EvidenceJournal(Path(governance_db_dir) / "civic-evidence.json" if governance_db_dir is not None else None)
+        self._civic_evidence_task: asyncio.Task[None] | None = None
+        self._complaint_authorizing = False
         from noesis_brain.configured_appeal import Journal as AppealJournal
         self._appeal = AppealJournal(Path(governance_db_dir) / "appeal-authority.json" if governance_db_dir is not None else None)
         self._appeal_task: asyncio.Task[None] | None = None
         self._appeal_authorizing = False
+        from noesis_brain.configured_market import Journal as MarketJournal
+        self._market = MarketJournal(Path(governance_db_dir) / "market-authority.json" if governance_db_dir is not None else None)
+        self._market_task: asyncio.Task[None] | None = None
+        self._market_authorizing = False
         self._civic_payment_task: asyncio.Task[None] | None = None
         self._civic_vote_task: asyncio.Task[None] | None = None
         self._civic_reveal_task: asyncio.Task[None] | None = None
@@ -1510,6 +1537,110 @@ class BrainHandler:
             self._civic_alert(row["action"], "done" if done else "dispatch_recorded")
         except Exception:
             self._civic_alert("Police duty unavailable", "blocked")
+    async def complaint_projection(
+        self, selected: dict[str, Any]
+    ) -> dict[str, Any] | None:
+        from noesis_brain.configured_civic_evidence import source_view, selection
+
+        wire = self._grid_wire_client
+        revision = self._civic_revision
+        if (
+            wire is None
+            or not selection(selected)
+            or not self._civic_current(wire, revision)
+        ):
+            return None
+        response = await wire.configured_evidence_read(
+            "police_complaint", selected=selected
+        )
+        observed = (
+            source_view("police_complaint", response[1], wire.civic_did)
+            if response and response[0] == 200
+            else None
+        )
+        if (
+            not observed
+            or not self._civic_current(wire, revision)
+            or observed[1][0]["source"]["selection"] != selected
+        ):
+            return None
+        return {"did": self.did, "revision": revision, "observation": response[1]}
+
+    async def authorize_complaint(self, approved: dict[str, Any]) -> bool:
+        from noesis_brain.configured_civic_evidence import grant, source_view
+
+        wire = self._grid_wire_client
+        if (
+            wire is None
+            or not grant(approved)
+            or approved["did"] != self.did
+            or not self._civic_current(wire, approved["revision"])
+            or self._complaint_authorizing
+            or (
+                self._civic_evidence_task is not None
+                and not self._civic_evidence_task.done()
+            )
+        ):
+            return False
+        self._complaint_authorizing = True
+        try:
+            response = await self.complaint_projection(approved["selection"])
+            view = (
+                source_view("police_complaint", response["observation"], wire.civic_did)
+                if response
+                else None
+            )
+            if (
+                not view
+                or view[1][0]["source_sha256"] != approved["expected_source_sha256"]
+                or not self._civic_current(wire, approved["revision"])
+            ):
+                return False
+            rows = self._civic_evidence.load()
+            key = approved["operation_key"]
+            prior = next(
+                (
+                    r
+                    for r in rows
+                    if r["action"] == "police_complaint" and r["state"] != "done"
+                ),
+                None,
+            )
+            if prior:
+                old = prior["grant"]
+                if (
+                    prior["state"] == "held"
+                    or old is None
+                    or {**old, "revision": approved["revision"]} != approved
+                ):
+                    return False
+                prior["grant"] = approved
+                self._civic_evidence.save(rows)
+                return True
+            if any(r["key"] == key for r in rows):
+                return False
+            rows.append(
+                dict(
+                    did=self.did,
+                    civic=wire.civic_did,
+                    grid=wire._base_url,
+                    action="police_complaint",
+                    target=key,
+                    key=key,
+                    hash=approved["expected_source_sha256"],
+                    floor=view[0],
+                    choice=None,
+                    state="ready",
+                    grant=approved,
+                )
+            )
+            self._civic_evidence.save(rows)
+            return True
+        except (ValueError, OSError):
+            return False
+        finally:
+            self._complaint_authorizing = False
+
     async def appeal_projection(self, target: str | None = None) -> dict[str, Any] | None:
         from noesis_brain.configured_appeal import scope
 
@@ -1630,6 +1761,127 @@ class BrainHandler:
                 self._civic_alert("appeal_sanction", "dispatch_recorded")
         except Exception:
             self._civic_alert("appeal_sanction", "blocked")
+
+    async def market_projection(self, target: str | None = None) -> dict[str, Any] | None:
+        from noesis_brain.configured_market import scope
+
+        wire = self._grid_wire_client
+        revision = self._civic_revision
+        if wire is None or not self._civic_current(wire, revision):
+            return None
+        result = await wire.configured_market_read("scope", target)
+        if not result or result[0] != 200 or not self._civic_current(wire, revision):
+            return None
+        view = scope(result[1], wire.civic_did)
+        if view is None or (
+            target is not None
+            and (len(view[1]) != 1 or view[1][0]["sale"]["listing_id"] != target)
+        ):
+            return None
+        try:
+            prior = self._market.load()
+            pending = (
+                {"grant": prior["grant"], "phase": prior["phase"]}
+                if prior
+                and prior["phase"] != "done"
+                and prior["civic"] == wire.civic_did
+                and prior["grid"] == wire._base_url
+                and prior["grant"]["did"] == self.did
+                else None
+            )
+        except (ValueError, OSError):
+            return None
+        return {"did": self.did, "revision": revision, "observation": result[1], "pending": pending}
+
+    async def authorize_market(self, grant: dict[str, Any]) -> bool:
+        from noesis_brain.configured_market import valid_grant, exact_scope
+
+        wire = self._grid_wire_client
+        if (
+            wire is None
+            or not valid_grant(grant)
+            or grant["did"] != self.did
+            or not self._civic_current(wire, grant["revision"])
+            or self._market_authorizing
+            or (self._market_task is not None and not self._market_task.done())
+        ):
+            return False
+        self._market_authorizing = True
+        try:
+            result = await wire.configured_market_read("scope", grant["listing_id"])
+            if (
+                not result
+                or result[0] != 200
+                or exact_scope(result[1], wire.civic_did, grant) is None
+                or not self._civic_current(wire, grant["revision"])
+            ):
+                return False
+            return self._market.authorize(grant, wire.civic_did, wire._base_url)
+        except (ValueError, OSError):
+            return False
+        finally:
+            self._market_authorizing = False
+
+    async def _configured_market(self, wire: Any, revision: int) -> None:
+        from noesis_brain.configured_market import ACTIONS, exact_scope, exact_receipt
+
+        def current() -> bool:
+            return self._civic_current(wire, revision)
+
+        try:
+            row = self._market.load()
+            if not row or row["phase"] == "done":
+                return
+            if (
+                row["civic"] != wire.civic_did
+                or row["grid"] != wire._base_url
+                or row["grant"]["did"] != self.did
+            ):
+                return
+            g = row["grant"]
+            history = await wire.configured_market_read("receipt", g["operation_key"])
+            if not current():
+                return
+            if (
+                history
+                and history[0] == 200
+                and exact_receipt(history[1], self.grid_name, wire.civic_did, g, row["floor"])
+            ):
+                self._market.done(row)
+                self._civic_alert(ACTIONS[g["declaration"]], "done")
+                return
+            if (
+                row["phase"] == "hold"
+                or g["revision"] != revision
+                or history != (404, {"error": "market_receipt_not_found"})
+            ):
+                self._civic_alert(ACTIONS[g["declaration"]], "blocked")
+                return
+            view = await wire.configured_market_read("scope", g["listing_id"])
+            floor = exact_scope(view[1], wire.civic_did, g) if view and view[0] == 200 else None
+            if floor is None or floor < row["floor"] or not current():
+                self._civic_alert(ACTIONS[g["declaration"]], "blocked")
+                return
+            row = {
+                **row,
+                "phase": "sent",
+                "floor": floor if row["phase"] == "ready" else row["floor"],
+            }
+            self._market.write(row)
+            response = await wire.configured_market_send(g, current)
+            if (
+                response
+                and response[0] == 201
+                and exact_receipt(response[1], self.grid_name, wire.civic_did, g, floor)
+            ):
+                self._market.done(row)
+                self._civic_alert(ACTIONS[g["declaration"]], "done")
+            else:
+                if response is not None:
+                    self._market.write({**row, "phase": "hold"})
+                self._civic_alert(ACTIONS[g["declaration"]], "dispatch_recorded")
+        except Exception:
+            self._civic_alert("Marketplace declaration unavailable", "blocked")
 
     async def _configured_procurement(self, wire: Any, revision: int) -> None:
         from noesis_brain.configured_procurement import (advance, exact_receipt, own_contracts,
@@ -2106,6 +2358,46 @@ class BrainHandler:
                 self._civic_alert("Sponsor bond refund uncertain; request retained", "dispatch_recorded")
         except Exception:
             self._civic_alert("Sponsor bond observation unavailable", "blocked")
+    async def _configured_type_b_finalize(self, wire: Any, revision: int) -> None:
+        from noesis_brain.configured_type_b_finalize import body, receipt, snapshot, operation_key
+        try:
+            sponsor, grid = wire.civic_did, self.grid_name
+            def current() -> bool:
+                return self._civic_current(wire, revision) and wire.civic_did == sponsor and self.grid_name == grid
+            result = await wire.configured_finalization_read()
+            view = snapshot(result[1], sponsor) if result is not None and result[0] == 200 else None
+            if view is None or not current():
+                if current():
+                    self._civic_alert("Type B approval unavailable", "blocked")
+                return
+            now, bonds = view
+            selected = self._finalize_journal.select(wire._base_url, sponsor, now, bonds)
+            if selected is None:
+                return
+            bond, floor = selected
+            found = await wire.configured_finalization_read(operation_key(bond))
+            if not current():
+                return
+            if found is not None and found[0] == 200 and receipt(found[1], grid, sponsor, bond, floor):
+                self._finalize_journal.complete(wire._base_url, sponsor, bond)
+                self._civic_alert("registry_type_b_finalize", "done")
+                return
+            if found != (404, {"error": "finalization_receipt_not_found"}):
+                self._civic_alert("registry_type_b_finalize", "blocked")
+                return
+            result = await wire.configured_finalization_read()
+            fresh = snapshot(result[1], sponsor) if result is not None and result[0] == 200 else None
+            if fresh is None or fresh[0] < now or bond not in fresh[1] or not current():
+                self._civic_alert("registry_type_b_finalize", "blocked")
+                return
+            result = await wire.configured_civic_send("registry_type_b_finalize", bond["decision"]["request_id"], body(bond), current)
+            if result is not None and result[0] == 201 and receipt(result[1], grid, sponsor, bond, floor):
+                self._finalize_journal.complete(wire._base_url, sponsor, bond)
+                self._civic_alert("registry_type_b_finalize", "done")
+            else:
+                self._civic_alert("registry_type_b_finalize", "dispatch_recorded")
+        except Exception:
+            self._civic_alert("Type B approval unavailable", "blocked")
     def authorize_curation(self, grant: dict[str, Any]) -> bool:
         from noesis_brain.configured_curation import grant_valid
         wire = self._grid_wire_client
@@ -2184,6 +2476,33 @@ class BrainHandler:
         except Exception:
             self._civic_alert("Library curation unavailable","blocked")
 
+    def start_configured_publication(
+        self, wire: Any, revision: int, current: Callable[[], bool]
+    ) -> None:
+        from noesis_brain.publication_drafts import configured_cycle
+
+        profile = self._goal_profile
+
+        def authorized() -> bool:
+            return current() and self._civic_current(wire, revision)
+
+        if (
+            profile is None
+            or not authorized()
+            or (self._publication_task is not None and not self._publication_task.done())
+        ):
+            return
+
+        async def cycle() -> None:
+            try:
+                await configured_cycle(profile, self.grid_name, wire, authorized)
+            except (ValueError, OSError, TypeError, sqlite3.Error):
+                self._civic_alert("Community publication unavailable", "blocked")
+            finally:
+                self.telos = profile.manager
+
+        self._publication_task = asyncio.create_task(cycle())
+
     def _start_configured_civic(self, tick: int) -> None:
         wire = self._grid_wire_client
         revision = self._civic_revision
@@ -2191,18 +2510,28 @@ class BrainHandler:
             return
         if tick % 10 == 0 and (self._bond_task is None or self._bond_task.done()):
             self._bond_task = asyncio.create_task(self._configured_bond_refund(wire, revision))
+        if tick % 10 == 0 and (self._finalize_task is None or self._finalize_task.done()):
+            self._finalize_task = asyncio.create_task(self._configured_type_b_finalize(wire, revision))
         if tick % 10 == 0 and (self._curation_task is None or self._curation_task.done()):
             self._curation_task = asyncio.create_task(self._configured_curation(wire, revision))
+        if tick % 50 in (12, 37) and (self._hearing_task is None or self._hearing_task.done()):
+            from noesis_brain.governance.configured_hearings import cycle as hearing_cycle
+            self._hearing_task = asyncio.create_task(hearing_cycle(self, wire, revision, "argument" if tick % 50 == 12 else "proposal"))
         if tick % 50 == 26 and (self._deck_draft_task is None or self._deck_draft_task.done()):
-            from noesis_brain.governance.configured_deck_draft import cycle
-            self._deck_draft_task = asyncio.create_task(cycle(self, wire, revision))
+            from noesis_brain.governance.configured_deck_draft import cycle as deck_cycle
+            self._deck_draft_task = asyncio.create_task(deck_cycle(self, wire, revision))
         if tick % 50 == 1 and (self._polis_task is None or self._polis_task.done()):
-            from noesis_brain.governance.configured_polis import cycle
-            self._polis_task = asyncio.create_task(cycle(self, wire, revision))
+            from noesis_brain.governance.configured_polis import cycle as polis_cycle
+            self._polis_task = asyncio.create_task(polis_cycle(self, wire, revision))
         if tick % 10 == 0 and (self._police_task is None or self._police_task.done()):
             self._police_task = asyncio.create_task(self._configured_police(wire, revision))
+        if tick % 10 == 0 and not self._complaint_authorizing and (self._civic_evidence_task is None or self._civic_evidence_task.done()):
+            from noesis_brain.configured_civic_evidence import cycle as evidence_cycle
+            self._civic_evidence_task = asyncio.create_task(evidence_cycle(self, wire, revision))
         if not self._appeal_authorizing and (self._appeal_task is None or self._appeal_task.done()):
             self._appeal_task = asyncio.create_task(self._configured_appeal(wire, revision))
+        if not self._market_authorizing and (self._market_task is None or self._market_task.done()):
+            self._market_task = asyncio.create_task(self._configured_market(wire, revision))
         if self._procurement_task is None or self._procurement_task.done():
             self._procurement_task = asyncio.create_task(self._configured_procurement(wire, revision))
         if self._configured_work_task is None or self._configured_work_task.done():
@@ -2674,7 +3003,7 @@ class BrainHandler:
         goal = self._top_goal()
         if goal is None:
             return False
-        return self._goal_ledger.pending_count(goal.description) == 0
+        return self._goal_ledger.pending_count(goal.id if self._goal_profile is not None else goal.description) == 0
 
     def _mind_can_step(self) -> bool:
         """Planner and decision steps: a model, a clock that drives them (the Grid's, or
@@ -2710,7 +3039,9 @@ class BrainHandler:
             tasks = parse_task_list(response.text)
             if not tasks:
                 return
-            n = self._goal_ledger.add_tasks(goal.description, tasks, tick)
+            if self._goal_profile is not None and not any(g.id == goal.id and g.revision == goal.revision for g in self.telos.active_goals()):
+                return
+            n = self._goal_ledger.add_tasks(goal.id if self._goal_profile is not None else goal.description, tasks, tick)
             if n and self.memory is not None and hasattr(self.memory, "record_event"):
                 self.memory.record_event(
                     content=f"Planned '{goal.description}': {n} tasks"[:300],
@@ -2753,7 +3084,7 @@ class BrainHandler:
             goal = self._top_goal()
             if goal is None:
                 return
-            task = self._goal_ledger.next_task(goal.description)
+            task = self._goal_ledger.next_task(goal.id if self._goal_profile is not None else goal.description)
             # W-A5: lessons ranked by Stanford score against the work at hand.
             lessons = self._ranked_memories(
                 task.description if task else goal.description, tick, k=3, prefix="Lesson:",
@@ -2790,6 +3121,8 @@ class BrainHandler:
                     max_tokens=256, purpose="decision", json_mode=True,
                 ),
             )
+            if self._goal_profile is not None and not any(g.id == goal.id and g.revision == goal.revision for g in self.telos.active_goals()):
+                return
             decision = parse_decision(response.text)
             if decision is None:
                 return
@@ -2874,6 +3207,13 @@ class BrainHandler:
         if result.trace and result.final_text and record is not None:  # no call, nothing was used
             record(content=f"Used my Grid ({goal}): {result.final_text}"[:1000], source_did=self.did, tick=tick)
 
+    def _goal_description(self, goal_key: str) -> str:
+        if self._goal_profile is not None:
+            for goal in self.telos.all_goals():
+                if goal.id == goal_key:
+                    return goal.description
+        return goal_key
+
     def record_task_outcome(
         self, task: LedgerTask, success: bool, note: str = "", tick: int = 0
     ) -> None:
@@ -2885,22 +3225,24 @@ class BrainHandler:
         if success:
             self._goal_ledger.mark_done(task.task_id, tick)
             total = self._goal_ledger.total_count(task.goal_key) or 1
-            for g in self.telos.active_goals():
-                if g.description == task.goal_key:
-                    g.advance(1.0 / total, tick)
-                    # W-A6 (Voyager verify-then-add): a COMPLETED goal is the
-                    # verification — queue it for sleep-time skill distillation.
-                    if not g.is_active():
-                        self._pending_distill.append(g.description)
-                    break
+            def advance(goals: TelosManager) -> str | None:
+                for g in goals.active_goals():
+                    if (g.id if self._goal_profile is not None else g.description) == task.goal_key:
+                        g.advance(1.0 / total, tick)
+                        return task.goal_key if not g.is_active() else None
+                return None
+            completed = self.change_telos(advance)
+            if completed:
+                self._pending_distill.append(completed)
+            goal_description = self._goal_description(task.goal_key)
             if self.memory is not None and hasattr(self.memory, "record_event"):
                 self.memory.record_event(
-                    content=f"Completed task '{task.description}' toward '{task.goal_key}'"[:400],
+                    content=f"Completed task '{task.description}' toward '{goal_description}'"[:400],
                     source_did=self.did, tick=tick,
                 )
             if self._hooks is not None:
                 self._hooks.fire("TaskCompleted", task.description, tick,
-                                 {"task": task.description, "goal": task.goal_key})
+                                 {"task": task.description, "goal": goal_description})
         else:
             attempt = self._goal_ledger.mark_attempt(task.task_id, tick)
             if attempt is None or attempt.status != "failed":
@@ -2944,7 +3286,8 @@ class BrainHandler:
             done = self._goal_ledger.done_tasks(goal_key)
             if not done:
                 return
-            prompt = build_skill_distill_prompt(goal_key, [t.description for t in done])
+            goal_description = self._goal_description(goal_key)
+            prompt = build_skill_distill_prompt(goal_description, [t.description for t in done])
             response = await self.llm.generate(
                 prompt,
                 GenerateOptions(temperature=0.7, max_tokens=400, purpose="skill_distill", json_mode=True),
@@ -2968,7 +3311,7 @@ class BrainHandler:
                 return  # name collision / validation — skip quietly
             if self.memory is not None and hasattr(self.memory, "record_event"):
                 self.memory.record_event(
-                    content=f"Distilled skill '{skill.name}' from completed goal '{goal_key}'"[:300],
+                    content=f"Distilled skill '{skill.name}' from completed goal '{goal_description}'"[:300],
                     source_did=self.did, tick=tick,
                 )
         except Exception as exc:  # never let distillation take down sleep
@@ -3542,6 +3885,294 @@ class BrainHandler:
                       params.get("tick"), len(actions))
         return actions
 
+    async def movement_comparison_review(self, action: str, target: str) -> dict[str, Any] | None:
+        from noesis_brain.activity_movement_candidates import scope, target_valid
+
+        wire = self._grid_wire_client
+        revision = self._civic_revision
+        if (
+            self._activity_comparison is None
+            or wire is None
+            or not target_valid(action, target)
+            or not self._civic_current(wire, revision)
+        ):
+            return None
+        result = await wire.movement_comparison_read(action, target)
+        view = (
+            scope(result[1], self.grid_name, wire.civic_did)
+            if result and result[0] == 200
+            else None
+        )
+        if (
+            view is None
+            or view["projection"]["action"] != action
+            or view["projection"]["target"] != target
+            or not self._civic_current(wire, revision)
+        ):
+            return None
+        return {
+            "did": self.did,
+            "policy_revision": revision,
+            "observation": view,
+            "goals": [
+                {
+                    "goal_id": g.id,
+                    "goal_revision": g.revision,
+                    "deadline_tick": g.deadline_tick,
+                    "description": g.description,
+                    "tasks": [
+                        {"task_id": r[0], "description": r[1]}
+                        for r in self._goal_ledger._conn.execute(
+                            "SELECT task_id,description FROM goal_tasks WHERE goal_key=? AND status='pending' ORDER BY task_id",
+                            (g.id,),
+                        )
+                    ],
+                }
+                for g in self.telos.active_goals()
+            ],
+        }
+
+    async def approve_movement_comparison(self, g: dict[str, Any]) -> bool:
+        from noesis_brain.activity_movement_candidates import valid_grant, scope, register
+
+        wire = self._grid_wire_client
+        if (
+            self._activity_comparison is None
+            or wire is None
+            or not valid_grant(g)
+            or g["did"] != self.did
+            or not self._civic_current(wire, g["policy_revision"])
+        ):
+            return False
+        if await wire.movement_comparison_read(key=g["plan_id"]) != (
+            404,
+            {"error": "movement_receipt_not_found"},
+        ):
+            return False
+        view = await wire.movement_comparison_read(g["action"], g["target"])
+        observed = (
+            scope(view[1], self.grid_name, wire.civic_did) if view and view[0] == 200 else None
+        )
+        if observed is None or not self._civic_current(wire, g["policy_revision"]):
+            return False
+        return register(
+            self._goal_ledger._conn,
+            self.did,
+            self.grid_name,
+            wire.civic_did,
+            wire._base_url,
+            self.telos,
+            g,
+            observed,
+        )
+
+    async def _observe_movement_comparison(
+        self,
+    ) -> tuple[dict[str, Any], tuple[Any, ...], int | None, str | None]:
+        from noesis_brain.activity_movement_candidates import (
+            unconfirmed,
+            scope,
+            exact_receipt,
+            receipt_id,
+        )
+        from noesis_brain.activity_comparison import VerifiedReceipt
+
+        wire = self._grid_wire_client
+        revision = self._civic_revision
+        if wire is None or not self._civic_current(wire, revision):
+            return {}, (), None, None
+        conn = self._goal_ledger._conn
+        pending = [
+            p
+            for p in unconfirmed(conn, self.did)
+            if p.grid == self.grid_name
+            and p.civic == wire.civic_did
+            and p.endpoint == wire._base_url
+        ]
+        active = [p for p in pending if p.active]
+        other = next((p for p in pending if not p.active), None)
+
+        async def read_plan(p: Any) -> tuple[Any, Any, Any]:
+            if p.active:
+                view, receipt = await asyncio.gather(
+                    wire.movement_comparison_read(p.grant["action"], p.grant["target"]),
+                    wire.movement_comparison_read(key=p.grant["plan_id"]),
+                )
+            else:
+                view = None
+                receipt = await wire.movement_comparison_read(key=p.grant["plan_id"])
+            return p, view, receipt
+
+        results = await asyncio.gather(*(read_plan(p) for p in active + ([other] if other else [])))
+        if not self._civic_current(wire, revision):
+            return {}, (), None, None
+        views = {}
+        receipts = []
+        for p, view, result in results:
+            with conn:
+                conn.execute(
+                    "UPDATE activity_movement_plans SET checked=(SELECT COALESCE(MAX(checked),0)+1 FROM activity_movement_plans WHERE did=?) WHERE did=? AND plan_id=?",
+                    (self.did, self.did, p.grant["plan_id"]),
+                )
+            if (
+                p.active
+                and result == (404, {"error": "movement_receipt_not_found"})
+                and view
+                and view[0] == 200
+            ):
+                observed = scope(view[1], self.grid_name, wire.civic_did)
+                if observed is not None:
+                    views[p.grant["plan_id"]] = observed
+            exact = exact_receipt(result[1], p) if result and result[0] == 200 else None
+            if exact is not None:
+                receipts.append(
+                    VerifiedReceipt(
+                        receipt_id(p),
+                        p.grant["goal_id"],
+                        p.grant["goal_revision"],
+                        receipt_id(p),
+                        p.grant["action"],
+                        *exact,
+                    )
+                )
+        return views, tuple(receipts), revision, wire._base_url
+
+    async def physics_comparison_review(self) -> dict[str, Any] | None:
+        from noesis_brain.activity_grid_candidates import scope
+
+        wire = self._grid_wire_client
+        revision = self._civic_revision
+        if (
+            self._activity_comparison is None
+            or wire is None
+            or not self._civic_current(wire, revision)
+        ):
+            return None
+        result = await wire.physics_comparison_read()
+        if not result or result[0] != 200 or not self._civic_current(wire, revision):
+            return None
+        view = scope(result[1], self.grid_name, wire.civic_did)
+        if view is None:
+            return None
+        return {
+            "did": self.did,
+            "policy_revision": revision,
+            "observation": view,
+            "goals": [
+                {
+                    "goal_id": g.id,
+                    "goal_revision": g.revision,
+                    "deadline_tick": g.deadline_tick,
+                    "description": g.description,
+                    "tasks": [
+                        {"task_id": r[0], "description": r[1]}
+                        for r in self._goal_ledger._conn.execute(
+                            "SELECT task_id,description FROM goal_tasks WHERE goal_key=? AND status='pending' ORDER BY task_id",
+                            (g.id,),
+                        )
+                    ],
+                }
+                for g in self.telos.active_goals()
+            ],
+        }
+
+    async def approve_physics_comparison(self, grant: dict[str, Any]) -> bool:
+        from noesis_brain.activity_grid_candidates import valid_grant, scope, register
+
+        wire = self._grid_wire_client
+        if (
+            self._activity_comparison is None
+            or wire is None
+            or not valid_grant(grant)
+            or grant["did"] != self.did
+            or not self._civic_current(wire, grant["policy_revision"])
+        ):
+            return False
+        receipt = await wire.physics_comparison_read(grant["plan_id"])
+        if receipt != (404, {"error": "physics_receipt_not_found"}):
+            return False
+        result = await wire.physics_comparison_read()
+        view = (
+            scope(result[1], self.grid_name, wire.civic_did)
+            if result and result[0] == 200
+            else None
+        )
+        if view is None or not self._civic_current(wire, grant["policy_revision"]):
+            return False
+        return register(
+            self._goal_ledger._conn,
+            self.did,
+            self.grid_name,
+            wire.civic_did,
+            wire._base_url,
+            self.telos,
+            grant,
+            view,
+        )
+
+    async def _observe_physics_comparison(
+        self,
+    ) -> tuple[dict[str, Any] | None, tuple[Any, ...], int | None, str | None]:
+        from noesis_brain.activity_grid_candidates import (
+            unconfirmed,
+            scope,
+            exact_receipt,
+            receipt_id,
+            METHOD,
+        )
+        from noesis_brain.activity_comparison import VerifiedReceipt
+
+        wire = self._grid_wire_client
+        revision = self._civic_revision
+        if wire is None or not self._civic_current(wire, revision):
+            return None, (), None, None
+        conn = self._goal_ledger._conn
+        pending = [
+            p
+            for p in unconfirmed(conn, self.did)
+            if p.grid == self.grid_name
+            and p.civic == wire.civic_did
+            and p.endpoint == wire._base_url
+        ]
+        if not pending:
+            return None, (), revision, wire._base_url
+        view = await wire.physics_comparison_read()
+        observed = (
+            scope(view[1], self.grid_name, wire.civic_did) if view and view[0] == 200 else None
+        )
+        if not self._civic_current(wire, revision):
+            return None, (), None, None
+        active = next((p for p in pending if p.active), None)
+        other = next((p for p in pending if not p.active), None)
+        receipts = []
+        # Fresh exact absence is required before a current plan is even compared.
+        for p in (active, other):
+            if p is None:
+                continue
+            result = await wire.physics_comparison_read(p.grant["plan_id"])
+            if not self._civic_current(wire, revision):
+                return None, (), None, None
+            with conn:
+                conn.execute(
+                    "UPDATE activity_physics_plans SET checked=(SELECT COALESCE(MAX(checked),0)+1 FROM activity_physics_plans WHERE did=?) WHERE did=? AND plan_id=?",
+                    (self.did, self.did, p.grant["plan_id"]),
+                )
+            if p.active and result != (404, {"error": "physics_receipt_not_found"}):
+                observed = None
+            exact = exact_receipt(result[1], p) if result and result[0] == 200 else None
+            if exact is not None:
+                receipts.append(
+                    VerifiedReceipt(
+                        receipt_id(p),
+                        p.grant["goal_id"],
+                        p.grant["goal_revision"],
+                        receipt_id(p),
+                        METHOD,
+                        *exact,
+                    )
+                )
+        return observed, tuple(receipts), revision, wire._base_url
+
     async def on_tick(self, params: dict[str, Any]) -> list[dict[str, Any]]:
         """A tick from outside the Brain: the Grid's socket bridge, the firehose
         TickDriver or the clock follower. Refused while the Brain keeps its own clock."""
@@ -3634,7 +4265,31 @@ class BrainHandler:
         self._fire_due_reminders(tick)
         # Goal evolution (spec §3): demote long-stale, unprogressed goals so attention
         # shifts over time. Deterministic; telos hash only compared at telos events.
-        self.telos.evolve(tick)
+        self.change_telos(lambda goals: goals.evolve(tick))
+        if self._activity_comparison is not None and self._configured_civic and tick >= 0:
+            try:
+                from noesis_brain.activity_weighting import Turn
+                from noesis_brain.activity_comparison import note_receipts
+                receipts = note_receipts(getattr(self.memory,"_conn",None),self.did)
+                turn = Turn(paused=self._civic_paused or self._civic_mode != "automatic",tick=tick,
+                            foreground_busy=self._chat_lock.locked() or self._mind_step_inflight or self._conversation_inflight or self._property_inflight or self._reflection_inflight or self._social_inflight,
+                            mandatory_busy=self._work_inflight or self._econ_inflight or any(task is not None and not task.done() for task in (self._civic_payment_task,self._civic_vote_task,self._civic_reveal_task)))
+                scope = f"grid:{self.grid_name}" if self._grid_wire_client is not None else "own"
+                try:
+                    physics,movement=await asyncio.wait_for(asyncio.gather(self._observe_physics_comparison(),self._observe_movement_comparison()),timeout=1.0)
+                except (TimeoutError,AttributeError,ValueError,sqlite3.Error):
+                    physics=(None,(),self._civic_revision,None)
+                    movement=({},(),self._civic_revision,None)
+                physics_view,physics_receipts,physics_revision,physics_endpoint=physics
+                movement_views,movement_receipts,movement_revision,movement_endpoint=movement
+                if self._civic_revision != physics_revision:
+                    physics_view,physics_receipts,physics_revision,physics_endpoint=None,(),None,None
+                if self._civic_revision != movement_revision:
+                    movement_views,movement_receipts,movement_revision,movement_endpoint={},(),None,None
+                self._activity_comparison.observe(scope,turn,self.telos,receipts+physics_receipts+movement_receipts,physics_view,physics_revision,physics_endpoint,movement_views,movement_revision,movement_endpoint)
+            except (ValueError, sqlite3.Error, AttributeError, TypeError):
+                log.debug("Private activity comparison unavailable")
+
         runtime = self._get_or_create_ananke(self.did)
         # v3.3 Mind — aisthesis (input edge): perceive the in-world surroundings and
         # remember salient change. Body-level (runs before the rest-gate, like emotion
@@ -3680,6 +4335,8 @@ class BrainHandler:
         # probe only fires on ticks where the Nous actually wants to think.
         if self._configured_civic:
             self._start_configured_civic(tick)
+            from noesis_brain.activity_execution import start as start_weighted_activity
+            start_weighted_activity(self,tick)
         else:
             # Tool-loop activation (Phase 72b): when curious + tool-capable, research autonomously.
             if self._should_run_tool_cycle(tick) and await self._mind_awake(tick):
@@ -4298,6 +4955,20 @@ class BrainHandler:
             "emotions": emotions,
         }
 
+    def change_telos(self, edit: Any) -> Any:
+        if self._goal_profile is None:
+            return edit(self.telos)
+        result = self._goal_profile.change(self.telos.revision, edit)
+        self.telos = self._goal_profile.manager
+        return result
+
+    def _replace_telos(self, rebuilt: TelosManager) -> None:
+        if self._goal_profile is None:
+            self.telos = rebuilt
+            return
+        self._goal_profile.replace(self.telos.revision, rebuilt)
+        self.telos = self._goal_profile.manager
+
     def _telos_snapshot(self) -> list[dict[str, Any]]:
         """Structured Telos snapshot — list of goal records with stable ids.
 
@@ -4470,6 +5141,16 @@ class BrainHandler:
 
         return {"entries": entries}
 
+    def _apply_verified_h4(self, issuer: "VerifiedH4Scope", command: dict[str, Any]) -> dict[str, Any]:
+        """Internal application boundary. No local HTTP or RPC route accepts this authority."""
+        from noesis_brain.telos.h4_force import apply_verified_h4
+
+        if self._goal_profile is None:
+            raise ValueError("durable Telos profile unavailable")
+        receipt = apply_verified_h4(self._goal_profile, self.grid_name, issuer, command)
+        self.telos = self._goal_profile.manager
+        return receipt
+
     async def force_telos(self, params: dict[str, Any]) -> dict[str, Any]:
         """H4 Driver force-Telos — rebuild active Telos, return hash diff only.
 
@@ -4500,7 +5181,16 @@ class BrainHandler:
         # instance under ``self.telos`` only AFTER the rebuild succeeds so a
         # malformed payload cannot partially corrupt the goal set.
         rebuilt = TelosManager.from_yaml(new_telos_raw)
-        self.telos = rebuilt
+        if self._goal_profile is not None and ("request_id" in params or "expected_revision" in params):
+            if "request_id" not in params or "expected_revision" not in params or params.get("target_did", self.did) != self.did:
+                raise ValueError("incomplete operator Telos request")
+            command = {"did": self.did, "request_id": params["request_id"], "expected_revision": params["expected_revision"],
+                       "action": "replace", "goals": [{"description": g.description, "goal_type": g.goal_type.value,
+                                                        "priority": g.priority} for g in rebuilt.all_goals()]}
+            receipt = self._goal_profile.request(command, author="operator")
+            self.telos = self._goal_profile.manager
+            return {"telos_hash_before": receipt["telos_hash_before"], "telos_hash_after": receipt["telos_hash_after"]}
+        self._replace_telos(rebuilt)
 
         telos_hash_after = compute_active_telos_hash(self.telos.all_goals())
 
@@ -4558,7 +5248,7 @@ class BrainHandler:
 
         # Atomic swap — build first, swap only on success (clone force_telos).
         rebuilt = TelosManager.from_yaml(proposed)
-        self.telos = rebuilt
+        self._replace_telos(rebuilt)
 
         # SOLE hash authority, called AFTER mutation (D-14).
         telos_hash_after = compute_active_telos_hash(self.telos.all_goals())

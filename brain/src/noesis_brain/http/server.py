@@ -225,8 +225,60 @@ class BrainHttpServer:
                 raise web.HTTPConflict()
             return web.json_response(snapshot, headers={"Cache-Control": "no-store"})
 
+        async def _hearing_route(req: web.Request) -> web.Response:
+            verify_brain_secret(req, _s)
+            from noesis_brain.governance.configured_hearings import review, approve
+            from noesis_brain.governance.configured_duties import strict_json
+            if req.method == "POST":
+                try:
+                    data = strict_json(await req.read())
+                except (ValueError, UnicodeError):
+                    raise web.HTTPBadRequest() from None
+                if not approve(_h,data):
+                    raise web.HTTPConflict()
+            result=review(_h)
+            if result is None:
+                raise web.HTTPConflict()
+            return web.json_response(result,headers={"Cache-Control":"no-store"})
+        self._app.router.add_get("/local/autonomy/hearing",_hearing_route)
+        self._app.router.add_post("/local/autonomy/hearing",_hearing_route)
         self._app.router.add_get("/local/autonomy/deck-draft", _deck_draft_route)
         self._app.router.add_post("/local/autonomy/deck-draft", _deck_draft_route)
+        async def _complaint_route(req: web.Request) -> web.Response:
+            verify_brain_secret(req, _s)
+            if req.query.get("did", _h.did) != _h.did:
+                raise web.HTTPForbidden()
+            from noesis_brain.governance.configured_duties import strict_json
+
+            try:
+                if req.method == "GET":
+                    if set(req.query) - {"did", "selected"} or any(
+                        len(req.query.getall(k)) != 1 for k in req.query
+                    ):
+                        raise web.HTTPBadRequest()
+                    selected = strict_json(req.query.get("selected", ""))
+                    result = await _h.complaint_projection(selected)
+                else:
+                    data = strict_json(await req.read())
+                    if isinstance(data, dict) and set(data) == {"preview_selection"}:
+                        result = await _h.complaint_projection(data["preview_selection"])
+                        if result is None:
+                            raise web.HTTPConflict()
+                        return web.json_response(result, headers={"Cache-Control": "no-store"})
+                    result = (
+                        {"did": _h.did, "revision": data["revision"], "status": "ready"}
+                        if await _h.authorize_complaint(data)
+                        else None
+                    )
+            except (ValueError, UnicodeError):
+                raise web.HTTPBadRequest() from None
+            if result is None:
+                raise web.HTTPConflict()
+            return web.json_response(result, headers={"Cache-Control": "no-store"})
+
+        self._app.router.add_get("/local/autonomy/complaint", _complaint_route)
+        self._app.router.add_post("/local/autonomy/complaint", _complaint_route)
+
         async def _appeal_route(req: web.Request) -> web.Response:
             verify_brain_secret(req, _s)
             if req.query.get("did", _h.did) != _h.did:
@@ -258,6 +310,37 @@ class BrainHttpServer:
 
         self._app.router.add_get("/local/autonomy/appeal", _appeal_route)
         self._app.router.add_post("/local/autonomy/appeal", _appeal_route)
+        async def _market_route(req: web.Request) -> web.Response:
+            verify_brain_secret(req, _s)
+            if req.query.get("did", _h.did) != _h.did:
+                raise web.HTTPForbidden()
+            if req.method == "GET":
+                if set(req.query) - {"did", "listing_id"} or any(
+                    len(req.query.getall(k)) != 1 for k in req.query
+                ):
+                    raise web.HTTPBadRequest()
+                result = await _h.market_projection(req.query.get("listing_id"))
+                if result is None:
+                    raise web.HTTPConflict()
+                return web.json_response(result, headers={"Cache-Control": "no-store"})
+            from noesis_brain.governance.configured_duties import strict_json
+
+            raw = await req.read()
+            if len(raw) > 24000:
+                raise web.HTTPRequestEntityTooLarge(max_size=24000, actual_size=len(raw))
+            try:
+                data = strict_json(raw)
+            except (ValueError, UnicodeError):
+                raise web.HTTPBadRequest() from None
+            if not await _h.authorize_market(data):
+                raise web.HTTPConflict()
+            return web.json_response(
+                {"did": _h.did, "revision": data["revision"], "status": "ready"},
+                headers={"Cache-Control": "no-store"},
+            )
+
+        self._app.router.add_get("/local/autonomy/market", _market_route)
+        self._app.router.add_post("/local/autonomy/market", _market_route)
 
         self._app.router.add_get("/local/autonomy/procurement", _procurement_route)
         self._app.router.add_post("/local/autonomy/procurement", _procurement_route)
@@ -308,6 +391,181 @@ class BrainHttpServer:
 
         self._app.router.add_get("/local/autonomy/curation", _curation_route)
         self._app.router.add_post("/local/autonomy/curation", _curation_route)
+        async def _activity_comparison_route(req: web.Request) -> web.Response:
+            verify_brain_secret(req, _s)
+            if req.query.get("did", _h.did) != _h.did:
+                raise web.HTTPForbidden()
+            if _h._activity_comparison is None:
+                raise web.HTTPServiceUnavailable()
+            value=_h._activity_comparison.snapshot()
+            last=getattr(_h,"_weighted_active_tick",None)
+            from noesis_brain.activity_execution import verified
+            active=verified(_h)
+            value.update(last_ranked_tick=last,ranking_active=active,comparison_only=not active)
+            return web.json_response(value)
+
+        async def _movement_comparison_route(req: web.Request) -> web.Response:
+            verify_brain_secret(req, _s)
+            if req.query.get("did", _h.did) != _h.did:
+                raise web.HTTPForbidden()
+            if req.method == "GET":
+                if set(req.query) - {"did", "action", "target"} or any(
+                    len(req.query.getall(k)) != 1 for k in req.query
+                ):
+                    raise web.HTTPBadRequest()
+                value = await _h.movement_comparison_review(
+                    req.query.get("action", ""), req.query.get("target", "")
+                )
+                if value is None:
+                    raise web.HTTPConflict()
+                return web.json_response(value, headers={"Cache-Control": "no-store"})
+            from noesis_brain.governance.configured_duties import strict_json
+
+            try:
+                data = strict_json(await req.read())
+                if not isinstance(data, dict) or not await _h.approve_movement_comparison(data):
+                    raise web.HTTPConflict()
+            except (ValueError, UnicodeError):
+                raise web.HTTPBadRequest() from None
+            return web.json_response({"comparison_only": True, "plan_id": data["plan_id"]})
+
+        self._app.router.add_get("/local/activity-comparison/movement", _movement_comparison_route)
+        self._app.router.add_post("/local/activity-comparison/movement", _movement_comparison_route)
+
+        async def _physics_comparison_route(req: web.Request) -> web.Response:
+            verify_brain_secret(req, _s)
+            if req.query.get("did", _h.did) != _h.did:
+                raise web.HTTPForbidden()
+            if req.method == "GET":
+                value = await _h.physics_comparison_review()
+                if value is None:
+                    raise web.HTTPConflict()
+                return web.json_response(value, headers={"Cache-Control": "no-store"})
+            from noesis_brain.governance.configured_duties import strict_json
+
+            try:
+                data = strict_json(await req.read())
+                if not isinstance(data, dict) or not await _h.approve_physics_comparison(data):
+                    raise web.HTTPConflict()
+            except (ValueError, UnicodeError):
+                raise web.HTTPBadRequest() from None
+            return web.json_response({"comparison_only": True, "plan_id": data["plan_id"]})
+
+        self._app.router.add_get("/local/activity-comparison/physics", _physics_comparison_route)
+        self._app.router.add_post("/local/activity-comparison/physics", _physics_comparison_route)
+
+        self._app.router.add_get("/local/activity-comparison", _activity_comparison_route)
+        async def _goal_sharing_route(req: web.Request) -> web.Response:
+            verify_brain_secret(req, _s)
+            from noesis_brain.goal_sharing import Journal
+            from noesis_brain.governance.configured_duties import strict_json
+            profile = _h._goal_profile
+            if profile is None:
+                raise web.HTTPServiceUnavailable()
+            wire = _h._grid_wire_client
+            scope = (_h.grid_name, wire._base_url, wire.civic_did) if wire is not None else None
+            try:
+                command = strict_json(await req.read()) if req.method == "POST" else None
+                if req.method == "POST" and not isinstance(command, dict):
+                    raise ValueError("invalid sharing consent")
+                if command is not None and command.get("action")=="inspect":
+                    if set(command)!={"action","did","scope","query"} or command["did"]!=_h.did or scope is None or command["scope"]!=list(scope) or wire is None or not isinstance(command["query"],dict):
+                        raise ValueError("invalid sharing inspection")
+                    projected=await wire.goal_sharing_inspect(_h.grid_name,command["query"])
+                    if projected is None:
+                        raise web.HTTPConflict()
+                    return web.json_response({"did":_h.did,"projection":projected})
+                result = Journal(profile, scope).command(command)
+                _h.telos = profile.manager
+                from noesis_brain.activity_execution import verified
+                result["sharing_active"]=verified(_h)
+                return web.json_response(result)
+            except (ValueError, TypeError, UnicodeError):
+                raise web.HTTPConflict() from None
+
+        self._app.router.add_get("/local/goal-sharing", _goal_sharing_route)
+        self._app.router.add_post("/local/goal-sharing", _goal_sharing_route)
+        async def _community_participation_route(req: web.Request) -> web.Response:
+            verify_brain_secret(req, _s)
+            from noesis_brain.community_participation import Journal, review_topic
+            from noesis_brain.governance.configured_duties import strict_json
+            profile = _h._goal_profile
+            if profile is None:
+                raise web.HTTPServiceUnavailable()
+            wire = _h._grid_wire_client
+            scope = (_h.grid_name, wire._base_url, wire.civic_did) if wire is not None else None
+            try:
+                command = strict_json(await req.read()) if req.method == "POST" else None
+                if req.method == "POST" and not isinstance(command, dict):
+                    raise ValueError("invalid community rule")
+                if command is not None and command.get("action") == "review":
+                    if set(command) != {"action","did","community_id"} or command["did"] != _h.did or not isinstance(command["community_id"],str) or wire is None or scope is None:
+                        raise ValueError("invalid community preview")
+                    reply = await wire.community_owner_review(command["community_id"])
+                    review = review_topic(scope, command["community_id"], *reply) if reply else None
+                    if review is None:
+                        raise web.HTTPConflict()
+                    return web.json_response({"did":_h.did,"review":review})
+                outcome = Journal(profile, scope).command(command)
+                _h.telos = profile.manager
+                from noesis_brain.activity_execution import verified
+                outcome["active"]=verified(_h)
+                return web.json_response(outcome)
+            except (ValueError, TypeError, UnicodeError):
+                raise web.HTTPConflict() from None
+
+        self._app.router.add_get("/local/community-participation", _community_participation_route)
+        self._app.router.add_post("/local/community-participation", _community_participation_route)
+        async def _publication_drafts_route(req: web.Request) -> web.Response:
+            verify_brain_secret(req, _s)
+            from noesis_brain.governance.configured_duties import strict_json
+            from noesis_brain.publication_drafts import drafts
+            profile = _h._goal_profile
+            if profile is None:
+                raise web.HTTPServiceUnavailable()
+            wire = _h._grid_wire_client
+            scope = (_h.grid_name, wire._base_url, wire.civic_did) if wire is not None else None
+            try:
+                command = strict_json(await req.read()) if req.method == "POST" else None
+                if req.method == "POST" and not isinstance(command, dict):
+                    raise ValueError("invalid publication draft")
+                result = drafts(profile, scope, command)
+                _h.telos = profile.manager
+                from noesis_brain.activity_execution import verified
+                result["publication_active"]=verified(_h)
+                return web.json_response(result)
+            except (ValueError, TypeError, UnicodeError):
+                raise web.HTTPConflict() from None
+
+        self._app.router.add_get("/local/publication-drafts", _publication_drafts_route)
+        self._app.router.add_post("/local/publication-drafts", _publication_drafts_route)
+        async def _telos_route(req: web.Request) -> web.Response:
+            verify_brain_secret(req, _s)
+            if req.query.get("did", _h.did) != _h.did:
+                raise web.HTTPForbidden()
+            profile = _h._goal_profile
+            if profile is None:
+                raise web.HTTPServiceUnavailable()
+            if req.method == "GET":
+                value = profile.snapshot()
+                _h.telos = profile.manager
+                return web.json_response(value)
+            from noesis_brain.governance.configured_duties import strict_json
+            try:
+                data = strict_json(await req.read())
+                if not isinstance(data, dict):
+                    raise ValueError("invalid command")
+                if data.get("action") == "replace":
+                    raise web.HTTPForbidden(text="H4 operator replacement is a separate audited workflow")
+                result = profile.request(data)
+                _h.telos = profile.manager
+            except (ValueError, TypeError, UnicodeError):
+                _h.telos = profile.manager
+                raise web.HTTPConflict() from None
+            return web.json_response(result)
+
+        self._app.router.add_get("/local/telos", _telos_route)
+        self._app.router.add_post("/local/telos", _telos_route)
         self._app.router.add_get("/local/autonomy", _autonomy_route)
         self._app.router.add_post("/local/autonomy", _autonomy_route)
         self._app.router.add_get("/local/state", _local_state_route)

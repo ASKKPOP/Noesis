@@ -85,7 +85,8 @@ jobs:
               test/brain-catalog/stage0-direct-policy.property.test.ts \
               test/brain-catalog/stage0-route-registration.property.test.ts \
               test/brain-catalog/stage0-readiness.property.test.ts \
-              test/brain-catalog/privacy-cases.property.test.ts
+              test/brain-catalog/privacy-cases.property.test.ts \
+              test/api/movement-comparison.test.ts
           done
 
   stage0-grid-critical:
@@ -134,8 +135,13 @@ jobs:
               test/library/configured-curation.test.ts \
               test/polis-cosponsor-cas.test.ts \
               test/api/configured-police.test.ts \
+              test/api/configured-civic-evidence.property.test.ts \
               test/polis-deck-draft.test.ts \
-              test/api/appeal-cas.property.test.ts
+              test/polis-automatic-hearing.property.test.ts \
+              test/api/appeal-cas.property.test.ts \
+              test/api/configured-market-finalize.property.test.ts \
+              test/api/h4-delivery.test.ts \
+              test/api/h4-audit-recovery.property.test.ts
             PBT_SEED="$seed" PBT_RUNS=10000 npm test -w grid -- --testTimeout 300000 test/security/wave-h3-grid-civic-security.property.test.ts -t 'frozen & delinquent citizen'
           done
 
@@ -196,7 +202,7 @@ jobs:
   brain:
     name: brain (pytest, parity fixtures)
     runs-on: ubuntu-latest
-    # The full suite and ten critical-property runs both need time on clean runners.
+    # The full suite needs time on clean runners; critical dispatch seeds run separately.
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -228,15 +234,45 @@ jobs:
           PYTEST_WATCHDOG: '120'
         run: uv run --frozen pytest -q -p no:faulthandler --capture=sys
 
-      - name: Stage 0 Python dispatch and ballot properties (10 seeds, 10000 cases each)
+  stage0-python-dispatch:
+    name: Stage 0 Python dispatch and ballot (seed shard ${{ matrix.shard }} of 5)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: 1
+            seeds: '20261213 20261214'
+          - shard: 2
+            seeds: '20261215 20261216'
+          - shard: 3
+            seeds: '20261217 20261218'
+          - shard: 4
+            seeds: '20261219 20261220'
+          - shard: 5
+            seeds: '20261221 20261222'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install uv
+        run: pipx install uv
+      - name: Install brain deps from uv.lock
+        working-directory: brain
+        run: uv sync --extra dev --frozen
+      - name: Stage 0 Python dispatch and ballot properties (2 seeds, 10000 cases each)
         working-directory: brain
         run: |
           set -euo pipefail
-          for seed in 20261213 20261214 20261215 20261216 20261217 20261218 20261219 20261220 20261221 20261222; do
+          for seed in ${{ matrix.seeds }}; do
             PBT_SEED="$seed" PBT_CASES=10000 uv run --frozen pytest -q \
               test/test_stage0_dispatch_properties.py \
               test/test_vote_reveal_ack_properties.py \
-              test/test_goal_reveal_reservation_properties.py
+              test/test_goal_reveal_reservation_properties.py \
+              test/test_configured_market.py \
+              test/test_configured_type_b_finalize.py
           done
 
   # The live differential tests run the Python Brain and the Rust programs side by side on generated
@@ -363,18 +399,45 @@ jobs:
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib configured_obligations::readiness::p_rustduty_04_pending_changed_debt -- --nocapture
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib configured_procurement:: -- --nocapture
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib configured_work:: -- --nocapture
+            PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib configured_market:: -- --nocapture
+            PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib configured_type_b_finalize:: -- --nocapture
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib configured_bond_refund:: -- --nocapture
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib configured_curation:: -- --nocapture
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib configured_polis:: -- --nocapture
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib configured_police:: -- --nocapture
+            PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib configured_civic_evidence:: -- --nocapture
+            PROPTEST_CASES=10000 PROPTEST_RNG_SEED="$seed" cargo test --locked -p noesis-brain-server --lib generated_activation_matches_current_mark -- --nocapture
+            PROPTEST_CASES=10000 PROPTEST_RNG_SEED="$seed" cargo test --locked -p noesis-brain-server --lib generated_exact_selection_reservation_and_receipt -- --nocapture
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib configured_appeal:: -- --nocapture
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib reveal::tests -- --nocapture
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib draft_boundary_properties -- --nocapture
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib idle_turn_sequences -- --nocapture
-            PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --test grid_work_parity configured_public_work_privacy_properties -- --nocapture
-            PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --test grid_work_parity joined_grid_work_evidence_and_receipt_properties -- --nocapture
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --test configured_obligations_properties --test procurement_built_properties -- --nocapture
           done
+
+  # The Work privacy test can take 17 minutes for one seed on a clean runner.
+  # Run each seed independently so the complete ten-seed gate fits its deadline.
+  stage0-rust-work:
+    name: Stage 0 Rust Work privacy and receipt (seed ${{ matrix.seed }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [20261213, 20261214, 20261215, 20261216, 20261217, 20261218, 20261219, 20261220, 20261221, 20261222]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Stage 0 Work privacy and exact receipt properties (10000 cases)
+        working-directory: brain-rs
+        env:
+          CARGO_PROFILE_DEV_OPT_LEVEL: '2'
+          PBT_RUNS: '10000'
+          PBT_CASES: '10000'
+          PBT_SEED: ${{ matrix.seed }}
+        run: |
+          set -euo pipefail
+          cargo test --locked -p noesis-brain-server --test grid_work_parity configured_public_work_privacy_properties -- --nocapture
+          cargo test --locked -p noesis-brain-server --test grid_work_parity joined_grid_work_evidence_and_receipt_properties -- --nocapture
 
   stage0-reveal-integration:
     name: Stage 0 reveal integration (seed shard ${{ matrix.shard }} of 5)
@@ -411,7 +474,7 @@ jobs:
   stage0-readiness-evidence:
     name: Stage 0 cross-runtime readiness evidence
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -456,14 +519,13 @@ jobs:
           result = re.search(r'^(HOLD|READY) — (\d+)/68 executor/runtime registrations have complete evidence\.$', log, re.M)
           assert registered and result, "missing exact runtime evidence result"
           present, certified = int(registered[1]), int(result[2])
-          assert 50 <= present <= 68 and certified == present, (present, certified)
-          assert (certified == 68 and result[1] == 'READY' and sys.argv[2] == '0') or (
-              certified < 68 and result[1] == 'HOLD' and sys.argv[2] == '1'), result[0]
+          assert present == 68 and certified == 68, (present, certified)
+          assert result[1] == 'READY' and sys.argv[2] == '0', result[0]
           print(f"Certified {certified}/68 on the exact checkout")
           PY
 
   stage0-python-configured-duties:
-    name: Stage 0 Python configured duties (seed shard ${{ matrix.shard }} of 2)
+    name: Stage 0 Python configured duties (seed shard ${{ matrix.shard }} of 5)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -471,9 +533,15 @@ jobs:
       matrix:
         include:
           - shard: 1
-            seeds: '20261213 20261214 20261215 20261216 20261217'
+            seeds: '20261213 20261214'
           - shard: 2
-            seeds: '20261218 20261219 20261220 20261221 20261222'
+            seeds: '20261215 20261216'
+          - shard: 3
+            seeds: '20261217 20261218'
+          - shard: 4
+            seeds: '20261219 20261220'
+          - shard: 5
+            seeds: '20261221 20261222'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -489,7 +557,23 @@ jobs:
         run: |
           set -euo pipefail
           for seed in ${{ matrix.seeds }}; do
-            PBT_SEED="$seed" PBT_CASES=10000 uv run --frozen pytest -q test/test_configured_civic_duties.py test/test_configured_procurement.py test/test_configured_work.py test/test_configured_bond_refund.py test/test_configured_curation.py test/test_configured_polis.py test/test_configured_police.py test/test_configured_deck_draft.py test/test_configured_appeal.py
+            PBT_SEED="$seed" PBT_CASES=10000 uv run --frozen pytest --hypothesis-seed="$seed" -q test/test_configured_civic_duties.py test/test_configured_procurement.py test/test_configured_work.py test/test_configured_bond_refund.py test/test_configured_curation.py test/test_configured_polis.py test/test_configured_police.py test/test_configured_deck_draft.py test/test_configured_hearings.py test/test_configured_appeal.py test/test_configured_civic_evidence.py test/test_configured_market.py test/test_configured_type_b_finalize.py test/test_stage0_release_properties.py test/test_activity_comparison_properties.py
+          done
+
+  stage0-paired-preparation-properties:
+    name: Stage 0 protected release preparation properties (10 seeds)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify exact scope, bytes, provenance and evidence
+        run: |
+          set -euo pipefail
+          for seed in 1729 2718 3141 5772 8119 9041 10007 12001 15401 19997; do
+            PBT_SEED="$seed" PBT_CASES=10000 python3 scripts/test-stage0-paired-release.py
           done
 
   activity-weighting-properties:
@@ -511,7 +595,9 @@ jobs:
           set -euo pipefail
           for seed in 1729 2718; do
             PBT_SEED="$seed" PBT_CASES=1000 cargo test --manifest-path brain-rs/Cargo.toml --locked --test activity_weighting_properties
-            (cd brain && PBT_SEED="$seed" PBT_CASES=1000 uv run --frozen pytest -q test/test_activity_weighting_properties.py)
+            PBT_SEED="$seed" PBT_CASES=1000 cargo test --manifest-path brain-rs/Cargo.toml --locked -p noesis-brain-server --lib activity_grid_candidates::
+            PBT_SEED="$seed" PBT_CASES=1000 cargo test --manifest-path brain-rs/Cargo.toml --locked -p noesis-brain-server --lib activity_movement_candidates::
+            (cd brain && PBT_SEED="$seed" PBT_CASES=1000 uv run --frozen pytest -q test/test_activity_weighting_properties.py test/test_activity_grid_candidates.py test/test_activity_movement_candidates.py test/test_activity_comparison_properties.py)
           done
 
   viz-rs:

@@ -353,11 +353,111 @@ async fn handle(State(app): State<Arc<App>>, request: Request) -> Response {
     let path = unquote(request.uri().path(), false);
     let method = request.method().clone();
     let secret_ok = secret_matches(request.headers().get("X-Brain-Secret"), &app.secret);
+    if path=="/local/activity-comparison/movement" {
+        if !secret_ok{return unauthorized();}
+        if query_get(request.uri().query(),"did").is_some_and(|did|did!=app.brain.did){return text(StatusCode::FORBIDDEN,"Forbidden".into());}
+        let value=if method==Method::GET{let Some(a)=query_get(request.uri().query(),"action")else{return text(StatusCode::BAD_REQUEST,"Missing action".into())};let Some(t)=query_get(request.uri().query(),"target")else{return text(StatusCode::BAD_REQUEST,"Missing target".into())};app.brain.movement_review(&a,&t).await}else if method==Method::POST{let bytes=match read_body_up_to(request,BODY_MAX).await{Ok(v)=>v,Err(response)=>return response};let Some(g)=crate::activity_movement_candidates::parse_grant(&bytes)else{return text(StatusCode::BAD_REQUEST,"Invalid movement approval".into());};app.brain.approve_movement(g).await}else{return method_not_allowed("GET,POST");};
+        return match value.and_then(|v|noesis_brain::json::parse(&v.to_string())){Some(v)=>json(&v),None=>text(StatusCode::CONFLICT,"Movement review unavailable".into())};
+    }
+    if path=="/local/activity-comparison/physics" {
+        if !secret_ok{return unauthorized();}
+        if query_get(request.uri().query(),"did").is_some_and(|did|did!=app.brain.did){return text(StatusCode::FORBIDDEN,"Forbidden".into());}
+        let v=if method==Method::GET{app.brain.physics_review().await}else if method==Method::POST{let bytes=match read_body_up_to(request,BODY_MAX).await{Ok(v)=>v,Err(response)=>return response};let Some(g)=crate::activity_grid_candidates::parse_grant(&bytes)else{return text(StatusCode::BAD_REQUEST,"Invalid physics approval".into());};app.brain.approve_physics(g).await}else{return method_not_allowed("GET,POST");};
+        return match v.and_then(|v|noesis_brain::json::parse(&v.to_string())){Some(v)=>json(&v),None=>text(StatusCode::CONFLICT,"Physics review unavailable".into())};
+    }
+    if path == "/local/activity-comparison" {
+        if !secret_ok {return unauthorized();}
+        if method != Method::GET {return method_not_allowed("GET");}
+        if query_get(request.uri().query(),"did").is_some_and(|did|did!=app.brain.did){return text(StatusCode::FORBIDDEN,"Forbidden".into());}
+        let active=app.brain.stage0_verified();
+        return match crate::activity_comparison::snapshot(&app.brain.lock_ledger(),&app.brain.did) {
+            Ok(mut value)=>{
+                let last=app.brain.weighted_active_tick.load(std::sync::atomic::Ordering::SeqCst);
+                value["last_ranked_tick"]=if last>=0{serde_json::json!(last)}else{serde_json::Value::Null};
+                value["ranking_active"]=serde_json::json!(active);
+                value["comparison_only"]=serde_json::json!(!active);
+                match noesis_brain::json::parse(&value.to_string()){Some(value)=>json(&value),None=>internal_error()}
+            },
+            Err(_)=>internal_error(),
+        };
+    }
+    if path == "/local/goal-sharing" {
+        if !secret_ok {return unauthorized();}
+        let body=if method==Method::GET {None} else if method==Method::POST {
+            match read_body_up_to(request,BODY_MAX).await {Ok(bytes)=>Some(bytes),Err(response)=>return response}
+        } else {return method_not_allowed("GET, POST");};
+        let scope=app.brain.grid.get().map(|link|(app.brain.grid_name.as_str(),link.base_url.as_str(),link.tokens.civic_did()));
+        if let Some(scope)=scope {
+            if let Some(query)=body.as_deref().and_then(|raw|crate::goal_sharing_consent::inspect_command(raw,&app.brain.did,scope)){
+                let Some(link)=app.brain.grid.get() else{return internal_error();};
+                let Some(projected)=crate::goal_sharing_consent::inspect_connected(link,scope,query).await else{return text(StatusCode::CONFLICT,"Goal sharing inspection unavailable".into());};
+                return match noesis_brain::json::parse(&serde_json::json!({"did":app.brain.did,"projection":projected}).to_string()){Some(value)=>json(&value),None=>internal_error()};
+            }
+        }
+        let active=app.brain.stage0_verified();
+        let mut telos=app.brain.lock_telos();let mut ledger=app.brain.lock_ledger();
+        let result=crate::goal_sharing_consent::Journal::new(&mut ledger,&app.brain.did,&mut telos,scope).command(body.as_deref());
+        return match result{Ok(mut value)=>{value["sharing_active"]=serde_json::json!(active);match noesis_brain::json::parse(&value.to_string()){Some(value)=>json(&value),None=>internal_error()}},Err(_)=>text(StatusCode::CONFLICT,"Goal sharing consent unavailable or stale".into())};
+    }
+    if path == "/local/community-participation" {
+        if !secret_ok { return unauthorized(); }
+        let body=if method==Method::GET {None} else if method==Method::POST {
+            match read_body_up_to(request,BODY_MAX).await {Ok(bytes)=>Some(bytes),Err(response)=>return response}
+        } else {return method_not_allowed("GET, POST");};
+        let scope=app.brain.grid.get().map(|link|(app.brain.grid_name.as_str(),link.base_url.as_str(),link.tokens.civic_did()));
+        if let Some(id)=body.as_deref().and_then(|raw|crate::community_participation::review_id(raw,&app.brain.did)) {
+            let Some(link)=app.brain.grid.get() else{return text(StatusCode::CONFLICT,"Community review unavailable".into());};
+            let Some(caller)=link.restricted_caller() else{return internal_error();};
+            let Some(value)=crate::community_participation::review(&caller,scope.unwrap(),&id).await else{return text(StatusCode::CONFLICT,"Community review unavailable".into());};
+            return match noesis_brain::json::parse(&serde_json::json!({"did":app.brain.did,"review":value}).to_string()){Some(value)=>json(&value),None=>internal_error()};
+        }
+        let active=app.brain.stage0_verified();
+        let mut telos=app.brain.lock_telos();let mut ledger=app.brain.lock_ledger();
+        let result=crate::community_participation::Journal::new(&mut ledger,&app.brain.did,&mut telos,scope).command(body.as_deref());
+        return match result {
+            Ok(mut value)=>{value["active"]=serde_json::json!(active);match noesis_brain::json::parse(&value.to_string()){Some(value)=>json(&value),None=>internal_error()}},
+            Err(_)=>text(StatusCode::CONFLICT,"Community setting unavailable or stale".into()),
+        };
+    }
+    if path == "/local/publication-drafts" {
+        if !secret_ok { return unauthorized(); }
+        let body = if method == Method::GET { None } else if method == Method::POST {
+            match read_body_up_to(request, BODY_MAX).await { Ok(bytes)=>Some(bytes), Err(response)=>return response }
+        } else {return method_not_allowed("GET, POST");};
+        let scope=app.brain.grid.get().map(|link| (app.brain.grid_name.as_str(),link.base_url.as_str(),link.tokens.civic_did()));
+        let active=app.brain.stage0_verified();
+        let mut telos=app.brain.lock_telos();
+        let mut ledger=app.brain.lock_ledger();
+        return match crate::publication_drafts::drafts(&mut ledger,&app.brain.did,&mut telos,scope,body.as_deref()) {
+            Ok(mut value)=>{value["publication_active"]=serde_json::json!(active);match noesis_brain::json::parse(&value.to_string()){Some(value)=>json(&value),None=>internal_error()}},
+            Err(_)=>text(StatusCode::CONFLICT,"Publication draft unavailable or stale".into()),
+        };
+    }
+    if path == "/local/telos" {
+        if !secret_ok { return unauthorized(); }
+        if query_get(request.uri().query(), "did").is_some_and(|did| did != app.brain.did) {
+            return text(StatusCode::FORBIDDEN, "Forbidden".into());
+        }
+        let outcome = if method == Method::GET {
+            let mut telos = app.brain.lock_telos();
+            crate::durable_telos::snapshot(&app.brain.lock_ledger(), &app.brain.did, &mut telos)
+        } else if method == Method::POST {
+            let bytes = match read_body_up_to(request, BODY_MAX).await {Ok(bytes)=>bytes,Err(response)=>return response};
+            let command = match crate::durable_telos::local_command(&bytes) {Ok(command)=>command,Err(_)=>return text(StatusCode::BAD_REQUEST,"Invalid command".into())};
+            if command["action"].as_str() == Some("replace") {return text(StatusCode::FORBIDDEN,"H4 operator replacement is a separate audited workflow".into());}
+            let mut telos = app.brain.lock_telos();
+            crate::durable_telos::request(&app.brain.lock_ledger(),&app.brain.did,&mut telos,&command)
+        } else {return method_not_allowed("GET, POST");};
+        return match outcome {
+            Ok(value) => match noesis_brain::json::parse(&value.to_string()) { Some(value)=>json(&value),None=>internal_error() },
+            Err(_) => text(StatusCode::CONFLICT,"Telos change unavailable or stale".into()),
+        };
+    }
     if path == "/local/autonomy/work" {
         if !secret_ok { return unauthorized(); }
         return work_autonomy(&app.brain,method,request).await;
     }
-    if matches!(path.as_str(), "/local/autonomy" | "/local/autonomy/order" | "/local/autonomy/research" | "/local/autonomy/research-topic" | "/local/autonomy/procurement" | "/local/autonomy/curation" | "/local/autonomy/deck-draft" | "/local/autonomy/appeal") {
+    if matches!(path.as_str(), "/local/autonomy" | "/local/autonomy/order" | "/local/autonomy/research" | "/local/autonomy/research-topic" | "/local/autonomy/procurement" | "/local/autonomy/curation" | "/local/autonomy/deck-draft" | "/local/autonomy/hearing" | "/local/autonomy/appeal" | "/local/autonomy/market" | "/local/autonomy/complaint") {
         if !secret_ok {
             return unauthorized();
         }
@@ -560,6 +660,18 @@ async fn work_autonomy(brain:&Brain,method:Method,request:Request)->Response {
 }
 
 async fn autonomy(brain: &Brain, path: &str, method: Method, request: Request) -> Response {
+    if path.ends_with("/hearing") {
+        if method == Method::POST {
+            let body=match read_body_up_to(request,4096).await {Ok(body)=>body,Err(response)=>return response};
+            let Ok(approval)=serde_json::from_slice::<crate::configured_polis::hearing::Disclosure>(&body)else{return text(StatusCode::BAD_REQUEST,"Invalid hearing disclosure".into())};
+            if !brain.approve_hearing(approval){return text(StatusCode::CONFLICT,"Hearing disclosure unavailable".into())}
+        } else if method != Method::GET {return method_not_allowed("GET,POST")}
+        let Some(snapshot)=brain.hearing_review()else{return text(StatusCode::CONFLICT,"Hearing review unavailable".into())};
+        let mut response=Response::new(Body::from(snapshot.to_string()));
+        response.headers_mut().insert(header::CONTENT_TYPE,HeaderValue::from_static("application/json; charset=utf-8"));
+        response.headers_mut().insert(header::CACHE_CONTROL,HeaderValue::from_static("no-store"));
+        return response
+    }
     if path.ends_with("/deck-draft") {
         if method == Method::POST {
             let body=match read_body_up_to(request,4096).await {Ok(body)=>body,Err(response)=>return response};
@@ -576,6 +688,24 @@ async fn autonomy(brain: &Brain, path: &str, method: Method, request: Request) -
     let research = path.ends_with("/research");
     let topic = path.ends_with("/research-topic");
     let procurement = path.ends_with("/procurement");
+    if path.ends_with("/complaint") {
+        let value=if method==Method::GET{
+            let query:Vec<(String,String)>=url::form_urlencoded::parse(request.uri().query().unwrap_or("").as_bytes()).into_owned().collect();
+            brain.complaint_review(&query).await
+        }else if method==Method::POST{
+            let body=match read_body_up_to(request,24000).await{Ok(body)=>body,Err(response)=>return response};
+            if let Ok(value)=serde_json::from_slice::<serde_json::Value>(&body){
+                if value.get("preview_selection").is_some(){brain.complaint_private_review(&value).await}else{
+                    let Ok(grant)=serde_json::from_value::<crate::configured_civic_evidence::Approval>(value)else{return text(StatusCode::BAD_REQUEST,"Invalid complaint approval".into())};
+                    brain.approve_complaint(grant).await
+                }
+            }else{return text(StatusCode::BAD_REQUEST,"Invalid complaint approval".into())}
+        }else{return method_not_allowed("GET,POST")};
+        let Some(value)=value else{return text(StatusCode::CONFLICT,"Complaint review or approval unavailable".into())};
+        let mut response=Response::new(Body::from(value.to_string()));
+        response.headers_mut().insert(header::CONTENT_TYPE,HeaderValue::from_static("application/json; charset=utf-8"));
+        response.headers_mut().insert(header::CACHE_CONTROL,HeaderValue::from_static("no-store"));return response;
+    }
     if path.ends_with("/appeal") {
         let value = if method == Method::GET {
             let query:Vec<(String,String)>=url::form_urlencoded::parse(request.uri().query().unwrap_or("").as_bytes()).into_owned().collect();
@@ -586,6 +716,20 @@ async fn autonomy(brain: &Brain, path: &str, method: Method, request: Request) -
             brain.approve_appeal(grant).await
         } else {return method_not_allowed("GET,POST");};
         let Some(value)=value else{return text(StatusCode::CONFLICT,"Appeal review or approval unavailable".into());};
+        let mut response=Response::new(Body::from(value.to_string()));
+        response.headers_mut().insert(header::CONTENT_TYPE,HeaderValue::from_static("application/json; charset=utf-8"));
+        response.headers_mut().insert(header::CACHE_CONTROL,HeaderValue::from_static("no-store"));return response;
+    }
+    if path.ends_with("/market") {
+        let value = if method == Method::GET {
+            let query:Vec<(String,String)>=url::form_urlencoded::parse(request.uri().query().unwrap_or("").as_bytes()).into_owned().collect();
+            brain.market_review(&query).await
+        } else if method == Method::POST {
+            let body=match read_body_up_to(request,24000).await{Ok(body)=>body,Err(response)=>return response};
+            let Ok(grant)=serde_json::from_slice::<crate::configured_market::Approval>(&body)else{return text(StatusCode::BAD_REQUEST,"Invalid market approval".into())};
+            brain.approve_market(grant).await
+        } else {return method_not_allowed("GET,POST");};
+        let Some(value)=value else{return text(StatusCode::CONFLICT,"Market review or approval unavailable".into());};
         let mut response=Response::new(Body::from(value.to_string()));
         response.headers_mut().insert(header::CONTENT_TYPE,HeaderValue::from_static("application/json; charset=utf-8"));
         response.headers_mut().insert(header::CACHE_CONTROL,HeaderValue::from_static("no-store"));return response;

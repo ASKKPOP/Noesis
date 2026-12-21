@@ -497,6 +497,16 @@ export function verifyNodeSignature(role: Role, publicKey: KeyObject, message: B
     }
 }
 
+/** The independently pinned software-release key has its own fixed signature policy. */
+export function verifyReleaseSignature(publicKey: KeyObject, message: Buffer, signature: Buffer): boolean {
+    try {
+        return publicKey.type === 'public' && suiteOfKeyObject(publicKey) === 'ed25519' &&
+            signature.length === SUITES.ed25519.sig && nodeVerify(null, message, publicKey, signature);
+    } catch {
+        return false;
+    }
+}
+
 /**
  * P-HYBRID-01/02 for detached signatures (inspector verdicts): accepted only when there is exactly
  * one signature per key the checker holds, each verifies under its key, and the checker's keys form

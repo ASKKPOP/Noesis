@@ -303,3 +303,15 @@ def test_work_cas_catalog_authority_is_reserved(key):
     for method, path in [("GET", "/api/v1/works"), ("POST", "/api/v1/works/:workId/build")]:
         with pytest.raises(ValueError, match="independent Work projection"):
             relay_request({"method": method, "path": path}, {"workId": "fixture", key: "fixture"}, 1)
+
+# P-GOALBOUND-02: trusted protocol fields cannot enter through the model-facing relay.
+@settings(max_examples=int(os.environ.get("PBT_CASES","1000")),deadline=None,database=None)
+@given(st.integers(0,16),st.integers(0,2**53-1))
+def test_generated_model_relay_rejects_trusted_protocol_fields(index,value):
+    names=("comparison_cas","comparison_cas_version","movement_cas","movement_cas_version","market_cas","market_cas_version","finalization_cas","finalization_cas_version","civic_cas","civic_cas_version","preview_selection","expected_environment_sha256","expected_spec_sha256","expected_projection_sha256","expected_sale_sha256","expected_approval_sha256","operation_key")
+    reviewed=json.loads(files("noesis_brain.tools").joinpath("stage0_privacy.generated.json").read_text())["tools"]
+    tool=next(t for t in reviewed if t["name"]=="physics_check")
+    values={"env":"Moon","spec":{}}
+    assert relay_request(tool,values,12)[0]=="POST"
+    with pytest.raises(ValueError):
+        relay_request(tool,{**values,names[index]:value},12)

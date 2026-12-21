@@ -52,7 +52,7 @@ export interface RegistrySponsorshipBondPostedPayload {
 }
 export const REGISTRY_SPONSORSHIP_BOND_POSTED_KEYS = ['bond_amount', 'sponsor_did_hash', 'tick', 'type_b_did_hash'] as const;
 
-/** registry.type_b_sponsored — Polis-β: comment window closed with no objection; Civic-DID issued. */
+/** registry.type_b_sponsored — Polis-β: comment window closed and target Polis approval recorded; sponsor ceremony finalized. Civic-DID oath follows separately. */
 export interface RegistryTypeBSponsoredPayload {
     readonly sponsor_did_hash: string;  // HEX64
     readonly tick: number;

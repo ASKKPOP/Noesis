@@ -21,7 +21,7 @@ concurrency:
 jobs:
   migrations:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
 
     services:
       mysql:
@@ -58,6 +58,13 @@ jobs:
           MYSQL_PASSWORD: root
           MYSQL_DATABASE: noesis_grid
         run: npx tsx scripts/check-migrations-real-mysql.ts
+
+      - name: Community feed migration upgrade and scoped receipts on real MySQL
+        working-directory: grid
+        env:
+          MYSQL_HOST: 127.0.0.1
+          MYSQL_PASSWORD: root
+        run: npx tsx scripts/check-community-feeds-real-mysql.ts
 
       - name: Private IP registrations on real MySQL
         working-directory: grid
@@ -136,6 +143,13 @@ jobs:
           MYSQL_DATABASE: noesis_grid
         run: npx tsx scripts/check-governance-real-mysql.ts
 
+      - name: Exact Marketplace declarations and Type B finalization on real MySQL
+        working-directory: grid
+        env:
+          MYSQL_HOST: 127.0.0.1
+          MYSQL_PASSWORD: root
+        run: npx tsx scripts/check-configured-market-finalize-real-mysql.ts
+
       - name: Exact own appeal and pending jury receipt on real MySQL
         working-directory: grid
         env:
@@ -149,6 +163,20 @@ jobs:
           MYSQL_HOST: 127.0.0.1
           MYSQL_PASSWORD: root
         run: npx tsx scripts/check-configured-police-real-mysql.ts
+
+      - name: Automatic Polis hearing, exact testimony and proposal on real MySQL
+        working-directory: grid
+        env:
+          MYSQL_HOST: 127.0.0.1
+          MYSQL_PASSWORD: root
+        run: npx tsx scripts/check-polis-hearing-real-mysql.ts
+
+      - name: Exact Police evidence, independent jury and sentence effects on real MySQL
+        working-directory: grid
+        env:
+          MYSQL_HOST: 127.0.0.1
+          MYSQL_PASSWORD: root
+        run: npx tsx scripts/check-configured-civic-evidence-real-mysql.ts
 
       - name: Independent exact Polis deck draft on real MySQL
         working-directory: grid
@@ -297,3 +325,33 @@ jobs:
           MYSQL_PASSWORD: root
           MYSQL_DATABASE: noesis_grid
         run: npx tsx scripts/check-library-curation-real-mysql.ts
+
+      - name: Goal sharing, open community join and publication (isolated MySQL databases)
+        working-directory: grid
+        env:
+          MYSQL_HOST: 127.0.0.1
+          MYSQL_PORT: '3306'
+          MYSQL_USER: root
+          MYSQL_PASSWORD: root
+        run: |
+          set -euo pipefail
+          docker exec ${{ job.services.mysql.id }} mysql -uroot -proot -e 'CREATE DATABASE goal_sharing; CREATE DATABASE goal_community; CREATE DATABASE goal_publication;'
+          result=0
+          MYSQL_DATABASE=goal_sharing GOAL_SHARING_MYSQL_TEST=1 ../node_modules/.bin/vitest run test/api/goal-sharing.mysql.test.ts || result=1
+          MYSQL_DATABASE=goal_community STAGE4_MYSQL_TEST=1 ../node_modules/.bin/vitest run test/community/stage4-receipts.mysql.test.ts || result=1
+          MYSQL_DATABASE=goal_publication GOAL_PUBLICATION_MYSQL_TEST=1 ../node_modules/.bin/vitest run test/api/goal-publication.mysql.test.ts || result=1
+          exit "$result"
+
+      - name: Private H4 delivery claim race and durable audit correlation (isolated MySQL database)
+        working-directory: grid
+        env:
+          MYSQL_HOST: 127.0.0.1
+          MYSQL_PORT: '3306'
+          MYSQL_USER: root
+          MYSQL_PASSWORD: root
+          MYSQL_DATABASE: h4_delivery
+          H4_DELIVERY_MYSQL_TEST: '1'
+        run: |
+          set -euo pipefail
+          docker exec ${{ job.services.mysql.id }} mysql -uroot -proot -e 'CREATE DATABASE h4_delivery;'
+          ../node_modules/.bin/vitest run test/api/h4-delivery.mysql.test.ts

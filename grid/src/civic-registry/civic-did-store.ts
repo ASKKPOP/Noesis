@@ -194,7 +194,7 @@ export class CivicDidStore implements ReissueRegistry {
     async markFrozen(gridName: string, civicDid: string, frozenAtTick: number): Promise<boolean> {
         const [result] = await this.pool.query<ResultSetHeader>(
             `UPDATE civic_did_registry
-             SET frozen = 1, presence_status = 'presumed_departed', last_seen_tick = ?
+             SET frozen = 1, configured_police_freeze_owned = 0, presence_status = 'presumed_departed', last_seen_tick = ?
              WHERE grid_name = ? AND civic_did = ?`,
             [frozenAtTick, gridName, civicDid],
         );

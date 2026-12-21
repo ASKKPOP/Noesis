@@ -39,7 +39,9 @@ import { registerCivicMapZoneRoute } from './routes/civic-map-zone.js';
 import { registerGridProfileRoute } from './routes/grid-profile.js';
 import { registerLibraryRoutes } from './routes/library.js';
 import { registerCommunityRoutes } from './routes/community.js';
+import { registerCommunityPublisherRoutes } from './routes/community-publisher.js';
 import { registerWorkRoutes } from './routes/works.js';
+import { registerGoalSharingRoute } from './routes/goal-sharing.js';
 import { registerTreasuryTypeBRoutes } from './routes/treasury-type-b.js';
 import { registerRegistryTypeBRoutes } from './routes/registry-type-b.js';
 import { registerPortalGridApprovalRoutes } from './routes/portal-grid-approval.js';
@@ -98,11 +100,13 @@ import { registerRoomFriendsRoute } from './routes/room-friends.js';
 import { registerCivicInboxRoutes } from './routes/civic-inbox.js';
 import { registerCivicMessageRoute } from './routes/civic-message.js';
 import { registerCivicDueRoutes } from './routes/civic-dues.js';
+import { movementRead } from '../economy/movement-comparison.js';
 import { civicDutyDenies } from './civic-duty-gate.js';
 import { isOwnBallotRead } from './governance/routes.js';
 import { registerCivicEconomyRoutes } from './routes/civic-economy.js';
 import { registerIpRightsRoutes } from './routes/ip-rights.js';
 import { registerBrainCatalogRoute } from './routes/brain-catalog.js';
+import { registerStage0GridProofRoute } from './routes/stage0-grid-proof.js';
 import { registerAccountEndowmentRoute } from './routes/account-endowment.js';
 import { registerAccountLinkRoute } from './routes/account-link.js';
 import { registerProcurementRoutes } from './routes/procurement.js';
@@ -457,6 +461,11 @@ export interface GridServices {
      */
     lifetimeTick?: () => number;
     /** Work Card store. Left unset in production: the routes then use the `works` table through `pool`. */
+    /** Production checks current protected paired image evidence before each restricted mutation. */
+    stage0ProtectedActivation?: () => Promise<boolean>;
+    goalSharingEnabled?: boolean;
+    /** Owner-reviewed publication is independently scoped by the publisher route. */
+    communityPublisherEnabled?: boolean;
     workStore?: import('../work/work-service.js').WorkStore;
     /**
      * Phase 42 P2P-01..05: P2P peer store + SDP inbox + TURN shared secret.
@@ -470,6 +479,7 @@ export interface GridServices {
      * Tests inject an InMemoryGovBillStore.
      */
     govStore?: import('../gov/gov-bill-store.js').GovBillStore;
+    polisHearings?: import('../gov/polis-automatic-hearing.js').MySqlPolisHearings;
     /**
      * Server-trusted operator allowlist (SECURITY 2026-07-09). Maps operator
      * Portal-DID → { operatorId, tier }. When absent, buildServerWithHub parses
@@ -477,6 +487,11 @@ export interface GridServices {
      * (fail-closed). Tests inject a fixture map here to avoid touching env.
      */
     operatorAllowlist?: Map<string, import('./preHandlers/operatorAuth.js').OperatorGrant>;
+    /** Closing the H4 gate stops new enqueue/claim, never exact prior receipt reconciliation. */
+    h4DeliveryEnabled?: boolean;
+    /** Production requires a fresh authenticated paired deployment proof on each new authorization. */
+    h4DeliveryAuthorized?: () => Promise<boolean>;
+
     /**
      * D-SITE-02: the system users a super user added (table system_operators). main.ts folds its
      * rows into operatorAllowlist at boot; the system-operators routes write both. Absent (no
@@ -838,7 +853,8 @@ export function buildServerWithHub(
 
     // --- Regions ---
 
-    app.get('/api/v1/grid/regions', async () => {
+    app.get<{Querystring:{movement_cas?:unknown;action?:unknown;target?:unknown;receipt_operation_key?:unknown}}>('/api/v1/grid/regions', async (req,reply) => {
+        if(req.query.movement_cas!==undefined)return movementRead(req,reply,services,req.query);
         return {
             regions: services.space.allRegions(),
             connections: services.space.allConnections(),
@@ -1035,6 +1051,7 @@ export function buildServerWithHub(
     registerCivicEconomyRoutes(app, services);
     registerIpRightsRoutes(app, services);
     registerBrainCatalogRoute(app); // D-MIND-16
+    registerStage0GridProofRoute(app,services,ctx=>citizenStateOf(ctx,gateCitizenDeps));
     registerAccountEndowmentRoute(app, services);
     registerAccountLinkRoute(app, services);
     registerProcurementRoutes(app, services);
@@ -1111,7 +1128,9 @@ export function buildServerWithHub(
     registerCivicMapZoneRoute(app, services);
     registerGridProfileRoute(app, services);
     registerLibraryRoutes(app, services);  // Phase 48 Library v3 — reading room + contribute/cite
+    registerCommunityPublisherRoutes(app, services);
     registerCommunityRoutes(app, services);  // Phase 49 Communities v3 — found + charter + join
+    registerGoalSharingRoute(app, services);
     registerWorkRoutes(app, services);  // Work Card — the nine-stage loop (P-WORK-01..09)
     registerMobilityRoutes(app, services);  // Phase 51 Type Mobility — abandon + adopt
     registerTreasuryTypeBRoutes(app, services);  // Phase 45b Type B treasury — endow + donate/revive
@@ -1125,7 +1144,7 @@ export function buildServerWithHub(
     void registerIrsRoutes(app, services);
     registerSystemMapRoute(app, services);  // System Map — live aggregate of 4 surfaces + 8 institutions
     registerOrbitalRoutes(app, services);
-    registerPhysicsRoutes(app);
+    registerPhysicsRoutes(app, services);
     registerGroupRoutes(app, services);   // W-B4 — Nous group join-sight
     registerCivicCatalogRoutes(app, services);  // Grid House Objects §15 — the seeded catalog
     void registerGovRoutes(app, services);
@@ -1190,6 +1209,7 @@ export function buildServerWithHub(
                 store: services.governance!.store,
                 registry: services.registry!,
                 logos: services.logos,
+                ...(services.polisHearings ? {polisHearings:services.polisHearings} : {}),
                 currentTick: () => services.clock.state.tick,
             });
         });

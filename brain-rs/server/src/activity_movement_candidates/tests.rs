@@ -1,0 +1,403 @@
+//! P-MOVPLAN-01 and P-MOVPLAN-02 actual configured tick, shared resource budgets, receipts.
+use super::*;
+use crate::{
+    brain::{LlmSettings, Provider, Settings},
+    grid::TokenManager,
+};
+use axum::{
+    body::{to_bytes, Body},
+    extract::Request as HttpRequest,
+    response::IntoResponse,
+};
+use std::{
+    sync::atomic::{AtomicUsize, Ordering},
+    sync::Mutex,
+};
+use tower::ServiceExt;
+const DID: &str = "did:noesis:nous:movement-fixture";
+const CIVIC: &str = "did:civic:noesis:genesis:nous:movement";
+fn target(a: &str) -> &str {
+    match a {
+        "act_move" => "library",
+        "parcel_join" => "genesis:residential:0001",
+        _ => "genesis:residential:0002",
+    }
+}
+fn key(a: &str) -> &str {
+    match a {
+        "act_move" => "11111111-1111-4111-8111-111111111111",
+        "parcel_join" => "22222222-2222-4222-8222-222222222222",
+        _ => "33333333-3333-4333-8333-333333333333",
+    }
+}
+fn view(a: &str, hidden: bool) -> Value {
+    let p = json!({"action":a,"target":target(a),"origin_region":if a=="act_move"{json!("agora")}else{Value::Null},"hidden":hidden,"eligible":true,"permission":match a{"act_move"=>"public_region","parcel_join"=>"open",_=>"present"},"structure_visibility":if a=="act_move"{Value::Null}else{json!("open")},"present":a=="parcel_leave","travel_cost_ticks":if a=="act_move"{2.0}else{0.0},"travel_budget_ticks":if a=="act_move"{2}else{0},"cost_wei":"0"});
+    json!({"movement_cas_version":1,"grid_name":"genesis","civic_did":CIVIC,"lifetime_tick":100,"clock_tick":5,"projection_sha256":projection_hash(&p).unwrap(),"projection":p})
+}
+fn grant(a: &str, goal: &str, rev: u64, task: u64) -> Grant {
+    Grant {
+        did: DID.into(),
+        policy_revision: 0,
+        goal_id: goal.into(),
+        goal_revision: rev,
+        task_id: task,
+        plan_id: key(a).into(),
+        action: a.into(),
+        target: target(a).into(),
+        expected_projection_sha256: view(a, false)["projection_sha256"].as_str().unwrap().into(),
+        move_budget: 5,
+        travel_tick_budget: 10,
+        relevance: 8000,
+        visibility_consent: true,
+    }
+}
+fn receipt(g: &Grant) -> Value {
+    json!({"receipt":{"movement_cas_version":1,"grid_name":"genesis","civic_did":CIVIC,"operation_key":g.plan_id,"action":g.action,"target":g.target,"projection_sha256":g.expected_projection_sha256,"executed_lifetime_tick":101,"travel_budget_ticks":if g.action=="act_move"{2}else{0},"cost_wei":"0","status":"completed","audit_event_hash":"a".repeat(64)}})
+}
+async fn local(b: Arc<Brain>, secret: &str, path: &str, body: Option<Value>) -> (u16, Value) {
+    let app = crate::http::router(Arc::new(crate::http::App {
+        brain: b,
+        secret: "fixture-secret".into(),
+        streaming: Default::default(),
+        cohere: crate::transcribe::Cohere::from_env(&|_| None),
+    }));
+    let r = app
+        .oneshot(
+            HttpRequest::builder()
+                .method(if body.is_some() { "POST" } else { "GET" })
+                .uri(path)
+                .header("X-Brain-Secret", secret)
+                .body(Body::from(body.map(|v| v.to_string()).unwrap_or_default()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let s = r.status().as_u16();
+    let bytes = to_bytes(r.into_body(), 300000).await.unwrap();
+    (s, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
+}
+async fn drain(b: &Brain) {
+    let handles: Vec<_> = b
+        .background
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .drain(..)
+        .collect();
+    for h in handles {
+        let _ = h.await;
+    }
+}
+#[tokio::test]
+async fn actual_three_configured_candidates_pending_and_real_receipt() {
+    let dir = tempfile::tempdir().unwrap();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let host = format!("http://{}", listener.local_addr().unwrap());
+    let brain = Arc::new(
+        Brain::open_automatic(&Settings {
+            yaml: "identity: {name: Movement fixture}\ntelos: {long_term: [Private goal]}".into(),
+            did: DID.into(),
+            grid_name: "genesis".into(),
+            location: "Here".into(),
+            data_dir: Some(dir.path().into()),
+            llm: LlmSettings {
+                provider: Provider::Ollama { host: host.clone() },
+                model: "never-call-model".into(),
+            },
+        })
+        .unwrap(),
+    );
+    assert!(brain
+        .grid
+        .set(Arc::new(GridLink::new(
+            &host,
+            Arc::new(TokenManager::test_identity(DID, CIVIC))
+        )))
+        .is_ok());
+    let (goal, rev) = {
+        let goals = brain.lock_telos();
+        let g = goals.goals.iter().find(|x| x.is_active()).unwrap();
+        (g.id.clone(), g.revision)
+    };
+    let task = {
+        let c = brain.lock_ledger();
+        c.execute(
+            "INSERT INTO goal_tasks(goal_key,description,status) VALUES (?,?,'pending')",
+            params![goal, "private movement task"],
+        )
+        .unwrap();
+        c.last_insert_rowid() as u64
+    };
+    let grants: Vec<_> = ACTIONS.iter().map(|a| grant(a, &goal, rev, task)).collect();
+    let state = Arc::new(Mutex::new((false, BTreeMap::<String, Value>::new())));
+    let posts = Arc::new(AtomicUsize::new(0));
+    let app = {
+        let state = state.clone();
+        let posts = posts.clone();
+        axum::Router::new().fallback(move |r: HttpRequest| {
+            let state = state.clone();
+            let posts = posts.clone();
+            async move {
+                let method = r.method().clone();
+                let path = r.uri().path().to_owned();
+                let query = r.uri().query().unwrap_or("").to_owned();
+                if method == "POST"
+                    && (path.ends_with("/join")
+                        || path.ends_with("/leave")
+                        || path == "/api/v1/brain/actions")
+                {
+                    let body = to_bytes(r.into_body(), 300000).await.unwrap();
+                    if path != "/api/v1/brain/actions"
+                        || String::from_utf8_lossy(&body).contains("\"move\"")
+                    {
+                        posts.fetch_add(1, Ordering::SeqCst);
+                    }
+                    return (axum::http::StatusCode::OK, "{}".to_owned()).into_response();
+                }
+                if path != PATH || !query.contains("movement_cas=1") {
+                    return (axum::http::StatusCode::OK, "{}".to_owned()).into_response();
+                }
+                assert_eq!(method, "GET");
+                assert!(r.headers().get("authorization").is_some());
+                let q: BTreeMap<_, _> = url::form_urlencoded::parse(query.as_bytes())
+                    .into_owned()
+                    .collect();
+                let st = state.lock().unwrap();
+                if let Some(k) = q.get("receipt_operation_key") {
+                    return st
+                        .1
+                        .get(k)
+                        .map(|v| {
+                            if v == "pending" {
+                                (
+                                    axum::http::StatusCode::CONFLICT,
+                                    json!({"error":"movement_receipt_pending"}).to_string(),
+                                )
+                            } else {
+                                (axum::http::StatusCode::OK, v.to_string())
+                            }
+                        })
+                        .unwrap_or((
+                            axum::http::StatusCode::NOT_FOUND,
+                            json!({"error":"movement_receipt_not_found"}).to_string(),
+                        ))
+                        .into_response();
+                }
+                let a = &q["action"];
+                assert_eq!(q["target"], target(a));
+                (axum::http::StatusCode::OK, view(a, st.0).to_string()).into_response()
+            }
+        })
+    };
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let path = "/local/activity-comparison/movement";
+    assert_eq!(local(brain.clone(), "wrong", path, None).await.0, 401);
+    for g in &grants {
+        let uri = format!(
+            "{path}?action={}&target={}",
+            g.action,
+            crate::grid_tools::quote(&g.target)
+        );
+        let (status, review)=local(brain.clone(), "fixture-secret", &uri, None).await;
+        assert_eq!(status, 200);
+        assert_eq!(review["goals"][0].get("deadline_tick"),Some(&Value::Null));
+        let mut bad = json!(g);
+        bad["visibility_consent"] = json!(false);
+        assert_eq!(
+            local(brain.clone(), "fixture-secret", path, Some(bad))
+                .await
+                .0,
+            409
+        );
+        assert_eq!(
+            local(brain.clone(), "fixture-secret", path, Some(json!(g)))
+                .await
+                .0,
+            200
+        );
+    }
+    assert!(brain.tick(1).await);
+    drain(&brain).await;
+    let result = crate::activity_comparison::snapshot(&brain.lock_ledger(), DID).unwrap();
+    assert_eq!(result["completed_slots"], 0);
+    assert_eq!(result["comparison_only"], true);
+    for a in ACTIONS {
+        let c = result["latest"]["assessments"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| r["method"] == a)
+            .unwrap();
+        assert_eq!(c["blocked"], Value::Null, "{result}");
+        assert_eq!(c["components"]["resource_cost"], 2000);
+    }
+    state.lock().unwrap().0 = true;
+    assert!(brain.tick(2).await);
+    drain(&brain).await;
+    let result = crate::activity_comparison::snapshot(&brain.lock_ledger(), DID).unwrap();
+    assert_eq!(result["grid_candidates_available"], false);
+    {
+        let mut s = state.lock().unwrap();
+        s.0 = false;
+        s.1.insert(key("act_move").into(), json!("pending"));
+        s.1.insert(key("parcel_join").into(), receipt(&grants[1]));
+    }
+    assert!(brain.tick(3).await);
+    drain(&brain).await;
+    let result = crate::activity_comparison::snapshot(&brain.lock_ledger(), DID).unwrap();
+    assert_eq!(result["completed_slots"], 1);
+    assert_eq!(result["methods"]["parcel_join"], 5500);
+    let leave = result["latest"]["assessments"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["method"] == "parcel_leave")
+        .unwrap();
+    assert_eq!(leave["components"]["resource_cost"], 2500);
+    state
+        .lock()
+        .unwrap()
+        .1
+        .insert(key("act_move").into(), receipt(&grants[0]));
+    assert!(brain.tick(4).await);
+    drain(&brain).await;
+    assert_eq!(
+        crate::activity_comparison::snapshot(&brain.lock_ledger(), DID).unwrap()["completed_slots"],
+        2
+    );
+    assert!(brain.tick(5).await);
+    drain(&brain).await;
+    assert_eq!(
+        crate::activity_comparison::snapshot(&brain.lock_ledger(), DID).unwrap()["completed_slots"],
+        2
+    );
+    assert_eq!(posts.load(Ordering::SeqCst), 0);
+    server.abort();
+}
+#[test]
+fn generated_scope_consent_receipt() {
+    use proptest::prelude::*;
+    use proptest::test_runner::{Config, RngAlgorithm, TestRng, TestRunner};
+    let seed = std::env::var("PBT_SEED")
+        .ok()
+        .and_then(|v| v.parse::<u64>().ok())
+        .unwrap_or(1729);
+    let runs = std::env::var("PBT_CASES")
+        .ok()
+        .and_then(|v| v.parse::<u32>().ok())
+        .unwrap_or(1000);
+    println!("P-MOVPLAN-01 P-MOVPLAN-02 seed={seed} cases={runs}");
+    let mut runner = TestRunner::new_with_rng(
+        Config {
+            cases: runs,
+            failure_persistence: None,
+            ..Config::default()
+        },
+        TestRng::from_seed(RngAlgorithm::ChaCha, &[seed.to_le_bytes(); 4].concat()),
+    );
+    runner
+        .run(
+            &(
+                0u8..3,
+                any::<bool>(),
+                any::<bool>(),
+                any::<bool>(),
+                any::<bool>(),
+            ),
+            |(i, consent, actor, key, exact)| {
+                let a = ACTIONS[i as usize];
+                let mut g = grant(a, "g-1", 1, 1);
+                g.visibility_consent = consent;
+                prop_assert_eq!(g.projection(5).is_some(), consent);
+                let mut r = receipt(&g);
+                if !actor {
+                    r["receipt"]["civic_did"] = json!("other");
+                }
+                if !key {
+                    r["receipt"]["operation_key"] = json!("bad");
+                }
+                if !exact {
+                    r["receipt"]["projection_sha256"] = json!("b".repeat(64));
+                }
+                let p = Plan {
+                    grant: g,
+                    grid: "genesis".into(),
+                    civic: CIVIC.into(),
+                    endpoint: "grid".into(),
+                    issued: 100,
+                    origin: 95,
+                    travel: if a == "act_move" { 2 } else { 0 },
+                    active: true,
+                };
+                prop_assert_eq!(
+                    exact_receipt(&r, &p).is_some(),
+                    consent && actor && key && exact
+                );
+                Ok(())
+            },
+        )
+        .unwrap();
+}
+
+#[test]
+fn actual_budget_deadline_and_clock_origin_hold() {
+    use noesis_brain::activity_weighting::{compare, BlockReason, Turn};
+    use noesis_brain::telos::{GoalDomain, GoalType};
+    let c = Connection::open_in_memory().unwrap();
+    c.execute_batch(crate::schema::LEDGER_SCHEMA).unwrap();
+    crate::activity_comparison::snapshot(&c, DID).unwrap();
+    let mut goals = TelosManager::default();
+    let goal = goals.add_goal("deadline", GoalType::LongTerm, 0.8, GoalDomain::General, 0);
+    goal.deadline_tick = Some(6);
+    let id = goal.id.clone();
+    let rev = goal.revision;
+    c.execute(
+        "INSERT INTO goal_tasks(goal_key,description,status) VALUES (?,?,'pending')",
+        params![id, "private task"],
+    )
+    .unwrap();
+    let task = c.last_insert_rowid() as u64;
+    let g = grant("act_move", &id, rev, task);
+    let v = view("act_move", false);
+    assert!(register(&c, "genesis", CIVIC, "grid", &goals, &g, &v).unwrap());
+    let mut obs = Observation {
+        views: BTreeMap::from([(g.plan_id.clone(), v)]),
+        receipts: vec![],
+        revision: 0,
+        endpoint: "grid".into(),
+    };
+    let candidates: Vec<_> = collect(&c, DID, &goals, &MethodHistory::default(), &obs, 5)
+        .unwrap()
+        .into_iter()
+        .map(|(c, _)| c)
+        .collect();
+    assert_eq!(
+        compare(
+            Turn {
+                tick: 5,
+                ..Turn::default()
+            },
+            &candidates
+        )
+        .assessments[0]
+            .result,
+        Err(BlockReason::Resource)
+    );
+    obs.views.get_mut(&g.plan_id).unwrap()["lifetime_tick"] = json!(200);
+    let candidates: Vec<_> = collect(&c, DID, &goals, &MethodHistory::default(), &obs, 1)
+        .unwrap()
+        .into_iter()
+        .map(|(c, _)| c)
+        .collect();
+    assert_eq!(
+        compare(
+            Turn {
+                tick: 1,
+                ..Turn::default()
+            },
+            &candidates
+        )
+        .assessments[0]
+            .result,
+        Err(BlockReason::Unauthorized)
+    );
+}

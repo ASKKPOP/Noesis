@@ -2,15 +2,18 @@
  * Test helper — an in-memory database for the Portal identity service (D-V3-48 Area A).
  *
  * Tables: human_users, brain_tokens, nous_registry, civic_did_registry, police_sanctions,
- * police_charges and portal_sanction_register. It runs ONLY the exact statements the code under
- * test issues (compared as whitespace-normalised text, written out here on purpose), so a changed
+ * police_charges, configured_charge_evidence and portal_sanction_register. It runs ONLY the exact
+ * statements the code under test issues (compared as whitespace-normalised text, written out here on purpose), so a changed
  * statement fails here instead of passing silently. Any other statement throws.
  * `failNext(re)` makes the next matching statement throw once. `getConnection()` gives a
  * connection whose transaction really rolls back: every table is restored on rollback().
  */
 import type { Pool, PoolConnection } from 'mysql2/promise';
 
-export interface CivicRow { grid_name: string; civic_did: string; existence_did: string; status: unknown; frozen: unknown }
+export interface CivicRow {
+    grid_name: string; civic_did: string; existence_did: string; status: unknown; frozen: unknown;
+    configured_police_freeze_owned?: number; presence_status?: string; last_seen_tick?: number;
+}
 export interface RegisterRow { existence_did: string; grid_name: string; kind: string; recorded_at: number }
 
 export const IDENTITY_SQL = {
@@ -22,17 +25,20 @@ export const IDENTITY_SQL = {
     resolve: 'SELECT existence_did FROM civic_did_registry WHERE grid_name = ? AND civic_did = ? LIMIT 1',
     registerInsert: "INSERT INTO portal_sanction_register (existence_did, grid_name, kind, recorded_at) VALUES (?, ?, 'exile', ?) "
         + 'ON DUPLICATE KEY UPDATE existence_did = existence_did',
-    // CivicDidStore (unchanged code, used by the stateful test)
+    // CivicDidStore (used by the stateful test)
     civicInsert: 'INSERT INTO civic_did_registry (grid_name, civic_did, existence_did, credential_json, status, issued_at_tick, existence_public_key_jwk, existence_pq_public_key_jwk) '
         + "VALUES (?, ?, ?, ?, 'active', ?, ?, ?)",
-    civicFreeze: "UPDATE civic_did_registry SET frozen = 1, presence_status = 'presumed_departed', last_seen_tick = ? WHERE grid_name = ? AND civic_did = ?",
+    civicFreeze: "UPDATE civic_did_registry SET frozen = 1, configured_police_freeze_owned = 0, presence_status = 'presumed_departed', last_seen_tick = ? WHERE grid_name = ? AND civic_did = ?",
     civicUnfreeze: "UPDATE civic_did_registry SET frozen = 0, presence_status = 'awake' WHERE grid_name = ? AND civic_did = ?",
     civicRevoke: "UPDATE civic_did_registry SET status='revoked', revoked_at_tick = ?, court_conviction_ref = ? WHERE grid_name = ? AND civic_did = ? AND status = 'active'",
     // PoliceStore.recordSanction — since D-POL-01 (2026-12-04) the charge is claimed first,
-    // 'convicted' → 'executed' only; a charge not 'convicted' affects no row.
+    // 'convicted' → 'executed' only on a legacy charge. A configured sentence must use
+    // its own exact evidence receipt path, so a prospective charge also affects no row.
     sanctionInsert: 'INSERT INTO police_sanctions (sanction_id, grid_name, charge_id, accused_civic_did, sanction_type, duration_ticks, community_id, amount_wei, executed_at_tick) '
         + 'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    chargeExecuted: "UPDATE police_charges SET status = 'executed', resolved_at_tick = ? WHERE grid_name = ? AND charge_id = ? AND status = 'convicted'",
+    chargeExecuted: "UPDATE police_charges SET status = 'executed', resolved_at_tick = ? WHERE grid_name = ? AND charge_id = ? AND status = 'convicted' "
+        + 'AND NOT EXISTS (SELECT 1 FROM configured_charge_evidence x WHERE x.grid_name=police_charges.grid_name AND x.charge_id=police_charges.charge_id)',
+    legacyPoliceFreeze: "UPDATE civic_did_registry SET frozen=1,presence_status='presumed_departed',last_seen_tick=? WHERE grid_name=? AND civic_did=?",
 } as const;
 
 export interface IdentityDb {
@@ -45,6 +51,8 @@ export interface IdentityDb {
     sanctions: { grid_name: string; accused_civic_did: string; sanction_type: string }[];
     /** police_charges: charge_id → status. A charge not listed is created 'convicted' on first use. */
     charges: Map<string, string>;
+    /** Configured charge evidence, keyed by Grid and charge id. */
+    configuredCharges: Set<string>;
     /** Transactions committed / rolled back. */
     tx: { begun: number; committed: number; rolledBack: number };
     /** Every statement run, normalised. */
@@ -59,7 +67,7 @@ export function makeIdentityDb(): IdentityDb {
     const db: IdentityDb = {
         pool: undefined as never,
         humanUsers: [], brainTokens: [], nousRegistry: [], civic: [], register: [], sanctions: [],
-        charges: new Map(), tx: { begun: 0, committed: 0, rolledBack: 0 },
+        charges: new Map(), configuredCharges: new Set(), tx: { begun: 0, committed: 0, rolledBack: 0 },
         statements: [],
         failNext: (re) => { failing.push(re); },
     };
@@ -96,17 +104,31 @@ export function makeIdentityDb(): IdentityDb {
                 if (db.civic.some((r) => r.grid_name === grid && (r.civic_did === civicDid || r.existence_did === existenceDid))) {
                     throw new Error('ER_DUP_ENTRY');
                 }
-                db.civic.push({ grid_name: grid, civic_did: civicDid, existence_did: existenceDid, status: 'active', frozen: 0 });
+                db.civic.push({ grid_name: grid, civic_did: civicDid, existence_did: existenceDid, status: 'active', frozen: 0, configured_police_freeze_owned: 0 });
                 return done(1);
             }
             case IDENTITY_SQL.civicFreeze: {
                 const hits = db.civic.filter((r) => r.grid_name === p[1] && r.civic_did === p[2]);
-                hits.forEach((r) => { r.frozen = 1; });
+                hits.forEach((r) => {
+                    r.frozen = 1;
+                    r.configured_police_freeze_owned = 0;
+                    r.presence_status = 'presumed_departed';
+                    r.last_seen_tick = p[0] as number;
+                });
+                return done(hits.length);
+            }
+            case IDENTITY_SQL.legacyPoliceFreeze: {
+                const hits = db.civic.filter((r) => r.grid_name === p[1] && r.civic_did === p[2]);
+                hits.forEach((r) => {
+                    r.frozen = 1;
+                    r.presence_status = 'presumed_departed';
+                    r.last_seen_tick = p[0] as number;
+                });
                 return done(hits.length);
             }
             case IDENTITY_SQL.civicUnfreeze: {
                 const hits = db.civic.filter((r) => r.grid_name === p[0] && r.civic_did === p[1]);
-                hits.forEach((r) => { r.frozen = 0; });
+                hits.forEach((r) => { r.frozen = 0; r.presence_status = 'awake'; });
                 return done(hits.length);
             }
             case IDENTITY_SQL.civicRevoke: {
@@ -119,7 +141,7 @@ export function makeIdentityDb(): IdentityDb {
                 return done(1);
             case IDENTITY_SQL.chargeExecuted: {
                 const key = `${String(p[1])} ${String(p[2])}`;
-                if ((db.charges.get(key) ?? 'convicted') !== 'convicted') return done(0);
+                if (db.configuredCharges.has(key) || (db.charges.get(key) ?? 'convicted') !== 'convicted') return done(0);
                 db.charges.set(key, 'executed');
                 return done(1);
             }
@@ -127,10 +149,10 @@ export function makeIdentityDb(): IdentityDb {
                 throw new Error(`identity-db: unexpected statement: ${q}`);
         }
     }
-    type Snap = Pick<IdentityDb, 'civic' | 'register' | 'sanctions'> & { charges: Map<string, string> };
+    type Snap = Pick<IdentityDb, 'civic' | 'register' | 'sanctions' | 'charges' | 'configuredCharges'>;
     const snapshot = (): Snap => ({
         civic: db.civic.map((r) => ({ ...r })), register: db.register.map((r) => ({ ...r })),
-        sanctions: db.sanctions.map((r) => ({ ...r })), charges: new Map(db.charges),
+        sanctions: db.sanctions.map((r) => ({ ...r })), charges: new Map(db.charges), configuredCharges: new Set(db.configuredCharges),
     });
     async function getConnection(): Promise<PoolConnection> {
         let snap: Snap | null = null;
@@ -140,7 +162,7 @@ export function makeIdentityDb(): IdentityDb {
             commit: async () => { snap = null; db.tx.committed += 1; },
             rollback: async () => {
                 if (snap) {
-                    db.civic = snap.civic; db.register = snap.register; db.sanctions = snap.sanctions; db.charges = snap.charges;
+                    db.civic = snap.civic; db.register = snap.register; db.sanctions = snap.sanctions; db.charges = snap.charges; db.configuredCharges = snap.configuredCharges;
                     snap = null;
                 }
                 db.tx.rolledBack += 1;

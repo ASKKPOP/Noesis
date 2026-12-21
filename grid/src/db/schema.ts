@@ -2709,4 +2709,206 @@ export const MIGRATIONS: Migration[] = [
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin`,
         down: 'DROP TABLE IF EXISTS police_appeal_receipts',
     },
+    {
+        version: 130,
+        name: 'physics_comparison_receipts',
+        up: `CREATE TABLE IF NOT EXISTS physics_comparison_receipts (
+            grid_name VARCHAR(63) NOT NULL, civic_did VARCHAR(255) NOT NULL, operation_key CHAR(36) NOT NULL,
+            receipt_json TEXT NOT NULL, PRIMARY KEY(grid_name,civic_did,operation_key)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin`,
+        down: 'DROP TABLE IF EXISTS physics_comparison_receipts',
+    },
+    {
+        version: 131,
+        name: 'private_goal_sharing',
+        up: `
+            CREATE TABLE IF NOT EXISTS goal_encounters (
+                grid_name VARCHAR(63) NOT NULL,
+                lower_did VARCHAR(255) NOT NULL,
+                upper_did VARCHAR(255) NOT NULL,
+                state_json MEDIUMTEXT NOT NULL,
+                PRIMARY KEY (grid_name, lower_did, upper_did),
+                CHECK (lower_did < upper_did)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+            CREATE TABLE IF NOT EXISTS goal_work_sharing (
+                grid_name VARCHAR(63) NOT NULL,
+                work_id CHAR(36) NOT NULL,
+                state_json MEDIUMTEXT NOT NULL,
+                PRIMARY KEY (grid_name, work_id)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+        `,
+        down: 'DROP TABLE IF EXISTS goal_work_sharing; DROP TABLE IF EXISTS goal_encounters',
+    },
+    {
+        version: 132,
+        name: 'private_goal_sharing_operation_receipts',
+        up: `CREATE TABLE IF NOT EXISTS goal_sharing_receipts (
+            grid_name VARCHAR(63) NOT NULL,
+            civic_did VARCHAR(255) NOT NULL,
+            operation_key CHAR(36) NOT NULL,
+            command_hash CHAR(64) NOT NULL,
+            result_json MEDIUMTEXT NOT NULL,
+            PRIMARY KEY (grid_name,civic_did,operation_key)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin`,
+        down: 'DROP TABLE IF EXISTS goal_sharing_receipts',
+    },
+    {
+        // Stage 4: preserve Portal/community_posts and its replies. Distinct civic membership feed.
+        version: 133,
+        name: 'separate_member_community_posts',
+        up: `CREATE TABLE IF NOT EXISTS civic_community_posts (
+            post_id CHAR(36) NOT NULL,
+            grid_name VARCHAR(63) NOT NULL,
+            community_id CHAR(36) NOT NULL,
+            poster_civic_did VARCHAR(255) NOT NULL,
+            body MEDIUMTEXT NOT NULL,
+            posted_tick BIGINT NOT NULL,
+            PRIMARY KEY (post_id),
+            INDEX idx_civic_comm_post (grid_name,community_id,posted_tick,post_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+        CREATE TABLE IF NOT EXISTS community_open_join_receipts (
+            grid_name VARCHAR(63) NOT NULL,
+            member_civic_did VARCHAR(255) NOT NULL,
+            grid_day BIGINT UNSIGNED NOT NULL,
+            community_id CHAR(36) NOT NULL,
+            operation_key CHAR(36) NOT NULL,
+            charter_hash CHAR(64) NOT NULL,
+            joined_tick BIGINT UNSIGNED NOT NULL,
+            PRIMARY KEY (grid_name,member_civic_did,grid_day),
+            UNIQUE KEY uq_community_join_operation (grid_name,member_civic_did,operation_key)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin`,
+        down: 'DROP TABLE IF EXISTS community_open_join_receipts; DROP TABLE IF EXISTS civic_community_posts',
+    },
+    {
+        version: 134,
+        name: 'private_community_publisher_consent_receipts',
+        up: `
+            CREATE TABLE IF NOT EXISTS community_publisher_consents (
+                grid_name VARCHAR(63) NOT NULL,
+                sender_civic_did VARCHAR(255) NOT NULL,
+                send_key CHAR(36) NOT NULL,
+                consent_json MEDIUMTEXT NOT NULL,
+                PRIMARY KEY (grid_name,sender_civic_did,send_key)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+            CREATE TABLE IF NOT EXISTS community_publisher_receipts (
+                grid_name VARCHAR(63) NOT NULL,
+                sender_civic_did VARCHAR(255) NOT NULL,
+                send_key CHAR(36) NOT NULL,
+                community_id CHAR(36) NOT NULL,
+                grid_day BIGINT UNSIGNED NOT NULL,
+                content_hash CHAR(64) NOT NULL,
+                receipt_json MEDIUMTEXT NOT NULL,
+                PRIMARY KEY (grid_name,sender_civic_did,send_key),
+                UNIQUE KEY uq_publisher_day (grid_name,sender_civic_did,community_id,grid_day),
+                UNIQUE KEY uq_publisher_body (grid_name,sender_civic_did,community_id,content_hash)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+        `,
+        down: 'DROP TABLE IF EXISTS community_publisher_receipts; DROP TABLE IF EXISTS community_publisher_consents',
+    },
+    {
+        version: 135,
+        name: 'movement_comparison_operations',
+        up: `CREATE TABLE IF NOT EXISTS movement_comparison_operations (
+            grid_name VARCHAR(63) NOT NULL, civic_did VARCHAR(255) NOT NULL, operation_key CHAR(36) NOT NULL,
+            receipt_json TEXT NULL, PRIMARY KEY(grid_name,civic_did,operation_key)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin`,
+        down: 'DROP TABLE IF EXISTS movement_comparison_operations',
+    },
+    {
+        version: 136,
+        name: 'private_h4_encrypted_delivery_receipts',
+        up: `CREATE TABLE IF NOT EXISTS h4_delivery (
+            grid_name VARCHAR(63) NOT NULL, target_did VARCHAR(255) NOT NULL, request_id CHAR(36) NOT NULL,
+            civic_did VARCHAR(255) NOT NULL, issuer_did VARCHAR(255) NOT NULL, operator_id VARCHAR(64) NOT NULL,
+            tier TINYINT UNSIGNED NOT NULL, issuer_source ENUM('env','db') NOT NULL,
+            expected_revision BIGINT UNSIGNED NOT NULL, key_sha256 CHAR(64) NOT NULL,
+            command_sha256 CHAR(64) NOT NULL, command_ciphertext MEDIUMBLOB NULL,
+            state ENUM('queued','claimed','audit_reserved','audit_linked','completed','cancelled') NOT NULL,
+            claim_id CHAR(36) NULL, claimed_at BIGINT UNSIGNED NULL, claim_expires_at BIGINT UNSIGNED NULL,
+            receipt_json TEXT NULL, audit_event_id BIGINT UNSIGNED NULL, audit_event_hash CHAR(64) NULL,
+            PRIMARY KEY(grid_name,target_did,request_id),
+            INDEX idx_h4_pending(grid_name,target_did,state)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin`,
+        down: 'DROP TABLE IF EXISTS h4_delivery',
+    },
+    {
+        version: 137,
+        name: 'market_configured_receipts',
+        up: `CREATE TABLE IF NOT EXISTS market_configured_receipts (
+            grid_name VARCHAR(63) NOT NULL, civic_did VARCHAR(255) NOT NULL, operation_key CHAR(36) NOT NULL,
+            receipt_json TEXT NOT NULL, PRIMARY KEY(grid_name,civic_did,operation_key)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin`,
+        down: 'DROP TABLE IF EXISTS market_configured_receipts',
+    },
+    {
+        version: 138,
+        name: 'configured_civic_evidence',
+        up: `CREATE TABLE IF NOT EXISTS configured_civic_receipts (
+            grid_name VARCHAR(63) NOT NULL, civic_did VARCHAR(255) NOT NULL, operation_key CHAR(36) NOT NULL,
+            action VARCHAR(63) NOT NULL, target_id CHAR(36) NOT NULL, receipt_json TEXT NOT NULL,
+            PRIMARY KEY(grid_name,civic_did,operation_key), UNIQUE KEY configured_civic_once(grid_name,civic_did,action,target_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+        CREATE TABLE IF NOT EXISTS configured_complaint_evidence (
+            grid_name VARCHAR(63) NOT NULL, complaint_id CHAR(36) NOT NULL, source_json MEDIUMTEXT NOT NULL,
+            PRIMARY KEY(grid_name,complaint_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+        CREATE TABLE IF NOT EXISTS configured_charge_evidence (
+            grid_name VARCHAR(63) NOT NULL, charge_id CHAR(36) NOT NULL, source_json MEDIUMTEXT NOT NULL,
+            PRIMARY KEY(grid_name,charge_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin`,
+        down: 'DROP TABLE IF EXISTS configured_charge_evidence; DROP TABLE IF EXISTS configured_complaint_evidence; DROP TABLE IF EXISTS configured_civic_receipts',
+    },
+    {
+        version: 139,
+        name: 'automatic_polis_hearings_and_arguments',
+        up: `CREATE TABLE IF NOT EXISTS polis_automatic_hearings (
+            grid_name VARCHAR(63) NOT NULL, session_id CHAR(36) NOT NULL, bill_id CHAR(36) NOT NULL,
+            bill_sha256 CHAR(64) NOT NULL, opened_tick INT UNSIGNED NOT NULL, deadline_tick INT UNSIGNED NOT NULL,
+            closed_tick INT UNSIGNED NULL, PRIMARY KEY(grid_name,session_id), UNIQUE KEY uq_automatic_bill(grid_name,bill_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+        CREATE TABLE IF NOT EXISTS polis_hearing_arguments (
+            grid_name VARCHAR(63) NOT NULL, civic_did VARCHAR(255) NOT NULL, operation_key CHAR(36) NOT NULL,
+            session_id CHAR(36) NOT NULL, receipt_json TEXT NOT NULL, PRIMARY KEY(grid_name,civic_did,operation_key),
+            UNIQUE KEY uq_automatic_argument(grid_name,civic_did,session_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+        CREATE TABLE IF NOT EXISTS polis_hearing_proposals (
+            grid_name VARCHAR(63) NOT NULL, civic_did VARCHAR(255) NOT NULL, operation_key CHAR(36) NOT NULL,
+            session_id CHAR(36) NOT NULL, proposal_id CHAR(36) NOT NULL, audit_deadline_tick INT UNSIGNED NOT NULL,
+            receipt_json TEXT NOT NULL, PRIMARY KEY(grid_name,civic_did,operation_key),
+            UNIQUE KEY uq_automatic_proposal(grid_name,session_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin`,
+        down: 'DROP TABLE IF EXISTS polis_hearing_proposals; DROP TABLE IF EXISTS polis_hearing_arguments; DROP TABLE IF EXISTS polis_automatic_hearings',
+    },
+    {
+        version: 140,
+        name: 'configured_civic_freeze_provenance',
+        up: `ALTER TABLE civic_did_registry ADD COLUMN configured_police_freeze_owned TINYINT(1) NOT NULL DEFAULT 0;
+        CREATE TABLE IF NOT EXISTS configured_freeze_sentences (
+            grid_name VARCHAR(63) NOT NULL, sanction_id CHAR(36) NOT NULL, accused_civic_did VARCHAR(255) NOT NULL,
+            expires_lifetime_tick BIGINT UNSIGNED NOT NULL, expired TINYINT(1) NOT NULL DEFAULT 0,
+            PRIMARY KEY(grid_name,sanction_id), INDEX configured_freeze_due(grid_name,expired,expires_lifetime_tick),
+            INDEX configured_freeze_subject(grid_name,accused_civic_did)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin`,
+        down: 'DROP TABLE IF EXISTS configured_freeze_sentences; ALTER TABLE civic_did_registry DROP COLUMN configured_police_freeze_owned',
+    },
+    {
+        version: 141,
+        name: 'private_h4_audit_correlation',
+        up: `ALTER TABLE audit_trail ADD COLUMN h4_correlation_sha256 CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL,
+            ADD UNIQUE KEY uq_h4_audit_correlation (grid_name,h4_correlation_sha256);
+        ALTER TABLE h4_delivery ADD COLUMN audit_correlation_sha256 CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL`,
+        down: 'ALTER TABLE h4_delivery DROP COLUMN audit_correlation_sha256; ALTER TABLE audit_trail DROP INDEX uq_h4_audit_correlation, DROP COLUMN h4_correlation_sha256',
+    },
+    {
+        version: 142,
+        name: 'type_b_explicit_approval_receipts',
+        up: `ALTER TABLE type_b_registry ADD COLUMN filed_lifetime_tick BIGINT UNSIGNED NULL,
+            ADD COLUMN eligible_lifetime_tick BIGINT UNSIGNED NULL, ADD COLUMN approved_registration_id CHAR(36) NULL,
+            ADD COLUMN approval_lifetime_tick BIGINT UNSIGNED NULL;
+            CREATE TABLE IF NOT EXISTS type_b_finalize_receipts (
+                grid_name VARCHAR(63) NOT NULL, sponsor_did VARCHAR(255) NOT NULL, operation_key CHAR(36) NOT NULL,
+                receipt_json TEXT NOT NULL, PRIMARY KEY(grid_name,sponsor_did,operation_key)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin`,
+        down: 'DROP TABLE IF EXISTS type_b_finalize_receipts; ALTER TABLE type_b_registry DROP COLUMN filed_lifetime_tick,DROP COLUMN eligible_lifetime_tick,DROP COLUMN approved_registration_id,DROP COLUMN approval_lifetime_tick',
+    },
 ];

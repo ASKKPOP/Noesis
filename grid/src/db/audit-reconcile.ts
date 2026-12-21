@@ -23,6 +23,7 @@
  * Phase 32 will read launcher.auditReconcile.lastReconcileAt for /health/detailed.
  */
 
+import { PersistentAuditChain } from './persistent-chain.js';
 import type { AuditChain } from '../audit/chain.js';
 import type { IAuditStore } from './types.js';
 import type { DatabaseConnection } from './connection.js';
@@ -126,7 +127,13 @@ export class AuditReconcile {
             let failed = 0;
             for (const entry of missing) {
                 try {
-                    await this.store.append(this.gridName, entry);
+                    if(this.chain instanceof PersistentAuditChain&&!this.chain.canPersistAfterH4(entry.id??0))break;
+                    const correlation=entry.id===undefined?undefined:this.chain.h4CorrelationOf(entry.id);
+                    if(correlation===undefined)await this.store.append(this.gridName,entry);
+                    else{
+                        await this.store.append(this.gridName,entry,correlation);
+                        if(this.chain instanceof PersistentAuditChain)this.chain.acknowledgeH4Persisted(entry,correlation);
+                    }
                     replayed++;
                 } catch (err: unknown) {
                     failed++;

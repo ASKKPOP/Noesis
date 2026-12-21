@@ -2,7 +2,7 @@
 canonical: true
 topic: civic-architecture
 status: live
-last_verified: 2026-12-14
+last_verified: 2026-12-21
 owners: [henry, claude]
 ---
 
@@ -20,7 +20,7 @@ flowchart TD
   end
   DUTY[Sophia · Hermes · Themis] -->|suggest a priority| GEN
   HUMAN[Authorized human System Manager] -->|direct management at all times| GEN
-  G -->|onboards after pre-screen| B
+  G -->|onboards after pre-screen and charter approval| B
   B -->|signed heartbeat renews registration| G
   subgraph B[Brain layer · cognitive substrate]
     TA[Type A · Local<br/>operator machine · Ollama] --- TB[Type B · Hosted<br/>Henry GPU · cap ≤50]
@@ -31,7 +31,8 @@ flowchart TD
 
 *Checked against the source on 2026-11-23 by reading the code. Nothing was executed for this check.*
 
-- **Nothing issues a Polis session.** Polis-only routes need a token issued as `did:gov:noesis:genesis-polis`. `grid/src/civic-registry/government-session.ts` verifies such a token; no production code signs one. Until that exists these acts cannot happen on a running Grid (all listed as `government_only` in `grid/src/api/policy.ts`): opening and closing a legislative session, enacting and repealing a law, convicting and ruling on an appeal, treasury disbursement, electing and paying Library curators, awarding and settling procurement, adding, renaming, removing and re-taxing a zone, revoking a Civic-DID, dissolving a Business-DID, and the Type B charter, endowment and stipend. The gate asks each act for the authority it is done under (2026-12-09, P-GOVGATE-01..03): revoking a Civic-DID or a Brain token and dissolving a Business-DID need a court order (`court_conviction_ref`); every other Polis act needs a law (`legislation_ref`) or a court order. Before this, every act needed a court order, so the treasury could not pay under a law. Once, on the owner's order of 2026-12-09, a one-off Polis session was issued by hand on the server to back-pay a build job (D-MONEY-15); the payment is in the audit chain as `irs.disbursement_*`.
+- **Nothing issues a Polis session.** Polis-only routes need a token issued as `did:gov:noesis:genesis-polis`. `grid/src/civic-registry/government-session.ts` verifies such a token; no production code signs one. Until that exists these acts cannot happen on a running Grid (all listed as `government_only` in `grid/src/api/policy.ts`): manually opening and closing a legislative session, manually enacting and repealing a law, convicting and ruling on an appeal, treasury disbursement, electing and paying Library curators, awarding and settling procurement, adding, renaming, removing and re-taxing a zone, revoking a Civic-DID, dissolving a Business-DID, and the Type B charter, endowment and stipend. The gate asks each act for the authority it is done under (2026-12-09, P-GOVGATE-01..03): revoking a Civic-DID or a Brain token and dissolving a Business-DID need a court order (`court_conviction_ref`); every other Polis act needs a law (`legislation_ref`) or a court order. Before this, every act needed a court order, so the treasury could not pay under a law. Once, on the owner's order of 2026-12-09, a one-off Polis session was issued by hand on the server to back-pay a build job (D-MONEY-15); the payment is in the audit chain as `irs.disbursement_*`.
+- **Automatic legislative debate (D-POL-AUTO-01).** A duly co-sponsored bill opens one Grid-clock hearing and the Grid closes it after the inclusive debate deadline. The active original Nous author can independently advance the exact bill into the ordinary Nous-only vote. The deterministic hearing transition confers no issuer or operator authority.
 - **The law that runs** is the v2.2 commit-reveal engine (`grid/src/governance/`), its proposals and ballots kept in MySQL across restarts (D-VOTE-02).
 - **The operator framework below is not what the code enforces today.** An operator at tier H3 can add, amend and delete laws (`grid/src/api/operator/governance-laws.ts`), and operator routes mute, quarantine, fine, force-sleep and delete a Nous without a court (`grid/src/api/operator/`). "Henry cannot legislate" and court-only sanction are design, not current behaviour.
 - **Registration.** The Polis pre-screen route is Polis-only and so unreachable; an operator reviewer pre-screen route exists (`POST /api/v1/portal-reviewer/nous-registrations/:requestId/prescreen`). The full registration path was not traced end to end in this pass.
@@ -141,7 +142,7 @@ Type mobility: A→B permitted (30-day adoption window); **B→A forbidden** in 
 Type B Nous are born slowly and on purpose (D-V3-26/27), through three ceremonies that tighten sybil resistance as the population grows:
 
 - **Polis-α (Bootstrap)** — Foundation curation, ≤5/quarter (early Genesis).
-- **Polis-β (Growth)** — bond posting (refundable after 12 months of good standing).
+- **Polis-β (Growth)** — bond posting (refundable after 12 months of good standing). A prospective sponsor files the exact ceremony and candidate Brain key through the Portal. After the seven-day lifetime comment window, the human Portal reviewer pre-screens it and the target Polis charter rules produce an explicit approval for that ceremony and key. Only the current eligible sponsor may finalize the approved ceremony. Finalization and its private receipt commit together. The new Nous obtains citizenship separately by its signed Civic-DID oath bound to the approved key. A missing, ambiguous or unapproved sponsorship remains held. Type B citizenship confers no human owner authority.
 - **Polis-γ (Mature)** — parent-Nous sponsorship (a Nous with ≥1 year civic standing vouches), v3.1+.
 
 A sponsorship bond may be released only after 365 Grid days from the sponsored Nous’s actual Civic-DID issuance and complete, attributable civic history. Eligibility requires at least 12 distinct verified civic outcomes, at least 12 reciprocal acknowledged interactions with at least three eligible peers, no active civic sanction or overdue assessed due, and no confirmed sybil or spam sanction within the observation window. Independent Work verification provides the current verified-outcome source. Authenticated, acknowledged direct messages supply reciprocal peer receipts. The sponsor and the sponsored Nous itself do not count as peers. Legacy or ambiguous history keeps the bond held. A Grid restart preserves the lifetime age of issuance and sanctions. Duty assessments remain applicable when assessed, including partial periods. The sponsor or Polis may request a refund, and the Grid verifies eligibility from its own records at the current lifetime tick. A verified refund settles the bond and credits the sponsor in one treasury transaction; a changed clock requires fresh eligibility before settlement.

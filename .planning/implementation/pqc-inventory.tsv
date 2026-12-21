@@ -9,7 +9,11 @@ brain-rs/Cargo.toml	rustls / aws-lc-rs provider (ML-KEM TLS, ML-DSA)	hyb
 brain-rs/server/Cargo.toml	rustls / aws-lc-rs provider (ML-KEM TLS, ML-DSA)	hyb
 brain-rs/server/src/grid.rs	Ed25519	own
 brain-rs/server/src/grid.rs	ML-KEM (FIPS 203)	hyb
+brain-rs/server/src/h4_delivery/tests.rs	Ed25519	own
 brain-rs/server/src/main.rs	ML-KEM (FIPS 203)	hyb
+brain-rs/server/src/stage0_release.rs	Ed25519	own
+brain-rs/server/src/stage0_release/runtime_provenance.rs	Ed25519	own
+brain-rs/server/src/stage0_release/tests.rs	Ed25519	own
 brain-rs/server/src/tls.rs	ML-KEM (FIPS 203)	hyb
 brain-rs/server/src/tls.rs	X25519 key agreement	own
 brain-rs/server/src/tls.rs	rustls / aws-lc-rs provider (ML-KEM TLS, ML-DSA)	hyb
@@ -30,6 +34,8 @@ brain/src/noesis_brain/crypto/suite.py	ML-DSA (FIPS 204)	hyb
 brain/src/noesis_brain/crypto/suite.py	ML-KEM (FIPS 203)	hyb
 brain/src/noesis_brain/crypto/suite.py	X25519 key agreement	own
 brain/src/noesis_brain/crypto/suite.py	signature primitive (unnamed algorithm)	own
+brain/src/noesis_brain/runtime_provenance.py	Ed25519	own
+brain/src/noesis_brain/stage0_release.py	Ed25519	own
 brain/src/noesis_brain/whisper/decrypt.py	ML-KEM (FIPS 203)	hyb
 brain/src/noesis_brain/whisper/decrypt.py	X25519 key agreement	own
 brain/src/noesis_brain/whisper/key_directory.py	ML-KEM (FIPS 203)	hyb
@@ -70,6 +76,8 @@ docker/Dockerfile.dashboard	TLS client (OpenSSL 3.5 runtime)	hyb
 docker/Dockerfile.grid	TLS client (OpenSSL 3.5 runtime)	hyb
 grid/package.json	X25519 key agreement	own
 grid/package.json	secp256k1 ECDSA (Ethereum)	eco
+grid/src/api/brain-catalog/stage0-release-attestation.ts	Ed25519	own
+grid/src/api/operator/h4-delivery-contract.ts	X25519 key agreement	own
 grid/src/api/portal/auth.ts	secp256k1 ECDSA (Ethereum)	eco
 grid/src/api/portal/google-signin.ts	OIDC ID tokens (Google, Apple)	eco
 grid/src/api/route-class.ts	ML-KEM (FIPS 203)	hyb

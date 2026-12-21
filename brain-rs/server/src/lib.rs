@@ -32,6 +32,8 @@ mod grid_explorer;
 mod room_pilot;
 pub mod grid_tools;
 pub mod procurement_built;
+pub mod goal_sharing_consent;
+pub mod community_participation;
 pub mod helpers;
 pub mod home;
 pub mod hooks;
@@ -50,7 +52,10 @@ mod configured_procurement;
 mod configured_work;
 mod configured_polis;
 mod configured_police;
+mod configured_civic_evidence;
 mod configured_appeal;
+mod configured_market;
+mod configured_type_b_finalize;
 pub mod property;
 pub mod queue;
 pub mod reveal;
@@ -59,9 +64,22 @@ pub mod schema;
 pub mod social;
 mod stage0_dispatch;
 pub mod stage0_policy;
+pub mod stage0_release;
 pub mod store;
 pub mod tick;
 pub mod tls;
 pub mod tool_loop;
 pub mod transcribe;
 pub mod work;
+
+mod durable_telos;
+// Dormant until authenticated Grid delivery exists. Never expose this as an owner or tool route.
+#[allow(dead_code)]
+mod h4_force_telos;
+mod h4_delivery;
+
+mod activity_comparison;
+mod activity_execution;
+mod activity_grid_candidates;
+pub mod publication_drafts;
+mod activity_movement_candidates;

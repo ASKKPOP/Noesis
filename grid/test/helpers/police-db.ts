@@ -226,7 +226,7 @@ export function makePoliceDb(): PoliceDb {
             patch(charges, String(p[4]), { status: p[0], gov_session_id: p[1] });
             return done(1);
         }
-        if (q === "UPDATE police_charges SET status = 'executed', resolved_at_tick = ? WHERE grid_name = ? AND charge_id = ? AND status = 'convicted'") {
+        if (q === "UPDATE police_charges SET status = 'executed', resolved_at_tick = ? WHERE grid_name = ? AND charge_id = ? AND status = 'convicted' AND NOT EXISTS (SELECT 1 FROM configured_charge_evidence x WHERE x.grid_name=police_charges.grid_name AND x.charge_id=police_charges.charge_id)") {
             const c = charges.get(String(p[2]));
             if (!c || c.grid_name !== p[1] || c.status !== 'convicted') return done(0);
             patch(charges, String(p[2]), { status: 'executed' });
@@ -264,7 +264,7 @@ export function makePoliceDb(): PoliceDb {
         }
         if(q.startsWith("UPDATE police_charges SET status = 'executed'")) return `charge|${params[1]}|${params[2]}`;
         if(q.startsWith("UPDATE police_complaints SET status = 'investigating'")) return `complaint|${params[0]}|${params[1]}`;
-        if (q === 'SELECT status, vote_deadline FROM court_cases WHERE grid_name = ? AND case_id = ? LIMIT 1 FOR UPDATE') {
+        if (q === 'SELECT status, vote_deadline FROM court_cases WHERE grid_name = ? AND case_id = ? AND NOT EXISTS (SELECT 1 FROM configured_charge_evidence x WHERE x.grid_name=court_cases.grid_name AND x.charge_id=court_cases.charge_id) LIMIT 1 FOR UPDATE') {
             const c = cases.get(String(p[1]));
             return rows(c && c.grid_name === p[0] ? [{ status: c.status, vote_deadline: c.vote_deadline ?? null }] : []);
         }
@@ -369,7 +369,7 @@ export function makePoliceDb(): PoliceDb {
             return rows([...jurors.values()].filter((j) => trial.includes(j.case_id)).map((j) => ({ juror_civic_did: j.juror_civic_did })));
         }
         // P-COURT-07: an overturned exile comes off the register (CourtStore.decide → liftExileFromRegister)
-        if (q === 'SELECT s.sanction_id, s.sanction_type, s.accused_civic_did FROM police_appeals a JOIN police_sanctions s ON s.sanction_id = a.sanction_id AND s.grid_name = a.grid_name WHERE a.grid_name = ? AND a.appeal_id = ? LIMIT 1') {
+        if (q === 'SELECT s.sanction_id, s.sanction_type, s.accused_civic_did, s.amount_wei, f.sanction_id AS configured_freeze FROM police_appeals a JOIN police_sanctions s ON s.sanction_id = a.sanction_id AND s.grid_name = a.grid_name LEFT JOIN configured_freeze_sentences f ON f.grid_name=s.grid_name AND f.sanction_id=s.sanction_id WHERE a.grid_name = ? AND a.appeal_id = ? LIMIT 1') {
             const a = appeals.get(String(p[1]));
             const sn = a ? sanctions.get(String(a.sanction_id)) : undefined;
             return rows(a && sn && a.grid_name === p[0] ? [{ sanction_id: sn.sanction_id, sanction_type: sn.sanction_type, accused_civic_did: sn.accused_civic_did }] : []);
@@ -413,6 +413,8 @@ export function makePoliceDb(): PoliceDb {
             const sn = sanctions.get(String(p[1]));
             return rows(sn && sn.grid_name === p[0] ? [{ sanction_id: sn.sanction_id, charge_id: sn.charge_id, accused_civic_did: sn.accused_civic_did, sanction_type: sn.sanction_type }] : []);
         }
+        // Legacy fixtures contain neither prospective configured charge evidence nor timed freezes.
+        if (q.startsWith('SELECT source_json FROM configured_charge_evidence') || q.startsWith('SELECT sanction_id,accused_civic_did FROM configured_freeze_sentences')) return rows([]);
         throw new Error(`police-db: unrecognised statement: ${q}`);
     }
 
@@ -443,7 +445,7 @@ export function makePoliceDb(): PoliceDb {
         }
         if(q.startsWith("UPDATE police_charges SET status = 'executed'")) return `charge|${params[1]}|${params[2]}`;
         if(q.startsWith("UPDATE police_complaints SET status = 'investigating'")) return `complaint|${params[0]}|${params[1]}`;
-        if (q === 'SELECT status, vote_deadline FROM court_cases WHERE grid_name = ? AND case_id = ? LIMIT 1 FOR UPDATE'
+        if (q === 'SELECT status, vote_deadline FROM court_cases WHERE grid_name = ? AND case_id = ? AND NOT EXISTS (SELECT 1 FROM configured_charge_evidence x WHERE x.grid_name=court_cases.grid_name AND x.charge_id=court_cases.charge_id) LIMIT 1 FOR UPDATE'
             || q === `${CASE_SELECT} WHERE grid_name = ? AND case_id = ? LIMIT 1 FOR UPDATE`) {
             return String(params[1]);
         }

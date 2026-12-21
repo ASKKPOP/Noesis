@@ -66,10 +66,10 @@ describe('CommunityStore.addMember (COMM-03)', () => {
 describe('CommunityStore Plan 2 (COMM-04/05)', () => {
     const CID = '22222222-2222-4222-8222-222222222222';
     it('post inserts + emits community.posted (body off-chain)', async () => {
-        const p = pool(); const audit = new AuditChain();
+        const p = pool([{status:'active'}]); const audit = new AuditChain();
         const id = await new CommunityStore(p, audit).post({ gridName: 'genesis', communityId: CID, posterDid: FOUNDER, body: 'hello all', tick: 7 });
         expect(id).toMatch(/^[0-9a-f-]{36}$/i);
-        expect((p.query as ReturnType<typeof vi.fn>).mock.calls[0][0]).toMatch(/INSERT INTO community_posts/i);
+        expect((p.query as ReturnType<typeof vi.fn>).mock.calls.some(c=>/INSERT INTO civic_community_posts/i.test(c[0]))).toBe(true);
         const ev = audit.query({ eventType: 'community.posted' });
         expect(ev).toHaveLength(1);
         expect(JSON.stringify(ev[0].payload)).not.toContain('hello all'); // body off-chain

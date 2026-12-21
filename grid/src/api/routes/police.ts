@@ -17,6 +17,7 @@
  * vote (police-law.ts), and a charge or an appeal is decided only by a jury of Nous (court/).
  * The Government-session routes (appoint, remove, convict, resolve appeal) are removed.
  */
+import { CivicEvidenceStore, CivicEvidenceConflict, selection, command } from '../../police/civic-evidence.js';
 import { AppealCasStore, appealCommand } from '../../police/appeal-cas.js';
 import { createHash } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -81,6 +82,21 @@ export function registerPoliceRoutes(app: FastifyInstance, services: GridService
             const pool = services.pool; const audit = services.audit;
             if (!pool || !audit) return reply.code(503).send({ error: 'police_unavailable' });
 
+            const versioned = req.body as Record<string, unknown>;
+            if(versioned&&Object.hasOwn(versioned,'civic_preview_version')){
+                const now=lifetimeTickFn(services);
+                if(!now||versioned.civic_preview_version!==1||Object.keys(versioned).sort().join(',')!=='civic_preview_version,selection'||!selection(versioned.selection))return reply.code(400).send({error:'invalid_complaint_cas'});
+                reply.header('Cache-Control','private, no-store');
+                const candidate=await new CivicEvidenceStore(pool,audit).preview(grid,complainant,versioned.selection);
+                return candidate?reply.send({civic_cas_version:1,civic_did:complainant,lifetime_tick:now(),candidate}):reply.code(404).send({error:'complaint_source_not_found'});
+            }
+            if (versioned && Object.hasOwn(versioned, 'civic_cas_version')) {
+                const { selection: selected, ...cmd } = versioned;
+                const now = lifetimeTickFn(services);
+                if (!now || !command(cmd) || !selection(selected)) return reply.code(400).send({ error: 'invalid_complaint_cas' });
+                try { const receipt = await new CivicEvidenceStore(pool,audit).fileComplaint(grid,complainant,cmd,selected,now); return reply.code(201).send({ receipt }); }
+                catch (err) { if (err instanceof CivicEvidenceConflict) return reply.code(409).send({ error:'complaint_conflict' }); throw err; }
+            }
             const accused = typeof req.body?.accused_civic_did === 'string' ? req.body.accused_civic_did.trim() : '';
             const citedLaw = typeof req.body?.cited_law_id === 'string' ? req.body.cited_law_id.trim() : '';
             if (!CIVIC_DID_RE.test(accused)) return reply.code(400).send({ error: 'invalid_accused_civic_did' });
@@ -126,12 +142,24 @@ export function registerPoliceRoutes(app: FastifyInstance, services: GridService
     );
 
     // List complaints (optionally ?accused=<civicDid> or ?status=<status>).
-    app.get<{ Querystring: { accused?: string; status?: string } }>(
+    app.get<{ Querystring: { accused?: string; status?: string; civic_cas?:string; selected?:string; receipt_operation_key?:string } }>(
         '/api/v1/police/complaints',
         async (req, reply) => {
             if (req.didContext?.tier !== 'civic_member') return reply.code(401).send({ error: 'civic_did_required' });
             const pool = services.pool; const audit = services.audit;
             if (!pool || !audit) return reply.code(503).send({ error: 'police_unavailable' });
+            if(req.query.civic_cas!==undefined){
+                const actor=req.didContext.did;
+                if(req.query.civic_cas!=='1')return reply.code(400).send({error:'invalid_complaint_cas'});
+                reply.header('Cache-Control','private, no-store');
+                const store=new CivicEvidenceStore(pool,audit), key=req.query.receipt_operation_key;
+                if(key!==undefined){
+                    if(req.query.selected!==undefined)return reply.code(400).send({error:'invalid_complaint_cas'});
+                    const receipt=await store.ownReceipt(grid,actor,key);
+                    return receipt?.action==='police_complaint'?reply.send({receipt}):reply.code(404).send({error:'complaint_receipt_not_found'});
+                }
+                return reply.code(400).send({error:'invalid_complaint_cas'});
+            }
             const accused = typeof req.query.accused === 'string' && CIVIC_DID_RE.test(req.query.accused) ? req.query.accused : undefined;
             const status = typeof req.query.status === 'string' ? req.query.status : undefined;
             const complaints = await new PoliceStore(pool, audit).listComplaints(grid, { accusedDid: accused, status });
@@ -145,6 +173,14 @@ export function registerPoliceRoutes(app: FastifyInstance, services: GridService
         async (req, reply) => {
             const pool = services.pool; const audit = services.audit;
             if (!pool || !audit) return reply.code(503).send({ error: 'police_unavailable' });
+            const versioned=req.body as Record<string,unknown>;
+            if(versioned&&Object.hasOwn(versioned,'civic_cas_version')){
+                const actor=req.didContext?.did,now=lifetimeTickFn(services),{investigation_id:id,...cmd}=versioned;
+                if(!actor||req.didContext?.tier!=='civic_member')return reply.code(401).send({error:'civic_did_required'});
+                if(!now||typeof id!=='string'||!command(cmd))return reply.code(400).send({error:'invalid_charge_cas'});
+                try{const receipt=await new CivicEvidenceStore(pool,audit).fileCharge(grid,actor,cmd,id,now);return reply.code(201).send({receipt});}
+                catch(err){if(err instanceof CivicEvidenceConflict)return reply.code(409).send({error:'charge_conflict'});throw err;}
+            }
             const store = new PoliceStore(pool, audit);
             if (!(await requireOfficer(req, reply, store, grid))) return reply;
             const investigationId = typeof req.body?.investigation_id === 'string' ? req.body.investigation_id.trim() : '';
@@ -195,6 +231,14 @@ export function registerPoliceRoutes(app: FastifyInstance, services: GridService
         '/api/v1/police/charge/:chargeId/execute-sanction',
         async (req, reply) => {
             if (req.body && typeof req.body === 'object' && 'police_cas_version' in req.body) return policeConfiguredWrite(req,reply,services,'police_execute_sanction',req.params.chargeId,req.body);
+            const versioned=req.body as Record<string,unknown>;
+            if(versioned&&Object.hasOwn(versioned,'civic_cas_version')){
+                const actor=req.didContext?.did,now=lifetimeTickFn(services),pool=services.pool,audit=services.audit;
+                if(!actor||req.didContext?.tier!=='civic_member')return reply.code(401).send({error:'civic_did_required'});
+                if(!now||!pool||!audit||!command(versioned))return reply.code(400).send({error:'invalid_sanction_cas'});
+                try{const receipt=await new CivicEvidenceStore(pool,audit).executeSanction(grid,actor,versioned,req.params.chargeId,now);return reply.code(201).send({receipt});}
+                catch(err){if(err instanceof CivicEvidenceConflict)return reply.code(409).send({error:'sanction_conflict'});throw err;}
+            }
             const pool = services.pool; const audit = services.audit;
             if (!pool || !audit) return reply.code(503).send({ error: 'police_unavailable' });
             const store = new PoliceStore(pool, audit);
@@ -303,9 +347,24 @@ export function registerPoliceRoutes(app: FastifyInstance, services: GridService
     );
 
     // D-POL-01 — who holds police power in this Grid (any citizen may read it).
-    app.get<{ Querystring: { police_cas?: string; receipt_operation_key?: string } }>('/api/v1/police/officers', async (req, reply) => {
+    app.get<{ Querystring: { police_cas?: string; receipt_operation_key?: string; civic_cas?:string; investigation_id?:string; charge_id?:string; action?:string } }>('/api/v1/police/officers', async (req, reply) => {
         const pool = services.pool; const audit = services.audit;
         if (!pool || !audit) return reply.code(503).send({ error: 'police_unavailable' });
+        if(req.query.civic_cas!==undefined){
+            const actor=req.didContext?.did,now=lifetimeTickFn(services);
+            if(!actor||req.didContext?.tier!=='civic_member')return reply.code(401).send({error:'civic_did_required'});
+            if(req.query.civic_cas!=='1'||!now)return reply.code(400).send({error:'invalid_charge_cas'});
+            reply.header('Cache-Control','private, no-store');
+            const store=new CivicEvidenceStore(pool,audit),key=req.query.receipt_operation_key,action=req.query.action??'police_charge';
+            if(action!=='police_charge'&&action!=='police_execute_sanction')return reply.code(400).send({error:'invalid_civic_action'});
+            if(key!==undefined){
+                if(req.query.investigation_id!==undefined||req.query.charge_id!==undefined)return reply.code(400).send({error:'invalid_charge_cas'});
+                const receipt=await store.ownReceipt(grid,actor,key);
+                return receipt?.action===action?reply.send({receipt}):reply.code(404).send({error:'charge_receipt_not_found'});
+            }
+            const candidates=action==='police_charge'?await store.charges(grid,actor,req.query.investigation_id):await store.sanctions(grid,actor,req.query.charge_id);
+            return candidates?reply.send({civic_cas_version:1,civic_did:actor,lifetime_tick:now(),candidates,count:candidates.length}):reply.code(403).send({error:'police_officer_required'});
+        }
         if (req.query.police_cas !== undefined) {
             const did = req.didContext?.did;
             if (!did || req.didContext?.tier !== 'civic_member' || !CIVIC_DID_RE.test(did)) return reply.code(401).send({ error:'civic_did_required' });

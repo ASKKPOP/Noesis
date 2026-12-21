@@ -269,7 +269,8 @@ export class PoliceStore {
             await conn.beginTransaction();
             const [claim] = await conn.query<ResultSetHeader>(
                 `UPDATE police_charges SET status = 'executed', resolved_at_tick = ?
-                   WHERE grid_name = ? AND charge_id = ? AND status = 'convicted'`,
+                   WHERE grid_name = ? AND charge_id = ? AND status = 'convicted'
+                   AND NOT EXISTS (SELECT 1 FROM configured_charge_evidence x WHERE x.grid_name=police_charges.grid_name AND x.charge_id=police_charges.charge_id)`,
                 [p.tick, p.gridName, p.chargeId],
             );
             if (claim.affectedRows !== 1) throw new ChargeNotConvictedError();

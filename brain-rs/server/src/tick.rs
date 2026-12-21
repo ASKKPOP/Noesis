@@ -206,7 +206,8 @@ impl Brain {
         if let Some(link) = self.grid.get().cloned() {
             self.refresh_world_sight(&link).await;
         }
-        let (due, actions) = self.quiet_tick(tick);
+        let (physics,movement)=tokio::time::timeout(std::time::Duration::from_secs(1),async{tokio::join!(self.observe_physics(),self.observe_movement())}).await.unwrap_or((None,None));
+        let (due, actions) = self.quiet_tick(tick,physics.as_ref(),movement.as_ref());
         // As in Python, where a hook task runs only once the tick body yields: the hooks the body
         // fired start now, after it (and its synopsis) read and wrote what they do.
         if self.autonomy.configured() {
@@ -295,13 +296,26 @@ impl Brain {
         mind.last_tick_seen = None;
     }
 
-    fn quiet_tick(&self, tick: i64) -> (MindDue, Vec<Value>) {
+    fn quiet_tick(&self, tick: i64, physics:Option<&crate::activity_grid_candidates::Observation>,movement:Option<&crate::activity_movement_candidates::Observation>) -> (MindDue, Vec<Value>) {
         self.lock_mind().last_tick_seen = Some(tick);
         self.lock_mind().hook_calls.push(crate::brain_hooks::HookCall::Tick(tick));
         self.lock_thymos().decay();
         self.run_due_task(tick);
         self.fire_due_reminders(tick);
-        self.lock_telos().evolve(tick, GOAL_STALE_TICKS, GOAL_PRIORITY_FLOOR);
+        let _ = self.change_telos(|telos| telos.evolve(tick, GOAL_STALE_TICKS, GOAL_PRIORITY_FLOOR));
+        if self.data_dir.is_some() && self.autonomy.configured() && tick >= 0 {
+            let receipts=self.with_memory(|conn|crate::activity_comparison::note_receipts(conn,&self.did));
+            if let Ok(receipts)=receipts {
+                let goals=self.lock_telos().clone();
+                use std::sync::atomic::Ordering;
+                let mandatory=self.configured_obligations_inflight.load(Ordering::SeqCst)||self.work_inflight.load(Ordering::SeqCst)||self.economic_inflight.load(Ordering::SeqCst);
+                let busy=self.foreground.try_write().is_err()||self.mind_step_inflight.load(Ordering::SeqCst)||self.conversation_inflight.load(Ordering::SeqCst)||self.property_inflight.load(Ordering::SeqCst)||self.social_inflight.load(Ordering::SeqCst)||self.reflection_inflight.load(Ordering::SeqCst);
+                let turn=noesis_brain::activity_weighting::Turn{tick:tick as u64,paused:self.autonomy.started().is_none(),foreground_busy:busy,mandatory_busy:mandatory,..Default::default()};
+                let scope=if self.grid.get().is_some(){format!("grid:{}",self.grid_name)}else{"own".into()};
+                let _=crate::activity_comparison::observe_with_physics(&self.lock_ledger(),&self.did,&scope,turn,&goals,&receipts,(physics.filter(|p|self.autonomy.current(p.revision)),movement.filter(|p|self.autonomy.current(p.revision))));
+            }
+        }
+
         if self.grid.get().is_some() {
             self.perceive(tick);
         }

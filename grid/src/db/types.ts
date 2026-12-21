@@ -20,7 +20,7 @@ export interface DbConfig {
 // ── Store interfaces ──────────────────────────────────────────
 
 export interface IAuditStore {
-    append(gridName: string, entry: AuditEntry): Promise<void>;
+    append(gridName: string, entry: AuditEntry, h4Correlation?: string): Promise<void>;
     loadAll(gridName: string): Promise<AuditEntry[]>;
 }
 

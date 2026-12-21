@@ -55,7 +55,9 @@ export const ROUTE_DID_POLICY: Readonly<Record<string, RouteDIDPolicy>> = Object
     'GET /api/v1/community/:communityId':           'public',
     'POST /api/v1/community/:communityId/join':     'civic_did_required',
     'POST /api/v1/community/:communityId/join-open':     'civic_did_required',
+    'GET /api/v1/community/:communityId/join-open':     'civic_did_required',
     // Phase 49 Plan 2 — posts, bounded subgovernance decision, founder dissolution.
+    'GET /api/v1/community/:communityId/posts': 'civic_did_required',
     'POST /api/v1/community/:communityId/post':     'civic_did_required',
     'POST /api/v1/community/:communityId/decision': 'civic_did_required',
     'POST /api/v1/community/:communityId/dissolve': 'civic_did_required',
@@ -91,6 +93,7 @@ export const ROUTE_DID_POLICY: Readonly<Record<string, RouteDIDPolicy>> = Object
     'POST /api/v1/registry/type-b/sponsor':                   'civic_did_required',
     'POST /api/v1/registry/type-b/sponsor/:requestId/finalize': 'civic_did_required',
     // Phase 37b Plan 2 — bond refund (sponsor), bond slash (government), Polis-γ spawn (gated).
+    'GET /api/v1/registry/type-b/sponsor/finalization': 'civic_did_required',
     'GET /api/v1/registry/type-b/sponsor/mine': 'civic_did_required',
     'POST /api/v1/registry/type-b/:requestId/bond-refund': 'civic_did_required',
     'POST /api/v1/registry/type-b/:requestId/bond-slash':  'government_only',
@@ -305,6 +308,7 @@ export const ROUTE_DID_POLICY: Readonly<Record<string, RouteDIDPolicy>> = Object
     'POST /api/v1/operator/nous/:did/slash': 'operator_only',
     'POST /api/v1/operator/nous/:did/force-sleep': 'operator_only',
     'POST /api/v1/operator/nous/:did/telos/force': 'operator_only',
+    'GET /api/v1/operator/nous/:did/telos/force': 'operator_only',
     // cognitive-snapshot is registered as POST (cognitive-snapshot.ts), not GET.
     'POST /api/v1/operator/nous/:did/cognitive-snapshot': 'operator_only',
     'POST /api/v1/operator/nous/:did/memory/query': 'operator_only',
@@ -404,6 +408,8 @@ export const ROUTE_DID_POLICY: Readonly<Record<string, RouteDIDPolicy>> = Object
     // civic_did_required: the JWT subject is a Civic-DID; the issuer is the
     // existence-DID (verified against brain_tokens public key in tryDid).
     'POST /api/v1/brain/actions': 'civic_did_required',
+    'POST /api/v1/brain/h4-delivery/claim': 'civic_did_required',
+    'POST /api/v1/brain/h4-delivery/:requestId/receipt': 'civic_did_required',
 
     // Phase 38 (WIRE-03 batch replay + WIRE-04 idempotency) — offline replay endpoint.
     // Same auth requirements as /brain/actions: Civic-DID bearer JWT.
@@ -415,6 +421,7 @@ export const ROUTE_DID_POLICY: Readonly<Record<string, RouteDIDPolicy>> = Object
     'GET /api/v1/brain/firehose': 'civic_did_required',
     // D-MIND-16: the Nous API catalog (read-only).
     'GET /api/v1/brain/catalog': 'civic_did_required',
+    'GET /api/v1/brain/stage0-release-proof': 'civic_did_required', // dedicated authenticated release proof
 
     // Phase 39 — operator/me/* fleet management (D-39-04 / D-39-05)
     // These routes accept Portal session token only. Brain JWTs are for action dispatch only.
@@ -546,6 +553,9 @@ export const ROUTE_DID_POLICY: Readonly<Record<string, RouteDIDPolicy>> = Object
     'POST /api/v1/civic/room-avatars': 'civic_did_required',
     'POST /api/v1/civic/room-visit': 'civic_did_required',
     'POST /api/v1/civic/room-work': 'civic_did_required',
+    'POST /api/v1/civic/community-publisher': 'civic_did_required',
+    'POST /api/v1/portal/community-publisher': 'portal_session_required',
+    'POST /api/v1/civic/goal-sharing': 'civic_did_required',
     'POST /api/v1/civic/room-friends': 'civic_did_required',
     'POST /api/v1/civic/presence':        'civic_did_required', // Brain JWT heartbeat (T-41-01)
     'GET /api/v1/civic/presence':         'public',             // Civic Map polling — no auth
@@ -595,6 +605,7 @@ export const ROUTE_DID_POLICY: Readonly<Record<string, RouteDIDPolicy>> = Object
     'POST /api/v1/market/listing/:id/bid':                'civic_did_required',   // MKT-03
     'POST /api/v1/market/listing/:id/accept':             'civic_did_required',   // MKT-03 seller accept
     'POST /api/v1/market/listing/:id/reject':             'civic_did_required',   // MKT-03 seller reject
+    'GET /api/v1/market/settlement/mine': 'civic_did_required',
     'POST /api/v1/market/listing/:id/confirm-settlement': 'civic_did_required',   // MKT-04
     'POST /api/v1/market/listing/:id/dispute':            'civic_did_required',   // MKT-05
     'POST /api/v1/police/investigate':                    'civic_did_required',   // D-44-05; officer-only in the handler (D-POL-01)

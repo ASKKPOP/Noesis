@@ -77,6 +77,14 @@ async def follow_once(client: Any, handler: Any, state: dict[str, Any], *, sleep
     wait = _wait_for(clock)
 
     last = state.get("last")
+    # This authenticated clock observation is the only reset source for the durable shadow queue.
+    if last is None or tick < last:
+        comparison = getattr(handler, "_activity_comparison", None)
+        if comparison is not None:
+            try:
+                comparison.reset_clock_if_regressed(f"grid:{handler.grid_name}", tick)
+            except Exception:
+                log.debug("Private comparison clock reset unavailable")
     if last is not None and tick == last:
         return wait
     if last is not None and tick < last:

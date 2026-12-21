@@ -103,7 +103,9 @@ pub fn relay_request(tool: &Object, input: &Value, tick: i64) -> Result<Request,
         }
         i = j;
     }
+    let trusted_protocol = rest.iter().any(|(key,_)|matches!(key.as_str(),"comparison_cas"|"comparison_cas_version"|"movement_cas"|"movement_cas_version"|"market_cas"|"market_cas_version"|"finalization_cas"|"finalization_cas_version"|"civic_cas"|"civic_cas_version"|"preview_selection"|"expected_environment_sha256"|"expected_spec_sha256"|"expected_projection_sha256"|"expected_sale_sha256"|"expected_approval_sha256"|"receipt_operation_key"|"operation_key"));
     if let Some(wire) = json::get(tool, "wire_action").filter(|w| noesis_brain::pytext::truthy(Some(w))) {
+        if trusted_protocol {return Err("trusted civic or weighted protocol fields are not catalog inputs".into());}
         let text_of = |v: Option<Value>| match v {
             None => String::new(),
             Some(Value::Str(s)) => s,
@@ -132,7 +134,10 @@ pub fn relay_request(tool: &Object, input: &Value, tick: i64) -> Result<Request,
         "curation_cas" | "receipt_operation_key" | "curation_cas_version" | "operation_key" | "term_key" | "expected_entry_sha256" | "expected_related_sha256")) {
         return Err("independent library projection is not a catalog tool input".into());
     }
-    if (path.starts_with("/api/v1/polis/bills") || path.starts_with("/api/v1/gov/bill/")) && rest.iter().any(|(key, _)| matches!(key.as_str(), "polis_cas" | "polis_cas_version" | "receipt_operation_key" | "operation_key" | "expected_bill_sha256" | "draft_cas" | "draft_cas_version" | "expected_candidate_sha256")) {
+    if (path.starts_with("/api/v1/gov/session/") || path == "/api/v1/governance/proposals") && rest.iter().any(|(key,_)|matches!(key.as_str(),"hearing_cas"|"hearing_cas_version"|"operation_key"|"expected_hearing_sha256"|"session_id")) {
+        return Err("independent hearing projection is not a catalog tool input".into());
+    }
+    if (path.starts_with("/api/v1/polis/bills") || path.starts_with("/api/v1/gov/bill/")) && rest.iter().any(|(key, _)| matches!(key.as_str(), "hearing_cas" | "polis_cas" | "polis_cas_version" | "receipt_operation_key" | "operation_key" | "expected_bill_sha256" | "draft_cas" | "draft_cas_version" | "expected_candidate_sha256")) {
         return Err("independent Polis projection is not a catalog tool input".into());
     }
     if path.starts_with("/api/v1/police/") && rest.iter().any(|(key, _)| matches!(key.as_str(),
@@ -142,6 +147,7 @@ pub fn relay_request(tool: &Object, input: &Value, tick: i64) -> Result<Request,
     if path == "/api/v1/gov/appeal" && rest.iter().any(|(key, _)| matches!(key.as_str(), "appeal_cas" | "appeal_cas_version" | "receipt_operation_key" | "operation_key" | "expected_sanction_sha256")) {
         return Err("independent appeal projection is not a catalog tool input".into());
     }
+    if trusted_protocol {return Err("trusted civic or weighted protocol fields are not catalog inputs".into());}
     if method == "GET" {
         if path == "/api/v1/governance/proposals" && rest.iter().any(|(key, _)| key == "commit_self") {
             return Err("independent ballot view is not a catalog tool input".into());
@@ -295,6 +301,16 @@ impl PlannerGrant {
             == crate::stage0_policy::CatalogDisposition::AllowedCandidate;
         ((read || action) && crate::stage0_dispatch::valid_projection(&approved))
             .then_some(Self { tool, approved })
+    }
+    /// Bind the trusted CAS protocol extension to the already approved catalog route.
+    pub(crate) fn with_protocol(self, request: Request) -> Option<Self> {
+        (self.approved.method == request.method && self.approved.path == request.path
+          && self.approved.query == request.query && crate::stage0_dispatch::valid_projection(&request))
+            .then_some(Self { tool:self.tool, approved:request })
+    }
+    pub(crate) async fn send_exact(self, caller:&dyn GridCaller, current:impl FnOnce()->bool) -> Result<(i64,String),String> {
+        if !current() {return Err("Goal planner request refused".into());}
+        caller.call(self.approved).await
     }
 }
 

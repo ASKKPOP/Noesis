@@ -46,8 +46,16 @@ class OllamaAdapter(LLMAdapter):
         from noesis_brain.governance.configured_polis import SYSTEM
         return await self._generate_private_civic(prompt, SYSTEM)
 
+    async def generate_private_hearing(self, prompt: str) -> str | None:
+        from noesis_brain.governance.configured_hearings import SYSTEM
+        return await self._generate_private_civic(prompt, SYSTEM)
+
     async def generate_private_deck_draft(self, prompt: str) -> str | None:
         from noesis_brain.governance.configured_deck_draft import SYSTEM
+        return await self._generate_private_civic(prompt, SYSTEM)
+
+    async def generate_private_civic_evidence(self, prompt: str) -> str | None:
+        from noesis_brain.configured_civic_evidence import SYSTEM
         return await self._generate_private_civic(prompt, SYSTEM)
 
     async def _generate_private_civic(self, prompt: str, system: str) -> str | None:

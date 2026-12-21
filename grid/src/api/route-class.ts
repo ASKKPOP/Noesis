@@ -85,9 +85,12 @@ export const ROUTE_CLASS: Readonly<Record<string, RouteClass>> = Object.freeze({
     'GET /api/v1/audit/firehose': 'inside', // public
     'GET /api/v1/audit/trail': 'inside', // public
     'POST /api/v1/brain/actions': 'inside', // civic_did_required
+    'POST /api/v1/brain/h4-delivery/claim': 'inside', // civic_did_required
+    'POST /api/v1/brain/h4-delivery/:requestId/receipt': 'inside', // civic_did_required
     'POST /api/v1/brain/events/batch': 'inside', // civic_did_required
     'GET /api/v1/brain/firehose': 'inside', // civic_did_required
     'GET /api/v1/brain/catalog': 'inside', // civic_did_required (D-MIND-16)
+    'GET /api/v1/brain/stage0-release-proof': 'inside', // civic_did_required
     'POST /api/v1/brain/token/revoke': 'inside', // government_only
     'GET /api/v1/civic-map/state': 'inside', // public
     'GET /api/v1/civic-map/zone/:zone_id': 'inside', // public
@@ -138,6 +141,9 @@ export const ROUTE_CLASS: Readonly<Record<string, RouteClass>> = Object.freeze({
     'POST /api/v1/civic/room-avatars': 'inside',
     'POST /api/v1/civic/room-visit': 'inside',
     'POST /api/v1/civic/room-work': 'inside',
+    'POST /api/v1/civic/community-publisher': 'inside',
+    'POST /api/v1/portal/community-publisher': 'inside',
+    'POST /api/v1/civic/goal-sharing': 'inside',
     'POST /api/v1/civic/room-friends': 'inside',
     'POST /api/v1/civic/presence': 'inside', // civic_did_required
     'GET /api/v1/civic/presence/me': 'inside', // civic_did_required
@@ -148,6 +154,8 @@ export const ROUTE_CLASS: Readonly<Record<string, RouteClass>> = Object.freeze({
     'POST /api/v1/community/:communityId/dissolve': 'inside', // civic_did_required
     'POST /api/v1/community/:communityId/join': 'inside', // civic_did_required
     'POST /api/v1/community/:communityId/join-open': 'inside', // civic_did_required
+    'GET /api/v1/community/:communityId/join-open': 'inside', // civic_did_required
+    'GET /api/v1/community/:communityId/posts': 'inside', // civic_did_required
     'POST /api/v1/community/:communityId/post': 'inside', // civic_did_required
     'POST /api/v1/community/found': 'inside', // civic_did_required
     'GET /api/v1/court/open': 'inside', // public policy (P-COURT-08): the border gate, and the handler asks again (strict, like pass/check)
@@ -221,6 +229,7 @@ export const ROUTE_CLASS: Readonly<Record<string, RouteClass>> = Object.freeze({
     'GET /api/v1/market/listing/:id': 'inside', // public
     'POST /api/v1/market/listing/:id/accept': 'inside', // civic_did_required
     'POST /api/v1/market/listing/:id/bid': 'inside', // civic_did_required
+    'GET /api/v1/market/settlement/mine': 'inside',
     'POST /api/v1/market/listing/:id/confirm-settlement': 'inside', // civic_did_required
     'POST /api/v1/market/listing/:id/dispute': 'inside', // civic_did_required
     'POST /api/v1/market/listing/:id/reject': 'inside', // civic_did_required
@@ -265,6 +274,7 @@ export const ROUTE_CLASS: Readonly<Record<string, RouteClass>> = Object.freeze({
     'POST /api/v1/operator/nous/:did/quarantine': 'inside', // operator_only
     'POST /api/v1/operator/nous/:did/slash': 'inside', // operator_only
     'POST /api/v1/operator/nous/:did/telos/force': 'inside', // operator_only
+    'GET /api/v1/operator/nous/:did/telos/force': 'inside', // operator_only
     'GET /api/v1/operator/relationships/:edge_key/events': 'inside', // operator_only
     'POST /api/v1/operator/replay/export': 'inside', // operator_only
     'POST /api/v1/operator/spawn-system-nous': 'inside', // operator_only
@@ -374,6 +384,7 @@ export const ROUTE_CLASS: Readonly<Record<string, RouteClass>> = Object.freeze({
     'GET /api/v1/registry/civic-did/:did': 'inside', // public
     'GET /api/v1/brain/keys/:did': 'inside', // D-PQC-09: the key directory (public policy)
     'POST /api/v1/registry/civic-did/:did/revoke': 'inside', // government_only
+    'GET /api/v1/registry/type-b/sponsor/finalization': 'inside',
     'GET /api/v1/registry/type-b/sponsor/mine': 'inside', // civic_did_required
     'POST /api/v1/registry/type-b/:requestId/bond-refund': 'inside', // civic_did_required
     'POST /api/v1/registry/type-b/:requestId/bond-slash': 'inside', // government_only

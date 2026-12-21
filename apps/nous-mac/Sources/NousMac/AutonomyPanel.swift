@@ -194,6 +194,15 @@ struct AutonomyPanel: View {
                 DeckDraftPanel(api: BrainAPI(port: scope.port, secret: scope.secret), snapshot: snapshot,
                                available: readProblem == nil && activeCommand == nil)
                     .id(scope)
+                MarketApprovalPanel(api: BrainAPI(port: scope.port, secret: scope.secret), snapshot: snapshot,
+                                    available: readProblem == nil && activeCommand == nil)
+                    .id(scope)
+                ComplaintApprovalPanel(api: BrainAPI(port: scope.port, secret: scope.secret), snapshot: snapshot,
+                                       available: readProblem == nil && activeCommand == nil)
+                    .id(scope)
+                HearingDisclosurePanel(api: BrainAPI(port: scope.port, secret: scope.secret), snapshot: snapshot,
+                                       available: readProblem == nil && activeCommand == nil)
+                    .id(scope)
                 AppealPanel(api: BrainAPI(port: scope.port, secret: scope.secret), snapshot: snapshot,
                             available: readProblem == nil && activeCommand == nil)
                     .id(scope)

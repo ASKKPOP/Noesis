@@ -35,6 +35,7 @@ SERVICES="${*:-dashboard guide}"
 
 NEEDS_NOUS=0
 NEEDS_NGINX_REFRESH=0
+NEEDS_GRID=0
 for svc in $SERVICES; do
     case "$svc" in
         steward)
@@ -44,7 +45,11 @@ for svc in $SERVICES; do
         nous-*)
             NEEDS_NOUS=1
             ;;
-        grid|dashboard|guide|wiki)
+        grid)
+            NEEDS_GRID=1
+            NEEDS_NGINX_REFRESH=1
+            ;;
+        dashboard|guide|wiki)
             NEEDS_NGINX_REFRESH=1
             ;;
     esac
@@ -57,11 +62,31 @@ fi
 
 [ -f "$KEY" ] || { echo "✖ SSH key not found: $KEY"; exit 1; }
 
+if [ "$NEEDS_GRID" -eq 1 ] && [ -n "${NOESIS_STAGE0_PAIR_TAG:-}" ]; then
+    commit=$(gh api repos/ASKKPOP/Noesis/branches/main --jq .commit.sha)
+    "$(dirname "$0")/scripts/deploy-stage0-pair.sh" "$NOESIS_STAGE0_PAIR_TAG" "$commit"
+    other=""
+    for svc in $SERVICES; do [ "$svc" = grid ] || other="$other $svc"; done
+    if [ -z "$other" ]; then exit 0; fi
+    SERVICES="$other"
+    NEEDS_GRID=0
+fi
+
 echo "▶ Deploying [$SERVICES] to $HOST:$DIR (branch $BRANCH)"
 
 ssh -i "$KEY" -o StrictHostKeyChecking=accept-new "$HOST" bash -se <<EOF
 set -euo pipefail
 cd $DIR
+exec 9>"\$HOME/.noesis-deploy.lock"
+flock -x 9
+paired=false
+if [ -f "\$HOME/noesis-paired-releases/current-tag" ]; then
+    paired=true
+    if [ "$NEEDS_GRID" -eq 1 ]; then
+        echo "✖ Grid requires the protected paired release tagged for current main." >&2
+        exit 1
+    fi
+fi
 if [ "$NEEDS_NOUS" -eq 1 ]; then
     if ! grep -qE '^BRAIN_HTTP_SECRET=.+$' .env 2>/dev/null; then
         echo "✖ Remote .env has no non-empty BRAIN_HTTP_SECRET — refusing nous-* deploy." >&2
@@ -74,7 +99,11 @@ git checkout $BRANCH
 git pull --ff-only origin $BRANCH
 git log -1 --oneline
 echo "── build + up: $SERVICES ─────────────────────────"
-docker compose $COMPOSE up -d --build $SERVICES
+if [ "\$paired" = true ]; then
+    docker compose $COMPOSE up -d --no-deps --build $SERVICES
+else
+    docker compose $COMPOSE up -d --build $SERVICES
+fi
 if [ "$NEEDS_NGINX_REFRESH" -eq 1 ]; then
     echo "── refresh nginx upstreams (--no-deps) ───────────"
     docker compose $COMPOSE up -d --no-deps --force-recreate nginx

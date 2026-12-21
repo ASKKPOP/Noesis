@@ -84,6 +84,7 @@ export function appendOperatorEvent(
     actorDid: string,
     payload: OperatorEventPayload,
     targetDid?: string,
+    h4Correlation?: string,
 ): AuditEntry {
     const tierCheck = requireTierInPayload(eventType, payload as Record<string, unknown>);
     if (!tierCheck.ok) {
@@ -94,6 +95,10 @@ export function appendOperatorEvent(
         throw new TypeError(
             `operator.* event '${eventType}' privacy leak: key '${privacy.offendingPath}' matches forbidden keyword '${privacy.offendingKeyword}' (AGENCY-03 / T-6-03)`,
         );
+    }
+    if(h4Correlation!==undefined){
+        if(eventType!=='operator.telos_forced'||payload.tier!=='H4'||payload.action!=='force_telos')throw new TypeError('invalid_h4_audit_correlation');
+        return audit.append(eventType,actorDid,payload as Record<string,unknown>,targetDid,h4Correlation);
     }
     return audit.append(eventType, actorDid, payload as Record<string, unknown>, targetDid);
 }

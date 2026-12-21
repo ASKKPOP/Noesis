@@ -43,7 +43,9 @@ export class GridStore implements IGridStore {
     async snapshot(gridName: string, launcher: GridSubsystems): Promise<void> {
         // Audit trail
         for (const entry of launcher.audit.all()) {
-            await this.audit.append(gridName, entry);
+            const correlation=entry.id===undefined?undefined:launcher.audit.h4CorrelationOf(entry.id);
+            if(correlation===undefined)await this.audit.append(gridName,entry);
+            else await this.audit.append(gridName,entry,correlation);
         }
 
         // Registry
@@ -96,7 +98,9 @@ export async function snapshotGrid(
     store: IGridStore,
 ): Promise<void> {
     for (const entry of launcher.audit.all()) {
-        await store.audit.append(gridName, entry);
+        const correlation=entry.id===undefined?undefined:launcher.audit.h4CorrelationOf(entry.id);
+        if(correlation===undefined)await store.audit.append(gridName,entry);
+        else await store.audit.append(gridName,entry,correlation);
     }
     for (const record of launcher.registry.all()) {
         await store.registry.upsert(gridName, record);

@@ -27,6 +27,7 @@
  * nous.registration_* + polis.registration_pending events) — allowlist +0.
  * Privacy: the reviewer queue returns the registrant as a SHA-256 hash.
  */
+import { ownCeremony } from '../../typeb/configured-finalization.js';
 import { createHash } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import type { GridServices } from '../server.js';
@@ -166,11 +167,22 @@ export function registerPortalNousRegistrationRoutes(app: FastifyInstance, servi
             if (filing.registrant_did === req.didContext?.operatorDid) {
                 return reply.code(403).send({ error: 'self_review_forbidden' });
             }
+            let typeBApproval:{sponsor:string;lifetime:()=>number}|undefined;
+            if(filing.nous_type==='B'&&req.body.pass){
+                const lifetime=services.lifetimeTick;
+                if(!lifetime)return reply.code(503).send({error:'portal_unavailable'});
+                const [ceremonies]=await pool.query('SELECT sponsor_did FROM type_b_registry WHERE grid_name=BINARY ? AND request_id=BINARY ?',[grid,filing.registrant_did]) as [Array<{sponsor_did:string}>,unknown];
+                const sponsor=ceremonies[0]?.sponsor_did;
+                const ceremony=sponsor?await ownCeremony(pool,grid,sponsor,filing.registrant_did):null;
+                if(sponsor){const sponsorRecord=await civic.get(grid,sponsor);if(sponsorRecord?.existenceDid===req.didContext?.operatorDid)return reply.code(403).send({error:'self_review_forbidden'});}
+                if(!ceremony||ceremony.type_b_did!==filing.nous_did||lifetime()<Number(ceremony.eligible_lifetime_tick))return reply.code(409).send({error:'sponsorship_not_eligible'});
+                typeBApproval={sponsor,lifetime};
+            }
             const reason: NousRejectReason = NOUS_REJECT_REASONS.includes(req.body.reason as NousRejectReason)
                 ? (req.body.reason as NousRejectReason) : 'other';
             let screened: Awaited<ReturnType<NousRegistrationStore['preScreen']>>;
             try {
-                screened = await store.preScreen({ requestId: req.params.requestId, targetGrid: grid, pass: req.body.pass, reason, tick: tick() });
+                screened = filing.nous_type==='B'&&filing.status==='polis_pending'&&typeBApproval?{ok:true,forwarded:true}:await store.preScreen({ requestId: req.params.requestId, targetGrid: grid, pass: req.body.pass, reason, tick: tick() });
             } catch (err) {
                 if (err instanceof NousRegistrationConflictError) return reply.code(409).send({ error: 'bad_state' });
                 throw err;
@@ -188,7 +200,7 @@ export function registerPortalNousRegistrationRoutes(app: FastifyInstance, servi
             ) as [Array<{ frozen: 0 | 1; banned: 0 | 1 }>, unknown];
             const verdict = reviewNousRegistration({
                 targetsThisGrid: row.target_grid === grid,
-                sponsorIsActiveCitizen: sponsorCivic?.status === 'active',
+                sponsorIsActiveCitizen: typeBApproval!==undefined || sponsorCivic?.status === 'active',
                 sponsorFrozen: userRows[0]?.frozen === 1,
                 sponsorBanned: userRows[0]?.banned === 1,
                 nousAlreadyCitizen: (await civic.getByExistenceDid(grid, row.nous_did)) !== null,
@@ -201,6 +213,7 @@ export function registerPortalNousRegistrationRoutes(app: FastifyInstance, servi
                     decision: verdict.approved ? 'approve' : 'reject',
                     reason: verdict.approved ? undefined : verdict.reasonCode,
                     tick: tick(),
+                    ...(typeBApproval?{typeBApproval}:{}),
                 });
             } catch (err) {
                 if (err instanceof NousRegistrationConflictError) return reply.code(409).send({ error: 'bad_state' });

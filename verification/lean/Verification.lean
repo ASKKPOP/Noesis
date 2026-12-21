@@ -353,3 +353,48 @@ import Verification.AppealReceipt
 import Verification.ConfiguredAppealBrain
 import Verification.AppealSanctionGate
 import Verification.ConfiguredStanding
+import Verification.DurableTelos
+
+import Verification.ActivityComparison
+
+import Verification.PhysicsComparisonCandidate
+import Verification.GoalSharing
+
+import Verification.GoalSharingConsent
+
+import Verification.CommunityScopedReceipt
+import Verification.CommunityParticipation
+import Verification.GoalPublication
+
+import Verification.MovementComparisonCandidate
+import Verification.PublicationClosure
+
+import Verification.Stage0ReleaseAttestation
+
+import Verification.CommunityTransport
+import Verification.MacActivityCandidateApproval
+import Verification.PublicationSend
+import Verification.Stage0Consumer
+import Verification.Stage0Activation
+import Verification.Stage0Promotion
+import Verification.Stage0PairDeploy
+import Verification.MacStage0Installation
+import Verification.WeightedDispatch
+import Verification.MacCivicDeclaration
+
+import Verification.H4TelosApplication
+import Verification.H4RuntimeDelivery
+
+import Verification.RuntimeProvenance
+import Verification.Stage0PairedPreparation
+import Verification.Stage0GridProof
+
+import Verification.H4SecureDelivery
+
+import Verification.PolisAutomaticHearing
+import Verification.MarketFinalizationTransactions
+import Verification.ConfiguredMarketFinalization
+import Verification.ConfiguredCivicEvidence
+import Verification.GoalSharingScheduler
+import Verification.PublicationScheduler
+import Verification.H4AuditRecovery

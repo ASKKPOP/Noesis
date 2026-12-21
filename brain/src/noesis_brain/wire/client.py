@@ -28,10 +28,13 @@ import json
 import logging
 import re
 from collections.abc import Callable
-from typing import Any, Optional
+from typing import Any, Optional, TYPE_CHECKING
 from urllib.parse import urlparse, quote
 
 import httpx
+
+if TYPE_CHECKING:
+    from noesis_brain.stage0_release import GridReleaseProof, ReleaseIdentity
 
 from noesis_brain.rpc.types import ActionType
 from noesis_brain.governance.state import GovernanceState, RevealReservation, proposal_statuses, valid_reveal_ballot
@@ -309,6 +312,8 @@ class GridWireClient:
         validate_grid_url(grid_url)
         self._base_url = re.sub(r"^wss://", "https://", grid_url.rstrip("/"))
         self._token_manager = token_manager
+        self._h4_kem: Any = None
+        self._h4_delivery_task: asyncio.Task[str] | None = None
         self._brain_did = brain_did
         self._queue = queue
         self._timeout = timeout_seconds
@@ -329,6 +334,380 @@ class GridWireClient:
                 timeout=self._timeout, trust_env=False, follow_redirects=False,
             )
         return self._independent_client
+
+    async def fetch_joined_grid_release_proof(
+        self, joined_grid: str, expected: ReleaseIdentity, revision: int, envelope_sha256: str
+    ) -> GridReleaseProof | None:
+        """P-GRIDPROOF-02: challenge-bound no-redirect read at the currently joined HTTPS origin."""
+        import secrets
+        from noesis_brain.stage0_release import (
+            GRID_PROOF_ROUTE, GRID_PROOF_MAX, parse_joined_grid_proof,
+        )
+
+        try:
+            origin = urlparse(self._base_url)
+            if (origin.scheme != "https" or not origin.hostname or origin.username is not None
+                    or origin.password is not None or origin.path not in ("", "/")
+                    or origin.query or origin.fragment):
+                return None
+            challenge = secrets.token_hex(32)
+            client = await self._get_independent_client()
+            async with client.stream(
+                "GET", f"{self._base_url.rstrip('/')}{GRID_PROOF_ROUTE}",
+                params={"challenge": challenge},
+                headers={"Authorization": f"Bearer {self._token_manager.get_valid_token()}"},
+                follow_redirects=False,
+            ) as response:
+                if response.status_code != 200:
+                    return None
+                body = bytearray()
+                async for chunk in response.aiter_bytes():
+                    if len(body) + len(chunk) > GRID_PROOF_MAX:
+                        return None
+                    body.extend(chunk)
+            return parse_joined_grid_proof(
+                bytes(body), self.civic_did, challenge, joined_grid, expected, revision,
+                envelope_sha256,
+            )
+        except Exception:
+            return None
+
+    async def movement_comparison_read(
+        self, action: str | None = None, target: str | None = None, key: str | None = None
+    ) -> tuple[int, Any] | None:
+        from noesis_brain.activity_movement_candidates import target_valid
+        from noesis_brain.activity_grid_candidates import uuid
+        from noesis_brain.governance.configured_duties import strict_json
+
+        params = {"movement_cas": "1"}
+        if key is not None and uuid(key) and action is None and target is None:
+            params["receipt_operation_key"] = key
+        elif (
+            key is None
+            and action is not None
+            and target is not None
+            and target_valid(action, target)
+        ):
+            params.update(action=action, target=target)
+        else:
+            return None
+        try:
+            client = await self._get_independent_client()
+            response = await client.get(
+                f"{self._base_url}/api/v1/grid/regions",
+                params=params,
+                headers={"Authorization": f"Bearer {self._token_manager.get_valid_token()}"},
+            )
+            return response.status_code, strict_json(response.content)
+        except Exception:
+            return None
+
+    async def physics_comparison_read(self, key: str | None = None) -> tuple[int, Any] | None:
+        from noesis_brain.activity_grid_candidates import uuid
+        from noesis_brain.governance.configured_duties import strict_json
+
+        params = {"comparison_cas": "1"}
+        if key is not None:
+            if not uuid(key):
+                return None
+            params["receipt_operation_key"] = key
+        try:
+            client = await self._get_independent_client()
+            response = await client.get(
+                f"{self._base_url}/api/v1/physics/environments",
+                params=params,
+                headers={"Authorization": f"Bearer {self._token_manager.get_valid_token()}"},
+            )
+            return response.status_code, strict_json(response.content)
+        except Exception:
+            return None
+
+    async def ranked_comparison_write(self, request: Request, current: Callable[[], bool]) -> tuple[int, Any] | None:
+        """Trusted one-use weighted operation, with the exact CAS body and reviewed route."""
+        from noesis_brain.activity_grid_candidates import uuid, sha, valid_spec, spec_hash
+        from noesis_brain.activity_movement_candidates import target_valid
+        from noesis_brain.governance.configured_duties import strict_json
+        from urllib.parse import quote
+        try:
+            body=request.body()
+            if request.method!="POST" or request.query or not request.valid() or not isinstance(body,dict):
+                return None
+            if request.path=="/api/v1/physics/check":
+                if (set(body)!={"comparison_cas_version","operation_key","env","spec","expected_environment_sha256","expected_spec_sha256"}
+                    or type(body["comparison_cas_version"]) is not int or body["comparison_cas_version"]!=1 or not uuid(body["operation_key"])
+                    or body["env"] not in ("Earth-orbit","Moon","Mars") or not valid_spec(body["spec"])
+                    or not sha(body["expected_environment_sha256"]) or body["expected_spec_sha256"]!=spec_hash(body["spec"])):
+                    return None
+            else:
+                if (set(body)!={"movement_cas_version","operation_key","action","target","expected_projection_sha256"}
+                    or type(body["movement_cas_version"]) is not int or body["movement_cas_version"]!=1 or not uuid(body["operation_key"])
+                    or not target_valid(body["action"],body["target"]) or not sha(body["expected_projection_sha256"])):
+                    return None
+                path="/api/v1/brain/actions" if body["action"]=="act_move" else f"/api/v1/civic/parcels/{quote(body['target'],safe='')}/{body['action'].removeprefix('parcel_')}"
+                if request.path!=path:
+                    return None
+            client=await self._get_independent_client()
+            if not current():
+                return None
+            response=await client.post(f"{self._base_url}{request.path}",json=body,
+                headers={"Authorization":f"Bearer {self._token_manager.get_valid_token()}"})
+            return response.status_code,strict_json(response.content)
+        except Exception:
+            return None
+
+    async def _goal_sharing_call(self, method: str, path: str, body: dict[str, Any] | None, *, current_policy: Callable[[], bool] = lambda: True) -> tuple[int, Any] | None:
+        """Trusted scoped Stage 3 transport; only the dedicated service or a public Work Card."""
+        from noesis_brain.governance.configured_duties import strict_json
+        from noesis_brain.goal_sharing import wire_request
+        if not ((method == "POST" and path == "/api/v1/civic/goal-sharing" and wire_request(body,self.civic_did))
+                or (method == "GET" and re.fullmatch(r"/api/v1/works/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}",path) and body is None)):
+            return None
+        if not current_policy():
+            return None
+        try:
+            client = await self._get_independent_client()
+            if not current_policy():
+                return None
+            headers = {"Authorization": f"Bearer {self._token_manager.get_valid_token()}"}
+            if not current_policy():
+                return None
+            if method == "POST":
+                response = await client.post(f"{self._base_url}{path}",json=body,headers=headers)
+            else:
+                response = await client.get(f"{self._base_url}{path}",headers=headers)
+            if len(response.content)>256_000:
+                return None
+            return response.status_code, strict_json(response.content)
+        except Exception:
+            return None
+
+    async def goal_sharing_inspect(self, grid_name: str, query: dict[str, Any]) -> Any:
+        from noesis_brain.goal_sharing import inspect_query, inspect_projection
+        if grid_name!="genesis" or not inspect_query(query,self.civic_did):
+            return None
+        result=await self._goal_sharing_call("POST","/api/v1/civic/goal-sharing",query)
+        return result[1] if result and result[0]==200 and inspect_projection(query,result[1]) else None
+
+    async def execute_goal_sharing(self, journal: Any, key: str, *, activated: bool = False) -> str:
+        """No configured production caller supplies activation. No generic/raw model sender."""
+        from noesis_brain.goal_sharing import execute
+        if not activated or journal.scope != ("genesis",self._base_url,self.civic_did):
+            return "inactive"
+        return await execute(journal,key,self._goal_sharing_call,activated=True)
+
+    async def revoke_stale_goal_sharing(self, journal: Any, key: str, *, activated: bool = False) -> str:
+        from noesis_brain.goal_sharing import revoke_stale
+        if not activated or journal.scope != ("genesis",self._base_url,self.civic_did):
+            return "inactive"
+        return await revoke_stale(journal,key,self._goal_sharing_call,activated=True)
+
+    async def community_owner_review(self, community_id: str) -> tuple[Any, Any] | None:
+        """Explicit owner read-only preview; no private goal fields and no model caller."""
+        from noesis_brain.governance.configured_duties import strict_json
+        if re.fullmatch(r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}", community_id) is None:
+            return None
+        try:
+            client = await self._get_independent_client()
+            headers = {"Authorization": f"Bearer {self._token_manager.get_valid_token()}"}
+            directory = await client.get(f"{self._base_url}/api/v1/communities", headers=headers)
+            quote = await client.get(f"{self._base_url}/api/v1/community/{community_id}/join-open", headers=headers)
+            if directory.status_code != 200 or quote.status_code != 200 or len(directory.content) > 256_000 or len(quote.content) > 16_000:
+                return None
+            return strict_json(directory.content), strict_json(quote.content)
+        except Exception:
+            return None
+    async def reconcile_publication_closure(
+        self,
+        profile: Any,
+        grid_name: str,
+        key: str,
+        *,
+        activated: bool = False,
+        current_policy: Callable[[], bool] | None = None,
+    ) -> str:
+        """Dedicated authenticated status/withdrawal caller; never publishes."""
+        from noesis_brain.publication_drafts import (
+            reconcile_closure,
+            closure_draft,
+            _BINDING_FIELDS,
+        )
+        from noesis_brain.governance.configured_duties import strict_json
+
+        current = current_policy or (lambda: activated)
+        if not activated or not current():
+            return "inactive"
+        scope = (grid_name, self._base_url, self.civic_did)
+
+        async def call(body: dict[str, Any]) -> tuple[int, Any] | None:
+            if (
+                not current()
+                or body.get("action") not in {"status", "withdraw"}
+                or body.get("sender") != self.civic_did
+            ):
+                return None
+            try:
+                client = await self._get_independent_client()
+                if not current():
+                    return None
+                draft = closure_draft(profile, scope, key)
+                if draft is None or draft["closure_state"] != "pending":
+                    return None
+                if body.get("action") == "withdraw":
+                    expected = {k: draft[k] for k in _BINDING_FIELDS}
+                    expected.update(action="withdraw", revision=1)
+                else:
+                    expected = {"action": "status", "sender": draft["sender"], "send_key": key}
+                if body != expected:
+                    return None
+                response = await client.post(
+                    f"{self._base_url}/api/v1/civic/community-publisher",
+                    json=body,
+                    headers={"Authorization": f"Bearer {self._token_manager.get_valid_token()}"},
+                )
+                if len(response.content) > 64_000:
+                    return None
+                return response.status_code, strict_json(response.content)
+            except Exception:
+                return None
+
+        return await reconcile_closure(
+            profile, scope, key, call, activated=True, current_policy=current
+        )
+
+    async def configured_community_tick(
+        self, profile: Any, grid_name: str, rule: dict[str, Any],
+        current_policy: Callable[[], bool], *, trusted_current: Callable[[], bool] | None = None,
+    ) -> str:
+        """Dedicated configured caller; trusted caller supplies current release and policy gate."""
+        from noesis_brain.community_participation import (
+            Journal, exact_transport_request, run_once, signed_community_readiness,
+            scope_of, valid_rule,
+        )
+        from noesis_brain.governance.configured_duties import strict_json
+
+        def active() -> bool:
+            return (trusted_current() if trusted_current is not None else signed_community_readiness()) and current_policy()
+        if not active():
+            return "inactive"
+        scope = (grid_name, self._base_url, self.civic_did)
+        if not valid_rule(rule) or scope_of(rule) != scope:
+            return "held"
+        journal = Journal(profile, scope)
+        used = False
+
+        async def call(method: str, path: str, body: dict[str, Any] | None) -> tuple[int, Any] | None:
+            nonlocal used
+            if not active():
+                return None
+            attempt = journal.pending()
+            if not exact_transport_request(rule, attempt, method, path, body):
+                return None
+            receipt_read = attempt and method == "GET" and "operation_key=" in path
+            if not receipt_read:
+                join = journal.allowed(rule, "join_enabled")
+                read = journal.allowed(rule, "read_enabled")
+                if not (join or read) or (method == "POST" and (not join or used)):
+                    return None
+                if ("/posts?" in path or path.startswith("/api/v1/works/")) and not read:
+                    return None
+            if method == "POST":
+                used = True
+            try:
+                client = await self._get_independent_client()
+                headers = {"Authorization": f"Bearer {self._token_manager.get_valid_token()}"}
+                if not active():
+                    return None
+                if method == "POST" and not journal.allowed(rule,"join_enabled"):
+                    return None
+                if method == "GET" and not receipt_read and not (journal.allowed(rule,"read_enabled") or journal.allowed(rule,"join_enabled")):
+                    return None
+                if not active():
+                    return None
+                if method == "POST":
+                    response = await client.post(f"{self._base_url}{path}", json=body, headers=headers)
+                else:
+                    response = await client.get(f"{self._base_url}{path}", headers=headers)
+                if len(response.content) > 256_000:
+                    return None
+                return response.status_code, strict_json(response.content)
+            except Exception:
+                return None
+
+        return await run_once(
+            journal, rule, call, activated=True,
+            current_policy=active,
+        )
+
+    async def configured_publication_tick(
+        self,
+        profile: Any,
+        grid_name: str,
+        key: str,
+        current_policy: Callable[[], bool],
+        *,
+        readiness: Callable[[], bool] | None = None,
+    ) -> str:
+        """Dedicated publisher transport under the trusted current readiness closure."""
+        from noesis_brain.publication_drafts import (
+            publish_once,
+            publication_draft,
+            signed_publication_readiness,
+            _BINDING_FIELDS,
+        )
+        from noesis_brain.governance.configured_duties import strict_json
+
+        active = readiness or signed_publication_readiness
+        if not active() or not current_policy():
+            return "inactive"
+        scope = (grid_name, self._base_url, self.civic_did)
+        used = False
+
+        async def call(body: dict[str, Any]) -> tuple[int, Any] | None:
+            nonlocal used
+            if not active() or not current_policy():
+                return None
+            draft = publication_draft(profile, scope, key)
+            if draft is None or body.get("sender") != self.civic_did:
+                return None
+            if body.get("action") == "publish":
+                expected = {k: draft[k] for k in _BINDING_FIELDS}
+                expected.update(action="publish", revision=1)
+                if (
+                    used
+                    or body != expected
+                    or draft["state"] != "draft"
+                    or draft["send_state"] != "pending"
+                ):
+                    return None
+                used = True
+            elif body != {"action": "status", "sender": self.civic_did, "send_key": key}:
+                return None
+            try:
+                client = await self._get_independent_client()
+                if not active() or not current_policy():
+                    return None
+                current_draft = publication_draft(profile, scope, key)
+                if current_draft is None or (
+                    body.get("action") == "publish"
+                    and (
+                        current_draft["state"] != "draft"
+                        or current_draft["send_state"] != "pending"
+                        or any(current_draft[k] != draft[k] for k in _BINDING_FIELDS)
+                    )
+                ):
+                    return None
+                response = await client.post(
+                    f"{self._base_url}/api/v1/civic/community-publisher",
+                    json=body,
+                    headers={"Authorization": f"Bearer {self._token_manager.get_valid_token()}"},
+                )
+                if len(response.content) > 64_000:
+                    return None
+                return response.status_code, strict_json(response.content)
+            except Exception:
+                return None
+
+        return await publish_once(profile, scope, key, call, current_policy, readiness=active)
 
     async def configured_civic_read(self, kind: str, target: str | None = None) -> Any:
         """Caller-scoped, strict versioned snapshots; no queue or model-supplied route."""
@@ -357,6 +736,22 @@ class GridWireClient:
             client = await self._get_independent_client()
             response = await client.get(f"{self._base_url}{path}", params=params, headers=headers)
             return strict_json(response.content) if response.status_code == 200 else None
+        except Exception:
+            return None
+
+    async def configured_hearing_read(self, kind: str, key: str | None = None) -> tuple[int, Any] | None:
+        from noesis_brain.configured_procurement import operation_key
+        from noesis_brain.governance.configured_duties import strict_json
+        if kind not in ("argument", "proposal") or key is not None and not operation_key(key):
+            return None
+        params = {"hearing_cas": kind}
+        if key is not None:
+            params["receipt_operation_key"] = key
+        try:
+            client = await self._get_independent_client()
+            response = await client.get(f"{self._base_url}/api/v1/polis/bills", params=params,
+                headers={"Authorization": f"Bearer {self._token_manager.get_valid_token()}"})
+            return response.status_code, strict_json(response.content)
         except Exception:
             return None
 
@@ -446,6 +841,110 @@ class GridWireClient:
         except Exception:
             return None
 
+    async def configured_evidence_read(
+        self,
+        action: str,
+        key: str | None = None,
+        target: str | None = None,
+        selected: dict[str, Any] | None = None,
+    ) -> tuple[int, Any] | None:
+        from noesis_brain.configured_civic_evidence import ACTIONS, TARGETS, selection
+        from noesis_brain.configured_police import operation_key, uuid_id
+        from noesis_brain.governance.configured_duties import strict_json
+
+        if action not in ACTIONS:
+            return None
+        index = ACTIONS.index(action)
+        path = (
+            "/api/v1/police/complaints",
+            "/api/v1/police/officers",
+            "/api/v1/court/duties",
+            "/api/v1/police/officers",
+        )[index]
+        params = {"civic_cas": "1"}
+        if index in (1, 3):
+            params["action"] = action
+        if key is not None:
+            if not operation_key(key) or target is not None or selected is not None:
+                return None
+            params["receipt_operation_key"] = key
+        elif not index:
+            if not selection(selected) or target is not None:
+                return None
+            path = "/api/v1/police/complaint"
+        elif target is not None:
+            if not uuid_id(target) or selected is not None:
+                return None
+            params[TARGETS[index]] = target
+        try:
+            client = await self._get_independent_client()
+            token = self._token_manager.get_valid_token()
+            if not index and key is None:
+                response = await client.post(f"{self._base_url}{path}",json={"civic_preview_version":1,"selection":selected},headers={"Authorization":f"Bearer {token}"})
+            else:
+                response = await client.get(f"{self._base_url}{path}",params=params,headers={"Authorization":f"Bearer {token}"})
+            return response.status_code, strict_json(response.content)
+        except Exception:
+            return None
+
+    async def configured_evidence_send(
+        self, job: dict[str, Any], current: Callable[[], bool]
+    ) -> tuple[int, Any] | None:
+        from noesis_brain.configured_civic_evidence import ACTIONS, selection
+        from noesis_brain.configured_police import operation_key, uuid_id
+        from noesis_brain.governance.configured_duties import strict_json
+
+        action, target, key = job["action"], job["target"], job["key"]
+        if action not in ACTIONS or not uuid_id(target) or not operation_key(key):
+            return None
+        body = {
+            "civic_cas_version": 1,
+            "operation_key": key,
+            "expected_source_sha256": job["hash"],
+        }
+        index = ACTIONS.index(action)
+        route = (
+            "/api/v1/police/complaint",
+            "/api/v1/police/charge",
+            f"/api/v1/court/{target}/vote",
+            f"/api/v1/police/charge/{target}/execute-sanction",
+        )[index]
+        if index == 0:
+            if not selection(job["grant"]["selection"]):
+                return None
+            body["selection"] = job["grant"]["selection"]
+        elif index == 1:
+            body["investigation_id"] = target
+        elif index == 2:
+            body["vote"] = job["choice"]
+        try:
+            request = Request.from_relay(("POST", route, [], body))
+            permit = IndependentPermit.issue(
+                "court" if index == 2 else "police",
+                action,
+                target if index >= 2 else None,
+                request,
+            )
+            if permit is None or not current():
+                return None
+            client = await self._get_independent_client()
+            token = self._token_manager.get_valid_token()
+
+            async def send(approved: Request) -> httpx.Response:
+                return await client.post(
+                    f"{self._base_url}{approved.path}",
+                    json=approved.body(),
+                    headers={"Authorization": f"Bearer {token}"},
+                )
+
+            response = await permit.send(request, current, send)
+            try:
+                return response.status_code, strict_json(response.content)
+            except (ValueError, UnicodeError, RecursionError):
+                return response.status_code, None
+        except Exception:
+            return None
+
     async def configured_appeal_read(
         self, kind: str = "scope", target: str | None = None
     ) -> tuple[int, Any] | None:
@@ -482,6 +981,65 @@ class GridWireClient:
         try:
             request = Request.from_relay(("POST", "/api/v1/gov/appeal", [], body(grant)))
             permit = IndependentPermit.issue("polis", "appeal_sanction", None, request)
+            if permit is None or not current():
+                return None
+            client = await self._get_independent_client()
+            token = self._token_manager.get_valid_token()
+
+            async def send(approved: Request) -> httpx.Response:
+                return await client.post(
+                    f"{self._base_url}{approved.path}",
+                    json=approved.body(),
+                    headers={"Authorization": f"Bearer {token}"},
+                )
+
+            response = await permit.send(request, current, send)
+            try:
+                return response.status_code, strict_json(response.content)
+            except (ValueError, UnicodeError, RecursionError):
+                return response.status_code, None
+        except Exception:
+            return None
+
+    async def configured_market_read(
+        self, kind: str = "scope", target: str | None = None
+    ) -> tuple[int, Any] | None:
+        from noesis_brain.configured_procurement import operation_key
+        from noesis_brain.governance.configured_duties import strict_json
+
+        params = {"market_cas": "1"}
+        if kind == "receipt" and target is not None and operation_key(target):
+            params["receipt_operation_key"] = target
+        elif kind == "scope" and target is not None and operation_key(target):
+            params["listing_id"] = target
+        elif kind != "scope" or target is not None:
+            return None
+        try:
+            client = await self._get_independent_client()
+            token = self._token_manager.get_valid_token()
+            response = await client.get(
+                f"{self._base_url}/api/v1/market/settlement/mine",
+                params=params,
+                headers={"Authorization": f"Bearer {token}"},
+            )
+            return response.status_code, strict_json(response.content)
+        except Exception:
+            return None
+
+    async def configured_market_send(
+        self, grant: dict[str, Any], current: Callable[[], bool]
+    ) -> tuple[int, Any] | None:
+        from noesis_brain.configured_market import ACTIONS, valid_grant, body
+        from noesis_brain.governance.configured_duties import strict_json
+
+        if not valid_grant(grant):
+            return None
+        try:
+            action = ACTIONS[grant["declaration"]]
+            listing = grant["listing_id"]
+            suffix = "confirm-settlement" if action == "market_confirm_settlement" else "dispute"
+            request = Request.from_relay(("POST", f"/api/v1/market/listing/{listing}/{suffix}", [], body(grant)))
+            permit = IndependentPermit.issue("market", action, listing, request)
             if permit is None or not current():
                 return None
             client = await self._get_independent_client()
@@ -629,6 +1187,23 @@ class GridWireClient:
         except Exception:
             return None
 
+    async def configured_finalization_read(self, target: str | None = None) -> tuple[int, Any] | None:
+        from noesis_brain.configured_procurement import operation_key
+        from noesis_brain.governance.configured_duties import strict_json
+        params = {"finalization_cas": "1"}
+        if target is not None:
+            if not operation_key(target):
+                return None
+            params["receipt_operation_key"] = target
+        try:
+            client = await self._get_independent_client()
+            token = self._token_manager.get_valid_token()
+            response = await client.get(f"{self._base_url}/api/v1/registry/type-b/sponsor/finalization",
+                                        params=params, headers={"Authorization": f"Bearer {token}"})
+            return response.status_code, strict_json(response.content)
+        except Exception:
+            return None
+
     async def configured_curation_read(self, kind: str, target: str | None = None) -> tuple[int, Any] | None:
         from noesis_brain.configured_curation import key
         from noesis_brain.governance.configured_duties import strict_json
@@ -656,10 +1231,13 @@ class GridWireClient:
         from noesis_brain.governance.configured_duties import strict_json
         templates = {
             "registry_type_b_bond_refund": ("registry", "/api/v1/registry/type-b/{}/bond-refund"),
+            "registry_type_b_finalize": ("registry", "/api/v1/registry/type-b/sponsor/{}/finalize"),
             "library_curate": ("library", "/api/v1/library/curate/{}"),
             "dues_pay": ("obligations", "/api/v1/civic/dues/{}/pay"),
             "iou_pay": ("obligations", "/api/v1/civic/ious/{}/pay"),
             "governance_ballot_commit": ("governance", "/api/v1/governance/proposals/{}/ballots/commit"),
+            "session_argument": ("polis", "/api/v1/gov/session/{}/argument"),
+            "governance_propose": ("governance", "/api/v1/governance/proposals"),
             "bill_draft": ("polis", "/api/v1/gov/bill/draft"),
             "bill_cosponsor": ("polis", "/api/v1/gov/bill/{}/cosponsor"),
             "procurement_bid": ("procurement", "/api/v1/procurement/notices/{}/bids"),

@@ -91,8 +91,18 @@ def relay_request(tool: dict[str, Any], tool_input: Any, tick: int) -> tuple[str
         return quote(rendered, safe="")
 
     path = _PARAM.sub(fill, raw_path)
+    trusted_protocol = bool(rest.keys() & {
+        "comparison_cas", "comparison_cas_version", "movement_cas",
+        "movement_cas_version", "market_cas", "market_cas_version",
+        "finalization_cas", "finalization_cas_version", "civic_cas",
+        "civic_cas_version", "preview_selection", "expected_environment_sha256",
+        "expected_spec_sha256", "expected_projection_sha256", "expected_sale_sha256",
+        "expected_approval_sha256", "receipt_operation_key", "operation_key"
+    })
     wire = tool.get("wire_action")
     if wire:
+        if trusted_protocol:
+            raise ValueError("trusted civic or weighted protocol fields are not catalog inputs")
         channel = rest.pop("channel", "")
         text = rest.pop("text", "")
         action = {
@@ -116,8 +126,12 @@ def relay_request(tool: dict[str, Any], tool_input: Any, tick: int) -> tuple[str
         "expected_entry_sha256", "expected_related_sha256",
     }:
         raise ValueError("independent library projection is not a catalog tool input")
+    if (path.startswith("/api/v1/gov/session/") or path == "/api/v1/governance/proposals") and rest.keys() & {
+        "hearing_cas", "hearing_cas_version", "operation_key", "expected_hearing_sha256", "session_id",
+    }:
+        raise ValueError("independent hearing projection is not a catalog tool input")
     if path.startswith(("/api/v1/polis/bills", "/api/v1/gov/bill/")) and rest.keys() & {
-        "polis_cas", "polis_cas_version", "receipt_operation_key", "operation_key", "expected_bill_sha256", "draft_cas", "draft_cas_version", "expected_candidate_sha256",
+        "polis_cas", "polis_cas_version", "receipt_operation_key", "operation_key", "expected_bill_sha256", "hearing_cas", "draft_cas", "draft_cas_version", "expected_candidate_sha256",
     }:
         raise ValueError("independent Polis projection is not a catalog tool input")
     if path.startswith("/api/v1/police/") and rest.keys() & {
@@ -128,6 +142,8 @@ def relay_request(tool: dict[str, Any], tool_input: Any, tick: int) -> tuple[str
         "appeal_cas", "appeal_cas_version", "receipt_operation_key", "operation_key", "expected_sanction_sha256",
     }:
         raise ValueError("independent appeal projection is not a catalog tool input")
+    if trusted_protocol:
+        raise ValueError("trusted civic or weighted protocol fields are not catalog inputs")
     if method == "GET":
         if path == "/api/v1/governance/proposals" and "commit_self" in rest:
             raise ValueError("independent ballot view is not a catalog tool input")

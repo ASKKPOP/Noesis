@@ -9,6 +9,7 @@ import { describe, it, expect } from 'vitest';
 import { createPortalIdentityService, PortalIdentityError } from '../../src/portal-identity/standing.js';
 import { MIGRATIONS, PORTAL_EXILE_BACKFILL_SQL } from '../../src/db/schema.js';
 import { makeIdentityDb } from './identity-db.js';
+import { CivicDidStore } from '../../src/civic-registry/civic-did-store.js';
 
 const NOUS = 'did:noesis:nous:alpha';
 const HUMAN = 'did:noesis:human:bea';
@@ -53,6 +54,20 @@ describe('PortalIdentityService.standing (A1)', () => {
         db.civic.push({ grid_name: 'genesis', civic_did: 'did:civic:noesis:alpha', existence_did: NOUS, status: 'active', frozen: 0 });
         const s = await createPortalIdentityService({ db: db.pool, gridName: 'genesis' }).standing(NOUS);
         expect(s).toEqual({ exists: true, kind: 'nous', citizenOf: ['genesis'], frozenIn: [], exiledFrom: [] });
+    });
+
+    it('an independent presence freeze clears Police freeze ownership for that Grid', async () => {
+        const db = makeIdentityDb();
+        const civic = 'did:civic:noesis:alpha';
+        for (const grid of ['genesis', 'testgrid']) {
+            db.civic.push({ grid_name: grid, civic_did: civic, existence_did: NOUS, status: 'active', frozen: 1, configured_police_freeze_owned: 1 });
+        }
+        await new CivicDidStore(db.pool).markFrozen('genesis', civic, 42);
+        expect(db.civic[0]).toMatchObject({ frozen: 1, configured_police_freeze_owned: 0, presence_status: 'presumed_departed', last_seen_tick: 42 });
+        expect(db.civic[1]).toMatchObject({ frozen: 1, configured_police_freeze_owned: 1 });
+        const standing = await createPortalIdentityService({ db: db.pool, gridName: 'genesis' }).standing(NOUS);
+        expect(standing.frozenIn).toContain('genesis');
+        expect(standing.citizenOf).not.toContain('genesis');
     });
 
     it('a frozen Civic-DID → frozenIn, and not a citizen there', async () => {

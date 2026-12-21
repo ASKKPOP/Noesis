@@ -72,7 +72,29 @@ final class BrainInstaller: ObservableObject {
             return fail("The Brain archive has files outside its folder. It was not installed.")
         }
         guard await Self.run("/usr/bin/tar", ["-xzf", archiveFile.path, "-C", staging.path]).status == 0 else { return fail("Could not unpack the Brain.") }
-        try? fm.removeItem(at: archiveFile)
+        // Retain the exact signed archive independently of the extracted source.
+        // Optional paired proof is accepted only for these bytes; the Python runtime must
+        // still measure its actual installed source, environment and interpreter.
+        let provenance = staging.appendingPathComponent("provenance",isDirectory:true)
+        do {
+            try fm.createDirectory(at:provenance,withIntermediateDirectories:false)
+            try fm.moveItem(at:archiveFile,to:provenance.appendingPathComponent(BrainRelease.archiveName))
+            try signature.write(to:provenance.appendingPathComponent(BrainRelease.signatureName),options:.atomic)
+        } catch { return fail("Could not retain the verified Brain release.") }
+        if let manifestAsset=release.assets.first(where:{$0.name==Stage0RuntimeProvenance.manifestName}),
+           let sigAsset=release.assets.first(where:{$0.name==Stage0RuntimeProvenance.signatureName}),
+           let manifestURL=URL(string:manifestAsset.browser_download_url),let signatureURL=URL(string:sigAsset.browser_download_url),
+           let (manifestBytes,mResponse)=try? await URLSession.shared.data(from:manifestURL),(mResponse as? HTTPURLResponse)?.statusCode==200,
+           let (manifestSignature,sResponse)=try? await URLSession.shared.data(from:signatureURL),(sResponse as? HTTPURLResponse)?.statusCode==200,
+           let manifest=Stage0RuntimeProvenance.verify(manifestBytes,signature:manifestSignature,publicKey:publicKey),
+           manifest.release.artifacts.python==Stage0RuntimeProvenance.artifact(archive) {
+            do {
+                try manifestBytes.write(to:provenance.appendingPathComponent(Stage0RuntimeProvenance.manifestName),options:.atomic)
+                try manifestSignature.write(to:provenance.appendingPathComponent(Stage0RuntimeProvenance.signatureName),options:.atomic)
+            } catch {
+                return fail("Could not retain the paired Brain release proof.")
+            }
+        }
 
         phase = .working("Getting Python ready…")
         guard let uv = await ensureUv() else { return nil }
@@ -87,9 +109,24 @@ final class BrainInstaller: ObservableObject {
         guard sync.status == 0 else { return fail("Setting up the Brain's Python failed: \(sync.output.suffix(300))") }
 
         // Only now does the new Brain replace anything, and only once it starts from its final folder.
+        let managedPythonRoot = base.appendingPathComponent("python",isDirectory:true)
         let placed = await Self.place(staging: staging, target: target) { dir in
-            let python = dir.appendingPathComponent("brain/.venv/bin/python").path
-            return await Self.run(python, ["-I", "-c", "import noesis_brain"], cwd: dir.path).status == 0
+            let proof=dir.appendingPathComponent("provenance",isDirectory:true)
+            let manifestFile=proof.appendingPathComponent(Stage0RuntimeProvenance.manifestName)
+            let signatureFile=proof.appendingPathComponent(Stage0RuntimeProvenance.signatureName)
+            let source=dir.appendingPathComponent("brain",isDirectory:true)
+            if fm.fileExists(atPath:manifestFile.path) {
+                let verified=Stage0RuntimeProvenance.readSmall(manifestFile,limit:Stage0RuntimeProvenance.maxManifestBytes)
+                    .flatMap { bytes in Stage0RuntimeProvenance.readSmall(signatureFile,limit:64)
+                        .flatMap { Stage0RuntimeProvenance.verify(bytes,signature:$0,publicKey:publicKey) } }
+                if verified.map({ Stage0RuntimeProvenance.pythonInstallMatches($0,source:source,managedPythonRoot:managedPythonRoot) }) != true {
+                    // Legacy package stays installable, but no wrong environment retains paired readiness proof.
+                    do {try fm.removeItem(at:manifestFile);try fm.removeItem(at:signatureFile)}
+                    catch {return false}
+                }
+            }
+            let python = source.appendingPathComponent(".venv/bin/python").path
+            return await Self.run(python, ["-I", "-B", "-c", "import noesis_brain"], cwd: dir.path).status == 0
         }
         guard placed else { return fail("The installed Brain did not start from its folder, so nothing was changed.") }
         phase = .installed(release.tag_name)

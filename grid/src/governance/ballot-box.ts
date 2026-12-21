@@ -21,7 +21,7 @@ import { appendBallotCommitted } from './appendBallotCommitted.js';
 import { appendBallotRevealed } from './appendBallotRevealed.js';
 import { GOVERNANCE_CONFIG } from './config.js';
 import { GovernanceError } from './errors.js';
-import type { GovernanceStore } from './store.js';
+import type { GovernanceStore, InsertProposalInput } from './store.js';
 import type { BallotChoice } from './types.js';
 import { votePhase } from './vote-phase.js';
 
@@ -59,6 +59,7 @@ export async function openProposal(
     deps: BallotBoxDeps,
     nousDid: string,
     input: { body_text?: unknown; deadline_tick?: unknown; quorum_pct?: unknown; supermajority_pct?: unknown },
+    exact?: { window: number; persist: (input: InsertProposalInput) => Promise<void> },
 ): Promise<{ proposal_id: string; title_hash: string; deadline_tick: number }> {
     const who = validateProposerDid(nousDid, deps.registry);
     if (!who.ok) refuse(who.error, who.status);
@@ -68,25 +69,28 @@ export async function openProposal(
     if (Buffer.byteLength(body, 'utf8') > MAX_BODY_TEXT_BYTES) refuse('body_text_too_large');
 
     const deadline = input.deadline_tick;
-    if (typeof deadline !== 'number' || !Number.isInteger(deadline) || deadline <= 0) refuse('invalid_deadline_tick');
+    if (!exact && (typeof deadline !== 'number' || !Number.isInteger(deadline) || deadline <= 0)) refuse('invalid_deadline_tick');
 
     const quorum = checkPct(input.quorum_pct, 'quorum', GOVERNANCE_CONFIG.quorumPctDefault);
     const supermajority = checkPct(input.supermajority_pct, 'supermajority', GOVERNANCE_CONFIG.supermajorityPctDefault);
 
     const result = await deps.store.exclusive(async () => {
         const now = deps.currentTick();
-        if (deadline <= now) refuse('deadline_before_open');
-        return appendProposalOpened(deps.audit, {
+        const close = exact ? now + exact.window : deadline as number;
+        if (close <= now) refuse('deadline_before_open');
+        const opened = await appendProposalOpened(deps.audit, {
             proposer_did: nousDid,
             body_text: body,
             quorum_pct: quorum,
             supermajority_pct: supermajority,
-            deadline_tick: deadline,
+            deadline_tick: close,
             currentTick: now,
             store: deps.store,
+            ...(exact ? { persistProposal: exact.persist } : {}),
         });
+        return {...opened, deadline_tick: close};
     });
-    return { proposal_id: result.proposal_id, title_hash: result.title_hash, deadline_tick: deadline };
+    return result;
 }
 
 export async function commitBallot(

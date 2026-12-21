@@ -79,7 +79,7 @@ pub fn spawn(yaml_text: &str) -> Result<Nous, String> {
         (GoalType::LongTerm, "long_term", 0.3),
     ] {
         for description in texts(telos_data, key) {
-            telos.add_goal(&description, goal_type, priority, GoalDomain::General, 0);
+            telos.add_goal(&description, goal_type, priority, GoalDomain::General, 0).author = "configuration".into();
         }
     }
     let earn_money = telos_data.iter().find(|(k, _)| k == "earn_money").map(|(_, v)| v);

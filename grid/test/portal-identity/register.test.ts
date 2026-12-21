@@ -40,6 +40,31 @@ describe('exile → portal_sanction_register (A2)', () => {
         expect(db.statements.some((q) => /portal_sanction_register/.test(q))).toBe(false);
     });
 
+    it('a legacy Police freeze retains ownership of an overlapping configured sentence', async () => {
+        const { db, police } = world();
+        db.civic[0].frozen = 1;
+        db.civic[0].configured_police_freeze_owned = 1;
+        await police.recordSanction({ gridName: 'genesis', chargeId: CHG, accusedDid: CIVIC, sanctionType: 'freeze', tick: 42, applyFreeze: true });
+        expect(db.civic[0]).toMatchObject({ frozen: 1, configured_police_freeze_owned: 1, presence_status: 'presumed_departed', last_seen_tick: 42 });
+        expect(db.register).toEqual([]);
+    });
+
+    it('refuses a configured sentence on the legacy sanction route, scoped by Grid', async () => {
+        const { db, audit, police } = world();
+        db.charges.set(`genesis ${CHG}`, 'convicted');
+        db.configuredCharges.add(`genesis ${CHG}`);
+        await expect(police.recordSanction({ gridName: 'genesis', chargeId: CHG, accusedDid: CIVIC, sanctionType: 'exile', tick: 42 }))
+            .rejects.toThrow('charge_not_convicted');
+        expect(db.charges.get(`genesis ${CHG}`)).toBe('convicted');
+        expect(db.sanctions).toEqual([]);
+        expect(db.register).toEqual([]);
+        expect(audit.length).toBe(0);
+
+        db.civic.push({ grid_name: 'testgrid', civic_did: CIVIC, existence_did: NOUS, status: 'active', frozen: 0 });
+        await police.recordSanction({ gridName: 'testgrid', chargeId: CHG, accusedDid: CIVIC, sanctionType: 'exile', tick: 43 });
+        expect(db.register).toEqual([{ existence_did: NOUS, grid_name: 'testgrid', kind: 'exile', recorded_at: 43 }]);
+    });
+
     it('is idempotent per (did, grid): a second exile keeps one row and its first tick', async () => {
         const { db, police } = world();
         await police.recordSanction({ gridName: 'genesis', chargeId: CHG, accusedDid: CIVIC, sanctionType: 'exile', tick: 5 });

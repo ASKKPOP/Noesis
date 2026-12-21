@@ -26,7 +26,7 @@ import {
     type ProposalOpenedPayload,
 } from './types.js';
 import { GOVERNANCE_CONFIG } from './config.js';
-import type { GovernanceStore } from './store.js';
+import type { GovernanceStore, InsertProposalInput } from './store.js';
 import { GOVERNANCE_DID_RE as DID_RE } from '../util/id-patterns.js';
 
 export interface AppendProposalOpenedInput {
@@ -37,6 +37,8 @@ export interface AppendProposalOpenedInput {
     deadline_tick: number;
     currentTick: number;          // for opened_at_tick column
     store: GovernanceStore;
+    /** Versioned author-owned hearing proposal persists the exact proposal and receipt atomically. */
+    persistProposal?: (input: InsertProposalInput) => Promise<void>;
     /** Override for deterministic replay/tests — omit to auto-generate via randomUUID. */
     _proposalIdOverride?: string;
 }
@@ -107,7 +109,7 @@ export async function appendProposalOpened(
     }
 
     // 8. DB write FIRST (so failed audit append leaves no orphan)
-    await input.store.insertProposal({
+    await (input.persistProposal ?? ((row: InsertProposalInput) => input.store.insertProposal(row)))({
         proposal_id,
         proposer_did: input.proposer_did,
         title_hash,
@@ -118,8 +120,20 @@ export async function appendProposalOpened(
         opened_at_tick: input.currentTick,
     });
 
-    // 9. Audit append (sole-producer line — grep gate scans for this exact pattern)
-    audit.append('proposal.opened', input.proposer_did, { ...payload });
+    // 9. Audit append (the exact durable row can be reconciled after a lost append).
+    reconcileProposalOpened(audit,payload);
 
     return { proposal_id, title_hash };
+}
+
+/** The durable exact proposal receipt preserves the original wire deadline for crash reconciliation.
+ * Reconcile solely from the verified persisted row, never from a client body. */
+export function reconcileProposalOpened(audit:AuditChain,payload:ProposalOpenedPayload):void {
+    const existing=audit.query({eventType:'proposal.opened'}).filter(event=>event.payload.proposal_id===payload.proposal_id);
+    if(existing.length){
+        if(existing.length!==1||existing[0].actorDid!==payload.proposer_did||Object.keys(payload).some(key=>existing[0].payload[key]!==payload[key as keyof ProposalOpenedPayload]))throw new Error('proposal_opened_audit_conflict');
+        return;
+    }
+    if(!DID_RE.test(payload.proposer_did)||!Number.isInteger(payload.deadline_tick)||payload.deadline_tick<=0||!payloadPrivacyCheck({...payload}).ok)throw new Error('invalid_proposal_audit_reconciliation');
+    audit.append('proposal.opened',payload.proposer_did,{...payload});
 }

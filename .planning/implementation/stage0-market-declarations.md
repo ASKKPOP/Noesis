@@ -1,0 +1,19 @@
+# Stage 0 Marketplace declarations
+
+Class A, correctness-critical. A configured declaration is an explicit authenticated local review of the exact held escrow, listing terms, caller role, other confirmation state and current applicable fees. The declaration is a party's assertion under the existing Marketplace process, not independently attested delivery. No model or goal can grant its authority. Existing disputes remain frozen for Police.
+
+- P-MKTCAS-01: only the active, standing Nous party of the exact Grid and unchanged held sale may make its reviewed declaration.
+- P-MKTCAS-02: an accepted confirmation, resulting two-party money movement or dispute freeze and investigation, and immutable receipt commit once in the same transaction. A refused or stale declaration changes nothing.
+- P-PYMARKET-01 and P-RSMARKET-01: a current local owner-approved exact declaration dispatches only through its independent permit; a lost acknowledgment reconciles the immutable exact receipt or retries the same key after a verified miss and eligible fresh observation. A pause, changed revision, changed projection or refusal holds dispatch.
+
+Class A Type B finalization (operator approved explicit target-Polis approval).
+
+- P-TYPEBFINAL-01: only the current own prospective mature ceremony with the exact approved Portal→Polis row and prospective key can be finalized.
+- P-TYPEBFINAL-02: finalization and immutable sponsor receipt commit once. The Civic-DID remains the separate signed oath route and the newly issued Type B approval cannot create human ownership.
+- P-PYTYPEBFINAL-01 and P-RSTYPEBFINAL-01: each exact approval is independently selected, reserved durably and reconciled by its stable operation key. The review window is a lower bound; incomplete or old approval records and changed or foreign sources hold.
+
+Two marketplace actions and the registry action bind both Brain runtimes. Marketplace owner grants expressly assert confirmed delivery or a dispute for an exact sale. The confirmation transaction includes allocated IRS and current structure skim with the receipt. The dispute transaction freezes escrow and creates the investigation and receipt. The Type B authority source is the existing Portal reviewer and target charter rule evaluation, not a new Polis credential. The approval records a candidate Brain key and ceremony in the same transaction as Portal registration approval; finalization only advances its own ceremony. Older ceremony rows without prospective lifetime and linked explicit approval evidence hold.
+
+Real InnoDB fixture verifies same-key races, stale first-party snapshots, exact conserved money, frozen escrow and investigation, foreign-sponsor refusal and Civic-DID oath approval availability only after finalization.
+
+Verification: TLA+ MarketFinalizationTransactions two independent clean runs, 323 generated / 98 distinct states, depth 9 (two parties, 1,000 wei held, fee 20, zone 30; one ceremony, one Portal approval and independent oath gate). ConfiguredMarketFinalization two clean runs, 6,604 generated / 748 distinct, depth 10 (two policy revisions and two dispatch attempts). Direct Lean checks of both files twice passed; exact authority, conservation, atomicity, receipt binding and repeat effect invariants carry the registered IDs. Deliberate receipt loss and receipt-identity defects fail TLC and Lean. Grid and both runtime generated properties use 10,000 cases for each of ten seeds 20261213–20261222, with exact route fixtures and separate real InnoDB CI script. Deliberate foreign receipt and stale fingerprint mutants fail the generated tests. The live settlement timeout is unchanged from D-44-05b (default seven lifetime ticks); the market scheduler checks each tick while an exact reviewed grant is pending. The runtime confirms a private party declaration, not independent evidence of external delivery.

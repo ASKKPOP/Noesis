@@ -17,7 +17,6 @@ use noesis_brain::system_prompt::{build_system_prompt, SystemPromptInput};
 use noesis_brain::telos::TelosManager;
 use noesis_brain::thymos::{Emotion, ThymosTracker};
 use rusqlite::Connection;
-use sha2::{Digest, Sha256};
 
 use crate::chat::{self, ChatRequest, CHAT_MAX_TOKENS, CHAT_TEMPERATURE, TRIGGER_INTENSITY};
 use crate::llm::{Adapter, Claude, Failure, Ollama, OpenAi, Options, Router, OLLAMA_DEFAULT_HOST, OPENAI_MODELS};
@@ -363,7 +362,11 @@ pub struct Brain {
     pub(crate) configured_bond_inflight: AtomicBool,
     pub(crate) configured_curation_inflight: AtomicBool,
     pub(crate) configured_police_inflight: AtomicBool,
+    pub(crate) configured_evidence_inflight: AtomicBool,
     pub(crate) configured_appeal_inflight: AtomicBool,
+    pub(crate) configured_market_inflight: AtomicBool,
+    pub(crate) configured_type_b_finalize_inflight: AtomicBool,
+    pub(crate) configured_publication_inflight: AtomicBool,
     /// `_property_inflight`.
     pub property_inflight: AtomicBool,
     /// `_property_cycle_enabled`: off unless `BRAIN_PROPERTY_CYCLE=on` (owning land is safe only on a
@@ -381,6 +384,10 @@ pub struct Brain {
     /// D-MIND-16: Stop was pressed for the running chat turn (`request_chat_stop`).
     pub chat_stop: AtomicBool,
     pub(crate) foreground: tokio::sync::RwLock<()>,
+    pub(crate) weighted_active_tick: std::sync::atomic::AtomicI64,
+    pub(crate) stage0_verified_tick: std::sync::atomic::AtomicI64,
+    pub(crate) stage0_active_receipt: Mutex<Option<Arc<crate::stage0_release::ActiveStage0>>>,
+    pub(crate) paired_inflight: AtomicBool,
     /// A setting change `my_settings_set` asked about; the next chat message answers it.
     pub pending_setting: Mutex<Option<(String, String)>>,
     /// A connector change `my_connector_add` / `my_connector_remove` asked about (the `connector`
@@ -434,14 +441,17 @@ impl Brain {
             Some(dir) => (Some(Mutex::new(Databases::open(dir, &settings.did).map_err(|Fault(e)| e)?)), None),
             None => (None, Some(Mutex::new(store::memory_only().map_err(|Fault(e)| e)?))),
         };
-        let ledger = store::open_ledger(settings.data_dir.as_deref(), &settings.did).map_err(|Fault(e)| e)?;
+        let legacy_profile = settings.data_dir.as_ref().is_some_and(|dir| dir.join(format!("ledger_{}.db",settings.did.replace(':', "_"))).exists());
+        let mut ledger = store::open_ledger(settings.data_dir.as_deref(), &settings.did).map_err(|Fault(e)| e)?;
+        let profile = crate::durable_telos::open(&mut ledger, &settings.did, &nous.telos, legacy_profile)?;
         Brain::init_autonomous_tasks(&ledger).map_err(|e| e.to_string())?;
+        crate::durable_telos::migrate_autonomous(&mut ledger, &profile)?;
         Brain::init_room_pilot(&ledger).map_err(|e| e.to_string())?;
         Ok(Brain {
             autonomy: open_policy(settings.data_dir.as_deref(), &settings.did)?,
             room_pilot: Default::default(),
             thymos: Mutex::new(nous.thymos.clone()),
-            telos: Mutex::new(nous.telos.clone()),
+            telos: Mutex::new(profile),
             mind: Mutex::new(Mind { aisthesis, ..Mind::default() }),
             tick_guard: TickGuard::default(),
             ledger: Mutex::new(ledger),
@@ -456,7 +466,11 @@ impl Brain {
             configured_bond_inflight: AtomicBool::new(false),
             configured_curation_inflight: AtomicBool::new(false),
             configured_police_inflight: AtomicBool::new(false),
+            configured_evidence_inflight: AtomicBool::new(false),
             configured_appeal_inflight: AtomicBool::new(false),
+            configured_market_inflight: AtomicBool::new(false),
+            configured_type_b_finalize_inflight: AtomicBool::new(false),
+            configured_publication_inflight: AtomicBool::new(false),
             property_inflight: AtomicBool::new(false),
             property_enabled: AtomicBool::new(std::env::var("BRAIN_PROPERTY_CYCLE").is_ok_and(|v| v.trim().to_lowercase() == "on")),
             ballots: Mutex::new(crate::reveal::Ballots::open(settings.data_dir.as_deref())),
@@ -472,6 +486,10 @@ impl Brain {
             helper_running: tokio::sync::Mutex::new(()),
             chat_stop: AtomicBool::new(false),
             foreground: Default::default(),
+            weighted_active_tick: std::sync::atomic::AtomicI64::new(-1),
+            stage0_verified_tick: std::sync::atomic::AtomicI64::new(-1),
+            stage0_active_receipt: Mutex::new(None),
+            paired_inflight: AtomicBool::new(false),
             pending_setting: Default::default(),
             pending_connector: Default::default(),
             chat_action_log: Mutex::new(Vec::new()),
@@ -553,6 +571,12 @@ impl Brain {
 
     pub fn lock_thymos(&self) -> MutexGuard<'_, ThymosTracker> {
         lock(&self.thymos)
+    }
+
+    pub(crate) fn change_telos<T>(&self, edit: impl FnOnce(&mut TelosManager) -> T) -> Result<T, String> {
+        let mut telos = self.lock_telos();
+        let revision = telos.revision;
+        crate::durable_telos::change(&self.lock_ledger(), &self.did, &mut telos, revision, edit)
     }
 
     pub fn lock_telos(&self) -> MutexGuard<'_, TelosManager> {
@@ -1084,9 +1108,7 @@ impl Brain {
             .active_goals()
             .into_iter()
             .map(|g| {
-                let digest = Sha256::digest(g.description.as_bytes());
-                let id: String = digest.iter().map(|b| format!("{b:02x}")).collect::<String>()[..12].to_string();
-                obj(vec![("id", Value::Str(id)), ("description", s(&g.description)), ("priority", Value::Float(g.priority))])
+                obj(vec![("id", Value::Str(g.id.clone())), ("description", s(&g.description)), ("priority", Value::Float(g.priority))])
             })
             .collect();
         let resilience = psyche.numeric(Dimension::Resilience);

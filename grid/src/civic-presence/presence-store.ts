@@ -38,7 +38,7 @@ export class PresenceStore {
         status: PresenceStatus,
         lastSeenTick: number,
     ): Promise<boolean> {
-        const setFrozen = status === 'presumed_departed' ? ', frozen = 1' : '';
+        const setFrozen = status === 'presumed_departed' ? ', frozen = 1, configured_police_freeze_owned = 0' : '';
         const setLastSeen = status === 'awake'
             ? ', last_seen_at = CURRENT_TIMESTAMP(3), last_seen_tick = ?'
             : '';

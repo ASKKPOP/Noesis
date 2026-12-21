@@ -5,6 +5,9 @@
  */
 import type { Pool, PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import { verdict, type CaseKind, type Outcome, type ScreenRow, type Vote } from './court-logic.js';
+import { configuredChargeLawCurrent } from '../police/civic-evidence.js';
+import { releaseConfiguredFreeze } from '../police/freeze-expiry.js';
+import { debitTreasuryWeiOnConn, creditAccountOnConn } from '../economy/wei-ops.js';
 import { liftExileFromRegister } from '../portal-identity/register.js';
 
 export type CastVoteResult = 'accepted' | 'unknown_case' | 'not_voting' | 'not_a_juror' | 'already_voted';
@@ -189,7 +192,7 @@ export class CourtStore {
     async castVote(gridName: string, caseId: string, juror: string, vote: Vote, tick: number): Promise<CastVoteResult> {
         return this.tx(async (conn) => {
             const [caseRows] = await conn.query<({ status: CaseRow['status']; vote_deadline: number | null } & RowDataPacket)[]>(
-                `SELECT status, vote_deadline FROM court_cases WHERE grid_name = ? AND case_id = ? LIMIT 1 FOR UPDATE`,
+                `SELECT status, vote_deadline FROM court_cases WHERE grid_name = ? AND case_id = ? AND NOT EXISTS (SELECT 1 FROM configured_charge_evidence x WHERE x.grid_name=court_cases.grid_name AND x.charge_id=court_cases.charge_id) LIMIT 1 FOR UPDATE`,
                 [gridName, caseId],
             );
             const c = caseRows[0];
@@ -240,6 +243,7 @@ export class CourtStore {
             if (!due && votes.length < jurors.length) return null;
 
             const v = verdict(row.kind, votes);
+            if(row.kind==='trial' && v.outcome==='convicted' && !await configuredChargeLawCurrent(conn,p.gridName,row.charge_id,true))return null;
             const [claim] = await conn.query<ResultSetHeader>(
                 `UPDATE court_cases SET status = 'decided', outcome = ?, votes_cast = ?, votes_for = ?, decided_tick = ?
                   WHERE case_id = ? AND grid_name = ? AND status = 'voting'`,
@@ -261,20 +265,27 @@ export class CourtStore {
                 // P-COURT-07: an overturned exile comes off the Portal register in the same
                 // transaction, unless another exile of that Nous here still stands.
                 if (v.outcome === 'overturned') {
-                    const [rows] = await conn.query<({ sanction_id: string; sanction_type: string; accused_civic_did: string } & RowDataPacket)[]>(
-                        `SELECT s.sanction_id, s.sanction_type, s.accused_civic_did FROM police_appeals a
+                    const [rows] = await conn.query<({ sanction_id: string; sanction_type: string; accused_civic_did: string; amount_wei?:string|null; configured_freeze?:string|null } & RowDataPacket)[]>(
+                        `SELECT s.sanction_id, s.sanction_type, s.accused_civic_did, s.amount_wei, f.sanction_id AS configured_freeze FROM police_appeals a
                            JOIN police_sanctions s ON s.sanction_id = a.sanction_id AND s.grid_name = a.grid_name
+                           LEFT JOIN configured_freeze_sentences f ON f.grid_name=s.grid_name AND f.sanction_id=s.sanction_id
                           WHERE a.grid_name = ? AND a.appeal_id = ? LIMIT 1`, [p.gridName, row.subject_id],
                     );
                     const s = rows[0];
                     if (s && s.sanction_type === 'exile') {
                         await liftExileFromRegister(conn, { gridName: p.gridName, accusedDid: s.accused_civic_did, sanctionId: s.sanction_id });
                     }
+                    if(s?.sanction_type==='fine'&&s.amount_wei!=null&&BigInt(s.amount_wei)>0n){
+                        const amount=BigInt(s.amount_wei);
+                        await debitTreasuryWeiOnConn(conn,{gridName:p.gridName,amountWei:amount,currentTick:p.tick});
+                        await creditAccountOnConn(conn,{gridName:p.gridName,civicDid:s.accused_civic_did,amountWei:amount,currentTick:p.tick});
+                    }
                     // P-COURT-12: an overturned freeze is lifted in the same transaction, unless
                     // another freeze of that Nous here still stands. A failed write rolls the
                     // verdict back too, so the case stays voting and the next sweep retries it.
                     if (s && s.sanction_type === 'freeze') {
-                        await liftFreezeFromRegistry(conn, { gridName: p.gridName, accusedDid: s.accused_civic_did, sanctionId: s.sanction_id });
+                        if(s.configured_freeze)await releaseConfiguredFreeze(conn,p.gridName,s.accused_civic_did,s.sanction_id);
+                        else await liftFreezeFromRegistry(conn, { gridName: p.gridName, accusedDid: s.accused_civic_did, sanctionId: s.sanction_id });
                     }
                 }
             }

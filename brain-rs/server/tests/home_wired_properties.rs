@@ -594,6 +594,7 @@ fn p_nousmd_03_04_every_call_site_composes_once() {
     let mut scoped_sites = 0;
     let mut ballot_sites = 0;
     let mut polis_sites = 0;
+    let mut evidence_sites = 0;
     for entry in std::fs::read_dir(&src).unwrap() {
         let path = entry.unwrap().path();
         if !path.is_file() {
@@ -618,6 +619,13 @@ fn p_nousmd_03_04_every_call_site_composes_once() {
                     assert_eq!(line.trim(), "system_prompt: Some(SYSTEM.into()),");
                     assert!(!composes, "independent legislative support must not carry private home context");
                 }
+                "configured_civic_evidence.rs" => {
+                    evidence_sites += 1;
+                    assert_eq!(line.trim(), "system_prompt: Some(SYSTEM.into()),");
+                    assert!(!composes, "independent statutory decisions must not carry private home context");
+                    assert!(text.contains(".private_loopback()"), "private statutory evidence requires local inference");
+                    assert!(!text.contains("Adapter::Omlx"), "private statutory evidence cannot use a remote adapter");
+                }
                 "tool_loop.rs" if line.trim_start().starts_with("let options = Options { system_prompt: Some(system),") => {
                     scoped_sites += 1;
                     assert!(!composes, "the scoped loop already selected its system prompt");
@@ -641,6 +649,10 @@ fn p_nousmd_03_04_every_call_site_composes_once() {
     let draft = std::fs::read_to_string(src.join("configured_polis/draft.rs")).unwrap();
     let draft_sites: Vec<_> = draft.lines().filter(|line| line.contains("system_prompt: Some(")).map(str::trim).collect();
     assert_eq!(draft_sites, ["system_prompt: Some(SYSTEM_DRAFT.into()),"], "the independent public deck draft must not use private home context");
+    assert_eq!(evidence_sites, 1, "the independent private statutory prompt omits home");
+    let hearing = std::fs::read_to_string(src.join("configured_polis/hearing.rs")).unwrap();
+    let hearing_sites: Vec<_> = hearing.lines().filter(|line| line.contains("system_prompt: Some(")).map(str::trim).collect();
+    assert_eq!(hearing_sites, ["system_prompt: Some(SYSTEM_HEARING.into()),"], "independent hearing and proposal decisions must omit private home context");
     let tool_loop = std::fs::read_to_string(src.join("tool_loop.rs")).unwrap();
     assert_eq!(scoped_sites, 1, "the single shared loop must select the prompt exactly once");
     assert_eq!(tool_loop.matches("run_tools_scoped(").count(), 3); // definition and the two scoped entry points

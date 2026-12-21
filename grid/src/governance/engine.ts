@@ -18,6 +18,7 @@ import { appendProposalTallied } from './appendProposalTallied.js';
 import type { GovernanceStore } from './store.js';
 import type { Pool } from 'mysql2/promise';
 import { tallyDue } from './vote-phase.js';
+import { logger } from '../util/logger.js';
 
 /**
  * Dependencies for the governance → RFP procurement bridge.
@@ -66,6 +67,9 @@ export class GovernanceEngine {
     private policeLawDeps?: PoliceLawDeps;
     /** A sweep still waiting for the database: the next tick does not start a second one. */
     private sweeping = false;
+    private automaticHearings?: () => Promise<void>;
+
+    attachAutomaticHearings(sweep: () => Promise<void>): void { this.automaticHearings = sweep; }
 
     constructor(
         private readonly audit: AuditChain,
@@ -125,6 +129,7 @@ export class GovernanceEngine {
         if (this.sweeping) return;
         this.sweeping = true;
         try {
+            if(this.automaticHearings) await this.automaticHearings().catch(()=>logger.error({event:'automatic_polis_hearing_failed'},'Automatic hearing sweep failed'));
             for (const p of await this.store.getOpenProposals()) {
                 try {
                     await this.store.exclusive(async () => {

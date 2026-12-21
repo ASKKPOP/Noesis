@@ -7,6 +7,8 @@
  *
  * Every Nous registration is Portal-gated (D-V3-33).
  */
+import { ownCeremony } from '../../typeb/configured-finalization.js';
+import { parseBrainKeyCode } from '../civic-oath-pq.js';
 import type { FastifyInstance } from 'fastify';
 import type { GridServices } from '../server.js';
 import { NousRegistrationConflictError, NousRegistrationStore } from '../../portal-workflows/nous-registration-store.js';
@@ -20,7 +22,7 @@ export function registerPortalNousApprovalRoutes(app: FastifyInstance, services:
     const grid = services.gridName ?? 'genesis';
     const tick = (): number => (services.currentTick ? services.currentTick() : 0);
 
-    app.post<{ Body: { type?: unknown; nous_did?: unknown; operator_did?: unknown; ceremony_ref?: unknown; target_grid_id?: unknown; civic_oath_signature?: unknown } }>(
+    app.post<{ Body: { type?: unknown; nous_did?: unknown; operator_did?: unknown; ceremony_ref?: unknown; target_grid_id?: unknown; civic_oath_signature?: unknown; brain_public_key_x?: unknown } }>(
         '/portal/api/v1/nous/request',
         async (req, reply) => {
             const verifiedDid = req.didContext?.operatorDid ?? req.didContext?.did;
@@ -51,7 +53,17 @@ export function registerPortalNousApprovalRoutes(app: FastifyInstance, services:
                 if (!owned) return reply.code(403).send({ error: 'not_owner' });
             }
             const targetGrid = typeof req.body?.target_grid_id === 'string' && req.body.target_grid_id.trim() ? req.body.target_grid_id.trim() : grid;
-            const r = await new NousRegistrationStore(pool, audit).request({ type, registrantDid: registrant, nousDid, targetGrid, tick: tick() });
+            const store=new NousRegistrationStore(pool,audit);
+            let brainKeyX:string|undefined,brainPqKid:string|null|undefined;
+            if(type==='B'){
+                if(targetGrid!==grid||req.didContext?.tier!=='civic_member')return reply.code(403).send({error:'sponsor_required'});
+                const ceremony=await ownCeremony(pool,grid,verifiedDid,registrant),key=parseBrainKeyCode(req.body?.brain_public_key_x);
+                if(!ceremony||ceremony.type_b_did!==nousDid||!key)return reply.code(403).send({error:'invalid_sponsorship'});
+                brainKeyX=key.x;brainPqKid=key.pqKid;
+                if(await store.liveForNous(grid,nousDid))return reply.code(409).send({error:'registration_exists'});
+            }
+            let r:{requestId:string};try{r=await store.request({type,registrantDid:registrant,nousDid,targetGrid,tick:tick(),brainKeyX,brainPqKid,...(type==='B'?{typeBSponsor:verifiedDid}:{})});}
+            catch(err){if(err instanceof NousRegistrationConflictError)return reply.code(409).send({error:'registration_exists_or_sponsorship_changed'});throw err;}
             void notify(services, 'nous_registration.filed', { request_id: r.requestId, nous_type: type, nous_did: nousDid });
             return reply.code(201).send({ status: 'requested', request_id: r.requestId });
         },

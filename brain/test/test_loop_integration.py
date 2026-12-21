@@ -84,7 +84,7 @@ async def test_full_loop_progresses_goal_and_acts_outward(tmp_path):
     h._PLAN_COOLDOWN_TICKS = 1
     h._DECISION_COOLDOWN_TICKS = 1
     h._SOCIAL_COOLDOWN_TICKS = 1
-    goal = h._top_goal()
+    goal_id = h._top_goal().id
 
     for t in range(1, 12):
         await h.on_tick({"tick": t})
@@ -98,6 +98,12 @@ async def test_full_loop_progresses_goal_and_acts_outward(tmp_path):
             await wire.post_actions([a.to_dict() for a in h._pending_actions], tick=t)
             h._pending_actions.clear()
 
+    # Each durable edit replaces the snapshot. Resolve the original stable ID after the ticks.
+    goal = next(g for g in h.telos.all_goals() if g.id == goal_id)
+    assert h._goal_profile is not None
+    persisted = next(g for g in h._goal_profile.snapshot()["goals"] if g["id"] == goal_id)
+    assert persisted["progress"] == goal.progress
+    assert persisted["status"] == goal.status.value
     # The mind advanced a real goal to completion...
     assert goal.progress >= 0.99, f"goal did not complete (progress={goal.progress})"
     assert not goal.is_active()                                  # COMPLETED

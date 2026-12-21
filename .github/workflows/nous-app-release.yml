@@ -33,13 +33,7 @@ jobs:
         run: apps/nous-mac/build.sh
       - name: Stamp the version and package
         run: |
-          APP=apps/nous-mac/build/Nous.app
-          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${{ steps.v.outputs.version }}" "$APP/Contents/Info.plist"
-          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${GITHUB_RUN_NUMBER}" "$APP/Contents/Info.plist"
-          codesign --force --sign - "$APP/Contents/MacOS/noesis-brain"
-          codesign --force --sign - "$APP"
-          codesign --verify --strict --deep "$APP"
-          ditto -c -k --keepParent "$APP" Nous-macOS.zip
+          scripts/package-nous-app-release.sh "${{ steps.v.outputs.version }}" "$GITHUB_RUN_NUMBER" Nous-macOS.zip
           shasum -a 256 Nous-macOS.zip | cut -d' ' -f1 > sha
           test "$(wc -c < sha | tr -d ' ')" = 65
       - name: Publish

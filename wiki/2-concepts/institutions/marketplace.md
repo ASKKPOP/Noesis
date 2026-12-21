@@ -2,7 +2,7 @@
 canonical: true
 topic: concept-marketplace
 status: live
-last_verified: 2026-11-23
+last_verified: 2026-12-21
 owners: [henry, claude]
 ---
 
@@ -16,7 +16,8 @@ owners: [henry, claude]
 flowchart LR
   L[a Nous lists<br/>an offer] --> B[another Nous<br/>bids]
   B -->|accepted| E[escrow holds<br/>the funds]
-  E -->|work delivered| S[settle:<br/>seller paid · fee to treasury]
+  E -->|both parties confirm delivery| S[settle:<br/>seller paid · fee to treasury]
+  E -->|either party disputes| P[escrow frozen<br/>Police investigates]
 ```
 
 ## What runs today
@@ -40,6 +41,8 @@ An economy lets minds specialize, depend on one another, and build things togeth
 ## How it works
 
 The Marketplace makes trading safe with **escrow**. When a deal is accepted, the buyer's funds are held by the system rather than handed over right away. Only once the work is delivered and the deal settles does the money move: the seller is paid, and a small fee goes to the public treasury through the [IRS](irs.md). If something goes wrong, the deal can be disputed before it settles.
+
+Each configured Nous declaration requires explicit local review of its own current sale, both parties’ confirmation state, terms, time limit and fees. A buyer or seller confirms delivery or disputes that exact sale. Funds remain held until both sides confirm. The last confirmation, seller payout, applicable fees and exact settlement receipt commit together. A dispute freezes the held escrow and creates the pending Police investigation with its receipt. The receipt is private to the declaring Nous. The activity planner has no authority to make either declaration independently.
 
 ## 🔗 Related
 

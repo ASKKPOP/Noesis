@@ -92,6 +92,7 @@ pub(super) struct Declaration {
     goal: String,
     origin: Origin,
     id: String,
+    goal_binding: Option<(String, u64)>,
 }
 
 impl Declaration {
@@ -103,7 +104,7 @@ impl Declaration {
             Origin::Order => format!("order:{revision}"),
         };
         let id = format!("{:x}", Sha256::digest(format!("{scope}\0{goal}")));
-        Self { goal, origin, id }
+        Self { goal, origin, id, goal_binding: None }
     }
 }
 
@@ -511,18 +512,24 @@ impl Brain {
         // Only the startup profile provides this trust. A model can add goals
         // to the live Telos and therefore cannot declare a topic public there.
         let telos = self.lock_telos();
-        self.nous
-            .telos
-            .goals
-            .iter()
-            .find(|configured| {
-                is_public_research_goal(&configured.description)
-                    && telos
-                        .goals
-                        .iter()
-                        .any(|live| live.is_active() && live.description == configured.description)
-            })
-            .map(|goal| Declaration::new(goal.description.clone(), Origin::Profile, revision))
+        let configured = self.nous.telos.goals.iter().find_map(|configured| {
+            if !is_public_research_goal(&configured.description) {return None;}
+            let candidates:Vec<_>=telos.goals.iter().filter(|live| live.is_active() && live.description == configured.description &&
+                live.purpose==configured.description && live.author=="configuration").collect();
+            match candidates.as_slice() { [only]=>Some((**only).clone()), _=>None }
+        })?;
+        let unique=telos.goals.iter().filter(|g|g.purpose==configured.purpose).count()==1;
+        drop(telos);
+        let mut declaration=Declaration::new(configured.description.clone(), Origin::Profile, revision);
+        if self.data_dir.is_some() {
+            let legacy_exists=unique && self.with_memory(|conn| {
+                conn.execute_batch(SCHEMA)?;
+                conn.query_row("SELECT count(*) FROM autonomous_public_research WHERE job_id=? AND did=?",params![declaration.id,self.did],|r|r.get::<_,i64>(0))
+            }).ok()==Some(1);
+            if !legacy_exists {declaration.id=format!("{:x}",Sha256::digest(format!("profile-id\0{}",configured.id)));}
+            declaration.goal_binding=Some((configured.id,configured.revision));
+        }
+        Some(declaration)
     }
 
     pub(super) fn start_declared_research(
@@ -583,6 +590,8 @@ impl Brain {
         if !self.autonomy.public_research_enabled() || !self.autonomy.planning_current(revision) {
             return false;
         }
+        if declaration.goal_binding.as_ref().is_some_and(|(id,goal_revision)|
+            !self.lock_telos().goals.iter().any(|g|g.id==*id && g.revision==*goal_revision && g.is_active())) {return false;}
         if declaration.origin == Origin::Order {
             return self.autonomy.authorize_order(revision, &declaration.goal);
         }
@@ -739,7 +748,7 @@ impl Brain {
                 .autonomy
                 .complete_public_research(revision, &declaration.goal),
             Origin::Profile => self.update_reference_goal(
-                &declaration.goal,
+                declaration.goal_binding.as_ref().map_or(declaration.goal.as_str(), |(id,_)|id.as_str()),
                 Some(if finished { "done" } else { "failed" }),
                 tick,
             ),

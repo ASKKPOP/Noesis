@@ -11,7 +11,9 @@ import { reissueCredentials } from './civic-registry/reissue.js';
 import { configureSessionStore, mysqlBackend } from './api/portal/session-store.js';
 import { GenesisLauncher } from './genesis/launcher.js';
 import { GENESIS_CONFIG } from './genesis/presets.js';
-import { buildServer } from './api/server.js';
+import { buildServer, type GridServices } from './api/server.js';
+import { currentProtectedGridProof } from './deployment/stage0-grid-proof.js';
+import { startH4AuditRecovery } from './api/operator/h4-delivery-store.js';
 import { HumanRegistry } from './human/index.js';
 import { Reviewer } from './review/index.js';
 import { GridCoordinator } from './integration/grid-coordinator.js';
@@ -34,6 +36,7 @@ import { AuditReconcile } from './db/audit-reconcile.js';
 import { CivicDidStore, BusinessDidStore } from './civic-registry/index.js';
 import { BrainTokenStore } from './db/stores/brain-token-store.js';
 import { GovernanceStore } from './governance/store.js';
+import { MySqlPolisHearings } from './gov/polis-automatic-hearing.js';
 import { LawStore } from './logos/law-store.js';
 import { PresenceStore } from './civic-presence/presence-store.js';
 import { MessageQueueStore } from './civic-presence/message-queue-store.js';
@@ -631,7 +634,10 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
         ...(brainTokenStore ? { brainTokenStore } : {}),
     });
 
-    const server = buildServer({
+    const polisHearings = dbConn ? new MySqlPolisHearings(dbConn.getPool(),config.genesisConfig.gridName,launcher.audit,()=>lifetimeTick(ticksBeforeStart,launcher.clock.currentTick)) : undefined;
+    if(polisHearings) launcher.governance.attachAutomaticHearings(()=>polisHearings.sweep());
+    const services:GridServices = {
+        ...(chain?{h4DeliveryAuthorized:async()=>!!await currentProtectedGridProof()}:{}),
         immigration,
         clock: launcher.clock,
         space: launcher.space,
@@ -674,6 +680,7 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
         relationships: launcher.relationships,
         humanRegistry,
         config: { relationship: config.genesisConfig.relationship },
+        ...(polisHearings ? {polisHearings} : {}),
         governance: {
             store: launcher.governanceStore,
             engine: launcher.governance,
@@ -701,6 +708,10 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
         // Phase 41 SLEEP-01: PresenceService + currentTick for presence/inbox/message routes.
         ...(dbConn ? { pool: dbConn.getPool() } : {}),
         ...(presenceService ? { presenceService, currentTick: () => launcher.clock.currentTick } : {}),
+        // Paired release gates remain held if the actual running container lacks its signed proof.
+        stage0ProtectedActivation: async () => (await currentProtectedGridProof()) !== null,
+        goalSharingEnabled: true,
+        communityPublisherEnabled: true,
         // P-LIFETICK-01/02: procurement and marketplace store and compare lifetime ticks.
         lifetimeTick: () => lifetimeTick(ticksBeforeStart, launcher.clock.currentTick),
         // DID Registry stores — read by registry routes (Phase 37) + human civic application (civic.ts).
@@ -731,8 +742,9 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
         // drain into the clock-pause HTTP handler so pause drops all
         // buffered dialogue state atomically with the pause operator event.
         drainDialogueOnPause: () => launcher.drainDialogueOnPause(),
-    });
-
+    };
+    const server=buildServer(services);
+    let stopH4:(()=>Promise<void>)|undefined;
     let stopReviews: (() => Promise<void>) | undefined;
     return {
         launcher,
@@ -741,6 +753,7 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
         async start(): Promise<void> {
             launcher.start();
             await server.listen({ port: config.port, host: '0.0.0.0' });
+            if(chain&&dbConn)stopH4=startH4AuditRecovery(services);
             if (dbConn) stopReviews = startProjectReviews(dbConn.getPool(), launcher.gridName);
             console.log(`[Grid] ${launcher.gridName} started on port ${config.port}`);
             void notify({ gridName: launcher.gridName, operatorServices }, 'grid.started', { grid_name: launcher.gridName });
@@ -755,6 +768,7 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
         },
 
         async stop(): Promise<void> {
+            await stopH4?.();
             await stopReviews?.();
             // Snapshot before shutdown
             if (store) {
