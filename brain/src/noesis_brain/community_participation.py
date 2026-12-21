@@ -8,7 +8,10 @@ import sqlite3
 import uuid
 from collections.abc import Awaitable, Callable, Iterator
 from contextlib import contextmanager
-from typing import Any
+from typing import Any, TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from noesis_brain.wire.client import GridWireClient
 
 from noesis_brain.telos.profile import GoalProfile
 from noesis_brain.telos.types import GoalStatus
@@ -668,7 +671,7 @@ def signed_community_readiness() -> bool:
 
 
 async def configured_cycle(
-    profile: GoalProfile, wire: Any, grid_name: str, turn: int, current: Callable[[], bool]
+    profile: GoalProfile, wire: GridWireClient, grid_name: str, turn: int, current: Callable[[], bool]
 ) -> str:
     """P-GOALCOMMRUN-01: exact receipt reconciliation precedes any fresh public read or join."""
     from noesis_brain.goal_sharing import detached_profile

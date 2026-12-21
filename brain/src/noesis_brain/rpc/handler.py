@@ -2515,19 +2515,19 @@ class BrainHandler:
         if tick % 10 == 0 and (self._curation_task is None or self._curation_task.done()):
             self._curation_task = asyncio.create_task(self._configured_curation(wire, revision))
         if tick % 50 in (12, 37) and (self._hearing_task is None or self._hearing_task.done()):
-            from noesis_brain.governance.configured_hearings import cycle
-            self._hearing_task = asyncio.create_task(cycle(self, wire, revision, "argument" if tick % 50 == 12 else "proposal"))
+            from noesis_brain.governance.configured_hearings import cycle as hearing_cycle
+            self._hearing_task = asyncio.create_task(hearing_cycle(self, wire, revision, "argument" if tick % 50 == 12 else "proposal"))
         if tick % 50 == 26 and (self._deck_draft_task is None or self._deck_draft_task.done()):
-            from noesis_brain.governance.configured_deck_draft import cycle
-            self._deck_draft_task = asyncio.create_task(cycle(self, wire, revision))
+            from noesis_brain.governance.configured_deck_draft import cycle as deck_cycle
+            self._deck_draft_task = asyncio.create_task(deck_cycle(self, wire, revision))
         if tick % 50 == 1 and (self._polis_task is None or self._polis_task.done()):
-            from noesis_brain.governance.configured_polis import cycle
-            self._polis_task = asyncio.create_task(cycle(self, wire, revision))
+            from noesis_brain.governance.configured_polis import cycle as polis_cycle
+            self._polis_task = asyncio.create_task(polis_cycle(self, wire, revision))
         if tick % 10 == 0 and (self._police_task is None or self._police_task.done()):
             self._police_task = asyncio.create_task(self._configured_police(wire, revision))
         if tick % 10 == 0 and not self._complaint_authorizing and (self._civic_evidence_task is None or self._civic_evidence_task.done()):
-            from noesis_brain.configured_civic_evidence import cycle
-            self._civic_evidence_task = asyncio.create_task(cycle(self, wire, revision))
+            from noesis_brain.configured_civic_evidence import cycle as evidence_cycle
+            self._civic_evidence_task = asyncio.create_task(evidence_cycle(self, wire, revision))
         if not self._appeal_authorizing and (self._appeal_task is None or self._appeal_task.done()):
             self._appeal_task = asyncio.create_task(self._configured_appeal(wire, revision))
         if not self._market_authorizing and (self._market_task is None or self._market_task.done()):

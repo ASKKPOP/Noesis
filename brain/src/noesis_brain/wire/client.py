@@ -422,7 +422,7 @@ class GridWireClient:
         except Exception:
             return None
 
-    async def ranked_comparison_write(self, request, current) -> tuple[int, Any] | None:
+    async def ranked_comparison_write(self, request: Request, current: Callable[[], bool]) -> tuple[int, Any] | None:
         """Trusted one-use weighted operation, with the exact CAS body and reviewed route."""
         from noesis_brain.activity_grid_candidates import uuid, sha, valid_spec, spec_hash
         from noesis_brain.activity_movement_candidates import target_valid

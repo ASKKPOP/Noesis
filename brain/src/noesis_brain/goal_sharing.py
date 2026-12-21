@@ -10,7 +10,10 @@ import time
 import uuid
 from collections.abc import Awaitable, Callable, Iterator
 from contextlib import contextmanager
-from typing import Any
+from typing import Any, TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from noesis_brain.wire.client import GridWireClient
 
 from noesis_brain.telos.profile import GoalProfile
 from noesis_brain.telos.types import GoalStatus
@@ -891,7 +894,7 @@ def detached_profile(profile: GoalProfile) -> Iterator[GoalProfile]:
 
 
 async def configured_cycle(
-    profile: GoalProfile, wire: Any, grid_name: str, turn: int, current: Callable[[], bool]
+    profile: GoalProfile, wire: GridWireClient, grid_name: str, turn: int, current: Callable[[], bool]
 ) -> list[str]:
     """P-GOALSHARERUN-01: trusted current gate, selected durable grants and exact stale revocation."""
     scope = (grid_name, wire._base_url, wire.civic_did)

@@ -14,7 +14,11 @@ import sqlite3
 import stat
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, TYPE_CHECKING
+from collections.abc import Callable
+
+if TYPE_CHECKING:
+    from noesis_brain.wire.client import GridWireClient
 
 from nacl.exceptions import BadSignatureError
 from nacl.signing import VerifyKey
@@ -445,7 +449,7 @@ class _ActiveStage0:
         self._state = state
         self._accepted = accepted
 
-    def with_current(self, transition):
+    def with_current(self, transition: Callable[[], bool]) -> bool | None:
         try:
             conn = _connect(self._state)
             try:
@@ -456,7 +460,7 @@ class _ActiveStage0:
             return None
 
 
-    def _with_connection(self, conn: sqlite3.Connection, transition):
+    def _with_connection(self, conn: sqlite3.Connection, transition: Callable[[], bool]) -> bool | None:
         try:
             conn.execute("BEGIN IMMEDIATE")
             rows = conn.execute(
@@ -472,7 +476,7 @@ class _ActiveStage0:
                 conn.rollback()
 
 
-async def activate_current_stage0(state: Path, wire, joined_grid: str) -> _ActiveStage0 | None:
+async def activate_current_stage0(state: Path, wire: GridWireClient, joined_grid: str) -> _ActiveStage0 | None:
     """Verify the installed runtime and current joined Grid before creating any local gate."""
     import sys
     from noesis_brain.runtime_provenance import measured_current_release, _stable_read

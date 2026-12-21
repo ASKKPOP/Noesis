@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
@@ -70,18 +69,18 @@ def valid(p: Any, grid: str, civic: str, kind: str) -> bool:
         return False
     projection = {k: b[k] for k in PROJECTION.split()}
     candidate = {k: (projection if k == "bill" else c[k]) for k in CANDIDATE.split()}
-    return c["bill_sha256"] == digest(canonical(projection)) and p["hearing_sha256"] == digest(
+    return bool(c["bill_sha256"] == digest(canonical(projection)) and p["hearing_sha256"] == digest(
         canonical(candidate)
-    )
+    ))
 
 
 def decision(raw: str | None, kind: str) -> str | None:
     try:
         data = strict_json(raw) if raw is not None else None
-        if fields(data, "choice") and data["choice"] in (
+        if isinstance(data, dict) and fields(data, "choice") and isinstance(data["choice"], str) and data["choice"] in (
             ("support", "oppose", "abstain") if kind == "argument" else ("propose", "abstain")
         ):
-            return data["choice"]
+            return str(data["choice"])
     except (ValueError, TypeError):
         pass
     return None
@@ -262,9 +261,10 @@ async def cycle(handler: Any, wire: Any, revision: int, kind: str) -> None:
     if not current() or not DID_RE.fullmatch(did) or not civic_did(civic) or kind not in KINDS:
         return
     journal = handler._hearing_journal
-    alert = lambda state: handler._civic_alert(
-        "Polis hearing argument" if kind == "argument" else "Polis hearing proposal", state
-    )
+    def alert(state: str) -> None:
+        handler._civic_alert(
+            "Polis hearing argument" if kind == "argument" else "Polis hearing proposal", state
+        )
 
     def update(job: dict[str, Any], state: str) -> bool:
         latest = journal.load()

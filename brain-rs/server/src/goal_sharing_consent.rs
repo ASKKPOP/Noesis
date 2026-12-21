@@ -13,6 +13,8 @@ const PATH: &str = "/api/v1/civic/goal-sharing";
 const CONSTRAINT: &str = "Use only the public Work Card and its approved plan.";
 const SCHEMA:&str="CREATE TABLE IF NOT EXISTS goal_sharing_consent(singleton INTEGER PRIMARY KEY CHECK(singleton=1),did TEXT NOT NULL,state_json TEXT NOT NULL);";
 type Scope<'a> = (&'a str, &'a str, &'a str);
+type ScheduledKeys = (Option<String>, Option<String>, Option<String>);
+type CommandGuard = std::sync::Arc<dyn Fn(&Value) -> bool + Send + Sync>;
 fn uuid(s: &str) -> bool {
     s.len() == 36
         && s.bytes().enumerate().all(|(i, b)| {
@@ -528,7 +530,7 @@ impl<'a> Journal<'a> {
     fn scheduled(
         &mut self,
         turn: u64,
-    ) -> Result<(Option<String>, Option<String>, Option<String>), String> {
+    ) -> Result<ScheduledKeys, String> {
         self.with(|data, conn, telos, scope, now| {
             let owned = data.drafts.iter().filter(|r| Some(r.scope()) == scope);
             let select = |keys: Vec<String>| {
@@ -914,7 +916,7 @@ struct AuthenticatedCaller {
     tokens: std::sync::Arc<crate::grid::TokenManager>,
     client: reqwest::Client,
     policy: std::sync::Arc<dyn Fn() -> bool + Send + Sync>,
-    guard: Option<std::sync::Arc<dyn Fn(&Value) -> bool + Send + Sync>>,
+    guard: Option<CommandGuard>,
 }
 impl AuthenticatedCaller {
     fn from_link(link: &crate::grid::GridLink) -> Option<Self> {

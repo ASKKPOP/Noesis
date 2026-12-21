@@ -99,7 +99,7 @@ async function law(db: Db, grid: string, lawId: string, lock:boolean):Promise<Ac
         let proposed:unknown;
         try{proposed=decode(vote.body_text);}catch{continue;}
         if(uuid(vote.proposal_id)&&canonical(proposed)===current){
-            return {law:item,proposal_id:vote.proposal_id,law_sha256:sha(current),sentence:sentence((item as unknown as Record<string,unknown>).sentencing)};
+            return {law:item,proposal_id:vote.proposal_id,law_sha256:sha(current),sentence:sentence('sentencing' in item ? item.sentencing : undefined)};
         }
     }
     return null;

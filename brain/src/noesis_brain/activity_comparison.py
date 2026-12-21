@@ -367,7 +367,7 @@ class ComparisonJournal:
             self._accept_receipts(state,(VerifiedReceipt(f"{chosen}:revision:{goal.revision}",goal.id,goal.revision,chosen,METHOD_REVIEW,tick,Receipt.VERIFIED_SUCCESS),))
             self._persist(state)
             self.conn.commit()
-            return state["slots"]>before
+            return bool(state["slots"]>before)
         finally:
             if self.conn.in_transaction:
                 self.conn.rollback()

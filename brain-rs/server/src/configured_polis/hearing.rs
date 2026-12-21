@@ -412,10 +412,10 @@ impl Brain {
                 .call(request_read(kind, Some(&job.operation_key)))
                 .await
             {
-                if exact_receipt(&text, civic, job, false) {
-                    if self.hearing_state(civic, job, "complete") {
-                        alert(DutyState::Recovered);
-                    }
+                if exact_receipt(&text, civic, job, false)
+                    && self.hearing_state(civic, job, "complete")
+                {
+                    alert(DutyState::Recovered);
                 }
             }
         }

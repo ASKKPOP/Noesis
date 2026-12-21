@@ -4,22 +4,23 @@ from __future__ import annotations
 import asyncio
 import os
 from pathlib import Path
+from typing import Any
 from urllib.parse import quote
 from noesis_brain import activity_grid_candidates as physics, activity_movement_candidates as movement
 from noesis_brain.activity_weighting import Turn, compare
 from noesis_brain.activity_comparison import VerifiedReceipt
-from noesis_brain.stage0_release import activate_current_stage0
+from noesis_brain.stage0_release import _ActiveStage0, activate_current_stage0
 from noesis_brain.tools.stage0_dispatch import Request
 
 
-def verified(handler) -> bool:
+def verified(handler: Any) -> bool:
     active=getattr(handler,"_stage0_active_receipt",None)
     return (active is not None and getattr(handler,"_stage0_verified_tick",-1)==handler._last_tick_seen and handler._last_tick_seen>=0
             and handler._configured_civic and not handler._civic_paused and handler._civic_mode=="automatic"
             and active.with_current(lambda: True) is True)
 
 
-def start(handler, tick: int) -> None:
+def start(handler: Any, tick: int) -> None:
     path=os.environ.get("NOESIS_STAGE0_STATE_FILE")
     journal=handler._activity_comparison
     wire=handler._grid_wire_client
@@ -38,7 +39,7 @@ def start(handler, tick: int) -> None:
     handler._weighted_task=asyncio.create_task(_run(handler,wire,revision,tick,chosen,Path(path),duties))
 
 
-async def _run(handler,wire,revision:int,tick:int,chosen:str | None,state:Path,duties:list) -> None:
+async def _run(handler: Any,wire: Any,revision:int,tick:int,chosen:str | None,state:Path,duties:list[asyncio.Task[Any]]) -> None:
     await asyncio.gather(*duties,return_exceptions=True)
     journal=handler._activity_comparison
     if journal is None or handler._grid_wire_client is not wire or handler._last_tick_seen != tick:
@@ -67,7 +68,7 @@ async def _run(handler,wire,revision:int,tick:int,chosen:str | None,state:Path,d
     handler.start_configured_publication(wire,revision,current)
 
 
-async def _execute_choice(handler,wire,revision:int,tick:int,chosen:str,journal,active) -> None:
+async def _execute_choice(handler: Any,wire: Any,revision:int,tick:int,chosen:str,journal: Any,active: _ActiveStage0) -> None:
     handler._mind_step_inflight=True
     try:
         def current() -> bool:
