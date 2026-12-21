@@ -120,11 +120,14 @@ def test_transport_restart_and_hash_only_ack(monkeypatch):
                                    _token_manager=SimpleNamespace(_existence_did=DID,_signing_key=ED,get_valid_token=lambda:"test-token"))
             handler = SimpleNamespace(_goal_profile=profile, _grid_wire_client=wire, grid_name=GRID, telos=profile.manager)
             monkeypatch.setattr(delivery, "ClaimWindow", lambda *args: WINDOW)
-            assert await delivery.deliver_once(handler, KEM) == "applied"
+            assert await delivery.deliver_once(handler,KEM,lambda:False)=="held"
+            assert calls==[]
+            assert await delivery.deliver_once(handler, KEM, lambda: True) == "applied"
             # Reconstruct the profile from the same durable database before any ACK.
             handler._goal_profile = GoalProfile(ledger._conn, DID, TelosManager.from_yaml({}))
-            assert await delivery.deliver_once(handler, KEM) == "held"
-            assert await delivery.deliver_once(handler, KEM) == "completed"
+            assert await delivery.deliver_once(handler, KEM, lambda: False) == "held"
+            assert await delivery.deliver_once(handler, KEM, lambda: False) == "completed"
+            assert await delivery.deliver_once(handler, KEM, lambda: False) == "held"
             assert handler._goal_profile.manager.revision == 1
             assert ledger._conn.execute("SELECT audit_event_hash FROM h4_delivery_receipts").fetchone()[0] == "a"*64
             assert len(calls) == 3

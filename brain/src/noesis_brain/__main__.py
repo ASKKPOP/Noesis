@@ -779,6 +779,7 @@ async def create_brain_app_from_env() -> BrainApp[Any]:
             brain_did=nous_did_for_wire,
             queue=wire_queue,  # Phase 41 — enables kv_store last_seen_tick
         )
+        grid_wire_client._h4_kem = kem_key  # only the successfully bound enrolled key
         app.handler._grid_wire_client = grid_wire_client
 
         # Phase 42 P2P-01..05: wire BrainP2PClient (shares shared httpx.AsyncClient)

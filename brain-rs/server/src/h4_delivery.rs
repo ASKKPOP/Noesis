@@ -1,5 +1,5 @@
-//! P-H4DELIVERY-01/02: trusted internal joined-Grid H4 delivery. No scheduler or public route.
-#![allow(dead_code)] // Callable only after the approved paired release is activated.
+//! P-H4DELIVERY-01/02: trusted internal joined-Grid H4 delivery under paired activation.
+#![allow(dead_code)] // Caller wiring is supplied by the paired activation scheduler.
 use crate::{brain::Brain, h4_force_telos::VerifiedH4Scope};
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use noesis_brain::{
@@ -335,10 +335,16 @@ pub(crate) enum Outcome {
 
 /// Trusted internal delivery. The existing enrolled ML-KEM key is supplied by the joined runtime.
 /// A claimed but locally uncommitted request is never reapplied or acknowledged after ambiguity.
-pub(crate) async fn deliver_once(brain: &Brain, kem: &KemKey) -> Outcome {
-    deliver(brain, kem).await.unwrap_or(Outcome::Held)
+pub(crate) async fn deliver_once(
+    brain: &Brain,
+    kem: &KemKey,
+    allow_claim: impl Fn() -> bool,
+) -> Outcome {
+    deliver(brain, kem, allow_claim)
+        .await
+        .unwrap_or(Outcome::Held)
 }
-async fn deliver(brain: &Brain, kem: &KemKey) -> Option<Outcome> {
+async fn deliver(brain: &Brain, kem: &KemKey, allow_claim: impl Fn() -> bool) -> Option<Outcome> {
     let link = brain.grid.get()?;
     brain.data_dir.as_ref()?;
     let (ed_x, secret) = link.tokens.h4_recipient(&brain.did)?;
@@ -388,6 +394,9 @@ async fn deliver(brain: &Brain, kem: &KemKey) -> Option<Outcome> {
         ).ok()?;
         return Some(Outcome::Completed);
     }
+    if !allow_claim() {
+        return Some(Outcome::Held);
+    }
     let started = Instant::now();
     let (status, raw) = post(
         &client,
@@ -419,6 +428,14 @@ async fn deliver(brain: &Brain, kem: &KemKey) -> Option<Outcome> {
         kem,
     };
     let (claim, command, issuer) = open_claim(&raw, &recipient, &window)?;
+    if !allow_claim()
+        || !brain
+            .grid
+            .get()
+            .is_some_and(|current| std::sync::Arc::ptr_eq(current, link))
+    {
+        return Some(Outcome::Held);
+    }
     let mut profile = brain.lock_telos();
     let conn = brain.lock_ledger();
     crate::h4_force_telos::apply_verified_h4_delivery(
@@ -432,6 +449,53 @@ async fn deliver(brain: &Brain, kem: &KemKey) -> Option<Outcome> {
     )
     .ok()?;
     Some(Outcome::Applied)
+}
+
+struct DeliverRelease<'a>(&'a crate::grid::GridLink);
+impl Drop for DeliverRelease<'_> {
+    fn drop(&mut self) {
+        self.0
+            .h4_inflight
+            .store(false, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+impl Brain {
+    /// Run at a scheduler tick. A false paired authorization can reconcile an already applied
+    /// receipt, but will never ask the Grid to claim or execute a new private replacement.
+    pub(crate) fn start_h4_delivery(
+        self: &std::sync::Arc<Self>,
+        tick: i64,
+        allow_claim: impl Fn(&Brain) -> bool + Send + Sync + 'static,
+    ) -> Option<tokio::task::JoinHandle<()>> {
+        use std::sync::{atomic::Ordering, Arc};
+        if tick % 10 != 0 || self.data_dir.is_none() {
+            return None;
+        }
+        let link = self.grid.get()?.clone();
+        link.h4_kem.as_ref()?;
+        if link
+            .h4_inflight
+            .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+            .is_err()
+        {
+            return None;
+        }
+        let brain = self.clone();
+        Some(tokio::spawn(async move {
+            let _guard = DeliverRelease(&link);
+            let Some(kem) = link.h4_kem.as_ref() else {
+                return;
+            };
+            let _ = deliver_once(&brain, kem, || {
+                allow_claim(&brain)
+                    && brain
+                        .grid
+                        .get()
+                        .is_some_and(|current| Arc::ptr_eq(current, &link))
+            })
+            .await;
+        }))
+    }
 }
 
 #[cfg(test)]

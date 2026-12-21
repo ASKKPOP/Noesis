@@ -15,6 +15,7 @@ import {AuditStore} from '../../src/db/stores/audit-store.js';
 import {createHumanSanctionStore} from '../../src/api/operator/human-sanction-store.js';
 import {startSession} from '../../src/api/portal/auth.js';
 import {kemKeyFromSeed,kemPublicJwk} from '../../src/crypto/suite.js';
+import {H4DeliveryStore} from '../../src/api/operator/h4-delivery-store.js';
 import type {H4Claim,H4Receipt} from '../../src/api/operator/h4-delivery-contract.js';
 
 it.runIf(process.env.H4_DELIVERY_MYSQL_TEST==='1')('P-H4QUEUE-01 P-H4QUEUE-02 P-H4QUEUE-03 real MySQL H4 race and persisted audit',async()=>{
@@ -75,13 +76,25 @@ it.runIf(process.env.H4_DELIVERY_MYSQL_TEST==='1')('P-H4QUEUE-01 P-H4QUEUE-02 P-
         const r:H4Receipt={force_telos_version:1,grid_name:grid,target_did:did,request_id:second,claim_id:c.claim_id,command_sha256:c.command_sha256,
             expected_revision:0,applied_at:c.claimed_at,revision:1,telos_hash_before:'a'.repeat(64),telos_hash_after:'b'.repeat(64)};
         const ack=()=>app.inject({method:'POST',url:`/api/v1/brain/h4-delivery/${second}/receipt`,headers:brain,payload:r});
-        const receipts=await Promise.all([ack(),ack()]);
-        expect(receipts.every(response=>[200,202].includes(response.statusCode))).toBe(true);
-        let complete=await ack();
-        for(let i=0;i<50&&complete.statusCode===202;i++){await new Promise(resolve=>setTimeout(resolve,30));complete=await ack();}
-        expect(complete.statusCode).toBe(200);
-        const trail=await db.query<{event_hash:string;payload:unknown}>("SELECT event_hash,payload FROM audit_trail WHERE grid_name=? AND event_type='operator.telos_forced'",[grid]);
-        expect(trail).toHaveLength(1);expect(complete.json().audit_event_hash).toBe(trail[0]!.event_hash);
+        const firstAck=await ack();expect(firstAck.statusCode).toBe(202);
+        // A process can die after its actual correlated audit row commits but before the
+        // H4 reservation links it. Recover from the durable chain exactly as a new process does.
+        let persistedAudit:unknown[]=[];
+        for(let i=0;i<50&&!persistedAudit.length;i++){
+            persistedAudit=await db.query("SELECT h4_correlation_sha256 FROM audit_trail WHERE grid_name=? AND event_type='operator.telos_forced'",[grid]);
+            if(!persistedAudit.length)await new Promise(resolve=>setTimeout(resolve,30));
+        }
+        expect(persistedAudit).toHaveLength(1);
+        expect(await db.query('SELECT state FROM h4_delivery WHERE grid_name=? AND request_id=?',[grid,second])).toEqual([{state:'audit_reserved'}]);
+        const restartedAudit=new PersistentAuditChain(new AuditStore(db),grid);
+        restartedAudit.loadEntries(await new AuditStore(db).loadAll(grid));expect(restartedAudit.verify().valid).toBe(true);
+        const restarted=new H4DeliveryStore(pool,{...services,audit:restartedAudit});
+        const recovered=await Promise.all([restarted.recoverReserved(did,second),restarted.recoverReserved(did,second)]);
+        expect(recovered.every(r=>r.status===200)).toBe(true);
+        expect(restartedAudit.query({eventType:'operator.telos_forced'})).toHaveLength(1);
+        const complete=await ack();expect(complete.statusCode).toBe(200);
+        const trail=await db.query<{event_hash:string;payload:unknown;h4_correlation_sha256:string}>("SELECT event_hash,payload,h4_correlation_sha256 FROM audit_trail WHERE grid_name=? AND event_type='operator.telos_forced'",[grid]);
+        expect(trail).toHaveLength(1);expect(complete.json().audit_event_hash).toBe(trail[0]!.event_hash);expect(trail[0]!.h4_correlation_sha256).toMatch(/^[0-9a-f]{64}$/);
         const raw=typeof trail[0]!.payload==='string'?JSON.parse(trail[0]!.payload):trail[0]!.payload;
         expect(raw).toEqual({tier:'H4',action:'force_telos',operator_id:operatorId,target_did:did,telos_hash_before:r.telos_hash_before,telos_hash_after:r.telos_hash_after});
         expect(JSON.stringify(trail)).not.toContain(privateMarker);expect((await ack()).statusCode).toBe(200);

@@ -407,6 +407,8 @@ pub struct GridLink {
     pub catalog: Mutex<Option<(std::time::Instant, noesis_brain::json::Value)>>,
     /// The actions a post could not deliver (`GridWireClient._queue`); none until the program opens it.
     pub outbox: std::sync::OnceLock<crate::queue::Outbox>,
+    pub(crate) h4_kem: Option<KemKey>,
+    pub(crate) h4_inflight: std::sync::atomic::AtomicBool,
 }
 
 /// `CATALOG_TTL_SECONDS`.
@@ -417,7 +419,7 @@ pub const HEARTBEAT_SECONDS: u64 = 60;
 
 impl GridLink {
     pub fn new(base_url: &str, tokens: Arc<TokenManager>) -> GridLink {
-        GridLink { activity: Activity::default(), base_url: base_url.trim_end_matches('/').to_string(), tokens, client: crate::tls::client(), tick: std::sync::atomic::AtomicI64::new(-1), catalog: Mutex::new(None), outbox: std::sync::OnceLock::new() }
+        GridLink { activity: Activity::default(), base_url: base_url.trim_end_matches('/').to_string(), tokens, client: crate::tls::client(), tick: std::sync::atomic::AtomicI64::new(-1), catalog: Mutex::new(None), outbox: std::sync::OnceLock::new(), h4_kem:None,h4_inflight:std::sync::atomic::AtomicBool::new(false) }
     }
 
     pub fn caller(&self) -> HttpGrid {
@@ -702,14 +704,12 @@ async fn join(g: &crate::env::GridLaunch, settings: &crate::brain::Settings, act
     let bound = bind_pq_key(&client, &g.url, &settings.did, &key, &pq_key, poll, say).await?;
     // D-PQC-09: bind the ML-KEM-768 key for hybrid whispers and P2P offers; a Grid without the
     // route, or a refusal, keeps them classical (said; joining goes on).
-    match load_or_create_kem_key(&data_dir) {
-        Ok(kem_key) => {
-            bind_kem_key(&client, &g.url, &settings.did, &key, bound.then_some(&pq_key), &kem_key, poll, say).await;
-        }
-        Err(e) => say(format!("[Brain] cannot read or create the ML-KEM key, whispers and P2P stay classical: {e}")),
-    }
+    let h4_kem=match load_or_create_kem_key(&data_dir) {
+        Ok(kem_key) => bind_kem_key(&client, &g.url, &settings.did, &key, bound.then_some(&pq_key), &kem_key, poll, say).await.then_some(kem_key),
+        Err(e) => {say(format!("[Brain] cannot read or create the ML-KEM key, whispers and P2P stay classical: {e}"));None},
+    };
     let tokens = Arc::new(TokenManager::new(&settings.did, &civic_did, key).with_pq_key(bound.then_some(pq_key)));
-    let link = Arc::new(GridLink { activity, ..GridLink::new(&g.url, tokens) });
+    let link = Arc::new(GridLink { activity, h4_kem, ..GridLink::new(&g.url, tokens) });
     // PR 9: the offline queue, in the data folder; without one (it will not open) a failed post is dropped, said.
     match crate::queue::WireQueue::open(&data_dir.join(crate::queue::QUEUE_FILE)) {
         Ok(queue) => {

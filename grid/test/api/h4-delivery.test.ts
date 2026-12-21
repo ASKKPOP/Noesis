@@ -31,10 +31,10 @@ async function fixture(){
     const recipient={x25519Secret:Buffer.from(sodium.crypto_sign_ed25519_sk_to_curve25519(ed.privateKey)),kemSeed:Buffer.alloc(64,8)};
     const edJwk={kty:'OKP',crv:'Ed25519',alg:'EdDSA',x:Buffer.from(ed.publicKey).toString('base64url')};
     const kemJwk=kemPublicJwk(kemKeyFromSeed(recipient.kemSeed).publicBytes);
-    const audit=new AuditChain(),rows=new Map<string,DBRow>(),auditRows=new Map<number,AuditEntry>();
+    let audit=new AuditChain();const rows=new Map<string,DBRow>(),auditRows=new Map<number,AuditEntry>();
     let now=1000,issuerValid=true,banned=false,frozen=false,civicActive=true,brainRevoked=false,changedKey=false,failLink=false,persistAudit=true;
     let appended=0,lastAudit:AuditEntry|undefined;
-    audit.onAppend(event=>{appended++;lastAudit=event;if(persistAudit&&event.id!==undefined)auditRows.set(event.id,event);});
+    const listen=()=>audit.onAppend(event=>{appended++;lastAudit=event;if(persistAudit&&event.id!==undefined)auditRows.set(event.id,event);});listen();
     let tail=Promise.resolve();
     const query=async(sql:string,p:unknown[]=[])=>{
         if(sql.startsWith('SET TRANSACTION'))return [[],[]];
@@ -55,18 +55,22 @@ async function fixture(){
         if(sql.startsWith('INSERT INTO h4_delivery')){
             if(rows.has(String(p[2])))throw Object.assign(new Error('duplicate'),{code:'ER_DUP_ENTRY'});
             const row:DBRow={grid_name:p[0],target_did:p[1],request_id:p[2],civic_did:p[3],issuer_did:p[4],operator_id:p[5],tier:p[6],issuer_source:p[7],expected_revision:p[8],key_sha256:p[9],command_sha256:p[10],command_ciphertext:p[11],state:'queued',
-                claim_id:null,claimed_at:null,claim_expires_at:null,receipt_json:null,audit_event_id:null,audit_event_hash:null};
+                claim_id:null,claimed_at:null,claim_expires_at:null,receipt_json:null,audit_event_id:null,audit_event_hash:null,audit_correlation_sha256:null};
             rows.set(String(p[2]),row);return [{affectedRows:1},[]];
         }
         if(sql.includes("SET state='cancelled'")){const r=rows.get(String(p[2]))!;if(r.state!=='queued')return [{affectedRows:0},[]];r.state='cancelled';r.command_ciphertext=null;return [{affectedRows:1},[]];}
         if(sql.includes("SET state='claimed'")){const r=rows.get(String(p[5]))!;if(r.state!=='queued')return [{affectedRows:0},[]];
             Object.assign(r,{state:'claimed',claim_id:p[0],claimed_at:p[1],claim_expires_at:p[2],command_ciphertext:null});return [{affectedRows:1},[]];}
-        if(sql.includes("SET state='audit_reserved'")){const r=rows.get(String(p[3]))!;if(r.state!=='claimed')return [{affectedRows:0},[]];Object.assign(r,{state:'audit_reserved',receipt_json:p[0]});return [{affectedRows:1},[]];}
+        if(sql.includes("SET state='audit_reserved'")){const r=rows.get(String(p[4]))!;if(r.state!=='claimed')return [{affectedRows:0},[]];Object.assign(r,{state:'audit_reserved',receipt_json:p[0],audit_correlation_sha256:p[1]});return [{affectedRows:1},[]];}
         if(sql.includes("SET state='audit_linked'")){
             if(failLink)throw new Error('injected correlation loss');
             const r=rows.get(String(p[4]))!;if(r.state!=='audit_reserved')return [{affectedRows:0},[]];Object.assign(r,{state:'audit_linked',audit_event_id:p[0],audit_event_hash:p[1]});return [{affectedRows:1},[]];}
         if(sql.includes("SET state='completed'")){const r=rows.get(String(p[2]))!;if(r.state!=='audit_linked'||r.audit_event_hash!==p[3])return [{affectedRows:0},[]];r.state='completed';return [{affectedRows:1},[]];}
-        if(sql.includes('FROM audit_trail')){const event=auditRows.get(Number(p[1]));return [event?[{event_type:event.eventType,actor_did:event.actorDid,target_did:event.targetDid,event_hash:event.eventHash,payload:event.payload}]:[],[]];}
+        if(sql.startsWith('SELECT COUNT(*) AS count'))return [[{count:auditRows.size,max_id:Math.max(0,...auditRows.keys())}],[]];
+        if(sql.includes('FROM audit_trail')){
+            const event=sql.includes('AND h4_correlation_sha256=')?[...auditRows.values()].find(e=>audit.h4CorrelationOf(e.id!)===p[1]):auditRows.get(Number(p[1]));
+            return [event?[{id:event.id,event_type:event.eventType,actor_did:event.actorDid,target_did:event.targetDid,event_hash:event.eventHash,payload:event.payload,h4_correlation_sha256:audit.h4CorrelationOf(event.id!)??null}]:[],[]];
+        }
         throw new Error('unexpected fixture SQL');
     };
     const pool={query,getConnection:async()=>{
@@ -90,7 +94,7 @@ async function fixture(){
     const enqueue=(id=REQUEST)=>post(`/api/v1/operator/nous/${DID}/telos/force`,request(id),'operator');
     const claim=(role='brain')=>post('/api/v1/brain/h4-delivery/claim',{force_telos_version:1},role);
     const ack=(r:H4Receipt)=>post(`/api/v1/brain/h4-delivery/${r.request_id}/receipt`,r,'brain');
-    return {app,audit,rows,auditRows,services,output,recipient,enqueue,claim,ack,
+    return {resetAudit:()=>{audit=new AuditChain();services.audit=audit;listen();auditRows.clear();lastAudit=undefined;},app,audit,rows,auditRows,services,output,recipient,enqueue,claim,ack,
         setNow:(n:number)=>now=n,revokeIssuer:()=>issuerValid=false,ban:()=>banned=true,freeze:()=>frozen=true,
         revokeBrain:()=>brainRevoked=true,revokeCivic:()=>civicActive=false,rotate:()=>changedKey=true,
         failLink:()=>failLink=true,linkFailure:(v:boolean)=>failLink=v,persist:(v:boolean)=>persistAudit=v,
@@ -147,6 +151,7 @@ describe('P-H4QUEUE-01/02/03 private configured H4 delivery',()=>{
             expect((await f.ack(receipt(c))).statusCode).toBe(202);expect(f.rows.get(REQUEST)?.state).toBe('audit_reserved');
             expect((await f.ack(receipt(c))).statusCode).toBe(202);expect((await f.claim()).statusCode).toBe(409);
             expect((await f.enqueue(SECOND)).statusCode).toBe(409);expect(f.audit.query({eventType:'operator.telos_forced'})).toHaveLength(1);
+            f.linkFailure(false);expect((await f.ack(receipt(c))).statusCode).toBe(200);expect(f.audit.query({eventType:'operator.telos_forced'})).toHaveLength(1);
         }finally{await f.app.close();}
     });
     it('clock regression cannot extend or regenerate a prior claim',async()=>{
@@ -169,12 +174,12 @@ describe('P-H4QUEUE-01/02/03 private configured H4 delivery',()=>{
         try{
             await fc.assert(fc.asyncProperty(fc.boolean(),fc.boolean(),fc.array(fc.constantFrom('exact','wrong','persist'),{minLength:1,maxLength:8}),
                 async(failLink,persistFirst,ops)=>{
-                    f.rows.clear();f.auditRows.clear();f.setNow(1040);f.linkFailure(failLink);f.persist(persistFirst);
+                    f.rows.clear();f.resetAudit();f.setNow(1040);f.linkFailure(failLink);f.persist(persistFirst);
                     const c:H4Claim={force_telos_version:1,grid_name:GRID,target_did:DID,civic_did:CIVIC,operator_id:OP_ID,tier:4,
                         request_id:REQUEST,expected_revision:0,key_sha256:f.keySha,command_sha256:'d'.repeat(64),
                         claim_id:SECOND,claimed_at:1000,claim_expires_at:1030};
                     f.rows.set(REQUEST,{...c,issuer_did:OP_DID,issuer_source:'db',command_ciphertext:null,
-                        state:'claimed',receipt_json:null,audit_event_id:null,audit_event_hash:null});
+                        state:'claimed',receipt_json:null,audit_event_id:null,audit_event_hash:null,audit_correlation_sha256:null});
                     const before=f.auditCount();let accepted=false,persisted=false;
                     for(const op of ops){
                         if(op==='persist'){

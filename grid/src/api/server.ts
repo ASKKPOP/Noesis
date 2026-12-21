@@ -489,6 +489,8 @@ export interface GridServices {
     operatorAllowlist?: Map<string, import('./preHandlers/operatorAuth.js').OperatorGrant>;
     /** Closing the H4 gate stops new enqueue/claim, never exact prior receipt reconciliation. */
     h4DeliveryEnabled?: boolean;
+    /** Production requires a fresh authenticated paired deployment proof on each new authorization. */
+    h4DeliveryAuthorized?: () => Promise<boolean>;
 
     /**
      * D-SITE-02: the system users a super user added (table system_operators). main.ts folds its

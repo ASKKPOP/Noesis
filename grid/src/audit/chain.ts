@@ -50,6 +50,11 @@ export class AuditChain {
     private readonly entries: AuditEntry[] = [];
     private lastHash: string = GENESIS_HASH;
     private nextId = 1;
+    // Private out-of-band metadata. It is never part of AuditEntry, hashes, snapshots or broadcast.
+    private readonly h4Correlations = new Map<number,string>();
+    private readonly h4Events = new Map<string,AuditEntry>();
+    h4CorrelationOf(id: number): string | undefined { return this.h4Correlations.get(id); }
+    h4CorrelatedEvent(correlation: string): AuditEntry | undefined { return this.h4Events.get(correlation); }
     private readonly appendListeners: Set<AppendListener> = new Set();
 
     /** Append a new event to the chain. */
@@ -58,7 +63,9 @@ export class AuditChain {
         actorDid: string,
         payload: Record<string, unknown>,
         targetDid?: string,
+        h4Correlation?: string,
     ): AuditEntry {
+        if(h4Correlation!==undefined&&(eventType!=='operator.telos_forced'||!/^[0-9a-f]{64}$/.test(h4Correlation)||this.h4Events.has(h4Correlation)))throw new TypeError('invalid_h4_audit_correlation');
         const createdAt = Date.now();
         const prevHash = this.lastHash;
 
@@ -80,6 +87,10 @@ export class AuditChain {
         // Commit FIRST — observers see a consistent chain.
         this.entries.push(entry);
         this.lastHash = eventHash;
+        if(h4Correlation!==undefined){
+            this.h4Correlations.set(entry.id!,h4Correlation);
+            this.h4Events.set(h4Correlation,entry);
+        }
 
         // Fan-out AFTER commit. Per-listener try/catch: a broken observer
         // must never corrupt chain state nor throw out of append().

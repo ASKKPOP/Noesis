@@ -164,8 +164,8 @@ async def _post(wire: GridWireClient, path: str, body: dict[str, Any]) -> tuple[
         return response.status_code, bytes(raw)
 
 
-async def deliver_once(handler: BrainHandler, kem: suite.KemKey) -> str:
-    """Trusted internal caller only. No scheduler, local HTTP, model or owner route calls this."""
+async def deliver_once(handler: BrainHandler, kem: suite.KemKey, allow_claim: Callable[[], bool]) -> str:
+    """Trusted internal caller. The verified current paired scheduler governs new claims."""
     profile, wire = handler._goal_profile, handler._grid_wire_client
     if profile is None or wire is None:
         return "held"
@@ -199,6 +199,8 @@ async def deliver_once(handler: BrainHandler, kem: suite.KemKey) -> str:
                                  (reply["audit_event_hash"], grid, did, civic, request_id, encoded))
                 return "completed"
             return "held"
+        if not allow_claim():
+            return "held"
         started = time.monotonic()
         status, raw = await _post(wire, _ROUTE + "/claim", {"force_telos_version": 1})
         window = ClaimWindow(started, time.monotonic(), time.time())
@@ -207,7 +209,7 @@ async def deliver_once(handler: BrainHandler, kem: suite.KemKey) -> str:
         signing_key = wire._token_manager._signing_key
         claim, command, issuer = open_claim(raw, grid, did, civic, suite.public_jwk(signing_key)["x"],
                                             bytes(signing_key.to_curve25519_private_key()), kem, window)
-        if handler._grid_wire_client is not wire or handler._goal_profile is not profile or handler.grid_name != grid:
+        if not allow_claim() or handler._grid_wire_client is not wire or handler._goal_profile is not profile or handler.grid_name != grid:
             return "held"
         apply_verified_h4(profile, grid, issuer, command, delivery=lambda tx, result: persist_receipt(tx, claim, result, window))
         handler.telos = profile.manager
@@ -215,3 +217,15 @@ async def deliver_once(handler: BrainHandler, kem: suite.KemKey) -> str:
     except Exception:
         # Never surface goal plaintext, ciphertext, credentials or parser errors in logs.
         return "held"
+
+
+def start_delivery(handler: BrainHandler, tick: int, allow_claim: Callable[[], bool]) -> None:
+    """Reserve at most one internal delivery task on the currently enrolled Grid link."""
+    import asyncio
+
+    wire = handler._grid_wire_client
+    if tick % 10 != 0 or wire is None or wire._h4_kem is None:
+        return
+    if wire._h4_delivery_task is not None and not wire._h4_delivery_task.done():
+        return
+    wire._h4_delivery_task = asyncio.create_task(deliver_once(handler,wire._h4_kem,lambda: handler._grid_wire_client is wire and allow_claim()))

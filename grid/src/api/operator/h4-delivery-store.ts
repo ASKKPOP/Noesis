@@ -6,6 +6,8 @@ import type { DIDContext } from '../preHandlers/types.js';
 import { resolveOperator } from '../preHandlers/operatorAuth.js';
 import { beginConfiguredStandingTransaction, hasCurrentGridExile } from '../../portal-identity/configured-standing.js';
 import { NOUS_EXISTENCE_DID_RE, CIVIC_DID_RE, CIVIC_HUMAN_DID_PREFIX_RE, HUMAN_DID_RE } from '../../util/id-patterns.js';
+import { logger } from '../../util/logger.js';
+import { PersistentAuditChain } from '../../db/persistent-chain.js';
 import { appendOperatorEvent } from '../../audit/operator-events.js';
 import { H4_MAGIC, P2P_V2_MIN_BYTES } from '../../whisper/hybrid.js';
 import { H4_WINDOW_SECONDS, exactH4Receipt, h4Hash, h4Issuer, h4Recipient, h4Receipt, h4Sha, h4Uint, h4Uuid,
@@ -18,7 +20,7 @@ interface Row extends RowDataPacket {
     grid_name:string;target_did:string;request_id:string;civic_did:string;issuer_did:string;operator_id:string;
     tier:4|5;issuer_source:Source;expected_revision:number;key_sha256:string;command_sha256:string;
     command_ciphertext:Buffer|null;state:State;claim_id:string|null;claimed_at:number|null;claim_expires_at:number|null;
-    receipt_json:string|null;audit_event_id:number|null;audit_event_hash:string|null;
+    receipt_json:string|null;audit_event_id:number|null;audit_event_hash:string|null;audit_correlation_sha256:string|null;
 }
 export interface H4Result {status:number;body?:Record<string,unknown>}
 const unavailable=():H4Result=>({status:503,body:{error:'h4_delivery_unavailable'}});
@@ -29,7 +31,7 @@ const notFound=():H4Result=>({status:404,body:{error:'h4_request_not_found'}});
 const pending=(id:string):H4Result=>({status:202,body:{force_telos_version:1,request_id:id,status:'audit_pending'}});
 const completed=(id:string,hash:string):H4Result=>({status:200,body:{force_telos_version:1,request_id:id,status:'completed',audit_event_hash:hash}});
 const none=():H4Result=>({status:204});
-const COLUMNS='grid_name,target_did,request_id,civic_did,issuer_did,operator_id,tier,issuer_source,expected_revision,key_sha256,command_sha256,command_ciphertext,state,claim_id,claimed_at,claim_expires_at,receipt_json,audit_event_id,audit_event_hash';
+const COLUMNS='grid_name,target_did,request_id,civic_did,issuer_did,operator_id,tier,issuer_source,expected_revision,key_sha256,command_sha256,command_ciphertext,state,claim_id,claimed_at,claim_expires_at,receipt_json,audit_event_id,audit_event_hash,audit_correlation_sha256';
 const record=(v:unknown):Record<string,unknown>|null=>{
     if(typeof v==='string'){try{v=JSON.parse(v);}catch{return null;}}
     return typeof v==='object'&&v!==null&&!Array.isArray(v)?v as Record<string,unknown>:null;
@@ -60,15 +62,21 @@ function exactStoredReceipt(row:Row,receipt:H4Receipt):boolean{
     const saved=h4Receipt(record(row.receipt_json));
     return saved!==null&&JSON.stringify(saved)===JSON.stringify(receipt);
 }
+const correlationFor=(row:Pick<Row,'grid_name'|'target_did'|'request_id'>):string=>h4Sha(Buffer.from(JSON.stringify(['noesis-h4-audit-v1',row.grid_name,row.target_did,row.request_id]),'utf8'));
 const auditPayload=(row:Row,receipt:H4Receipt)=>({tier:'H4' as const,action:'force_telos',operator_id:row.operator_id,
     target_did:row.target_did,telos_hash_before:receipt.telos_hash_before,telos_hash_after:receipt.telos_hash_after});
 
 export class H4DeliveryStore {
+    private recoveryAfter:[string,string]|null=null;
     constructor(private readonly pool:Pool,private readonly services:GridServices){}
     private async tx<T>(fn:(conn:PoolConnection)=>Promise<T>):Promise<T>{
         const conn=await this.pool.getConnection();
         try{await beginConfiguredStandingTransaction(conn);const result=await fn(conn);await conn.commit();return result;}
         catch(error){await conn.rollback();throw error;}finally{conn.release();}
+    }
+    private async enabled():Promise<boolean>{
+        try{return this.services.h4DeliveryAuthorized?await this.services.h4DeliveryAuthorized():this.services.h4DeliveryEnabled===true;}
+        catch{return false;}
     }
     private async now(conn:PoolConnection):Promise<number>{
         const [rows]=await conn.query<RowDataPacket[]>('SELECT UNIX_TIMESTAMP() AS now_seconds');
@@ -121,7 +129,7 @@ export class H4DeliveryStore {
         return rows;
     }
     async enqueue(ctx:DIDContext|null|undefined,target:string,request:H4Request):Promise<H4Result>{
-        if(this.services.h4DeliveryEnabled!==true)return unavailable();
+        if(!await this.enabled())return unavailable();
         const issuer=operatorIssuer(this.services,ctx,target);if(!issuer)return refused();
         return this.tx(async conn=>{
             const recipient=await this.recipient(conn,target);
@@ -129,7 +137,7 @@ export class H4DeliveryStore {
             if(await this.row(conn,target,request.request_id,true))return conflict();
             if((await this.outstanding(conn,target)).length)return inFlight();
             const command=sealH4Command(issuer.scope,recipient,request),hash=h4Sha(command);
-            if(this.services.h4DeliveryEnabled!==true)return unavailable();
+            if(!await this.enabled())return unavailable();
             try{await conn.query(`INSERT INTO h4_delivery
                 (grid_name,target_did,request_id,civic_did,issuer_did,operator_id,tier,issuer_source,expected_revision,key_sha256,command_sha256,command_ciphertext,state)
                 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'queued')`,[this.services.gridName,target,request.request_id,recipient.civic_did,issuer.did,
@@ -139,7 +147,7 @@ export class H4DeliveryStore {
         });
     }
     async claim(ctx:DIDContext|null|undefined):Promise<H4Result>{
-        if(this.services.h4DeliveryEnabled!==true)return unavailable();
+        if(!await this.enabled())return unavailable();
         const actor=brainActor(ctx);if(!actor)return refused();
         return this.tx(async conn=>{
             const recipient=await this.recipient(conn,actor.did,actor.civic);
@@ -164,7 +172,7 @@ export class H4DeliveryStore {
                 'SELECT claimed_at FROM h4_delivery WHERE grid_name=BINARY ? AND target_did=BINARY ? AND claimed_at IS NOT NULL ORDER BY claimed_at DESC LIMIT 1 FOR UPDATE',
                 [this.services.gridName,actor.did]);
             if(past[0]&&(!h4Uint(Number(past[0].claimed_at))||Number(past[0].claimed_at)>claimedAt))return unavailable();
-            if(this.services.h4DeliveryEnabled!==true)return unavailable();
+            if(!await this.enabled())return unavailable();
             const claim:H4Claim={force_telos_version:1,grid_name:row.grid_name,target_did:actor.did,civic_did:actor.civic,
                 operator_id:row.operator_id,tier:row.tier,request_id:row.request_id,expected_revision:row.expected_revision,
                 key_sha256:recipient.key_sha256,command_sha256:row.command_sha256,claim_id:claimId,claimed_at:claimedAt,claim_expires_at:claimedAt+H4_WINDOW_SECONDS};
@@ -198,50 +206,92 @@ export class H4DeliveryStore {
     async receipt(ctx:DIDContext|null|undefined,id:string,receipt:H4Receipt):Promise<H4Result>{
         const actor=brainActor(ctx);
         if(!actor||receipt.request_id!==id||receipt.target_did!==actor.did||receipt.grid_name!==this.services.gridName)return refused();
-        const result=await this.tx(async conn=>{
-            const recipient=await this.recipient(conn,actor.did,actor.civic);if(!recipient)return {response:refused()};
+        const response=await this.tx(async conn=>{
+            const recipient=await this.recipient(conn,actor.did,actor.civic);if(!recipient)return refused();
             const row=await this.row(conn,actor.did,id,true);
-            if(!row||row.civic_did!==actor.civic||row.key_sha256!==recipient.key_sha256)return {response:notFound()};
+            if(!row||row.civic_did!==actor.civic||row.key_sha256!==recipient.key_sha256)return notFound();
             const claim=claimOf(row);
-            if(!claim||!exactH4Receipt(claim,receipt)||receipt.applied_at>await this.now(conn))return {response:conflict()};
-            if(row.state==='completed'){
-                return {response:exactStoredReceipt(row,receipt)?await this.verifyPersistedAudit(conn,row,receipt):conflict()};
+            if(!claim||!exactH4Receipt(claim,receipt)||receipt.applied_at>await this.now(conn))return conflict();
+            if(row.state==='completed'||row.state==='audit_linked'){
+                return exactStoredReceipt(row,receipt)?await this.verifyPersistedAudit(conn,row,receipt):conflict();
             }
-            if(row.state==='audit_reserved'||row.state==='audit_linked'){
-                if(!exactStoredReceipt(row,receipt))return {response:conflict()};
-                if(row.state==='audit_linked')return {response:await this.verifyPersistedAudit(conn,row,receipt)};
-                return {response:pending(id)};
-            }
-            if(row.state!=='claimed')return {response:conflict()};
+            if(row.state==='audit_reserved')return exactStoredReceipt(row,receipt)?pending(id):conflict();
+            if(row.state!=='claimed')return conflict();
             const [reserved]=await conn.query<ResultSetHeader>(
-                "UPDATE h4_delivery SET state='audit_reserved',receipt_json=? WHERE grid_name=BINARY ? AND target_did=BINARY ? AND request_id=BINARY ? AND state='claimed'",
-                [JSON.stringify(receipt),this.services.gridName,actor.did,id]);
-            return reserved.affectedRows===1?{row}:{response:pending(id)};
+                "UPDATE h4_delivery SET state='audit_reserved',receipt_json=?,audit_correlation_sha256=? WHERE grid_name=BINARY ? AND target_did=BINARY ? AND request_id=BINARY ? AND state='claimed'",
+                [JSON.stringify(receipt),correlationFor(row),this.services.gridName,actor.did,id]);
+            return reserved.affectedRows===1?pending(id):conflict();
         });
-        if(result.response)return result.response;
-        const row=result.row;
-        if(!row)return pending(id);
-        // Only the transition winner may emit. If this process crashes, audit_reserved
-        // cannot distinguish before/after append, so every later receipt stays held.
-        try{
-            const event=appendOperatorEvent(this.services.audit,'operator.telos_forced',row.operator_id,auditPayload(row,receipt),row.target_did);
-            if(!h4Uint(event.id)||!h4Hash(event.eventHash))return pending(id);
-            const [linked]=await this.pool.query<ResultSetHeader>(
-                "UPDATE h4_delivery SET state='audit_linked',audit_event_id=?,audit_event_hash=? WHERE grid_name=BINARY ? AND target_did=BINARY ? AND request_id=BINARY ? AND state='audit_reserved'",
-                [event.id,event.eventHash,this.services.gridName,row.target_did,id]);
-            if(linked.affectedRows!==1)return pending(id);
-        }catch{return pending(id);}
-        return pending(id);
+        // Receipt reservation is already durable. A losing race or crash can only recover
+        // this exact accepted effect; it has no path back to command authorization.
+        return response.status===202?this.recoverReserved(actor.did,id):response;
+    }
+    /** Only a completely persisted, verified current head can receive a new correlated append. */
+    private async durableHead(conn:PoolConnection):Promise<boolean>{
+        const audit=this.services.audit;
+        const [rows]=await conn.query<RowDataPacket[]>('SELECT COUNT(*) AS count,COALESCE(MAX(id),0) AS max_id FROM audit_trail WHERE grid_name=BINARY ?',[this.services.gridName]);
+        const count=Number(rows[0]?.count),max=Number(rows[0]?.max_id);
+        if(!h4Uint(count)||!h4Uint(max)||count!==max||max!==audit.length)return false;
+        if(max===0)return audit.verify().valid;
+        const [tail]=await conn.query<RowDataPacket[]>('SELECT event_hash FROM audit_trail WHERE grid_name=BINARY ? AND id=?',[this.services.gridName,max]);
+        return max===audit.length&&tail[0]?.event_hash===audit.head&&audit.verify().valid;
+    }
+    /** Validate and recover the durable audit outbox, including a process crash before or after append. */
+    async recoverReserved(target:string,id:string):Promise<H4Result>{
+        try{return await this.tx(async conn=>{
+            const row=await this.row(conn,target,id,true);
+            if(!row)return notFound();
+            const receipt=h4Receipt(record(row.receipt_json)),claim=claimOf(row);
+            if(!receipt||!claim||!exactH4Receipt(claim,receipt))return conflict();
+            if(row.state==='audit_linked'||row.state==='completed')return this.verifyPersistedAudit(conn,row,receipt);
+            if(row.state!=='audit_reserved')return conflict();
+            const correlation=correlationFor(row);
+            // An earlier legacy reservation cannot unambiguously establish whether it emitted an event.
+            if(row.audit_correlation_sha256!==correlation)return pending(id);
+            const [events]=await conn.query<RowDataPacket[]>('SELECT id,event_type,actor_did,target_did,event_hash,payload FROM audit_trail WHERE grid_name=BINARY ? AND h4_correlation_sha256=BINARY ?',[this.services.gridName,correlation]);
+            const memory=this.services.audit.h4CorrelatedEvent(correlation);
+            if(events.length){
+                const event=events[0],eventId=Number(event.id);
+                if(events.length!==1||!h4Uint(eventId)||!h4Hash(event.event_hash)||!this.exactAudit(event,row,receipt))return pending(id);
+                if(memory&&(memory.id!==eventId||memory.eventHash!==event.event_hash))return pending(id);
+                if(memory&&this.services.audit instanceof PersistentAuditChain)this.services.audit.acknowledgeH4Persisted(memory,correlation);
+                const [linked]=await conn.query<ResultSetHeader>(
+                    "UPDATE h4_delivery SET state='audit_linked',audit_event_id=?,audit_event_hash=? WHERE grid_name=BINARY ? AND target_did=BINARY ? AND request_id=BINARY ? AND state='audit_reserved' AND audit_correlation_sha256=BINARY ?",
+                    [eventId,event.event_hash,this.services.gridName,row.target_did,id,correlation]);
+                if(linked.affectedRows!==1)return pending(id);
+                return this.verifyPersistedAudit(conn,{...row,state:'audit_linked',audit_event_id:eventId,audit_event_hash:event.event_hash},receipt);
+            }
+            if(memory){
+                if(this.services.audit instanceof PersistentAuditChain)this.services.audit.retryH4Correlation(correlation);
+                return pending(id);
+            }
+            if(!await this.durableHead(conn))return pending(id);
+            // AuditChain is the single writer for this Grid. Its synchronous private index is
+            // installed before listener fan-out, and the SQL record commits event + correlation together.
+            appendOperatorEvent(this.services.audit,'operator.telos_forced',row.operator_id,auditPayload(row,receipt),row.target_did,correlation);
+            return pending(id);
+        });}catch{return pending(id);}
+    }
+    async recoverPending():Promise<void>{
+        const after=this.recoveryAfter;
+        const [rows]=await this.pool.query<RowDataPacket[]>("SELECT target_did,request_id FROM h4_delivery WHERE grid_name=BINARY ? AND (state='audit_linked' OR (state='audit_reserved' AND audit_correlation_sha256 IS NOT NULL))"+
+            (after?" AND (target_did>BINARY ? OR (target_did=BINARY ? AND request_id>BINARY ?))":"")+" ORDER BY target_did,request_id LIMIT 16",[this.services.gridName,...after?[after[0],after[0],after[1]]:[]]);
+        for(const row of rows){this.recoveryAfter=[String(row.target_did),String(row.request_id)];await this.recoverReserved(...this.recoveryAfter);}
+        if(rows.length<16)this.recoveryAfter=null;
+    }
+    private exactAudit(event:RowDataPacket,row:Row,receipt:H4Receipt):boolean{
+        const expected=auditPayload(row,receipt),payload=record(event?.payload);
+        return !!event&&event.event_type==='operator.telos_forced'&&event.actor_did===row.operator_id&&event.target_did===row.target_did&&
+            !!payload&&Object.keys(payload).length===Object.keys(expected).length&&Object.entries(expected).every(([k,v])=>payload[k]===v);
     }
     private async verifyPersistedAudit(conn:PoolConnection,row:Row,receipt:H4Receipt):Promise<H4Result>{
         if(!h4Uint(row.audit_event_id)||!h4Hash(row.audit_event_hash))return pending(row.request_id);
         const [rows]=await conn.query<RowDataPacket[]>(
-            'SELECT event_type,actor_did,target_did,event_hash,payload FROM audit_trail WHERE grid_name=BINARY ? AND id=?',
+            'SELECT event_type,actor_did,target_did,event_hash,payload,h4_correlation_sha256 FROM audit_trail WHERE grid_name=BINARY ? AND id=?',
             [this.services.gridName,row.audit_event_id]);
-        const event=rows[0],expected=auditPayload(row,receipt),payload=record(event?.payload);
-        if(!event||event.event_type!=='operator.telos_forced'||event.actor_did!==row.operator_id||event.target_did!==row.target_did||
-            event.event_hash!==row.audit_event_hash||!payload||Object.keys(payload).length!==Object.keys(expected).length||
-            Object.entries(expected).some(([k,v])=>payload[k]!==v))return pending(row.request_id);
+        const event=rows[0];
+        if(!event||!this.exactAudit(event,row,receipt)||event.event_hash!==row.audit_event_hash||
+            (row.audit_correlation_sha256!==null&&(row.audit_correlation_sha256!==correlationFor(row)||event.h4_correlation_sha256!==row.audit_correlation_sha256)))return pending(row.request_id);
         if(row.state==='completed')return completed(row.request_id,row.audit_event_hash);
         const [updated]=await conn.query<ResultSetHeader>(
             "UPDATE h4_delivery SET state='completed' WHERE grid_name=BINARY ? AND target_did=BINARY ? AND request_id=BINARY ? AND state='audit_linked' AND audit_event_hash=BINARY ?",
@@ -253,3 +303,15 @@ export function h4DeliveryStore(services:GridServices):H4DeliveryStore|null{
     return services.pool&&services.operatorAllowlist&&services.brainTokenStore&&services.civicDidStore?new H4DeliveryStore(services.pool,services):null;
 }
 export {unavailable as h4Unavailable};
+
+/** Production background recovery performs no command claim or new private effect. */
+export function startH4AuditRecovery(services:GridServices):()=>Promise<void>{
+    const store=h4DeliveryStore(services);let running:Promise<void>|null=null;
+    if(!store)return async()=>{};
+    const run=()=>{
+        if(running)return;
+        running=store.recoverPending().catch(()=>{logger.warn({event:'h4_audit_recovery_pending'},'H4 audit recovery will retry');}).finally(()=>{running=null;});
+    };
+    const timer=setInterval(run,10000);timer.unref();run();
+    return async()=>{clearInterval(timer);await running;};
+}

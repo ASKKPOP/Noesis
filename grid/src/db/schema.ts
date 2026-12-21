@@ -2892,6 +2892,14 @@ export const MIGRATIONS: Migration[] = [
         down: 'DROP TABLE IF EXISTS configured_freeze_sentences; ALTER TABLE civic_did_registry DROP COLUMN configured_police_freeze_owned',
     },
     {
+        version: 141,
+        name: 'private_h4_audit_correlation',
+        up: `ALTER TABLE audit_trail ADD COLUMN h4_correlation_sha256 CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL,
+            ADD UNIQUE KEY uq_h4_audit_correlation (grid_name,h4_correlation_sha256);
+        ALTER TABLE h4_delivery ADD COLUMN audit_correlation_sha256 CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL`,
+        down: 'ALTER TABLE h4_delivery DROP COLUMN audit_correlation_sha256; ALTER TABLE audit_trail DROP INDEX uq_h4_audit_correlation, DROP COLUMN h4_correlation_sha256',
+    },
+    {
         version: 143,
         name: 'type_b_explicit_approval_receipts',
         up: `ALTER TABLE type_b_registry ADD COLUMN filed_lifetime_tick BIGINT UNSIGNED NULL,

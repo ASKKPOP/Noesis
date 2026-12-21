@@ -312,6 +312,8 @@ class GridWireClient:
         validate_grid_url(grid_url)
         self._base_url = re.sub(r"^wss://", "https://", grid_url.rstrip("/"))
         self._token_manager = token_manager
+        self._h4_kem: Any = None
+        self._h4_delivery_task: asyncio.Task[str] | None = None
         self._brain_did = brain_did
         self._queue = queue
         self._timeout = timeout_seconds
