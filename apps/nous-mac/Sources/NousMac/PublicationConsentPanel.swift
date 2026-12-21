@@ -59,8 +59,8 @@ struct PublicationConsentPanel: View {
     }
     var body: some View {
         VStack(alignment:.leading,spacing:8) {
-            Text("Draft-only community publisher").font(.headline)
-            Text("Review a verified public Work Card and authorize its exact content for one community. Posting remains disabled.").font(.caption).foregroundStyle(.secondary)
+            Text("Community publisher").font(.headline)
+            Text("Review a verified public Work Card and authorize its exact content for one community. The verified paired scheduler sends approved drafts.").font(.caption).foregroundStyle(.secondary)
             if let s=scope, let profile, journal?["scope"].isNull == false {
                 Picker("Private goal",selection:$goalID) {
                     Text("Choose a goal").tag("")
@@ -103,7 +103,7 @@ struct PublicationConsentPanel: View {
     private func refresh(_ s:Scope) async {
         do {
             let p=try await api(s).telos(for:s.did), j=try await api(s).get("/local/publication-drafts")
-            guard s==scope,j["did"].text==s.did,j["publication_active"] == .bool(false) else{return}
+            guard s==scope,j["did"].text==s.did,[JSON.bool(false),JSON.bool(true)].contains(j["publication_active"]) else{return}
             profile=p; journal=j
         } catch { if s==scope {message="Publication drafts unavailable."} }
     }
@@ -141,7 +141,7 @@ struct PublicationConsentPanel: View {
             let reply=await account.call("POST","/api/v1/portal/community-publisher",body:command,using:s.session)
             guard s==scope else{return}
             if let reply,reply.status==200,let value=try? JSONDecoder().decode(JSON.self,from:reply.data),
-               value["state"].text=="approved",value["revision"].text=="1" { message="Exact owner consent recorded. Draft-only mode remains active.";preview=nil }
+               value["state"].text=="approved",value["revision"].text=="1" { message="Exact owner consent recorded. The Brain will reconcile the authorized publication.";preview=nil }
             else{message="Grid consent unconfirmed. Reconcile using the same draft."}
         }catch{if s==scope{message="The local goal or Grid scope changed; consent held."}}
     }

@@ -71,7 +71,7 @@ struct CommunityParticipationPanel: View {
     private func refresh(_ s:Scope) async {
         do{
             let p=try await api(s).telos(for:s.did),j=try await api(s).get("/local/community-participation")
-            guard s==scope,j["did"].text==s.did,j["active"] == .bool(false) else{return}
+            guard s==scope,j["did"].text==s.did,[JSON.bool(false),JSON.bool(true)].contains(j["active"]) else{return}
             profile=p;journal=j
         }catch{if s==scope{message="Community settings unavailable."}}
     }

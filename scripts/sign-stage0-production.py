@@ -39,7 +39,8 @@ def main() -> None:
             raise ValueError('signing_key_pin_mismatch')
         for message,signature in ((unsigned,directory/'stage0-release.sig'),
             (directory/'stage0-runtime-provenance.json',directory/'stage0-runtime-provenance.sig'),
-            (directory/'python/noesis-brain.tar.gz',directory/'noesis-brain.tar.gz.sig')):
+            (directory/'python/noesis-brain.tar.gz',directory/'noesis-brain.tar.gz.sig'),
+            (directory/'python-runtime.tar.gz',directory/'python-runtime.tar.gz.sig')):
             if signature.exists(): raise ValueError('existing_signature')
             subprocess.run(['openssl','pkeyutl','-sign','-inkey',str(secret),'-rawin','-in',str(message),'-out',str(signature)],check=True)
             subprocess.run(['openssl','pkeyutl','-verify','-pubin','-inkey',str(public),'-rawin','-in',str(message),'-sigfile',str(signature)],check=True)

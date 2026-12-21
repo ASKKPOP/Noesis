@@ -45,6 +45,7 @@ def verify(directory:Path, artifact:Path, kind:str) -> None:
         if (identity['gitCommit']!=context['gitCommit'] or identity['gitTree']!=context['gitTree']
             or release.get('releaseRevision')!=context['releaseRevision'] or manifest.get('format')!=1
             or manifest.get('release')!=identity or len(release.get('executors',[]))!=68): raise ValueError('inexact_pair')
+        subprocess.run(['openssl','pkeyutl','-verify','-pubin','-keyform','DER','-inkey',str(public),'-rawin','-in',str(directory/'python-runtime.tar.gz'),'-sigfile',str(directory/'python-runtime.tar.gz.sig')],check=True,stdout=subprocess.DEVNULL)
         if kind=='mac-zip':
             with zipfile.ZipFile(artifact) as archive:
                 expected='Nous.app/Contents/MacOS/noesis-brain'
@@ -73,7 +74,7 @@ def retrieve(kind:str, directory:Path, artifact_id:int, digest:str) -> None:
         with zipfile.ZipFile(raw) as archive:
             rows=archive.infolist()
             if kind=='signed':
-                names={'stage0-release.json','stage0-release.sig','stage0-runtime-provenance.json','stage0-runtime-provenance.sig','noesis-brain.tar.gz.sig','python-runtime.tar.gz'}
+                names={'stage0-release.json','stage0-release.sig','stage0-runtime-provenance.json','stage0-runtime-provenance.sig','noesis-brain.tar.gz.sig','python-runtime.tar.gz','python-runtime.tar.gz.sig'}
             elif kind=='mac-final': names={'Nous-macOS.zip'}
             else: names={*P.FILES[kind],'provenance.json'}
             if len(rows)!=len(names) or {r.filename for r in rows}!=names: raise ValueError('download_members_changed')

@@ -183,7 +183,10 @@ impl Brain {
                     for duty in duties {let _=duty.await;}
                     if let Some(activity)=brain.start_weighted_activity(tick){let _=activity.await;}
                 }));
-            } else {background.extend(duties);}
+            } else {
+                background.extend(duties);
+                if let Some(delivery)=self.start_h4_delivery(tick,|_|false){background.push(delivery);}
+            }
             return;
         }
         let Some(revision) = self.autonomy.started() else { return };

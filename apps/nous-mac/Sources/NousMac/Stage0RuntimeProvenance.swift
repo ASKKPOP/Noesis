@@ -186,6 +186,13 @@ enum Stage0RuntimeProvenance {
               let measured=measureExecutable(program), measured==manifest.release.artifacts.rust else { return nil }
         return RustProof(manifestFile:file,program:program,measured:measured)
     }
+    enum StateDisposition: Equatable { case firstInstall, existing, hold }
+    // P-MACSTAGE0-01: Keychain must explicitly establish the single first installation.
+    static func stateDisposition(marker: OSStatus, exists: Bool, privateFile: Bool, confirmedAbsent: Bool) -> StateDisposition {
+        if marker == errSecSuccess { return exists && privateFile ? .existing : .hold }
+        if marker == errSecItemNotFound && !exists && confirmedAbsent { return .firstInstall }
+        return .hold
+    }
     /// Installation-wide mark shared by every Nous and engine. The Keychain
     /// migration flag is created only once, before SQLite initialization. A missing
     /// database after that point holds activation even across app updates.
@@ -200,13 +207,14 @@ enum Stage0RuntimeProvenance {
         let query: [CFString: Any] = [kSecClass: kSecClassGenericPassword,
                                       kSecAttrAccount: "stage0-state-created", kSecAttrService: "com.noesiis.nous.release"]
         let status = SecItemCopyMatching(query as CFDictionary, nil)
-        if status == errSecSuccess {
-            var existing = stat()
-            guard lstat(path.path, &existing) == 0, existing.st_mode & S_IFMT == S_IFREG,
-                  existing.st_mode & 0o077 == 0 else { return nil }
-            return path
+        var existing = stat()
+        let exists=lstat(path.path,&existing)==0
+        let absent = !exists && errno == ENOENT
+        switch stateDisposition(marker:status,exists:exists,privateFile:exists && existing.st_mode & S_IFMT == S_IFREG && existing.st_mode & 0o077 == 0,confirmedAbsent:absent) {
+        case .existing: return path
+        case .hold: return nil
+        case .firstInstall: break
         }
-        guard status == errSecItemNotFound, !FileManager.default.fileExists(atPath: path.path) else { return nil }
         var marker = query
         marker[kSecValueData] = Data("initialized".utf8)
         guard SecItemAdd(marker as CFDictionary, nil) == errSecSuccess else { return nil }

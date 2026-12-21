@@ -292,3 +292,17 @@ fn approved_projections_cannot_normalize_to_another_route_or_ambiguous_body() {
             Ok(())
         }).unwrap();
 }
+
+// P-GOALBOUND-02: a model cannot insert any trusted protocol field in its ordinary relay input.
+proptest! {
+    #[test]
+    fn generated_model_relay_rejects_trusted_protocol_fields(index in 0usize..17,value in any::<u64>()) {
+        let names=["comparison_cas","comparison_cas_version","movement_cas","movement_cas_version","market_cas","market_cas_version","finalization_cas","finalization_cas_version","civic_cas","civic_cas_version","preview_selection","expected_environment_sha256","expected_spec_sha256","expected_projection_sha256","expected_sale_sha256","expected_approval_sha256","operation_key"];
+        let fixture=fixture();
+        let tool=fields(fixture["tools"].as_array().unwrap().iter().find(|t|t["name"]=="physics_check").unwrap());
+        let mut input=serde_json::json!({"env":"Moon","spec":{}});
+        prop_assert!(relay_request(&tool,&brain(&input),12).is_ok());
+        input[names[index]]=value.into();
+        prop_assert!(relay_request(&tool,&brain(&input),12).is_err());
+    }
+}

@@ -26,7 +26,7 @@ export function registerPhysicsRoutes(app: FastifyInstance, services?: GridServi
             const did=req.didContext?.did;
             if(!did||req.didContext?.tier!=='civic_member')return reply.code(401).send({error:'civic_did_required'});
             const tick=services&&lifetimeTickFn(services);
-            if(!services?.pool||!tick)return reply.code(503).send({error:'comparison_unavailable'});
+            if(!services?.pool||!tick||(services.stage0ProtectedActivation&&!await services.stage0ProtectedActivation()))return reply.code(503).send({error:'comparison_unavailable'});
             const store=new PhysicsComparisonStore(services.pool);
             reply.header('cache-control','private, no-store');
             const key=req.query.receipt_operation_key;

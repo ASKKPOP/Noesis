@@ -57,8 +57,8 @@ CI_JOBS = {
             for part in range(1, 6)
         ),
         *(
-            f"Stage 0 Python configured duties (seed shard {part} of 2)"
-            for part in range(1, 3)
+            f"Stage 0 Python configured duties (seed shard {part} of 5)"
+            for part in range(1, 6)
         ),
     },
     "verification.yml": {

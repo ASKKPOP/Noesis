@@ -136,7 +136,7 @@ export async function movementRead(req:FastifyRequest,reply:FastifyReply,service
 export async function movementWrite(req:FastifyRequest,reply:FastifyReply,services:GridServices,action:MovementAction,target?:string){
     const did=req.didContext?.did;if(!did||req.didContext?.tier!=='civic_member')return reply.code(401).send({error:'civic_did_required'});
     const cmd=movementCommand(req.body);if(!cmd||cmd.action!==action||(target!==undefined&&cmd.target!==target))return reply.code(400).send({error:'invalid_movement_command'});
-    if(!services.pool)return reply.code(503).send({error:'movement_unavailable'});reply.header('cache-control','private, no-store');
+    if(!services.pool||(services.stage0ProtectedActivation&&!await services.stage0ProtectedActivation()))return reply.code(503).send({error:'movement_unavailable'});reply.header('cache-control','private, no-store');
     const receipt=await new MovementComparisonStore(services.pool,services).perform(did,cmd);
     return receipt?reply.code(201).send({receipt}):reply.code(409).send({error:'movement_conflict'});
 }

@@ -384,6 +384,8 @@ pub struct Brain {
     pub chat_stop: AtomicBool,
     pub(crate) foreground: tokio::sync::RwLock<()>,
     pub(crate) weighted_active_tick: std::sync::atomic::AtomicI64,
+    pub(crate) stage0_verified_tick: std::sync::atomic::AtomicI64,
+    pub(crate) paired_inflight: AtomicBool,
     /// A setting change `my_settings_set` asked about; the next chat message answers it.
     pub pending_setting: Mutex<Option<(String, String)>>,
     /// A connector change `my_connector_add` / `my_connector_remove` asked about (the `connector`
@@ -482,6 +484,8 @@ impl Brain {
             chat_stop: AtomicBool::new(false),
             foreground: Default::default(),
             weighted_active_tick: std::sync::atomic::AtomicI64::new(-1),
+            stage0_verified_tick: std::sync::atomic::AtomicI64::new(-1),
+            paired_inflight: AtomicBool::new(false),
             pending_setting: Default::default(),
             pending_connector: Default::default(),
             chat_action_log: Mutex::new(Vec::new()),

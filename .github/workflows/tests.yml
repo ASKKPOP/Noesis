@@ -377,6 +377,8 @@ jobs:
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib configured_polis:: -- --nocapture
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib configured_police:: -- --nocapture
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib configured_civic_evidence:: -- --nocapture
+            PROPTEST_CASES=10000 PROPTEST_RNG_SEED="$seed" cargo test --locked -p noesis-brain-server --lib generated_activation_matches_current_mark -- --nocapture
+            PROPTEST_CASES=10000 PROPTEST_RNG_SEED="$seed" cargo test --locked -p noesis-brain-server --lib generated_exact_selection_reservation_and_receipt -- --nocapture
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib configured_appeal:: -- --nocapture
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib reveal::tests -- --nocapture
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib draft_boundary_properties -- --nocapture
@@ -421,7 +423,7 @@ jobs:
   stage0-readiness-evidence:
     name: Stage 0 cross-runtime readiness evidence
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -466,14 +468,13 @@ jobs:
           result = re.search(r'^(HOLD|READY) — (\d+)/68 executor/runtime registrations have complete evidence\.$', log, re.M)
           assert registered and result, "missing exact runtime evidence result"
           present, certified = int(registered[1]), int(result[2])
-          assert 50 <= present <= 68 and certified == present, (present, certified)
-          assert (certified == 68 and result[1] == 'READY' and sys.argv[2] == '0') or (
-              certified < 68 and result[1] == 'HOLD' and sys.argv[2] == '1'), result[0]
+          assert present == 68 and certified == 68, (present, certified)
+          assert result[1] == 'READY' and sys.argv[2] == '0', result[0]
           print(f"Certified {certified}/68 on the exact checkout")
           PY
 
   stage0-python-configured-duties:
-    name: Stage 0 Python configured duties (seed shard ${{ matrix.shard }} of 2)
+    name: Stage 0 Python configured duties (seed shard ${{ matrix.shard }} of 5)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -481,9 +482,15 @@ jobs:
       matrix:
         include:
           - shard: 1
-            seeds: '20261213 20261214 20261215 20261216 20261217'
+            seeds: '20261213 20261214'
           - shard: 2
-            seeds: '20261218 20261219 20261220 20261221 20261222'
+            seeds: '20261215 20261216'
+          - shard: 3
+            seeds: '20261217 20261218'
+          - shard: 4
+            seeds: '20261219 20261220'
+          - shard: 5
+            seeds: '20261221 20261222'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -499,7 +506,7 @@ jobs:
         run: |
           set -euo pipefail
           for seed in ${{ matrix.seeds }}; do
-            PBT_SEED="$seed" PBT_CASES=10000 uv run --frozen pytest -q test/test_configured_civic_duties.py test/test_configured_procurement.py test/test_configured_work.py test/test_configured_bond_refund.py test/test_configured_curation.py test/test_configured_polis.py test/test_configured_police.py test/test_configured_deck_draft.py test/test_configured_hearings.py test/test_configured_appeal.py test/test_configured_civic_evidence.py
+            PBT_SEED="$seed" PBT_CASES=10000 uv run --frozen pytest --hypothesis-seed="$seed" -q test/test_configured_civic_duties.py test/test_configured_procurement.py test/test_configured_work.py test/test_configured_bond_refund.py test/test_configured_curation.py test/test_configured_polis.py test/test_configured_police.py test/test_configured_deck_draft.py test/test_configured_hearings.py test/test_configured_appeal.py test/test_configured_civic_evidence.py test/test_configured_market.py test/test_configured_type_b_finalize.py test/test_stage0_release_properties.py test/test_activity_comparison_properties.py
           done
 
   stage0-paired-preparation-properties:

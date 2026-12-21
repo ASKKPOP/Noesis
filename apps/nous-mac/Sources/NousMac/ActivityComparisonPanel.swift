@@ -42,7 +42,7 @@ struct ActivityComparisonPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label(snapshot?["ranking_active"] == .bool(true) ? "Weighted selection confirmed" : "Activity comparison", systemImage: "chart.bar.xaxis").foregroundStyle(.secondary)
+            Label(snapshot?["ranking_active"] == .bool(true) ? "Weighted selection active" : "Activity comparison", systemImage: "chart.bar.xaxis").foregroundStyle(.secondary)
             if let snapshot, !snapshot["last_ranked_tick"].isNull {
                 LabeledContent("Last confirmed weighted activity",value:snapshot["last_ranked_tick"].text).font(.caption)
             }

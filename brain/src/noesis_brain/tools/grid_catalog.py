@@ -91,6 +91,15 @@ def relay_request(tool: dict[str, Any], tool_input: Any, tick: int) -> tuple[str
         return quote(rendered, safe="")
 
     path = _PARAM.sub(fill, raw_path)
+    if rest.keys() & {
+        "comparison_cas", "comparison_cas_version", "movement_cas",
+        "movement_cas_version", "market_cas", "market_cas_version",
+        "finalization_cas", "finalization_cas_version", "civic_cas",
+        "civic_cas_version", "preview_selection", "expected_environment_sha256",
+        "expected_spec_sha256", "expected_projection_sha256", "expected_sale_sha256",
+        "expected_approval_sha256", "receipt_operation_key", "operation_key"
+    }:
+        raise ValueError("trusted civic or weighted protocol fields are not catalog inputs")
     wire = tool.get("wire_action")
     if wire:
         channel = rest.pop("channel", "")

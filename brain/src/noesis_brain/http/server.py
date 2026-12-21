@@ -399,7 +399,7 @@ class BrainHttpServer:
                 raise web.HTTPServiceUnavailable()
             value=_h._activity_comparison.snapshot()
             last=getattr(_h,"_weighted_active_tick",None)
-            active=last is not None and value["tick"]==last and not _h._civic_paused
+            active=getattr(_h,"_stage0_verified_tick",-1)==_h._last_tick_seen and _h._last_tick_seen>=0 and not _h._civic_paused
             value.update(last_ranked_tick=last,ranking_active=active,comparison_only=not active)
             return web.json_response(value)
 
@@ -476,6 +476,8 @@ class BrainHttpServer:
                     return web.json_response({"did":_h.did,"projection":projected})
                 result = Journal(profile, scope).command(command)
                 _h.telos = profile.manager
+                from noesis_brain.activity_execution import verified
+                result["sharing_active"]=verified(_h)
                 return web.json_response(result)
             except (ValueError, TypeError, UnicodeError):
                 raise web.HTTPConflict() from None
@@ -505,6 +507,8 @@ class BrainHttpServer:
                     return web.json_response({"did":_h.did,"review":review})
                 outcome = Journal(profile, scope).command(command)
                 _h.telos = profile.manager
+                from noesis_brain.activity_execution import verified
+                outcome["active"]=verified(_h)
                 return web.json_response(outcome)
             except (ValueError, TypeError, UnicodeError):
                 raise web.HTTPConflict() from None
@@ -526,6 +530,8 @@ class BrainHttpServer:
                     raise ValueError("invalid publication draft")
                 result = drafts(profile, scope, command)
                 _h.telos = profile.manager
+                from noesis_brain.activity_execution import verified
+                result["publication_active"]=verified(_h)
                 return web.json_response(result)
             except (ValueError, TypeError, UnicodeError):
                 raise web.HTTPConflict() from None

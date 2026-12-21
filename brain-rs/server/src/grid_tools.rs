@@ -103,6 +103,9 @@ pub fn relay_request(tool: &Object, input: &Value, tick: i64) -> Result<Request,
         }
         i = j;
     }
+    if rest.iter().any(|(key,_)|matches!(key.as_str(),"comparison_cas"|"comparison_cas_version"|"movement_cas"|"movement_cas_version"|"market_cas"|"market_cas_version"|"finalization_cas"|"finalization_cas_version"|"civic_cas"|"civic_cas_version"|"preview_selection"|"expected_environment_sha256"|"expected_spec_sha256"|"expected_projection_sha256"|"expected_sale_sha256"|"expected_approval_sha256"|"receipt_operation_key"|"operation_key")) {
+        return Err("trusted civic or weighted protocol fields are not catalog inputs".into());
+    }
     if let Some(wire) = json::get(tool, "wire_action").filter(|w| noesis_brain::pytext::truthy(Some(w))) {
         let text_of = |v: Option<Value>| match v {
             None => String::new(),

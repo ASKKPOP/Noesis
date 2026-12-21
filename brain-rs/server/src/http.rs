@@ -369,10 +369,10 @@ async fn handle(State(app): State<Arc<App>>, request: Request) -> Response {
         if !secret_ok {return unauthorized();}
         if method != Method::GET {return method_not_allowed("GET");}
         if query_get(request.uri().query(),"did").is_some_and(|did|did!=app.brain.did){return text(StatusCode::FORBIDDEN,"Forbidden".into());}
+        let active=app.brain.stage0_verified();
         return match crate::activity_comparison::snapshot(&app.brain.lock_ledger(),&app.brain.did) {
             Ok(mut value)=>{
                 let last=app.brain.weighted_active_tick.load(std::sync::atomic::Ordering::SeqCst);
-                let active=last>=0 && value["tick"].as_i64()==Some(last) && app.brain.autonomy.started().is_some();
                 value["last_ranked_tick"]=if last>=0{serde_json::json!(last)}else{serde_json::Value::Null};
                 value["ranking_active"]=serde_json::json!(active);
                 value["comparison_only"]=serde_json::json!(!active);
@@ -394,9 +394,10 @@ async fn handle(State(app): State<Arc<App>>, request: Request) -> Response {
                 return match noesis_brain::json::parse(&serde_json::json!({"did":app.brain.did,"projection":projected}).to_string()){Some(value)=>json(&value),None=>internal_error()};
             }
         }
+        let active=app.brain.stage0_verified();
         let mut telos=app.brain.lock_telos();let mut ledger=app.brain.lock_ledger();
         let result=crate::goal_sharing_consent::Journal::new(&mut ledger,&app.brain.did,&mut telos,scope).command(body.as_deref());
-        return match result{Ok(value)=>match noesis_brain::json::parse(&value.to_string()){Some(value)=>json(&value),None=>internal_error()},Err(_)=>text(StatusCode::CONFLICT,"Goal sharing consent unavailable or stale".into())};
+        return match result{Ok(mut value)=>{value["sharing_active"]=serde_json::json!(active);match noesis_brain::json::parse(&value.to_string()){Some(value)=>json(&value),None=>internal_error()}},Err(_)=>text(StatusCode::CONFLICT,"Goal sharing consent unavailable or stale".into())};
     }
     if path == "/local/community-participation" {
         if !secret_ok { return unauthorized(); }
@@ -410,10 +411,11 @@ async fn handle(State(app): State<Arc<App>>, request: Request) -> Response {
             let Some(value)=crate::community_participation::review(&caller,scope.unwrap(),&id).await else{return text(StatusCode::CONFLICT,"Community review unavailable".into());};
             return match noesis_brain::json::parse(&serde_json::json!({"did":app.brain.did,"review":value}).to_string()){Some(value)=>json(&value),None=>internal_error()};
         }
+        let active=app.brain.stage0_verified();
         let mut telos=app.brain.lock_telos();let mut ledger=app.brain.lock_ledger();
         let result=crate::community_participation::Journal::new(&mut ledger,&app.brain.did,&mut telos,scope).command(body.as_deref());
         return match result {
-            Ok(value)=>match noesis_brain::json::parse(&value.to_string()){Some(value)=>json(&value),None=>internal_error()},
+            Ok(mut value)=>{value["active"]=serde_json::json!(active);match noesis_brain::json::parse(&value.to_string()){Some(value)=>json(&value),None=>internal_error()}},
             Err(_)=>text(StatusCode::CONFLICT,"Community setting unavailable or stale".into()),
         };
     }
@@ -423,10 +425,11 @@ async fn handle(State(app): State<Arc<App>>, request: Request) -> Response {
             match read_body_up_to(request, BODY_MAX).await { Ok(bytes)=>Some(bytes), Err(response)=>return response }
         } else {return method_not_allowed("GET, POST");};
         let scope=app.brain.grid.get().map(|link| (app.brain.grid_name.as_str(),link.base_url.as_str(),link.tokens.civic_did()));
+        let active=app.brain.stage0_verified();
         let mut telos=app.brain.lock_telos();
         let mut ledger=app.brain.lock_ledger();
         return match crate::publication_drafts::drafts(&mut ledger,&app.brain.did,&mut telos,scope,body.as_deref()) {
-            Ok(value)=>match noesis_brain::json::parse(&value.to_string()){Some(value)=>json(&value),None=>internal_error()},
+            Ok(mut value)=>{value["publication_active"]=serde_json::json!(active);match noesis_brain::json::parse(&value.to_string()){Some(value)=>json(&value),None=>internal_error()}},
             Err(_)=>text(StatusCode::CONFLICT,"Publication draft unavailable or stale".into()),
         };
     }

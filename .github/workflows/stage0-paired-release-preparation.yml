@@ -269,6 +269,10 @@ jobs:
           uv sync --project /opt/noesis-stage0/brain --frozen --no-dev --no-editable --link-mode copy --python "$executable"
           /opt/noesis-stage0/brain/.venv/bin/python -I -B scripts/measure-stage0-python-install.py             "$RUNNER_TEMP/paired-verified/stage0-release.unsigned" "$RUNNER_TEMP/paired-verified/python/noesis-brain.tar.gz" "$RUNNER_TEMP/paired-verified/stage0-runtime-provenance.json"
           tar -czf "$RUNNER_TEMP/paired-verified/python-runtime.tar.gz" -C /opt noesis-stage0
+          sudo mv /opt/noesis-stage0 /opt/noesis-stage0-measured
+          sudo tar -xzf "$RUNNER_TEMP/paired-verified/python-runtime.tar.gz" -C /opt
+          /opt/noesis-stage0/brain/.venv/bin/python -I -B scripts/measure-stage0-python-install.py             "$RUNNER_TEMP/paired-verified/stage0-release.unsigned" "$RUNNER_TEMP/paired-verified/python/noesis-brain.tar.gz" "$RUNNER_TEMP/python-install-recheck.json"
+          cmp "$RUNNER_TEMP/python-install-recheck.json" "$RUNNER_TEMP/paired-verified/stage0-runtime-provenance.json"
       - name: Sign with the pinned existing release key
         env:
           KEY: ${{ secrets.BRAIN_RELEASE_SIGNING_KEY }}
@@ -285,6 +289,7 @@ jobs:
             ${{ runner.temp }}/paired-verified/stage0-runtime-provenance.sig
             ${{ runner.temp }}/paired-verified/noesis-brain.tar.gz.sig
             ${{ runner.temp }}/paired-verified/python-runtime.tar.gz
+            ${{ runner.temp }}/paired-verified/python-runtime.tar.gz.sig
           if-no-files-found: error
           compression-level: 0
   package-mac:
@@ -374,7 +379,7 @@ jobs:
           base=$(python3 -c "import tomllib; print(tomllib.load(open('brain/pyproject.toml','rb'))['project']['version'])")
           version="$(echo "$base" | cut -d. -f1).$(( $(echo "$base" | cut -d. -f2) + 1 )).$GITHUB_RUN_NUMBER"
           signed="$RUNNER_TEMP/paired-signed"
-          gh release create "stage0-pair-v$version" --target "$GITHUB_SHA" --title "Paired activity weighting $version" --latest=false             "$signed"/stage0-release.{json,sig} "$signed"/stage0-runtime-provenance.{json,sig} "$signed/python-runtime.tar.gz"             "$RUNNER_TEMP/paired-grid/grid.oci.tar" "$RUNNER_TEMP/paired-grid/grid.manifest.json"             --notes "Exact protected paired release from $GITHUB_SHA, revision $GITHUB_RUN_NUMBER."
+          gh release create "stage0-pair-v$version" --target "$GITHUB_SHA" --title "Paired activity weighting $version" --latest=false             "$signed"/stage0-release.{json,sig} "$signed"/stage0-runtime-provenance.{json,sig} "$signed/python-runtime.tar.gz" "$signed/python-runtime.tar.gz.sig"             "$RUNNER_TEMP/paired-grid/grid.oci.tar" "$RUNNER_TEMP/paired-grid/grid.manifest.json"             --notes "Exact protected paired release from $GITHUB_SHA, revision $GITHUB_RUN_NUMBER."
           gh release create "brain-v$version" --target "$GITHUB_SHA" --title "Brain $version (paired)" --latest=false             "$RUNNER_TEMP/paired-python/noesis-brain.tar.gz" "$signed/noesis-brain.tar.gz.sig" "$signed"/stage0-runtime-provenance.{json,sig} "$signed"/stage0-release.{json,sig}             --notes "Exact signed paired Python source release from $GITHUB_SHA."
           sha=$(sha256sum "$RUNNER_TEMP/paired-mac/Nous-macOS.zip" | cut -d' ' -f1)
           gh release create "nous-app-v$version" --target "$GITHUB_SHA" --title "Nous for Mac $version (paired)" --latest=false             "$RUNNER_TEMP/paired-mac/Nous-macOS.zip" --notes "Paired Nous for Mac from $GITHUB_SHA. SHA-256: $sha"

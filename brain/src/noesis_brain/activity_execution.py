@@ -12,34 +12,61 @@ from noesis_brain.stage0_release import activate_current_stage0
 from noesis_brain.tools.stage0_dispatch import Request
 
 
+def verified(handler) -> bool:
+    return (getattr(handler,"_stage0_verified_tick",-1)==handler._last_tick_seen and handler._last_tick_seen>=0
+            and handler._configured_civic and not handler._civic_paused and handler._civic_mode=="automatic")
+
+
 def start(handler, tick: int) -> None:
     path=os.environ.get("NOESIS_STAGE0_STATE_FILE")
     journal=handler._activity_comparison
     wire=handler._grid_wire_client
     revision=handler._civic_revision
-    if not path or not Path(path).is_absolute() or journal is None or wire is None or not handler._civic_current(wire,revision):
+    if wire is None or not handler._configured_civic:
+        return
+    if not path or not Path(path).is_absolute() or journal is None:
+        from noesis_brain.telos.h4_delivery import start_delivery
+        start_delivery(handler,tick,lambda:False)
         return
     if getattr(handler,"_weighted_task",None) is not None and not handler._weighted_task.done():
         return
     chosen=journal.selected(tick)
-    if chosen is None:
-        return
-    names=("_bond_task","_curation_task","_deck_draft_task","_polis_task","_police_task","_appeal_task","_procurement_task","_configured_work_task","_civic_payment_task","_civic_reveal_task","_civic_vote_task")
+    names=("_bond_task","_curation_task","_deck_draft_task","_polis_task","_police_task","_appeal_task","_procurement_task","_configured_work_task","_civic_payment_task","_civic_reveal_task","_civic_vote_task","_market_task","_finalize_task","_hearing_task","_civic_evidence_task")
     duties=[task for name in names if (task:=getattr(handler,name,None)) is not None and not task.done()]
     handler._weighted_task=asyncio.create_task(_run(handler,wire,revision,tick,chosen,Path(path),duties))
 
 
-async def _run(handler,wire,revision:int,tick:int,chosen:str,state:Path,duties:list) -> None:
+async def _run(handler,wire,revision:int,tick:int,chosen:str | None,state:Path,duties:list) -> None:
     await asyncio.gather(*duties,return_exceptions=True)
     journal=handler._activity_comparison
-    if (handler._mind_step_inflight or handler._chat_lock.locked() or journal is None
-        or not handler._civic_current(wire,revision) or journal.selected(tick)!=chosen):
+    if journal is None or handler._grid_wire_client is not wire or handler._last_tick_seen != tick:
         return
+    from noesis_brain.telos.h4_delivery import start_delivery
+    active=await activate_current_stage0(state,wire,handler.grid_name)
+    if active is None:
+        handler._stage0_verified_tick=-1
+        start_delivery(handler,tick,lambda:False)
+        return
+    start_delivery(handler,tick,lambda:active.with_current(lambda:handler._grid_wire_client is wire and handler._last_tick_seen==tick) is True)
+    if not handler._civic_current(wire,revision) or handler._last_tick_seen != tick:
+        return
+    handler._stage0_verified_tick=tick
+    if chosen is not None and not handler._mind_step_inflight and not handler._chat_lock.locked() and journal.selected(tick)==chosen:
+        await _execute_choice(handler,wire,revision,tick,chosen,journal,active)
+    def current() -> bool:
+        return active.with_current(lambda:handler._civic_current(wire,revision) and handler._last_tick_seen==tick) is True
+    from noesis_brain.goal_sharing import configured_cycle as sharing_cycle
+    from noesis_brain.community_participation import configured_cycle as community_cycle
+    if handler._goal_profile is not None:
+        await sharing_cycle(handler._goal_profile,wire,handler.grid_name,tick,current)
+        await community_cycle(handler._goal_profile,wire,handler.grid_name,tick,current)
+    from noesis_brain.publication_drafts import start_configured_publication
+    start_configured_publication(handler,wire,revision,current)
+
+
+async def _execute_choice(handler,wire,revision:int,tick:int,chosen:str,journal,active) -> None:
     handler._mind_step_inflight=True
     try:
-        active=await activate_current_stage0(state,wire,handler.grid_name)
-        if active is None:
-            return
         def current() -> bool:
             return (handler._civic_current(wire,revision) and not handler._chat_lock.locked()
                     and journal.selected(tick)==chosen and not handler._work_inflight and not handler._econ_inflight)

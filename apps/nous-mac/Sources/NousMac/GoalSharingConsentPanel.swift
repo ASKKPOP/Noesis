@@ -39,7 +39,7 @@ struct GoalSharingConsentPanel: View {
     var body:some View{
         VStack(alignment:.leading,spacing:8){
             Text("Goal sharing consent").font(.headline)
-            Text("Prepare exact encounter or Work permissions. A confirmed current pilot-room encounter lasts one Grid day; sharing remains inactive.").font(.caption).foregroundStyle(.secondary)
+            Text("Prepare exact encounter or Work permissions. A confirmed current pilot-room encounter lasts one Grid day.").font(.caption).foregroundStyle(.secondary)
             if let s=scope,let profile,let journal {
                 ForEach(profile.goals.filter{$0.status=="active"}){goal in
                     let shared=journal["visibility"].items.contains{$0["goal_id"].text==goal.id&&$0["current"] == .bool(true)&&$0["public_summary"] == .bool(true)}
@@ -107,7 +107,7 @@ struct GoalSharingConsentPanel: View {
     }
     private func refresh(_ s:Scope)async{
         do{let p=try await api(s).telos(for:s.did),j=try await api(s).get("/local/goal-sharing")
-            guard s==scope,j["did"].text==s.did,j["sharing_active"] == .bool(false) else{return};profile=p;journal=j
+            guard s==scope,j["did"].text==s.did,[JSON.bool(false),JSON.bool(true)].contains(j["sharing_active"]) else{return};profile=p;journal=j
         }catch{if s==scope{message="Sharing consent unavailable."}}
     }
     private func send(_ command:[String:Any],_ s:Scope)async{
@@ -128,7 +128,7 @@ struct GoalSharingConsentPanel: View {
         do{let result=try await api(s).goalSharing(["action":"inspect","did":s.did,"scope":joined,"query":query])
             guard s==scope,result["did"].text==s.did,mode==modeAtRequest,
                   (mode=="meeting" ? peer==peerAtRequest : work==workAtRequest && cardVersion==cardAtRequest) else{return};preview=result["projection"]
-        }catch{if s==scope{message="The inactive or unavailable Grid did not return current sharing status."}}
+        }catch{if s==scope{message="The Grid did not return current sharing status."}}
     }
     private func readBrief(_ reviewed:JSON,_ s:Scope)async{
         guard s==scope,let joined=joined(),let card=Int(reviewed["card_version"].text),let version=Int(reviewed["version"].text) else{return}
