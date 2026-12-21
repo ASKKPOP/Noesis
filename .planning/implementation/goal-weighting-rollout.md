@@ -270,3 +270,7 @@ These prepared clients do not run in production. Private goals and arbitrary mod
 The cumulative Stage 0 candidate passed all 46 required PR checks at `be5a098b871ad2d73b4819a113db115ccde6c297`. The resulting `main` merge `cd307dda8ec7025a583c955fdcc680944eb8ab41` has the identical source tree and was remotely deployed to Grid, Guide and Wiki. Live Grid health succeeded twice, the migration chain reached 129, and the published report and index hashes matched the merged source. The deployed readiness boundary remains HOLD at 50 of 68 bindings.
 
 The inactive later-stage candidate at `bfeebff2bf1e2ac5fdfc0ea6d2aa448045dbf806` passed the isolated real MySQL migration and authenticated-route fixtures for private sharing, open-community receipts, approved publication, and encrypted H4 delivery in [CI job 156274995911](https://github.com/ASKKPOP/Noesis/actions/runs/50645479722/job/156274995911). These checks supplied real transaction and concurrency evidence for the prepared routes. Signed activation, live authorized scheduling, and the unresolved audit-crash and civic authority dependencies above remain held.
+
+### Prospective Police and court evidence candidate
+
+The next wave prepares the four remaining configured Police and court bindings under the operator-approved exact prospective rules. The detailed source and sentencing boundaries are in `configured-civic-evidence.md`. Each runtime has eleven named tests per action. No final Stage 0 activation occurs until the entire 68-row paired release gate verifies and the production artifact is signed.

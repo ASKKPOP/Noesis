@@ -338,6 +338,10 @@ class BrainHandler:
         from noesis_brain.governance.configured_hearings import HearingJournal
         self._hearing_journal = HearingJournal(Path(governance_db_dir) / "polis-hearings.json" if governance_db_dir is not None else None)
         self._hearing_task: asyncio.Task[None] | None = None
+        from noesis_brain.configured_civic_evidence import Journal as EvidenceJournal
+        self._civic_evidence = EvidenceJournal(Path(governance_db_dir) / "civic-evidence.json" if governance_db_dir is not None else None)
+        self._civic_evidence_task: asyncio.Task[None] | None = None
+        self._complaint_authorizing = False
         from noesis_brain.configured_appeal import Journal as AppealJournal
         self._appeal = AppealJournal(Path(governance_db_dir) / "appeal-authority.json" if governance_db_dir is not None else None)
         self._appeal_task: asyncio.Task[None] | None = None
@@ -1531,6 +1535,110 @@ class BrainHandler:
             self._civic_alert(row["action"], "done" if done else "dispatch_recorded")
         except Exception:
             self._civic_alert("Police duty unavailable", "blocked")
+    async def complaint_projection(
+        self, selected: dict[str, Any]
+    ) -> dict[str, Any] | None:
+        from noesis_brain.configured_civic_evidence import source_view, selection
+
+        wire = self._grid_wire_client
+        revision = self._civic_revision
+        if (
+            wire is None
+            or not selection(selected)
+            or not self._civic_current(wire, revision)
+        ):
+            return None
+        response = await wire.configured_evidence_read(
+            "police_complaint", selected=selected
+        )
+        observed = (
+            source_view("police_complaint", response[1], wire.civic_did)
+            if response and response[0] == 200
+            else None
+        )
+        if (
+            not observed
+            or not self._civic_current(wire, revision)
+            or observed[1][0]["source"]["selection"] != selected
+        ):
+            return None
+        return {"did": self.did, "revision": revision, "observation": response[1]}
+
+    async def authorize_complaint(self, approved: dict[str, Any]) -> bool:
+        from noesis_brain.configured_civic_evidence import grant, source_view
+
+        wire = self._grid_wire_client
+        if (
+            wire is None
+            or not grant(approved)
+            or approved["did"] != self.did
+            or not self._civic_current(wire, approved["revision"])
+            or self._complaint_authorizing
+            or (
+                self._civic_evidence_task is not None
+                and not self._civic_evidence_task.done()
+            )
+        ):
+            return False
+        self._complaint_authorizing = True
+        try:
+            response = await self.complaint_projection(approved["selection"])
+            view = (
+                source_view("police_complaint", response["observation"], wire.civic_did)
+                if response
+                else None
+            )
+            if (
+                not view
+                or view[1][0]["source_sha256"] != approved["expected_source_sha256"]
+                or not self._civic_current(wire, approved["revision"])
+            ):
+                return False
+            rows = self._civic_evidence.load()
+            key = approved["operation_key"]
+            prior = next(
+                (
+                    r
+                    for r in rows
+                    if r["action"] == "police_complaint" and r["state"] != "done"
+                ),
+                None,
+            )
+            if prior:
+                old = prior["grant"]
+                if (
+                    prior["state"] == "held"
+                    or old is None
+                    or {**old, "revision": approved["revision"]} != approved
+                ):
+                    return False
+                prior["grant"] = approved
+                self._civic_evidence.save(rows)
+                return True
+            if any(r["key"] == key for r in rows):
+                return False
+            rows.append(
+                dict(
+                    did=self.did,
+                    civic=wire.civic_did,
+                    grid=wire._base_url,
+                    action="police_complaint",
+                    target=key,
+                    key=key,
+                    hash=approved["expected_source_sha256"],
+                    floor=view[0],
+                    choice=None,
+                    state="ready",
+                    grant=approved,
+                )
+            )
+            self._civic_evidence.save(rows)
+            return True
+        except (ValueError, OSError):
+            return False
+        finally:
+            self._complaint_authorizing = False
+
     async def appeal_projection(self, target: str | None = None) -> dict[str, Any] | None:
         from noesis_brain.configured_appeal import scope
 
@@ -2388,6 +2496,9 @@ class BrainHandler:
             self._polis_task = asyncio.create_task(cycle(self, wire, revision))
         if tick % 10 == 0 and (self._police_task is None or self._police_task.done()):
             self._police_task = asyncio.create_task(self._configured_police(wire, revision))
+        if tick % 10 == 0 and not self._complaint_authorizing and (self._civic_evidence_task is None or self._civic_evidence_task.done()):
+            from noesis_brain.configured_civic_evidence import cycle
+            self._civic_evidence_task = asyncio.create_task(cycle(self, wire, revision))
         if not self._appeal_authorizing and (self._appeal_task is None or self._appeal_task.done()):
             self._appeal_task = asyncio.create_task(self._configured_appeal(wire, revision))
         if not self._market_authorizing and (self._market_task is None or self._market_task.done()):

@@ -52,6 +52,7 @@ mod configured_procurement;
 mod configured_work;
 mod configured_polis;
 mod configured_police;
+mod configured_civic_evidence;
 mod configured_appeal;
 mod configured_market;
 mod configured_type_b_finalize;

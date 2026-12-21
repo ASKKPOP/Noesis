@@ -10,6 +10,8 @@
  * A person never sits (VOTE-05): their Civic-DID is never in the eligible pool, so they are never
  * a juror and every vote they send is refused as not_a_juror.
  */
+import { CivicEvidenceStore, CivicEvidenceConflict, command } from '../../police/civic-evidence.js';
+import { lifetimeTickFn } from '../../util/lifetime-tick.js';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { GridServices } from '../server.js';
 import { CIVIC_DID_RE } from '../../util/id-patterns.js';
@@ -42,10 +44,24 @@ export function registerCourtRoutes(
         return reply.send({ ...screen, count: screen.cases.length });
     });
 
-    app.get('/api/v1/court/duties', async (req, reply) => {
+    app.get<{Querystring:{civic_cas?:string; case_id?:string; receipt_operation_key?:string}}>('/api/v1/court/duties', async (req, reply) => {
         const me = await citizen(req, reply);
         if (!me) return reply;
         if (!services.court) return reply.code(503).send({ error: 'court_unavailable' });
+        if(req.query.civic_cas!==undefined){
+            const pool=services.pool,audit=services.audit,now=lifetimeTickFn(services),grid=services.gridName??'genesis';
+            if(!pool||!audit||!now)return reply.code(503).send({error:'court_unavailable'});
+            if(req.query.civic_cas!=='1')return reply.code(400).send({error:'invalid_court_cas'});
+            reply.header('Cache-Control','private, no-store');
+            const store=new CivicEvidenceStore(pool,audit),key=req.query.receipt_operation_key;
+            if(key!==undefined){
+                if(req.query.case_id!==undefined)return reply.code(400).send({error:'invalid_court_cas'});
+                const receipt=await store.ownReceipt(grid,me,key);
+                return receipt?.action==='court_vote'?reply.send({receipt}):reply.code(404).send({error:'court_receipt_not_found'});
+            }
+            const candidates=await store.duties(grid,me,now(),req.query.case_id);
+            return candidates?reply.send({civic_cas_version:1,civic_did:me,lifetime_tick:now(),candidates,count:candidates.length}):reply.code(403).send({error:'not_a_juror'});
+        }
         const duties = await services.court.duties(me);
         return reply.send({ duties, count: duties.length });
     });
@@ -65,6 +81,15 @@ export function registerCourtRoutes(
         if (!me) return reply;
         if (!services.court) return reply.code(503).send({ error: 'court_unavailable' });
         if (!UUID_RE.test(req.params.caseId)) return reply.code(400).send({ error: 'invalid_case_id' });
+        const versioned=req.body as Record<string,unknown>;
+        if(versioned&&Object.hasOwn(versioned,'civic_cas_version')){
+            const pool=services.pool,audit=services.audit,now=lifetimeTickFn(services),grid=services.gridName??'genesis';
+            if(!pool||!audit||!now)return reply.code(503).send({error:'court_unavailable'});
+            const {vote,...cmd}=versioned;
+            if(!command(cmd))return reply.code(400).send({error:'invalid_court_cas'});
+            try{const receipt=await new CivicEvidenceStore(pool,audit).vote(grid,me,cmd,req.params.caseId,vote,now);return reply.code(201).send({receipt});}
+            catch(err){if(err instanceof CivicEvidenceConflict)return reply.code(409).send({error:'vote_conflict'});throw err;}
+        }
         const result = await services.court.vote(req.params.caseId, me, req.body?.vote);
         if (result !== 'accepted') return reply.code(VOTE_STATUS[result] ?? 400).send({ error: result });
         return reply.code(201).send({ case_id: req.params.caseId, status: 'vote_sealed' });

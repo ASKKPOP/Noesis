@@ -14,6 +14,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import type { Pool } from 'mysql2/promise';
 import type { AuditChain } from '../audit/chain.js';
 import { appendCourtJuryDrawn, appendCourtVerdict } from '../audit/append-court-event.js';
+import { expireConfiguredFreezes } from '../police/freeze-expiry.js';
 import { CourtStore, type CaseRow } from './court-store.js';
 import {
     drawJury, drawSeed, isVoteFor, juryTarget, nonceCommit, VOTE_WINDOW_TICKS,
@@ -142,6 +143,7 @@ export class CourtService {
     /** One pass of the court: draw waiting juries, decide closed cases. Never throws to the clock. */
     async sweep(): Promise<void> {
         try {
+            await expireConfiguredFreezes(this.deps.pool,this.deps.gridName,this.now());
             for (const row of await this.store.casesInStatus(this.deps.gridName, 'jury_pending')) await this.tryDraw(row);
             for (const row of await this.store.casesInStatus(this.deps.gridName, 'voting')) await this.maybeDecide(row);
         } catch (err) {

@@ -68,6 +68,13 @@ class ModelRouter(LLMAdapter):
             return await primary.generate_private_deck_draft(prompt)
         return None
 
+    async def generate_private_civic_evidence(self, prompt: str) -> str | None:
+        from noesis_brain.llm.ollama import OllamaAdapter
+        primary = self._adapters.get(ModelTier.PRIMARY)
+        if type(primary) is OllamaAdapter:
+            return await primary.generate_private_civic_evidence(prompt)
+        return None
+
     @overload
     async def generate(
         self,

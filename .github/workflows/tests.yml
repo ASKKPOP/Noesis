@@ -135,6 +135,7 @@ jobs:
               test/library/configured-curation.test.ts \
               test/polis-cosponsor-cas.test.ts \
               test/api/configured-police.test.ts \
+              test/api/configured-civic-evidence.property.test.ts \
               test/polis-deck-draft.test.ts \
               test/polis-automatic-hearing.property.test.ts \
               test/api/appeal-cas.property.test.ts \
@@ -375,6 +376,7 @@ jobs:
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib configured_curation:: -- --nocapture
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib configured_polis:: -- --nocapture
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib configured_police:: -- --nocapture
+            PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib configured_civic_evidence:: -- --nocapture
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib configured_appeal:: -- --nocapture
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib reveal::tests -- --nocapture
             PBT_SEED="$seed" cargo test --locked -p noesis-brain-server --lib draft_boundary_properties -- --nocapture
@@ -497,7 +499,7 @@ jobs:
         run: |
           set -euo pipefail
           for seed in ${{ matrix.seeds }}; do
-            PBT_SEED="$seed" PBT_CASES=10000 uv run --frozen pytest -q test/test_configured_civic_duties.py test/test_configured_procurement.py test/test_configured_work.py test/test_configured_bond_refund.py test/test_configured_curation.py test/test_configured_polis.py test/test_configured_police.py test/test_configured_deck_draft.py test/test_configured_hearings.py test/test_configured_appeal.py
+            PBT_SEED="$seed" PBT_CASES=10000 uv run --frozen pytest -q test/test_configured_civic_duties.py test/test_configured_procurement.py test/test_configured_work.py test/test_configured_bond_refund.py test/test_configured_curation.py test/test_configured_polis.py test/test_configured_police.py test/test_configured_deck_draft.py test/test_configured_hearings.py test/test_configured_appeal.py test/test_configured_civic_evidence.py
           done
 
   stage0-paired-preparation-properties:

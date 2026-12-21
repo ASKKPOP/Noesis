@@ -171,6 +171,13 @@ jobs:
           MYSQL_PASSWORD: root
         run: npx tsx scripts/check-polis-hearing-real-mysql.ts
 
+      - name: Exact Police evidence, independent jury and sentence effects on real MySQL
+        working-directory: grid
+        env:
+          MYSQL_HOST: 127.0.0.1
+          MYSQL_PASSWORD: root
+        run: npx tsx scripts/check-configured-civic-evidence-real-mysql.ts
+
       - name: Independent exact Polis deck draft on real MySQL
         working-directory: grid
         env:

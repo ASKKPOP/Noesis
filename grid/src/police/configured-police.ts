@@ -78,7 +78,7 @@ async function source(db: Db, grid: string, appointment: Appointment, action: Po
         const [rows] = await db.query<RowDataPacket[]>(`SELECT q.accused_civic_did,q.recommended_sanction,q.investigation_id,q.alleged_law_id,q.evidence_summary_hash,
           c.case_id,c.votes_cast,c.votes_for,c.decided_tick FROM police_charges q JOIN court_cases c
           ON c.grid_name=q.grid_name AND c.case_id=q.gov_session_id AND c.subject_id=q.charge_id AND c.charge_id=q.charge_id
-          WHERE q.grid_name=? AND q.charge_id=? AND q.status='convicted' AND c.kind='trial' AND c.status='decided' AND c.outcome='convicted'${suffix}`, [grid,id]);
+          WHERE q.grid_name=? AND q.charge_id=? AND q.status='convicted' AND c.kind='trial' AND c.status='decided' AND c.outcome='convicted' AND NOT EXISTS (SELECT 1 FROM configured_charge_evidence x WHERE x.grid_name=q.grid_name AND x.charge_id=q.charge_id)${suffix}`, [grid,id]);
         row = rows[0];
         if (!row || !['warning','exile'].includes(row.recommended_sanction)) return null;
         const [existing] = await db.query<RowDataPacket[]>(`SELECT sanction_id FROM police_sanctions WHERE grid_name=? AND charge_id=?${suffix}`, [grid,id]);

@@ -12,7 +12,7 @@ use crate::stage0_dispatch::{IndependentPermit, Workflow};
 
 // P-RUSTDUTY-02: owner-local status, separate from the model's memory stream.
 #[derive(Clone, Copy)]
-pub(crate) enum DutyOperation { Dues, Iou, BallotCommit, BallotReveal, ProcurementBid, ProcurementTake, ProcurementDesign, ProcurementBuilt, WorkCreate, WorkAnswer, WorkDefine, WorkPlan, WorkPlanApprove, WorkBuild, WorkTest, WorkVerify, WorkDeploy, WorkNotice, BondRefund, Curation, BillCosponsor, PoliceExecuteSanction, PoliceInvestigateComplaint, PoliceInvestigateDispute, BillDraft, SessionArgument, GovernancePropose, AppealSanction, MarketConfirmSettlement, MarketDispute, TypeBFinalize }
+pub(crate) enum DutyOperation { Dues, Iou, BallotCommit, BallotReveal, ProcurementBid, ProcurementTake, ProcurementDesign, ProcurementBuilt, WorkCreate, WorkAnswer, WorkDefine, WorkPlan, WorkPlanApprove, WorkBuild, WorkTest, WorkVerify, WorkDeploy, WorkNotice, BondRefund, Curation, BillCosponsor, PoliceExecuteSanction, PoliceComplaint, PoliceCharge, CourtVote, PoliceInvestigateComplaint, PoliceInvestigateDispute, BillDraft, SessionArgument, GovernancePropose, AppealSanction, MarketConfirmSettlement, MarketDispute, TypeBFinalize }
 impl DutyOperation {
     pub(crate) fn name(self) -> &'static str {
         match self {
@@ -29,6 +29,7 @@ impl DutyOperation {
             Self::BondRefund => "registry_type_b_bond_refund",
             Self::Curation => "library_curate",
             Self::PoliceExecuteSanction => "police_execute_sanction",
+            Self::PoliceComplaint=>"police_complaint",Self::PoliceCharge=>"police_charge",Self::CourtVote=>"court_vote",
             Self::PoliceInvestigateComplaint => "police_investigate_complaint",
             Self::PoliceInvestigateDispute => "police_investigate_dispute",
             Self::AppealSanction => "appeal_sanction",

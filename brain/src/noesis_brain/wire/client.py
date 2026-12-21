@@ -765,6 +765,110 @@ class GridWireClient:
         except Exception:
             return None
 
+    async def configured_evidence_read(
+        self,
+        action: str,
+        key: str | None = None,
+        target: str | None = None,
+        selected: dict[str, Any] | None = None,
+    ) -> tuple[int, Any] | None:
+        from noesis_brain.configured_civic_evidence import ACTIONS, TARGETS, selection
+        from noesis_brain.configured_police import operation_key, uuid_id
+        from noesis_brain.governance.configured_duties import strict_json
+
+        if action not in ACTIONS:
+            return None
+        index = ACTIONS.index(action)
+        path = (
+            "/api/v1/police/complaints",
+            "/api/v1/police/officers",
+            "/api/v1/court/duties",
+            "/api/v1/police/officers",
+        )[index]
+        params = {"civic_cas": "1"}
+        if index in (1, 3):
+            params["action"] = action
+        if key is not None:
+            if not operation_key(key) or target is not None or selected is not None:
+                return None
+            params["receipt_operation_key"] = key
+        elif not index:
+            if not selection(selected) or target is not None:
+                return None
+            path = "/api/v1/police/complaint"
+        elif target is not None:
+            if not uuid_id(target) or selected is not None:
+                return None
+            params[TARGETS[index]] = target
+        try:
+            client = await self._get_independent_client()
+            token = self._token_manager.get_valid_token()
+            if not index and key is None:
+                response = await client.post(f"{self._base_url}{path}",json={"civic_preview_version":1,"selection":selected},headers={"Authorization":f"Bearer {token}"})
+            else:
+                response = await client.get(f"{self._base_url}{path}",params=params,headers={"Authorization":f"Bearer {token}"})
+            return response.status_code, strict_json(response.content)
+        except Exception:
+            return None
+
+    async def configured_evidence_send(
+        self, job: dict[str, Any], current: Callable[[], bool]
+    ) -> tuple[int, Any] | None:
+        from noesis_brain.configured_civic_evidence import ACTIONS, selection
+        from noesis_brain.configured_police import operation_key, uuid_id
+        from noesis_brain.governance.configured_duties import strict_json
+
+        action, target, key = job["action"], job["target"], job["key"]
+        if action not in ACTIONS or not uuid_id(target) or not operation_key(key):
+            return None
+        body = {
+            "civic_cas_version": 1,
+            "operation_key": key,
+            "expected_source_sha256": job["hash"],
+        }
+        index = ACTIONS.index(action)
+        route = (
+            "/api/v1/police/complaint",
+            "/api/v1/police/charge",
+            f"/api/v1/court/{target}/vote",
+            f"/api/v1/police/charge/{target}/execute-sanction",
+        )[index]
+        if index == 0:
+            if not selection(job["grant"]["selection"]):
+                return None
+            body["selection"] = job["grant"]["selection"]
+        elif index == 1:
+            body["investigation_id"] = target
+        elif index == 2:
+            body["vote"] = job["choice"]
+        try:
+            request = Request.from_relay(("POST", route, [], body))
+            permit = IndependentPermit.issue(
+                "court" if index == 2 else "police",
+                action,
+                target if index >= 2 else None,
+                request,
+            )
+            if permit is None or not current():
+                return None
+            client = await self._get_independent_client()
+            token = self._token_manager.get_valid_token()
+
+            async def send(approved: Request) -> httpx.Response:
+                return await client.post(
+                    f"{self._base_url}{approved.path}",
+                    json=approved.body(),
+                    headers={"Authorization": f"Bearer {token}"},
+                )
+
+            response = await permit.send(request, current, send)
+            try:
+                return response.status_code, strict_json(response.content)
+            except (ValueError, UnicodeError, RecursionError):
+                return response.status_code, None
+        except Exception:
+            return None
+
     async def configured_appeal_read(
         self, kind: str = "scope", target: str | None = None
     ) -> tuple[int, Any] | None:

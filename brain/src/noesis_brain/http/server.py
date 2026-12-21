@@ -244,6 +244,41 @@ class BrainHttpServer:
         self._app.router.add_post("/local/autonomy/hearing",_hearing_route)
         self._app.router.add_get("/local/autonomy/deck-draft", _deck_draft_route)
         self._app.router.add_post("/local/autonomy/deck-draft", _deck_draft_route)
+        async def _complaint_route(req: web.Request) -> web.Response:
+            verify_brain_secret(req, _s)
+            if req.query.get("did", _h.did) != _h.did:
+                raise web.HTTPForbidden()
+            from noesis_brain.governance.configured_duties import strict_json
+
+            try:
+                if req.method == "GET":
+                    if set(req.query) - {"did", "selected"} or any(
+                        len(req.query.getall(k)) != 1 for k in req.query
+                    ):
+                        raise web.HTTPBadRequest()
+                    selected = strict_json(req.query.get("selected", ""))
+                    result = await _h.complaint_projection(selected)
+                else:
+                    data = strict_json(await req.read())
+                    if isinstance(data, dict) and set(data) == {"preview_selection"}:
+                        result = await _h.complaint_projection(data["preview_selection"])
+                        if result is None:
+                            raise web.HTTPConflict()
+                        return web.json_response(result, headers={"Cache-Control": "no-store"})
+                    result = (
+                        {"did": _h.did, "revision": data["revision"], "status": "ready"}
+                        if await _h.authorize_complaint(data)
+                        else None
+                    )
+            except (ValueError, UnicodeError):
+                raise web.HTTPBadRequest() from None
+            if result is None:
+                raise web.HTTPConflict()
+            return web.json_response(result, headers={"Cache-Control": "no-store"})
+
+        self._app.router.add_get("/local/autonomy/complaint", _complaint_route)
+        self._app.router.add_post("/local/autonomy/complaint", _complaint_route)
+
         async def _appeal_route(req: web.Request) -> web.Response:
             verify_brain_secret(req, _s)
             if req.query.get("did", _h.did) != _h.did:

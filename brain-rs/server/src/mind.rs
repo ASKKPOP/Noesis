@@ -146,6 +146,7 @@ impl Brain {
             let curation = self.start_configured_curation(tick);
             let polis = self.start_configured_polis(tick);
             let police = self.start_configured_police(tick);
+            let civic_evidence=self.start_civic_evidence(tick);
             let appeal=self.start_configured_appeal(tick);
             let market=self.start_configured_market(tick);
             let type_b_finalize=self.start_configured_type_b_finalize(tick);
@@ -175,7 +176,7 @@ impl Brain {
             });
             let mut background = self.background.lock().unwrap_or_else(|p| p.into_inner());
             background.retain(|handle| !handle.is_finished());
-            let duties:Vec<_>=work.into_iter().chain(conversation).chain(peer).chain(reveal).chain(inbox).chain(obligations).chain(procurement).chain(bonds).chain(curation).chain(polis).chain(police).chain(appeal).chain(market).chain(type_b_finalize).collect();
+            let duties:Vec<_>=work.into_iter().chain(conversation).chain(peer).chain(reveal).chain(inbox).chain(obligations).chain(procurement).chain(bonds).chain(curation).chain(polis).chain(police).chain(appeal).chain(market).chain(type_b_finalize).chain(civic_evidence).collect();
             if std::env::var_os("NOESIS_STAGE0_STATE_FILE").is_some() {
                 let brain=self.clone();
                 background.push(tokio::spawn(async move {

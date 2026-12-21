@@ -2841,6 +2841,24 @@ export const MIGRATIONS: Migration[] = [
         down: 'DROP TABLE IF EXISTS market_configured_receipts',
     },
     {
+        version: 138,
+        name: 'configured_civic_evidence',
+        up: `CREATE TABLE IF NOT EXISTS configured_civic_receipts (
+            grid_name VARCHAR(63) NOT NULL, civic_did VARCHAR(255) NOT NULL, operation_key CHAR(36) NOT NULL,
+            action VARCHAR(63) NOT NULL, target_id CHAR(36) NOT NULL, receipt_json TEXT NOT NULL,
+            PRIMARY KEY(grid_name,civic_did,operation_key), UNIQUE KEY configured_civic_once(grid_name,civic_did,action,target_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+        CREATE TABLE IF NOT EXISTS configured_complaint_evidence (
+            grid_name VARCHAR(63) NOT NULL, complaint_id CHAR(36) NOT NULL, source_json MEDIUMTEXT NOT NULL,
+            PRIMARY KEY(grid_name,complaint_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+        CREATE TABLE IF NOT EXISTS configured_charge_evidence (
+            grid_name VARCHAR(63) NOT NULL, charge_id CHAR(36) NOT NULL, source_json MEDIUMTEXT NOT NULL,
+            PRIMARY KEY(grid_name,charge_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin`,
+        down: 'DROP TABLE IF EXISTS configured_charge_evidence; DROP TABLE IF EXISTS configured_complaint_evidence; DROP TABLE IF EXISTS configured_civic_receipts',
+    },
+    {
         version: 139,
         name: 'automatic_polis_hearings_and_arguments',
         up: `CREATE TABLE IF NOT EXISTS polis_automatic_hearings (
@@ -2860,6 +2878,18 @@ export const MIGRATIONS: Migration[] = [
             UNIQUE KEY uq_automatic_proposal(grid_name,session_id)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin`,
         down: 'DROP TABLE IF EXISTS polis_hearing_proposals; DROP TABLE IF EXISTS polis_hearing_arguments; DROP TABLE IF EXISTS polis_automatic_hearings',
+    },
+    {
+        version: 140,
+        name: 'configured_civic_freeze_provenance',
+        up: `ALTER TABLE civic_did_registry ADD COLUMN configured_police_freeze_owned TINYINT(1) NOT NULL DEFAULT 0;
+        CREATE TABLE IF NOT EXISTS configured_freeze_sentences (
+            grid_name VARCHAR(63) NOT NULL, sanction_id CHAR(36) NOT NULL, accused_civic_did VARCHAR(255) NOT NULL,
+            expires_lifetime_tick BIGINT UNSIGNED NOT NULL, expired TINYINT(1) NOT NULL DEFAULT 0,
+            PRIMARY KEY(grid_name,sanction_id), INDEX configured_freeze_due(grid_name,expired,expires_lifetime_tick),
+            INDEX configured_freeze_subject(grid_name,accused_civic_did)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin`,
+        down: 'DROP TABLE IF EXISTS configured_freeze_sentences; ALTER TABLE civic_did_registry DROP COLUMN configured_police_freeze_owned',
     },
     {
         version: 143,

@@ -454,7 +454,7 @@ async fn handle(State(app): State<Arc<App>>, request: Request) -> Response {
         if !secret_ok { return unauthorized(); }
         return work_autonomy(&app.brain,method,request).await;
     }
-    if matches!(path.as_str(), "/local/autonomy" | "/local/autonomy/order" | "/local/autonomy/research" | "/local/autonomy/research-topic" | "/local/autonomy/procurement" | "/local/autonomy/curation" | "/local/autonomy/deck-draft" | "/local/autonomy/hearing" | "/local/autonomy/appeal" | "/local/autonomy/market") {
+    if matches!(path.as_str(), "/local/autonomy" | "/local/autonomy/order" | "/local/autonomy/research" | "/local/autonomy/research-topic" | "/local/autonomy/procurement" | "/local/autonomy/curation" | "/local/autonomy/deck-draft" | "/local/autonomy/hearing" | "/local/autonomy/appeal" | "/local/autonomy/market" | "/local/autonomy/complaint") {
         if !secret_ok {
             return unauthorized();
         }
@@ -685,6 +685,24 @@ async fn autonomy(brain: &Brain, path: &str, method: Method, request: Request) -
     let research = path.ends_with("/research");
     let topic = path.ends_with("/research-topic");
     let procurement = path.ends_with("/procurement");
+    if path.ends_with("/complaint") {
+        let value=if method==Method::GET{
+            let query:Vec<(String,String)>=url::form_urlencoded::parse(request.uri().query().unwrap_or("").as_bytes()).into_owned().collect();
+            brain.complaint_review(&query).await
+        }else if method==Method::POST{
+            let body=match read_body_up_to(request,24000).await{Ok(body)=>body,Err(response)=>return response};
+            if let Ok(value)=serde_json::from_slice::<serde_json::Value>(&body){
+                if value.get("preview_selection").is_some(){brain.complaint_private_review(&value).await}else{
+                    let Ok(grant)=serde_json::from_value::<crate::configured_civic_evidence::Approval>(value)else{return text(StatusCode::BAD_REQUEST,"Invalid complaint approval".into())};
+                    brain.approve_complaint(grant).await
+                }
+            }else{return text(StatusCode::BAD_REQUEST,"Invalid complaint approval".into())}
+        }else{return method_not_allowed("GET,POST")};
+        let Some(value)=value else{return text(StatusCode::CONFLICT,"Complaint review or approval unavailable".into())};
+        let mut response=Response::new(Body::from(value.to_string()));
+        response.headers_mut().insert(header::CONTENT_TYPE,HeaderValue::from_static("application/json; charset=utf-8"));
+        response.headers_mut().insert(header::CACHE_CONTROL,HeaderValue::from_static("no-store"));return response;
+    }
     if path.ends_with("/appeal") {
         let value = if method == Method::GET {
             let query:Vec<(String,String)>=url::form_urlencoded::parse(request.uri().query().unwrap_or("").as_bytes()).into_owned().collect();
