@@ -22,6 +22,7 @@ from noesis_brain.activity_weighting import (
     Signal,
     Turn,
     compare,
+    strategy,
 )
 from noesis_brain.telos.manager import TelosManager
 from noesis_brain.telos.types import GoalStatus
@@ -94,7 +95,8 @@ def collect(
             (goal.id,),
         ).fetchone()
         # The exact local ledger row supports reviewing it, not performing its untrusted task text.
-        signals = (Signal(f"ledger-task:{task[0]}", 10000, 1),) if task else ()
+        raw = (Signal(f"ledger-task:{task[0]}", 10000, 1),) if task else ()
+        signals = history.calibrated_signals(goal.id, METHOD_REVIEW, raw)
         identity = f"review:{goal.id}:task:{task[0]}" if task else f"review:{goal.id}"
         if conn.execute("SELECT EXISTS(SELECT 1 FROM activity_comparison_receipts WHERE did=? AND receipt_id=? AND method=?)", (did,f"{identity}:revision:{goal.revision}",METHOD_REVIEW)).fetchone()[0]:
             continue
@@ -105,7 +107,7 @@ def collect(
                 int(goal.priority * 10000),
                 10000,
                 signals,
-                history.estimate(METHOD_REVIEW),
+                history.strategy_score(goal.id, METHOD_REVIEW, signals),
                 0,
                 goal.deadline_tick,
                 (),
@@ -172,11 +174,11 @@ class ComparisonJournal:
 
     def _history(self) -> MethodHistory:
         history = MethodHistory()
-        for identity, method, outcome in self.conn.execute(
-            "SELECT receipt_id,method,outcome FROM activity_comparison_receipts WHERE did=? ORDER BY rowid",
+        for identity, goal, method, outcome in self.conn.execute(
+            "SELECT receipt_id,goal_id,method,outcome FROM activity_comparison_receipts WHERE did=? ORDER BY rowid",
             (self.did,),
         ):
-            history.observe(identity, method, Receipt(outcome))
+            history.observe_for_goal(identity, goal, method, Receipt(outcome))
         return history
 
     def _accept_receipts(
@@ -293,12 +295,14 @@ class ComparisonJournal:
                         }
                     else:
                         row = {"components": None, "score": None, "blocked": a.result.value}
+                    method = "physics_check" if a.id.startswith("physics:") else movement_methods.get(a.id, METHOD_REVIEW)
                     assessed.append(
                         {
                             "id": a.id,
                             "goal_id": a.goal_id,
                             "goal_revision": next((goal.revision for goal in goals.all_goals() if goal.id == a.goal_id),None),
-                            "method": "physics_check" if a.id.startswith("physics:") else movement_methods.get(a.id,METHOD_REVIEW),
+                            "method": method,
+                            "strategy": strategy(method),
                             "eligible_wait": a.eligible_wait,
                             **row,
                         }
@@ -399,6 +403,9 @@ class ComparisonJournal:
                 "physics_check": history.estimate("physics_check"),
                 **{method:history.estimate(method) for method in ("act_move","parcel_join","parcel_leave")},
             },
+            "strategies": history.strategies(),
+            "associations": history.associations(),
+            "network": history.network(),
             "confirmed_completions": [{"goal_id": g, "count": n} for g, n in receipts],
             "latest": state["latest"],
             "grid_candidates_available": any(a.get("method") in ("physics_check","act_move","parcel_join","parcel_leave") and a.get("blocked") is None for a in (state["latest"] or {}).get("assessments",[])),

@@ -110,6 +110,16 @@ fn p_actcompare_02_and_03_generated_durable_observations() {
                     prop_assert_eq!(result["observations"].as_u64(), Some(observations));
                     prop_assert_eq!(result["completed_slots"].as_u64(), Some(seen.len() as u64));
                     prop_assert_eq!(result["methods"][NOTE].as_u64(), Some(estimate as u64));
+                    // P-BRAINWEIGHT-03/04: the real durable replay records only
+                    // verified receipts and retains their goal and strategy.
+                    prop_assert_eq!(result["strategies"]["deliberate"].as_u64(), Some(estimate as u64));
+                    prop_assert_eq!(result["strategies"]["habitual"].as_u64(), Some(5000));
+                    prop_assert_eq!(result["associations"][0]["goal_id"].as_str(), Some("g-1"));
+                    prop_assert_eq!(result["associations"][0]["method"].as_str(), Some(NOTE));
+                    prop_assert_eq!(result["associations"][0]["weight"].as_u64(), Some(estimate as u64));
+                    let graph = result["network"].as_array().unwrap();
+                    prop_assert_eq!(graph.iter().map(|edge|edge["count"].as_u64().unwrap()).sum::<u64>(),3*seen.len() as u64);
+                    prop_assert_eq!(result["latest"]["assessments"][0]["strategy"].as_str(), Some("deliberate"));
                     prop_assert_eq!(
                         result["latest"]["assessments"][0]["eligible_wait"].as_u64(),
                         Some(age)

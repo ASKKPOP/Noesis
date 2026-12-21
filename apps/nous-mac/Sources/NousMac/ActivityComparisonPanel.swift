@@ -35,9 +35,18 @@ struct ActivityComparisonPanel: View {
     private func method(_ id: String) -> String {
         switch id { case "review_plan": return "Review local plan"; case "local_note_save": return "Save private notebook entry"; default: return ActivityCandidateKind(rawValue: id)?.title ?? "Unknown method" }
     }
+    private func cognitiveNode(_ id: String) -> String {
+        let parts = id.split(separator: ":", maxSplits: 1).map(String.init)
+        guard parts.count == 2 else { return id }
+        switch parts[0] {
+        case "goal": return goal(parts[1])
+        case "method": return method(parts[1])
+        default: return parts[1].capitalized
+        }
+    }
     private let weights: [(String, String, Int)] = [
         ("goal_fit", "Goal fit", 35), ("evidence", "Evidence", 25), ("urgency", "Urgency", 20),
-        ("method_success", "Method history", 10), ("queue_age", "Waiting age", 10), ("resource_cost", "Resource cost", -10)
+        ("method_success", "Strategy and method", 10), ("queue_age", "Waiting age", 10), ("resource_cost", "Resource cost", -10)
     ]
 
     var body: some View {
@@ -77,6 +86,9 @@ struct ActivityComparisonPanel: View {
                                 VStack(alignment: .leading) {
                                     Text(goal(row["goal_id"].text)).font(.callout.weight(.medium)).lineLimit(2)
                                     Text(method(row["method"].text)).font(.caption).foregroundStyle(.secondary)
+                                    if !row["strategy"].isNull {
+                                        Text(row["strategy"].text.capitalized).font(.caption).foregroundStyle(.secondary)
+                                    }
                                 }
                                 Spacer()
                                 if row["id"].text == latest["chosen"].text { Badge(text: "Proposed", tint: .blue) }
@@ -90,6 +102,32 @@ struct ActivityComparisonPanel: View {
                 LabeledContent("Confirmed discretionary completions", value: snapshot["completed_slots"].text)
                 ForEach(snapshot["methods"].fields, id: \.key) { methodName, estimate in
                     if let value = number(estimate) { LabeledContent(method(methodName), value: String(format:"%.0f%%",value/100)) }
+                }
+                if !snapshot["strategies"].fields.isEmpty {
+                    DisclosureGroup("Learned cognitive weights") {
+                        ForEach(snapshot["strategies"].fields, id: \.key) { name, estimate in
+                            if let value = number(estimate) {
+                                LabeledContent(name.capitalized, value: String(format: "%.1f%%", value / 100))
+                            }
+                        }
+                        ForEach(Array(snapshot["associations"].items.enumerated()), id: \.offset) { _, association in
+                            if let value = number(association["weight"]) {
+                                LabeledContent(goal(association["goal_id"].text) + " · " + method(association["method"].text),
+                                               value: String(format: "%.1f%%", value / 100))
+                            }
+                        }
+                    }
+                    DisclosureGroup("Functional activity network") {
+                        if snapshot["network"].items.isEmpty {
+                            Text("Waiting for confirmed activity.").font(.caption).foregroundStyle(.secondary)
+                        }
+                        ForEach(Array(snapshot["network"].items.enumerated()), id: \.offset) { _, edge in
+                            if let value = number(edge["weight"]) {
+                                LabeledContent(cognitiveNode(edge["from"].text) + " → " + cognitiveNode(edge["to"].text),
+                                               value: String(format: "%.1f%%", value / 100) + " · " + edge["count"].text)
+                            }
+                        }
+                    }
                 }
                 if snapshot["confirmed_completions"].items.isEmpty {
                     Text("No confirmed goal activity yet.").font(.caption).foregroundStyle(.secondary)

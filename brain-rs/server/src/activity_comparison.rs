@@ -1,7 +1,7 @@
 //! Durable private comparison observations. The module has no action transport.
 use noesis_brain::activity_weighting::{
     compare, BlockReason, Candidate, Components, Eligibility, MethodHistory, Receipt, Signal, Turn,
-    Unit,
+    strategy, Unit,
 };
 use noesis_brain::telos::{GoalStatus, TelosManager};
 use rusqlite::{params, Connection, OptionalExtension};
@@ -101,25 +101,26 @@ pub(crate) fn reset_clock_if_regressed(
 }
 
 pub(crate) fn history(conn: &Connection, did: &str) -> Result<MethodHistory, String> {
-    let mut query=conn.prepare("SELECT receipt_id,method,outcome FROM activity_comparison_receipts WHERE did=? ORDER BY rowid").map_err(sql)?;
+    let mut query=conn.prepare("SELECT receipt_id,goal_id,method,outcome FROM activity_comparison_receipts WHERE did=? ORDER BY rowid").map_err(sql)?;
     let rows = query
         .query_map([did], |r| {
             Ok((
                 r.get::<_, String>(0)?,
                 r.get::<_, String>(1)?,
                 r.get::<_, String>(2)?,
+                r.get::<_, String>(3)?,
             ))
         })
         .map_err(sql)?;
     let mut history = MethodHistory::default();
     for row in rows {
-        let (id, method, outcome) = row.map_err(sql)?;
+        let (id, goal_id, method, outcome) = row.map_err(sql)?;
         let receipt = match outcome.as_str() {
             "verified_success" => Receipt::VerifiedSuccess,
             "verified_failure" => Receipt::VerifiedFailure,
             _ => return Err("invalid comparison receipt".into()),
         };
-        history.observe(&id, &method, receipt);
+        history.observe_for_goal(&id, &goal_id, &method, receipt);
     }
     Ok(history)
 }
@@ -245,13 +246,15 @@ fn collect(
         };
         let reviewed: bool = conn.query_row("SELECT EXISTS(SELECT 1 FROM activity_comparison_receipts WHERE did=? AND receipt_id=? AND method=?)", params![did,format!("{id}:revision:{}",goal.revision),REVIEW], |row| row.get(0)).map_err(sql)?;
         if reviewed { continue; }
+        let signals = history.calibrated_signals(&goal.id, REVIEW, &signals);
+        let method_success = history.strategy_score(&goal.id, REVIEW, &signals);
         candidates.push(Candidate {
             id,
             goal_id: goal.id.clone(),
             priority: Unit::new((goal.priority * 10000.0) as u16).ok_or("invalid goal priority")?,
             relevance: Unit::ONE,
             signals,
-            method_success: history.estimate(REVIEW),
+            method_success,
             eligible_wait: 0,
             deadline_tick: goal
                 .deadline_tick
@@ -356,7 +359,8 @@ pub(crate) fn observe_with_physics(
         let assessed:Vec<_>=compared.assessments.into_iter().map(|a|{
             let (c,score,b)=match a.result {Ok(c)=>(Some(components(c)),Some(c.score()),None),Err(reason)=>(None,None,Some(blocked(reason)))};
             let revision=profile.goals.iter().find(|goal|goal.id==a.goal_id).map(|goal|goal.revision);
-            json!({"id":a.id,"goal_id":a.goal_id,"goal_revision":revision,"method":if a.id.starts_with("physics:"){"physics_check"}else{movement_methods.get(&a.id).map(String::as_str).unwrap_or(REVIEW)},"eligible_wait":a.eligible_wait,"components":c,"score":score,"blocked":b})}).collect();
+            let method=if a.id.starts_with("physics:"){"physics_check"}else{movement_methods.get(&a.id).map(String::as_str).unwrap_or(REVIEW)};
+            json!({"id":a.id,"goal_id":a.goal_id,"goal_revision":revision,"method":method,"strategy":strategy(method),"eligible_wait":a.eligible_wait,"components":c,"score":score,"blocked":b})}).collect();
         state.latest = Some(
             json!({"chosen":compared.chosen,"strongest_alternative":compared.strongest_alternative,"reserved_turn":compared.reserved_turn,"assessments":assessed}),
         );
@@ -434,6 +438,9 @@ pub(crate) fn snapshot(conn: &Connection, did: &str) -> Result<J, String> {
     Ok(
         json!({"did":did,"comparison_only":true,"ranking_active":false,"tick":state.tick,"observations":state.observations,
         "completed_slots":state.slots,"counts":state.counts,"methods":{REVIEW:history.estimate(REVIEW).units(),NOTE:history.estimate(NOTE).units(),"physics_check":history.estimate("physics_check").units(),"act_move":history.estimate("act_move").units(),"parcel_join":history.estimate("parcel_join").units(),"parcel_leave":history.estimate("parcel_leave").units()},
+        "strategies": history.strategies().iter().map(|(name, weight)| (*name, weight.units())).collect::<BTreeMap<_, _>>(),
+        "associations": history.associations().map(|(goal_id, method, weight)|json!({"goal_id":goal_id,"method":method,"weight":weight.units()})).collect::<Vec<_>>(),
+        "network": history.network().iter().map(|edge|json!({"from":edge.from,"to":edge.to,"count":edge.count,"weight":edge.weight.units()})).collect::<Vec<_>>(),
         "confirmed_completions":completions,"latest":state.latest,"grid_candidates_available":state.latest.as_ref().and_then(|v|v["assessments"].as_array()).is_some_and(|rows|rows.iter().any(|a|matches!(a["method"].as_str(),Some("physics_check"|"act_move"|"parcel_join"|"parcel_leave"))&&a["blocked"].is_null()))}),
     )
 }

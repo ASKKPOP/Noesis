@@ -287,7 +287,26 @@ pub enum Update {
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct MethodHistory {
     estimates: BTreeMap<String, Unit>,
-    receipts: BTreeMap<String, (String, Receipt)>,
+    receipts: BTreeMap<String, (Option<String>, String, Receipt)>,
+    counts: BTreeMap<String, u64>,
+    strategies: BTreeMap<&'static str, Unit>,
+    associations: BTreeMap<String, BTreeMap<String, Unit>>,
+    transitions: BTreeMap<(String, String), u64>,
+}
+
+pub fn strategy(method: &str) -> &'static str {
+    match method {
+        "act_move" | "parcel_join" | "parcel_leave" => "habitual",
+        _ => "deliberate",
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct NetworkEdge {
+    pub from: String,
+    pub to: String,
+    pub count: u64,
+    pub weight: Unit,
 }
 
 fn toward(old: Unit, target: Unit) -> Unit {
@@ -306,12 +325,60 @@ impl MethodHistory {
         self.estimates.get(method).copied().unwrap_or(Unit::NEUTRAL)
     }
 
+    pub fn association(&self, goal: &str, method: &str) -> Unit {
+        self.associations
+            .get(goal)
+            .and_then(|methods| methods.get(method))
+            .copied()
+            .unwrap_or(Unit::NEUTRAL)
+    }
+
+    pub fn strategy_estimate(&self, name: &str) -> Unit {
+        self.strategies.get(name).copied().unwrap_or(Unit::NEUTRAL)
+    }
+
+    pub fn strategies(&self) -> BTreeMap<&'static str, Unit> {
+        ["deliberate", "habitual"]
+            .into_iter()
+            .map(|name| (name, self.strategy_estimate(name)))
+            .collect()
+    }
+
+    pub fn associations(&self) -> impl Iterator<Item = (&str, &str, Unit)> {
+        self.associations.iter().flat_map(|(goal, methods)| {
+            methods
+                .iter()
+                .map(move |(method, weight)| (goal.as_str(), method.as_str(), *weight))
+        })
+    }
+
     pub fn observe(&mut self, id: &str, method: &str, receipt: Receipt) -> Update {
+        self.learn(id, None, method, receipt)
+    }
+
+    pub fn observe_for_goal(
+        &mut self,
+        id: &str,
+        goal: &str,
+        method: &str,
+        receipt: Receipt,
+    ) -> Update {
+        if goal.is_empty() {
+            return Update::Conflict;
+        }
+        self.learn(id, Some(goal), method, receipt)
+    }
+
+    // P-BRAINWEIGHT-03/04. The immutable journal is replayed in insertion order.
+    fn learn(&mut self, id: &str, goal: Option<&str>, method: &str, receipt: Receipt) -> Update {
         if id.is_empty() || method.is_empty() {
             return Update::Conflict;
         }
-        if let Some((previous_method, previous_receipt)) = self.receipts.get(id) {
-            return if previous_method == method && *previous_receipt == receipt {
+        if let Some((previous_goal, previous_method, previous_receipt)) = self.receipts.get(id) {
+            return if previous_goal.as_deref() == goal
+                && previous_method == method
+                && *previous_receipt == receipt
+            {
                 Update::Duplicate
             } else {
                 Update::Conflict
@@ -323,10 +390,103 @@ impl MethodHistory {
             Receipt::VerifiedFailure => Unit::ZERO,
         };
         let next = toward(self.estimate(method), target);
-        self.estimates.insert(method.to_string(), next);
-        self.receipts
-            .insert(id.to_string(), (method.to_string(), receipt));
+        self.estimates.insert(method.to_owned(), next);
+        *self.counts.entry(method.to_owned()).or_default() += 1;
+        let style = strategy(method);
+        self.strategies
+            .insert(style, toward(self.strategy_estimate(style), target));
+        if let Some(goal) = goal {
+            let methods = self.associations.entry(goal.to_owned()).or_default();
+            for (associated_method, weight) in methods.iter_mut() {
+                if associated_method != method {
+                    *weight = toward(*weight, Unit::NEUTRAL);
+                }
+            }
+            let association = methods.entry(method.to_owned()).or_insert(Unit::NEUTRAL);
+            *association = toward(*association, target);
+            let path = [
+                format!("goal:{goal}"),
+                format!("strategy:{style}"),
+                format!("method:{method}"),
+                if receipt == Receipt::VerifiedSuccess {
+                    "outcome:success".into()
+                } else {
+                    "outcome:failure".into()
+                },
+            ];
+            for pair in path.windows(2) {
+                *self
+                    .transitions
+                    .entry((pair[0].clone(), pair[1].clone()))
+                    .or_default() += 1;
+            }
+        }
+        self.receipts.insert(
+            id.to_owned(),
+            (goal.map(str::to_owned), method.to_owned(), receipt),
+        );
         Update::Applied
+    }
+
+    // P-BRAINWEIGHT-01. History can tune precision only when current support is known.
+    pub fn calibrated_signals(&self, goal: &str, method: &str, raw: &[Signal]) -> Vec<Signal> {
+        if raw
+            .iter()
+            .any(|signal| signal.source.starts_with("history-prior:"))
+        {
+            return Vec::new();
+        }
+        if support(raw).is_none() {
+            return raw.to_vec();
+        }
+        let multiplier = 1 + u32::from(self.estimate(method).units()) / 2500;
+        let mut signals: Vec<_> = raw
+            .iter()
+            .cloned()
+            .map(|mut signal| {
+                signal.precision = signal.precision.saturating_mul(multiplier);
+                signal
+            })
+            .collect();
+        signals.push(Signal {
+            source: format!("history-prior:{goal}:{method}"),
+            value: self.association(goal, method),
+            precision: 1 + self.counts.get(method).copied().unwrap_or_default().min(4) as u32,
+        });
+        signals
+    }
+
+    // P-BRAINWEIGHT-02. Familiar actions lose influence when evidence becomes
+    // uncertain, while verified information gathering gains influence.
+    pub fn strategy_score(&self, goal: &str, method: &str, calibrated: &[Signal]) -> Unit {
+        let style = strategy(method);
+        let base = (u32::from(self.estimate(method).units())
+            + u32::from(self.association(goal, method).units())
+            + u32::from(self.strategy_estimate(style).units()))
+            / 3;
+        let evidence = u32::from(support(calibrated).unwrap_or(Unit::ZERO).units());
+        let score = if style == "habitual" {
+            base * evidence / 10000
+        } else {
+            base + (10000 - base) * (10000 - evidence) / 20000
+        };
+        Unit(score as u16)
+    }
+
+    pub fn network(&self) -> Vec<NetworkEdge> {
+        let mut totals = BTreeMap::new();
+        for ((from, _), count) in &self.transitions {
+            *totals.entry(from).or_insert(0u128) += u128::from(*count);
+        }
+        self.transitions
+            .iter()
+            .map(|((from, to), count)| NetworkEdge {
+                from: from.clone(),
+                to: to.clone(),
+                count: *count,
+                weight: Unit((u128::from(*count) * u128::from(SCALE) / totals[from]) as u16),
+            })
+            .collect()
     }
 
     /// Called on an explicitly scheduled decay event, never during comparison.
