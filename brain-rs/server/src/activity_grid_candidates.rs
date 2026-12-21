@@ -512,6 +512,32 @@ impl Brain {
         }
         Some(json!({"comparison_only":true,"plan_id":g.plan_id}))
     }
+    pub(crate) async fn execute_ranked_physics(&self,link:&Arc<GridLink>,revision:u64,tick:i64,chosen:&str,activation:&crate::stage0_release::ActiveStage0)->Option<()> {
+        let caller=link.restricted_caller()?;
+        let civic=caller.tokens.civic_did();
+        let plan={let conn=self.lock_ledger();plans(&conn,&self.did).ok()?.into_iter().find(|p|id(p)==chosen && p.active && p.grid==self.grid_name && p.civic==civic && p.endpoint==link.base_url && p.grant.policy_revision==revision)?};
+        let g=&plan.grant;
+        let (status,text)=caller.call(read(Some(&g.plan_id))).await.ok()?;
+        if status!=404 || strict(&text)!=Some(json!({"error":"physics_receipt_not_found"})) {return None;}
+        let (status,text)=caller.call(read(None)).await.ok()?;
+        let view=strict(&text)?;
+        if status!=200 || !scope(&view,&self.grid_name,civic) || !self.physics_current(link,revision) {return None;}
+        let eligible=|| {
+            let _foreground=match self.foreground.try_write(){Ok(guard)=>guard,Err(_)=>return false};
+            let goals=self.lock_telos();let conn=self.lock_ledger();
+            if !self.physics_current(link,revision) || crate::activity_comparison::selected(&conn,&self.did,tick).as_deref()!=Some(chosen) {return false;}
+            let Ok(history)=crate::activity_comparison::history(&conn,&self.did) else{return false;};
+            let Ok(candidates)=collect(&conn,&self.did,&goals,&history,Some(&view),revision,&link.base_url) else{return false;};
+            candidates.iter().find(|c|c.id==chosen).is_some_and(|c|noesis_brain::activity_weighting::compare(noesis_brain::activity_weighting::Turn{tick:link.tick().max(tick) as u64,..Default::default()},std::slice::from_ref(c)).chosen.as_deref()==Some(chosen)) && crate::activity_comparison::reserve_selected(&conn,&self.did,tick,chosen)
+        };
+        let request=Request{method:"POST".into(),path:"/api/v1/physics/check".into(),query:vec![],body:Some(noesis_brain::json::parse(&json!({"comparison_cas_version":1,"operation_key":g.plan_id,"env":g.env,"expected_environment_sha256":g.expected_environment_sha256,"expected_spec_sha256":hash_numbers(&g.spec,&SPEC_KEYS,b"")?,"spec":g.spec}).to_string())?)};
+        let grant=g.projection()?.with_protocol(request)?;
+        let (status,text)=grant.send_exact(&caller,||activation.with_current(eligible)==Some(true)).await.ok()?;
+        if status!=201 {return None;}
+        let receipt=exact_receipt(&strict(&text)?,&plan)?;
+        crate::activity_comparison::record_dispatch_receipt(&self.lock_ledger(),&self.did,receipt).ok()?;
+        Some(())
+    }
     pub(crate) async fn observe_physics(&self) -> Option<Observation> {
         let link = self.grid.get()?;
         let revision = self.autonomy.started()?;

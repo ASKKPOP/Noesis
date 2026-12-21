@@ -5,6 +5,7 @@
  * The thin `entrypoint.ts` calls `startGrid()` with env-based config.
  */
 
+import { currentProtectedGridProof } from './deployment/stage0-grid-proof.js';
 import { startProjectReviews } from './project-schedule.js';
 import { loadGridKeys, gridKeyring } from './crypto/grid-keys.js';
 import { reissueCredentials } from './civic-registry/reissue.js';
@@ -701,6 +702,10 @@ export async function createGridApp(config: GridAppConfig): Promise<GridApp> {
         // Phase 41 SLEEP-01: PresenceService + currentTick for presence/inbox/message routes.
         ...(dbConn ? { pool: dbConn.getPool() } : {}),
         ...(presenceService ? { presenceService, currentTick: () => launcher.clock.currentTick } : {}),
+        // Paired release gates remain held if the actual running container lacks its signed proof.
+        stage0ProtectedActivation: async () => (await currentProtectedGridProof()) !== null,
+        goalSharingEnabled: true,
+        communityPublisherEnabled: true,
         // P-LIFETICK-01/02: procurement and marketplace store and compare lifetime ticks.
         lifetimeTick: () => lifetimeTick(ticksBeforeStart, launcher.clock.currentTick),
         // DID Registry stores — read by registry routes (Phase 37) + human civic application (civic.ts).

@@ -135,11 +135,14 @@ def oci(path, *, wrong_blob=False, wrong_label=False, extra=False):
 
 
 class PreparationTests(unittest.TestCase):
-    def test_real_pinned_key_and_workflow_no_signing_or_release(self):
+    def test_real_pinned_key_and_preparation_jobs_no_signing_or_release(self):
         self.assertEqual(
             pair.pinned_key(ROOT), "gmJfQJAHn7iM88988dRJlnX/hH3m9SFCmxIuIlFawys="
         )
-        workflow = (ROOT / pair.WORKFLOW).read_text()
+        full_workflow = (ROOT / pair.WORKFLOW).read_text()
+        workflow = full_workflow.split("\n  sign:\n",1)[0]
+        self.assertIn("inputs.production == true && github.ref == 'refs/heads/main' && github.ref_protected", full_workflow)
+        self.assertIn("environment: stage0-production", full_workflow)
         for forbidden in (
             "secrets.",
             "pkeyutl",

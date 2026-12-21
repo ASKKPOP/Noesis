@@ -28,6 +28,7 @@ from noesis_brain.telos.types import GoalStatus
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS activity_comparison_state (did TEXT PRIMARY KEY, state_json TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS activity_selected_pending (did TEXT PRIMARY KEY, plan_id TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS activity_comparison_receipts (
     did TEXT NOT NULL, receipt_id TEXT NOT NULL, goal_id TEXT NOT NULL, goal_revision INTEGER NOT NULL,
     plan_id TEXT NOT NULL, method TEXT NOT NULL, tick INTEGER NOT NULL, outcome TEXT NOT NULL, PRIMARY KEY(did, receipt_id)
@@ -81,7 +82,7 @@ def note_receipts(conn: sqlite3.Connection | None, did: str) -> tuple[VerifiedRe
 
 
 def collect(
-    conn: sqlite3.Connection, goals: TelosManager, history: MethodHistory
+    conn: sqlite3.Connection, goals: TelosManager, history: MethodHistory, did: str
 ) -> tuple[Candidate, ...]:
     completed = {g.id for g in goals.all_goals() if g.status == GoalStatus.COMPLETED}
     candidates = []
@@ -95,6 +96,8 @@ def collect(
         # The exact local ledger row supports reviewing it, not performing its untrusted task text.
         signals = (Signal(f"ledger-task:{task[0]}", 10000, 1),) if task else ()
         identity = f"review:{goal.id}:task:{task[0]}" if task else f"review:{goal.id}"
+        if conn.execute("SELECT EXISTS(SELECT 1 FROM activity_comparison_receipts WHERE did=? AND receipt_id=? AND method=?)", (did,f"{identity}:revision:{goal.revision}",METHOD_REVIEW)).fetchone()[0]:
+            continue
         candidates.append(
             Candidate(
                 identity,
@@ -204,6 +207,7 @@ class ComparisonJournal:
                     r.outcome.value,
                 ),
             ).rowcount
+            self.conn.execute("DELETE FROM activity_selected_pending WHERE did=? AND plan_id=?",(self.did,r.plan_id))
             if inserted == 1:
                 state["slots"] += 1
                 state["waiting"].pop(r.plan_id, None)
@@ -234,7 +238,7 @@ class ComparisonJournal:
                 from dataclasses import replace
 
                 turn = replace(turn, completed_discretionary_slots=state["slots"])
-                candidates = collect(self.conn, goals, history)
+                candidates = collect(self.conn, goals, history, self.did)
                 if physics_revision is not None:
                     from noesis_brain.activity_grid_candidates import plans,collect_candidate
                     for plan in plans(self.conn,self.did):
@@ -310,6 +314,60 @@ class ComparisonJournal:
             self.conn.rollback()
             raise
         return self.snapshot()
+
+    def selected(self, tick: int) -> str | None:
+        state = self._load()
+        latest = state["latest"]
+        if state["tick"] != tick or not latest or not isinstance(latest["chosen"],str):
+            return None
+        chosen=latest["chosen"]
+        return chosen if any(a["id"]==chosen and a["blocked"] is None for a in latest["assessments"]) else None
+
+    # P-WEIGHTDISPATCH-01: preserve the exact selected key across ambiguous sends.
+    def reserve_selected(self,tick:int,chosen:str) -> bool:
+        self.conn.execute("BEGIN IMMEDIATE")
+        try:
+            if self.selected(tick)!=chosen:
+                return False
+            self.conn.execute("INSERT OR IGNORE INTO activity_selected_pending (did,plan_id) VALUES (?,?)",(self.did,chosen))
+            if self.conn.execute("SELECT plan_id FROM activity_selected_pending WHERE did=?",(self.did,)).fetchone()!=(chosen,):
+                return False
+            self.conn.commit()
+            return True
+        finally:
+            if self.conn.in_transaction:
+                self.conn.rollback()
+
+    def record_dispatch_receipt(self, receipt: VerifiedReceipt) -> None:
+        self.conn.execute("BEGIN IMMEDIATE")
+        try:
+            state=self._load()
+            self._accept_receipts(state,(receipt,))
+            self._persist(state)
+            self.conn.commit()
+        finally:
+            if self.conn.in_transaction:
+                self.conn.rollback()
+
+    def execute_local_review(self, tick: int, chosen: str, goals: TelosManager) -> bool:
+        self.conn.execute("BEGIN IMMEDIATE")
+        try:
+            if self.selected(tick) != chosen:
+                return False
+            candidates=collect(self.conn,goals,self._history(),self.did)
+            candidate=next((c for c in candidates if c.id==chosen),None)
+            if candidate is None or compare(Turn(tick=tick),(candidate,)).chosen!=chosen:
+                return False
+            goal=next(g for g in goals.all_goals() if g.id==candidate.goal_id)
+            state=self._load()
+            before=state["slots"]
+            self._accept_receipts(state,(VerifiedReceipt(f"{chosen}:revision:{goal.revision}",goal.id,goal.revision,chosen,METHOD_REVIEW,tick,Receipt.VERIFIED_SUCCESS),))
+            self._persist(state)
+            self.conn.commit()
+            return state["slots"]>before
+        finally:
+            if self.conn.in_transaction:
+                self.conn.rollback()
 
     def snapshot(self) -> dict[str, Any]:
         self.conn.execute("BEGIN")

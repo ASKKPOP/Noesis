@@ -22,7 +22,7 @@ function announceOnce(services:GridServices,receipt:Receipt){
 export function registerCommunityPublisherRoutes(app:FastifyInstance,services:GridServices){
     const handler=(owner:boolean)=>async(req:FastifyRequest,reply:FastifyReply)=>{
         reply.header('Cache-Control','private, no-store');
-        if(services.communityPublisherEnabled!==true || !services.pool || !services.audit || !services.lifetimeTick){
+        if(services.communityPublisherEnabled!==true || !services.pool || !services.audit || !services.lifetimeTick || (services.stage0ProtectedActivation && !await services.stage0ProtectedActivation())){
             return reply.code(503).send({error:'publisher_unavailable'});
         }
         const ctx=req.didContext;

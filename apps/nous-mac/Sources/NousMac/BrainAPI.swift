@@ -321,6 +321,42 @@ struct BrainAPI {
         guard result.did == approval.did, result.revision == approval.revision, result.status == "ready" else { throw BrainAPIError(message: "Appeal approval was not confirmed.") }
     }
 
+    func marketReview(for snapshot: AutonomySnapshot) async throws -> MarketReview {
+        let data = try await request("/local/autonomy/market", timeout: 10)
+        let result = try JSONDecoder().decode(MarketReview.self, from: data)
+        guard result.current(for:snapshot) else { throw BrainAPIError(message:"The escrow review changed.") }
+        return result
+    }
+
+    func approveMarket(_ grant: MarketGrant, from snapshot: AutonomySnapshot) async throws {
+        guard grant.current(for:snapshot), let body=grant.body else { throw BrainAPIError(message:"Automation changed. Review the escrow again.") }
+        let data=try await request("/local/autonomy/market",body:body,timeout:10)
+        struct Acknowledgment: Decodable { let did:String; let revision:Int64; let status:String }
+        let result=try JSONDecoder().decode(Acknowledgment.self,from:data)
+        guard result.did == grant.did, result.revision == grant.revision, result.status == "ready" else {
+            throw BrainAPIError(message:"Marketplace approval was not confirmed.")
+        }
+    }
+
+    func complaintReview(_ selected: ComplaintSelection, for snapshot: AutonomySnapshot) async throws -> ComplaintReview {
+        guard selected.valid else { throw BrainAPIError(message:"Invalid complaint selection.") }
+        struct Preview: Encodable { let preview_selection: ComplaintSelection }
+        let data=try await request("/local/autonomy/complaint",body:JSONEncoder().encode(Preview(preview_selection:selected)),timeout:10)
+        let result=try JSONDecoder().decode(ComplaintReview.self,from:data)
+        guard result.current(for:snapshot,selection:selected) else { throw BrainAPIError(message:"The complaint review changed.") }
+        return result
+    }
+
+    func approveComplaint(_ grant: ComplaintGrant, from snapshot: AutonomySnapshot) async throws {
+        guard grant.current(for:snapshot) else { throw BrainAPIError(message:"Automation changed. Review the evidence again.") }
+        let data=try await request("/local/autonomy/complaint",body:JSONEncoder().encode(grant),timeout:10)
+        struct Acknowledgment: Decodable { let did:String; let revision:Int64; let status:String }
+        let result=try JSONDecoder().decode(Acknowledgment.self,from:data)
+        guard result.did == grant.did,result.revision == grant.revision,result.status == "ready" else {
+            throw BrainAPIError(message:"Complaint approval was not confirmed.")
+        }
+    }
+
     private func readAutonomy(_ path: String, did: String, body: Data? = nil) async throws -> AutonomySnapshot {
         let data = try await request(path, body: body, timeout: 5)
         let snapshot = try JSONDecoder().decode(AutonomySnapshot.self, from: data)

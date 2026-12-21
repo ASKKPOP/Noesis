@@ -11,6 +11,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 const SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS activity_comparison_state (did TEXT PRIMARY KEY, state_json TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS activity_selected_pending (did TEXT PRIMARY KEY, plan_id TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS activity_comparison_receipts (
     did TEXT NOT NULL, receipt_id TEXT NOT NULL, goal_id TEXT NOT NULL, goal_revision INTEGER NOT NULL,
     plan_id TEXT NOT NULL, method TEXT NOT NULL, tick INTEGER NOT NULL, outcome TEXT NOT NULL, PRIMARY KEY(did, receipt_id)
@@ -99,7 +100,7 @@ pub(crate) fn reset_clock_if_regressed(
     tx.commit().map_err(sql)
 }
 
-fn history(conn: &Connection, did: &str) -> Result<MethodHistory, String> {
+pub(crate) fn history(conn: &Connection, did: &str) -> Result<MethodHistory, String> {
     let mut query=conn.prepare("SELECT receipt_id,method,outcome FROM activity_comparison_receipts WHERE did=? ORDER BY rowid").map_err(sql)?;
     let rows = query
         .query_map([did], |r| {
@@ -202,6 +203,7 @@ fn accept_receipts(
                 ],
             )
             .map_err(sql)?;
+        conn.execute("DELETE FROM activity_selected_pending WHERE did=? AND plan_id=?",params![did,receipt.plan_id]).map_err(sql)?;
         if inserted == 1 {
             state.slots = state.slots.checked_add(1).ok_or("slot counter exhausted")?;
             state.waiting.remove(&receipt.plan_id);
@@ -212,6 +214,7 @@ fn accept_receipts(
 
 fn collect(
     conn: &Connection,
+    did: &str,
     profile: &TelosManager,
     history: &MethodHistory,
 ) -> Result<Vec<Candidate>, String> {
@@ -240,6 +243,8 @@ fn collect(
         } else {
             (format!("review:{}", goal.id), Vec::new())
         };
+        let reviewed: bool = conn.query_row("SELECT EXISTS(SELECT 1 FROM activity_comparison_receipts WHERE did=? AND receipt_id=? AND method=?)", params![did,format!("{id}:revision:{}",goal.revision),REVIEW], |row| row.get(0)).map_err(sql)?;
+        if reviewed { continue; }
         candidates.push(Candidate {
             id,
             goal_id: goal.id.clone(),
@@ -307,7 +312,7 @@ pub(crate) fn observe_with_physics(
     if tick > *state.watermarks.get(scope).unwrap_or(&-1) {
         let history = history(&tx, did)?;
         turn.completed_discretionary_slots = state.slots;
-        let mut candidates = collect(&tx, profile, &history)?;
+        let mut candidates = collect(&tx, did, profile, &history)?;
         if let Some(p)=physics { candidates.extend(crate::activity_grid_candidates::collect(&tx,did,profile,&history,p.view.as_ref(),p.revision,&p.endpoint)?); }
         let mut movement_methods=BTreeMap::new();
         if let Some(m)=movement{for (candidate,method) in crate::activity_movement_candidates::collect(&tx,did,profile,&history,m,turn.tick)?{movement_methods.insert(candidate.id.clone(),method);candidates.push(candidate);}}
@@ -359,6 +364,54 @@ pub(crate) fn observe_with_physics(
     tx.commit().map_err(sql)?;
     snapshot(conn, did)
 }
+/// The exact eligible selection must come from this tick's committed comparison.
+pub(crate) fn selected(conn: &Connection, did: &str, tick: i64) -> Option<String> {
+    let state = load(conn,did).ok()?;
+    if state.tick != tick { return None; }
+    let latest = state.latest?;
+    let chosen = latest["chosen"].as_str()?;
+    latest["assessments"].as_array()?.iter().any(|a|a["id"] == chosen && a["blocked"].is_null()).then(||chosen.to_owned())
+}
+
+/// P-WEIGHTDISPATCH-01. Uncertain outgoing weighted operations retain a single
+/// durable exact-key reservation across Brain restarts and engine switches.
+pub(crate) fn reserve_selected(conn:&Connection,did:&str,tick:i64,chosen:&str)->bool {
+    let Ok(tx)=conn.unchecked_transaction() else{return false;};
+    if selected(&tx,did,tick).as_deref()!=Some(chosen) {return false;}
+    if tx.execute("INSERT OR IGNORE INTO activity_selected_pending (did,plan_id) VALUES (?,?)",params![did,chosen]).is_err(){return false;}
+    let current=tx.query_row("SELECT plan_id FROM activity_selected_pending WHERE did=?",[did],|r|r.get::<_,String>(0)).ok();
+    if current.as_deref()!=Some(chosen){return false;}
+    tx.commit().is_ok()
+}
+
+pub(crate) fn record_dispatch_receipt(conn:&Connection,did:&str,receipt:VerifiedReceipt)->Result<(),String> {
+    let tx=conn.unchecked_transaction().map_err(sql)?;
+    let mut state=load(&tx,did)?;
+    accept_receipts(&tx,did,&mut state,&[receipt])?;
+    persist(&tx,did,&state)?;
+    tx.commit().map_err(sql)
+}
+
+/// A local plan review reads the actual active goal/task from the ledger; the
+/// confirmed receipt counts the review slot, never task or goal completion.
+pub(crate) fn execute_local_review(conn: &Connection,did: &str,tick:i64,chosen:&str,profile:&TelosManager)->Result<bool,String> {
+    let tx=conn.unchecked_transaction().map_err(sql)?;
+    if selected(&tx,did,tick).as_deref()!=Some(chosen) {return Ok(false);}
+    let history=history(&tx,did)?;
+    let candidates=collect(&tx,did,profile,&history)?;
+    let Some(candidate)=candidates.iter().find(|c|c.id==chosen) else {return Ok(false);};
+    let turn=Turn{tick:u64::try_from(tick).map_err(|_|"invalid tick")?,..Default::default()};
+    if compare(turn,std::slice::from_ref(candidate)).chosen.as_deref()!=Some(chosen) {return Ok(false);}
+    let goal=profile.goals.iter().find(|g|g.id==candidate.goal_id).ok_or("goal unavailable")?;
+    let mut state=load(&tx,did)?;
+    let receipt=VerifiedReceipt{id:format!("{chosen}:revision:{}",goal.revision),goal_id:goal.id.clone(),goal_revision:goal.revision,plan_id:chosen.into(),method:REVIEW.into(),tick,outcome:Receipt::VerifiedSuccess};
+    let before=state.slots;
+    accept_receipts(&tx,did,&mut state,&[receipt])?;
+    persist(&tx,did,&state)?;
+    tx.commit().map_err(sql)?;
+    Ok(state.slots>before)
+}
+
 #[cfg(test)]
 pub(crate) fn observe(conn:&Connection,did:&str,scope:&str,turn:Turn,profile:&TelosManager,receipts:&[VerifiedReceipt])->Result<J,String>{observe_with_physics(conn,did,scope,turn,profile,receipts,(None,None))}
 pub(crate) fn snapshot(conn: &Connection, did: &str) -> Result<J, String> {

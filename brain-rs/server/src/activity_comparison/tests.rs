@@ -257,3 +257,31 @@ async fn configured_brain_tick_runs_shadow_comparison_and_http_is_read_only() {
         .unwrap();
     assert_eq!(to_bytes(second.into_body(), 100_000).await.unwrap(), first);
 }
+
+// P-WEIGHTDISPATCH-01: a selected operation is the only operation that can reserve
+// the durable outgoing slot; a different key cannot replace an uncertain send.
+proptest! {
+    #[test]
+    fn generated_exact_selection_reservation_and_receipt(priority in 1u16..=9000, tick in 1u64..1000, changed in any::<bool>()) {
+        let conn=Connection::open_in_memory().unwrap();conn.execute_batch(crate::schema::LEDGER_SCHEMA).unwrap();
+        let mut goals=TelosManager::default();
+        goals.add_goal("first",GoalType::LongTerm,f64::from(priority)/10000.0,GoalDomain::General,0);
+        goals.add_goal("second",GoalType::LongTerm,1.0,GoalDomain::General,0);
+        let result=observe(&conn,"test","grid",Turn{tick,..Default::default()},&goals,&[]).unwrap();
+        let chosen=result["latest"]["chosen"].as_str().unwrap().to_owned();
+        prop_assert!(!reserve_selected(&conn,"test",tick as i64,"unselected"));
+        prop_assert!(!reserve_selected(&conn,"test",tick as i64+1,&chosen));
+        prop_assert!(reserve_selected(&conn,"test",tick as i64,&chosen));
+        prop_assert!(reserve_selected(&conn,"test",tick as i64,&chosen));
+        let goal=goals.goals.iter().find(|g|chosen==format!("review:{}",g.id)).unwrap().clone();
+        if changed {goals.goals.iter_mut().find(|g|g.id==goal.id).unwrap().status=GoalStatus::Blocked;}
+        let next=observe(&conn,"test","grid",Turn{tick:tick+1,..Default::default()},&goals,&[]).unwrap();
+        let new=next["latest"]["chosen"].as_str().unwrap();
+        prop_assert_eq!(reserve_selected(&conn,"test",(tick+1) as i64,new),new==chosen);
+        let receipt=VerifiedReceipt{id:"receipt-fixture".into(),goal_id:goal.id,goal_revision:goal.revision,plan_id:chosen.clone(),method:"physics_check".into(),tick:tick as i64,outcome:Receipt::VerifiedSuccess};
+        record_dispatch_receipt(&conn,"test",VerifiedReceipt{id:receipt.id.clone(),goal_id:receipt.goal_id.clone(),goal_revision:receipt.goal_revision,plan_id:receipt.plan_id.clone(),method:receipt.method.clone(),tick:receipt.tick,outcome:receipt.outcome}).unwrap();
+        record_dispatch_receipt(&conn,"test",receipt).unwrap();
+        prop_assert_eq!(snapshot(&conn,"test").unwrap()["completed_slots"].as_u64(),Some(1));
+        prop_assert!(reserve_selected(&conn,"test",(tick+1) as i64,new));
+    }
+}

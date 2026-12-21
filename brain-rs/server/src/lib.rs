@@ -76,6 +76,7 @@ mod h4_force_telos;
 mod h4_delivery;
 
 mod activity_comparison;
+mod activity_execution;
 mod activity_grid_candidates;
 pub mod publication_drafts;
 mod activity_movement_candidates;

@@ -2,10 +2,12 @@ import CryptoKit
 import Darwin
 import Foundation
 import Security
+import SQLite3
 
 /// Prepared measurement only. A valid local manifest does not establish Grid readiness.
 enum Stage0RuntimeProvenance {
     static let environmentKey = "NOESIS_STAGE0_PROVENANCE_FILE"
+    static let stateEnvironmentKey = "NOESIS_STAGE0_STATE_FILE"
     static let manifestName = "stage0-runtime-provenance.json"
     static let signatureName = "stage0-runtime-provenance.sig"
     static let domain = Data("NOESIS-STAGE0-RUNTIME-PROVENANCE-v1\n".utf8)
@@ -183,6 +185,54 @@ enum Stage0RuntimeProvenance {
               let manifest=verify(bytes,signature:signature,publicKey:publicKey),
               let measured=measureExecutable(program), measured==manifest.release.artifacts.rust else { return nil }
         return RustProof(manifestFile:file,program:program,measured:measured)
+    }
+    /// Installation-wide mark shared by every Nous and engine. The Keychain
+    /// migration flag is created only once, before SQLite initialization. A missing
+    /// database after that point holds activation even across app updates.
+    static func activationState(_ proof: RustProof, directory: URL, publicKey: Data) -> URL? {
+        let envelope = proof.manifestFile.deletingLastPathComponent().appendingPathComponent("stage0-release.json")
+        let signature = envelope.deletingLastPathComponent().appendingPathComponent("stage0-release.sig")
+        guard let bytes = readSmall(envelope, limit: 2 * 1024 * 1024),
+              bytes.starts(with: Data("NOESIS-STAGE0-RELEASE-v1\n".utf8)),
+              let sig = readSmall(signature, limit: 64), BrainRelease.verify(archive: bytes, signature: sig, publicKey: publicKey)
+        else { return nil }
+        let path = directory.appendingPathComponent("stage0-release.sqlite")
+        let query: [CFString: Any] = [kSecClass: kSecClassGenericPassword,
+                                      kSecAttrAccount: "stage0-state-created", kSecAttrService: "com.noesiis.nous.release"]
+        let status = SecItemCopyMatching(query as CFDictionary, nil)
+        if status == errSecSuccess {
+            var existing = stat()
+            guard lstat(path.path, &existing) == 0, existing.st_mode & S_IFMT == S_IFREG,
+                  existing.st_mode & 0o077 == 0 else { return nil }
+            return path
+        }
+        guard status == errSecItemNotFound, !FileManager.default.fileExists(atPath: path.path) else { return nil }
+        var marker = query
+        marker[kSecValueData] = Data("initialized".utf8)
+        guard SecItemAdd(marker as CFDictionary, nil) == errSecSuccess else { return nil }
+        let fd = open(path.path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0o600)
+        guard fd >= 0 else { return nil }
+        let synced = fsync(fd) == 0
+        close(fd)
+        guard synced else { return nil }
+        var db: OpaquePointer?
+        guard sqlite3_open_v2(path.path, &db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_NOFOLLOW, nil) == SQLITE_OK else {
+            sqlite3_close(db)
+            return nil
+        }
+        defer { sqlite3_close(db) }
+        let schema = """
+        PRAGMA synchronous=FULL;
+        BEGIN IMMEDIATE;
+        CREATE TABLE stage0_release_highwater (singleton INTEGER PRIMARY KEY CHECK (singleton=1), revision INTEGER NOT NULL CHECK (revision>=0 AND revision<=9007199254740991), envelope_sha256 TEXT, CHECK ((revision=0 AND envelope_sha256 IS NULL) OR (revision>0 AND envelope_sha256 IS NOT NULL AND length(envelope_sha256)=64)));
+        INSERT INTO stage0_release_highwater VALUES(1,0,NULL);
+        COMMIT;
+        """
+        guard sqlite3_exec(db, schema, nil, nil, nil) == SQLITE_OK else { return nil }
+        let parent = open(directory.path, O_RDONLY | O_DIRECTORY)
+        guard parent >= 0 else { return nil }
+        defer { close(parent) }
+        return fsync(parent) == 0 ? path : nil
     }
     private static func codeHash(_ code: SecStaticCode) -> Data? {
         var info: CFDictionary?

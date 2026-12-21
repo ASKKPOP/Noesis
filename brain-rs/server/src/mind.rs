@@ -173,7 +173,14 @@ impl Brain {
             });
             let mut background = self.background.lock().unwrap_or_else(|p| p.into_inner());
             background.retain(|handle| !handle.is_finished());
-            background.extend(work.into_iter().chain(conversation).chain(peer).chain(reveal).chain(inbox).chain(obligations).chain(procurement).chain(bonds).chain(curation).chain(polis).chain(police).chain(appeal));
+            let duties:Vec<_>=work.into_iter().chain(conversation).chain(peer).chain(reveal).chain(inbox).chain(obligations).chain(procurement).chain(bonds).chain(curation).chain(polis).chain(police).chain(appeal).collect();
+            if std::env::var_os("NOESIS_STAGE0_STATE_FILE").is_some() {
+                let brain=self.clone();
+                background.push(tokio::spawn(async move {
+                    for duty in duties {let _=duty.await;}
+                    if let Some(activity)=brain.start_weighted_activity(tick){let _=activity.await;}
+                }));
+            } else {background.extend(duties);}
             return;
         }
         let Some(revision) = self.autonomy.started() else { return };

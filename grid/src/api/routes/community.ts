@@ -114,6 +114,7 @@ export function registerCommunityRoutes(app: FastifyInstance, services: GridServ
                         return reply.code(400).send({error:'invalid_join'});
                     }
                     const lifetime=lifetimeTickFn(services);
+                    if(services.stage0ProtectedActivation && !await services.stage0ProtectedActivation()) return reply.code(503).send({error:'community_unavailable'});
                     if(!lifetime||grid!=='genesis') return reply.code(503).send({error:'community_clock_unavailable'});
                     const receipt=await store.joinOpenWithReceipt({gridName:grid,communityId,memberDid:joiner,
                         operationKey:data.operation_key,charterHash:data.charter_hash,gridDay:data.grid_day,lifetimeTick:lifetime});

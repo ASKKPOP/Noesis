@@ -1,7 +1,7 @@
 """Offline Stage 0 consumer with an installation-wide durable revision mark.
 
 The installer supplies a measured Python artifact and authenticated current Grid proof.
-No production activation path imports this module yet.
+The live activation gate verifies the paired release without signing authority.
 """
 
 from __future__ import annotations
@@ -435,6 +435,73 @@ def verify_and_record_stage0_release(
         finally:
             conn.close()
     except (OSError, ValueError, sqlite3.Error):
+        return None
+
+
+# P-GOALACT-01. The same immediate transaction excludes concurrent release
+# changes during a synchronous local scheduler transition.
+class _ActiveStage0:
+    def __init__(self, state: Path, accepted: AcceptedRelease) -> None:
+        self._state = state
+        self._accepted = accepted
+
+    def with_current(self, transition):
+        try:
+            conn = _connect(self._state)
+            try:
+                return self._with_connection(conn, transition)
+            finally:
+                conn.close()
+        except (OSError, ValueError, sqlite3.Error):
+            return None
+
+
+    def _with_connection(self, conn: sqlite3.Connection, transition):
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            rows = conn.execute(
+                "SELECT singleton,revision,envelope_sha256 FROM stage0_release_highwater"
+            ).fetchall()
+            if rows != [(1, self._accepted.revision, self._accepted.envelope_sha256)]:
+                return None
+            result = transition()
+            conn.commit()
+            return result
+        finally:
+            if conn.in_transaction:
+                conn.rollback()
+
+
+async def activate_current_stage0(state: Path, wire, joined_grid: str) -> _ActiveStage0 | None:
+    """Verify the installed runtime and current joined Grid before creating any local gate."""
+    import sys
+    from noesis_brain.runtime_provenance import measured_current_release, _stable_read
+
+    try:
+        measured = measured_current_release()
+        if measured is None:
+            return None
+        provenance = Path(sys.prefix).parent.parent / "provenance"
+        message = _stable_read(provenance / "stage0-release.json", _MAX)
+        signature = _stable_read(provenance / "stage0-release.sig", 64)
+        if not message.startswith(_DOMAIN):
+            return None
+        VerifyKey(_KEY).verify(message, signature)
+        envelope = json.loads(message[len(_DOMAIN):])
+        revision = envelope["releaseRevision"]
+        proof = await wire.fetch_joined_grid_release_proof(
+            joined_grid, measured._identity, revision, _sha(message)
+        )
+        if proof is None:
+            return None
+        accepted = verify_and_record_stage0_release(
+            state, message, signature, measured.context(joined_grid, proof)
+        )
+        if accepted is None:
+            return None
+        active = _ActiveStage0(state.parent.resolve(strict=True) / state.name, accepted)
+        return active if active.with_current(lambda: True) else None
+    except (OSError, ValueError, KeyError, TypeError, BadSignatureError, sqlite3.Error):
         return None
 
 

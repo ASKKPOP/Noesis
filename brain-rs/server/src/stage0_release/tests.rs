@@ -203,6 +203,28 @@ proptest! {
         }
         prop_assert_eq!(verify(bytes,&sig,&ctx,&public()).is_some(),kind==0);
     }
+    // P-GOALACT-01: a cached earlier activation cannot perform its local transition.
+    #[test]
+    fn generated_activation_matches_current_mark(steps in prop::collection::vec((1u64..8,0u8..4),1..7)) {
+        let mut connection=Connection::open_in_memory().unwrap();
+        connection.execute_batch(TABLE).unwrap();
+        let mut seals=Vec::new();
+        let mut current=None;
+        for (revision,value) in steps {
+            let candidate=AcceptedRelease{revision,envelope_sha256:sha(&[value])};
+            if let Some(accepted)=record(&mut connection,candidate) {
+                current=Some(accepted.clone());
+                seals.push(ActiveStage0{state:PathBuf::new(),accepted});
+            }
+            for seal in &seals {
+                let mut effects=0;
+                let result=seal.with_connection(&mut connection,||{effects+=1;true});
+                let expected=current.as_ref()==Some(&seal.accepted);
+                prop_assert_eq!(result.is_some(),expected);
+                prop_assert_eq!(effects,usize::from(expected));
+            }
+        }
+    }
     // P-GOALCONSUMER-02: use the same SQLite immediate transaction as durable production state.
     #[test]
     fn generated_sqlite_sequences_never_rewind(steps in prop::collection::vec((1u64..8,0u8..4),1..7)){

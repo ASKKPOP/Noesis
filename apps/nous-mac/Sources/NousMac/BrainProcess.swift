@@ -64,10 +64,17 @@ final class BrainProcess: ObservableObject {
         }
         // Inherited or configured paths never supply measured release authority.
         environment.removeValue(forKey: Stage0RuntimeProvenance.environmentKey)
+        environment.removeValue(forKey: Stage0RuntimeProvenance.stateEnvironmentKey)
         let provenance = Stage0RuntimeProvenance.rustProof(
             program: command.executable, appExecutable: Bundle.main.executableURL,
             resources: Bundle.main.resourceURL, publicKey: BrainRelease.publicKey)
-        if let provenance { environment[Stage0RuntimeProvenance.environmentKey] = provenance.manifestFile.path }
+        if let provenance {
+            environment[Stage0RuntimeProvenance.environmentKey] = provenance.manifestFile.path
+            if let key = BrainRelease.publicKey,
+               let state = Stage0RuntimeProvenance.activationState(provenance,directory:AppFiles.directory,publicKey:key) {
+                environment[Stage0RuntimeProvenance.stateEnvironmentKey] = state.path
+            }
+        }
         process.environment = environment
 
         // Output to the log file, so the Brain never writes into a closed pipe once the app has quit.

@@ -221,6 +221,31 @@ def test_generated_exact_runtime_and_grid_proof(kind, nonce):
     assert (release._verify(MESSAGE, sig, ctx, KEY) is not None) == (kind == 0)
 
 
+# P-GOALACT-01: a cached earlier activation cannot produce a new local transition.
+@CONFIG
+@given(st.lists(st.tuples(st.integers(1, 8), st.binary(min_size=2, max_size=8)), min_size=1, max_size=7))
+def test_generated_activation_matches_current_mark(steps):
+    conn = sqlite3.connect(":memory:", isolation_level=None)
+    try:
+        conn.executescript(release._TABLE)
+        seals = []
+        current = None
+        for revision, value in steps:
+            candidate = release.AcceptedRelease(revision, hashlib.sha256(value).hexdigest())
+            accepted = release._record(conn, candidate)
+            if accepted is not None:
+                current = accepted
+                seals.append(release._ActiveStage0(Path("unused"), accepted))
+            for seal in seals:
+                effects = []
+                result = seal._with_connection(conn, lambda: effects.append(True) or True)
+                expected = seal._accepted == current
+                assert (result is True) == expected
+                assert len(effects) == int(expected)
+    finally:
+        conn.close()
+
+
 # P-GOALCONSUMER-02: generated sequences use the exact real SQL transaction code.
 @CONFIG
 @given(

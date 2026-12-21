@@ -420,6 +420,39 @@ class GridWireClient:
         except Exception:
             return None
 
+    async def ranked_comparison_write(self, request, current) -> tuple[int, Any] | None:
+        """Trusted one-use weighted operation, with the exact CAS body and reviewed route."""
+        from noesis_brain.activity_grid_candidates import uuid, sha, valid_spec, spec_hash
+        from noesis_brain.activity_movement_candidates import target_valid
+        from noesis_brain.governance.configured_duties import strict_json
+        from urllib.parse import quote
+        try:
+            body=request.body()
+            if request.method!="POST" or request.query or not request.valid() or not isinstance(body,dict):
+                return None
+            if request.path=="/api/v1/physics/check":
+                if (set(body)!={"comparison_cas_version","operation_key","env","spec","expected_environment_sha256","expected_spec_sha256"}
+                    or type(body["comparison_cas_version"]) is not int or body["comparison_cas_version"]!=1 or not uuid(body["operation_key"])
+                    or body["env"] not in ("Earth-orbit","Moon","Mars") or not valid_spec(body["spec"])
+                    or not sha(body["expected_environment_sha256"]) or body["expected_spec_sha256"]!=spec_hash(body["spec"])):
+                    return None
+            else:
+                if (set(body)!={"movement_cas_version","operation_key","action","target","expected_projection_sha256"}
+                    or type(body["movement_cas_version"]) is not int or body["movement_cas_version"]!=1 or not uuid(body["operation_key"])
+                    or not target_valid(body["action"],body["target"]) or not sha(body["expected_projection_sha256"])):
+                    return None
+                path="/api/v1/brain/actions" if body["action"]=="act_move" else f"/api/v1/civic/parcels/{quote(body['target'],safe='')}/{body['action'].removeprefix('parcel_')}"
+                if request.path!=path:
+                    return None
+            client=await self._get_independent_client()
+            if not current():
+                return None
+            response=await client.post(f"{self._base_url}{request.path}",json=body,
+                headers={"Authorization":f"Bearer {self._token_manager.get_valid_token()}"})
+            return response.status_code,strict_json(response.content)
+        except Exception:
+            return None
+
     async def _goal_sharing_call(self, method: str, path: str, body: dict[str, Any] | None) -> tuple[int, Any] | None:
         """Trusted scoped Stage 3 transport; only the dedicated service or a public Work Card."""
         from noesis_brain.governance.configured_duties import strict_json

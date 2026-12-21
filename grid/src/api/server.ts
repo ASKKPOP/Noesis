@@ -461,9 +461,10 @@ export interface GridServices {
      */
     lifetimeTick?: () => number;
     /** Work Card store. Left unset in production: the routes then use the `works` table through `pool`. */
-    /** Stage 3 fixture gate. Production assembly has no enabling path. */
+    /** Production checks current protected paired image evidence before each restricted mutation. */
+    stage0ProtectedActivation?: () => Promise<boolean>;
     goalSharingEnabled?: boolean;
-    /** Stage 5 isolated fixture capability. Production assembly leaves this absent. */
+    /** Owner-reviewed publication is independently scoped by the publisher route. */
     communityPublisherEnabled?: boolean;
     workStore?: import('../work/work-service.js').WorkStore;
     /**
@@ -485,8 +486,7 @@ export interface GridServices {
      * (fail-closed). Tests inject a fixture map here to avoid touching env.
      */
     operatorAllowlist?: Map<string, import('./preHandlers/operatorAuth.js').OperatorGrant>;
-    /** Dormant H4 delivery candidate. Production wiring does not enable it.
-     * Closing the gate stops new enqueue/claim, never exact prior receipt reconciliation. */
+    /** Closing the H4 gate stops new enqueue/claim, never exact prior receipt reconciliation. */
     h4DeliveryEnabled?: boolean;
 
     /**

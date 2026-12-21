@@ -375,6 +375,9 @@ import Verification.CommunityTransport
 import Verification.MacActivityCandidateApproval
 import Verification.PublicationSend
 import Verification.Stage0Consumer
+import Verification.Stage0Activation
+import Verification.WeightedDispatch
+import Verification.MacCivicDeclaration
 
 import Verification.H4TelosApplication
 import Verification.H4RuntimeDelivery

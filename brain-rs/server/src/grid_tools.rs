@@ -296,6 +296,16 @@ impl PlannerGrant {
         ((read || action) && crate::stage0_dispatch::valid_projection(&approved))
             .then_some(Self { tool, approved })
     }
+    /// Bind the trusted CAS protocol extension to the already approved catalog route.
+    pub(crate) fn with_protocol(self, request: Request) -> Option<Self> {
+        (self.approved.method == request.method && self.approved.path == request.path
+          && self.approved.query == request.query && crate::stage0_dispatch::valid_projection(&request))
+            .then_some(Self { tool:self.tool, approved:request })
+    }
+    pub(crate) async fn send_exact(self, caller:&dyn GridCaller, current:impl FnOnce()->bool) -> Result<(i64,String),String> {
+        if !current() {return Err("Goal planner request refused".into());}
+        caller.call(self.approved).await
+    }
 }
 
 /// The restricted goal-planner relay. No generic HTTP tool, independent workflow token,

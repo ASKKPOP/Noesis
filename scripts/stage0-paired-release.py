@@ -493,6 +493,12 @@ def record(root: Path, kind: str, directory: Path, context: dict[str, Any]) -> N
 
 
 def artifact_name(kind: str, context: dict[str, Any]) -> str:
+    if kind == "signed":
+        return f"stage0-signed-{context['runId']}-{context['runAttempt']}"
+    if kind == "mac-final":
+        return f"stage0-paired-mac-final-{context['runId']}-{context['runAttempt']}"
+    if kind == "preparation":
+        return f"stage0-preparation-only-{context['runId']}-{context['runAttempt']}"
     return f"stage0-pair-{kind}-{context['runId']}-{context['runAttempt']}"
 
 
@@ -567,6 +573,32 @@ def fetch(
         result = verify_directory(root, kind, destination, context)
     require(gh_json(endpoint) == meta, "artifact_service_metadata_changed")
     return {"id": artifact_id, "archiveSha256": sha256, "provenance": result}
+
+
+def fetch_preparation(directory: Path, context: dict[str, Any], artifact_id: int, digest: str) -> None:
+    """Re-download exact same-run producer output independently before signing."""
+    endpoint = f"repos/{context['repository']}/actions/artifacts/{artifact_id}"
+    meta = gh_json(endpoint)
+    validate_artifact_metadata(meta,"preparation",context,artifact_id,digest)
+    with tempfile.TemporaryDirectory(dir=directory.parent) as temp:
+        raw = Path(temp)/"preparation.zip"
+        with raw.open("xb") as stream:
+            run(["gh","api","-X","GET",endpoint+"/zip"],output=stream)
+        require(measured(raw)["sha256"]==digest,"preparation_archive_digest_mismatch")
+        with zipfile.ZipFile(raw) as archive:
+            rows=archive.infolist()
+            names={"stage0-release.unsigned","prepared-provenance.json","preparation-only.json"}
+            require(len(rows)==3 and {row.filename for row in rows}==names,"invalid_preparation_members")
+            for row in rows:
+                require(not row.is_dir() and stat.S_IFMT(row.external_attr>>16) in (0,stat.S_IFREG)
+                        and 0<row.file_size<=2*1024*1024,"invalid_preparation_member")
+            require(archive.read("prepared-provenance.json")== (directory/"prepared-provenance.json").read_bytes(),"preparation_build_identity_changed")
+            unsigned=archive.read("stage0-release.unsigned")
+            summary=archive.read("preparation-only.json")
+            require(summary==canonical({"unsignedSha256":hashlib.sha256(unsigned).hexdigest(),"releaseRevision":context["releaseRevision"],"signingReady":False}),"preparation_unsigned_identity_changed")
+            with (directory/"stage0-release.unsigned").open("xb") as out:
+                out.write(unsigned)
+    require(gh_json(endpoint)==meta,"preparation_artifact_metadata_changed")
 
 
 def choose_ci_run(
@@ -710,6 +742,8 @@ def main() -> None:
     gather.add_argument("directory", type=Path)
     produce = sub.add_parser("produce")
     produce.add_argument("directory", type=Path)
+    promotion = sub.add_parser("promotion")
+    promotion.add_argument("directory", type=Path)
     finish = sub.add_parser("finish")
     finish.add_argument("directory", type=Path)
     args = parser.parse_args()
@@ -749,6 +783,10 @@ def main() -> None:
                     }
                 )
             )
+    elif args.command == "promotion":
+        artifact_id=os.environ.get("PREPARATION_ARTIFACT_ID", "")
+        require(bool(DIGITS.fullmatch(artifact_id)),"missing_preparation_artifact_id")
+        fetch_preparation(args.directory,context,int(artifact_id),os.environ.get("PREPARATION_ARTIFACT_DIGEST",""))
     elif args.command == "produce":
         summary = preparation_summary(args.directory, context, pin)
         for kind in KINDS:

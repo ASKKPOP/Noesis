@@ -210,3 +210,30 @@ def test_actual_brain_tick_and_http_read_only(tmp_path):
     import asyncio
 
     asyncio.run(_comparison_http_fixture(tmp_path))
+
+# P-WEIGHTDISPATCH-01: distinct selected operations cannot replace an uncertain key.
+@settings(max_examples=int(os.environ.get("PBT_CASES", "1000")),deadline=None,database=None)
+@given(st.integers(1,9000),st.integers(1,1000),st.booleans())
+def test_generated_exact_selection_reservation_and_receipt(priority,tick,changed):
+    with TemporaryDirectory() as directory:
+        ledger=GoalLedger(Path(directory),"test")
+        goals=TelosManager()
+        goals.add_goal("first",GoalType.LONG_TERM,priority/10000)
+        goals.add_goal("second",GoalType.LONG_TERM,1.0)
+        journal=ComparisonJournal(ledger._conn,"test")
+        chosen=journal.observe("grid",Turn(tick=tick),goals)["latest"]["chosen"]
+        assert not journal.reserve_selected(tick,"unselected")
+        assert not journal.reserve_selected(tick+1,chosen)
+        assert journal.reserve_selected(tick,chosen)
+        assert journal.reserve_selected(tick,chosen)
+        goal=next(g for g in goals.all_goals() if chosen==f"review:{g.id}")
+        if changed:
+            goal.status=GoalStatus.BLOCKED
+        new=journal.observe("grid",Turn(tick=tick+1),goals)["latest"]["chosen"]
+        assert journal.reserve_selected(tick+1,new)==(new==chosen)
+        receipt=VerifiedReceipt("receipt-fixture",goal.id,goal.revision,chosen,"physics_check",tick,Receipt.VERIFIED_SUCCESS)
+        journal.record_dispatch_receipt(receipt)
+        journal.record_dispatch_receipt(receipt)
+        assert journal.snapshot()["completed_slots"]==1
+        assert journal.reserve_selected(tick+1,new)
+        ledger._conn.close()

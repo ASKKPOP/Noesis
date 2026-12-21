@@ -97,7 +97,7 @@ fn measure_file(path: &Path, kernel_exe: bool) -> Option<ArtifactIdentity> {
         bytes,
     })
 }
-fn read_small(path: &Path, max: u64) -> Option<Vec<u8>> {
+pub(super) fn read_small(path: &Path, max: u64) -> Option<Vec<u8>> {
     let file = fs::OpenOptions::new()
         .read(true)
         .custom_flags(libc::O_NOFOLLOW)
@@ -117,6 +117,7 @@ pub struct MeasuredRustRelease {
     measured: ArtifactIdentity,
 }
 impl MeasuredRustRelease {
+    pub(super) fn identity(&self) -> &ReleaseIdentity { &self.identity }
     pub fn context(self, joined_grid: String, grid: GridReleaseProof) -> TrustedReleaseContext {
         TrustedReleaseContext {
             identity: self.identity,

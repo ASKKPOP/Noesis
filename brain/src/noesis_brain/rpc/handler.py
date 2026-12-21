@@ -4017,6 +4017,8 @@ class BrainHandler:
         # probe only fires on ticks where the Nous actually wants to think.
         if self._configured_civic:
             self._start_configured_civic(tick)
+            from noesis_brain.activity_execution import start as start_weighted_activity
+            start_weighted_activity(self,tick)
         else:
             # Tool-loop activation (Phase 72b): when curious + tool-capable, research autonomously.
             if self._should_run_tool_cycle(tick) and await self._mind_awake(tick):

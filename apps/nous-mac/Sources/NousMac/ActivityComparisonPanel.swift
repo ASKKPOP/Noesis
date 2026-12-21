@@ -15,7 +15,7 @@ struct ActivityComparisonScope: Hashable {
 }
 
 
-/// Shadow comparison and explicit review of prospective plans. Ranking and dispatch remain disabled.
+/// Current activity choices, exact reviewed plans and confirmed weighted dispatch status.
 struct ActivityComparisonPanel: View {
     @EnvironmentObject private var app: AppModel
     @EnvironmentObject private var brain: BrainProcess
@@ -42,8 +42,11 @@ struct ActivityComparisonPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label("Comparison only · ranking disabled", systemImage: "chart.bar.xaxis").foregroundStyle(.secondary)
-            Text("The current Brain still chooses its activities. Review goals and eligible Grid plans for comparison. Approvals register comparison plans only.")
+            Label(snapshot?["ranking_active"] == .bool(true) ? "Weighted selection confirmed" : "Activity comparison", systemImage: "chart.bar.xaxis").foregroundStyle(.secondary)
+            if let snapshot, !snapshot["last_ranked_tick"].isNull {
+                LabeledContent("Last confirmed weighted activity",value:snapshot["last_ranked_tick"].text).font(.caption)
+            }
+            Text("Approvals apply to the exact reviewed plan. Selected activities require current paired release verification before execution.")
                 .font(.caption).foregroundStyle(.secondary)
             if let problem { Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(coral) }
             if let snapshot, loadedScope == scope {
@@ -116,7 +119,9 @@ struct ActivityComparisonPanel: View {
                 do {
                     let api=BrainAPI(port:current.port,secret:current.secret)
                     let value=try await api.get("/local/activity-comparison",timeout:5)
-                    guard value["did"].text==current.did,value["comparison_only"] == .bool(true),value["ranking_active"] == .bool(false) else {
+                    guard value["did"].text==current.did,
+                          [JSON.bool(true),JSON.bool(false)].contains(value["ranking_active"]),
+                          value["comparison_only"] != value["ranking_active"] else {
                         throw BrainAPIError(message:"The running Brain did not return this Nous’s read-only comparison.")
                     }
                     let goals=try? await api.telos(for:current.did)

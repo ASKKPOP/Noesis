@@ -1,5 +1,5 @@
 //! Offline Stage 0 consumer. The installer must supply a measured artifact and authenticated live Grid proof.
-//! This module has no activation caller and no release signing capability.
+//! The live activation gate verifies the pair; it has no release signing capability.
 use ed25519_dalek::{Signature, VerifyingKey};
 use rusqlite::{params, Connection, OpenFlags, TransactionBehavior};
 use serde::{Deserialize, Serialize};
@@ -476,6 +476,58 @@ pub fn verify_and_record_stage0_release(
 ) -> Option<AcceptedRelease> {
     let accepted = verify(bytes, signature, trusted, &KEY)?;
     record(&mut connect(path)?, accepted)
+}
+
+/// P-GOALACT-01. A verified activation is scoped to this exact durable receipt. Its
+/// fields are private and an older process cannot use it after a newer release wins.
+pub(crate) struct ActiveStage0 {
+    state: PathBuf,
+    accepted: AcceptedRelease,
+}
+impl ActiveStage0 {
+    /// A local scheduler may perform a synchronous transition only while the same
+    /// installation mark remains locked. Network effects still need their own current
+    /// independent permission and exact Grid receipt checks.
+    pub(crate) fn with_current<T>(&self, transition: impl FnOnce() -> T) -> Option<T> {
+        let mut connection = connect(&self.state)?;
+        self.with_connection(&mut connection, transition)
+    }
+
+    fn with_connection<T>(&self, connection: &mut Connection, transition: impl FnOnce() -> T) -> Option<T> {
+        let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate).ok()?;
+        let saved: (i64, u64, Option<String>) = transaction.query_row(
+            "SELECT singleton,revision,envelope_sha256 FROM stage0_release_highwater", [],
+            |row| Ok((row.get(0)?,row.get(1)?,row.get(2)?)),
+        ).ok()?;
+        if saved != (1,self.accepted.revision,Some(self.accepted.envelope_sha256.clone()))
+            || transaction.query_row("SELECT COUNT(*) FROM stage0_release_highwater", [], |row| row.get::<_,u64>(0)).ok()? != 1 {
+            return None;
+        }
+        let result = transition();
+        transaction.commit().ok()?;
+        Some(result)
+    }
+}
+
+/// Reads signed companion files from the trusted installer provenance location,
+/// measures the running executable, and obtains a fresh authenticated Grid proof.
+/// No fixture key, caller-supplied digest or missing-state fallback is accepted.
+pub(crate) async fn activate_current_stage0(
+    state: &Path, link: &crate::grid::GridLink, joined_grid: &str,
+) -> Option<ActiveStage0> {
+    let measured = runtime_provenance::measured_current_release()?;
+    let manifest = PathBuf::from(std::env::var_os("NOESIS_STAGE0_PROVENANCE_FILE")?);
+    let bytes = runtime_provenance::read_small(&manifest.with_file_name("stage0-release.json"), MAX as u64)?;
+    let signature = runtime_provenance::read_small(&manifest.with_file_name("stage0-release.sig"), 64)?;
+    if !bytes.starts_with(DOMAIN) { return None; }
+    VerifyingKey::from_bytes(&KEY).ok()?.verify_strict(&bytes, &Signature::from_slice(&signature).ok()?).ok()?;
+    let envelope: Envelope = serde_json::from_slice(&bytes[DOMAIN.len()..]).ok()?;
+    let proof = fetch_joined_grid_release_proof(link,joined_grid,measured.identity(),envelope.release_revision,&sha(&bytes)).await?;
+    let context = measured.context(joined_grid.to_owned(),proof);
+    let accepted = verify_and_record_stage0_release(state,&bytes,&signature,&context)?;
+    let active = ActiveStage0 { state: canonical_state_path(state)?, accepted };
+    active.with_current(|| ())?;
+    Some(active)
 }
 
 const GRID_PROOF_ROUTE: &str = "/api/v1/brain/stage0-release-proof";

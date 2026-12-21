@@ -314,7 +314,11 @@ class BrainHttpServer:
                 raise web.HTTPForbidden()
             if _h._activity_comparison is None:
                 raise web.HTTPServiceUnavailable()
-            return web.json_response(_h._activity_comparison.snapshot())
+            value=_h._activity_comparison.snapshot()
+            last=getattr(_h,"_weighted_active_tick",None)
+            active=last is not None and value["tick"]==last and not _h._civic_paused
+            value.update(last_ranked_tick=last,ranking_active=active,comparison_only=not active)
+            return web.json_response(value)
 
         async def _movement_comparison_route(req: web.Request) -> web.Response:
             verify_brain_secret(req, _s)

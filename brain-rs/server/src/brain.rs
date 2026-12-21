@@ -380,6 +380,7 @@ pub struct Brain {
     /// D-MIND-16: Stop was pressed for the running chat turn (`request_chat_stop`).
     pub chat_stop: AtomicBool,
     pub(crate) foreground: tokio::sync::RwLock<()>,
+    pub(crate) weighted_active_tick: std::sync::atomic::AtomicI64,
     /// A setting change `my_settings_set` asked about; the next chat message answers it.
     pub pending_setting: Mutex<Option<(String, String)>>,
     /// A connector change `my_connector_add` / `my_connector_remove` asked about (the `connector`
@@ -474,6 +475,7 @@ impl Brain {
             helper_running: tokio::sync::Mutex::new(()),
             chat_stop: AtomicBool::new(false),
             foreground: Default::default(),
+            weighted_active_tick: std::sync::atomic::AtomicI64::new(-1),
             pending_setting: Default::default(),
             pending_connector: Default::default(),
             chat_action_log: Mutex::new(Vec::new()),

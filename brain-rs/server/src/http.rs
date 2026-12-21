@@ -370,7 +370,14 @@ async fn handle(State(app): State<Arc<App>>, request: Request) -> Response {
         if method != Method::GET {return method_not_allowed("GET");}
         if query_get(request.uri().query(),"did").is_some_and(|did|did!=app.brain.did){return text(StatusCode::FORBIDDEN,"Forbidden".into());}
         return match crate::activity_comparison::snapshot(&app.brain.lock_ledger(),&app.brain.did) {
-            Ok(value)=>match noesis_brain::json::parse(&value.to_string()){Some(value)=>json(&value),None=>internal_error()},
+            Ok(mut value)=>{
+                let last=app.brain.weighted_active_tick.load(std::sync::atomic::Ordering::SeqCst);
+                let active=last>=0 && value["tick"].as_i64()==Some(last) && app.brain.autonomy.started().is_some();
+                value["last_ranked_tick"]=if last>=0{serde_json::json!(last)}else{serde_json::Value::Null};
+                value["ranking_active"]=serde_json::json!(active);
+                value["comparison_only"]=serde_json::json!(!active);
+                match noesis_brain::json::parse(&value.to_string()){Some(value)=>json(&value),None=>internal_error()}
+            },
             Err(_)=>internal_error(),
         };
     }

@@ -4,14 +4,13 @@ import { validDid } from '../../goal-sharing/logic.js';
 import { parseSharingRequest, sharingRequest } from '../../goal-sharing/receipts.js';
 
 /**
- * Stage 3 candidate. The production assembler does not enable this route.
- * The trusted local consent/projection and readiness wiring remains a separate activation gate.
+ * Private Stage 3 commands require current protected paired production evidence.
  * POST carries the private command so URLs and ordinary request logs contain no content.
  */
 export function registerGoalSharingRoute(app: FastifyInstance, services: GridServices): void {
     app.post('/api/v1/civic/goal-sharing', async (req, reply) => {
         reply.header('Cache-Control', 'no-store');
-        if (services.goalSharingEnabled !== true || !services.pool || !services.lifetimeTick) {
+        if (services.goalSharingEnabled !== true || !services.pool || !services.lifetimeTick || (services.stage0ProtectedActivation && !await services.stage0ProtectedActivation())) {
             return reply.code(503).send({ error: 'goal_sharing_unavailable' });
         }
         const caller = req.didContext?.did;
