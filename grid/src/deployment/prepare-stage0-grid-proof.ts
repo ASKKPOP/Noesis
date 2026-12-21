@@ -3,7 +3,7 @@
 import http from 'node:http';
 import { readFile, writeFile } from 'node:fs/promises';
 import { canonicalStringify } from '../export/canonical-json.js';
-import { coversGridImageCode, prepareGridDeploymentEvidence, type DockerObservation, type DockerImageDescriptor } from './stage0-grid-proof.js';
+import { coversGridImageCode, prepareGridDeploymentEvidence, sameDockerObservation, type DockerObservation, type DockerImageDescriptor } from './stage0-grid-proof.js';
 
 const ID=/^[a-f0-9]{64}$/;
 const DIGEST=/^sha256:[a-f0-9]{64}$/;
@@ -59,7 +59,7 @@ async function main():Promise<void>{
     const [envelope,signature,manifest]=await Promise.all([readFile(envelopePath),readFile(signaturePath),readFile(manifestPath)]);
     const before=await observe(id);
     const evidence=prepareGridDeploymentEvidence(envelope,signature,manifest,before);
-    if(!evidence||canonicalStringify(before)!==canonicalStringify(await observe(id)))throw new Error('stage0_grid_proof_hold');
+    if(!evidence||!sameDockerObservation(before,await observe(id)))throw new Error('stage0_grid_proof_hold');
     await writeFile(output,canonicalStringify(evidence),{flag:'wx',mode:0o400});
 }
 void main().catch(()=>{console.error('stage0_grid_deployment_evidence_hold');process.exitCode=1;});
