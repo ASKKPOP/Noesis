@@ -86,6 +86,8 @@ Public research defaults to enabled. A saved per-Nous switch overrides `NOUS_AUT
 
 ### Multi-step plans, public topics and invitations
 
+The private owner command `retry_writing` uses profile and goal revision checks to resume an exhausted writing plan once. See [writing outcomes](adaptive-brain-weighting.md#writing-outcomes).
+
 A writing plan holds a sequential prefix of committed local artifacts. For local Ollama, plan generation sends a task-list JSON schema. The Brain still checks the returned steps before saving the plan. Cloud-backed and remote Ollama preserve their existing JSON request shape. Automatic uses finite Telos goals. Autonomous plan creation and final review account for evidence, dependencies and uncertainty. Supported providers use a higher bounded reasoning budget for those two calls. Grid visits check live adjacency and reconcile receipts before advancing.
 
 Authenticated local settings grant or revoke research per Nous. The Brain sends a declared public topic or its fixed Genesis resource query to the first-party search connector and collects bounded, cited text from distinct source hosts. The snapshot exposes source coverage and differences without claiming corroboration from shared terms. Configured profile goals or explicit orders may also declare topics. Live model-added Telos text does not grant public egress.

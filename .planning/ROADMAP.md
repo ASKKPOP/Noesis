@@ -6,6 +6,8 @@
 
 ## Goal-directed autonomy
 
+[Private writing recovery](implementation/adaptive-brain-weighting.md#writing-outcomes) adds terminal failure learning and owner retry. Longitudinal validation requires distinct live outcomes, competing strategies and observations over time.
+
 [Revision 9 rollout](implementation/goal-weighting-rollout.md) — paired release v0.2.3 certifies all 68 configured civic runtime/action bindings. Its live scheduled weighting, durable Telos and consent-bound participation remain the base for the cognitive weighting upgrade. The new work is confined to private Brain ranking, learning and activity connectivity.
 
 [Adaptive Brain weighting](implementation/adaptive-brain-weighting.md) — priority work on the four cognitive mechanisms: precision calibration, strategy arbitration, associative learning and a private weighted activity network. The earlier paired release v0.2.3 reached all 68 configured civic bindings; these new cognitive mechanisms require their own verified paired release.

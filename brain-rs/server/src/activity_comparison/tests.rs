@@ -295,3 +295,102 @@ proptest! {
         prop_assert!(reserve_selected(&conn,"test",(tick+1) as i64,new));
     }
 }
+
+// P-WRITELEARN-01. Replay cannot turn terminal writing outcomes into extra slots.
+#[test]
+fn p_writelearn_receipts() {
+    use proptest::test_runner::{Config, RngAlgorithm, TestRng, TestRunner};
+    let seed = std::env::var("PBT_SEED")
+        .ok()
+        .and_then(|s| s.parse::<u64>().ok())
+        .unwrap_or(1729);
+    eprintln!("P-WRITELEARN-01 seed={seed} cases=1000");
+    let mut bytes = [0; 32];
+    bytes[..8].copy_from_slice(&seed.to_le_bytes());
+    let mut runner = TestRunner::new_with_rng(
+        Config {
+            cases: 1000,
+            ..Default::default()
+        },
+        TestRng::from_seed(RngAlgorithm::ChaCha, &bytes),
+    );
+    runner
+        .run(
+            &(1u64..100000, 0u8..3, 1u8..5, any::<bool>()),
+            |(tick, attempts, replays, archive)| {
+                check_writelearn(tick, attempts, replays, archive);
+                Ok(())
+            },
+        )
+        .unwrap();
+}
+
+#[test]
+fn exhausted_writing_failure_is_imported() {
+    check_writelearn(1, 0, 1, false);
+}
+
+fn check_writelearn(tick: u64, attempts: u8, replays: u8, archive: bool) {
+    let conn = Connection::open_in_memory().unwrap();
+    conn.execute_batch(crate::schema::LEDGER_SCHEMA).unwrap();
+    conn.execute_batch(r#"
+        CREATE TABLE IF NOT EXISTS durable_telos(singleton INTEGER, did TEXT);
+        INSERT INTO durable_telos(singleton,did) VALUES(1,'test');
+        CREATE TABLE IF NOT EXISTS autonomous_tasks(task_id INTEGER PRIMARY KEY,origin TEXT,status TEXT,evidence TEXT);
+        CREATE TABLE IF NOT EXISTS autonomous_writing_plans(work_id INTEGER PRIMARY KEY,plan TEXT);
+        INSERT INTO autonomous_tasks(task_id,origin,status,evidence) VALUES
+          (1,'retry-history:goal:g-1:1','blocked','The model did not return a valid step artifact.'),
+          (2,'goal:g-1','ready',NULL),(3,'goal:g-1','blocked','unverified'),
+          (4,'goal:g-1','done','missing plan');
+        INSERT INTO autonomous_writing_plans VALUES
+          (1,'{"steps":["a","Review the completed steps and assemble the final local deliverable"],"artifacts":["draft"],"attempts":3}'),
+          (2,'{"steps":["a","Review the completed steps and assemble the final local deliverable"],"artifacts":["draft"],"attempts":1}'),
+          (3,'{"steps":["a","Review the completed steps and assemble the final local deliverable"],"artifacts":["draft"],"attempts":3}');
+    "#).unwrap();
+    if !archive {
+        conn.execute(
+            "UPDATE autonomous_tasks SET origin='goal:g-1' WHERE task_id=1",
+            [],
+        )
+        .unwrap();
+    }
+    conn.execute(
+        "UPDATE autonomous_writing_plans SET plan=json_set(plan,'$.attempts',?) WHERE work_id=3",
+        [attempts],
+    )
+    .unwrap();
+    let mut goals = TelosManager::default();
+    goals.add_goal("private", GoalType::ShortTerm, 0.8, GoalDomain::General, 0);
+    let run = |did, tick| {
+        observe(
+            &conn,
+            did,
+            "own",
+            Turn {
+                tick,
+                ..Default::default()
+            },
+            &goals,
+            &[],
+        )
+        .unwrap()
+    };
+    assert_eq!(run("other", 1)["strategies"]["deliberate"], 5000);
+    let failed = run("test", tick);
+    assert_eq!(failed["methods"]["local_writing"], 4500);
+    assert_eq!(failed["strategies"]["deliberate"], 4500);
+    assert_eq!(failed["completed_slots"], 0);
+    assert_eq!(failed["confirmed_completions"], json!([]));
+    assert_eq!(failed, run("test", tick));
+    conn.execute_batch(r#"UPDATE autonomous_tasks SET status='done',evidence='final' WHERE task_id=2;
+        UPDATE autonomous_writing_plans SET plan='{"steps":["a","Review the completed steps and assemble the final local deliverable"],"artifacts":["draft","final"],"attempts":0}' WHERE work_id=2;"#).unwrap();
+    let recovered = run("test", tick + 1);
+    assert_eq!(recovered["methods"]["local_writing"], 5050);
+    assert_eq!(recovered["completed_slots"], 0);
+    for offset in 2..=replays + 1 {
+        assert_eq!(
+            recovered["network"],
+            run("test", tick + u64::from(offset))["network"]
+        );
+    }
+}

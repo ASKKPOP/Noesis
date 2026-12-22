@@ -33,7 +33,7 @@ struct ActivityComparisonPanel: View {
         return nil
     }
     private func method(_ id: String) -> String {
-        switch id { case "review_plan": return "Review local plan"; case "local_note_save": return "Save private notebook entry"; default: return ActivityCandidateKind(rawValue: id)?.title ?? "Unknown method" }
+        switch id { case "local_writing": return "Private writing"; case "review_plan": return "Review local plan"; case "local_note_save": return "Save private notebook entry"; default: return ActivityCandidateKind(rawValue: id)?.title ?? "Unknown method" }
     }
     private func cognitiveNode(_ id: String) -> String {
         let parts = id.split(separator: ":", maxSplits: 1).map(String.init)
@@ -102,6 +102,14 @@ struct ActivityComparisonPanel: View {
                 LabeledContent("Confirmed discretionary completions", value: snapshot["completed_slots"].text)
                 ForEach(snapshot["methods"].fields, id: \.key) { methodName, estimate in
                     if let value = number(estimate) { LabeledContent(method(methodName), value: String(format:"%.0f%%",value/100)) }
+                }
+                if !snapshot["writing_outcomes"].items.isEmpty {
+                    DisclosureGroup("Private writing outcomes") {
+                        ForEach(Array(snapshot["writing_outcomes"].items.enumerated()), id: \.offset) { _, row in
+                            let outcome = row["outcome"].text == "verified_failure" ? "Failed" : "Succeeded"
+                            LabeledContent(goal(row["goal_id"].text) + " · " + outcome, value: row["count"].text)
+                        }
+                    }
                 }
                 if !snapshot["strategies"].fields.isEmpty {
                     DisclosureGroup("Learned cognitive weights") {

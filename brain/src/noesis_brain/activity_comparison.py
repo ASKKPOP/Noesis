@@ -381,8 +381,13 @@ class ComparisonJournal:
         try:
             state = self._load()
             history = self._history()
+            writing = self.conn.execute(
+                "SELECT goal_id,outcome,count(*) FROM activity_comparison_receipts "
+                "WHERE did=? AND method='local_writing' GROUP BY goal_id,outcome ORDER BY goal_id,outcome",
+                (self.did,),
+            ).fetchall()
             receipts = self.conn.execute(
-                "SELECT goal_id,count(*) FROM activity_comparison_receipts WHERE did=? GROUP BY goal_id ORDER BY goal_id",
+                "SELECT goal_id,count(*) FROM activity_comparison_receipts WHERE did=? AND method<>'local_writing' GROUP BY goal_id ORDER BY goal_id",
                 (self.did,),
             ).fetchall()
             self.conn.commit()
@@ -398,6 +403,7 @@ class ComparisonJournal:
             "completed_slots": state["slots"],
             "counts": state["counts"],
             "methods": {
+                "local_writing": history.estimate("local_writing"),
                 METHOD_REVIEW: history.estimate(METHOD_REVIEW),
                 METHOD_NOTE: history.estimate(METHOD_NOTE),
                 "physics_check": history.estimate("physics_check"),
@@ -406,6 +412,7 @@ class ComparisonJournal:
             "strategies": history.strategies(),
             "associations": history.associations(),
             "network": history.network(),
+            "writing_outcomes": [{"goal_id": g, "outcome": o, "count": n} for g, o, n in writing],
             "confirmed_completions": [{"goal_id": g, "count": n} for g, n in receipts],
             "latest": state["latest"],
             "grid_candidates_available": any(a.get("method") in ("physics_check","act_move","parcel_join","parcel_leave") and a.get("blocked") is None for a in (state["latest"] or {}).get("assessments",[])),

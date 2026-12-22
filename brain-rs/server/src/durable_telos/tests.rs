@@ -176,3 +176,51 @@ async fn local_owner_route_is_scoped_and_cannot_force_h4_replacement() {
         StatusCode::FORBIDDEN
     );
 }
+
+#[test]
+fn retry_writing_requires_exact_blocked_work() {
+    let mut conn = Connection::open_in_memory().unwrap();
+    conn.execute_batch(crate::schema::LEDGER_SCHEMA).unwrap();
+    let config = TelosManager::from_config(&["owner"], &[], &[]);
+    let mut profile = open(&mut conn, "test", &config, false).unwrap();
+    let command = serde_json::json!({
+        "did": "test", "request_id": "retry", "action": "retry_writing",
+        "expected_revision": profile.revision, "goal_id": profile.goals[0].id,
+        "expected_goal_revision": profile.goals[0].revision
+    });
+    assert_eq!(local_command(command.to_string().as_bytes()).unwrap(), command);
+    let original = profile.clone();
+    assert!(request(&conn, "test", &mut profile, &command).is_err());
+    assert_eq!(profile, original);
+    assert!(request_as(&conn, "test", &mut profile, &command, "nous").is_err());
+    assert_eq!(profile, original);
+}
+
+#[test]
+fn retry_writing_is_atomic_and_replays_the_owner_receipt() {
+    let mut conn = Connection::open_in_memory().unwrap();
+    conn.execute_batch(crate::schema::LEDGER_SCHEMA).unwrap();
+    crate::brain::Brain::init_autonomous_tasks(&conn).unwrap();
+    let config = TelosManager::from_config(&["owner"], &[], &[]);
+    let mut profile = open(&mut conn, "test", &config, false).unwrap();
+    let rev = profile.revision;
+    change(&conn, "test", &mut profile, rev, |p| p.goals[0].block()).unwrap();
+    conn.execute_batch(r#"
+        INSERT INTO autonomous_tasks(task_id,origin,goal,task,status,evidence)
+        VALUES(1,'goal:g-1','owner','Local plan blocked','blocked','The model did not return a valid step artifact.');
+        INSERT INTO autonomous_writing_plans(work_id,plan)
+        VALUES(1,'{"steps":["Draft","Review the completed steps and assemble the final local deliverable"],"artifacts":["saved"],"attempts":3,"revision":1}');
+    "#).unwrap();
+    let command = serde_json::json!({
+        "did":"test","request_id":"resume","action":"retry_writing","goal_id":"g-1",
+        "expected_revision":profile.revision,"expected_goal_revision":profile.goals[0].revision
+    });
+    assert!(request_as(&conn, "test", &mut profile, &command, "nous").is_err());
+    let mut stale = command.clone();
+    stale["expected_revision"] = serde_json::json!(rev);
+    assert!(request(&conn, "test", &mut profile, &stale).is_err());
+    let receipt = request(&conn, "test", &mut profile, &command).unwrap();
+    assert_eq!(request(&conn, "test", &mut profile, &command).unwrap(), receipt);
+    assert!(profile.goals[0].is_active());
+    assert_eq!(conn.query_row("SELECT count(*) FROM autonomous_tasks", [], |row| row.get::<_, i64>(0)).unwrap(), 2);
+}
