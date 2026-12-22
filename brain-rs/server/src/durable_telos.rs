@@ -345,6 +345,13 @@ enum LocalCommand {
         goal_id: String,
         expected_goal_revision: u64,
     },
+    RetryWriting {
+        did: String,
+        request_id: String,
+        expected_revision: u64,
+        goal_id: String,
+        expected_goal_revision: u64,
+    },
     Replace {
         did: String,
         request_id: String,
@@ -412,6 +419,7 @@ pub(crate) fn request_bound_with_delivery(
             "description",
             "priority",
         ],
+        "retry_writing" if author == "operator" => &["goal_id", "expected_goal_revision"],
         "dismiss" | "activate" => &["goal_id", "expected_goal_revision"],
         "replace" => &["goals"],
         _ => return Err("invalid Telos action".into()),
@@ -534,6 +542,17 @@ pub(crate) fn request_bound_with_delivery(
                 g.id == id && g.revision == goal_revision && g.status != GoalStatus::Abandoned
             })
             .ok_or("stale or dismissed goal")?;
+        if action == "retry_writing" {
+            let goal = &next.goals[index];
+            if expected != next.revision || goal.status != GoalStatus::Blocked
+                || goal.blocked_reason.as_deref() == Some("legacy_profile_requires_review")
+            {
+                return Err("stale or ineligible writing retry".into());
+            }
+            // Archive, resume and persist the owner command in the same transaction.
+            crate::brain::Brain::retry_writing(&tx, id, &goal.description)
+                .map_err(|_| "writing retry unavailable")?;
+        }
         if action == "activate"
             && next.goals[index].blocked_reason.as_deref() != Some("legacy_profile_requires_review")
         {
@@ -544,7 +563,7 @@ pub(crate) fn request_bound_with_delivery(
             if action == "edit" {
                 goal.description = description.into();
                 goal.priority = priority;
-            } else if action == "activate" {
+            } else if matches!(action, "activate" | "retry_writing") {
                 goal.unblock();
                 goal.blocked_reason = None;
             } else {

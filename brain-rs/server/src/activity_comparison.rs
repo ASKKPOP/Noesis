@@ -168,6 +168,72 @@ pub(crate) fn note_receipts(conn: &Connection, did: &str) -> Result<Vec<Verified
     rows.collect::<Result<_, _>>().map_err(sql)
 }
 
+// P-WRITELEARN-01. The writing ledger stores no completion clock. The receipt
+// records the observation tick and revision, never an invented execution time.
+// Writing runs outside discretionary selection and must not consume its slots.
+fn import_writing(
+    conn: &Connection,
+    did: &str,
+    profile: &TelosManager,
+    tick: i64,
+) -> Result<(), String> {
+    if !conn
+        .query_row(
+            "SELECT count(*)=3 FROM sqlite_master WHERE type='table'
+         AND name IN ('durable_telos','autonomous_tasks','autonomous_writing_plans')",
+            [],
+            |r| r.get::<_, bool>(0),
+        )
+        .map_err(sql)?
+    {
+        return Ok(());
+    }
+
+    let mut query = conn
+        .prepare(
+            "SELECT t.task_id,t.origin,t.status,t.evidence,p.plan
+         FROM autonomous_tasks t JOIN autonomous_writing_plans p ON p.work_id=t.task_id
+         WHERE t.status IN ('done','blocked') AND t.evidence IS NOT NULL
+         AND EXISTS(SELECT 1 FROM durable_telos WHERE singleton=1 AND did=?1)
+         AND NOT EXISTS(SELECT 1 FROM activity_comparison_receipts
+                        WHERE did=?1 AND receipt_id='writing:'||t.task_id)
+         ORDER BY t.task_id",
+        )
+        .map_err(sql)?;
+    let mut rows = query.query([did]).map_err(sql)?;
+    while let Some(row) = rows.next().map_err(sql)? {
+        let work: i64 = row.get(0).map_err(sql)?;
+        let origin: String = row.get(1).map_err(sql)?;
+        let status: String = row.get(2).map_err(sql)?;
+        let evidence: String = row.get(3).map_err(sql)?;
+        let raw: String = row.get(4).map_err(sql)?;
+        let Some(goal) = profile.goals.iter().find(|g| {
+            origin == format!("goal:{}", g.id)
+                || origin == format!("retry-history:goal:{}:{work}", g.id)
+        }) else {
+            continue;
+        };
+        let Some(outcome) = crate::brain::Brain::verified_writing_result(&raw, &status, &evidence)
+        else {
+            continue;
+        };
+        conn.execute(
+            "INSERT INTO activity_comparison_receipts
+             VALUES (?1,?2,?3,?4,?2,'local_writing',?5,?6)",
+            params![
+                did,
+                format!("writing:{work}"),
+                goal.id,
+                goal.revision,
+                tick,
+                outcome
+            ],
+        )
+        .map_err(sql)?;
+    }
+    Ok(())
+}
+
 fn accept_receipts(
     conn: &Connection,
     did: &str,
@@ -313,6 +379,7 @@ pub(crate) fn observe_with_physics(
     if let Some(m)=movement { accept_receipts(&tx,did,&mut state,&m.receipts)?; }
     let tick = i64::try_from(turn.tick).map_err(|_| "invalid tick")?;
     if tick > *state.watermarks.get(scope).unwrap_or(&-1) {
+        import_writing(&tx, did, profile, tick)?;
         let history = history(&tx, did)?;
         turn.completed_discretionary_slots = state.slots;
         let mut candidates = collect(&tx, did, profile, &history)?;
@@ -425,7 +492,7 @@ pub(crate) fn snapshot(conn: &Connection, did: &str) -> Result<J, String> {
     let tx = conn.unchecked_transaction().map_err(sql)?;
     let state = load(&tx, did)?;
     let history = history(&tx, did)?;
-    let mut query=tx.prepare("SELECT goal_id,count(*) FROM activity_comparison_receipts WHERE did=? GROUP BY goal_id ORDER BY goal_id").map_err(sql)?;
+    let mut query=tx.prepare("SELECT goal_id,count(*) FROM activity_comparison_receipts WHERE did=? AND method<>'local_writing' GROUP BY goal_id ORDER BY goal_id").map_err(sql)?;
     let completions = query
         .query_map([did], |r| {
             Ok(json!({"goal_id":r.get::<_,String>(0)?,"count":r.get::<_,u64>(1)?}))
@@ -434,10 +501,18 @@ pub(crate) fn snapshot(conn: &Connection, did: &str) -> Result<J, String> {
         .collect::<Result<Vec<_>, _>>()
         .map_err(sql)?;
     drop(query);
+    let mut writing = tx.prepare(
+        "SELECT goal_id,outcome,count(*) FROM activity_comparison_receipts
+         WHERE did=? AND method='local_writing' GROUP BY goal_id,outcome ORDER BY goal_id,outcome",
+    ).map_err(sql)?;
+    let outcomes = writing.query_map([did], |r| Ok(json!({
+        "goal_id": r.get::<_,String>(0)?, "outcome": r.get::<_,String>(1)?, "count": r.get::<_,u64>(2)?
+    }))).map_err(sql)?.collect::<Result<Vec<_>,_>>().map_err(sql)?;
+    drop(writing);
     tx.commit().map_err(sql)?;
     Ok(
-        json!({"did":did,"comparison_only":true,"ranking_active":false,"tick":state.tick,"observations":state.observations,
-        "completed_slots":state.slots,"counts":state.counts,"methods":{REVIEW:history.estimate(REVIEW).units(),NOTE:history.estimate(NOTE).units(),"physics_check":history.estimate("physics_check").units(),"act_move":history.estimate("act_move").units(),"parcel_join":history.estimate("parcel_join").units(),"parcel_leave":history.estimate("parcel_leave").units()},
+        json!({"writing_outcomes":outcomes,"did":did,"comparison_only":true,"ranking_active":false,"tick":state.tick,"observations":state.observations,
+        "completed_slots":state.slots,"counts":state.counts,"methods":{"local_writing":history.estimate("local_writing").units(),REVIEW:history.estimate(REVIEW).units(),NOTE:history.estimate(NOTE).units(),"physics_check":history.estimate("physics_check").units(),"act_move":history.estimate("act_move").units(),"parcel_join":history.estimate("parcel_join").units(),"parcel_leave":history.estimate("parcel_leave").units()},
         "strategies": history.strategies().iter().map(|(name, weight)| (*name, weight.units())).collect::<BTreeMap<_, _>>(),
         "associations": history.associations().map(|(goal_id, method, weight)|json!({"goal_id":goal_id,"method":method,"weight":weight.units()})).collect::<Vec<_>>(),
         "network": history.network().iter().map(|edge|json!({"from":edge.from,"to":edge.to,"count":edge.count,"weight":edge.weight.units()})).collect::<Vec<_>>(),
