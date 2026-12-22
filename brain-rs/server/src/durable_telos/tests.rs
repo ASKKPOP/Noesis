@@ -176,3 +176,22 @@ async fn local_owner_route_is_scoped_and_cannot_force_h4_replacement() {
         StatusCode::FORBIDDEN
     );
 }
+
+#[test]
+fn retry_writing_requires_exact_blocked_work() {
+    let mut conn = Connection::open_in_memory().unwrap();
+    conn.execute_batch(crate::schema::LEDGER_SCHEMA).unwrap();
+    let config = TelosManager::from_config(&["owner"], &[], &[]);
+    let mut profile = open(&mut conn, "test", &config, false).unwrap();
+    let command = serde_json::json!({
+        "did": "test", "request_id": "retry", "action": "retry_writing",
+        "expected_revision": profile.revision, "goal_id": profile.goals[0].id,
+        "expected_goal_revision": profile.goals[0].revision
+    });
+    assert_eq!(local_command(command.to_string().as_bytes()).unwrap(), command);
+    let original = profile.clone();
+    assert!(request(&conn, "test", &mut profile, &command).is_err());
+    assert_eq!(profile, original);
+    assert!(request_as(&conn, "test", &mut profile, &command, "nous").is_err());
+    assert_eq!(profile, original);
+}
