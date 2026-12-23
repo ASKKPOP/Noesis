@@ -257,3 +257,24 @@ fn generated_exact_receipt_and_public_spec() {
         )
         .unwrap();
 }
+
+pub(crate) fn paired_observation(
+    c: &Connection,
+    goals: &TelosManager,
+    did: &str,
+    civic: &str,
+    task: u64,
+) -> Observation {
+    let goal = &goals.goals[0];
+    let mut g = grant(&goal.id, goal.revision, task);
+    g.did = did.into();
+    let mut v = view(true);
+    v["civic_did"] = json!(civic);
+    assert!(register(c, "genesis", civic, "grid", goals, &g, &v).unwrap());
+    Observation {
+        view: Some(v),
+        receipts: vec![],
+        revision: 0,
+        endpoint: "grid".into(),
+    }
+}

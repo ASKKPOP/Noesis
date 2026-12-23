@@ -401,3 +401,68 @@ fn actual_budget_deadline_and_clock_origin_hold() {
         Err(BlockReason::Unauthorized)
     );
 }
+
+// P-ARB-01. A subsequent outcome or idle tick must not rewrite decision-time attribution.
+#[test]
+fn strategy_decisions_survive_idle_ticks_and_reopen() {
+    use crate::activity_comparison::{observe_with_physics, selected, snapshot};
+    use noesis_brain::activity_weighting::Turn;
+    use noesis_brain::telos::{GoalDomain, GoalType};
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("ledger.db");
+    let c = Connection::open(&path).unwrap();
+    c.execute_batch(crate::schema::LEDGER_SCHEMA).unwrap();
+    snapshot(&c, DID).unwrap();
+    let mut goals = TelosManager::default();
+    let goal = goals.add_goal("private", GoalType::LongTerm, 0.8, GoalDomain::General, 0);
+    let id = goal.id.clone();
+    let rev = goal.revision;
+    c.execute(
+        "INSERT INTO goal_tasks(goal_key,description,status) VALUES (?,?,'pending')",
+        params![id, "private task"],
+    ).unwrap();
+    let task = c.last_insert_rowid() as u64;
+    let g = grant("act_move", &id, rev, task);
+    let v = view("act_move", false);
+    assert!(register(&c, "genesis", CIVIC, "grid", &goals, &g, &v).unwrap());
+    let movement = Observation {
+        views: BTreeMap::from([(g.plan_id.clone(), v)]),
+        receipts: vec![],
+        revision: 0,
+        endpoint: "grid".into(),
+    };
+    let physics = crate::activity_grid_candidates::tests::paired_observation(&c, &goals, DID, CIVIC, task);
+    let receipt = |key: &str, method: &str, outcome| VerifiedReceipt {
+        id: key.into(), goal_id: id.clone(), goal_revision: rev, plan_id: key.into(),
+        method: method.into(), tick: 1, outcome,
+    };
+    let review = format!("review:{id}:task:{task}:revision:{rev}");
+    let previous = [
+        receipt(&review, "review_plan", Receipt::VerifiedSuccess),
+        receipt("earlier", "act_move", Receipt::VerifiedFailure),
+    ];
+    for tick in 1..=4 {
+        let plans = if tick == 4 { (None, None) } else { (Some(&physics), Some(&movement)) };
+        let result = observe_with_physics(&c, DID, "grid", Turn { tick, ..Turn::default() },
+            &goals, &previous, plans).unwrap();
+        if tick <= 3 {
+            let latest = &result["latest"];
+            assert_eq!(latest["decision_basis"], "strategy_reliability");
+            assert_eq!(selected(&c, DID, tick as i64).as_deref(), latest["chosen"].as_str());
+            assert!(latest["chosen"].as_str().unwrap().starts_with("physics:"));
+            for a in latest["assessments"].as_array().unwrap() {
+                assert_eq!(a["strategy_reliability"], if a["method"] == "act_move" { 4500 } else { 5500 });
+                assert_eq!(a["raw_signals"], json!([{"value":10000,"precision":1}]));
+            }
+        }
+    }
+    drop(c);
+    let reopened = Connection::open(path).unwrap();
+    let data = snapshot(&reopened, DID).unwrap();
+    assert_eq!(data["latest"]["decision_basis"], "none");
+    let recent = data["recent_arbitrations"].as_array().unwrap();
+    assert_eq!(recent.len(), 2);
+    assert_eq!(recent[0]["tick"], 2);
+    assert_eq!(recent[1]["tick"], 3);
+    assert_eq!(snapshot(&reopened, "other").unwrap()["recent_arbitrations"], json!([]));
+}
