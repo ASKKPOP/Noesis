@@ -391,6 +391,7 @@ pub(crate) fn collect(
             goal_id: g.goal_id.clone(),
             priority: Unit::new((goal.priority * 10000.0) as u16).ok_or("invalid priority")?,
             relevance: Unit::new(g.relevance).ok_or("invalid relevance")?,
+            strategy_input: history.strategy_input(METHOD, &raw),
             signals,
             method_success,
             eligible_wait: 0,
@@ -618,4 +619,4 @@ impl Brain {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

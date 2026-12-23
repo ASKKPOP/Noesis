@@ -385,4 +385,5 @@ def collect_candidate(
             Resource(p.travel_ticks, remaining_ticks),
         ),
         Eligibility(actual, all(d in completed for d in goal.dependencies), True, True, False),
+        history.strategy_input(g["action"], raw),
     )

@@ -43,6 +43,7 @@ fn candidate(id: &str, priority: u16, wait: u64) -> Candidate {
         relevance: Unit::ONE,
         signals: vec![signal("prior", 5000, 1)],
         method_success: Unit::NEUTRAL,
+        strategy_input: None,
         eligible_wait: wait,
         deadline_tick: None,
         resources: vec![],
@@ -367,4 +368,105 @@ fn report_replay_clear_noisy_pause_and_tenth_slot() {
         .as_deref(),
         Some("old")
     );
+}
+
+// P-ARB-01. Two matched, eligible strategies on a normal turn rank solely
+// by learned strategy reliability. Every other case retains the old ordering.
+#[test]
+fn p_arb_01_strategy_arbitration() {
+    runner("P-ARB-01")
+        .run(
+            &(
+                prop::collection::vec((any::<bool>(), any::<bool>(), 0u16..=10000, 0u8..14), 2..20),
+                any::<bool>(),
+            ),
+            |(steps, reverse)| {
+                let mut history = MethodHistory::default();
+                let mut learned = [false; 2];
+                let methods = ["act_move", "physics_check"];
+                // Shrunk regression for a reversed reliability comparison.
+                let prefix = [(true, false, 0, 0), (false, true, 0, 0)];
+                for (i, (style, success, strength, edge)) in
+                    prefix.into_iter().chain(steps).enumerate()
+                {
+                    let index = usize::from(style);
+                    let outcome = if success {
+                        Receipt::VerifiedSuccess
+                    } else {
+                        Receipt::VerifiedFailure
+                    };
+                    history.observe_for_goal(&i.to_string(), "g", methods[index], outcome);
+                    learned[index] = true;
+                    let mut plans = Vec::new();
+                    for (j, method) in methods.iter().enumerate() {
+                        let mut plan = candidate(method, 10000, 1);
+                        plan.goal_id = "g".into();
+                        let raw = [signal(method, strength, 1)];
+                        plan.strategy_input = history.strategy_input(method, &raw);
+                        plan.signals = history.calibrated_signals("g", method, &raw);
+                        plan.method_success = history.strategy_score("g", method, &plan.signals);
+                        if j == 0 {
+                            match edge {
+                                1 => plan.goal_id = "other".into(),
+                                2 => plan.priority = Unit::NEUTRAL,
+                                3 => plan.deadline_tick = Some(5),
+                                4 => plan.eligible_wait += 1,
+                                5 => plan.resources.push(Resource {
+                                    required: 1,
+                                    remaining: 2,
+                                }),
+                                6 => plan.eligibility.authorized = false,
+                                7 => {
+                                    plan.strategy_input = history
+                                        .strategy_input(method, &[signal(method, strength, 2)])
+                                }
+                                8 => {
+                                    plan.strategy_input = history.strategy_input(
+                                        method,
+                                        &[signal(method, 10000 - strength, 1)],
+                                    )
+                                }
+                                9 => plan.strategy_input = history.strategy_input(methods[1], &raw),
+                                10 => plan.strategy_input = history.strategy_input(method, &[]),
+                                _ => (),
+                            }
+                        }
+                        plans.push(plan);
+                    }
+                    if edge == 11 {
+                        plans.push(candidate("extra", 10000, 2));
+                    }
+                    if reverse {
+                        plans.reverse();
+                    }
+                    let turn = Turn {
+                        completed_discretionary_slots: if edge == 12 { 9 } else { 0 },
+                        ..Default::default()
+                    };
+                    let result = compare(turn, &plans);
+                    let ratings = history.strategies();
+                    let matched = edge == 0 || edge == 13 || (edge == 8 && strength == 5000);
+                    if matched
+                        && learned == [true, true]
+                        && ratings["habitual"] != ratings["deliberate"]
+                    {
+                        let winner = usize::from(ratings["habitual"] < ratings["deliberate"]);
+                        prop_assert_eq!(result.decision_basis, "strategy_reliability");
+                        prop_assert_eq!(result.chosen.as_deref(), Some(methods[winner]));
+                        prop_assert_eq!(
+                            result.strongest_alternative.as_deref(),
+                            Some(methods[1 - winner])
+                        );
+                    } else {
+                        for plan in &mut plans {
+                            plan.strategy_input = None;
+                        }
+                        prop_assert_ne!(result.decision_basis, "strategy_reliability");
+                        prop_assert_eq!(result, compare(turn, &plans));
+                    }
+                }
+                Ok(())
+            },
+        )
+        .unwrap();
 }
