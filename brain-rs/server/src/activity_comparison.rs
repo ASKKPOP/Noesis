@@ -11,6 +11,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 const SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS activity_comparison_state (did TEXT PRIMARY KEY, state_json TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS activity_arbitrations (did TEXT NOT NULL, decision_json TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS activity_selected_pending (did TEXT PRIMARY KEY, plan_id TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS activity_comparison_receipts (
     did TEXT NOT NULL, receipt_id TEXT NOT NULL, goal_id TEXT NOT NULL, goal_revision INTEGER NOT NULL,
@@ -312,6 +313,7 @@ fn collect(
         };
         let reviewed: bool = conn.query_row("SELECT EXISTS(SELECT 1 FROM activity_comparison_receipts WHERE did=? AND receipt_id=? AND method=?)", params![did,format!("{id}:revision:{}",goal.revision),REVIEW], |row| row.get(0)).map_err(sql)?;
         if reviewed { continue; }
+        let strategy_input = history.strategy_input(REVIEW, &signals);
         let signals = history.calibrated_signals(&goal.id, REVIEW, &signals);
         let method_success = history.strategy_score(&goal.id, REVIEW, &signals);
         candidates.push(Candidate {
@@ -319,6 +321,7 @@ fn collect(
             goal_id: goal.id.clone(),
             priority: Unit::new((goal.priority * 10000.0) as u16).ok_or("invalid goal priority")?,
             relevance: Unit::ONE,
+            strategy_input,
             signals,
             method_success,
             eligible_wait: 0,
@@ -423,14 +426,41 @@ pub(crate) fn observe_with_physics(
         state.clock_scope = scope.into();
         state.tick = tick;
         state.waiting = waiting;
-        let assessed:Vec<_>=compared.assessments.into_iter().map(|a|{
-            let (c,score,b)=match a.result {Ok(c)=>(Some(components(c)),Some(c.score()),None),Err(reason)=>(None,None,Some(blocked(reason)))};
-            let revision=profile.goals.iter().find(|goal|goal.id==a.goal_id).map(|goal|goal.revision);
-            let method=if a.id.starts_with("physics:"){"physics_check"}else{movement_methods.get(&a.id).map(String::as_str).unwrap_or(REVIEW)};
-            json!({"id":a.id,"goal_id":a.goal_id,"goal_revision":revision,"method":method,"strategy":strategy(method),"eligible_wait":a.eligible_wait,"components":c,"score":score,"blocked":b})}).collect();
-        state.latest = Some(
-            json!({"chosen":compared.chosen,"strongest_alternative":compared.strongest_alternative,"reserved_turn":compared.reserved_turn,"assessments":assessed}),
-        );
+        let inputs: BTreeMap<_, _> = candidates.iter()
+            .filter_map(|c| c.strategy_input.as_ref().map(|input| (&c.id, input)))
+            .collect();
+        let assessed: Vec<_> = compared.assessments.into_iter().map(|a| {
+            let (c, score, b) = match a.result {
+                Ok(c) => (Some(components(c)), Some(c.score()), None),
+                Err(reason) => (None, None, Some(blocked(reason))),
+            };
+            let revision = profile.goals.iter().find(|goal| goal.id == a.goal_id).map(|goal| goal.revision);
+            let method = if a.id.starts_with("physics:") {
+                "physics_check"
+            } else {
+                movement_methods.get(&a.id).map(String::as_str).unwrap_or(REVIEW)
+            };
+            let input = inputs.get(&a.id);
+            let raw = input.map(|i| i.raw.iter().map(|s| {
+                json!({"value":s.value.units(),"precision":s.precision})
+            }).collect::<Vec<_>>());
+            json!({"id":a.id,"goal_id":a.goal_id,"goal_revision":revision,"method":method,
+                "strategy":strategy(method),"strategy_reliability":input.map(|i|i.reliability.units()),
+                "raw_signals":raw,"eligible_wait":a.eligible_wait,"components":c,"score":score,"blocked":b})
+        }).collect();
+        let latest = json!({"chosen":compared.chosen,"strongest_alternative":compared.strongest_alternative,
+            "reserved_turn":compared.reserved_turn,"decision_basis":compared.decision_basis,"assessments":assessed});
+        // P-ARB-01. Keep the two most recent comparisons with their pre-receipt inputs.
+        if compared.decision_basis == "strategy_reliability" {
+            let mut decision = latest.clone();
+            decision["tick"] = json!(tick);
+            tx.execute("INSERT INTO activity_arbitrations (did,decision_json) VALUES (?,?)",
+                params![did,decision.to_string()]).map_err(sql)?;
+            tx.execute("DELETE FROM activity_arbitrations WHERE did=?1 AND rowid NOT IN
+                (SELECT rowid FROM activity_arbitrations WHERE did=?1 ORDER BY rowid DESC LIMIT 2)",
+                [did]).map_err(sql)?;
+        }
+        state.latest = Some(latest);
     }
     persist(&tx, did, &state)?;
     tx.commit().map_err(sql)?;
@@ -509,6 +539,13 @@ pub(crate) fn snapshot(conn: &Connection, did: &str) -> Result<J, String> {
         "goal_id": r.get::<_,String>(0)?, "outcome": r.get::<_,String>(1)?, "count": r.get::<_,u64>(2)?
     }))).map_err(sql)?.collect::<Result<Vec<_>,_>>().map_err(sql)?;
     drop(writing);
+    let mut decisions = tx.prepare(
+        "SELECT decision_json FROM activity_arbitrations WHERE did=? ORDER BY rowid"
+    ).map_err(sql)?;
+    let recent = decisions.query_map([did], |r| r.get::<_, String>(0)).map_err(sql)?
+        .map(|row| serde_json::from_str::<J>(&row.map_err(sql)?).map_err(|e| e.to_string()))
+        .collect::<Result<Vec<_>, _>>()?;
+    drop(decisions);
     tx.commit().map_err(sql)?;
     Ok(
         json!({"writing_outcomes":outcomes,"did":did,"comparison_only":true,"ranking_active":false,"tick":state.tick,"observations":state.observations,
@@ -516,7 +553,7 @@ pub(crate) fn snapshot(conn: &Connection, did: &str) -> Result<J, String> {
         "strategies": history.strategies().iter().map(|(name, weight)| (*name, weight.units())).collect::<BTreeMap<_, _>>(),
         "associations": history.associations().map(|(goal_id, method, weight)|json!({"goal_id":goal_id,"method":method,"weight":weight.units()})).collect::<Vec<_>>(),
         "network": history.network().iter().map(|edge|json!({"from":edge.from,"to":edge.to,"count":edge.count,"weight":edge.weight.units()})).collect::<Vec<_>>(),
-        "confirmed_completions":completions,"latest":state.latest,"grid_candidates_available":state.latest.as_ref().and_then(|v|v["assessments"].as_array()).is_some_and(|rows|rows.iter().any(|a|matches!(a["method"].as_str(),Some("physics_check"|"act_move"|"parcel_join"|"parcel_leave"))&&a["blocked"].is_null()))}),
+        "confirmed_completions":completions,"recent_arbitrations":recent,"latest":state.latest,"grid_candidates_available":state.latest.as_ref().and_then(|v|v["assessments"].as_array()).is_some_and(|rows|rows.iter().any(|a|matches!(a["method"].as_str(),Some("physics_check"|"act_move"|"parcel_join"|"parcel_leave"))&&a["blocked"].is_null()))}),
     )
 }
 #[cfg(test)]

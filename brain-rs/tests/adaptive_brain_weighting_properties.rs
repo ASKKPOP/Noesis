@@ -133,6 +133,7 @@ fn p_brainweight_02_uncertainty() {
                         relevance: Unit::ONE,
                         signals: high.clone(),
                         method_success: scored,
+                        strategy_input: None,
                         eligible_wait: 0,
                         deadline_tick: None,
                         resources: Vec::new(),

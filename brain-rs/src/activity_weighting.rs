@@ -82,7 +82,15 @@ pub struct Resource {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct StrategyInput {
+    pub strategy: &'static str,
+    pub reliability: Unit,
+    pub raw: Vec<Signal>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Candidate {
+    pub strategy_input: Option<StrategyInput>,
     pub id: String,
     pub goal_id: String,
     pub priority: Unit,
@@ -204,10 +212,53 @@ pub struct Assessment {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Comparison {
+    pub decision_basis: &'static str,
     pub chosen: Option<String>,
     pub strongest_alternative: Option<String>,
     pub reserved_turn: bool,
     pub assessments: Vec<Assessment>,
+}
+
+/// P-ARB-01. Only a matched pair of distinct learned strategies may
+/// displace score ordering. Neither calibrated support nor method scores
+/// participate once the pair has qualified.
+fn arbitration<'a>(
+    candidates: &[Candidate],
+    left: &'a Assessment,
+    right: &'a Assessment,
+) -> Option<&'a Assessment> {
+    let a = left.result.ok()?;
+    let b = right.result.ok()?;
+    if left.goal_id != right.goal_id
+        || !a.evidence_known
+        || !b.evidence_known
+        || a.goal_fit != b.goal_fit
+        || a.urgency != b.urgency
+        || a.queue_age != b.queue_age
+        || a.resource_cost != b.resource_cost
+    {
+        return None;
+    }
+    let input = |id: &str| {
+        candidates
+            .iter()
+            .find(|c| c.id == id)?
+            .strategy_input
+            .as_ref()
+    };
+    let x = input(&left.id)?;
+    let y = input(&right.id)?;
+    let ([u], [v]) = (x.raw.as_slice(), y.raw.as_slice()) else {
+        return None;
+    };
+    if x.strategy == y.strategy || u.value != v.value || u.precision != v.precision {
+        return None;
+    }
+    match x.reliability.cmp(&y.reliability) {
+        std::cmp::Ordering::Greater => Some(left),
+        std::cmp::Ordering::Less => Some(right),
+        std::cmp::Ordering::Equal => None,
+    }
 }
 
 /// P-ACTWEIGHT-02. Comparison is pure: the counter is advanced by the actual
@@ -247,19 +298,29 @@ pub fn compare(turn: Turn, candidates: &[Candidate]) -> Comparison {
             .then_with(|| a.id.cmp(&b.id))
     });
     let reserve = turn.completed_discretionary_slots % 10 == 9 && !eligible.is_empty();
-    let chosen = if reserve {
-        eligible.iter().copied().min_by(|a, b| {
+    let (chosen, decision_basis) = if reserve {
+        let oldest = eligible.iter().copied().min_by(|a, b| {
             b.eligible_wait
                 .cmp(&a.eligible_wait)
                 .then_with(|| a.id.cmp(&b.id))
-        })
+        });
+        (oldest, "reserved_turn")
     } else {
-        eligible.first().copied()
+        match eligible.as_slice() {
+            [] => (None, "none"),
+            [only] => (Some(*only), "sole_eligible"),
+            [a, b] => match arbitration(candidates, a, b) {
+                Some(winner) => (Some(winner), "strategy_reliability"),
+                None => (Some(*a), "score"),
+            },
+            _ => (eligible.first().copied(), "score"),
+        }
     };
     let alternative = eligible
         .iter()
         .find(|a| chosen.is_none_or(|selected| selected.id != a.id));
     Comparison {
+        decision_basis,
         chosen: chosen.map(|a| a.id.clone()),
         strongest_alternative: alternative.map(|a| a.id.clone()),
         reserved_turn: reserve,
@@ -335,6 +396,22 @@ impl MethodHistory {
 
     pub fn strategy_estimate(&self, name: &str) -> Unit {
         self.strategies.get(name).copied().unwrap_or(Unit::NEUTRAL)
+    }
+
+    pub fn strategy_input(&self, method: &str, raw: &[Signal]) -> Option<StrategyInput> {
+        let [signal] = raw else { return None };
+        if signal.source.is_empty()
+            || signal.source.starts_with("history-prior:")
+            || signal.precision == 0
+        {
+            return None;
+        }
+        let strategy = strategy(method);
+        Some(StrategyInput {
+            strategy,
+            reliability: *self.strategies.get(strategy)?,
+            raw: raw.to_vec(),
+        })
     }
 
     pub fn strategies(&self) -> BTreeMap<&'static str, Unit> {

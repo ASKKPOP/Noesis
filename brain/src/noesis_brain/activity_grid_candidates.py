@@ -372,4 +372,5 @@ def collect_candidate(
             True,
             True,
         ),
+        history.strategy_input(METHOD, raw),
     )

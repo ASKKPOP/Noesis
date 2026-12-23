@@ -84,6 +84,13 @@ class Resource:
 
 
 @dataclass(frozen=True)
+class StrategyInput:
+    strategy: str
+    reliability: int
+    raw: Signal
+
+
+@dataclass(frozen=True)
 class Candidate:
     id: str
     goal_id: str
@@ -95,6 +102,7 @@ class Candidate:
     deadline_tick: int | None
     resources: tuple[Resource, ...]
     eligibility: Eligibility
+    strategy_input: StrategyInput | None = None
 
     def __post_init__(self) -> None:
         for value in (self.priority, self.relevance, self.method_success):
@@ -184,6 +192,7 @@ class Comparison:
     strongest_alternative: str | None
     reserved_turn: bool
     assessments: tuple[Assessment, ...]
+    decision_basis: str = "none"
 
 
 def compare(turn: Turn, candidates: tuple[Candidate, ...]) -> Comparison:
@@ -203,8 +212,23 @@ def compare(turn: Turn, candidates: tuple[Candidate, ...]) -> Comparison:
     if not eligible:
         return Comparison(None, None, False, assessments)
     chosen = min(eligible, key=lambda a: (-a.eligible_wait, a.id)) if reserved else eligible[0]
+    basis = "reserved_turn" if reserved else "sole_eligible" if len(eligible) == 1 else "score"
+    # P-ARB-01. Only the learned strategy estimates order a matched pair.
+    if not reserved and len(eligible) == 2:
+        a, b = eligible
+        x, y = a.result, b.result
+        inputs = {c.id: c.strategy_input for c in candidates}
+        u, v = inputs[a.id], inputs[b.id]
+        if (isinstance(x, Components) and isinstance(y, Components)
+                and a.goal_id == b.goal_id and x.evidence_known and y.evidence_known
+                and (x.goal_fit, x.urgency, x.queue_age, x.resource_cost)
+                == (y.goal_fit, y.urgency, y.queue_age, y.resource_cost)
+                and u and v and u.strategy != v.strategy and u.reliability != v.reliability
+                and (u.raw.value, u.raw.precision) == (v.raw.value, v.raw.precision)):
+            chosen = a if u.reliability > v.reliability else b
+            basis = "strategy_reliability"
     alternative = next((a.id for a in eligible if a.id != chosen.id), None)
-    return Comparison(chosen.id, alternative, reserved, assessments)
+    return Comparison(chosen.id, alternative, reserved, assessments, basis)
 
 
 class Receipt(str, Enum):
@@ -293,6 +317,13 @@ class MethodHistory:
                         for signal in raw)
         return current + (Signal(f"history-prior:{goal}:{method}", self.association(goal, method),
                                  1 + min(self._method_counts[method], 4)),)
+
+    def strategy_input(self, method: str, raw: tuple[Signal, ...]) -> StrategyInput | None:
+        mode = strategy(method)
+        if (mode not in self._strategies or len(raw) != 1 or not raw[0].source
+                or raw[0].source.startswith("history-prior:") or not raw[0].precision):
+            return None
+        return StrategyInput(mode, self._strategies[mode], raw[0])
 
     def strategy_score(self, goal: str, method: str, signals: tuple[Signal, ...]) -> int:
         """P-BRAINWEIGHT-02: uncertainty favors deliberation over habitual activity."""

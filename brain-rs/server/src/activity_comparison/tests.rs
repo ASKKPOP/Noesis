@@ -173,6 +173,10 @@ fn real_note_receipt_and_plan_review_are_private_and_exact() {
     assert_eq!(result["completed_slots"], 1);
     assert_eq!(result["methods"][NOTE], 5500);
     assert_eq!(result["latest"]["chosen"], "review:g-1:task:1");
+    assert_eq!(result["latest"]["decision_basis"], "sole_eligible");
+    assert_eq!(result["latest"]["assessments"][0]["strategy_reliability"], 5500);
+    assert_eq!(result["latest"]["assessments"][0]["raw_signals"], json!([{"value":10000,"precision":1}]));
+    assert_eq!(result["recent_arbitrations"], json!([]));
     assert!(!result.to_string().contains("private"));
     assert_eq!(
         observe(&ledger, "test", "own", turn, &goals, &receipts).unwrap(),

@@ -28,6 +28,7 @@ from noesis_brain.telos.manager import TelosManager
 from noesis_brain.telos.types import GoalStatus
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS activity_arbitrations (did TEXT NOT NULL, decision_json TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS activity_comparison_state (did TEXT PRIMARY KEY, state_json TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS activity_selected_pending (did TEXT PRIMARY KEY, plan_id TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS activity_comparison_receipts (
@@ -119,6 +120,7 @@ def collect(
                     True,
                     True,
                 ),
+                history.strategy_input(METHOD_REVIEW, raw),
             )
         )
     return tuple(candidates)
@@ -285,6 +287,7 @@ class ComparisonJournal:
                 state["observations"] += 1
                 state["watermarks"][scope] = turn.tick
                 state.update(clock_scope=scope, tick=turn.tick, waiting=waiting)
+                inputs = {c.id: c.strategy_input for c in candidates}
                 assessed = []
                 for a in compared.assessments:
                     if isinstance(a.result, Components):
@@ -296,6 +299,7 @@ class ComparisonJournal:
                     else:
                         row = {"components": None, "score": None, "blocked": a.result.value}
                     method = "physics_check" if a.id.startswith("physics:") else movement_methods.get(a.id, METHOD_REVIEW)
+                    info = inputs[a.id]
                     assessed.append(
                         {
                             "id": a.id,
@@ -303,16 +307,29 @@ class ComparisonJournal:
                             "goal_revision": next((goal.revision for goal in goals.all_goals() if goal.id == a.goal_id),None),
                             "method": method,
                             "strategy": strategy(method),
+                            "strategy_reliability": info.reliability if info else None,
+                            "raw_signals": [{"value": info.raw.value, "precision": info.raw.precision}] if info else None,
                             "eligible_wait": a.eligible_wait,
                             **row,
                         }
                     )
                 state["latest"] = {
+                    "decision_basis": compared.decision_basis,
                     "chosen": compared.chosen,
                     "strongest_alternative": compared.strongest_alternative,
                     "reserved_turn": compared.reserved_turn,
                     "assessments": assessed,
                 }
+                if compared.decision_basis == "strategy_reliability":
+                    self.conn.execute(
+                        "INSERT INTO activity_arbitrations VALUES (?,?)",
+                        (self.did, json.dumps(dict(state["latest"], tick=turn.tick), allow_nan=False)),
+                    )
+                    self.conn.execute(
+                        "DELETE FROM activity_arbitrations WHERE did=? AND rowid NOT IN "
+                        "(SELECT rowid FROM activity_arbitrations WHERE did=? ORDER BY rowid DESC LIMIT 2)",
+                        (self.did, self.did),
+                    )
             self._persist(state)
             self.conn.commit()
         except BaseException:
@@ -415,5 +432,8 @@ class ComparisonJournal:
             "writing_outcomes": [{"goal_id": g, "outcome": o, "count": n} for g, o, n in writing],
             "confirmed_completions": [{"goal_id": g, "count": n} for g, n in receipts],
             "latest": state["latest"],
+            "recent_arbitrations": [json.loads(row[0]) for row in self.conn.execute(
+                "SELECT decision_json FROM activity_arbitrations WHERE did=? ORDER BY rowid", (self.did,)
+            )],
             "grid_candidates_available": any(a.get("method") in ("physics_check","act_move","parcel_join","parcel_leave") and a.get("blocked") is None for a in (state["latest"] or {}).get("assessments",[])),
         }
