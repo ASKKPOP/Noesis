@@ -7,7 +7,7 @@ import type { AuditEntry } from '../audit/types.js';
 import { appendZoningStructureJoined } from '../audit/append-zoning-structure-joined.js';
 import { appendZoningStructureLeft } from '../audit/append-zoning-structure-left.js';
 import { mayEnter } from '../civic/parcel-registry.js';
-import { CIVIC_DID_RE, NOUS_EXISTENCE_DID_RE } from '../util/id-patterns.js';
+import { CIVIC_DID_RE, CIVIC_HUMAN_DID_PREFIX_RE, NOUS_ACTOR_DID_RE } from '../util/id-patterns.js';
 import { lifetimeTickFn } from '../util/lifetime-tick.js';
 import { CivicDueStore } from './civic-due-store.js';
 import { operationKey } from './physics-comparison.js';
@@ -28,9 +28,9 @@ export interface MovementProjection {
 export function projectionHash(p:MovementProjection):string {return sha(JSON.stringify([p.action,p.target,p.origin_region,p.hidden,p.eligible,p.permission,p.structure_visibility,p.present,exactNumber(p.travel_cost_ticks),p.travel_budget_ticks,p.cost_wei]));}
 interface Role{existence:string;frozen:boolean}
 async function role(db:Pool|PoolConnection,grid:string,did:string,lock:boolean):Promise<Role|null>{
-    if(!CIVIC_DID_RE.test(did))return null;
+    if(!CIVIC_DID_RE.test(did)||CIVIC_HUMAN_DID_PREFIX_RE.test(did))return null;
     const [rows]=await db.query<RowDataPacket[]>(`SELECT existence_did,status,frozen FROM civic_did_registry WHERE grid_name=BINARY ? AND civic_did=BINARY ?${lock?' FOR UPDATE':''}`,[grid,did]);
-    const r=rows[0];if(!r||r.status!=='active'||!NOUS_EXISTENCE_DID_RE.test(String(r.existence_did))||![0,1,'0','1'].includes(r.frozen))return null;
+    const r=rows[0];if(!r||r.status!=='active'||typeof r.existence_did!=='string'||!NOUS_ACTOR_DID_RE.test(r.existence_did)||![0,1,'0','1'].includes(r.frozen))return null;
     return {existence:r.existence_did,frozen:Number(r.frozen)===1};
 }
 export function movementProjection(services:GridServices,did:string,identity:Role,standing:boolean,action:MovementAction,target:string):MovementProjection|null {

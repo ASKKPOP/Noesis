@@ -21,7 +21,7 @@ struct GridCandidateReviewPanel: View {
     var body: some View {
         DisclosureGroup("Review Grid comparison plan") {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Register an exact candidate for comparison. Grid dispatch and activity ranking remain disabled.")
+                Text("If selected, the Brain can execute this plan on the Grid after rechecking eligibility and your limits.")
                     .font(.caption).foregroundStyle(.secondary)
                 Picker("Action", selection: $kind) {
                     ForEach(ActivityCandidateKind.allCases) { Text($0.title).tag($0) }
@@ -160,7 +160,7 @@ struct GridCandidateReviewPanel: View {
                 LabeledContent("Grid evidence fingerprint", value: approval.hash).font(.caption).textSelection(.enabled)
                 HStack {
                     Button("Back") { preview = nil }.disabled(work != nil)
-                    Button("Confirm comparison plan") { submit(approval) }
+                    Button("Approve Grid plan") { submit(approval) }
                         .disabled(work != nil || review.map { !approval.stillCurrent($0, tick: tick) } != false)
                 }
             }
@@ -206,7 +206,7 @@ struct GridCandidateReviewPanel: View {
                 try await api.approveActivityCandidate(approval, tick: tick, scopeIsCurrent: { isCurrent })
                 guard !Task.isCancelled, isCurrent else { return }
                 self.review = nil; preview = nil; input = ActivityCandidateInput(target: input.target)
-                message = "Comparison plan registered. Wait for the next comparison observation."
+                message = "Plan approved. The Brain can select it on a future tick."
             } catch {
                 guard !Task.isCancelled, isCurrent else { return }
                 self.review = nil; preview = nil
