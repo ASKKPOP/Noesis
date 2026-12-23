@@ -404,3 +404,4 @@ import Verification.Stage0DockerObservation
 
 import Verification.AdaptiveBrainWeighting
 import Verification.WritingLearning
+import Verification.ActivityRole

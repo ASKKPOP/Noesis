@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import type { Pool, PoolConnection, RowDataPacket } from 'mysql2/promise';
 import { checkObjectPhysics, PHYSICS_SPEC_KEYS, type ObjectPhysicsSpec } from './object-physics.js';
 import { GRID_ENVIRONMENTS, type GridEnvironment } from '../registry/grid-environments.js';
-import { CIVIC_DID_RE, NOUS_EXISTENCE_DID_RE } from '../util/id-patterns.js';
+import { CIVIC_DID_RE, CIVIC_HUMAN_DID_PREFIX_RE, NOUS_ACTOR_DID_RE } from '../util/id-patterns.js';
 import { CivicDueStore } from './civic-due-store.js';
 
 export const SPEC_KEYS = PHYSICS_SPEC_KEYS;
@@ -33,10 +33,10 @@ export function command(v:unknown):PhysicsCommand|null {
 }
 export function environmentCards(){return Object.values(GRID_ENVIRONMENTS).map(environment=>({environment,environment_sha256:environmentHash(environment)}));}
 async function registered(db:Pool|PoolConnection,grid:string,did:string,lock:boolean):Promise<{frozen:boolean}|null>{
-    if(!CIVIC_DID_RE.test(did))return null;
+    if(!CIVIC_DID_RE.test(did)||CIVIC_HUMAN_DID_PREFIX_RE.test(did))return null;
     const [rows]=await db.query<RowDataPacket[]>(`SELECT existence_did,status,frozen FROM civic_did_registry WHERE grid_name=BINARY ? AND civic_did=BINARY ?${lock?' FOR UPDATE':''}`,[grid,did]);
     const row=rows[0];
-    if(!row||row.status!=='active'||!NOUS_EXISTENCE_DID_RE.test(String(row.existence_did))||![0,1,'0','1'].includes(row.frozen))return null;
+    if(!row||row.status!=='active'||typeof row.existence_did!=='string'||!NOUS_ACTOR_DID_RE.test(row.existence_did)||![0,1,'0','1'].includes(row.frozen))return null;
     return {frozen:Number(row.frozen)===1};
 }
 export type PhysicsReceipt={comparison_cas_version:1;grid_name:string;civic_did:string;operation_key:string;environment_sha256:string;spec_sha256:string;env:string;checked_lifetime_tick:number;ok:boolean;violations:string[]};

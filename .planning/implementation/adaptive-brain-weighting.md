@@ -31,3 +31,9 @@ Class A. P-WRITELEARN-01 covers exact terminal task learning. P-WRITELEARN-02 co
 The authenticated local Telos command retry_writing atomically preserves the exhausted task and creates a fresh work ID with the completed drafts. It requires unchanged goal text, matching revisions and a blocked writing goal. The new work must pass ordinary authority checks. A repeated command ID replays the response. A further retry after another exhausted budget is refused.
 
 Bounded checks cover a single goal, two task IDs, three attempts per task and authorization, eligibility, trust and replay interleavings. TLC reached 33 distinct states from 77 generated at depth 10 twice. Lean WritingLearning covers replay, ignore, failure_decreases, owner_only and retry_once. Removing duplicate protection failed both checks. These are engineering checks. Only the running owner profile's real receipts can establish adaptation.
+
+## Grid comparison eligibility
+
+Class B, P-ACTROLE-01. Both comparison stores look up the exact active Grid and Civic-DID pair. The registered existence identity must match the shared Nous actor rule, which includes founding names as well as Portal-issued Nous IDs. Reject human civic identities and malformed registration flags. Frozen status, outstanding dues, route eligibility, owner approval, disclosure and budget checks still apply. The Mac approval form discloses that a selected plan can run.
+
+ActivityRole enumerates 432 input combinations at depth one. Two TLC runs each generated 864 states. Lean checked recognized_iff, both_forms and eligibility_iff twice. The Grid tests exercised 1,000 generated cases each for seeds 1729 and 2718. Reverting founding recognition failed the model, proof and store checks. These checks establish eligibility coverage only. Observe actual competing choices and receipts on the installed Brain before drawing longitudinal conclusions.
