@@ -54,6 +54,15 @@ fn grant(a: &str, goal: &str, rev: u64, task: u64) -> Grant {
 fn receipt(g: &Grant) -> Value {
     json!({"receipt":{"movement_cas_version":1,"grid_name":"genesis","civic_did":CIVIC,"operation_key":g.plan_id,"action":g.action,"target":g.target,"projection_sha256":g.expected_projection_sha256,"executed_lifetime_tick":101,"travel_budget_ticks":if g.action=="act_move"{2}else{0},"cost_wei":"0","status":"completed","audit_event_hash":"a".repeat(64)}})
 }
+fn full_destination(g: &Grant) -> Value {
+    let mut body = receipt(g);
+    let r = &mut body["receipt"];
+    r.as_object_mut().unwrap().remove("audit_event_hash");
+    r["status"] = json!("failed");
+    r["failure_reason"] = json!("destination_full");
+    body
+}
+
 async fn local(b: Arc<Brain>, secret: &str, path: &str, body: Option<Value>) -> (u16, Value) {
     let app = crate::http::router(Arc::new(crate::http::App {
         brain: b,
@@ -89,6 +98,15 @@ async fn drain(b: &Brain) {
 }
 #[tokio::test]
 async fn actual_three_configured_candidates_pending_and_real_receipt() {
+    configured_recovery(false).await;
+}
+
+#[tokio::test]
+async fn full_destination_recovery_spends_one_slot() {
+    configured_recovery(true).await;
+}
+
+async fn configured_recovery(failed: bool) {
     let dir = tempfile::tempdir().unwrap();
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let host = format!("http://{}", listener.local_addr().unwrap());
@@ -257,7 +275,7 @@ async fn actual_three_configured_candidates_pending_and_real_receipt() {
         .lock()
         .unwrap()
         .1
-        .insert(key("act_move").into(), receipt(&grants[0]));
+        .insert(key("act_move").into(), if failed { full_destination(&grants[0]) } else { receipt(&grants[0]) });
     assert!(brain.tick(4).await);
     drain(&brain).await;
     assert_eq!(
@@ -270,6 +288,12 @@ async fn actual_three_configured_candidates_pending_and_real_receipt() {
         crate::activity_comparison::snapshot(&brain.lock_ledger(), DID).unwrap()["completed_slots"],
         2
     );
+    let result = crate::activity_comparison::snapshot(&brain.lock_ledger(), DID).unwrap();
+    assert_eq!(result["methods"]["act_move"], if failed { 4500 } else { 5500 });
+    assert_eq!(result["strategies"]["habitual"], if failed { 4950 } else { 5950 });
+    let leave = result["latest"]["assessments"].as_array().unwrap().iter()
+        .find(|r| r["method"] == "parcel_leave").unwrap();
+    assert_eq!(leave["components"]["resource_cost"], 3333);
     assert_eq!(posts.load(Ordering::SeqCst), 0);
     server.abort();
 }
@@ -465,4 +489,101 @@ fn strategy_decisions_survive_idle_ticks_and_reopen() {
     assert_eq!(recent[0]["tick"], 2);
     assert_eq!(recent[1]["tick"], 3);
     assert_eq!(snapshot(&reopened, "other").unwrap()["recent_arbitrations"], json!([]));
+}
+
+// P-HFAIL-01. Only an exact, terminal destination-capacity receipt can
+// lower habitual reliability. Dispatch and recovery share one operation ID.
+#[test]
+fn generated_habitual_failure_receipts() {
+    use crate::activity_comparison::{history, record_dispatch_receipt, snapshot};
+    use noesis_brain::activity_weighting::{compare, Turn};
+    use proptest::prelude::*;
+    use proptest::test_runner::{Config, RngAlgorithm, TestRng, TestRunner};
+    let seed = std::env::var("PBT_SEED").ok().and_then(|v| v.parse::<u64>().ok()).unwrap_or(1729);
+    let cases = std::env::var("PBT_CASES").ok().and_then(|v| v.parse::<u32>().ok()).unwrap_or(1000);
+    println!("P-HFAIL-01 seed={seed} cases={cases}");
+    let mut runner = TestRunner::new_with_rng(
+        Config { cases, failure_persistence: None, ..Config::default() },
+        TestRng::from_seed(RngAlgorithm::ChaCha, &[seed.to_le_bytes(); 4].concat()),
+    );
+    // Keep the shrunk regression for recovery of a same-tick inactive plan.
+    let cases = prop_oneof![
+        1 => Just((100, 0, 1, false)),
+        99 => (100u64..=LIMIT, 0u8..13, 1u8..5, any::<bool>()),
+    ];
+    runner.run(&cases, |(tick, fault, repeats, active)| {
+        let plan = |action| Plan {
+            grant: grant(action, "g-1", 1, 1), grid: "genesis".into(),
+            civic: CIVIC.into(), endpoint: "grid".into(),
+            issued: 100, origin: 95, travel: if action == "act_move" { 2 } else { 0 }, active,
+        };
+        let p = plan("act_move");
+        let mut body = full_destination(&p.grant);
+        body["receipt"]["executed_lifetime_tick"] = json!(tick);
+        let mut invalid = body.clone();
+        let r = &mut invalid["receipt"];
+        match fault {
+            0 => r["failure_reason"] = json!("permission_denied"),
+            1 => r["failure_reason"] = json!("timeout"),
+            2 => r["status"] = json!("pending"),
+            3 => r["operation_key"] = json!(key("parcel_join")),
+            4 => r["target"] = json!("market"),
+            5 => r["projection_sha256"] = json!("b".repeat(64)),
+            6 => r["civic_did"] = json!("other"),
+            7 => r["executed_lifetime_tick"] = json!(99),
+            8 => r["audit_event_hash"] = json!("a".repeat(64)),
+            9 => r["cost_wei"] = json!("1"),
+            10 => r["travel_budget_ticks"] = json!(1),
+            11 => r["grid_name"] = json!("other"),
+            _ => r["status"] = json!("completed"),
+        }
+        prop_assert!(exact_receipt(&invalid, &p).is_none());
+        for action in ["parcel_join", "parcel_leave"] {
+            let other = plan(action);
+            prop_assert!(exact_receipt(&full_destination(&other.grant), &other).is_none());
+        }
+        let c = Connection::open_in_memory().unwrap();
+        snapshot(&c, DID).unwrap();
+        for (key, method) in [("a", "act_move"), ("b", "act_move"), ("c", "physics_check")] {
+            record_dispatch_receipt(&c, DID, VerifiedReceipt {
+                id: key.into(), goal_id: "g-1".into(), goal_revision: 1, plan_id: key.into(),
+                method: method.into(), tick: 1, outcome: Receipt::VerifiedSuccess,
+            }).unwrap();
+        }
+        let decide = || {
+            let h = history(&c, DID).unwrap();
+            let candidates = ["act_move", "physics_check"].map(|method| {
+                let raw = [Signal { source: method.into(), value: Unit::ONE, precision: 1 }];
+                let signals = h.calibrated_signals("g-1", method, &raw);
+                Candidate {
+                    id: method.into(), goal_id: "g-1".into(), priority: Unit::ONE, relevance: Unit::ONE,
+                    strategy_input: h.strategy_input(method, &raw),
+                    method_success: h.strategy_score("g-1", method, &signals), signals,
+                    eligible_wait: 1, deadline_tick: None, resources: vec![],
+                    eligibility: Eligibility { authorized: true, dependencies_ready: true,
+                        cooldown_ready: true, commitments_clear: true, safe_information: false },
+                }
+            });
+            compare(Turn::default(), &candidates)
+        };
+        let first = decide();
+        prop_assert_eq!(first.decision_basis, "strategy_reliability");
+        prop_assert_eq!(first.chosen.as_deref(), Some("act_move"));
+        c.execute("INSERT INTO activity_selected_pending VALUES (?,?)", params![DID, id(&p)]).unwrap();
+        for _ in 0..repeats {
+            let result = exact_receipt(&body, &p);
+            prop_assert!(result.is_some());
+            record_dispatch_receipt(&c, DID, result.unwrap()).unwrap();
+        }
+        let second = decide();
+        prop_assert_eq!(second.decision_basis, "strategy_reliability");
+        prop_assert_eq!(second.chosen.as_deref(), Some("physics_check"));
+        let result = snapshot(&c, DID).unwrap();
+        prop_assert_eq!(result["completed_slots"].as_u64(), Some(4));
+        prop_assert_eq!(result["methods"]["act_move"].as_u64(), Some(5355));
+        prop_assert_eq!(result["strategies"]["habitual"].as_u64(), Some(5355));
+        prop_assert_eq!(result["strategies"]["deliberate"].as_u64(), Some(5500));
+        prop_assert!(!c.query_row("SELECT EXISTS(SELECT 1 FROM activity_selected_pending)", [], |r| r.get::<_,bool>(0)).unwrap());
+        Ok(())
+    }).unwrap();
 }
