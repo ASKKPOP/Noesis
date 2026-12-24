@@ -347,6 +347,16 @@ fn exact_receipt(v: &Value, p: &Plan) -> Option<VerifiedReceipt> {
     }
     let r = &v["receipt"];
     let g = &p.grant;
+    // P-HFAIL-01. Transport errors and denials never qualify as learned failures.
+    let (evidence, outcome) = match r["status"].as_str()? {
+        "completed" if r["audit_event_hash"].as_str().is_some_and(sha) => {
+            ("audit_event_hash", Receipt::VerifiedSuccess)
+        }
+        "failed" if g.action == "act_move" && r["failure_reason"] == "destination_full" => {
+            ("failure_reason", Receipt::VerifiedFailure)
+        }
+        _ => return None,
+    };
     let tick = r["executed_lifetime_tick"]
         .as_u64()
         .filter(|t| p.issued <= *t && *t <= LIMIT)?;
@@ -364,7 +374,7 @@ fn exact_receipt(v: &Value, p: &Plan) -> Option<VerifiedReceipt> {
             "travel_budget_ticks",
             "cost_wei",
             "status",
-            "audit_event_hash",
+            evidence,
         ],
     ) || r["movement_cas_version"].as_u64() != Some(1)
         || r["grid_name"].as_str() != Some(&p.grid)
@@ -375,8 +385,6 @@ fn exact_receipt(v: &Value, p: &Plan) -> Option<VerifiedReceipt> {
         || r["projection_sha256"].as_str() != Some(&g.expected_projection_sha256)
         || r["travel_budget_ticks"].as_u64() != Some(p.travel)
         || r["cost_wei"] != "0"
-        || r["status"] != "completed"
-        || !r["audit_event_hash"].as_str().is_some_and(sha)
     {
         return None;
     }
@@ -387,7 +395,7 @@ fn exact_receipt(v: &Value, p: &Plan) -> Option<VerifiedReceipt> {
         plan_id: id(p),
         method: g.action.clone(),
         tick: tick as i64,
-        outcome: Receipt::VerifiedSuccess,
+        outcome,
     })
 }
 pub(crate) struct Observation {

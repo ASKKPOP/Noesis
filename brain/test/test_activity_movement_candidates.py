@@ -5,7 +5,7 @@ import os
 import httpx
 import pytest
 from aiohttp.test_utils import TestClient, TestServer
-from hypothesis import given, seed, settings, strategies as st
+from hypothesis import example, given, seed, settings, strategies as st
 from noesis_brain.activity_movement_candidates import (
     ACTIONS,
     Plan,
@@ -159,7 +159,8 @@ class MovementGrid(Grid):
 
 
 @pytest.mark.asyncio
-async def test_actual_three_shadow_candidates_shared_budget_pending_and_receipt(tmp_path):
+@pytest.mark.parametrize("failed", [False, True])
+async def test_actual_three_shadow_candidates_shared_budget_pending_and_receipt(tmp_path, failed):
     grid = MovementGrid()
     h = make_handler(
         VOTER, ledger_db_dir=tmp_path, governance_db_dir=tmp_path, configured_civic=True
@@ -219,18 +220,22 @@ async def test_actual_three_shadow_candidates_shared_budget_pending_and_receipt(
                 results["act_move"]["blocked"] == "unauthorized"
                 and results["parcel_leave"]["components"]["resource_cost"] == 2500
             )
-            grid.outcomes[KEYS["act_move"]] = receipt(grants["act_move"])
+            previous = r["strategies"]["habitual"]
+            grid.outcomes[KEYS["act_move"]] = (capacity_failure if failed else receipt)(grants["act_move"])
             await h.on_tick({"tick": 4})
             await settled(h)
             r = h._activity_comparison.snapshot()
             assert (
                 r["completed_slots"] == 2
-                and r["methods"]["act_move"] == 5500
+                and r["methods"]["act_move"] == (4500 if failed else 5500)
                 and grid.movement_posts == 0
             )
+            assert (r["strategies"]["habitual"] < previous) == failed
             await h.on_tick({"tick": 5})
             await settled(h)
-            assert h._activity_comparison.snapshot()["completed_slots"] == 2
+            replay = h._activity_comparison.snapshot()
+            assert replay["completed_slots"] == 2
+            assert replay["strategies"] == r["strategies"]
             assert "private movement task" not in json.dumps(r)
     finally:
         await grid.client.aclose()
@@ -261,3 +266,49 @@ async def test_move_requires_time_before_deadline_and_current_clock_origin(tmp_p
         assert not r["grid_candidates_available"] and grid.movement_posts == 0
     finally:
         await grid.client.aclose()
+
+
+def capacity_failure(g):
+    r = receipt(g)
+    body = r["receipt"]
+    del body["audit_event_hash"]
+    body.update(status="failed", failure_reason="destination_full")
+    return r
+
+
+# P-HFAIL-01
+@seed(SEED)
+@settings(max_examples=CASES, deadline=None, database=None)
+@example(1, "act_move", ["valid", "valid"])
+@given(st.integers(1, 10**9), st.sampled_from(ACTIONS),
+       st.lists(st.sampled_from(["valid", "pending", "denied", "stale", "wrong_key", "mixed"]),
+                min_size=1, max_size=12))
+def test_failure_receipt_history(issued, action, attempts):
+    from noesis_brain.activity_weighting import MethodHistory, Receipt
+
+    g = grant(action)
+    plan = Plan(g, "genesis", ME, "https://grid.test", issued, 0, 2 if action == "act_move" else 0, True)
+    history = MethodHistory()
+    learned = False
+    for attempt in attempts:
+        result = capacity_failure(g)
+        body = result["receipt"]
+        body["executed_lifetime_tick"] = issued
+        if attempt == "pending":
+            body["status"] = "pending"
+        elif attempt == "denied":
+            body["failure_reason"] = "not_permitted"
+        elif attempt == "stale":
+            body["executed_lifetime_tick"] -= 1
+        elif attempt == "wrong_key":
+            body["operation_key"] = "other"
+        elif attempt == "mixed":
+            body["audit_event_hash"] = "a" * 64
+        accepted = exact_receipt(result, plan)
+        if action == "act_move" and attempt == "valid":
+            assert accepted == (issued, Receipt.VERIFIED_FAILURE)
+            history.observe_for_goal(g["plan_id"], g["goal_id"], action, accepted[1])
+            learned = True
+        else:
+            assert accepted is None
+        assert history.strategy_estimate("habitual") == (4500 if learned else 5000)

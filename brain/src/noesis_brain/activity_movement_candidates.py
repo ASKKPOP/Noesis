@@ -303,10 +303,12 @@ def exact_receipt(v: Any, p: Plan) -> tuple[int, Receipt] | None:
         return None
     r = v["receipt"]
     g = p.grant
+    failed = isinstance(r, dict) and r.get("status") == "failed"
+    detail = "failure_reason" if failed else "audit_event_hash"
     if (
         not fields(
             r,
-            "movement_cas_version grid_name civic_did operation_key action target projection_sha256 executed_lifetime_tick travel_budget_ticks cost_wei status audit_event_hash",
+            "movement_cas_version grid_name civic_did operation_key action target projection_sha256 executed_lifetime_tick travel_budget_ticks cost_wei status " + detail,
         )
         or not versioned(r["movement_cas_version"])
         or r["grid_name"] != p.grid
@@ -320,9 +322,13 @@ def exact_receipt(v: Any, p: Plan) -> tuple[int, Receipt] | None:
         or not uint(r["travel_budget_ticks"])
         or r["travel_budget_ticks"] != p.travel_ticks
         or r["cost_wei"] != "0"
-        or r["status"] != "completed"
-        or not sha(r["audit_event_hash"])
     ):
+        return None
+    if failed:
+        if g["action"] != "act_move" or r["failure_reason"] != "destination_full":
+            return None
+        return r["executed_lifetime_tick"], Receipt.VERIFIED_FAILURE
+    if r["status"] != "completed" or not sha(r["audit_event_hash"]):
         return None
     return r["executed_lifetime_tick"], Receipt.VERIFIED_SUCCESS
 

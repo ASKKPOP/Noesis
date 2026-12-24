@@ -34,6 +34,9 @@ async function role(db:Pool|PoolConnection,grid:string,did:string,lock:boolean):
     return {existence:r.existence_did,frozen:Number(r.frozen)===1};
 }
 export function movementProjection(services:GridServices,did:string,identity:Role,standing:boolean,action:MovementAction,target:string):MovementProjection|null {
+    return checkMovement(services,did,identity,standing,action,target)?.projection ?? null;
+}
+function checkMovement(services:GridServices,did:string,identity:Role,standing:boolean,action:MovementAction,target:string):{projection:MovementProjection;capacityBlocked:boolean}|null {
     if(!targetValid(action,target))return null;
     const nous=services.registry?.get(identity.existence);
     if(!nous||nous.status!=='active')return null;
@@ -45,8 +48,10 @@ export function movementProjection(services:GridServices,did:string,identity:Rol
         if(!from||!source||!dest||source.regionType!=='public'||dest.regionType!=='public'||!regionId(from.regionId)||nous.region!==from.regionId||runner?.nousDid!==identity.existence||!runner.executeComparisonMove)return null;
         const cost=services.space.getTravelCost(from.regionId,target);
         if(cost===null||!Number.isFinite(cost)||cost<0||cost>Number.MAX_SAFE_INTEGER||!Number.isSafeInteger(dest.capacity)||dest.capacity<=0)return null;
-        const eligible=eligibleRole&&from.regionId!==target&&services.space.getNousInRegion(target).length<dest.capacity;
-        return {...base,origin_region:from.regionId,eligible,permission:'public_region',structure_visibility:null,present:false,travel_cost_ticks:cost,travel_budget_ticks:Math.ceil(cost)};
+        const authorized=eligibleRole&&from.regionId!==target;
+        const capacityBlocked=authorized&&services.space.getNousInRegion(target).length>=dest.capacity;
+        const projection:MovementProjection={...base,origin_region:from.regionId,eligible:authorized&&!capacityBlocked,permission:'public_region',structure_visibility:null,present:false,travel_cost_ticks:cost,travel_budget_ticks:Math.ceil(cost)};
+        return {projection,capacityBlocked};
     }
     const registry=services.parcels?.registry,parcel=registry?.get(target);if(!registry||!parcel)return null;
     const present=registry.occupants(target).includes(did),visibility=parcel.structure?.visibility??null;
@@ -55,7 +60,7 @@ export function movementProjection(services:GridServices,did:string,identity:Rol
     else if(mayEnter(parcel,did)&&!(parcel.condition==='derelict'&&parcel.ownerDid!==did))permission=parcel.ownerDid===did?'owner':visibility==='open'?'open':'allowlist';
     // Join never creates a duplicate occupant. Leave is allowed for a recorded occupant even if current entry consent changed.
     const eligible=eligibleRole&&(action==='parcel_join'?!present&&permission!=='none':present);
-    return {...base,origin_region:null,eligible,permission,structure_visibility:visibility,present,travel_cost_ticks:0,travel_budget_ticks:0};
+    return {projection:{...base,origin_region:null,eligible,permission,structure_visibility:visibility,present,travel_cost_ticks:0,travel_budget_ticks:0},capacityBlocked:false};
 }
 export interface MovementCommand{movement_cas_version:1;operation_key:string;action:MovementAction;target:string;expected_projection_sha256:string}
 export function movementCommand(v:unknown):MovementCommand|null{
@@ -64,7 +69,11 @@ export function movementCommand(v:unknown):MovementCommand|null{
     if(Object.keys(r).sort().join(',')!=='action,expected_projection_sha256,movement_cas_version,operation_key,target'||r.movement_cas_version!==1||!operationKey(r.operation_key)||!actionValid(r.action)||!targetValid(r.action,r.target)||!isSha(r.expected_projection_sha256))return null;
     return {movement_cas_version:1,operation_key:r.operation_key,action:r.action,target:r.target,expected_projection_sha256:r.expected_projection_sha256};
 }
-export interface MovementReceipt{movement_cas_version:1;grid_name:string;civic_did:string;operation_key:string;action:MovementAction;target:string;projection_sha256:string;executed_lifetime_tick:number;travel_budget_ticks:number;cost_wei:'0';status:'completed';audit_event_hash:string}
+interface MovementAttempt{movement_cas_version:1;grid_name:string;civic_did:string;operation_key:string;action:MovementAction;target:string;projection_sha256:string;executed_lifetime_tick:number;travel_budget_ticks:number;cost_wei:'0'}
+export type MovementReceipt = MovementAttempt & (
+    | {status:'completed';audit_event_hash:string}
+    | {action:'act_move';status:'failed';failure_reason:'destination_full'}
+);
 function effect(services:GridServices,did:string,identity:Role,p:MovementProjection,auditTick:number):AuditEntry|null{
     if(p.action==='act_move'){
         const runner=services.coordinator?.getRunnerByCivicDid(did);
@@ -82,9 +91,13 @@ function effect(services:GridServices,did:string,identity:Role,p:MovementProject
 }
 export class MovementComparisonStore {
     constructor(private readonly pool:Pool,private readonly services:GridServices){}
-    async scope(did:string,action:MovementAction,target:string){
+    private async precheck(did:string,action:MovementAction,target:string){
         const identity=await role(this.pool,this.services.gridName,did,false);if(!identity)return null;
-        return movementProjection(this.services,did,identity,(await new CivicDueStore(this.pool).standing(this.services.gridName,did))==='met',action,target);
+        const projection=movementProjection(this.services,did,identity,(await new CivicDueStore(this.pool).standing(this.services.gridName,did))==='met',action,target);
+        return projection && {projection,existence:identity.existence};
+    }
+    async scope(did:string,action:MovementAction,target:string){
+        return (await this.precheck(did,action,target))?.projection ?? null;
     }
     async receipt(did:string,key:string):Promise<MovementReceipt|'pending'|null>{
         if(!operationKey(key)||!await role(this.pool,this.services.gridName,did,false))return null;
@@ -93,8 +106,8 @@ export class MovementComparisonStore {
     }
     async perform(did:string,cmd:MovementCommand):Promise<MovementReceipt|null>{
         if(!movementCommand(cmd))return null;
-        const before=await this.scope(did,cmd.action,cmd.target);
-        if(!before?.eligible||projectionHash(before)!==cmd.expected_projection_sha256)return null;
+        const before=await this.precheck(did,cmd.action,cmd.target);
+        if(!before?.projection.eligible||projectionHash(before.projection)!==cmd.expected_projection_sha256)return null;
         const tick=lifetimeTickFn(this.services);if(!tick)return null;
         const grid=this.services.gridName;
         // World occupancy/position is memory-backed. Durable reservation first: a crash between
@@ -105,12 +118,21 @@ export class MovementComparisonStore {
             await conn.beginTransaction();
             const identity=await role(conn,grid,did,true);
             const standing=(await new CivicDueStore(this.pool).standing(grid,did,conn))==='met';
-            const actual=identity&&movementProjection(this.services,did,identity,standing,cmd.action,cmd.target);
+            const checked=identity&&checkMovement(this.services,did,identity,standing,cmd.action,cmd.target);
             const now=tick(),auditTick=this.services.currentTick?.()??this.services.clock.state.tick;
-            if(!identity||!actual?.eligible||projectionHash(actual)!==cmd.expected_projection_sha256||!Number.isSafeInteger(now)||now<0||!Number.isSafeInteger(auditTick)||auditTick<0){await conn.rollback();return null;}
-            const event=effect(this.services,did,identity,actual,auditTick);
-            if(!event||!isSha(event.eventHash)){await conn.rollback();return null;}
-            const receipt:MovementReceipt={movement_cas_version:1,grid_name:grid,civic_did:did,operation_key:cmd.operation_key,action:cmd.action,target:cmd.target,projection_sha256:cmd.expected_projection_sha256,executed_lifetime_tick:now,travel_budget_ticks:actual.travel_budget_ticks,cost_wei:'0',status:'completed',audit_event_hash:event.eventHash};
+            if(!identity||identity.existence!==before.existence||!checked||!Number.isSafeInteger(now)||now<0||!Number.isSafeInteger(auditTick)||auditTick<0){await conn.rollback();return null;}
+            const {projection:actual,capacityBlocked}=checked;
+            // P-HFAIL-01. Only a newly full destination may differ from the admitted scope.
+            if((!actual.eligible&&!capacityBlocked)||projectionHash({...actual,eligible:true})!==cmd.expected_projection_sha256){await conn.rollback();return null;}
+            const attempt:MovementAttempt={movement_cas_version:1,grid_name:grid,civic_did:did,operation_key:cmd.operation_key,action:cmd.action,target:cmd.target,projection_sha256:cmd.expected_projection_sha256,executed_lifetime_tick:now,travel_budget_ticks:actual.travel_budget_ticks,cost_wei:'0'};
+            let receipt:MovementReceipt;
+            if(capacityBlocked){
+                receipt={...attempt,action:'act_move',status:'failed',failure_reason:'destination_full'};
+            }else{
+                const event=effect(this.services,did,identity,actual,auditTick);
+                if(!event||!isSha(event.eventHash)){await conn.rollback();return null;}
+                receipt={...attempt,status:'completed',audit_event_hash:event.eventHash};
+            }
             const [result]=await conn.query<ResultSetHeader>('UPDATE movement_comparison_operations SET receipt_json=? WHERE grid_name=BINARY ? AND civic_did=BINARY ? AND operation_key=BINARY ? AND receipt_json IS NULL',[JSON.stringify(receipt),grid,did,cmd.operation_key]);
             if(result.affectedRows!==1)throw new Error('movement receipt reservation missing');
             await conn.commit();return receipt;

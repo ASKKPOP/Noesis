@@ -406,3 +406,4 @@ import Verification.AdaptiveBrainWeighting
 import Verification.WritingLearning
 import Verification.ActivityRole
 import Verification.StrategyArbitration
+import Verification.HabitualFailure
