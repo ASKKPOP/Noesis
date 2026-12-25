@@ -79,6 +79,8 @@ mod h4_force_telos;
 mod h4_delivery;
 
 mod activity_comparison;
+mod autonomous_workshop;
+pub(crate) mod workshop_policy;
 mod activity_execution;
 mod activity_grid_candidates;
 pub mod publication_drafts;

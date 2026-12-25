@@ -43,6 +43,7 @@ impl Brain {
                         let _=crate::community_participation::configured_cycle(directory,&brain.did,&brain.grid_name,&link,tick as u64,current.clone()).await;
                     }
                     if let Some(publication)=brain.start_configured_publication(tick,current.clone()){let _=publication.await;}
+                    if current() { let _=brain.plan_workshop(&link,revision,tick,&activation).await; }
                 }
             } else {
                 brain.stage0_verified_tick.store(-1,Ordering::SeqCst);

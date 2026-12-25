@@ -353,6 +353,22 @@ async fn handle(State(app): State<Arc<App>>, request: Request) -> Response {
     let path = unquote(request.uri().path(), false);
     let method = request.method().clone();
     let secret_ok = secret_matches(request.headers().get("X-Brain-Secret"), &app.secret);
+    if path == "/local/activity-comparison/workshop" {
+        if !secret_ok { return unauthorized(); }
+        if !matches!(method, Method::GET | Method::POST | Method::DELETE) {
+            return method_not_allowed("GET,POST,DELETE");
+        }
+        let body = match read_body_up_to(request, 4096).await {
+            Ok(bytes) => bytes,
+            Err(response) => return response,
+        };
+        return match crate::workshop_policy::configure(&app.brain, method.as_str(), &body)
+            .and_then(|v| noesis_brain::json::parse(&v.to_string()))
+        {
+            Some(v) => json(&v),
+            None => text(StatusCode::CONFLICT, "Workshop consent unavailable".into()),
+        };
+    }
     if path=="/local/activity-comparison/movement" {
         if !secret_ok{return unauthorized();}
         if query_get(request.uri().query(),"did").is_some_and(|did|did!=app.brain.did){return text(StatusCode::FORBIDDEN,"Forbidden".into());}

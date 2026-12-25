@@ -296,11 +296,29 @@ fn register(
     g: &Grant,
     v: &Value,
 ) -> rusqlite::Result<bool> {
-    if !exact_scope(g, v) || !task_current(c, goals, g) {
+    let tx = c.unchecked_transaction()?;
+    if !crate::workshop_policy::manual_allowed(&tx, &g.did, &g.plan_id)
+        || !register_in(&tx, grid, civic, endpoint, goals, g, v)?
+    {
         return Ok(false);
     }
-    c.execute_batch(SCHEMA)?;
-    let tx = c.unchecked_transaction()?;
+    tx.commit()?;
+    Ok(true)
+}
+
+pub(crate) fn register_in(
+    tx: &rusqlite::Transaction<'_>,
+    grid: &str,
+    civic: &str,
+    endpoint: &str,
+    goals: &TelosManager,
+    g: &Grant,
+    v: &Value,
+) -> rusqlite::Result<bool> {
+    if !exact_scope(g, v) || !task_current(tx, goals, g) {
+        return Ok(false);
+    }
+    tx.execute_batch(SCHEMA)?;
     let origin = v["lifetime_tick"]
         .as_u64()
         .zip(v["clock_tick"].as_u64())
@@ -317,7 +335,7 @@ fn register(
             return Ok(false);
         }
     }
-    for p in plans(&tx, &g.did)? {
+    for p in plans(tx, &g.did)? {
         if p.grant.plan_id == g.plan_id {
             let mut old = p.grant.clone();
             old.policy_revision = g.policy_revision;
@@ -346,7 +364,6 @@ fn register(
         params![g.did, g.action],
     )?;
     tx.execute("INSERT INTO activity_movement_plans (did,plan_id,action,goal_id,goal_revision,task_id,grid,civic,endpoint,grant_json,issued_tick,clock_origin,travel_ticks,active) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,1) ON CONFLICT(did,plan_id) DO UPDATE SET active=1,grant_json=excluded.grant_json",params![g.did,g.plan_id,g.action,g.goal_id,g.goal_revision,g.task_id,grid,civic,endpoint,serde_json::to_string(g).map_err(|_|rusqlite::Error::InvalidQuery)?,v["lifetime_tick"].as_u64().ok_or(rusqlite::Error::InvalidQuery)?,origin,v["projection"]["travel_budget_ticks"].as_u64().ok_or(rusqlite::Error::InvalidQuery)?])?;
-    tx.commit()?;
     Ok(true)
 }
 fn id(p: &Plan) -> String {
@@ -446,6 +463,7 @@ pub(crate) fn collect(
     for p in plans(c, did).map_err(|e| e.to_string())? {
         let g = &p.grant;
         if !p.active
+            || !crate::workshop_policy::permitted(c, did, &g.plan_id)
             || g.policy_revision != o.revision
             || !task_current(c, goals, g)
             || has_receipt(c, did, &p).map_err(|e| e.to_string())?
@@ -533,7 +551,7 @@ pub(crate) fn collect(
     }
     Ok(out)
 }
-fn read(key: Option<&str>, target: Option<(&str, &str)>) -> Request {
+pub(crate) fn read(key: Option<&str>, target: Option<(&str, &str)>) -> Request {
     let mut query = vec![("movement_cas".into(), "1".into())];
     if let Some(k) = key {
         query.push(("receipt_operation_key".into(), k.into()));

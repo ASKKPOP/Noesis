@@ -206,7 +206,9 @@ impl Brain {
         if let Some(link) = self.grid.get().cloned() {
             self.refresh_world_sight(&link).await;
         }
-        let (physics,movement)=tokio::time::timeout(std::time::Duration::from_secs(1),async{tokio::join!(self.observe_physics(),self.observe_movement())}).await.unwrap_or((None,None));
+        // Active Workshop pairs need both authenticated Grid reads and receipt lookups.
+        let observation_secs = if crate::workshop_policy::active(&self.lock_ledger(), &self.did) { 5 } else { 1 };
+        let (physics,movement)=tokio::time::timeout(std::time::Duration::from_secs(observation_secs),async{tokio::join!(self.observe_physics(),self.observe_movement())}).await.unwrap_or((None,None));
         let (due, actions) = self.quiet_tick(tick,physics.as_ref(),movement.as_ref());
         // As in Python, where a hook task runs only once the tick body yields: the hooks the body
         // fired start now, after it (and its synopsis) read and wrote what they do.
