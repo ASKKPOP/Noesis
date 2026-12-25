@@ -394,6 +394,7 @@ pub(crate) fn observe_with_physics(
     conn.execute_batch(SCHEMA).map_err(sql)?;
     let tx = conn.unchecked_transaction().map_err(sql)?;
     let mut state = load(&tx, did)?;
+    crate::workshop_policy::trace(&tx,did,None)?;
     accept_receipts(&tx, did, &mut state, receipts)?;
     if let Some(p)=physics { accept_receipts(&tx,did,&mut state,&p.receipts)?; }
     if let Some(m)=movement { accept_receipts(&tx,did,&mut state,&m.receipts)?; }
@@ -500,6 +501,8 @@ pub(crate) fn reserve_selected(conn:&Connection,did:&str,tick:i64,chosen:&str)->
     if tx.execute("INSERT OR IGNORE INTO activity_selected_pending (did,plan_id) VALUES (?,?)",params![did,chosen]).is_err(){return false;}
     let current=tx.query_row("SELECT plan_id FROM activity_selected_pending WHERE did=?",[did],|r|r.get::<_,String>(0)).ok();
     if current.as_deref()!=Some(chosen){return false;}
+    let Some(latest)=load(&tx,did).ok().and_then(|s|s.latest) else{return false};
+    if crate::workshop_policy::trace(&tx,did,Some((tick,&latest))).is_err(){return false;}
     tx.commit().is_ok()
 }
 

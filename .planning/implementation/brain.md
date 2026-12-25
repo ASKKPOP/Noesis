@@ -139,3 +139,29 @@ Movement admission requires the original eligible projection. Only a subsequent 
 The owner may include arrive_by_lifetime_tick in a private act_move grant. It is a positive safe integer in Grid lifetime ticks. At approval the target must be strictly in the future, allow the quoted travel duration and fit within any goal deadline translated using the observed clock origin. Changing the target requires a new operation key. The existing hard eligibility gates still apply. The target permits useful late delivery and does not alter scoring or the public command.
 
 On dispatch or recovery, only an exact completed receipt is compared with that target. Grid execution after the target is a verified learning failure. Record the latest timed completion in activity_movement_timing in the same transaction as the first receipt and expose latest_movement_timing in the private comparison snapshot. Capacity failures retain their distinct semantics. Existing untimed grants and outcomes are unchanged.
+
+### Autonomous Workshop (P-AWORK-01)
+
+The paired Rust Brain exposes secret-authenticated GET, POST and DELETE at
+`/local/activity-comparison/workshop`. POST takes a new unique 32-hex policy_id,
+did, grid (genesis), policy_revision, goal_id, goal_revision, task_id,
+rounds (1–10), model_requests_per_round (3), public_earth_orbit_specs and
+visible_free_market_workshop_moves (both true). Never retry with a new ID
+after an ambiguous response. GET reports reservations. DELETE disables
+future work. An already sent action may still settle. The endpoint and
+civic identity are bound to the active registration.
+
+Each attempt is charged before inference. The planner uses the automatic
+model without tools or private conversation, validates its output, then
+commits both grants, the design and the charge in one transaction. A round
+waits for both receipts. Exhausted attempts, stale projections or missing
+evidence can stop progress. Individual approvals cannot reuse these IDs.
+No learning rule or selection priority changes.
+
+For a restart audit retain the private ledger and an independent JSON
+array of raw Grid receipts. Run
+`python3 scripts/verify_autonomous_workshop.py LEDGER RECEIPTS --policy-id ID`.
+Use `--require-overrides` for the stricter opposing-score question.
+A failure must reverse a strict reliability ordering before restart.
+Only executed, matched choices with continuous autonomous provenance count.
+A finite authorization cannot guarantee either outcome.
