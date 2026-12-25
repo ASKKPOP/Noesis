@@ -255,6 +255,7 @@ async def test_move_requires_time_before_deadline_and_current_clock_origin(tmp_p
     try:
         review = await h.movement_comparison_review("act_move", g["target"])
         assert review is not None and review["goals"][0]["deadline_tick"] == 6
+        assert not await h.approve_movement_comparison({**g, "arrive_by_lifetime_tick": 102})
         assert await h.approve_movement_comparison(g)
         await h.on_tick({"tick": 5})
         await settled(h)
@@ -312,3 +313,68 @@ def test_failure_receipt_history(issued, action, attempts):
         else:
             assert accepted is None
         assert history.strategy_estimate("habitual") == (4500 if learned else 5000)
+
+
+# P-MDEAD-01
+@seed(SEED)
+@settings(max_examples=CASES, deadline=None, database=None)
+@example(100, 2, [2, 3])
+@example(100, 2, [3, 3])
+@given(st.integers(1, 10**9), st.integers(2, 200),
+       st.lists(st.integers(-1, 201), min_size=1, max_size=8))
+def test_arrival_deadline(issued, window, offsets):
+    from noesis_brain.activity_weighting import MethodHistory, Receipt
+
+    g = grant("act_move")
+    g["arrive_by_lifetime_tick"] = issued + window
+    plan = Plan(g, "genesis", ME, "https://grid.test", issued, 0, 2, True)
+    history = MethodHistory()
+    rating = 5000
+    for offset in offsets:
+        body = receipt(g)
+        body["receipt"]["executed_lifetime_tick"] = issued + offset
+        result = exact_receipt(body, plan)
+        if offset < 0:
+            assert result is None
+            continue
+        missed = offset > window
+        assert result == (issued + offset, Receipt.VERIFIED_FAILURE if missed else Receipt.VERIFIED_SUCCESS)
+        history.observe_for_goal(g["plan_id"], g["goal_id"], "act_move", result[1])
+        if rating == 5000:
+            rating = 4500 if missed else 5500
+        assert history.strategy_estimate("habitual") == rating
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("execution,missed", [(102, False), (103, True)])
+async def test_recovered_movement_timing(tmp_path, execution, missed):
+    grid = MovementGrid()
+    h = make_handler(VOTER, ledger_db_dir=tmp_path, governance_db_dir=tmp_path, configured_civic=True)
+    h._grid_wire_client = grid.wire
+    goal = h.telos.active_goals()[0]
+    h._goal_ledger.add_tasks(goal.id, ["timed movement"])
+    g = grant("act_move", goal.id, goal.revision, h._goal_ledger.next_task(goal.id).task_id)
+    try:
+        for invalid in (True, None, 0, 99, 100, 101, 102.0, 2**53):
+            assert not await h.approve_movement_comparison({**g, "arrive_by_lifetime_tick": invalid})
+        g["arrive_by_lifetime_tick"] = 102
+        assert await h.approve_movement_comparison(g)
+        assert not await h.approve_movement_comparison({**g, "arrive_by_lifetime_tick": 103})
+        grid.outcomes[g["plan_id"]] = "pending"
+        await h.on_tick({"tick": 10})
+        await settled(h)
+        assert h._activity_comparison.snapshot()["latest_movement_timing"] is None
+        body = receipt(g)
+        body["receipt"]["executed_lifetime_tick"] = execution
+        grid.outcomes[g["plan_id"]] = body
+        for tick in (11, 12):
+            await h.on_tick({"tick": tick})
+            await settled(h)
+            s = h._activity_comparison.snapshot()
+            assert s["completed_slots"] == 1
+            assert s["strategies"]["habitual"] == (4500 if missed else 5500)
+            assert s["latest_movement_timing"] == dict(
+                plan_id=g["plan_id"], arrive_by_lifetime_tick=102,
+                executed_lifetime_tick=execution, missed=missed)
+    finally:
+        await grid.client.aclose()

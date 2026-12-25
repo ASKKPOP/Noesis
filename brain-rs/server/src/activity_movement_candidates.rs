@@ -172,6 +172,11 @@ pub(crate) struct Grant {
     travel_tick_budget: u64,
     relevance: u16,
     visibility_consent: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "present_tick")]
+    arrive_by_lifetime_tick: Option<u64>,
+}
+fn present_tick<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<u64>, D::Error> {
+    u64::deserialize(d).map(Some)
 }
 impl Grant {
     fn valid(&self) -> bool {
@@ -187,6 +192,9 @@ impl Grant {
             && self.travel_tick_budget <= LIMIT
             && self.relevance <= 10000
             && self.visibility_consent
+            && self.arrive_by_lifetime_tick.is_none_or(|by| {
+                self.action == "act_move" && (1..=LIMIT).contains(&by)
+            })
     }
     fn projection(&self, tick: u64) -> Option<PlannerGrant> {
         if !self.valid() || tick > LIMIT {
@@ -298,6 +306,17 @@ fn register(
         .zip(v["clock_tick"].as_u64())
         .and_then(|(l, t)| l.checked_sub(t))
         .ok_or(rusqlite::Error::InvalidQuery)?;
+    if let Some(by) = g.arrive_by_lifetime_tick {
+        let issued = v["lifetime_tick"].as_u64().ok_or(rusqlite::Error::InvalidQuery)?;
+        let travel = v["projection"]["travel_budget_ticks"].as_u64().ok_or(rusqlite::Error::InvalidQuery)?;
+        let hard = goals.goals.iter().find(|goal| goal.id == g.goal_id)
+            .and_then(|goal| goal.deadline_tick);
+        if by <= issued || by - issued < travel
+            || hard.is_some_and(|deadline| by - origin > deadline.max(0) as u64)
+        {
+            return Ok(false);
+        }
+    }
     for p in plans(&tx, &g.did)? {
         if p.grant.plan_id == g.plan_id {
             let mut old = p.grant.clone();
@@ -388,7 +407,18 @@ fn exact_receipt(v: &Value, p: &Plan) -> Option<VerifiedReceipt> {
     {
         return None;
     }
+    // P-MDEAD-01. Transport delays after the Grid move do not affect its outcome.
+    let arrive_by_lifetime_tick = g.arrive_by_lifetime_tick.filter(|_| r["status"] == "completed");
+    if arrive_by_lifetime_tick.is_some_and(|by| by <= p.issued || by - p.issued < p.travel) {
+        return None;
+    }
+    let outcome = if arrive_by_lifetime_tick.is_some_and(|by| tick > by) {
+        Receipt::VerifiedFailure
+    } else {
+        outcome
+    };
     Some(VerifiedReceipt {
+        arrive_by_lifetime_tick,
         id: id(p),
         goal_id: g.goal_id.clone(),
         goal_revision: g.goal_revision,

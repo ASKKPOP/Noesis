@@ -128,10 +128,12 @@ def scope(v: Any, grid: str, civic: str) -> Json | None:
 
 
 def valid_grant(g: Any) -> bool:
+    timed = isinstance(g, dict) and "arrive_by_lifetime_tick" in g
     return (
         fields(
             g,
-            "did policy_revision goal_id goal_revision task_id plan_id action target expected_projection_sha256 move_budget travel_tick_budget relevance visibility_consent",
+            "did policy_revision goal_id goal_revision task_id plan_id action target expected_projection_sha256 move_budget travel_tick_budget relevance visibility_consent"
+            + (" arrive_by_lifetime_tick" if timed else ""),
         )
         and isinstance(g["did"], str)
         and bool(g["did"])
@@ -150,6 +152,8 @@ def valid_grant(g: Any) -> bool:
         and uint(g["relevance"])
         and g["relevance"] <= 10000
         and g["visibility_consent"] is True
+        and (not timed or (g["action"] == "act_move" and uint(g["arrive_by_lifetime_tick"])
+                           and g["arrive_by_lifetime_tick"] > 0))
     )
 
 
@@ -230,6 +234,14 @@ def register(
 ) -> bool:
     if g["did"] != did or not exact_scope(g, view) or not task_current(c, goals, g):
         return False
+    target = g.get("arrive_by_lifetime_tick")
+    if target is not None:
+        deadline = next(x.deadline_tick for x in goals.all_goals() if x.id == g["goal_id"])
+        window = target - view["lifetime_tick"]
+        if window < max(1, view["projection"]["travel_budget_ticks"]):
+            return False
+        if deadline is not None and window > deadline - view["clock_tick"]:
+            return False
     c.execute(SCHEMA)
     with c:
         prior = next((p for p in plans(c, did) if p.grant["plan_id"] == g["plan_id"]), None)
@@ -330,6 +342,13 @@ def exact_receipt(v: Any, p: Plan) -> tuple[int, Receipt] | None:
         return r["executed_lifetime_tick"], Receipt.VERIFIED_FAILURE
     if r["status"] != "completed" or not sha(r["audit_event_hash"]):
         return None
+    # P-MDEAD-01. Only the Grid execution time establishes lateness.
+    target = g.get("arrive_by_lifetime_tick")
+    if target is not None:
+        if target - p.issued_tick < max(1, p.travel_ticks):
+            return None
+        if r["executed_lifetime_tick"] > target:
+            return r["executed_lifetime_tick"], Receipt.VERIFIED_FAILURE
     return r["executed_lifetime_tick"], Receipt.VERIFIED_SUCCESS
 
 

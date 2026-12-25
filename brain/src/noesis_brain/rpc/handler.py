@@ -4033,6 +4033,8 @@ class BrainHandler:
                         receipt_id(p),
                         p.grant["action"],
                         *exact,
+                        arrive_by_lifetime_tick=(p.grant.get("arrive_by_lifetime_tick")
+                            if result and result[1]["receipt"]["status"] == "completed" else None),
                     )
                 )
         return views, tuple(receipts), revision, wire._base_url
