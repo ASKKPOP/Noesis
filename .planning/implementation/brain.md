@@ -133,3 +133,9 @@ Both Brain engines derive strategy estimates from the existing verified receipt 
 ### Habitual failure receipts (P-HFAIL-01)
 
 Movement admission requires the original eligible projection. Only a subsequent loss of destination capacity with all other checks intact yields an act_move receipt with status failed and failure_reason destination_full in place of the success audit hash. No position or fee changes. The operation key binds the receipt to the authorized request. Both Brain engines use the same exact validation for direct delivery and recovery. The ledger counts one attempt and its quoted travel allowance, even on failure. Ambiguous reservations remain pending. Permission changes, malformed receipts and parcel denials cannot train the strategy. A production switch requires a real receipt, the pre/post strategy history and a matched subsequent strategy_reliability decision.
+
+### Movement timeliness (P-MDEAD-01)
+
+The owner may include arrive_by_lifetime_tick in a private act_move grant. It is a positive safe integer in Grid lifetime ticks. At approval the target must be strictly in the future, allow the quoted travel duration and fit within any goal deadline translated using the observed clock origin. Changing the target requires a new operation key. The existing hard eligibility gates still apply. The target permits useful late delivery and does not alter scoring or the public command.
+
+On dispatch or recovery, only an exact completed receipt is compared with that target. Grid execution after the target is a verified learning failure. Record the latest timed completion in activity_movement_timing in the same transaction as the first receipt and expose latest_movement_timing in the private comparison snapshot. Capacity failures retain their distinct semantics. Existing untimed grants and outcomes are unchanged.

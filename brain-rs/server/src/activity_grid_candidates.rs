@@ -330,6 +330,7 @@ fn exact_receipt(v: &Value, p: &Plan) -> Option<VerifiedReceipt> {
         return None;
     }
     Some(VerifiedReceipt {
+        arrive_by_lifetime_tick: None,
         id: id(p),
         goal_id: g.goal_id.clone(),
         goal_revision: g.goal_revision,

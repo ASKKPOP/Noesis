@@ -124,7 +124,9 @@ async def _execute_choice(handler: Any,wire: Any,revision:int,tick:int,chosen:st
         if result is not None:
             receipt_tick,outcome=result
             journal.record_dispatch_receipt(VerifiedReceipt(chosen,grant["goal_id"],grant["goal_revision"],chosen,
-                "physics_check" if kind is physics else grant["action"],receipt_tick,outcome))
+                "physics_check" if kind is physics else grant["action"],receipt_tick,outcome,
+                arrive_by_lifetime_tick=(grant.get("arrive_by_lifetime_tick")
+                    if kind is movement and response and response[1]["receipt"]["status"] == "completed" else None)))
             handler._weighted_active_tick=tick
     except Exception:
         # A held or uncertain selected operation is reconciled by the regular exact receipt observer.

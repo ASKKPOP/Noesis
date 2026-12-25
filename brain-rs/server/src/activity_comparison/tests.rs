@@ -60,6 +60,7 @@ fn p_actcompare_02_and_03_generated_durable_observations() {
                     let id = format!("r-{}", key / 2);
                     let success = key % 2 == 0;
                     let receipt = VerifiedReceipt {
+                        arrive_by_lifetime_tick: None,
                         id: id.clone(),
                         goal_id: "g-1".into(),
                         goal_revision: 1,
@@ -292,8 +293,8 @@ proptest! {
         let next=observe(&conn,"test","grid",Turn{tick:tick+1,..Default::default()},&goals,&[]).unwrap();
         let new=next["latest"]["chosen"].as_str().unwrap();
         prop_assert_eq!(reserve_selected(&conn,"test",(tick+1) as i64,new),new==chosen);
-        let receipt=VerifiedReceipt{id:"receipt-fixture".into(),goal_id:goal.id,goal_revision:goal.revision,plan_id:chosen.clone(),method:"physics_check".into(),tick:tick as i64,outcome:Receipt::VerifiedSuccess};
-        record_dispatch_receipt(&conn,"test",VerifiedReceipt{id:receipt.id.clone(),goal_id:receipt.goal_id.clone(),goal_revision:receipt.goal_revision,plan_id:receipt.plan_id.clone(),method:receipt.method.clone(),tick:receipt.tick,outcome:receipt.outcome}).unwrap();
+        let receipt=VerifiedReceipt{arrive_by_lifetime_tick:None,id:"receipt-fixture".into(),goal_id:goal.id,goal_revision:goal.revision,plan_id:chosen.clone(),method:"physics_check".into(),tick:tick as i64,outcome:Receipt::VerifiedSuccess};
+        record_dispatch_receipt(&conn,"test",VerifiedReceipt{arrive_by_lifetime_tick:None,id:receipt.id.clone(),goal_id:receipt.goal_id.clone(),goal_revision:receipt.goal_revision,plan_id:receipt.plan_id.clone(),method:receipt.method.clone(),tick:receipt.tick,outcome:receipt.outcome}).unwrap();
         record_dispatch_receipt(&conn,"test",receipt).unwrap();
         prop_assert_eq!(snapshot(&conn,"test").unwrap()["completed_slots"].as_u64(),Some(1));
         prop_assert!(reserve_selected(&conn,"test",(tick+1) as i64,new));

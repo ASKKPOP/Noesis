@@ -11,6 +11,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 const SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS activity_comparison_state (did TEXT PRIMARY KEY, state_json TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS activity_movement_timing (
+    did TEXT PRIMARY KEY, plan_id TEXT NOT NULL, arrive_by_lifetime_tick INTEGER NOT NULL,
+    executed_lifetime_tick INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS activity_arbitrations (did TEXT NOT NULL, decision_json TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS activity_selected_pending (did TEXT PRIMARY KEY, plan_id TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS activity_comparison_receipts (
@@ -63,6 +67,7 @@ pub(crate) struct VerifiedReceipt {
     pub(crate) method: String,
     pub(crate) tick: i64,
     pub(crate) outcome: Receipt,
+    pub(crate) arrive_by_lifetime_tick: Option<u64>,
 }
 fn sql(e: rusqlite::Error) -> String {
     e.to_string()
@@ -161,6 +166,7 @@ pub(crate) fn note_receipts(conn: &Connection, did: &str) -> Result<Vec<Verified
                 goal_revision: r.get(2)?,
                 plan_id: format!("note:{}", r.get::<_, String>(1)?),
                 method: NOTE.into(),
+                arrive_by_lifetime_tick: None,
                 tick: r.get(3)?,
                 outcome: Receipt::VerifiedSuccess,
             })
@@ -273,6 +279,17 @@ fn accept_receipts(
             .map_err(sql)?;
         conn.execute("DELETE FROM activity_selected_pending WHERE did=? AND plan_id=?",params![did,receipt.plan_id]).map_err(sql)?;
         if inserted == 1 {
+            if let Some(by) = receipt.arrive_by_lifetime_tick {
+                let plan = receipt.plan_id.strip_prefix("movement:").ok_or("invalid timed movement")?;
+                conn.execute(
+                    "INSERT INTO activity_movement_timing VALUES (?,?,?,?)
+                     ON CONFLICT(did) DO UPDATE SET plan_id=excluded.plan_id,
+                     arrive_by_lifetime_tick=excluded.arrive_by_lifetime_tick,
+                     executed_lifetime_tick=excluded.executed_lifetime_tick
+                     WHERE excluded.executed_lifetime_tick >= activity_movement_timing.executed_lifetime_tick",
+                    params![did, plan, by, receipt.tick],
+                ).map_err(sql)?;
+            }
             state.slots = state.slots.checked_add(1).ok_or("slot counter exhausted")?;
             state.waiting.remove(&receipt.plan_id);
         }
@@ -507,7 +524,7 @@ pub(crate) fn execute_local_review(conn: &Connection,did: &str,tick:i64,chosen:&
     let goal=profile.goals.iter().find(|g|g.id==candidate.goal_id).ok_or("goal unavailable")?;
     let mut state=load(&tx,did)?;
     if !state.latest.as_ref().and_then(|latest|latest["assessments"].as_array()).is_some_and(|rows|rows.iter().any(|row|row["id"]==chosen&&row["goal_revision"].as_u64()==Some(goal.revision))){return Ok(false);}
-    let receipt=VerifiedReceipt{id:format!("{chosen}:revision:{}",goal.revision),goal_id:goal.id.clone(),goal_revision:goal.revision,plan_id:chosen.into(),method:REVIEW.into(),tick,outcome:Receipt::VerifiedSuccess};
+    let receipt=VerifiedReceipt{id:format!("{chosen}:revision:{}",goal.revision),goal_id:goal.id.clone(),goal_revision:goal.revision,plan_id:chosen.into(),method:REVIEW.into(),arrive_by_lifetime_tick:None,tick,outcome:Receipt::VerifiedSuccess};
     let before=state.slots;
     accept_receipts(&tx,did,&mut state,&[receipt])?;
     persist(&tx,did,&state)?;
@@ -546,6 +563,16 @@ pub(crate) fn snapshot(conn: &Connection, did: &str) -> Result<J, String> {
         .map(|row| serde_json::from_str::<J>(&row.map_err(sql)?).map_err(|e| e.to_string()))
         .collect::<Result<Vec<_>, _>>()?;
     drop(decisions);
+    let timing = tx.query_row(
+        "SELECT plan_id,arrive_by_lifetime_tick,executed_lifetime_tick FROM activity_movement_timing WHERE did=?",
+        [did],
+        |r| {
+            let by: u64 = r.get(1)?;
+            let executed: u64 = r.get(2)?;
+            Ok(json!({"plan_id":r.get::<_,String>(0)?, "arrive_by_lifetime_tick":by,
+                "executed_lifetime_tick":executed, "missed":executed > by}))
+        },
+    ).optional().map_err(sql)?;
     tx.commit().map_err(sql)?;
     Ok(
         json!({"writing_outcomes":outcomes,"did":did,"comparison_only":true,"ranking_active":false,"tick":state.tick,"observations":state.observations,
@@ -553,6 +580,7 @@ pub(crate) fn snapshot(conn: &Connection, did: &str) -> Result<J, String> {
         "strategies": history.strategies().iter().map(|(name, weight)| (*name, weight.units())).collect::<BTreeMap<_, _>>(),
         "associations": history.associations().map(|(goal_id, method, weight)|json!({"goal_id":goal_id,"method":method,"weight":weight.units()})).collect::<Vec<_>>(),
         "network": history.network().iter().map(|edge|json!({"from":edge.from,"to":edge.to,"count":edge.count,"weight":edge.weight.units()})).collect::<Vec<_>>(),
+        "latest_movement_timing":timing,
         "confirmed_completions":completions,"recent_arbitrations":recent,"latest":state.latest,"grid_candidates_available":state.latest.as_ref().and_then(|v|v["assessments"].as_array()).is_some_and(|rows|rows.iter().any(|a|matches!(a["method"].as_str(),Some("physics_check"|"act_move"|"parcel_join"|"parcel_leave"))&&a["blocked"].is_null()))}),
     )
 }

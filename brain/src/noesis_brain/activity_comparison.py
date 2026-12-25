@@ -28,6 +28,10 @@ from noesis_brain.telos.manager import TelosManager
 from noesis_brain.telos.types import GoalStatus
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS activity_movement_timing (
+    did TEXT PRIMARY KEY, plan_id TEXT NOT NULL, arrive_by_lifetime_tick INTEGER NOT NULL,
+    executed_lifetime_tick INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS activity_arbitrations (did TEXT NOT NULL, decision_json TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS activity_comparison_state (did TEXT PRIMARY KEY, state_json TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS activity_selected_pending (did TEXT PRIMARY KEY, plan_id TEXT NOT NULL);
@@ -56,6 +60,7 @@ class VerifiedReceipt:
     method: str
     tick: int
     outcome: Receipt
+    arrive_by_lifetime_tick: int | None = None
 
 
 def note_receipts(conn: sqlite3.Connection | None, did: str) -> tuple[VerifiedReceipt, ...]:
@@ -213,6 +218,15 @@ class ComparisonJournal:
             ).rowcount
             self.conn.execute("DELETE FROM activity_selected_pending WHERE did=? AND plan_id=?",(self.did,r.plan_id))
             if inserted == 1:
+                if r.method == "act_move" and r.arrive_by_lifetime_tick is not None:
+                    self.conn.execute(
+                        "INSERT INTO activity_movement_timing VALUES (?,?,?,?) "
+                        "ON CONFLICT(did) DO UPDATE SET plan_id=excluded.plan_id, "
+                        "arrive_by_lifetime_tick=excluded.arrive_by_lifetime_tick, "
+                        "executed_lifetime_tick=excluded.executed_lifetime_tick "
+                        "WHERE excluded.executed_lifetime_tick >= activity_movement_timing.executed_lifetime_tick",
+                        (self.did, r.plan_id.removeprefix("movement:"), r.arrive_by_lifetime_tick, r.tick),
+                    )
                 state["slots"] += 1
                 state["waiting"].pop(r.plan_id, None)
 
@@ -407,6 +421,10 @@ class ComparisonJournal:
                 "SELECT goal_id,count(*) FROM activity_comparison_receipts WHERE did=? AND method<>'local_writing' GROUP BY goal_id ORDER BY goal_id",
                 (self.did,),
             ).fetchall()
+            timing = self.conn.execute(
+                "SELECT plan_id,arrive_by_lifetime_tick,executed_lifetime_tick "
+                "FROM activity_movement_timing WHERE did=?", (self.did,),
+            ).fetchone()
             self.conn.commit()
         except BaseException:
             self.conn.rollback()
@@ -432,6 +450,10 @@ class ComparisonJournal:
             "writing_outcomes": [{"goal_id": g, "outcome": o, "count": n} for g, o, n in writing],
             "confirmed_completions": [{"goal_id": g, "count": n} for g, n in receipts],
             "latest": state["latest"],
+            "latest_movement_timing": None if timing is None else {
+                "plan_id": timing[0], "arrive_by_lifetime_tick": timing[1],
+                "executed_lifetime_tick": timing[2], "missed": timing[2] > timing[1],
+            },
             "recent_arbitrations": [json.loads(row[0]) for row in self.conn.execute(
                 "SELECT decision_json FROM activity_arbitrations WHERE did=? ORDER BY rowid", (self.did,)
             )],

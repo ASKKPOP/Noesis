@@ -49,6 +49,7 @@ fn grant(a: &str, goal: &str, rev: u64, task: u64) -> Grant {
         travel_tick_budget: 10,
         relevance: 8000,
         visibility_consent: true,
+        arrive_by_lifetime_tick: None,
     }
 }
 fn receipt(g: &Grant) -> Value {
@@ -98,15 +99,22 @@ async fn drain(b: &Brain) {
 }
 #[tokio::test]
 async fn actual_three_configured_candidates_pending_and_real_receipt() {
-    configured_recovery(false).await;
+    configured_recovery(false, None).await;
 }
 
 #[tokio::test]
 async fn full_destination_recovery_spends_one_slot() {
-    configured_recovery(true).await;
+    configured_recovery(true, Some(104)).await;
 }
 
-async fn configured_recovery(failed: bool) {
+#[tokio::test]
+async fn deadline_recovery_learns_actual_completion_once() {
+    configured_recovery(false, Some(104)).await;
+    configured_recovery(false, Some(103)).await;
+}
+
+async fn configured_recovery(full: bool, executed: Option<u64>) {
+    let failed = full || executed.is_some_and(|tick| tick > 103);
     let dir = tempfile::tempdir().unwrap();
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let host = format!("http://{}", listener.local_addr().unwrap());
@@ -145,7 +153,8 @@ async fn configured_recovery(failed: bool) {
         .unwrap();
         c.last_insert_rowid() as u64
     };
-    let grants: Vec<_> = ACTIONS.iter().map(|a| grant(a, &goal, rev, task)).collect();
+    let mut grants: Vec<_> = ACTIONS.iter().map(|a| grant(a, &goal, rev, task)).collect();
+    grants[0].arrive_by_lifetime_tick = executed.map(|_| 103);
     let state = Arc::new(Mutex::new((false, BTreeMap::<String, Value>::new())));
     let posts = Arc::new(AtomicUsize::new(0));
     let app = {
@@ -271,11 +280,11 @@ async fn configured_recovery(failed: bool) {
         .find(|r| r["method"] == "parcel_leave")
         .unwrap();
     assert_eq!(leave["components"]["resource_cost"], 2500);
-    state
-        .lock()
-        .unwrap()
-        .1
-        .insert(key("act_move").into(), if failed { full_destination(&grants[0]) } else { receipt(&grants[0]) });
+    let mut body = if full { full_destination(&grants[0]) } else { receipt(&grants[0]) };
+    if let Some(tick) = executed {
+        body["receipt"]["executed_lifetime_tick"] = json!(tick);
+    }
+    state.lock().unwrap().1.insert(key("act_move").into(), body);
     assert!(brain.tick(4).await);
     drain(&brain).await;
     assert_eq!(
@@ -289,6 +298,14 @@ async fn configured_recovery(failed: bool) {
         2
     );
     let result = crate::activity_comparison::snapshot(&brain.lock_ledger(), DID).unwrap();
+    if let Some(tick) = executed.filter(|_| !full) {
+        assert_eq!(result["latest_movement_timing"], json!({
+            "plan_id":key("act_move"), "arrive_by_lifetime_tick":103,
+            "executed_lifetime_tick":tick, "missed":failed
+        }));
+    } else {
+        assert!(result["latest_movement_timing"].is_null());
+    }
     assert_eq!(result["methods"]["act_move"], if failed { 4500 } else { 5500 });
     assert_eq!(result["strategies"]["habitual"], if failed { 4950 } else { 5950 });
     let leave = result["latest"]["assessments"].as_array().unwrap().iter()
@@ -458,7 +475,7 @@ fn strategy_decisions_survive_idle_ticks_and_reopen() {
     let physics = crate::activity_grid_candidates::tests::paired_observation(&c, &goals, DID, CIVIC, task);
     let receipt = |key: &str, method: &str, outcome| VerifiedReceipt {
         id: key.into(), goal_id: id.clone(), goal_revision: rev, plan_id: key.into(),
-        method: method.into(), tick: 1, outcome,
+        method: method.into(), tick: 1, arrive_by_lifetime_tick: None, outcome,
     };
     let review = format!("review:{id}:task:{task}:revision:{rev}");
     let previous = [
@@ -547,7 +564,7 @@ fn generated_habitual_failure_receipts() {
         for (key, method) in [("a", "act_move"), ("b", "act_move"), ("c", "physics_check")] {
             record_dispatch_receipt(&c, DID, VerifiedReceipt {
                 id: key.into(), goal_id: "g-1".into(), goal_revision: 1, plan_id: key.into(),
-                method: method.into(), tick: 1, outcome: Receipt::VerifiedSuccess,
+                method: method.into(), tick: 1, arrive_by_lifetime_tick: None, outcome: Receipt::VerifiedSuccess,
             }).unwrap();
         }
         let decide = || {
@@ -584,6 +601,112 @@ fn generated_habitual_failure_receipts() {
         prop_assert_eq!(result["strategies"]["habitual"].as_u64(), Some(5355));
         prop_assert_eq!(result["strategies"]["deliberate"].as_u64(), Some(5500));
         prop_assert!(!c.query_row("SELECT EXISTS(SELECT 1 FROM activity_selected_pending)", [], |r| r.get::<_,bool>(0)).unwrap());
+        Ok(())
+    }).unwrap();
+}
+
+// P-MDEAD-01. Grid execution time, never polling time, decides timeliness.
+#[test]
+fn movement_deadline_reopen_and_scope() {
+    use crate::activity_comparison::{record_dispatch_receipt, snapshot};
+    use noesis_brain::telos::{GoalDomain, GoalType};
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("ledger.db");
+    let c = Connection::open(&path).unwrap();
+    c.execute_batch(crate::schema::LEDGER_SCHEMA).unwrap();
+    snapshot(&c, DID).unwrap();
+    let mut goals = TelosManager::default();
+    let goal = goals.add_goal("delivery", GoalType::LongTerm, 0.8, GoalDomain::General, 0);
+    goal.deadline_tick = Some(8);
+    let id = goal.id.clone();
+    let rev = goal.revision;
+    c.execute("INSERT INTO goal_tasks(goal_key,description,status) VALUES (?,?,'pending')",
+              params![id, "private task"]).unwrap();
+    let task = c.last_insert_rowid() as u64;
+    let v = view("act_move", false); // lifetime 100, clock 5, travel 2, hard deadline 103
+    let parse = |action: &str, by: Value| {
+        let mut raw = json!(grant(action, &id, rev, task));
+        raw["arrive_by_lifetime_tick"] = by;
+        parse_grant(&serde_json::to_vec(&raw).unwrap())
+    };
+    let g = parse("act_move", json!(103)).expect("valid deadline");
+    for invalid in [Value::Null, json!(true), json!("103"), json!(1.5), json!(-1), json!(0), json!(LIMIT + 1)] {
+        assert!(!parse("act_move", invalid).is_some_and(|g| g.valid()));
+    }
+    for action in ["parcel_join", "parcel_leave"] {
+        assert!(!parse(action, json!(103)).is_some_and(|g| g.valid()));
+    }
+    for bad in [99, 100, 101, 104] {
+        let invalid = parse("act_move", json!(bad)).unwrap();
+        assert!(!register(&c, "genesis", CIVIC, "grid", &goals, &invalid, &v).unwrap());
+    }
+    assert!(register(&c, "genesis", CIVIC, "grid", &goals, &g, &v).unwrap());
+    let other = parse("act_move", json!(102)).unwrap();
+    assert!(!register(&c, "genesis", CIVIC, "grid", &goals, &other, &v).unwrap());
+    let mut later = v.clone();
+    later["lifetime_tick"] = json!(103);
+    later["clock_tick"] = json!(8);
+    assert!(!register(&c, "genesis", CIVIC, "grid", &goals, &g, &later).unwrap());
+    let p = plans(&c, DID).unwrap().remove(0);
+    let mut r = receipt(&g);
+    r["receipt"]["executed_lifetime_tick"] = json!(104);
+    record_dispatch_receipt(&c, DID, exact_receipt(&r, &p).unwrap()).unwrap();
+    drop(c);
+    let c = Connection::open(&path).unwrap();
+    record_dispatch_receipt(&c, DID, exact_receipt(&r, &p).unwrap()).unwrap();
+    let saved = snapshot(&c, DID).unwrap();
+    assert_eq!(saved["completed_slots"], 1);
+    assert_eq!(saved["strategies"]["habitual"], 4500);
+    assert_eq!(saved["latest_movement_timing"], json!({
+        "plan_id":g.plan_id, "arrive_by_lifetime_tick":103,
+        "executed_lifetime_tick":104, "missed":true
+    }));
+    assert!(snapshot(&c, "other").unwrap()["latest_movement_timing"].is_null());
+}
+
+// P-MDEAD-01. Equal timestamps are on time. No unconfirmed or duplicate learning.
+#[test]
+fn generated_deadline_sequences() {
+    use crate::activity_comparison::{record_dispatch_receipt, snapshot};
+    use proptest::prelude::*;
+    use proptest::test_runner::{Config, RngAlgorithm, TestRng, TestRunner};
+    let seed = std::env::var("PBT_SEED").ok().and_then(|v| v.parse::<u64>().ok()).unwrap_or(1729);
+    let cases = std::env::var("PBT_CASES").ok().and_then(|v| v.parse::<u32>().ok()).unwrap_or(1000);
+    println!("P-MDEAD-01 seed={seed} cases={cases}");
+    let mut runner = TestRunner::new_with_rng(
+        Config { cases, failure_persistence: None, ..Config::default() },
+        TestRng::from_seed(RngAlgorithm::ChaCha, &[seed.to_le_bytes(); 4].concat()),
+    );
+    let cases = prop_oneof![
+        1 => Just((102, 0, 1, false)),
+        99 => (102u64..LIMIT, -1i8..=1, 1u8..5, any::<bool>()),
+    ];
+    runner.run(&cases, |(by, delta, repeats, active)| {
+        let mut raw = json!(grant("act_move", "g-1", 1, 1));
+        raw["arrive_by_lifetime_tick"] = json!(by);
+        let mut p = Plan {
+            grant: parse_grant(&serde_json::to_vec(&raw).unwrap()).unwrap(),
+            grid: "genesis".into(), civic: CIVIC.into(), endpoint: "grid".into(),
+            issued: 100, origin: 95, travel: 2, active,
+        };
+        let tick = by.checked_add_signed(i64::from(delta)).unwrap();
+        let mut r = receipt(&p.grant);
+        r["receipt"]["executed_lifetime_tick"] = json!(tick);
+        let mut invalid = r.clone();
+        invalid["receipt"]["status"] = json!("pending");
+        prop_assert!(exact_receipt(&invalid, &p).is_none());
+        let c = Connection::open_in_memory().unwrap();
+        snapshot(&c, DID).unwrap();
+        for _ in 0..repeats {
+            record_dispatch_receipt(&c, DID, exact_receipt(&r, &p).unwrap()).unwrap();
+        }
+        let s = snapshot(&c, DID).unwrap();
+        prop_assert_eq!(s["completed_slots"].as_u64(), Some(1));
+        prop_assert_eq!(s["strategies"]["habitual"].as_u64(), Some(if delta > 0 { 4500 } else { 5500 }));
+        prop_assert_eq!(s["latest_movement_timing"]["missed"].as_bool(), Some(delta > 0));
+        prop_assert_eq!(s["latest_movement_timing"]["executed_lifetime_tick"].as_u64(), Some(tick));
+        p.grant.arrive_by_lifetime_tick = Some(101);
+        prop_assert!(exact_receipt(&r, &p).is_none());
         Ok(())
     }).unwrap();
 }
