@@ -278,3 +278,78 @@ pub(crate) fn paired_observation(
         endpoint: "grid".into(),
     }
 }
+
+// P-PHYSLEARN-01. Only the newest failed autonomous check for this task may
+// supply feedback. Re-reading the source must not record another outcome.
+proptest::proptest! {
+    #![proptest_config(proptest::test_runner::Config::with_cases(1000))]
+    #[test]
+    fn workshop_feedback_scope_and_receipt(
+        mass in 1u64..1_000_000, revision in 1u64..100,
+        mismatch in 0u8..10, corruption in 0u8..6,
+    ) {
+        use crate::workshop_policy as policy;
+        use proptest::prelude::*;
+        let c=Connection::open_in_memory().unwrap();
+        c.execute_batch(crate::schema::LEDGER_SCHEMA).unwrap();
+        crate::activity_comparison::snapshot(&c,DID).unwrap();
+        c.execute_batch(policy::SCHEMA).unwrap();
+        c.execute_batch(SCHEMA).unwrap();
+        c.execute("INSERT INTO goal_tasks(goal_key,description,status) VALUES ('g-1','private','pending')",[]).unwrap();
+        let task=c.last_insert_rowid() as u64;
+        for key in ["past","current"] {
+            c.execute("INSERT INTO workshop_policy(did,policy_id,grid,revision,goal,goal_revision,task,cap,endpoint,civic,enabled) VALUES(?,?,'genesis',0,'g-1',?,?,2,'grid',?,?)",params![DID,key,revision,task,CIVIC,key=="current"]).unwrap();
+        }
+        let round=policy::next(&c,DID,"genesis",0,1).unwrap();
+        prop_assert!(failed_workshop_plan(&c,DID,"genesis",&round).unwrap().is_none());
+        for n in 1..=2 {
+            let mut g=grant("g-1",revision,task);
+            g.plan_id=format!("{n:08}-1111-4111-8111-111111111111");
+            g.spec["mass_kg"]=json!(mass+n);
+            let mut grid="genesis";
+            let mut civic=CIVIC;
+            let mut endpoint="grid";
+            let mut outcome="verified_failure";
+            if n==2 {
+                match mismatch {
+                    1=>grid="other",
+                    2=>civic="other",
+                    3=>endpoint="other",
+                    4=>g.goal_id="g-2".into(),
+                    5=>g.goal_revision+=1,
+                    6=>g.task_id+=1,
+                    7=>g.env="Moon".into(),
+                    8=>outcome="verified_success",
+                    _=>(),
+                }
+            }
+            let raw=json!(g).to_string();
+            c.execute("INSERT INTO activity_physics_plans(did,plan_id,goal_id,goal_revision,task_id,grid,civic,endpoint,grant_json,issued_tick,active) VALUES(?,?,?,?,?,?,?,?,?,100,0)",params![DID,g.plan_id,g.goal_id,g.goal_revision,g.task_id,grid,civic,endpoint,raw]).unwrap();
+            if n!=2 || mismatch!=9 {
+                c.execute("INSERT INTO workshop_rounds(did,policy_id,round_no,physics_id,physics_json) VALUES(?,'past',?,?,?)",params![DID,n,g.plan_id,raw]).unwrap();
+            }
+            let key=format!("physics:{}",g.plan_id);
+            c.execute("INSERT INTO activity_comparison_receipts(did,receipt_id,goal_id,goal_revision,plan_id,method,tick,outcome) VALUES(?,?,?,?,?,'physics_check',?,?)",params![DID,key,g.goal_id,g.goal_revision,key,100+n,outcome]).unwrap();
+        }
+        prop_assert!(failed_workshop_plan(&c,"another","genesis",&round).unwrap().is_none());
+        let (p,tick)=failed_workshop_plan(&c,DID,"genesis",&round).unwrap().unwrap();
+        let newest=if mismatch==0 {2} else {1};
+        prop_assert_eq!(tick,100+newest);
+        let mut r=receipt(&p.grant);
+        r["receipt"]["checked_lifetime_tick"]=json!(tick);
+        r["receipt"]["ok"]=json!(false);
+        r["receipt"]["violations"]=json!(["structural"]);
+        let feedback=verified_feedback(&p,tick,&r).unwrap();
+        prop_assert_eq!(feedback,json!({"source_id":p.grant.plan_id,"tick":tick,"spec":p.grant.spec,"violations":["structural"]}));
+        match corruption {
+            0=>r["receipt"]["checked_lifetime_tick"]=json!(tick+1),
+            1=>r["receipt"]["operation_key"]=json!("different"),
+            2=>r["receipt"]["spec_sha256"]=json!("a".repeat(64)),
+            3=>r["receipt"]["violations"]=json!(["unexpected text"]),
+            4=>r["receipt"]["civic_did"]=json!("other"),
+            _=>{r["receipt"]["ok"]=json!(true);r["receipt"]["violations"]=json!([]);}
+        }
+        prop_assert!(verified_feedback(&p,tick,&r).is_none());
+        prop_assert_eq!(c.query_row("SELECT count(*) FROM activity_comparison_receipts",[],|row|row.get::<_,u64>(0)).unwrap(),2);
+    }
+}

@@ -55,6 +55,40 @@ fn design(text: &str, targets: &[String]) -> Option<Value> {
     Some(plan)
 }
 
+// Receipt identifiers and private design text never enter the model request.
+fn lesson(f: &Value) -> Option<String> {
+    if f.is_null() {
+        return Some(String::new());
+    }
+    let mut text = String::from(" Your last rejected autonomous check had these violations:");
+    for issue in f["violations"].as_array()? {
+        let name = issue.as_str()?;
+        let (demand, capacity) = match name {
+            "structural" => ("load_N", "yield_N"),
+            "thermal" => ("dissipated_W", "radiated_W"),
+            "power" => ("consumption_W", "generation_W"),
+            "energy" => ("energyOut_J", "energyIn_J"),
+            "mass" => ("massOut_kg", "massIn_kg"),
+            "orbital" => {
+                text.push_str(&format!(
+                    " orbital: altitude_km={} was rejected. Choose a stable Earth orbit.",
+                    f["spec"]["altitude_km"].as_number()?
+                ));
+                continue;
+            }
+            "dimensional" => {
+                text.push_str(" dimensional: check all units and required numeric fields.");
+                continue;
+            }
+            _ => return None,
+        };
+        text.push_str(&format!(" {name}: {demand}={} exceeded {capacity}={}. Redesign to keep {capacity} at least as large as {demand}.",
+            f["spec"][demand].as_number()?,f["spec"][capacity].as_number()?));
+    }
+    text.push_str(" In layout, briefly explain the equipment or operating change that addresses each failure. Choose your own new budgets.");
+    Some(text)
+}
+
 fn route(review: &Value) -> bool {
     let p = &review["observation"]["projection"];
     p["eligible"] == true
@@ -88,11 +122,12 @@ impl Brain {
         }
         let move_id = operation_id()?;
         let check_id = operation_id()?;
-        let (first, second, m, p) = tokio::join!(
+        let (first, second, m, p, feedback) = tokio::join!(
             self.movement_review("act_move", a),
             self.movement_review("act_move", b),
             caller.call(movement::read(Some(&move_id), None)),
-            caller.call(physics::read(Some(&check_id)))
+            caller.call(physics::read(Some(&check_id))),
+            self.workshop_feedback(&round)
         );
         let (404, mt) = m.ok()? else { return None };
         let (404, pt) = p.ok()? else { return None };
@@ -115,8 +150,8 @@ impl Brain {
             return None;
         }
 
-        // Only public destinations and environment reach the configured automatic model.
-        let prompt = format!(
+        let feedback = feedback?;
+        let mut prompt = format!(
             "Choose one useful original orbital Workshop design for {} at Grid turn {}. \
              Choose its purpose and equipment yourself. Plan a related trip to one of {}. \
              Each trip takes one Grid tick. Choose a realistic arrival window based on need. \
@@ -125,12 +160,16 @@ impl Brain {
              arrival_window_ticks (1 to 64) and an object spec. Use exactly these keys in \
              spec with finite nonnegative numeric engineering budgets up to 1 billion: {}. \
              Use positive mass, consistent units and a one second energy interval. Numeric \
-             specifications and movement are public. Do not claim construction or results.",
+             specifications and movement are public. Do not claim construction or results. \
+             Check massOut_kg <= massIn_kg, energyOut_J <= energyIn_J, load_N <= yield_N, \
+             dissipated_W <= radiated_W, consumption_W <= generation_W and Earth-orbit \
+             altitude_km >= 160. Provide realistic engineering margins.",
             round.env,
             tick,
             serde_json::to_string(&targets).ok()?,
             physics::SPEC_KEYS.join(", ")
         );
+        prompt.push_str(&lesson(&feedback)?);
         let current = || {
             self.autonomy.current(revision)
                 && self.grid.get().is_some_and(|g| Arc::ptr_eq(g, link))
@@ -163,7 +202,11 @@ impl Brain {
         let noesis_brain::json::Value::Str(text) = reply.text else {
             return None;
         };
-        let plan = design(&text, &targets)?;
+        let mut plan = design(&text, &targets)?;
+        if !feedback.is_null() {
+            // Attach only after strict parsing so the model cannot invent evidence.
+            plan["physics_feedback"] = feedback;
+        }
         let target = plan["target"].as_str()?;
         let (mv, pv) = tokio::join!(
             self.movement_review("act_move", target),
@@ -273,6 +316,20 @@ impl Pair {
 mod tests {
     use super::*;
     use proptest::prelude::*;
+
+    // P-PHYSLEARN-01. Feedback contains only public engineering facts.
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(1000))]
+        #[test]
+        fn public_failure_feedback(load in 2u64..1_000_000, nonce in any::<u64>()) {
+            let private=format!("private-{nonce}");
+            let f=json!({"source_id":private,"tick":nonce,"spec":{"load_N":load,"yield_N":1},"violations":["structural"]});
+            let text = lesson(&f).unwrap();
+            prop_assert!(text.contains("structural") && text.contains(&load.to_string()));
+            prop_assert!(!text.contains(&private) && !text.contains("source_id") && !text.contains("tick"));
+            prop_assert_eq!(lesson(&Value::Null).unwrap(),"");
+        }
+    }
 
     // P-AWORK-01. The model supplies the design, never the approval scope.
     proptest! {
