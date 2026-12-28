@@ -165,3 +165,18 @@ Use `--require-overrides` for the stricter opposing-score question.
 A failure must reverse a strict reliability ordering before restart.
 Only executed, matched choices with continuous autonomous provenance count.
 A finite authorization cannot guarantee either outcome.
+
+### Physics feedback (P-PHYSLEARN-01)
+
+The Rust Workshop planner joins earlier autonomous physics grants to their
+policy scope and verified failure receipts, ordered by Grid lifetime tick
+and ledger row. It re-reads the selected receipt via authenticated GET
+and checks identity, environment and spec digests, violations and tick before
+spending an inference attempt. Missing proof blocks that turn. No matching
+failure leaves the planner with the standard engineering constraints.
+Only the failed public numeric budgets and violation names enter the
+feedback text. After strict model response validation the private blueprint
+stores physics_feedback (source_id, tick, spec and violations) in the same
+transaction as the new pair. No locally predicted outcome is recorded.
+This is retrieval at design time. It does not train the underlying model or
+change strategy weights, arbitration, deadlines or receipt accounting.

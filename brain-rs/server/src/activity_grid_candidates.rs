@@ -9,7 +9,7 @@ use noesis_brain::activity_weighting::{
     Candidate, Eligibility, MethodHistory, Receipt, Resource, Signal, Unit,
 };
 use noesis_brain::telos::{GoalStatus, TelosManager};
-use rusqlite::{params, Connection};
+use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -473,7 +473,91 @@ pub(crate) struct Observation {
     pub(crate) revision: u64,
     pub(crate) endpoint: String,
 }
+// P-PHYSLEARN-01. A completed round remains evidence after its policy expires.
+fn failed_workshop_plan(
+    c: &Connection,
+    did: &str,
+    grid: &str,
+    round: &crate::workshop_policy::Round,
+) -> rusqlite::Result<Option<(Plan, i64)>> {
+    c.execute_batch(SCHEMA)?;
+    c.query_row(
+        "SELECT p.grant_json,w.physics_json,p.issued_tick,p.plan_id,r.tick,o.revision
+         FROM workshop_rounds w
+         JOIN workshop_policy o USING(did,policy_id)
+         JOIN activity_physics_plans p ON p.did=w.did AND p.plan_id=w.physics_id
+         JOIN activity_comparison_receipts r ON r.did=w.did AND r.receipt_id='physics:'||w.physics_id
+         WHERE p.did=?1 AND p.grid=?2 AND p.civic=?3 AND p.endpoint=?4
+           AND p.goal_id=?5 AND p.goal_revision=?6 AND p.task_id=?7
+           AND json_extract(p.grant_json,'$.env')=?8
+           AND o.grid=p.grid AND o.civic=p.civic AND o.endpoint=p.endpoint
+           AND o.goal=p.goal_id AND o.goal_revision=p.goal_revision AND o.task=p.task_id
+           AND r.goal_id=p.goal_id AND r.goal_revision=p.goal_revision AND r.plan_id=r.receipt_id
+           AND r.method='physics_check' AND r.outcome='verified_failure'
+         ORDER BY r.tick DESC,r.rowid DESC LIMIT 1",
+        params![did, grid, round.civic, round.endpoint, round.goal_id,
+                round.goal_revision, round.task_id, round.env],
+        |row| {
+            let grant = parse_grant(row.get::<_, String>(0)?.as_bytes())
+                .ok_or(rusqlite::Error::InvalidQuery)?;
+            if !grant.valid() || grant.did != did || grant.plan_id != row.get::<_, String>(3)?
+                || grant.goal_id != round.goal_id || grant.goal_revision != round.goal_revision
+                || grant.task_id != round.task_id || grant.env != round.env
+                || grant.policy_revision != row.get::<_, u64>(5)?
+                || parse_grant(row.get::<_, String>(1)?.as_bytes()).as_ref() != Some(&grant)
+            {
+                return Err(rusqlite::Error::InvalidQuery);
+            }
+            let plan = Plan {
+                grant,
+                grid: grid.into(),
+                civic: round.civic.clone(),
+                endpoint: round.endpoint.clone(),
+                issued: row.get(2)?,
+                active: false,
+            };
+            Ok((plan, row.get(4)?))
+        },
+    ).optional()
+}
+
+fn verified_feedback(p: &Plan, tick: i64, body: &Value) -> Option<Value> {
+    let receipt = exact_receipt(body, p)?;
+    if receipt.tick != tick || receipt.outcome != Receipt::VerifiedFailure {
+        return None;
+    }
+    Some(json!({
+        "source_id": p.grant.plan_id,
+        "tick": tick,
+        "violations": body["receipt"]["violations"],
+        "spec": p.grant.spec,
+    }))
+}
+
 impl Brain {
+    pub(crate) async fn workshop_feedback(
+        &self,
+        round: &crate::workshop_policy::Round,
+    ) -> Option<Value> {
+        let link = self.grid.get()?;
+        let caller = link.restricted_caller()?;
+        if round.endpoint != link.base_url
+            || round.civic != caller.tokens.civic_did()
+            || !self.physics_current(link, round.revision)
+        {
+            return None;
+        }
+        let source =
+            failed_workshop_plan(&self.lock_ledger(), &self.did, &self.grid_name, round).ok()?;
+        let Some((plan, tick)) = source else {
+            return Some(Value::Null);
+        };
+        let (status, text) = caller.call(read(Some(&plan.grant.plan_id))).await.ok()?;
+        if status != 200 || !self.physics_current(link, round.revision) {
+            return None;
+        }
+        verified_feedback(&plan, tick, &strict(&text)?)
+    }
     fn physics_current(&self, link: &Arc<GridLink>, revision: u64) -> bool {
         self.autonomy.configured()
             && self.autonomy.current(revision)
