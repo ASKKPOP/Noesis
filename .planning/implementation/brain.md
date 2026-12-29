@@ -180,3 +180,13 @@ stores physics_feedback (source_id, tick, spec and violations) in the same
 transaction as the new pair. No locally predicted outcome is recorded.
 This is retrieval at design time. It does not train the underlying model or
 change strategy weights, arbitration, deadlines or receipt accounting.
+
+### Autonomous peak demand (P-HARDPHYS-01)
+
+The Workshop planner targets 90–95% simultaneous power and thermal utilization.
+After numeric validation, require positive generation_W and radiated_W and
+10 × demand ≥ 9 × capacity independently for consumption_W and dissipated_W.
+The lower bound admits overloads for the Grid to judge. A proposal below the
+minimum consumes a model attempt under the existing cap. It earns no receipt
+and cannot reduce strategy reliability. Manual designs, movement windows,
+arbitration, reliability updates and the Grid validator keep their existing rules.

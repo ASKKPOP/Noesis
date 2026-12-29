@@ -410,3 +410,4 @@ import Verification.HabitualFailure
 import Verification.MovementDeadline
 import Verification.AutonomousWorkshop
 import Verification.PhysicsFeedback
+import Verification.HardPhysics
