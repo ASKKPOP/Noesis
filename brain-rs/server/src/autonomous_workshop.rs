@@ -52,6 +52,16 @@ fn design(text: &str, targets: &[String]) -> Option<Value> {
             return None;
         }
     }
+    // P-HARDPHYS-01. Require demanding work on both budgets. Grid judges overloads.
+    for (load, capacity) in [
+        ("consumption_W", "generation_W"),
+        ("dissipated_W", "radiated_W"),
+    ] {
+        let available = spec[capacity].as_f64()?;
+        if available <= 0.0 || 10.0 * spec[load].as_f64()? < 9.0 * available {
+            return None;
+        }
+    }
     Some(plan)
 }
 
@@ -163,7 +173,11 @@ impl Brain {
              specifications and movement are public. Do not claim construction or results. \
              Check massOut_kg <= massIn_kg, energyOut_J <= energyIn_J, load_N <= yield_N, \
              dissipated_W <= radiated_W, consumption_W <= generation_W and Earth-orbit \
-             altitude_km >= 160. Provide realistic engineering margins.",
+             altitude_km >= 160. Design for simultaneous peak operation of useful equipment. \
+             Use positive generation_W and radiated_W. Target consumption_W at 90-95% of \
+             generation_W and dissipated_W at 90-95% of radiated_W at the same instant. \
+             Both must reach at least 90%. Keep realistic reserves and explain the peak \
+             workload in layout.",
             round.env,
             tick,
             serde_json::to_string(&targets).ok()?,
@@ -316,6 +330,29 @@ impl Pair {
 mod tests {
     use super::*;
     use proptest::prelude::*;
+
+    // P-HARDPHYS-01. Both demands must reach 90%. Grid judges overloads.
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(1000))]
+        #[test]
+        fn simultaneous_peak_load(
+            power in prop_oneof![Just(0u64), 1u64..100_000_000],
+            cooling in prop_oneof![Just(0u64), 1u64..100_000_000],
+            electric_pct in prop_oneof![Just(89u64), Just(90), Just(101), 0u64..=150],
+            thermal_pct in prop_oneof![Just(89u64), Just(90), Just(101), 0u64..=150],
+        ) {
+            let mut spec = Value::Object(Default::default());
+            for key in physics::SPEC_KEYS { spec[key] = json!(1); }
+            spec["generation_W"] = json!(power);
+            spec["radiated_W"] = json!(cooling);
+            spec["consumption_W"] = json!((power * electric_pct) as f64 / 100.0);
+            spec["dissipated_W"] = json!((cooling * thermal_pct) as f64 / 100.0);
+            let plan = json!({"title":"a","purpose":"b","layout":"c","spec":spec,
+                "target":"market","arrival_window_ticks":1});
+            prop_assert_eq!(design(&plan.to_string(), &["market".to_owned()]).is_some(),
+                power > 0 && cooling > 0 && electric_pct >= 90 && thermal_pct >= 90);
+        }
+    }
 
     // P-PHYSLEARN-01. Feedback contains only public engineering facts.
     proptest! {
