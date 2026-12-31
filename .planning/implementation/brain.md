@@ -9,6 +9,14 @@ last_updated: 2026-07-10
 
 # Brain — cognitive runtime (Python)
 
+## Hypnos and adaptive planning
+
+The Mac Rust Brain refreshes a connection-local SQLite summary every 20 ticks during enabled configured automation, during ordinary reflection and on demand before planning and interactive tool chat. The memory connection lock covers refresh and lookup together. Local writes and external commits invalidate prior snapshots. Failure to read the evidence yields no new guidance.
+
+The sources are the latest 256 matching task events for the current DID and 256 eligible outcome reports in its own skill library. Task extraction recognizes the existing terminal failure and completion message formats. Skills are grouped by name and version. Only the latest revision qualifies, including after a restore. Identical reports submitted twice are separate observations. Replaying the same rows never adds observations.
+
+Match complete contiguous alphanumeric tokens without case distinctions. The output is at most three fixed hints, including counts and token positions. Mixed outcomes outrank repeated failures, which outrank single failures. No extra model call, skill edit, Grid dispatch or authorization is introduced. The original memory and skill records remain authoritative. See P-HYPNOS-01 and P-ADPLAN-01 in the verification registry.
+
 The [Revision 9 rollout](goal-weighting-rollout.md) records the staged action-policy and privacy prerequisites for the goal planner. The [adaptive weighting implementation](adaptive-brain-weighting.md) describes the private precision, strategy, association and network weights used by both runtimes.
 
 > The Brain is the per-Nous cognitive substrate: personality, emotions, goals, drives, memory, and the LLM that generates each action. It runs on the operator's machine (Type A) or Henry's infrastructure (Type B) and talks to the Grid over the wire. Source: `brain/src/noesis_brain/`.

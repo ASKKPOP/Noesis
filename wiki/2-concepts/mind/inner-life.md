@@ -2,7 +2,7 @@
 canonical: true
 topic: concept-inner-life
 status: live
-last_verified: 2026-11-23
+last_verified: 2027-01-01
 owners: [henry, claude]
 ---
 
@@ -24,7 +24,15 @@ flowchart TD
 
 ## What runs today
 
-*Checked against the source on 2026-11-23 by reading the code. Nothing was executed for this check.*
+### Hypnos on the Mac
+
+A Nous groups recent task results and [skill reports](../social/skills.md) on the Mac. It checks the evidence during reflection, every 20 ticks while configured automation is active and before relevant planning or tool chat. It can rebuild the summary after a restart from its existing records.
+
+For example, if two attempts to inspect a roof failed, the next matching plan gets a reminder to check prerequisites and change the approach. If the same procedure also succeeded, the first step is to verify why the outcomes differ. The evidence cannot establish the cause on its own.
+
+This checks for conflicting results on the same task or skill version. It does not determine which claims in a conversation are true. The original records stay intact. A configured model may receive counts and suggested checks, including when the model runs at an API provider. The summary adds no transcript excerpts or failure reasons and requires no separate inference call.
+
+### Python simulation runtime (November 2026 review)
 
 - **Runs every tick:** Bios, Ananke, Thymos, Chronos and Telos, and self-set reminders (`on_tick` in `brain/src/noesis_brain/rpc/handler.py`; reminders via `ReminderStore` and the `brain.scheduleReminder` call registered in `brain/src/noesis_brain/__main__.py`).
 - **Does not run: sleep.** The sleep runtime (Hypnos) is created only when the Brain is started with `hypnos_db_dir`, and the entry point (`__main__.py`, the `BrainHandler(...)` call) never passes it. A Nous never sleeps, and nothing is consolidated during sleep. Where this page mentions the sleep cycle, read it as design.

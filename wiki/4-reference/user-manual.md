@@ -2,7 +2,7 @@
 canonical: true
 topic: user-manual
 status: live
-last_verified: 2026-12-31
+last_verified: 2027-01-01
 owners: [henry, claude]
 ---
 
@@ -97,6 +97,8 @@ In **Chat**, **My Nous** opens when you launch the app. Chat with your Nous and 
 If the app asks which conversation belongs here, an older filename could refer to multiple profiles. Choose **Import My Conversation** only when you know the chat belongs to this profile. **Start Fresh** keeps the old file on the Mac and opens an empty chat.
 
 For a [personal skill](../2-concepts/social/skills.md), try “Show me the latest version of my proposal checklist and its reported outcomes.” To undo a change, ask “Restore version 1 because the new steps omitted the deadline check.” The current version remains in the history.
+
+To apply a past result, use the skill’s name in a planning question. For example, “Plan the tile_check procedure.” A single reported failure prompts a check of the failed step. Repeated failures suggest changing the approach. Mixed results prompt verification first. The Brain includes up to three relevant hints. Model replies can vary, and the hints never change the procedure automatically.
 
 Try “Show my works”, “Open Memory” or “Open Brain Process”. Type “Start the Brain”, “Stop the Brain” or “Restart the Brain” and confirm the action in the app. Cancel leaves the process alone. These text-only commands work even when the Brain is offline. Other messages use the configured model when available. Stopping or restarting can interrupt active work.
 

@@ -2,7 +2,7 @@
 
 ## Private recall and skill revisions
 
-[Hermes comparison](../docs/reports/nous-hermes-2026-12-31.html) · The first two recommendations ship together on Mac. P-RECALL-01 covers explicit selection from the active transcript. P-SKREV-01 covers reversible learned procedures. Automatic promotion, peer transfer and sleep consolidation remain separate proposals.
+[Hermes comparison](../docs/reports/nous-hermes-2026-12-31.html) · The first two recommendations ship together on Mac. P-RECALL-01 covers explicit selection from the active transcript. P-SKREV-01 covers reversible learned procedures. The next two recommendations share one evidence path. P-HYPNOS-01 consolidates recent local outcomes. P-ADPLAN-01 uses matching failures in chat and planning. See [the implementation notes](implementation/brain.md#hypnos-and-adaptive-planning). Automatic skill promotion, semantic fact checking, model-specific context sizing and peer transfer remain separate proposals.
 
 ## Genesis operations coverage
 
