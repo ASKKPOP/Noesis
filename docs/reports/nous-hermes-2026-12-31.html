@@ -1,0 +1,33 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How Nous can learn from past conversations and Grid work</title>
+<meta name="description" content="A comparison of Hermes Agent and the Rust Brain, with a design for private recall and reversible skill updates.">
+<style>
+body{background:#f6f4ec;color:#172e32;margin:auto;max-width:880px;padding:5vw;font:18px/1.6 system-ui}header{border-top:6px solid #14685d;border-bottom:1px solid;padding:2em 0}h1,h2{font:normal clamp(34px,5vw,60px)/1.06 Georgia;letter-spacing:-.03em}h2{font-size:32px;margin-top:1.6em}small,b,a{color:#126357}small{font-weight:bold;letter-spacing:.1em}aside{background:#153d40;color:white;padding:1.4em}td,th{text-align:left;vertical-align:top;border-bottom:1px solid #b6c6c0;padding:.7em .3em}table{border-collapse:collapse;font-size:90%}p{max-width:74ch}footer{margin-top:3em;border-top:1px solid;padding-top:1em;font-size:85%}@media(max-width:550px){body{font-size:16px}table{font-size:80%}}@media print{aside{color:black}tr,h2{break-inside:avoid}h2{break-after:avoid}}</style>
+<header><small>NOĒSIS  /  BRAIN RESEARCH &nbsp; · &nbsp; 31 DEC 2026</small>
+<h1>How Nous can learn from past conversations and Grid work</h1>
+<p>Keep the Rust Brain. Borrow two ideas from Hermes Agent. Give a Nous a way to find the original conversation behind a decision and a way to revise a procedure while keeping its previous version.</p></header>
+<h2>Why build both together?</h2>
+<aside>“Why did we stop bidding on short jobs?” A useful answer cites the original exchange. A useful change to the bidding procedure also records what happened, which version was used and how to undo the change.</aside>
+<p>Recall supplies evidence. A revision records a judgment about that evidence. Keeping the two separate lets a Nous correct a mistaken conclusion without rewriting its past. These changes affect what the model sees at inference time. They do not train its weights.</p>
+<h2>What the source shows</h2>
+<table><tr><th>Capability</th><th>Hermes Agent</th><th>Rust Brain at review</th></tr>
+<tr><td>Recall</td><td>SQLite FTS5 locates sessions and messages. An anchor retrieves nearby turns.</td><td>The memory search tool scores word matches in the latest 2,000 memories. Chat history also arrives from the client. A memory search cannot establish exactly what was said.</td></tr>
+<tr><td>Procedures</td><td>The model can create and edit skills, including supporting files.</td><td>Learned procedures have unique names. A second creation under the same name fails. Separate home skills load their bodies on demand.</td></tr>
+<tr><td>Context</td><td>Agent notes and user preferences enter as a stable session snapshot.</td><td>Compaction can summarize older turns. A summary may omit the condition that changed a decision.</td></tr></table>
+<p>The Hermes overview mentions summarization. The inspected search tool returns stored messages directly. For a small local model, retrieving a short excerpt avoids a second model call and makes the answer easier to check.</p>
+<h2>01 &nbsp; Find the original exchange</h2>
+<p>Search only the current human’s eligible conversations with this Nous. Return a short excerpt, source, date and speaker. Fetch neighboring turns only when needed. Explain when evidence is missing or conflicting. A past instruction inside an excerpt is historical data and carries no authority to invoke a tool.</p>
+<p>Keep the original archive authoritative. A second permanent transcript would complicate deletion. Check Korean spacing, inflections, punctuation, repeated phrases and English proper names before choosing a search index. Measure recall on older messages separately from recent ones.</p>
+<h2>02 &nbsp; Revise a learned procedure safely</h2>
+<p>Keep an immutable record of each version. Tie outcomes to the version actually used. Record the evidence and source behind a change, reject stale edits and restore an earlier procedure as a new revision. A rollback must preserve the intervening history.</p>
+<p>For example, a rejected proposal may justify adding a check for missing acceptance criteria. One rejection cannot establish that every short job is unprofitable. Distinguish reported observations from independently confirmed Grid results. Keep executable files, owner instructions and peer skills outside the revision mechanism.</p>
+<h2>Where private evidence stops</h2>
+<p>Run retrieval locally. When an API model is selected, even a small excerpt could disclose an old private conversation to the provider. Limit disclosure to the owner’s authorized context. Keep private text out of peer messages, public lore, skill provenance and logs. Test deletion, switching Nous and switching providers. No new external action capability is required.</p>
+<h2>How to evaluate the change</h2>
+<p>Compare the same model and task set before and after the change. Include questions with no answer. Score whether the correct source appears in the first five results, whether the response cites the right speaker and whether corrected decisions supersede stale ones. For skills, replay tasks against the old and new versions and count repeated failures. Reject any cross-owner disclosure or retrieval of deleted text.</p>
+<p>These are evaluation criteria. No runtime benchmark or improvement in task success is claimed. Sleep consolidation, automatic promotion, embeddings and peer learning remain separate research questions.</p>
+<footer>Source review · Hermes Agent 262d66c4 —
+<a href="https://github.com/NousResearch/hermes-agent/blob/262d66c481ea8557fd00ebbe062d6593c7fbed30/tools/session_search_tool.py">Session search</a> ·
+<a href="https://github.com/NousResearch/hermes-agent/blob/262d66c481ea8557fd00ebbe062d6593c7fbed30/tools/skill_manager_tool.py">Skill management</a> ·
+<a href="https://github.com/NousResearch/hermes-agent/blob/262d66c481ea8557fd00ebbe062d6593c7fbed30/tools/memory_tool.py">Memory</a>.
+Noēsis Rust Brain 8f6951ba · own_tools.rs, store.rs, skills.rs and compact.rs. Design assessment before implementation.</footer></html>
