@@ -902,7 +902,7 @@ impl Brain {
         let on_grid = grid.is_some();
         let seen = self.seen_tick();
         let location = self.place();
-        let system = {
+        let mut system = {
             let telos = self.lock_telos().clone();
             let mut thymos = lock(&self.thymos);
             thymos.apply_triggers(&request.text, TRIGGER_INTENSITY);
@@ -912,6 +912,7 @@ impl Brain {
             input.location = &location;
             build_system_prompt(&input)
         };
+        self.include_lessons(&mut system, &request.text);
         let asked: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
         let ask: Option<crate::own_tools::Ask> = events.clone().map(|ev| {
             let asked = asked.clone();
