@@ -623,9 +623,12 @@ mod idle_turn_tests {
                 model: "qwen3:4b".into(),
             },
         }).unwrap();
-        for tick in [1, 2] {
-            brain.remember("Lesson: failed 'welcome note' — private rejection", tick);
-        }
+        brain.remember("Lesson: failed 'welcome note' — private rejection", 1);
+        let first = brain.prepare_decision(1).unwrap();
+        assert_eq!(first.lessons.len(), 1);
+        assert!(first.lessons[0].starts_with("One failure (task history). 1 total outcomes"));
+        assert!(!first.lessons[0].contains("private rejection"));
+        brain.remember("Lesson: failed 'welcome note' — private rejection", 2);
         let prompt = brain.prepare_plan(3).unwrap().prompt;
         assert!(prompt.contains("Repeated failures"), "{prompt}");
         assert!(!prompt.contains("private rejection"));

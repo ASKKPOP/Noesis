@@ -36,7 +36,7 @@ from typing import Any
 import pytest
 import yaml
 from aiohttp import web
-from hypothesis import HealthCheck, event, given, seed, settings
+from hypothesis import HealthCheck, event, example, given, seed, settings
 from hypothesis import strategies as st
 
 from noesis_brain.__main__ import create_brain_app
@@ -290,6 +290,9 @@ async def _rust(config: str, did: str, mems: list[list[Any]], up: list[bool], re
         await stub.stop()
 
 
+@example(config='identity: {name: Kai}\ntelos:\n  short_term: ["stars"]\n', mems=[], up=[True, True],
+         plans=['{"tasks": ["stars", "stars"]}'], decisions=['{"action": "work_task"}'],
+         reflections=[], tick_list=[1, 2, 3, 4, 5, 22, 42, 62])
 @seed(SEED)
 @pbt
 @given(config=nous(), mems=memories(), up=st.lists(st.booleans(), min_size=1, max_size=8).map(lambda u: u + [True]),
@@ -313,7 +316,7 @@ def test_p_localmind_05_the_rust_mind_does_what_python_does(config, mems, up, pl
             assert ([b for _, p, b in rs_sent if p == "/api/chat" and _kind(b) == k]
                     == [b for _, p, b in py_sent if p == "/api/chat" and _kind(b) == k]), f"{k} requests\nconfig:\n{config}"
         assert sorted(map(tuple, rs_sent)) == sorted(map(tuple, py_sent)), f"requests to the model\nconfig:\n{config}"
-        for t, (p, r) in zip(tick_list, zip(python, rust, strict=True)):
+        for t, (p, r) in zip(tick_list, zip(python, rust, strict=True), strict=True):
             assert r[0] == p[0], f"tick {t}: /local/state\nconfig:\n{config}\npython: {p[0]}\nrust:   {r[0]}"
             assert r[1] == p[1], f"tick {t}: state hashes\npython: {p[1]}\nrust:   {r[1]}"
         givens = {m[6] for m in mems}
