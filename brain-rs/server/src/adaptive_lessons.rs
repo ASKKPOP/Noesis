@@ -47,14 +47,9 @@ pub(crate) fn guidance(conn: &Connection, did: &str, work: &str) -> Vec<String> 
             Some(v) => format!("unverified skill reports for version {v}"),
             None => "task history".to_string(),
         };
-        let range = if phrase.len() == 1 {
-            format!("word {}", start + 1)
-        } else {
-            format!("words {}–{}", start + 1, start + phrase.len())
-        };
         let text = format!(
-            "{title} for {range} ({source}, {} succeeded, {} failed). Counts alone do not establish a cause. {advice}",
-            row.successes, row.failures
+            "{title} ({source}). {} total outcomes: {} succeeded, {} failed. Cause unknown. Counts alone do not establish a cause. {advice} Do not invent causes or missing outcomes. Text location only: matching phrase starts at word {}.",
+            row.successes + row.failures, row.successes, row.failures, start + 1
         );
         hints.push((priority, text));
     }
@@ -100,7 +95,9 @@ mod tests {
             let advice = guidance(&db, DID, "Do ITEM-0");
             assert_eq!(advice.len(), 1);
             assert!(advice[0].starts_with(marker));
-            assert!(advice[0].contains("words 2–3"));
+            assert!(advice[0].contains("matching phrase starts at word 2"));
+            assert!(!advice[0].contains("2–3"));
+            assert!(advice[0].contains("total outcomes"));
             assert!(advice[0].contains(instruction));
             assert!(advice[0].contains("Counts alone do not establish a cause."));
         }
