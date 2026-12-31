@@ -1,7 +1,7 @@
 /**
  * Revision 9 Stage 0 prerequisite. Reviewed action classifications and a pinned input-schema
- * fingerprint for each action. This is a dry-run policy: no route or model dispatch is enabled
- * or disabled by importing it. Every outside executor still needs independent verification.
+ * fingerprint for each action. The table allows nothing by itself; stage0-gate.ts refuses what it blocks.
+ * Every outside executor still needs independent verification.
  */
 import { createHash } from 'node:crypto';
 import { canonicalStringify } from '../../export/canonical-json.js';

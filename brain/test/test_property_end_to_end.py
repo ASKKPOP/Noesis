@@ -23,6 +23,9 @@ from noesis_brain.telos import TelosManager
 from noesis_brain.thymos import ThymosTracker
 from noesis_brain.wire import clock_follower as cf
 from noesis_brain.wire.client import GridWireClient
+import pytest
+
+pytestmark = pytest.mark.usefixtures("stage0_open")
 
 SOPHIA_YAML = Path(__file__).parent.parent / "data" / "nous" / "sophia.yaml"
 ME = "did:civic:noesis:sophia"

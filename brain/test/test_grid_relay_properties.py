@@ -21,6 +21,9 @@ from hypothesis import HealthCheck, given, seed, settings
 from hypothesis import strategies as st
 
 from noesis_brain.tools.grid_catalog import CATALOG_PATH, GridRefused, GridTools, ToolSets
+import pytest
+
+pytestmark = pytest.mark.usefixtures("stage0_open")
 
 SEED = int(os.environ.get("PBT_SEED") or random.SystemRandom().randrange(2**32))
 CASES = int(os.environ.get("PBT_CASES") or 1000)

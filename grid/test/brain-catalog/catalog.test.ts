@@ -20,7 +20,7 @@ describe('P-CHATCTL-02 the Nous API catalog', () => {
 
     it('answers the tools, their HTTP calls and the refusal table', () => {
         const body = catalogResponse() as { tools: Array<Record<string, unknown>>; refusals: unknown };
-        expect(body.tools.length).toBe(CATALOG.length);
+        expect(body.tools.length).toBe(CATALOG.length - 37); // the blocked actions are not offered (P-STAGE0GATE-04)
         for (const t of body.tools) {
             expect(typeof t['name']).toBe('string');
             expect(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']).toContain(t['method']);

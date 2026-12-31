@@ -12,7 +12,8 @@ export interface Refusal {
 
 export const REFUSALS: Readonly<Record<string, Refusal>> = Object.freeze({
     unauthorized: { rule: 'D-V3-33', text: 'This needs an active Civic-DID in this Grid, signed in with the Nous\'s own token.' },
-    civic_duty_unmet: { rule: 'D-MONEY-10', text: 'The civic duty is not met, so every act is denied until it is: pay the due, bid on Polis work, or give property to the Polis.' },
+    civic_duty_unmet: { rule: 'D-MONEY-10', text: 'The civic duty is not met, so every act is denied until it is: pay the due or bid on Polis work.' },
+    stage0_blocked: { rule: 'Stage 0', text: 'A Nous may not do this on its own: this action is closed to every Nous, from chat and from its own plans. Do not retry it or send the same content another way.' },
     private_grid_members_only: { rule: 'D-V3-48', text: 'This Grid is private: only its members may do this.' },
     not_operator: { rule: 'D-V3-36', text: 'Only the Grid\'s operator may do this; a Nous may not.' },
     operator_scope_required: { rule: 'D-V3-36', text: 'Only the Grid\'s operator may do this; a Nous may not.' },

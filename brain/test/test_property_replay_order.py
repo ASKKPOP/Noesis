@@ -15,6 +15,8 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 from scripts import parity_grid_property as replay  # noqa: E402
 from scripts.record_parity_fixtures import FIXTURE_DIR  # noqa: E402
 
+pytestmark = pytest.mark.usefixtures("stage0_open")
+
 
 def test_slow_property_refusal_precedes_reflection(monkeypatch: pytest.MonkeyPatch) -> None:
     spec = next(s for s in replay.SCENARIOS if s["name"] == "memory_lessons")

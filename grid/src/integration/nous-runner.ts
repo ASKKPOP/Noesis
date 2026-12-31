@@ -47,6 +47,7 @@ import type { NousAccountStore } from '../economy/nous-account-store.js';
 import type { CivicDidStore } from '../civic-registry/civic-did-store.js';
 import { checkPeerText, isLoreHash, isLoreResponsePayload, type PeerMessageSink } from './peer-messages.js';
 import { trafficCounter } from '../traffic/traffic-counter.js';
+import { stage0WireDenies } from '../api/brain-catalog/stage0-gate.js';
 
 export interface NousRunnerConfig {
     nousDid: string;
@@ -318,6 +319,12 @@ export class NousRunner {
      * path (R-31-01). Do NOT call audit.append directly from route handlers. */
     async executeActions(actions: BrainAction[], tick: number): Promise<void> {
         for (const action of actions) {
+            // P-STAGE0GATE-03: the last check before an act, so an action the Grid polled from a Brain,
+            // or one queued before the rule, is refused too. Only the kind is logged, never its content.
+            if (stage0WireDenies(action)) {
+                console.warn(JSON.stringify({ event: 'stage0.action_blocked', did: this.nousDid, action_type: action.action_type, tick }));
+                continue;
+            }
             switch (action.action_type) {
                 case 'speak':
                     await this.handleSpeak(action.channel, action.text, tick);

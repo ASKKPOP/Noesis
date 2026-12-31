@@ -149,6 +149,7 @@ fn expected(t: &J) -> Result<Option<(String, String)>, ()> {
 /// the human's, and it ends with those words.
 #[test]
 fn p_conv_01_only_a_waiting_human_is_answered() {
+    noesis_brain_server::stage0_policy::hold_open_for_tests();
     let seen = Mutex::new((0u64, 0u64, 0u64));
     runner("P-CONV-01 waiting")
         .run(&thread(), |t| {
@@ -188,6 +189,7 @@ enum Model {
 /// accepted exchanges.
 #[test]
 fn p_conv_02_two_threads_a_cycle_and_memory_only_of_what_the_grid_took() {
+    noesis_brain_server::stage0_policy::hold_open_for_tests();
     let rt = rt();
     let seen = Mutex::new((0u64, 0u64, 0u64));
     let inbox = prop::collection::vec(thread(), 0..4);
@@ -345,6 +347,7 @@ async fn quiet(brain: &Arc<Brain>, world: &Arc<Mutex<World>>) {
 /// never answers twice in a row, and never reads the inbox while a cycle runs.
 #[test]
 fn p_conv_03_a_slow_model_never_answers_a_message_twice() {
+    noesis_brain_server::stage0_policy::hold_open_for_tests();
     let rt = rt();
     let seen = Mutex::new((0u64, 0u64));
     let op = prop_oneof![
@@ -443,6 +446,7 @@ async fn set_pause(brain: &Arc<Brain>, revision: u64, paused: bool) {
 // P-NAUTO-11: finish inference without delivering a reply under a paused revision.
 #[tokio::test]
 async fn p_nauto_11_portal_discards_a_pre_pause_reply_and_answers_its_waiting_recipient_after_resume() {
+    noesis_brain_server::stage0_policy::hold_open_for_tests();
     let tmp = tempfile::tempdir().unwrap();
     let world = Arc::new(Mutex::new(World { threads: [vec![], vec![true], vec![]], ..World::default() }));
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();

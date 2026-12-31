@@ -8,11 +8,16 @@
  * → Hermes's mock brain receives the message → replies → audit trail records both.
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { GenesisLauncher, TEST_CONFIG } from '../../src/genesis/index.js';
 import { NousRunner } from '../../src/integration/nous-runner.js';
 import { GridCoordinator } from '../../src/integration/grid-coordinator.js';
 import type { IBrainBridge, BrainAction, TickParams, MessageParams, EventParams } from '../../src/integration/types.js';
+
+// The handlers behind actions Stage 0 closes to a Nous, tested with the gate held open (stage0-gate.property.test.ts tests the gate).
+vi.mock('../../src/api/brain-catalog/stage0-gate.js', async (original) => ({
+    ...(await original<object>()), stage0RouteDenies: () => false, stage0WireDenies: () => false,
+}));
 
 // ── Mock bridge factory ───────────────────────────────────────
 

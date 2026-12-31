@@ -8,6 +8,8 @@ import pytest
 from noesis_brain import property_logic
 from test.test_conversation_cycle import _handler
 
+pytestmark = pytest.mark.usefixtures("stage0_open")
+
 
 def test_no_second_cycle_while_one_runs():
     h = _handler()

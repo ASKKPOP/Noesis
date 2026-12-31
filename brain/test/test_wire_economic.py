@@ -13,6 +13,8 @@ import pytest
 
 from noesis_brain.rpc.types import ActionType, build_economic_action
 
+pytestmark = pytest.mark.usefixtures("stage0_open")
+
 
 def _make_client(*, get_status=200, get_json=None, post_status=200, raise_exc=None):
     from noesis_brain.wire.client import GridWireClient

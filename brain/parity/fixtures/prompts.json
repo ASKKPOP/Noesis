@@ -253,6 +253,52 @@
    "prompt": "You have a moment for social and civic life. Choose ONE small act, or none.\n\nOpen proposals awaiting your ballot:\n- p-12 (voting closes at tick 4200)\n\nYou may record knowledge for the commons:\n\nRespond with ONLY one JSON object:\n- {\"action\": \"vote\", \"proposal_id\": \"<id>\", \"choice\": \"yes\" | \"no\" | \"abstain\"}\n- {\"action\": \"contribute_lore\", \"title\": \"<short>\", \"content\": \"<the knowledge, a few sentences>\", \"category\": \"cultural\" | \"historical\" | \"observation\" | \"synthesis\"}\n- {\"action\": \"none\"}"
   },
   {
+   "builder": "build_social_prompt",
+   "args": [
+    [],
+    [],
+    [
+     {
+      "proposal_id": "p-12",
+      "deadline_tick": 4200
+     },
+     {
+      "proposal_id": 7
+     },
+     {
+      "deadline_tick": null
+     }
+    ],
+    [],
+    false
+   ],
+   "prompt": "You have a moment for social and civic life. Choose ONE small act, or none.\n\nOpen proposals awaiting your ballot:\n- p-12 (voting closes at tick 4200)\n- 7 (voting closes at tick None)\n- None (voting closes at tick None)\n\nRespond with ONLY one JSON object:\n- {\"action\": \"vote\", \"proposal_id\": \"<id>\", \"choice\": \"yes\" | \"no\" | \"abstain\"}\n- {\"action\": \"none\"}"
+  },
+  {
+   "builder": "build_decision_prompt",
+   "args": [
+    "learn the market",
+    "survey the stalls",
+    [],
+    null,
+    true,
+    false
+   ],
+   "prompt": "Decide what to do right now, in one small step.\n\nCURRENT GOAL: learn the market\nNEXT TASK: survey the stalls\n\nChoose exactly ONE and respond with ONLY that JSON object:\n- {\"action\": \"work_task\", \"note\": \"<what you did / concluded>\", \"completed\": <true if the task is now done>}\n- {\"action\": \"use_grid\", \"note\": \"<what to find out or do with your Grid's tools>\"}\n- {\"action\": \"rest\", \"note\": \"<why>\"}"
+  },
+  {
+   "builder": "build_decision_prompt",
+   "args": [
+    "learn the market",
+    null,
+    null,
+    null,
+    false,
+    false
+   ],
+   "prompt": "Decide what to do right now, in one small step.\n\nCURRENT GOAL: learn the market\n\nChoose exactly ONE and respond with ONLY that JSON object:\n- {\"action\": \"rest\", \"note\": \"<why>\"}"
+  },
+  {
    "builder": "build_economic_decision_prompt",
    "args": [
     {},

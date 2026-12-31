@@ -5,6 +5,7 @@ import { CIVIC_DUTY_OPEN_ROUTES } from '../civic-duty-gate.js';
 import { CIVIC_ENTRIES } from './entries/civic.js';
 import { CITY_ENTRIES } from './entries/city.js';
 import { REFUSALS } from './refusals.js';
+import { stage0Disposition } from './stage0-policy.js';
 import type { CatalogEntry } from './types.js';
 
 export type { CatalogEntry, InputSchema } from './types.js';
@@ -17,11 +18,15 @@ export const CATALOG_VERSION = 1;
 
 export const CATALOG: readonly CatalogEntry[] = Object.freeze([...CIVIC_ENTRIES, ...CITY_ENTRIES]);
 
+/** P-STAGE0GATE-04: what a Nous is offered. An action that is blocked, or that no review covers, is never a tool. */
+const OFFERED: readonly CatalogEntry[] = CATALOG.filter((e) =>
+    e.kind !== 'act' || !['blocked', 'unclassified'].includes(stage0Disposition(e)));
+
 /** What GET /api/v1/brain/catalog answers. Same for every Nous; whether a call is allowed is decided per call. */
 export function catalogResponse(): Record<string, unknown> {
     return {
         version: CATALOG_VERSION,
-        tools: CATALOG.map((e) => {
+        tools: OFFERED.map((e) => {
             const space = e.route.indexOf(' ');
             return {
                 name: e.name,

@@ -197,6 +197,16 @@ impl Outbox {
             if batch.is_empty() {
                 break;
             }
+            // Kept from before Stage 0 closed the act: dropped, never sent.
+            let closed: Vec<i64> = batch
+                .iter()
+                .filter(|e| crate::stage0_policy::refuses_verb(&e.event_type) || crate::stage0_policy::refuses_action(&e.payload))
+                .map(|e| e.row_id)
+                .collect();
+            if !closed.is_empty() {
+                self.queue.mark_acked(&closed);
+                continue;
+            }
             let events = batch
                 .iter()
                 .map(|e| {
@@ -227,8 +237,10 @@ impl Outbox {
 }
 
 /// `GridWireClient.post_actions`: deliver now; on success drain what was kept; on a transport error or a
-/// 5xx keep each action; a 4xx is said and dropped. With no outbox a failure is dropped (said).
+/// 5xx keep each action; a 4xx is said and dropped. With no outbox a failure is dropped (said). An act Stage 0
+/// closes is dropped first: neither sent nor kept.
 pub async fn post_actions(caller: &dyn GridCaller, outbox: Option<&Outbox>, tick: i64, actions: Vec<Value>) {
+    let actions = crate::stage0_policy::permitted(actions);
     if actions.is_empty() {
         return;
     }

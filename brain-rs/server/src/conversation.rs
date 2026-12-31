@@ -65,10 +65,11 @@ pub fn waiting(thread: &Value, name: &str) -> Result<Option<Waiting>, Unreadable
 
 impl Brain {
     /// `_should_run_conversation_cycle`, taking the marker and the guard when it is due: on a
-    /// Grid, a tick since the last look, and the last cycle finished.
+    /// Grid, a tick since the last look, and the last cycle finished. Not while Stage 0 closes the reply: the
+    /// message then waits on the Grid and no model time is spent on it.
     pub(crate) fn conversation_due(&self, tick: i64) -> Option<Arc<GridLink>> {
         // The owner's OpenAI credential serves desktop chat, outside the Portal visitor flow.
-        if self.uses_openai() {
+        if self.uses_openai() || crate::stage0_policy::refuses("POST", "/api/v1/civic/conversation-inbox/reply", None) {
             return None;
         }
         let link = self.grid.get()?.clone();
@@ -157,6 +158,7 @@ mod tests {
 
     #[test]
     fn openai_does_not_schedule_portal_visitor_inference() {
+        crate::stage0_policy::hold_open_for_tests();
         for (provider, expected) in [("openai", false), ("ollama", true), ("claude", true)] {
             let llm = llm_settings(&|name| match name {
                 "LLM_PROVIDER" => Some(provider.into()),

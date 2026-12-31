@@ -229,14 +229,16 @@ pub struct GridTools {
 }
 
 impl GridTools {
-    /// From the catalog's JSON (what `GET /api/v1/brain/catalog` answers).
+    /// From the catalog's JSON (what `GET /api/v1/brain/catalog` answers), without the acts Stage 0 closes.
     pub fn from_catalog(catalog: &Value, caller: Arc<dyn GridCaller>, tick: Arc<dyn Fn() -> i64 + Send + Sync>) -> GridTools {
         let (mut tools, mut refusals) = (Vec::new(), Value::Object(Object::new()));
         if let Value::Object(c) = catalog {
             if let Some(Value::List(list)) = json::get(c, "tools") {
                 for t in list {
                     if let Value::Object(o) = t {
-                        if matches!(json::get(o, "name"), Some(Value::Str(_))) {
+                        let field = |key: &str| str_field(o, key).unwrap_or_default();
+                        let closed = crate::stage0_policy::refuses_tool(field("name"), str_field(o, "wire_action"), field("method"), field("path"));
+                        if matches!(json::get(o, "name"), Some(Value::Str(_))) && !closed {
                             tools.push(o.clone());
                         }
                     }
@@ -316,7 +318,7 @@ impl PlannerGrant {
 
 /// The restricted goal-planner relay. No generic HTTP tool, independent workflow token,
 /// origin label or implicit permission is accepted. Each approved projection can be used
-/// once. Existing interactive/legacy callers use GridTools until the paired Stage 0 activation.
+/// once. Interactive/legacy callers use GridTools, without the acts `stage0_policy` closes, until the paired activation.
 pub struct GoalGridTools {
     caller: Arc<dyn GridCaller>,
     grants: Arc<std::sync::Mutex<Vec<PlannerGrant>>>,

@@ -1,6 +1,6 @@
 /**
- * Revision 9 Stage 0 wire inventory. This is dry-run classification only. In particular,
- * an internal/independent action needs a separately verified trusted dispatch path.
+ * Revision 9 Stage 0 wire inventory. stage0-gate.ts refuses the blocked verbs;
+ * nothing here permits one. In particular, an internal/independent action needs a separately verified trusted dispatch path.
  */
 import type { BrainAction } from '../../integration/types.js';
 import { CATALOG } from './index.js';

@@ -174,6 +174,7 @@ fn expected_places(m: &Map) -> Option<(String, Vec<(String, String)>)> {
 /// P-GRIDMIND-01, the pure part: exactly the walkable, listed places, in the order connected.
 #[test]
 fn p_gridmind_01_places_are_the_walkable_ones() {
+    noesis_brain_server::stage0_policy::hold_open_for_tests();
     let offered = Mutex::new((0u64, 0u64));
     runner("P-GRIDMIND-01 places_from")
         .run(&map(), |m| {
@@ -232,6 +233,7 @@ impl Decision {
 /// P-GRIDMIND-01 and -02 over generated maps and model replies, on a Grid and off it.
 #[test]
 fn p_gridmind_01_02_a_decision_walks_and_speaks_only_as_allowed() {
+    noesis_brain_server::stage0_policy::hold_open_for_tests();
     let rt = rt();
     let (grid_dir, off_dir) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     let (stub, on, off) = rt.block_on(async {
@@ -357,6 +359,7 @@ fn outcome(name: &str) -> (String, bool) {
 /// P-GRIDMIND-03 and -04: generated cycles, the model failing or not, a connector running.
 #[test]
 fn p_gridmind_03_04_a_cycle_on_a_grid_mirrors_what_ran_and_offers_built_ins_alone() {
+    noesis_brain_server::stage0_policy::hold_open_for_tests();
     let rt = rt();
     let (data, home) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     let (stub, brain, connectors) = rt.block_on(async {
@@ -411,6 +414,7 @@ fn p_gridmind_03_04_a_cycle_on_a_grid_mirrors_what_ran_and_offers_built_ins_alon
 /// P-GRIDMIND-04: a running connector alone is no reason for a cycle on a Grid; off it, it is.
 #[test]
 fn p_gridmind_04_a_connector_alone_starts_no_cycle_on_a_grid() {
+    noesis_brain_server::stage0_policy::hold_open_for_tests();
     let rt = rt();
     for on_grid in [true, false] {
         rt.block_on(async {

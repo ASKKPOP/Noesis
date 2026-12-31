@@ -1,7 +1,7 @@
 """Trusted Stage 0 transport capabilities, never model-provided authorisation.
 
 The planner is intentionally unactivated. Interactive and legacy tools retain their existing
-relay. Independent workflows must establish provenance before issuing a one-use permit.
+relay, without the acts noesis_brain/stage0_gate.py closes. Independent workflows must establish provenance before issuing a one-use permit.
 """
 from __future__ import annotations
 

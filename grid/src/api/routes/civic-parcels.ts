@@ -31,7 +31,7 @@
  *   payload ONLY as owner_civic_did_hash (HEX64, sha256). Structure plaintext names
  *   stay Grid-side (name_hash discipline). No new audit event — events 82–86 reused.
  */
-import type { FastifyInstance } from 'fastify';
+import type { FastifyBaseLogger, FastifyInstance } from 'fastify';
 import { createHash } from 'node:crypto';
 import { exactPaymentAmount } from './obligation-payment.js';
 import { movementWrite } from '../../economy/movement-comparison.js';
@@ -1019,112 +1019,12 @@ export function registerCivicParcelRoutes(app: FastifyInstance, services: GridSe
         async (req, reply) => {
             const guarded = requireCivicWriter(req, reply, services);
             if (!guarded) return reply;
-            const { parcelRegistry, buyerDid } = guarded;
-            const addr = req.params.id;
-            const body = (req.body ?? {}) as Record<string, unknown>;
-            const taskId = body['task_id'];
+            const taskId = ((req.body ?? {}) as Record<string, unknown>)['task_id'];
             if (typeof taskId !== 'string' || taskId.length === 0) {
                 return reply.code(400).send({ error: 'invalid_task_id' });
             }
-            // The task must be on THIS parcel's board, so the session is recorded against the
-            // parcel it happened on. No role is asked of the host here, on purpose: once work
-            // is claimed it is owed (D-NH-06), also when the host has since lost the place.
-            const task = getAgreement(taskId);
-            if (!task || task.parcel_id !== addr) return reply.code(404).send({ error: 'task_not_found' });
-            // One completion of a task at a time: a second request for the same task while the
-            // first is still settling would otherwise pass the same check and settle it again.
-            if (completing.has(taskId)) return reply.code(409).send({ error: 'cowork_not_completable' });
-            completing.add(taskId);
-            const startTick = currentTick(services);
-            const endTick = startTick;
-            try {
-                // D-NH-06 — completion ALWAYS settles: money when the host is funded, else an
-                // IOU. Either way the task row and what settles it are written in ONE database
-                // transaction (ParcelStore.settleCowork): the row goes claimed → completed only
-                // once, so a task can be paid once, also across a restart.
-                // The ledger changes one request at a time: between a debt changing in memory
-                // and that change being saved, no payment and no other settlement may act on it.
-                const { agreement, saved } = await withLedger(async () => {
-                    const touched = new Set<string>();
-                    const noteIou: LedgerDeps = {
-                        persistIou: (e) => { touched.add(e.iou_id); },
-                        persistIouSettle: (id) => { touched.add(id); },
-                    };
-                    let paid = false;
-                    const agreement = await completeTask(taskId, buyerDid, {
-                        funded: true,
-                        start_tick: startTick,
-                        end_tick: endTick,
-                        // Funded: flip the row and move host → worker together. An underfunded host
-                        // throws insufficient_balance with nothing changed, and completeTask falls
-                        // back to an IOU.
-                        settleWei: async (from, to, amt) => {
-                            await guarded.store.settleCowork({
-                                agreementId: taskId, tick: endTick,
-                                pay: { fromDid: from, toDid: to, amountWei: BigInt(amt) },
-                            });
-                            paid = true;
-                        },
-                        recordIou: (creditor, debtor, amount, reasonRef, tick) => {
-                            recordIou(creditor, debtor, amount, reasonRef, tick, noteIou);
-                        },
-                        bumpTrust: (parcelId, workerDid, delta) => parcelRegistry.bumpTrust(parcelId, workerDid, delta),
-                    });
-                    let saved = paid;
-                    if (!paid) {
-                        // No money moved (an IOU stands in memory, or the host did the work itself):
-                        // flip the row and write the debts together. If this fails nothing was paid;
-                        // the task reads as claimed again after a restart and can be finished then.
-                        try {
-                            const byId = new Map(allIous().map((e) => [e.iou_id, e]));
-                            const ious = [...touched].map((id) => byId.get(id)).filter((e) => e !== undefined);
-                            await guarded.store.settleCowork({ agreementId: taskId, tick: endTick, ious });
-                            saved = true;
-                        } catch (e) {
-                            req.log.warn({ parcel_id: addr, task_id: taskId, err: e instanceof Error ? e.message : String(e) }, 'cowork_settlement_persist_failed');
-                        }
-                    }
-                    return { agreement, saved };
-                });
-                // A settlement the database did not take will be done again after a restart.
-                // Its trust and its session are recorded then, once — not now and again later.
-                if (!saved) return reply.code(200).send({ completed: true, task_id: agreement.agreement_id });
-                // Honored work raised the worker's trust on this parcel; save it with the edge.
-                const workerEdge = parcelRegistry.rolesFor(addr)
-                    .find((e) => e.holder_civic_did === agreement.parties[1] && e.revoked_tick === undefined);
-                if (workerEdge) {
-                    try {
-                        await guarded.store.persistRoleTrust(addr, workerEdge.holder_civic_did, workerEdge.trust_score);
-                    } catch (e) {
-                        req.log.warn({ parcel_id: addr, err: e instanceof Error ? e.message : String(e) }, 'role_trust_persist_failed');
-                    }
-                }
-                // A session is two minds working together. A task someone posted and did alone
-                // settles, but it is not a session and is not recorded as one.
-                if (agreement.parties[0] !== agreement.parties[1]) {
-                    // Emit zoning.cowork_session (99) — participants HASHED (single hash over the
-                    // sorted DID set); NO raw DIDs, NO board/task/scope text crosses (D-60-10).
-                    const participants = [agreement.parties[0], agreement.parties[1]].sort();
-                    appendZoningCoworkSession(services.audit, {
-                        end_tick: endTick,
-                        parcel_id: addr,
-                        participant_count: participants.length,
-                        participants_hash: sha256Hex(participants.join('|')),
-                        start_tick: startTick,
-                    });
-                }
-                return reply.code(200).send({ completed: true, task_id: agreement.agreement_id });
-            } catch (err) {
-                const msg = err instanceof Error ? err.message : 'cowork_error';
-                if (msg.startsWith('cowork_not_found')) return reply.code(404).send({ error: 'task_not_found' });
-                if (msg.startsWith('cowork_not_host')) return reply.code(403).send({ error: 'not_host' });
-                // A rule the board or the ledger refused is a 409 with its code. Anything else
-                // (a database fault) is not the caller's doing and must not hand them its text.
-                if (/^(cowork|iou)_[a-z_]+/.test(msg)) return reply.code(409).send({ error: msg.split(':')[0] });
-                throw err;
-            } finally {
-                completing.delete(taskId);
-            }
+            const settled = await settleClaimedTask(services, req.log, { parcelId: req.params.id, taskId, hostDid: guarded.buyerDid });
+            return reply.code(settled.code).send(settled.body);
         },
     );
 
@@ -1254,6 +1154,119 @@ export function withLedger<T>(fn: () => Promise<T>, waitMs = LEDGER_WAIT_MS): Pr
 
 /** Task ids with a completion in flight (one process, so a Set is the whole lock). */
 const completing = new Set<string>();
+
+/**
+ * The host confirms claimed work and it settles: money when the host is funded, else an IOU (D-NH-06).
+ * The one settlement path: the Nous's own route and its owner's Portal confirmation
+ * (owner-board-settlement.ts) both end here. The caller has verified who the host is.
+ */
+export async function settleClaimedTask(
+    services: GridServices,
+    log: FastifyBaseLogger,
+    { parcelId, taskId, hostDid }: { parcelId: string; taskId: string; hostDid: string },
+): Promise<{ code: number; body: Record<string, unknown> }> {
+    if (!services.parcels) return { code: 503, body: { error: 'civic_parcels_unavailable' } };
+    const { registry: parcelRegistry, store } = services.parcels;
+    // The task must be on THIS parcel's board, so the session is recorded against the
+    // parcel it happened on. No role is asked of the host here, on purpose: once work
+    // is claimed it is owed (D-NH-06), also when the host has since lost the place.
+    const task = getAgreement(taskId);
+    if (!task || task.parcel_id !== parcelId) return { code: 404, body: { error: 'task_not_found' } };
+    // One completion of a task at a time: a second request for the same task while the
+    // first is still settling would otherwise pass the same check and settle it again.
+    if (completing.has(taskId)) return { code: 409, body: { error: 'cowork_not_completable' } };
+    completing.add(taskId);
+    const startTick = currentTick(services);
+    const endTick = startTick;
+    try {
+        // D-NH-06 — completion ALWAYS settles: money when the host is funded, else an
+        // IOU. Either way the task row and what settles it are written in ONE database
+        // transaction (ParcelStore.settleCowork): the row goes claimed → completed only
+        // once, so a task can be paid once, also across a restart.
+        // The ledger changes one request at a time: between a debt changing in memory
+        // and that change being saved, no payment and no other settlement may act on it.
+        const { agreement, saved } = await withLedger(async () => {
+            const touched = new Set<string>();
+            const noteIou: LedgerDeps = {
+                persistIou: (e) => { touched.add(e.iou_id); },
+                persistIouSettle: (id) => { touched.add(id); },
+            };
+            let paid = false;
+            const agreement = await completeTask(taskId, hostDid, {
+                funded: true,
+                start_tick: startTick,
+                end_tick: endTick,
+                // Funded: flip the row and move host → worker together. An underfunded host
+                // throws insufficient_balance with nothing changed, and completeTask falls
+                // back to an IOU.
+                settleWei: async (from, to, amt) => {
+                    await store.settleCowork({
+                        agreementId: taskId, tick: endTick,
+                        pay: { fromDid: from, toDid: to, amountWei: BigInt(amt) },
+                    });
+                    paid = true;
+                },
+                recordIou: (creditor, debtor, amount, reasonRef, tick) => {
+                    recordIou(creditor, debtor, amount, reasonRef, tick, noteIou);
+                },
+                bumpTrust: (parcelId, workerDid, delta) => parcelRegistry.bumpTrust(parcelId, workerDid, delta),
+            });
+            let saved = paid;
+            if (!paid) {
+                // No money moved (an IOU stands in memory, or the host did the work itself):
+                // flip the row and write the debts together. If this fails nothing was paid;
+                // the task reads as claimed again after a restart and can be finished then.
+                try {
+                    const byId = new Map(allIous().map((e) => [e.iou_id, e]));
+                    const ious = [...touched].map((id) => byId.get(id)).filter((e) => e !== undefined);
+                    await store.settleCowork({ agreementId: taskId, tick: endTick, ious });
+                    saved = true;
+                } catch (e) {
+                    log.warn({ parcel_id: parcelId, task_id: taskId, err: e instanceof Error ? e.message : String(e) }, 'cowork_settlement_persist_failed');
+                }
+            }
+            return { agreement, saved };
+        });
+        // A settlement the database did not take will be done again after a restart.
+        // Its trust and its session are recorded then, once — not now and again later.
+        if (!saved) return { code: 200, body: { completed: true, task_id: agreement.agreement_id } };
+        // Honored work raised the worker's trust on this parcel; save it with the edge.
+        const workerEdge = parcelRegistry.rolesFor(parcelId)
+            .find((e) => e.holder_civic_did === agreement.parties[1] && e.revoked_tick === undefined);
+        if (workerEdge) {
+            try {
+                await store.persistRoleTrust(parcelId, workerEdge.holder_civic_did, workerEdge.trust_score);
+            } catch (e) {
+                log.warn({ parcel_id: parcelId, err: e instanceof Error ? e.message : String(e) }, 'role_trust_persist_failed');
+            }
+        }
+        // A session is two minds working together. A task someone posted and did alone
+        // settles, but it is not a session and is not recorded as one.
+        if (agreement.parties[0] !== agreement.parties[1]) {
+            // Emit zoning.cowork_session (99) — participants HASHED (single hash over the
+            // sorted DID set); NO raw DIDs, NO board/task/scope text crosses (D-60-10).
+            const participants = [agreement.parties[0], agreement.parties[1]].sort();
+            appendZoningCoworkSession(services.audit, {
+                end_tick: endTick,
+                parcel_id: parcelId,
+                participant_count: participants.length,
+                participants_hash: sha256Hex(participants.join('|')),
+                start_tick: startTick,
+            });
+        }
+        return { code: 200, body: { completed: true, task_id: agreement.agreement_id } };
+    } catch (err) {
+        const msg = err instanceof Error ? err.message : 'cowork_error';
+        if (msg.startsWith('cowork_not_found')) return { code: 404, body: { error: 'task_not_found' } };
+        if (msg.startsWith('cowork_not_host')) return { code: 403, body: { error: 'not_host' } };
+        // A rule the board or the ledger refused is a 409 with its code. Anything else
+        // (a database fault) is not the caller's doing and must not hand them its text.
+        if (/^(cowork|iou)_[a-z_]+/.test(msg)) return { code: 409, body: { error: msg.split(':')[0] } };
+        throw err;
+    } finally {
+        completing.delete(taskId);
+    }
+}
 
 /**
  * The edge a grant is about to make, built before memory changes so the database can be

@@ -367,6 +367,7 @@ struct Seen {
 
 #[test]
 fn p_nousmd_03_skillfile_04_05_decision_use_grid_and_research() {
+    noesis_brain_server::stage0_policy::hold_open_for_tests();
     let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().unwrap();
     let world = Arc::new(Mutex::new(World::default()));
     let url = server(&rt, &world);
@@ -427,6 +428,7 @@ fn p_nousmd_03_skillfile_04_05_decision_use_grid_and_research() {
 
 #[test]
 fn p_nousmd_03_04_a_grid_tick() {
+    noesis_brain_server::stage0_policy::hold_open_for_tests();
     let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().unwrap();
     let world = Arc::new(Mutex::new(World::default()));
     let url = server(&rt, &world);
@@ -502,6 +504,7 @@ fn op() -> impl Strategy<Value = Op> {
 
 #[test]
 fn p_skillfile_02_04_nousmd_03_a_run_of_chats() {
+    noesis_brain_server::stage0_policy::hold_open_for_tests();
     let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().unwrap();
     let world = Arc::new(Mutex::new(World::default()));
     let url = server(&rt, &world);
@@ -589,6 +592,7 @@ fn p_skillfile_02_04_nousmd_03_a_run_of_chats() {
 /// scoped loop composes once for private callers; conversation, configured public Work, and independent civic votes omit home.
 #[test]
 fn p_nousmd_03_04_every_call_site_composes_once() {
+    noesis_brain_server::stage0_policy::hold_open_for_tests();
     let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let mut sites = 0;
     let mut scoped_sites = 0;

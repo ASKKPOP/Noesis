@@ -16,6 +16,9 @@ from noesis_brain.rpc.handler import BrainHandler
 from noesis_brain.rpc.types import ActionType
 from noesis_brain.telos import TelosManager
 from noesis_brain.thymos import ThymosTracker
+import pytest
+
+pytestmark = pytest.mark.usefixtures("stage0_open")
 
 SOPHIA_YAML = Path(__file__).parent.parent / "data" / "nous" / "sophia.yaml"
 ME = "did:civic:noesis:sophia"

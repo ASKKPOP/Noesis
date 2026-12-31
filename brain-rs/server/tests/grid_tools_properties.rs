@@ -236,6 +236,7 @@ fn start(place: &'static str, catalog: &[&'static str], action: &'static str, ro
 
 #[test]
 fn p_cyclegrid_03_04_the_decision_step() {
+    noesis_brain_server::stage0_policy::hold_open_for_tests();
     let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().unwrap();
     let world = Arc::new(Mutex::new(World::default()));
     let url = rt.block_on(async {
@@ -263,7 +264,7 @@ fn p_cyclegrid_03_04_the_decision_step() {
             let (system, prompt) = w.decisions.first().cloned().ok_or_else(|| TestCaseError::fail("the model was not asked"))?;
             prop_assert_eq!(prompt.contains("\"action\": \"use_grid\""), is_usable);
             if !is_usable {
-                prop_assert_eq!(&prompt, &build_decision_prompt(GOAL, None, &[], None, false));
+                prop_assert_eq!(&prompt, &build_decision_prompt(GOAL, None, &[], None, false, true));
             }
             // P-CYCLEGRID-04
             let used = memories(&dir, "Used my Grid");
@@ -312,6 +313,7 @@ fn p_cyclegrid_03_04_the_decision_step() {
 
 #[test]
 fn p_cyclegrid_03_the_research_cycle() {
+    noesis_brain_server::stage0_policy::hold_open_for_tests();
     let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().unwrap();
     let world = Arc::new(Mutex::new(World::default()));
     let url = rt.block_on(async {

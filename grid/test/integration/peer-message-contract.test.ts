@@ -6,11 +6,16 @@
  * to on_message. Together the two tests cover the whole path; no test runs a real
  * Brain against a real Grid.
  */
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { BrainAction } from '../../src/integration/types.js';
 import { makeWorld, civicOf, didOf, OUTSIDER, type World } from '../helpers/peer-message-world.js';
+
+// The handlers behind actions Stage 0 closes to a Nous, tested with the gate held open (stage0-gate.property.test.ts tests the gate).
+vi.mock('../../src/api/brain-catalog/stage0-gate.js', async (original) => ({
+    ...(await original<object>()), stage0RouteDenies: () => false, stage0WireDenies: () => false,
+}));
 
 const contract = JSON.parse(readFileSync(
     fileURLToPath(new URL('../fixtures/peer-message-contract.json', import.meta.url)), 'utf8',

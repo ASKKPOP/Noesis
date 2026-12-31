@@ -12,6 +12,7 @@ const ME: &str = "did:civic:genesis:0001";
 // P-HABITAT-01. A venue with a NULL interior is projected as an empty areas list.
 #[tokio::test]
 async fn automatic_furnishes_an_owned_venue_without_a_model_or_purchase() {
+    crate::stage0_policy::hold_open_for_tests();
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let host = format!("http://{}", listener.local_addr().unwrap());
     let calls = Arc::new(std::sync::Mutex::new(Vec::new()));
@@ -59,6 +60,7 @@ async fn automatic_furnishes_an_owned_venue_without_a_model_or_purchase() {
 
 #[tokio::test]
 async fn first_space_posts_once_even_after_reopening() {
+    crate::stage0_policy::hold_open_for_tests();
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let host = format!("http://{}", listener.local_addr().unwrap());
     let calls = Arc::new(AtomicUsize::new(0));

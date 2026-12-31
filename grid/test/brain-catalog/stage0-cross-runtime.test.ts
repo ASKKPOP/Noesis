@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { CATALOG } from '../../src/api/brain-catalog/index.js';
 import { privacyCases } from '../../src/api/brain-catalog/privacy-cases.js';
 import { STAGE0_ACTION_POLICY, stage0PolicyViolations } from '../../src/api/brain-catalog/stage0-policy.js';
+import { STAGE0_WIRE_POLICY } from '../../src/api/brain-catalog/stage0-wire-policy.js';
 
 describe('P-GOALRUST-01 exact reviewed catalog identity across runtimes', () => {
     it('keeps the generated Rust policy equal to the reviewed TypeScript policy and schemas', () => {
@@ -16,6 +17,14 @@ describe('P-GOALRUST-01 exact reviewed catalog identity across runtimes', () => 
         expect(stage0PolicyViolations(CATALOG)).toEqual([]);
         expect(snapshot).toEqual(review);
     });
+});
+
+it('P-STAGE0GATE-05: both Brains refuse every blocked wire verb the Grid refuses', () => {
+    const read = (path: string) => readFileSync(resolve(__dirname, '../../..', path), 'utf8');
+    const listed = (source: string, pattern: RegExp) => [...pattern.exec(source)![1]!.matchAll(/"([a-z_]+)"/g)].map((m) => m[1]!).sort();
+    const wireOnly = Object.entries(STAGE0_WIRE_POLICY).filter(([verb, row]) => row.kind === 'blocked').map(([verb]) => verb).sort();
+    expect(listed(read('brain-rs/server/src/stage0_policy.rs'), /const WIRE_ONLY[^=]*= \[([^\]]*)\]/)).toEqual(wireOnly);
+    expect(listed(read('brain/src/noesis_brain/stage0_gate.py'), /_WIRE_ONLY = frozenset\(\{([^}]*)\}\)/)).toEqual(wireOnly);
 });
 
 // The Rust configured Battery Work gap writer derives cases from the reviewed schema snapshot.

@@ -22,6 +22,11 @@ import {
 import type { BrainAction } from '../../src/integration/types.js';
 import { makeWorld, civicOf, didOf, displayName, GRID, OUTSIDER } from '../helpers/peer-message-world.js';
 
+// The handlers behind actions Stage 0 closes to a Nous, tested with the gate held open (stage0-gate.property.test.ts tests the gate).
+vi.mock('../../src/api/brain-catalog/stage0-gate.js', async (original) => ({
+    ...(await original<object>()), stage0RouteDenies: () => false, stage0WireDenies: () => false,
+}));
+
 const seed = process.env.PBT_SEED ? Number(process.env.PBT_SEED) : Date.now() | 0;
 const numRuns = process.env.PBT_RUNS ? Number(process.env.PBT_RUNS) : 1000;
 console.log(`[peer-messages.property] seed=${seed} numRuns=${numRuns}`);

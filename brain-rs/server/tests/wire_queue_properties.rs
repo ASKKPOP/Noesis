@@ -196,6 +196,7 @@ fn steps() -> impl Strategy<Value = Vec<Step>> {
 
 #[test]
 fn p_wireq_01_to_05_a_kept_batch_is_sent_in_order_and_never_after_the_grid_took_it() {
+    noesis_brain_server::stage0_policy::hold_open_for_tests();
     let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
     runner("P-WIREQ-01..05")
         .run(&(steps(), 1usize..7, prop::sample::select(vec![1usize, 2, 3, 100])), |(steps, cap, batch_size)| {
@@ -206,6 +207,7 @@ fn p_wireq_01_to_05_a_kept_batch_is_sent_in_order_and_never_after_the_grid_took_
 
 #[test]
 fn p_wireq_05_the_cap_evicts_the_oldest_and_it_is_gone() {
+    noesis_brain_server::stage0_policy::hold_open_for_tests();
     let dir = tempfile::tempdir().unwrap();
     let q = WireQueue::open_with_capacity(&dir.path().join("q.db"), 3).unwrap();
     for t in 0..5 {
@@ -217,6 +219,7 @@ fn p_wireq_05_the_cap_evicts_the_oldest_and_it_is_gone() {
 
 #[test]
 fn p_wireq_05_a_taken_batch_whose_answer_was_lost_is_sent_again() {
+    noesis_brain_server::stage0_policy::hold_open_for_tests();
     let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
     let steps = vec![
         Step::Post { tick: 1, kinds: vec!["speak"], reply: Some(503), batch: vec![] },

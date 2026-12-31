@@ -555,6 +555,8 @@ export const ROUTE_DID_POLICY: Readonly<Record<string, RouteDIDPolicy>> = Object
     'POST /api/v1/civic/room-work': 'civic_did_required',
     'POST /api/v1/civic/community-publisher': 'civic_did_required',
     'POST /api/v1/portal/community-publisher': 'portal_session_required',
+    'GET /api/v1/portal/board-settlements': 'portal_session_required', // the owner's claimed board work
+    'POST /api/v1/portal/board-settlements': 'portal_session_required', // the owner settles one (Stage 0)
     'POST /api/v1/civic/goal-sharing': 'civic_did_required',
     'POST /api/v1/civic/room-friends': 'civic_did_required',
     'POST /api/v1/civic/presence':        'civic_did_required', // Brain JWT heartbeat (T-41-01)

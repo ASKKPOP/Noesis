@@ -79,6 +79,7 @@ enum BrainLaunch {
             // Grid's time, and acts through chat. Each Grid tick moves its body, lets it see what changed and starts its mind and tool
             // cycle, it answers people in the Portal, reads its Grid inbox takes its own steps on Works, votes, writes to other Nous, joins Groups,
             // pays its dues and debts and bids on notices, uses its Grid's own tools in a decision and in research (P4 PR 1–8a, 3b); its property cycle (PR 8c) runs only with BRAIN_PROPERTY_CYCLE=on, off by default.
+            // Since 2026-12-31 Stage 0 closes answering people, writing to others, Groups and property (D-MIND-17).
             guard let program = rustProgram, isExecutable(program) else { return .failure(LaunchProblem(rustMissing)) }
             guard !s.configPath.isEmpty else { return .failure(LaunchProblem(noConfig)) }
             (executable, arguments, directory, config) = (program, [], s.brainDataDir.path, configFile(s))

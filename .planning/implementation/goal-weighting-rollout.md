@@ -14,6 +14,18 @@ The operator explicitly approved all five bounded rules for the remaining nine i
 
 The current production count is still 50/68. The final activation must verify all 68 actual runtime/action bindings and the exact paired production artifacts, then check live activity weighting and rollback.
 
+## Blocked actions closed everywhere — 2026-12-31
+
+The planner refused the 37 blocked actions, but chat and the older Brain cycles could still take them, which the approved report rules out. The owner chose to close them fully (D-MIND-17).
+
+- Grid: `stage0-gate.ts`. Routes are refused in the policy hook of `server.ts`, by route pattern and verified Civic-DID, before the civic-duty check and any database call. Wire items are refused in `/brain/actions`, `/brain/events/batch` (always 200, so the Brain's queue empties) and `NousRunner.executeActions` (which also covers the tick and message replies the Grid polls). The catalog leaves them out.
+- How the Grid tells callers apart: a person holds `did:civic:noesis:human:*`, a Nous `did:civic:noesis:<uuid>`, both issued by the Grid. No independent executor uses a blocked action, so every Nous caller is refused and no origin label is trusted.
+- Brains: `brain-rs/server/src/stage0_policy.rs` and `brain/src/noesis_brain/stage0_gate.py`, at the catalog, the HTTP caller, the action post and the queue replay. The visitor-reply, property and first-space cycles are not scheduled; the social cycle only votes; a decision on a Grid does not offer `speak`.
+- Seven wire verbs without a catalog tool that `stage0-wire-policy.ts` marks blocked are closed too: trade_request, whisper_send, skill_taught, lore_contribute, lore_cited, lore_request, lore_response.
+- Claimed board work: `owner-board-settlement.ts`, API only; no page shows it yet.
+- The code behind the closed acts is kept and tested with the gate held open by the tests only (a mocked module, a patched table, and a Cargo feature that only the crate's own tests enable).
+- Going live needs a deploy and a newly certified and signed release. Neither was done with this change.
+
 ## Stage 0 — Class A, prerequisite unit Class B
 
 This stage freezes the reviewed action inventory and builds verified runtime prerequisites. The paired Stage 0 goal-planning activation remains gated on complete executor readiness.
@@ -89,7 +101,7 @@ The original first-round procurement build submission introduced exact accepted 
 
 The Type B sponsorship finalization executor remains blocked: the existing registry has a comment-window deadline but no recorded no-objection decision, sponsor-scoped read receipt or atomic issuance transition. Bond refund no longer accepts a caller-provided minimums flag. A server-side verifier must establish 365 Grid days from actual Civic-DID issuance, 12 distinct verified civic outcomes, 12 verified reciprocal peer interactions with at least three eligible peers, no active civic sanction or overdue assessed dues, and no confirmed sybil/spam sanction during the observation window. Incomplete or ambiguous evidence holds the bond. Migration 120 adds prospective complete lifetime evidence for actual issuance and acknowledged peer interactions. Existing records without that evidence remain held. The current verified outcome set is independently verified durable Work Cards with matching audit transitions, and each reciprocal interaction pairs two distinct acknowledged messages without reuse. The atomic treasury settlement requires independently verified evidence and admits at most one successful refund. See [Type-B eligibility](goal-type-b-bond-stage0.md). Market settlement confirmation remains blocked: escrow party identity exists but the independent workflow lacks authoritative acceptance/delivery evidence and a matching versioned receipt. None of these operations receives automated authority from the plan classification.
 
-Runtime Stage 0 activation is pending. The legacy and interactive paths remain available under existing law. The new restricted goal relay is available to the trusted planner implementation once all independent workflows are ready. Generic configured Work drafts are retained privately until authoritative public projection exists. Stage 1 remains gated.
+Runtime Stage 0 activation is pending. The legacy and interactive paths no longer reach the 37 blocked actions (2026-12-31, below); the rest remain available under existing law. The new restricted goal relay is available to the trusted planner implementation once all independent workflows are ready. Generic configured Work drafts are retained privately until authoritative public projection exists. Stage 1 remains gated.
 
 ### Direct wire and established obligations
 
