@@ -51,6 +51,12 @@
 </head>
 <body>
 <div class="wrap">
+<section><h2>31 December 2026 · Conversation recall and revision history</h2>
+<p>Class C research · <a href="reports/nous-hermes-2026-12-31.html">Hermes comparison</a>. Class A implementation · Search the open conversation locally, review the evidence before inference and retain prior versions of learned procedures. Reports of success and failure are unverified.</p>
+<table><thead><tr><th>Property</th><th>TLC bounds and distinct states, twice</th><th>Lean, twice</th><th>Generated sequences</th><th>Mutations caught</th></tr></thead><tbody>
+<tr><td>P-RECALL-01</td><td>ChatRecall, two profiles, ten turns, five hits × three excerpts × 256 scalars, 45,696</td><td>boundedHits, liveEvidence</td><td>1,000 × 3 (4563, 1234, 3232)</td><td>Removed profile filter, oversized excerpt, included diagnostic</td></tr>
+<tr><td>P-SKREV-01</td><td>SkillRevisions, one skill, two bodies, four versions, 1,134</td><td>rejectStale, rejectInvalidRestore, restoreVersion, reviseVersion, keepHistory, reportOutcome</td><td>1,000 × 2 (20261231, 20270101)</td><td>Stale edit accepted in model, proof and Rust</td></tr>
+</tbody></table><p>Models assume scoped archives and immutable identifiers. These checks do not establish provider behavior or model answer accuracy.</p></section>
 <section><h2>21 December 2026 · Four adaptive Brain activity weighting mechanisms</h2>
 <p>Class A/B. Both Brain runtimes use verified local receipt history for precision calibration, habitual/deliberate strategy arbitration, goal-method association strengthening/weakening and a private weighted activity network. Current evidence and existing authorization are required before execution. The owner Activity view shows the new weights and the confirmed transition graph.</p>
 <table><thead><tr><th>Property</th><th>TLA+ representative bounds and states</th><th>Lean theorem</th><th>Generated cases × seeds per runtime</th><th>Mutation detected</th></tr></thead><tbody>

@@ -411,3 +411,5 @@ import Verification.MovementDeadline
 import Verification.AutonomousWorkshop
 import Verification.PhysicsFeedback
 import Verification.HardPhysics
+import Verification.ChatRecall
+import Verification.SkillRevisions
