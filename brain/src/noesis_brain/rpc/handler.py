@@ -49,6 +49,7 @@ from noesis_brain.governance.state import GovernanceState, proposal_statuses
 from noesis_brain.governance.voter import build_commit_action
 from noesis_brain.lore.types import LORE_CATEGORIES, LoreEntry
 from noesis_brain.telos.ledger import GoalLedger, LedgerTask
+from noesis_brain.memory.hypnos import guidance
 from noesis_brain.memory.reflection import ReflectionEngine
 from noesis_brain.memory.retrieval import RetrievalScorer
 from noesis_brain.memory.types import MemoryType
@@ -3022,8 +3023,10 @@ class BrainHandler:
                 return
             # W-A5: Stanford-scored top-k (deterministic, tick-based) instead
             # of a raw recency slice — the goal itself is the query.
+            hints = guidance(getattr(self.memory, "_conn", None), self.did, goal.description)
             memories_text = "\n".join(
                 f"- {c}" for c in self._ranked_memories(goal.description, tick, k=8)
+                if not hints or not c.startswith(("Lesson: failed '", "Completed task '"))
             )
             reflections: list[str] = []
             if self.memory is not None and hasattr(self.memory, "recent"):
@@ -3031,7 +3034,7 @@ class BrainHandler:
                     m.content for m in list(self.memory.recent(limit=10) or [])
                     if getattr(m, "memory_type", None) == MemoryType.REFLECTION
                 ][:3]
-            prompt = build_planning_prompt(goal.description, memories_text, reflections)
+            prompt = build_planning_prompt(goal.description, memories_text, reflections + hints)
             response = await self.llm.generate(
                 prompt,
                 GenerateOptions(temperature=0.7, max_tokens=256, purpose="planning", json_mode=True),
@@ -3086,8 +3089,9 @@ class BrainHandler:
                 return
             task = self._goal_ledger.next_task(goal.id if self._goal_profile is not None else goal.description)
             # W-A5: lessons ranked by Stanford score against the work at hand.
-            lessons = self._ranked_memories(
-                task.description if task else goal.description, tick, k=3, prefix="Lesson:",
+            work = task.description if task else goal.description
+            lessons = guidance(getattr(self.memory, "_conn", None), self.did, work) or self._ranked_memories(
+                work, tick, k=3, prefix="Lesson:",
             )
             # W-A6: retrieve top-k relevant skills for the prompt (Voyager loop).
             skills = None
