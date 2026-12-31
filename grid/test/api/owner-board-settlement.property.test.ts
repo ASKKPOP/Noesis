@@ -63,7 +63,7 @@ function world(funds: readonly number[]) {
         });
     };
     const pool = Object.assign(accts.pool as object, {
-        execute: async (_sql: string, params: unknown[]) => [HOSTS.filter((_, i) => PEOPLE[i] === params[1]).map((civic_did) => ({ civic_did })), []],
+        execute: async (_sql: string, params: unknown[]) => [HOSTS.filter((_, i) => PEOPLE[i] === params.at(-1)).map((civic_did) => ({ civic_did })), []],
     });
     HOSTS.forEach((h, i) => accts.seedAccount(h, funds[i]!));
     accts.seedAccount(WORKER, 0);

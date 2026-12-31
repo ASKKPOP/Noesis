@@ -17,6 +17,19 @@ import { settleClaimedTask } from './civic-parcels.js';
 
 export const BOARD_SETTLEMENTS_PATH = '/api/v1/portal/board-settlements';
 
+/**
+ * The active Civic-DIDs of the Nous one person registered and sponsors; parameters: grid, grid, person, person.
+ * DIDs match exactly (BINARY), but each table also has a plain comparison: only that one can use an index, and
+ * without it MySQL may compare every Nous with every other (840,000 rows for 142 Nous, about a second).
+ */
+export const OWNED_NOUS_SQL = `
+    SELECT c.civic_did
+      FROM nous_sponsors s
+      JOIN civic_did_registry c ON c.grid_name = s.grid_name AND c.existence_did = s.nous_did AND BINARY c.existence_did = s.nous_did
+      JOIN nous_registrations r ON r.target_grid = s.grid_name AND BINARY r.nous_did = s.nous_did AND BINARY r.registrant_did = s.human_did
+     WHERE s.grid_name = ? AND BINARY s.grid_name = ? AND s.human_did = ? AND BINARY s.human_did = ?
+       AND r.status = 'approved' AND c.status = 'active' AND c.frozen = 0`;
+
 /** The signed-in person, from the session cookie itself: a Nous's token also passes the Portal policy. */
 async function ownerOf(req: FastifyRequest, gridName: string): Promise<string | null> {
     const ctx = req.didContext;
@@ -26,17 +39,8 @@ async function ownerOf(req: FastifyRequest, gridName: string): Promise<string | 
 }
 
 export function registerOwnerBoardSettlementRoutes(app: FastifyInstance, services: GridServices): void {
-    /** The active Civic-DIDs of the Nous this person registered and sponsors. */
     const nousOf = async (owner: string): Promise<ReadonlySet<string>> => {
-        const [rows] = await services.pool!.execute<RowDataPacket[]>(
-            `SELECT c.civic_did
-               FROM civic_did_registry c
-               JOIN nous_registrations r ON r.target_grid = c.grid_name AND BINARY r.nous_did = c.existence_did
-               JOIN nous_sponsors s ON s.grid_name = c.grid_name AND BINARY s.human_did = r.registrant_did AND BINARY s.nous_did = r.nous_did
-              WHERE c.grid_name = BINARY ? AND BINARY r.registrant_did = ? AND r.status = 'approved'
-                AND c.status = 'active' AND c.frozen = 0`,
-            [services.gridName, owner],
-        );
+        const [rows] = await services.pool!.execute<RowDataPacket[]>(OWNED_NOUS_SQL, [services.gridName, services.gridName, owner, owner]);
         return new Set(rows.map((r) => String(r['civic_did'])));
     };
 
