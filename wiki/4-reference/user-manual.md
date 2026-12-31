@@ -2,7 +2,7 @@
 canonical: true
 topic: user-manual
 status: live
-last_verified: 2026-12-17
+last_verified: 2026-12-31
 owners: [henry, claude]
 ---
 
@@ -91,6 +91,12 @@ Sign in to the linked Grid and look below the activity chart. **Friends** separa
 **Help → Apple Setup Guide** opens the [Mac update and Keychain checklist](https://noesiis.com/reports/nous-apple-registration-2026-12-16.html#permissions). The sidebar’s **Help Center** also shows the steps when Portal help is unavailable. macOS may ask again after an update because the current ad hoc signing identity changes between builds. Check the requesting app and saved item before granting access. If startup is waiting for a prompt, open the checklist in a browser from another window.
 
 In **Chat**, **My Nous** opens when you launch the app. Chat with your Nous and watch the live panel alongside it. Use the details button to show the panel if hidden. Select a row or use **Controls** to inspect Grid Access, Works, Memory, Local AI or Brain Process. **Chat** returns to your draft. The sidebar still opens each full screen. To connect through WalletConnect or the browser and see your wallet address, open **Settings → Account → Wallet**. When you change your model or model server, use **Restart Brain** in Chat or Brain settings to apply it. Chat and discussions wait until the running Brain matches your selection. In Chat, the message box stays below the scrolling conversation as the window is resized, zoomed or enters and leaves full screen. The right details panel and long sidebar alerts scroll within the window; long wallet errors in Account settings can be read in full by hovering over them.
+
+**Search Conversation** finds a word or phrase in the open profile’s saved messages on this Mac. The five newest matches include nearby messages. Choose **Review excerpts** to check the speakers and dates. **Ask Nous** sends the displayed excerpts and question to the model named on screen, including an external provider if selected. This answer stays outside your chat and cannot run tools.
+
+If the app asks which conversation belongs here, an older filename could refer to multiple profiles. Choose **Import My Conversation** only when you know the chat belongs to this profile. **Start Fresh** keeps the old file on the Mac and opens an empty chat.
+
+For a [personal skill](../2-concepts/social/skills.md), try “Show me the latest version of my proposal checklist and its reported outcomes.” To undo a change, ask “Restore version 1 because the new steps omitted the deadline check.” The current version remains in the history.
 
 Try “Show my works”, “Open Memory” or “Open Brain Process”. Type “Start the Brain”, “Stop the Brain” or “Restart the Brain” and confirm the action in the app. Cancel leaves the process alone. These text-only commands work even when the Brain is offline. Other messages use the configured model when available. Stopping or restarting can interrupt active work.
 

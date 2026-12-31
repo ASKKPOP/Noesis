@@ -162,6 +162,10 @@ final class AppModel: ObservableObject {
     }
     @Published private var runningLocalModelServer: LocalModels.Server?
     @Published private(set) var secret: String
+    @Published private(set) var needsChatChoice = false
+    @Published private(set) var chatFileError: String?
+    @Published private(set) var chatGeneration = UUID()
+    private var runningChatProfile: String?
     @Published private(set) var messages: [ChatMessage] = []
     @Published private(set) var waitingForReply = false
     private var replyAPI: BrainAPI?
@@ -259,7 +263,7 @@ final class AppModel: ObservableObject {
 
     var localModelServer: LocalModels.Server? { settings.localModelServer(keyRevision: omlxKeyRevision) }
     var chatInferenceReady: Bool {
-        brain.isRunning && BrainInference.matches(running: brain.runningRecord?.inference,
+        brain.isRunning && runningChatProfile == BrainLaunch.configFile(settings) && BrainInference.matches(running: brain.runningRecord?.inference,
                                                  selected: settings.configuredInference,
                                                  runningServer: runningLocalModelServer,
                                                  selectedServer: localModelServer)
@@ -330,7 +334,10 @@ final class AppModel: ObservableObject {
             resetLocalAIWatch()
         }
         if settings.appearance != old.appearance { applyAppearance() }
-        if settings.configPath != old.configPath {
+        if BrainLaunch.configFile(settings) != BrainLaunch.configFile(old) || settings.configPath != old.configPath {
+            chatGeneration = UUID()
+            liveSteps = []
+            livePlan = []
             loadProfile()
             messages = loadMessages()
         }
@@ -452,6 +459,7 @@ final class AppModel: ObservableObject {
         case .adopt:
             if let record {
                 brain.adopt(record, dataDir: dir)
+                runningChatProfile = launch != nil && record.launch == launch ? BrainLaunch.configFile(settings) : nil
                 runningLocalModelServer = launch != nil && record.launch == launch ? localModelServer : nil
             }
             brainStartedAt = Date()
@@ -493,6 +501,7 @@ final class AppModel: ObservableObject {
         let problem = brain.start(settings: settings, secret: secret, nousName: nousName, credential: launchCredential())
         if problem == nil {
             brainStartedAt = Date()
+            runningChatProfile = BrainLaunch.configFile(settings)
             runningLocalModelServer = localModelServer
         }
         return problem
@@ -581,23 +590,30 @@ final class AppModel: ObservableObject {
 
     // MARK: Chat
 
-    private var chatFile: URL? {
-        guard !settings.configPath.isEmpty else { return nil }
-        let dir = AppFiles.directory.appendingPathComponent("chats", isDirectory: true)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let name = settings.configPath.replacingOccurrences(of: "/", with: "_")
-        return dir.appendingPathComponent(name + ".json")
-    }
+    private var archive: ChatArchive? { ChatArchive(directory: AppFiles.directory, settings: settings) }
 
     private func loadMessages() -> [ChatMessage] {
-        guard let chatFile, let data = try? Data(contentsOf: chatFile) else { return [] }
-        return (try? JSONDecoder().decode([ChatMessage].self, from: data)) ?? []
+        chatFileError = nil
+        needsChatChoice = archive?.needsChoice == true
+        do { return try archive?.load() ?? [] }
+        catch { chatFileError = "Could not read this conversation. Its file has been preserved."; return [] }
+    }
+
+    func resolveChat(importing: Bool) {
+        do {
+            try archive?.resolve(importing: importing)
+            messages = loadMessages()
+        } catch {
+            chatFileError = "Could not open the previous conversation. Its file has been preserved."
+        }
     }
 
     private func saveMessages() {
-        guard let chatFile else { return }
-        // Problems are about this session, not part of the conversation.
-        try? JSONEncoder().encode(messages.filter { $0.role != .problem }).write(to: chatFile, options: .atomic)
+        guard let archive, !needsChatChoice, chatFileError == nil else { return }
+        do {
+            try FileManager.default.createDirectory(at: archive.file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try JSONEncoder().encode(messages.filter { $0.role != .problem }).write(to: archive.file, options: .atomic)
+        } catch { chatFileError = "Could not save the conversation. Check local storage before continuing." }
     }
 
     func chooseAnswer(_ choice: String, from message: UUID) {
@@ -613,7 +629,7 @@ final class AppModel: ObservableObject {
         var text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if text.isEmpty, !attached.isEmpty { text = ChatImages.wordless(attached.count) }
         let images = attached.map(\.jpeg)
-        guard !text.isEmpty, !waitingForReply else { return }
+        guard !text.isEmpty, !waitingForReply, !needsChatChoice, chatFileError == nil else { return }
         guard chatInferenceReady, let record = brain.runningRecord else {
             messages.append(ChatMessage(role: .problem, text: chatInferenceProblem))
             return
@@ -631,14 +647,23 @@ final class AppModel: ObservableObject {
         workingSince = Date()
         let api = BrainAPI(port: record.port, secret: secret)
         replyAPI = api
+        let generation = chatGeneration
         Task {
+            defer {
+                liveSteps = []
+                livePlan = []
+                waitingForReply = false
+                replyAPI = nil
+                stopping = false
+            }
+            guard generation == chatGeneration else { return }
             let turn = TurnState()
             do {
                 guard chatInferenceReady, brain.runningRecord == record else {
                     throw BrainAPIError(message: chatInferenceProblem)
                 }
                 let streamed = try await api.chatStream(text, history: history, images: images) { [weak self] event in
-                    guard let self else { return }
+                    guard let self, self.chatGeneration == generation else { return }
                     self.liveSteps = LiveTurn.apply(self.liveSteps, event)
                     switch event {
                     case .plan(let steps): self.livePlan = PlanStep.shown(steps)
@@ -659,24 +684,22 @@ final class AppModel: ObservableObject {
                     default: break
                     }
                 }
+                guard generation == chatGeneration else { return }
                 if !streamed {  // an older Brain: no stream, ask the plain way
                     guard chatInferenceReady, brain.runningRecord == record else {
                         throw BrainAPIError(message: chatInferenceProblem)
                     }
                     let reply = try await api.chat(text, history: history, images: images)
+                    guard generation == chatGeneration else { return }
                     turn.answered = true
                     messages.append(ChatMessage(role: .nous, text: reply.text.isEmpty ? "(no reply)" : reply.text,
                                                 actions: reply.actions.isEmpty ? nil : reply.actions))
                 }
                 if !turn.answered { messages.append(ChatMessage(role: .problem, text: "The Brain stopped answering before it replied.")) }
             } catch {
+                guard generation == chatGeneration else { return }
                 messages.append(ChatMessage(role: .problem, text: BrainWait.explain(error, running: brain.isRunning, logs: brain.logs)))
             }
-            liveSteps = []
-            livePlan = []
-            waitingForReply = false
-            replyAPI = nil
-            stopping = false
             if let change = turn.setting { applyChatSetting(change.0, change.1) }
             if let change = turn.connector { applyChatConnector(change) }
             saveMessages()
@@ -773,6 +796,7 @@ final class AppModel: ObservableObject {
     }
 
     func clearChat() {
+        chatGeneration = UUID()
         messages = []
         saveMessages()
     }

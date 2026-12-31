@@ -8,6 +8,8 @@
 //! catalog's, a catalog name that an own tool already has left out (`ToolSets`). Off a Grid it
 //! offers the own tools only. With connectors (`connectors.rs`), `ToolSearch` and what it found come last.
 
+mod revisions;
+
 use std::sync::Arc;
 
 use noesis_brain::json::{self, dumps_canonical, float_repr, Value};
@@ -417,6 +419,15 @@ impl OwnTools {
                 found.sort_by_key(|f| std::cmp::Reverse(f.0));
                 Ok(out(&Value::List(found.iter().take(limit).map(|(_, m)| obj(vec![("tick", m.tick.clone()), ("content", m.content.clone())])).collect())))
             }
+            "my_skills" if get("history").is_some() || get("version").is_some() => {
+                let Some(Value::Str(name)) = get("name") else { return Err("expected a skill name".into()) };
+                let requested = match get("version") {
+                    Some(Value::Int(v)) => Some(*v),
+                    None if get("history") == Some(&Value::Bool(true)) => None,
+                    _ => return Err("expected history=true or an integer version".into()),
+                };
+                self.brain.with_memory(|conn| revisions::read(conn, name, requested)).map_err(|e| e.to_string())
+            }
             "my_skills" => match get("name") {
                 None | Some(Value::Null) => {
                     let rows = self.brain.with_memory(|conn| crate::store::skills_list(conn, SKILL_LIST_MAX)).map_err(|e| e.0)?;
@@ -439,6 +450,12 @@ impl OwnTools {
                             && n.bytes().any(|c| c.is_ascii_alphanumeric()) => n.clone(),
                     _ => return Err("name must be 1-64 letters, digits, _ or -".into()),
                 };
+                if get("action").is_some() {
+                    if self.ask.is_none() {
+                        return Err("skill updates require interactive chat".into());
+                    }
+                    return revisions::change(&self.brain, &name, input);
+                }
                 let description = field(get("description"), SKILL_DESCRIPTION_MAX).ok_or_else(|| format!("description is required, at most {SKILL_DESCRIPTION_MAX} characters"))?;
                 let instructions = field(get("instructions"), SKILL_INSTRUCTIONS_MAX).ok_or_else(|| format!("instructions are required, at most {SKILL_INSTRUCTIONS_MAX} characters"))?;
                 // one lock: the checks and the insert see the same library
@@ -571,6 +588,8 @@ impl ToolSet for OwnTools {
     fn specs(&self) -> Vec<ToolSpec> {
         let none = || schema(vec![], &[]);
         let s = |t: &str| obj(vec![("type", Value::Str(t.into()))]);
+        // Offer revision controls to interactive chats once a procedure exists.
+        let revisions = self.ask.is_some() && self.brain.with_memory(|conn| crate::store::skill_count(conn).is_ok_and(|n| n > 0));
         vec![
             ToolSpec { name: "my_state".into(), description: "Your own state: name, mood, emotions, active goals, where you are and which Grid you live in.".into(), input_schema: none() },
             ToolSpec {
@@ -616,18 +635,26 @@ impl ToolSet for OwnTools {
                     &["query"],
                 ),
             },
-            ToolSpec { name: "my_skills".into(), description: "The skills you have written down. With a name, that skill's instructions.".into(), input_schema: schema(vec![("name", s("string"))], &[]) },
-            ToolSpec {
-                name: "my_skill_learn".into(),
-                description: "Write down a procedure of your own as a skill, to use again.".into(),
-                input_schema: schema(
-                    vec![
-                        ("name", obj(vec![("type", Value::Str("string".into())), ("maxLength", Value::Int(SKILL_NAME_MAX as i64))])),
-                        ("description", obj(vec![("type", Value::Str("string".into())), ("maxLength", Value::Int(SKILL_DESCRIPTION_MAX as i64))])),
-                        ("instructions", obj(vec![("type", Value::Str("string".into())), ("maxLength", Value::Int(SKILL_INSTRUCTIONS_MAX as i64))])),
-                    ],
-                    &["name", "description", "instructions"],
-                ),
+            if revisions {
+                revisions::read_spec()
+            } else {
+                ToolSpec { name: "my_skills".into(), description: "The skills you have written down. With a name, that skill's instructions.".into(), input_schema: schema(vec![("name", s("string"))], &[]) }
+            },
+            if revisions {
+                revisions::write_spec()
+            } else {
+                ToolSpec {
+                    name: "my_skill_learn".into(),
+                    description: "Write down a procedure of your own as a skill, to use again.".into(),
+                    input_schema: schema(
+                        vec![
+                            ("name", obj(vec![("type", Value::Str("string".into())), ("maxLength", Value::Int(SKILL_NAME_MAX as i64))])),
+                            ("description", obj(vec![("type", Value::Str("string".into())), ("maxLength", Value::Int(SKILL_DESCRIPTION_MAX as i64))])),
+                            ("instructions", obj(vec![("type", Value::Str("string".into())), ("maxLength", Value::Int(SKILL_INSTRUCTIONS_MAX as i64))])),
+                        ],
+                        &["name", "description", "instructions"],
+                    ),
+                }
             },
             ToolSpec { name: "my_connectors".into(), description: "The connectors your human set up for you, and whether each is running.".into(), input_schema: none() },
         ]
