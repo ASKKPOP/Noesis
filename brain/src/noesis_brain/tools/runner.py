@@ -8,11 +8,19 @@ only, mirroring the Whisper plaintext-stays-local discipline.
 from __future__ import annotations
 
 import hashlib
-from dataclasses import dataclass, field
+import re
+from dataclasses import dataclass, field, replace
 from typing import Any, Awaitable, Callable, Protocol
 
 from noesis_brain.llm.base import LLMAdapter
 from noesis_brain.llm.types import GenerateOptions, ToolSpec
+from noesis_brain.skills.types import REASONING_MARKER
+
+
+def visible_answer(text: str) -> str:
+    """Keep only the answer after the last closing marker, never an unfinished span."""
+    answer = re.split(r"</\s*(?ai:think|thinking|analysis|reasoning)\s*>", text)[-1]
+    return "" if REASONING_MARKER.search(answer) else answer.strip()
 
 
 class ToolRegistryLike(Protocol):
@@ -59,6 +67,8 @@ class ToolRunner:
         on_event: "Callable[[dict[str, Any]], None] | None" = None,
         should_stop: "Callable[[], bool] | None" = None,
         on_call: "Callable[[ToolTrace], None] | None" = None,
+        qwen_chat_tokens: int | None = None,
+        skill_write: bool = False,
     ) -> None:
         self._adapter = adapter
         self._registry = registry
@@ -72,6 +82,8 @@ class ToolRunner:
         self._should_stop = should_stop
         # Each call as it ends, before anything else runs (the chat's journal).
         self._on_call = on_call
+        self._qwen_chat_tokens = qwen_chat_tokens
+        self._skill_write = skill_write
 
     def _emit(self, event: dict[str, Any]) -> None:
         if self._on_event is not None:
@@ -85,16 +97,41 @@ class ToolRunner:
         opts = GenerateOptions(system_prompt=system, purpose="tool_loop")
         trace: list[ToolTrace] = []
 
-        for _ in range(self._max_iterations):
-            resp = await self._adapter.generate_with_tools(
-                messages, self._registry.specs(), opts
-            )
+        if self._qwen_chat_tokens is not None:
+            opts = replace(opts, max_tokens=self._qwen_chat_tokens)
+        for turn in range(self._max_iterations):
+            specs = self._registry.specs()
+            resp = await self._adapter.generate_with_tools(messages, specs, opts)
+            text = resp.text
+            if self._qwen_chat_tokens is not None:
+                # P-CHATREL-01. Only repeat inference before any tool ran.
+                if turn == 0 and not resp.tool_calls and (
+                    self._skill_write or (isinstance(text, str) and not visible_answer(text))
+                ):
+                    if self._stopping():
+                        return RunResult(final_text="", trace=trace, truncated=True, stopped=True)
+                    if self._skill_write:
+                        opts = replace(opts, system_prompt=system + (
+                            "\nNo skill tool ran. Use my_skill_learn for the requested change if valid. "
+                            "Never claim a write without a successful tool result."
+                        ))
+                    resp = await self._adapter.generate_with_tools(messages, specs, opts)
+                    text = resp.text
+                if isinstance(text, str):
+                    text = "" if self._skill_write and resp.tool_calls else visible_answer(text)
             if resp.stop_reason != "tool_use":
-                return RunResult(final_text=resp.text, trace=trace, truncated=False)
+                return RunResult(final_text=text, trace=trace, truncated=False)
             if self._stopping():  # stopped while the model was thinking: no new tool starts
                 return RunResult(final_text="", trace=trace, truncated=True, stopped=True)
-            if isinstance(resp.text, str) and resp.text.strip():
-                self._emit({"type": "say", "text": resp.text.strip()})
+            if isinstance(text, str) and text.strip():
+                self._emit({"type": "say", "text": text.strip()})
+
+            # Keep rejected skill content out of the next prompt, hooks, stream and journal.
+            calls = [
+                replace(c, input={}) if c.name == "my_skill_learn" and isinstance(c.input, dict)
+                and any(isinstance(v, str) and REASONING_MARKER.search(v) for v in c.input.values())
+                else c for c in resp.tool_calls
+            ]
 
             # Echo the assistant's tool-use turn back into the conversation.
             messages.append(
@@ -102,16 +139,19 @@ class ToolRunner:
                     "role": "assistant",
                     "content": [
                         {"type": "tool_use", "id": c.id, "name": c.name, "input": c.input}
-                        for c in resp.tool_calls
+                        for c in calls
                     ],
                 }
             )
             tool_results = []
-            for call in resp.tool_calls:
+            for call in calls:
                 if self._stopping():  # checked before every tool start (P-CHATCTL-04)
                     return RunResult(final_text="", trace=trace, truncated=True, stopped=True)
                 self._emit({"type": "tool_start", "tool": call.name, "input": call.input})
-                blocked = await self._pre_tool(call.name, call.input) if self._pre_tool else None
+                if call.name == "my_skill_learn" and call.input == {}:
+                    blocked: str | None = "Supply skill fields containing only the final procedure or observation."
+                else:
+                    blocked = await self._pre_tool(call.name, call.input) if self._pre_tool else None
                 if blocked is not None:
                     output, is_error = f"blocked: {blocked}", True
                 else:

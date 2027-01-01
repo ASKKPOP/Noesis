@@ -207,6 +207,8 @@ class _ModelServer:
             return web.Response(status=500, text="boom")
         if kind == "not_found":
             return web.json_response({"error": "no such model"}, status=404)
+        if kind == "no_tools" and "tools" in json.loads(body):
+            return web.json_response({"error": "model does not support tools"}, status=400)
         if kind == "number":
             return web.json_response({"message": {"content": 42}})
         if kind == "garbage":
@@ -694,6 +696,12 @@ def _masked(answer: tuple[Any, ...], model: _ModelServer) -> tuple[Any, ...]:
 
 @seed(SEED)
 @pbt
+@example(action="chat", body=json.dumps({"text": "x" * 3999}).encode(), mode={"text": "", "kind": "reply"}, secret=SECRET)
+@example(action="stream", body=b'{"text":"Please call my_skill_learn with a new skill"}',
+         mode={"text": "Saved.", "kind": "reply"}, secret=SECRET)
+@example(action="chat", body=b'{"text":"Use my_skill_learn for this skill"}',
+         mode={"text": "Saved.", "kind": "no_tools"}, secret=SECRET)
+@example(action="chat", body=b'{"text":"Answer"}', mode={"text": "private</think>answer", "kind": "reply"}, secret=SECRET)
 @given(action=st.sampled_from(["chat", "chat", "chat", "chat", "stream", "stream", "stop", "models", "status"]), body=chat_bodies(), mode=MODES,
        secret=st.integers(0, 19).flatmap(lambda n: st.just(SECRET) if n else st.sampled_from([None, "wrong", ""])))
 def test_p_localchat_06_chat_and_local_ai_alike(chat_pair, action, body, mode, secret) -> None:

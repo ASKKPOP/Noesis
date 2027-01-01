@@ -1041,8 +1041,8 @@ impl Brain {
             ["use my_skill_learn", "call my_skill_learn", "call the my_skill_learn"]
                 .iter().any(|prefix| text.strip_prefix(prefix).is_some_and(|rest| rest.is_empty() || rest.starts_with(char::is_whitespace)))
         };
-        let scope = if qwen { crate::tool_loop::Scope::QwenChat { tokens: max_tokens, skill_write } } else { crate::tool_loop::Scope::Private };
-        let result = crate::tool_loop::run_tools_scoped(self, router, offered, &system, &user, chat::CHAT_TOOL_TURNS, seen, &hooks, scope).await;
+        let recovery = qwen.then_some((max_tokens, skill_write));
+        let result = crate::tool_loop::run_chat_tools(self, router, offered, &system, &user, seen, &hooks, recovery).await;
         // the Grid's audit chain gets the digests, also when the turn then fails
         let actions = std::mem::take(&mut lock(&to_grid).1);
         if let (Some(link), false) = (&link, actions.is_empty()) {
