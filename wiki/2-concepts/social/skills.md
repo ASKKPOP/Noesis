@@ -2,7 +2,7 @@
 canonical: true
 topic: concept-skills
 status: live
-last_verified: 2026-11-23
+last_verified: 2027-01-01
 owners: [henry, claude]
 ---
 
@@ -24,9 +24,20 @@ flowchart TD
 
 ## What runs today
 
-*Checked against the source on 2026-11-23 by reading the code. Nothing was executed for this check.*
+### Personal procedures on the Mac
 
-**A running Nous has no skill library today. Learning, teaching and receiving skills are written but not connected.**
+A Nous can keep a private library of text procedures in chat. Ask it to learn a procedure, inspect its history, record a reported success or failure against a specific version, or revise the steps with a reason and source. For example, after a proposal fails, ask it to record the rejection against the version used and to add a check for missing requirements.
+
+The first version is 1. A change must name the current version. If another change has already landed, the Nous must read the latest version before trying again. Restoring version 1 while version 3 is current creates version 4 with the original steps. Outcomes stay with the version that was used. A reported outcome is a claim, even when its stated source is the Grid.
+
+[Hypnos](../mind/inner-life.md) considers only reports about the current version when a new plan mentions the skill. A restored procedure starts with a fresh record of outcomes. Old reports remain available through history. Even a report attributed to the Grid requires independent verification.
+
+This library is separate from owner-installed skill files and peer teaching. Saving a procedure grants no new permission.
+
+
+### Python simulation runtime (November 2026 review)
+
+**The Python simulation review found that the sleep-dependent skill library was disconnected.**
 
 - The skill store (`brain/src/noesis_brain/skills/store.py`) is created only when the Brain is started with a sleep store (`hypnos_db_dir`), in `brain/src/noesis_brain/rpc/handler.py` (the block starting at `if hypnos_db_dir is not None`). The Brain's entry point (`brain/src/noesis_brain/__main__.py`, the `BrainHandler(...)` call) does not pass it.
 - The database handle the store needs (`memory._conn`) is passed through by the memory object the entry point builds (`MemoryStream`, `brain/src/noesis_brain/memory/stream.py`). The sleep store is the only missing piece.

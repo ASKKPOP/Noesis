@@ -413,3 +413,7 @@ import Verification.PhysicsFeedback
 import Verification.HardPhysics
 import Verification.Stage0Gate
 import Verification.BoardSettlement
+import Verification.ChatRecall
+import Verification.SkillRevisions
+import Verification.Hypnos
+import Verification.AdaptiveLessons

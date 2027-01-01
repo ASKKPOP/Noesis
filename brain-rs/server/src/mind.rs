@@ -139,6 +139,9 @@ impl Brain {
     /// waits before it needs the model. The peer inbox cycle starts last and needs no model.
     pub(crate) async fn start_mind(self: &Arc<Self>, tick: i64, due: MindDue) {
         if self.autonomy.configured() {
+            if self.autonomy.started().is_some() && tick.rem_euclid(REFLECT_EVERY) == 0 {
+                self.consolidate_experience();
+            }
             // Reserve the model-free statutory cycle before starting discretionary work.
             let obligations = self.start_configured_obligations(tick);
             let procurement = self.start_configured_procurement(tick);
@@ -357,11 +360,16 @@ impl Brain {
         let goal = chosen.description.clone();
         let goal_key = if self.data_dir.is_some() { chosen.id.clone() } else { goal.clone() };
         let goal_revision = chosen.revision;
-        let ranked = self.ranked(&goal, tick, 8, None)?;
+        let guidance = self.planning_lessons(&goal);
+        let mut ranked = self.ranked(&goal, tick, 8, None)?;
+        if !guidance.is_empty() {
+            ranked.retain(|text| !text.starts_with("Lesson: failed '") && !text.starts_with("Completed task '"));
+        }
         let memories_text = ranked.iter().map(|c| format!("- {c}")).collect::<Vec<_>>().join("\n");
         let recent = self.recent(10)?;
-        let reflections: Vec<String> =
+        let mut reflections: Vec<String> =
             recent.iter().filter(|m| m.memory_type == "reflection").take(3).map(|m| py_text(Some(&m.content))).collect();
+        reflections.extend(guidance);
         let refs: Vec<&str> = reflections.iter().map(String::as_str).collect();
         let prompt = build_planning_prompt(&goal, &memories_text, &refs);
         Some(Planning { goal, goal_key, goal_revision, prompt })
@@ -393,7 +401,10 @@ impl Brain {
         let goal = chosen.description.clone();
         let task = store::next_task(&self.lock_ledger(), if self.data_dir.is_some() { &chosen.id } else { &goal }).ok()?;
         let work = task.as_ref().map_or(goal.as_str(), |t| t.description.as_str()).to_string();
-        let lessons = self.ranked(&work, tick, 3, Some("Lesson:"))?;
+        let mut lessons = self.planning_lessons(&work);
+        if lessons.is_empty() {
+            lessons = self.ranked(&work, tick, 3, Some("Lesson:"))?;
+        }
         let intent = match &task {
             Some(t) => format!("{goal} \u{2192} {}", t.description),
             None => goal.clone(),
@@ -534,7 +545,32 @@ impl Brain {
         }
     }
 
+    fn consolidate_experience(&self) {
+        self.with_memory(|conn| {
+            if crate::hypnos::consolidate(conn, &self.did).is_err() {
+                eprintln!("Hypnos could not refresh local evidence");
+            }
+        });
+    }
+
+    pub(crate) fn planning_lessons(&self, work: &str) -> Vec<String> {
+        self.with_memory(|conn| {
+            if crate::hypnos::consolidate(conn, &self.did).is_err() {
+                return Vec::new();
+            }
+            crate::adaptive_lessons::guidance(conn, &self.did, work)
+        })
+    }
+
+    pub(crate) fn include_lessons(&self, prompt: &mut String, work: &str) {
+        for lesson in self.planning_lessons(work) {
+            prompt.push('\n');
+            prompt.push_str(&lesson);
+        }
+    }
+
     fn prepare_reflection(&self) -> Option<String> {
+        self.consolidate_experience();
         let recent = self.recent(20)?;
         if recent.len() < 3 {
             return None;
@@ -573,6 +609,37 @@ mod idle_turn_tests {
     use crate::brain::{LlmSettings, Provider, Settings};
     use crate::grid::{GridLink, TokenManager};
     use axum::{routing::{get, post}, Router};
+
+    #[test]
+    fn relevant_advice_replaces_raw_rejection_text() {
+        let brain = Brain::open(&Settings {
+            yaml: "identity: {name: Iris}\ntelos:\n  short_term:\n    - Draft welcome note\n".into(),
+            did: "did:noesis:nous:iris".into(),
+            grid_name: "genesis".into(),
+            location: "Here".into(),
+            data_dir: None,
+            llm: LlmSettings {
+                provider: Provider::Ollama { host: "http://127.0.0.1:9".into() },
+                model: "qwen3:4b".into(),
+            },
+        }).unwrap();
+        brain.remember("Lesson: failed 'welcome note' — private rejection", 1);
+        let first = brain.prepare_decision(1).unwrap();
+        assert_eq!(first.lessons.len(), 1);
+        assert!(first.lessons[0].starts_with("One failure (task history). 1 total outcomes"));
+        assert!(!first.lessons[0].contains("private rejection"));
+        brain.remember("Lesson: failed 'welcome note' — private rejection", 2);
+        let prompt = brain.prepare_plan(3).unwrap().prompt;
+        assert!(prompt.contains("Repeated failures"), "{prompt}");
+        assert!(!prompt.contains("private rejection"));
+        let decision = brain.prepare_decision(3).unwrap();
+        assert_eq!(decision.lessons.len(), 1);
+        assert!(decision.lessons[0].contains("Repeated failures"));
+        brain.remember("Completed task 'welcome note' toward 'Draft welcome note'", 4);
+        let updated = brain.prepare_plan(5).unwrap().prompt;
+        assert!(updated.contains("Mixed outcomes"));
+        assert!(!updated.contains("private rejection"));
+    }
 
     #[tokio::test]
     async fn idle_turn_after_empty_peer_and_conversation_polls() {

@@ -8,6 +8,7 @@ struct ChatPane: View {
     @EnvironmentObject private var app: AppModel
     @EnvironmentObject private var brain: BrainProcess
     @State private var draft = ""
+    @State private var recalling = false
     /// Voice input (D-APP-14): the phases, and the microphone while it records.
     @State private var voice = ChatVoice.State()
     @State private var recorder = VoiceRecorder()
@@ -23,6 +24,19 @@ struct ChatPane: View {
                 controlBar
                 if let detail = app.detail {
                     DesktopDetail(pane: detail)
+                } else if app.needsChatChoice {
+                    VStack(alignment: .leading, spacing: 14) {
+                        Text("Which conversation belongs here?").font(.title2.bold())
+                        Text(app.settings.configPath).textSelection(.enabled)
+                        Text("Older versions could use the same chat filename for different profiles. Import only if you know the previous chat belongs to this Nous. Import moves it to this profile. Starting fresh leaves the original in the local chats folder as a backup.")
+                        if let error = app.chatFileError { Text(error).foregroundStyle(.red) }
+                        HStack {
+                            Button("Start Fresh") { app.resolveChat(importing: false) }
+                            Button("Import My Conversation") { app.resolveChat(importing: true) }
+                        }
+                    }.frame(maxWidth: 520, maxHeight: .infinity).padding()
+                } else if let error = app.chatFileError {
+                    Text(error).padding().frame(maxHeight: .infinity)
                 } else {
                     conversation
                 }
@@ -33,7 +47,20 @@ struct ChatPane: View {
                 ChatInspector(draft: draft)
             }
         }
+        .sheet(isPresented: $recalling) {
+            ChatRecallSheet().id(app.chatGeneration)
+        }
+        .onChange(of: app.chatGeneration) { _, _ in
+            recalling = false
+            draft = ""
+            attached = []
+        }
         .toolbar {
+            ToolbarItem {
+                Button { recalling = true } label: { Label("Search Conversation", systemImage: "magnifyingglass") }
+                    .disabled(app.detail != nil || app.messages.isEmpty || app.chatFileError != nil)
+                    .help("Find earlier messages on this Mac")
+            }
             ToolbarItem {
                 Button { app.clearChat() } label: { Label("Clear Conversation", systemImage: "trash") }
                     .disabled(app.detail != nil || app.messages.isEmpty || app.waitingForReply)

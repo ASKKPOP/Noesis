@@ -251,10 +251,11 @@ impl Brain {
                 )),
                 ..options
             };
-            let prompt = format!(
+            let mut prompt = format!(
                 "Identify the requested deliverable and its success criteria. Separate supported facts from assumptions, identify missing evidence, and order steps by their dependencies. Break the goal into one to four distinct writing tasks, each at most 100 characters. A final review task will be added automatically. You have no tools. The tasks can only make progress within a local written deliverable. If that cannot satisfy the goal, reply {{\"tasks\":[]}}. Otherwise reply only {{\"tasks\":[\"first step\",\"second step\"]}}.\n\nGoal:\n{}",
                 work.goal,
             );
+            self.include_lessons(&mut prompt, &work.goal);
             let response = self.ask(&prompt, &options).await;
             if !self.autonomy.planning_current(revision) {
                 return Ok(());
@@ -410,6 +411,8 @@ mod tests {
                 let answer = match calls.fetch_add(1, Ordering::SeqCst) {
                     0 => {
                         assert!(prompt.contains("success criteria"));
+                        assert!(prompt.contains("Repeated failures"));
+                        assert!(!prompt.contains("private rejection"));
                         assert!(prompt.contains("order steps by their dependencies"));
                         assert_eq!(request["format"]["required"], json!(["tasks"]));
                         assert_eq!(request["format"]["properties"]["tasks"]["maxItems"], 4);
@@ -467,6 +470,9 @@ mod tests {
             .autonomy
             .change(change(startup_revision, Some(Mode::Confirm), None), 0));
         let revision = startup_revision + 1;
+        for tick in [1, 2] {
+            brain.remember("Lesson: failed 'welcome note' — private rejection", tick);
+        }
         brain.configured_work(0, revision).await.unwrap();
         assert_eq!(brain.autonomy_plan_progress(goal), Some((0, 2)));
         brain.configured_work(1, revision).await.unwrap();

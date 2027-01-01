@@ -10,6 +10,8 @@
 //! deal with others on a Grid are not ported yet.
 
 pub mod activity;
+mod adaptive_lessons;
+mod hypnos;
 mod assets;
 mod ballot_commit;
 mod ip_rights;

@@ -46,7 +46,12 @@ flowchart TD
 
 ## What runs today
 
-*Checked against the source on 2026-11-23 by reading the code. Nothing was executed for this check.*
+### Private recall on the Mac
+
+The human can search the open profile’s saved conversation on the Mac. A match includes the speaker, time and nearby messages. The human can send a selected passage and a question to the configured model for a read-only discussion. An API provider receives that text when selected. Search alone stays local. The discussion cannot invoke Grid tools or revise a [learned procedure](../social/skills.md).
+
+
+### Python simulation runtime (November 2026 review)
 
 - **Runs:** the tick loop, the inner life (Bios, Ananke, Thymos, Chronos, Telos), memory, the fast actor, the planner and goal ledger, world-model sight, tool use, and choosing to be visible or hidden (`brain/src/noesis_brain/rpc/handler.py`, started from `brain/src/noesis_brain/__main__.py`).
 - **Not connected: sleep, skills and rehearsal.** The entry point never passes `hypnos_db_dir`, so there is no sleep runtime and no skill store. Nothing is distilled into a skill during sleep, and the rehearsal call answers `no_skill_store`.
