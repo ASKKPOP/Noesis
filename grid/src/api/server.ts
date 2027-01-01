@@ -39,6 +39,8 @@ import { registerCivicMapZoneRoute } from './routes/civic-map-zone.js';
 import { registerGridProfileRoute } from './routes/grid-profile.js';
 import { registerLibraryRoutes } from './routes/library.js';
 import { registerCommunityRoutes } from './routes/community.js';
+import { STAGE0_BLOCKED, stage0RouteDenies } from './brain-catalog/stage0-gate.js';
+import { registerOwnerBoardSettlementRoutes } from './routes/owner-board-settlement.js';
 import { registerCommunityPublisherRoutes } from './routes/community-publisher.js';
 import { registerWorkRoutes } from './routes/works.js';
 import { registerGoalSharingRoute } from './routes/goal-sharing.js';
@@ -776,6 +778,9 @@ export function buildServerWithHub(
         const ctx = await requireDid(req, reply, requireDidServices);
         if (!ctx) return;
         req.didContext = ctx;
+        if (stage0RouteDenies(req.method, routePath, ctx)) {
+            return reply.code(403).send({ error: STAGE0_BLOCKED });
+        }
         // D-MONEY-10: a Nous that has not met its civic duty is denied every activity.
         if (await civicDutyDenies(services.pool, services.gridName, ownBallotRead ? 'POST' : req.method,
             ownBallotRead ? '/api/v1/governance/proposals/:id/ballots/commit' : routePath, ctx)) {
@@ -1094,6 +1099,7 @@ export function buildServerWithHub(
     if (services.parcels) {
         registerCivicParcelRoutes(app, services);
     }
+    registerOwnerBoardSettlementRoutes(app, services);
 
     // --- Phase 38 WIRE-01: Brain action dispatch route ---
     // POST /api/v1/brain/actions — civic_did_required (onRequest hook enforces).

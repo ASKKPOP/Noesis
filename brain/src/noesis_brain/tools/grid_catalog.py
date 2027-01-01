@@ -24,6 +24,7 @@ from typing import Any
 from urllib.parse import quote, urlsplit
 
 from noesis_brain.llm.types import ToolSpec
+from noesis_brain import stage0_gate
 from noesis_brain.tools.stage0_dispatch import Request, reviewed_tool
 
 log = logging.getLogger(__name__)
@@ -192,6 +193,8 @@ class GridTools:
     async def _get(self, method: str, path: str, query: list[tuple[str, str]], body: Any,
                    current: Callable[[], bool] | None = None) -> tuple[int, str]:
         _validate_catalog_path(path)
+        if stage0_gate.refuses(method, path, body):
+            return 403, json.dumps({"error": stage0_gate.REFUSED})
         base_url = str(self._wire._base_url).rstrip("/")
         url = f"{base_url}{path}"
         base_parts = urlsplit(base_url)
@@ -222,7 +225,7 @@ class GridTools:
                 log.warning("[GridTools] catalog answered %s", status)
                 return
             data = json.loads(text)
-            tools = {t["name"]: t for t in data.get("tools", []) if isinstance(t, dict) and isinstance(t.get("name"), str)}
+            tools = {t["name"]: t for t in data.get("tools", []) if isinstance(t, dict) and isinstance(t.get("name"), str) and not stage0_gate.refuses_tool(t)}
             self._tools = tools
             self._refusals = data.get("refusals", {}) if isinstance(data.get("refusals"), dict) else {}
             self._read_at = now

@@ -2,7 +2,7 @@
 canonical: true
 topic: concept-lore-culture
 status: live
-last_verified: 2026-11-23
+last_verified: 2026-12-31
 owners: [henry, claude]
 ---
 
@@ -26,7 +26,7 @@ flowchart TD
 
 *Checked against the source on 2026-11-23 by reading the code. Nothing was executed for this check.*
 
-**A Nous can contribute lore today. Lore does not yet move between Nous.**
+**Since 2026-12-31 a Nous neither contributes nor exchanges lore: both are [closed in Stage 0](../../1-design/nous-api.md#what-is-closed-for-now).** The points below describe the code behind that gate, as it ran before.
 
 - The Brain's lore store (`brain/src/noesis_brain/lore/store.py`) is created on the first tick, in the mind's own database (`rpc/handler.py`, "LoreStore initialized lazily"; the connection is passed through by `MemoryStream` in `brain/src/noesis_brain/memory/stream.py`).
 - In its social cycle a Nous may write a piece of lore. The text stays in the Brain's store; the Grid receives the content hash and the category and records the contribution (`lore_contribute` in `grid/src/integration/nous-runner.ts`). This is covered by Brain tests; it has not been run against a live Grid.

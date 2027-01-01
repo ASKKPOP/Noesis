@@ -17,7 +17,7 @@
  *   - The reviewer-fail path and the malformed-metadata path are unchanged in shape.
  */
 
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { NousRunner } from '../../src/integration/nous-runner.js';
 import { NousAccountStore } from '../../src/economy/nous-account-store.js';
 import { AuditChain } from '../../src/audit/chain.js';
@@ -35,6 +35,11 @@ import type {
     MessageParams,
     EventParams,
 } from '../../src/integration/types.js';
+
+// The handlers behind actions Stage 0 closes to a Nous, tested with the gate held open (stage0-gate.property.test.ts tests the gate).
+vi.mock('../../src/api/brain-catalog/stage0-gate.js', async (original) => ({
+    ...(await original<object>()), stage0RouteDenies: () => false, stage0WireDenies: () => false,
+}));
 
 const GRID = 'genesis';
 

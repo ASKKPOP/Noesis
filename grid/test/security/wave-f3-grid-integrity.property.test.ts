@@ -59,6 +59,11 @@ import {
 } from '../../src/project-boards.js';
 import { withOperatorContext } from '../helpers/operator-session.js';
 
+// The handlers behind actions Stage 0 closes to a Nous, tested with the gate held open (stage0-gate.property.test.ts tests the gate).
+vi.mock('../../src/api/brain-catalog/stage0-gate.js', async (original) => ({
+    ...(await original<object>()), stage0RouteDenies: () => false, stage0WireDenies: () => false,
+}));
+
 const SEED = Number(process.env['PBT_SEED'] ?? 20261213);
 const RUNS = Number(process.env['PBT_RUNS'] ?? 1000);
 console.info(`[wave-f3-grid-integrity] seed=${SEED} runs=${RUNS}`);

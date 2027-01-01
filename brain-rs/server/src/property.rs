@@ -118,6 +118,9 @@ impl Brain {
     }
 
     fn property_slot(&self, tick: i64) -> Option<Arc<GridLink>> {
+        if crate::stage0_policy::refuses("POST", "/api/v1/civic/parcels/x/build", None) {
+            return None; // closed in Stage 0
+        }
         let link = self.grid.get()?.clone();
         if self.property_inflight.load(Ordering::SeqCst) {
             return None;

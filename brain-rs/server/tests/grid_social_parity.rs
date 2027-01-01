@@ -165,6 +165,7 @@ fn blind(batch: &str, ballots: &[(String, Ballot)], did: &str, checked: &mut usi
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn social_life_on_a_grid_is_what_python_does() {
+    noesis_brain_server::stage0_policy::hold_open_for_tests();
     let path = format!("{}/../../brain/parity/fixtures/ticks_grid_social.json", env!("CARGO_MANIFEST_DIR"));
     let doc: J = serde_json::from_str(&std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{path}: {e}"))).unwrap();
     let seed: Vec<u8> = (0..32).collect();

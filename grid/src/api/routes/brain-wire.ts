@@ -59,6 +59,7 @@ import type { AuditEntry } from '../../audit/types.js';
 import { movementWrite } from '../../economy/movement-comparison.js';
 import type { BrainAction } from '../../integration/types.js';
 import { STAGE0_WIRE_POLICY } from '../brain-catalog/stage0-wire-policy.js';
+import { STAGE0_BLOCKED, stage0WireDenies } from '../brain-catalog/stage0-gate.js';
 import type { BrainEventIngestStore } from '../../db/stores/brain-event-ingest-store.js';
 
 const MAX_BATCH_SIZE = 500; // Pitfall 3 (RESEARCH.md): DoS protection
@@ -189,6 +190,14 @@ export function registerBrainWireRoutes(
             return reply.code(400).send({ error: 'invalid_request', index: invalidIndex });
         }
 
+        // P-STAGE0GATE-03: a blocked action is dropped before a runner is looked up, and the rest of
+        // the batch goes on. A batch with nothing left is a refusal, so the caller learns the rule.
+        const blocked = (actions as BrainAction[]).flatMap((action, index) => (stage0WireDenies(action) ? [index] : []));
+        if (blocked.length > 0 && blocked.length === actions.length) {
+            return reply.code(403).send({ error: STAGE0_BLOCKED, blocked });
+        }
+        const permitted = (actions as BrainAction[]).filter((action) => !stage0WireDenies(action));
+
         // Runner lookup by Civic-DID
         const coordinator = services.coordinator;
         if (!coordinator) {
@@ -204,7 +213,7 @@ export function registerBrainWireRoutes(
 
         // Dispatch through the sole-producer path (R-31-01 invariant)
         try {
-            await runner.executeActions(actions as BrainAction[], tick);
+            await runner.executeActions(permitted, tick);
         } catch (err) {
             req.log.error(
                 { event: 'brain_wire.dispatch_failed', civic_did: civicDid, tick, reason: String(err) },
@@ -213,7 +222,7 @@ export function registerBrainWireRoutes(
             return reply.code(500).send({ error: 'dispatch_failed' });
         }
 
-        return reply.code(200).send({ ok: true, accepted: actions.length });
+        return reply.code(200).send({ ok: true, accepted: permitted.length, ...(blocked.length > 0 ? { blocked } : {}) });
     });
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -304,6 +313,14 @@ export function registerBrainWireRoutes(
             }
         }
 
+        // P-STAGE0GATE-03: a blocked event kept while offline is dropped here, before its content is
+        // stored. The answer stays 200 so the Brain clears it from its queue and never sends it again.
+        const permitted = events.filter((evt) => !stage0WireDenies({ action_type: evt.event_type as BrainAction['action_type'] }));
+        const blocked = events.length - permitted.length;
+        if (blocked > 0 && permitted.length === 0) {
+            return reply.code(200).send({ accepted: 0, duplicate: 0, blocked, total: events.length });
+        }
+
         // ── Runner lookup ──────────────────────────────────────────────────
 
         const coordinator = services.coordinator;
@@ -338,7 +355,7 @@ export function registerBrainWireRoutes(
         let accepted = 0;
         let duplicate = 0;
 
-        for (const evt of events) {
+        for (const evt of permitted) {
             // ── Check dedup first (if store is available) ──────────────────
             // We must check for duplicates before dispatching to avoid re-running
             // executeActions for already-seen events.
@@ -415,6 +432,6 @@ export function registerBrainWireRoutes(
             }
         }
 
-        return reply.code(200).send({ accepted, duplicate, total: events.length });
+        return reply.code(200).send({ accepted, duplicate, ...(blocked > 0 ? { blocked } : {}), total: events.length });
     });
 }

@@ -17,6 +17,8 @@ from noesis_brain.rpc.types import ActionType
 from noesis_brain.telos import TelosManager
 from noesis_brain.thymos import ThymosTracker
 
+pytestmark = pytest.mark.usefixtures("stage0_open")
+
 SOPHIA_YAML = Path(__file__).parent.parent / "data" / "nous" / "sophia.yaml"
 RFP = {"notice_id": "22222222-2222-4222-8222-222222222222", "function_type": "energy", "budget_wei": "5000", "status": "open"}
 GROUP = {"group_id": "grp-dynamo", "display_name": "Dynamo", "domain": "energy", "status": "active"}

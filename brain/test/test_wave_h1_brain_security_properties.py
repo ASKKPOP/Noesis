@@ -116,6 +116,8 @@ from noesis_brain.wire.token_manager import TokenManager
 
 from test.peer_inbox_support import make_handler
 
+pytestmark = pytest.mark.usefixtures("stage0_open")
+
 SEED = int(os.environ.get("PBT_SEED") or random.SystemRandom().randrange(2**32))
 CASES = int(os.environ.get("PBT_CASES") or 1000)
 

@@ -34,6 +34,8 @@ from noesis_brain.rpc.types import ActionType
 from noesis_brain.telos import TelosManager
 from noesis_brain.thymos import ThymosTracker
 
+pytestmark = pytest.mark.usefixtures("stage0_open")
+
 SEED = int(os.environ.get("PBT_SEED") or random.SystemRandom().randrange(2**32))
 CASES = int(os.environ.get("PBT_CASES") or 1000)
 SELF = "did:noesis:sophia"

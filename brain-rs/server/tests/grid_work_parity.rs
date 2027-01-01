@@ -205,6 +205,7 @@ fn rows(path: &Path, table: &str) -> Vec<J> {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn works_on_a_grid_do_what_python_does() {
+    noesis_brain_server::stage0_policy::hold_open_for_tests();
     let path = format!("{}/../../brain/parity/fixtures/ticks_grid_work.json", env!("CARGO_MANIFEST_DIR"));
     let doc: J = serde_json::from_str(&std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{path}: {e}"))).unwrap();
     let seed: Vec<u8> = (0..32).collect();
@@ -558,6 +559,7 @@ fn expected_joined_post(testing: bool, evidence: Evidence) -> String {
 // the minimized missing-reference mutant counterexample from seed 921731.
 #[tokio::test]
 async fn joined_grid_work_builds_without_a_local_connector() {
+    noesis_brain_server::stage0_policy::hold_open_for_tests();
     let legacy=observe_joined_work(&Trial {
         joined:true,testing:false,mode:Automation::Legacy,model:Model::Read,
         evidence:Evidence::Readable,receipt:Receipt::Matching,pause_during_draft:false,
@@ -576,6 +578,7 @@ async fn joined_grid_work_builds_without_a_local_connector() {
 
 #[tokio::test]
 async fn joined_grid_work_cannot_post_after_policy_change_during_public_evidence() {
+    noesis_brain_server::stage0_policy::hold_open_for_tests();
     let observed=observe_typed_work("PAUSE_EVIDENCE",true,false,true,Evidence::Readable,Receipt::Matching).await;
     assert!(observed.hook_calls>0);
     assert!(observed.posts.is_empty());
@@ -583,6 +586,7 @@ async fn joined_grid_work_cannot_post_after_policy_change_during_public_evidence
 
 #[tokio::test]
 async fn joined_grid_work_rejects_model_mutations_and_mismatched_receipts() {
+    noesis_brain_server::stage0_policy::hold_open_for_tests();
     // Minimized counterexamples from seed 921731 with the evidence and receipt
     // fences separately removed in an isolated copy.
     let mut trial = Trial {
@@ -909,6 +913,7 @@ async fn observe_typed_work(
 // Grid evidence read / public card post. Private sources are distinct so one gate cannot mask another.
 #[tokio::test]
 async fn configured_public_work_excludes_private_context() {
+    noesis_brain_server::stage0_policy::hold_open_for_tests();
     let observed=observe_typed_work("REGRESSION",false,false,false,Evidence::Readable,Receipt::Matching).await;
     assert!(observed.requests.join("\n").contains(TYPED_PACKET));
     assert!(!observed.requests.join("\n").contains("PRIVATE_"));
@@ -919,6 +924,7 @@ async fn configured_public_work_excludes_private_context() {
 
 #[tokio::test]
 async fn legacy_work_keeps_home_context_and_owner_hook_denial() {
+    noesis_brain_server::stage0_policy::hold_open_for_tests();
     let trial = Trial { joined: true, testing: true, mode: Automation::Legacy,
         evidence: Evidence::Readable, model: Model::Read, receipt: Receipt::Matching,
         pause_during_draft: false };
@@ -935,6 +941,7 @@ async fn legacy_work_keeps_home_context_and_owner_hook_denial() {
 
 #[test]
 fn configured_public_work_privacy_properties() {
+    noesis_brain_server::stage0_policy::hold_open_for_tests();
     let seed = std::env::var("PBT_SEED").ok().and_then(|s| s.parse::<u64>().ok()).unwrap_or(921_731);
     let cases = std::env::var("PBT_CASES").ok().and_then(|s| s.parse().ok()).unwrap_or(1000);
     eprintln!("[P-GOALWORKPRIV-01 P-GOALWORKPRIV-02] PBT_SEED={seed} PBT_CASES={cases}");
@@ -975,6 +982,7 @@ fn configured_public_work_privacy_properties() {
 // preparing a draft from Grid evidence, posting a versioned and cited step, and applying the receipt.
 #[test]
 fn joined_grid_work_evidence_and_receipt_properties() {
+    noesis_brain_server::stage0_policy::hold_open_for_tests();
     let seed = std::env::var("PBT_SEED").ok().and_then(|s| s.parse::<u64>().ok()).unwrap_or(921_731);
     let cases = std::env::var("PBT_CASES").ok().and_then(|s| s.parse().ok()).unwrap_or(1000);
     eprintln!("[joined_grid_work] PBT_SEED={seed} PBT_CASES={cases}");
@@ -1023,6 +1031,7 @@ fn joined_grid_work_evidence_and_receipt_properties() {
 
 #[tokio::test]
 async fn automatic_builder_holds_unversioned_semantic_setup_and_verification() {
+    noesis_brain_server::stage0_policy::hold_open_for_tests();
     let me = "did:civic:genesis:0007";
     for (stage, has_plan, expected) in [
         ("define", false, Some("define")),

@@ -36,7 +36,13 @@ url = "2"
 hyper = "1"
 unicode-general-category = "1.1.0"
 
+[features]
+# Lets a test hold the Stage 0 gate open to reach the code behind it (src/stage0_policy.rs). Never on in a build of
+# the program: only the self dev-dependency below turns it on.
+stage0-held-open = []
+
 [dev-dependencies]
+noesis-brain-server = { path = ".", features = ["stage0-held-open"] }
 proptest = "1.12.0"
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 tower = { version = "0.5", features = ["util"] }

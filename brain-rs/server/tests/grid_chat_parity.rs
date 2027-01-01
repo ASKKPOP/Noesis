@@ -55,6 +55,7 @@ fn mask_time(line: &str) -> String {
 
 #[tokio::test]
 async fn chat_on_a_grid_is_python_s() {
+    noesis_brain_server::stage0_policy::hold_open_for_tests();
     let doc = fixture();
     let secret = doc["secret"].as_str().unwrap();
     let seed_hex = doc["seed_hex"].as_str().unwrap();

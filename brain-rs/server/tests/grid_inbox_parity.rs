@@ -183,6 +183,7 @@ fn strings(v: &J) -> Vec<String> {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_peer_inbox_does_what_python_does() {
+    noesis_brain_server::stage0_policy::hold_open_for_tests();
     let doc = fixture();
     let seed: Vec<u8> = (0..32).collect();
     let (mut steps_checked, mut claims_checked) = (0, 0);
@@ -295,6 +296,7 @@ async fn the_peer_inbox_does_what_python_does() {
 
 #[test]
 fn rows_are_read_as_python_reads_them() {
+    noesis_brain_server::stage0_policy::hold_open_for_tests();
     let doc = fixture();
     let self_did = doc["parse"]["self_did"].as_str().unwrap();
     let (mut peers, mut notices) = (0, 0);
@@ -319,6 +321,7 @@ fn rows_are_read_as_python_reads_them() {
 
 #[test]
 fn base64_is_read_and_written_as_python_does() {
+    noesis_brain_server::stage0_policy::hold_open_for_tests();
     let doc = fixture();
     let hex = |b: &[u8]| b.iter().map(|b| format!("{b:02x}")).collect::<String>();
     let cases = doc["b64"]["decode"].as_array().unwrap();

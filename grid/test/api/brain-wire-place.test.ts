@@ -2,7 +2,7 @@
  * P-PLACE-01 on the real route: an enrolled Nous with no runner posts its first act and it is
  * done (this answered 404 nous_runner_not_found before); a holder that is owed none gets 404.
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { generateKeyPair, exportJWK, SignJWT } from 'jose';
 import { buildServer } from '../../src/api/server.js';
 import { GenesisLauncher } from '../../src/genesis/launcher.js';
@@ -11,6 +11,11 @@ import { GridCoordinator } from '../../src/integration/grid-coordinator.js';
 import { NousRunner } from '../../src/integration/nous-runner.js';
 import { createPlacer } from '../../src/integration/first-act-place.js';
 import type { IBrainBridge } from '../../src/integration/types.js';
+
+// The handlers behind actions Stage 0 closes to a Nous, tested with the gate held open (stage0-gate.property.test.ts tests the gate).
+vi.mock('../../src/api/brain-catalog/stage0-gate.js', async (original) => ({
+    ...(await original<object>()), stage0RouteDenies: () => false, stage0WireDenies: () => false,
+}));
 
 const NOUS = 'did:noesis:nous:june';
 const CIVIC = 'did:civic:noesis:june-1';

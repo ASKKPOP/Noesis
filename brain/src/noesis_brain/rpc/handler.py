@@ -61,7 +61,7 @@ from noesis_brain.prompts.property_decision import (
     build_property_decision_prompt,
     parse_property_decision,
 )
-from noesis_brain import property_logic
+from noesis_brain import property_logic, stage0_gate
 from noesis_brain.social_logic import hot_ties, skill_trust_weight, trusted_peers
 from noesis_brain.peer_inbox import (
     message_id as peer_message_id, parse_peer_message, parse_system_notice,
@@ -2849,7 +2849,7 @@ class BrainHandler:
         """Live-wired minds only + cooldown. Whether there is anything to decide is
         checked inside the cycle (async read). A tick below the last run means the
         Grid restarted its clock, which also counts as elapsed."""
-        if not self._property_cycle_enabled:
+        if not self._property_cycle_enabled or stage0_gate.refuses("POST", "/api/v1/civic/parcels/x/build"):
             return False
         if self._grid_wire_client is None or self.llm is None or self._property_inflight:
             return False
@@ -3117,6 +3117,7 @@ class BrainHandler:
             user_prompt = build_decision_prompt(
                 goal.description, task.description if task else None, lessons, places,
                 grid_tools=grid_tools is not None,
+                speak=self._grid_wire_client is None or not stage0_gate.refuses_verb("speak"),
             )
             response = await self.llm.generate(
                 user_prompt,
@@ -3329,7 +3330,10 @@ class BrainHandler:
         """Live-wired minds only. Checked every tick: the read is one cheap GET and
         the model is only woken when someone is actually waiting. Not while the last
         cycle still runs: the Grid lists a thread until the reply arrives, so a second
-        cycle would answer the same message again."""
+        cycle would answer the same message again. Not while Stage 0 closes the reply: the
+        message then waits on the Grid and no model time is spent on it."""
+        if stage0_gate.refuses("POST", "/api/v1/civic/conversation-inbox/reply"):
+            return False
         if self._grid_wire_client is None or self.llm is None or self._conversation_inflight:
             return False
         return (tick - self._last_conversation_tick) >= self._CONVERSATION_COOLDOWN_TICKS
@@ -3697,13 +3701,14 @@ class BrainHandler:
             # our own ties from the Grid's public relationships route (a warmth
             # bucket, never a number). A failed read just means no ties.
             ties: Any = []
+            message = not stage0_gate.refuses_verb("direct_message")
             fetch_ties = getattr(wire, "fetch_relationships", None)
-            if fetch_ties is not None:
+            if fetch_ties is not None and message:
                 try:
                     ties = await fetch_ties(self.did)
                 except Exception:
                     ties = []
-            peers = trusted_peers(self._cached_peer_weights, ties, self.did)
+            peers = trusted_peers(self._cached_peer_weights, ties, self.did) if message else []
             skills: list[Any] = []
             if self._skill_store is not None:
                 try:
@@ -3722,7 +3727,7 @@ class BrainHandler:
             # W-B4: group join-sight (guarded — older wire mocks may lack it).
             groups: list[dict[str, Any]] = []
             fetch_groups = getattr(wire, "fetch_groups_list", None)
-            if fetch_groups is not None:
+            if fetch_groups is not None and not stage0_gate.refuses_verb("join_group"):
                 try:
                     groups = await fetch_groups() or []
                 except TypeError:
@@ -3730,7 +3735,10 @@ class BrainHandler:
             # Don't offer groups the Nous already joined this session (no re-join spam).
             groups = [g for g in groups if str(g.get("group_id")) not in self._joined_group_ids]
 
-            prompt = build_social_prompt(peers, [s.name for s in skills], open_props, groups)
+            lore = not stage0_gate.refuses_verb("lore_contribute")
+            if not (peers or open_props or groups or lore):
+                return  # nothing to choose: the model is left alone
+            prompt = build_social_prompt(peers, [s.name for s in skills], open_props, groups, lore)
             system_prompt = build_system_prompt(
                 self.psyche, self.thymos.mood, self.telos,
                 grid_name=self.grid_name, location=self.location,
@@ -3776,7 +3784,7 @@ class BrainHandler:
                     ))
                     self._social_memory(f"Taught skill '{skill.name}' to {peer}", tick)
 
-            elif act == "contribute_lore":
+            elif act == "contribute_lore" and lore:
                 title = decision.get("title")
                 content = decision.get("content")
                 category = decision.get("category")

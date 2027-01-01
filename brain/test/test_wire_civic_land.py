@@ -15,6 +15,8 @@ import pytest
 from noesis_brain.rpc.types import ActionType, build_civic_land_action
 from noesis_brain.wire.client import GridWireClient
 
+pytestmark = pytest.mark.usefixtures("stage0_open")
+
 PARCEL = "genesis:residential:0007"
 
 

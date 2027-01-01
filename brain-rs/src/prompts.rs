@@ -92,8 +92,8 @@ pub fn places_from(did: &str, roster: &[Value], regions: &[Value], connections: 
 }
 
 /// Fast actor: one small step now. `work_task` is offered only when there is a task, `move` only
-/// when there is a place to walk to, `use_grid` only when the Grid's tools are usable.
-pub fn build_decision_prompt(goal_desc: &str, task_desc: Option<&str>, lessons: &[&str], places: Option<&Places>, grid_tools: bool) -> String {
+/// when there is a place to walk to, `use_grid` only when the Grid's tools are usable, `speak` only where it may.
+pub fn build_decision_prompt(goal_desc: &str, task_desc: Option<&str>, lessons: &[&str], places: Option<&Places>, grid_tools: bool, speak: bool) -> String {
     let task_desc = task_desc.filter(|t| !t.is_empty());
     let mut lines = vec![
         "Decide what to do right now, in one small step.".to_string(),
@@ -119,7 +119,9 @@ pub fn build_decision_prompt(goal_desc: &str, task_desc: Option<&str>, lessons: 
     if task_desc.is_some() {
         options.push(r#"- {"action": "work_task", "note": "<what you did / concluded>", "completed": <true if the task is now done>}"#);
     }
-    options.push(r#"- {"action": "speak", "text": "<something short worth saying publicly>"}"#);
+    if speak {
+        options.push(r#"- {"action": "speak", "text": "<something short worth saying publicly>"}"#);
+    }
     if places.is_some() {
         options.push(r#"- {"action": "move", "to": "<id of one place listed above>"}"#);
     }
@@ -154,8 +156,8 @@ pub fn build_skill_distill_prompt(goal_desc: &str, done_tasks: &[&str]) -> Strin
     lines.join("\n")
 }
 
-/// One small social or civic act. Only what exists is offered; lore is always offered.
-pub fn build_social_prompt(peers: &[&str], skill_names: &[&str], proposals: &[Object], groups: &[Object]) -> String {
+/// One small social or civic act. Only what exists is offered; lore needs nothing but leave to add it.
+pub fn build_social_prompt(peers: &[&str], skill_names: &[&str], proposals: &[Object], groups: &[Object], lore: bool) -> String {
     let mut lines = vec!["You have a moment for social and civic life. Choose ONE small act, or none.".to_string()];
     let mut opts: Vec<&str> = Vec::new();
     if !peers.is_empty() {
@@ -182,8 +184,10 @@ pub fn build_social_prompt(peers: &[&str], skill_names: &[&str], proposals: &[Ob
         }));
         opts.push(r#"- {"action": "join_group", "group_id": "<one of the groups>"}"#);
     }
-    lines.extend([String::new(), "You may record knowledge for the commons:".to_string()]);
-    opts.push(r#"- {"action": "contribute_lore", "title": "<short>", "content": "<the knowledge, a few sentences>", "category": "cultural" | "historical" | "observation" | "synthesis"}"#);
+    if lore {
+        lines.extend([String::new(), "You may record knowledge for the commons:".to_string()]);
+        opts.push(r#"- {"action": "contribute_lore", "title": "<short>", "content": "<the knowledge, a few sentences>", "category": "cultural" | "historical" | "observation" | "synthesis"}"#);
+    }
     opts.push(r#"- {"action": "none"}"#);
     lines.extend([String::new(), "Respond with ONLY one JSON object:".to_string()]);
     lines.extend(opts.into_iter().map(String::from));

@@ -7,7 +7,7 @@
  * Correlation key: nonce (D-04). Pass payload shape: 3 keys exactly (D-03).
  */
 
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { AuditChain } from '../../src/audit/chain.js';
 import { NousRegistry } from '../../src/registry/registry.js';
 import { EconomyManager } from '../../src/economy/config.js';
@@ -25,6 +25,11 @@ import type {
     MessageParams,
     EventParams,
 } from '../../src/integration/types.js';
+
+// The handlers behind actions Stage 0 closes to a Nous, tested with the gate held open (stage0-gate.property.test.ts tests the gate).
+vi.mock('../../src/api/brain-catalog/stage0-gate.js', async (original) => ({
+    ...(await original<object>()), stage0RouteDenies: () => false, stage0WireDenies: () => false,
+}));
 
 const BUYER_DID = 'did:noesis:alpha';
 const SELLER_DID = 'did:noesis:beta';

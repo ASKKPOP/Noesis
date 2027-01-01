@@ -40,6 +40,11 @@ import type {
     EventParams,
 } from '../../src/integration/types.js';
 
+// The handlers behind actions Stage 0 closes to a Nous, tested with the gate held open (stage0-gate.property.test.ts tests the gate).
+vi.mock('../../src/api/brain-catalog/stage0-gate.js', async (original) => ({
+    ...(await original<object>()), stage0RouteDenies: () => false, stage0WireDenies: () => false,
+}));
+
 const BUYER_DID = 'did:noesis:alpha';
 const SELLER_DID = 'did:noesis:beta';
 // Naturalized civic-DIDs (nous_accounts keying, Phase 62.6-04 D-13). The account-store

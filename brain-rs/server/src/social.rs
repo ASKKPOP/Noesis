@@ -95,18 +95,26 @@ impl Brain {
     /// `_run_social_cycle`. `None`: the cycle ended early (nothing chosen, or Python would raise).
     async fn social(&self, tick: i64, link: &GridLink) -> Option<()> {
         let proposals = link.fetch_list(PROPOSALS, "proposals").await;
-        let ties = link.fetch_list(&format!("/api/v1/nous/{}/relationships", self.did), "edges").await;
-        let peers = trusted_peers(&ties, &self.did);
+        let closed = crate::stage0_policy::refuses_verb;
+        let peers = if closed("direct_message") {
+            Vec::new()
+        } else {
+            trusted_peers(&link.fetch_list(&format!("/api/v1/nous/{}/relationships", self.did), "edges").await, &self.did)
+        };
         let open = open_proposals(self, &proposals, tick)?;
         let mut groups = Vec::new();
-        for group in link.fetch_list(GROUPS, "groups").await {
+        for group in if closed("join_group") { Vec::new() } else { link.fetch_list(GROUPS, "groups").await } {
             let Value::Object(fields) = group else { return None };
             if !self.lock_mind().joined_groups.contains(&py_text(get(&fields, "group_id"))) {
                 groups.push(fields);
             }
         }
         let offered: Vec<&str> = peers.iter().map(String::as_str).collect();
-        let prompt = build_social_prompt(&offered, &[], &open, &groups);
+        let lore = !closed("lore_contribute");
+        if offered.is_empty() && open.is_empty() && groups.is_empty() && !lore {
+            return None; // nothing to choose: the model is left alone
+        }
+        let prompt = build_social_prompt(&offered, &[], &open, &groups, lore);
         let options = Options { system_prompt: Some(self.with_home(&self.work_system())), temperature: 0.8, max_tokens: 300, json_mode: true, ..Options::default() };
         let decision = parse_social_decision(&self.ask(&prompt, &options).await?)?;
         let said = |key: &str| match get(&decision, key) {
@@ -121,7 +129,7 @@ impl Brain {
                 self.queue(queued("direct_message", "direct", first_chars(text, 300), to));
                 self.social_memory(&format!("Reached out to {peer}"), tick);
             }
-            "contribute_lore" => {
+            "contribute_lore" if lore => {
                 let title = first_chars(strip(said("title")?), 80);
                 let content = said("content").map(strip).filter(|c| !c.is_empty())?;
                 let category = said("category").filter(|c| CATEGORIES.contains(c))?;

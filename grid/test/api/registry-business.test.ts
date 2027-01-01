@@ -12,7 +12,7 @@
  *   - Audit event assertion (registry.business_did_registered) — closed 4-key payload
  */
 
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { startSession } from '../../src/api/portal/auth.js';
 import { GOV_SESSION_ISSUER_DID } from '../../src/civic-registry/index.js';
 import { buildServer } from '../../src/api/server.js';
@@ -25,6 +25,11 @@ import { TREASURY_DID } from '../../src/api/routes/registry.js';
 import { makeAccountsPool, type AccountsPool } from '../helpers/accounts-pool.js';
 import type { FastifyInstance } from 'fastify';
 import type { CivicDidRecord, BusinessDidRecord } from '../../src/civic-registry/index.js';
+
+// The handlers behind actions Stage 0 closes to a Nous, tested with the gate held open (stage0-gate.property.test.ts tests the gate).
+vi.mock('../../src/api/brain-catalog/stage0-gate.js', async (original) => ({
+    ...(await original<object>()), stage0RouteDenies: () => false, stage0WireDenies: () => false,
+}));
 
 const GRID_NAME = 'genesis';
 // civic-DID bearer JWTs must use did:civic:noesis:* subjects (ANY_DID_RE) for tryDid to accept

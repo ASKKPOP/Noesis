@@ -61,6 +61,11 @@ import { GOV_SESSION_ISSUER_DID } from '../../src/civic-registry/government-sess
 import { GroupStore, type GroupRole } from '../../src/economy/group-store.js';
 import { makeAccountsPool } from '../helpers/accounts-pool.js';
 
+// The handlers behind actions Stage 0 closes to a Nous, tested with the gate held open (stage0-gate.property.test.ts tests the gate).
+vi.mock('../../src/api/brain-catalog/stage0-gate.js', async (original) => ({
+    ...(await original<object>()), stage0RouteDenies: () => false, stage0WireDenies: () => false,
+}));
+
 const sha256Hex = (s: string): string => createHash('sha256').update(s).digest('hex');
 
 const DEFAULT_SEEDS = [

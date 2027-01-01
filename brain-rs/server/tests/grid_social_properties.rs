@@ -55,6 +55,7 @@ fn runner(name: &str) -> TestRunner {
 
 #[test]
 fn p_social_01_02_03_only_hot_then_warm_ties_of_others_three_at_most() {
+    noesis_brain_server::stage0_policy::hold_open_for_tests();
     let did = prop_oneof![8 => prop::sample::select(NOUS.to_vec()).prop_map(J::from), 1 => any::<i64>().prop_map(J::from), 1 => "[a-z:]{0,12}".prop_map(J::from)];
     let bucket = prop_oneof![8 => prop::sample::select(vec!["hot", "warm", "cold"]).prop_map(J::from), 1 => "[A-Za-z]{0,5}".prop_map(J::from), 1 => Just(J::Null)];
     let tie = prop_oneof![
@@ -353,6 +354,7 @@ async fn answer(
 
 #[test]
 fn p_social_04_05_06_one_cycle_one_act_and_one_commit_a_ballot() {
+    noesis_brain_server::stage0_policy::hold_open_for_tests();
     let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().unwrap();
     let total = Mutex::new(Seen::default());
     let said = prop_oneof![

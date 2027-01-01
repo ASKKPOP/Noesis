@@ -18,6 +18,11 @@ import { AuditChain } from '../../src/audit/chain.js';
 import { startSession } from '../../src/api/portal/auth.js';
 import type { FastifyInstance } from 'fastify';
 
+// The handlers behind actions Stage 0 closes to a Nous, tested with the gate held open (stage0-gate.property.test.ts tests the gate).
+vi.mock('../../src/api/brain-catalog/stage0-gate.js', async (original) => ({
+    ...(await original<object>()), stage0RouteDenies: () => false, stage0WireDenies: () => false,
+}));
+
 const HUMAN_DID = 'did:civic:noesis:human:alice';
 const NOUS_DID = 'did:civic:noesis:nous1';
 const OTHER_NOUS_DID = 'did:civic:noesis:nous2';

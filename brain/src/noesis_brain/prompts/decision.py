@@ -101,6 +101,7 @@ def build_decision_prompt(
     lessons: list[str] | None = None,
     places: dict[str, Any] | None = None,
     grid_tools: bool = False,
+    speak: bool = True,
 ) -> str:
     lines = [
         "Decide what to do right now, in one small step.",
@@ -123,7 +124,8 @@ def build_decision_prompt(
     option_lines: list[str] = []
     if task_desc:
         option_lines.append('- {"action": "work_task", "note": "<what you did / concluded>", "completed": <true if the task is now done>}')
-    option_lines.append('- {"action": "speak", "text": "<something short worth saying publicly>"}')
+    if speak:  # not on a Grid while Stage 0 closes it
+        option_lines.append('- {"action": "speak", "text": "<something short worth saying publicly>"}')
     if reachable:
         option_lines.append('- {"action": "move", "to": "<id of one place listed above>"}')
     if grid_tools:  # D-MIND-16: act through the Grid's own API; the Grid's law decides each call
@@ -193,10 +195,11 @@ def build_social_prompt(
     skill_names: list[str],
     proposals: list[dict[str, Any]],
     groups: list[dict[str, Any]] | None = None,
+    lore: bool = True,
 ) -> str:
     """W-B — one small social/civic act. Options are contextual: only offer
-    what actually exists (peers, own skills, open proposals); lore is always
-    offerable (Grid quota-caps it)."""
+    what actually exists (peers, own skills, open proposals); lore needs nothing
+    but leave to add it (Grid quota-caps it)."""
     lines = ["You have a moment for social and civic life. Choose ONE small act, or none."]
     opts: list[str] = []
     if peers:
@@ -219,8 +222,9 @@ def build_social_prompt(
             for g in groups
         ]
         opts.append('- {"action": "join_group", "group_id": "<one of the groups>"}')
-    lines += ["", "You may record knowledge for the commons:"]
-    opts.append('- {"action": "contribute_lore", "title": "<short>", "content": "<the knowledge, a few sentences>", "category": "cultural" | "historical" | "observation" | "synthesis"}')
+    if lore:
+        lines += ["", "You may record knowledge for the commons:"]
+        opts.append('- {"action": "contribute_lore", "title": "<short>", "content": "<the knowledge, a few sentences>", "category": "cultural" | "historical" | "observation" | "synthesis"}')
     opts.append('- {"action": "none"}')
     lines += ["", "Respond with ONLY one JSON object:"] + opts
     return "\n".join(lines)

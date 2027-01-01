@@ -436,7 +436,7 @@ impl Brain {
         // `_chat_grid_tools`: the Grid's tools when its catalog can be read and offers some.
         let grid_tools = self.cycle_grid_tools(tick).await;
         let lesson_refs: Vec<&str> = lessons.iter().map(String::as_str).collect();
-        let prompt = build_decision_prompt(&goal, task.as_ref().map(|t| t.description.as_str()), &lesson_refs, places.as_ref(), grid_tools.is_some());
+        let prompt = build_decision_prompt(&goal, task.as_ref().map(|t| t.description.as_str()), &lesson_refs, places.as_ref(), grid_tools.is_some(), link.is_none() || !crate::stage0_policy::refuses_verb("speak"));
         let options = Options {
             system_prompt: Some(self.with_home(&system)),
             temperature: 0.7,
@@ -643,6 +643,7 @@ mod idle_turn_tests {
 
     #[tokio::test]
     async fn idle_turn_after_empty_peer_and_conversation_polls() {
+        crate::stage0_policy::hold_open_for_tests();
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let host = format!("http://{}", listener.local_addr().unwrap());
         let router = Router::new()

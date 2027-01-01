@@ -449,7 +449,7 @@ fn prompts_match_python() {
     let objects = |v: &J| -> Vec<json::Object> { v.as_array().map(|a| a.iter().map(object).collect()).unwrap_or_default() };
 
     let cases = doc["cases"].as_array().unwrap();
-    assert_eq!(cases.len(), 28);
+    assert_eq!(cases.len(), 31);
     for (n, case) in cases.iter().enumerate() {
         let a = &case["args"];
         let got = match s(&case["builder"]) {
@@ -460,11 +460,11 @@ fn prompts_match_python() {
                     here_name: s(&p["here_name"]).to_string(),
                     reachable: p["reachable"].as_array().unwrap().iter().map(|r| prompts::Place { id: s(&r["id"]).into(), name: s(&r["name"]).into(), description: s(&r["description"]).into() }).collect(),
                 });
-                prompts::build_decision_prompt(s(&a[0]), a[1].as_str(), &refs(&strs(&a[2])), places.as_ref(), a.get(4).and_then(|g| g.as_bool()).unwrap_or(false))
+                prompts::build_decision_prompt(s(&a[0]), a[1].as_str(), &refs(&strs(&a[2])), places.as_ref(), a.get(4).and_then(|g| g.as_bool()).unwrap_or(false), a.get(5).and_then(|g| g.as_bool()).unwrap_or(true))
             }
             "build_skill_distill_prompt" => prompts::build_skill_distill_prompt(s(&a[0]), &refs(&strs(&a[1]))),
             "build_social_prompt" => {
-                prompts::build_social_prompt(&refs(&strs(&a[0])), &refs(&strs(&a[1])), &objects(&a[2]), &objects(&a[3]))
+                prompts::build_social_prompt(&refs(&strs(&a[0])), &refs(&strs(&a[1])), &objects(&a[2]), &objects(&a[3]), a.get(4).and_then(|l| l.as_bool()).unwrap_or(true))
             }
             "build_economic_decision_prompt" => {
                 let due = (!a[1].is_null()).then(|| object(&a[1]));

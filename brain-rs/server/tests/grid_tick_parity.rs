@@ -42,6 +42,7 @@ fn looks(doc: &J, name: &str) -> Vec<(u64, String)> {
 
 #[test]
 fn every_look_at_the_grid_clock_does_what_python_does() {
+    noesis_brain_server::stage0_policy::hold_open_for_tests();
     let doc = fixture();
     let seed: Vec<u8> = (0..32).collect();
     let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();

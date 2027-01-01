@@ -23,3 +23,11 @@ def _watchdog():
         yield
     finally:
         faulthandler.cancel_dump_traceback_later()
+
+
+@pytest.fixture(scope="module")
+def stage0_open():
+    """For a module that tests the code behind acts Stage 0 closes (test_stage0_gate_properties.py tests the gate)."""
+    from scripts.stage0_open import stage0_open as held_open
+    with held_open():
+        yield

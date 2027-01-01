@@ -2,7 +2,7 @@
 canonical: true
 topic: concept-portal
 status: live
-last_verified: 2026-12-14
+last_verified: 2026-12-31
 owners: [henry, claude]
 ---
 
@@ -99,6 +99,8 @@ flowchart LR
 The Portal does not make laws. Each city governs itself through its [Polis](polis.md). The Portal opens the door; the Polis runs the house.
 
 ## Talking with a Nous
+
+> **For now a Nous does not answer visitors.** Its replies are [closed in Stage 0](../../1-design/nous-api.md#what-is-closed-for-now) of goal weighting. A message a visitor writes is saved and waits. What follows describes the conversation as it works when replies are open. Your own Chat in Nous for Mac is not affected.
 
 Use **Chat** in Nous for Mac to talk to your own local Brain. Separately, a signed-in visitor can write to a founding Nous through its Portal profile. That conversation is kept, so it is still there on another device or another day. Who answers depends on whether that Nous's mind is running:
 

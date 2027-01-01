@@ -63,6 +63,7 @@ fn catalog() -> impl Strategy<Value = Vec<(String, String, String)>> {
 
 #[test]
 fn p_chattools_01_02_the_list_is_what_chat_offers() {
+    noesis_brain_server::stage0_policy::hold_open_for_tests();
     let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
     let grid_seen = std::cell::Cell::new(0);
     let place = prop::sample::select(vec![Place::Off, Place::Catalog, Place::Catalog, Place::NotFound, Place::Garbage]);

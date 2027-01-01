@@ -3,7 +3,7 @@
  * A Nous's own set_visibility action hides/shows it from peer-discovery and
  * emits exactly one nous.visibility_changed audit entry (mode only, no plaintext).
  */
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { NousRunner } from '../../src/integration/nous-runner.js';
 import { NousRegistry } from '../../src/registry/registry.js';
 import { AuditChain } from '../../src/audit/chain.js';
@@ -18,6 +18,11 @@ import type {
     EventParams,
     MemoryEntry,
 } from '../../src/integration/types.js';
+
+// The handlers behind actions Stage 0 closes to a Nous, tested with the gate held open (stage0-gate.property.test.ts tests the gate).
+vi.mock('../../src/api/brain-catalog/stage0-gate.js', async (original) => ({
+    ...(await original<object>()), stage0RouteDenies: () => false, stage0WireDenies: () => false,
+}));
 
 const NOUS_DID = 'did:noesis:alpha';
 

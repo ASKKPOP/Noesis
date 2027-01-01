@@ -5,6 +5,7 @@ import { findInvalidWireAction, knownWireActionType, matchingWireEvent, register
 import type { GridServices } from '../../src/api/server.js';
 import type { BrainAction } from '../../src/integration/types.js';
 import type { BrainWireEvent } from '../../src/db/stores/brain-event-ingest-store.js';
+import { stage0WireDenies } from '../../src/api/brain-catalog/stage0-gate.js';
 import { STAGE0_WIRE_POLICY } from '../../src/api/brain-catalog/stage0-wire-policy.js';
 
 const seed = Number(process.env.PBT_SEED ?? '1729');
@@ -15,6 +16,9 @@ console.log(`[P-GOALINGRESS-01/02] seed=${seed} pure=${numRuns} route=${routeRun
 const known = Object.keys(STAGE0_WIRE_POLICY);
 const action = (verb: string, index = 0) => ({ action_type: verb, channel: '', text: '', metadata: { index } });
 const validList = fc.array(fc.constantFrom(...known), { maxLength: 8 }).map(v => v.map(action));
+/** What Stage 0 lets through; which verbs those are is stage0-gate.property.test.ts's to check. */
+const permittedList = fc.array(fc.constantFrom(...known.filter(v => !stage0WireDenies({ action_type: v as BrainAction['action_type'] }))),
+    { minLength: 1, maxLength: 8 }).map(v => v.map(action));
 const invalidVerb = fc.oneof(
     fc.uuid().map(id => `unreviewed_${id}`),
     fc.constantFrom('__proto__', 'constructor', 'toString', ''),
@@ -144,8 +148,8 @@ describe('Stage 0 wire ingress preflight', () => {
         }
     });
 
-    it('P-GOALINGRESS-02 preserves known-action ordering and original values in both paths', async () => {
-        await fc.assert(fc.asyncProperty(validList, fc.nat(), async (actions, tick) => {
+    it('P-GOALINGRESS-02 preserves permitted-action ordering and original values in both paths', async () => {
+        await fc.assert(fc.asyncProperty(permittedList, fc.nat(), async (actions, tick) => {
             reset();
             const response = await app.inject({ method: 'POST', url: '/api/v1/brain/actions', payload: { actions, tick } });
             expect(response.statusCode).toBe(200);

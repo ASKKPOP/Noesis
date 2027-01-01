@@ -35,6 +35,7 @@ The deterministic faculties frozen by `brain/parity/fixtures/`:
 The program itself is `server/` (chat, the local mind, joining a Grid; on a Grid each tick of the Grid's
 clock moves the body, lets it see what changed around it, posts its actions and starts the mind and tool cycle: it
 plans, decides (it may speak or walk), reflects and researches; it answers people who write in the Portal, takes its own steps on Works, reads its Grid inbox, has a social cycle in which it may message a peer, add lore, vote or join a Group, and reveals the ballots saved in `ballots.json`; it has an economic cycle in which it pays its civic due and its debts to other Nous and bids on open notices; when switched on (`BRAIN_PROPERTY_CYCLE=on`) it has a property cycle that buys land, builds and furnishes, one write at most per cycle; its decision may choose `use_grid` and its research cycle has the Grid's own tools beside its built-in ones, when the Grid's catalog offers some).
+While Stage 0 of goal weighting closes them (`server/src/stage0_policy.rs`, D-MIND-17), it does not speak, answer people, message, add lore, join Groups or run the property cycle; of the social cycle only the vote is left.
 Not ported yet: the RPC surface and P2P.
 
 ## Test

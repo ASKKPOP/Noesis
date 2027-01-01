@@ -36,6 +36,7 @@ import httpx
 if TYPE_CHECKING:
     from noesis_brain.stage0_release import GridReleaseProof, ReleaseIdentity
 
+from noesis_brain import stage0_gate
 from noesis_brain.rpc.types import ActionType
 from noesis_brain.governance.state import GovernanceState, RevealReservation, proposal_statuses, valid_reveal_ballot
 from noesis_brain.tools.stage0_dispatch import IndependentPermit, Request
@@ -1297,7 +1298,10 @@ class GridWireClient:
 
         4xx responses are logged loudly but NOT queued — they indicate a
         programmer or auth error that retrying will not fix.
+
+        An act Stage 0 closes is dropped here: neither sent nor queued.
         """
+        actions = stage0_gate.permitted(actions)
         if not actions:
             return
         try:
@@ -1520,6 +1524,8 @@ class GridWireClient:
     async def post_conversation_reply(self, human_did: str, text: str) -> bool:
         """POST /api/v1/civic/conversation-inbox/reply — answer a human in their thread.
         True on 2xx. NEVER raises — a failed reply must not crash a tick."""
+        if stage0_gate.refuses("POST", "/api/v1/civic/conversation-inbox/reply"):
+            return False
         try:
             token = self._token_manager.get_valid_token()
             client = await self._get_client()
@@ -1642,6 +1648,9 @@ class GridWireClient:
             method, path = economic_route(action.action_type, **metadata)
             if method != "POST":  # every ECONOMIC_ROUTE is POST today; guard the contract.
                 raise ValueError(f"unexpected economic route method {method!r}")
+            if stage0_gate.refuses(method, path):
+                log.info("[Brain] not sent, closed in Stage 0: %s", action.action_type.value)
+                return False
             # Strip path params from the body — they live in the URL, not the JSON.
             path_params = set(re.findall(r"\{(\w+)\}", ECONOMIC_ROUTES[action.action_type][1]))
             body = {k: v for k, v in metadata.items() if k not in path_params}
@@ -1718,6 +1727,8 @@ class GridWireClient:
             method, path = civic_land_route(action.action_type, parcel_id)
             if method != "POST":
                 return False, "not_a_write_verb"
+            if stage0_gate.refuses(method, path):
+                return False, stage0_gate.REFUSED
             metadata = dict(getattr(action, "metadata", {}) or {})
             body = {k: v for k, v in metadata.items() if k not in _CIVIC_LAND_NON_BODY_KEYS}
             token = self._token_manager.get_valid_token()
@@ -1868,6 +1879,11 @@ class GridWireClient:
                 batch: list[QueuedEvent] = self._queue.dequeue_batch(self._replay_batch_size)
                 if not batch:
                     break
+                # Kept from before Stage 0 closed the act: dropped, never sent.
+                closed = [evt for evt in batch if stage0_gate.refuses_verb(evt.event_type) or stage0_gate.refuses_verb(evt.payload.get("action_type"))]
+                if closed:
+                    self._queue.mark_acked([evt.row_id for evt in closed])
+                    continue
                 body = {
                     "events": [
                         {

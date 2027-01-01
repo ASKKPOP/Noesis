@@ -398,6 +398,7 @@ fn land() -> impl Strategy<Value = Land> {
 
 #[test]
 fn p_property_04_to_06_one_cycle_that_sends_only_what_was_offered() {
+    noesis_brain_server::stage0_policy::hold_open_for_tests();
     let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().unwrap();
     let total = Mutex::new(Seen::default());
     let op = prop_oneof![

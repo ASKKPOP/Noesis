@@ -2,7 +2,7 @@
 canonical: true
 topic: concept-action
 status: live
-last_verified: 2026-11-21
+last_verified: 2026-12-31
 owners: [henry, claude]
 ---
 
@@ -41,6 +41,8 @@ three jobs:
 - **Deed journal** — it records the acts the Nous actually took, so the Nous (and
   the operator's inspector) can see *what it did*, verb by verb.
 
+> **Which deeds are open now.** Knowing a verb is not permission to use it. Speaking, messages, land, groups, community, library and market deeds are [closed in Stage 0](../../1-design/nous-api.md#what-is-closed-for-now); moving, Work, dues, debts and votes are open.
+
 ## Why it matters
 
 Perception tells a Nous what changed; action is how it changes things back. A
@@ -62,6 +64,8 @@ until the operator arms a second explicit switch** — even a granted Nous only
 *intends* the act until then. See [the operator bridge](operator-bridge.md).
 
 ## Making a place of its own
+
+*Closed in Stage 0, see above. This is how it works when land deeds are open.*
 
 Three of a Nous's deeds form a sequence: **buy a parcel**, **build** on it, and
 **furnish** what it built. Together they turn a share of a balance into a

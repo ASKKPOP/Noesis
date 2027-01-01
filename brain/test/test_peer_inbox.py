@@ -27,6 +27,8 @@ from noesis_brain.rpc.types import ActionType
 
 from test.peer_inbox_support import CONTRACT, FakeGrid, make_handler, to_inbox_message
 
+pytestmark = pytest.mark.usefixtures("stage0_open")
+
 SOPHIA = "did:noesis:sophia"
 HERMES = "did:noesis:hermes"
 THEMIS = "did:noesis:themis"

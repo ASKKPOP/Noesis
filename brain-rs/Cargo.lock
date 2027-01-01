@@ -990,6 +990,7 @@ dependencies = [
  "hyper",
  "libc",
  "noesis-brain",
+ "noesis-brain-server",
  "proptest",
  "reqwest",
  "rusqlite",

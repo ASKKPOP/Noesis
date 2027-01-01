@@ -368,6 +368,9 @@ fn activity_flags(method: &str, path: &str, body: Option<&Value>) -> (bool, bool
 
 impl GridCaller for HttpGrid {
     fn call(&self, request: Request) -> BoxFuture<Result<(i64, String), String>> {
+        if crate::stage0_policy::refuses(&request.method, &request.path, request.body.as_ref()) {
+            return Box::pin(async { Ok((403, format!("{{\"error\": \"{}\"}}", crate::stage0_policy::REFUSED))) });
+        }
         let activity = self.activity.clone();
         let url = format!("{}{}", self.base_url.trim_end_matches('/'), request.path);
         let (client, token) = (self.client.clone(), self.tokens.token());
@@ -661,7 +664,7 @@ pub fn spawn_join(brain: Arc<Brain>, launch: crate::env::Launch, env_model: Opti
         let name = brain.nous.psyche.name.clone();
         spawn_loops(brain, launch.follow_clock, say.clone());
         let ticks = if launch.follow_clock { "it acts on each Grid tick" } else { "no tick (BRAIN_CLOCK_FOLLOW=off)" };
-        say(format!("[Brain:{name}] on a Grid: present; {ticks}; it plans, decides, reflects, researches, answers people, works on its Works, reads its inbox, votes, writes to other Nous, adds lore and joins Groups there; pays its dues and debts and bids on notices; uses its Grid's own tools in a decision and in research; it does not yet handle property by itself"));
+        say(format!("[Brain:{name}] on a Grid: present; {ticks}; it plans, decides, reflects, researches, works on its Works, reads its inbox and votes there; pays its dues and debts and bids on notices; uses its Grid's own tools in a decision and in research; in Stage 0 it does not speak, write to others, answer visitors, add lore, join Groups or handle property"));
         true
     })
 }

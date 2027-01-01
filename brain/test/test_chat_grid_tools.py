@@ -15,6 +15,9 @@ from noesis_brain.tools.grid_catalog import CATALOG_PATH
 
 from test.peer_inbox_support import make_handler
 from test.test_grid_relay_properties import BASE, CATALOG, _Client, _Wire
+import pytest
+
+pytestmark = pytest.mark.usefixtures("stage0_open")
 
 
 class _ToolModel:

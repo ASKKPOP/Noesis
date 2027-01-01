@@ -32,6 +32,7 @@ fn row(e: &Queued) -> J {
 
 #[test]
 fn keys_match() {
+    noesis_brain_server::stage0_policy::hold_open_for_tests();
     let f = fixture();
     for c in f["keys"].as_array().unwrap() {
         let key = derive_idempotency_key(c["did"].as_str().unwrap(), c["tick"].as_i64().unwrap(), c["event_type"].as_str().unwrap(), &canon(c["payload"].as_str().unwrap()));
@@ -41,6 +42,7 @@ fn keys_match() {
 
 #[test]
 fn queue_scripts_match() {
+    noesis_brain_server::stage0_policy::hold_open_for_tests();
     let f = fixture();
     for (n, c) in f["queues"].as_array().unwrap().iter().enumerate() {
         let dir = tempfile::tempdir().unwrap();
@@ -77,6 +79,7 @@ fn queue_scripts_match() {
 
 #[test]
 fn the_real_cap_evicts_the_oldest() {
+    noesis_brain_server::stage0_policy::hold_open_for_tests();
     let f = fixture();
     let c = &f["cap"];
     let dir = tempfile::tempdir().unwrap();
@@ -118,6 +121,7 @@ impl GridCaller for Scripted {
 
 #[tokio::test]
 async fn client_scripts_match() {
+    noesis_brain_server::stage0_policy::hold_open_for_tests();
     let f = fixture();
     for (n, c) in f["clients"].as_array().unwrap().iter().enumerate() {
         let dir = tempfile::tempdir().unwrap();

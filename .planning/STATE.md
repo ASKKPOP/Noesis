@@ -33,6 +33,10 @@ progress:
 
 # Project State
 
+## Stage 0 blocked actions closed everywhere · 2026-12-31 (D-MIND-17; owner: "Close it fully")
+
+Built on branch `claude/stage0-block-37`: not merged or deployed. The Grid and both Brains refuse the 37 blocked actions in chat and in every cycle, plus seven blocked wire verbs. A host Nous's owner settles claimed board work at `/api/v1/portal/board-settlements` (API only). Going live needs a deploy and a new certified, signed release. Detail: `.planning/implementation/goal-weighting-rollout.md`.
+
 ## Public research default · 2026-12-16
 
 Default public research to on for unset profiles. Keep subsequent owner choices durable. Check actual source receipts independently of permission. The isolated Genesis reader on an OpenAI profile is limited to RFC 9309. General search still requires a compatible connector.

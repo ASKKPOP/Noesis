@@ -35,6 +35,8 @@ from noesis_brain.wire import queue as qmod
 from noesis_brain.wire.client import GridWireClient
 from noesis_brain.wire.queue import WireQueue
 
+pytestmark = pytest.mark.usefixtures("stage0_open")
+
 SEED = int(os.environ.get("PBT_SEED") or random.SystemRandom().randrange(2**32))
 CASES = int(os.environ.get("PBT_CASES") or 1000)
 DID = "did:noesis:nous:alpha"

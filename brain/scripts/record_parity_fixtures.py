@@ -71,6 +71,7 @@ from scripts.parity_property_logic import property_logic_fixture
 from scripts.parity_grid_tools import ticks_grid_tools_fixture
 from scripts.parity_grid_reveal import ticks_grid_reveal_fixture
 from scripts.parity_grid_work import ticks_grid_work_fixture
+from scripts.stage0_open import stage0_open
 from scripts.parity_clock import own_clock_fixture
 from scripts.parity_wire_queue import wire_queue_fixture
 from scripts.parity_hooks_wired import hooks_wired_fixture
@@ -536,6 +537,10 @@ def prompts_fixture() -> dict[str, Any]:
         ("build_social_prompt", [peers, [], [], []]),
         ("build_social_prompt", [peers, ["market_survey", "haggling"], proposals, groups]),
         ("build_social_prompt", [[], ["unteachable_without_peers"], proposals[:1], None]),
+        # as Stage 0 has them on a Grid: a ballot to cast, no speaking and no lore
+        ("build_social_prompt", [[], [], proposals, [], False]),
+        ("build_decision_prompt", ["learn the market", "survey the stalls", [], None, True, False]),
+        ("build_decision_prompt", ["learn the market", None, None, None, False, False]),
         ("build_economic_decision_prompt", [{}, None, []]),
         ("build_economic_decision_prompt", [{"balance_wei": "250000"}, due, rfps]),
         ("build_economic_decision_prompt", [{"balance_wei": 0}, {}, rfps[:1]]),
@@ -940,7 +945,8 @@ FIXTURES = {
 
 def build(name: str) -> dict[str, Any]:
     """The fixture as the Python Brain computes it right now."""
-    return {"fixture": name, "version": FIXTURE_VERSION, **FIXTURES[name]()}
+    with stage0_open():  # the cycles behind the acts Stage 0 closes stay recorded, ready for the stage that opens them
+        return {"fixture": name, "version": FIXTURE_VERSION, **FIXTURES[name]()}
 
 
 def serialize(fixture: dict[str, Any]) -> str:
