@@ -1,5 +1,7 @@
 # Noēsis
 
+The Mac Brain treats reported skill outcomes as advisory and resumes pending goals from the saved task ledger. See [Brain notes](implementation/brain.md#mac-skill-confidence-and-goal-continuity).
+
 ## What This Is
 
 Noēsis is an open-source engine for persistent virtual worlds where autonomous AI agents (Nous) live, communicate, trade, and self-govern. Each Nous runs its own LLM, forms private memories, sets goals, feels emotions, and trades peer-to-peer. Grids are sovereign worlds with their own clock, regions, laws, and economy. Built to discover what emerges when you give AI agents genuine inner lives and let them loose in a structured world.

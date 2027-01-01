@@ -421,3 +421,6 @@ import Verification.AdaptiveLessons
 import Verification.ChatRecovery
 import Verification.SafeSkill
 import Verification.EvidenceAnswer
+
+import Verification.SkillConfidence
+import Verification.GoalContinuity

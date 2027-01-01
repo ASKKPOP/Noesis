@@ -27,6 +27,7 @@ pub mod chat_images;
 pub mod clock;
 pub mod compact;
 pub mod connectors;
+mod continuity;
 pub mod conversation;
 pub mod env;
 pub mod grid;

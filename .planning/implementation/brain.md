@@ -9,6 +9,14 @@ last_updated: 2026-07-10
 
 # Brain — cognitive runtime (Python)
 
+## Mac skill confidence and goal continuity
+
+P-SKCONF-01 uses the current Hypnos skill group from the last 256 eligible local reports across skills. The integer score is floor(100 × (wins + 1) / (reports + 2)). Count answers and matching failure guidance include it. No reports means no deterministic score. An exact confidence question without matching evidence returns a no-score notice. Ambiguous count requests stay in normal chat. No automatic promotion or new report source.
+
+P-GOALCONT-01 reuses the durable goal ledger. Check pending work before inference and again at admission under the ledger lock. Keep the active goal revision guard. Use counts from the latest 32 terminal rows for the goal and suppress duplicates using lowercase whitespace-separated words. Existing task actions and manually added tasks are outside this filter.
+
+The 0.2.18 Qwen3 4B baseline covered two isolated profiles, 4,320 accelerated ticks each, three processes per profile and 72 matching evidence snapshots. Task outcomes were injected. Twelve autonomous notebook drafts included imagined experiences. No skills were created. Empty-history recall with /no_think recovered the procedure after 369 intervening memories and abstained on an absent orchard. This is a short accelerated test with synthetic aging, insufficient to estimate real-world retention rates.
+
 ## Mac chat reliability
 
 P-CHATREL-01 allows one retry before any tool runs for a blank Qwen3 desktop response or an omitted tool call on an explicit skill command. The latter matches “use my_skill_learn”, “call my_skill_learn” or “call the my_skill_learn” at the start, optionally after “please”. A completed answer with no successful skill write becomes an unconfirmed notice. This check establishes tool success only. It cannot establish that the model selected the intended arguments. An exhausted blank becomes a visible notice before memory persistence, preserving the one-event rule for nonempty answers (P-LOCALCHAT-02). A completed tool call must never be replayed to obtain a missing answer. P-SKSAFE-01 treats an omitted action and explicit create as insert-only. Reasoning markers block writes, including orphan closing tags. Untagged prose cannot be reliably classified this way.
