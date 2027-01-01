@@ -1,5 +1,7 @@
 # Milestones
 
+The Mac Brain combines skill report scoring and automatic goal continuity in the Hermes follow-up. See [Brain notes](implementation/brain.md#mac-skill-confidence-and-goal-continuity).
+
 ## v1.0: Phase 1 — Genesis (COMPLETE)
 
 **Shipped:** 2026-04-17 (10 sprints)

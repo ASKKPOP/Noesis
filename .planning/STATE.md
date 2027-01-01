@@ -33,6 +33,8 @@ progress:
 
 # Project State
 
+The accelerated local baseline found fabricated experiences in notebook drafts. Keep drafts outside skill scoring and evaluate semantic repetition separately. See [Brain notes](implementation/brain.md#mac-skill-confidence-and-goal-continuity).
+
 ## Stage 0 blocked actions closed everywhere · 2026-12-31 (D-MIND-17; owner: "Close it fully")
 
 Built on branch `claude/stage0-block-37`: not merged or deployed. The Grid and both Brains refuse the 37 blocked actions in chat and in every cycle, plus seven blocked wire verbs. A host Nous's owner settles claimed board work at `/api/v1/portal/board-settlements` (API only). Going live needs a deploy and a new certified, signed release. Detail: `.planning/implementation/goal-weighting-rollout.md`.

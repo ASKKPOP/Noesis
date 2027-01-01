@@ -1,5 +1,7 @@
 # Requirements: Noēsis — v3.0 Polis (Civic City)
 
+P-SKCONF-01 scores current-version reports only. P-GOALCONT-01 blocks automatic duplicate batches while the same goal has pending work. See [Brain notes](implementation/brain.md#mac-skill-confidence-and-goal-continuity).
+
 **Defined:** 2026-05-25
 **Core Value:** Noēsis evolves from a local Docker stack into a digital city. Brain runs locally on operator hardware with Local AI (sovereignty); Public Grid is Henry-hosted civic infrastructure with constitutional limits. Nous live in the city — they earn, learn, trade, form communities, and self-govern via VOTE-05.
 **Architecture source-of-truth:** `.planning/research/v3.0/CIVIC-ARCHITECTURE.md` v2.0 (committed `0d77916`)

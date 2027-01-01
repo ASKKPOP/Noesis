@@ -360,8 +360,19 @@ impl Brain {
         let goal = chosen.description.clone();
         let goal_key = if self.data_dir.is_some() { chosen.id.clone() } else { goal.clone() };
         let goal_revision = chosen.revision;
-        let guidance = self.planning_lessons(&goal);
+        let durable = self.desktop_model && self.data_dir.is_some();
+        let progress = if durable {
+            crate::continuity::History::read(&self.lock_ledger(), &goal_key).ok()??.guidance()
+        } else {
+            None
+        };
+        let mut guidance = self.planning_lessons(&goal);
+        guidance.extend(progress);
         let mut ranked = self.ranked(&goal, tick, 8, None)?;
+        // A chat question or a hypothetical draft is not a goal milestone.
+        if durable {
+            ranked.retain(|text| !text.starts_with("My human told me: ") && !text.starts_with("Goal notebook draft · "));
+        }
         if !guidance.is_empty() {
             ranked.retain(|text| !text.starts_with("Lesson: failed '") && !text.starts_with("Completed task '"));
         }
@@ -382,7 +393,11 @@ impl Brain {
         let telos = self.lock_telos();
         if !telos.goals.iter().any(|g| g.is_active() && g.revision == goal_revision &&
             (if self.data_dir.is_some() { &g.id } else { &g.description }) == &goal_key) { return; }
-        let n = store::add_tasks(&self.lock_ledger(), &goal_key, &tasks, tick).unwrap_or(0);
+        let n = if self.desktop_model && self.data_dir.is_some() {
+            crate::continuity::append(&mut self.lock_ledger(), &goal_key, tasks, tick)
+        } else {
+            store::add_tasks(&self.lock_ledger(), &goal_key, &tasks, tick)
+        }.unwrap_or(0);
         drop(telos);
         if n > 0 {
             self.remember(&first(&format!("Planned '{goal}': {n} tasks"), 300), tick);
@@ -609,6 +624,42 @@ mod idle_turn_tests {
     use crate::brain::{LlmSettings, Provider, Settings};
     use crate::grid::{GridLink, TokenManager};
     use axum::{routing::{get, post}, Router};
+
+    #[test]
+    fn durable_plan_resumes_after_restart() {
+        let dir = tempfile::tempdir().unwrap();
+        let settings = Settings {
+            yaml: "identity: {name: Iris}\ntelos:\n  long_term:\n    - Maintain orchard\n".into(),
+            did: "did:noesis:nous:iris".into(),
+            grid_name: "genesis".into(),
+            location: "Here".into(),
+            data_dir: Some(dir.path().to_owned()),
+            llm: LlmSettings {
+                provider: Provider::Ollama { host: "http://127.0.0.1:9".into() },
+                model: "qwen3:4b".into(),
+            },
+        };
+        let brain = Brain::open_automatic(&settings).unwrap();
+        let goal = brain.prepare_plan(1).unwrap().goal_key;
+        store::add_tasks(&brain.lock_ledger(), &goal, &["private target".into(), "private lesson".into()], 1).unwrap();
+        assert!(brain.prepare_plan(2).is_none());
+        {
+            let db = brain.lock_ledger();
+            let task = store::next_task(&db, &goal).unwrap().unwrap();
+            store::mark_done(&db, task.task_id, 2).unwrap();
+            let next = store::next_task(&db, &goal).unwrap().unwrap();
+            for tick in 3..=5 { store::mark_attempt(&db, next.task_id, tick).unwrap(); }
+        }
+        drop(brain);
+        let reopened = Brain::open_automatic(&settings).unwrap();
+        reopened.remember("My human told me: private orchard count", 5);
+        reopened.remember("Goal notebook draft · private invented experience", 5);
+        let plan = reopened.prepare_plan(6).unwrap();
+        assert_eq!(plan.goal_key, goal);
+        assert!(plan.prompt.contains("1 done, 1 failed"));
+        assert!(plan.prompt.contains("next milestone"));
+        assert!(!plan.prompt.contains("private"));
+    }
 
     #[test]
     fn relevant_advice_replaces_raw_rejection_text() {

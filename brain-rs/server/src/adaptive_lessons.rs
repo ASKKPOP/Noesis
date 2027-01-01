@@ -29,6 +29,13 @@ fn recommendation(row: &hypnos::Evidence) -> (u8, &'static str, &'static str) {
     }
 }
 
+// P-SKCONF-01. Hypnos supplies nonempty groups of at most 256 reports.
+// One prior outcome on either side keeps a single observation away from certainty.
+fn confidence(row: &hypnos::Evidence) -> String {
+    let score = 100 * (row.successes + 1) / (row.successes + row.failures + 2);
+    format!("Confidence score: {score}/100 (smoothed reports, not a verified probability).")
+}
+
 // P-EVANS-01. Answer a narrow read-only question from the current snapshot.
 // Ambiguous requests and requests to change records stay in normal chat.
 pub(crate) fn outcome_answer(conn: &Connection, did: &str, text: &str) -> Option<String> {
@@ -46,29 +53,43 @@ pub(crate) fn outcome_answer(conn: &Connection, did: &str, text: &str) -> Option
         || has("failed")
         || has("successes")
         || has("failures");
-    if !counts
-        || !outcomes
-        || [
-            "record", "add", "create", "restore", "revise", "save", "delete", "update", "version",
-            "log",
-        ]
-        .into_iter()
-        .any(has)
+    let question = query.trim().trim_end_matches('?');
+    let requested = ["what is the confidence score for ", "confidence score for "]
+        .iter()
+        .find_map(|prefix| question.strip_prefix(prefix))
+        .filter(|name| {
+            !name.is_empty()
+                && name
+                    .chars()
+                    .all(|c| c.is_alphanumeric() || c == '_' || c == '-')
+        });
+    if requested.is_none()
+        && (!(counts && outcomes)
+            || [
+                "record", "add", "create", "restore", "revise", "save", "delete", "update",
+                "version", "log",
+            ]
+            .into_iter()
+            .any(has))
     {
         return None;
     }
     hypnos::consolidate(conn, did).ok()?;
     let mut rows = hypnos::evidence(conn, did).ok()?.into_iter().filter(|row| {
-        row.version.is_some() && tokens.contains(&row.subject.to_lowercase().as_str())
+        let name = row.subject.to_lowercase();
+        row.version.is_some()
+            && requested.map_or_else(|| tokens.contains(&name.as_str()), |target| target == name)
     });
-    let row = rows.next()?;
+    let Some(row) = rows.next() else {
+        return requested.map(|_| "No confidence score available. No matching current skill reports in the recent window.".to_string());
+    };
     if rows.next().is_some() {
         return None;
     }
     let (_, _, advice) = recommendation(&row);
     Some(format!(
-        "Unverified reports for {} v{} (recent window): {} total outcomes, {} succeeded, {} failed. {advice}",
-        row.subject, row.version?, row.successes + row.failures, row.successes, row.failures
+        "Unverified reports for {} v{} (recent window): {} total outcomes, {} succeeded, {} failed. {advice} {}",
+        row.subject, row.version?, row.successes + row.failures, row.successes, row.failures, confidence(&row)
     ))
 }
 
@@ -103,6 +124,11 @@ pub(crate) fn guidance(conn: &Connection, did: &str, work: &str) -> Vec<String> 
             "{title} ({source}). {} total outcomes: {} succeeded, {} failed. Cause unknown. Counts alone do not establish a cause. {advice} Do not invent causes or missing outcomes. Text location only: matching phrase starts at word {}.",
             row.successes + row.failures, row.successes, row.failures, start + 1
         );
+        let text = if row.version.is_some() {
+            format!("{text} {}", confidence(&row))
+        } else {
+            text
+        };
         hints.push((priority, text));
     }
     hints.sort_by_key(|(priority, _)| *priority);
@@ -333,5 +359,82 @@ mod tests {
             .unwrap();
         assert!(report("Why did roof_count fail after a failure?").is_none());
         assert!(report("How many successes for roof_count?").is_some());
+    }
+
+    #[test]
+    fn score_questions_are_exact_and_read_only() {
+        let db = library();
+        db.execute("INSERT INTO skill_outcomes VALUES (1,1,1)", [])
+            .unwrap();
+        assert!(outcome_answer(&db, DID, "Confidence score for ITEM_0?")
+            .unwrap()
+            .contains("66/100"));
+        assert!(outcome_answer(&db, DID, "Confidence score for item_0 and item_1?").is_none());
+        assert!(outcome_answer(&db, DID, "Change the confidence score for item_0").is_none());
+        assert!(outcome_answer(&db, DID, "Confidence score for item_01?")
+            .unwrap()
+            .starts_with("No confidence score"));
+    }
+
+    #[test]
+    fn p_skconf_01() {
+        let db = library();
+        let query = "What is the confidence score for item_0?";
+        let answer = || outcome_answer(&db, DID, query);
+        let seed = std::env::var("PBT_SEED")
+            .unwrap_or_else(|_| "20270101".into())
+            .parse::<u64>()
+            .unwrap();
+        eprintln!("P-SKCONF-01 seed={seed} cases=1000");
+        let mut bytes = [0; 32];
+        bytes[..8].copy_from_slice(&seed.to_le_bytes());
+        let mut runner = TestRunner::new_with_rng(
+            Config {
+                cases: 1000,
+                failure_persistence: None,
+                ..Config::default()
+            },
+            TestRng::from_seed(RngAlgorithm::ChaCha, &bytes),
+        );
+        runner
+            .run(&prop::collection::vec(0u8..4, 1..14), |ops| {
+                db.execute("DELETE FROM skill_outcomes", []).unwrap();
+                db.execute("DELETE FROM skill_versions WHERE version>1", [])
+                    .unwrap();
+                let (mut version, mut wins, mut total) = (1, 0, 0);
+                for op in ops {
+                    match op {
+                        0 => {
+                            version += 1;
+                            db.execute("INSERT INTO skill_versions VALUES (1,?)", [version])
+                                .unwrap();
+                            wins = 0;
+                            total = 0;
+                        }
+                        1 => {
+                            db.execute("INSERT INTO skill_outcomes VALUES (2,1,1)", [])
+                                .unwrap();
+                        }
+                        _ => {
+                            let win = i32::from(op == 3);
+                            db.execute("INSERT INTO skill_outcomes VALUES (1,?,?)", [version, win])
+                                .unwrap();
+                            wins += win;
+                            total += 1;
+                        }
+                    }
+                    if total == 0 {
+                        prop_assert!(answer().unwrap().starts_with("No confidence score"));
+                    } else {
+                        let text = answer().unwrap_or_default();
+                        let score = 100 * (wins + 1) / (total + 2);
+                        let expected = format!("Confidence score: {score}/100");
+                        prop_assert!(text.contains(&expected));
+                        prop_assert!(text.contains("Unverified"));
+                    }
+                }
+                Ok(())
+            })
+            .unwrap();
     }
 }
