@@ -92,7 +92,12 @@ fn script(rounds: &[Vec<&str>], end: &End, said: &str) -> J {
         .collect();
     let failure = |text: &str| json!({"status": 400, "body": json!({"error": text}).to_string()});
     match end {
-        End::Text(t) => chat.push(reply(t)),
+        End::Text(t) => {
+            chat.push(reply(t));
+            if rounds.is_empty() && t.trim().is_empty() {
+                chat.push(reply(t));
+            }
+        }
         End::Refuse => {
             let f = failure("registry.ollama.ai/library/qwen3:4b does not support tools");
             chat.extend([f.clone(), f]);
@@ -187,7 +192,16 @@ fn p_chatnotool_01_a_model_without_tools_says_so() {
                     }
                     (End::Text(t), _) => {
                         seen[1].set(seen[1].get() + 1);
-                        prop_assert!(matches!(&answer, ChatAnswer::Reply(r) if r == t.trim()));
+                        // P-CHATREL-01 regression. An exhausted blank is distinct from
+                        // a provider refusing tools, and cannot restart a completed call.
+                        let expected = match (t.trim(), ran) {
+                            ("", 0) => "The local model returned no answer. No tool ran.",
+                            ("", _) => "The local model returned no final answer. Check the tool results before retrying.",
+                            (text, _) => text,
+                        };
+                        prop_assert!(matches!(&answer, ChatAnswer::Reply(r) if r == expected));
+                        let requests = sent.iter().filter(|r| r["path"] == "/api/chat").count();
+                        prop_assert_eq!(requests, rounds.len() + 1 + usize::from(t.trim().is_empty() && ran == 0));
                         prop_assert_eq!(plain, 0);
                         prop_assert_eq!(actions.len(), ran);
                     }
