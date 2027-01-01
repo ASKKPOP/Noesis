@@ -4,6 +4,8 @@
 
 [Hermes comparison](../docs/reports/nous-hermes-2026-12-31.html) · The first two recommendations ship together on Mac. P-RECALL-01 covers explicit selection from the active transcript. P-SKREV-01 covers reversible learned procedures. The next two recommendations share one evidence path. P-HYPNOS-01 consolidates recent local outcomes. P-ADPLAN-01 uses matching failures in chat and planning. See [the implementation notes](implementation/brain.md#hypnos-and-adaptive-planning). Automatic skill promotion, semantic fact checking, model-specific context sizing and peer transfer remain separate proposals.
 
+Mac chat reliability covers bounded blank-response recovery, safe skill writes and direct answers to outcome-count questions. See [the verification scope](implementation/brain.md#mac-chat-reliability). Confidence scoring and long-term goal planning remain proposals.
+
 ## Genesis operations coverage
 
 [Three-Nous operations plan](../docs/reports/genesis-operator-agents-2026-12-13.html) · D-V3-62 · GOPS-01 pilot implemented. Direct human management is independent of active agent count. Authenticated founder checks cover registrations, important inspections, support and clock status. One transient read retry is permitted. GOPS-02 remains open for durable case tracking and evaluated routine actions. The shared compute meter and the proposal to replace a fourth operator Brain remain open.

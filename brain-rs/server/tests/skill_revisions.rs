@@ -39,23 +39,27 @@ async fn call(tools: &OwnTools, tool: &str, args: Value) -> Result<Value, String
         .map(|v| serde_json::from_str(&v).unwrap())
 }
 
-#[test]
-fn p_skrev_01() {
+fn runner(property: &str) -> TestRunner {
     let seed = std::env::var("PBT_SEED")
         .ok()
         .and_then(|s| s.parse::<u64>().ok())
         .unwrap_or(20261231);
-    eprintln!("P-SKREV-01 seed={seed} cases=1000");
+    eprintln!("{property} seed={seed} cases=1000");
     let mut bytes = [0; 32];
     bytes[..8].copy_from_slice(&seed.to_le_bytes());
-    let mut runner = TestRunner::new_with_rng(
+    TestRunner::new_with_rng(
         Config {
             cases: 1000,
             failure_persistence: None,
             ..Config::default()
         },
         TestRng::from_seed(RngAlgorithm::ChaCha, &bytes),
-    );
+    )
+}
+
+#[test]
+fn p_skrev_01() {
+    let mut runner = runner("P-SKREV-01");
     let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
     let steps = prop::collection::vec((0..5u8, 0..8usize, any::<bool>(), "[a-z가-힣]{1,10}"), 1..9);
     runner
@@ -208,4 +212,83 @@ fn concurrent_revisions_accept_one_writer() {
     let head = rt.block_on(call(&t, "my_skills", json!({"name":"s","history":true}))).unwrap();
     assert_eq!(head["version"], 2);
     assert_eq!(head["instructions"], accepted[0]);
+}
+
+// P-SKSAFE-01. Rejection leaves the current procedure and reports unchanged.
+#[test]
+fn p_sksafe_01() {
+    let rt = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    let marker = prop::sample::select(vec![
+        "<think>",
+        "< / THInk >",
+        "</THINK>",
+        "</think>",
+        "<analysis>",
+        "</reasoning>",
+        "<think attr='x'>",
+    ]);
+    let steps = prop::collection::vec((0..5u8, marker, "[a-z가-힣]{1,10}"), 1..7);
+    runner("P-SKSAFE-01").run(&steps, |steps| rt.block_on(async {
+        let t = tools(None);
+        for (op, tag, text) in steps {
+            let dirty = format!("{text}{tag} 53");
+            let args = match op {
+                0 => json!({"name":"s","description":dirty,"instructions":"count"}),
+                1 => json!({"name":"s","action":"create","description":"d","instructions":dirty}),
+                2 => json!({"name":"s","action":"revise","description":"d","instructions":dirty,"expected_version":1,"source":"owner","reason":"update"}),
+                3 => json!({"name":"s","action":"outcome","version":1,"source":"owner","reason":dirty,"success":true}),
+                _ => json!({"name":"s","action":"create","description":"d","instructions":text}),
+            };
+            let before = call(&t, "my_skills", json!({"name":"s","history":true})).await.ok();
+            let written = call(&t, "my_skill_learn", args).await;
+            let after = call(&t, "my_skills", json!({"name":"s","history":true})).await.ok();
+            if before.is_none() && op == 4 {
+                prop_assert!(written.is_ok());
+                prop_assert_eq!(&after.unwrap()["instructions"], &text);
+            } else {
+                prop_assert!(written.is_err());
+                prop_assert_eq!(before, after);
+            }
+        }
+        Ok(())
+    })).unwrap();
+}
+
+// Seed 20270101 shrank to one explicit create. The orphan closing tag reproduces the local model failure.
+#[tokio::test]
+async fn explicit_create_cannot_replace_a_skill_or_store_orphan_thinking() {
+    let t = tools(None);
+    let mut input = json!({"name":"s","description":"d","instructions":"Count private reasoning</think>53 tiles."});
+    assert!(call(&t, "my_skill_learn", input.clone()).await.is_err());
+    input["action"] = json!("create");
+    input["instructions"] = json!("Count 53 tiles.");
+    assert!(call(&t, "my_skill_learn", input.clone()).await.is_ok());
+    // Seed 20270101 without the write guard shrank to a create followed by a marked revision.
+    let revision = json!({"name":"s","action":"revise","expected_version":1,"description":"d","instructions":"a<think> 53","source":"owner","reason":"update"});
+    assert!(call(&t, "my_skill_learn", revision).await.is_err());
+    input["instructions"] = json!("Count 54 tiles.");
+    assert!(call(&t, "my_skill_learn", input).await.is_err());
+    assert_eq!(
+        call(&t, "my_skills", json!({"name":"s"})).await.unwrap()["instructions"],
+        "Count 53 tiles."
+    );
+}
+
+#[tokio::test]
+async fn legacy_markers_can_be_read_and_repaired_but_not_restored() {
+    let t = tools(None);
+    t.brain.with_memory(|conn| {
+        noesis_brain_server::store::skill_add(conn, "s", "d", "old</think>count", "2026-12-01").unwrap();
+    });
+    assert_eq!(call(&t, "my_skills", json!({"name":"s"})).await.unwrap()["instructions"], "old</think>count");
+    let clean = json!({"name":"s","action":"revise","description":"d","instructions":"count","expected_version":1,"source":"owner","reason":"repair"});
+    assert_eq!(call(&t, "my_skill_learn", clean).await.unwrap()["version"], 2);
+    let restore = json!({"name":"s","action":"restore","version":1,"expected_version":2,"reason":"undo","source":"owner"});
+    assert!(call(&t, "my_skill_learn", restore).await.is_err());
+    let current = call(&t, "my_skills", json!({"name":"s","history":true})).await.unwrap();
+    assert_eq!(current["version"], 2);
+    assert_eq!(current["instructions"], "count");
 }

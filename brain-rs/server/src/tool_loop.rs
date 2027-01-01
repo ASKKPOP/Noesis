@@ -118,25 +118,35 @@ pub async fn run_tools(brain: &Brain, router: &Router, tools: &dyn ToolSet, syst
 /// call, `tool_end`, and a stop check after it.
 #[allow(clippy::too_many_arguments)]
 pub async fn run_tools_with(brain: &Brain, router: &Router, tools: &dyn ToolSet, system: &str, user: &str, max_iterations: usize, tick: i64, hooks: &RunHooks<'_>) -> Result<RunResult, Failure> {
-    run_tools_scoped(brain, router, tools, system, user, max_iterations, tick, hooks, false).await
+    run_tools_scoped(brain, router, tools, system, user, max_iterations, tick, hooks, Scope::Private).await
 }
 
 /// A public-evidence loop uses its supplied prompt and tools without private home context.
 /// The owner's pre-tool denial still applies, but its free-text reason stays local.
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn run_public_tools_with(brain: &Brain, router: &Router, tools: &dyn ToolSet, system: &str, user: &str, max_iterations: usize, tick: i64, hooks: &RunHooks<'_>) -> Result<RunResult, Failure> {
-    run_tools_scoped(brain, router, tools, system, user, max_iterations, tick, hooks, true).await
+    run_tools_scoped(brain, router, tools, system, user, max_iterations, tick, hooks, Scope::Public).await
+}
+
+pub(crate) enum Scope {
+    Private,
+    Public,
+    QwenChat(i64),
 }
 
 #[allow(clippy::too_many_arguments)]
-async fn run_tools_scoped(brain: &Brain, router: &Router, tools: &dyn ToolSet, system: &str, user: &str, max_iterations: usize, tick: i64, hooks: &RunHooks<'_>, public_evidence: bool) -> Result<RunResult, Failure> {
+pub(crate) async fn run_tools_scoped(brain: &Brain, router: &Router, tools: &dyn ToolSet, system: &str, user: &str, max_iterations: usize, tick: i64, hooks: &RunHooks<'_>, scope: Scope) -> Result<RunResult, Failure> {
+    let public_evidence = matches!(scope, Scope::Public);
     let mut messages = vec![o(vec![("role", Value::Str("user".into())), ("content", Value::Str(user.into()))])];
     let system = if public_evidence { system.to_string() } else { brain.with_home(system) };
-    let options = Options { system_prompt: Some(system), images: hooks.images.to_vec(), ..Options::default() };
+    let mut options = Options { system_prompt: Some(system), images: hooks.images.to_vec(), ..Options::default() };
+    if let Scope::QwenChat(tokens) = scope {
+        options.max_tokens = tokens;
+    }
     let tools = if public_evidence { WithSkill { home: None, tools } } else { WithSkill::new(brain, tools) };
     let mut calls = Vec::new();
     let window = router.window();
-    for _ in 0..max_iterations {
+    for turn in 0..max_iterations {
         // Read each turn: a connector's tool is offered once a `ToolSearch` returned it.
         let specs = tools.specs();
         let known: Vec<String> = specs.iter().map(|s| s.name.clone()).collect();
@@ -147,7 +157,20 @@ async fn run_tools_scoped(brain: &Brain, router: &Router, tools: &dyn ToolSet, s
             let room = noesis_brain::compact::summary_room(window);
             messages = crate::compact::compact_messages(messages, budget, room, crate::compact::SUMMARY_TIMEOUT, summarise).await;
         }
-        let reply = router.generate_with_tools(&Value::List(messages.clone()), &specs, &options).await?;
+        let prompt = Value::List(messages.clone());
+        let mut reply = router.generate_with_tools(&prompt, &specs, &options).await?;
+        if matches!(scope, Scope::QwenChat(_)) {
+            // P-CHATREL-01. Retry inference only, before any tool has run. Never restart a turn.
+            if turn == 0 && reply.tool_calls.is_empty() && matches!(&reply.text, Value::Str(t) if crate::llm::visible_answer(t).is_empty()) {
+                if hooks.stopping() {
+                    return Ok(RunResult { final_text: Value::Str(String::new()), truncated: true, calls, stopped: true });
+                }
+                reply = router.generate_with_tools(&prompt, &specs, &options).await?;
+            }
+            if let Value::Str(text) = &mut reply.text {
+                *text = crate::llm::visible_answer(text).to_string();
+            }
+        }
         if reply.stop_reason != Value::Str("tool_use".into()) {
             return Ok(RunResult { final_text: reply.text, truncated: false, calls, stopped: false });
         }
@@ -158,6 +181,15 @@ async fn run_tools_scoped(brain: &Brain, router: &Router, tools: &dyn ToolSet, s
             let said = noesis_brain::pytext::strip(t);
             if !said.is_empty() {
                 hooks.emit(o(vec![("type", Value::Str("say".into())), ("text", Value::Str(said.into()))]));
+            }
+        }
+        // Reject contaminated skill arguments before hooks, the local journal, the
+        // event stream or the next generation could receive them.
+        for call in &mut reply.tool_calls {
+            if matches!(&call.name, Value::Str(name) if name == "my_skill_learn")
+                && matches!(&call.input, Value::Object(fields) if fields.iter().any(|(_, field)| matches!(field, Value::Str(s) if crate::llm::has_reasoning_marker(s))))
+            {
+                call.input = Value::Object(Vec::new());
             }
         }
         messages.push(o(vec![
@@ -178,9 +210,12 @@ async fn run_tools_scoped(brain: &Brain, router: &Router, tools: &dyn ToolSet, s
             if hooks.stopping() {
                 return Ok(RunResult { final_text: Value::Str(String::new()), truncated: true, calls, stopped: true });
             }
-            hooks.emit(o(vec![("type", Value::Str("tool_start".into())), ("tool", call.name.clone()), ("input", call.input.clone())]));
             let name = name_text(&call.name);
+            hooks.emit(o(vec![("type", Value::Str("tool_start".into())), ("tool", call.name.clone()), ("input", call.input.clone())]));
             let blocked = match brain.hooks.get() {
+                _ if name == "my_skill_learn" && matches!(&call.input, Value::Object(fields) if fields.is_empty()) => {
+                    Some("Supply skill fields containing only the final procedure or observation.".into())
+                }
                 Some(hooks) => hooks.pre_tool(&name, call.input.clone(), tick).await,
                 None => None,
             };

@@ -116,21 +116,30 @@ pub(super) fn read(conn: &Connection, name: &str, requested: Option<i64>) -> rus
     Ok(record.to_string())
 }
 
+// P-SKSAFE-01. A lone closing tag can follow private text, so reject the entire write.
+pub(super) fn check_text(fields: &[&str]) -> Result<(), String> {
+    if fields.iter().any(|text| crate::llm::has_reasoning_marker(text)) {
+        return Err("Remove private reasoning and retry with only the final procedure or observation.".into());
+    }
+    Ok(())
+}
+
 pub(super) fn change(brain: &Brain, name: &str, input: &Value) -> Result<String, String> {
     let mut args: serde_json::Value = serde_json::from_str(&super::out(input)).map_err(|_| "invalid skill change")?;
     let obj = args.as_object_mut().ok_or("invalid skill change")?;
     obj.remove("name");
-    let source = obj.remove("source").ok_or("missing source")?;
+    let source = obj.remove("source").ok_or("missing source: use owner, experience or grid")?;
     let source = source
         .as_str()
         .filter(|s| matches!(*s, "owner" | "experience" | "grid"))
-        .ok_or("invalid source")?;
-    let reason = obj.remove("reason").ok_or("missing reason")?;
+        .ok_or("invalid source: use owner, experience or grid")?;
+    let reason = obj.remove("reason").ok_or("missing reason: supply a short non-private reason")?;
     let reason = reason
         .as_str()
         .map(str::trim)
         .filter(|s| !s.is_empty() && s.chars().count() <= 200)
-        .ok_or("invalid reason")?;
+        .ok_or("invalid reason: supply 1-200 non-private characters")?;
+    check_text(&[reason])?;
     let change: Change = serde_json::from_value(args).map_err(|_| "invalid skill change fields")?;
     brain.with_memory(|conn| apply(conn, name, source, reason, change)).map_err(|e| e.0)
 }
@@ -189,6 +198,7 @@ fn apply(conn: &Connection, name: &str, source: &str, reason: &str, change: Chan
     if expected != head {
         return Err(Fault("stale version, read my_skills again".into()));
     }
+    check_text(&[&description, &instructions]).map_err(Fault)?;
     let next = head.checked_add(1).ok_or_else(|| Fault("version exhausted".into()))?;
     tx.execute(
         "INSERT INTO skill_versions VALUES(?,?,?,?,?,?,?,?)",
@@ -225,7 +235,7 @@ pub(super) fn write_spec() -> ToolSpec {
     ToolSpec {
         name: "my_skill_learn".into(),
         description: concat!(
-            "Create with name, description (200 chars), instructions (1000 chars), omitting action. ",
+            "Use name, description (200 chars) and instructions (1000 chars) to create. Set action=create or omit action. ",
             "For existing self-written skills include source (owner, experience or grid) and a non-private reason ",
             "(200 chars, no transcripts). action=revise needs expected_version and both texts. ",
             "restore needs expected_version and earlier version. outcome needs version used and success boolean. ",
