@@ -131,7 +131,7 @@ pub(crate) async fn run_public_tools_with(brain: &Brain, router: &Router, tools:
 pub(crate) enum Scope {
     Private,
     Public,
-    QwenChat(i64),
+    QwenChat { tokens: i64, skill_write: bool },
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -140,7 +140,7 @@ pub(crate) async fn run_tools_scoped(brain: &Brain, router: &Router, tools: &dyn
     let mut messages = vec![o(vec![("role", Value::Str("user".into())), ("content", Value::Str(user.into()))])];
     let system = if public_evidence { system.to_string() } else { brain.with_home(system) };
     let mut options = Options { system_prompt: Some(system), images: hooks.images.to_vec(), ..Options::default() };
-    if let Scope::QwenChat(tokens) = scope {
+    if let Scope::QwenChat { tokens, .. } = scope {
         options.max_tokens = tokens;
     }
     let tools = if public_evidence { WithSkill { home: None, tools } } else { WithSkill::new(brain, tools) };
@@ -159,16 +159,25 @@ pub(crate) async fn run_tools_scoped(brain: &Brain, router: &Router, tools: &dyn
         }
         let prompt = Value::List(messages.clone());
         let mut reply = router.generate_with_tools(&prompt, &specs, &options).await?;
-        if matches!(scope, Scope::QwenChat(_)) {
+        if let Scope::QwenChat { skill_write, .. } = scope {
             // P-CHATREL-01. Retry inference only, before any tool has run. Never restart a turn.
-            if turn == 0 && reply.tool_calls.is_empty() && matches!(&reply.text, Value::Str(t) if crate::llm::visible_answer(t).is_empty()) {
+            if turn == 0 && reply.tool_calls.is_empty() && (skill_write || matches!(&reply.text, Value::Str(t) if crate::llm::visible_answer(t).is_empty())) {
                 if hooks.stopping() {
                     return Ok(RunResult { final_text: Value::Str(String::new()), truncated: true, calls, stopped: true });
+                }
+                if skill_write {
+                    options.system_prompt.as_mut().unwrap().push_str(
+                        "\nNo skill tool ran. Use my_skill_learn for the requested change if valid. Never claim a write without a successful tool result.",
+                    );
                 }
                 reply = router.generate_with_tools(&prompt, &specs, &options).await?;
             }
             if let Value::Str(text) = &mut reply.text {
-                *text = crate::llm::visible_answer(text).to_string();
+                if skill_write && !reply.tool_calls.is_empty() {
+                    text.clear();
+                } else {
+                    *text = crate::llm::visible_answer(text).to_string();
+                }
             }
         }
         if reply.stop_reason != Value::Str("tool_use".into()) {
