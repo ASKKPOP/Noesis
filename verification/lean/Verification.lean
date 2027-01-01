@@ -77,6 +77,7 @@ import Verification.CompactWired
 import Verification.ToolWire
 import Verification.ToolCycle
 import Verification.AppDownload
+import Verification.VisitorChat
 import Verification.ToolConn
 import Verification.Dashboard
 import Verification.FlowRows

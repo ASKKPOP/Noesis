@@ -29,6 +29,18 @@ describe('Download page', () => {
         expect(screen.getAllByText(/8\.7 MB/).length).toBeGreaterThan(0);
     });
 
+    it('offers the sample settings file beside the download', async () => {
+        answer([rel('nous-app-v0.1.42')]);
+        render(await DownloadPage());
+        expect(screen.getByTestId('sample-file').getAttribute('href')).toBe('/samples/my-nous.yaml');
+    });
+
+    it('with no checksum, does not ask anyone to compare one', async () => {
+        answer([rel('nous-app-v0.1.42', { body: null })]);
+        const { container } = render(await DownloadPage());
+        expect(container.textContent).not.toContain('SHA-256');
+    });
+
     it('with no release, says so and offers no download button', async () => {
         answer({ message: 'busy' }, 503);
         render(await DownloadPage());

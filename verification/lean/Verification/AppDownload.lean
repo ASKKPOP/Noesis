@@ -134,4 +134,13 @@ theorem appdl_02_eq (a b : Nat × Nat × Nat) (h : cmp a b = 0) : a = b := by
 /-- P-APPDL-02: 1.10.0 is newer than 1.9.0 (numbers, not text). -/
 theorem appdl_02_numeric : cmp (1, 10, 0) (1, 9, 0) > 0 := by decide
 
+/-- The checksum shown: GitHub's own digest of the file, else the one in the release notes. -/
+def shown (digest notes : Option Nat) : Option Nat := digest.orElse (fun _ => notes)
+
+/-- P-APPDL-02: GitHub's digest wins whatever the notes say. -/
+theorem appdl_02_digest_first (d : Nat) (notes : Option Nat) : shown (some d) notes = some d := rfl
+
+/-- P-APPDL-02: the notes are used only when GitHub gives no digest. -/
+theorem appdl_02_notes_fallback (notes : Option Nat) : shown none notes = notes := rfl
+
 end AppDownload

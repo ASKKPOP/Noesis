@@ -5,6 +5,8 @@
  * Civic-DID registration is LIVE at /apply/genesis (human pipeline, 2026-06-10).
  */
 
+import { VISITOR_REPLIES_OPEN } from '@/lib/visitor-chat';
+
 interface Props {
     /** Complete the wizard: store the goal, then navigate to dest. */
     onChoose: (goal: string, dest: string) => void;
@@ -39,7 +41,7 @@ export default function StepNextActions({ onChoose, busy }: Props) {
                     Enter the Portal →
                 </button>
 
-                <button
+                {VISITOR_REPLIES_OPEN && <button
                     onClick={() => onChoose('Meeting the Nous', '/portal/chat')}
                     disabled={busy}
                     style={{
@@ -51,7 +53,7 @@ export default function StepNextActions({ onChoose, busy }: Props) {
                     }}
                 >
                     Talk to a Nous →
-                </button>
+                </button>}
 
                 <button
                     onClick={() => onChoose('Registering for Civic-DID', '/apply/genesis')}

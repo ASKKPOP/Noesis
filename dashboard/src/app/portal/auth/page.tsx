@@ -4,7 +4,7 @@
  * Portal auth page — full-screen dark design matching nexus.eklotho.com/login.
  *
  * Background: dark #1d1c1b with canvas particle dots.
- * Auth paths: Google OAuth · Apple OAuth · Wallet + SIWE · email. On system.<domain> only email
+ * Auth paths: Google OAuth · Wallet + SIWE · email (Apple is off until the Grid supports it). On system.<domain> only email
  * (D-SITE-01, src/lib/auth-site.ts).
  *
  * Loaded client-only (ssr:false) — uses wagmi hooks.

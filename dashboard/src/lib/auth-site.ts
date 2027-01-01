@@ -2,7 +2,8 @@
  * Which sign-in the Portal auth page offers, by the site it is served on (D-SITE-01).
  *
  * system.<domain> is the administration site: email and password only (no Google, Apple,
- * wallet, and no Join). Every other host keeps every way in. P-SYSAUTH-01..02.
+ * wallet, and no Join). Every other host offers every way in that works: Apple is offered
+ * nowhere until the Grid can complete it (it answers 501). P-SYSAUTH-01..02.
  */
 
 export interface AuthOptions {
@@ -58,7 +59,7 @@ export function buildSystemRedirectUrl<T extends { protocol: string; pathname: s
 
 export function authOptions(hostname: string): AuthOptions {
     const system = isSystemHost(hostname);
-    return { system, google: !system, apple: !system, wallet: !system, join: !system };
+    return { system, google: !system, apple: false, wallet: !system, join: !system };
 }
 
 /**

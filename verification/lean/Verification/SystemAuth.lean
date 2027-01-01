@@ -16,7 +16,7 @@ structure Options where
   deriving DecidableEq
 
 def authOptions (system : Bool) : Options :=
-  { google := !system, apple := !system, wallet := !system, join := !system }
+  { google := !system, apple := false, wallet := !system, join := !system }
 
 /-- What kind of path `?next=` holds. -/
 inductive Next where
@@ -44,8 +44,11 @@ def internal (system : Bool) : Dest → Bool
 /-- P-SYSAUTH-01: on the system site no way in but email. -/
 theorem system_email_only : authOptions true = { google := false, apple := false, wallet := false, join := false } := rfl
 
-/-- P-SYSAUTH-01: any other site keeps every way in. -/
-theorem other_sites_unchanged : authOptions false = { google := true, apple := true, wallet := true, join := true } := rfl
+/-- P-SYSAUTH-01: any other site offers every way in that works. -/
+theorem other_sites_working_ways : authOptions false = { google := true, apple := false, wallet := true, join := true } := rfl
+
+/-- P-SYSAUTH-01: Apple is offered on no site while the Grid cannot complete it. -/
+theorem apple_nowhere (s : Bool) : (authOptions s).apple = false := rfl
 
 /-- P-SYSAUTH-02: the destination is always internal for the site. -/
 theorem dest_internal (n : Next) (s : Bool) : internal s (afterSignIn n s) = true := by

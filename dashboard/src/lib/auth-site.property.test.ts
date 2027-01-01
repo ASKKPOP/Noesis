@@ -31,12 +31,13 @@ const next = fc.option(fc.oneof(
 ), { nil: null });
 
 describe('P-SYSAUTH-01 the system site offers email only', () => {
-    it('system host: no Google, Apple, wallet or Join; any other host: all of them', () => {
+    it('system host: no Google, wallet or Join; any other host: all three; Apple nowhere', () => {
         fc.assert(fc.property(host, (h) => {
             const o = authOptions(h);
             const sys = isSystemHost(h);
             expect(o.system).toBe(sys);
-            for (const k of ['google', 'apple', 'wallet', 'join'] as const) expect(o[k]).toBe(!sys);
+            for (const k of ['google', 'wallet', 'join'] as const) expect(o[k]).toBe(!sys);
+            expect(o.apple).toBe(false);
         }), { seed: SEED, numRuns: RUNS });
     });
     it('explicit cases', () => {

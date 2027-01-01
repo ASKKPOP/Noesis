@@ -26,6 +26,7 @@ describe('ConversationPane', () => {
                 isLoading={false}
                 error={null}
                 onSend={() => undefined}
+                repliesOpen
             />,
         );
         expect(queryByLabelText('Send message')).not.toBeNull();

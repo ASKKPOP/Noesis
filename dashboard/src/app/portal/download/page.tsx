@@ -11,6 +11,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { latestAppRelease } from '@/lib/nous-app-latest';
 import { formatBytes } from '@/lib/nous-app-release';
 
+const SAMPLE_FILE = '/samples/my-nous.yaml';
 const ALL_RELEASES = 'https://github.com/ASKKPOP/Noesis/releases';
 
 const eyebrow: CSSProperties = {
@@ -84,6 +85,7 @@ export default async function DownloadPage() {
                     )}
                 </div>
                 {release ? (
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
                     <a
                         data-testid="download-button"
                         href={release.url}
@@ -91,6 +93,10 @@ export default async function DownloadPage() {
                     >
                         Download for Mac
                     </a>
+                    <a data-testid="sample-file" href={SAMPLE_FILE} download style={{ ...body, color: 'var(--terracotta)' }}>
+                        Sample settings file
+                    </a>
+                    </div>
                 ) : (
                     <a href={ALL_RELEASES} style={{ ...body, color: 'var(--terracotta)' }}>All releases</a>
                 )}
@@ -101,7 +107,7 @@ export default async function DownloadPage() {
                     <Row label="Version" value={release.version} />
                     <Row label="File" value="Nous-macOS.zip" />
                     <Row label="Size" value={formatBytes(release.size)} />
-                    <Row label="SHA-256" value={release.sha256 ?? 'not given'} mono />
+                    {release.sha256 && <Row label="SHA-256" value={release.sha256} mono />}
                     <div style={{ paddingTop: 10 }}>
                         <a href={release.notesUrl} style={{ ...body, color: 'var(--terracotta)' }}>Release notes on GitHub</a>
                     </div>
@@ -116,12 +122,17 @@ export default async function DownloadPage() {
                         <b> System Settings → Privacy &amp; Security</b>, find “Nous was blocked”, and choose <b>Open Anyway</b>.
                     </li>
                     <li>Nous installs its Brain by itself: it downloads the newest signed release and checks its signature before using it.</li>
+                    <li>
+                        Press <b>Choose Nous Configuration…</b> and pick a settings file. Start from the{' '}
+                        <a href={SAMPLE_FILE} download style={{ color: 'var(--terracotta)' }}>sample settings file</a>, then
+                        change its name, character and goals to your own.
+                    </li>
                     <li>In Settings → Brain, choose your provider. Claude and OpenAI use your own API key, saved in your Mac’s Keychain.</li>
                     <li>When macOS asks whether Nous may use a saved key, choose <b>Always Allow</b>.</li>
                 </ol>
-                <p style={{ ...muted, marginTop: 12, marginBottom: 0 }}>
+                {release?.sha256 && <p style={{ ...muted, marginTop: 12, marginBottom: 0 }}>
                     To check the file before opening it, compare its SHA-256 with the one above: <code style={{ fontFamily: 'var(--mono-portal)', fontSize: 11 }}>shasum -a 256 Nous-macOS.zip</code>.
-                </p>
+                </p>}
             </Section>
 
             <div id="my-nous">

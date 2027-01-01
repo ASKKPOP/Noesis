@@ -13,6 +13,8 @@ export interface GitHubAsset {
     name: string;
     size: number;
     browser_download_url: string;
+    /** `sha256:<64 hex>`, computed by GitHub from the uploaded file; older assets have none. */
+    digest?: string | null;
 }
 
 export interface GitHubRelease {
@@ -39,6 +41,12 @@ export interface AppRelease {
 export function parseAppTag(tag: string): [number, number, number] | null {
     const m = /^nous-app-v(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})$/.exec(tag);
     return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+}
+
+/** The checksum GitHub gives for an uploaded file, lower case; null unless it is exactly `sha256:<64 hex>`. */
+export function sha256FromDigest(digest: string | null | undefined): string | null {
+    const m = /^sha256:([0-9a-fA-F]{64})$/.exec(digest ?? '');
+    return m ? m[1].toLowerCase() : null;
 }
 
 /** Negative, zero or positive as `a` is older than, the same as, or newer than `b`. */
@@ -75,7 +83,7 @@ export function pickLatestApp(releases: GitHubRelease[]): AppRelease | null {
         publishedAt: best.r.published_at,
         url: best.a.browser_download_url,
         size: best.a.size,
-        sha256: sha256FromNotes(best.r.body),
+        sha256: sha256FromDigest(best.a.digest) ?? sha256FromNotes(best.r.body),
         notesUrl: best.r.html_url,
     };
 }

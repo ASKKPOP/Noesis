@@ -8,6 +8,7 @@ import { readThread, postMessage } from '@/lib/api/conversation';
 import { threadToMessages, toNousDid } from './thread';
 import { InsideGridNotice } from '@/components/immigration/InsideGridNotice';
 import { responseIsRefusal } from '@/lib/immigration-refusal';
+import { VISITOR_REPLIES_OPEN } from '@/lib/visitor-chat';
 
 export interface Message {
     role: 'nous' | 'user' | 'system';
@@ -117,7 +118,7 @@ function createChatStore(initialNous: string | null) {
             const thread = read.messages;
             serverCount = thread.length;
             // D-04 + Pitfall 4: Fire greeting ONLY when conversation is genuinely empty
-            if (thread.length === 0) void fireGreeting(nousId);
+            if (thread.length === 0) { if (VISITOR_REPLIES_OPEN) void fireGreeting(nousId); }
             else set({ messages: threadToMessages(thread) });
         });
     }
