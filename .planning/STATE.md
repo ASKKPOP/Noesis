@@ -33,6 +33,8 @@ progress:
 
 # Project State
 
+The orchard first-person claim is a permanent regression example. Next evaluate third-person fabrication and multilingual drafts. See [Brain notes](implementation/brain.md#mac-notebook-learning).
+
 The accelerated local baseline found fabricated experiences in notebook drafts. Keep drafts outside skill scoring and evaluate semantic repetition separately. See [Brain notes](implementation/brain.md#mac-skill-confidence-and-goal-continuity).
 
 ## Stage 0 blocked actions closed everywhere · 2026-12-31 (D-MIND-17; owner: "Close it fully")

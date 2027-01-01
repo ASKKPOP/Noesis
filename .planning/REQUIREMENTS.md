@@ -1,5 +1,7 @@
 # Requirements: Noēsis — v3.0 Polis (Civic City)
 
+P-AUTOSKILL-01 requires two same-revision notebook saves at distinct ticks. P-DRAFTSAFE-01 excludes unverified drafts from factual recall. See [Brain notes](implementation/brain.md#mac-notebook-learning).
+
 P-SKCONF-01 scores current-version reports only. P-GOALCONT-01 blocks automatic duplicate batches while the same goal has pending work. See [Brain notes](implementation/brain.md#mac-skill-confidence-and-goal-continuity).
 
 **Defined:** 2026-05-25

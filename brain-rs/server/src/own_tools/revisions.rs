@@ -6,7 +6,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 use serde::Deserialize;
 use serde_json::json;
 
-const TABLES: &str = "
+pub(super) const TABLES: &str = "
 CREATE TABLE IF NOT EXISTS skill_versions(
  skill_id INTEGER NOT NULL, version INTEGER NOT NULL, description TEXT NOT NULL,
  instructions TEXT NOT NULL, source TEXT NOT NULL, reason TEXT NOT NULL,

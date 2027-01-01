@@ -1,5 +1,7 @@
 # Milestones
 
+Mac notebook learning now pairs receipt-based skill acquisition with isolation of unverified drafts. See [Brain notes](implementation/brain.md#mac-notebook-learning).
+
 The Mac Brain combines skill report scoring and automatic goal continuity in the Hermes follow-up. See [Brain notes](implementation/brain.md#mac-skill-confidence-and-goal-continuity).
 
 ## v1.0: Phase 1 — Genesis (COMPLETE)

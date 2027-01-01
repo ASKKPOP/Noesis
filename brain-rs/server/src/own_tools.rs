@@ -8,6 +8,8 @@
 //! catalog's, a catalog name that an own tool already has left out (`ToolSets`). Off a Grid it
 //! offers the own tools only. With connectors (`connectors.rs`), `ToolSearch` and what it found come last.
 
+mod acquisition;
+pub(crate) use acquisition::acquire;
 mod revisions;
 
 use std::sync::Arc;
@@ -267,6 +269,11 @@ pub struct OwnTools {
 }
 
 impl OwnTools {
+    fn factual(&self, content: &Value) -> bool {
+        !(self.brain.desktop_model && self.brain.data_dir.is_some()
+            && matches!(content, Value::Str(s) if crate::mind::is_draft(s)))
+    }
+
     pub fn names() -> [&'static str; 11] {
         ["my_state", "memory_recent", "goals_list", "goal_add", "goal_drop", "reminder_set", "reminders_list", "memory_search", "my_skills", "my_skill_learn", "my_connectors"]
     }
@@ -301,7 +308,7 @@ impl OwnTools {
             "memory_recent" => {
                 let limit = limit_of(get("limit"));
                 let rows = self.brain.with_memory(|conn| crate::store::recent_memories(conn, limit)).map_err(|e| e.0)?;
-                Ok(out(&Value::List(rows.iter().map(|m| obj(vec![("tick", m.tick.clone()), ("content", m.content.clone())])).collect())))
+                Ok(out(&Value::List(rows.iter().filter(|m| self.factual(&m.content)).map(|m| obj(vec![("tick", m.tick.clone()), ("content", m.content.clone())])).collect())))
             }
             "goals_list" => {
                 let telos = self.brain.lock_telos();
@@ -408,6 +415,7 @@ impl OwnTools {
                 // how many of the query's words the memory holds, ignoring case
                 let mut found: Vec<(usize, &crate::store::Memory)> = rows
                     .iter()
+                    .filter(|m| self.factual(&m.content))
                     .filter_map(|m| {
                         let Value::Str(content) = &m.content else { return None };
                         let content = content.to_lowercase();

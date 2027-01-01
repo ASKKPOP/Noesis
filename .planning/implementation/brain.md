@@ -9,6 +9,12 @@ last_updated: 2026-07-10
 
 # Brain — cognitive runtime (Python)
 
+## Mac notebook learning
+
+P-AUTOSKILL-01 joins local note receipts to surviving draft events by owner, memory ID and tick. It takes the two most recently saved distinct ticks for the current goal ID and revision. The exercise sequence is derived from the same tick selector as the prompt. Only fixed exercise wording enters `notebook_review`. The first version, library row and acquisition marker commit together after the note transaction. Existing names, full libraries and previous acquisition prevent a write. A failed skill insert leaves the note intact. No draft content becomes a report or a tool permission.
+
+P-DRAFTSAFE-01 applies to the installed desktop policy with persistent storage. New entries reject standalone English first-person tokens and carry an unverified label after the goal header. Duplicate comparison strips the label. Existing drafts retain their original storage and hashes. Recent-memory consumers filter the notebook prefix within their bounded windows, so fewer items may be returned. This does not validate third-person assertions or retroactively remove earlier summaries.
+
 ## Mac skill confidence and goal continuity
 
 P-SKCONF-01 uses the current Hypnos skill group from the last 256 eligible local reports across skills. The integer score is floor(100 × (wins + 1) / (reports + 2)). Count answers and matching failure guidance include it. No reports means no deterministic score. An exact confidence question without matching evidence returns a no-score notice. Ambiguous count requests stay in normal chat. No automatic promotion or new report source.

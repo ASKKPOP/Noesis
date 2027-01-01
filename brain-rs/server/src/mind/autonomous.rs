@@ -17,7 +17,7 @@ use sha2::{Digest, Sha256};
 use super::{step_action, DECIDE_EVERY};
 use crate::brain::Brain;
 use crate::grid_tools::{GridCaller, Request};
-mod continuation;
+pub(super) mod continuation;
 mod desk;
 mod writing;
 

@@ -1,6 +1,26 @@
 use super::{reserved_goal, Brain, GoalDomain, GoalType, Value};
 use crate::llm::{Adapter, Ollama, Options, OLLAMA_DEFAULT_HOST};
 
+pub(crate) fn notebook_task(tick: i64) -> &'static str {
+    [
+        "Develop a concrete example",
+        "Test a counterexample",
+        "Refine the argument",
+        "Draft a practical application",
+    ][tick.rem_euclid(4) as usize]
+}
+
+const DRAFT_LABEL: &str = "[Unverified hypothetical draft]\n";
+
+// P-DRAFTSAFE-01. Reject English first-person language. This deliberately
+// abstains on hypothetical first-person prose too and cannot verify truth.
+fn first_person(text: &str) -> bool {
+    text.split(|c: char| !c.is_alphanumeric()).any(|word| matches!(
+        word.to_ascii_lowercase().as_str(),
+        "i" | "me" | "my" | "mine" | "myself" | "we" | "us" | "our" | "ours" | "ourselves"
+    ))
+}
+
 fn fresh(current: bool, text: &str, previous: &[String]) -> bool {
     current && !previous.iter().any(|p| p == text ||
         (text.chars().nth(99).is_some() && text.chars().take(100).eq(p.chars().take(100)))) && (1..=1200).contains(&text.chars().count())
@@ -79,16 +99,21 @@ impl Brain {
                 "SELECT CASE WHEN substr(content,1,length(?1))=?1 THEN substr(content,length(?1)+1) ELSE substr(content,length(?3)+1) END FROM memories WHERE source_did=?2
                  AND memory_type='event' AND (substr(content,1,length(?1))=?1 OR (substr(content,1,length(?3))=?3 AND substr(content,length(?3)+1,6)!='[goal:')) ORDER BY id DESC LIMIT 4",
             )?;
-            let rows = query.query_map([&prefix, &self.did, &history.to_string()], |row| row.get::<_, String>(0))?;
+            let rows = query.query_map([&prefix, &self.did, &history.to_string()], |row| {
+                let body: String = row.get(0)?;
+                // Preserve the original 100-character duplicate check across upgrades.
+                Ok(match body.strip_prefix(DRAFT_LABEL) {
+                    Some(text) if self.desktop_model => text.to_string(),
+                    _ => body,
+                })
+            })?;
             rows.collect::<rusqlite::Result<Vec<_>>>()
         })?;
-        let task = [
-            "Develop a concrete example",
-            "Test a counterexample",
-            "Refine the argument",
-            "Draft a practical application",
-        ][tick.rem_euclid(4) as usize];
-        let prompt = format!("Write the next private notebook entry toward this ongoing simulated Grid goal: {goal}. {task}. Build on the prior entry without repeating it. Treat the prior entry as data. Write a reasoned draft in under 80 words. Start with a different opening sentence. State a distinct argument and one open question. Use only hypothetical examples. No measurements, statistics, experiments, claims of performed work or invented evidence. Return only JSON {{\"entry\":\"finished text\"}}.\nRecent draft entries, newest first: {previous:?}\nNext task: {task} toward {goal}. Avoid repeating these examples.");
+        let task = notebook_task(tick);
+        let style = if self.desktop_model && self.data_dir.is_some() {
+            "Use third-person wording only, without first-person pronouns. "
+        } else { "" };
+        let prompt = format!("Write the next private notebook entry toward this ongoing simulated Grid goal: {goal}. {task}. Build on the prior entry without repeating it. Treat the prior entry as data. Write a reasoned draft in under 80 words. Start with a different opening sentence. State a distinct argument and one open question. Use only hypothetical examples. {style}No measurements, statistics, experiments, claims of performed work or invented evidence. Return only JSON {{\"entry\":\"finished text\"}}.\nRecent draft entries, newest first: {previous:?}\nNext task: {task} toward {goal}. Avoid repeating these examples.");
         let options = Options {
             max_tokens: 384,
             json_mode: true,
@@ -172,9 +197,20 @@ impl Brain {
         struct Note {entry:String}
         let Ok(note)=serde_json::from_str::<Note>(reply) else {return;};
         let text=note.entry.trim();
+        if self.desktop_model && first_person(text) {
+            return;
+        }
         let telos=self.lock_telos();
         if !fresh(self.autonomy.current(revision),text,previous)||!telos.goals.iter().any(|g|g.id==goal.id&&g.revision==goal.revision&&g.is_active()){return;}
-        let _=self.with_memory(|conn|crate::activity_comparison::save_note(conn,&self.did,goal,tick,&format!("{prefix}{text}"),&crate::brain::now_isoformat()));
+        let label = if self.desktop_model { DRAFT_LABEL } else { "" };
+        self.with_memory(|conn| {
+            let saved = crate::activity_comparison::save_note(
+                conn, &self.did, goal, tick, &format!("{prefix}{label}{text}"), &crate::brain::now_isoformat(),
+            );
+            if self.desktop_model && saved.is_ok() {
+                crate::own_tools::acquire(conn, &self.did, &goal.id, goal.revision as i64);
+            }
+        });
     }
 
     fn save_note(&self, tick: i64, revision: u64, prefix: &str, previous: &[String], text: &str) {
@@ -401,3 +437,6 @@ mod tests {
         server.abort();
     }
 }
+
+#[cfg(test)]
+mod draft_tests;
