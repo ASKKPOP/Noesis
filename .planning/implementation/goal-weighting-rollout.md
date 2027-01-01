@@ -24,7 +24,7 @@ The planner refused the 37 blocked actions, but chat and the older Brain cycles 
 - Seven wire verbs without a catalog tool that `stage0-wire-policy.ts` marks blocked are closed too: trade_request, whisper_send, skill_taught, lore_contribute, lore_cited, lore_request, lore_response.
 - Claimed board work: `owner-board-settlement.ts`, API only; no page shows it yet.
 - The code behind the closed acts is kept and tested with the gate held open by the tests only (a mocked module, a patched table, and a Cargo feature that only the crate's own tests enable).
-- Going live needs a deploy and a newly certified and signed release. Neither was done with this change.
+- Live since 2027-01-01: signed paired release 0.2.18 (commit `b8885416`, revision 18). The running Grid's signed proof and the gate code inside it were checked. No blocked action was tried on the live Grid, and the Mac app was not installed.
 
 ## Stage 0 — Class A, prerequisite unit Class B
 
