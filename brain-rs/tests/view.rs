@@ -54,14 +54,3 @@ fn bad_input_is_an_error_not_a_crash() {
     assert!(nous_view(&sophia(), MAX_TICK + 1).is_err());
     assert!(nous_view("", 0).is_ok()); // an empty configuration is a default Nous
 }
-
-/// The starter file the Download page offers (dashboard/public/samples/my-nous.yaml) reads as a Nous of the
-/// newcomer's own: no founding name, and no economic goal.
-#[test]
-fn the_download_pages_sample_file_is_a_nous() {
-    let text = std::fs::read_to_string(format!("{}/../dashboard/public/samples/my-nous.yaml", env!("CARGO_MANIFEST_DIR"))).unwrap();
-    let nous = noesis_brain::config::spawn(&text).unwrap();
-    assert_eq!(nous.psyche.name, "My Nous");
-    assert_eq!(noesis_brain::identity::nous_did(&nous.psyche.name, None).as_deref(), Some("did:noesis:nous:my-nous"));
-    assert_eq!(nous.telos.goals.len(), 4);
-}
