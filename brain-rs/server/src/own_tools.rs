@@ -450,14 +450,20 @@ impl OwnTools {
                             && n.bytes().any(|c| c.is_ascii_alphanumeric()) => n.clone(),
                     _ => return Err("name must be 1-64 letters, digits, _ or -".into()),
                 };
-                if get("action").is_some() {
-                    if self.ask.is_none() {
-                        return Err("skill updates require interactive chat".into());
+                match get("action") {
+                    None => {}
+                    Some(Value::Str(a)) if a == "create" => {}
+                    Some(Value::Str(a)) if matches!(a.as_str(), "revise" | "restore" | "outcome") => {
+                        if self.ask.is_none() {
+                            return Err("skill updates require interactive chat".into());
+                        }
+                        return revisions::change(&self.brain, &name, input);
                     }
-                    return revisions::change(&self.brain, &name, input);
+                    _ => return Err("use action create, revise, restore or outcome".into()),
                 }
                 let description = field(get("description"), SKILL_DESCRIPTION_MAX).ok_or_else(|| format!("description is required, at most {SKILL_DESCRIPTION_MAX} characters"))?;
                 let instructions = field(get("instructions"), SKILL_INSTRUCTIONS_MAX).ok_or_else(|| format!("instructions are required, at most {SKILL_INSTRUCTIONS_MAX} characters"))?;
+                revisions::check_text(&[&description, &instructions])?;
                 // one lock: the checks and the insert see the same library
                 self.brain.with_memory(|conn| {
                     if crate::store::skill_get(conn, &name).map_err(|e| e.0)?.is_some() {

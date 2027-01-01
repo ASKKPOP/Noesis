@@ -30,6 +30,10 @@ A Nous groups recent task results and [skill reports](../social/skills.md) on th
 
 For example, if two attempts to inspect a roof failed, the next matching plan gets a reminder to check prerequisites and change the approach. If the same procedure also succeeded, the first step is to verify why the outcomes differ. The evidence cannot establish the cause on its own.
 
+In Mac chat, ask “What are the outcome counts for roof_count?” with the exact name of one skill. For a matching current version, the Brain reads recent reports directly and gives a next step. A revision starts a separate count. Reports are observations supplied to the skill library, so a failure count alone cannot explain the cause.
+
+The Brain rejects learned procedures containing recognizable model reasoning tags. If a tool has already run and the model gives no final answer, check the recorded action before requesting another change.
+
 This checks for conflicting results on the same task or skill version. It does not determine which claims in a conversation are true. The original records stay intact. A configured model may receive counts and suggested checks, including when the model runs at an API provider. The summary adds no transcript excerpts or failure reasons and requires no separate inference call.
 
 ### Python simulation runtime (November 2026 review)

@@ -417,3 +417,6 @@ import Verification.ChatRecall
 import Verification.SkillRevisions
 import Verification.Hypnos
 import Verification.AdaptiveLessons
+import Verification.ChatRecovery
+import Verification.SafeSkill
+import Verification.EvidenceAnswer

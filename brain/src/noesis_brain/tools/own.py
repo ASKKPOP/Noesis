@@ -266,6 +266,8 @@ def build_own_tools(handler: Any, ask: Any = None, plan: Any = None, propose: An
         return _out({"name": row[0], "description": row[1], "instructions": row[2]})
 
     def my_skill_learn(inp: dict[str, Any]) -> str:
+        if inp.get("action", "create") != "create":
+            raise ValueError("skill updates require interactive chat")
         name = inp.get("name")
         if not isinstance(name, str) or not SKILL_NAME.fullmatch(name) or not name.strip("_-"):
             raise ValueError("name must be 1-64 letters, digits, _ or -")

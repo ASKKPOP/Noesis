@@ -22,11 +22,12 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from hypothesis import HealthCheck, given, seed, settings
+from hypothesis import HealthCheck, example, given, seed, settings
 from hypothesis import strategies as st
 
 from noesis_brain.memory.sqlite_store import MemoryStore
 from noesis_brain.memory.stream import MemoryStream
+from noesis_brain.skills.store import SkillStore
 from noesis_brain.tools import own
 from noesis_brain.tools.own import build_own_tools
 
@@ -146,3 +147,42 @@ def test_p_chatlib_03_connectors(text: str | None) -> None:
     except (ValueError, KeyError, TypeError, AttributeError):
         pass
     assert ok and out == [{"name": n, "running": False} for n in want]
+
+
+# P-SKSAFE-01. Python's own skill tool supports creates only.
+@seed(SEED)
+@SETTINGS
+@given(st.lists(st.tuples(
+    st.sampled_from(["", "<think>", "< / THInk >", "</THINK>", "</think>", "<analysis>", "</reasoning>", "<think attr='x'>"]),
+    st.sampled_from(["description", "instructions"]), st.booleans(), st.text(alphabet="abc가나다", max_size=10),
+), min_size=1, max_size=6))
+@example([("<think>", "description", False, "")])  # Seed 20270101.
+def test_p_sksafe_01(steps: list[tuple[str, str, bool, str]]) -> None:
+    tools = build_own_tools(_handler())
+    kept = None
+    for marker, field, explicit, text in steps:
+        args = {"name": "s", "description": "d", "instructions": "count"}
+        args[field] = f"{text}{marker}53"
+        if explicit:
+            args["action"] = "create"
+        ok, _ = _run(tools, "my_skill_learn", args)
+        assert ok == (not marker and kept is None)
+        if ok:
+            kept = {k: v for k, v in args.items() if k != "action"}
+        found, row = _run(tools, "my_skills", {"name": "s"})
+        assert found == (kept is not None)
+        if found:
+            assert row == kept
+
+
+def test_legacy_reasoning_does_not_block_reading_the_library() -> None:
+    h = _handler()
+    db = h.memory._conn
+    db.execute("INSERT INTO skills(name,description,instructions) VALUES ('old','d','private</think>53')")
+    tools = build_own_tools(h)
+    args = {"name": "new", "description": "d", "instructions": "count 53 tiles"}
+    assert not _run(tools, "my_skill_learn", dict(args, action="revise"))[0]
+    assert _run(tools, "my_skill_learn", args)[0]
+    assert {s.name: s.instructions for s in SkillStore(db).list_all()} == {
+        "old": "private</think>53", "new": "count 53 tiles",
+    }

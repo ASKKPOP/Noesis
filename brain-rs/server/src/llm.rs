@@ -21,6 +21,27 @@ mod cloud;
 pub mod usage;
 pub use cloud::{OpenAi, OPENAI_MODEL, OPENAI_MODELS};
 
+const REASONING_TAGS: [&str; 4] = ["think", "thinking", "reasoning", "analysis"];
+
+/// Some local models include reasoning in content instead of their separate channel.
+pub(crate) fn has_reasoning_marker(text: &str) -> bool {
+    text.split('<').skip(1).any(|tag| {
+        let tag = tag.trim_start();
+        let tag = tag.strip_prefix('/').unwrap_or(tag).trim_start();
+        let name = tag.split(|c: char| !c.is_alphanumeric() && c != '_').next().unwrap_or_default();
+        REASONING_TAGS.iter().any(|t| name.eq_ignore_ascii_case(t))
+    })
+}
+
+/// Keep only the answer after the last closing marker. An unfinished span has no safe answer.
+pub(crate) fn visible_answer(text: &str) -> &str {
+    let answer = text.rmatch_indices("</").find_map(|(i, _)| {
+        let (name, rest) = text[i + 2..].split_once('>')?;
+        REASONING_TAGS.iter().any(|t| name.trim().eq_ignore_ascii_case(t)).then_some(rest)
+    }).unwrap_or(text);
+    if has_reasoning_marker(answer) { "" } else { strip(answer) }
+}
+
 /// `GenerateOptions`. `purpose` only names the call in Python's logs, so it is not kept.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Options {

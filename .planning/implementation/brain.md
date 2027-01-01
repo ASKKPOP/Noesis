@@ -9,6 +9,12 @@ last_updated: 2026-07-10
 
 # Brain — cognitive runtime (Python)
 
+## Mac chat reliability
+
+P-CHATREL-01 bounds recovery from an empty model response. A completed tool call must never be replayed to obtain a missing answer. P-SKSAFE-01 treats an omitted action and explicit create as insert-only. Reasoning markers block writes, including orphan closing tags. Untagged prose cannot be reliably classified this way.
+
+P-EVANS-01 handles explicit English outcome count questions in Mac tool chat. For example, “For roof_count what are the reported success and failure counts and recommended next step?” selects one current skill with reports. Answer from the existing Hypnos window before loading tools. Use the same advice as the planner. Missing evidence, ambiguous matches and image requests stay on the usual chat path. The direct answer records a chat event and makes no inference call.
+
 ## Hypnos and adaptive planning
 
 The Mac Rust Brain refreshes a connection-local SQLite summary every 20 ticks during enabled configured automation, during ordinary reflection and on demand before planning and interactive tool chat. The memory connection lock covers refresh and lookup together. Local writes and external commits invalidate prior snapshots. Failure to read the evidence yields no new guidance.

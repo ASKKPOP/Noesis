@@ -125,3 +125,75 @@ fn p_chatctl_04_the_stream_keeps_its_rules() {
     })
     .unwrap();
 }
+
+/// P-CHATREL-01. A blank can cost one extra inference, never a replay of a tool.
+/// Exercise the real chat loop, including the budget sent over the Ollama wire.
+#[test]
+fn p_chatrel_01() {
+    let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+    let strategy = (prop::option::of(4096usize..65537), any::<bool>(), any::<bool>(), any::<bool>(), any::<bool>(), any::<bool>(), "[a-z]{1,14}");
+    runner("P-CHATREL-01").run(&strategy, |(window, initial_blank, call, complete, stop, tainted, visible)| {
+        rt.block_on(async {
+            let mut replies = Vec::new();
+            let mut push = |message| replies.push(json!({"status":200, "body":json!({"message":message,"done":true}).to_string()}));
+            if initial_blank {
+                push(json!({"content":"  ", "thinking":"private"}));
+            }
+            if call {
+                let instructions = if tainted { "private</think> count" } else { "count" };
+                let args = json!({"name":"roof_count","description":"Roof","instructions":instructions});
+                push(json!({"content":"<think>private</think>", "tool_calls":[{"function":{"name":"my_skill_learn","arguments":args}}]}));
+            }
+            let text = if complete { format!("private</think>  {visible}") } else { "<think>private".into() };
+            push(json!({"content":text}));
+            let stub = Stub::start(&json!({
+                "GET /api/tags":[{"body":"{\"models\":[{\"name\":\"qwen3:4b\"}]}"}],
+                "POST /api/chat":replies,
+            })).await;
+            let mut brain = Brain::open_automatic(&Settings {
+                yaml: "identity: {name: June}\n".into(),
+                did: "did:noesis:nous:june".into(),
+                grid_name: "genesis".into(),
+                location: "Agora Central".into(),
+                data_dir: None,
+                llm: LlmSettings { provider: Provider::Ollama { host: stub.url.clone() }, model: "qwen3:4b".into() },
+            }).unwrap();
+            brain.llm.set_context(window);
+            let brain = Arc::new(brain);
+            let events = Arc::new(Mutex::new(Vec::new()));
+            let log = events.clone();
+            let observer = brain.clone();
+            let sink = Arc::new(move |event| {
+                log.lock().unwrap().push(event);
+                if stop {
+                    observer.chat_stop.store(true, std::sync::atomic::Ordering::SeqCst);
+                }
+            });
+            let request = ChatRequest { text:"hi".into(), history:vec![], images:vec![] };
+            let (answer, actions) = brain.chat_turn_with(&request, Some(sink)).await;
+            let sent = stub.sent();
+            let turns: Vec<_> = sent.iter().filter(|r| r["path"] == "/api/chat").collect();
+            let stopped = call && stop;
+            let retry = initial_blank || (!call && !complete);
+            prop_assert_eq!(turns.len(), 1 + usize::from(retry) + usize::from(call && !stopped));
+            prop_assert_eq!(actions.len(), usize::from(call));
+            if let Some(Value::Object(action)) = actions.first() {
+                prop_assert_eq!(noesis_brain::json::get(action, "refused"), Some(&Value::Bool(tainted)));
+            }
+            prop_assert!(!format!("{:?}", events.lock().unwrap()).contains("private"), "stream exposed reasoning");
+            if !stopped {
+                let ChatAnswer::Reply(text) = answer else { return Err(TestCaseError::fail("missing reply")); };
+                prop_assert!(!text.trim().is_empty() && !text.contains("private"));
+                if complete {
+                    prop_assert_eq!(text, visible);
+                }
+            }
+            for turn in turns {
+                let body: serde_json::Value = serde_json::from_str(turn["body"].as_str().unwrap()).unwrap();
+                prop_assert!(!body.to_string().contains("private</think> count"));
+                prop_assert_eq!(&body["options"]["num_predict"], &json!(window.map_or(2048, |w| (w / 2).min(8192))));
+            }
+            Ok(())
+        })
+    }).unwrap();
+}

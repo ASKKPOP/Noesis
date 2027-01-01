@@ -646,10 +646,13 @@ impl Brain {
             ..Options::default()
         };
         match self.router().generate(&prompt, &options).await {
-            Ok(reply) => match reply.text {
-                Value::Str(answer) if !strip(&answer).is_empty() => ChatAnswer::Reply(strip(&answer).to_string()),
-                _ => ChatAnswer::ModelFailed("Empty discussion reply".into()),
-            },
+            Ok(reply) => {
+                let text = match &reply.text {
+                    Value::Str(answer) => crate::llm::visible_answer(answer),
+                    _ => "",
+                };
+                if text.is_empty() { ChatAnswer::ModelFailed("Empty discussion reply".into()) } else { ChatAnswer::Reply(text.into()) }
+            }
             Err(Failure::Llm(why)) => ChatAnswer::ModelFailed(why),
             Err(Failure::Crash(_)) => ChatAnswer::Crash,
         }
@@ -887,6 +890,15 @@ impl Brain {
                 return (ChatAnswer::Reply(reply), Vec::new());
             }
         }
+        if request.images.is_empty() {
+            if let Some(reply) = self.with_memory(|conn| crate::adaptive_lessons::outcome_answer(conn, &self.did, &request.text)) {
+                let content = chat::memory_content(&request.text, &reply);
+                if self.with_memory(|conn| store::record_event(conn, &content, &self.did, 0, &now_isoformat())).is_err() {
+                    return (ChatAnswer::Crash, Vec::new());
+                }
+                return (ChatAnswer::Reply(reply), Vec::new());
+            }
+        }
         let link = self.grid.get().cloned();
         let tick: Arc<dyn Fn() -> i64 + Send + Sync> = match &link {
             Some(link) => {
@@ -994,11 +1006,18 @@ impl Brain {
             Some(lead) => lead,
             None => &*tools,
         };
-        let history = match self.router().window() {
+        // Qwen3 spends its output budget on both reasoning and the final tool request.
+        let router = self.router();
+        let qwen = self.desktop_model && matches!(&router.primary, Adapter::Ollama(o) if matches!(&o.model, Value::Str(m) if m == "qwen3" || m.starts_with("qwen3:")));
+        let max_tokens = match (qwen, router.window()) {
+            (true, Some(window)) => (window / 2).min(8192) as i64,
+            _ => Options::default().max_tokens,
+        };
+        let history = match router.window() {
             Some(_) => {
                 let specs = crate::compact::specs_text(&crate::tool_loop::ToolSet::specs(&crate::tool_loop::WithSkill::new(self, offered)));
                 let fixed = [self.with_home(&system), chat::tool_prompt(&self.nous.psyche.name, &[], &request.text, on_grid), specs];
-                self.chat_history(&request.history, &fixed.each_ref().map(String::as_str), Options::default().max_tokens).await
+                self.chat_history(&request.history, &fixed.each_ref().map(String::as_str), max_tokens).await
             }
             None => request.history.clone(),
         };
@@ -1016,7 +1035,8 @@ impl Brain {
             on_call: Some(&lead_record),
             images: &request.images,
         };
-        let result = crate::tool_loop::run_tools_with(self, self.router(), offered, &system, &user, chat::CHAT_TOOL_TURNS, seen, &hooks).await;
+        let scope = if qwen { crate::tool_loop::Scope::QwenChat(max_tokens) } else { crate::tool_loop::Scope::Private };
+        let result = crate::tool_loop::run_tools_scoped(self, router, offered, &system, &user, chat::CHAT_TOOL_TURNS, seen, &hooks, scope).await;
         // the Grid's audit chain gets the digests, also when the turn then fails
         let actions = std::mem::take(&mut lock(&to_grid).1);
         if let (Some(link), false) = (&link, actions.is_empty()) {
@@ -1067,6 +1087,13 @@ impl Brain {
                 return (ChatAnswer::Crash, actions);
             }
         }
+        if qwen && reply_text.is_empty() && !result.stopped {
+            reply_text = if actions.is_empty() {
+                "The local model returned no answer. No tool ran."
+            } else {
+                "The local model returned no final answer. Check the tool results before retrying."
+            }.into();
+        }
         (ChatAnswer::Reply(reply_text), actions)
     }
 
@@ -1088,7 +1115,7 @@ impl Brain {
             Err(Failure::Crash(_)) => return (ChatAnswer::Crash, Vec::new()),
         };
         let Value::Str(text) = &reply.text else { return (ChatAnswer::Crash, Vec::new()) };
-        let reply_text = chat::with_no_tools_note(strip(text));
+        let reply_text = chat::with_no_tools_note(crate::llm::visible_answer(text));
         lock(&self.thymos).decay();
         let content = chat::memory_content(&request.text, &reply_text);
         if self.with_memory(|conn| store::record_event(conn, &content, &self.did, 0, &now_isoformat())).is_err() {
