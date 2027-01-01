@@ -2121,7 +2121,18 @@
      "tick",
      "created_at"
     ],
-    "rows": []
+    "rows": [
+     [
+      1,
+      "event",
+      "My human told me: \"Keep checking.\" — I answered: \"The local model returned no final answer. Check the tool results before retrying.\"",
+      7.0,
+      "did:noesis:nous:kai",
+      "",
+      0,
+      "<now>"
+     ]
+    ]
    },
    "goals": [
     {

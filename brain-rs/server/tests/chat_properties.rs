@@ -559,12 +559,14 @@ fn p_localchat_02_05_stateful_turns() {
                                 };
                                 match (&mode, status) {
                                     (Mode::Says(_) | Mode::FailsThenSays(_), 200) => {
+                                        // P-CHATREL-01: exhausted blanks return a visible notice.
                                         let said = said.unwrap();
+                                        let expected_calls = 1 + usize::from(matches!(mode, Mode::FailsThenSays(_))) + usize::from(said.is_empty());
+                                        prop_assert_eq!(stub.sent().iter().filter(|r| r["path"] == "/api/chat").count(), expected_calls);
+                                        let said = if said.is_empty() { "The local model returned no answer. No tool ran.".to_owned() } else { said };
                                         prop_assert_eq!(answer, dumps_python(&Value::Object(vec![("reply".into(), Value::Str(said.clone()))])));
                                         reference.decay();
-                                        if !said.is_empty() {
-                                            kept.push(chat::memory_content(&req.text, &said));
-                                        }
+                                        kept.push(chat::memory_content(&req.text, &said));
                                     }
                                     (Mode::Fails | Mode::Down, 503) => {
                                         // Chat runs the tool loop, off a Grid too (owner 2026-12-04): the tool router's words.
