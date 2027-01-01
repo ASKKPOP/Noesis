@@ -7,6 +7,7 @@ import hashlib
 import json
 import logging
 import os
+import re
 import sqlite3
 from datetime import datetime
 from collections.abc import Callable
@@ -810,6 +811,10 @@ class BrainHandler:
         self._last_chat_actions = []
         grid_tools = await self._chat_grid_tools()
         result = None  # stays None when the model cannot use tools
+        qwen_tokens = self._qwen_chat_tokens()
+        skill_write = qwen_tokens is not None and bool(re.match(
+            r"(?ai:(?:please )?(?:use |call (?:the )?)my_skill_learn)(?:\s|$)", text.lstrip()
+        ))
         if self._model_has_tools():
             from noesis_brain.tools.grid_catalog import Stacked, ToolSets
             from noesis_brain.tools.journal import chat_journal
@@ -855,7 +860,7 @@ class BrainHandler:
                 self.llm, tools,
                 max_iterations=CHAT_TOOL_TURNS, **self._hook_runner_kwargs(tick),
                 on_event=on_event, should_stop=lambda: self._chat_stop or bool(asked),
-                on_call=on_call,
+                on_call=on_call, qwen_chat_tokens=qwen_tokens, skill_write=skill_write,
             )
             on_grid = grid_tools is not None
             try:
@@ -872,7 +877,7 @@ class BrainHandler:
                 )
             except LLMError as e:
                 # only a model without tools, before anything ran, talks on; the rest fails
-                if ran or NO_TOOLS not in str(e):
+                if skill_write or ran or NO_TOOLS not in str(e):
                     raise
             finally:  # the Grid's audit chain gets the digests, also when the turn then fails
                 await self._mirror_tool_use(to_grid, max(self._last_tick_seen, 0))
@@ -886,6 +891,10 @@ class BrainHandler:
                 # The Live State's Grid section shows the last acts there (newest last), at most CHAT_ACTION_LOG.
                 self._chat_action_log = (self._chat_action_log + self._last_chat_actions)[-CHAT_ACTION_LOG:]
             reply_text = (result.final_text or "").strip()
+            if skill_write and not result.stopped and not any(
+                call.tool_name == "my_skill_learn" and not call.is_error for call in result.trace
+            ):
+                reply_text = "No skill change was confirmed. Check the skill history before trying again."
             if asked:
                 reply_text = asked[0]
             elif result.stopped and on_event is not None:
@@ -901,7 +910,8 @@ class BrainHandler:
                     max_tokens=1024, purpose="conversation", think=True,
                 ),
             )
-            reply_text = response.text.strip()
+            from noesis_brain.tools.runner import visible_answer
+            reply_text = visible_answer(response.text)
             reply_text = f"{reply_text}\n\n{CHAT_NO_TOOLS_NOTE}" if reply_text else CHAT_NO_TOOLS_NOTE
         self.thymos.decay()
         if reply_text and self.memory is not None and hasattr(self.memory, "record_event"):
@@ -909,7 +919,30 @@ class BrainHandler:
                 content=f"My human told me: \"{text}\" — I answered: \"{reply_text}\"",
                 source_did=self.did, tick=0,
             )
+        if qwen_tokens is not None and not reply_text and result is not None and not result.stopped:
+            return ("The local model returned no final answer. Check the tool results before retrying."
+                    if self._last_chat_actions else "The local model returned no answer. No tool ran.")
         return reply_text
+
+    def _qwen_chat_tokens(self) -> int | None:
+        """The reference runtime has no inferred context window. Respect a supplied one."""
+        from noesis_brain.llm.ollama import OllamaAdapter
+        from noesis_brain.llm.router import ModelRouter
+        from noesis_brain.llm.types import ModelTier
+
+        if isinstance(self.llm, ModelRouter) and self.llm.provider_name == "ollama":
+            model = self.llm.get_tier_model(ModelTier.PRIMARY)
+        elif isinstance(self.llm, OllamaAdapter):
+            model = self.llm._model
+        else:
+            return None
+        if not isinstance(model, str) or model.partition(":")[0] != "qwen3":
+            return None
+        try:
+            window = int(os.getenv("NOUS_CONTEXT_TOKENS", "0"))
+        except ValueError:
+            window = 0
+        return min(window // 2, 8192) if 1024 <= window <= 1_048_576 else 2048
 
     async def local_tools(self) -> dict[str, Any]:
         """``GET /local/tools``: the tools a streamed chat turn would offer the model right now, in

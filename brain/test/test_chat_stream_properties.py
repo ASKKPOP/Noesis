@@ -12,11 +12,15 @@ import asyncio
 import os
 import random
 from typing import Any
+from unittest.mock import patch
 
 from hypothesis import HealthCheck, given, seed, settings
 from hypothesis import strategies as st
 
-from noesis_brain.llm.types import LLMResponse, ToolCall
+from noesis_brain.llm.router import ModelRouter
+from noesis_brain.llm.types import LLMConfig, LLMResponse, ToolCall, ToolSpec
+from noesis_brain.tools.registry import ToolRegistry
+from noesis_brain.tools.runner import ToolRunner
 
 from test.peer_inbox_support import make_handler
 from test.test_grid_relay_properties import CATALOG, _Client, _Wire
@@ -80,8 +84,8 @@ def test_p_chatctl_04_the_stream_keeps_its_rules(rounds: list[Any], stop_after: 
     ends = [i for i, t in enumerate(types, 1) if t == "tool_end"]
     asks = [i for i, t in enumerate(types, 1) if t == "ask"]
     # every tool that starts ends, in order, one at a time
-    assert len(starts) == len(ends) and all(s < e for s, e in zip(starts, ends))
-    assert all(e < s2 for e, s2 in zip(ends, starts[1:]))
+    assert len(starts) == len(ends) and all(s < e for s, e in zip(starts, ends, strict=True))
+    assert all(e < s2 for e, s2 in zip(ends, starts[1:], strict=False))
     if stop_at:
         assert all(s <= stop_at[0] for s in starts), (types, stop_at)
     if asks:
@@ -90,3 +94,48 @@ def test_p_chatctl_04_the_stream_keeps_its_rules(rounds: list[Any], stop_after: 
         assert model.n == ask_round[0]  # the model was not asked again after the question
     assert "reply" not in types and "done" not in types  # those are the route's, after the turn
     assert isinstance(reply, str)
+
+
+@seed(SEED)
+@SETTINGS
+@given(st.integers(1024, 1_048_576), st.booleans(), st.booleans(), st.booleans(), st.booleans())
+def test_p_chatrel_01(window: int, blank: bool, explicit: bool, tainted: bool, stop: bool) -> None:
+    """A successful or rejected tool call always ends the retry opportunity."""
+
+    calls = 0
+    events: list[dict[str, Any]] = []
+    writes: list[dict] = []
+
+    class Model(ModelRouter):
+        @property
+        def provider_name(self) -> str:
+            return "ollama"
+
+        async def generate_with_tools(self, messages, tools, options=None):
+            nonlocal calls
+            calls += 1
+            assert options.max_tokens == min(window // 2, 8192)
+            assert "secret" not in str(messages)
+            if calls == 1:
+                return LLMResponse("" if blank else "Saved.", "qwen3:4b", "ollama", stop_reason="end_turn")
+            if calls == 2:
+                instructions = "secret</think>count" if tainted else "count"
+                call = ToolCall("one", "my_skill_learn", {"instructions": instructions})
+                return LLMResponse("<think>secret</think>", "qwen3:4b", "ollama", tool_calls=[call], stop_reason="tool_use")
+            return LLMResponse("", "qwen3:4b", "ollama", stop_reason="end_turn")
+
+    model = Model(LLMConfig(provider="ollama", models={"primary": "qwen3:4b"}))
+    tools = ToolRegistry()
+    tools.register(ToolSpec("my_skill_learn", "learn", {}), lambda args: writes.append(args) or "ok")
+    h = make_handler("did:noesis:nous:june")
+    h.llm = model
+    with patch.dict(os.environ, NOUS_CONTEXT_TOKENS=str(window)):
+        tokens = h._qwen_chat_tokens()
+    runner = ToolRunner(model, tools, on_event=events.append, should_stop=lambda: stop,
+                        qwen_chat_tokens=tokens, skill_write=explicit)
+    result = asyncio.run(runner.run(system="system", user="user"))
+    retry = (blank or explicit) and not stop
+    assert calls == (3 if retry else 1)
+    assert len(result.trace) == int(retry)
+    assert len(writes) == int(retry and not tainted)
+    assert "secret" not in str(events) + str(result.trace)

@@ -128,14 +128,20 @@ pub(crate) async fn run_public_tools_with(brain: &Brain, router: &Router, tools:
     run_tools_scoped(brain, router, tools, system, user, max_iterations, tick, hooks, Scope::Public).await
 }
 
-pub(crate) enum Scope {
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn run_chat_tools(brain: &Brain, router: &Router, tools: &dyn ToolSet, system: &str, user: &str, tick: i64, hooks: &RunHooks<'_>, qwen: Option<(i64, bool)>) -> Result<RunResult, Failure> {
+    let scope = qwen.map_or(Scope::Private, |(tokens, skill_write)| Scope::QwenChat { tokens, skill_write });
+    run_tools_scoped(brain, router, tools, system, user, crate::chat::CHAT_TOOL_TURNS, tick, hooks, scope).await
+}
+
+enum Scope {
     Private,
     Public,
     QwenChat { tokens: i64, skill_write: bool },
 }
 
 #[allow(clippy::too_many_arguments)]
-pub(crate) async fn run_tools_scoped(brain: &Brain, router: &Router, tools: &dyn ToolSet, system: &str, user: &str, max_iterations: usize, tick: i64, hooks: &RunHooks<'_>, scope: Scope) -> Result<RunResult, Failure> {
+async fn run_tools_scoped(brain: &Brain, router: &Router, tools: &dyn ToolSet, system: &str, user: &str, max_iterations: usize, tick: i64, hooks: &RunHooks<'_>, scope: Scope) -> Result<RunResult, Failure> {
     let public_evidence = matches!(scope, Scope::Public);
     let mut messages = vec![o(vec![("role", Value::Str("user".into())), ("content", Value::Str(user.into()))])];
     let system = if public_evidence { system.to_string() } else { brain.with_home(system) };

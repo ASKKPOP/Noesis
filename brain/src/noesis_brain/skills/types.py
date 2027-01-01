@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
 
-_REASONING_MARKER = re.compile(r"<\s*(?:/\s*)?(?ai:think|thinking|analysis|reasoning)\b")
+REASONING_MARKER = re.compile(r"<\s*(?:/\s*)?(?ai:think|thinking|analysis|reasoning)\b")
 _EPOCH_UTC = datetime.fromtimestamp(0, tz=timezone.utc)
 
 
@@ -71,7 +71,7 @@ class Skill:
         if len(self.instructions) > 1000:
             raise ValueError(f"instructions exceeds 1000 chars ({len(self.instructions)})")
         # P-SKSAFE-01. Never try to salvage private text around an orphan closing tag.
-        if any(_REASONING_MARKER.search(text) for text in (self.description, self.instructions, *self.tags, *self.triggers)):
+        if any(REASONING_MARKER.search(text) for text in (self.description, self.instructions, *self.tags, *self.triggers)):
             raise ValueError("Remove private reasoning and retry with only the final procedure or observation.")
         if len(self.triggers) > 20:
             raise ValueError("triggers list exceeds 20 entries")

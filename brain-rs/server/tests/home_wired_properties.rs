@@ -630,7 +630,7 @@ fn p_nousmd_03_04_every_call_site_composes_once() {
                     assert!(text.contains(".private_loopback()"), "private statutory evidence requires local inference");
                     assert!(!text.contains("Adapter::Omlx"), "private statutory evidence cannot use a remote adapter");
                 }
-                "tool_loop.rs" if line.trim_start().starts_with("let options = Options { system_prompt: Some(system),") => {
+                "tool_loop.rs" if line.trim_start().starts_with("let mut options = Options { system_prompt: Some(system),") => {
                     scoped_sites += 1;
                     assert!(!composes, "the scoped loop already selected its system prompt");
                     assert_eq!(text.lines().nth(i - 1).unwrap().trim(),
@@ -659,12 +659,17 @@ fn p_nousmd_03_04_every_call_site_composes_once() {
     assert_eq!(hearing_sites, ["system_prompt: Some(SYSTEM_HEARING.into()),"], "independent hearing and proposal decisions must omit private home context");
     let tool_loop = std::fs::read_to_string(src.join("tool_loop.rs")).unwrap();
     assert_eq!(scoped_sites, 1, "the single shared loop must select the prompt exactly once");
-    assert_eq!(tool_loop.matches("run_tools_scoped(").count(), 3); // definition and the two scoped entry points
+    assert_eq!(tool_loop.matches("run_tools_scoped(").count(), 4); // definition, private, public and desktop chat
     assert_eq!(tool_loop.matches("run_public_tools_with(").count(), 1); // definition only; caller is Work
-    for (wrapper, public) in [("fn run_tools_with(", false), ("fn run_public_tools_with(", true)] {
+    for (wrapper, scope) in [("fn run_tools_with(", "Private"), ("fn run_public_tools_with(", "Public")] {
         let body = tool_loop.split_once(wrapper).unwrap().1.lines().nth(1).unwrap().trim();
-        assert_eq!(body, format!("run_tools_scoped(brain, router, tools, system, user, max_iterations, tick, hooks, {public}).await"));
+        assert_eq!(body, format!("run_tools_scoped(brain, router, tools, system, user, max_iterations, tick, hooks, Scope::{scope}).await"));
     }
+    assert!(tool_loop.contains("let public_evidence = matches!(scope, Scope::Public);"));
+    let chat = tool_loop.split_once("fn run_chat_tools(").unwrap().1.split_once("\n}").unwrap().0;
+    assert!(chat.contains("let scope = qwen.map_or(Scope::Private, |(tokens, skill_write)| Scope::QwenChat { tokens, skill_write });"));
+    assert!(chat.ends_with("run_tools_scoped(brain, router, tools, system, user, crate::chat::CHAT_TOOL_TURNS, tick, hooks, scope).await"));
+    assert_eq!(tool_loop.matches("Scope::Public").count(), 2, "only the public wrapper can select public scope");
     assert!(tool_loop.contains("let tools = if public_evidence { WithSkill { home: None, tools } } else { WithSkill::new(brain, tools) };"));
     let work = std::fs::read_to_string(src.join("work.rs")).unwrap();
     assert!(work.contains("if matches!(mode, WorkMode::ConfiguredAutomatic(_)) {\n            run_public_tools_with("));
