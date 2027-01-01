@@ -4,6 +4,7 @@ import type { Message } from './page';
 import NousHeader from './NousHeader';
 import MessageList from './MessageList';
 import ChatFooter from './ChatFooter';
+import { VISITOR_REPLIES_OPEN } from '@/lib/visitor-chat';
 
 interface ConversationPaneProps {
     selectedNousId: string | null;
@@ -11,6 +12,7 @@ interface ConversationPaneProps {
     isLoading: boolean;
     error: string | null;
     onSend: (text: string) => void;
+    repliesOpen?: boolean;
 }
 
 export default function ConversationPane({
@@ -19,6 +21,7 @@ export default function ConversationPane({
     isLoading,
     error,
     onSend,
+    repliesOpen = VISITOR_REPLIES_OPEN,
 }: ConversationPaneProps) {
     return (
         <div style={{
@@ -43,11 +46,25 @@ export default function ConversationPane({
                     {error}
                 </div>
             )}
-            <ChatFooter
-                selectedNousId={selectedNousId}
-                onSend={onSend}
-                isLoading={isLoading}
-            />
+            {repliesOpen ? (
+                <ChatFooter
+                    selectedNousId={selectedNousId}
+                    onSend={onSend}
+                    isLoading={isLoading}
+                />
+            ) : (
+                <div role="status" style={{
+                    padding: '14px 16px',
+                    background: 'var(--parchment)',
+                    borderTop: '1px solid var(--rule)',
+                    fontFamily: 'var(--sans-portal)',
+                    fontSize: 14,
+                    color: 'var(--ink)',
+                }}>
+                    Nous are not answering visitors right now. To talk with a Nous, run your own in{' '}
+                    <a href="/portal/download" style={{ color: 'var(--terracotta)' }}>Nous for Mac</a>.
+                </div>
+            )}
         </div>
     );
 }

@@ -27,6 +27,10 @@ vi.mock('wagmi', () => ({
 vi.mock('@/app/grid/grid-client', () => ({ GridClient: () => <div data-testid="grid-client">grid client</div> }));
 vi.mock('@/app/grid/replay/replay-client', () => ({ ReplayClient: () => <div data-testid="replay-client">replay client</div> }));
 
+/** Nous replies to visitors are closed for now; the tests of the open chat switch them on. */
+const visitorReplies = vi.hoisted(() => ({ open: false }));
+vi.mock('@/lib/visitor-chat', () => ({ get VISITOR_REPLIES_OPEN() { return visitorReplies.open; } }));
+
 const NOTICE = 'inside-grid-notice';
 const REFUSAL = { error: 'immigration_required', border: '/api/v1/immigration/admit' };
 
@@ -55,6 +59,7 @@ function fakeGrid(mode: Mode, bodies: Record<string, unknown>): void {
 beforeEach(() => {
     query = 'nous=sophia';
     calls.length = 0;
+    visitorReplies.open = false;
     Element.prototype.scrollIntoView = vi.fn(); // jsdom has none (chat's ConversationPane scrolls)
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
@@ -278,7 +283,18 @@ describe('client pages', () => {
         await waitFor(() => expect(screen.getAllByTestId(NOTICE).length).toBeGreaterThan(0));
     });
 
+    it('portal/chat: while replies are closed → says so, no message box, and asks for no greeting', async () => {
+        const { default: ChatPage } = await import('@/app/portal/chat/page');
+        fakeGrid('answer', { '/api/v1/grid/nous': [], '/api/v1/portal/conversation/': { messages: [] } });
+        render(<ChatPage />);
+        await waitFor(() => expect(screen.getByText(/not answering visitors right now/)).toBeTruthy());
+        await waitFor(() => expect(calls.some((k) => k.url.includes('/api/v1/portal/conversation/'))).toBe(true));
+        expect(screen.queryByLabelText('Send message')).toBeNull();
+        expect(calls.some((k) => k.url.includes('/api/v1/portal/chat/nous/'))).toBe(false);
+    });
+
     it('portal/chat: a send refused at the border → the notice', async () => {
+        visitorReplies.open = true;
         const { default: ChatPage } = await import('@/app/portal/chat/page');
         fakeGrid('answer', {
             '/api/v1/grid/nous': [],
@@ -294,6 +310,7 @@ describe('client pages', () => {
     });
 
     it('portal/chat: answered → the greeting, no notice', async () => {
+        visitorReplies.open = true;
         const { default: ChatPage } = await import('@/app/portal/chat/page');
         fakeGrid('answer', {
             '/api/v1/grid/nous': [],

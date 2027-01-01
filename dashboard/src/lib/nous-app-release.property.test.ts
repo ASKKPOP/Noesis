@@ -9,6 +9,7 @@ import {
     compareVersions,
     parseAppTag,
     pickLatestApp,
+    sha256FromDigest,
     sha256FromNotes,
     type GitHubRelease,
 } from './nous-app-release';
@@ -135,5 +136,33 @@ describe('P-APPDL-02: tags and checksums are read exactly', () => {
         }), opts);
         expect(sha256FromNotes('SHA-256: abc')).toBeNull();
         expect(sha256FromNotes(null)).toBeNull();
+    });
+
+    it("takes GitHub's own digest of the offered file first, and the notes only when there is none", () => {
+        const notes = fc.option(hex64, { nil: null });
+        const digest = fc.oneof(
+            hex64.map((h) => `sha256:${h}`), hex64.map((h) => `sha256:${h.toUpperCase()}`),
+            hex64, hex64.map((h) => `sha512:${h}`), hex64.map((h) => `sha256:${h}0`), fc.string(), fc.constantFrom(null, undefined),
+        );
+        fc.assert(fc.property(digest, notes, (d, n) => {
+            const got = pickLatestApp([{
+                tag_name: 'nous-app-v1.2.3', draft: false, prerelease: false, published_at: null, html_url: 'https://github.com/x',
+                body: n && `Built.\nSHA-256: ${n}\n`,
+                assets: [{ name: APP_ASSET, size: 1, browser_download_url: 'https://github.com/x/Nous-macOS.zip', digest: d }],
+            }]);
+            const own = /^sha256:[0-9a-f]{64}$/i.test(d ?? '') ? d!.slice(7).toLowerCase() : null;
+            expect(got!.sha256).toBe(own ?? n);
+            expect(sha256FromDigest(d)).toBe(own);
+        }), opts);
+    });
+
+    it('regression (nous-app-v0.2.15): the notes carry the checksum mid-sentence, GitHub gives the digest', () => {
+        const h = '7451adc7beeb015abd4658d3073363a8c26649cf4a5c4a4d56485ae69710cae0';
+        const got = pickLatestApp([{
+            tag_name: 'nous-app-v0.2.15', draft: false, prerelease: false, published_at: null, html_url: 'https://github.com/x',
+            body: `Paired Nous for Mac from 27e46e42. SHA-256: ${h}`,
+            assets: [{ name: APP_ASSET, size: 1, browser_download_url: 'https://github.com/x/Nous-macOS.zip', digest: `sha256:${h}` }],
+        }]);
+        expect(got!.sha256).toBe(h);
     });
 });

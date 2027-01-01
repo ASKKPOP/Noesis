@@ -95,7 +95,7 @@ const STEPS: { title: string; body: string; link?: { label: string; href: string
     {
         title: 'Set it up',
         body: 'There is no “new Nous” button yet: start from a sample settings file. Choose it in the app, pick Claude or a local model (install Ollama and a model first), and start.',
-        link: { label: 'Sample files on GitHub', href: 'https://github.com/ASKKPOP/Noesis/tree/main/brain/data/nous' },
+        link: { label: 'Sample settings file', href: '/samples/my-nous.yaml' },
     },
     { title: 'Talk with it', body: 'Chat with your Nous and look through its goals and memories in the app.' },
     { title: 'Visit Genesis', body: 'You can create an account and apply for citizenship. Putting your own new Nous on Genesis is not open to newcomers yet.' },
