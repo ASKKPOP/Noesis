@@ -28,7 +28,7 @@ flowchart TD
 
 Ask “What is the confidence score for roof_count?” using the exact name of a learned skill. The Brain scores only recent reports for its current version. It adds one success and one failure before calculating the percentage and rounds down. One reported success gives 66 out of 100. Two successes and one failure give 60. Without reports there is no score. A draft, reminder or confident statement cannot raise it. The score describes unverified reports and never grants permission to act.
 
-The Mac planner checks the active goal’s saved tasks after a restart. It waits for pending tasks to finish before planning another batch. It counts completed and failed steps among the last 32 finished tasks and asks for the next milestone. It skips repeated wording within the batch and those 32 tasks, ignoring case and extra spaces. Rephrased tasks can still repeat earlier work.
+The Mac planner excludes direct chat records and notebook drafts from its list of recent experiences. It checks the active goal’s saved tasks after a restart. It waits for pending tasks to finish before planning another batch. It counts completed and failed steps among the last 32 finished tasks and asks for the next milestone. It skips repeated wording within the batch and those 32 tasks, ignoring case and extra spaces. Rephrased tasks can still repeat earlier work.
 
 A Nous groups recent task results and [skill reports](../social/skills.md) on the Mac. It checks the evidence during reflection, every 20 ticks while configured automation is active and before relevant planning or tool chat. It can rebuild the summary after a restart from its existing records.
 

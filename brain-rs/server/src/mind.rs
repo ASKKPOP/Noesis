@@ -368,6 +368,10 @@ impl Brain {
         let mut guidance = self.planning_lessons(&goal);
         guidance.extend(progress);
         let mut ranked = self.ranked(&goal, tick, 8, None)?;
+        // A chat question or a hypothetical draft is not a goal milestone.
+        if self.data_dir.is_some() {
+            ranked.retain(|text| !text.starts_with("My human told me: ") && !text.starts_with("Goal notebook draft · "));
+        }
         if !guidance.is_empty() {
             ranked.retain(|text| !text.starts_with("Lesson: failed '") && !text.starts_with("Completed task '"));
         }
@@ -647,6 +651,8 @@ mod idle_turn_tests {
         }
         drop(brain);
         let reopened = Brain::open(&settings).unwrap();
+        reopened.remember("My human told me: private orchard count", 5);
+        reopened.remember("Goal notebook draft · private invented experience", 5);
         let plan = reopened.prepare_plan(6).unwrap();
         assert_eq!(plan.goal_key, goal);
         assert!(plan.prompt.contains("1 done, 1 failed"));
