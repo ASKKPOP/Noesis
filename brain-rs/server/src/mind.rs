@@ -360,7 +360,8 @@ impl Brain {
         let goal = chosen.description.clone();
         let goal_key = if self.data_dir.is_some() { chosen.id.clone() } else { goal.clone() };
         let goal_revision = chosen.revision;
-        let progress = if self.data_dir.is_some() {
+        let durable = self.desktop_model && self.data_dir.is_some();
+        let progress = if durable {
             crate::continuity::History::read(&self.lock_ledger(), &goal_key).ok()??.guidance()
         } else {
             None
@@ -369,7 +370,7 @@ impl Brain {
         guidance.extend(progress);
         let mut ranked = self.ranked(&goal, tick, 8, None)?;
         // A chat question or a hypothetical draft is not a goal milestone.
-        if self.data_dir.is_some() {
+        if durable {
             ranked.retain(|text| !text.starts_with("My human told me: ") && !text.starts_with("Goal notebook draft · "));
         }
         if !guidance.is_empty() {
@@ -392,7 +393,7 @@ impl Brain {
         let telos = self.lock_telos();
         if !telos.goals.iter().any(|g| g.is_active() && g.revision == goal_revision &&
             (if self.data_dir.is_some() { &g.id } else { &g.description }) == &goal_key) { return; }
-        let n = if self.data_dir.is_some() {
+        let n = if self.desktop_model && self.data_dir.is_some() {
             crate::continuity::append(&mut self.lock_ledger(), &goal_key, tasks, tick)
         } else {
             store::add_tasks(&self.lock_ledger(), &goal_key, &tasks, tick)
@@ -638,7 +639,7 @@ mod idle_turn_tests {
                 model: "qwen3:4b".into(),
             },
         };
-        let brain = Brain::open(&settings).unwrap();
+        let brain = Brain::open_automatic(&settings).unwrap();
         let goal = brain.prepare_plan(1).unwrap().goal_key;
         store::add_tasks(&brain.lock_ledger(), &goal, &["private target".into(), "private lesson".into()], 1).unwrap();
         assert!(brain.prepare_plan(2).is_none());
@@ -650,7 +651,7 @@ mod idle_turn_tests {
             for tick in 3..=5 { store::mark_attempt(&db, next.task_id, tick).unwrap(); }
         }
         drop(brain);
-        let reopened = Brain::open(&settings).unwrap();
+        let reopened = Brain::open_automatic(&settings).unwrap();
         reopened.remember("My human told me: private orchard count", 5);
         reopened.remember("Goal notebook draft · private invented experience", 5);
         let plan = reopened.prepare_plan(6).unwrap();
