@@ -1912,7 +1912,7 @@
      "body": "{\"text\": \"Keep checking.\"}",
      "status": 200,
      "response_content_type": "application/json; charset=utf-8",
-     "response": "{\"reply\": \"\", \"actions\": [{\"tool\": \"civic_account\", \"kind\": \"read\", \"refused\": false}, {\"tool\": \"civic_account\", \"kind\": \"read\", \"refused\": false}, {\"tool\": \"civic_account\", \"kind\": \"read\", \"refused\": false}, {\"tool\": \"civic_account\", \"kind\": \"read\", \"refused\": false}, {\"tool\": \"civic_account\", \"kind\": \"read\", \"refused\": false}, {\"tool\": \"civic_account\", \"kind\": \"read\", \"refused\": false}]}"
+     "response": "{\"reply\": \"The local model returned no final answer. Check the tool results before retrying.\", \"actions\": [{\"tool\": \"civic_account\", \"kind\": \"read\", \"refused\": false}, {\"tool\": \"civic_account\", \"kind\": \"read\", \"refused\": false}, {\"tool\": \"civic_account\", \"kind\": \"read\", \"refused\": false}, {\"tool\": \"civic_account\", \"kind\": \"read\", \"refused\": false}, {\"tool\": \"civic_account\", \"kind\": \"read\", \"refused\": false}, {\"tool\": \"civic_account\", \"kind\": \"read\", \"refused\": false}]}"
     },
     {
      "method": "GET",

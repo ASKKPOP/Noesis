@@ -545,7 +545,7 @@ OLLAMA_CHAT_REQUESTS: list[dict[str, Any]] = [
 OLLAMA_CHAT_SCRIPT: dict[str, list[dict[str, Any]]] = {
     "GET /api/tags": [
         TAGS_OK, TAGS_OK, TAGS_OK, TAGS_OK, TAGS_OK, TAGS_OK, TAGS_OK,   # seven answered chats
-        TAGS_OK,                                       # "Say nothing."
+        TAGS_OK, TAGS_OK,                              # "Say nothing." and one recovery attempt
         TAGS_OK, TAGS_OK,                              # "Second chance." (primary, then large)
         TAGS_OK, TAGS_OK,                              # "No luck."
         _t(500, ''), _t(500, ''),                      # "Anyone there?"
@@ -561,7 +561,7 @@ OLLAMA_CHAT_SCRIPT: dict[str, list[dict[str, Any]]] = {
         _ollama_reply("There is more: the stars have names."),
         _ollama_reply("I hear you.\n"),
         _ollama_reply("A storm? That frightens me."),
-        _ollama_reply(" \n "),                                     # "Say nothing."
+        _ollama_reply(" \n "), _ollama_reply(""),                  # "Say nothing." exhausts recovery
         _t(500, 'boom'), _ollama_reply("Second time lucky."),     # "Second chance."
         _t(500, 'boom'), _j(404, '{"error": "model not found"}'), # "No luck."
         _j(200, '{"message": {"content": 42}}'),                  # numbers
