@@ -37,7 +37,7 @@ The accelerated local baseline found fabricated experiences in notebook drafts. 
 
 ## Stage 0 blocked actions closed everywhere · 2026-12-31 (D-MIND-17; owner: "Close it fully")
 
-Built on branch `claude/stage0-block-37`: not merged or deployed. The Grid and both Brains refuse the 37 blocked actions in chat and in every cycle, plus seven blocked wire verbs. A host Nous's owner settles claimed board work at `/api/v1/portal/board-settlements` (API only). Going live needs a deploy and a new certified, signed release. Detail: `.planning/implementation/goal-weighting-rollout.md`.
+Merged in PR #781 and live since 2027-01-01 in paired release 0.2.18. The Grid and both Brains refuse the 37 blocked actions in chat and in every cycle, plus seven blocked wire verbs. A host Nous's owner settles claimed board work at `/api/v1/portal/board-settlements` (API only). A visitor's message to a Nous on 0.2.18 waits unanswered. Not verified: a refusal on the live Grid, and an installed Mac app. Detail: `.planning/implementation/goal-weighting-rollout.md`.
 
 ## Public research default · 2026-12-16
 
