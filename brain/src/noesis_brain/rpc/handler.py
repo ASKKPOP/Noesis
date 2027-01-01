@@ -913,15 +913,15 @@ class BrainHandler:
             from noesis_brain.tools.runner import visible_answer
             reply_text = visible_answer(response.text)
             reply_text = f"{reply_text}\n\n{CHAT_NO_TOOLS_NOTE}" if reply_text else CHAT_NO_TOOLS_NOTE
+        if qwen_tokens is not None and not reply_text and result is not None and not result.stopped:
+            reply_text = ("The local model returned no final answer. Check the tool results before retrying."
+                          if self._last_chat_actions else "The local model returned no answer. No tool ran.")
         self.thymos.decay()
         if reply_text and self.memory is not None and hasattr(self.memory, "record_event"):
             self.memory.record_event(
                 content=f"My human told me: \"{text}\" — I answered: \"{reply_text}\"",
                 source_did=self.did, tick=0,
             )
-        if qwen_tokens is not None and not reply_text and result is not None and not result.stopped:
-            return ("The local model returned no final answer. Check the tool results before retrying."
-                    if self._last_chat_actions else "The local model returned no answer. No tool ran.")
         return reply_text
 
     def _qwen_chat_tokens(self) -> int | None:

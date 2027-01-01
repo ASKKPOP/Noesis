@@ -1089,19 +1089,19 @@ impl Brain {
                 f(Value::Object(vec![("type".into(), Value::Str("stopped".into()))]));
             }
         }
-        lock(&self.thymos).decay();
-        if !reply_text.is_empty() {
-            let content = chat::memory_content(&request.text, &reply_text);
-            if self.with_memory(|conn| store::record_event(conn, &content, &self.did, 0, &now_isoformat())).is_err() {
-                return (ChatAnswer::Crash, actions);
-            }
-        }
         if qwen && reply_text.is_empty() && !result.stopped {
             reply_text = if actions.is_empty() {
                 "The local model returned no answer. No tool ran."
             } else {
                 "The local model returned no final answer. Check the tool results before retrying."
             }.into();
+        }
+        lock(&self.thymos).decay();
+        if !reply_text.is_empty() {
+            let content = chat::memory_content(&request.text, &reply_text);
+            if self.with_memory(|conn| store::record_event(conn, &content, &self.did, 0, &now_isoformat())).is_err() {
+                return (ChatAnswer::Crash, actions);
+            }
         }
         (ChatAnswer::Reply(reply_text), actions)
     }
