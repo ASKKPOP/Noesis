@@ -1035,7 +1035,13 @@ impl Brain {
             on_call: Some(&lead_record),
             images: &request.images,
         };
-        let scope = if qwen { crate::tool_loop::Scope::QwenChat(max_tokens) } else { crate::tool_loop::Scope::Private };
+        let skill_write = qwen && {
+            let text = request.text.trim_start().to_ascii_lowercase();
+            let text = text.strip_prefix("please ").unwrap_or(&text);
+            ["use my_skill_learn", "call my_skill_learn", "call the my_skill_learn"]
+                .iter().any(|prefix| text.strip_prefix(prefix).is_some_and(|rest| rest.is_empty() || rest.starts_with(char::is_whitespace)))
+        };
+        let scope = if qwen { crate::tool_loop::Scope::QwenChat { tokens: max_tokens, skill_write } } else { crate::tool_loop::Scope::Private };
         let result = crate::tool_loop::run_tools_scoped(self, router, offered, &system, &user, chat::CHAT_TOOL_TURNS, seen, &hooks, scope).await;
         // the Grid's audit chain gets the digests, also when the turn then fails
         let actions = std::mem::take(&mut lock(&to_grid).1);
@@ -1045,7 +1051,7 @@ impl Brain {
         let result = match result {
             Ok(r) => r,
             // a model without tools talks on, and says so; only if nothing has run
-            Err(Failure::Llm(why)) if !ran.load(std::sync::atomic::Ordering::SeqCst) && why.contains(crate::llm::NO_TOOLS) => return self.chat_without_tools(request, &history, plain_system).await,
+            Err(Failure::Llm(why)) if !skill_write && !ran.load(std::sync::atomic::Ordering::SeqCst) && why.contains(crate::llm::NO_TOOLS) => return self.chat_without_tools(request, &history, plain_system).await,
             Err(Failure::Llm(why)) => return (ChatAnswer::ModelFailed(why), Vec::new()),
             Err(Failure::Crash(_)) => return (ChatAnswer::Crash, Vec::new()),
         };
@@ -1072,6 +1078,9 @@ impl Brain {
             v if !noesis_brain::pytext::truthy(Some(v)) => String::new(),
             _ => return (ChatAnswer::Crash, actions),
         };
+        if skill_write && !result.stopped && !result.calls.iter().any(|(name, error)| name == "my_skill_learn" && !error) {
+            reply_text = "No skill change was confirmed. Check the skill history before trying again.".into();
+        }
         let first_question = lock(&asked).first().cloned();
         if let Some(question) = first_question {
             reply_text = question;

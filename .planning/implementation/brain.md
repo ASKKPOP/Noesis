@@ -11,7 +11,7 @@ last_updated: 2026-07-10
 
 ## Mac chat reliability
 
-P-CHATREL-01 bounds recovery from an empty model response. A completed tool call must never be replayed to obtain a missing answer. P-SKSAFE-01 treats an omitted action and explicit create as insert-only. Reasoning markers block writes, including orphan closing tags. Untagged prose cannot be reliably classified this way.
+P-CHATREL-01 allows one retry before any tool runs for a blank Qwen3 desktop response or an omitted tool call on an explicit skill command. The latter matches “use my_skill_learn”, “call my_skill_learn” or “call the my_skill_learn” at the start, optionally after “please”. A completed answer with no successful skill write becomes an unconfirmed notice. This check establishes tool success only. It cannot establish that the model selected the intended arguments. A completed tool call must never be replayed to obtain a missing answer. P-SKSAFE-01 treats an omitted action and explicit create as insert-only. Reasoning markers block writes, including orphan closing tags. Untagged prose cannot be reliably classified this way.
 
 P-EVANS-01 handles explicit English outcome count questions in Mac tool chat. For example, “For roof_count what are the reported success and failure counts and recommended next step?” selects one current skill with reports. Answer from the existing Hypnos window before loading tools. Use the same advice as the planner. Missing evidence, ambiguous matches and image requests stay on the usual chat path. The direct answer records a chat event and makes no inference call.
 

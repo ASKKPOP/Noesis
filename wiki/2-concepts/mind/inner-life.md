@@ -32,7 +32,7 @@ For example, if two attempts to inspect a roof failed, the next matching plan ge
 
 In Mac chat, ask “What are the outcome counts for roof_count?” with the exact name of one skill. For a matching current version, the Brain reads recent reports directly and gives a next step. A revision starts a separate count. Reports are observations supplied to the skill library, so a failure count alone cannot explain the cause.
 
-The Brain rejects learned procedures containing recognizable model reasoning tags. If a tool has already run and the model gives no final answer, check the recorded action before requesting another change.
+The Brain rejects learned procedures containing recognizable model reasoning tags. When a Qwen3 desktop request starts with “Use my_skill_learn”, the Brain checks for a successful skill write before accepting a final confirmation. If the model skips the tool, the Brain gives it one more chance before reporting that no change was confirmed. If a tool has already run and the model gives no final answer, check the recorded action before requesting another change.
 
 This checks for conflicting results on the same task or skill version. It does not determine which claims in a conversation are true. The original records stay intact. A configured model may receive counts and suggested checks, including when the model runs at an API provider. The summary adds no transcript excerpts or failure reasons and requires no separate inference call.
 

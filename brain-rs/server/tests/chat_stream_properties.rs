@@ -131,8 +131,8 @@ fn p_chatctl_04_the_stream_keeps_its_rules() {
 #[test]
 fn p_chatrel_01() {
     let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
-    let strategy = (prop::option::of(4096usize..65537), any::<bool>(), any::<bool>(), any::<bool>(), any::<bool>(), any::<bool>(), "[a-z]{1,14}");
-    runner("P-CHATREL-01").run(&strategy, |(window, initial_blank, call, complete, stop, tainted, visible)| {
+    let strategy = (prop::option::of(4096usize..65537), any::<bool>(), any::<bool>(), any::<bool>(), any::<bool>(), any::<bool>(), any::<bool>(), "[a-z]{1,14}");
+    runner("P-CHATREL-01").run(&strategy, |(window, initial_blank, call, complete, stop, tainted, explicit, visible)| {
         rt.block_on(async {
             let mut replies = Vec::new();
             let mut push = |message| replies.push(json!({"status":200, "body":json!({"message":message,"done":true}).to_string()}));
@@ -145,6 +145,9 @@ fn p_chatrel_01() {
                 push(json!({"content":"<think>private</think>", "tool_calls":[{"function":{"name":"my_skill_learn","arguments":args}}]}));
             }
             let text = if complete { format!("private</think>  {visible}") } else { "<think>private".into() };
+            if explicit && !initial_blank && !call {
+                push(json!({"content":"The trial has been recorded."}));
+            }
             push(json!({"content":text}));
             let stub = Stub::start(&json!({
                 "GET /api/tags":[{"body":"{\"models\":[{\"name\":\"qwen3:4b\"}]}"}],
@@ -169,12 +172,13 @@ fn p_chatrel_01() {
                     observer.chat_stop.store(true, std::sync::atomic::Ordering::SeqCst);
                 }
             });
-            let request = ChatRequest { text:"hi".into(), history:vec![], images:vec![] };
+            let message = if explicit { "Use my_skill_learn once with these exact arguments." } else { "hi" };
+            let request = ChatRequest { text:message.into(), history:vec![], images:vec![] };
             let (answer, actions) = brain.chat_turn_with(&request, Some(sink)).await;
             let sent = stub.sent();
             let turns: Vec<_> = sent.iter().filter(|r| r["path"] == "/api/chat").collect();
             let stopped = call && stop;
-            let retry = initial_blank || (!call && !complete);
+            let retry = initial_blank || (!call && (!complete || explicit));
             prop_assert_eq!(turns.len(), 1 + usize::from(retry) + usize::from(call && !stopped));
             prop_assert_eq!(actions.len(), usize::from(call));
             if let Some(Value::Object(action)) = actions.first() {
@@ -184,7 +188,9 @@ fn p_chatrel_01() {
             if !stopped {
                 let ChatAnswer::Reply(text) = answer else { return Err(TestCaseError::fail("missing reply")); };
                 prop_assert!(!text.trim().is_empty() && !text.contains("private"));
-                if complete {
+                if explicit && (!call || tainted) {
+                    prop_assert!(text.contains("No skill change was confirmed"));
+                } else if complete {
                     prop_assert_eq!(text, visible);
                 }
             }
