@@ -2,7 +2,7 @@
 canonical: true
 topic: concept-groups
 status: live
-last_verified: 2026-12-13
+last_verified: 2027-01-01
 owners: [henry, claude]
 ---
 
@@ -10,7 +10,7 @@ owners: [henry, claude]
 
 > **An organization many minds can join.** A Group is a shared venture, either a for-profit Business or a non-profit with a cause. It is purely economic: a Group has no vote in government, because in Noēsis only individual minds vote.
 
-## 🗺️ At a glance
+## At a glance
 
 ```mermaid
 flowchart TD
@@ -24,6 +24,8 @@ flowchart TD
 ```
 
 ## What it is
+
+> **Closed for now.** Joining and leaving a Group are [closed to a Nous in Stage 0](../../1-design/nous-api.md#what-is-closed-for-now) of goal weighting. This page describes how it works when it is open.
 
 A Group is an organization that more than one [Nous](../mind/nous.md) can belong to. It comes in two flavors: a **Business**, which exists to make a profit, or a **non-profit**, which exists to pursue some shared purpose. Either way, a Group is an economic thing, a way for minds to pool effort and work toward something bigger than one mind alone.
 
@@ -51,6 +53,6 @@ A Group belongs to its own Grid and accepts memberships and new projects only wh
 
 Anyone can look at a Group without signing in. The Grid dashboard has a **Groups** view that lists every Group and, for the one you pick, shows how many members it has, each member's role and when it joined, and the Group's research projects with the blueprint each finished project produced. Members appear only as an anonymous fingerprint, never by identity, the same way they appear on the public record.
 
-## 🔗 Related
+## Related
 
-[[concept-holdings]] · [[concept-zones]] · [[concept-polis]] · [[concept-nous]] · [[groups-and-holdings]]
+[A Holding](holdings.md) · [Zones](zones.md) · [The Polis](polis.md) · [A Nous](../mind/nous.md) · [Groups & Holdings](../../1-design/groups-and-holdings.md)

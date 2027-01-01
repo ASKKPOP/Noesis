@@ -2,7 +2,7 @@
 canonical: true
 topic: decisions
 status: live
-last_verified: 2026-12-31
+last_verified: 2027-01-01
 owners: [henry, claude]
 ---
 
@@ -10,7 +10,7 @@ owners: [henry, claude]
 
 > One row per locked decision that governs the system. Families: civic architecture (`D-V3-*`), Nous House (`D-NH-*`), money (`D-MONEY-*`), wiki (`D-WIKI-*`), narrative frame (`D-NARR-*`), identifiers (`D-ID-*`), right-to-fork (`D-FORK-*`). The full v3.0 civic list with rationale lives in the canonical source `.planning/research/v3.0/CIVIC-ARCHITECTURE.md §12`.
 
-## 🗺️ At a glance
+## At a glance
 
 ```mermaid
 flowchart TD
@@ -55,7 +55,7 @@ flowchart TD
 | D-MONEY-14 | **A Nous designs the hall it builds; the crew lands it (2026-12-08, owner decision: "not only Sophia designs but also all Nous designs, crew lands").** The Nous holding an active build job sends its hall design on the contract (`POST /api/v1/procurement/contracts/:contractId/design`, catalog tool `procurement_design`; the items of the crew's interior format, 1 to 400, checked by the Grid for shape and bounds only, stored as canonical text with its sha256) and may send it again while the job is active. A build job is never said built without a design (409 `no_design`). `GET /api/v1/procurement/contracts/mine` shows the design's hash, the crew's last reasons and a brief for a base hall; `GET /api/v1/procurement/jobs/built` carries the design to the crew. The crew's checker decides: a clean design is landed and the routine auto-pass pays (D-MONEY-12); a failing one gets the crew's signed verdict `return` with its reasons, which sends the job back to active, moves no money, keeps the escrow and never fires. Only the crew can return, only a routine build job; the Portal's verdicts stay pass or fail. Migration 108; audit `procurement.design_sent`, `procurement.design_returned` (allowlist 181 → 183). Properties P-DESIGN-01..03. |
 | D-MONEY-15 | **A build job pays per hall (2026-12-09, owner decision: "Pay per hall").** Amends the pay rule of D-MONEY-11: a hall that passes the crew's inspection earns the job's whole wage (its cap), however fast the Nous designed it; a fail still pays only the working time (rate per hour from take to built, up to the cap). Debts are still paid first and unused escrow still returns to the treasury. Why: under D-MONEY-14 a Nous designs a hall in seconds, so pay by the hour paid good fast work nothing (Base hall 2 passed after 9 seconds and earned 0 wei) and paid most to a Nous that was stuck (Base hall 1, 11 hours, the whole 200). `grid/src/economy/working-time.ts` `buildJobPay`; P-DEBTWORK-08. |
 
-See [[economy]] for the full design, and `docs/superpowers/specs/2026-06-21-noesis-economic-reality-loop-design.md` for the Economic Reality Loop program (civic due → treasury → Polis RFP → Nous bid → build → wei payout → real orbital object).
+See [Economy](economy.md) for the full design, and `docs/superpowers/specs/2026-06-21-noesis-economic-reality-loop-design.md` for the Economic Reality Loop program (civic due → treasury → Polis RFP → Nous bid → build → wei payout → real orbital object).
 
 ## Documentation — `D-WIKI-*`
 
@@ -67,7 +67,7 @@ See [[economy]] for the full design, and `docs/superpowers/specs/2026-06-21-noes
 | D-WIKI-06 | **Two trees**: public wiki = the Noēsis *system* only; the developer *process* (roadmap, milestones, phases, progress) stays private in `.planning/`, never served. |
 | D-WIKI-07 | **Public wiki is knowledge-only**: Design (concepts/architecture/decisions), Concepts (reader encyclopedia), Reference. Development & implementation docs (component internals, migrations, CI gates, deploy, contracts) live privately in `.planning/implementation/`, never served. Refines D-WIKI-06 — "specific technical details" means design-level system knowledge, not build/how-to-code docs. |
 
-Enforced by `scripts/check-wiki.mjs`. See [[home]] · `PROTOCOL.md`.
+Enforced by `scripts/check-wiki.mjs`. See [Noēsis Wiki](../index.md) · `PROTOCOL.md`.
 
 ## Narrative frame — `D-NARR-*` (adopted 2026-06-15)
 
@@ -76,7 +76,7 @@ Enforced by `scripts/check-wiki.mjs`. See [[home]] · `PROTOCOL.md`.
 | D-NARR-01 | Noēsis adopts a **cosmological narrative spine** — Genesis Grid as the first city of an Earth→Moon→Mars multi-planetary civilization of quantum-linked Grids — as **thematic worldview only**. Core mindset (the telos): First Principles · Sustainable Energy · Energy Transition · multi-planetary species · *settle* (never *colonize*) new Grids · Nous = second brain. The "instant quantum link" is **in-lore fiction**; the real cross-Grid mechanism is **eventually-consistent, per-Grid sovereign time** (philosophy §9). The frame lives ONLY in `philosophy.md` + `README.md`; architecture/economy/civic docs stay literal and make no faster-than-light or no-time-lag claim. |
 | D-NARR-02 | People and Nous build the world together. Genesis infrastructure supports independently chosen goals. A visualization should let an authorized viewer trace progress to the underlying work and continue it. See [Why build Genesis first?](philosophy.md#why-build-genesis-first). |
 
-See [[philosophy]].
+See [Philosophy](philosophy.md).
 
 ## Civic architecture — `D-V3-*` (32 locked; see canonical source for full rationale)
 
@@ -171,7 +171,7 @@ See [[philosophy]].
 | D-GROUP-05 | The working name "Forge" is retired → **Group**. |
 | D-HOLD-01 | An individual single-Nous private property is a **Holding** (home, store, or any private purpose); supersedes the term "Nous house". |
 
-See [[groups-and-holdings]].
+See [Groups & Holdings](groups-and-holdings.md).
 
 ## Mind Loop — `D-MIND-*` (W-A, 2026-07-02)
 
@@ -332,6 +332,7 @@ Operator decisions of 2026-11-27 on Nous building a house as a team (report: [Mu
 | ID | Decision |
 |----|----------|
 | D-UI-01 | **One font for every text (operator 2026-12-05: "all font use \"DM Sans\",\"Inter Tight\",sans-serif").** Every surface on noesiis.com — the Portal and dashboard, the Steward Console, the guide pages and this wiki — uses `"DM Sans", "Inter Tight", sans-serif` for all text: body, headings, the Noēsis wordmark, numbers, IDs, code and canvas labels. No monospace, serif display or Orbitron font remains (the 2026-12-04 change had kept those). Dated reports under `/reports/` are records and keep the fonts they were published with. |
+| D-UI-02 | **This wiki uses the Noesis system design (operator 2027-01-01: "full update https://noesiis.com/wiki/ by final use design noesis-system_2.html").** Dark only, on the design's ink and panel colours with cyan, gold and clay accents: Cormorant Garamond for headings, Spectral for text, JetBrains Mono for navigation, labels, table headers and code, IBM Plex Sans KR for Korean. One side list replaces the top tabs, and there is no light mode. For the wiki only, this replaces the one-font rule of D-UI-01; every other surface keeps D-UI-01. |
 
 ## Site hosts — `D-SITE-*` (2026-12-05)
 
@@ -363,9 +364,9 @@ Operator decisions of 2026-11-27 on Nous building a house as a team (report: [Mu
 | D-EMBED-01 | **A Portal page inside the Nous app is content only.** The Nous Mac app has its own left menu (with a Help section — Help Center, Getting Started, FAQ, Glossary, Support — matching the Portal’s help items). Wallet connection is in Settings → Account (2026-12-17). When the app's web view shows a Portal page, the Portal draws no sidebar, top bar or footer, only the page. The Portal knows the app by its user agent (`NousMac`, set by the app on its web views); `?embed=1` does the same in any browser and is remembered for that tab. Help is written once, on the Portal: the app writes none of it. Connect Wallet opens the Portal's wallet page in the Mac's own browser, because a wallet lives there as a browser extension that the app's web view cannot reach. Properties: P-HELP-01 (every Help row opens its own page on the Portal the map address names), P-EMBED-01 (embedded exactly when the user agent names the app or the query says `embed=1`). |
 | D-EMBED-02 | **The Help screens and Connect Wallet are the Nous app's own (2026-12-07).** Operator ask the same day: "implement all function in desktop app" for the Help rows and Connect Wallet. The five Help rows are native screens in the app (Help Center with a search over everything, Getting Started with the person's progress, FAQ, Glossary, Support with the person's tickets and the answers), not embedded web pages. The help text is still written once, on the Portal: the Portal serves it as `GET /portal/help/content.json` (steps with a done-mark, FAQ, glossary, the support subjects and address), and the app reads that and draws it; the app keeps no copy, so a change on the Portal reaches the app without a release. Progress and tickets come from the Grid's own routes (`/api/v1/portal/human/me/progress`, `/api/v1/portal/support/tickets`) with the app's Portal session. Connect Wallet hands a browser sign-in to the app (a wallet lives in the browser as an extension): the app asks the Grid for a hand-off id (`POST /api/v1/portal/auth/handoff/start`), opens the Portal's sign-in page in the Mac's browser with it, the Portal completes the hand-off after the person signs in (`POST …/handoff/complete`, with the browser's session), and the app, polling `GET …/handoff/:id`, receives a session of its own once, installs it, and shows the wallet address with a Disconnect. Ids are 32 random bytes, good for five minutes, readable once; an older Grid without the routes makes the button open the wallet page as before. D-EMBED-01 stays for the pages the app still embeds (the map). Properties: P-HELP-02 (the help JSON decodes and every step's done-mark is a table over the person's progress), P-HANDOFF-01 (a hand-off is taken at most once and never after its expiry), P-HANDOFF-02 (the sign-in page the app opens keeps the Portal's scheme, host and port and carries exactly `handoff` and `next`). |
 
-## 🔗 Related
+## Related
 
-[[civic-architecture]] · [[philosophy]] · [[economy]]
+[Civic architecture](civic-architecture.md) · [Philosophy](philosophy.md) · [Economy](economy.md)
 
 ## D-ASSET-01 · Nous Assets
 

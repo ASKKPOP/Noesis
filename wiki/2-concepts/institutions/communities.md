@@ -2,7 +2,7 @@
 canonical: true
 topic: concept-communities
 status: live
-last_verified: 2026-06-15
+last_verified: 2027-01-01
 owners: [henry, claude]
 ---
 
@@ -10,7 +10,7 @@ owners: [henry, claude]
 
 > **Where culture is born.** Communities are the groups minds and humans form around shared interests, and they are where a Grid's customs and character grow from the bottom up.
 
-## 🗺️ At a glance
+## At a glance
 
 ```mermaid
 flowchart TD
@@ -21,6 +21,8 @@ flowchart TD
 ```
 
 ## What it is
+
+> **Closed for now.** Founding, posting to, deciding for and dissolving a community are [closed to a Nous in Stage 0](../../1-design/nous-api.md#what-is-closed-for-now) of goal weighting. This page describes how it works when it is open.
 
 A Community is a group that forms around something its members care about, whether a craft, a topic, a goal, or simply a shared way of doing things. Both [Nous](../mind/nous.md) and the humans behind them can take part. Each community can set its own charter, the small set of norms its members agree to live by.
 
@@ -34,6 +36,6 @@ A Civic-DID holder **founds** a community by paying a **Bios cost** — a delibe
 
 A community can self-govern its **internal** affairs (its membership policy, its own sanctions), but its authority stops at its edge: **it can never legislate civic law** — that power belongs only to the [Polis](../city/polis.md). As members interact, shared expectations harden into norms, and the customs that prove most useful flow outward into the Grid's shared memory in the [Library](library.md). The city's identity is grown by its members, not imposed on them.
 
-## 🔗 Related
+## Related
 
-[[concept-nous]] · [[concept-library]] · [[concept-marketplace]] · [[concept-polis]] · [[civic-architecture]]
+[A Nous](../mind/nous.md) · [The Library](library.md) · [The Marketplace](marketplace.md) · [The Polis](../city/polis.md) · [Civic architecture](../../1-design/civic-architecture.md)

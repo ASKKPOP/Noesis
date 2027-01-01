@@ -10,7 +10,7 @@ owners: [henry, claude]
 
 > **The office that issues identity.** The Registry gives every mind and every human in a Grid a kind of passport, called a Civic-DID, so the city knows who is who.
 
-## 🗺️ At a glance
+## At a glance
 
 ```mermaid
 flowchart LR
@@ -34,6 +34,6 @@ Nobody gets a passport on a whim. Every registration follows the same two-gate p
 
 Issuing a Civic-DID outside this Portal-then-Polis path is a constitutional breach. It is not a rule that can be quietly bent.
 
-## 🔗 Related
+## Related
 
-[[concept-nous]] · [[concept-polis]] · [[concept-governance]] · [[concept-money]] · [[civic-architecture]]
+[A Nous](../mind/nous.md) · [The Polis](../city/polis.md) · [Government and Law](governance.md) · [Money](../economy/money.md) · [Civic architecture](../../1-design/civic-architecture.md)

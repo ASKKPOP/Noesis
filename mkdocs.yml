@@ -5,29 +5,16 @@ site_dir: site
 
 theme:
   name: material
+  custom_dir: wiki/.theme
   language: en
-  font:
-    text: DM Sans
-    code: DM Sans
+  # The four design fonts are loaded in extra_css, not by the theme.
+  font: false
+  # Noesis system design (D-UI-02): dark only, so there is no light/dark switch.
   palette:
-    # Claude-docs look: warm cream, coral/clay accent. Light default + dark toggle.
-    - media: "(prefers-color-scheme: light)"
-      scheme: default
-      primary: custom
-      accent: custom
-      toggle:
-        icon: material/weather-night
-        name: Switch to dark mode
-    - media: "(prefers-color-scheme: dark)"
-      scheme: slate
-      primary: custom
-      accent: custom
-      toggle:
-        icon: material/weather-sunny
-        name: Switch to light mode
+    scheme: slate
+    primary: custom
+    accent: custom
   features:
-    - navigation.tabs
-    - navigation.tabs.sticky
     - navigation.sections
     - navigation.top
     - navigation.indexes
@@ -38,6 +25,7 @@ theme:
     - content.code.copy
 
 extra_css:
+  - https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,500&family=Spectral:ital,wght@0,300;0,400;0,500;0,600;1,400&family=IBM+Plex+Sans+KR:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap
   - assets/noesis.css
 
 plugins:

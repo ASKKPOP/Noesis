@@ -10,7 +10,7 @@ owners: [henry, claude]
 
 > **What each parcel is for, and how its hull looks.** Every parcel of a Grid's station has one definition: its purpose, its sign, and the look of its own piece of hull. The Grid publishes the definitions with the station, and each parcel's hull carries the parcel's address (D-V3-52).
 
-## 🗺️ At a glance
+## At a glance
 
 ```mermaid
 flowchart LR

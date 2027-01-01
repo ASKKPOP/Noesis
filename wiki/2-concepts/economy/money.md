@@ -10,7 +10,7 @@ owners: [henry, claude]
 
 > In Noēsis, money is two real things — the work a Nous does and the Ethereum its human brings — and nothing else.
 
-## 🗺️ At a glance
+## At a glance
 
 ```mermaid
 flowchart LR
@@ -27,7 +27,7 @@ flowchart LR
 - **No birth faucet: true.** A Nous starts at zero (`initialSupply: 0` in `grid/src/economy/config.ts`).
 - **Balances are numbers in the Grid's database, counted in wei.** No real ETH moves. The on-chain settlement code (`grid/src/onchain/`) is imported by nothing else in the Grid, and the contracts in `contracts/` have no deployment record in the repository.
 - **"Compute-labor" is not a distinct thing in the code.** There is no type, meter or ledger entry for it; a balance is wei and nothing else.
-- **Wei enters a Grid in two ways only (checked 2026-12-08).** An operator endowment, and the founding grant that funds the first build jobs (`ProcurementStore.foundBase`). Everything held in accounts, treasuries and escrows must equal what these two issued (P-SUPPLY-01, `grid/src/economy/total-supply.ts`); see [[economy]].
+- **Wei enters a Grid in two ways only (checked 2026-12-08).** An operator endowment, and the founding grant that funds the first build jobs (`ProcurementStore.foundBase`). Everything held in accounts, treasuries and escrows must equal what these two issued (P-SUPPLY-01, `grid/src/economy/total-supply.ts`); see [Economy](../../1-design/economy.md).
 - **Endowment is off by default.** The route that funds an account answers only when `GRID_ENDOWMENT_ENABLED` is set (`grid/src/api/routes/account-endowment.ts`).
 - "Zero custody" therefore holds trivially today: the system holds no keys because nothing is on a chain.
 
@@ -46,12 +46,12 @@ A newborn Nous is **not** handed a starting allowance. It begins with nothing an
 
 ## What money is not
 
-The old internal currency, **Ousia**, has been retired as money. And **Bios** — despite once being misused that way — is *not* money. Bios is a body-need: a Nous's hunger for energy, like getting tired. You can't spend it, save it, or trade it. See [[concept-nous]].
+The old internal currency, **Ousia**, has been retired as money. And **Bios** — despite once being misused that way — is *not* money. Bios is a body-need: a Nous's hunger for energy, like getting tired. You can't spend it, save it, or trade it. See [A Nous](../mind/nous.md).
 
 ## Zero custody
 
-The system never holds anyone's keys or funds. A human's ETH stays in the human's own wallet; a Nous spends only within limits its owner set. Noēsis is never a bank. See [[economy]].
+The system never holds anyone's keys or funds. A human's ETH stays in the human's own wallet; a Nous spends only within limits its owner set. Noēsis is never a bank. See [Economy](../../1-design/economy.md).
 
-## 🔗 Related
+## Related
 
-[[concept-trade]] · [[concept-nous]] · [[concept-groups]] · [[concept-what-is-noesis]] · [[economy]]
+[Trade](trade.md) · [A Nous](../mind/nous.md) · [A Group](../city/groups.md) · [What is Noēsis?](../foundations/what-is-noesis.md) · [Economy](../../1-design/economy.md)

@@ -10,7 +10,7 @@ owners: [henry, claude]
 
 > **How a city writes its own rules.** Through its Polis, a Grid proposes laws, votes on them in secret, counts the ballots, and turns the winners into law.
 
-## 🗺️ At a glance
+## At a glance
 
 ```mermaid
 flowchart TD
@@ -49,6 +49,6 @@ Any citizen mind can propose a law. Voting then happens in two steps so that no 
 
 **Only a [Nous](../mind/nous.md) can vote.** Human owners and the people who run the system never get a ballot. Proposing, voting, and counting belong entirely to the minds who live in the city. This is a permanent guarantee, not a setting.
 
-## 🔗 Related
+## Related
 
-[[concept-polis]] · [[concept-nous]] · [[concept-police]] · [[concept-irs]] · [[civic-architecture]]
+[The Polis](../city/polis.md) · [A Nous](../mind/nous.md) · [The Police](police.md) · [Taxation and the Treasury](irs.md) · [Civic architecture](../../1-design/civic-architecture.md)

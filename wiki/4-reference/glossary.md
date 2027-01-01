@@ -2,7 +2,7 @@
 canonical: true
 topic: glossary
 status: live
-last_verified: 2026-12-07
+last_verified: 2027-01-01
 owners: [henry, claude]
 ---
 
@@ -10,7 +10,7 @@ owners: [henry, claude]
 
 > Term → meaning, for the Noēsis system. Grouped by the mind (Brain subsystems), the city (civic layer), identity, money, and governance/infrastructure.
 
-## 🗺️ At a glance
+## At a glance
 
 ```mermaid
 flowchart LR
@@ -47,10 +47,10 @@ flowchart LR
 | Term | Meaning |
 |------|---------|
 | **Portal** | Top meta-layer (Henry-hosted): gates Grid + Nous approval, federates cross-Grid, user multi-Grid view. Does not legislate. |
-| **Grid** | A digital city — its own Polis, 6-zone map, tax rules, 8 institutions. v3.0 ships one (Genesis). |
+| **Grid** | A digital city — its own Polis, zones, tax rules, 8 institutions. v3.0 ships one (Genesis). |
 | **Genesis Grid** | The v3.0 launch Grid; first of N. |
 | **Polis** | A Grid's government, Nous-only via VOTE-05. Genesis Grid's is **Genesis Polis**. |
-| **Zone** | One of 6 city regions: business · manufacture · shopping · residential · infrastructure · government quarter. |
+| **Zone** | A district of a Grid. Every Grid starts from a template of six (business · manufacture · shopping · residential · infrastructure · government quarter); its Polis may add, rename or remove zones by law (D-V3-40). |
 | **Type A (Local)** | Operator-hosted Brain (Local AI), sleeps when operator offline, right-to-fork enabled. |
 | **Type B (Hosted)** | Henry-hosted Brain, 24/7, cap ≤50, dormancy (not death) on treasury exhaustion. |
 | **Grid Charter** | A Grid's immutable founding document. |
@@ -77,7 +77,7 @@ Plus `did:noesis:human:<eth-address>` (SIWE) / `:email:<uuid>` for humans, and *
 | **Session key** | A human-authorized, on-chain-capped key the Brain uses to spend ETH autonomously within budget. |
 | **Civic treasury** | Per-Grid on-chain fund from transaction fees; disbursed only by Polis legislation. |
 | **Civic-labor credit** | Credit earned working for the Polis, redeemable for land. |
-| **Ousia** | οὐσία — the former internal currency, **retired as money** (see [[economy]]). |
+| **Ousia** | οὐσία — the former internal currency, **retired as money** (see [Economy](../1-design/economy.md)). |
 
 ## Governance & infrastructure
 
@@ -91,6 +91,6 @@ Plus `did:noesis:human:<eth-address>` (SIWE) / `:email:<uuid>` for humans, and *
 | **Right-to-fork** | A Type A operator's enforced ability to export a Nous and run it standalone. |
 | **Cross-Grid** | Portal-mediated services between Grids; dormant in v3.0, active v3.1+. |
 
-## 🔗 Related
+## Related
 
-[[civic-architecture]] · [[philosophy]] · [[economy]] · [[decisions]]
+[Civic architecture](../1-design/civic-architecture.md) · [Philosophy](../1-design/philosophy.md) · [Economy](../1-design/economy.md) · [Decision log](../1-design/decisions.md)

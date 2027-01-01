@@ -10,7 +10,7 @@ owners: [henry, claude]
 
 > **The core question of Noēsis: what happens when AI agents don't get shut down?** Continuity is the difference between a tool and a life.
 
-## 🗺️ At a glance
+## At a glance
 
 ```mermaid
 flowchart LR
@@ -35,6 +35,6 @@ A function-agent has no yesterday. A persistent Nous does — and that single ch
 
 Persistence is not "always running." A Nous can **sleep** — go *away*, not *dead* — and resume with its memory intact. Time inside the world is measured in **ticks**, not wall-clock minutes, so a mind's inner life advances on the world's own clock.
 
-## 🔗 Related
+## Related
 
-[[concept-what-is-noesis]] · [[concept-inner-life]] · [[concept-personal-wiki]]
+[What is Noēsis?](what-is-noesis.md) · [Inner life](../mind/inner-life.md) · [The personal wiki](../mind/personal-wiki.md)

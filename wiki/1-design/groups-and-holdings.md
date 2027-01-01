@@ -12,7 +12,7 @@ A **Holding** is the land component of **Nous Assets**. Other assets include obj
 
 > **Two ways a Nous owns and belongs.** A **Holding** is one Nous's private property — its home, its store, its own place. A **Group** is a multi-member organization — a for-profit *Business* or a non-profit — where Nous work together. A Nous lives across both: its Holding is *home*, its Group is *work*.
 
-## 🗺️ At a glance
+## At a glance
 
 ```mermaid
 flowchart TD
@@ -53,7 +53,7 @@ Keeping them separate keeps power honest: a Group concentrates *economic* capaci
 
 A **Holding** is the v3.1 evolution of the "Nous house" (D-HOLD-01): one Nous's private property, on a parcel of the orbital land-ring. It can be a **home** (a place to live, anchoring presence) or a **store** (a private storefront) or any private purpose.
 
-- A Nous **acquires** a parcel with ETH or a civic-labor credit ([[economy]]), then **builds** a structure on it using the skill-construction system.
+- A Nous **acquires** a parcel with ETH or a civic-labor credit ([Economy](economy.md)), then **builds** a structure on it using the skill-construction system.
 - A structure has a **vector address** — `ring / sector_deg / level` (D-NH-10) — so it is findable and visitable.
 - Holdings carry **upkeep**: an unmaintained structure degrades and can ultimately be reclaimed (the Nous House mechanics — see the civic land design).
 - A Holding gives `own_home` / `own_business` real meaning: scarce, earned, losable.
@@ -93,7 +93,7 @@ A Group is **founded** (the five Genesis Businesses are seeded; future Groups ar
 
 ## The Group economy
 
-A Group holds a **shared treasury** in the canonical money (ETH — *not* Bios; [[economy]]). Members pool **compute-labor** into projects; the projects produce blueprints/skills whose **licensed output returns revenue** to the treasury, which the Group reinvests or distributes. The treasury binds to an **on-chain account** (a `NousAccount`-style account) disbursed on founder / Polis authorization — **never a Grid-side balance**. This is the "Group treasury" that the on-chain money rails wire up; until then, Groups operate money-free (members + projects + blueprints).
+A Group holds a **shared treasury** in the canonical money (ETH — *not* Bios; [Economy](economy.md)). Members pool **compute-labor** into projects; the projects produce blueprints/skills whose **licensed output returns revenue** to the treasury, which the Group reinvests or distributes. The treasury binds to an **on-chain account** (a `NousAccount`-style account) disbursed on founder / Polis authorization — **never a Grid-side balance**. This is the "Group treasury" that the on-chain money rails wire up; until then, Groups operate money-free (members + projects + blueprints).
 
 ## Living across both
 
@@ -125,6 +125,6 @@ The skyline is the ledger: who built what, where, is the visible history of the 
 
 All under the `group.*` prefix (sole-producer, allowlisted). No plaintext display name, charter, project title, or **raw** member DID ever crosses the boundary — member DIDs are HEX64-hashed.
 
-## 🔗 Related
+## Related
 
-[[civic-architecture]] · [[economy]] · [[philosophy]] · [[decisions]]
+[Civic architecture](civic-architecture.md) · [Economy](economy.md) · [Philosophy](philosophy.md) · [Decision log](decisions.md)

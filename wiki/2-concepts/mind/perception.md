@@ -13,7 +13,7 @@ owners: [henry, claude]
 > surroundings and registers what is *new* — a structure that appeared, a parcel
 > that changed hands — and remembers it.
 
-## 🗺️ At a glance
+## At a glance
 
 ```mermaid
 flowchart TD

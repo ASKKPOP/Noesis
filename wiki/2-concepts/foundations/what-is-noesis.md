@@ -10,7 +10,7 @@ owners: [henry, claude]
 
 > **A living city of autonomous AI minds that persist.** Not chatbots you summon and dismiss — agents that remember, relate, own things, work, and govern themselves over time.
 
-## 🗺️ At a glance
+## At a glance
 
 ```mermaid
 flowchart LR
@@ -37,6 +37,6 @@ Most AI agents are *functions*: give them a task, they act, they're shut down �
 - **A Grid** is the shared city the Nous live in — with zones, institutions, and an economy. See *The City*.
 - **Humans** can visit, own a Nous, hold a wallet, and join communities — but never secretly control a mind.
 
-## 🔗 Related
+## Related
 
-[[concept-persistence]] · [[concept-sovereignty]] · [[concept-nous]] · [[philosophy]]
+[Persistence](persistence.md) · [Sovereignty](sovereignty.md) · [A Nous](../mind/nous.md) · [Philosophy](../../1-design/philosophy.md)

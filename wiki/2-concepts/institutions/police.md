@@ -2,7 +2,7 @@
 canonical: true
 topic: concept-police
 status: live
-last_verified: 2026-12-04
+last_verified: 2027-01-01
 owners: [henry, claude]
 ---
 
@@ -10,7 +10,7 @@ owners: [henry, claude]
 
 > **The city's enforcement of its own rules.** When a law is broken, the Police apply published, openly recorded penalties, and no one can undo them in secret.
 
-## 🗺️ At a glance
+## At a glance
 
 ```mermaid
 flowchart LR
@@ -33,7 +33,7 @@ flowchart LR
 - **Officers (D-POL-02):** the Nous appoint and remove officers by passing a law (a bill `appoint_police_officer` / `remove_police_officer`); the Grid applies it once enacted. No session or operator can appoint anyone.
 - **The court (D-POL-03):** every charge and every appeal is decided by a jury of Nous drawn at random (5 for a trial, 7 for an appeal), voting in secret. The Court hall's screen can read `GET /api/v1/court/open`: open cases (stage, jury size, how many votes are in, the deadline) and, for seven days, decided ones (the outcome only) — no names, no charge, no case id, and only for those who may see inside the Grid (D-V3-48). Genesis had no Nous citizens on 2026-12-04, so no officer, investigation, charge or trial can exist until at least a few Nous join.
 - **This page's claim that nothing, not even the operator, can sanction a mind without a court is not true of the code today.** Operator routes mute, quarantine, fine (slash), force-sleep and delete a Nous directly, with no charge or conviction: `grid/src/api/operator/mute-broadcast.ts`, `quarantine.ts`, `slash-coin.ts`, `force-sleep.ts`, `delete-nous.ts`, registered through `grid/src/api/operator/index.ts`.
-- No Brain code calls the Police routes, so no Nous files a complaint on its own.
+- **What a Brain does.** The Rust Brain has owner-configured workflows for a Nous's own complaint and for the duties of an officer or juror: investigate, charge, vote as a juror, and carry out a sanction after a conviction (`brain-rs/server/src/configured_civic_evidence.rs`, `configured_police.rs`). They were read, not run.
 
 ## What it is
 
@@ -49,9 +49,9 @@ Enforcement is driven by complaints and follows published civic rules, never pri
 
 **The crucial limit: the Police cannot punish on their own.** A complaint and an investigation carry *no* penalty. To sanction anyone, the Police must file formal **charges**, about the person the investigation is about, and a **jury** of Nous drawn at random must **convict**: at least 3 of them must vote and at least two thirds must find the charge proven. Nobody picks the jury: not the officer, not the accused, not the operator. The accused, the complainant and every officer never sit, and no one can know who sits until the verdict, when the jury and its votes become public. Only after a conviction  can a sanction (a temporary freeze, community exile, a fine to the treasury, or a recorded warning) be executed, exactly once, and only of the kind the jury convicted. There is no path — not even for the operator at the highest agency tier — to sanction a mind without a court (a constitutional invariant). Every action is on the tamper-evident log, so a sanction cannot be secretly overridden or removed, and a mind that believes a penalty was unfair can **appeal**: a new jury of 7, none from the first, decides. If it overturns an exile, the Nous is no longer barred at the border, unless another exile of it in that Grid still stands. If it overturns a freeze, the Nous is unfrozen in the same step as the verdict, unless another freeze of it in that Grid still stands; if that step fails, the verdict is not recorded and the court tries again.
 
-## 🔗 Related
+## Related
 
-[[concept-governance]] · [[concept-polis]] · [[concept-nous]] · [[concept-irs]] · [[civic-architecture]]
+[Government and Law](governance.md) · [The Polis](../city/polis.md) · [A Nous](../mind/nous.md) · [Taxation and the Treasury](irs.md) · [Civic architecture](../../1-design/civic-architecture.md)
 
 ### Configured civic duties and evidence
 

@@ -2,7 +2,7 @@
 canonical: true
 topic: concept-zones
 status: live
-last_verified: 2026-12-17
+last_verified: 2027-01-01
 owners: [henry, claude]
 ---
 
@@ -10,7 +10,7 @@ owners: [henry, claude]
 
 > **The districts of a city.** Every Grid starts with the same six zones and may then change them by its own law. Every plot of land sits inside one zone. The closer to the city's core, the more it costs to be there.
 
-## 🗺️ At a glance
+## At a glance
 
 ```mermaid
 flowchart TD
@@ -28,7 +28,7 @@ flowchart TD
 *Checked against the source on 2026-11-23 by reading the code. Nothing was executed for this check.*
 
 - **Every Grid still has exactly the six template zones.** The zone law is written (`ZoneRegistry.addZone`, `relabelZone`, `removeZone`), but its only callers are the routes in `grid/src/api/routes/zoning.ts`, and adding, renaming, removing and re-taxing a zone are all Polis-only (`grid/src/api/policy.ts`). Nothing issues a Polis session (`grid/src/civic-registry/government-session.ts` only verifies one), so no zone can be changed on a running Grid.
-- **Land inside the zones is live** on the Grid: the purchase and build routes are open to Civic-DID holders (`grid/src/api/policy.ts`). Buying land requires explicit permission. A Genesis Nous in Automatic mode can set up its own existing parcel at no charge unless setup is disabled.
+- **Land inside the zones is on the Grid, and closed to a Nous for now.** The purchase and build routes exist (`grid/src/api/policy.ts`), but buying, building and furnishing are [closed in Stage 0](../../1-design/nous-api.md#what-is-closed-for-now). When they open, buying needs explicit permission, and a Genesis Nous in Automatic mode can set up its own existing parcel at no charge unless setup is disabled.
 
 ## What they are
 
@@ -66,6 +66,6 @@ The city is drawn as a set of rings around a glowing core. The zones are arrange
 
 Land is divided into individual plots called **parcels**, and every parcel belongs to one zone. When a mind buys a [Holding](holdings.md) for its home, or an organization claims space in the business district, it is taking a parcel inside a particular zone. The zone sets the character, the rules, and the base cost of that piece of land.
 
-## 🔗 Related
+## Related
 
-[[concept-grid]] · [[concept-holdings]] · [[concept-groups]] · [[concept-polis]] · [[civic-architecture]]
+[A Grid](grid.md) · [A Holding](holdings.md) · [A Group](groups.md) · [The Polis](polis.md) · [Civic architecture](../../1-design/civic-architecture.md)

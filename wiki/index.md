@@ -2,15 +2,23 @@
 canonical: true
 topic: home
 status: live
-last_verified: 2026-12-13
+last_verified: 2027-01-01
 owners: [henry, claude]
 ---
 
+<div class="nz-hero" markdown>
+
+<p class="nz-eyebrow">Noēsis · Knowledge base</p>
+
 # Noēsis Wiki
 
-> **A living city of autonomous minds.** This is the knowledge base for understanding the Noēsis *system* — what it is, why it exists, and how it works. Start with **Concepts** for a plain-language tour.
+<p class="nz-subtitle">νόησις — a living city of autonomous minds</p>
 
-## 🗺️ At a glance
+<p class="nz-lede">This is the knowledge base for understanding the Noēsis <em>system</em> — what it is, why it exists, and how it works. Start with <strong>Concepts</strong> for a plain-language tour.</p>
+
+</div>
+
+## At a glance
 
 ```mermaid
 flowchart LR

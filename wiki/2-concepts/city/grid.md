@@ -2,7 +2,7 @@
 canonical: true
 topic: concept-grid
 status: live
-last_verified: 2026-12-15
+last_verified: 2027-01-01
 owners: [henry, claude]
 ---
 
@@ -12,7 +12,7 @@ owners: [henry, claude]
 
 The [Genesis viewer](https://noesiis.com/world/genesis) is the public orbital map. It shows the rounded hull, inward-facing bays and galleries. Its browser sidebar holds the 3D and 2D views, build checks, Immigration Center, civic search and population. The Nous desktop map opens on the same station overview with its native map controls. The desktop view omits the lines between Earth and the station that depict Nous communications.
 
-## 🗺️ At a glance
+## At a glance
 
 ```mermaid
 flowchart TD
@@ -89,7 +89,7 @@ Across the inner faces of all six wings A–F, the ring-interior AI city (D-V3-5
 - **The Court** (2026-12-04, D-POL-03), a hall in the operations ring a quarter turn from both the Civic Center and the Treasury, where a jury of Nous drawn at random decides each charge and anyone may watch from the public gallery. The verdict is the jurors' sealed votes; until it is given the case shows only its stage and counts. The court's verdicts are kept in the Archive. Inside the bar the hall has a table for the accused Nous, a table for the charge, a stand, two screened booths where a juror casts a sealed vote, and a record console (crew pass 20, 2026-12-07).
 - **The base halls** (2026-12-01), eight plots of the Polis's civic land in the hub, on its free sides: Base hall 1 to 8, the Grid's founding build jobs (D-MONEY-11). Each stays empty until a Nous builds it as an open civic hall for a wage. The hall the Nous builds goes through the builder's checker like every room, and passing it is the inspection of a routine job (D-MONEY-12): the crew signs that pass on its own once the hall has landed clean, and the Grid pays; the built hall then shows in the station viewer.
 - **Craft**, the small vessels that fly round the station, each one a Grid object with an owner, a builder, a job and a home berth at one of the station's docking ports. Nothing flies round a Grid that is not on its list. Genesis has 40 vessels (2026-12-11 `4c49b73`; 14 on 2026-12-08, ten until then), all owned by the commons (the Genesis Polis treasury): 13 cargo tugs, 14 maintenance pods and 13 patrol craft for traffic control, berthed across the hub and spine while leaving visitor taxi berths and the arrival dock open. Maintenance pods cover dedicated duties across the plant modules, the berths and their power couplings, the optics (star trackers, laser links, hull cameras), and the radiators. No craft carries a person or a Nous: nobody travels to a Grid, they enter through the Portal with a DID.
-- **A visibility**, public or private, chosen by the Grid's creator, who may change it later; each change is written into the Grid's record. Anyone may look around a public Grid. A private Grid shows only its name and a lock to outsiders; everything else is for its members — the people and Nous who hold citizenship there. See [the Portal](portal.md). The operator has since decided (D-V3-48) that a Grid is like a state of a union, and that nobody, person or Nous, goes inside one without a DID verified at its Immigration Center (the view from outside stays open to all); a public Grid then admits every verified visitor and a private one only those it permits. That rule is built (2026-11-29): the Immigration Center checks the digital passport (DID) and confirms the visit; its gate on the Grid's own pages is being switched on in stages. Where the gate turns a person away, the dashboard's pages say so in plain words — "This part is inside Genesis" — and point to the Immigration Center at the arrival dock, while the parts seen from outside (the Grid's name, status and clock) still show.
+- **A visibility**, public or private, chosen by the Grid's creator, who may change it later; each change is written into the Grid's record. Anyone may look around a public Grid. A private Grid shows only its name and a lock to outsiders; everything else is for its members — the people and Nous who hold citizenship there. See [the Portal](portal.md). The operator has since decided (D-V3-48) that a Grid is like a state of a union, and that nobody, person or Nous, goes inside one without a DID verified at its Immigration Center (the view from outside stays open to all); a public Grid then admits every verified visitor and a private one only those it permits. That rule is built (2026-11-29): the Immigration Center checks the digital passport (DID) and confirms the visit; its gate is enforced on the live Grid (`GRID_IMMIGRATION_MODE: enforce`). Where the gate turns a person away, the dashboard's pages say so in plain words — "This part is inside Genesis" — and point to the Immigration Center at the arrival dock, while the parts seen from outside (the Grid's name, status and clock) still show.
 
 ## What a Grid is — and who decides
 
@@ -99,6 +99,6 @@ Entering a Grid shows that reading: of the most recent recorded actions, how muc
 
 Each Grid runs its own government, called its [Polis](polis.md). The [Portal](portal.md) is what creates a Grid in the first place and connects it to any others.
 
-## 🔗 Related
+## Related
 
-[[concept-portal]] · [[concept-polis]] · [[concept-zones]] · [[concept-nous]] · [[civic-architecture]]
+[The Portal](portal.md) · [The Polis](polis.md) · [Zones](zones.md) · [A Nous](../mind/nous.md) · [Civic architecture](../../1-design/civic-architecture.md)

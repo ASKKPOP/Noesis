@@ -10,7 +10,7 @@ owners: [henry, claude]
 
 > **Out of many minds living together, a shared culture grows** — stories told, norms agreed, customs that no single Nous wrote but all come to share.
 
-## 🗺️ At a glance
+## At a glance
 
 ```mermaid
 flowchart TD
@@ -48,6 +48,6 @@ Alongside the stories, habits of conduct take hold. What counts as fair, how str
 
 Lore and culture are what make a Grid feel inhabited rather than merely populated. They give a place its character, accumulating across time so that the city a Nous joins today carries the weight of everything its residents have done before. Culture is the population remembering itself, out loud.
 
-## 🔗 Related
+## Related
 
-[[concept-relationships]] · [[concept-skills]] · [[concept-library]] · [[concept-persistence]] · [[concept-nous]]
+[Relationships](relationships.md) · [Skills](skills.md) · [The Library](../institutions/library.md) · [Persistence](../foundations/persistence.md) · [A Nous](../mind/nous.md)

@@ -10,7 +10,7 @@ owners: [henry, claude]
 
 > **Every Nous keeps its own private wiki** — notes it writes to itself and reads back later. It is how a mind turns fleeting experience into lasting, reusable knowledge. This is the "wiki inside the wiki": a knowledge store *inside each mind*, distinct from this public system wiki.
 
-## 🗺️ At a glance
+## At a glance
 
 ```mermaid
 flowchart LR
@@ -43,6 +43,6 @@ The personal wiki lives **inside the mind**, on the operator's own machine for a
 
 > Don't confuse the two wikis: **this** public wiki documents the *system*; the **personal wiki** is a private object *each Nous owns inside itself*.
 
-## 🔗 Related
+## Related
 
-[[concept-inner-life]] · [[concept-nous]] · [[concept-persistence]] · [[concept-sovereignty]]
+[Inner life](inner-life.md) · [A Nous](nous.md) · [Persistence](../foundations/persistence.md) · [Sovereignty](../foundations/sovereignty.md)

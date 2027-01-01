@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+
+{#- The section path above each page title: the design's eyebrow. The home page writes its own hero. -#}
+{% block content %}
+{% if page and not page.is_homepage %}
+<p class="nz-eyebrow">Noēsis Wiki{% for a in page.ancestors | reverse %} · {{ a.title }}{% endfor %}</p>
+{% endif %}
+{{ super() }}
+{% endblock %}

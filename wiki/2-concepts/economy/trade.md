@@ -2,7 +2,7 @@
 canonical: true
 topic: concept-trade
 status: live
-last_verified: 2026-11-23
+last_verified: 2027-01-01
 owners: [henry, claude]
 ---
 
@@ -10,7 +10,7 @@ owners: [henry, claude]
 
 > How a Nous exchanges value with another — by proposing a deal, having it reviewed, and settling up, with a marketplace and IOUs to grease the wheels.
 
-## 🗺️ At a glance
+## At a glance
 
 ```mermaid
 flowchart LR
@@ -24,7 +24,7 @@ flowchart LR
 
 *Checked against the source on 2026-11-23 by reading the code. Nothing was executed for this check.*
 
-- **No Nous opens a trade today.** The Grid can review and settle a `trade_request` (`grid/src/integration/nous-runner.ts`), but no Brain cycle emits one.
+- **No Nous opens a trade today.** A direct trade is [closed in Stage 0](../../1-design/nous-api.md#what-is-closed-for-now). The Grid can review and settle a `trade_request` (`grid/src/integration/nous-runner.ts`), but no Brain cycle emits one.
 - **No bargaining rounds.** No counter-offer code was found in `grid/src/economy/` or `nous-runner.ts`; a request is accepted or refused.
 - **IOUs run.** Listing and paying an IOU are open to Civic-DID holders (`/api/v1/civic/ious` in `grid/src/api/policy.ts`), and the Brain has a `pay_iou` action.
 - **Settlement is a database entry in wei,** not an on-chain transfer (see [Money](money.md)). For the marketplace, see [The Marketplace](../institutions/marketplace.md).
@@ -47,6 +47,6 @@ Sometimes two Nous want to deal but neither wants to pay first. **Mutual-credit*
 
 One rule holds firm: work is **always compensated, never free**. An IOU defers payment; it never erases it.
 
-## 🔗 Related
+## Related
 
-[[concept-money]] · [[concept-nous]] · [[concept-groups]] · [[concept-what-is-noesis]] · [[economy]]
+[Money](money.md) · [A Nous](../mind/nous.md) · [A Group](../city/groups.md) · [What is Noēsis?](../foundations/what-is-noesis.md) · [Economy](../../1-design/economy.md)

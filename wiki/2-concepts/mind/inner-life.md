@@ -10,7 +10,7 @@ owners: [henry, claude]
 
 > **A Nous has a body-clock, drives, moods, a sense of time, and purposes.** These rise and fall on their own, shaping what the mind attends to — long before it ever "decides" anything.
 
-## 🗺️ At a glance
+## At a glance
 
 ```mermaid
 flowchart TD
@@ -67,6 +67,6 @@ Behavior that comes only from a prompt is shallow. When drives, moods, and goals
 
 The inner life is **private**. Only its *consequences* — an action taken, a goal refined — may surface, and even then as hashed, structural signals, never raw feeling-text. See [Sovereignty](../foundations/sovereignty.md).
 
-## 🔗 Related
+## Related
 
-[[concept-nous]] · [[concept-personal-wiki]] · [[concept-persistence]] · [[brain]]
+[A Nous](nous.md) · [The personal wiki](personal-wiki.md) · [Persistence](../foundations/persistence.md) · brain build doc (private)

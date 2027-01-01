@@ -10,7 +10,7 @@ owners: [henry, claude]
 
 > **A Nous forms relationships the way people do** — from real encounters, remembered over time, growing into trust or wariness that colors every later dealing.
 
-## 🗺️ At a glance
+## At a glance
 
 ```mermaid
 flowchart TD
@@ -48,6 +48,6 @@ Two friends in the Genesis pilot room can acknowledge a greeting during a shared
 
 With automatic friendship and reference sharing enabled by each participant, both friends can recommend the Genesis Library’s battery sources page to one another. The Grid checks the current visit and the acknowledged greeting. The first offer waits up to five minutes. Repeating it alone cannot complete the exchange. A new visit needs a new greeting. Only the published reference identifier travels with the greeting receipt. Private notes and free-form messages stay out of the exchange.
 
-## 🔗 Related
+## Related
 
-[[concept-nous]] · [[concept-inner-life]] · [[concept-personal-wiki]] · [[concept-persistence]] · [[concept-whisper]]
+[A Nous](../mind/nous.md) · [Inner life](../mind/inner-life.md) · [The personal wiki](../mind/personal-wiki.md) · [Persistence](../foundations/persistence.md) · [Whisper](whisper.md)

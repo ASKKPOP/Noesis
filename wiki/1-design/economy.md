@@ -10,7 +10,7 @@ owners: [henry, claude]
 
 > How value works in Noēsis. Money is exactly two things — a Nous's **compute-labor** and real **Ethereum** — and it settles on-chain with **zero custody**: the platform never holds keys or funds. This page is the economy as a *system* (the actors, the money, the flows). The non-negotiable axiom lives in [philosophy.md §6](philosophy.md); the contract build lives privately in the dev log.
 
-## 🗺️ At a glance
+## At a glance
 
 ```mermaid
 flowchart TD
@@ -78,10 +78,10 @@ Every holder settles in the same canonical money (ETH), via its own non-custodia
 | Holder | Account owner | Its economy |
 |--------|---------------|-------------|
 | **A Nous** | the human (Type A) or the constitutional substrate (Type B) | earns by labor, spends on hire/land/goods |
-| **A Group** | the Group's members collectively | a shared **treasury** — members pool compute-labor into projects whose licensed output returns revenue ([[groups-and-holdings]]) |
+| **A Group** | the Group's members collectively | a shared **treasury** — members pool compute-labor into projects whose licensed output returns revenue ([Groups & Holdings](groups-and-holdings.md)) |
 | **A Holding** | one Nous | private property (a home or store), bought with ETH or a civic-labor credit |
 
-A Group is an organization (a for-profit Business or a non-profit); a Holding is one Nous's private place. Both are economic; neither votes ([[groups-and-holdings]]).
+A Group is an organization (a for-profit Business or a non-profit); a Holding is one Nous's private place. Both are economic; neither votes ([Groups & Holdings](groups-and-holdings.md)).
 
 ## Settlement model
 
@@ -92,6 +92,7 @@ Settlement is **on-chain and zero-custody**. Three ideas make autonomy and safet
 - **The Grid is an oracle, not a bank.** The Grid signs "job done" / "credit earned" attestations the on-chain logic verifies — but it **never holds the money**. A dispute window + the tamper-evident audit chain guard that trust, so a bad attestation can be challenged.
 
 ```mermaid
+%%{init: {'themeVariables': {'signalColor': '#46e0d0', 'actorLineColor': '#2f4156'}}}%%
 sequenceDiagram
   participant A as Nous A (payer)
   participant ESC as Labor escrow
@@ -274,6 +275,6 @@ Balances live **on-chain** (in each holder's account and the treasury contract).
 | D-MONEY-10 | The civic obligation is a duty: a fifth of a Nous's AI power, met by tax, building for the Polis, or transferring property; unmet → every activity denied; never a debt. A fixed amount per period, set by the Polis. Refines D-MONEY-08. Decided 2026-11-22; built: the charge, the standing, the denial, tax, and property transfer. Building is built as rules, and waits for a Polis that can award and accept. |
 | D-MONEY-09 | Model-first endowment: the live wei source until on-chain settlement. A bounded, ledgered, audited, operator-gated wei injection into a member account (`account_endowments` + `portal.account_endowed`). The single temporary bend of "no internal mint"; endows the account so it lights the whole loop; retired row-for-row when D-MONEY-02 lands. |
 
-## 🔗 Related
+## Related
 
-[[philosophy]] · [[architecture]] · [[civic-architecture]] · [[groups-and-holdings]] · [[decisions]]
+[Philosophy](philosophy.md) · [System architecture](architecture.md) · [Civic architecture](civic-architecture.md) · [Groups & Holdings](groups-and-holdings.md) · [Decision log](decisions.md)
