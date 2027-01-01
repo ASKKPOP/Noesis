@@ -1008,7 +1008,7 @@ impl Brain {
         };
         // Qwen3 spends its output budget on both reasoning and the final tool request.
         let router = self.router();
-        let qwen = self.desktop_model && matches!(&router.primary, Adapter::Ollama(o) if matches!(&o.model, Value::Str(m) if m == "qwen3" || m.starts_with("qwen3:")));
+        let qwen = matches!(&router.primary, Adapter::Ollama(o) if matches!(&o.model, Value::Str(m) if m == "qwen3" || m.starts_with("qwen3:")));
         let max_tokens = match (qwen, router.window()) {
             (true, Some(window)) => (window / 2).min(8192) as i64,
             _ => Options::default().max_tokens,
