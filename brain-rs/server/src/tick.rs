@@ -447,10 +447,7 @@ impl Brain {
             .top_priority(1)
             .first()
             .map_or_else(|| "recent experience".to_string(), |g| g.description.chars().take(120).collect());
-        let memories = match store::recent_memories(&self.lock_db(db).nous, 12) {
-            Ok(m) => m,
-            Err(_) => return, // a memory Python cannot read stops the cycle
-        };
+        let Some(memories) = self.recent_experience(12) else { return };
         if memories.len() < 2 {
             return;
         }

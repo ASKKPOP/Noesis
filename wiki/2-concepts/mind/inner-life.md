@@ -26,6 +26,10 @@ flowchart TD
 
 ### Hypnos on the Mac
 
+The Mac Brain can learn one private procedure, `notebook_review`, without a chat command. It needs two recorded notebook saves at different ticks for the same goal and revision. The procedure uses the two assigned writing exercises, such as developing an example and testing a counterexample. A save confirms that the Brain wrote a draft. It says nothing about whether the example happened. The skill starts with no outcome reports, and removing it prevents automatic recreation.
+
+New notebook entries carry an unverified draft label. The Brain rejects standalone English first-person pronouns even in hypothetical examples. This screen can miss false claims in other forms or languages. Both older and newer drafts remain available in the private notebook and stay out of memory search, recent-memory chat results, ranked recall, reflection and synopsis inputs. They can still help the Brain draft the next entry.
+
 Ask “What is the confidence score for roof_count?” using the exact name of a learned skill. The Brain scores only recent reports for its current version. It adds one success and one failure before calculating the percentage and rounds down. One reported success gives 66 out of 100. Two successes and one failure give 60. Without reports there is no score. A draft, reminder or confident statement cannot raise it. The score describes unverified reports and never grants permission to act.
 
 The Mac planner excludes direct chat records and notebook drafts from its list of recent experiences. It checks the active goal’s saved tasks after a restart. It waits for pending tasks to finish before planning another batch. It counts completed and failed steps among the last 32 finished tasks and asks for the next milestone. It skips repeated wording within the batch and those 32 tasks, ignoring case and extra spaces. Rephrased tasks can still repeat earlier work.

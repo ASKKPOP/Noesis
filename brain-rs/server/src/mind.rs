@@ -26,6 +26,11 @@ use crate::store::{self, LedgerTask};
 use crate::tick::py_text;
 
 mod autonomous;
+pub(crate) use autonomous::continuation::notebook_task;
+
+pub(crate) fn is_draft(text: &str) -> bool {
+    text.starts_with("Goal notebook draft · ")
+}
 
 /// `_PLAN_COOLDOWN_TICKS`, `_DECISION_COOLDOWN_TICKS`.
 pub const PLAN_EVERY: i64 = 200;
@@ -315,10 +320,18 @@ impl Brain {
         self.with_memory(|conn| store::recent_memories(conn, limit)).ok()
     }
 
+    pub(crate) fn recent_experience(&self, limit: i64) -> Option<Vec<store::Memory>> {
+        let mut rows = self.recent(limit)?;
+        if self.desktop_model && self.data_dir.is_some() {
+            rows.retain(|m| !matches!(&m.content, Value::Str(text) if is_draft(text)));
+        }
+        Some(rows)
+    }
+
     /// `_ranked_memories(query, tick, k, prefix)` over the last 50 memories with text content.
     pub(crate) fn ranked(&self, query: &str, tick: i64, k: usize, prefix: Option<&str>) -> Option<Vec<String>> {
         let pool: Vec<Scored> = self
-            .recent(50)?
+            .recent_experience(50)?
             .into_iter()
             .filter_map(|m| match m.content {
                 Value::Str(content) => Some(Scored {
@@ -371,13 +384,13 @@ impl Brain {
         let mut ranked = self.ranked(&goal, tick, 8, None)?;
         // A chat question or a hypothetical draft is not a goal milestone.
         if durable {
-            ranked.retain(|text| !text.starts_with("My human told me: ") && !text.starts_with("Goal notebook draft · "));
+            ranked.retain(|text| !text.starts_with("My human told me: "));
         }
         if !guidance.is_empty() {
             ranked.retain(|text| !text.starts_with("Lesson: failed '") && !text.starts_with("Completed task '"));
         }
         let memories_text = ranked.iter().map(|c| format!("- {c}")).collect::<Vec<_>>().join("\n");
-        let recent = self.recent(10)?;
+        let recent = self.recent_experience(10)?;
         let mut reflections: Vec<String> =
             recent.iter().filter(|m| m.memory_type == "reflection").take(3).map(|m| py_text(Some(&m.content))).collect();
         reflections.extend(guidance);
@@ -586,7 +599,7 @@ impl Brain {
 
     fn prepare_reflection(&self) -> Option<String> {
         self.consolidate_experience();
-        let recent = self.recent(20)?;
+        let recent = self.recent_experience(20)?;
         if recent.len() < 3 {
             return None;
         }

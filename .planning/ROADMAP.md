@@ -1,5 +1,7 @@
 # Roadmap: Noēsis — v3.0 Polis (Civic City)
 
+The first automatic skill is limited to the notebook review workflow. Open-ended promotion and independent fact verification remain deferred. See [Brain notes](implementation/brain.md#mac-notebook-learning).
+
 Hermes follow-up 5 and 6 pair version-specific confidence with durable goal continuity. Automatic skill promotion remains deferred. See [Brain notes](implementation/brain.md#mac-skill-confidence-and-goal-continuity).
 
 ## Private recall and skill revisions
