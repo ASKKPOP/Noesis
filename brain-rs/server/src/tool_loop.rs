@@ -129,12 +129,16 @@ pub(crate) async fn run_public_tools_with(brain: &Brain, router: &Router, tools:
 }
 
 #[allow(clippy::too_many_arguments)]
-pub(crate) async fn run_chat_tools(brain: &Brain, router: &Router, tools: &dyn ToolSet, system: &str, user: &str, tick: i64, hooks: &RunHooks<'_>, qwen: Option<(i64, bool)>) -> Result<RunResult, Failure> {
+pub(crate) async fn run_chat_tools(brain: &Brain, router: &Router, tools: &dyn ToolSet, system: &str, user: &str, tick: i64, hooks: &RunHooks<'_>, qwen: Option<(i64, bool)>, direct: Option<Value>) -> Result<RunResult, Failure> {
     let scope = qwen.map_or(Scope::Private, |(tokens, skill_write)| Scope::QwenChat { tokens, skill_write });
+    let scope = direct.map_or(scope, Scope::Direct);
     run_tools_scoped(brain, router, tools, system, user, crate::chat::CHAT_TOOL_TURNS, tick, hooks, scope).await
 }
 
+pub(crate) mod direct;
+
 enum Scope {
+    Direct(Value),
     Private,
     Public,
     QwenChat { tokens: i64, skill_write: bool },
@@ -151,7 +155,7 @@ async fn run_tools_scoped(brain: &Brain, router: &Router, tools: &dyn ToolSet, s
     }
     let tools = if public_evidence { WithSkill { home: None, tools } } else { WithSkill::new(brain, tools) };
     let mut calls = Vec::new();
-    let window = router.window();
+    let window = router.window().filter(|_| !matches!(scope, Scope::Direct(_)));
     for turn in 0..max_iterations {
         // Read each turn: a connector's tool is offered once a `ToolSearch` returned it.
         let specs = tools.specs();
@@ -164,7 +168,18 @@ async fn run_tools_scoped(brain: &Brain, router: &Router, tools: &dyn ToolSet, s
             messages = crate::compact::compact_messages(messages, budget, room, crate::compact::SUMMARY_TIMEOUT, summarise).await;
         }
         let prompt = Value::List(messages.clone());
-        let mut reply = router.generate_with_tools(&prompt, &specs, &options).await?;
+        // Reuse the ordinary tool path including stop checks, hooks, validation and journaling.
+        let mut reply = if let Scope::Direct(input) = &scope {
+            crate::llm::ToolReply {
+                text: Value::Str(String::new()), model: Value::Null, provider: "owner", usage: Vec::new(),
+                tool_calls: vec![crate::llm::ToolCall {
+                    id: Value::Str("owner".into()), name: Value::Str("my_skill_learn".into()), input: input.clone(),
+                }],
+                stop_reason: Value::Str("tool_use".into()),
+            }
+        } else {
+            router.generate_with_tools(&prompt, &specs, &options).await?
+        };
         if let Scope::QwenChat { skill_write, .. } = scope {
             // P-CHATREL-01. Retry inference only, before any tool has run. Never restart a turn.
             if turn == 0 && reply.tool_calls.is_empty() && (skill_write || matches!(&reply.text, Value::Str(t) if crate::llm::visible_answer(t).is_empty())) {
@@ -266,6 +281,9 @@ async fn run_tools_scoped(brain: &Brain, router: &Router, tools: &dyn ToolSet, s
             if let Some(record) = hooks.on_call {
                 let digest: String = Sha256::digest(output.as_bytes()).iter().map(|b| format!("{b:02x}")).collect();
                 record(Call { tool: &call.name, input: &call.input, output_sha256: &digest, is_error });
+            }
+            if matches!(scope, Scope::Direct(_)) {
+                return Ok(RunResult { final_text: Value::Str(output), truncated: false, calls, stopped: hooks.stopping() });
             }
             results.push(o(vec![
                 ("type", Value::Str("tool_result".into())),
@@ -473,3 +491,6 @@ impl ToolSet for FixedTools {
         })
     }
 }
+
+#[cfg(test)]
+mod write22;

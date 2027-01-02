@@ -11,6 +11,7 @@
 
 pub mod activity;
 mod adaptive_lessons;
+mod grounded_recall;
 mod hypnos;
 mod assets;
 mod ballot_commit;

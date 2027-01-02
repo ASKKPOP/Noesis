@@ -427,3 +427,6 @@ import Verification.GoalContinuity
 
 import Verification.AutoSkill
 import Verification.DraftSafety
+import Verification.IntentPlan
+import Verification.LiteralRecall
+import Verification.DirectWrite

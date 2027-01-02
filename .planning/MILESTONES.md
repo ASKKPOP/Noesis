@@ -1,5 +1,7 @@
 # Milestones
 
+Mac Brain 0.2.22 combines source-bound recall, conservative task matching and direct skill commands.
+
 Mac notebook learning now pairs receipt-based skill acquisition with isolation of unverified drafts. See [Brain notes](implementation/brain.md#mac-notebook-learning).
 
 The Mac Brain combines skill report scoring and automatic goal continuity in the Hermes follow-up. See [Brain notes](implementation/brain.md#mac-skill-confidence-and-goal-continuity).

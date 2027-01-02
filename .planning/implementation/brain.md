@@ -9,6 +9,10 @@ last_updated: 2026-07-10
 
 # Brain — cognitive runtime (Python)
 
+## Mac Brain 0.2.22
+
+P-RECALL-22 returns an unverified local event excerpt or unknown for supported literal searches. P-REPEAT-22 folds selected leading verbs and generic computing work searches within the existing ledger window. P-WRITE-22 accepts a current image-free streaming desktop message beginning with `Use my_skill_learn exactly once with these arguments ` followed by a flat JSON object with name and action. An optional `. Return a short confirmation.` and trailing ` /no_think` are supported. The tool loop runs its usual stop checks, hooks, journal and validation. A refusal ends the direct turn. Other prompts remain model-driven.
+
 ## Mac notebook learning
 
 P-AUTOSKILL-01 joins local note receipts to surviving draft events by owner, memory ID and tick. It takes the two most recently saved distinct ticks for the current goal ID and revision. The exercise sequence is derived from the same tick selector as the prompt. Only fixed exercise wording enters `notebook_review`. The first version, library row and acquisition marker commit together after the note transaction. Existing names, full libraries and previous acquisition prevent a write. A failed skill insert leaves the note intact. No draft content becomes a report or a tool permission.

@@ -891,7 +891,12 @@ impl Brain {
             }
         }
         if request.images.is_empty() {
-            if let Some(reply) = self.with_memory(|conn| crate::adaptive_lessons::outcome_answer(conn, &self.did, &request.text)) {
+            let reply = match crate::grounded_recall::answer(self, &request.text, events.as_ref()) {
+                Ok(Some(reply)) => Some(reply),
+                Ok(None) => self.with_memory(|conn| crate::adaptive_lessons::outcome_answer(conn, &self.did, &request.text)),
+                Err(_) => return (ChatAnswer::Crash, Vec::new()),
+            };
+            if let Some(reply) = reply {
                 let content = chat::memory_content(&request.text, &reply);
                 if self.with_memory(|conn| store::record_event(conn, &content, &self.did, 0, &now_isoformat())).is_err() {
                     return (ChatAnswer::Crash, Vec::new());
@@ -1013,7 +1018,10 @@ impl Brain {
             (true, Some(window)) => (window / 2).min(8192) as i64,
             _ => Options::default().max_tokens,
         };
+        let direct = (self.desktop_model && streamed && request.images.is_empty())
+            .then(|| crate::tool_loop::direct::arguments(&request.text)).flatten();
         let history = match router.window() {
+            _ if direct.is_some() => Vec::new(),
             Some(_) => {
                 let specs = crate::compact::specs_text(&crate::tool_loop::ToolSet::specs(&crate::tool_loop::WithSkill::new(self, offered)));
                 let fixed = [self.with_home(&system), chat::tool_prompt(&self.nous.psyche.name, &[], &request.text, on_grid), specs];
@@ -1042,7 +1050,7 @@ impl Brain {
                 .iter().any(|prefix| text.strip_prefix(prefix).is_some_and(|rest| rest.is_empty() || rest.starts_with(char::is_whitespace)))
         };
         let recovery = qwen.then_some((max_tokens, skill_write));
-        let result = crate::tool_loop::run_chat_tools(self, router, offered, &system, &user, seen, &hooks, recovery).await;
+        let result = crate::tool_loop::run_chat_tools(self, router, offered, &system, &user, seen, &hooks, recovery, direct).await;
         // the Grid's audit chain gets the digests, also when the turn then fails
         let actions = std::mem::take(&mut lock(&to_grid).1);
         if let (Some(link), false) = (&link, actions.is_empty()) {
