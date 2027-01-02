@@ -1,5 +1,7 @@
 # Noēsis
 
+The Mac Brain can recognize conversational memory questions and compare task phrases across common variations.
+
 The Mac Brain can answer literal memory searches with an unverified excerpt, recognize a limited set of equivalent tasks, and process exact owner skill commands without model generation.
 
 Notebook save receipts can establish a writing procedure. Draft statements do not count as observed experience. See [Brain notes](implementation/brain.md#mac-notebook-learning).

@@ -1,5 +1,7 @@
 # Requirements: Noēsis — v3.0 Polis (Civic City)
 
+P-INTENT-23 preserves distinct constraints. P-GROUND-23 requires one distinct eligible event. P-SOAK-23 requires a full monitored day and successful restart checks.
+
 P-RECALL-22 requires a matching local excerpt or unknown. P-REPEAT-22 suppresses equivalent recent tasks while preserving qualifiers. P-WRITE-22 routes exact owner commands through the validated tool once.
 
 P-AUTOSKILL-01 requires two same-revision notebook saves at distinct ticks. P-DRAFTSAFE-01 excludes unverified drafts from factual recall. See [Brain notes](implementation/brain.md#mac-notebook-learning).

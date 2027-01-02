@@ -9,25 +9,68 @@ fn key(task: &str) -> String {
         .collect::<Vec<_>>()
         .join(" ")
         .to_lowercase();
+    // P-INTENT-23. Match complete request frames, never arbitrary overlapping
+    // keywords. Unknown commands keep the original normalized wording.
+    let request = text
+        .strip_prefix("could you ")
+        .or_else(|| text.strip_prefix("can you "))
+        .unwrap_or(&text);
+    let request = request.strip_prefix("please ").unwrap_or(request);
+    let request = request.strip_suffix(['.', '?']).unwrap_or(request);
+    for verb in ["확인", "검색", "검토", "작성"] {
+        for ending in ["하기", "해 주세요", "해주세요"] {
+            if let Some(prefix) = request
+                .strip_suffix(ending)
+                .and_then(|s| s.strip_suffix(verb))
+                .filter(|s| s.ends_with(' '))
+            {
+                return format!("{prefix}{verb}하기");
+            }
+        }
+    }
     // P-REPEAT-22. Keep the ordered object and every qualifier. In particular,
     // a shared bag of words need not imply the same direction or polarity.
-    let Some((verb, object)) = text.split_once(' ') else {
+    let Some((verb, object)) = request.split_once(' ') else {
         return text;
     };
-    let action = match verb {
-        "verify" | "confirm" | "validate" => "verify",
-        "identify" | "find" | "locate" => "find",
-        "create" | "build" | "make" => "create",
-        "calculate" | "compute" => "calculate",
+    let (action, object) = match verb {
+        "verify" | "confirm" | "validate" | "check" => {
+            let proposition = ["whether ", "if ", "that "]
+                .into_iter()
+                .find_map(|prefix| object.strip_prefix(prefix));
+            if verb == "check" && proposition.is_none() {
+                return text;
+            }
+            ("verify", proposition.unwrap_or(object))
+        }
+        "identify" | "find" | "locate" => ("find", object),
+        "look" | "search" if object.starts_with("for ") => ("find", &object[4..]),
+        "create" | "build" | "make" => ("create", object),
+        "calculate" | "compute" => ("calculate", object),
+        "finish" | "complete" => ("complete", object),
+        "record" | "log" => ("record", object),
         _ => return text,
     };
-    let subject = object
-        .strip_prefix("a ")
-        .or_else(|| object.strip_prefix("an "))
-        .or_else(|| object.strip_prefix("the "))
-        .unwrap_or(object);
-    if action == "find" && general_work_search(subject) {
-        return "find computing work matching skills and community demand".into();
+    if action == "find" {
+        let subject = object
+            .strip_prefix("a ")
+            .or_else(|| object.strip_prefix("an "))
+            .or_else(|| object.strip_prefix("the "))
+            .unwrap_or(object);
+        if general_work_search(subject) {
+            return "find computing work matching skills and community demand".into();
+        }
+        // Preserve all additional requirements, such as scope, deadlines
+        // and resource limits, even if the rest of the step is familiar.
+        let subject = subject.strip_prefix("specific ").unwrap_or(subject);
+        for work in ["compute-labor task", "computing task", "computation task"] {
+            if let Some(rest) = subject
+                .strip_prefix(work)
+                .filter(|s| s.is_empty() || s.starts_with(' '))
+            {
+                return format!("find computing task{rest}");
+            }
+        }
     }
     format!("{action} {object}")
 }
@@ -37,7 +80,10 @@ fn key(task: &str) -> String {
 // examples are optional, but retain numbers, negations and extra clauses.
 fn general_work_search(object: &str) -> bool {
     let object = object.strip_prefix("specific ").unwrap_or(object);
-    let Some((work, criteria)) = object.split_once(" that aligns with ") else {
+    let Some((work, criteria)) = [" that aligns with ", " that matches ", " that fits "]
+        .into_iter()
+        .find_map(|link| object.split_once(link))
+    else {
         return false;
     };
     if !matches!(
@@ -72,6 +118,9 @@ fn general_work_search(object: &str) -> bool {
             "the needs of the nous community"
                 | "the needs of others in the nous community"
                 | "has demand in the nous ecosystem"
+                | "the needs of other nous members"
+                | "community demand"
+                | "community needs"
         )
 }
 
@@ -110,7 +159,7 @@ impl History {
 
     pub(crate) fn guidance(&self) -> Option<String> {
         (!self.seen.is_empty()).then(|| format!(
-            "Recent tasks for this goal: {} done, {} failed. Plan the next milestone. Build on completed steps and change the approach for failed steps.",
+            "Recent tasks for this goal: {} done, {} failed. Plan the next milestone. Build on completed steps and change the approach for failed steps. If discovery is complete, use its result instead of starting another search with different wording.",
             self.done, self.failed
         ))
     }
@@ -210,6 +259,110 @@ mod tests {
                 assert_ne!(key(prior), key(&format!("{prior}{detail}")));
             }
         }
+    }
+
+    #[test]
+    fn intent_preserves_constraints() {
+        // Seed 20270101 shrank to [(0,false,0)]. All three were admitted.
+        let mut db = store::open_ledger(None, "iris").unwrap();
+        let variants = [
+            "Could you please check whether",
+            "Confirm if",
+            "Please verify that",
+        ]
+        .map(|prefix| format!("{prefix} {}", gate(0)));
+        assert_eq!(append(&mut db, "g", variants.to_vec(), 0).unwrap(), 1);
+        let searches = [
+            "Identify a specific compute-labor task that aligns with my skills and the needs of other Nous members.",
+            "Please look for a computing task that matches my skills and the needs of the Nous community",
+            "Search for a computing role that fits my skills and community demand",
+        ];
+        for wording in searches {
+            assert_eq!(key(searches[0]), key(wording));
+            for detail in [
+                " for Iris",
+                " in zone 5",
+                " excluding scripts",
+                " by tomorrow",
+            ] {
+                assert_ne!(key(wording), key(&format!("{wording}{detail}")));
+            }
+        }
+        for (a, b) in [
+            (
+                "Look for a computing task for Iris",
+                "Find a compute-labor task for Iris",
+            ),
+            (
+                "Check whether the gate is open",
+                "Please verify if the gate is open.",
+            ),
+            ("동쪽 출입구 확인하기", "동쪽 출입구 확인해 주세요"),
+        ] {
+            assert_eq!(key(a), key(b));
+        }
+        for (a, b) in [
+            ("Send from Iris to Jo", "Send from Jo to Iris"),
+            ("Find 1 computing task", "Find 2 computing tasks"),
+            (
+                "Identify a computing task",
+                "Find a high-impact computing task",
+            ),
+            ("Look for Iris", "Don't look for Iris"),
+            ("동쪽 출입구 확인하기", "동쪽 출입구 확인하지 않기"),
+        ] {
+            assert_ne!(key(a), key(b));
+        }
+    }
+
+    // P-INTENT-23. Across calls, retain first wording of each new target
+    // and constraint. A failed step also occupies its place in history.
+    #[test]
+    fn p_intent_23() {
+        let seed = std::env::var("PBT_SEED")
+            .ok()
+            .and_then(|s| s.parse::<u64>().ok())
+            .unwrap_or(20270101);
+        eprintln!("P-INTENT-23 seed={seed} cases=1000");
+        let mut runner = TestRunner::new(Config {
+            cases: 1000,
+            failure_persistence: None,
+            rng_seed: proptest::test_runner::RngSeed::Fixed(seed),
+            ..Config::default()
+        });
+        let sequence = prop::collection::vec((0..6u8, any::<bool>(), 0..3usize), 1..10);
+        runner
+            .run(&sequence, |events| {
+                let mut db = store::open_ledger(None, "iris").unwrap();
+                let mut past = HashSet::new();
+                for (tick, (id, failed, index)) in events.into_iter().enumerate() {
+                    let tick = tick as i64;
+                    let mut forms = [
+                        format!("Could you please check whether {}?", gate(id)),
+                        format!("Confirm if {}", gate(id)),
+                        format!("Please verify that {}.", gate(id)),
+                    ];
+                    forms.rotate_left(index);
+                    let fresh = past.insert(id);
+                    prop_assert_eq!(
+                        append(&mut db, "goal", forms.to_vec(), tick).unwrap(),
+                        usize::from(fresh)
+                    );
+                    if fresh {
+                        let task = store::next_task(&db, "goal").unwrap().unwrap();
+                        prop_assert_eq!(&task.description, &forms[0]);
+                        if failed {
+                            for _ in 0..3 {
+                                store::mark_attempt(&db, task.task_id, tick).unwrap();
+                            }
+                        } else {
+                            store::mark_done(&db, task.task_id, tick).unwrap();
+                        }
+                    }
+                }
+                Ok(())
+            })
+            .unwrap();
     }
 
     #[test]
