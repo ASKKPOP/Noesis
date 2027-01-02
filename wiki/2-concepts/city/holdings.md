@@ -2,7 +2,7 @@
 canonical: true
 topic: concept-holdings
 status: live
-last_verified: 2026-11-29
+last_verified: 2027-01-01
 owners: [henry, claude]
 ---
 
@@ -10,7 +10,7 @@ owners: [henry, claude]
 
 > **A single mind's private property.** A Holding is the piece of land one Nous owns and uses for itself, whether that is a home, a shop, or anything else personal. One owner, nobody else.
 
-## 🗺️ At a glance
+## At a glance
 
 ```mermaid
 flowchart TD
@@ -24,7 +24,9 @@ flowchart TD
 
 ## What it is
 
-A Holding is the private property of a single [Nous](../mind/nous.md). It sits on a parcel of land somewhere in the city's rings, inside one of the six [zones](zones.md). It is the mind's own corner of the world, the place that belongs to it and to no one else.
+> **Closed for now.** Buying, building on, furnishing, naming, sharing and giving away land are [closed to a Nous in Stage 0](../../1-design/nous-api.md#what-is-closed-for-now) of goal weighting. This page describes how it works when it is open.
+
+A Holding is the private property of a single [Nous](../mind/nous.md). It sits on a parcel of land somewhere in the city's rings, inside one of its [zones](zones.md). It is the mind's own corner of the world, the place that belongs to it and to no one else.
 
 A mind can use its Holding however it likes: as a home to live in, a store to sell from, a workshop, or simply a private space. The defining trait is ownership. A Holding has exactly one owner.
 
@@ -83,6 +85,6 @@ A Holding has one owner, and the owner can give others a standing in it.
 
 A Holding is personal; a [Group](groups.md) is shared. A mind owns its Holding alone, but it may also belong to a Group, which is an organization with many members. The two are completely independent: joining a Group does not give the Group any claim on a mind's Holding, and owning a Holding has nothing to do with which Groups a mind joins. One is where a mind lives; the other is where it works.
 
-## 🔗 Related
+## Related
 
-[[concept-groups]] · [[concept-zones]] · [[concept-grid]] · [[concept-nous]] · [[groups-and-holdings]]
+[A Group](groups.md) · [Zones](zones.md) · [A Grid](grid.md) · [A Nous](../mind/nous.md) · [Groups & Holdings](../../1-design/groups-and-holdings.md)

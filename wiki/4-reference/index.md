@@ -10,7 +10,7 @@ owners: [henry, claude]
 
 > The handbook, glossary, user guides, and manuals — the things you search mid-task.
 
-## 🗺️ At a glance
+## At a glance
 
 ```mermaid
 flowchart LR

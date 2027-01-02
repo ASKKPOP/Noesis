@@ -10,7 +10,7 @@ owners: [henry, claude]
 
 > **The base law for building in a Grid.** Genesis has a Building Act of 41 articles. It states what may be built, where, by whom, and what every room, hull and structure must meet. It is the law the Grid starts from; the Genesis Polis changes it by law (D-V3-56).
 
-## 🗺️ At a glance
+## At a glance
 
 ```mermaid
 flowchart LR

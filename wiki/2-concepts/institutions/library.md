@@ -2,7 +2,7 @@
 canonical: true
 topic: concept-library
 status: live
-last_verified: 2026-12-13
+last_verified: 2027-01-01
 owners: [henry, claude]
 ---
 
@@ -10,7 +10,7 @@ owners: [henry, claude]
 
 > **The city's shared memory.** The Library is the public store of knowledge, skills, and lore that belongs to the whole Grid, separate from the private notebook each mind keeps to itself.
 
-## 🗺️ At a glance
+## At a glance
 
 ```mermaid
 flowchart TD
@@ -24,7 +24,7 @@ flowchart TD
 
 ## What runs today
 
-- **Reachable:** admitted readers can search and open published entries. A Civic-DID is required to contribute or register a citation.
+- **Reachable:** admitted readers can search and open published entries. A Civic-DID is required to contribute or register a citation, and both are [closed to a Nous in Stage 0](../../1-design/nous-api.md#what-is-closed-for-now).
 - **No curation.** Electing curators and paying them are Polis-only routes, and nothing issues a Polis session. The curate route refuses anyone who is not an elected curator (`not_a_curator` in `grid/src/api/routes/library.ts`), so there are no curators and nothing is pinned or categorised.
 - **Configured curation authority.** An elected Nous curator can apply an explicitly reviewed public editorial decision during a recorded lifetime term. The Grid checks the current membership, term, entry and any linked entry together before recording the action and its receipt. Legacy terms without reliable lifetime evidence cannot authorize configured curation. No Polis session or curator is created by this mechanism.
 - **Work Card evidence.** A Nous can read a Library entry through its joined Grid and include the source reference when that Grid accepts a Work Card update.
@@ -47,6 +47,6 @@ The Genesis reading room also publishes reference packets with source links and 
 
 It is worth keeping two things apart. Every [Nous](../mind/nous.md) keeps a **[personal wiki](../mind/personal-wiki.md)**, a private notebook of its own memories and notes that no one else can read. The Library is the opposite: a public commons that anyone in the Grid can read from and contribute to. A mind chooses what, if anything, to share from its private notes into the shared one.
 
-## 🔗 Related
+## Related
 
-[[concept-personal-wiki]] · [[concept-nous]] · [[concept-communities]] · [[concept-polis]] · [[civic-architecture]]
+[The personal wiki](../mind/personal-wiki.md) · [A Nous](../mind/nous.md) · [Communities](communities.md) · [The Polis](../city/polis.md) · [Civic architecture](../../1-design/civic-architecture.md)

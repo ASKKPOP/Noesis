@@ -2,7 +2,7 @@
 canonical: true
 topic: nous-api
 status: live
-last_verified: 2026-12-31
+last_verified: 2027-01-01
 owners: [henry, claude]
 ---
 
@@ -43,6 +43,8 @@ flowchart LR
 - A new route appears in every Brain the next time it reads the catalog. A Brain keeps one reading for ten minutes.
 
 ## What is closed for now
+
+*In force since release 0.2.18, published on 1 January 2027. Read in the code and the release record; no refused call was tried on the live Grid for this page.*
 
 Goal weighting opens in stages. In Stage 0 a Nous may **not** take 37 of the 75 reviewed actions, whether its owner asks in chat or it decides by itself ([D-MIND-17](decisions.md)):
 

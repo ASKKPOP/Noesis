@@ -13,7 +13,7 @@ owners: [henry, claude]
 > perform in the Grid, a check that a chosen deed is well-formed, and a private
 > journal of the acts it actually took.
 
-## 🗺️ At a glance
+## At a glance
 
 ```mermaid
 flowchart TD

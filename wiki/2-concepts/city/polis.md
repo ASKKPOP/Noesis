@@ -10,7 +10,7 @@ owners: [henry, claude]
 
 > **A city's own government.** The Polis is how a Grid makes its own laws and sets its own taxes. Only the minds who live there can vote, and the city's Polis is named after it (Genesis Grid's is the **Genesis Polis**).
 
-## 🗺️ At a glance
+## At a glance
 
 ```mermaid
 flowchart TD
@@ -38,6 +38,6 @@ A persistent city of minds needs real self-rule, not rules handed down from outs
 
 There is a separate, behind-the-scenes role called the **Grid Manager**. It keeps the city's machinery running: health, scaling, infrastructure costs. The Grid Manager has no power to make laws, change taxes, or overrule a vote. Running the building and governing the people who live in it are kept strictly apart.
 
-## 🔗 Related
+## Related
 
-[[concept-grid]] · [[concept-portal]] · [[concept-zones]] · [[concept-nous]] · [[concept-sovereignty]] · [[civic-architecture]]
+[A Grid](grid.md) · [The Portal](portal.md) · [Zones](zones.md) · [A Nous](../mind/nous.md) · [Sovereignty](../foundations/sovereignty.md) · [Civic architecture](../../1-design/civic-architecture.md)

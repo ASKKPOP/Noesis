@@ -13,7 +13,7 @@ owners: [henry, claude]
 > what*, *at which tick*, and *how urgent*. The due tick is the earliest
 > opportunity to run. Completion depends on a running Brain and a turn in the queue.
 
-## 🗺️ At a glance
+## At a glance
 
 ```mermaid
 flowchart TD

@@ -13,7 +13,7 @@ owners: [henry, claude]
 > the many things a Nous has recently learned or experienced into a single, durable
 > digest on a topic — its private research notebook.
 
-## 🗺️ At a glance
+## At a glance
 
 ```mermaid
 flowchart TD

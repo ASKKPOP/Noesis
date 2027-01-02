@@ -1,95 +1,301 @@
-/* Noēsis Wiki — Claude-docs-inspired theme (warm cream + coral/clay accent). */
+/* Noēsis Wiki — the Noesis system design (D-UI-02). Dark only.
+   Tokens keep the names and values of the design file (noesis-system_2.html). */
 
 :root,
-[data-md-color-scheme="default"] {
-  /* Anthropic "clay/coral" accent */
-  --md-primary-fg-color:        #c96442;
-  --md-primary-fg-color--light: #d98a6c;
-  --md-primary-fg-color--dark:  #a64e30;
-  --md-accent-fg-color:         #b3502f;
+[data-md-color-scheme="slate"] {
+  --bg: #0a0e14;
+  --bg-2: #0e141d;
+  --panel: #121a25;
+  --panel-2: #16202d;
+  --line: #23303f;
+  --line-2: #2f4156;
+  --ink: #e6ecf2;
+  --ink-soft: #a9b6c4;
+  --ink-dim: #6b7b8c;
+  /* Text that must be read: --ink-dim is 4.3:1 on --bg, this is above 4.5:1 on every surface. */
+  --ink-mute: #8494a5;
+  --cyan: #46e0d0;
+  --cyan-deep: #1f9d92;
+  --gold: #d8b24a;
+  --clay: #e0764a;
+  --violet: #9a86ff;
+  --blue: #5fb0e8;
+  --grid: rgba(70, 224, 208, .06);
+  --mono: "JetBrains Mono", "IBM Plex Sans KR", monospace;
+  --serif: "Cormorant Garamond", "IBM Plex Sans KR", serif;
+  --body: "Spectral", "IBM Plex Sans KR", Georgia, serif;
 
-  /* Warm paper background + ink text (Claude.ai palette) */
-  --md-default-bg-color:        #faf9f5;
-  --md-default-fg-color:        #1f1e1c;
-  --md-default-fg-color--light: #44423d;
-  --md-typeset-a-color:         #b3502f;
+  --md-default-bg-color: var(--bg);
+  --md-default-bg-color--light: rgba(10, 14, 20, .7);
+  --md-default-bg-color--lighter: rgba(10, 14, 20, .3);
+  --md-default-bg-color--lightest: rgba(10, 14, 20, .12);
+  --md-default-fg-color: var(--ink);
+  --md-default-fg-color--light: var(--ink-mute);
+  --md-default-fg-color--lighter: var(--line-2);
+  --md-default-fg-color--lightest: var(--line);
+  --md-primary-fg-color: var(--bg);
+  --md-primary-fg-color--light: var(--panel);
+  --md-primary-fg-color--dark: #070b11;
+  --md-primary-bg-color: var(--ink);
+  --md-primary-bg-color--light: var(--ink-mute);
+  --md-accent-fg-color: var(--cyan);
+  --md-accent-fg-color--transparent: rgba(70, 224, 208, .1);
+  --md-accent-bg-color: var(--bg);
+  --md-typeset-color: var(--ink);
+  --md-typeset-a-color: var(--cyan);
+  --md-typeset-mark-color: rgba(216, 178, 74, .3);
+  --md-typeset-table-color: var(--line);
+  --md-typeset-table-color--light: rgba(18, 26, 37, .4);
+  --md-footer-bg-color: var(--bg);
+  --md-footer-bg-color--dark: #070b11;
+  --md-footer-fg-color: var(--ink);
+  --md-footer-fg-color--light: var(--ink-mute);
+  --md-footer-fg-color--lighter: var(--ink-mute);
 
-  --md-code-bg-color:           #f1efe7;
-  --warm-border:                #e7e3d8;
-  --warm-surface:               #ffffff;
+  --md-code-bg-color: #070b11;
+  --md-code-fg-color: #c6d3df;
+  --md-code-hl-comment-color: #7b8b9c;
+  --md-code-hl-keyword-color: #9a86ff;
+  --md-code-hl-string-color: #46e0d0;
+  --md-code-hl-function-color: #d8b24a;
+  --md-code-hl-name-color: #c6d3df;
+  --md-code-hl-number-color: #e0764a;
+  --md-code-hl-constant-color: #9a86ff;
+  --md-code-hl-special-color: #e0764a;
+  --md-code-hl-operator-color: #a9b6c4;
+  --md-code-hl-punctuation-color: #a9b6c4;
+  --md-code-hl-variable-color: #c6d3df;
+
+  --md-mermaid-font-family: var(--mono);
+  --md-mermaid-node-bg-color: #0e141d;
+  --md-mermaid-node-fg-color: #1f9d92;
+  --md-mermaid-edge-color: #8aa5b8;
+  --md-mermaid-label-bg-color: #121a25;
+  --md-mermaid-label-fg-color: #e6ecf2;
+  --md-mermaid-sequence-actor-border-color: #1f9d92;
+  --md-mermaid-sequence-actor-line-color: #2f4156;
+  --md-mermaid-sequence-message-line-color: #46e0d0;
+  --md-mermaid-sequence-note-bg-color: #16202d;
+  --md-mermaid-sequence-note-border-color: #d8b24a;
 }
 
-/* Body type a touch larger + calmer, like the Claude docs. */
-.md-typeset { font-size: 0.78rem; line-height: 1.7; }
-.md-typeset h1 { font-weight: 600; letter-spacing: -0.01em; }
-.md-typeset h2 { font-weight: 600; letter-spacing: -0.005em; margin-top: 2.2em; }
-
-/* ── Top bar: light/cream with an ink logo, not a solid coral block ── */
-.md-header {
-  background-color: var(--md-default-bg-color);
-  color: var(--md-default-fg-color);
-  box-shadow: 0 1px 0 var(--warm-border);
-}
-.md-header__title { font-weight: 600; }
-.md-tabs {
-  background-color: var(--md-default-bg-color);
-  color: var(--md-default-fg-color);
-  border-bottom: 1px solid var(--warm-border);
-}
-.md-tabs__link { opacity: 0.72; }
-.md-tabs__link:hover,
-.md-tabs__link--active { opacity: 1; color: var(--md-primary-fg-color); }
-
-/* Search pill (Cmd-K feel) */
-.md-search__form {
-  background-color: var(--warm-surface);
-  border: 1px solid var(--warm-border);
-  border-radius: 10px;
-  box-shadow: none;
-}
-.md-search__form:hover { background-color: var(--warm-surface); }
-
-/* Active nav item in the warm accent */
-.md-nav__link--active,
-.md-nav__link:focus,
-.md-nav__link:hover { color: var(--md-primary-fg-color); }
-
-/* ── Home card grid (Claude-docs tiles) ── */
-.md-typeset .grid.cards > ul > li,
-.md-typeset .grid > .card {
-  border: 1px solid var(--warm-border);
-  border-radius: 14px;
-  background: var(--warm-surface);
-  padding: 1.1rem 1.2rem;
-  box-shadow: none;
-  transition: border-color .15s ease, transform .15s ease, box-shadow .15s ease;
-}
-.md-typeset .grid.cards > ul > li:hover {
-  border-color: var(--md-primary-fg-color);
-  transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(31,30,28,0.06);
-}
-.md-typeset .grid.cards > ul > li > hr { margin: 0.6em 0; border-color: var(--warm-border); }
-.md-typeset .grid.cards a { font-weight: 600; }
-
-/* Tables + code blocks: soft warm borders, rounded. */
-.md-typeset table:not([class]) { border: 1px solid var(--warm-border); border-radius: 10px; overflow: hidden; }
-.md-typeset pre > code { border-radius: 10px; }
-.md-typeset code { background-color: var(--md-code-bg-color); border-radius: 5px; }
-
-/* Blockquote / "At a glance" lead: a calm coral left rule. */
-.md-typeset blockquote {
-  border-left: 3px solid var(--md-primary-fg-color--light);
-  color: var(--md-default-fg-color--light);
-}
-
-/* Footer: muted, not a heavy dark slab. */
-.md-footer { background-color: #2b2925; }
-.md-footer-meta { background-color: #211f1c; }
-
-/* One font for every text, code included (owner, 2026-12-05): the same stack as every noesiis.com surface.
-   Material declares the font variables on body, so they are set on body here (this file loads after Material). */
+/* Material declares the font variables on body, so they are set there. */
 body {
-  --md-text-font-family: "DM Sans", "Inter Tight", sans-serif;
-  --md-code-font-family: "DM Sans", "Inter Tight", sans-serif;
+  --md-text-font-family: var(--body);
+  --md-code-font-family: var(--mono);
+  background:
+    radial-gradient(1100px 600px at 82% -8%, rgba(70, 224, 208, .06), transparent 60%),
+    radial-gradient(900px 600px at -8% 12%, rgba(154, 134, 255, .05), transparent 58%),
+    linear-gradient(180deg, #0a0e14, #0b1119 60%, #0a0e14);
+  background-color: var(--bg);
+  background-repeat: no-repeat;
+}
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 46px 46px;
+  -webkit-mask: radial-gradient(circle at 50% 30%, #000 0%, transparent 80%);
+  mask: radial-gradient(circle at 50% 30%, #000 0%, transparent 80%);
+  opacity: .5;
+}
+
+/* ── Header ── */
+.md-grid { max-width: 72rem; }
+.md-header {
+  background: rgba(10, 14, 20, .92);
+  border-bottom: 1px solid var(--line);
+  box-shadow: none;
+}
+.md-header--shadow { box-shadow: none; }
+.md-header__button.md-logo { display: none; }
+.md-header__title {
+  margin-left: .6rem;
+  font-family: var(--serif);
+  font-size: 1.3rem;
+  font-weight: 600;
+  letter-spacing: .06em;
+}
+.md-header__topic:first-child .md-ellipsis::after {
+  content: "ΝΟΗΣΙΣ";
+  margin-left: .8rem;
+  font-family: var(--mono);
+  font-size: .5rem;
+  font-weight: 400;
+  letter-spacing: .28em;
+  color: var(--cyan-deep);
+}
+.md-search__form {
+  background: var(--panel);
+  border: 1px solid var(--line-2);
+  border-radius: 8px;
+}
+.md-search__form:hover { background: var(--panel-2); }
+.md-search__input { font-family: var(--mono); font-size: .65rem; color: var(--ink); }
+.md-search__input::placeholder,
+.md-search__input + .md-search__icon { color: var(--ink-mute); }
+.md-search__output { background: var(--panel); border: 1px solid var(--line-2); border-radius: 0 0 8px 8px; }
+.md-search-result__meta { background: var(--panel-2); color: var(--ink-mute); font-family: var(--mono); }
+.md-search-result .md-typeset h1,
+.md-search-result .md-typeset h2 { margin: .5rem 0; padding: 0; border: 0; font-size: .9rem; line-height: 1.4; }
+.md-search-result mark { color: var(--cyan); text-decoration: none; }
+
+/* ── Side navigation and page contents ── */
+.md-nav { font-family: var(--mono); font-size: .62rem; line-height: 1.4; }
+.md-nav__link { border-left: 2px solid transparent; border-radius: 6px; color: var(--ink-mute); margin-top: .1rem; padding: .25rem .4rem; }
+.md-nav__link[href]:hover,
+.md-nav__link[for]:hover,
+.md-nav__link[href]:focus-visible { color: var(--cyan); background: rgba(70, 224, 208, .05); border-left-color: var(--cyan-deep); }
+.md-nav__item .md-nav__link--active { color: var(--cyan); background: rgba(70, 224, 208, .05); border-left-color: var(--cyan); }
+.md-nav--secondary .md-nav__link--passed { color: var(--ink-mute); }
+.md-nav--secondary .md-nav__link--active { color: var(--cyan); }
+.md-nav__title { color: var(--ink-mute); }
+/* Every page is `status: live`, so the status icon says nothing. */
+.md-nav .md-status { display: none; }
+
+@media screen and (min-width: 76.25em) {
+  .md-main__inner { margin-top: 0; }
+  .md-sidebar { padding-top: 1.6rem; }
+  .md-content { border-left: 1px solid var(--line); }
+  .md-nav--primary > .md-nav__title { display: none; }
+  .md-nav__item--section > .md-nav__link,
+  .md-nav__item--section > .md-nav__link .md-nav__link { color: var(--gold); font-weight: 500; letter-spacing: .06em; }
+  /* Pages are numbered inside their list, as in the design's contents list. */
+  .md-nav--primary .md-nav__item--section > .md-nav > .md-nav__list { counter-reset: page; }
+  .md-nav--primary .md-nav__item--section > .md-nav > .md-nav__list > .md-nav__item { counter-increment: page; }
+  .md-nav--primary .md-nav__item--section > .md-nav > .md-nav__list > .md-nav__item > a.md-nav__link::before { content: counter(page, decimal-leading-zero); flex: none; color: var(--ink-dim); }
+  .md-content__inner { padding: 2.2rem 1.2rem 4rem; margin: 0 1.2rem; }
+}
+
+/* ── Text ── */
+.md-typeset { font-size: .86rem; line-height: 1.7; }
+.md-typeset p,
+.md-typeset li { color: var(--ink-soft); }
+.md-typeset strong { color: var(--ink); font-weight: 600; }
+.md-typeset em { color: var(--cyan); }
+.md-typeset a:hover { text-decoration: underline; }
+.md-typeset h1 {
+  margin: .5rem 0 1rem;
+  padding-bottom: .15em; /* the gradient is clipped to the box, so descenders need room */
+  font-family: var(--serif);
+  font-size: clamp(2.1rem, 5vw, 3.1rem);
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: .01em;
+  color: var(--ink);
+  background: linear-gradient(180deg, #fff, #b9e9e2 70%, #5fc7bb);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+/* The clipped gradient would paint the permalink sign even while it is hidden. */
+.md-typeset h1 .headerlink { display: none; }
+.md-typeset h2 {
+  margin: 2.6rem 0 .6rem;
+  padding-top: 1.8rem;
+  border-top: 1px solid;
+  border-image: linear-gradient(90deg, var(--line-2), transparent) 1;
+  font-family: var(--serif);
+  font-size: clamp(1.5rem, 3.4vw, 2rem);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: 0;
+  color: var(--ink);
+}
+.md-typeset h3 { margin: 1.8rem 0 .3rem; font-family: var(--serif); font-size: 1.25rem; font-weight: 600; line-height: 1.25; letter-spacing: 0; color: var(--cyan); }
+.md-typeset h4 { margin: 1.3rem 0 .4rem; font-family: var(--mono); font-size: .66rem; font-weight: 500; letter-spacing: .16em; text-transform: uppercase; color: var(--gold); }
+.md-typeset hr { height: 1px; border: 0; background: linear-gradient(90deg, var(--line-2), transparent); }
+
+.md-typeset .nz-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: .7rem;
+  margin: 0;
+  font-family: var(--mono);
+  font-size: .56rem;
+  letter-spacing: .26em;
+  line-height: 1.6;
+  text-transform: uppercase;
+  color: var(--cyan);
+}
+.md-typeset .nz-eyebrow::before { content: ""; flex: none; width: 46px; height: 1px; background: var(--gold); }
+
+/* The lead: every page opens with one. */
+.md-typeset blockquote,
+[dir="ltr"] .md-typeset blockquote {
+  margin: 1rem 0;
+  padding: .7rem 1.1rem;
+  border-left: 3px solid var(--cyan);
+  border-radius: 0 12px 12px 0;
+  background: linear-gradient(90deg, rgba(70, 224, 208, .06), transparent);
+  color: var(--ink);
+}
+.md-typeset blockquote > p { color: var(--ink); }
+.md-typeset blockquote > :first-child { margin-top: 0; }
+.md-typeset blockquote > :last-child { margin-bottom: 0; }
+
+/* ── Tables ── */
+.md-typeset table:not([class]) { border: 1px solid var(--line); border-radius: 12px; background: none; box-shadow: none; font-size: .72rem; }
+.md-typeset table:not([class]) th { background: var(--panel-2); border-bottom: 1px solid var(--line-2); color: var(--cyan); font-family: var(--mono); font-size: .6rem; font-weight: 500; letter-spacing: .05em; padding: .6rem .75rem; }
+.md-typeset table:not([class]) td { border-top: 1px solid var(--line); color: var(--ink-soft); padding: .6rem .75rem; vertical-align: top; }
+.md-typeset table:not([class]) tbody tr:nth-child(even) td { background: rgba(18, 26, 37, .4); }
+.md-typeset table:not([class]) tbody tr:hover { background: rgba(70, 224, 208, .04); box-shadow: none; }
+
+/* ── Code ── */
+.md-typeset code { border: 1px solid var(--line); border-radius: 5px; font-size: .82em; overflow-wrap: anywhere; }
+.md-typeset a code { color: var(--cyan); }
+.md-typeset .highlight { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #070b11; }
+.md-typeset .highlight::before {
+  content: "";
+  display: block;
+  height: 1.7rem;
+  border-bottom: 1px solid var(--line);
+  background:
+    radial-gradient(circle at 20px 50%, #e0764a 5px, transparent 5.5px),
+    radial-gradient(circle at 38px 50%, #d8b24a 5px, transparent 5.5px),
+    radial-gradient(circle at 56px 50%, #46e0d0 5px, transparent 5.5px),
+    var(--panel-2);
+}
+.md-typeset .highlight pre { margin: 0; }
+.md-typeset pre > code { border: 0; border-radius: 0; font-size: .68rem; line-height: 1.62; }
+
+/* ── Diagrams ── */
+.md-typeset .mermaid { margin: 1.2rem 0; padding: 1rem; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); overflow-x: auto; }
+
+/* ── Cards (home) ── */
+.md-typeset .grid.cards > ul > li,
+.md-typeset .grid > .card { border: 1px solid var(--line); border-radius: 14px; background: var(--panel); padding: 1rem 1.2rem; box-shadow: none; }
+.md-typeset .grid.cards > ul > li:hover { border-color: var(--cyan-deep); box-shadow: 0 0 0 1px rgba(70, 224, 208, .12), 0 18px 50px rgba(0, 0, 0, .4); }
+.md-typeset .grid.cards > ul > li > hr { margin: .7em 0; }
+.md-typeset .grid.cards .twemoji { color: var(--cyan); }
+
+/* ── Home hero ── */
+.nz-hero { position: relative; overflow: hidden; padding: 1.4rem 0 2.2rem; border-bottom: 1px solid var(--line); }
+.nz-hero::after { content: "νόησις"; position: absolute; right: -10px; bottom: -30px; font-family: var(--serif); font-size: 9rem; line-height: .8; color: rgba(70, 224, 208, .04); pointer-events: none; }
+.md-typeset .nz-hero h1 { margin: 1rem 0 0; font-size: clamp(3rem, 9vw, 4.9rem); line-height: .92; letter-spacing: .02em; }
+.md-typeset .nz-hero .nz-subtitle { margin: .4rem 0 0; font-family: var(--serif); font-style: italic; font-size: clamp(1rem, 2.5vw, 1.35rem); line-height: 1.4; color: var(--gold); }
+.md-typeset .nz-hero .nz-lede { max-width: 33rem; margin: 1.1rem 0 0; font-size: 1rem; color: var(--ink-soft); }
+.nz-hero + h2 { border-top: 0; margin-top: 0; }
+
+/* ── Footer ── */
+.md-footer { border-top: 1px solid var(--line); }
+.md-footer__title { font-family: var(--serif); font-size: 1rem; }
+.md-footer__direction { font-family: var(--mono); font-size: .55rem; letter-spacing: .1em; color: var(--ink-mute); opacity: 1; }
+.md-footer-meta { font-family: var(--mono); }
+.md-typeset .md-source-file { font-family: var(--mono); }
+.md-top { background: var(--panel); border: 1px solid var(--line-2); color: var(--ink-soft); font-family: var(--mono); box-shadow: none; }
+
+/* ── Phone and tablet: Material's drawer, in the same colours ── */
+@media screen and (max-width: 76.234375em) {
+  .md-nav--primary, .md-nav--primary .md-nav { background: var(--bg-2); }
+  .md-nav--primary .md-nav__title { background: var(--panel); color: var(--ink); font-family: var(--serif); }
+  .md-nav--primary .md-nav__item { border-top-color: var(--line); }
+  .md-nav--primary .md-nav__link { border-radius: 0; margin-top: 0; padding: .6rem .8rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; scroll-behavior: auto !important; }
 }

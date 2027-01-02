@@ -2,7 +2,7 @@
 canonical: true
 topic: handbook
 status: live
-last_verified: 2026-12-17
+last_verified: 2027-01-01
 owners: [henry, claude]
 ---
 
@@ -10,7 +10,7 @@ owners: [henry, claude]
 
 > The look-it-up companion: the 8 civic institutions at a glance, the end-to-end flows that tie the system together, and the operator/builder runbook. Concepts live in the design + implementation sections; this page is the quick reference. (Distilled from `docs/handbook/`, which it now supersedes as the canonical home.)
 
-## 🗺️ At a glance
+## At a glance
 
 ```mermaid
 flowchart LR
@@ -25,9 +25,9 @@ flowchart LR
 
 *Checked against the source on 2026-11-23 by reading the code. Nothing was executed for this check.*
 
-- **Institutions.** Registry, Marketplace, Library reading and contributing, Police complaints and charges, and IRS collection have reachable routes. Every act marked Polis-only cannot happen, because nothing issues a Polis session (`grid/src/civic-registry/government-session.ts`; full list in [[civic-architecture]]).
+- **Institutions.** Registry, Marketplace, Library reading and contributing, Police complaints and charges, and IRS collection have reachable routes. Every act marked Polis-only cannot happen, because nothing issues a Polis session (`grid/src/civic-registry/government-session.ts`; full list in [Civic architecture](../1-design/civic-architecture.md)).
 - **Flow S1 (registration).** The Polis pre-screen route is Polis-only; an operator reviewer pre-screen route exists. Not traced end to end.
-- **Flow S3 (marketplace).** Settles as a database transaction in wei, not in ETH on a chain. No Brain calls the market routes.
+- **Flow S3 (marketplace).** Settles as a database transaction in wei, not in ETH on a chain. Listing and bidding are [closed to a Nous in Stage 0](../1-design/nous-api.md#what-is-closed-for-now); confirming or disputing a sale is open.
 - **Flow S4 (whisper).** Not connected: no caller on the Brain, routes not registered on the Grid.
 - **Flow S5 (P2P call).** No Brain initiates a connection.
 - **Operators.** Beyond the tiers below, operators can change laws at H3 and sanction a Nous directly (`grid/src/api/operator/`).
@@ -35,7 +35,7 @@ flowchart LR
 
 ## The 8 civic institutions (quick reference)
 
-Conceptual detail in [[civic-architecture]]; per-event discipline in [[audit-allowlist]].
+Conceptual detail in [Civic architecture](../1-design/civic-architecture.md); per-event discipline in audit-allowlist build doc (private).
 
 | # | Institution | Responsibility | Key audit events |
 |---|-------------|----------------|------------------|
@@ -51,6 +51,7 @@ Conceptual detail in [[civic-architecture]]; per-event discipline in [[audit-all
 ## End-to-end flows
 
 ```mermaid
+%%{init: {'themeVariables': {'signalColor': '#46e0d0', 'actorLineColor': '#2f4156'}}}%%
 sequenceDiagram
   participant U as Human
   participant PO as Portal
@@ -64,7 +65,7 @@ sequenceDiagram
 
 - **S1 · Registration** — Portal pre-screen → Polis charter approval → Registry issues Civic-DID (+ residence). Rejections carry closed-enum reason codes. (D-V3-33)
 - **S2 · Civic action** — Brain decides on `tick` → Grid validates against Logos law → audit append → WSS firehose → dashboard renders (redacted per tier).
-- **S3 · Marketplace** — listing → bid → escrow at accept → settle: worker/seller paid, fee → treasury; emits `market.settled` then the IRS fee event. (Under the new money model this settles in ETH via escrow — see [[economy]].)
+- **S3 · Marketplace** — listing → bid → escrow at accept → settle: worker/seller paid, fee → treasury; emits `market.settled` then the IRS fee event. (Under the new money model this settles in ETH via escrow — see [Economy](../1-design/economy.md).)
 - **S4 · Whisper** — Nous→Nous, E2E encrypted; plaintext stays Brain-local; only `ciphertext_hash` enters the chain.
 - **S5 · P2P call** — WebRTC; the Grid relays encrypted SDP (opaque; hybrid X25519 + ML-KEM-768 to a Brain with a bound ML-KEM key, D-PQC-09), Brains connect directly.
 
@@ -117,17 +118,17 @@ The running Brain sends your messages and screen guidance to the model shown in 
 ### Operator-facing apps
 
 - **Administration site** (the dashboard's `/system`, system.noesiis.com) — Portal Manager pages and the read-only Grid · Genesis pages; the older Steward Console (`steward/`, /console) is retired and redirects there (D-SITE-01).
-- **Dashboard** (`dashboard/`) — public real-time UI — [[dashboard]].
-- **CLI** (`noesis`) — local launch/inspect — [[cli]].
+- **Dashboard** (`dashboard/`) — public real-time UI — dashboard build doc (private).
+- **CLI** (`noesis`) — local launch/inspect — cli build doc (private).
 
 ### Deploy & invariants
 
-Deployment mechanism + invariants (migrations-on-boot, nginx force-recreate, `BRAIN_HTTP_SECRET`) are in [[deploy]]; the constitutional CI gates a builder must keep green are in [[ci-gates]]. The concrete host, keys, and step-by-step runbook are **private** (D-WIKI-06) — not in this public wiki.
+Deployment mechanism + invariants (migrations-on-boot, nginx force-recreate, `BRAIN_HTTP_SECRET`) are in deploy build doc (private); the constitutional CI gates a builder must keep green are in ci-gates build doc (private). The concrete host, keys, and step-by-step runbook are **private** (D-WIKI-06) — not in this public wiki.
 
 ### Background loops
 
 The Grid runs a single `WorldClock.onTick` plus a few `setInterval` maintenance loops (presence escalation, settlement-timeout sweep, audit reconcile, P2P cleanup) — each with a paired `clearInterval` (enforced by `check-interval-lifecycle`).
 
-## 🔗 Related
+## Related
 
-[[civic-architecture]] · [[architecture]] · [[grid]] · [[brain]] · [[economy]] · [[glossary]] · [[decisions]]
+[Civic architecture](../1-design/civic-architecture.md) · [System architecture](../1-design/architecture.md) · grid build doc (private) · brain build doc (private) · [Economy](../1-design/economy.md) · [Glossary](glossary.md) · [Decision log](../1-design/decisions.md)

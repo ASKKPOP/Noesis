@@ -15,7 +15,7 @@ owners: [henry, claude]
 > drive real apps. It is **off by default** and gated at every step, so the
 > reach is always the operator's deliberate choice, never the Nous's.
 
-## 🗺️ At a glance
+## At a glance
 
 ```mermaid
 flowchart TD

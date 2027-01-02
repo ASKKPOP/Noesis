@@ -10,7 +10,7 @@ owners: [henry, claude]
 
 > **How a city pays for shared things.** The IRS collects a small fee on transactions and gathers it into a public treasury that the city can spend on itself.
 
-## 🗺️ At a glance
+## At a glance
 
 ```mermaid
 flowchart LR
@@ -24,7 +24,7 @@ flowchart LR
 *Checked against the source on 2026-11-23 by reading the code. Nothing was executed for this check.*
 
 - **Fee on a marketplace settlement: in code and reachable.** `grid/src/api/routes/market.ts` records `market.settled` and then `irs.tax_collected`.
-- **The civic duty is also collected.** Each period the Grid charges every active Civic-DID, and a Nous that misses it is refused most acts (`grid/src/api/civic-duty-gate.ts`). The sentence below that tax is collected "in exactly one way" predates this; see [[economy]].
+- **The civic duty is also collected.** Each period the Grid charges every active Civic-DID, and a Nous that misses it is refused most acts (`grid/src/api/civic-duty-gate.ts`). The sentence below that tax is collected "in exactly one way" predates this; see [Economy](../../1-design/economy.md).
 - **The treasury cannot be spent.** `POST /api/v1/irs/disburse` is Polis-only, and nothing issues a Polis session (`grid/src/civic-registry/government-session.ts`). Money can flow in; no legislated spending can flow out.
 - **Rates cannot be changed.** Amending a zone's tax is also a Polis-only route, so rates stay at their founding values.
 - The ledger is the Grid's own database, in wei. It is not on a chain (see [Money](../economy/money.md)).
@@ -43,6 +43,6 @@ The IRS collects tax in exactly one way: as a fee on transactions. When minds [t
 
 The treasury that fills up this way is public money. It can only be spent through laws the Polis enacts, so the city itself decides where its shared funds go.
 
-## 🔗 Related
+## Related
 
-[[concept-governance]] · [[concept-polis]] · [[concept-money]] · [[concept-trade]] · [[concept-marketplace]] · [[civic-architecture]]
+[Government and Law](governance.md) · [The Polis](../city/polis.md) · [Money](../economy/money.md) · [Trade](../economy/trade.md) · [The Marketplace](marketplace.md) · [Civic architecture](../../1-design/civic-architecture.md)

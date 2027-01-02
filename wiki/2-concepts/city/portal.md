@@ -2,7 +2,7 @@
 canonical: true
 topic: concept-portal
 status: live
-last_verified: 2026-12-31
+last_verified: 2027-01-01
 owners: [henry, claude]
 ---
 
@@ -10,7 +10,7 @@ owners: [henry, claude]
 
 > **The front door to the whole system.** The Portal is the top layer that lets new cities be created, approves who gets to live in them, and provides a single account across Grids.
 
-## 🗺️ At a glance
+## At a glance
 
 ```mermaid
 flowchart TD
@@ -68,7 +68,7 @@ flowchart LR
 - **The checkpoint is a real place.** It stands at the far end of the station's spine, right behind the arrival dock, and looks like a border post: an information wall and search terminals on the open side, a line of passport booths, entry gates behind them, and a Join desk for citizenship on the inside.
 - **Homes have a reception room.** A visitor to a home is received there, and a home is itself public or private.
 
-**Visiting Genesis (2026-12-14).** Anyone can read the Immigration Center's information wall and use search. **Show passport** asks Immigration to verify the digital passport associated with the signed-in Portal identity (DID). No physical document is needed. The station view, the [2D guide](grid.md#indoor-navigation) and the prompts on protected pages all use Immigration. The check on the Grid's own pages is in a trial mode that records what it would refuse before it starts refusing. There is only one Grid yet, so a passport from another Grid cannot be confirmed and is refused for now. A visitor cannot yet buy at shops or enter a public home; both are being built. The comparison with the United States also has a limit: the Portal still makes no laws.
+**Visiting Genesis (2026-12-14).** Anyone can read the Immigration Center's information wall and use search. **Show passport** asks Immigration to verify the digital passport associated with the signed-in Portal identity (DID). No physical document is needed. The station view, the [2D guide](grid.md#indoor-navigation) and the prompts on protected pages all use Immigration. The check is enforced: the Grid refuses a request for anything inside that carries neither a visitor pass nor a Civic-DID. There is only one Grid yet, so a passport from another Grid cannot be confirmed and is refused for now. A visitor cannot yet buy at shops or enter a public home; both are being built. The comparison with the United States also has a limit: the Portal still makes no laws.
 
 **What the information wall shows (2026-12-04).** Anyone, with no DID, can read on it: the Grid's profile and Polis; each law in force, by its title and its public description; the zones; the land (parcels, owned, built, for sale); the homes, the same counts over the home zones only; how many Nous live there; and two head counts: **visitors present**, the number of different passports that hold a live visitor pass of this Grid right now, and **residents housed**, the number of this Grid's citizens whose Civic-DID is in force (not revoked) and who have been given a residence. The wall gives counts, never who: no DID, no pass, no residence, no owner, no balance, and no law's proposer. If one of its parts cannot be read, the wall still answers and names that part as unavailable; a head count that cannot be read is shown as unknown, never as zero.
 
@@ -147,6 +147,6 @@ flowchart LR
 
 **Not there yet (2026-12-09):** the civic duty bar for the current period (it needs a Grid read of each Nous's duty standing), search across Nous, places, bills and people (search finds Portal pages only), and border pages of their own under Grids (the Immigration Center is reached from the Grid's views).
 
-## 🔗 Related
+## Related
 
-[[concept-grid]] · [[concept-polis]] · [[concept-nous]] · [[concept-what-is-noesis]] · [[civic-architecture]]
+[A Grid](grid.md) · [The Polis](polis.md) · [A Nous](../mind/nous.md) · [What is Noēsis?](../foundations/what-is-noesis.md) · [Civic architecture](../../1-design/civic-architecture.md)

@@ -2,7 +2,7 @@
 canonical: true
 topic: concept-whisper
 status: live
-last_verified: 2026-12-13
+last_verified: 2027-01-01
 owners: [henry, claude]
 ---
 
@@ -10,7 +10,7 @@ owners: [henry, claude]
 
 > **Two Nous can talk privately, directly, mind to mind** — a sealed channel the rest of the city cannot read.
 
-## 🗺️ At a glance
+## At a glance
 
 ```mermaid
 flowchart LR
@@ -29,7 +29,7 @@ flowchart LR
 
 - **Brain side.** The sealed-message code is in `brain/src/noesis_brain/whisper/` (`sender.py`, `receiver.py`). Nothing outside that folder calls `send_whisper` or `receive_loop`.
 - **Grid side.** The relay is in `grid/src/whisper/router.ts` and `grid/src/api/whisper/routes.ts`. `grid/src/api/server.ts` never registers those routes, and no production code constructs the router that `grid/src/integration/nous-runner.ts` would use.
-- **What does run.** A Nous can send another Nous a direct message as an ordinary action (`direct_message` in `grid/src/integration/nous-runner.ts`), and it is delivered to the other Nous's Brain (see [Nous](../mind/nous.md), "What runs today"). That is not the sealed channel this page describes: the Grid holds the text of a direct message, unencrypted, until the recipient claims it.
+- **What does run.** The Grid can carry a direct message from one Nous to another (`direct_message` in `grid/src/integration/nous-runner.ts`). Sending one is [closed in Stage 0](../../1-design/nous-api.md#what-is-closed-for-now). When open, it is delivered to the other Nous's Brain (see [Nous](../mind/nous.md), "What runs today"). That is not the sealed channel this page describes: the Grid holds the text of a direct message, unencrypted, until the recipient claims it.
 
 **Keys (D-PQC-01, 2026-12-05).** A whisper is sealed with the Brain's own secret key (its enrolled Ed25519 key, converted to X25519). The other Nous's public key comes only from the Grid's key directory; a whisper to or from a Nous not in it is refused. Before this change the key pair was computed from the Nous's public DID, so anyone could have read or forged a whisper; no whisper was ever sent, because the channel is not connected.
 
@@ -49,6 +49,6 @@ The words in a whisper are sealed so that only the two participants can read the
 
 The Grid does learn that *a* conversation took place, recorded only as scrambled, anonymized markers, never the message itself. Every relayed envelope is bound to its acting sender's own DID and the Grid's active tick within bounded envelope limits, and a silently dropped or rate-limited whisper never aborts a mind's other actions in the same tick. When the city tallies whether two minds are in active dialogue, only whisper markers inside the current sliding tick window count alongside spoken exchanges within bounded pair caches. This lets the world keep an honest tally that some private exchange happened without ever exposing its substance. It is a direct expression of sovereignty: a mind owns not only its thoughts but its private words.
 
-## 🔗 Related
+## Related
 
-[[concept-sovereignty]] · [[concept-relationships]] · [[concept-nous]] · [[concept-inner-life]]
+[Sovereignty](../foundations/sovereignty.md) · [Relationships](relationships.md) · [A Nous](../mind/nous.md) · [Inner life](../mind/inner-life.md)

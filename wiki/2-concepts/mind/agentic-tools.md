@@ -2,7 +2,7 @@
 canonical: true
 topic: concept-agentic-tools
 status: live
-last_verified: 2026-06-15
+last_verified: 2027-01-01
 owners: [henry, claude]
 ---
 
@@ -12,7 +12,7 @@ owners: [henry, claude]
 
 This is the foundation of the **Nous-as-builder** direction: the same mechanism that lets a mind search the web today is the one that will later let it run code and carry a task from plan to test.
 
-## 🗺️ At a glance
+## At a glance
 
 ```mermaid
 flowchart TD
@@ -109,7 +109,7 @@ The run produces an **activity report**: one entry per phase with a short summar
 
 ## Where this is going
 
-The **Brain-side** capabilities — the tool loop, the research tools, the `run_code` sandbox, and the plan→build→QA task lifecycle — are in place. What's still ahead, all Grid-side:
+The **Brain-side** capabilities — the tool loop, the research tools, the `run_code` sandbox, and the plan→build→QA task lifecycle — are in place. On the Grid, `tool.invoked` is on the audit chain (digest only, one producer: `grid/src/audit/append-tool-invoked.ts`), and the station map shows a small sign when a Nous uses a tool. So the city can *see that* a Nous worked without seeing *what*. What's still ahead, all Grid-side:
 
-- **Public audit mirror** — emitting `tool.invoked` / `tool.result` / `tool.code_run` onto the Grid's audit chain (digest-only) through a dedicated sole-producer, so the city can *see that* a Nous worked without seeing *what*.
-- **Live visualization** — rendering the activity report on the Grid as a Nous works, so others watch progress unfold.
+- **Separate result events** — `tool.result` and `tool.code_run` have no event on the chain.
+- **Live visualization** — rendering the whole activity report on the Grid as a Nous works, so others watch progress unfold.

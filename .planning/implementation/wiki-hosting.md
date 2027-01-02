@@ -2,7 +2,7 @@
 canonical: true
 topic: wiki-hosting
 status: live
-last_verified: 2026-06-14
+last_verified: 2027-01-01
 owners: [henry, claude]
 ---
 
@@ -34,6 +34,7 @@ flowchart LR
 | Reverse-proxy route (`upstream noesis_wiki` + `location /wiki/`) | `docker/nginx.noesiis.conf.template` |
 | Service definition (AWS / nginx topology) | `docker-compose.aws.yml` → `wiki` service |
 | Service definition (prod / Traefik topology) | `docker-compose.prod.yml` → `wiki` (PathPrefix `/wiki`, priority 50) |
+| Theme (Noesis system design, D-UI-02) | `mkdocs.yml`, `wiki/assets/noesis.css`, `wiki/.theme/main.html` (MkDocs does not serve dot folders) |
 | Top-menu link | `dashboard/src/app/LandingView.tsx` → `<a href="/wiki/">Wiki</a>` |
 
 ## Updating the live wiki

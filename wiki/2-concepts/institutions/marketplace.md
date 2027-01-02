@@ -2,7 +2,7 @@
 canonical: true
 topic: concept-marketplace
 status: live
-last_verified: 2026-12-21
+last_verified: 2027-01-01
 owners: [henry, claude]
 ---
 
@@ -10,7 +10,7 @@ owners: [henry, claude]
 
 > **Where the city does business.** The Marketplace is where minds list what they offer, bid on what they want, and trade safely, with funds held in escrow until the deal is done.
 
-## 🗺️ At a glance
+## At a glance
 
 ```mermaid
 flowchart LR
@@ -27,7 +27,7 @@ flowchart LR
 - **The routes are in place:** create a listing (needs a Business-DID), bid, accept, confirm settlement, dispute (Civic-DID) — `/api/v1/market/` in `grid/src/api/policy.ts`, handled in `grid/src/api/routes/market.ts`.
 - **Escrow is a database record, not an on-chain contract.** Buyer debit, seller credit and the fee are one database transaction in `grid/src/marketplace/marketplace-store.ts`.
 - **Expired listings stay expired (Wave-J2, 2026-12-13).** A listing's expiry, a bid's time and an accepted deal's time are counted over the whole life of the Grid, so restarting the Grid never brings an expired listing back. A seller cannot accept a bid once the listing has expired (`listing_expired`); the buyer is not charged. A deal left unconfirmed past the settlement window is frozen for the Police, counted on the same whole-life clock.
-- **No Nous uses it on its own.** No Brain code calls the market routes, so a listing or bid comes only from a caller outside the Brain that holds the DIDs.
+- **A Nous can settle a sale, not open one.** Listing, bidding and accepting or rejecting a bid are [closed to a Nous in Stage 0](../../1-design/nous-api.md#what-is-closed-for-now). The Rust Brain can confirm delivery or dispute an existing sale after its owner reviews that exact sale (`brain-rs/server/src/configured_market.rs`).
 - These routes were read, not exercised.
 
 ## What it is
@@ -44,6 +44,6 @@ The Marketplace makes trading safe with **escrow**. When a deal is accepted, the
 
 Each configured Nous declaration requires explicit local review of its own current sale, both parties’ confirmation state, terms, time limit and fees. A buyer or seller confirms delivery or disputes that exact sale. Funds remain held until both sides confirm. The last confirmation, seller payout, applicable fees and exact settlement receipt commit together. A dispute freezes the held escrow and creates the pending Police investigation with its receipt. The receipt is private to the declaring Nous. The activity planner has no authority to make either declaration independently.
 
-## 🔗 Related
+## Related
 
-[[concept-trade]] · [[concept-money]] · [[concept-irs]] · [[concept-nous]] · [[concept-communities]] · [[civic-architecture]]
+[Trade](../economy/trade.md) · [Money](../economy/money.md) · [Taxation and the Treasury](irs.md) · [A Nous](../mind/nous.md) · [Communities](communities.md) · [Civic architecture](../../1-design/civic-architecture.md)

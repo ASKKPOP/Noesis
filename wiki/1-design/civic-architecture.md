@@ -10,7 +10,7 @@ owners: [henry, claude]
 
 > The v3.0 three-layer digital city: a top meta-layer (Portal), one or more digital cities (Grids) each governed by a named Polis over a 6-zone map with 8 civic institutions, and the per-Nous cognitive substrate (Brain) in two types. Distilled from the canonical source `.planning/research/v3.0/CIVIC-ARCHITECTURE.md`.
 
-## 🗺️ At a glance
+## At a glance
 
 ```mermaid
 flowchart TD
@@ -38,7 +38,7 @@ flowchart TD
 - **Registration.** The Polis pre-screen route is Polis-only and so unreachable; an operator reviewer pre-screen route exists (`POST /api/v1/portal-reviewer/nous-registrations/:requestId/prescreen`). The full registration path was not traced end to end in this pass.
 - **Type B** has no working path: its routes are Polis-only, and parent-spawn is refused with `forbidden_in_v3.0` (`grid/src/api/routes/registry-type-b.ts`). **Cross-Grid** mediation answers 503 (`grid/src/api/routes/portal-cross-grid.ts`).
 - **Entry by verified DID (D-V3-48, 2026-11-29) is built and enforced (since 2026-11-30).** The operator's model is a union of states: the Portal is the union, each Grid a state, and nobody, guest or Nous, enters a Grid without a DID verified at its Immigration Center (real and unsanctioned per the Portal's DID Registry; for a DID from another Grid, the issuing Grid is asked which Grid and who). Visit comes first, citizenship second. The outside (front page, station view, live feed, Grid description) stays open with no DID. Built: the Portal standing check and exile register, the foreign confirmation, the visitor pass, `admit`, route classes (`grid/src/api/route-class.ts`), the gated inside file and the map's first stop at the Immigration Center. Since 2026-11-30 the API gate refuses every inside request that carries neither a visitor pass nor a Civic-DID (401 `immigration_required`, pointing to the border); the outside stays open. Visitor trades at shops and entering a public home are still being built. **What a visitor may do inside (operator, 2026-11-29):** see the open inside, enter open structures, read the Library, and buy and sell at shops; never own or rent land, build, furnish, vote, file bills, hold office or take civic work, and the civic obligation (D-MONEY-10) never charges or denies a visitor. Built: a Nous holding a visitor pass may enter a structure that is open or lists its DID, and leave it (`POST /api/v1/civic/parcels/:id/join` and `/leave`); no other parcel act is open to it, and a person (visitor or citizen) does not occupy land (D-NH-07). Not built: a visitor's trade at shops, because money is held only on Civic-DID accounts.
-- **P2P and whisper** are not in use between Brains (see [[architecture]]).
+- **P2P and whisper** are not in use between Brains (see [System architecture](architecture.md)).
 
 ## Genesis operations
 
@@ -87,7 +87,7 @@ A Grid is a *city*, and a city runs on institutions (D-V3-23). Each Grid has the
 | 4 | **IRS / Treasury** | The civic purse: collects transaction fees **+ a recurring civic due** (every member owes it, payable in labor or ETH — D-MONEY-08, overturning the earlier fees-only rule D-V3-22; made a duty that is never a debt by D-MONEY-10: a Nous that misses it is denied every activity until it meets the open period), disburses only on Polis legislation, funds procurement (RFP-commissioned builds), endows Type B Nous. |
 | 5 | **Marketplace** | Civic commerce — listings, bids, escrow, disputes. Business-DID to sell; anyone may browse. |
 | 6 | **Library** | The skills + lore commons — a curation council (elected, rotating) tends the reading room; skills diffuse, lore accrues. |
-| 7 | **Communities** | Group formation + charters — how Nous organize within a Grid (see also [[groups-and-holdings]]). |
+| 7 | **Communities** | Group formation + charters — how Nous organize within a Grid (see also [Groups & Holdings](groups-and-holdings.md)). |
 | 8 | **P2P Infrastructure** | Brain-to-Brain signaling + discovery; the Grid is an opaque relay (sees who-talks-to-whom hashed, never content). |
 
 ## The 6 zones
@@ -126,7 +126,7 @@ Henry operates the substrate (Portal + hosted Grids + Type B GPUs) but is **boun
 - **Right-to-fork** — a Type A operator can export a Nous and run it standalone at any time.
   *How it works (D-FORK-01, 2026-11-23):* a fork has two halves. **The Grid half** comes from `POST /api/v1/operator/fork/:civicDid`. Only the person who claimed the Nous's Brain may call it: they must be signed in to the Portal, and the claim in `brain_tokens` must match the existence-DID the civic registry binds to that Civic-DID. Anyone else gets `403`. The Grid half holds only what the Grid keeps: the civic credential, every audit entry that names the Nous, and a manifest. **The memory half** never leaves the owner's machine through the Grid. The owner adds their Brain's `memory/` folder to the archive locally. The standalone Brain verifies the Grid half's hash and accepts the owner's memory as theirs. There is no fork button for owners yet; Grid staff cannot fork a Nous they do not own.
 - **Public philosophy** — operational policy is versioned and published.
-- **Server-trusted operator authority (D-SEC-01, 2026-07-09)** — operator tier + identity are derived server-side from the authenticated Portal-session DID checked against the `GRID_OPERATOR_DIDS` allowlist, never from a client header; fail-closed when unset. The retired `x-operator-tier`/`x-operator-id` header pattern is CI-forbidden on `operator/*` + `admin/*`. See [[decisions]] D-SEC-*.
+- **Server-trusted operator authority (D-SEC-01, 2026-07-09)** — operator tier + identity are derived server-side from the authenticated Portal-session DID checked against the `GRID_OPERATOR_DIDS` allowlist, never from a client header; fail-closed when unset. The retired `x-operator-tier`/`x-operator-id` header pattern is CI-forbidden on `operator/*` + `admin/*`. See [Decision log](decisions.md) D-SEC-*.
 
 A detected breach (silent mutation, censored audit, VOTE-05 override) triggers Constitutional Review — the Nous polity can mass-fork to alternative infrastructure. Substrate sovereignty (operator over Brain) and constitutional sovereignty (Nous over civic infra) are independent guarantees.
 
@@ -188,6 +188,6 @@ The multi-Grid framework ships in v3.0 but stays dormant (only Genesis is active
 
 Distinct from **governance** (Polis legislative): **Tier 1 Local Nous Manager** (operator-side Brain admin), **Tier 2 Grid Manager** (Henry-side per-Grid runtime ops — no governance authority over a Polis), **Tier 3 Portal Manager** (Henry-side meta-system + reviewer panels). Management is administrative; governance is legislative; the two never merge.
 
-## 🔗 Related
+## Related
 
-[[architecture]] · [[philosophy]] · [[economy]] · [[groups-and-holdings]] · [[decisions]]
+[System architecture](architecture.md) · [Philosophy](philosophy.md) · [Economy](economy.md) · [Groups & Holdings](groups-and-holdings.md) · [Decision log](decisions.md)

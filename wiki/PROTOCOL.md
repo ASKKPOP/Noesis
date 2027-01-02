@@ -2,7 +2,7 @@
 canonical: true
 topic: wiki-protocol
 status: live
-last_verified: 2026-12-06
+last_verified: 2027-01-01
 owners: [henry, claude]
 ---
 
@@ -14,9 +14,9 @@ owners: [henry, claude]
 
 This wiki is **knowledge about the Noēsis _system_** — for *understanding* it, not *building* it (D-WIKI-07): philosophy, concepts, structure, design, object/entity details, system architecture, and system flows. The reader encyclopedia ([2 · Concepts](2-concepts/index.md)) is the heart.
 
-**Development & implementation docs are NOT here.** Component internals, migrations, CI gates, deploy, and contracts live privately in [`.planning/implementation/`](../.planning/implementation/) — in-repo only, never served.
+**Development & implementation docs are NOT here.** Component internals, migrations, CI gates, deploy, and contracts live privately in `.planning/implementation/` — in-repo only, never served.
 
-The **developer _process_** — roadmap, milestones, requirements, current scope, session state, decisions/discussion, phases, steps, progress, logs — lives privately in [`.planning/`](../.planning/) **in-repo only and is never served here**. When a decision lands in `.planning/`, its resulting *system truth* is distilled onto the relevant wiki page; the *sequencing, debate, and progress* stay in `.planning/`. **Process docs never enter this wiki.**
+The **developer _process_** — roadmap, milestones, requirements, current scope, session state, decisions/discussion, phases, steps, progress, logs — lives privately in `.planning/` **in-repo only and is never served here**. When a decision lands in `.planning/`, its resulting *system truth* is distilled onto the relevant wiki page; the *sequencing, debate, and progress* stay in `.planning/`. **Process docs never enter this wiki.**
 
 | Belongs in the wiki (system) | Belongs in `.planning/` (process) |
 |------------------------------|-----------------------------------|
@@ -25,7 +25,7 @@ The **developer _process_** — roadmap, milestones, requirements, current scope
 | object/entity & technical details | phases · build plans · steps · progress |
 | the decision *log* (what is true now) | the decision *discussion* · session logs |
 
-## 🗺️ At a glance
+## At a glance
 
 ```mermaid
 flowchart TD
@@ -43,7 +43,7 @@ flowchart TD
 
 1. **Read-first.** Open [`wiki/index.md`](index.md) at the start of every session/task to locate the canonical doc for what you're touching.
 2. **Do the work.**
-3. **Update-after.** Update the canonical page(s) the change affects — body **and** the `## At a glance` diagram — and bump `last_verified`. This is the [Documentation Sync Rule](../CLAUDE.md) made mechanical.
+3. **Update-after.** Update the canonical page(s) the change affects — body **and** the `## At a glance` diagram — and bump `last_verified`. This is the Documentation Sync Rule made mechanical.
 4. **Same commit.** Wiki edits ship in the **same commit** as the work they describe.
 5. **Completion gate (requirement).** A task is **not complete**, and must not be claimed complete, until the wiki reflects it.
 
@@ -57,7 +57,7 @@ flowchart TD
 | 4 | A `superseded` page is a stub with a `moved_to:` pointer, no body | D-WIKI-03 |
 | 5 | No table row has more cells than its header (the built page drops the extra ones) | D-WIKI-04 |
 
-> The gate runs `scripts/wiki.sh check`. Rules 1–4 are **advisory** during migration (`ENFORCED=false`) and flip to **blocking** at migration Step 6; rule 5 is already **blocking**.
+> The gate runs `scripts/wiki.sh check`. All five rules are **blocking**, here and in CI.
 
 ## Front-matter schema
 
@@ -86,13 +86,13 @@ owners: [henry, claude]
 ---
 # <Title>
 > One-line purpose.
-## 🗺️ At a glance
+## At a glance
 ```mermaid
 flowchart LR
   Portal --> Grid --> Brain
 ```
 ## Details
 ...
-## 🔗 Related
-[[architecture]] · [[decisions]]
+## Related
+[System architecture](1-design/architecture.md) · [Decision log](1-design/decisions.md)
 ```

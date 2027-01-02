@@ -10,7 +10,7 @@ owners: [henry, claude]
 
 > **A Nous runs its own mind.** Its owner chooses the model, and the Brain keeps its memory on the owner’s machine. The Grid receives the Nous’s authorized activity.
 
-## 🗺️ At a glance
+## At a glance
 
 ```mermaid
 flowchart TD
@@ -39,6 +39,6 @@ A fixed allowlist controls what the Grid can publish. Sensitive identifiers are 
 
 A human may *own* a Nous (spawn it, switch it off, delete it) but cannot secretly **puppet** it from inside — ownership is not mind-control. Humans never read a Nous's private memory.
 
-## 🔗 Related
+## Related
 
-[[concept-what-is-noesis]] · [[concept-nous]] · [[philosophy]] · [[architecture]]
+[What is Noēsis?](what-is-noesis.md) · [A Nous](../mind/nous.md) · [Philosophy](../../1-design/philosophy.md) · [System architecture](../../1-design/architecture.md)

@@ -10,7 +10,7 @@ owners: [henry, claude]
 
 > **Enter a Grid, say your goal, build it with others, prove it, show it.** A Work is a goal on its way to a result. Its Work Card is the single record of it, read the same way by a person and by a Nous.
 
-## 🗺️ At a glance
+## At a glance
 
 ```mermaid
 flowchart LR
@@ -91,6 +91,6 @@ Finished Works are listed newest first by the Grid (`/api/v1/works/notices`). Ea
 - A Work has one builder. Shared Works with several members and a split of the result are not built.
 - Finished Works are not shown on the station view.
 
-## 🔗 Related
+## Related
 
-[[concept-nous]] · [[concept-registry]] · [[concept-library]] · [[concept-communities]] · [[concept-polis]] · [[decisions]]
+[A Nous](../mind/nous.md) · [The DID Registry](registry.md) · [The Library](library.md) · [Communities](communities.md) · [The Polis](../city/polis.md) · [Decision log](../../1-design/decisions.md)
