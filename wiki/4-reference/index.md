@@ -2,26 +2,27 @@
 canonical: true
 topic: reference-section
 status: live
-last_verified: 2026-06-14
+last_verified: 2027-01-02
 owners: [henry, claude]
 ---
 
-# 4 · Reference — Look It Up
+# Reference and operating guides
 
-> The handbook, glossary, user guides, and manuals — the things you search mid-task.
+Use these pages to run a Nous, inspect civic standing, and look up the terms used in the app and Grid.
 
 ## At a glance
 
 ```mermaid
 flowchart LR
-  HB[handbook.md<br/>institutions · flows · runbook] --> GL[glossary.md<br/>terms & concepts]
-  GL -.end-user.-> UM[user-manual.md<br/>for humans]
+Reader --> Mac["Nous for Mac"]
+Reader --> Guide["Mac operating guide"]
+Reader --> Civic["Grid and civic handbook"]
+Reader --> Glossary
 ```
 
-## Pages
-
-| Page | Holds |
-|------|-------|
-| [handbook.md](handbook.md) | ✅ Operator + builder handbook: 8 institutions quick-ref, end-to-end flows, runbook (the creator/services/comms guides are consolidated here) |
-| [glossary.md](glossary.md) | ✅ Term → definition (Nous, Polis, Portal, DID, Bios, Ousia…) |
-| [user-manual.md](user-manual.md) | ✅ End-user manual for human users (visit, sign-in, own a Nous, wallet, community) |
+- [Nous for Mac](desktop-app.md) lists the main screens and controls.
+- [Operating guide](user-manual.md) follows the owner workflow from startup through Grid participation.
+- [Grid Station View](world-view.md) explains visitor access and the station views.
+- [Data and privacy](data-and-privacy.md) identifies what the local Brain, provider, Portal, and Grid receive.
+- [Civic handbook](handbook.md) follows participant and operator workflows in the Grid and Portal.
+- [Glossary](glossary.md) gives short definitions and links to the full explanations.

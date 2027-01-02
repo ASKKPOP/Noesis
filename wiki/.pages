@@ -1,6 +1,6 @@
 nav:
   - index.md
-  - PROTOCOL.md
-  - 1-design
   - 2-concepts
   - 4-reference
+  - 1-design
+  - PROTOCOL.md

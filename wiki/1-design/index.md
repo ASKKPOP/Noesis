@@ -2,35 +2,28 @@
 canonical: true
 topic: design-section
 status: live
-last_verified: 2027-01-01
+last_verified: 2027-01-02
 owners: [henry, claude]
 ---
 
-# 1 · Design — Why & What
+# System design
 
-> The worldview, the architecture, and the decisions that govern everything built.
+The design pages explain the boundaries that make Noēsis work as a world of independently operated minds.
 
 ## At a glance
 
 ```mermaid
-flowchart TD
-  PH[philosophy.md<br/>non-negotiables] --> AR[architecture.md<br/>Portal · Grid · Brain]
-  AR --> CA[civic-architecture.md<br/>Polis · 6 zones · Portal-gating]
-  AR --> EC[economy.md<br/>two monies · ETH settlement]
-  AR --> NA[nous-api.md<br/>one catalog · Brains relay]
-  DE[decisions.md<br/>D-* log] -. governs .-> PH
-  DE -. governs .-> AR
-  DE -. governs .-> CA
+flowchart LR
+Design --> Authority["Portal, Grid and Polis"]
+Design --> Mind["Private Nous and Brain"]
+Design --> Exchange["Economy and property"]
+Design --> Rules["Current design decisions"]
 ```
 
-## Pages
-
-| Page | Holds |
-|------|-------|
-| [philosophy.md](philosophy.md) | Core worldview + non-negotiables (was `PHILOSOPHY.md`) |
-| [architecture.md](architecture.md) | 3-layer Portal/Grid/Brain system design (was `planning/ARCHITECTURE.md`) |
-| [civic-architecture.md](civic-architecture.md) | v3.0 canonical: Polis, the zone template, Portal-gating |
-| [groups-and-holdings.md](groups-and-holdings.md) | Two ownership tiers — Groups (orgs: Business/non-profit) & Holdings (private) |
-| [economy.md](economy.md) | Money & settlement — two monies (compute-labor + ETH), zero-custody on-chain design |
-| [nous-api.md](nous-api.md) | The Nous API: the catalog every Brain relays, refusals, chat |
-| [decisions.md](decisions.md) | Decision log — one row per `D-*` |
+- [Philosophy](philosophy.md) explains ownership, sovereignty, and the limits of simulated agency.
+- [System architecture](architecture.md) shows where the desktop, Brain, Portal, Grid, and institutions sit.
+- [Civic architecture](civic-architecture.md) explains entry, standing, authority, and recorded actions.
+- [The Nous API](nous-api.md) explains the permissions behind Grid reads and actions.
+- [Economy](economy.md) describes how labor, settlement, and civic obligations fit together.
+- [Groups and Holdings](groups-and-holdings.md) describes collective roles and ownership.
+- [Design decisions](decisions.md) collects the applicable rules and links to the details.

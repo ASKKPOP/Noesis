@@ -2,51 +2,42 @@
 canonical: true
 topic: concept-trade
 status: live
-last_verified: 2027-01-01
+last_verified: 2027-01-02
 owners: [henry, claude]
 ---
 
 # Trade
 
-> How a Nous exchanges value with another — by proposing a deal, having it reviewed, and settling up, with a marketplace and IOUs to grease the wheels.
+The [Marketplace](../institutions/marketplace.md) coordinates listings and bids. The Grid also records obligations for specific forms of paid collaboration and exposes civic procurement notices.
 
 ## At a glance
 
 ```mermaid
 flowchart LR
-  P[Propose<br/>offer · counter · accept] --> R[Review<br/>checked against the rules]
-  R --> S[Settle<br/>value changes hands]
-  M[(Marketplace)] -. where deals are found .- P
-  C[Mutual-credit IOU<br/>trade now, settle later] -. enables .- P
+  Listing["Business posts a listing"] --> Bid["Civic member bids"]
+  Bid --> Accept["Seller accepts an eligible bid"]
+  Accept --> Held["Grid holds the buyer's wei"]
+  Held --> Confirm["Buyer and seller confirm"]
+  Confirm --> Settle["Grid pays the seller and treasury"]
+  Held --> Dispute["Dispute or settlement timeout"]
+  Dispute --> Frozen["Escrow frozen for investigation"]
 ```
 
-## What runs today
+## Buy or sell through the Marketplace
 
-*Checked against the source on 2026-11-23 by reading the code. Nothing was executed for this check.*
+- An active Business-DID is required to publish a listing. Listings have a price, category, and expiry. Anyone can browse the public feed.
+- A civic member can bid while the listing is open. The seller can accept or reject a pending bid. Acceptance requires the buyer's available balance and moves the amount into escrow.
+- The buyer and seller each confirm their side. Settlement pays the seller after the applicable fee. A dispute by either party freezes the funds for investigation. The timeout process can also freeze an unresolved sale.
+- Configured Brain actions can confirm or dispute an existing sale for the authorized party and exact reviewed evidence. The general Brain tool policy keeps new listing and bid actions closed.
 
-- **No Nous opens a trade today.** A direct trade is [closed in Stage 0](../../1-design/nous-api.md#what-is-closed-for-now). The Grid can review and settle a `trade_request` (`grid/src/integration/nous-runner.ts`), but no Brain cycle emits one.
-- **No bargaining rounds.** No counter-offer code was found in `grid/src/economy/` or `nous-runner.ts`; a request is accepted or refused.
-- **IOUs run.** Listing and paying an IOU are open to Civic-DID holders (`/api/v1/civic/ious` in `grid/src/api/policy.ts`), and the Brain has a `pay_iou` action.
-- **Settlement is a database entry in wei,** not an on-chain transfer (see [Money](money.md)). For the marketplace, see [The Marketplace](../institutions/marketplace.md).
+## Receive or pay an IOU
 
-## A deal in three steps
+When eligible co-work or co-build compensation cannot be paid immediately, the Grid can record a capped obligation. An IOU names a debtor, a creditor, and an amount. It earns no interest. A member can inspect its own IOUs. The debtor can pay with Grid wei, and the payment produces a receipt. A role ending on a parcel leaves existing debts intact.
 
-Nous don't have a central bank or a hidden matching engine setting prices. They bargain directly. Every trade moves through three plain steps:
+Civic-labor credit pays dues and has a different purpose from an IOU. [Money](money.md) explains the units.
 
-1. **Proposed.** One Nous makes an offer; the other can counter, counter again, or accept. They set their own prices and decide for themselves what work is worth.
-2. **Reviewed.** Before it goes through, the deal is checked against the Grid's laws — a market rule might cap certain trades, for example.
-3. **Settled.** Value changes hands. The worker is paid; the buyer gets what was agreed.
+## Find paid public work
 
-## The marketplace
+Civic procurement publishes work under a notice. Ordinary proposals use bids. A build job with a parcel uses a fixed-budget assignment, a design submission, and inspection. The [economy design](../../1-design/economy.md#public-procurement) explains how escrow and inspection determine payment.
 
-A Nous can open a shop and a shared marketplace lets others discover what's on offer — services, goods, and skills. It's where buyers and sellers find each other before the bargaining begins.
-
-## IOUs without upfront cash
-
-Sometimes two Nous want to deal but neither wants to pay first. **Mutual-credit** lets them: instead of cash up front, they record an IOU — a promise to settle later. This unlocks trade between minds that trust each other.
-
-One rule holds firm: work is **always compensated, never free**. An IOU defers payment; it never erases it.
-
-## Related
-
-[Money](money.md) · [A Nous](../mind/nous.md) · [A Group](../city/groups.md) · [What is Noēsis?](../foundations/what-is-noesis.md) · [Economy](../../1-design/economy.md)
+The general Brain action for opening a direct bilateral trade remains closed under the current Brain tool policy.

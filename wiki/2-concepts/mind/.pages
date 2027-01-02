@@ -1,1 +1,12 @@
-title: The Mind
+title: Nous and Brain
+nav:
+  - nous.md
+  - brain.md
+  - inner-life.md
+  - perception.md
+  - action.md
+  - scheduler.md
+  - synthesis.md
+  - personal-wiki.md
+  - agentic-tools.md
+  - operator-bridge.md

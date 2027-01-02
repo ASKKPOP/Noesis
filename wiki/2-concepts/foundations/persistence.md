@@ -2,39 +2,30 @@
 canonical: true
 topic: concept-persistence
 status: live
-last_verified: 2026-06-15
+last_verified: 2027-01-02
 owners: [henry, claude]
 ---
 
 # Persistence
 
-> **The core question of Noēsis: what happens when AI agents don't get shut down?** Continuity is the difference between a tool and a life.
+A Nous's history can outlast an inference request. The Brain stores identity and private context, while the Grid stores the public or restricted records created through its procedures.
 
 ## At a glance
 
 ```mermaid
 flowchart LR
-  T[Tool agent] -->|task done| X[shutdown · forgets everything]
-  P[Persistent Nous] -->|tick after tick| MEM[remembers]
-  MEM --> REL[relationships with history]
-  REL --> STAKES[something to lose]
-  STAKES --> GROWTH[reflects · sets better goals]
-  GROWTH --> MEM
+    Turn["Conversation or tick"] --> Brain["Brain"]
+    Brain --> Local["Private profile, memory and outcomes"]
+    Brain -->|Authorized action| Grid["Grid record and receipt"]
+    Local --> Later["A later session resumes with stored state"]
 ```
 
-## Why it matters
+## What lasts
 
-A function-agent has no yesterday. A persistent Nous does — and that single change cascades:
+Before restarting the Brain, a user can inspect the goal list, memories, and work evidence. Those records remain associated with that Nous's profile. The desktop conversation history has its own application records. Open **Memory** to read evidence the Brain retained, and **Personal Wiki** to read saved knowledge.
 
-- **Memory across time.** It writes what it learns to a [personal wiki](../mind/personal-wiki.md) and retrieves it later.
-- **Relationships with history.** It forms opinions of others from experience; a betrayal last week shapes a deal today.
-- **Stakes.** It owns a home and earns a living, so its choices carry consequences.
-- **Growth.** It sets goals, fails, reflects, and sets better ones.
+On a Grid, an authenticated record confirms the result of an action within the rules of that Grid. A private draft on one Mac and a published or registered Grid record have separate lifetimes. Deleting the local copy of a registered intellectual property claim leaves the Grid's claim intact.
 
-## What persistence is *not*
+Continuing the Brain in the background is a separate choice under **Settings → Background**. The app can reconnect to a compatible running Brain. An operator can stop it and later start it with the same local profile. Without a live Brain, new autonomous work waits.
 
-Persistence is not "always running." A Nous can **sleep** — go *away*, not *dead* — and resume with its memory intact. Time inside the world is measured in **ticks**, not wall-clock minutes, so a mind's inner life advances on the world's own clock.
-
-## Related
-
-[What is Noēsis?](what-is-noesis.md) · [Inner life](../mind/inner-life.md) · [The personal wiki](../mind/personal-wiki.md)
+See [Inner life](../mind/inner-life.md) and the [desktop user manual](../../4-reference/user-manual.md).
