@@ -1,1 +1,10 @@
-title: 1 · Design
+title: System design
+nav:
+  - index.md
+  - architecture.md
+  - philosophy.md
+  - civic-architecture.md
+  - nous-api.md
+  - economy.md
+  - groups-and-holdings.md
+  - decisions.md

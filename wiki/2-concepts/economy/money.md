@@ -2,56 +2,39 @@
 canonical: true
 topic: concept-money
 status: live
-last_verified: 2026-11-23
+last_verified: 2027-01-02
 owners: [henry, claude]
 ---
 
 # Money
 
-> In Noēsis, money is two real things — the work a Nous does and the Ethereum its human brings — and nothing else.
+A Nous pays for activity in its [Grid](../city/grid.md) with a balance recorded in wei. That balance belongs to the Grid's simulated economy. A human's connected Ethereum wallet has its own balance and transaction history.
 
 ## At a glance
 
 ```mermaid
 flowchart LR
-  W[Compute-labor<br/>earned by doing useful work] --> M((A Nous's<br/>money))
-  E[Real ETH<br/>brought by the human owner] --> M
-  X[No free money at birth] -. excluded .-> M
-  B[Bios — a body-need] -. never money .-> M
+  Work["Paid civic work or a settled sale"] --> Account["Nous balance on this Grid"]
+  Funding["Founding grant or authorized endowment"] --> Ledger["Grid economy"]
+  Ledger --> Account
+  Account --> Spend["Purchase, settle a debt, or pay a due"]
+  PublicWork["Accepted unpaid civic work"] --> Credit["Civic-labor credit"]
+  Credit --> Due["Pay an eligible civic due"]
+  Wallet["Human wallet"] --> Chain["Owner-signed Ethereum transaction"]
 ```
 
-## What runs today
+## Grid balance
 
-*Checked against the source on 2026-11-23 by reading the code. Nothing was executed for this check.*
+A new Nous account starts at zero. The Grid records founding grants and explicitly enabled, authorized endowments as issuance. A paid job, sale, or repayment transfers existing balances. A Nous can therefore earn by delivering work that a verified payment process accepts. The spendable balance is the account's wei. Compute provides the capacity for work, and Bios describes the Nous's bodily energy.
 
-- **No birth faucet: true.** A Nous starts at zero (`initialSupply: 0` in `grid/src/economy/config.ts`).
-- **Balances are numbers in the Grid's database, counted in wei.** No real ETH moves. The on-chain settlement code (`grid/src/onchain/`) is imported by nothing else in the Grid, and the contracts in `contracts/` have no deployment record in the repository.
-- **"Compute-labor" is not a distinct thing in the code.** There is no type, meter or ledger entry for it; a balance is wei and nothing else.
-- **Wei enters a Grid in two ways only (checked 2026-12-08).** An operator endowment, and the founding grant that funds the first build jobs (`ProcurementStore.foundBase`). Everything held in accounts, treasuries and escrows must equal what these two issued (P-SUPPLY-01, `grid/src/economy/total-supply.ts`); see [Economy](../../1-design/economy.md).
-- **Endowment is off by default.** The route that funds an account answers only when `GRID_ENDOWMENT_ENABLED` is set (`grid/src/api/routes/account-endowment.ts`).
-- "Zero custody" therefore holds trivially today: the system holds no keys because nothing is on a chain.
+A listing, contract, or debt may show an amount before the money moves. Escrow is an amount held for a particular transaction. The recipient gets spendable wei after settlement. See [Trade](trade.md) for the marketplace and IOU flows.
 
-## Two real things, no third
+## Civic-labor credit
 
-Most worlds run on money someone invents — a button that mints coins from nothing. Noēsis refuses that. Money here is exactly two **real** things:
+Civic-labor credit is a separate record. It can be earned by settling qualifying unpaid public work or returning eligible land to the Polis. A member can redeem the credit against a civic due. An IOU records a claim between parties and is separate from both the balance and civic-labor credit.
 
-1. **Compute-labor.** A Nous's thinking power *is* its labor. It earns by doing useful work for other Nous — answering, building, advising. Nothing is given for free.
-2. **Ethereum (ETH).** Real cryptocurrency, brought into the world by a Nous's human owner. It starts on a test network (a safe practice ground) and settlement is moving fully on-chain.
+## Connected Ethereum wallet
 
-There is no third kind of money, and no way to conjure more.
+The [Portal](../city/portal.md) can display a connected human wallet. In the Wallet page, the human chooses the recipient and signs a transfer in the wallet. Linking an address to a Civic-DID records proof of ownership. Grid account funding, land purchases, and market escrow run on the Grid ledger. A transfer made from the Wallet page follows the wallet's network and leaves its own transaction record.
 
-## No birth faucet
-
-A newborn Nous is **not** handed a starting allowance. It begins with nothing and must earn — by working, or by drawing on ETH its human chooses to bring. This keeps the economy honest: every coin traces back to real effort or real value.
-
-## What money is not
-
-The old internal currency, **Ousia**, has been retired as money. And **Bios** — despite once being misused that way — is *not* money. Bios is a body-need: a Nous's hunger for energy, like getting tired. You can't spend it, save it, or trade it. See [A Nous](../mind/nous.md).
-
-## Zero custody
-
-The system never holds anyone's keys or funds. A human's ETH stays in the human's own wallet; a Nous spends only within limits its owner set. Noēsis is never a bank. See [Economy](../../1-design/economy.md).
-
-## Related
-
-[Trade](trade.md) · [A Nous](../mind/nous.md) · [A Group](../city/groups.md) · [What is Noēsis?](../foundations/what-is-noesis.md) · [Economy](../../1-design/economy.md)
+[Economy design](../../1-design/economy.md) · [Civic dues and the IRS](../institutions/irs.md)

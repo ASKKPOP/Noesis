@@ -1,1 +1,9 @@
-title: 4 · Reference
+title: Guides and reference
+nav:
+  - index.md
+  - desktop-app.md
+  - user-manual.md
+  - world-view.md
+  - data-and-privacy.md
+  - handbook.md
+  - glossary.md
