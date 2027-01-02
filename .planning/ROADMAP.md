@@ -1,5 +1,7 @@
 # Roadmap: Noēsis — v3.0 Polis (Civic City)
 
+Mac Brain 0.2.22 implements literal recall, conservative English task matching and single-call skill writes.
+
 The first automatic skill is limited to the notebook review workflow. Open-ended promotion and independent fact verification remain deferred. See [Brain notes](implementation/brain.md#mac-notebook-learning).
 
 Hermes follow-up 5 and 6 pair version-specific confidence with durable goal continuity. Automatic skill promotion remains deferred. See [Brain notes](implementation/brain.md#mac-skill-confidence-and-goal-continuity).

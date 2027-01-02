@@ -33,6 +33,8 @@ progress:
 
 # Project State
 
+Mac Brain 0.2.22 covers literal recall, repeated planning and exact skill writes. Free-form replies and broader paraphrases remain model-dependent.
+
 The orchard first-person claim is a permanent regression example. Next evaluate third-person fabrication and multilingual drafts. See [Brain notes](implementation/brain.md#mac-notebook-learning).
 
 The accelerated local baseline found fabricated experiences in notebook drafts. Keep drafts outside skill scoring and evaluate semantic repetition separately. See [Brain notes](implementation/brain.md#mac-skill-confidence-and-goal-continuity).

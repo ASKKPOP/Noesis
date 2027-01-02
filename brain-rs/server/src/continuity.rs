@@ -4,10 +4,75 @@ use rusqlite::{Connection, TransactionBehavior};
 use std::collections::HashSet;
 
 fn key(task: &str) -> String {
-    task.split_whitespace()
+    let text = task
+        .split_whitespace()
         .collect::<Vec<_>>()
         .join(" ")
-        .to_lowercase()
+        .to_lowercase();
+    // P-REPEAT-22. Keep the ordered object and every qualifier. In particular,
+    // a shared bag of words need not imply the same direction or polarity.
+    let Some((verb, object)) = text.split_once(' ') else {
+        return text;
+    };
+    let action = match verb {
+        "verify" | "confirm" | "validate" => "verify",
+        "identify" | "find" | "locate" => "find",
+        "create" | "build" | "make" => "create",
+        "calculate" | "compute" => "calculate",
+        _ => return text,
+    };
+    let subject = object
+        .strip_prefix("a ")
+        .or_else(|| object.strip_prefix("an "))
+        .or_else(|| object.strip_prefix("the "))
+        .unwrap_or(object);
+    if action == "find" && general_work_search(subject) {
+        return "find computing work matching skills and community demand".into();
+    }
+    format!("{action} {object}")
+}
+
+// Generic work searches often vary the wording of skill fit and demand.
+// Only fold these when the entire constraint is understood. Illustrative
+// examples are optional, but retain numbers, negations and extra clauses.
+fn general_work_search(object: &str) -> bool {
+    let object = object.strip_prefix("specific ").unwrap_or(object);
+    let Some((work, criteria)) = object.split_once(" that aligns with ") else {
+        return false;
+    };
+    if !matches!(
+        work,
+        "computing task" | "compute-labor task" | "computing role" | "compute-labor role"
+    ) {
+        return false;
+    }
+    let criteria = match criteria.split_once(" (e.g., ") {
+        Some((base, examples))
+            if examples.strip_suffix(')').is_some_and(|list| {
+                list.chars()
+                    .all(|c| c.is_ascii_alphabetic() || matches!(c, ' ' | ','))
+                    && !list.split([',', ' ']).any(|w| {
+                        matches!(
+                            w,
+                            "no" | "not" | "except" | "excluding" | "without" | "only"
+                        )
+                    })
+            }) =>
+        {
+            base
+        }
+        _ => criteria,
+    };
+    let Some((skills, demand)) = criteria.split_once(" and ") else {
+        return false;
+    };
+    matches!(skills, "my skills" | "current skills" | "my current skills")
+        && matches!(
+            demand,
+            "the needs of the nous community"
+                | "the needs of others in the nous community"
+                | "has demand in the nous ecosystem"
+        )
 }
 
 pub(crate) struct History {
@@ -108,12 +173,79 @@ mod tests {
     }
 
     #[test]
+    fn repeated_actions_in_one_batch() {
+        // Seed 20270101 shrank to [(0,0,[0]),(0,2,[0]),(0,0,[3,3])].
+        let mut db = store::open_ledger(None, "iris").unwrap();
+        append(
+            &mut db,
+            "g",
+            vec!["Verify the east gate is open for 1 hour".into()],
+            0,
+        )
+        .unwrap();
+        let task = store::next_task(&db, "g").unwrap().unwrap();
+        store::mark_done(&db, task.task_id, 1).unwrap();
+        let steps = vec![
+            "Validate the west gate is open for 2 hours".into(),
+            "Verify the west gate is open for 2 hours".into(),
+        ];
+        assert_eq!(append(&mut db, "g", steps, 2).unwrap(), 1);
+    }
+
+    #[test]
+    fn equivalent_work_discovery_does_not_restart_planning() {
+        // Two consecutive plans from each of two local runs.
+        for (prior, next) in [
+            (
+                "Identify a specific compute-labor role that aligns with my skills and the needs of the Nous community",
+                "Identify a specific compute-labor task that aligns with my skills and the needs of the Nous community (e.g., data analysis, API development, automation scripts)",
+            ),
+            (
+                "Identify a specific computing task that aligns with my skills and the needs of others in the Nous community",
+                "Identify a specific compute-labor task that aligns with current skills and has demand in the Nous ecosystem",
+            ),
+        ] {
+            assert_eq!(key(prior), key(next));
+            for detail in [" for Iris", " excluding scripts", " in zone 5", " (only APIs)"] {
+                assert_ne!(key(prior), key(&format!("{prior}{detail}")));
+            }
+        }
+    }
+
+    #[test]
     fn p_goalcont_01() {
+        goal_sequences(false);
+    }
+
+    // P-REPEAT-22. Equivalent actions share one slot per goal, retaining
+    // differences in target, count and negation across queue transitions.
+    #[test]
+    fn p_repeat_22() {
+        goal_sequences(true);
+    }
+
+    fn gate(id: u8) -> String {
+        let target = if id.is_multiple_of(2) { "east" } else { "west" };
+        let condition = if id % 6 >= 4 { "not " } else { "" };
+        let duration = if matches!(id % 6, 2 | 3) {
+            "2 hours"
+        } else {
+            "1 hour"
+        };
+        format!("the {target} gate is {condition}open for {duration}")
+    }
+
+    fn goal_sequences(paraphrase: bool) {
         let seed = std::env::var("PBT_SEED")
             .ok()
             .and_then(|s| s.parse::<u64>().ok())
             .unwrap_or(20270101);
-        eprintln!("P-GOALCONT-01 seed={seed} cases=1000");
+        let property = if paraphrase {
+            "P-REPEAT-22"
+        } else {
+            "P-GOALCONT-01"
+        };
+        eprintln!("{property} seed={seed} cases=1000");
         let mut bytes = [0; 32];
         bytes[..8].copy_from_slice(&seed.to_le_bytes());
         let mut runner = TestRunner::new_with_rng(
@@ -125,7 +257,11 @@ mod tests {
             TestRng::from_seed(RngAlgorithm::ChaCha, &bytes),
         );
         let steps = prop::collection::vec(
-            (0..2usize, 0..4u8, prop::collection::vec(0..6u8, 1..5)),
+            (
+                0..2usize,
+                0..4u8,
+                prop::collection::vec(0..if paraphrase { 12u8 } else { 6 }, 1..5),
+            ),
             1..24,
         );
         runner
@@ -143,7 +279,15 @@ mod tests {
                             .iter()
                             .enumerate()
                             .map(|(j, n)| {
-                                if j % 2 == 0 {
+                                if paraphrase {
+                                    let verbs = if *n < 6 {
+                                        ["Verify", "Confirm", "Validate"]
+                                    } else {
+                                        ["Find", "Identify", "Locate"]
+                                    };
+                                    let verb = verbs[(tick as usize + j) % verbs.len()];
+                                    format!("{verb} {}", gate(*n))
+                                } else if j % 2 == 0 {
                                     format!("Inspect {n}")
                                 } else {
                                     format!("  INSPECT\t  {n}  ")
@@ -165,7 +309,11 @@ mod tests {
                     } else if !queue.is_empty() {
                         let task = store::next_task(&db, goal).unwrap().unwrap();
                         let n = queue.remove(0);
-                        prop_assert!(task.description.ends_with(&n.to_string()));
+                        if paraphrase {
+                            prop_assert!(task.description.ends_with(&gate(n)));
+                        } else {
+                            prop_assert!(task.description.ends_with(&n.to_string()));
+                        }
                         if op == 2 {
                             store::mark_done(&db, task.task_id, tick).unwrap();
                         } else {

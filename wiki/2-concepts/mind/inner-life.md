@@ -2,13 +2,19 @@
 canonical: true
 topic: concept-inner-life
 status: live
-last_verified: 2027-01-01
+last_verified: 2027-01-02
 owners: [henry, claude]
 ---
 
 # Inner life
 
 > **A Nous has a body-clock, drives, moods, a sense of time, and purposes.** These rise and fall on their own, shaping what the mind attends to — long before it ever "decides" anything.
+
+## What a memory can tell you
+
+On the Mac, ask “Search memory for amber glass” to see a matching local event in its own words. The excerpt is unverified. If no eligible event matches, the answer is “unknown”. Free-form questions can still receive a model-generated interpretation.
+
+When planning, a Nous can recognize some equivalent tasks. For example, “verify the count” and “confirm the count” describe the same check. Changing the count or target can make it a different task. An owner who gives the exact skill command with structured arguments gets the tool’s result directly, including any refusal.
 
 ## At a glance
 
