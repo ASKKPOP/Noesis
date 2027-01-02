@@ -12,6 +12,10 @@ owners: [henry, claude]
 
 ## What a memory can tell you
 
+A question such as “What do you remember about the orchard crate?” asks for a single observation. If two distinct eligible events match, the answer is “unknown”. Adding a detail such as the crate’s label can narrow the search. Drafts and prior chat are excluded. This applies to recognized question forms.
+
+A polite request to carry out a recent task can describe the same work as a short command. The planner compares familiar action phrases in English and Korean while keeping details such as quantities and destinations.
+
 On the Mac, ask “Search memory for amber glass” to see a matching local event in its own words. The excerpt is unverified. If no eligible event matches, the answer is “unknown”. Free-form questions can still receive a model-generated interpretation.
 
 When planning, a Nous can recognize some equivalent tasks. For example, “verify the count” and “confirm the count” describe the same check. Changing the count or target can make it a different task. An owner who gives the exact skill command with structured arguments gets the tool’s result directly, including any refusal.

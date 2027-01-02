@@ -9,6 +9,12 @@ last_updated: 2026-07-10
 
 # Brain — cognitive runtime (Python)
 
+## Mac Brain 0.2.23
+
+Conversational recall matches all subject terms within a single owner event in the latest 2,000 records. Conflicting matches return unknown. Task admission recognizes selected English and Korean action phrases and retains distinct constraints.
+
+Run `python3 tests/nous_soak.py NEW_DIRECTORY` with the installed app and local Qwen3 4B. Reserve loopback ports 11591 and 18570. The synthetic profile starts with a known observation. The test checks autonomous acquisition against two goal receipts, probes memory hourly, then restarts the Brain and verifies recall, procedure retention and SQLite integrity. A monitoring gap above 120 seconds disqualifies the run. The test never advances timestamps. Run `pytest tests/test_nous_soak.py --hypothesis-seed=20270101` and repeat with 20270102.
+
 ## Mac Brain 0.2.22
 
 P-RECALL-22 returns an unverified local event excerpt or unknown for supported literal searches. P-REPEAT-22 folds selected leading verbs and generic computing work searches within the existing ledger window. P-WRITE-22 accepts a current image-free streaming desktop message beginning with `Use my_skill_learn exactly once with these arguments ` followed by a flat JSON object with name and action. An optional `. Return a short confirmation.` and trailing ` /no_think` are supported. The tool loop runs its usual stop checks, hooks, journal and validation. A refusal ends the direct turn. Other prompts remain model-driven.

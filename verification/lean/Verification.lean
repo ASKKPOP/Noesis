@@ -430,3 +430,6 @@ import Verification.DraftSafety
 import Verification.IntentPlan
 import Verification.LiteralRecall
 import Verification.DirectWrite
+import Verification.TaskPhrase
+import Verification.SubjectRecall
+import Verification.SoakWindow

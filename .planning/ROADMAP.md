@@ -1,5 +1,7 @@
 # Roadmap: Noēsis — v3.0 Polis (Civic City)
 
+0.2.23 adds phrase matching, conversational evidence and a 24-hour local-model verification run.
+
 Mac Brain 0.2.22 implements literal recall, conservative English task matching and single-call skill writes.
 
 The first automatic skill is limited to the notebook review workflow. Open-ended promotion and independent fact verification remain deferred. See [Brain notes](implementation/brain.md#mac-notebook-learning).
