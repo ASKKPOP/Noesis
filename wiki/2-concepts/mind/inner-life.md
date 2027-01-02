@@ -33,6 +33,12 @@ flowchart LR
 
 **Profile** shows declared traits and goals. **Dashboard** adds current state and traces of activity. **Memory** and **Personal Wiki** show private persisted records with different purposes. A goal must be active and meet its dependencies to support weighted work. Older goals that require review stay blocked until the owner makes a decision.
 
+## Asking about an observation
+
+On the Mac, “What do you remember about the orchard crate?” asks for a single matching observation. The Brain returns an unverified excerpt when one distinct event matches. It answers “unknown” when no event qualifies or several distinct events match. Adding the label color can narrow the question. Prior chat and hypothetical drafts are excluded. Other question forms can use model inference.
+
+When planning, the Brain recognizes some equivalent action phrases in English and Korean. “Please check the east gate” and “Verify the east gate” describe one task. Checking the west gate is separate work.
+
 ## Learning from outcomes
 
 Hypnos summarizes local evidence about completed or failed tasks and skill use. Repeated observations can inform planning. A mix of positive and negative evidence stays visible as mixed evidence. A hint changes what the Brain considers. A successful action, goal completion, or approval still needs its own evidence.
